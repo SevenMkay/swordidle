@@ -3,16 +3,25 @@
 SwordIdle · 一剑问道 — 轻量独立服务端（零第三方依赖，纯 Python 标准库）
 支持：
   - 寻道大千式掉落装备二选一（pending_loot：换上此宝 / 融剑化灵）
-  - 剑灵五阶化形养成（spirit_morph / spirit_ascend / sword_forge / sword_commune / sword_feed / sword_refine）
+  - 剑灵五阶化形养成（spirit_morph / sword_forge / sword_commune / sword_feed / sword_refine）
+  - 剑冢秘境五重妖王限时挑战（boss_challenge / boss_retreat）
+  - 万剑归宗真实伤害爆发（sword_ult）
+  - 真实修仙境界渡劫与护体金丹（ascension_start）
+  - 十环大道阶段任务链（stage_task_claim）
   - 独立模式（本地 JSON 存档 data/save.json）或代理模式（SWORDIDLE_UPSTREAM）
 """
 from __future__ import annotations
 
+import atexit
+import gzip
+import hashlib
 import json
 import mimetypes
 import os
 import random
+import re
 import secrets
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -24,24 +33,336 @@ ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
 DATA_DIR = ROOT / "data"
 SAVE_FILE = DATA_DIR / "save.json"
+SAVES_DIR = DATA_DIR / "saves"
 UPSTREAM = os.environ.get("SWORDIDLE_UPSTREAM", "").rstrip("/")
 PORT = int(os.environ.get("PORT", "8766"))
 
+BAG_MAX = 36
+SAVE_THROTTLE_SEC = 1.5
+HIGH_FREQ_ACTIONS = frozenset({"wave_sweep", "zone_hunt", "zone_target"})
+
+_STATIC_CACHE: dict[str, tuple[float, bytes, bytes | None, str]] = {}
+_STATIC_CACHE_LOCK = threading.Lock()
+
+
+def _is_compressible_mime(mime: str) -> bool:
+    return (
+        mime.startswith("text/")
+        or mime in ("application/javascript", "text/javascript", "application/json", "image/svg+xml")
+    )
+
+
+def _get_static_cached(target: Path) -> tuple[bytes, bytes | None, str]:
+    key = str(target)
+    mtime = target.stat().st_mtime
+    cached = _STATIC_CACHE.get(key)
+    if cached is not None and cached[0] == mtime:
+        return cached[1], cached[2], cached[3]
+    raw = target.read_bytes()
+    mime, _ = mimetypes.guess_type(key)
+    if not mime:
+        ext = target.suffix.lower()
+        if ext == ".js":
+            mime = "application/javascript"
+        elif ext == ".css":
+            mime = "text/css"
+        elif ext == ".svg":
+            mime = "image/svg+xml"
+        elif ext == ".json":
+            mime = "application/json"
+        else:
+            mime = "application/octet-stream"
+    gz: bytes | None = None
+    if _is_compressible_mime(mime) and len(raw) > 512:
+        gz = gzip.compress(raw, compresslevel=6)
+    with _STATIC_CACHE_LOCK:
+        _STATIC_CACHE[key] = (mtime, raw, gz, mime)
+    return raw, gz, mime
+
 AREAS = {
-    "0:稻草人": {"name": "枯木剑傀", "map": "青竹山径", "hp": 36, "exp": 45, "gold": 25, "elite": False},
-    "0:稻草人(精英)": {"name": "百年槐灵(精英)", "map": "青竹山径", "hp": 96, "exp": 120, "gold": 68, "elite": True},
-    "0:蛤蟆": {"name": "碧潭吞雾蟾", "map": "墨溪浅滩", "hp": 140, "exp": 180, "gold": 98, "elite": False},
-    "0:多钩猫": {"name": "幽影灵狸", "map": "幽篁竹海", "hp": 220, "exp": 290, "gold": 155, "elite": False},
-    "0:钉耙猫(精英)": {"name": "赤爪山魈(精英)", "map": "幽篁深处", "hp": 380, "exp": 520, "gold": 290, "elite": True},
-    "0:毒蜘蛛": {"name": "蚀骨玄蛛", "map": "寒烟古谷", "hp": 540, "exp": 760, "gold": 430, "elite": False},
+    "0:稻草人": {"name": "枯木剑傀", "map": "青竹山径", "lv": "凡胎初阶", "hp": 36, "exp": 45, "gold": 25, "elite": False, "req_stage": 0},
+    "0:稻草人(精英)": {"name": "百年槐灵(精英)", "map": "青竹山径", "lv": "凡胎中阶", "hp": 96, "exp": 120, "gold": 68, "elite": True, "req_stage": 0},
+    "0:蛤蟆": {"name": "碧潭吞雾蟾", "map": "墨溪浅滩", "lv": "凡胎高阶", "hp": 160, "exp": 200, "gold": 110, "elite": False, "req_stage": 0},
+    "0:多钩猫": {"name": "幽影灵狸", "map": "幽篁竹海", "lv": "凡胎圆满", "hp": 260, "exp": 320, "gold": 175, "elite": False, "req_stage": 0},
+    "0:钉耙猫(精英)": {"name": "赤爪山魈(精英)", "map": "幽篁深处", "lv": "炼体前夕", "hp": 420, "exp": 540, "gold": 300, "elite": True, "req_stage": 0},
+    "0:毒蜘蛛": {"name": "蚀骨玄蛛", "map": "寒烟古谷", "lv": "破境秘谷", "hp": 620, "exp": 800, "gold": 460, "elite": False, "req_stage": 0},
+    "1:黑风妖卒": {"name": "黑风妖卒", "map": "落霞山坡", "lv": "炼体境", "hp": 1400, "exp": 1150, "gold": 820, "elite": False, "req_stage": 1},
+    "2:古冢剑骨": {"name": "古冢剑骨", "map": "残剑古冢", "lv": "炼气境", "hp": 3800, "exp": 2600, "gold": 2100, "elite": False, "req_stage": 2},
+    "3:阴煞尸傀": {"name": "阴煞尸傀", "map": "寒渊禁地", "lv": "筑基境", "hp": 9500, "exp": 5800, "gold": 5200, "elite": False, "req_stage": 3},
+    "4:赤炎古魔": {"name": "赤炎古魔", "map": "焚天剑池", "lv": "凝丹境", "hp": 22000, "exp": 12500, "gold": 12000, "elite": True, "req_stage": 4},
+    "5:太虚石魔": {"name": "太虚石魔", "map": "太虚裂隙", "lv": "元婴境", "hp": 48000, "exp": 26500, "gold": 26000, "elite": False, "req_stage": 5},
+    "6:鸿蒙妖龙": {"name": "鸿蒙妖龙", "map": "鸿蒙剑墟", "lv": "化神境", "hp": 98000, "exp": 56000, "gold": 54000, "elite": True, "req_stage": 6},
 }
+
+SWORD_TOMB_BOSSES = [
+    {
+        "layer": 1,
+        "id": "tomb_1",
+        "name": "千年枯槐妖王",
+        "title": "剑冢外围 · 一重妖王",
+        "desc": "扎根残剑坡千年的古槐精魅，以枯枝缠绕万千断剑。",
+        "hp": 4800,
+        "time_limit": 25,
+        "req_lv": 5,
+        "rec_power": 4200,
+        "guaranteed_tier": 2,
+        "rewards": {"gold": 600, "spirit": 180, "lingfu": 15, "exp": 650},
+    },
+    {
+        "layer": 2,
+        "id": "tomb_2",
+        "name": "幽冥剑骨王",
+        "title": "残剑古冢 · 二重妖王",
+        "desc": "古战剑修骸骨凝聚的幽冥妖王，剑骨铿锵，杀气凛然。",
+        "hp": 22000,
+        "time_limit": 28,
+        "req_lv": 15,
+        "rec_power": 18000,
+        "guaranteed_tier": 2,
+        "rewards": {"gold": 2200, "spirit": 480, "lingfu": 30, "exp": 2600},
+    },
+    {
+        "layer": 3,
+        "id": "tomb_3",
+        "name": "霜甲玄猿王",
+        "title": "寒渊剑台 · 三重妖王",
+        "desc": "身披玄冰重甲的巨猿妖王，一啸可令寒渊百里冰封。",
+        "hp": 68000,
+        "time_limit": 30,
+        "req_lv": 25,
+        "rec_power": 45000,
+        "guaranteed_tier": 3,
+        "rewards": {"gold": 6500, "spirit": 1100, "lingfu": 50, "exp": 7800},
+    },
+    {
+        "layer": 4,
+        "id": "tomb_4",
+        "name": "赤炎古魔尊",
+        "title": "焚天剑池 · 四重妖王",
+        "desc": "镇压于熔岩剑池深处的远古魔尊，周身赤炎焚山煮海。",
+        "hp": 145000,
+        "time_limit": 32,
+        "req_lv": 38,
+        "rec_power": 85000,
+        "guaranteed_tier": 3,
+        "rewards": {"gold": 18000, "spirit": 2400, "lingfu": 85, "exp": 22000},
+    },
+    {
+        "layer": 5,
+        "id": "tomb_5",
+        "name": "太虚玄墨蛟龙",
+        "title": "鸿蒙剑墟 · 五重妖帝",
+        "desc": "盘踞鸿蒙剑墟的太古墨蛟，鳞片如墨玉，呼风唤雷。",
+        "hp": 260000,
+        "time_limit": 35,
+        "req_lv": 52,
+        "rec_power": 150000,
+        "guaranteed_tier": 4,
+        "rewards": {"gold": 48000, "spirit": 5200, "lingfu": 150, "exp": 58000},
+    },
+]
+
+REALMS = [
+    {
+        "stage": 0,
+        "name": "凡胎境",
+        "trib_name": "剑冢得胚",
+        "bolts": 0,
+        "req_sub_layer": 1,
+        "req_power": 0,
+        "req_tomb": 0,
+        "req_sense": 0,
+        "bonus_atk": 0,
+        "bonus_hp": 0,
+        "reward_spirit": 0,
+        "reward_lingfu": 0,
+        "desc": "古剑冢得蒙尘剑胚，简单招式割草斩妖；层数越高，剑胚主动出手助战越强。",
+    },
+    {
+        "stage": 1,
+        "name": "炼体境",
+        "trib_name": "三道玄雷劫",
+        "bolts": 3,
+        "req_sub_layer": 10,
+        "req_power": 4500,
+        "req_tomb": 0,
+        "req_sense": 0,
+        "bonus_atk": 24,
+        "bonus_hp": 160,
+        "reward_spirit": 120,
+        "reward_lingfu": 18,
+        "desc": "剑胚脱胎化为灵剑！通过基础招式积累运剑时长，逐步领悟青霜弧斩、游龙穿刺、回旋剑轮三大剑技。",
+    },
+    {
+        "stage": 2,
+        "name": "炼气境",
+        "trib_name": "五雷淬体劫",
+        "bolts": 5,
+        "req_sub_layer": 10,
+        "req_power": 18000,
+        "req_tomb": 1,
+        "req_sense": 0,
+        "bonus_atk": 55,
+        "bonus_hp": 380,
+        "reward_spirit": 260,
+        "reward_lingfu": 30,
+        "desc": "灵剑开始蕴养灵识，微光初现、心语渐明；灵识圆满即可冲击筑基，唤醒剑灵！",
+    },
+    {
+        "stage": 3,
+        "name": "筑基境",
+        "trib_name": "筑基化剑劫",
+        "is_sword_incarnation": True,
+        "bolts": 6,
+        "req_sub_layer": 10,
+        "req_power": 45000,
+        "req_tomb": 2,
+        "req_sense": 300,
+        "bonus_atk": 110,
+        "bonus_hp": 820,
+        "reward_spirit": 520,
+        "reward_lingfu": 50,
+        "desc": "灵识圆满、剑灵正式出世！肉身化作剑光融入灵剑，步入「人剑合一」超凡之境。",
+    },
+    {
+        "stage": 4,
+        "name": "凝丹境",
+        "trib_name": "七星凝丹劫",
+        "bolts": 7,
+        "req_sub_layer": 10,
+        "req_power": 78000,
+        "req_tomb": 3,
+        "req_sense": 0,
+        "bonus_atk": 210,
+        "bonus_hp": 1650,
+        "reward_spirit": 920,
+        "reward_lingfu": 80,
+        "desc": "剑意凝成无垢剑丹，一剑破苍穹，万妖皆俯首。",
+    },
+    {
+        "stage": 5,
+        "name": "元婴境",
+        "trib_name": "九霄元婴劫",
+        "bolts": 9,
+        "req_sub_layer": 10,
+        "req_power": 125000,
+        "req_tomb": 4,
+        "req_sense": 0,
+        "bonus_atk": 380,
+        "bonus_hp": 3200,
+        "reward_spirit": 1600,
+        "reward_lingfu": 120,
+        "desc": "碎丹成婴，神念化万剑，千里之外取妖王首级。",
+    },
+    {
+        "stage": 6,
+        "name": "化神境",
+        "trib_name": "鸿蒙天门劫",
+        "bolts": 9,
+        "req_sub_layer": 10,
+        "req_power": 155000,
+        "req_tomb": 5,
+        "req_sense": 0,
+        "bonus_atk": 680,
+        "bonus_hp": 6000,
+        "reward_spirit": 3000,
+        "reward_lingfu": 200,
+        "desc": "神合天地大道，一剑开天门，万古剑道独尊。",
+    },
+]
+
+STAGE_TASKS = [
+    {
+        "id": "task_1",
+        "title": "初试剑锋",
+        "desc": "挥剑斩杀 3 只山海妖物，开启一剑问道之旅",
+        "metric": "kills",
+        "target": 3,
+        "reward": {"gold": 260, "spirit": 80, "lingfu": 10},
+    },
+    {
+        "id": "task_2",
+        "title": "淬炼本命剑",
+        "desc": "前往「养剑」殿，将引仙剑铸剑升阶至 +1",
+        "metric": "forge_lv",
+        "target": 1,
+        "reward": {"gold": 340, "spirit": 90, "lingfu": 15},
+    },
+    {
+        "id": "task_3",
+        "title": "青莲剑灵觉醒",
+        "desc": "融剑或温养剑心，使剑灵修为达到 180 解锁青莲剑灵",
+        "metric": "spirit",
+        "target": 180,
+        "reward": {"gold": 480, "spirit": 100, "lingfu": 18},
+    },
+    {
+        "id": "task_4",
+        "title": "剑冢首战",
+        "desc": "前往「历练」剑冢秘境，限时斩杀一重妖王「千年枯槐妖王」",
+        "metric": "tomb_cleared",
+        "target": 1,
+        "reward": {"gold": 680, "spirit": 160, "lingfu": 22},
+    },
+    {
+        "id": "task_5",
+        "title": "初渡玄雷劫",
+        "desc": "前往「破境」登升仙台，成功渡劫晋入「炼体境」",
+        "metric": "realm_stage",
+        "target": 1,
+        "reward": {"gold": 920, "spirit": 240, "lingfu": 28},
+    },
+    {
+        "id": "task_6",
+        "title": "万剑归宗",
+        "desc": "蓄满剑意并累计释放 2 次「万剑归宗」重创妖邪",
+        "metric": "ult_casts",
+        "target": 2,
+        "reward": {"gold": 1150, "spirit": 260, "lingfu": 30},
+    },
+    {
+        "id": "task_7",
+        "title": "镇压残剑古冢",
+        "desc": "挑战并斩杀剑冢二重妖王「幽冥剑骨王」",
+        "metric": "tomb_cleared",
+        "target": 2,
+        "reward": {"gold": 1680, "spirit": 420, "lingfu": 40},
+    },
+    {
+        "id": "task_8",
+        "title": "五雷破炼气",
+        "desc": "成功渡过五雷淬体劫，境界晋入「炼气境」",
+        "metric": "realm_stage",
+        "target": 2,
+        "reward": {"gold": 2400, "spirit": 650, "lingfu": 50},
+    },
+    {
+        "id": "task_9",
+        "title": "寒渊斩猿王",
+        "desc": "挑战并斩杀剑冢三重妖王「霜甲玄猿王」",
+        "metric": "tomb_cleared",
+        "target": 3,
+        "reward": {"gold": 3800, "spirit": 950, "lingfu": 70},
+    },
+    {
+        "id": "task_10",
+        "title": "以身化剑 · 问道筑基",
+        "desc": "炼气圆满渡过「以身化剑劫」晋入筑基境，彻底化身本命飞剑纵横山海",
+        "metric": "realm_stage",
+        "target": 3,
+        "reward": {"gold": 6200, "spirit": 1500, "lingfu": 100},
+    },
+]
 
 LOOT_TABLE = [
     ("武器", ["青竹剑", "青霜古剑", "玄铁灵剑", "赤霄宝剑", "太虚仙剑"]),
     ("道袍", ["素麻道袍", "云纹道袍", "青莲法衣", "玄霄仙袍", "鸿蒙道衣"]),
+    ("剑冠", ["青布剑冠", "竹纹道冠", "青莲玉冠", "紫霄星冠", "鸿蒙道冠"]),
+    ("玉佩", ["静心玉佩", "聚灵古佩", "青莲剑佩", "赤霄仙佩", "混沌道佩"]),
     ("护腕", ["青玉护腕", "玄铁剑腕", "灵犀护腕", "太虚玉镯", "紫霄神腕"]),
     ("玉戒", ["灵纹玉戒", "青霜剑戒", "赤炎宝戒", "太虚道戒", "鸿蒙剑戒"]),
-    ("玉佩", ["静心玉佩", "聚灵古佩", "青莲剑佩", "赤霄仙佩", "混沌道佩"]),
+    ("腰带", ["素麻剑带", "青霜玉带", "灵犀锦带", "赤霄金带", "太虚仙带"]),
+    ("剑履", ["草鞋剑履", "青云行履", "踏雪灵履", "御风仙履", "鸿蒙神履"]),
 ]
 
 AFFIX_POOL = [
@@ -62,10 +383,369 @@ SPIRIT_TIERS = [
     {"tier": 5, "id": "primordial", "name": "鸿蒙剑祖", "need_spirit": 5000},
 ]
 
+SPIRIT_GIFTS = {
+    "lotus_dew": {
+        "id": "lotus_dew",
+        "name": "青莲灵露",
+        "desc": "+18好感 · +50剑灵",
+        "cost_type": "gold",
+        "cost": 120,
+        "aff": 18,
+        "spirit": 50,
+        "sense": 0,
+        "quote": "清露润剑心，主人对我真好！",
+    },
+    "crimson_fruit": {
+        "id": "crimson_fruit",
+        "name": "千年朱果",
+        "desc": "+35好感 · +110剑灵",
+        "cost_type": "gold",
+        "cost": 260,
+        "aff": 35,
+        "spirit": 110,
+        "sense": 0,
+        "quote": "好暖的灵力！剑意都在沸腾呢！",
+    },
+    "sword_tea": {
+        "id": "sword_tea",
+        "name": "剑冢寒茶",
+        "desc": "+25好感 · +80剑灵 · +25灵识",
+        "cost_type": "gold",
+        "cost": 180,
+        "aff": 25,
+        "spirit": 80,
+        "sense": 25,
+        "quote": "茶香澄澈，古剑冢的记忆似乎清晰了些…",
+    },
+    "star_jade": {
+        "id": "star_jade",
+        "name": "太虚星玉",
+        "desc": "+65好感 · +200剑灵",
+        "cost_type": "lingfu",
+        "cost": 15,
+        "aff": 65,
+        "spirit": 200,
+        "sense": 30,
+        "quote": "星辉流转！我愿永生随主人斩尽天地妖邪！",
+    },
+}
+
+SPIRIT_STORIES = [
+    {
+        "id": "ch_1",
+        "need_aff": 0,
+        "title": "第一章 · 剑冢初鸣",
+        "text": "千年前一场仙魔大战崩碎了九霄剑阵，这柄无名古剑坠入青竹山深处的残碑之下。直到主人以凡胎之躯强行拔剑，沉眠的剑胚才第一次听见了心跳。",
+        "reward": {"gold": 300, "spirit": 60, "lingfu": 10},
+        "reward_text": "灵金+300 · 剑灵+60 · 灵元+10",
+    },
+    {
+        "id": "ch_2",
+        "need_aff": 40,
+        "title": "第二章 · 断碑旧主",
+        "text": "残碑上未刻完的半句铭文，其实是上一任剑主留下的遗愿——『莫令此剑再孤独于荒冢』。如今剑锋重燃，旧主若在天有灵，也当含笑。",
+        "reward": {"gold": 520, "spirit": 120, "lingfu": 15},
+        "reward_text": "灵金+520 · 剑灵+120 · 灵元+15",
+    },
+    {
+        "id": "ch_3",
+        "need_aff": 120,
+        "title": "第三章 · 青莲之约",
+        "text": "剑灵曾在梦中见过一片无边青莲海。她低声问你：『若有一日我们登临化神绝巅，主人可愿带我回青莲海看一场不落的水墨雪？』",
+        "reward": {"gold": 880, "spirit": 200, "lingfu": 22},
+        "reward_text": "灵金+880 · 剑灵+200 · 灵元+22",
+    },
+    {
+        "id": "ch_4",
+        "need_aff": 260,
+        "title": "第四章 · 剑墟星陨",
+        "text": "原来剑冢五重妖王并非山野精怪，而是镇守古剑墟封印的远古妖煞。每一次斩妖封碑，都是在帮剑灵找回散落山海的星辰碎片。",
+        "reward": {"gold": 1500, "spirit": 320, "lingfu": 35},
+        "reward_text": "灵金+1500 · 剑灵+320 · 灵元+35",
+    },
+    {
+        "id": "ch_5",
+        "need_aff": 480,
+        "title": "第五章 · 一剑开天",
+        "text": "人剑合一，万古同辉。剑灵微笑着将掌心贴上你的剑脊：『从此山河为纸，剑气为墨，无论前路是九霄天劫还是太古妖帝，我都与主人共赴！』",
+        "reward": {"gold": 2800, "spirit": 520, "lingfu": 60},
+        "reward_text": "灵金+2800 · 剑灵+520 · 灵元+60",
+    },
+]
+
+SPIRIT_ACTIVE_SKILLS = {
+    "embryo": {
+        "name": "古胚震岳",
+        "mult": 2.2,
+        "freeze_sec": 0.0,
+        "desc": "古剑胚迸发厚重剑威，震退妖潮并造成 2.2x 伤害",
+    },
+    "lotus": {
+        "name": "青莲净世",
+        "mult": 2.8,
+        "freeze_sec": 1.5,
+        "desc": "绽放青莲剑海造成 2.8x 伤害，为全队刷新护盾回灵",
+    },
+    "crimson": {
+        "name": "赤霄焚天雨",
+        "mult": 3.6,
+        "freeze_sec": 0.0,
+        "desc": "焚天赤焰剑雨倾泻全场，对妖潮与妖王造成 3.6x 烈焰爆发",
+    },
+    "void": {
+        "name": "太虚停时界",
+        "mult": 4.2,
+        "freeze_sec": 4.5,
+        "desc": "冻结全场妖潮 4.5 秒并斩出 4.2x 太虚空间裂刃",
+    },
+    "primordial": {
+        "name": "鸿蒙开天剑",
+        "mult": 5.2,
+        "freeze_sec": 2.5,
+        "desc": "一剑斩裂宣纸苍穹，清屏妖潮并对妖王造成 5.2x 毁天巨伤",
+    },
+}
+
+SPIRIT_SKILL_COOLDOWN = 10.0
+
+ELIXIR_LINGFU_COST = 15
+
+CLASS_SPECS = {
+    "war_dps": {
+        "id": "war_dps", "archetype": "warrior", "archetype_name": "剑战",
+        "role": "输出", "name": "破军重剑", "sword_shape": "heavy",
+        "sword_title": "巨阙重锋", "color": "#a93629",
+        "desc": "玄铁巨剑重劈破甲，暴击伤害飙升，斩杀妖王核心输出。",
+        "atk_pct": 22, "hp_pct": 10, "team_dmg_pct": 8, "team_dr_pct": 0, "team_heal_pct": 0, "team_ctrl": False,
+        "skill_name": "裂地重斩",
+    },
+    "war_tank": {
+        "id": "war_tank", "archetype": "warrior", "archetype_name": "剑战",
+        "role": "坦克", "name": "玄盾镇岳", "sword_shape": "shield",
+        "sword_title": "镇岳盾剑", "color": "#8a5a18",
+        "desc": "双翼巨盾护剑顶住妖潮妖王，全队承伤 -30% 并稳固阵线。",
+        "atk_pct": 6, "hp_pct": 38, "team_dmg_pct": 5, "team_dr_pct": 30, "team_heal_pct": 0, "team_ctrl": False,
+        "skill_name": "玄盾嘲讽",
+    },
+    "mage_dps": {
+        "id": "mage_dps", "archetype": "mage", "archetype_name": "剑法",
+        "role": "输出", "name": "天雷御剑", "sword_shape": "thunder",
+        "sword_title": "紫霄灵剑", "color": "#6b3b94",
+        "desc": "双刃雷纹浮空法剑，紫电连锁弹射妖群，割草清屏之王。",
+        "atk_pct": 20, "hp_pct": 6, "team_dmg_pct": 10, "team_dr_pct": 0, "team_heal_pct": 0, "team_ctrl": False,
+        "skill_name": "紫霄雷链",
+    },
+    "mage_ctrl": {
+        "id": "mage_ctrl", "archetype": "mage", "archetype_name": "剑法",
+        "role": "增益控制", "name": "太虚阵剑", "sword_shape": "bagua",
+        "sword_title": "八卦星剑", "color": "#2f5b82",
+        "desc": "镂空星纹古剑展开太虚八卦阵，定身冻结妖潮，全队攻伤 +20%。",
+        "atk_pct": 10, "hp_pct": 12, "team_dmg_pct": 20, "team_dr_pct": 8, "team_heal_pct": 0, "team_ctrl": True,
+        "skill_name": "太虚定身阵",
+    },
+    "priest_dps": {
+        "id": "priest_dps", "archetype": "priest", "archetype_name": "剑牧",
+        "role": "输出", "name": "诛邪符剑", "sword_shape": "talisman",
+        "sword_title": "朱砂道符剑", "color": "#c04028",
+        "desc": "桃木玉脊悬朱砂镇魔符，灼烧妖邪并挂破魔易伤，全队伤 +18%。",
+        "atk_pct": 16, "hp_pct": 14, "team_dmg_pct": 18, "team_dr_pct": 0, "team_heal_pct": 6, "team_ctrl": False,
+        "skill_name": "镇魔破甲符",
+    },
+    "priest_heal": {
+        "id": "priest_heal", "archetype": "priest", "archetype_name": "剑牧",
+        "role": "增益治疗", "name": "青莲济世", "sword_shape": "lotus",
+        "sword_title": "青莲玉剑", "color": "#2b6b5c",
+        "desc": "白玉莲瓣玉剑洒下青莲灵泉，群疗护盾不断，全队暴击与生存大增。",
+        "atk_pct": 8, "hp_pct": 24, "team_dmg_pct": 12, "team_dr_pct": 15, "team_heal_pct": 28, "team_ctrl": False,
+        "skill_name": "青莲灵泉",
+    },
+}
+
+ALLY_ROSTER = [
+    {"id": "ally_tank", "name": "铁岳剑尊", "spec_id": "war_tank", "bio": "玄盾护阵，寸步不退的老牌盾剑客"},
+    {"id": "ally_wdps", "name": "断浪剑豪", "spec_id": "war_dps", "bio": "一剑破山河的重剑狂客"},
+    {"id": "ally_mdps", "name": "紫电仙子", "spec_id": "mage_dps", "bio": "引九霄雷链清扫妖潮的法剑天才"},
+    {"id": "ally_mctrl", "name": "玄机阵师", "spec_id": "mage_ctrl", "bio": "布太虚八卦阵定身控场、加持全队"},
+    {"id": "ally_pdps", "name": "赤符散人", "spec_id": "priest_dps", "bio": "贴镇魔破甲符专克精英与剑冢妖王"},
+    {"id": "ally_pheal", "name": "素心剑姑", "spec_id": "priest_heal", "bio": "青莲灵泉润泽全队，稳守长线挂机"},
+]
+
+ADVENTURE_POOL = [
+    {
+        "id": "adv_stele", "title": "古剑残碑", "tag": "剑意悟道",
+        "desc": "青竹林深处立着一座劈痕纵横的古剑碑，碑文在宣纸晨雾中隐隐发光。",
+        "choices": [
+            {"label": "⚔️ 以杀证道（领悟剑意）", "hint": "大涨修为与剑灵", "effect": {"exp_mult": 2.4, "spirit": 120}},
+            {"label": "☯️ 清心观碑（滋养灵识）", "hint": "灵识与灵元大增", "effect": {"sense": 55, "lingfu": 16, "spirit": 70}},
+        ],
+    },
+    {
+        "id": "adv_peddler", "title": "神秘剑贩的残剑盲盒", "tag": "鉴宝赌运",
+        "desc": "路畔一名蓑衣老者摊开油布，上面摆着几截蒙尘残剑：『小友，120灵金挑一截，是废铁还是绝世法宝全凭造化！』",
+        "choices": [
+            {"label": "🎲 120金开残剑盲盒", "hint": "必出精良~绝世法宝!", "effect": {"gold_cost": 120, "loot_tier": 2, "spirit": 90}},
+            {"label": "🙏 拱手作揖谢绝", "hint": "老者赞你心性稳健赠灵金", "effect": {"gold": 260, "lingfu": 8}},
+        ],
+    },
+    {
+        "id": "adv_spring", "title": "竹海灵泉洗剑", "tag": "福地机缘",
+        "desc": "一汪碧玉清泉从青石缝中涌出，泉面飘着点点金翠灵雾，本命剑发出渴望的轻鸣。",
+        "choices": [
+            {"label": "🗡️ 将本命剑浸入灵泉", "hint": "剑灵修为与灵识暴涨", "effect": {"spirit": 180, "sense": 45}},
+            {"label": "🍵 掬一捧灵泉饮下", "hint": "修为与灵元丰厚增长", "effect": {"exp_mult": 2.8, "lingfu": 14}},
+        ],
+    },
+    {
+        "id": "adv_rogue", "title": "走火入魔的古剑修", "tag": "险中求宝",
+        "desc": "荒坡上遇到一名双目赤红的散修挥剑乱斩，腰间悬着一只灵气四溢的储物剑囊。",
+        "choices": [
+            {"label": "⚔️ 拔剑切磋点醒对方", "hint": "获赠稀有以上法宝", "effect": {"loot_tier": 2, "exp_mult": 1.8}},
+            {"label": "❀ 以青莲剑意安抚心神", "hint": "获大量灵识与灵元", "effect": {"sense": 60, "lingfu": 18, "spirit": 85}},
+        ],
+    },
+    {
+        "id": "adv_cliff", "title": "剑冢悬崖古藤", "tag": "灵药采摘",
+        "desc": "绝壁古藤上结着一颗火红千年朱果，旁侧石叶上凝着三滴剔透青莲露。",
+        "choices": [
+            {"label": "🔥 凌空摘取千年朱果", "hint": "巨量修为与灵金", "effect": {"exp_mult": 3.0, "gold": 320}},
+            {"label": "💧 稳妥采集青莲灵露", "hint": "剑灵暴涨且灵元+15", "effect": {"spirit": 165, "lingfu": 15}},
+        ],
+    },
+    {
+        "id": "adv_smith", "title": "醉酒老铁匠", "tag": "神匠奇缘",
+        "desc": "古炉旁一位赤膊老匠正抱着酒葫芦酣睡，瞥见你的本命剑眼睛一亮：『好胚子！借老夫敲一锤？』",
+        "choices": [
+            {"label": "🔨 请老匠挥锤免费铸剑", "hint": "本命剑直接铸剑 +1！", "effect": {"free_forge": 1, "spirit": 90}},
+            {"label": "📜 虚心讨教淬火秘诀", "hint": "剑灵+170 · 灵金+280", "effect": {"spirit": 170, "gold": 280}},
+        ],
+    },
+    {
+        "id": "adv_pool", "title": "墨溪寒潭剑影", "tag": "水墨秘景",
+        "desc": "寒潭水面竟倒映出九柄古剑凌空盘旋的奇景，隐隐暗合上古万剑归宗阵势。",
+        "choices": [
+            {"label": "🌊 潜入潭底取剑灵珠", "hint": "必得稀有法宝与剑灵", "effect": {"loot_tier": 2, "spirit": 110}},
+            {"label": "🧘 岸边临摹剑影阵势", "hint": "大涨修为与运剑时长", "effect": {"exp_mult": 2.6, "wield_add": 35, "sense": 40}},
+        ],
+    },
+    {
+        "id": "adv_lair", "title": "山魈盗宝巢穴", "tag": "除妖夺宝",
+        "desc": "循着妖气摸到一处隐秘石洞，几只赤爪山魈正围着一堆亮闪闪的灵金与玉佩打盹。",
+        "choices": [
+            {"label": "⚡ 一剑端窝尽收囊中", "hint": "巨额灵金 + 随机法宝", "effect": {"gold": 520, "loot_tier": 1}},
+            {"label": "✨ 只取洞中聚灵玉髓", "hint": "灵元 +22 · 剑灵 +120", "effect": {"lingfu": 22, "spirit": 120}},
+        ],
+    },
+    {
+        "id": "adv_array", "title": "残破剑阵遗址", "tag": "剑阵传承",
+        "desc": "山巅巨石间残留着一座五人合击的古代剑阵，阵眼犹有余温流转。",
+        "choices": [
+            {"label": "🤝 携五人小队演练阵纹", "hint": "在队道友同步升层 + 修为!", "effect": {"party_boost": 1, "exp_mult": 2.2, "lingfu": 12}},
+            {"label": "💥 强破阵眼夺取古宝", "hint": "必出绝世/稀有法宝!", "effect": {"loot_tier": 3, "gold": 240}},
+        ],
+    },
+    {
+        "id": "adv_alchemist", "title": "云游丹师赠丹", "tag": "仙丹结缘",
+        "desc": "青衫丹师路过见你剑气澄澈，微笑递出两个玉瓶：『有缘相逢，择一瓶助你破境吧。』",
+        "choices": [
+            {"label": "💊 收下护体灵元丹", "hint": "灵元 +28（可护法渡劫）", "effect": {"lingfu": 28, "spirit": 60}},
+            {"label": "✨ 收下聚灵悟道丹", "hint": "丰厚修为 + 灵识大涨", "effect": {"exp_mult": 3.2, "sense": 50}},
+        ],
+    },
+    {
+        "id": "adv_crane", "title": "白鹤衔书", "tag": "天降仙缘",
+        "desc": "一只墨羽白鹤盘旋落于肩头，喙中衔着一卷泛黄的《山海剑录》残页。",
+        "choices": [
+            {"label": "📖 拆阅上古剑录残页", "hint": "运剑时长+45s · 修为大涨", "effect": {"wield_add": 45, "exp_mult": 2.5, "spirit": 100}},
+            {"label": "🌾 赠灵金答谢仙鹤", "hint": "白鹤回赠高阶灵宝!", "effect": {"loot_tier": 2, "lingfu": 14}},
+        ],
+    },
+    {
+        "id": "adv_echo", "title": "幽谷剑鸣共鸣", "tag": "剑心相印",
+        "desc": "空山幽谷中忽闻万剑齐鸣，你手中的本命剑剧烈震颤，似在呼应千年前的旧友。",
+        "choices": [
+            {"label": "🗡️ 拔剑长啸回应剑鸣", "hint": "剑灵修为 +210", "effect": {"spirit": 210, "wield_add": 25}},
+            {"label": "🔮 闭目静听温养灵识", "hint": "灵识 +70 · 灵元 +14", "effect": {"sense": 70, "lingfu": 14}},
+        ],
+    },
+    {
+        "id": "adv_bell", "title": "古刹残钟", "tag": "古迹寻幽",
+        "desc": "半塌的青砖古刹里悬着一口青铜大钟，钟壁刻满密密麻麻的降魔剑咒。",
+        "choices": [
+            {"label": "🔔 以剑鞘撞钟三响", "hint": "震落灵金+460与灵元+16", "effect": {"gold": 460, "lingfu": 16}},
+            {"label": "✍️ 拓印钟壁降魔剑咒", "hint": "丰厚修为与剑灵+130", "effect": {"exp_mult": 2.4, "spirit": 130}},
+        ],
+    },
+    {
+        "id": "adv_spar", "title": "同门剑阵切磋", "tag": "小队历练",
+        "desc": "行至青云驿站，几名侠气剑修邀你的剑阵小队摆开战法牧阵势切磋三招。",
+        "choices": [
+            {"label": "🤝 五人剑阵迎战切磋", "hint": "全队道友齐升层 + 灵金+320", "effect": {"party_boost": 1, "gold": 320, "spirit": 110}},
+            {"label": "⚔️ 孤身一剑独斗群雄", "hint": "剑道修为暴涨 + 运剑+35s", "effect": {"exp_mult": 2.8, "wield_add": 35}},
+        ],
+    },
+    {
+        "id": "adv_meteor", "title": "天外陨铁坠落", "tag": "稀世神材",
+        "desc": "一道流火划破宣纸夜空坠入山谷，滚烫的星辰陨铁正散发着令人心悸的锋锐之气。",
+        "choices": [
+            {"label": "🔥 趁热将陨铁融入本命剑", "hint": "剑灵 +240 · 灵识 +50", "effect": {"spirit": 240, "sense": 50}},
+            {"label": "💰 收入剑匣转售仙坊", "hint": "直接暴富 灵金 +720 · 灵元 +12", "effect": {"gold": 720, "lingfu": 12}},
+        ],
+    },
+]
+
+ENDLESS_TRIAL_SEC = 30.0
+MAX_OFFLINE_BONUS_PCT = 78
+
+_AFFIX_RE = re.compile(r"(暴击|破甲|剑意|气血|吸血|修为)\+(\d+)%?")
+_RUNE_DMG_RE = re.compile(r"挥剑伤害\s*\+(\d+)%")
+_RUNE_CRIT_RE = re.compile(r"暴击几率\s*\+(\d+)%")
+_RUNE_SPD_RE = re.compile(r"御剑攻速\s*\+(\d+)%")
+_RUNE_EXP_RE = re.compile(r"斩妖修为\s*\+(\d+)%")
+
+
+def _calc_forge_cost(forge_lv: int) -> int:
+    lv = max(0, int(forge_lv))
+    return int(180 + lv * 160 + (lv ** 2) * 18)
+
+
+def _calc_forge_rewards(realm_stage: int) -> dict:
+    st_idx = max(0, int(realm_stage))
+    scale = 1.0 + st_idx * 0.45
+    return {
+        "normal": {"spirit": int(round(65 * scale)), "lingfu": 0},
+        "great": {"spirit": int(round(95 * scale)), "lingfu": 3 + st_idx},
+        "perfect": {"spirit": int(round(130 * scale)), "lingfu": 10 + st_idx * 2},
+    }
+
+
+def _calc_feed_cost(realm_stage: int, tier: int) -> int:
+    st_idx = max(0, int(realm_stage))
+    t = max(1, int(tier))
+    return int(200 + st_idx * 350 + (t - 1) * 200)
+
+
+def _calc_feed_spirit(realm_stage: int, tier: int) -> int:
+    st_idx = max(0, int(realm_stage))
+    t = max(1, int(tier))
+    return int(110 + st_idx * 180 + (t - 1) * 100)
+
+CODEX_MILESTONES = [
+    {"id": "cx_5", "need": 5, "reward": {"gold": 600, "spirit": 120, "lingfu": 18}, "reward_text": "灵金+600 · 剑灵+120 · 灵元+18"},
+    {"id": "cx_12", "need": 12, "reward": {"gold": 1500, "spirit": 320, "lingfu": 35}, "reward_text": "灵金+1500 · 剑灵+320 · 灵元+35"},
+    {"id": "cx_20", "need": 20, "reward": {"gold": 3200, "spirit": 680, "lingfu": 65}, "reward_text": "灵金+3200 · 剑灵+680 · 灵元+65"},
+    {"id": "cx_30", "need": 30, "reward": {"gold": 6800, "spirit": 1500, "lingfu": 120}, "reward_text": "灵金+6800 · 剑灵+1500 · 灵元+120"},
+]
+
 
 class SwordWorldEngine:
     def __init__(self) -> None:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
+        self._save_lock = threading.Lock()
+        self._last_save_ts: float = 0.0
+        self._dirty: bool = False
+        self.account_id: str = "default"
+        self.save_path: Path = SAVE_FILE
+        self.logged_out: bool = False
         self.state = self._load()
 
     def _default_state(self) -> dict:
@@ -79,9 +759,47 @@ class SwordWorldEngine:
             "area": "0:稻草人",
             "hunting": False,
             "kills": 0,
+            "ult_casts": 0,
+            "last_ult_ts": 0.0,
             "mob_hp": 36,
             "last_tick": time.time(),
             "auto_equip": "off",
+            "realm_stage": 0,
+            "sub_layer": 1,
+            "wield_seconds": 0.0,
+            "spirit_sense": 0,
+            "trib_pity": 0,
+            "class_spec": None,
+            "pending_talent_choice": False,
+            "party_allies": [],
+            "last_offline_claim_ts": time.time(),
+            "sword_drawn": False,
+            "adventure_charges": 3,
+            "active_adventure": None,
+            "adventures_done": 0,
+            "forge_crits": 0,
+            "combat_form_pref": "auto",
+            "wave_no": 1,
+            "wave_slain": 0,
+            "max_combo": 0,
+            "last_sweep_ts": 0.0,
+            "tomb_cleared": 0,
+            "tomb_kills": {},
+            "boss_battle": None,
+            "last_boss_outcome": None,
+            "task_idx": 0,
+            "spirit_affinity": 0,
+            "spirit_gifts_inv": {"lotus_dew": 2, "crimson_fruit": 1, "sword_tea": 1, "star_jade": 0},
+            "spirit_stories_claimed": [],
+            "last_spirit_skill_ts": 0.0,
+            "endless_best": 0,
+            "endless_runs": 0,
+            "endless_active": None,
+            "last_trial_outcome": None,
+            "codex_mobs": [],
+            "codex_swords": [],
+            "codex_adventures": [],
+            "codex_milestones_claimed": [],
             "worn": {
                 "武器": {"id": "init-1", "name": "青竹剑", "slot": "武器", "aff_tier": 0, "aff_tier_name": "普通", "score": 14, "atk": 6, "hp": 10, "aff_summary": "基础剑锋 +6"},
                 "道袍": {"id": "init-2", "name": "素麻道袍", "slot": "道袍", "aff_tier": 0, "aff_tier_name": "普通", "score": 12, "atk": 2, "hp": 35, "aff_summary": "护体气血 +35"},
@@ -107,14 +825,84 @@ class SwordWorldEngine:
                     {"slot_name": "剑心韵", "unlocked": False, "name": "尚未蕴养", "unlock_hint": "铸剑 +10 开启"},
                 ],
             },
-            "events": ["欢迎踏入一剑问道！点击「挥剑」斩妖寻宝，或将废宝融剑养出剑灵。"],
+            "events": ["欢迎踏入一剑问道！点击「挥剑」斩妖寻宝，或进入剑冢挑战妖王。"],
         }
 
     def _load(self) -> dict:
-        if SAVE_FILE.exists():
+        if self.save_path.exists():
             try:
-                st = json.loads(SAVE_FILE.read_text(encoding="utf-8"))
-                st.setdefault("pending_loot", [])
+                st = json.loads(self.save_path.read_text(encoding="utf-8"))
+                bag = st.setdefault("bag", [])
+                legacy_pending = st.setdefault("pending_loot", [])
+                if legacy_pending:
+                    existing_ids = {x.get("id") for x in bag if isinstance(x, dict)}
+                    for item in legacy_pending:
+                        if isinstance(item, dict) and item.get("id") not in existing_ids:
+                            bag.append(item)
+                            existing_ids.add(item.get("id"))
+                    st["pending_loot"] = []
+                st.setdefault("ult_casts", 0)
+                st.setdefault("last_ult_ts", 0.0)
+                st.setdefault("realm_stage", 0)
+                r_st = int(st.get("realm_stage", 0))
+                st.setdefault("sub_layer", min(10, max(1, ((int(st.get("level", 1)) - 1) % 10) + 1)))
+                st.setdefault("wield_seconds", 120.0 if r_st >= 2 else (30.0 if r_st == 1 else 0.0))
+                st.setdefault("spirit_sense", 300 if r_st >= 3 else 0)
+                st.setdefault("trib_pity", 0)
+                st.setdefault("class_spec", None)
+                st.setdefault("pending_talent_choice", False)
+                st.setdefault("party_allies", [])
+                st.setdefault("last_offline_claim_ts", time.time())
+                st.setdefault("sword_drawn", True)
+                st.setdefault("adventure_charges", 3)
+                st.setdefault("active_adventure", None)
+                st.setdefault("adventures_done", 0)
+                st.setdefault("forge_crits", 0)
+                st.setdefault("combat_form_pref", "auto")
+                st.setdefault("wave_no", 1)
+                st.setdefault("wave_slain", 0)
+                st.setdefault("max_combo", 0)
+                st.setdefault("last_sweep_ts", 0.0)
+                st.setdefault("tomb_cleared", 0)
+                st.setdefault("tomb_kills", {})
+                st.setdefault("boss_battle", None)
+                st.setdefault("last_boss_outcome", None)
+                st.setdefault("task_idx", 0)
+                st.setdefault("spirit_affinity", 0)
+                inv = st.setdefault("spirit_gifts_inv", {"lotus_dew": 2, "crimson_fruit": 1, "sword_tea": 1, "star_jade": 0})
+                for gid in SPIRIT_GIFTS:
+                    inv.setdefault(gid, 0)
+                st.setdefault("spirit_stories_claimed", [])
+                st.setdefault("last_spirit_skill_ts", 0.0)
+                st.setdefault("endless_best", 0)
+                st.setdefault("endless_runs", 0)
+                st.setdefault("endless_active", None)
+                st.setdefault("last_trial_outcome", None)
+                cm = st.setdefault("codex_mobs", [])
+                cur_area = st.get("area")
+                if cur_area and cur_area in AREAS and cur_area not in cm:
+                    cm.append(cur_area)
+                boss_ids = {b["id"] for b in SWORD_TOMB_BOSSES}
+                for bk in (st.get("tomb_kills") or {}).keys():
+                    if bk in boss_ids and bk not in cm:
+                        cm.append(bk)
+                if int(st.get("kills", 0)) > 0 and "0:稻草人" not in cm:
+                    cm.append("0:稻草人")
+                cs = st.setdefault("codex_swords", [])
+                c_spec = st.get("class_spec")
+                if c_spec and c_spec in CLASS_SPECS and c_spec not in cs:
+                    cs.append(c_spec)
+                for a in st.get("party_allies") or []:
+                    sid = a.get("spec_id")
+                    if sid and sid in CLASS_SPECS and sid not in cs:
+                        cs.append(sid)
+                ca = st.setdefault("codex_adventures", [])
+                adv_done = int(st.get("adventures_done", 0))
+                if adv_done > 0 and not ca:
+                    for adv_spec in ADVENTURE_POOL[:min(len(ADVENTURE_POOL), adv_done)]:
+                        if adv_spec["id"] not in ca:
+                            ca.append(adv_spec["id"])
+                st.setdefault("codex_milestones_claimed", [])
                 fs = st.setdefault("flying_sword", {})
                 fs.setdefault("spirit_form", SPIRIT_TIERS[min(4, max(0, int(fs.get("tier", 1)) - 1))]["id"])
                 fs.setdefault("unlocked_forms", [SPIRIT_TIERS[i]["id"] for i in range(min(5, max(1, int(fs.get("tier", 1)))))])
@@ -122,40 +910,874 @@ class SwordWorldEngine:
             except Exception:
                 pass
         st = self._default_state()
-        self._save(st)
+        self._save(st, force=True)
         return st
 
-    def _save(self, st: dict | None = None) -> None:
-        SAVE_FILE.write_text(json.dumps(st or self.state, ensure_ascii=False, indent=2), encoding="utf-8")
+    def _write_save_atomic(self, data: dict) -> None:
+        target = self.save_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_suffix(".json.tmp")
+        payload = json.dumps(data, ensure_ascii=False, indent=2)
+        tmp.write_text(payload, encoding="utf-8")
+        os.replace(tmp, target)
 
-    def _max_exp(self, lv: int) -> int:
-        return int(120 * (1.28 ** max(0, lv - 1)))
+    def _save(self, st: dict | None = None, force: bool = False) -> None:
+        data = st if st is not None else self.state
+        now = time.time()
+        with self._save_lock:
+            self._dirty = True
+            if not force and (now - self._last_save_ts) < SAVE_THROTTLE_SEC:
+                return
+            self._write_save_atomic(data)
+            self._last_save_ts = now
+            self._dirty = False
+
+    def flush_save(self) -> None:
+        with self._save_lock:
+            if self._dirty and hasattr(self, "state"):
+                try:
+                    self._write_save_atomic(self.state)
+                    self._last_save_ts = time.time()
+                    self._dirty = False
+                except Exception:
+                    pass
+
+    def _max_exp(self, lv: int | None = None) -> int:
+        r_stage = max(0, min(len(REALMS) - 1, int(self.state.get("realm_stage", 0))))
+        sub = max(1, min(10, int(self.state.get("sub_layer", 1))))
+        return int(95 * (2.15 ** r_stage) * (1.22 ** (sub - 1)))
+
+    def _realm_spec(self, stage: int | None = None) -> dict:
+        idx = int(self.state.get("realm_stage", 0)) if stage is None else int(stage)
+        idx = max(0, min(len(REALMS) - 1, idx))
+        return REALMS[idx]
+
+    def _realm_display_name(self, st: dict | None = None) -> str:
+        src = st if st is not None else self.state
+        spec = self._realm_spec(int(src.get("realm_stage", 0)))
+        sub = max(1, min(10, int(src.get("sub_layer", 1))))
+        cn = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
+        return f"{spec['name']}·{cn[sub - 1]}层"
+
+    @staticmethod
+    def _sanitize_account_id(raw_id: str) -> str:
+        s = str(raw_id or "").strip()
+        if not s:
+            return ""
+        if s == "default":
+            return "default"
+        if re.fullmatch(r"[A-Za-z0-9_-]{1,48}", s):
+            return s
+        ascii_part = re.sub(r"[^A-Za-z0-9_-]+", "_", s).strip("_-")[:24]
+        digest = hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
+        return f"acc_{ascii_part}_{digest}" if ascii_part else f"acc_{digest}"
+
+    @staticmethod
+    def _slug_from_name(display_name: str) -> str:
+        clean = str(display_name or "").strip()[:12]
+        if not clean:
+            return ""
+        ascii_norm = re.sub(r"\s+", "_", clean.lower())
+        if re.fullmatch(r"[a-z0-9_-]{1,24}", ascii_norm) and ascii_norm != "default":
+            return ascii_norm
+        ascii_part = re.sub(r"[^a-z0-9]+", "", clean.lower())[:12]
+        digest = hashlib.sha1(clean.encode("utf-8")).hexdigest()[:8]
+        return f"u_{ascii_part}_{digest}" if ascii_part else f"u_{digest}"
+
+    def _account_summary(self, acc_id: str, data: dict) -> dict:
+        return {
+            "id": acc_id,
+            "name": str(data.get("name") or acc_id),
+            "realm": self._realm_display_name(data),
+            "level": int(data.get("level", 1)),
+            "active": acc_id == self.account_id,
+        }
+
+    def list_accounts(self) -> list[dict]:
+        accounts: list[dict] = []
+        seen: set[str] = set()
+        if SAVE_FILE.exists() or self.account_id == "default":
+            data = None
+            if self.account_id == "default" and hasattr(self, "state") and isinstance(self.state, dict):
+                data = self.state
+            elif SAVE_FILE.exists():
+                try:
+                    loaded = json.loads(SAVE_FILE.read_text(encoding="utf-8"))
+                    if isinstance(loaded, dict):
+                        data = loaded
+                except Exception:
+                    data = None
+            if data is not None:
+                accounts.append(self._account_summary("default", data))
+                seen.add("default")
+
+        if SAVES_DIR.is_dir():
+            for p in sorted(SAVES_DIR.glob("*.json")):
+                acc_id = p.stem
+                if not acc_id or acc_id in seen:
+                    continue
+                data = None
+                if acc_id == self.account_id and hasattr(self, "state") and isinstance(self.state, dict):
+                    data = self.state
+                else:
+                    try:
+                        loaded = json.loads(p.read_text(encoding="utf-8"))
+                        if isinstance(loaded, dict):
+                            data = loaded
+                    except Exception:
+                        data = None
+                if data is not None:
+                    accounts.append(self._account_summary(acc_id, data))
+                    seen.add(acc_id)
+        return accounts
+
+    def switch_account(self, account_id: str = "", display_name: str = "", fresh: bool = False) -> dict:
+        if hasattr(self, "state") and isinstance(self.state, dict):
+            self._save(force=True)
+
+        raw_acc = str(account_id or "").strip()
+        clean_name = re.sub(r"\s+", " ", str(display_name or "")).strip()[:12]
+
+        if raw_acc == "default" or (not raw_acc and not clean_name and not fresh):
+            self.account_id = "default"
+            self.save_path = SAVE_FILE
+            if fresh:
+                st = self._default_state()
+                st["sword_drawn"] = False
+                if clean_name:
+                    st["name"] = clean_name
+                self.state = st
+                self._save(force=True)
+            else:
+                self.state = self._load()
+            self.logged_out = False
+            return self.snapshot()
+
+        if raw_acc:
+            acc_id = self._sanitize_account_id(raw_acc)
+            if acc_id == "default":
+                self.account_id = "default"
+                self.save_path = SAVE_FILE
+                if fresh:
+                    st = self._default_state()
+                    st["sword_drawn"] = False
+                    if clean_name:
+                        st["name"] = clean_name
+                    self.state = st
+                    self._save(force=True)
+                else:
+                    self.state = self._load()
+                self.logged_out = False
+                return self.snapshot()
+            SAVES_DIR.mkdir(parents=True, exist_ok=True)
+            target_path = SAVES_DIR / f"{acc_id}.json"
+            self.account_id = acc_id
+            self.save_path = target_path
+            if fresh or not target_path.exists():
+                st = self._default_state()
+                st["sword_drawn"] = False
+                if clean_name:
+                    st["name"] = clean_name
+                self.state = st
+                self._save(force=True)
+            else:
+                self.state = self._load()
+            self.logged_out = False
+            return self.snapshot()
+
+        SAVES_DIR.mkdir(parents=True, exist_ok=True)
+        if clean_name:
+            acc_id = self._slug_from_name(clean_name)
+            target_path = SAVES_DIR / f"{acc_id}.json"
+            self.account_id = acc_id
+            self.save_path = target_path
+            if not fresh and target_path.exists():
+                self.state = self._load()
+            else:
+                st = self._default_state()
+                st["name"] = clean_name
+                st["sword_drawn"] = False
+                self.state = st
+                self._save(force=True)
+            self.logged_out = False
+            return self.snapshot()
+
+        # fresh=True with no account_id and no display_name: generate unique guest_<hex4>
+        acc_id = f"guest_{secrets.token_hex(2)}"
+        while (SAVES_DIR / f"{acc_id}.json").exists():
+            acc_id = f"guest_{secrets.token_hex(2)}"
+        self.account_id = acc_id
+        self.save_path = SAVES_DIR / f"{acc_id}.json"
+        st = self._default_state()
+        st["sword_drawn"] = False
+        self.state = st
+        self._save(force=True)
+        self.logged_out = False
+        return self.snapshot()
+
+    def logout(self) -> dict:
+        if hasattr(self, "state") and isinstance(self.state, dict):
+            self._save(force=True)
+        self.logged_out = True
+        return {
+            "ok": True,
+            "authenticated": False,
+            "accounts": self.list_accounts(),
+        }
+
+    def _evolution_info(self) -> dict:
+        st = self.state
+        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+        sub = max(1, min(10, int(st.get("sub_layer", 1))))
+        wield_sec = int(float(st.get("wield_seconds", 0.0)))
+        sense_now = int(st.get("spirit_sense", 0))
+        sense_target = 300
+
+        if r_stage == 0:
+            stage_key = "mortal_embryo"
+            stage_label = "人 + 剑胚"
+            stage_desc = f"凡胎{sub}层：基础招式刷怪，剑胚每 {(max(1400, 3800 - (sub - 1) * 260) / 1000):.1f}s 自动飞出助战。"
+        elif r_stage == 1:
+            stage_key = "mortal_blade"
+            stage_label = "人 + 灵剑"
+            stage_desc = f"炼体{sub}层：剑胚化灵剑，已运剑 {wield_sec}s，随运剑时长不断领悟割草剑技！"
+        elif r_stage == 2:
+            stage_key = "mortal_sense"
+            stage_label = "人 + 灵剑·蕴识"
+            stage_desc = f"炼气{sub}层：灵剑正在蕴养灵识（{min(sense_now, sense_target)}/{sense_target}），满后渡筑基劫出剑灵！"
+        else:
+            stage_key = "sword_unity"
+            stage_label = "人剑合一"
+            stage_desc = "剑灵正式出世，人剑彻底合一！本命飞剑携全部绝技凌空割草。"
+
+        # 凡胎剑胚助战参数（层数越高出手越快、越强）
+        assist_lv = sub if r_stage == 0 else 10
+        assist_interval_ms = max(1400, 3800 - (assist_lv - 1) * 260)
+        assist_power_pct = 55 + assist_lv * 10
+
+        # 炼体境运剑领悟三大灵剑技能
+        sk_arc = r_stage >= 1
+        sk_dragon = (r_stage >= 2) or (r_stage == 1 and (sub >= 4 or wield_sec >= 45))
+        sk_wheel = (r_stage >= 2) or (r_stage == 1 and (sub >= 7 or wield_sec >= 100))
+        skills = [
+            {
+                "id": "arc",
+                "name": "青霜弧斩",
+                "unlocked": sk_arc,
+                "desc": "扩大横扫水墨剑气范围，一剑多斩 2 只妖物",
+                "unlock_hint": "晋入炼体境解锁",
+            },
+            {
+                "id": "dragon",
+                "name": "游龙穿刺",
+                "unlocked": sk_dragon,
+                "desc": "灵剑每 3 秒化作游龙剑影连刺 3 只妖物",
+                "unlock_hint": "炼体四层 或 运剑 45 秒领悟",
+            },
+            {
+                "id": "wheel",
+                "name": "回旋剑轮",
+                "unlocked": sk_wheel,
+                "desc": "生出 3 把护体剑轮环绕旋转，绞杀近身妖潮",
+                "unlock_hint": "炼体七层 或 运剑 100 秒领悟",
+            },
+        ]
+
+        return {
+            "stage_key": stage_key,
+            "stage_label": stage_label,
+            "stage_desc": stage_desc,
+            "realm_stage": r_stage,
+            "sub_layer": sub,
+            "wield_seconds": wield_sec,
+            "embryo_assist": {
+                "active": True,
+                "lv": assist_lv,
+                "interval_ms": assist_interval_ms,
+                "power_pct": assist_power_pct,
+            },
+            "skills": skills,
+            "unlocked_skill_ids": [s["id"] for s in skills if s["unlocked"]],
+            "spirit_sense": {
+                "active": r_stage >= 2,
+                "current": min(sense_now, sense_target) if r_stage < 3 else sense_target,
+                "raw": sense_now,
+                "target": sense_target,
+                "ready": sense_now >= sense_target or r_stage >= 3,
+                "awakened": r_stage >= 3,
+            },
+        }
+
+    def _class_spec(self) -> dict | None:
+        cid = self.state.get("class_spec")
+        return CLASS_SPECS.get(str(cid)) if cid else None
+
+    def _ally_power(self, ally: dict) -> int:
+        rs = max(0, min(len(REALMS) - 1, int(ally.get("realm_stage", 0))))
+        sub = max(1, min(10, int(ally.get("sub_layer", 1))))
+        base_p = 350 + (rs * 10 + sub) * 180 + (rs ** 2) * 450
+        spec = CLASS_SPECS.get(ally.get("spec_id", ""), {})
+        return int(base_p * (1.0 + (spec.get("atk_pct", 10) + spec.get("hp_pct", 10)) / 220.0))
+
+    def _party_synergy(self) -> dict:
+        st = self.state
+        allies = list(st.get("party_allies") or [])[:4]
+        p_spec = self._class_spec()
+        specs = ([p_spec] if p_spec else []) + [CLASS_SPECS[a["spec_id"]] for a in allies if a.get("spec_id") in CLASS_SPECS]
+        archetypes = {s["archetype"] for s in specs}
+        has_war = "warrior" in archetypes
+        has_mage = "mage" in archetypes
+        has_priest = "priest" in archetypes
+        trinity = has_war and has_mage and has_priest
+
+        has_tank = any(s["id"] == "war_tank" for s in specs)
+        has_ctrl = any(s["id"] == "mage_ctrl" for s in specs)
+        has_heal = any(s["id"] == "priest_heal" for s in specs)
+        has_debuff = any(s["id"] == "priest_dps" for s in specs)
+
+        team_atk_pct = min(90, sum(int(s.get("team_dmg_pct", 0)) for s in specs) + (25 if trinity else 0))
+        team_dr_pct = min(60, sum(int(s.get("team_dr_pct", 0)) for s in specs))
+        team_heal_pct = min(60, sum(int(s.get("team_heal_pct", 0)) for s in specs))
+        offline_bonus_pct = len(allies) * 12 + (30 if trinity else 0)
+
+        tags = []
+        if trinity:
+            tags.append("⚔️ 三才剑阵 (战法牧齐备 · 攻+25% · 离线+30%)")
+        if has_tank:
+            tags.append("🛡️ 玄盾护阵 (全队承伤-30%)")
+        if has_ctrl:
+            tags.append("☯️ 太虚定身阵 (妖潮定身 · 攻+20%)")
+        if has_heal:
+            tags.append("❀ 青莲灵泉 (持续群疗护盾)")
+        if has_debuff:
+            tags.append("🔥 镇魔破甲符 (妖王易伤+18%)")
+
+        return {
+            "count": 1 + len(allies),
+            "max": 5,
+            "trinity": trinity,
+            "has_warrior": has_war,
+            "has_mage": has_mage,
+            "has_priest": has_priest,
+            "has_tank": has_tank,
+            "has_ctrl": has_ctrl,
+            "has_heal": has_heal,
+            "has_debuff": has_debuff,
+            "team_atk_pct": team_atk_pct,
+            "team_dr_pct": team_dr_pct,
+            "team_heal_pct": team_heal_pct,
+            "offline_bonus_pct": offline_bonus_pct,
+            "max_offline_bonus_pct": MAX_OFFLINE_BONUS_PCT,
+            "tags": tags,
+        }
+
+    def _party_info(self, stats: dict) -> dict:
+        st = self.state
+        syn = self._party_synergy()
+        cn = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
+        allies_out = []
+        recruited_ids = set()
+        squad_power = int(stats["power"])
+        for a in list(st.get("party_allies") or [])[:4]:
+            recruited_ids.add(a["id"])
+            sp = CLASS_SPECS.get(a.get("spec_id", "war_tank"), CLASS_SPECS["war_tank"])
+            rs = max(0, min(len(REALMS) - 1, int(a.get("realm_stage", 0))))
+            sub = max(1, min(10, int(a.get("sub_layer", 1))))
+            ap = self._ally_power(a)
+            squad_power += ap
+            allies_out.append({
+                "id": a["id"],
+                "name": a["name"],
+                "spec_id": sp["id"],
+                "spec_name": sp["name"],
+                "archetype": sp["archetype"],
+                "archetype_name": sp["archetype_name"],
+                "role": sp["role"],
+                "sword_shape": sp["sword_shape"],
+                "sword_title": sp["sword_title"],
+                "color": sp["color"],
+                "skill_name": sp["skill_name"],
+                "realm_stage": rs,
+                "sub_layer": sub,
+                "realm_name": f"{REALMS[rs]['name']}·{cn[sub - 1]}层",
+                "power": ap,
+            })
+
+        roster_out = []
+        for r in ALLY_ROSTER:
+            sp = CLASS_SPECS[r["spec_id"]]
+            roster_out.append({
+                "id": r["id"],
+                "name": r["name"],
+                "bio": r["bio"],
+                "spec_id": sp["id"],
+                "spec_name": sp["name"],
+                "archetype": sp["archetype"],
+                "archetype_name": sp["archetype_name"],
+                "role": sp["role"],
+                "sword_shape": sp["sword_shape"],
+                "sword_title": sp["sword_title"],
+                "color": sp["color"],
+                "skill_name": sp["skill_name"],
+                "recruited": r["id"] in recruited_ids,
+            })
+
+        return {
+            **syn,
+            "squad_power": squad_power,
+            "allies": allies_out,
+            "roster": roster_out,
+        }
+
+    def _affinity_stats(self) -> tuple[int, int, int]:
+        aff = max(0, int(self.state.get("spirit_affinity", 0)))
+        aff_lv = min(20, 1 + (aff // 40))
+        aff_atk_pct = min(60, (aff_lv - 1) * 4)
+        return aff, aff_lv, aff_atk_pct
+
+    def _spirit_bond_info(self) -> dict:
+        st = self.state
+        fs = st["flying_sword"]
+        affinity, aff_lv, atk_bonus_pct = self._affinity_stats()
+        next_affinity = aff_lv * 40 if aff_lv < 20 else max(affinity, 760)
+        inv = st.setdefault("spirit_gifts_inv", {"lotus_dew": 2, "crimson_fruit": 1, "sword_tea": 1, "star_jade": 0})
+        for gid in SPIRIT_GIFTS:
+            inv.setdefault(gid, 0)
+        gifts_out = [
+            {
+                **g,
+                "count": int(inv.get(g["id"], 0)),
+            }
+            for g in SPIRIT_GIFTS.values()
+        ]
+        claimed_set = set(st.get("spirit_stories_claimed") or [])
+        stories_out = [
+            {
+                **s,
+                "unlocked": affinity >= int(s["need_aff"]),
+                "claimed": s["id"] in claimed_set,
+            }
+            for s in SPIRIT_STORIES
+        ]
+        form = str(fs.get("spirit_form") or "embryo")
+        if form not in SPIRIT_ACTIVE_SKILLS:
+            form = "embryo"
+        sk = SPIRIT_ACTIVE_SKILLS[form]
+        now = time.time()
+        elapsed = now - float(st.get("last_spirit_skill_ts", 0.0))
+        raw_rem = max(0.0, SPIRIT_SKILL_COOLDOWN - elapsed)
+        ready = raw_rem <= 0.0
+        ready_in = 0.0 if ready else max(0.1, round(raw_rem, 1))
+        return {
+            "affinity": affinity,
+            "affinity_lv": aff_lv,
+            "next_affinity": next_affinity,
+            "atk_bonus_pct": atk_bonus_pct,
+            "inventory": {gid: int(inv.get(gid, 0)) for gid in SPIRIT_GIFTS},
+            "gifts": gifts_out,
+            "stories": stories_out,
+            "active_skill": {
+                "form": form,
+                "name": sk["name"],
+                "desc": sk["desc"],
+                "mult": sk["mult"],
+                "freeze_sec": sk["freeze_sec"],
+                "cooldown_sec": int(SPIRIT_SKILL_COOLDOWN),
+                "ready_in": ready_in,
+                "ready": ready,
+            },
+        }
+
+    def _unlock_codex(self, bucket: str, entry_id: str) -> bool:
+        if not entry_id:
+            return False
+        lst = self.state.setdefault(bucket, [])
+        if entry_id not in lst:
+            lst.append(entry_id)
+            return True
+        return False
+
+    def _endless_trial_info(self) -> dict:
+        st = self.state
+        best = int(st.get("endless_best", 0))
+        runs = int(st.get("endless_runs", 0))
+        bonus_pct = min(30, best // 10)
+        et = st.get("endless_active")
+        active_view = None
+        if et:
+            rem = max(0.0, float(et.get("expires_at", 0.0)) - time.time())
+            active_view = {
+                "kills": int(et.get("kills", 0)),
+                "remain_sec": round(rem, 1),
+                "time_limit": int(et.get("time_limit", int(ENDLESS_TRIAL_SEC))),
+            }
+        return {
+            "best_kills": best,
+            "runs": runs,
+            "bonus_pct": bonus_pct,
+            "active": active_view,
+            "last_outcome": st.get("last_trial_outcome"),
+        }
+
+    def _codex_info(self) -> dict:
+        st = self.state
+        unlocked_mobs = set(st.get("codex_mobs") or [])
+        unlocked_swords = set(st.get("codex_swords") or [])
+        unlocked_advs = set(st.get("codex_adventures") or [])
+        claimed_set = set(st.get("codex_milestones_claimed") or [])
+
+        mobs = []
+        for area_id, a in AREAS.items():
+            mobs.append({
+                "id": area_id,
+                "name": a["name"],
+                "sub": f"{a['map']}" + (" · 精英" if a["elite"] else ""),
+                "map": a["map"],
+                "elite": bool(a["elite"]),
+                "boss": False,
+                "unlocked": area_id in unlocked_mobs,
+            })
+        for b in SWORD_TOMB_BOSSES:
+            mobs.append({
+                "id": b["id"],
+                "name": b["name"],
+                "sub": b["title"],
+                "title": b["title"],
+                "desc": b["desc"],
+                "layer": int(b["layer"]),
+                "elite": False,
+                "boss": True,
+                "unlocked": b["id"] in unlocked_mobs,
+            })
+
+        swords = []
+        for sp in CLASS_SPECS.values():
+            swords.append({
+                "id": sp["id"],
+                "name": sp["sword_title"],
+                "spec_name": sp["name"],
+                "sub": f"{sp['archetype_name']} · {sp['role']} · {sp['name']}",
+                "archetype": sp["archetype"],
+                "archetype_name": sp["archetype_name"],
+                "role": sp["role"],
+                "sword_shape": sp["sword_shape"],
+                "sword_title": sp["sword_title"],
+                "color": sp["color"],
+                "desc": sp["desc"],
+                "unlocked": sp["id"] in unlocked_swords,
+            })
+
+        adventures = []
+        for adv in ADVENTURE_POOL:
+            adventures.append({
+                "id": adv["id"],
+                "name": adv["title"],
+                "title": adv["title"],
+                "tag": adv["tag"],
+                "sub": adv["tag"],
+                "desc": adv["desc"],
+                "unlocked": adv["id"] in unlocked_advs,
+            })
+
+        unlocked_count = (
+            sum(1 for x in mobs if x["unlocked"])
+            + sum(1 for x in swords if x["unlocked"])
+            + sum(1 for x in adventures if x["unlocked"])
+        )
+        total_count = len(mobs) + len(swords) + len(adventures)
+        bonus_pct = min(40, unlocked_count)
+
+        milestones = [
+            {
+                **m,
+                "unlocked": unlocked_count >= int(m["need"]),
+                "claimed": m["id"] in claimed_set,
+            }
+            for m in CODEX_MILESTONES
+        ]
+
+        return {
+            "unlocked_count": unlocked_count,
+            "total_count": total_count,
+            "bonus_pct": bonus_pct,
+            "mobs": mobs,
+            "swords": swords,
+            "adventures": adventures,
+            "milestones": milestones,
+        }
+
+    def _finish_endless_trial(self) -> dict | None:
+        st = self.state
+        et = st.get("endless_active")
+        if not et:
+            return st.get("last_trial_outcome")
+        fs = st["flying_sword"]
+        kills = max(0, int(et.get("kills", 0)))
+        st["endless_active"] = None
+        st["endless_runs"] = int(st.get("endless_runs", 0)) + 1
+
+        is_record = kills > int(st.get("endless_best", 0))
+        if is_record:
+            st["endless_best"] = kills
+
+        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+        lv = max(1, int(st.get("level", 1)))
+        gold = max(120, int(kills * (28 + lv * 4) * (1.0 + r_stage * 0.6)))
+        spirit = max(40, int(kills * (12 + r_stage * 18)))
+        lingfu = max(6, kills // 4) * (2 if is_record else 1)
+        exp_raw = max(120, int(kills * (35 * (1.9 ** r_stage) + lv * 6)))
+        exp = self._grant_exp(exp_raw)
+
+        st["gold"] += gold
+        st["lingfu"] += lingfu
+        fs["spirit"] = int(fs.get("spirit", 0)) + spirit
+
+        loot_name = None
+        if kills >= 15:
+            loot = self._spawn_loot(elite=True, min_tier=2, force_pending=True)
+            loot_name = loot["name"]
+
+        gift_name = None
+        if kills >= 20:
+            gift_id = random.choice(list(SPIRIT_GIFTS.keys()))
+            inv = st.setdefault("spirit_gifts_inv", {"lotus_dew": 2, "crimson_fruit": 1, "sword_tea": 1, "star_jade": 0})
+            inv[gift_id] = int(inv.get(gift_id, 0)) + 1
+            gift_name = SPIRIT_GIFTS[gift_id]["name"]
+
+        self._sync_spirit_tier()
+        outcome = {
+            "id": secrets.token_hex(4),
+            "kills": kills,
+            "is_record": is_record,
+            "best_kills": int(st.get("endless_best", 0)),
+            "gold": gold,
+            "spirit": spirit,
+            "lingfu": lingfu,
+            "exp": exp,
+            "loot_name": loot_name,
+            "gift_name": gift_name,
+            "at": time.time(),
+        }
+        st["last_trial_outcome"] = outcome
+        rec_tag = "🏆 刷新无尽试炼纪录！" if is_record else "🔥 无尽试炼结算！"
+        extra_parts = []
+        if loot_name:
+            extra_parts.append(f"必掉「{loot_name}」")
+        if gift_name:
+            extra_parts.append(f"灵礼「{gift_name}」×1")
+        extra_str = (" · " + " · ".join(extra_parts)) if extra_parts else ""
+        self._log(
+            f"{rec_tag}30秒斩妖 {kills} 只（最高 {outcome['best_kills']}）："
+            f"灵金+{gold} · 剑灵+{spirit} · 灵元+{lingfu} · 修为+{exp}{extra_str}"
+        )
+        return outcome
+
+    def _parse_worn_affixes(self, worn: dict) -> dict:
+        crit_pct = 0
+        armor_pen = 0
+        jianyi_pct = 0
+        affix_hp = 0
+        lifesteal_pct = 0
+        exp_pct = 0
+        for item in (worn or {}).values():
+            if not isinstance(item, dict):
+                continue
+            summary = str(item.get("aff_summary") or "")
+            for kind, val_s in _AFFIX_RE.findall(summary):
+                val = int(val_s)
+                if kind == "暴击":
+                    crit_pct += val
+                elif kind == "破甲":
+                    armor_pen += val
+                elif kind == "剑意":
+                    jianyi_pct += val
+                elif kind == "气血":
+                    affix_hp += val
+                elif kind == "吸血":
+                    lifesteal_pct += val
+                elif kind == "修为":
+                    exp_pct += val
+        return {
+            "crit_pct": min(45, crit_pct),
+            "armor_pen": armor_pen,
+            "jianyi_pct": min(80, jianyi_pct),
+            "affix_hp": affix_hp,
+            "lifesteal_pct": min(35, lifesteal_pct),
+            "exp_pct": min(80, exp_pct),
+        }
+
+    def _parse_sword_runes(self, fs: dict) -> dict:
+        atk_pct = 0
+        crit_pct = 0
+        speed_pct = 0
+        exp_pct = 0
+        for r in (fs.get("runes") or []):
+            if not isinstance(r, dict) or not r.get("unlocked"):
+                continue
+            desc = str(r.get("desc") or "")
+            for m in _RUNE_DMG_RE.findall(desc):
+                atk_pct += int(m)
+            for m in _RUNE_CRIT_RE.findall(desc):
+                crit_pct += int(m)
+            for m in _RUNE_SPD_RE.findall(desc):
+                speed_pct += int(m)
+            for m in _RUNE_EXP_RE.findall(desc):
+                exp_pct += int(m)
+        return {
+            "atk_pct": min(54, atk_pct),
+            "crit_pct": min(24, crit_pct),
+            "speed_pct": min(45, speed_pct),
+            "exp_pct": min(48, exp_pct),
+        }
 
     def _stats(self) -> dict:
         st = self.state
         lv = int(st["level"])
         fs = st["flying_sword"]
-        gear_score = sum(int(x.get("score", 0)) for x in st["worn"].values())
-        gear_atk = sum(int(x.get("atk", 0)) for x in st["worn"].values())
-        gear_hp = sum(int(x.get("hp", 0)) for x in st["worn"].values())
+        worn = st.get("worn") or {}
+        gear_score = sum(int(x.get("score", 0)) for x in worn.values())
+        gear_atk = sum(int(x.get("atk", 0)) for x in worn.values())
+        gear_hp = sum(int(x.get("hp", 0)) for x in worn.values())
         tier_bonus = int(fs.get("tier", 1)) * 12
-        dc_min = int(6 + lv * 2.2 + fs["forge_lv"] * 4 + gear_atk * 0.7 + tier_bonus * 0.5)
-        dc_max = int(12 + lv * 3.8 + fs["forge_lv"] * 7 + gear_atk * 1.1 + tier_bonus)
-        ac_min = int(4 + lv * 1.4 + gear_score * 0.25)
-        ac_max = int(8 + lv * 2.4 + gear_score * 0.45)
-        max_hp = int(120 + lv * 38 + gear_hp + gear_score * 2)
-        power = int(dc_max * 12 + ac_max * 6 + max_hp * 0.6 + fs["forge_lv"] * 50 + int(fs.get("tier", 1)) * 120)
+
+        affix_stats = self._parse_worn_affixes(worn)
+        rune_stats = self._parse_sword_runes(fs)
+
+        # 受控叠加（加法合算 + 上限封顶），杜绝多维乘算通胀
+        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+        realm_atk = sum(REALMS[i]["bonus_atk"] for i in range(r_stage + 1))
+        realm_hp = sum(REALMS[i]["bonus_hp"] for i in range(r_stage + 1))
+        tomb_atk_pct = int(st.get("tomb_cleared", 0)) * 8
+        intent_atk_pct = 10 if fs.get("intent") == "slay" else 0
+        intent_hp_pct = 15 if fs.get("intent") == "guard" else 0
+
+        c_spec = self._class_spec()
+        syn = self._party_synergy()
+        _, _, aff_atk_pct = self._affinity_stats()
+        spec_atk_pct = int(c_spec["atk_pct"]) if c_spec else 0
+        spec_hp_pct = int(c_spec["hp_pct"]) if c_spec else 0
+
+        trial_bonus_pct = min(30, int(st.get("endless_best", 0)) // 10)
+        codex_unlocked = (
+            len(set(st.get("codex_mobs") or []))
+            + len(set(st.get("codex_swords") or []))
+            + len(set(st.get("codex_adventures") or []))
+        )
+        codex_bonus_pct = min(40, codex_unlocked)
+
+        total_atk_pct = min(
+            320,
+            tomb_atk_pct
+            + intent_atk_pct
+            + spec_atk_pct
+            + syn["team_atk_pct"]
+            + aff_atk_pct
+            + trial_bonus_pct
+            + codex_bonus_pct
+            + rune_stats["atk_pct"]
+            + affix_stats["jianyi_pct"],
+        )
+        atk_mult = 1.0 + total_atk_pct / 100.0
+
+        synergy_hp_pct = int(syn["team_dr_pct"] * 0.4 + syn["team_heal_pct"] * 0.3)
+        total_hp_pct = min(150, intent_hp_pct + spec_hp_pct + codex_bonus_pct + synergy_hp_pct)
+        hp_mult = 1.0 + total_hp_pct / 100.0
+
+        base_dc_min = 6 + lv * 2.4 + fs["forge_lv"] * 4.5 + gear_atk * 0.72 + tier_bonus * 0.5 + realm_atk * 0.65
+        base_dc_max = 12 + lv * 4.2 + fs["forge_lv"] * 7.5 + gear_atk * 1.15 + tier_bonus + realm_atk
+        dc_min = max(1, int(base_dc_min * atk_mult) + affix_stats["armor_pen"])
+        dc_max = max(dc_min, int(base_dc_max * atk_mult) + affix_stats["armor_pen"])
+        ac_min = max(0, int(4 + lv * 1.4 + gear_score * 0.25 + realm_atk * 0.25))
+        ac_max = max(ac_min, int(8 + lv * 2.4 + gear_score * 0.45 + realm_atk * 0.45))
+        max_hp = max(1, int((120 + lv * 38 + gear_hp + affix_stats["affix_hp"] + gear_score * 2 + realm_hp) * hp_mult))
+
+        crit_chance_pct = min(75, 24 + (6 if fs.get("intent") == "slay" else 0) + affix_stats["crit_pct"] + rune_stats["crit_pct"])
+        exp_bonus_pct = min(100, (15 if fs.get("intent") == "dao" else 0) + affix_stats["exp_pct"] + rune_stats["exp_pct"])
+        speed_bonus = int(fs["forge_lv"] * 3 + int(fs.get("tier", 1)) * 5 + rune_stats["speed_pct"])
+
+        power = max(
+            1,
+            int(
+                dc_max * 10
+                + ac_max * 5
+                + max_hp * 0.5
+                + fs["forge_lv"] * 45
+                + int(fs.get("tier", 1)) * 100
+                + r_stage * 120
+                + int(st.get("tomb_cleared", 0)) * 80
+            ),
+        )
         return {
-            "dc_min": dc_min, "dc_max": dc_max,
-            "ac_min": ac_min, "ac_max": ac_max,
-            "max_hp": max_hp, "power": power,
+            "dc_min": dc_min,
+            "dc_max": dc_max,
+            "ac_min": ac_min,
+            "ac_max": ac_max,
+            "max_hp": max_hp,
+            "power": power,
+            "tomb_atk_pct": tomb_atk_pct,
+            "aff_atk_pct": aff_atk_pct,
+            "trial_bonus_pct": trial_bonus_pct,
+            "codex_bonus_pct": codex_bonus_pct,
+            "total_atk_pct": total_atk_pct,
+            "crit_chance_pct": crit_chance_pct,
+            "armor_pen": affix_stats["armor_pen"],
+            "lifesteal_pct": affix_stats["lifesteal_pct"],
+            "exp_bonus_pct": exp_bonus_pct,
+            "team_dr_pct": syn["team_dr_pct"],
+            "team_heal_pct": syn["team_heal_pct"],
+            "speed_bonus": speed_bonus,
+            "realm_atk": realm_atk,
+            "realm_hp": realm_hp,
         }
 
     def _log(self, text: str) -> None:
         evs = self.state.setdefault("events", [])
         evs.append(text)
-        if len(evs) > 16:
-            del evs[:-16]
+        if len(evs) > 18:
+            del evs[:-18]
+
+    def _add_spirit_sense(self, amount: int) -> int:
+        st = self.state
+        if int(st.get("realm_stage", 0)) < 2:
+            return 0
+        prev = int(st.get("spirit_sense", 0))
+        nxt = min(9999, prev + max(1, int(amount)))
+        st["spirit_sense"] = nxt
+        if prev < 300 <= nxt and int(st.get("realm_stage", 0)) == 2:
+            self._log("✨ 灵识圆满！灵剑已孕育剑灵雏形，炼气十层圆满即可渡筑基劫唤醒剑灵！")
+        return nxt - prev
+
+    def _grant_exp(self, amount: int) -> int:
+        st = self.state
+        fs = st["flying_sword"]
+        affix_stats = self._parse_worn_affixes(st.get("worn") or {})
+        rune_stats = self._parse_sword_runes(fs)
+        exp_bonus_pct = min(100, (15 if fs.get("intent") == "dao" else 0) + affix_stats["exp_pct"] + rune_stats["exp_pct"])
+        mult = 1.0 + exp_bonus_pct / 100.0
+        gain = max(1, int(amount * mult))
+        st["exp"] += gain
+        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+        sub = max(1, min(10, int(st.get("sub_layer", 1))))
+        while sub < 10 and st["exp"] >= self._max_exp():
+            st["exp"] -= self._max_exp()
+            sub += 1
+            st["sub_layer"] = sub
+            st["level"] = r_stage * 10 + sub
+            st["lingfu"] += 5
+            r_name = self._realm_display_name()
+            if r_stage == 0:
+                self._log(f"✨ 突破至【{r_name}】！剑胚共鸣增强，自动出手助战加快！")
+            elif r_stage == 1 and sub in (4, 7):
+                sk_nm = "游龙穿刺" if sub == 4 else "回旋剑轮"
+                self._log(f"⚔️ 突破至【{r_name}】！灵剑领悟新剑技「{sk_nm}」！")
+            else:
+                self._log(f"修为精进，突破至【{r_name}】！灵元 +5。")
+        if sub >= 10:
+            cap = self._max_exp()
+            if st["exp"] > cap:
+                st["exp"] = cap
+        st["level"] = r_stage * 10 + sub
+        return gain
 
     def _sync_spirit_tier(self) -> None:
         fs = self.state["flying_sword"]
@@ -173,15 +1795,17 @@ class SwordWorldEngine:
         fs["tier"] = best_tier
         fs["unlocked_forms"] = unlocked
 
-    def _make_loot_item(self, elite: bool) -> dict:
+    def _make_loot_item(self, elite: bool, min_tier: int = 0) -> dict:
         st = self.state
         slot, names = random.choice(LOOT_TABLE)
-        r = random.random() + (0.16 if elite else 0.0)
+        fortune_bonus = 0.08 if st["flying_sword"].get("intent") == "fortune" else 0.0
+        r = random.random() + (0.16 if elite else 0.0) + fortune_bonus
         tier = 4 if r > 0.975 else 3 if r > 0.88 else 2 if r > 0.68 else 1 if r > 0.35 else 0
+        tier = max(min(4, int(min_tier)), tier)
         lv = int(st["level"])
-        atk = int((lv * 1.8 + random.randint(3, 10)) * (1 + tier * 0.48))
-        hp = int((lv * 8 + random.randint(12, 36)) * (1 + tier * 0.42))
-        score = int(atk * 4 + hp * 0.6 + tier * 18)
+        atk = int((lv * 1.9 + random.randint(4, 11)) * (1 + tier * 0.52))
+        hp = int((lv * 8 + random.randint(14, 38)) * (1 + tier * 0.45))
+        score = int(atk * 4 + hp * 0.6 + tier * 20)
         aff_cnt = min(3, max(1, tier))
         affs = []
         for nm, unit, lo, hi in random.sample(AFFIX_POOL, aff_cnt):
@@ -197,82 +1821,542 @@ class SwordWorldEngine:
             "atk": atk,
             "hp": hp,
             "aff_summary": " · ".join(affs),
-            "melt_spirit": 22 + tier * 28 + lv * 2,
-            "melt_gold": 25 + tier * 35 + lv * 4,
+            "melt_spirit": 24 + tier * 30 + lv * 2,
+            "melt_gold": 25 + tier * 50 + lv * 10,
             "count": 1,
         }
 
-    def _spawn_loot(self, elite: bool) -> None:
+    def _spawn_loot(self, elite: bool = False, min_tier: int = 0, force_pending: bool = False) -> dict:
         st = self.state
-        item = self._make_loot_item(elite)
-        cur = st["worn"].get(item["slot"])
+        fs = st["flying_sword"]
+        item = self._make_loot_item(elite, min_tier=min_tier)
+        slot = item["slot"]
+        cur = st["worn"].get(slot)
         cur_score = int(cur.get("score", 0)) if cur else 0
+        item_score = int(item.get("score", 0))
+        st["pending_loot"] = []
 
-        # 如果开启了废装自动融剑，且新装备评分不如当前且为普通/精良，直接融剑
-        if st["flying_sword"].get("recycle_to_sword") and item["score"] <= cur_score and item["aff_tier"] <= 1:
-            st["flying_sword"]["spirit"] += item["melt_spirit"]
-            st["gold"] += item["melt_gold"]
+        # 1. 自动穿戴更强装备，旧装自动融剑
+        if st.get("auto_equip", "off") != "off" and item_score > cur_score:
+            st["worn"][slot] = item
+            if cur:
+                ms = int(cur.get("melt_spirit", 20))
+                mg = int(cur.get("melt_gold", 20))
+                fs["spirit"] += ms
+                st["gold"] += mg
+                self._sync_spirit_tier()
+                self._log(f"自动换上「{item['name']}」({item['aff_tier_name']})，旧装融剑 剑灵+{ms} · 灵金+{mg}。")
+            else:
+                self._log(f"自动佩戴「{item['name']}」({item['aff_tier_name']})！")
+            return item
+
+        # 2. 废装自动融剑（不优于当前穿戴时）
+        if fs.get("recycle_to_sword") and item_score <= cur_score:
+            ms = int(item.get("melt_spirit", 24))
+            mg = int(item.get("melt_gold", 25))
+            fs["spirit"] += ms
+            st["gold"] += mg
             self._sync_spirit_tier()
-            self._log(f"自动融剑「{item['name']}」，剑灵 +{item['melt_spirit']}，灵金 +{item['melt_gold']}。")
-            return
+            self._log(f"自动融剑「{item['name']}」，剑灵 +{ms}，灵金 +{mg}。")
+            return item
 
-        pending = st.setdefault("pending_loot", [])
-        if len(pending) < 5:
-            pending.append(item)
-            self._log(f"斩妖获得「{item['name']}」({item['aff_tier_name']})，请抉择换装或融剑！")
+        # 3. 直接收入剑匣背包（永不弹出 pending_loot 弹窗）
+        bag = st.setdefault("bag", [])
+        melted_any = False
+        while len(bag) >= BAG_MAX:
+            non_upgrades = []
+            for idx, b_item in enumerate(bag):
+                b_cur = st["worn"].get(b_item.get("slot", ""))
+                b_cur_score = int(b_cur.get("score", 0)) if b_cur else 0
+                b_score = int(b_item.get("score", 0))
+                if b_score <= b_cur_score:
+                    non_upgrades.append((b_score, int(b_item.get("aff_tier", 0)), idx))
+            if non_upgrades:
+                non_upgrades.sort()
+                drop_idx = non_upgrades[0][2]
+                old = bag.pop(drop_idx)
+                fs["spirit"] += int(old.get("melt_spirit", 24))
+                st["gold"] += int(old.get("melt_gold", 25))
+                melted_any = True
+            else:
+                weakest_idx, weakest = min(
+                    enumerate(bag),
+                    key=lambda pair: (int(pair[1].get("score", 0)), int(pair[1].get("aff_tier", 0)), pair[0]),
+                )
+                weakest_score = int(weakest.get("score", 0))
+                if item_score <= cur_score or item_score <= weakest_score:
+                    ms = int(item.get("melt_spirit", 24))
+                    mg = int(item.get("melt_gold", 25))
+                    fs["spirit"] += ms
+                    st["gold"] += mg
+                    self._sync_spirit_tier()
+                    self._log(f"剑匣已满，自动融炼「{item['name']}」：剑灵+{ms} · 灵金+{mg}。")
+                    return item
+                old = bag.pop(weakest_idx)
+                fs["spirit"] += int(old.get("melt_spirit", 24))
+                st["gold"] += int(old.get("melt_gold", 25))
+                melted_any = True
+
+        if melted_any:
+            self._sync_spirit_tier()
+        bag.append(item)
+        if item_score > cur_score:
+            self._log(f"斩妖获得推荐新装「{item['name']}」({item['aff_tier_name']} · +{item_score - cur_score})，已收入剑匣！")
         else:
-            # 队列满时自动融掉最早的一件
-            old = pending.pop(0)
-            st["flying_sword"]["spirit"] += int(old.get("melt_spirit", 25))
-            st["gold"] += int(old.get("melt_gold", 25))
-            pending.append(item)
+            self._log(f"斩妖获得「{item['name']}」({item['aff_tier_name']})，已收入剑匣。")
+        return item
+
+    def _do_equip_recommended(self) -> tuple[int, int, int, int]:
+        st = self.state
+        fs = st["flying_sword"]
+        bag = st.setdefault("bag", [])
+        legacy_pending = st.get("pending_loot") or []
+        if legacy_pending:
+            existing_ids = {x.get("id") for x in bag if isinstance(x, dict)}
+            for it in legacy_pending:
+                if isinstance(it, dict) and it.get("id") not in existing_ids:
+                    bag.append(it)
+                    existing_ids.add(it.get("id"))
+            st["pending_loot"] = []
+
+        best_by_slot: dict[str, dict] = {}
+        for item in bag:
+            slot = str(item.get("slot") or "法宝")
+            cur = st["worn"].get(slot)
+            cur_score = int(cur.get("score", 0)) if cur else 0
+            item_score = int(item.get("score", 0))
+            if item_score > cur_score:
+                prev = best_by_slot.get(slot)
+                if prev is None or (item_score, int(item.get("aff_tier", 0))) > (
+                    int(prev.get("score", 0)),
+                    int(prev.get("aff_tier", 0)),
+                ):
+                    best_by_slot[slot] = item
+
+        if not best_by_slot:
+            return 0, 0, 0, 0
+
+        chosen_ids = {it.get("id") for it in best_by_slot.values()}
+        st["bag"] = [x for x in bag if x.get("id") not in chosen_ids]
+
+        equipped_count = 0
+        total_delta = 0
+        spirit_gain = 0
+        gold_gain = 0
+        for slot, item in best_by_slot.items():
+            old = st["worn"].get(slot)
+            old_score = int(old.get("score", 0)) if old else 0
+            delta = int(item.get("score", 0)) - old_score
+            st["worn"][slot] = item
+            equipped_count += 1
+            total_delta += delta
+            if old:
+                ms = int(old.get("melt_spirit", 20))
+                mg = int(old.get("melt_gold", 20))
+                fs["spirit"] += ms
+                st["gold"] += mg
+                spirit_gain += ms
+                gold_gain += mg
+
+        self._sync_spirit_tier()
+        return equipped_count, total_delta, spirit_gain, gold_gain
+
+    def _do_melt_inferior(self) -> tuple[int, int, int, int]:
+        st = self.state
+        fs = st["flying_sword"]
+        bag = st.setdefault("bag", [])
+        kept = []
+        melted_count = 0
+        spirit_gain = 0
+        gold_gain = 0
+        sense_gain = 0
+
+        for item in bag:
+            slot = str(item.get("slot") or "法宝")
+            cur = st["worn"].get(slot)
+            cur_score = int(cur.get("score", 0)) if cur else 0
+            item_score = int(item.get("score", 0))
+            if item_score > cur_score:
+                kept.append(item)
+            else:
+                ms = int(item.get("melt_spirit", 24))
+                mg = int(item.get("melt_gold", 25))
+                spirit_gain += ms
+                gold_gain += mg
+                sense_gain += self._add_spirit_sense(8)
+                melted_count += 1
+
+        st["bag"] = kept
+        if melted_count > 0:
+            fs["spirit"] += spirit_gain
+            st["gold"] += gold_gain
             self._sync_spirit_tier()
+        return melted_count, spirit_gain, gold_gain, sense_gain
+
+    def _build_bag_view_and_recommend(self) -> tuple[list[dict], dict]:
+        st = self.state
+        worn = st.get("worn") or {}
+        bag = st.get("bag") or []
+        annotated_bag: list[dict] = []
+        best_by_slot: dict[str, dict] = {}
+
+        for item in bag:
+            slot = str(item.get("slot") or "法宝")
+            cur = worn.get(slot)
+            cur_score = int(cur.get("score", 0)) if cur else 0
+            item_score = int(item.get("score", 0))
+            delta = item_score - cur_score
+            is_upgrade = delta > 0
+            annotated_bag.append({
+                **item,
+                "is_upgrade": is_upgrade,
+                "score_delta": delta,
+            })
+            if is_upgrade:
+                prev = best_by_slot.get(slot)
+                if prev is None or (item_score, int(item.get("aff_tier", 0))) > (prev["score"], prev["aff_tier"]):
+                    best_by_slot[slot] = {
+                        "id": item.get("id", ""),
+                        "name": item.get("name", ""),
+                        "slot": slot,
+                        "score": item_score,
+                        "delta": delta,
+                        "aff_tier": int(item.get("aff_tier", 0)),
+                        "aff_tier_name": str(item.get("aff_tier_name", "普通")),
+                    }
+
+        top_upgrade = None
+        if best_by_slot:
+            top_upgrade = max(best_by_slot.values(), key=lambda x: (x["delta"], x["score"], x["aff_tier"]))
+
+        equip_recommend = {
+            "count": len(best_by_slot),
+            "total_delta": sum(x["delta"] for x in best_by_slot.values()),
+            "best_item": top_upgrade,
+            "bag_count": len(bag),
+            "bag_max": BAG_MAX,
+        }
+        return annotated_bag, equip_recommend
+
+    def _get_boss_spec(self, boss_id: str) -> dict | None:
+        return next((b for b in SWORD_TOMB_BOSSES if b["id"] == boss_id), None)
+
+    def _resolve_boss_victory(self, bb: dict) -> dict:
+        st = self.state
+        spec = self._get_boss_spec(bb["boss_id"]) or SWORD_TOMB_BOSSES[0]
+        layer = int(spec["layer"])
+        first_clear = layer > int(st.get("tomb_cleared", 0))
+        rew = spec["rewards"]
+        gold_gain = int(rew["gold"] * (1.5 if first_clear else 1.0))
+        spirit_gain = int(rew["spirit"] * (1.4 if first_clear else 1.0))
+        lingfu_gain = int(rew["lingfu"] * (2 if first_clear else 1))
+        exp_gain = self._grant_exp(int(rew["exp"] * (1.3 if first_clear else 1.0)))
+
+        st["gold"] += gold_gain
+        st["lingfu"] += lingfu_gain
+        st["flying_sword"]["spirit"] += spirit_gain
+        st["kills"] += 1
+        if first_clear:
+            st["tomb_cleared"] = layer
+        tk = st.setdefault("tomb_kills", {})
+        tk[spec["id"]] = int(tk.get(spec["id"], 0)) + 1
+        self._unlock_codex("codex_mobs", spec["id"])
+        self._sync_spirit_tier()
+        loot = self._spawn_loot(elite=True, min_tier=spec["guaranteed_tier"], force_pending=True)
+        gift_id = random.choice(list(SPIRIT_GIFTS.keys()))
+        inv = st.setdefault("spirit_gifts_inv", {"lotus_dew": 2, "crimson_fruit": 1, "sword_tea": 1, "star_jade": 0})
+        inv[gift_id] = int(inv.get(gift_id, 0)) + 1
+        gift_name = SPIRIT_GIFTS[gift_id]["name"]
+
+        outcome = {
+            "id": secrets.token_hex(4),
+            "victory": True,
+            "first_clear": first_clear,
+            "boss_id": spec["id"],
+            "boss_name": spec["name"],
+            "layer": layer,
+            "gold": gold_gain,
+            "spirit": spirit_gain,
+            "lingfu": lingfu_gain,
+            "exp": exp_gain,
+            "loot_name": loot["name"],
+            "loot_tier": loot["aff_tier_name"],
+            "gift_drop": gift_name,
+            "at": time.time(),
+        }
+        st["boss_battle"] = None
+        st["last_boss_outcome"] = outcome
+        tag = "首通封碑！" if first_clear else "再次镇压！"
+        self._log(f"⚔️ {tag}斩杀剑冢妖王「{spec['name']}」！灵金+{gold_gain} · 剑灵+{spirit_gain} · 灵元+{lingfu_gain} · 必掉「{loot['name']}」· 灵礼「{gift_name}」×1！")
+        return outcome
+
+    def _check_boss_timeout(self) -> bool:
+        st = self.state
+        bb = st.get("boss_battle")
+        if not bb:
+            return False
+        now = time.time()
+        if now >= float(bb.get("expires_at", 0)):
+            spec = self._get_boss_spec(bb["boss_id"]) or SWORD_TOMB_BOSSES[0]
+            st["boss_battle"] = None
+            st["last_boss_outcome"] = {
+                "id": secrets.token_hex(4),
+                "victory": False,
+                "boss_id": spec["id"],
+                "boss_name": spec["name"],
+                "layer": int(spec["layer"]),
+                "remain_hp": max(1, int(bb.get("hp", 1))),
+                "max_hp": int(bb.get("max_hp", spec["hp"])),
+                "at": now,
+            }
+            self._log(f"⏳ 剑冢时限已至，未能斩杀「{spec['name']}」，暂退休整，铸剑破境后再战！")
+            return True
+        return False
+
+    def _calc_idle_rewards(self, elapsed_sec: float) -> dict:
+        st = self.state
+        elapsed = max(900.0, min(28800.0, float(elapsed_sec)))
+        mins = int(elapsed // 60)
+        time_factor = elapsed / 900.0
+        syn = self._party_synergy()
+        mult = 1.0 + syn["offline_bonus_pct"] / 100.0
+        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+        lv = max(1, int(st.get("level", 1)))
+        area = AREAS.get(st.get("area", "0:稻草人"), AREAS["0:稻草人"])
+
+        base_exp = (240 + lv * 45) * (1.25 ** r_stage) + area["exp"] * 0.35
+        base_gold = (160 + lv * 28) * (1.35 ** r_stage) + area["gold"] * 0.35
+        base_spirit = 36 + syn["count"] * 12 + r_stage * 18
+
+        raw_exp = max(1, int(base_exp * time_factor * mult))
+        raw_gold = max(1, int(base_gold * time_factor * mult))
+        raw_spirit = max(1, int(base_spirit * time_factor * mult))
+        raw_sense = max(0, int(45 * time_factor * mult)) if r_stage >= 2 else 0
+        return {
+            "elapsed_sec": int(elapsed),
+            "minutes": mins,
+            "exp": raw_exp,
+            "gold": raw_gold,
+            "spirit": raw_spirit,
+            "sense": raw_sense,
+        }
+
+    def _deal_damage(self, dmg: int) -> dict:
+        st = self.state
+        dmg = max(1, int(dmg))
+        bb = st.get("boss_battle")
+        if bb:
+            if self._check_boss_timeout():
+                return {"dmg": 0, "killed": False, "is_boss": True, "timeout": True}
+            syn = self._party_synergy()
+            if syn.get("has_debuff"):
+                dmg = int(dmg * 1.18)
+            bb["hp"] = max(0, int(bb["hp"]) - dmg)
+            if bb["hp"] <= 0:
+                outcome = self._resolve_boss_victory(bb)
+                return {"dmg": dmg, "killed": True, "is_boss": True, "boss_outcome": outcome}
+            return {"dmg": dmg, "killed": False, "is_boss": True, "target_name": bb["name"]}
+
+        area = AREAS.get(st["area"], AREAS["0:稻草人"])
+        st["mob_hp"] = int(st.get("mob_hp", area["hp"])) - dmg
+        if st["mob_hp"] <= 0:
+            st["kills"] += 1
+            self._unlock_codex("codex_mobs", st["area"])
+            self._grant_exp(area["exp"])
+            st["gold"] += area["gold"]
+            st["flying_sword"]["spirit"] += 12 + (8 if area["elite"] else 0)
+            self._sync_spirit_tier()
+            if random.random() < (0.72 if area["elite"] else 0.52):
+                self._spawn_loot(area["elite"])
+            st["mob_hp"] = area["hp"]
+            return {"dmg": dmg, "killed": True, "is_boss": False, "target_name": area["name"]}
+        return {"dmg": dmg, "killed": False, "is_boss": False, "target_name": area["name"]}
+
+    def _current_stage_task(self) -> dict | None:
+        st = self.state
+        idx = int(st.get("task_idx", 0))
+        if idx >= len(STAGE_TASKS):
+            return None
+        spec = STAGE_TASKS[idx]
+        metric = spec["metric"]
+        if metric == "kills":
+            cur = int(st.get("kills", 0))
+        elif metric == "forge_lv":
+            cur = int(st["flying_sword"].get("forge_lv", 0))
+        elif metric == "spirit":
+            cur = int(st["flying_sword"].get("spirit", 0))
+        elif metric == "tomb_cleared":
+            cur = int(st.get("tomb_cleared", 0))
+        elif metric == "realm_stage":
+            cur = int(st.get("realm_stage", 0))
+        elif metric == "ult_casts":
+            cur = int(st.get("ult_casts", 0))
+        else:
+            cur = 0
+        target = int(spec["target"])
+        ready = cur >= target
+        rew = spec["reward"]
+        rew_txt = f"灵金+{rew['gold']} · 剑灵+{rew['spirit']} · 灵元+{rew['lingfu']}"
+        return {
+            "id": spec["id"],
+            "index": idx + 1,
+            "total": len(STAGE_TASKS),
+            "title": spec["title"],
+            "desc": spec["desc"],
+            "current": min(cur, target),
+            "target": target,
+            "progress_text": f"{min(cur, target)}/{target}",
+            "reward": rew,
+            "reward_text": rew_txt,
+            "ready": ready,
+            "can_claim": ready,
+        }
+
+    def _ascension_info(self, stats: dict) -> dict:
+        st = self.state
+        cur_idx = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+        cur = REALMS[cur_idx]
+        nxt = REALMS[cur_idx + 1] if cur_idx + 1 < len(REALMS) else None
+        pity = int(st.get("trib_pity", 0))
+
+        if not nxt:
+            return {
+                "stage": cur_idx,
+                "realm_name": self._realm_display_name(),
+                "major_name": cur["name"],
+                "desc": cur["desc"],
+                "maxed": True,
+                "can_attempt": False,
+                "base_rate": 100,
+                "elixir_rate": 100,
+                "elixir_cost": ELIXIR_LINGFU_COST,
+                "pity_bonus": pity,
+                "realm_atk": stats["realm_atk"],
+                "realm_hp": stats["realm_hp"],
+                "next": None,
+            }
+
+        sub_now = max(1, min(10, int(st.get("sub_layer", 1))))
+        req_sub = int(nxt.get("req_sub_layer", 10))
+        req_sense = int(nxt.get("req_sense", 0))
+        sense_now = int(st.get("spirit_sense", 0))
+        lv_ok = sub_now >= req_sub
+        pw_ok = int(stats["power"]) >= nxt["req_power"]
+        tb_ok = int(st.get("tomb_cleared", 0)) >= nxt["req_tomb"]
+        sense_ok = (req_sense <= 0) or (sense_now >= req_sense)
+        can_attempt = lv_ok and tb_ok and sense_ok and (int(stats["power"]) >= int(nxt["req_power"] * 0.70))
+
+        ratio = int(stats["power"]) / max(1, nxt["req_power"])
+        base_rate = int(max(45, min(95, round(58 + (ratio - 0.75) * 70 + pity))))
+        elixir_rate = min(100, base_rate + 20)
+
+        return {
+            "stage": cur_idx,
+            "sub_layer": sub_now,
+            "realm_name": self._realm_display_name(),
+            "major_name": cur["name"],
+            "desc": cur["desc"],
+            "maxed": False,
+            "can_attempt": can_attempt,
+            "all_recommended": lv_ok and pw_ok and tb_ok and sense_ok,
+            "base_rate": base_rate,
+            "elixir_rate": elixir_rate,
+            "elixir_cost": ELIXIR_LINGFU_COST,
+            "pity_bonus": pity,
+            "realm_atk": stats["realm_atk"],
+            "realm_hp": stats["realm_hp"],
+            "next": {
+                "stage": nxt["stage"],
+                "name": nxt["name"],
+                "trib_name": nxt["trib_name"],
+                "is_sword_incarnation": bool(nxt.get("is_sword_incarnation", False)),
+                "bolts": nxt["bolts"],
+                "req_sub_layer": req_sub,
+                "req_lv": nxt["stage"] * 10,
+                "req_power": nxt["req_power"],
+                "req_tomb": nxt["req_tomb"],
+                "req_sense": req_sense,
+                "sense_now": sense_now,
+                "lv_ok": lv_ok,
+                "power_ok": pw_ok,
+                "tomb_ok": tb_ok,
+                "sense_ok": sense_ok,
+                "bonus_atk": nxt["bonus_atk"],
+                "bonus_hp": nxt["bonus_hp"],
+                "reward_spirit": nxt["reward_spirit"],
+                "reward_lingfu": nxt["reward_lingfu"],
+                "desc": nxt["desc"],
+            },
+        }
 
     def tick(self, force_hit: bool = False) -> None:
         st = self.state
         now = time.time()
         dt = max(0.0, min(60.0, now - float(st.get("last_tick", now))))
         st["last_tick"] = now
-        if not st.get("hunting") and not force_hit:
+
+        # 检查剑冢妖王是否超时
+        if st.get("boss_battle"):
+            self._check_boss_timeout()
+
+        # 检查 30 秒无尽割草试炼是否到期结算
+        et = st.get("endless_active")
+        if et and now >= float(et.get("expires_at", 0.0)):
+            self._finish_endless_trial()
+            self._save(force=True)
+
+        active_fight = bool(st.get("hunting")) or bool(st.get("boss_battle")) or bool(st.get("endless_active"))
+        if not active_fight and not force_hit:
             return
-        rounds = max(1, int(dt / 1.2)) if dt >= 1.2 else (1 if force_hit else 0)
+
+        # 炼体及以上在战斗中持续累计运剑时长
+        if int(st.get("realm_stage", 0)) >= 1:
+            st["wield_seconds"] = float(st.get("wield_seconds", 0.0)) + max(0.5, dt)
+
+        interval = 1.0 if st.get("boss_battle") else 1.2
+        rounds = max(1, int(dt / interval)) if dt >= interval else (1 if force_hit else 0)
         if rounds <= 0:
             return
-        area = AREAS.get(st["area"], AREAS["0:稻草人"])
+
         stats = self._stats()
+        crit_chance = stats["crit_chance_pct"] / 100.0
+        boss_ended = False
         for _ in range(min(rounds, 10)):
             dmg = random.randint(stats["dc_min"], stats["dc_max"])
-            if random.random() < 0.28:
+            if random.random() < crit_chance:
                 dmg = int(dmg * 1.8)
-            st["mob_hp"] = int(st.get("mob_hp", area["hp"])) - dmg
-            if st["mob_hp"] <= 0:
-                st["kills"] += 1
-                st["exp"] += area["exp"]
-                st["gold"] += area["gold"]
-                st["flying_sword"]["spirit"] += 12 + (8 if area["elite"] else 0)
-                while st["exp"] >= self._max_exp(st["level"]) and st["level"] < 50:
-                    st["exp"] -= self._max_exp(st["level"])
-                    st["level"] += 1
-                    st["lingfu"] += 10
-                    self._log(f"修为圆满，突破至 Lv.{st['level']}！灵元 +10。")
-                self._sync_spirit_tier()
-                if random.random() < (0.72 if area["elite"] else 0.52):
-                    self._spawn_loot(area["elite"])
-                st["mob_hp"] = area["hp"]
-        self._save()
+            res = self._deal_damage(dmg)
+            if st.get("endless_active"):
+                st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + 1
+            if res.get("is_boss") and (res.get("killed") or res.get("timeout")):
+                boss_ended = True
+                break
+        self._save(force=boss_ended)
 
-    def action(self, body: dict) -> tuple[dict, str]:
+    def action(self, body: dict) -> tuple[dict, str, dict]:
         st = self.state
         act = str(body.get("action") or "")
         fs = st["flying_sword"]
         issue = ""
+        extra: dict = {}
+        force_save = act not in HIGH_FREQ_ACTIONS
 
         if act == "zone_area":
             area_id = str(body.get("area") or "0:稻草人")
-            if area_id in AREAS:
-                st["area"] = area_id
-                st["mob_hp"] = AREAS[area_id]["hp"]
-                issue = f"已御剑抵达 {AREAS[area_id]['map']}·{AREAS[area_id]['name']}"
+            if area_id not in AREAS:
+                raise ValueError("未找到对应的山海历练区")
+            area_spec = AREAS[area_id]
+            req_stage = int(area_spec.get("req_stage", 0))
+            cur_stage = max(0, int(st.get("realm_stage", 0)))
+            if cur_stage < req_stage:
+                raise ValueError(
+                    f"境界不足，前往「{area_spec['map']}·{area_spec['name']}」需先突破至【{REALMS[req_stage]['name']}】"
+                )
+            st["boss_battle"] = None
+            st["area"] = area_id
+            st["mob_hp"] = area_spec["hp"]
+            self._unlock_codex("codex_mobs", st["area"])
+            issue = f"已御剑抵达 {area_spec['map']}·{area_spec['name']}"
         elif act == "zone_hunt":
             st["hunting"] = True
             self.tick(force_hit=True)
@@ -282,6 +2366,307 @@ class SwordWorldEngine:
             issue = "已收剑静修"
         elif act == "zone_target":
             self.tick(force_hit=True)
+        elif act == "wave_sweep":
+            # 水墨妖潮割草群体结算：一剑横扫多只妖物并推进波次
+            now = time.time()
+            slain = max(1, min(10, int(body.get("slain", 1))))
+            combo = max(0, int(body.get("combo", 0)))
+            if combo > int(st.get("max_combo", 0)):
+                st["max_combo"] = combo
+            if st.get("boss_battle"):
+                stats = self._stats()
+                dmg = int(random.randint(stats["dc_min"], stats["dc_max"]) * (1.25 if random.random() < 0.35 else 1.0))
+                res = self._deal_damage(dmg)
+                if res.get("killed") or res.get("timeout"):
+                    force_save = True
+                extra["sweep_result"] = {"slain": 1 if res.get("killed") else 0, "is_boss": True, "dmg": dmg}
+            else:
+                area = AREAS.get(st["area"], AREAS["0:稻草人"])
+                self._unlock_codex("codex_mobs", st["area"])
+                r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+                wave_no = int(st.get("wave_no", 1))
+                elite_wave = (wave_no % 3 == 0)
+                scale = 0.65 if slain > 1 else 1.0
+                exp_gain = self._grant_exp(int(area["exp"] * slain * scale * (1.25 if elite_wave else 1.0)))
+                gold_gain = int(area["gold"] * slain * scale * (1.25 if elite_wave else 1.0))
+                spirit_gain = int((8 + r_stage * 3 + (4 if elite_wave else 0)) * slain)
+                st["kills"] += slain
+                if st.get("endless_active"):
+                    if now >= float(st["endless_active"].get("expires_at", 0.0)):
+                        self._finish_endless_trial()
+                        force_save = True
+                    else:
+                        st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + slain
+                st["gold"] += gold_gain
+                fs["spirit"] += spirit_gain
+                if r_stage >= 1:
+                    st["wield_seconds"] = float(st.get("wield_seconds", 0.0)) + 2.5 + slain * 0.4
+                self._add_spirit_sense(slain * 7)
+                st["wave_slain"] = int(st.get("wave_slain", 0)) + slain
+                wave_cleared = False
+                if st["wave_slain"] >= 10:
+                    st["wave_slain"] = st["wave_slain"] % 10
+                    st["wave_no"] = wave_no + 1
+                    wave_cleared = True
+                    wave_gold = int(area["gold"] * (3 if elite_wave else 2))
+                    wave_spirit = (35 if elite_wave else 20) + r_stage * 10
+                    st["gold"] += wave_gold
+                    fs["spirit"] += wave_spirit
+                    gold_gain += wave_gold
+                    spirit_gain += wave_spirit
+                    if wave_no % 2 == 0 and int(st.get("adventure_charges", 0)) < 5:
+                        st["adventure_charges"] = int(st.get("adventure_charges", 0)) + 1
+                    self._log(f"🌊 清扫第 {wave_no} 波{'精英' if elite_wave else ''}妖潮！额外赏赐 灵金+{wave_gold} · 剑灵+{wave_spirit}")
+                    if random.random() < 0.35:
+                        g_id = random.choice(["lotus_dew", "crimson_fruit", "sword_tea"])
+                        inv = st.setdefault("spirit_gifts_inv", {"lotus_dew": 2, "crimson_fruit": 1, "sword_tea": 1, "star_jade": 0})
+                        inv[g_id] = int(inv.get(g_id, 0)) + 1
+                        self._log(f"🎁 妖潮遗落剑灵灵礼「{SPIRIT_GIFTS[g_id]['name']}」×1，可前往剑灵羁绊赠礼！")
+
+                # 特殊水墨妖物击破赏赐（金墨聚宝蟾 / 玄甲魔将 / 裂魂墨影），防刷限幅
+                t_cnt = sh_cnt = sp_cnt = 0
+                raw_special = body.get("special_kills")
+                if isinstance(raw_special, dict):
+                    def _clamp_sp(val: object) -> int:
+                        if isinstance(val, bool):
+                            return 0
+                        try:
+                            n = int(val)
+                        except (TypeError, ValueError, OverflowError):
+                            return 0
+                        return max(0, min(3, n))
+
+                    rem_sp = slain
+                    t_cnt = min(rem_sp, _clamp_sp(raw_special.get("treasure", 0)))
+                    rem_sp -= t_cnt
+                    sh_cnt = min(rem_sp, _clamp_sp(raw_special.get("shield", 0)))
+                    rem_sp -= sh_cnt
+                    sp_cnt = min(rem_sp, _clamp_sp(raw_special.get("split", 0)))
+
+                if t_cnt > 0 or sh_cnt > 0 or sp_cnt > 0:
+                    bonus_gold = t_cnt * max(90, int(area["gold"] * 2.8)) if t_cnt > 0 else 0
+                    bonus_lingfu = t_cnt * (2 + r_stage) if t_cnt > 0 else 0
+                    bonus_spirit = sh_cnt * (28 + r_stage * 10) if sh_cnt > 0 else 0
+                    bonus_exp = 0
+                    bonus_sense = 0
+                    if bonus_gold > 0:
+                        st["gold"] += bonus_gold
+                        gold_gain += bonus_gold
+                    if bonus_lingfu > 0:
+                        st["lingfu"] += bonus_lingfu
+                    if bonus_spirit > 0:
+                        fs["spirit"] += bonus_spirit
+                        spirit_gain += bonus_spirit
+                    if sp_cnt > 0:
+                        bonus_exp = self._grant_exp(sp_cnt * max(40, int(area["exp"] * 1.35)))
+                        exp_gain += bonus_exp
+                        bonus_sense = self._add_spirit_sense(sp_cnt * 8)
+                    extra["special_bonus"] = {
+                        "treasure": t_cnt,
+                        "shield": sh_cnt,
+                        "split": sp_cnt,
+                        "gold": bonus_gold,
+                        "lingfu": bonus_lingfu,
+                        "spirit": bonus_spirit,
+                        "exp": bonus_exp,
+                    }
+                    sp_names = []
+                    if t_cnt > 0:
+                        sp_names.append(f"金墨聚宝蟾×{t_cnt}" if t_cnt > 1 else "金墨聚宝蟾")
+                    if sh_cnt > 0:
+                        sp_names.append(f"玄甲魔将×{sh_cnt}" if sh_cnt > 1 else "玄甲魔将")
+                    if sp_cnt > 0:
+                        sp_names.append(f"裂魂墨影×{sp_cnt}" if sp_cnt > 1 else "裂魂墨影")
+                    sp_parts = []
+                    if bonus_gold > 0:
+                        sp_parts.append(f"灵金+{bonus_gold}")
+                    if bonus_lingfu > 0:
+                        sp_parts.append(f"灵元+{bonus_lingfu}")
+                    if bonus_spirit > 0:
+                        sp_parts.append(f"剑灵+{bonus_spirit}")
+                    if bonus_exp > 0:
+                        sp_parts.append(f"修为+{bonus_exp}")
+                    if bonus_sense > 0:
+                        sp_parts.append(f"灵识+{bonus_sense}")
+                    sp_icon = "🪙" if t_cnt > 0 else ("🛡️" if sh_cnt > 0 else "✨")
+                    self._log(f"{sp_icon} 击破{'、'.join(sp_names)}：{' · '.join(sp_parts)}")
+
+                self._sync_spirit_tier()
+                base_drop = min(0.82, 0.22 + slain * 0.08 + (0.20 if elite_wave else 0.0))
+                drop_chance = min(1.0, base_drop + sh_cnt * 0.35) if sh_cnt > 0 else base_drop
+                if random.random() < drop_chance:
+                    self._spawn_loot(area["elite"] or elite_wave, min_tier=(1 if sh_cnt > 0 else 0))
+                st["last_sweep_ts"] = now
+                extra["sweep_result"] = {
+                    "slain": slain,
+                    "exp_gain": exp_gain,
+                    "gold_gain": gold_gain,
+                    "spirit_gain": spirit_gain,
+                    "wave_cleared": wave_cleared,
+                    "wave_no": int(st.get("wave_no", 1)),
+                    "elite_wave": elite_wave,
+                }
+        elif act == "combat_form_toggle":
+            if int(st.get("realm_stage", 0)) < 3:
+                raise ValueError("炼气圆满渡过「以身化剑劫」晋入筑基境后，方可解锁「以身化剑」形态！")
+            want = str(body.get("mode") or "")
+            if want not in ("mortal", "incarnate"):
+                cur_pref = st.get("combat_form_pref", "auto")
+                want = "mortal" if cur_pref != "mortal" else "incarnate"
+            st["combat_form_pref"] = want
+            issue = "已切换为「以身化剑」形态：本命飞剑凌空御敌！" if want == "incarnate" else "已回溯「人剑同行」幻影：重温小剑修提剑岁月！"
+        elif act == "sword_ult":
+            now = time.time()
+            if now - float(st.get("last_ult_ts", 0.0)) < 1.2:
+                raise ValueError("剑意尚在回流，请稍候再释放万剑归宗")
+            st["last_ult_ts"] = now
+            st["ult_casts"] = int(st.get("ult_casts", 0)) + 1
+            stats = self._stats()
+            ult_dmg = int(stats["dc_max"] * random.uniform(3.6, 4.4))
+            res = self._deal_damage(ult_dmg)
+            if st.get("endless_active"):
+                if now >= float(st["endless_active"].get("expires_at", 0.0)):
+                    self._finish_endless_trial()
+                else:
+                    st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + 5
+            extra["ult_result"] = res
+            if res.get("is_boss") and res.get("killed"):
+                issue = f"万剑归宗斩出 {ult_dmg} 伤害，一剑诛灭妖王！"
+            elif res.get("is_boss"):
+                issue = f"万剑归宗重创妖王 -{ult_dmg} 气血！"
+            else:
+                issue = f"万剑归宗降世，斩出 {ult_dmg} 点剑意巨伤！"
+        elif act == "boss_challenge":
+            boss_id = str(body.get("boss_id") or "")
+            spec = self._get_boss_spec(boss_id)
+            if not spec:
+                raise ValueError("未找到对应剑冢妖王")
+            if int(spec["layer"]) > int(st.get("tomb_cleared", 0)) + 1:
+                raise ValueError("需先镇压前一重剑冢妖王，方可开启此层封印")
+            if int(st["level"]) < int(spec["req_lv"]):
+                raise ValueError(f"修为不足，挑战「{spec['name']}」需达到 Lv.{spec['req_lv']}")
+            now = time.time()
+            st["endless_active"] = None
+            st["boss_battle"] = {
+                "boss_id": spec["id"],
+                "layer": spec["layer"],
+                "name": spec["name"],
+                "title": spec["title"],
+                "hp": spec["hp"],
+                "max_hp": spec["hp"],
+                "started_at": now,
+                "expires_at": now + spec["time_limit"],
+                "time_limit": spec["time_limit"],
+            }
+            st["hunting"] = True
+            st["last_tick"] = now
+            self._log(f"⚔️ 踏入剑冢第 {spec['layer']} 重，迎战妖王「{spec['name']}」（限时 {spec['time_limit']} 秒）！")
+            issue = f"已闯入剑冢，限时 {spec['time_limit']} 秒斩杀「{spec['name']}」！"
+        elif act == "boss_retreat":
+            if st.get("boss_battle"):
+                nm = st["boss_battle"]["name"]
+                st["boss_battle"] = None
+                self._log(f"已暂退剑冢，脱离与「{nm}」的对决。")
+                issue = "已安全撤出剑冢秘境"
+        elif act == "ascension_start":
+            stats = self._stats()
+            asc = self._ascension_info(stats)
+            if asc["maxed"]:
+                raise ValueError("你已登临化神绝巅，万古无双！")
+            nxt = asc["next"]
+            if not nxt["lv_ok"]:
+                raise ValueError(f"小境界尚未圆满，需达到 {asc['major_name']}·十层 方可渡「{nxt['trib_name']}」")
+            if not nxt["sense_ok"]:
+                raise ValueError(f"灵剑灵识尚未圆满（{nxt['sense_now']}/{nxt['req_sense']}），请继续割草/融剑/温养以孕育剑灵！")
+            if not nxt["tomb_ok"]:
+                raise ValueError(f"剑心未固，需先镇压剑冢第 {nxt['req_tomb']} 重妖王")
+            if not asc["can_attempt"]:
+                raise ValueError(f"当前战力过低（建议 {nxt['req_power']}），恐难抗天雷，请先铸剑换装！")
+
+            use_elixir = bool(body.get("use_body_elixir"))
+            if use_elixir:
+                if int(st["lingfu"]) < ELIXIR_LINGFU_COST:
+                    raise ValueError(f"灵元不足，祭出护体金丹需要 {ELIXIR_LINGFU_COST} 灵元")
+                st["lingfu"] -= ELIXIR_LINGFU_COST
+
+            rate = asc["elixir_rate"] if use_elixir else asc["base_rate"]
+            roll = random.randint(1, 100)
+            success = roll <= rate
+            before_power = stats["power"]
+
+            if success:
+                is_incarnate = bool(nxt.get("is_sword_incarnation", False))
+                st["realm_stage"] = int(nxt["stage"])
+                st["sub_layer"] = 1
+                st["exp"] = 0
+                st["level"] = st["realm_stage"] * 10 + 1
+                st["trib_pity"] = 0
+                st["pending_talent_choice"] = True
+                if is_incarnate:
+                    st["combat_form_pref"] = "incarnate"
+                fs["spirit"] += int(nxt["reward_spirit"])
+                st["lingfu"] += int(nxt["reward_lingfu"])
+                self._sync_spirit_tier()
+                after_stats = self._stats()
+                if is_incarnate:
+                    self._log(f"⚔️ 剑灵出世 · 人剑合一！肉身化作剑光融入灵剑，晋入【{nxt['name']}·一层】！")
+                elif st["realm_stage"] == 1:
+                    self._log(f"⚡ 剑胚化灵剑！晋入【炼体境·一层】，领悟首式剑技「青霜弧斩」，请抉择战/法/牧天赋！")
+                elif st["realm_stage"] == 2:
+                    self._log(f"✨ 晋入【炼气境·一层】！灵剑开始蕴养灵识，蓄满灵识即可筑基唤醒剑灵！")
+                else:
+                    self._log(f"⚡ 渡劫飞升！成功抗过「{nxt['trib_name']}」，晋入【{nxt['name']}·一层】！战力 +{after_stats['power'] - before_power}！")
+                extra["tribulation"] = {
+                    "success": True,
+                    "is_sword_incarnation": is_incarnate,
+                    "unlock_talent_choice": True,
+                    "trib_name": nxt["trib_name"],
+                    "bolts": nxt["bolts"],
+                    "from_realm": asc["major_name"],
+                    "to_realm": nxt["name"],
+                    "rate": rate,
+                    "used_elixir": use_elixir,
+                    "power_before": before_power,
+                    "power_after": after_stats["power"],
+                    "bonus_atk": nxt["bonus_atk"],
+                    "bonus_hp": nxt["bonus_hp"],
+                    "reward_spirit": nxt["reward_spirit"],
+                    "reward_lingfu": nxt["reward_lingfu"],
+                    "desc": nxt["desc"],
+                }
+                issue = f"以身化剑成功！晋入【{nxt['name']}】！" if is_incarnate else f"渡劫成功！境界晋升【{nxt['name']}】！"
+            else:
+                st["trib_pity"] = min(45, int(st.get("trib_pity", 0)) + 15)
+                consolation_spirit = 45 + int(nxt["stage"]) * 15
+                fs["spirit"] += consolation_spirit
+                self._sync_spirit_tier()
+                self._log(f"⚡ 渡「{nxt['trib_name']}」功亏一篑！修为无损，剑灵+{consolation_spirit}，心境磨砺下次成功率 +15%（累计 +{st['trib_pity']}%）。")
+                extra["tribulation"] = {
+                    "success": False,
+                    "trib_name": nxt["trib_name"],
+                    "bolts": nxt["bolts"],
+                    "from_realm": asc["major_name"],
+                    "to_realm": nxt["name"],
+                    "rate": rate,
+                    "used_elixir": use_elixir,
+                    "pity_bonus": st["trib_pity"],
+                    "reward_spirit": consolation_spirit,
+                }
+                issue = f"天雷余威震散灵气，剑灵+{consolation_spirit}，心境磨砺下次成功率 +{st['trib_pity']}%"
+        elif act == "stage_task_claim":
+            task = self._current_stage_task()
+            if not task:
+                raise ValueError("所有阶段大道任务皆已圆满！")
+            if not task["ready"]:
+                raise ValueError(f"尚未达成「{task['title']}」目标（当前 {task['progress_text']}）")
+            rew = task["reward"]
+            st["gold"] += int(rew["gold"])
+            st["lingfu"] += int(rew["lingfu"])
+            fs["spirit"] += int(rew["spirit"])
+            st["task_idx"] = int(st.get("task_idx", 0)) + 1
+            self._sync_spirit_tier()
+            issue = f"大道赏赐！「{task['title']}」完成：灵金+{rew['gold']} · 剑灵+{rew['spirit']} · 灵元+{rew['lingfu']}"
+            self._log("🎁 " + issue)
         elif act == "loot_equip":
             pending = st.setdefault("pending_loot", [])
             if not pending:
@@ -313,9 +2698,10 @@ class SwordWorldEngine:
             mg = int(item.get("melt_gold", 28))
             fs["spirit"] += ms
             st["gold"] += mg
-            st["exp"] += 18 + int(item.get("aff_tier", 0)) * 22
+            self._grant_exp(18 + int(item.get("aff_tier", 0)) * 22)
+            sense_add = self._add_spirit_sense(14 + int(item.get("aff_tier", 0)) * 8)
             self._sync_spirit_tier()
-            issue = f"融剑化灵！「{item['name']}」化为 剑灵+{ms} · 灵金+{mg}"
+            issue = f"融剑化灵！「{item['name']}」化为 剑灵+{ms} · 灵金+{mg}" + (f" · 灵识+{sense_add}" if sense_add else "")
             self._log(issue)
         elif act == "spirit_morph":
             form_id = str(body.get("form") or "")
@@ -327,46 +2713,351 @@ class SwordWorldEngine:
             fs["spirit_form"] = form_id
             spec = next((s for s in SPIRIT_TIERS if s["id"] == form_id), None)
             issue = f"剑灵已化形为「{spec['name'] if spec else form_id}」！"
+        elif act == "spirit_gift":
+            gift_id = str(body.get("gift_id") or "")
+            if gift_id not in SPIRIT_GIFTS:
+                raise ValueError("未知的剑灵灵礼")
+            gift = SPIRIT_GIFTS[gift_id]
+            inv = st.setdefault("spirit_gifts_inv", {"lotus_dew": 2, "crimson_fruit": 1, "sword_tea": 1, "star_jade": 0})
+            if int(inv.get(gift_id, 0)) > 0:
+                inv[gift_id] = int(inv[gift_id]) - 1
+                used_inv = True
+            else:
+                used_inv = False
+                cost = int(gift["cost"])
+                if gift["cost_type"] == "lingfu":
+                    if int(st["lingfu"]) < cost:
+                        raise ValueError(f"灵元不足，购买「{gift['name']}」需要 {cost} 灵元")
+                    st["lingfu"] -= cost
+                else:
+                    if int(st["gold"]) < cost:
+                        raise ValueError(f"灵金不足，购买「{gift['name']}」需要 {cost} 灵金")
+                    st["gold"] -= cost
+            aff_gain = int(gift["aff"])
+            spirit_gain = int(gift["spirit"])
+            st["spirit_affinity"] = int(st.get("spirit_affinity", 0)) + aff_gain
+            fs["spirit"] = int(fs.get("spirit", 0)) + spirit_gain
+            sense_gain = self._add_spirit_sense(int(gift["sense"])) if int(gift["sense"]) > 0 else 0
+            self._sync_spirit_tier()
+            extra["gift_result"] = {
+                "gift_id": gift_id,
+                "gift_name": gift["name"],
+                "aff_gain": aff_gain,
+                "spirit_gain": spirit_gain,
+                "sense_gain": sense_gain,
+                "used_inv": used_inv,
+                "quote": gift["quote"],
+            }
+            src_txt = "消耗库存" if used_inv else ("消耗灵元" if gift["cost_type"] == "lingfu" else "消耗灵金")
+            issue = (
+                f"赠予剑灵「{gift['name']}」（{src_txt}）！好感+{aff_gain} · 剑灵+{spirit_gain}"
+                + (f" · 灵识+{sense_gain}" if sense_gain else "")
+            )
+            self._log("🎁 " + issue)
+        elif act == "spirit_story_claim":
+            chapter_id = str(body.get("chapter_id") or "")
+            spec = next((s for s in SPIRIT_STORIES if s["id"] == chapter_id), None)
+            if not spec:
+                raise ValueError("未找到对应的剑灵轶事章节")
+            aff = int(st.get("spirit_affinity", 0))
+            if aff < int(spec["need_aff"]):
+                raise ValueError(f"剑灵好感不足，解锁「{spec['title']}」需要 {spec['need_aff']} 好感（当前 {aff}）")
+            claimed = st.setdefault("spirit_stories_claimed", [])
+            if chapter_id in claimed:
+                raise ValueError(f"「{spec['title']}」的章节赏赐已领取过")
+            rew = spec["reward"]
+            st["gold"] += int(rew.get("gold", 0))
+            fs["spirit"] = int(fs.get("spirit", 0)) + int(rew.get("spirit", 0))
+            st["lingfu"] += int(rew.get("lingfu", 0))
+            claimed.append(chapter_id)
+            self._sync_spirit_tier()
+            extra["story_reward"] = {
+                "chapter_id": chapter_id,
+                "title": spec["title"],
+                "reward_text": spec["reward_text"],
+            }
+            issue = f"剑灵轶事「{spec['title']}」领奖成功：{spec['reward_text']}"
+            self._log("📖 " + issue)
+        elif act == "spirit_assist_cast":
+            now = time.time()
+            elapsed = now - float(st.get("last_spirit_skill_ts", 0.0))
+            if elapsed < SPIRIT_SKILL_COOLDOWN:
+                rem = max(0.1, round(SPIRIT_SKILL_COOLDOWN - elapsed, 1))
+                raise ValueError(f"剑灵绝技蓄灵中，请 {rem:.1f} 秒后再唤灵出手")
+            form = str(fs.get("spirit_form") or "embryo")
+            if form not in SPIRIT_ACTIVE_SKILLS:
+                form = "embryo"
+            skill = SPIRIT_ACTIVE_SKILLS[form]
+            stats = self._stats()
+            _, aff_lv, _ = self._affinity_stats()
+            dmg = max(1, int(stats["dc_max"] * float(skill["mult"]) * (1.0 + (aff_lv - 1) * 0.05)))
+            st["last_spirit_skill_ts"] = now
+            st["spirit_affinity"] = int(st.get("spirit_affinity", 0)) + 6
+
+            if st.get("boss_battle"):
+                res = self._deal_damage(dmg)
+                is_boss = True
+                killed = bool(res.get("killed", False))
+                cleared = 0
+                if res.get("timeout"):
+                    issue = f"剑灵施展「{skill['name']}」，但剑冢时限已至，未能斩杀妖王（好感+6）"
+                elif killed:
+                    issue = f"剑灵施展「{skill['name']}」斩出 {dmg} 伤害，一剑诛灭妖王！（好感+6）"
+                else:
+                    issue = f"剑灵施展「{skill['name']}」重创妖王 -{dmg} 气血！（好感+6）"
+                self._log("✨ " + issue)
+            else:
+                is_boss = False
+                killed = True
+                cleared = 5
+                area = AREAS.get(st["area"], AREAS["0:稻草人"])
+                self._unlock_codex("codex_mobs", st["area"])
+                wave_no = int(st.get("wave_no", 1))
+                elite_wave = (wave_no % 3 == 0)
+                scale = 0.65
+                exp_gain = self._grant_exp(int(area["exp"] * cleared * scale * (1.25 if elite_wave else 1.0)))
+                gold_gain = int(area["gold"] * cleared * scale * (1.25 if elite_wave else 1.0))
+                spirit_gain = int((8 + (4 if elite_wave else 0)) * cleared)
+                st["kills"] += cleared
+                st["gold"] += gold_gain
+                fs["spirit"] += spirit_gain
+                if int(st.get("realm_stage", 0)) >= 1:
+                    st["wield_seconds"] = float(st.get("wield_seconds", 0.0)) + 2.5 + cleared * 0.4
+                self._add_spirit_sense(cleared * 7)
+                st["wave_slain"] = int(st.get("wave_slain", 0)) + cleared
+                if st["wave_slain"] >= 10:
+                    st["wave_slain"] = st["wave_slain"] % 10
+                    st["wave_no"] = wave_no + 1
+                    wave_gold = int(area["gold"] * (3 if elite_wave else 2))
+                    wave_spirit = 35 if elite_wave else 20
+                    st["gold"] += wave_gold
+                    fs["spirit"] += wave_spirit
+                    gold_gain += wave_gold
+                    spirit_gain += wave_spirit
+                    if wave_no % 2 == 0 and int(st.get("adventure_charges", 0)) < 5:
+                        st["adventure_charges"] = int(st.get("adventure_charges", 0)) + 1
+                    self._log(f"🌊 剑灵绝技清扫第 {wave_no} 波{'精英' if elite_wave else ''}妖潮！额外赏赐 灵金+{wave_gold} · 剑灵+{wave_spirit}")
+                    if random.random() < 0.35:
+                        g_id = random.choice(["lotus_dew", "crimson_fruit", "sword_tea"])
+                        inv = st.setdefault("spirit_gifts_inv", {"lotus_dew": 2, "crimson_fruit": 1, "sword_tea": 1, "star_jade": 0})
+                        inv[g_id] = int(inv.get(g_id, 0)) + 1
+                        self._log(f"🎁 妖潮遗落剑灵灵礼「{SPIRIT_GIFTS[g_id]['name']}」×1，可前往剑灵羁绊赠礼！")
+                self._sync_spirit_tier()
+                if random.random() < 0.55:
+                    self._spawn_loot(area["elite"] or elite_wave)
+                issue = (
+                    f"剑灵施展「{skill['name']}」横扫妖潮！斩妖 {cleared} 只 · 伤害 {dmg} · "
+                    f"修为+{exp_gain} · 灵金+{gold_gain} · 剑灵+{spirit_gain}（好感+6）"
+                )
+                self._log("✨ " + issue)
+
+            if st.get("endless_active"):
+                if now >= float(st["endless_active"].get("expires_at", 0.0)):
+                    self._finish_endless_trial()
+                else:
+                    st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + 6
+
+            extra["spirit_skill_result"] = {
+                "form": form,
+                "name": skill["name"],
+                "dmg": dmg,
+                "is_boss": is_boss,
+                "killed": killed,
+                "freeze_sec": float(skill["freeze_sec"]),
+                "cleared": 0 if is_boss else 5,
+            }
         elif act == "sword_intro_ack":
             fs["unlocked"] = True
             issue = "引仙剑已滴血认主！"
+        elif act == "sword_draw_complete":
+            first_draw = not bool(st.get("sword_drawn", True))
+            st["sword_drawn"] = True
+            if first_draw:
+                st["gold"] += 120
+                st["lingfu"] += 8
+                fs["spirit"] += 30
+                self._sync_spirit_tier()
+                issue = "⚔️ 裂碑拔剑！神秘剑胚破石而出：灵金+120 · 灵元+8 · 剑灵+30！"
+                self._log(issue)
+            else:
+                issue = "重温剑冢拔剑，剑心澄明！"
+        elif act == "adventure_trigger":
+            cur_adv = st.get("active_adventure")
+            if cur_adv:
+                spec = next((a for a in ADVENTURE_POOL if a["id"] == cur_adv), None)
+                if spec:
+                    extra["adventure"] = spec
+                    return self.snapshot(), f"奇遇卷轴已展开：「{spec['title']}」", extra
+            charges = int(st.get("adventure_charges", 0))
+            if charges <= 0:
+                raise ValueError("当前奇遇令已用尽，清扫 2 波妖潮即可再获 1 枚山海奇遇令！")
+            st["adventure_charges"] = charges - 1
+            spec = random.choice(ADVENTURE_POOL)
+            st["active_adventure"] = spec["id"]
+            extra["adventure"] = spec
+            issue = f"📜 山海奇遇降临：「{spec['title']}」！"
+        elif act == "adventure_choose":
+            adv_id = str(body.get("adventure_id") or st.get("active_adventure") or "")
+            choice_idx = int(body.get("choice", 0))
+            spec = next((a for a in ADVENTURE_POOL if a["id"] == adv_id), None)
+            if not spec or st.get("active_adventure") != adv_id:
+                raise ValueError("该奇遇已结束，请重新寻访山海奇遇")
+            choices = spec["choices"]
+            ch = choices[max(0, min(len(choices) - 1, choice_idx))]
+            eff = ch.get("effect") or {}
+
+            cost_gold = int(eff.get("gold_cost", 0))
+            if cost_gold > 0:
+                if int(st["gold"]) < cost_gold:
+                    raise ValueError(f"灵金不足，此项抉择需要 {cost_gold} 灵金")
+                st["gold"] -= cost_gold
+
+            parts = []
+            r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+            if eff.get("gold"):
+                g = int(eff["gold"] * (1.0 + r_stage * 0.8) + int(st["level"]) * 35)
+                st["gold"] += g
+                parts.append(f"灵金+{g}")
+            if eff.get("exp_mult"):
+                area = AREAS.get(st["area"], AREAS["0:稻草人"])
+                base_adv_exp = max(area["exp"], int(self._max_exp() * 0.12))
+                eg = self._grant_exp(int(base_adv_exp * float(eff["exp_mult"]) * 1.5))
+                parts.append(f"修为+{eg}")
+            if eff.get("spirit"):
+                sp = int(eff["spirit"] * (1.0 + r_stage * 0.4))
+                fs["spirit"] += sp
+                parts.append(f"剑灵+{sp}")
+            if eff.get("lingfu"):
+                lf = int(eff["lingfu"])
+                st["lingfu"] += lf
+                parts.append(f"灵元+{lf}")
+            if eff.get("sense"):
+                sa = self._add_spirit_sense(int(eff["sense"]))
+                if sa > 0:
+                    parts.append(f"灵识+{sa}")
+                else:
+                    fs["spirit"] += 45
+                    parts.append("剑灵+45")
+            if eff.get("wield_add"):
+                st["wield_seconds"] = float(st.get("wield_seconds", 0.0)) + float(eff["wield_add"])
+                parts.append(f"运剑+{int(eff['wield_add'])}s")
+            if eff.get("free_forge"):
+                fs["forge_lv"] += int(eff["free_forge"])
+                parts.append(f"免费铸剑+{int(eff['free_forge'])}")
+            if eff.get("loot_tier"):
+                item = self._spawn_loot(elite=True, min_tier=int(eff["loot_tier"]), force_pending=True)
+                parts.append(f"获「{item['aff_tier_name']}·{item['name']}」")
+            if eff.get("party_boost"):
+                boosted = 0
+                for a in st.get("party_allies") or []:
+                    a["sub_layer"] = min(10, int(a.get("sub_layer", 1)) + 1)
+                    boosted += 1
+                if boosted:
+                    parts.append(f"{boosted}位道友齐升小层")
+                else:
+                    st["gold"] += 180
+                    parts.append("灵金+180")
+
+            st["active_adventure"] = None
+            st["adventures_done"] = int(st.get("adventures_done", 0)) + 1
+            self._unlock_codex("codex_adventures", adv_id)
+            self._sync_spirit_tier()
+            summary = " · ".join(parts) if parts else "心境微有所悟"
+            issue = f"奇遇圆满！「{spec['title']}」收获：{summary}"
+            self._log("📜 " + issue)
+            extra["adventure_outcome"] = {
+                "title": spec["title"],
+                "choice_label": ch["label"],
+                "summary": summary,
+            }
         elif act == "sword_forge":
-            cost = 180 + fs["forge_lv"] * 120
+            r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+            cost = _calc_forge_cost(fs["forge_lv"])
             if st["gold"] < cost:
                 raise ValueError(f"灵金不足，铸剑需要 {cost} 金币")
+            grade = str(body.get("forge_grade") or "normal")
+            if grade not in ("perfect", "great", "normal"):
+                grade = "normal"
             st["gold"] -= cost
             fs["forge_lv"] += 1
-            fs["spirit"] += 65
-            if fs["forge_lv"] >= 5:
-                fs["runes"][1]["unlocked"] = True
-            if fs["forge_lv"] >= 10:
-                fs["runes"][2]["unlocked"] = True
+            rew_map = _calc_forge_rewards(r_stage)
+            sp_gain = int(rew_map[grade]["spirit"])
+            lf_gain = int(rew_map[grade]["lingfu"])
+            sense_base = 45 if grade == "perfect" else (32 if grade == "great" else 25)
+            fs["spirit"] += sp_gain
+            st["lingfu"] += lf_gain
+            if grade == "perfect":
+                st["forge_crits"] = int(st.get("forge_crits", 0)) + 1
+            sense_add = self._add_spirit_sense(sense_base)
+            runes = fs.setdefault("runes", [])
+            if len(runes) > 1 and fs["forge_lv"] >= 5:
+                runes[1]["unlocked"] = True
+                if runes[1].get("name") == "尚未蕴养":
+                    runes[1]["name"] = "青霜剑脊"
+                    runes[1]["desc"] = "暴击几率 +6%"
+            if len(runes) > 2 and fs["forge_lv"] >= 10:
+                runes[2]["unlocked"] = True
+                if runes[2].get("name") == "尚未蕴养":
+                    runes[2]["name"] = "灵犀剑心"
+                    runes[2]["desc"] = "御剑攻速 +10%"
             self._sync_spirit_tier()
-            issue = f"铸剑成功！引仙剑提升至 +{fs['forge_lv']}，剑灵 +65"
+            extra["forge_result"] = {
+                "grade": grade,
+                "forge_lv": fs["forge_lv"],
+                "spirit_gain": sp_gain,
+                "lingfu_gain": lf_gain,
+                "sense_gain": sense_add,
+            }
+            if grade == "perfect":
+                issue = f"🔥 神匠暴击！引仙剑淬炼至 +{fs['forge_lv']}，剑灵 +{sp_gain} · 灵元 +{lf_gain}" + (f" · 灵识+{sense_add}" if sense_add else "")
+            elif grade == "great":
+                issue = f"✨ 良匠成锋！引仙剑提升至 +{fs['forge_lv']}，剑灵 +{sp_gain} · 灵元 +{lf_gain}"
+            else:
+                issue = f"铸剑成功！引仙剑提升至 +{fs['forge_lv']}，剑灵 +{sp_gain}" + (f"，灵识 +{sense_add}" if sense_add else "")
         elif act == "sword_commune":
             fs["bond"] += 12
             fs["wisdom"] += 10
             fs["spirit"] += 55
+            sense_add = self._add_spirit_sense(32)
             self._sync_spirit_tier()
-            issue = "剑心通明！人剑羁绊提升，剑灵修为 +55"
+            issue = "剑心通明！人剑羁绊提升，剑灵修为 +55" + (f"，灵识 +{sense_add}" if sense_add else "")
         elif act == "sword_feed":
-            cost = 200
+            r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+            cost = _calc_feed_cost(r_stage, fs.get("tier", 1))
+            sp_gain = _calc_feed_spirit(r_stage, fs.get("tier", 1))
             if st["gold"] < cost:
                 raise ValueError(f"灵金不足，喂剑需要 {cost} 金币")
             st["gold"] -= cost
-            fs["spirit"] += 110
+            fs["spirit"] += sp_gain
             self._sync_spirit_tier()
-            issue = "灵金化灵融入剑身，剑灵修为 +110"
+            issue = f"灵金化灵融入剑身，剑灵修为 +{sp_gain}"
         elif act == "sword_refine":
-            cost = 150
+            r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+            cost = 150 + r_stage * 120
             if st["gold"] < cost:
                 raise ValueError(f"灵金不足，洗炼剑韵需要 {cost} 金币")
             st["gold"] -= cost
-            rnames = [("青莲剑气", "挥剑伤害 +18%"), ("赤霄焚天", "暴击几率 +8%"), ("太虚御剑", "御剑攻速 +15%"), ("鸿蒙聚灵", "斩妖修为 +16%")]
-            nm, desc = random.choice(rnames)
-            fs["runes"][0]["name"] = nm
-            fs["runes"][0]["desc"] = desc
-            issue = f"剑韵洗炼成功：领悟「{nm}」"
+            rnames = [
+                ("青莲剑气", "挥剑伤害 +18%"),
+                ("赤霄焚天", "暴击几率 +8%"),
+                ("太虚御剑", "御剑攻速 +15%"),
+                ("鸿蒙聚灵", "斩妖修为 +16%"),
+            ]
+            runes = fs.setdefault("runes", [])
+            rolled = []
+            for r in runes:
+                if r.get("unlocked"):
+                    nm, desc = random.choice(rnames)
+                    r["name"] = nm
+                    r["desc"] = desc
+                    rolled.append(nm)
+            if not rolled and runes:
+                nm, desc = random.choice(rnames)
+                runes[0]["unlocked"] = True
+                runes[0]["name"] = nm
+                runes[0]["desc"] = desc
+                rolled.append(nm)
+            issue = f"剑韵洗炼成功：领悟「{' / '.join(rolled)}」"
         elif act == "sword_morph":
             m = str(body.get("morph") or "qing")
             if m in ("qing", "flame", "frost", "gold", "void"):
@@ -379,42 +3070,312 @@ class SwordWorldEngine:
                 issue = "剑意流派已切换！"
         elif act == "sword_toggle_recycle":
             fs["recycle_to_sword"] = not fs.get("recycle_to_sword", False)
-            issue = "已开启废装自动融剑" if fs["recycle_to_sword"] else "已关闭废装自动融剑（所有掉落均弹出二选一）"
-        elif act == "auto_equip_best":
-            swapped = 0
-            pending = st.setdefault("pending_loot", [])
-            remain = []
-            for item in pending:
-                slot = item.get("slot", "法宝")
-                cur = st["worn"].get(slot)
-                if not cur or int(item.get("score", 0)) > int(cur.get("score", 0)):
-                    if cur:
-                        fs["spirit"] += int(cur.get("melt_spirit", 20))
-                    st["worn"][slot] = item
-                    swapped += 1
+            issue = "已开启废装自动融剑" if fs["recycle_to_sword"] else "已关闭废装自动融剑（掉落法宝将直接收入剑匣）"
+        elif act == "bag_equip_item":
+            item_id = str(body.get("item_id") or "")
+            bag = st.setdefault("bag", [])
+            idx = next((i for i, x in enumerate(bag) if x.get("id") == item_id), None)
+            if idx is None:
+                raise ValueError("剑匣中未找到该法宝")
+            item = bag.pop(idx)
+            slot = str(item.get("slot") or "法宝")
+            old = st["worn"].get(slot)
+            st["worn"][slot] = item
+            melted_old = False
+            if old:
+                if len(bag) < BAG_MAX:
+                    bag.append(old)
                 else:
-                    fs["spirit"] += int(item.get("melt_spirit", 20))
-                    st["gold"] += int(item.get("melt_gold", 20))
-            st["pending_loot"] = remain
+                    fs["spirit"] += int(old.get("melt_spirit", 20))
+                    st["gold"] += int(old.get("melt_gold", 20))
+                    melted_old = True
             self._sync_spirit_tier()
-            issue = f"已换上 {swapped} 件更强法宝，其余废宝全部融剑！" if swapped else "已将待抉择废宝全部融剑化灵！"
+            score_val = int(item.get("score", 0))
+            issue = (
+                f"已佩戴「{item['name']}」(评分 {score_val})"
+                + ("，剑匣已满旧装已融剑" if melted_old else "")
+            )
+            self._log(issue)
+        elif act == "bag_melt_item":
+            item_id = str(body.get("item_id") or "")
+            bag = st.setdefault("bag", [])
+            idx = next((i for i, x in enumerate(bag) if x.get("id") == item_id), None)
+            if idx is None:
+                raise ValueError("剑匣中未找到该法宝")
+            item = bag.pop(idx)
+            ms = int(item.get("melt_spirit", 24))
+            mg = int(item.get("melt_gold", 25))
+            fs["spirit"] += ms
+            st["gold"] += mg
+            sense_add = self._add_spirit_sense(8)
+            self._sync_spirit_tier()
+            issue = (
+                f"🔥 已融炼「{item['name']}」：剑灵+{ms} · 灵金+{mg}"
+                + (f" · 灵识+{sense_add}" if sense_add else "")
+            )
+            self._log(issue)
+        elif act == "bag_equip_recommended":
+            eq_cnt, eq_delta, eq_sp, eq_gd = self._do_equip_recommended()
+            extra["equip_result"] = {
+                "count": eq_cnt,
+                "total_delta": eq_delta,
+                "spirit": eq_sp,
+                "gold": eq_gd,
+            }
+            if eq_cnt > 0:
+                issue = f"✨ 已一键换上 {eq_cnt} 件推荐新装（总战力评分 +{eq_delta:,}），旧装已融剑！"
+                self._log(issue)
+            else:
+                issue = "当前已穿戴最优法宝，无需更换"
+        elif act == "bag_melt_inferior":
+            melt_cnt, m_sp, m_gd, m_sense = self._do_melt_inferior()
+            extra["melt_result"] = {
+                "count": melt_cnt,
+                "spirit": m_sp,
+                "gold": m_gd,
+                "sense": m_sense,
+            }
+            if melt_cnt > 0:
+                issue = (
+                    f"🔥 已融炼 {melt_cnt} 件旧装：剑灵+{m_sp} · 灵金+{m_gd}"
+                    + (f" · 灵识+{m_sense}" if m_sense else "")
+                )
+                self._log(issue)
+            else:
+                issue = "剑匣中暂无可融炼的旧装（已自动保护所有推荐新装）"
+        elif act == "auto_equip_best":
+            eq_cnt, eq_delta, eq_sp, eq_gd = self._do_equip_recommended()
+            melt_cnt, m_sp, m_gd, m_sense = self._do_melt_inferior()
+            if eq_cnt > 0 and melt_cnt > 0:
+                issue = (
+                    f"✨ 已一键换上 {eq_cnt} 件推荐新装（评分 +{eq_delta:,}），"
+                    f"并融炼 {melt_cnt} 件旧装（剑灵+{eq_sp + m_sp} · 灵金+{eq_gd + m_gd}）！"
+                )
+                self._log(issue)
+            elif eq_cnt > 0:
+                issue = f"✨ 已一键换上 {eq_cnt} 件推荐新装（总战力评分 +{eq_delta:,}），旧装已融剑！"
+                self._log(issue)
+            elif melt_cnt > 0:
+                issue = (
+                    f"🔥 已融炼 {melt_cnt} 件旧装：剑灵+{m_sp} · 灵金+{m_gd}"
+                    + (f" · 灵识+{m_sense}" if m_sense else "")
+                )
+                self._log(issue)
+            else:
+                issue = "当前已穿戴最优法宝，剑匣无冗余旧装！"
         elif act == "bag_sort":
-            st["bag"].sort(key=lambda x: (-int(x.get("aff_tier", 0)), -int(x.get("score", 0))))
+            def _bag_sort_key(x: dict) -> tuple[int, int, int]:
+                cur = st["worn"].get(x.get("slot", ""))
+                cur_score = int(cur.get("score", 0)) if cur else 0
+                is_up = 1 if int(x.get("score", 0)) > cur_score else 0
+                return (-is_up, -int(x.get("aff_tier", 0)), -int(x.get("score", 0)))
+            st["bag"].sort(key=_bag_sort_key)
             issue = "剑匣已整理完毕"
         elif act == "mir_idle_config":
             if "auto_equip" in body:
                 st["auto_equip"] = str(body["auto_equip"])
                 issue = f"自动穿戴已{'开启' if st['auto_equip'] != 'off' else '关闭'}"
+        elif act == "select_class_spec":
+            spec_id = str(body.get("spec_id") or "")
+            spec = CLASS_SPECS.get(spec_id)
+            if not spec:
+                raise ValueError("未知的战法牧专精天赋")
+            st["class_spec"] = spec_id
+            st["pending_talent_choice"] = False
+            self._unlock_codex("codex_swords", spec_id)
+            issue = f"转职成功！【{spec['archetype_name']}·{spec['name']}】已觉醒，本命剑重铸为「{spec['sword_title']}」！"
+            self._log("⚔️ " + issue)
+        elif act == "party_recruit":
+            ally_id = str(body.get("ally_id") or "")
+            roster_spec = next((r for r in ALLY_ROSTER if r["id"] == ally_id), None)
+            if not roster_spec:
+                raise ValueError("未找到该道友")
+            allies = st.setdefault("party_allies", [])
+            if any(a["id"] == ally_id for a in allies):
+                raise ValueError(f"「{roster_spec['name']}」已在你的剑阵小队中")
+            if len(allies) >= 4:
+                raise ValueError("剑阵小队最多容纳 5 人（主角 + 4 位道友），请先调整阵容")
+            allies.append({
+                "id": roster_spec["id"],
+                "name": roster_spec["name"],
+                "spec_id": roster_spec["spec_id"],
+                "realm_stage": int(st.get("realm_stage", 0)),
+                "sub_layer": max(1, int(st.get("sub_layer", 1))),
+                "joined_at": time.time(),
+            })
+            self._unlock_codex("codex_swords", roster_spec["spec_id"])
+            sp = CLASS_SPECS[roster_spec["spec_id"]]
+            issue = f"「{roster_spec['name']}」({sp['archetype_name']}·{sp['role']}) 加入 5 人剑阵小队！"
+            self._log("🤝 " + issue)
+        elif act == "party_dismiss":
+            ally_id = str(body.get("ally_id") or "")
+            allies = st.setdefault("party_allies", [])
+            before = len(allies)
+            st["party_allies"] = [a for a in allies if a.get("id") != ally_id]
+            if len(st["party_allies"]) < before:
+                issue = "已请该道友暂离剑阵小队"
+        elif act == "party_quick_trinity":
+            # 一键补齐最多 5 人战法牧三才剑阵（优先补坦克+法控+治疗+输出）
+            allies = st.setdefault("party_allies", [])
+            existing = {a["id"] for a in allies}
+            priority = ["ally_tank", "ally_mctrl", "ally_pheal", "ally_mdps", "ally_pdps", "ally_wdps"]
+            added = []
+            for aid in priority:
+                if len(allies) >= 4:
+                    break
+                if aid in existing:
+                    continue
+                r = next((x for x in ALLY_ROSTER if x["id"] == aid), None)
+                if r:
+                    allies.append({
+                        "id": r["id"],
+                        "name": r["name"],
+                        "spec_id": r["spec_id"],
+                        "realm_stage": int(st.get("realm_stage", 0)),
+                        "sub_layer": max(1, int(st.get("sub_layer", 1))),
+                        "joined_at": time.time(),
+                    })
+                    self._unlock_codex("codex_swords", r["spec_id"])
+                    added.append(r["name"])
+            if added:
+                issue = f"五人三才剑阵已就位！新入队：{'、'.join(added)}"
+                self._log("🤝 " + issue)
+            else:
+                issue = "当前已是满编 5 人剑阵小队！"
         elif act == "claim_idle_combat":
-            bonus = 240 + st["level"] * 40
-            st["exp"] += bonus
-            st["gold"] += 150 + st["level"] * 25
-            issue = f"已领取离线修为 +{bonus}"
-        elif act == "ascension_start":
-            issue = "正在蓄力破境，继续挥剑斩妖即可冲关！"
+            now = time.time()
+            elapsed = max(900.0, min(28800.0, now - float(st.get("last_offline_claim_ts", now - 900.0))))
+            st["last_offline_claim_ts"] = now
+            syn = self._party_synergy()
+            idle_rew = self._calc_idle_rewards(elapsed)
+            mins = idle_rew["minutes"]
+            bonus_exp = self._grant_exp(idle_rew["exp"])
+            bonus_gold = idle_rew["gold"]
+            bonus_spirit = idle_rew["spirit"]
+            st["gold"] += bonus_gold
+            fs["spirit"] += bonus_spirit
+            if int(st.get("realm_stage", 0)) >= 1:
+                st["wield_seconds"] = float(st.get("wield_seconds", 0.0)) + 25.0 * (elapsed / 900.0)
+            sense_add = self._add_spirit_sense(idle_rew["sense"]) if idle_rew["sense"] > 0 else 0
+            self._sync_spirit_tier()
 
-        self._save()
-        return self.snapshot(), issue
+            # 离线 5 人小队共同成长：所有在队道友同步提升小层级/大境界！
+            ally_growth = []
+            cn = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
+            for a in st.get("party_allies") or []:
+                old_rs = int(a.get("realm_stage", 0))
+                old_sub = int(a.get("sub_layer", 1))
+                gain_layers = 2 if syn["trinity"] else 1
+                new_sub = old_sub + gain_layers
+                new_rs = old_rs
+                while new_sub > 10 and new_rs < min(len(REALMS) - 1, int(st.get("realm_stage", 0)) + 1):
+                    new_sub -= 10
+                    new_rs += 1
+                new_sub = min(10, new_sub)
+                a["realm_stage"] = new_rs
+                a["sub_layer"] = new_sub
+                sp = CLASS_SPECS.get(a.get("spec_id", "war_tank"), CLASS_SPECS["war_tank"])
+                ally_growth.append({
+                    "name": a["name"],
+                    "role": f"{sp['archetype_name']}·{sp['role']}",
+                    "realm": f"{REALMS[new_rs]['name']}·{cn[new_sub - 1]}层",
+                    "power": self._ally_power(a),
+                })
+
+            extra["offline_report"] = {
+                "elapsed_sec": idle_rew["elapsed_sec"],
+                "minutes": mins,
+                "party_count": syn["count"],
+                "trinity": syn["trinity"],
+                "offline_bonus_pct": syn["offline_bonus_pct"],
+                "max_offline_bonus_pct": MAX_OFFLINE_BONUS_PCT,
+                "exp": bonus_exp,
+                "gold": bonus_gold,
+                "spirit": bonus_spirit,
+                "sense": sense_add,
+                "allies": ally_growth,
+            }
+            issue = (
+                f"{syn['count']}人剑阵离线历练归来！修为+{bonus_exp} · 灵金+{bonus_gold}"
+                + (f" · 灵识+{sense_add}" if sense_add else "")
+                + (f" · {len(ally_growth)}位道友同步精进！" if ally_growth else "")
+            )
+            self._log("⏳ " + issue)
+        elif act == "endless_trial_start":
+            now = time.time()
+            st["boss_battle"] = None
+            st["endless_active"] = {
+                "started_at": now,
+                "expires_at": now + ENDLESS_TRIAL_SEC,
+                "time_limit": int(ENDLESS_TRIAL_SEC),
+                "kills": 0,
+            }
+            st["hunting"] = True
+            st["last_tick"] = now
+            issue = "🔥 开启 30 秒无尽五人割草试炼！全队火力全开！"
+            self._log(issue)
+        elif act == "endless_trial_finish":
+            if st.get("endless_active"):
+                outcome = self._finish_endless_trial()
+                extra["trial_outcome"] = outcome
+                rec = "（新纪录！）" if outcome and outcome.get("is_record") else ""
+                issue = (
+                    f"🔥 无尽试炼结算{rec}：斩妖 {outcome['kills']} 只 · "
+                    f"灵金+{outcome['gold']} · 剑灵+{outcome['spirit']} · 灵元+{outcome['lingfu']}"
+                )
+            else:
+                outcome = st.get("last_trial_outcome")
+                extra["trial_outcome"] = outcome
+                if outcome:
+                    issue = f"无尽试炼已结算：斩妖 {outcome['kills']} 只（最高 {outcome['best_kills']}）"
+                else:
+                    issue = "当前无进行中的无尽试炼"
+        elif act == "codex_claim_milestone":
+            milestone_id = str(body.get("milestone_id") or "")
+            spec = next((m for m in CODEX_MILESTONES if m["id"] == milestone_id), None)
+            if not spec:
+                raise ValueError("未找到对应的山海图鉴里程碑")
+            codex_now = self._codex_info()
+            unlocked_cnt = int(codex_now["unlocked_count"])
+            if unlocked_cnt < int(spec["need"]):
+                raise ValueError(f"图鉴收录不足，需要收录 {spec['need']} 条（当前 {unlocked_cnt}）")
+            claimed = st.setdefault("codex_milestones_claimed", [])
+            if milestone_id in claimed:
+                raise ValueError("该山海图鉴里程碑赏赐已领取过")
+            rew = spec["reward"]
+            st["gold"] += int(rew.get("gold", 0))
+            fs["spirit"] = int(fs.get("spirit", 0)) + int(rew.get("spirit", 0))
+            st["lingfu"] += int(rew.get("lingfu", 0))
+            claimed.append(milestone_id)
+            self._sync_spirit_tier()
+            extra["codex_reward"] = {
+                "milestone_id": milestone_id,
+                "reward_text": spec["reward_text"],
+            }
+            issue = f"山海图鉴里程碑（{spec['need']}条）领奖成功：{spec['reward_text']}"
+            self._log("📚 " + issue)
+        elif act == "reincarnate_new":
+            # 重修轮回：从凡胎一层「人+剑胚」重新体验完整三段式修仙路
+            old_name = st.get("name") or f"剑修{random.randint(1000, 9999)}"
+            self.state = self._default_state()
+            self.state["name"] = old_name
+            self.state["sword_drawn"] = False
+            self.state["events"] = ["重返古剑冢！拾起蒙尘剑胚，从凡胎一层再启问道之路！"]
+            self._save(force=True)
+            return self.snapshot(), "已重修轮回，重返凡胎一层「人+剑胚」之境！", extra
+        elif act == "rename_hero":
+            raw_name = str(body.get("name") or "").strip()
+            clean_name = re.sub(r"\s+", " ", raw_name).strip()[:12]
+            if not clean_name:
+                raise ValueError("道号不可为空，请输入 1~12 个字符")
+            old_name = st.get("name") or "剑修"
+            st["name"] = clean_name
+            self._log(f"✒️ 道号更易：「{old_name}」更名为「{clean_name}」。")
+            self._save(force=True)
+            return self.snapshot(), f"道号已更名为「{clean_name}」", extra
+
+        self._save(force=force_save)
+        return self.snapshot(), issue, extra
 
     def snapshot(self) -> dict:
         self.tick()
@@ -424,10 +3385,90 @@ class SwordWorldEngine:
         fs = st["flying_sword"]
         t_idx = max(0, min(len(SPIRIT_TIERS) - 1, int(fs["tier"]) - 1))
         next_spec = SPIRIT_TIERS[t_idx + 1] if t_idx + 1 < len(SPIRIT_TIERS) else None
+        now = time.time()
+
+        bb = st.get("boss_battle")
+        boss_view = None
+        if bb:
+            rem = max(0.0, float(bb["expires_at"]) - now)
+            boss_view = {
+                "boss_id": bb["boss_id"],
+                "layer": bb["layer"],
+                "name": bb["name"],
+                "title": bb["title"],
+                "hp": max(1, int(bb["hp"])),
+                "max_hp": int(bb["max_hp"]),
+                "remain_sec": round(rem, 1),
+                "time_limit": int(bb["time_limit"]),
+            }
+            field_mob = {
+                "id": bb["boss_id"],
+                "name": bb["name"],
+                "hp": max(1, int(bb["hp"])),
+                "max_hp": int(bb["max_hp"]),
+                "elite": False,
+                "boss": True,
+                "title": bb["title"],
+            }
+        else:
+            field_mob = {
+                "id": "mob-1",
+                "name": area["name"],
+                "hp": max(1, int(st.get("mob_hp", area["hp"]))),
+                "max_hp": area["hp"],
+                "elite": area["elite"],
+                "boss": False,
+            }
+
+        tomb_cleared = int(st.get("tomb_cleared", 0))
+        tomb_kills = st.get("tomb_kills") or {}
+        tomb_list = []
+        for b in SWORD_TOMB_BOSSES:
+            layer = int(b["layer"])
+            tomb_list.append({
+                **b,
+                "unlocked": layer <= tomb_cleared + 1,
+                "cleared": layer <= tomb_cleared,
+                "lv_ok": int(st["level"]) >= int(b["req_lv"]),
+                "kills": int(tomb_kills.get(b["id"], 0)),
+            })
+
+        annotated_bag, equip_recommend = self._build_bag_view_and_recommend()
+        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+        areas_view = [
+            {
+                "id": aid,
+                "name": a["name"],
+                "map": a["map"],
+                "lv": a.get("lv", REALMS[min(len(REALMS) - 1, int(a.get("req_stage", 0)))]["name"]),
+                "hp": int(a["hp"]),
+                "exp": int(a["exp"]),
+                "gold": int(a["gold"]),
+                "elite": bool(a["elite"]),
+                "req_stage": int(a.get("req_stage", 0)),
+                "unlocked": r_stage >= int(a.get("req_stage", 0)),
+            }
+            for aid, a in AREAS.items()
+        ]
+        if st["hunting"] and not bb:
+            avg_hit = (stats["dc_min"] + stats["dc_max"]) * 0.5 * (1.0 + 0.8 * (stats["crit_chance_pct"] / 100.0))
+            hits_per_sec = (1.0 / 1.2) * (1.0 + min(1.5, stats["speed_bonus"] / 100.0))
+            hits_to_kill = max(1.0, area["hp"] / max(1.0, avg_hit))
+            sec_per_kill = max(1.0, hits_to_kill / max(0.5, hits_per_sec))
+            kills_per_hour = min(3600.0, 3600.0 / sec_per_kill)
+            exp_per_hour = max(1, int(area["exp"] * (1.0 + stats["exp_bonus_pct"] / 100.0) * kills_per_hour))
+        else:
+            exp_per_hour = 0
+        idle_elapsed = max(900.0, min(28800.0, now - float(st.get("last_offline_claim_ts", now - 900.0))))
+        idle_combat = self._calc_idle_rewards(idle_elapsed)
+
         return {
             "ok": True,
             "state": "active",
-            "guest": True,
+            "guest": self.account_id == "default" or self.account_id.startswith("guest_"),
+            "authenticated": True,
+            "account_id": self.account_id,
+            "accounts": self.list_accounts(),
             "view": {
                 "character": st["name"],
                 "level": st["level"],
@@ -438,7 +3479,7 @@ class SwordWorldEngine:
                     "max_exp": self._max_exp(st["level"]),
                 },
                 "equipment": st["worn"],
-                "bag": st["bag"],
+                "bag": annotated_bag,
             },
             "world": {
                 "epoch": st["epoch"],
@@ -457,30 +3498,70 @@ class SwordWorldEngine:
                 "growth": {"gold": st["gold"], "lingfu": st["lingfu"]},
                 "skills": [{"id": "basic", "name": "青莲剑诀"}],
                 "mir_skills": {"idle_config": {"auto_equip": st.get("auto_equip", "off")}},
+                "bag": annotated_bag,
+                "equip_recommend": equip_recommend,
                 "pending_loot": st.get("pending_loot", []),
+                "combat_form": {
+                    "mode": "incarnate" if (int(st.get("realm_stage", 0)) >= 3 and st.get("combat_form_pref", "auto") != "mortal") else "mortal",
+                    "incarnate_unlocked": int(st.get("realm_stage", 0)) >= 3,
+                    "label": "人剑合一" if (int(st.get("realm_stage", 0)) >= 3 and st.get("combat_form_pref", "auto") != "mortal") else ("人 + 灵剑" if int(st.get("realm_stage", 0)) >= 1 else "人 + 剑胚"),
+                    "next_unlock_hint": "炼气十层 + 灵识圆满，渡「筑基化剑劫」解锁人剑合一与剑灵出世",
+                },
+                "sword_evolution": self._evolution_info(),
+                "sword_drawn": bool(st.get("sword_drawn", True)),
+                "adventures": {
+                    "charges": int(st.get("adventure_charges", 0)),
+                    "max_charges": 5,
+                    "done": int(st.get("adventures_done", 0)),
+                    "active": next((a for a in ADVENTURE_POOL if a["id"] == st.get("active_adventure")), None),
+                },
+                "class_talent": {
+                    "current": self._class_spec(),
+                    "pending_choice": bool(st.get("pending_talent_choice", False)),
+                    "unlocked": int(st.get("realm_stage", 0)) >= 1 or bool(st.get("class_spec")),
+                    "specs": list(CLASS_SPECS.values()),
+                },
+                "party": self._party_info(stats),
+                "spirit_bond": self._spirit_bond_info(),
+                "endless_trial": self._endless_trial_info(),
+                "codex": self._codex_info(),
+                "ascension": self._ascension_info(stats),
+                "idle_combat": idle_combat,
+                "stage_task": self._current_stage_task(),
+                "sword_tomb": {
+                    "cleared": tomb_cleared,
+                    "total": len(SWORD_TOMB_BOSSES),
+                    "atk_bonus_pct": tomb_cleared * 8,
+                    "active_battle": boss_view,
+                    "last_outcome": st.get("last_boss_outcome"),
+                    "bosses": tomb_list,
+                },
                 "zone": {
                     "area": st["area"],
-                    "area_name": area["map"],
-                    "hunting": bool(st["hunting"]),
+                    "area_name": bb["title"] if bb else area["map"],
+                    "hunting": bool(st["hunting"]) or bool(bb) or bool(st.get("endless_active")),
                     "kills": st["kills"],
-                    "exp_per_hour": int(area["exp"] * 1800) if st["hunting"] else 0,
-                    "field": [{
-                        "id": "mob-1",
-                        "name": area["name"],
-                        "hp": max(1, int(st.get("mob_hp", area["hp"]))),
-                        "max_hp": area["hp"],
-                        "elite": area["elite"],
-                        "boss": False,
-                    }],
+                    "wave_no": int(st.get("wave_no", 1)),
+                    "wave_slain": int(st.get("wave_slain", 0)),
+                    "wave_target": 10,
+                    "elite_wave": int(st.get("wave_no", 1)) % 3 == 0,
+                    "max_combo": int(st.get("max_combo", 0)),
+                    "exp_per_hour": exp_per_hour,
+                    "areas": areas_view,
+                    "field": [field_mob],
                 },
                 "flying_sword": {
                     **fs,
+                    "forge_cost": _calc_forge_cost(fs.get("forge_lv", 0)),
+                    "feed_cost": _calc_feed_cost(r_stage, fs.get("tier", 1)),
+                    "feed_spirit_gain": _calc_feed_spirit(r_stage, fs.get("tier", 1)),
+                    "forge_rewards": _calc_forge_rewards(r_stage),
                     "tier_name": SPIRIT_TIERS[t_idx]["name"],
                     "next_spirit_need": next_spec["need_spirit"] if next_spec else fs["spirit"],
                     "next_tier_name": next_spec["name"] if next_spec else "已达鸿蒙巅峰",
                     "bond_name": f"心意相通 Lv.{max(1, fs['bond'] // 10)}",
                     "wisdom_name": f"灵智初开 Lv.{max(1, fs['wisdom'] // 10)}",
-                    "speed_bonus": fs["forge_lv"] * 3 + fs["tier"] * 5,
+                    "speed_bonus": stats["speed_bonus"],
                 },
                 "events": st.get("events", []),
             },
@@ -488,6 +3569,7 @@ class SwordWorldEngine:
 
 
 ENGINE = SwordWorldEngine()
+atexit.register(ENGINE.flush_save)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -496,12 +3578,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send_json(self, code: int, obj: dict) -> None:
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        accept_enc = (self.headers.get("Accept-Encoding") or "").lower()
+        use_gzip = ("gzip" in accept_enc) and (len(raw) > 1024)
+        payload = gzip.compress(raw, compresslevel=5) if use_gzip else raw
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Length", str(len(raw)))
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
-        self.wfile.write(raw)
+        self.wfile.write(payload)
 
     def _proxy(self, method: str) -> None:
         length = int(self.headers.get("Content-Length") or 0)
@@ -536,6 +3624,12 @@ class Handler(BaseHTTPRequestHandler):
             if UPSTREAM:
                 return self._proxy("GET")
             if parsed.path == "/api/independent/session":
+                if ENGINE.logged_out:
+                    return self._send_json(200, {
+                        "ok": True,
+                        "authenticated": False,
+                        "accounts": ENGINE.list_accounts(),
+                    })
                 return self._send_json(200, ENGINE.snapshot())
             return self._send_json(404, {"ok": False, "error": "未知接口"})
 
@@ -544,14 +3638,28 @@ class Handler(BaseHTTPRequestHandler):
         if not str(target).startswith(str(FRONTEND.resolve())) or not target.is_file():
             self.send_error(404, "Not Found")
             return
-        raw = target.read_bytes()
-        mime, _ = mimetypes.guess_type(str(target))
+        raw, gz, mime = _get_static_cached(target)
+        accept_enc = (self.headers.get("Accept-Encoding") or "").lower()
+        use_gzip = ("gzip" in accept_enc) and (gz is not None)
+        payload = gz if use_gzip else raw
         self.send_response(200)
-        self.send_header("Content-Type", f"{mime or 'application/octet-stream'}; charset=utf-8" if (mime or "").startswith("text/") or mime == "application/javascript" else (mime or "application/octet-stream"))
-        self.send_header("Cache-Control", "no-cache")
-        self.send_header("Content-Length", str(len(raw)))
+        self.send_header(
+            "Content-Type",
+            f"{mime}; charset=utf-8"
+            if mime.startswith("text/") or mime in ("application/javascript", "application/json", "image/svg+xml")
+            else mime,
+        )
+        if parsed.path.startswith("/vendor/") or parsed.path.startswith("/assets/"):
+            self.send_header("Cache-Control", "public, max-age=86400")
+        else:
+            self.send_header("Cache-Control", "no-cache")
+        if gz is not None:
+            self.send_header("Vary", "Accept-Encoding")
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
-        self.wfile.write(raw)
+        self.wfile.write(payload)
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
@@ -559,14 +3667,42 @@ class Handler(BaseHTTPRequestHandler):
             if UPSTREAM:
                 return self._proxy("POST")
             length = int(self.headers.get("Content-Length") or 0)
-            body = json.loads(self.rfile.read(length).decode("utf-8") or "{}") if length > 0 else {}
-            if parsed.path in ("/api/independent/guest", "/api/independent/login"):
+            raw_body = self.rfile.read(length).decode("utf-8") if length > 0 else ""
+            try:
+                body = json.loads(raw_body or "{}")
+            except Exception:
+                return self._send_json(400, {"ok": False, "error": "请求体格式无效"})
+            if not isinstance(body, dict):
+                body = {}
+            if parsed.path == "/api/independent/logout":
+                return self._send_json(200, ENGINE.logout())
+            if parsed.path == "/api/independent/login":
+                return self._send_json(
+                    200,
+                    ENGINE.switch_account(
+                        account_id=str(body.get("account_id") or ""),
+                        display_name=str(body.get("username") or body.get("name") or ""),
+                        fresh=bool(body.get("fresh", False)),
+                    ),
+                )
+            if parsed.path == "/api/independent/guest":
+                if bool(body.get("fresh", False)):
+                    return self._send_json(
+                        200,
+                        ENGINE.switch_account(
+                            display_name=str(body.get("username") or body.get("name") or ""),
+                            fresh=True,
+                        ),
+                    )
+                ENGINE.logged_out = False
                 return self._send_json(200, ENGINE.snapshot())
             if parsed.path == "/api/independent/world/action":
                 try:
-                    snap, issue = ENGINE.action(body)
+                    snap, issue, extra = ENGINE.action(body)
                     if issue:
                         snap["issue"] = issue
+                    if extra:
+                        snap.update(extra)
                     return self._send_json(200, snap)
                 except ValueError as e:
                     return self._send_json(400, {"ok": False, "error": str(e)})
@@ -582,6 +3718,7 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        ENGINE.flush_save()
         srv.server_close()
 
 
