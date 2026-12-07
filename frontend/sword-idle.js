@@ -372,7 +372,16 @@
     autoSlashTimer: null,
     intentCharge: 0,
     spiritSpeakAt: 0,
+    previewForm: null,
+    lastOrbForm: '',
   };
+
+  function activeSpiritFormId() {
+    const fs = state.world?.flying_sword || {};
+    if (fs.spirit_form && root.SwordSpiritArt?.FORMS?.[fs.spirit_form]) return fs.spirit_form;
+    const t = Math.max(1, Math.min(5, Number(fs.tier || 1)));
+    return ['embryo', 'lotus', 'crimson', 'void', 'primordial'][t - 1];
+  }
 
   function realmByLevel(lv) {
     const n = Math.max(1, Number(lv) || 1);
@@ -805,10 +814,19 @@
     $('#foe-hp-val').textContent = `${fmtNum(tgt.hp)} / ${fmtNum(tgt.maxHp)}`;
     $('#foe-kills').textContent = '已斩 ' + fmtNum(zone.kills || zone.session_kills || state.localKills || 0);
 
-    // 伴身剑灵图标
+    // 伴身剑灵立绘（主舞台微缩水墨化形）
     const sp = currentSpiritStage();
+    const formId = activeSpiritFormId();
     const orb = $('#spirit-orb');
-    if (orb) orb.textContent = sp.sigil;
+    if (orb && state.lastOrbForm !== formId) {
+      state.lastOrbForm = formId;
+      const art = root.SwordSpiritArt?.get?.(formId);
+      if (art?.svg) orb.innerHTML = art.svg;
+      else orb.textContent = sp.sigil;
+    }
+
+    // 寻道大千式：掉落法宝二选一对比卡
+    renderLootCompare();
 
     // 飞剑配色
     const morphKey = fs.morph || 'qing';
@@ -850,6 +868,50 @@
     renderIntentBar();
   }
 
+  function renderLootCompare() {
+    const card = $('#loot-compare-card');
+    if (!card) return;
+    const pending = Array.isArray(state.world?.pending_loot) ? state.world.pending_loot : [];
+    if (!pending.length) {
+      card.hidden = true;
+      return;
+    }
+    const item = pending[0];
+    const worn = state.view?.equipment || state.world?.worn || {};
+    const cur = !Array.isArray(worn) ? worn[item.slot] : null;
+    const newScore = Number(item.score || 0);
+    const curScore = Number(cur?.score || 0);
+    const delta = newScore - curScore;
+    const tier = Math.max(0, Math.min(4, Number(item.aff_tier || 0)));
+    const ms = Number(item.melt_spirit || 24);
+    const mg = Number(item.melt_gold || 28);
+
+    card.hidden = false;
+    card.innerHTML = `
+      <div class="lc-head">
+        <span><span class="lc-badge t${tier}">${esc(item.aff_tier_name || '普通')}</span> 新获【${esc(item.slot || '法宝')}】</span>
+        <span>待抉择 ${pending.length} 件</span>
+      </div>
+      <div class="lc-grid">
+        <div class="lc-col is-new">
+          <small>新获法宝 · 评分 ${newScore}</small>
+          <strong>${esc(loreText(item.name))}</strong>
+          <span class="lc-delta ${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '▲ +' + delta : '▼ ' + delta} 评分</span>
+          <span class="lc-aff">${esc(loreText(item.aff_summary || '灵韵法宝'))}</span>
+        </div>
+        <div class="lc-col">
+          <small>当前佩戴 · 评分 ${curScore}</small>
+          <strong>${cur ? esc(loreText(cur.name)) : '空缺'}</strong>
+          <span class="lc-aff">${cur ? esc(loreText(cur.aff_summary || '基础属性')) : '尚未佩戴此部位'}</span>
+        </div>
+      </div>
+      <div class="lc-actions">
+        <button type="button" class="btn-ink ${delta >= 0 ? 'is-jade' : ''}" data-loot-act="loot_equip" data-loot-id="${esc(item.id)}">✨ 换上此宝</button>
+        <button type="button" class="btn-ink is-red" data-loot-act="loot_melt" data-loot-id="${esc(item.id)}">🔥 融剑 (+${ms}灵)</button>
+      </div>
+    `;
+  }
+
   function renderSwordTab() {
     const pane = $('#pane-sword');
     const w = state.world;
@@ -859,19 +921,44 @@
     const runes = Array.isArray(fs.runes) ? fs.runes : [];
     const curIntent = fs.intent || 'slay';
     const curMorph = fs.morph || 'qing';
+    const activeForm = activeSpiritFormId();
+    const unlockedForms = Array.isArray(fs.unlocked_forms) ? fs.unlocked_forms : [activeForm];
+    const viewFormId = state.previewForm || activeForm;
+    const artList = root.SwordSpiritArt?.list?.() || [];
+    const viewArt = root.SwordSpiritArt?.get?.(viewFormId) || { id: activeForm, name: sp.name, title: '剑灵化形', desc: sp.desc, needSpirit: 0, svg: '' };
+    const isUnlocked = unlockedForms.includes(viewArt.id);
+    const isActive = activeForm === viewArt.id;
+    const spiritNow = Number(fs.spirit || 0);
+    const nextNeed = Math.max(1, Number(fs.next_spirit_need || 180));
+    const spiritPct = Math.min(100, Math.round((spiritNow / nextNeed) * 100));
 
     pane.innerHTML = `
-      <!-- 剑灵殿：五阶进化展示 -->
-      <div class="spirit-hero-card">
-        <div class="spirit-avatar-lg">${esc(sp.sigil)}</div>
-        <div class="spirit-meta">
-          <h4>${esc(sp.name)} · ${esc(fs.name || '引仙剑')}</h4>
-          <p>${esc(sp.desc)}</p>
-          <div class="spirit-stage-dots">
-            ${SPIRIT_STAGES.map((st) => `
-              <span class="spirit-stage-dot ${st.tier === sp.tier ? 'is-cur' : st.tier < sp.tier ? 'is-done' : ''}">${esc(st.name)}</span>
-            `).join('')}
+      <!-- 剑灵立绘化形殿 -->
+      <div class="spirit-sanctuary">
+        <div class="sp-stage-row">
+          <div class="sp-portrait-frame ${isUnlocked ? '' : 'is-locked'}">${viewArt.svg || ''}</div>
+          <div class="sp-info">
+            <h3>${esc(viewArt.name)}</h3>
+            <div class="sp-sub">${esc(viewArt.title)} · 剑灵修为 ${fmtNum(spiritNow)}</div>
+            <p>${esc(viewArt.desc)}</p>
+            <div class="cult-track" style="margin-bottom:8px;"><div class="cult-fill" style="width:${spiritPct}%"></div></div>
+            ${isActive
+              ? `<button class="btn-ink is-jade" style="width:100%;padding:5px 8px;font-size:11.5px;" disabled>✦ 当前伴身化形</button>`
+              : isUnlocked
+                ? `<button class="btn-ink is-red" style="width:100%;padding:5px 8px;font-size:11.5px;" data-sp-morph="${esc(viewArt.id)}">✨ 切换为此化形</button>`
+                : `<button class="btn-ink" style="width:100%;padding:5px 8px;font-size:11.5px;" disabled>🔒 需剑灵修为 ${fmtNum(viewArt.needSpirit)}</button>`
+            }
           </div>
+        </div>
+        <div class="sp-gallery">
+          ${artList.map((f) => {
+            const unl = unlockedForms.includes(f.id);
+            const sel = viewArt.id === f.id;
+            return `<button type="button" class="sp-form-btn ${sel ? 'is-active' : ''} ${unl ? '' : 'is-locked'}" data-sp-preview="${esc(f.id)}">
+              <span class="sp-form-thumb">${f.svg}</span>
+              <span>${esc(f.name.slice(0, 4))}</span>
+            </button>`;
+          }).join('')}
         </div>
       </div>
 
@@ -1191,7 +1278,37 @@
       } catch (err) { toast(err.message, true); }
     });
 
+    // 掉落法宝二选一（换上此宝 / 融剑化灵）
+    $('#loot-compare-card')?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-loot-act]');
+      if (!btn) return;
+      const act = btn.dataset.lootAct;
+      const itemId = btn.dataset.lootId || '';
+      const res = await doAction(act, { item_id: itemId });
+      if (res) {
+        InkVfx.spawnSpiritBurst();
+        playSwordChime(act === 'loot_equip' ? 'crit' : 'normal');
+        spiritSay(act === 'loot_equip' ? '新法宝灵气充沛，主人战力大增！' : '融剑化灵，我的剑意更精纯了！');
+      }
+    });
+
     $('#pane-sword')?.addEventListener('click', async (e) => {
+      const preview = e.target.closest('[data-sp-preview]')?.dataset.spPreview;
+      if (preview) {
+        state.previewForm = preview;
+        renderSwordTab();
+        return;
+      }
+      const spMorph = e.target.closest('[data-sp-morph]')?.dataset.spMorph;
+      if (spMorph) {
+        const ok = await doAction('spirit_morph', { form: spMorph });
+        if (ok) {
+          state.previewForm = null;
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('ult');
+        }
+        return;
+      }
       const act = e.target.closest('[data-sw-act]')?.dataset.swAct;
       if (act) {
         const args = act === 'sword_feed' ? { mode: 'gold' }
