@@ -28,15 +28,29 @@
   ];
 
   const LANDMARKS = [
-    { id: 'sanctum', name: '青云仙镇', short: '仙镇', x: 0,   z: 0,   color: '#2b6b5c', isTown: true,  desc: '青云坊市 · 剑修主城' },
-    { id: 'bamboo',  name: '幽篁竹海', short: '竹海', x: 52,  z: -12, color: '#2d6e58', isTown: false, desc: '竹林剑傀与赤狐出没' },
-    { id: 'tomb',    name: '古剑冢',   short: '剑冢', x: 0,   z: -64, color: '#a83226', isTown: false, desc: '剑冢白骨与剑灵残魂' },
-    { id: 'stream',  name: '墨溪寒潭', short: '寒潭', x: -58, z: 10,  color: '#2f6587', isTown: false, desc: '墨潭巨蟾与水雾妖灵' },
-    { id: 'pillars', name: '太虚石阵', short: '石阵', x: 10,  z: 62,  color: '#6b3b94', isTown: false, desc: '玄甲石傀镇守古阵' },
-    { id: 'crimson', name: '落霞赤谷', short: '赤谷', x: 64,  z: -58, color: '#b5442b', isTown: false, desc: '赤炎妖狐与焚天妖将' },
-    { id: 'frost',   name: '玄霜雪峰', short: '雪峰', x: -62, z: -56, color: '#476b8c', isTown: false, desc: '玄霜冰灵与寒渊妖魔' },
-    { id: 'lotus',   name: '青莲秘境', short: '秘境', x: -54, z: 60,  color: '#3b7a67', isTown: false, desc: '聚宝金蝉与妖莲守卫' },
+    { id: 'sanctum', name: '青云仙镇', short: '仙镇', x: 0,   z: 0,   color: '#2b6b5c', isTown: true,  reqStage: 0, tierTag: '安全区',       desc: '青云坊市 · 剑修主城' },
+    { id: 'bamboo',  name: '幽篁竹海', short: '竹海', x: 52,  z: -12, color: '#2d6e58', isTown: false, reqStage: 0, tierTag: '一阶 · 凡胎', desc: '竹林剑傀与赤狐出没' },
+    { id: 'tomb',    name: '古剑冢',   short: '剑冢', x: 0,   z: -64, color: '#a83226', isTown: false, reqStage: 2, tierTag: '三阶 · 炼气', desc: '剑冢白骨与剑灵残魂' },
+    { id: 'stream',  name: '墨溪寒潭', short: '寒潭', x: -58, z: 10,  color: '#2f6587', isTown: false, reqStage: 1, tierTag: '二阶 · 炼体', desc: '墨潭巨蟾与水雾妖灵' },
+    { id: 'pillars', name: '太虚石阵', short: '石阵', x: 10,  z: 62,  color: '#6b3b94', isTown: false, reqStage: 3, tierTag: '四阶 · 筑基', desc: '玄甲石傀镇守古阵' },
+    { id: 'crimson', name: '落霞赤谷', short: '赤谷', x: 64,  z: -58, color: '#b5442b', isTown: false, reqStage: 4, tierTag: '五阶 · 凝丹', desc: '赤炎妖狐与焚天妖将' },
+    { id: 'frost',   name: '玄霜雪峰', short: '雪峰', x: -62, z: -56, color: '#476b8c', isTown: false, reqStage: 5, tierTag: '六阶 · 元婴', desc: '玄霜冰灵与寒渊妖魔' },
+    { id: 'lotus',   name: '青莲秘境', short: '秘境', x: -54, z: 60,  color: '#3b7a67', isTown: false, reqStage: 6, tierTag: '七阶 · 化神', desc: '聚宝金蝉与妖莲守卫' },
   ];
+
+  const SPECIES_NAMES = {
+    bamboo_puppet: '竹林剑傀',
+    flame_fox: '赤炎妖狐',
+    golem: '玄甲石傀',
+    sword_ghost: '剑冢白骨',
+    ink_toad: '墨潭毒蟾',
+    frost_wraith: '玄霜冰灵',
+    lotus_demon: '妖莲魔将',
+    treasure: '聚宝金蝉',
+    shield: '玄甲魔将',
+    split: '裂魂墨影',
+    mini: '墨影分魂',
+  };
 
   const SPECIAL_KINDS = ['treasure', 'shield', 'split'];
   const SPECIAL_LABELS = {
@@ -55,6 +69,7 @@
       { id: 'town_dongfu',       kind: 'town_dongfu', name: '丹药阁',     x: 11,  z: -10, color: '#255d4f', ready: true, cooldown: 0, drawer: 'dongfu',    isTownBuilding: true,  biome: 'sanctum' },
       { id: 'town_bag',          kind: 'town_bag',    name: '藏宝楼',     x: -11, z: 10,  color: '#8a611c', ready: true, cooldown: 0, drawer: 'bag',       isTownBuilding: true,  biome: 'sanctum' },
       { id: 'town_warp',         kind: 'town_warp',   name: '山海传送阵', x: 11,  z: 10,  color: '#2e5077', ready: true, cooldown: 0, drawer: 'warp',      isTownBuilding: true,  biome: 'sanctum' },
+      { id: 'town_ascend',       kind: 'town_ascend', name: '升仙台',     x: 0,   z: -22, color: '#9e3026', ready: true, cooldown: 0, drawer: 'ascend',    isTownBuilding: true,  biome: 'sanctum' },
       { id: 'poi_stele_bamboo',  kind: 'stele',       name: '古剑碑',     x: 46,  z: -18, color: '#2d6e58', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'bamboo'  },
       { id: 'poi_stele_tomb',    kind: 'stele',       name: '古剑碑',     x: 6,   z: -58, color: '#a83226', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'tomb'    },
       { id: 'poi_stele_pillars', kind: 'stele',       name: '古剑碑',     x: 16,  z: 56,  color: '#6b3b94', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'pillars' },
@@ -88,9 +103,14 @@
       h += rim * rim * 2.6;
     }
 
-    // 1. 青云仙镇 (0, 0) 宽敞平坦坊市广场
+    // 1. 青云仙镇 (0, 0) 宽敞平坦坊市广场 + 北门外升仙台 (0, -22) 平整石基
     const sanctumFlat = smoothstepJS(16.0, 24.5, r);
     h *= sanctumFlat;
+    const dAscend = Math.hypot(x, z + 22);
+    if (dAscend < 9.2) {
+      const ascBlend = 1.0 - smoothstepJS(5.4, 9.2, dAscend);
+      h *= (1.0 - ascBlend);
+    }
 
     // 2. 古剑冢 (0, -64) 微隆古丘平台
     const dTomb = Math.hypot(x - 0, z + 64);
@@ -145,6 +165,15 @@
     return h;
   }
 
+  /* 升仙台三阶八角玉台落脚高程（主角走上/传送至升仙台时自然登阶而立） */
+  function getAscensionStepHeight(x, z) {
+    const d = Math.hypot(x, z + 22);
+    if (d < 2.35) return 1.05;
+    if (d < 3.65) return 0.70;
+    if (d < 4.90) return 0.35;
+    return 0;
+  }
+
   /* --------------------------------------------------------------------------
      2. 自定义 GLSL 着色器（全部使用 precision highp float，杜绝精度冲突）
      -------------------------------------------------------------------------- */
@@ -170,6 +199,7 @@
     uniform float uTime;
     uniform float uDanger;
     uniform float uStealth;
+    uniform float uStorm;
     uniform vec3 uFogColor;
     uniform vec3 uHeroPos;
     uniform vec2 uResolution;
@@ -433,6 +463,11 @@
         col = mix(col, muted, uStealth * 0.68);
       }
 
+      // 渡劫天雷黑云压境冷墨天光滤镜
+      if (uStorm > 0.005) {
+        col = mix(col, col * vec3(0.50, 0.55, 0.63), clamp(uStorm, 0.0, 1.0) * 0.64);
+      }
+
       // 远景径向云雾平滑消融至古绢边际（适配 260x260 辽阔开放大世界）
       float distFromHero = length(vWorldPos.xz - uHeroPos.xz);
       float radialFog = smoothstep(42.0, 82.0, distFromHero);
@@ -465,6 +500,7 @@
     uniform float uTime;
     uniform float uDanger;
     uniform float uStealth;
+    uniform float uStorm;
     uniform float uFlash;
     uniform vec3 uFlashColor;
     uniform vec3 uFogColor;
@@ -501,19 +537,23 @@
 
       vec3 horC = mix(horPeace, horDanger, uDanger);
       vec3 topC = mix(topPeace, topDanger, uDanger);
+      vec3 horStorm = vec3(0.17, 0.20, 0.24);
+      vec3 topStorm = vec3(0.055, 0.068, 0.092);
+      horC = mix(horC, horStorm, uStorm);
+      topC = mix(topC, topStorm, uStorm);
       vec3 col = mix(horC, topC, smoothstep(0.01, 0.34, elev));
 
-      // 宋画淡花青与暖烟墨云岚
-      vec2 skyUv = vec2(az * 2.4 + uTime * 0.009, elev * 6.4);
+      // 宋画淡花青与暖烟墨云岚（黑云压境时化作翻涌乌墨劫云）
+      vec2 skyUv = vec2(az * 2.4 + uTime * (0.009 + uStorm * 0.042), elev * 6.4);
       vec2 cw = vec2(fbm(skyUv), fbm(skyUv + vec2(3.8, -1.9)));
-      float cl = fbm(skyUv * 1.25 + cw * 1.60 - vec2(uTime * 0.007, 0.0));
-      float clBand = smoothstep(0.01, 0.12, elev) * smoothstep(0.55, 0.14, elev);
-      float clMask = smoothstep(0.44, 0.80, cl) * clBand;
+      float cl = fbm(skyUv * 1.25 + cw * 1.60 - vec2(uTime * (0.007 + uStorm * 0.032), 0.0));
+      float clBand = smoothstep(0.01, 0.12, elev) * smoothstep(0.55 + uStorm * 0.30, 0.14, elev);
+      float clMask = smoothstep(0.44 - uStorm * 0.14, 0.80 - uStorm * 0.12, cl) * clBand;
       float clRim = smoothstep(0.40, 0.48, cl) * smoothstep(0.56, 0.48, cl) * clBand;
-      vec3 clInk = mix(vec3(0.56, 0.62, 0.61), vec3(0.26, 0.17, 0.18), uDanger);
-      vec3 clWarm = mix(vec3(0.75, 0.72, 0.66), vec3(0.39, 0.26, 0.24), uDanger);
-      col = mix(col, mix(clWarm, clInk, smoothstep(0.48, 0.76, cl)), clMask * 0.26);
-      col = mix(col, clInk * 0.86, clRim * 0.12);
+      vec3 clInk = mix(mix(vec3(0.56, 0.62, 0.61), vec3(0.26, 0.17, 0.18), uDanger), vec3(0.04, 0.05, 0.07), uStorm);
+      vec3 clWarm = mix(mix(vec3(0.75, 0.72, 0.66), vec3(0.39, 0.26, 0.24), uDanger), vec3(0.16, 0.19, 0.24), uStorm);
+      col = mix(col, mix(clWarm, clInk, smoothstep(0.48, 0.76, cl)), clMask * (0.26 + uStorm * 0.56));
+      col = mix(col, clInk * 0.86, clRim * (0.12 + uStorm * 0.22));
 
       // 古矿朱砂印日（适配长焦 FOV=28 的精致小印泥朱日，悬于远山淡云之上，绝不裁切）
       vec3 sunDir = normalize(vec3(0.20, -0.072, -0.977));
@@ -525,9 +565,10 @@
       float sealTex = 0.86 + 0.14 * noise(d.xy * 190.0);
       vec3 sunCol = mix(vec3(0.71, 0.31, 0.24), vec3(0.78, 0.24, 0.20), uDanger);
       vec3 haloCol = mix(vec3(0.83, 0.71, 0.59), vec3(0.72, 0.30, 0.23), uDanger);
-      col = mix(col, mix(col, haloCol, 0.44), sunHalo * (1.0 - uStealth * 0.7));
-      col = mix(col, sunCol * 0.86, sunWetRim * 0.28 * (1.0 - uStealth * 0.5));
-      col = mix(col, sunCol * sealTex, sunDisc * (0.72 - uStealth * 0.42));
+      float sunVis = (1.0 - uStorm * 0.92);
+      col = mix(col, mix(col, haloCol, 0.44), sunHalo * (1.0 - uStealth * 0.7) * sunVis);
+      col = mix(col, sunCol * 0.86, sunWetRim * 0.28 * (1.0 - uStealth * 0.5) * sunVis);
+      col = mix(col, sunCol * sealTex, sunDisc * (0.72 - uStealth * 0.42) * sunVis);
 
       // 古绢细微纸筋纤维
       float fiber = (noise(vec2(az * 98.0, elev * 34.0)) - 0.5) * 0.020
@@ -570,6 +611,7 @@
     uniform float uSeed;
     uniform float uDanger;
     uniform float uStealth;
+    uniform float uStorm;
     uniform float uRingAlpha;
     uniform vec3 uCrestColor;
     uniform vec3 uMistColor;
@@ -642,6 +684,9 @@
 
       if (uStealth > 0.01) {
         col = mix(col, uMistColor, uStealth * 0.38);
+      }
+      if (uStorm > 0.005) {
+        col = mix(col, col * vec3(0.42, 0.48, 0.56), uStorm * 0.68);
       }
 
       float sideFade = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
@@ -994,9 +1039,11 @@
     const _fogPeace = THREE ? new THREE.Color('#d6d0c2') : null;
     const _fogDanger = THREE ? new THREE.Color('#6e5047') : null;
     const _fogStealth = THREE ? new THREE.Color('#d3cec2') : null;
+    const _fogStorm = THREE ? new THREE.Color('#272e38') : null;
     const _fogCol = THREE ? new THREE.Color('#d6d0c2') : null;
     const _flashColor = THREE ? new THREE.Color('#d4b46c') : null;
     const _screenRes = THREE ? new THREE.Vector2(1280, 720) : null;
+    const _qInv = THREE ? new THREE.Quaternion() : null;
     const _petalPeaceCols = THREE ? [
       new THREE.Color('#c7a49e'),
       new THREE.Color('#d6c4bc'),
@@ -1054,6 +1101,26 @@
     let respawnTimer = 0;
     let manualFlightTimer = 0;
     let frameCounter = 0;
+
+    // 真实主角血量、地图境界危险分层与锁敌状态
+    let heroMaxHp = 1000;
+    let heroHp = 1000;
+    let heroHitFlash = 0;
+    let heroDeadTimer = 0;
+    let heroRegenAcc = 0;
+    let lockedTargetMob = null;
+    let lockedTargetTimer = 0;
+    let curDangerLv = 0;
+    let curDangerLabel = '安全区';
+    let curInTown = true;
+
+    // 升仙台渡劫黑云压境天雷风暴状态
+    let worldStormActive = false;
+    let worldStormFactor = 0;
+    let stormBoltTimer = 0;
+    const stormBolts3d = [];
+    const stormBolts2d = [];
+    let sharedBoltSegGeo = null;
 
     // 2D 水墨开放大世界回退引擎专属景物与特效池
     const petals2d = [];
@@ -1124,6 +1191,8 @@
     let cfgPartyAllies = [];
     let cfgOnSpecialSpawn = null;
     let cfgOnExploreInteract = null;
+    let cfgOnHeroHit = null;
+    let cfgOnHeroDeath = null;
     let cfgHeroSig = '';
     let cfgPartySig = '';
 
@@ -1133,11 +1202,18 @@
     let heroShadowRing = null;
     let heroCastCircleMesh = null;
     let heroCastCircleMat = null;
+    let heroHpBarGroup = null;
+    let heroHpFillMesh = null;
+    let heroHpFillMat = null;
     let groundMat = null;
     let skyMat = null;
     let skyDome = null;
     let baguaMesh = null;
     let baguaMat = null;
+    let townSafeRingMesh = null;
+    let ascendBaguaMesh = null;
+    let ascendBaguaMat = null;
+    const ascendBrazierOrbs = [];
     let pondRippleMat = null;
     let tombMistMat = null;
     let townWarpRingMesh = null;
@@ -1322,6 +1398,9 @@
         torusRing: markSharedGeo(new THREE.TorusGeometry(0.88, 0.055, 5, 16)),
         torusHex: markSharedGeo(new THREE.TorusGeometry(1.12, 0.05, 5, 6)),
         crownPetal: markSharedGeo(new THREE.ConeGeometry(0.22, 0.56, 5)),
+        mobHpFrameGeo: markSharedGeo(new THREE.PlaneGeometry(1.48, 0.22)),
+        mobHpBgGeo: markSharedGeo(new THREE.PlaneGeometry(1.38, 0.14)),
+        mobHpFillGeo: markSharedGeo(new THREE.PlaneGeometry(1.34, 0.10)),
       };
       mobSharedGeos.shadow.rotateX(-Math.PI * 0.5);
       mobSharedGeos.hitRing.rotateX(-Math.PI * 0.5);
@@ -1555,6 +1634,32 @@
         eye.position.set(0, 0.76, 0.42);
         g.add(eye);
       }
+
+      // 60fps 零纹理分配水墨框血条（共享 PlaneGeometry + 缓存 MeshBasicMaterial）
+      const isHeavyOrElite = Boolean(elite || species === 'golem' || species === 'shield' || species === 'lotus_demon');
+      const isSpecialFill = Boolean(elite || species === 'treasure' || species === 'shield' || species === 'split' || species === 'lotus_demon');
+      const hpBarGroup = new THREE.Group();
+      hpBarGroup.position.set(0, isHeavyOrElite ? 2.65 : 2.15, 0);
+      hpBarGroup.scale.setScalar((elite ? 1.10 : 1.0) / sc);
+
+      const hpFrame = new THREE.Mesh(geo.mobHpFrameGeo, getSharedBasicMat('#1c1c1a', true, 0.92));
+      hpFrame.renderOrder = 20;
+      hpBarGroup.add(hpFrame);
+
+      const hpBg = new THREE.Mesh(geo.mobHpBgGeo, getSharedBasicMat('#efe9dc', true, 0.95));
+      hpBg.position.z = 0.008;
+      hpBg.renderOrder = 21;
+      hpBarGroup.add(hpBg);
+
+      const hpFill = new THREE.Mesh(geo.mobHpFillGeo, getSharedBasicMat(isSpecialFill ? '#b27d28' : '#a93629', true, 0.98));
+      hpFill.position.z = 0.016;
+      hpFill.renderOrder = 22;
+      hpBarGroup.add(hpFill);
+
+      g.add(hpBarGroup);
+      ud.hpBarGroup = hpBarGroup;
+      ud.hpFillMesh = hpFill;
+
       return g;
     }
 
@@ -1977,7 +2082,12 @@
     function buildOpenWorld() {
       biomeGroups3d.length = 0;
       explorePoiMeshes3d.length = 0;
+      ascendBrazierOrbs.length = 0;
       townWarpRingMesh = null;
+      townSafeRingMesh = null;
+      ascendBaguaMesh = null;
+      ascendBaguaMat = null;
+      sharedBoltSegGeo = markSharedGeo(new THREE.BoxGeometry(1, 1, 1));
 
       // 4.1 360° 宣纸天穹（半径 290，随主角位置中心对齐，永不穿帮）
       skyMat = new THREE.ShaderMaterial({
@@ -1989,6 +2099,7 @@
           uTime: { value: 0 },
           uDanger: { value: 0 },
           uStealth: { value: 0 },
+          uStorm: { value: 0 },
           uFlash: { value: 0 },
           uFlashColor: { value: _flashColor },
           uFogColor: { value: _fogCol },
@@ -2017,6 +2128,7 @@
           uTime: { value: 0 },
           uDanger: { value: 0 },
           uStealth: { value: 0 },
+          uStorm: { value: 0 },
           uFogColor: { value: _fogCol },
           uHeroPos: { value: heroPos },
           uResolution: { value: _screenRes },
@@ -2060,6 +2172,7 @@
               uSeed: { value: 1.4 + ri * 7.3 + i * 2.17 },
               uDanger: { value: 0 },
               uStealth: { value: 0 },
+              uStorm: { value: 0 },
               uRingAlpha: { value: rg.alpha },
               uCrestColor: { value: new THREE.Color(rg.palette[i % rg.palette.length]) },
               uMistColor: { value: _fogCol },
@@ -2261,6 +2374,23 @@
       heroCastCircleMesh.position.set(0, 0.09, 0);
       heroCastCircleMesh.visible = false;
       heroRoot.add(heroCastCircleMesh);
+
+      // 主角头顶水墨框气血条（1.72 x 0.24，墨框宣纸槽，碧玉色低血量转朱砂赤）
+      heroHpBarGroup = new THREE.Group();
+      heroHpBarGroup.position.set(0, 2.95, 0);
+      const hFrame = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(1.72, 0.24)), getSharedBasicMat('#1c1c1a', true, 0.94));
+      hFrame.renderOrder = 25;
+      heroHpBarGroup.add(hFrame);
+      const hBg = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(1.62, 0.16)), getSharedBasicMat('#efe9dc', true, 0.96));
+      hBg.position.z = 0.008;
+      hBg.renderOrder = 26;
+      heroHpBarGroup.add(hBg);
+      heroHpFillMat = new THREE.MeshBasicMaterial({ color: '#255d4f', side: THREE.DoubleSide, transparent: true, opacity: 0.98 });
+      heroHpFillMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(1.58, 0.12)), heroHpFillMat);
+      heroHpFillMesh.position.z = 0.016;
+      heroHpFillMesh.renderOrder = 27;
+      heroHpBarGroup.add(heroHpFillMesh);
+      heroRoot.add(heroHpBarGroup);
 
       rebuildHeroModel();
       rebuildPartySwords();
@@ -2482,6 +2612,203 @@
         gg.add(cap);
         scene.add(gg);
       }
+
+      // 4. 青石低矮仙镇围墙（连接四方山门，留出宽阔四向城门通路供御剑自由进出）
+      const wallBodyGeo = markSharedGeo(new THREE.BoxGeometry(10.6, 1.32, 0.68));
+      const wallCapGeo = markSharedGeo(new THREE.BoxGeometry(10.85, 0.22, 0.90));
+      const wallMerlonGeo = markSharedGeo(new THREE.BoxGeometry(0.72, 0.34, 0.78));
+      const wallStoneMat = getSharedBasicMat('#968f83', false, 1.0);
+      const wallCapMat = getSharedBasicMat('#2e3c39', false, 1.0);
+      const wallMerlonMat = getSharedBasicMat('#787268', false, 1.0);
+
+      const wallSegments = [
+        { x: -8.6, z: -15.8, rotY: 0 },
+        { x:  8.6, z: -15.8, rotY: 0 },
+        { x: -8.6, z:  15.8, rotY: 0 },
+        { x:  8.6, z:  15.8, rotY: 0 },
+        { x: -15.8, z: -8.6, rotY: Math.PI * 0.5 },
+        { x: -15.8, z:  8.6, rotY: Math.PI * 0.5 },
+        { x:  15.8, z: -8.6, rotY: Math.PI * 0.5 },
+        { x:  15.8, z:  8.6, rotY: Math.PI * 0.5 },
+      ];
+      for (let i = 0; i < wallSegments.length; i++) {
+        const ws = wallSegments[i];
+        const wy = terrainHeight(ws.x, ws.z);
+        const wg = new THREE.Group();
+        wg.position.set(ws.x, wy, ws.z);
+        wg.rotation.y = ws.rotY;
+
+        const wBody = new THREE.Mesh(wallBodyGeo, wallStoneMat);
+        wBody.position.y = 0.66;
+        wg.add(wBody);
+        const wCap = new THREE.Mesh(wallCapGeo, wallCapMat);
+        wCap.position.y = 1.40;
+        wg.add(wCap);
+        for (let k = -3.6; k <= 3.61; k += 2.4) {
+          const m = new THREE.Mesh(wallMerlonGeo, wallMerlonMat);
+          m.position.set(k, 1.62, 0);
+          wg.add(m);
+        }
+        scene.add(wg);
+      }
+
+      // 5. 四角墨瓦观望角楼 (±15.5, ±15.5)
+      const wtPlinthGeo = markSharedGeo(new THREE.BoxGeometry(2.75, 1.95, 2.75));
+      const wtRoomGeo = markSharedGeo(new THREE.BoxGeometry(2.05, 1.45, 2.05));
+      const wtEaveGeo = markSharedGeo(new THREE.BoxGeometry(2.95, 0.14, 2.95));
+      const wtCorners = [
+        [-15.5, -15.5], [15.5, -15.5], [-15.5, 15.5], [15.5, 15.5],
+      ];
+      for (let i = 0; i < wtCorners.length; i++) {
+        const wx = wtCorners[i][0];
+        const wz = wtCorners[i][1];
+        const wy = terrainHeight(wx, wz);
+        const wt = new THREE.Group();
+        wt.position.set(wx, wy, wz);
+
+        const wBase = new THREE.Mesh(wtPlinthGeo, getSharedBasicMat('#857f74', false, 1.0));
+        wBase.position.y = 0.97;
+        wt.add(wBase);
+        const wRoom = new THREE.Mesh(wtRoomGeo, getSharedBasicMat('#e5ddd0', false, 1.0));
+        wRoom.position.y = 2.62;
+        wt.add(wRoom);
+        const wEave = new THREE.Mesh(wtEaveGeo, getSharedBasicMat('#303d3a', false, 1.0));
+        wEave.position.y = 3.38;
+        wt.add(wEave);
+        const wRoof = new THREE.Mesh(pavRoofGeo, getSharedBasicMat('#243330', true, 1.0));
+        wRoof.scale.setScalar(0.47);
+        wRoof.position.y = 3.74;
+        wt.add(wRoof);
+        const wFinial = new THREE.Mesh(pavFinialGeo, getSharedBasicMat('#c6922e', false, 1.0));
+        wFinial.scale.setScalar(0.76);
+        wFinial.position.y = 4.66;
+        wt.add(wFinial);
+        const wGlow = new THREE.Mesh(coreGeo, coreMat);
+        wGlow.position.set(0, 2.78, 1.12);
+        wt.add(wGlow);
+        scene.add(wt);
+      }
+
+      // 6. 青玉墨韵安全区护镇结界光环 (r = 17.5，直观标示青云仙镇安全区边界)
+      const safeRingGroup = new THREE.Group();
+      safeRingGroup.position.set(0, baseY + 0.08, 0);
+      const safeOuter = new THREE.Mesh(
+        markSharedGeo(new THREE.RingGeometry(17.28, 17.74, 72)),
+        new THREE.MeshBasicMaterial({ color: '#2b6b5c', transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+      );
+      safeOuter.rotation.x = -Math.PI * 0.5;
+      safeRingGroup.add(safeOuter);
+      const safeInner = new THREE.Mesh(
+        markSharedGeo(new THREE.RingGeometry(16.96, 17.10, 72)),
+        new THREE.MeshBasicMaterial({ color: '#c49d4c', transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+      );
+      safeInner.rotation.x = -Math.PI * 0.5;
+      safeRingGroup.add(safeInner);
+      scene.add(safeRingGroup);
+      townSafeRingMesh = safeRingGroup;
+
+      // 7. 仙镇北门外神圣「升仙台」(0, -22)：石阶神道 + 三阶八角白玉墨台 + 四座镇雷石柱 + 悬空金墨八卦 + 渡劫匾额
+      const ascY = terrainHeight(0, -22);
+
+      // 7A. 连接北山门 (0, -16) 与升仙台 (0, -22) 的白玉青石神道阶梯
+      const stairGeo = markSharedGeo(new THREE.BoxGeometry(2.9, 0.14, 0.72));
+      const stairMat = getSharedBasicMat('#d8d1c2', false, 1.0);
+      const stairTrimMat = getSharedBasicMat('#4a504e', false, 1.0);
+      for (let s = 0; s < 5; s++) {
+        const sz = -16.65 - s * 0.74;
+        const step = new THREE.Mesh(stairGeo, s % 2 === 0 ? stairMat : stairTrimMat);
+        step.position.set(0, ascY + 0.06 + s * 0.035, sz);
+        scene.add(step);
+      }
+
+      // 7B. 三阶八角白玉墨边主台
+      const ascGroup = new THREE.Group();
+      ascGroup.position.set(0, ascY, -22);
+
+      const t1 = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(4.6, 5.2, 0.35, 8)), getSharedBasicMat('#ddd6c8', false, 1.0));
+      t1.position.y = 0.175;
+      ascGroup.add(t1);
+      const t1Trim = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(4.68, 4.78, 0.08, 8)), getSharedBasicMat('#2a3130', false, 1.0));
+      t1Trim.position.y = 0.36;
+      ascGroup.add(t1Trim);
+
+      const t2 = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(3.4, 3.9, 0.35, 8)), getSharedBasicMat('#e6e0d3', false, 1.0));
+      t2.position.y = 0.525;
+      ascGroup.add(t2);
+      const t2Trim = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(3.48, 3.58, 0.08, 8)), getSharedBasicMat('#303938', false, 1.0));
+      t2Trim.position.y = 0.71;
+      ascGroup.add(t2Trim);
+
+      const t3 = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(2.2, 2.6, 0.35, 8)), getSharedBasicMat('#f0eadc', false, 1.0));
+      t3.position.y = 0.875;
+      ascGroup.add(t3);
+      const t3Trim = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(2.26, 2.34, 0.07, 8)), getSharedBasicMat('#b58932', false, 1.0));
+      t3Trim.position.y = 1.06;
+      ascGroup.add(t3Trim);
+
+      // 7C. 四角玄墨雕刻「镇雷石柱」与琥珀/碧玉灵火盆
+      const tpBaseGeo = markSharedGeo(new THREE.CylinderGeometry(0.46, 0.56, 0.42, 8));
+      const tpShaftGeo = markSharedGeo(new THREE.CylinderGeometry(0.27, 0.34, 3.35, 8));
+      const tpBandGeo = markSharedGeo(new THREE.TorusGeometry(0.33, 0.05, 5, 12));
+      const tpBowlGeo = markSharedGeo(new THREE.CylinderGeometry(0.44, 0.24, 0.28, 8));
+      const tpFlameGeo = markSharedGeo(new THREE.OctahedronGeometry(0.24, 0));
+      const tpPos = [[-3.5, -3.5], [3.5, -3.5], [-3.5, 3.5], [3.5, 3.5]];
+      for (let i = 0; i < tpPos.length; i++) {
+        const px = tpPos[i][0];
+        const pz = tpPos[i][1];
+        const pg = new THREE.Group();
+        pg.position.set(px, 0, pz);
+
+        const pBase = new THREE.Mesh(tpBaseGeo, getSharedBasicMat('#4a504e', false, 1.0));
+        pBase.position.y = 0.21;
+        pg.add(pBase);
+        const pShaft = new THREE.Mesh(tpShaftGeo, getSharedBasicMat('#232729', false, 1.0));
+        pShaft.position.y = 2.08;
+        pg.add(pShaft);
+        const pBand = new THREE.Mesh(tpBandGeo, getSharedBasicMat('#c4963c', false, 1.0));
+        pBand.rotation.x = Math.PI * 0.5;
+        pBand.position.y = 2.85;
+        pg.add(pBand);
+        const pBowl = new THREE.Mesh(tpBowlGeo, getSharedBasicMat('#3c4140', false, 1.0));
+        pBowl.position.y = 3.86;
+        pg.add(pBowl);
+        const flameCol = i % 2 === 0 ? '#f5b841' : '#4ad4a8';
+        const pFlame = new THREE.Mesh(tpFlameGeo, getSharedBasicMat(flameCol, false, 0.96));
+        pFlame.position.y = 4.22;
+        pg.add(pFlame);
+        ascendBrazierOrbs.push({ mesh: pFlame, baseY: 4.22, phase: i * 1.57 });
+
+        ascGroup.add(pg);
+      }
+
+      // 7D. 浮于顶台之上的旋转金墨八卦阵环
+      ascendBaguaMat = new THREE.ShaderMaterial({
+        vertexShader: getShader('SKY_VERT', FALLBACK_SIMPLE_VERT),
+        fragmentShader: SANCTUM_CALLIGRAPHY_FRAG,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uTime: { value: 0 },
+          uColor: { value: new THREE.Color('#c89c3c') },
+          uAccent: { value: new THREE.Color('#9e3026') },
+          uPulse: { value: 0.45 },
+        },
+      });
+      ascendBaguaMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(4.3, 4.3)), ascendBaguaMat);
+      ascendBaguaMesh.rotation.x = -Math.PI * 0.5;
+      ascendBaguaMesh.position.set(0, 1.24, 0);
+      ascGroup.add(ascendBaguaMesh);
+
+      // 7E. 宣纸悬空匾额「升仙台 · 渡劫 · 飞升」
+      const ascPlaque = makeTownPlaqueSprite('升仙台', '渡劫 · 飞升', '#9e3026');
+      if (ascPlaque) {
+        ascPlaque.position.set(0, 4.95, 0);
+        ascPlaque.scale.set(3.2, 0.94, 1);
+        ascGroup.add(ascPlaque);
+      }
+
+      scene.add(ascGroup);
     }
 
     /* 地标 2：古剑冢 (0, -64) —— 泼墨风化剑峰古碑 + 5 柄苍古残巨剑 + 翻涌墨赤雾海 */
@@ -3400,6 +3727,11 @@
       if (ud.shieldGroup) ud.shieldGroup.visible = (species === 'shield');
       if (ud.shieldLayer2) ud.shieldLayer2.visible = (species === 'shield');
       if (ud.hitFlashMesh) ud.hitFlashMesh.visible = false;
+      if (ud.hpBarGroup) ud.hpBarGroup.visible = true;
+      if (ud.hpFillMesh) {
+        ud.hpFillMesh.scale.x = 1;
+        ud.hpFillMesh.position.x = 0;
+      }
       if (ud.inkMats) {
         for (let i = 0; i < ud.inkMats.length; i++) {
           if (ud.inkMats[i].uniforms && ud.inkMats[i].uniforms.uHitFlash) {
@@ -3486,16 +3818,22 @@
         z = lm.z + Math.sin(ang) * rad;
       }
 
-      // 确保不刷入青云仙镇内广场 r < 16.5，且在世界边界内
+      // 确保不刷入青云仙镇安全区 (r < 18.0) 或升仙台 (0, -22) 范围 (d < 6.8)，且在世界边界内
       const rOrig = Math.hypot(x, z);
-      if (rOrig < 16.5) {
+      if (rOrig < 18.0) {
         const pushA = rOrig > 0.1 ? Math.atan2(z, x) : (Math.random() * Math.PI * 2);
-        x = Math.cos(pushA) * 18.5;
-        z = Math.sin(pushA) * 18.5;
+        x = Math.cos(pushA) * 19.2;
+        z = Math.sin(pushA) * 19.2;
       } else if (rOrig > WORLD_RADIUS - 3.5) {
         const scale = (WORLD_RADIUS - 3.5) / rOrig;
         x *= scale;
         z *= scale;
+      }
+      const dAscSpawn = Math.hypot(x, z + 22);
+      if (dAscSpawn < 6.8) {
+        const pushAsc = dAscSpawn > 0.05 ? Math.atan2(z + 22, x) : -Math.PI * 0.5;
+        x = Math.cos(pushAsc) * 7.2;
+        z = -22 + Math.sin(pushAsc) * 7.2;
       }
 
       const y = terrainHeight(x, z);
@@ -3519,10 +3857,14 @@
       else if (species === 'split') { hpMult = 1.18; speed = 3.40; }
 
       const hp = Math.max(24, Math.round(cfgBaseHp * hpMult));
+      const mobLm = getLandmarkForPoint(x, z);
       mobs.push({
         mesh,
         species,
         specialKind,
+        name: SPECIES_NAMES[species] || SPECIAL_LABELS[specialKind] || '山海妖兽',
+        reqStage: mobLm && !mobLm.isTown ? (mobLm.reqStage || 0) : 0,
+        tierTag: (mobLm && !mobLm.isTown ? mobLm.tierTag : '一阶 · 凡胎') || '一阶 · 凡胎',
         isMiniSplit: false,
         shieldHits: species === 'shield' ? 2 : 0,
         shieldFlash: 0,
@@ -3538,6 +3880,7 @@
         hp, maxHp: hp,
         elite,
         hitFlash: 0,
+        atkCd: 0.75 + Math.random() * 0.65,
         phase: Math.random() * Math.PI * 2,
         speed,
       });
@@ -3584,10 +3927,14 @@
         scene.add(mesh);
       }
       const hp = Math.max(14, Math.round(cfgBaseHp * 0.38));
+      const splitLm = getLandmarkForPoint(x, z);
       mobs.push({
         mesh,
         species: 'mini',
         specialKind: null,
+        name: SPECIES_NAMES.mini || '墨影分魂',
+        reqStage: splitLm && !splitLm.isTown ? (splitLm.reqStage || 0) : 0,
+        tierTag: (splitLm && !splitLm.isTown ? splitLm.tierTag : '一阶 · 凡胎') || '一阶 · 凡胎',
         isMiniSplit: true,
         shieldHits: 0,
         shieldFlash: 0,
@@ -3604,6 +3951,7 @@
         hp, maxHp: hp,
         elite: false,
         hitFlash: 0.5,
+        atkCd: 0.85 + Math.random() * 0.5,
         phase: Math.random() * Math.PI * 2,
         speed: 4.1,
       });
@@ -4064,11 +4412,229 @@
     function removeMobAt(idx) {
       const m = mobs[idx];
       if (!m) return;
+      if (lockedTargetMob === m) {
+        lockedTargetMob = null;
+        lockedTargetTimer = 0;
+      }
       if (scene && m.mesh) {
         scene.remove(m.mesh);
         releaseDemonMesh(m.mesh);
       }
       mobs.splice(idx, 1);
+    }
+
+    function getLandmarkForPoint(x, z) {
+      let best = LANDMARKS[0];
+      let bestDist = Infinity;
+      for (let i = 0; i < LANDMARKS.length; i++) {
+        const lm = LANDMARKS[i];
+        const d = Math.hypot(x - lm.x, z - lm.z);
+        if (d < bestDist) {
+          bestDist = d;
+          best = lm;
+        }
+      }
+      return best;
+    }
+
+    function isPointInSafeZone(x, z) {
+      return Math.hypot(x, z) <= 17.5 || Math.hypot(x, z + 22) <= 5.5;
+    }
+
+    function getMobDisplayName(m) {
+      if (!m) return '山海妖兽';
+      if (m.name) return m.name;
+      if (m.specialKind && SPECIAL_LABELS[m.specialKind]) return SPECIAL_LABELS[m.specialKind];
+      return SPECIES_NAMES[m.species] || '山海妖兽';
+    }
+
+    function computeDangerState() {
+      const curLandmark = getNearestLandmark();
+      const inTown = isPointInSafeZone(heroPos.x, heroPos.z);
+      const dangerDiff = curLandmark.isTown ? -1 : ((curLandmark.reqStage || 0) - cfgRealmStage);
+      let dangerLv = 1;
+      let dangerLabel = '适宜';
+      if (inTown) {
+        dangerLv = 0;
+        dangerLabel = '安全区';
+      } else if (dangerDiff <= 0) {
+        dangerLv = 1;
+        dangerLabel = '适宜';
+      } else if (dangerDiff === 1) {
+        dangerLv = 2;
+        dangerLabel = '凶险';
+      } else {
+        dangerLv = 3;
+        dangerLabel = '绝境';
+      }
+      curInTown = inTown;
+      curDangerLv = dangerLv;
+      curDangerLabel = dangerLabel;
+      return { curLandmark, inTown, dangerDiff, dangerLv, dangerLabel };
+    }
+
+    function triggerHeroDeath(curLandmark, dangerLabel) {
+      heroHp = 0;
+      heroDeadTimer = 1.6;
+      autoRoam = false;
+      moveTarget = null;
+      dashTimer = 0;
+      heroVel.x = 0;
+      heroVel.z = 0;
+
+      spawn3DRing(heroPos.x, heroPos.y, heroPos.z, 4.4, '#9e3026', 1.8);
+      spawn3DRing(heroPos.x, heroPos.y + 0.08, heroPos.z, 2.8, '#1a1615', 2.4);
+      spawnParticles(heroPos.x, heroPos.y + 0.95, heroPos.z, 18, '#9e3026', '#181414', 1.35, false);
+      shakeAmt = Math.max(shakeAmt, 0.42);
+      setFlashColor('#9e3026');
+      flashVal = Math.max(flashVal, 0.42);
+
+      if (typeof cfgOnHeroDeath === 'function') {
+        try {
+          cfgOnHeroDeath({
+            regionName: (curLandmark && curLandmark.name) || '荒野',
+            dangerLabel: dangerLabel || '绝境',
+          });
+        } catch (_) {}
+      }
+    }
+
+    function spawnStormBoltAtAscension() {
+      if (!ready) return;
+      const tx = (Math.random() - 0.5) * 2.6;
+      const tz = -22 + (Math.random() - 0.5) * 2.6;
+      const ty = terrainHeight(tx, tz) + 1.05;
+
+      // 共同落雷环、雷火花与屏幕微震闪烁
+      spawn3DRing(tx, ty, tz, 4.8, '#f2d070', 3.0);
+      spawn3DRing(tx, ty + 0.06, tz, 3.1, '#7ab8f5', 3.6);
+      spawnParticles(tx, ty + 0.65, tz, 10, '#fff3b8', '#4a7eb8', 1.35, false);
+      setFlashColor('#dce8ff');
+      flashVal = Math.max(flashVal, 0.24);
+      shakeAmt = Math.max(shakeAmt, 0.22);
+
+      const segCount = 7;
+      const topY = ty + 22.0;
+      const pts = [];
+      for (let i = 0; i <= segCount; i++) {
+        const t = i / segCount;
+        const j = (i === 0 || i === segCount) ? 0 : (1.0 - Math.abs(t - 0.5) * 1.4);
+        pts.push({
+          x: tx + (Math.random() - 0.5) * 2.6 * j,
+          y: topY + (ty - topY) * t,
+          z: tz + (Math.random() - 0.5) * 2.6 * j,
+        });
+      }
+
+      if (mode2D) {
+        if (stormBolts2d.length < 10) {
+          stormBolts2d.push({ pts, life: 1.0, tx, ty, tz });
+        }
+        return;
+      }
+
+      if (!scene || !THREE || !sharedBoltSegGeo) return;
+      const boltGroup = new THREE.Group();
+      const coreMat = getSharedBasicMat('#fff8d6', false, 0.96);
+      const glowMat = getSharedBasicMat('#6cb8ff', false, 0.44);
+      for (let i = 0; i < segCount; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        _v1.set(a.x, a.y, a.z);
+        _v2.set(b.x, b.y, b.z);
+        _v3.subVectors(_v2, _v1);
+        const len = Math.max(0.1, _v3.length());
+        _v4.copy(_v3).divideScalar(len);
+
+        const core = new THREE.Mesh(sharedBoltSegGeo, coreMat);
+        core.position.set((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5);
+        core.scale.set(0.14, len * 1.04, 0.14);
+        core.quaternion.setFromUnitVectors(_upAxis, _v4);
+        boltGroup.add(core);
+
+        const glow = new THREE.Mesh(sharedBoltSegGeo, glowMat);
+        glow.position.copy(core.position);
+        glow.scale.set(0.42, len * 1.04, 0.42);
+        glow.quaternion.copy(core.quaternion);
+        boltGroup.add(glow);
+      }
+      scene.add(boltGroup);
+      stormBolts3d.push({ group: boltGroup, life: 1.0 });
+    }
+
+    function setWorldStorm(active) {
+      worldStormActive = Boolean(active);
+      if (worldStormActive) {
+        stormBoltTimer = 0.08;
+      }
+    }
+
+    function teleportToAscensionTerrace() {
+      if (!ready) return { x: 0, z: -22, name: '升仙台' };
+      const tx = 0;
+      const tz = -22;
+      const ty = terrainHeight(tx, tz) + getAscensionStepHeight(tx, tz);
+      heroPos.x = tx;
+      heroPos.y = ty;
+      heroPos.z = tz;
+      heroVel.x = 0;
+      heroVel.y = 0;
+      heroVel.z = 0;
+      moveTarget = null;
+      dashTimer = 0;
+      manualFlightTimer = 1.4;
+      heroFacing = Math.PI * 0.5;
+      heroYaw = 0;
+
+      if (!mode2D && camPos && camLook) {
+        camPos.set(tx, ty + camDist * 0.78, tz + camDist * 0.62);
+        camLook.set(tx, ty + 0.55, tz);
+        if (camera) {
+          camera.position.copy(camPos);
+          camera.lookAt(camLook);
+        }
+        if (heroRoot) heroRoot.position.set(tx, ty, tz);
+      } else {
+        cam2dX = tx;
+        cam2dZ = tz;
+      }
+
+      spawn3DRing(tx, ty, tz, 4.6, '#c89c3c', 1.8);
+      spawn3DRing(tx, ty + 0.06, tz, 3.0, '#9e3026', 2.4);
+      spawnParticles(tx, ty + 0.95, tz, 14, '#f2d070', '#9e3026', 1.15, true);
+
+      return { x: 0, z: -22, name: '升仙台' };
+    }
+
+    function resolveTargetMob() {
+      let target = null;
+      if (lockedTargetMob && lockedTargetTimer > 0 && lockedTargetMob.hp > 0) {
+        const dLock = Math.hypot(lockedTargetMob.x - heroPos.x, lockedTargetMob.z - heroPos.z);
+        if (dLock <= 18.0 && mobs.indexOf(lockedTargetMob) >= 0) {
+          target = lockedTargetMob;
+        }
+      }
+      if (!target) {
+        let bestD = 15.0;
+        for (let i = 0; i < mobs.length; i++) {
+          const m = mobs[i];
+          if (m.hp <= 0) continue;
+          const d = Math.hypot(m.x - heroPos.x, m.z - heroPos.z);
+          if (d < bestD) {
+            bestD = d;
+            target = m;
+          }
+        }
+      }
+      if (!target) return null;
+      return {
+        name: getMobDisplayName(target),
+        species: target.species,
+        hp: Math.max(0, Math.round(target.hp)),
+        maxHp: Math.max(1, Math.round(target.maxHp)),
+        elite: Boolean(target.elite),
+        tierTag: target.tierTag || '一阶 · 凡胎',
+      };
     }
 
     /* ----------------------------------------------------------------------
@@ -4358,8 +4924,18 @@
 
     function applyDamageToMob(m, rawDmg, color1, specialSlain, flags, ignoreShield = false) {
       if (!m) return false;
+      // 跨境界压制：高阶秘境妖物减伤（高1阶承伤0.55x，高2阶及以上承伤0.25x）
+      const mobStage = m.reqStage !== undefined ? m.reqStage : 0;
+      const regionStage = (!curInTown && curDangerLv >= 2) ? (cfgRealmStage + (curDangerLv - 1)) : 0;
+      const tierDiff = Math.max(mobStage, regionStage) - cfgRealmStage;
+      const tierDmgMult = tierDiff >= 2 ? 0.25 : tierDiff === 1 ? 0.55 : 1.0;
+      const scaledDmg = Math.max(1, rawDmg * tierDmgMult);
+
+      lockedTargetMob = m;
+      lockedTargetTimer = 4.5;
+
       if (!ignoreShield && m.shieldHits > 0) {
-        m.hp -= rawDmg * 0.25;
+        m.hp -= scaledDmg * 0.25;
         m.shieldHits -= 1;
         m.shieldFlash = 1.0;
         m.hitFlash = 0.85;
@@ -4377,7 +4953,7 @@
           if (flags) flags.shieldBroken = true;
         }
       } else {
-        m.hp -= rawDmg;
+        m.hp -= scaledDmg;
         m.hitFlash = 1.0;
       }
 
@@ -4520,7 +5096,7 @@
     }
 
     function dash() {
-      if (!ready || dashCooldown > 0) return false;
+      if (!ready || dashCooldown > 0 || heroDeadTimer > 0) return false;
       dashTimer = 0.18;
       dashCooldown = 0.55;
       dashTrailAcc = 0;
@@ -4570,7 +5146,7 @@
     function cleaveDirection(angleRad, dmg, crit, color1, color2) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
       const hitSpecials = [];
-      if (!ready) {
+      if (!ready || heroDeadTimer > 0) {
         return {
           slain: 0, hitCount: 0, specialSlain, shieldBroken: false,
           hits: 0, kills: 0, specials: specialSlain, hitSpecials, cleaveCount: 0,
@@ -4702,7 +5278,7 @@
     function castFlyingSwordAt(clientX, clientY, optsOrDmg, critArg, color1Arg, color2Arg) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
       const hitSpecials = [];
-      if (!ready) {
+      if (!ready || heroDeadTimer > 0) {
         return {
           slain: 0, hitCount: 0, specialSlain, shieldBroken: false,
           hits: 0, kills: 0, specials: specialSlain, hitSpecials, cleaveCount: 0,
@@ -5102,12 +5678,13 @@
       const hit = raycastScreenToGround(clientX, clientY);
       if (!hit) return null;
       let best = null;
-      let bestDist = 3.6;
+      let bestDist = Infinity;
       for (let i = 0; i < explorePois.length; i++) {
         const poi = explorePois[i];
         if (!poi.isTownBuilding && !poi.ready) continue;
+        const maxRad = poi.id === 'town_ascend' ? 5.2 : 3.6;
         const d = Math.hypot(hit.x - poi.x, hit.z - poi.z);
-        if (d <= bestDist) {
+        if (d <= maxRad && d < bestDist) {
           bestDist = d;
           best = poi;
         }
@@ -5211,6 +5788,8 @@
         z: best.z,
         color: best.color,
         isTown: Boolean(best.isTown),
+        reqStage: best.reqStage !== undefined ? best.reqStage : 0,
+        tierTag: best.tierTag || (best.isTown ? '安全区' : '一阶 · 凡胎'),
         desc: best.desc || '',
         dist: bestDist,
       };
@@ -5275,7 +5854,27 @@
     }
 
     function getWorldState() {
-      return getMinimapData();
+      const base = getMinimapData();
+      const dInfo = computeDangerState();
+      const spd = Math.hypot(heroVel.x, heroVel.z);
+      base.hero = {
+        x: heroPos.x,
+        z: heroPos.z,
+        y: heroPos.y,
+        rot: heroFacing,
+        facing: heroFacing,
+        speed: spd,
+        isYujian: isHeroYujian(),
+        isManualFlight: isManualFlight(),
+        hp: Math.max(0, Math.round(heroHp)),
+        maxHp: Math.max(1, Math.round(heroMaxHp)),
+        dangerLv: dInfo.dangerLv,
+        dangerLabel: dInfo.dangerLabel,
+        inTown: dInfo.inTown,
+        dead: heroDeadTimer > 0,
+      };
+      base.targetMob = resolveTargetMob();
+      return base;
     }
 
     function syncConfig(opts = {}) {
@@ -5284,6 +5883,14 @@
       if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(6, Number(opts.realmStage) || 0));
       else if (opts.swordStage !== undefined) cfgRealmStage = Math.max(0, Math.min(6, Number(opts.swordStage) || 0));
       if (opts.baseHp) cfgBaseHp = Math.max(20, Number(opts.baseHp));
+      if (opts.heroMaxHp !== undefined) {
+        const nextMax = Math.max(100, Number(opts.heroMaxHp) || 1000);
+        if (nextMax > heroMaxHp && heroDeadTimer <= 0) {
+          heroHp = Math.min(nextMax, heroHp + (nextMax - heroMaxHp));
+        }
+        heroMaxHp = nextMax;
+        if (heroHp > heroMaxHp) heroHp = heroMaxHp;
+      }
       if (opts.bossMode !== undefined) cfgBossMode = Boolean(opts.bossMode);
       if (opts.trialMode !== undefined) cfgTrialMode = Boolean(opts.trialMode);
       if (opts.eliteWave !== undefined) cfgEliteWave = Boolean(opts.eliteWave);
@@ -5294,6 +5901,12 @@
       }
       if (opts.onExploreInteract !== undefined) {
         cfgOnExploreInteract = typeof opts.onExploreInteract === 'function' ? opts.onExploreInteract : null;
+      }
+      if (opts.onHeroHit !== undefined) {
+        cfgOnHeroHit = typeof opts.onHeroHit === 'function' ? opts.onHeroHit : null;
+      }
+      if (opts.onHeroDeath !== undefined) {
+        cfgOnHeroDeath = typeof opts.onHeroDeath === 'function' ? opts.onHeroDeath : null;
       }
       if (opts.palette) {
         cfgPalette = { ...cfgPalette, ...opts.palette };
@@ -5559,6 +6172,32 @@
       for (let i = 0; i < townGates2d.length; i++) {
         const gt = townGates2d[i];
         worldProps2d.push({ kind: 'shrine_gate', x: gt.x, z: gt.z, y: terrainHeight(gt.x, gt.z), dir: gt.dir });
+      }
+      // 2B. 青云仙镇低矮青石围墙、四角角楼与北门外神圣「升仙台」(0, -22)
+      const townWalls2d = [
+        { x: -8.6, z: -15.8, orient: 'ns' },
+        { x:  8.6, z: -15.8, orient: 'ns' },
+        { x: -8.6, z:  15.8, orient: 'ns' },
+        { x:  8.6, z:  15.8, orient: 'ns' },
+        { x: -15.8, z: -8.6, orient: 'ew' },
+        { x: -15.8, z:  8.6, orient: 'ew' },
+        { x:  15.8, z: -8.6, orient: 'ew' },
+        { x:  15.8, z:  8.6, orient: 'ew' },
+      ];
+      for (let i = 0; i < townWalls2d.length; i++) {
+        const w = townWalls2d[i];
+        worldProps2d.push({ kind: 'town_wall', x: w.x, z: w.z, y: terrainHeight(w.x, w.z), orient: w.orient });
+      }
+      const watchtowers2d = [[-15.5, -15.5], [15.5, -15.5], [-15.5, 15.5], [15.5, 15.5]];
+      for (let i = 0; i < watchtowers2d.length; i++) {
+        const wx = watchtowers2d[i][0], wz = watchtowers2d[i][1];
+        worldProps2d.push({ kind: 'watchtower', x: wx, z: wz, y: terrainHeight(wx, wz), phase: i * 1.5 });
+      }
+      worldProps2d.push({ kind: 'ascend_terrace', x: 0, z: -22, y: terrainHeight(0, -22) });
+      const thunderPillars2d = [[-3.5, -25.5], [3.5, -25.5], [-3.5, -18.5], [3.5, -18.5]];
+      for (let i = 0; i < thunderPillars2d.length; i++) {
+        const tx = thunderPillars2d[i][0], tz = thunderPillars2d[i][1];
+        worldProps2d.push({ kind: 'thunder_pillar', x: tx, z: tz, y: terrainHeight(tx, tz), idx: i });
       }
 
       // 3. 古剑冢 (0, -64)：6 块裂纹玄墨古碑 + 5 柄倾插太古石巨剑
@@ -6261,6 +6900,30 @@
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+
+        // 青玉墨韵安全区结界圆环 (r = 17.5)
+        const c0 = w2s2D(0, 0, 0, ppu);
+        const safeR = 17.5 * ppu * c0.scale;
+        ctx.strokeStyle = 'rgba(43, 107, 92, 0.40)';
+        ctx.lineWidth = Math.max(2.2, 3.6 * c0.scale);
+        ctx.beginPath();
+        ctx.ellipse(c0.x, c0.y, safeR, safeR * Y_SQUASH_2D, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(196, 157, 76, 0.28)';
+        ctx.lineWidth = Math.max(1.0, 1.5 * c0.scale);
+        ctx.beginPath();
+        ctx.ellipse(c0.x, c0.y, safeR * 0.97, safeR * 0.97 * Y_SQUASH_2D, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 北门至升仙台白玉石阶神道
+        for (let s = 0; s < 5; s++) {
+          const sz = -16.65 - s * 0.74;
+          const spStep = w2s2D(0, sz, 0, ppu);
+          const sw = ppu * 2.8 * spStep.scale;
+          const sh = ppu * 0.42 * spStep.scale;
+          ctx.fillStyle = s % 2 === 0 ? 'rgba(220, 214, 198, 0.82)' : 'rgba(116, 122, 118, 0.62)';
+          ctx.fillRect(spStep.x - sw * 0.5, spStep.y - sh * 0.5, sw, sh);
+        }
         ctx.restore();
       }
 
@@ -7857,6 +8520,131 @@
           ctx.fill();
         }
         ctx.restore();
+      } else if (p.kind === 'town_wall') {
+        const sc = ppuS;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.translate(pos.x, pos.y);
+        if (p.orient === 'ns') {
+          const w = sc * 10.4;
+          const h = sc * 1.25;
+          ctx.fillStyle = '#928b7f';
+          ctx.fillRect(-w * 0.5, -h, w, h);
+          ctx.fillStyle = '#2d3b38';
+          ctx.fillRect(-w * 0.52, -h - sc * 0.22, w * 1.04, sc * 0.26);
+          ctx.fillStyle = '#756f65';
+          for (let k = -3.6; k <= 3.61; k += 2.4) {
+            ctx.fillRect(k * sc - sc * 0.34, -h - sc * 0.46, sc * 0.68, sc * 0.28);
+          }
+        } else {
+          const w = sc * 0.82;
+          const h = sc * 5.8 * Y_SQUASH_2D;
+          ctx.fillStyle = '#8b8478';
+          ctx.fillRect(-w * 0.5, -h * 0.5 - sc * 0.95, w, h + sc * 0.95);
+          ctx.fillStyle = '#2d3b38';
+          ctx.fillRect(-w * 0.62, -h * 0.5 - sc * 1.12, w * 1.24, sc * 0.26);
+        }
+        ctx.restore();
+      } else if (p.kind === 'watchtower') {
+        const sc = ppuS * 0.88;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.translate(pos.x, pos.y);
+        // 石台基
+        ctx.fillStyle = '#857f74';
+        ctx.fillRect(-sc * 1.45, -sc * 1.9, sc * 2.9, sc * 1.9);
+        // 宣纸阁身
+        ctx.fillStyle = '#e5ddd0';
+        ctx.fillRect(-sc * 1.05, -sc * 3.3, sc * 2.1, sc * 1.45);
+        // 黛瓦飞檐顶
+        ctx.fillStyle = '#243330';
+        ctx.beginPath();
+        ctx.moveTo(-sc * 1.95, -sc * 3.25);
+        ctx.quadraticCurveTo(0, -sc * 4.85, sc * 1.95, -sc * 3.25);
+        ctx.quadraticCurveTo(0, -sc * 3.55, -sc * 1.95, -sc * 3.25);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#c6922e';
+        ctx.beginPath();
+        ctx.arc(0, -sc * 4.45, sc * 0.20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (p.kind === 'ascend_terrace') {
+        const sc = ppuS;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.translate(pos.x, pos.y);
+        // 三阶八角白玉墨边升仙台
+        const tiers = [
+          { r: 5.0, y: 0, fill: '#ddd6c8', edge: '#2a3130' },
+          { r: 3.75, y: -0.38, fill: '#e6e0d3', edge: '#303938' },
+          { r: 2.5, y: -0.76, fill: '#f0eadc', edge: '#b58932' },
+        ];
+        for (let ti = 0; ti < tiers.length; ti++) {
+          const tr = tiers[ti];
+          const rr = tr.r * sc;
+          const ry = tr.y * sc;
+          ctx.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI * 2 * k) / 8 + Math.PI / 8;
+            const px = Math.cos(a) * rr;
+            const py = Math.sin(a) * rr * Y_SQUASH_2D + ry;
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fillStyle = tr.fill;
+          ctx.fill();
+          ctx.strokeStyle = tr.edge;
+          ctx.lineWidth = Math.max(1.4, 2.0 * ps);
+          ctx.stroke();
+        }
+        // 旋转金墨八卦环
+        const baguaR = 2.05 * sc;
+        drawBaguaArray2D(ctx, 0, -1.05 * sc, baguaR, baguaR * Y_SQUASH_2D, clockTime * (0.45 + worldStormFactor * 1.4), '#c89c3c', 0.45 + worldStormFactor * 0.55);
+
+        // 宣纸「升仙台」匾额
+        const fz = Math.max(11, Math.min(16, Math.round(sc * 0.62)));
+        ctx.font = `700 ${fz}px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif`;
+        const lbl = '升仙台';
+        const tw = ctx.measureText(lbl).width;
+        const bw = tw + 22;
+        const bh = fz + 10;
+        const by = -sc * 4.55;
+        ctx.fillStyle = 'rgba(246, 241, 232, 0.94)';
+        ctx.fillRect(-bw * 0.5, by - bh * 0.5, bw, bh);
+        ctx.strokeStyle = '#9e3026';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(-bw * 0.5, by - bh * 0.5, bw, bh);
+        ctx.fillStyle = '#9e3026';
+        ctx.fillRect(-bw * 0.5 + 3, by - bh * 0.5 + 3, 3.5, bh - 6);
+        ctx.fillStyle = '#1b1a18';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(lbl, 2, by);
+        ctx.restore();
+      } else if (p.kind === 'thunder_pillar') {
+        const sc = ppuS;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.translate(pos.x, pos.y);
+        // 镇雷石柱底座与玄墨雕刻柱身
+        ctx.fillStyle = '#4a504e';
+        ctx.fillRect(-sc * 0.46, -sc * 0.36, sc * 0.92, sc * 0.40);
+        ctx.fillStyle = '#232729';
+        ctx.fillRect(-sc * 0.28, -sc * 3.35, sc * 0.56, sc * 3.05);
+        ctx.fillStyle = '#c4963c';
+        ctx.fillRect(-sc * 0.34, -sc * 2.55, sc * 0.68, sc * 0.16);
+        // 柱顶灵火盆 + 琥珀/碧玉灵焰
+        ctx.fillStyle = '#3c4140';
+        ctx.fillRect(-sc * 0.40, -sc * 3.55, sc * 0.80, sc * 0.26);
+        const flameCol = (p.idx % 2 === 0) ? '#f5b841' : '#4ad4a8';
+        const pulse = 0.88 + Math.sin(clockTime * 4.2 + (p.idx || 0) * 1.5) * 0.15;
+        ctx.fillStyle = flameCol;
+        ctx.beginPath();
+        ctx.arc(0, -sc * 3.85, sc * 0.26 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
     }
 
@@ -8240,7 +9028,8 @@
       const velBack = -faceDir * (0.34 + speedRatio * 0.68 + (isDashing ? 0.60 : 0));
 
       ctx.save();
-      ctx.globalAlpha = alphaOverride * (isPeer ? getMistFade2D(pos.dz) : 1.0);
+      const deadAlpha = (!isPeer && !customPos && heroDeadTimer > 0) ? 0.32 : 1.0;
+      ctx.globalAlpha = alphaOverride * deadAlpha * (isPeer ? getMistFade2D(pos.dz) : 1.0);
 
       // 0. 御剑乘风清雅流风带（仅主角疾行/御剑）
       if (!isPeer && alphaOverride > 0.9 && heroTrail2d.length >= 3 && (isRiding || isDashing || speedRatio > 0.25)) {
@@ -8632,7 +9421,36 @@
 
       ctx.restore();
 
-      // 4. 同屏共战道友宣纸黑白浮标名牌（简洁不遮挡画面）
+      // 4. 主角水墨双框气血条（仅玩家本人且存活时显示，碧玉色低血转朱砂赤）
+      if (!isPeer && !customPos && heroDeadTimer <= 0) {
+        if (heroHitFlash > 0.02) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(158, 48, 38, ${(heroHitFlash * 1.8).toFixed(3)})`;
+          ctx.lineWidth = Math.max(2.0, 3.0 * ps);
+          ctx.beginPath();
+          ctx.ellipse(pos.x, pos.y, sc * 0.95, sc * 0.56, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        const hRatio = heroMaxHp > 0 ? Math.max(0, Math.min(1, heroHp / heroMaxHp)) : 1;
+        const bw = Math.max(46, sc * 1.72);
+        const bh = Math.max(5.0, 6.2 * ps);
+        const bx = pos.x - bw * 0.5;
+        const by = bodyY - sc * 2.52 - bh;
+        ctx.save();
+        ctx.fillStyle = '#1c1c1a';
+        ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+        ctx.fillStyle = '#efe9dc';
+        ctx.fillRect(bx - 0.8, by - 0.8, bw + 1.6, bh + 1.6);
+        ctx.strokeStyle = 'rgba(28, 28, 26, 0.32)';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(bx - 0.5, by - 0.5, bw + 1, bh + 1);
+        ctx.fillStyle = hRatio < 0.35 ? '#9e3026' : '#255d4f';
+        ctx.fillRect(bx, by, bw * hRatio, bh);
+        ctx.restore();
+      }
+
+      // 4B. 同屏共战道友宣纸黑白浮标名牌（简洁不遮挡画面）
       if (isPeer && peerOpts.name) {
         const lbl = peerOpts.realm ? `${peerOpts.name} · ${peerOpts.realm}` : peerOpts.name;
         ctx.save();
@@ -9385,17 +10203,18 @@
         ctx.stroke();
       }
 
-      // 精炼水墨血条（受伤或特殊/精英怪显示，圆润柔角，无生硬黑框）
+      // 水墨双框妖物气血条（所有视野内妖物皆显示：外浓墨框 + 宣纸底槽 + 朱砂/古铜金血条）
       const hpRatio = m.maxHp > 0 ? Math.max(0, Math.min(1, m.hp / m.maxHp)) : 1;
-      if (hpRatio < 0.99 || m.specialKind || m.elite) {
-        const bw = sc * 1.32;
-        const bh = Math.max(3.2, 4.0 * ps);
-        const by = -sc * (sp === 'shield' ? 2.24 : 1.92);
-        ctx.fillStyle = 'rgba(34, 29, 24, 0.46)';
-        ctx.fillRect(-bw * 0.5 - 1, by - 1, bw + 2, bh + 2);
-        ctx.fillStyle = sp === 'treasure' ? '#f2c248' : sp === 'shield' ? '#d44432' : sp === 'split' ? '#9c5cd4' : '#c23f2e';
-        ctx.fillRect(-bw * 0.5, by, bw * hpRatio, bh);
-      }
+      const isSpecialFill = Boolean(m.elite || m.specialKind || sp === 'treasure' || sp === 'shield' || sp === 'split' || sp === 'lotus_demon');
+      const bw = Math.max(34, sc * 1.44);
+      const bh = Math.max(4.0, 4.8 * ps);
+      const by = -sc * (sp === 'shield' || sp === 'golem' || m.elite ? 2.28 : 1.94);
+      ctx.fillStyle = '#1c1c1a';
+      ctx.fillRect(-bw * 0.5 - 1.8, by - 1.8, bw + 3.6, bh + 3.6);
+      ctx.fillStyle = '#efe9dc';
+      ctx.fillRect(-bw * 0.5 - 0.6, by - 0.6, bw + 1.2, bh + 1.2);
+      ctx.fillStyle = isSpecialFill ? '#b27d28' : '#a93629';
+      ctx.fillRect(-bw * 0.5, by, bw * hpRatio, bh);
       ctx.restore();
     }
 
@@ -9679,6 +10498,12 @@
         if (fleetingStrikes2d[i].t >= 1.0) fleetingStrikes2d.splice(i, 1);
       }
 
+      // 渡劫天雷闪电衰减
+      for (let i = stormBolts2d.length - 1; i >= 0; i--) {
+        stormBolts2d[i].life -= 3.6 * dt;
+        if (stormBolts2d[i].life <= 0) stormBolts2d.splice(i, 1);
+      }
+
       // 平滑跟随相机
       const camLerp = 1 - Math.exp(-7.5 * dt);
       cam2dX += (heroPos.x + heroVel.x * 0.14 - cam2dX) * camLerp;
@@ -9921,6 +10746,29 @@
         }
       }
 
+      // 9C. 升仙台渡劫天雷闪电（黑云压境时直劈升仙台）
+      for (let i = 0; i < stormBolts2d.length; i++) {
+        const b = stormBolts2d[i];
+        const a = Math.max(0, Math.min(1, b.life));
+        if (a <= 0.02 || !b.pts || b.pts.length < 2) continue;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let k = 0; k < b.pts.length; k++) {
+          const sp = w2s2D(b.pts[k].x, b.pts[k].z, b.pts[k].y, ppu);
+          if (k === 0) ctx.moveTo(sp.x, sp.y);
+          else ctx.lineTo(sp.x, sp.y);
+        }
+        ctx.strokeStyle = `rgba(108, 184, 255, ${(a * 0.55).toFixed(3)})`;
+        ctx.lineWidth = 8.5;
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(255, 248, 214, ${(a * 0.96).toFixed(3)})`;
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // 10. 墨滴与花瓣粒子（透视缩放）
       for (let i = 0; i < particles2d.length; i++) {
         const pt = particles2d[i];
@@ -9990,6 +10838,13 @@
         ctx.restore();
       }
 
+      if (worldStormFactor > 0.01) {
+        ctx.save();
+        ctx.fillStyle = `rgba(18, 24, 34, ${(worldStormFactor * 0.44).toFixed(3)})`;
+        ctx.fillRect(0, 0, width, height);
+        ctx.restore();
+      }
+
       if (flashVal > 0.01) {
         ctx.save();
         ctx.globalAlpha = Math.min(0.42, flashVal * 0.85);
@@ -10041,31 +10896,58 @@
       // 10.1 氛围、摸鱼滤镜与全局状态更新
       const targetDanger = (cfgBossMode || cfgTrialMode) ? 1.0 : 0.0;
       const targetStealth = stealthMode === 1 ? 1.0 : 0.0;
+      const targetStorm = worldStormActive ? 1.0 : 0.0;
       const envLerp = 1 - Math.exp(-4.5 * dt);
       dangerLerp += (targetDanger - dangerLerp) * envLerp;
       stealthLerp += (targetStealth - stealthLerp) * envLerp;
+      worldStormFactor += (targetStorm - worldStormFactor) * (1 - Math.exp(-2.8 * dt));
       flashVal = Math.max(0, flashVal - 1.35 * dt);
       arrayPulse = Math.max(0, arrayPulse - 1.45 * dt);
       shakeAmt = Math.max(0, shakeAmt - 2.4 * dt);
 
+      if (worldStormActive || worldStormFactor > 0.35) {
+        stormBoltTimer -= dt;
+        if (stormBoltTimer <= 0) {
+          stormBoltTimer = 0.45;
+          spawnStormBoltAtAscension();
+        }
+      } else {
+        stormBoltTimer = 0.08;
+      }
+
       if (!mode2D) {
-        _fogCol.copy(_fogPeace).lerp(_fogDanger, dangerLerp).lerp(_fogStealth, stealthLerp * 0.72);
+        _fogCol.copy(_fogPeace).lerp(_fogDanger, dangerLerp).lerp(_fogStealth, stealthLerp * 0.72).lerp(_fogStorm, worldStormFactor * 0.76);
 
         if (skyMat) {
           skyMat.uniforms.uTime.value = clockTime;
           skyMat.uniforms.uDanger.value = dangerLerp;
           skyMat.uniforms.uStealth.value = stealthLerp;
+          skyMat.uniforms.uStorm.value = worldStormFactor;
           skyMat.uniforms.uFlash.value = flashVal;
         }
         if (groundMat) {
           groundMat.uniforms.uTime.value = clockTime;
           groundMat.uniforms.uDanger.value = dangerLerp;
           groundMat.uniforms.uStealth.value = stealthLerp;
+          groundMat.uniforms.uStorm.value = worldStormFactor;
         }
         if (baguaMat) {
           baguaMat.uniforms.uTime.value = clockTime;
           baguaMat.uniforms.uPulse.value = arrayPulse;
           if (baguaMesh) baguaMesh.rotation.z = clockTime * 0.28;
+        }
+        if (ascendBaguaMat) {
+          ascendBaguaMat.uniforms.uTime.value = clockTime;
+          ascendBaguaMat.uniforms.uPulse.value = 0.45 + worldStormFactor * 0.75;
+          if (ascendBaguaMesh) ascendBaguaMesh.rotation.z = -clockTime * (0.45 + worldStormFactor * 1.45);
+        }
+        if (townSafeRingMesh) {
+          townSafeRingMesh.rotation.y = clockTime * 0.06;
+        }
+        for (let i = 0; i < ascendBrazierOrbs.length; i++) {
+          const bo = ascendBrazierOrbs[i];
+          bo.mesh.position.y = bo.baseY + Math.sin(clockTime * 3.8 + bo.phase) * 0.12;
+          bo.mesh.rotation.y = clockTime * 2.2 + bo.phase;
         }
         if (pondRippleMat) {
           pondRippleMat.uniforms.uTime.value = clockTime;
@@ -10079,6 +10961,7 @@
           horizonMats[i].uniforms.uTime.value = clockTime;
           horizonMats[i].uniforms.uDanger.value = dangerLerp;
           horizonMats[i].uniforms.uStealth.value = stealthLerp;
+          horizonMats[i].uniforms.uStorm.value = worldStormFactor;
         }
         for (let i = 0; i < mistMats.length; i++) {
           mistMats[i].uniforms.uTime.value = clockTime;
@@ -10096,10 +10979,56 @@
         }
       }
 
+      // 10.1B 主角受击闪烁、战败倒计时与青云仙镇复活回血 + 实时境界安全区判定
+      if (heroHitFlash > 0) heroHitFlash = Math.max(0, heroHitFlash - dt);
+      if (lockedTargetTimer > 0) {
+        lockedTargetTimer = Math.max(0, lockedTargetTimer - dt);
+        if (lockedTargetTimer <= 0) lockedTargetMob = null;
+      }
+      if (heroDeadTimer > 0) {
+        heroDeadTimer = Math.max(0, heroDeadTimer - dt);
+        if (heroDeadTimer <= 0) {
+          // 战败后于青云仙镇广场 (0, 2.5) 满血复苏并绽放碧玉回春光环
+          const rx = 0;
+          const rz = 2.5;
+          const ry = terrainHeight(rx, rz);
+          heroPos.x = rx;
+          heroPos.y = ry;
+          heroPos.z = rz;
+          heroVel.x = 0;
+          heroVel.y = 0;
+          heroVel.z = 0;
+          heroHp = heroMaxHp;
+          heroHitFlash = 0;
+          lockedTargetMob = null;
+          if (!mode2D && heroRoot) {
+            heroRoot.position.set(rx, ry, rz);
+          } else {
+            cam2dX = rx;
+            cam2dZ = rz;
+          }
+          spawn3DRing(rx, ry, rz, 4.6, '#255d4f', 1.8);
+          spawn3DRing(rx, ry + 0.06, rz, 3.0, '#6cd4b0', 2.4);
+          spawnParticles(rx, ry + 1.0, rz, 14, '#6cd4b0', '#f0eadc', 1.05, true);
+        }
+      }
+
+      const dangerState = computeDangerState();
+      if (dangerState.inTown && heroDeadTimer <= 0 && heroHp < heroMaxHp) {
+        heroHp = Math.min(heroMaxHp, heroHp + heroMaxHp * 0.18 * dt);
+        heroRegenAcc += dt;
+        if (heroRegenAcc >= 0.65) {
+          heroRegenAcc = 0;
+          spawnParticles(heroPos.x, heroPos.y + 0.85, heroPos.z, 3, '#6cd4b0', '#255d4f', 0.55, false);
+        }
+      } else {
+        heroRegenAcc = 0;
+      }
+
       // 10.2 玩家直接御剑移动物理（WASD / 点击寻路 / 御风瞬步 / 自动巡山御剑）
       frameCounter = (frameCounter + 1) | 0;
-      const manualLenNow = Math.hypot(inputVx, inputVz);
-      if (manualLenNow > 0.04 || moveTarget || dashTimer > 0) {
+      const manualLenNow = heroDeadTimer > 0 ? 0 : Math.hypot(inputVx, inputVz);
+      if (heroDeadTimer <= 0 && (manualLenNow > 0.04 || moveTarget || dashTimer > 0)) {
         manualFlightTimer = 1.4;
       } else if (manualFlightTimer > 0) {
         manualFlightTimer = Math.max(0, manualFlightTimer - dt);
@@ -10112,7 +11041,11 @@
       let wishZ = 0;
       let moveFactor = 0;
 
-      if (dashTimer > 0) {
+      if (heroDeadTimer > 0) {
+        wishX = 0;
+        wishZ = 0;
+        moveFactor = 0;
+      } else if (dashTimer > 0) {
         dashTimer = Math.max(0, dashTimer - dt);
         wishX = dashDirX;
         wishZ = dashDirZ;
@@ -10193,7 +11126,7 @@
         heroPos.x *= clampS;
         heroPos.z *= clampS;
       }
-      heroPos.y = terrainHeight(heroPos.x, heroPos.z);
+      heroPos.y = terrainHeight(heroPos.x, heroPos.z) + getAscensionStepHeight(heroPos.x, heroPos.z);
 
       const moveSpeedNow = Math.hypot(heroVel.x, heroVel.z);
       if (moveSpeedNow > 0.35 && slashSwing < 0.35) {
@@ -10506,6 +11439,17 @@
               m.x += (pdx / pd) * step;
               m.z += (pdz / pd) * step;
             }
+            const rm = Math.hypot(m.x, m.z);
+            if (rm < 17.5 && rm > 0.01) {
+              m.x *= 17.5 / rm;
+              m.z *= 17.5 / rm;
+            }
+            const daRemote = Math.hypot(m.x, m.z + 22.0);
+            if (daRemote < 6.5) {
+              const aAng = daRemote > 0.01 ? Math.atan2(m.z + 22.0, m.x) : -Math.PI * 0.5;
+              m.x = Math.cos(aAng) * 6.5;
+              m.z = -22.0 + Math.sin(aAng) * 6.5;
+            }
             m.y = terrainHeight(m.x, m.z);
           }
           continue;
@@ -10528,7 +11472,7 @@
             if (((frameCounter + i) & 15) === 0) {
               spawnParticles(m.x, m.y + 0.55, m.z, 1, '#ffe47a', '#d9a12b', 0.45, false);
             }
-          } else if (distH < 19.0 && sp !== 'treasure') {
+          } else if (distH < 19.0 && sp !== 'treasure' && !dangerState.inTown && heroDeadTimer <= 0) {
             // 19 单位内按 8 大妖种独特生态追击
             if (distH > 2.3) {
               const baseAng = Math.atan2(dzH, dxH);
@@ -10576,21 +11520,63 @@
           }
         }
 
-        // 击退惯性衰减 + 青云仙镇内广场守护结界 (r >= 15.2) + 开放世界边界限制
+        // 妖物近身反击主角（仅野外存活且非冰封/非聚宝金蝉；跨境界凶险2.8x、绝境7.5x暴伤）
+        if (m.atkCd > 0) m.atkCd -= dt;
+        if (!frozen && !dangerState.inTown && heroDeadTimer <= 0 && distH < 3.2 && sp !== 'treasure' && m.atkCd <= 0) {
+          m.atkCd = 0.75 + Math.random() * 0.65;
+          const mobTierDiff = Math.max(dangerState.dangerDiff, (m.reqStage || 0) - cfgRealmStage);
+          const effDangerLv = mobTierDiff >= 2 ? 3 : mobTierDiff === 1 ? 2 : 1;
+          let hitPct = 0.03 + Math.random() * 0.02; // 适宜: 3~5%
+          if (effDangerLv === 2) {
+            hitPct = hitPct * 2.8; // 凶险: ~8.4~14% (均值 ~11.2%)
+          } else if (effDangerLv >= 3) {
+            hitPct = Math.max(0.28, Math.min(0.36, hitPct * 7.5)); // 绝境: ~28~36%
+          }
+          if (m.elite) hitPct *= 1.12;
+          const dmgTaken = Math.max(1, Math.round(heroMaxHp * hitPct));
+          heroHp = Math.max(0, heroHp - dmgTaken);
+          heroHitFlash = 0.35;
+          spawnParticles(heroPos.x, heroPos.y + 1.05, heroPos.z, 7, '#a93629', '#1c1816', 0.95, false);
+          shakeAmt = Math.max(shakeAmt, effDangerLv >= 3 ? 0.28 : 0.14);
+          if (typeof cfgOnHeroHit === 'function') {
+            try {
+              cfgOnHeroHit({
+                dmg: dmgTaken,
+                hp: Math.round(heroHp),
+                maxHp: Math.round(heroMaxHp),
+                mobName: getMobDisplayName(m),
+                dangerLv: effDangerLv,
+              });
+            } catch (_) {}
+          }
+          if (heroHp <= 0 && heroDeadTimer <= 0) {
+            triggerHeroDeath(dangerState.curLandmark, effDangerLv >= 3 ? '绝境' : effDangerLv === 2 ? '凶险' : dangerState.dangerLabel);
+          }
+        }
+
+        // 击退惯性衰减 + 青云仙镇守护结界 (r >= 17.5) + 升仙台守护结界 (d >= 6.5) + 开放世界边界限制
         m.x += m.vx * dt;
         m.z += m.vz * dt;
         m.vx *= kbDamp;
         m.vz *= kbDamp;
 
         const mr = Math.hypot(m.x, m.z);
-        if (mr < 15.2 && mr > 0.01) {
-          const pushS = 15.2 / mr;
+        if (mr < 17.5 && mr > 0.01) {
+          const pushS = 17.5 / mr;
           m.x *= pushS;
           m.z *= pushS;
         } else if (mr > WORLD_RADIUS - 2.0) {
           const cs = (WORLD_RADIUS - 2.0) / mr;
           m.x *= cs;
           m.z *= cs;
+        }
+        const dax = m.x;
+        const daz = m.z + 22.0;
+        const da = Math.hypot(dax, daz);
+        if (da < 6.5) {
+          const aAng = da > 0.01 ? Math.atan2(daz, dax) : -Math.PI * 0.5;
+          m.x = Math.cos(aAng) * 6.5;
+          m.z = -22.0 + Math.sin(aAng) * 6.5;
         }
         m.y = terrainHeight(m.x, m.z);
         m.facing = Math.atan2(lookZ - m.z, lookX - m.x);
@@ -10652,6 +11638,19 @@
               if (ud.inkMats[j].uniforms && ud.inkMats[j].uniforms.uHitFlash) {
                 ud.inkMats[j].uniforms.uHitFlash.value = m.hitFlash;
               }
+            }
+          }
+          // 60fps 零分配水墨血条朝向相机更新（仅 36 单位内可见，零纹理/零分配）
+          if (ud.hpBarGroup && ud.hpFillMesh) {
+            if (distH < 36.0 && camera && _qInv) {
+              ud.hpBarGroup.visible = true;
+              _qInv.copy(m.mesh.quaternion).invert().multiply(camera.quaternion);
+              ud.hpBarGroup.quaternion.copy(_qInv);
+              const ratio = m.maxHp > 0 ? Math.max(0.001, Math.min(1, m.hp / m.maxHp)) : 1;
+              ud.hpFillMesh.scale.x = ratio;
+              ud.hpFillMesh.position.x = -(1 - ratio) * 0.67;
+            } else {
+              ud.hpBarGroup.visible = false;
             }
           }
         }
@@ -10783,6 +11782,18 @@
         }
       }
 
+      // 10.8B 渡劫天雷闪电衰减清理 (3D)
+      for (let i = stormBolts3d.length - 1; i >= 0; i--) {
+        const sb = stormBolts3d[i];
+        sb.life -= 3.8 * dt;
+        if (sb.life <= 0) {
+          scene.remove(sb.group);
+          stormBolts3d.splice(i, 1);
+        } else {
+          sb.group.scale.set(0.5 + sb.life * 0.6, 1, 0.5 + sb.life * 0.6);
+        }
+      }
+
       // 10.9 经典暗黑/传奇高俯视等距跟随相机（~52°俯角，长焦无畸变，全屏开阔战区）
       if (skyDome) {
         skyDome.position.set(heroPos.x, heroPos.y, heroPos.z);
@@ -10802,6 +11813,22 @@
       _v4.set(heroPos.x + heroVel.x * 0.08, heroPos.y + 0.55, heroPos.z + heroVel.z * 0.08);
       camLook.lerp(_v4, 1 - Math.exp(-10.5 * dt));
       camera.lookAt(camLook);
+
+      // 主角 3D 头顶水墨气血条精确面向相机 + 低血量变朱砂赤
+      if (heroHpBarGroup && heroHpFillMesh && heroHpFillMat && heroRoot && _qInv) {
+        heroHpBarGroup.visible = heroDeadTimer <= 0;
+        if (heroHpBarGroup.visible) {
+          _qInv.copy(heroRoot.quaternion).invert().multiply(camera.quaternion);
+          heroHpBarGroup.quaternion.copy(_qInv);
+          const hRatio = heroMaxHp > 0 ? Math.max(0.001, Math.min(1, heroHp / heroMaxHp)) : 1;
+          heroHpFillMesh.scale.x = hRatio;
+          heroHpFillMesh.position.x = -(1 - hRatio) * 0.79;
+          heroHpFillMat.color.set(hRatio < 0.35 ? '#9e3026' : '#255d4f');
+        }
+      }
+      if (heroModel && heroDeadTimer > 0) {
+        heroModel.rotation.x = 1.15;
+      }
 
       renderer.render(scene, camera);
     }
@@ -10829,6 +11856,8 @@
       autoSlashNearest,
       interactAtScreenPoint,
       teleportToLandmark,
+      teleportToAscensionTerrace,
+      setWorldStorm,
       spawnSpiritBurst,
       triggerEmbryoAssist,
       triggerDragonPierce,

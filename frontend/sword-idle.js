@@ -4452,15 +4452,32 @@
   })();
 
   /* ==========================================================================
-     3.5 破境渡劫 · 水墨天雷全屏 Canvas 特效引擎
+     3.5 破境渡劫 · 水墨升仙台 + 黑云压境 + 多分叉天雷全屏 Canvas 特效引擎
      ========================================================================== */
   const TribulationFx = (() => {
     let canvas = null, ctx = null, w = 360, h = 640, dpr = 1;
     let rafId = 0, running = false;
-    let flashAlpha = 0;
+    let flashAlpha = 0, clock = 0, runePulse = 0;
     const bolts = [];
     const sparks = [];
+    const rings = [];
     const clouds = [];
+
+    function initClouds() {
+      clouds.length = 0;
+      const count = 12;
+      for (let i = 0; i < count; i++) {
+        const layer = i < 6 ? 0 : 1;
+        clouds.push({
+          x: (w / 6) * (i % 6) + (Math.random() - 0.5) * 48,
+          y: layer === 0 ? (h * 0.04 + Math.random() * h * 0.11) : (h * 0.12 + Math.random() * h * 0.13),
+          rx: (layer === 0 ? 96 : 74) + Math.random() * 68,
+          ry: (layer === 0 ? 38 : 30) + Math.random() * 24,
+          vx: (layer === 0 ? 0.22 : -0.32) * (0.7 + Math.random() * 0.6),
+          alpha: layer === 0 ? 0.78 : 0.62,
+        });
+      }
+    }
 
     function resize() {
       if (!canvas) return;
@@ -4474,6 +4491,20 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
+    function getTerraceGeom() {
+      const cx = w * 0.5;
+      const baseY = h * 0.87;
+      const s = Math.min(w * 0.44, 210);
+      const topDeckY = baseY - 52;
+      const pillars = [
+        { x: cx - s * 0.84, y: baseY - 20, h: 68, w: 11 },
+        { x: cx - s * 0.48, y: baseY - 36, h: 78, w: 12 },
+        { x: cx + s * 0.48, y: baseY - 36, h: 78, w: 12 },
+        { x: cx + s * 0.84, y: baseY - 20, h: 68, w: 11 },
+      ];
+      return { cx, baseY, s, topDeckY, pillars };
+    }
+
     function start() {
       canvas = $('#trib-canvas');
       if (!canvas) return;
@@ -4481,16 +4512,11 @@
       resize();
       bolts.length = 0;
       sparks.length = 0;
-      clouds.length = 0;
+      rings.length = 0;
       flashAlpha = 0;
-      for (let i = 0; i < 8; i++) {
-        clouds.push({
-          x: Math.random() * w,
-          y: 20 + Math.random() * (h * 0.24),
-          r: 65 + Math.random() * 80,
-          vx: (i % 2 === 0 ? 1 : -1) * (0.25 + Math.random() * 0.35),
-        });
-      }
+      clock = 0;
+      runePulse = 0;
+      initClouds();
       if (!running) {
         running = true;
         loop();
@@ -4505,118 +4531,299 @@
       }
     }
 
-    function strike(isGolden = false) {
-      if (!ctx) return;
-      flashAlpha = isGolden ? 0.55 : 0.42;
-      const startX = w * (0.28 + Math.random() * 0.44);
-      const endX = w * 0.5 + (Math.random() - 0.5) * 26;
-      const endY = h * 0.46;
-      const pts = [{ x: startX, y: 0 }];
-      const segs = 11;
+    function buildJaggedPath(sx, sy, ex, ey, segs, jitter) {
+      const pts = [{ x: sx, y: sy }];
       for (let i = 1; i < segs; i++) {
         const t = i / segs;
-        const bx = startX + (endX - startX) * t + (Math.random() - 0.5) * 56;
-        const by = endY * t + (Math.random() - 0.5) * 14;
-        pts.push({ x: bx, y: by });
+        pts.push({
+          x: sx + (ex - sx) * t + (Math.random() - 0.5) * jitter,
+          y: sy + (ey - sy) * t + (Math.random() - 0.5) * (jitter * 0.25),
+        });
       }
-      pts.push({ x: endX, y: endY });
+      pts.push({ x: ex, y: ey });
+      return pts;
+    }
+
+    function strike(isGolden = false) {
+      if (!ctx) return;
+      flashAlpha = isGolden ? 0.72 : 0.52;
+      runePulse = 1;
+      const g = getTerraceGeom();
+      const hitPillar = Math.random() < 0.45 ? g.pillars[Math.floor(Math.random() * g.pillars.length)] : null;
+      const startX = w * (0.24 + Math.random() * 0.52);
+      const startY = h * 0.04;
+      const endX = hitPillar ? hitPillar.x : (g.cx + (Math.random() - 0.5) * 24);
+      const endY = hitPillar ? (hitPillar.y - hitPillar.h) : (g.topDeckY - 6);
+      const pts = buildJaggedPath(startX, startY, endX, endY, 12, 54);
+
+      const branches = [];
+      for (let b = 0; b < 3; b++) {
+        const idx = 2 + Math.floor(Math.random() * (pts.length - 5));
+        const src = pts[idx];
+        const dir = (b % 2 === 0 ? -1 : 1) * (36 + Math.random() * 62);
+        const drop = 50 + Math.random() * 90;
+        branches.push(buildJaggedPath(src.x, src.y, src.x + dir, Math.min(g.baseY, src.y + drop), 5, 22));
+      }
+      if (hitPillar) {
+        branches.push(buildJaggedPath(endX, endY, g.cx, g.topDeckY - 6, 6, 16));
+      }
+
       bolts.push({
         pts,
+        branches,
         life: 1,
         color: isGolden ? '#f7d882' : '#c6a2ff',
         core: '#ffffff',
       });
-      for (let i = 0; i < 24; i++) {
+      rings.push({ x: g.cx, y: g.topDeckY, rx: 20, ry: 7, maxRx: g.s * 0.96, life: 1, color: isGolden ? '#f7d882' : '#c6a2ff' });
+      rings.push({ x: endX, y: endY, rx: 9, ry: 3.5, maxRx: 72, life: 0.9, color: '#ffffff' });
+
+      for (let i = 0; i < 26; i++) {
         const a = Math.random() * Math.PI * 2;
-        const sp = 2 + Math.random() * 4.8;
+        const sp = 2.2 + Math.random() * 4.6;
         sparks.push({
           x: endX, y: endY,
           vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp - 1.2,
-          r: 1.5 + Math.random() * 2.8,
+          vy: Math.sin(a) * sp - 1.4,
+          r: 1.5 + Math.random() * 2.6,
           life: 1,
-          c: i % 3 === 0 ? '#ffffff' : (isGolden ? '#f0c45a' : '#b78bfa'),
+          c: i % 3 === 0 ? '#ffffff' : (isGolden ? '#f0c45a' : '#c6a2ff'),
         });
       }
     }
 
     function burstSuccess() {
       if (!ctx) return;
-      flashAlpha = 0.65;
-      const cx = w * 0.5, cy = h * 0.46;
+      flashAlpha = 0.78;
+      runePulse = 1.3;
+      const g = getTerraceGeom();
+      rings.push({ x: g.cx, y: g.topDeckY, rx: 16, ry: 6, maxRx: g.s * 1.25, life: 1.2, color: '#f3cf74' });
+      rings.push({ x: g.cx, y: g.topDeckY, rx: 10, ry: 4, maxRx: g.s * 0.92, life: 1.0, color: '#58c9aa' });
       for (let i = 0; i < 42; i++) {
         const a = (Math.PI * 2 * i) / 42;
-        const sp = 2.6 + Math.random() * 4.6;
+        const sp = 2.6 + Math.random() * 4.8;
         sparks.push({
-          x: cx, y: cy,
+          x: g.cx, y: g.topDeckY - 22,
           vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp,
-          r: 2 + Math.random() * 3.2,
-          life: 1.2,
+          vy: Math.sin(a) * sp - 1.1,
+          r: 2 + Math.random() * 3.0,
+          life: 1.25,
           c: i % 2 === 0 ? '#f3cf74' : '#58c9aa',
         });
       }
+    }
+
+    function drawOctagonTier(cx, cy, rx, ry, hTier, topCol, sideCol, strokeCol) {
+      const k = 0.62;
+      const ptsTop = [
+        { x: cx - rx * k, y: cy - ry },
+        { x: cx + rx * k, y: cy - ry },
+        { x: cx + rx,     y: cy - ry * 0.2 },
+        { x: cx + rx * k, y: cy + ry },
+        { x: cx - rx * k, y: cy + ry },
+        { x: cx - rx,     y: cy - ry * 0.2 },
+      ];
+      ctx.beginPath();
+      ctx.moveTo(ptsTop[5].x, ptsTop[5].y);
+      ctx.lineTo(ptsTop[4].x, ptsTop[4].y);
+      ctx.lineTo(ptsTop[3].x, ptsTop[3].y);
+      ctx.lineTo(ptsTop[2].x, ptsTop[2].y);
+      ctx.lineTo(ptsTop[2].x, ptsTop[2].y + hTier);
+      ctx.lineTo(ptsTop[3].x, ptsTop[3].y + hTier);
+      ctx.lineTo(ptsTop[4].x, ptsTop[4].y + hTier);
+      ctx.lineTo(ptsTop[5].x, ptsTop[5].y + hTier);
+      ctx.closePath();
+      ctx.fillStyle = sideCol;
+      ctx.fill();
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ptsTop.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.fillStyle = topCol;
+      ctx.fill();
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+
+    function drawAscensionTerrace() {
+      const g = getTerraceGeom();
+      const { cx, baseY, s, topDeckY, pillars } = g;
+
+      ctx.save();
+      const mist = ctx.createRadialGradient(cx, baseY + 12, s * 0.15, cx, baseY + 12, s * 1.25);
+      mist.addColorStop(0, 'rgba(18, 18, 22, 0.72)');
+      mist.addColorStop(0.65, 'rgba(28, 26, 30, 0.32)');
+      mist.addColorStop(1, 'rgba(18, 18, 22, 0)');
+      ctx.fillStyle = mist;
+      ctx.fillRect(cx - s * 1.35, baseY - 34, s * 2.7, 88);
+
+      drawOctagonTier(cx, baseY - 10, s * 1.00, 24, 20, '#2d2b29', '#191817', 'rgba(225, 218, 202, 0.34)');
+      drawOctagonTier(cx, baseY - 31, s * 0.78, 19, 18, '#383532', '#201e1d', 'rgba(232, 225, 210, 0.42)');
+      drawOctagonTier(cx, topDeckY,   s * 0.56, 15, 14, '#46423c', '#262422', 'rgba(242, 236, 220, 0.52)');
+
+      ctx.fillStyle = '#3c3935';
+      ctx.strokeStyle = 'rgba(232, 225, 210, 0.42)';
+      ctx.lineWidth = 1.1;
+      for (let st = 0; st < 4; st++) {
+        const sw = 24 + st * 6;
+        const sy = topDeckY + 13 + st * 10;
+        ctx.fillRect(cx - sw * 0.5, sy, sw, 7);
+        ctx.strokeRect(cx - sw * 0.5, sy, sw, 7);
+      }
+
+      const glowA = 0.24 + runePulse * 0.55 + Math.sin(clock * 0.08) * 0.06;
+      ctx.save();
+      ctx.translate(cx, topDeckY);
+      ctx.scale(1, 0.30);
+      ctx.strokeStyle = `rgba(240, 210, 132, ${Math.min(0.95, glowA)})`;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.40, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.28, clock * 0.015, clock * 0.015 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      for (const pl of pillars) {
+        const topY = pl.y - pl.h;
+        ctx.fillStyle = '#252321';
+        ctx.strokeStyle = 'rgba(236, 228, 210, 0.48)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(pl.x - pl.w * 0.62, pl.y);
+        ctx.lineTo(pl.x - pl.w * 0.44, topY + 7);
+        ctx.lineTo(pl.x + pl.w * 0.44, topY + 7);
+        ctx.lineTo(pl.x + pl.w * 0.62, pl.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#3a3631';
+        ctx.fillRect(pl.x - pl.w * 0.66, topY + 4, pl.w * 1.32, 5);
+        ctx.strokeRect(pl.x - pl.w * 0.66, topY + 4, pl.w * 1.32, 5);
+        ctx.fillStyle = runePulse > 0.15 ? '#f5d784' : 'rgba(202, 176, 255, 0.65)';
+        ctx.beginPath();
+        ctx.arc(pl.x, topY, 3.0 + runePulse * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = `rgba(218, 194, 255, ${0.22 + runePulse * 0.55})`;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(pl.x - pl.w * 0.45, topY + pl.h * 0.36);
+        ctx.lineTo(pl.x + pl.w * 0.45, topY + pl.h * 0.36);
+        ctx.moveTo(pl.x - pl.w * 0.50, topY + pl.h * 0.62);
+        ctx.lineTo(pl.x + pl.w * 0.50, topY + pl.h * 0.62);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawBoltPath(pts, width, color, alpha) {
+      if (!pts || pts.length < 2) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.stroke();
+      ctx.restore();
     }
 
     function loop() {
       if (!running) return;
       rafId = root.requestAnimationFrame(loop);
       if (!ctx) return;
+      clock += 1;
+      runePulse *= 0.94;
       ctx.clearRect(0, 0, w, h);
 
-      // 1. 翻涌水墨劫云
+      // 1. 黑云压境 · 暗墨雷穹底色
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+      skyGrad.addColorStop(0, 'rgba(8, 8, 12, 0.84)');
+      skyGrad.addColorStop(0.36, 'rgba(18, 17, 24, 0.44)');
+      skyGrad.addColorStop(1, 'rgba(12, 12, 15, 0.22)');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // 2. 翻涌水墨劫云
       for (const cl of clouds) {
         cl.x += cl.vx;
-        if (cl.x < -cl.r) cl.x = w + cl.r;
-        if (cl.x > w + cl.r) cl.x = -cl.r;
-        const grd = ctx.createRadialGradient(cl.x, cl.y, 10, cl.x, cl.y, cl.r);
-        grd.addColorStop(0, 'rgba(18, 16, 26, 0.55)');
-        grd.addColorStop(1, 'rgba(18, 16, 26, 0)');
+        if (cl.x < -cl.rx * 1.2) cl.x = w + cl.rx * 1.1;
+        if (cl.x > w + cl.rx * 1.2) cl.x = -cl.rx * 1.1;
+        const grd = ctx.createRadialGradient(cl.x, cl.y, cl.ry * 0.15, cl.x, cl.y, cl.rx);
+        const lit = Math.min(1, flashAlpha * 0.85);
+        grd.addColorStop(0, `rgba(${Math.round(14 + lit * 56)}, ${Math.round(13 + lit * 44)}, ${Math.round(18 + lit * 82)}, ${cl.alpha})`);
+        grd.addColorStop(0.6, `rgba(16, 15, 20, ${cl.alpha * 0.58})`);
+        grd.addColorStop(1, 'rgba(16, 15, 20, 0)');
+        ctx.save();
+        ctx.translate(cl.x, cl.y);
+        ctx.scale(1, cl.ry / cl.rx);
         ctx.fillStyle = grd;
         ctx.beginPath();
-        ctx.arc(cl.x, cl.y, cl.r, 0, Math.PI * 2);
+        ctx.arc(0, 0, cl.rx, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
 
-      // 2. 雷劫白闪
+      // 3. 底部水墨三层八角「升仙台」与四尊「镇雷石柱」
+      drawAscensionTerrace();
+
+      // 4. 雷劫白闪
       if (flashAlpha > 0.01) {
-        ctx.fillStyle = `rgba(248, 238, 255, ${flashAlpha * 0.45})`;
+        ctx.fillStyle = `rgba(246, 238, 255, ${flashAlpha * 0.42})`;
         ctx.fillRect(0, 0, w, h);
-        flashAlpha *= 0.86;
+        flashAlpha *= 0.85;
       }
 
-      // 3. 锯齿天雷光弧
-      for (let i = bolts.length - 1; i >= 0; i--) {
-        const b = bolts[i];
-        b.life -= 0.055;
-        if (b.life <= 0) { bolts.splice(i, 1); continue; }
+      // 5. 仙台冲击波纹
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const rg = rings[i];
+        rg.rx += (rg.maxRx - rg.rx) * 0.14;
+        rg.ry = rg.rx * 0.30;
+        rg.life -= 0.04;
+        if (rg.life <= 0) { rings.splice(i, 1); continue; }
         ctx.save();
-        ctx.globalAlpha = Math.min(1, b.life * 1.3);
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.shadowColor = b.color;
-        ctx.shadowBlur = 16;
-        ctx.strokeStyle = b.color;
-        ctx.lineWidth = 6.5 * b.life;
+        ctx.globalAlpha = Math.max(0, rg.life * 0.85);
+        ctx.strokeStyle = rg.color;
+        ctx.lineWidth = 2.4 * rg.life;
         ctx.beginPath();
-        b.pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-        ctx.stroke();
-
-        ctx.strokeStyle = b.core;
-        ctx.lineWidth = 2.4 * b.life;
-        ctx.beginPath();
-        b.pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.ellipse(rg.x, rg.y, rg.rx, rg.ry, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
-      // 4. 雷火飞溅火星
+      // 6. 多分叉紫金天雷
+      for (let i = bolts.length - 1; i >= 0; i--) {
+        const b = bolts[i];
+        b.life -= 0.052;
+        if (b.life <= 0) { bolts.splice(i, 1); continue; }
+        const a = Math.min(1, b.life * 1.25);
+        drawBoltPath(b.pts, 8.5 * b.life, b.color, a * 0.45);
+        drawBoltPath(b.pts, 4.6 * b.life, b.color, a);
+        drawBoltPath(b.pts, 2.0 * b.life, b.core, a);
+        for (const br of b.branches) {
+          drawBoltPath(br, 3.0 * b.life, b.color, a * 0.72);
+          drawBoltPath(br, 1.2 * b.life, b.core, a * 0.8);
+        }
+      }
+
+      // 7. 雷火飞溅火星
       for (let i = sparks.length - 1; i >= 0; i--) {
         const sp = sparks[i];
         sp.x += sp.vx;
         sp.y += sp.vy;
-        sp.vy += 0.07;
-        sp.life -= 0.028;
+        sp.vy += 0.08;
+        sp.life -= 0.026;
         if (sp.life <= 0) { sparks.splice(i, 1); continue; }
         ctx.save();
         ctx.globalAlpha = Math.min(1, sp.life);
@@ -5639,10 +5846,10 @@
 
     if (pillEl) {
       pillEl.textContent = isIncarnateTrib
-        ? '炼气圆满 · 以身化剑大劫'
-        : trib.used_elixir ? '登升仙台 · 护体金丹护法' : '登升仙台 · 天劫降临';
+        ? '升仙台 · 以身化剑大劫'
+        : trib.used_elixir ? '升仙台 · 护体金丹护法' : '升仙台 · 渡劫破境';
     }
-    if (titleEl) titleEl.textContent = trib.trib_name || '玄雷天劫';
+    if (titleEl) titleEl.textContent = trib.trib_name || '升仙台 · 渡劫破境';
     if (subEl) subEl.textContent = `${trib.from_realm} → ${trib.to_realm} · 渡劫成率 ${trib.rate}%`;
     if (sealEl) { sealEl.hidden = true; sealEl.classList.remove('is-fail'); }
     if (resCard) resCard.hidden = true;

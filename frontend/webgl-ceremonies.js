@@ -4,9 +4,10 @@
    1. 古剑冢拔剑仪式 (Tomb Draw):
       - 旋转水墨青岚天幕 + 远崖剪影 + 3D 裂纹古剑冢残碑（裂纹随进度炽亮）
       - 深嵌岩中的 3D 菱脊剑胚随进度破岩升起 + 剑气金光环 + 拔剑震屏碎石火星
-   2. 渡劫天雷飞升仪式 (Ascension Tribulation):
-      - 翻涌墨紫雷云穹顶 + 玩家真实 3D 本命飞剑 + 旋转护体金色八卦阵
-      - 多段 3D 锯齿体积天雷劈落 + 雷霆闪回震屏 + 成功金霞飞升 / 失败墨煞溃散
+   2. 渡劫天雷飞升仪式 (Ascension Tribulation · 升仙台 · 黑云压境 · 九重天雷破境):
+      - 三层八角白玉徽墨升仙台 + 四角镇雷石柱与玉鼎灵珠 + 台面发光太极八卦升仙印
+      - 翻涌墨黑劫云穹顶 + 三层高空旋转黑云压境涡环（雷击紫金闪辉 / 飞升金霞破云）
+      - 玩家真实 3D 本命飞剑 + 多分叉九重天雷劈落 + 台面电弧震波 + 飞升金翠接引光柱
    ========================================================================== */
 (function (root) {
   'use strict';
@@ -81,7 +82,7 @@
   `;
 
   const OUTLINE_FRAG = `
-    precision mediump float;
+    precision highp float;
     uniform vec3 uOutlineColor;
     void main() {
       gl_FragColor = vec4(uOutlineColor, 1.0);
@@ -281,14 +282,15 @@
     }
   `;
 
-  /* 渡劫天雷：翻涌墨紫雷云天幕（支持雷霆闪回、飞升拨云见金霞、失败赤墨侵染） */
+  /* 渡劫天雷：水墨黑云压境雷穹（支持黑云涡眼、紫金电脉、飞升金霞破云、失败墨烟沉霾） */
   const STORM_SKY_FRAG = `
     precision highp float;
     varying vec2 vUv;
     uniform float uTime;
-    uniform float uFlash;   // 0..1 雷霆瞬间照亮天幕
-    uniform float uAscend;  // 0..1 渡劫成功拨云见金霞
-    uniform float uFail;    // 0..1 渡劫失败赤红煞气
+    uniform float uFlash;     // 0..1 雷霆瞬间照亮天幕
+    uniform float uAscend;    // 0..1 渡劫成功金霞破云飞升
+    uniform float uFail;      // 0..1 渡劫失败浓墨煞霾
+    uniform float uIntensity; // 0..1 劫云蓄势强度
 
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p) {
@@ -299,70 +301,253 @@
     }
     float fbm(vec2 p) {
       float v = 0.0, a = 0.5;
-      for (int i = 0; i < 2; i++) {
+      for (int i = 0; i < 3; i++) {
         v += a * noise(p);
         p = p * 2.03 + vec2(6.1, 2.7);
         a *= 0.5;
       }
-      return v * 1.25;
+      return v * 1.15;
     }
 
     void main() {
       vec2 uv = vUv;
-      // 墨紫劫云基底
-      vec3 topStorm = vec3(0.08, 0.06, 0.14);
-      vec3 midStorm = vec3(0.16, 0.11, 0.24);
-      vec3 botStorm = vec3(0.24, 0.20, 0.28);
+      // 黑云压境：深邃徽墨与黛青乌云基底
+      vec3 topStorm = vec3(0.042, 0.048, 0.078);
+      vec3 midStorm = vec3(0.095, 0.112, 0.165);
+      vec3 botStorm = vec3(0.165, 0.185, 0.215);
 
-      // 渡劫成功：天门洞开，玄黄宣纸金霞
-      vec3 topGold = vec3(0.95, 0.84, 0.52);
-      vec3 midGold = vec3(0.97, 0.91, 0.72);
-      vec3 botGold = vec3(0.91, 0.85, 0.72);
+      // 渡劫成功：金霞破云飞升（宣纸金霞与青玉晨岚）
+      vec3 topGold = vec3(0.95, 0.84, 0.54);
+      vec3 midGold = vec3(0.84, 0.90, 0.80);
+      vec3 botGold = vec3(0.76, 0.84, 0.77);
 
-      // 渡劫失败：暗赤墨煞
-      vec3 failCol = vec3(0.32, 0.09, 0.10);
+      // 渡劫失败：翻涌墨煞与暗朱残霾
+      vec3 failCol = vec3(0.12, 0.072, 0.082);
 
       vec3 topC = mix(topStorm, topGold, uAscend);
       vec3 midC = mix(midStorm, midGold, uAscend);
       vec3 botC = mix(botStorm, botGold, uAscend);
 
-      vec3 col = mix(botC, midC, smoothstep(0.0, 0.52, uv.y));
-      col = mix(col, topC, smoothstep(0.48, 1.0, uv.y));
-      col = mix(col, failCol, uFail * 0.58);
+      vec3 col = mix(botC, midC, smoothstep(0.0, 0.50, uv.y));
+      col = mix(col, topC, smoothstep(0.46, 1.0, uv.y));
+      col = mix(col, failCol, uFail * 0.68);
 
-      // 穹顶翻涌雷云旋涡
-      vec2 eye = uv - vec2(0.5, 0.84);
-      float eyeR = length(eye * vec2(1.0, 1.35));
+      // 穹顶黑云旋涡（随劫雷蓄势加速翻涌，飞升时向四周拨开）
+      vec2 eye = uv - vec2(0.5, 0.86);
+      float eyeR = length(eye * vec2(1.0, 1.38));
       float ang = atan(eye.y, eye.x);
-      float swirl = fbm(vec2(ang * 2.0 + eyeR * 5.0 - uTime * 0.65, eyeR * 3.5 + uTime * 0.22));
-      float clouds = fbm(vec2(uv.x * 3.4 + uTime * 0.10, uv.y * 2.8 - uTime * 0.05));
-      float cloudLayer = smoothstep(0.34, 0.78, clouds * 0.55 + swirl * 0.45) * smoothstep(0.05, 0.95, uv.y);
+      float swirlSpeed = 0.62 + uIntensity * 0.42;
+      float swirl = fbm(vec2(ang * 2.3 + eyeR * 5.2 - uTime * swirlSpeed, eyeR * 3.6 + uTime * 0.24));
+      float clouds = fbm(vec2(uv.x * 3.6 + uTime * 0.11, uv.y * 2.9 - uTime * 0.06));
+      float partMask = smoothstep(0.10 + uAscend * 0.68, 0.52 + uAscend * 0.55, eyeR);
+      float cloudLayer = smoothstep(0.30, 0.76, clouds * 0.52 + swirl * 0.48) * smoothstep(0.10, 0.96, uv.y) * partMask;
 
-      vec3 cloudDark = mix(vec3(0.05, 0.04, 0.09), vec3(0.88, 0.75, 0.46), uAscend * 0.85);
-      col = mix(col, cloudDark, cloudLayer * (1.0 - uAscend * 0.55) * 0.72);
+      vec3 cloudInk = mix(vec3(0.028, 0.032, 0.052), vec3(0.86, 0.80, 0.58), uAscend * 0.88);
+      cloudInk = mix(cloudInk, vec3(0.04, 0.025, 0.032), uFail * 0.6);
+      col = mix(col, cloudInk, cloudLayer * (0.82 - uAscend * 0.42));
 
-      // 雷眼深处隐隐流转的紫电金芒
-      float eyeGlow = exp(-eyeR * eyeR * 5.5);
-      vec3 thunderTint = mix(vec3(0.62, 0.42, 0.96), vec3(1.0, 0.88, 0.46), uAscend);
-      float pulseEye = 0.55 + 0.45 * sin(uTime * 4.5);
-      col += thunderTint * eyeGlow * (0.28 * pulseEye + uFlash * 0.95 + uAscend * 0.85);
+      // 云层裂隙间隐藏的紫金电脉（雷击瞬间猛烈贯亮）
+      float veinNoise = abs(fbm(vec2(ang * 3.2 - uTime * 0.9, eyeR * 6.4 + uTime * 0.35)) - 0.52);
+      float crackle = (1.0 - smoothstep(0.008, 0.085, veinNoise)) * (1.0 - smoothstep(0.15, 0.95, eyeR)) * smoothstep(0.32, 0.88, uv.y);
+      float ambientSpark = 0.16 + 0.14 * sin(uTime * 7.5 + eyeR * 8.0) + uIntensity * 0.22;
+      vec3 veinCol = mix(vec3(0.68, 0.48, 0.98), vec3(1.0, 0.88, 0.50), 0.42 + uFlash * 0.35);
+      col += veinCol * crackle * (ambientSpark + uFlash * 1.45) * (1.0 - uAscend * 0.85) * (1.0 - uFail * 0.55);
 
-      // 天降圣光柱（飞升成功时从天门倾泻）
+      // 雷眼深处蓄雷辉芒 / 飞升天门金翠朝阳
+      float eyeGlow = exp(-eyeR * eyeR * (4.8 - uAscend * 2.2));
+      vec3 thunderTint = mix(vec3(0.56, 0.44, 0.92), vec3(1.0, 0.91, 0.58), uAscend);
+      float pulseEye = 0.58 + 0.42 * sin(uTime * 4.8);
+      col += thunderTint * eyeGlow * (0.24 * pulseEye + uFlash * 1.05 + uAscend * 0.92) * (1.0 - uFail * 0.65);
+
+      // 飞升成功：金霞青岚天门圣柱与破云霞光
       if (uAscend > 0.01) {
-        float beam = exp(-pow((uv.x - 0.5) * 5.2, 2.0)) * smoothstep(0.0, 0.85, uv.y);
-        col += vec3(1.0, 0.92, 0.65) * beam * uAscend * 0.55;
+        float beamDx = (uv.x - 0.5) * 4.6;
+        float beam = exp(-beamDx * beamDx) * smoothstep(0.0, 0.92, uv.y);
+        float rays = (0.5 + 0.5 * sin(ang * 10.0 + uTime * 0.45)) * (1.0 - smoothstep(0.08, 1.1, eyeR));
+        vec3 dawnBeam = mix(vec3(0.58, 0.90, 0.78), vec3(1.0, 0.92, 0.62), smoothstep(0.18, 0.85, uv.y));
+        col += dawnBeam * (beam * 0.62 + rays * 0.24) * uAscend;
       }
 
-      // 雷击瞬间高光闪回
-      vec3 flashTint = mix(vec3(0.86, 0.78, 1.0), vec3(1.0, 0.94, 0.72), 0.45);
-      col = mix(col, flashTint, clamp(uFlash * 0.68, 0.0, 0.72));
+      // 远景水墨群峰剪影（烘托升仙台立于云海绝巅）
+      float ridge1 = 0.18 + 0.065 * sin(uv.x * 7.5 + 0.6) + 0.035 * cos(uv.x * 16.0 - 0.4);
+      float ridge2 = 0.12 + 0.045 * sin(uv.x * 11.2 + 2.3) + 0.022 * sin(uv.x * 23.0);
+      float m1 = 1.0 - smoothstep(ridge1 - 0.015, ridge1 + 0.025, uv.y);
+      float m2 = 1.0 - smoothstep(ridge2 - 0.012, ridge2 + 0.018, uv.y);
+      vec3 mCol1 = mix(vec3(0.085, 0.098, 0.128), vec3(0.46, 0.58, 0.54), uAscend);
+      vec3 mCol2 = mix(vec3(0.045, 0.052, 0.072), vec3(0.28, 0.40, 0.37), uAscend);
+      col = mix(col, mCol1, m1 * 0.62);
+      col = mix(col, mCol2, m2 * 0.78);
 
-      // 宣纸细纹与暗角
+      // 雷击瞬间紫金天光闪回
+      vec3 flashTint = mix(vec3(0.76, 0.70, 0.98), vec3(1.0, 0.92, 0.68), 0.48);
+      col = mix(col, flashTint, clamp(uFlash * 0.62, 0.0, 0.68));
+
+      // 宣纸微粒与四周墨晕暗角
       col += (noise(uv * vec2(160.0, 60.0)) - 0.5) * 0.022;
-      float vig = smoothstep(0.38, 0.95, length(uv - 0.5) * 1.25);
-      col *= (1.0 - vig * (0.34 - uAscend * 0.18));
+      float vig = smoothstep(0.36, 0.96, length(uv - 0.5) * 1.25);
+      col *= (1.0 - vig * (0.38 - uAscend * 0.22));
 
       gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  /* 渡劫天雷：高空多层旋转水墨黑云涡环（黑云压境 / 雷击内闪紫金电辉 / 飞升破云见金霞） */
+  const STORM_VORTEX_CLOUD_FRAG = `
+    precision highp float;
+    varying vec2 vUv;
+    uniform float uTime;
+    uniform float uFlash;
+    uniform float uAscend;
+    uniform float uFail;
+    uniform float uLayer;
+
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) {
+      vec2 i = floor(p); vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+                 mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+    }
+    float fbm(vec2 p) {
+      float v = 0.0, a = 0.5;
+      for (int i = 0; i < 3; i++) {
+        v += a * noise(p);
+        p = p * 2.04 + vec2(3.7, 5.2);
+        a *= 0.5;
+      }
+      return v * 1.15;
+    }
+
+    void main() {
+      vec2 p = (vUv - 0.5) * 2.0;
+      float r = length(p);
+      if (r > 1.0) discard;
+      float ang = atan(p.y, p.x);
+
+      // 中心雷眼开口：渡劫成功时向外拨开
+      float eyeR = 0.13 + uLayer * 0.045 + uAscend * 0.52 - uFail * 0.06;
+      float innerFade = smoothstep(eyeR - 0.08, eyeR + 0.26, r);
+      float outerFade = 1.0 - smoothstep(0.42, 1.0, r);
+
+      float spinDir = (mod(uLayer, 2.0) < 0.5) ? 1.0 : -1.0;
+      float spd = (0.48 - uLayer * 0.10) * spinDir;
+      float swirlAng = ang * 2.0 + r * (3.8 + uLayer * 0.7) - uTime * spd;
+      float n1 = fbm(vec2(cos(swirlAng) * 1.4 + uLayer * 2.3, sin(swirlAng) * 1.4 + r * 2.6 - uTime * 0.16));
+      float n2 = fbm(vec2(p.x * 2.6 + uTime * 0.14 * spinDir, p.y * 2.6 - uTime * 0.10));
+      float density = smoothstep(0.24, 0.78, n1 * 0.58 + n2 * 0.42) * innerFade * outerFade;
+
+      // 徽墨乌云与黛青云腹
+      vec3 inkDark = vec3(0.038, 0.044, 0.068);
+      vec3 inkMid  = vec3(0.115, 0.135, 0.195);
+      vec3 cloudCol = mix(inkDark, inkMid, smoothstep(0.28, 0.82, n2));
+
+      // 失败时浓墨滚烟
+      vec3 failSmoke = mix(vec3(0.04, 0.032, 0.038), vec3(0.18, 0.07, 0.075), n1 * 0.45);
+      cloudCol = mix(cloudCol, failSmoke, uFail * 0.75);
+
+      // 成功时云沿化为金霞青岚
+      vec3 dawnCol = mix(vec3(0.56, 0.84, 0.74), vec3(0.99, 0.89, 0.58), smoothstep(0.25, 0.82, n1));
+      cloudCol = mix(cloudCol, dawnCol, uAscend * 0.92);
+
+      // 雷眼内沿紫金电辉（雷击时云底猛然爆亮）
+      float rimD = (r - (eyeR + 0.08)) * 4.4;
+      float rimGlow = exp(-rimD * rimD);
+      float ridgeFlash = smoothstep(0.45, 0.85, n1) * (1.0 - smoothstep(0.12, 0.85, r));
+      vec3 boltTint = mix(vec3(0.72, 0.52, 1.0), vec3(1.0, 0.88, 0.52), 0.48);
+      float staticPulse = 0.14 + 0.10 * sin(uTime * 6.5 + ang * 3.0 + uLayer * 2.0);
+      cloudCol += boltTint * (rimGlow * (staticPulse + uFlash * 1.45) + ridgeFlash * uFlash * 0.95) * (1.0 - uAscend * 0.8);
+
+      float baseAlpha = (0.86 - uLayer * 0.12) * (1.0 - uAscend * 0.68 + uFail * 0.14);
+      float alpha = clamp(density * baseAlpha + rimGlow * uFlash * 0.35 * (1.0 - uAscend), 0.0, 0.92);
+      if (alpha < 0.01) discard;
+      gl_FragColor = vec4(cloudCol, alpha);
+    }
+  `;
+
+  /* 升仙台专属：台面蚀刻发光太极八卦升仙大阵（八角契合石台 + 阴阳双鱼 + 八方卦象） */
+  const ASCENSION_SEAL_FRAG = `
+    precision highp float;
+    varying vec2 vUv;
+    uniform float uTime;
+    uniform float uPulse;
+    uniform float uAscend;
+    uniform float uFail;
+    uniform float uIntensity;
+    uniform float uOpacity;
+
+    void main() {
+      vec2 p = (vUv - 0.5) * 2.0;
+      float r = length(p);
+      if (r > 1.0) discard;
+      float ang = atan(p.y, p.x);
+
+      // 八角外框（与三层八角升仙台严丝合缝）
+      float sec = mod(ang + 3.14159265 + 0.39269908, 0.78539816) - 0.39269908;
+      float octR = r * cos(sec);
+      if (octR > 0.945) discard;
+
+      float octOuter = (1.0 - smoothstep(0.0, 0.022, abs(octR - 0.905))) + (1.0 - smoothstep(0.0, 0.014, abs(octR - 0.845))) * 0.72;
+      float ringOuter = (1.0 - smoothstep(0.0, 0.016, abs(r - 0.76))) * 0.85;
+      float ringMid   = (1.0 - smoothstep(0.0, 0.018, abs(r - 0.46))) * 0.90;
+      float ringCore  = (1.0 - smoothstep(0.0, 0.016, abs(r - 0.255))) * 0.95;
+
+      // 八方卦象三爻（旋转八卦阵环，真阴断/阳连排列）
+      float baguaAng = ang - uTime * (0.28 + uAscend * 0.45);
+      float idx = floor(mod((baguaAng + 3.14159265) / 0.78539816, 8.0));
+      float localA = mod(baguaAng + 3.14159265, 0.78539816) / 0.78539816 - 0.5;
+      float inSector = 1.0 - smoothstep(0.29, 0.36, abs(localA));
+
+      float b0 = 1.0 - smoothstep(0.008, 0.022, abs(r - 0.53));
+      float b1 = 1.0 - smoothstep(0.008, 0.022, abs(r - 0.61));
+      float b2 = 1.0 - smoothstep(0.008, 0.022, abs(r - 0.69));
+      float yin0 = step(0.5, mod(idx, 2.0));
+      float yin1 = step(0.5, mod(floor(idx * 0.5), 2.0));
+      float yin2 = step(0.5, mod(floor(idx * 0.25), 2.0));
+      float gap = smoothstep(0.035, 0.075, abs(localA));
+
+      float trigram = inSector * (
+        b0 * mix(1.0, gap, yin0) +
+        b1 * mix(1.0, gap, yin1) +
+        b2 * mix(1.0, gap, yin2)
+      );
+
+      // 八道龙脉灵纹辐条
+      float spoke = (1.0 - smoothstep(0.0, 0.028, abs(sin((ang + 0.39269908) * 4.0))))
+                  * smoothstep(0.25, 0.30, r) * (1.0 - smoothstep(0.78, 0.86, octR)) * 0.42;
+
+      // 中心旋转太极阴阳印
+      float taijiMask = 0.0;
+      if (r < 0.25) {
+        float ta = ang + uTime * (0.75 + uAscend * 0.85);
+        vec2 tp = vec2(cos(ta), sin(ta)) * (r / 0.24);
+        float dTop = length(tp - vec2(0.0, 0.5));
+        float dBot = length(tp - vec2(0.0, -0.5));
+        float yang = step(0.0, tp.x);
+        if (dTop < 0.5) yang = 1.0;
+        if (dBot < 0.5) yang = 0.0;
+        if (dTop < 0.145) yang = 0.0;
+        if (dBot < 0.145) yang = 1.0;
+        float sCurve = (1.0 - smoothstep(0.0, 0.06, abs(dTop - 0.5))) * step(0.0, tp.y)
+                     + (1.0 - smoothstep(0.0, 0.06, abs(dBot - 0.5))) * step(tp.y, 0.0);
+        taijiMask = clamp(yang * 0.62 + sCurve * 0.75, 0.0, 1.0);
+      }
+
+      // 灵纹呼吸脉冲
+      float wave = 0.5 + 0.5 * sin(r * 18.0 - uTime * 4.8);
+      float sealLines = clamp(octOuter + ringOuter + ringMid + ringCore + trigram * 0.95 + spoke + taijiMask * 0.9, 0.0, 1.0);
+      float baseGlow = (1.0 - smoothstep(0.05, 0.92, octR)) * (0.12 + uIntensity * 0.16 + uPulse * 0.34 + uAscend * 0.28);
+
+      vec3 jadeCol = vec3(0.36, 0.80, 0.68);
+      vec3 goldCol = vec3(0.95, 0.78, 0.36);
+      vec3 flashCol = vec3(1.0, 0.96, 0.82);
+      vec3 failCol = vec3(0.62, 0.22, 0.18);
+
+      vec3 col = mix(jadeCol, goldCol, clamp(trigram * 0.55 + octOuter * 0.65 + uAscend * 0.55 + wave * 0.22, 0.0, 1.0));
+      col = mix(col, flashCol, clamp(uPulse * 0.68 + uAscend * 0.22, 0.0, 0.92));
+      col = mix(col, failCol, uFail * 0.78);
+
+      float alpha = clamp((sealLines * (0.72 + uPulse * 0.42 + uIntensity * 0.18) + baseGlow) * uOpacity, 0.0, 0.96);
+      gl_FragColor = vec4(col, alpha);
     }
   `;
 
@@ -372,16 +557,26 @@
   const LIGHT_DIR = new THREE.Vector3(0.55, 0.85, 0.65).normalize();
 
   // 预分配模块级复写向量/颜色/四元数，彻底消除仪式主循环每帧 GC 分配
-  const _cFlashBase = new THREE.Color('#3e2d5c');
-  const _cFlashHi = new THREE.Color('#c8b6ff');
-  const _cCloudFail = new THREE.Color('#2e1216');
-  const _cCloudNorm = new THREE.Color('#1b1628');
+  const _cFlashBase = new THREE.Color('#352d52');
+  const _cFlashHi = new THREE.Color('#d8c4ff');
+  const _cCloudFail = new THREE.Color('#221115');
+  const _cCloudNorm = new THREE.Color('#131622');
+  const _cCloudDawn = new THREE.Color('#d8cfa6');
   const _cMoteAsc = new THREE.Color('#ffe285');
-  const _cMoteFail = new THREE.Color('#d44438');
-  const _cMoteNorm = new THREE.Color('#c69eff');
+  const _cMoteFail = new THREE.Color('#a63b32');
+  const _cMoteNorm = new THREE.Color('#b89aff');
+  const _cFinialNorm = new THREE.Color('#66d8b4');
+  const _cFinialGold = new THREE.Color('#ffe382');
+  const _cFinialFlash = new THREE.Color('#fff9e0');
+  const _cFinialFail = new THREE.Color('#5a241e');
+  const _cSealRimNorm = new THREE.Color('#d4a84c');
+  const _cSealRimDawn = new THREE.Color('#92f0cf');
+  const _cSealRimFail = new THREE.Color('#5a2520');
+  const _cTmp = new THREE.Color();
   const _v1 = new THREE.Vector3();
   const _v2 = new THREE.Vector3();
   const _v3 = new THREE.Vector3();
+  const _v4 = new THREE.Vector3();
   const _vUp = new THREE.Vector3(0, 1, 0);
   const _vEnd = new THREE.Vector3();
   const _q1 = new THREE.Quaternion();
@@ -402,12 +597,17 @@
     return mat;
   }
 
-  // 共享单位天雷段几何体与金莲几何体（避免每次天雷/飞升反复创建销毁 Geometry）
+  // 共享单位天雷段、金莲、烟云、火花与震波几何体（避免反复创建销毁 Geometry）
   let sharedBoltSegGeo = null;
   let sharedLotusPetalGeo = null;
   let sharedLotusRingGeo = null;
+  let sharedSmokePuffGeo = null;
+  let sharedTribSparkGeo = null;
+  let sharedTribRingGeo = null;
   const _boltPts = [];
   for (let i = 0; i < 20; i++) _boltPts.push(new THREE.Vector3());
+  const _forkPts = [];
+  for (let i = 0; i < 10; i++) _forkPts.push(new THREE.Vector3());
 
   function getSharedBoltSegGeo() {
     if (!sharedBoltSegGeo) {
@@ -424,6 +624,28 @@
       sharedLotusRingGeo = markSharedGeo(new THREE.TorusGeometry(1.15, 0.036, 8, 40));
     }
     return { petalGeo: sharedLotusPetalGeo, ringGeo: sharedLotusRingGeo };
+  }
+
+  function getSharedSmokePuffGeo() {
+    if (!sharedSmokePuffGeo) {
+      sharedSmokePuffGeo = markSharedGeo(new THREE.DodecahedronGeometry(0.42, 1));
+    }
+    return sharedSmokePuffGeo;
+  }
+
+  function getSharedTribSparkGeo() {
+    if (!sharedTribSparkGeo) {
+      sharedTribSparkGeo = markSharedGeo(new THREE.OctahedronGeometry(0.072, 0));
+    }
+    return sharedTribSparkGeo;
+  }
+
+  function getSharedTribRingGeo() {
+    if (!sharedTribRingGeo) {
+      sharedTribRingGeo = markSharedGeo(new THREE.RingGeometry(0.76, 1.0, 36));
+      sharedTribRingGeo.rotateX(-Math.PI * 0.5);
+    }
+    return sharedTribRingGeo;
   }
 
   // 共享震波环材质池（供古剑冢与渡劫天雷复用，零每帧材质分配/销毁）
@@ -607,10 +829,12 @@
 
   function disposeObject3D(obj) {
     if (!obj) return;
+    const geos = new Set();
+    const mats = new Set();
     obj.traverse((child) => {
       if (child.geometry && typeof child.geometry.dispose === 'function') {
         if (!child.geometry.userData || !child.geometry.userData._sharedGeo) {
-          child.geometry.dispose();
+          geos.add(child.geometry);
         }
       }
       if (child.material) {
@@ -618,16 +842,18 @@
           for (let i = 0; i < child.material.length; i++) {
             const m = child.material[i];
             if (m && typeof m.dispose === 'function' && (!m.userData || !m.userData._sharedMat)) {
-              m.dispose();
+              mats.add(m);
             }
           }
         } else if (typeof child.material.dispose === 'function') {
           if (!child.material.userData || !child.material.userData._sharedMat) {
-            child.material.dispose();
+            mats.add(child.material);
           }
         }
       }
     });
+    geos.forEach((g) => g.dispose());
+    mats.forEach((m) => m.dispose());
   }
 
   function ensureGroupUniformCache(group) {
@@ -1159,7 +1385,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. 场景二：渡劫天雷飞升 3D 仪式 (Ascension Tribulation)
+     4. 场景二：渡劫天雷飞升 3D 仪式 (Ascension Tribulation · 升仙台 · 黑云压境 · 九重天雷)
      -------------------------------------------------------------------------- */
   let trib = null;
 
@@ -1184,6 +1410,233 @@
       ctx.scene.remove(lb.group);
       disposeObject3D(lb.group);
     }
+    if (ctx.smokePuffs) {
+      while (ctx.smokePuffs.length) {
+        const sp = ctx.smokePuffs.pop();
+        ctx.scene.remove(sp.mesh);
+        if (sp.mat && typeof sp.mat.dispose === 'function') sp.mat.dispose();
+      }
+    }
+  }
+
+  /* 构建三层八角白玉徽墨升仙台 + 四角镇雷石柱 */
+  function buildAscensionTerrace() {
+    const terraceGroup = new THREE.Group();
+    const octRot = Math.PI / 8;
+
+    const inkTrimMat = makeFallbackInkMat({
+      lit: '#3b403f',
+      mid: '#1f2323',
+      shadow: '#0c0e0e',
+      ink: '#090a0a',
+      rim: '#68827a',
+      rimStrength: 0.35,
+    });
+    const giltTrimMat = makeFallbackInkMat({
+      lit: '#f2d88e',
+      mid: '#b88b34',
+      shadow: '#4a3512',
+      ink: '#1a140a',
+      rim: '#fff0b2',
+      rimStrength: 0.55,
+    });
+
+    // 第一层：八角玄墨基座 (y = -2.35 .. -2.01)
+    const tier1 = makeOutlinedMeshLocal(
+      new THREE.CylinderGeometry(3.72, 3.98, 0.34, 8),
+      { lit: '#565c59', mid: '#2f3433', shadow: '#141717', ink: '#0d0f0f', rim: '#7ca89a', rimStrength: 0.42 },
+      0.032,
+      '#101212'
+    );
+    tier1.position.y = -2.18;
+    tier1.rotation.y = octRot;
+    terraceGroup.add(tier1);
+
+    const trim1 = new THREE.Mesh(new THREE.CylinderGeometry(3.75, 3.79, 0.055, 8), inkTrimMat);
+    trim1.position.y = -2.01;
+    trim1.rotation.y = octRot;
+    terraceGroup.add(trim1);
+
+    // 第二层：八角青墨汉白玉中台 (y = -2.01 .. -1.71)
+    const tier2 = makeOutlinedMeshLocal(
+      new THREE.CylinderGeometry(2.98, 3.20, 0.30, 8),
+      { lit: '#d4d0c2', mid: '#78827c', shadow: '#262c2a', ink: '#121514', rim: '#b4d6c4', rimStrength: 0.52 },
+      0.028,
+      '#141615'
+    );
+    tier2.position.y = -1.86;
+    tier2.rotation.y = octRot;
+    terraceGroup.add(tier2);
+
+    const trim2 = new THREE.Mesh(new THREE.CylinderGeometry(3.01, 3.05, 0.05, 8), inkTrimMat);
+    trim2.position.y = -1.71;
+    trim2.rotation.y = octRot;
+    terraceGroup.add(trim2);
+
+    const gilt2 = new THREE.Mesh(new THREE.CylinderGeometry(2.93, 2.95, 0.024, 8), giltTrimMat);
+    gilt2.position.y = -1.698;
+    gilt2.rotation.y = octRot;
+    terraceGroup.add(gilt2);
+
+    // 第三层：八角白玉升仙主坛 (y = -1.71 .. -1.45)
+    const tier3 = makeOutlinedMeshLocal(
+      new THREE.CylinderGeometry(2.34, 2.52, 0.26, 8),
+      { lit: '#f4efe2', mid: '#b8bdb0', shadow: '#444b47', ink: '#161817', rim: '#f0d894', rimStrength: 0.62 },
+      0.025,
+      '#161817'
+    );
+    tier3.position.y = -1.58;
+    tier3.rotation.y = octRot;
+    terraceGroup.add(tier3);
+
+    const trim3 = new THREE.Mesh(new THREE.CylinderGeometry(2.38, 2.41, 0.048, 8), inkTrimMat);
+    trim3.position.y = -1.456;
+    trim3.rotation.y = octRot;
+    terraceGroup.add(trim3);
+
+    // 正面三阶登仙台石阶（朝向镜头 +Z，增强仙坛仪式纵深）
+    const stepSpecs = [
+      { w: 1.38, h: 0.16, d: 0.42, y: -1.56, z: 2.34 },
+      { w: 1.62, h: 0.18, d: 0.46, y: -1.84, z: 2.94 },
+      { w: 1.88, h: 0.22, d: 0.50, y: -2.14, z: 3.56 },
+    ];
+    for (let i = 0; i < stepSpecs.length; i++) {
+      const st = stepSpecs[i];
+      const stepMesh = makeOutlinedMeshLocal(
+        new THREE.BoxGeometry(st.w, st.h, st.d),
+        { lit: '#e4dfd2', mid: '#8b928b', shadow: '#2b302e', rim: '#d8cfa8', rimStrength: 0.4 },
+        0.018,
+        '#141615'
+      );
+      stepMesh.position.set(0, st.y, st.z);
+      terraceGroup.add(stepMesh);
+    }
+
+    // 四根雕纹玄墨镇雷石柱（坐落于八角台四角 r = 3.20）
+    const pillars = [];
+    const pillarRadius = 3.20;
+    const pillarAngles = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
+
+    const plinthGeo = new THREE.CylinderGeometry(0.30, 0.39, 0.28, 8);
+    const shaftGeo = new THREE.CylinderGeometry(0.20, 0.24, 1.75, 8);
+    const collarGeo = new THREE.CylinderGeometry(0.255, 0.255, 0.055, 8);
+    const capGeo = new THREE.CylinderGeometry(0.35, 0.21, 0.20, 8);
+    const bowlGeo = new THREE.CylinderGeometry(0.24, 0.14, 0.15, 8);
+    const finialGeo = new THREE.OctahedronGeometry(0.17, 0);
+    const haloGeo = new THREE.SphereGeometry(0.31, 10, 8);
+    const wardRingGeo = new THREE.TorusGeometry(0.28, 0.018, 6, 16);
+
+    const pillarStoneOpts = {
+      lit: '#656c69',
+      mid: '#2e3433',
+      shadow: '#121515',
+      ink: '#0c0d0d',
+      rim: '#7ad4b8',
+      rimStrength: 0.55,
+    };
+    const pillarCapOpts = {
+      lit: '#dfd9cb',
+      mid: '#6e7671',
+      shadow: '#222625',
+      ink: '#121413',
+      rim: '#f0d48a',
+      rimStrength: 0.58,
+    };
+    const bronzeMat = makeFallbackInkMat({
+      lit: '#d4b16a',
+      mid: '#6e5226',
+      shadow: '#261b0c',
+      ink: '#120d06',
+      rim: '#ffe49e',
+      rimStrength: 0.55,
+    });
+
+    for (let i = 0; i < pillarAngles.length; i++) {
+      const ang = pillarAngles[i];
+      const px = Math.cos(ang) * pillarRadius;
+      const pz = Math.sin(ang) * pillarRadius;
+      const pGroup = new THREE.Group();
+      pGroup.position.set(px, -2.01, pz);
+
+      const plinth = makeOutlinedMeshLocal(plinthGeo, pillarCapOpts, 0.022, '#101212');
+      plinth.position.y = 0.14;
+      plinth.rotation.y = octRot;
+      pGroup.add(plinth);
+
+      const shaft = makeOutlinedMeshLocal(shaftGeo, pillarStoneOpts, 0.022, '#0e1010');
+      shaft.position.y = 1.155;
+      shaft.rotation.y = octRot;
+      pGroup.add(shaft);
+
+      // 三道镇雷鎏金符箍
+      const collarYs = [0.68, 1.18, 1.68];
+      for (let c = 0; c < collarYs.length; c++) {
+        const colMesh = new THREE.Mesh(collarGeo, bronzeMat);
+        colMesh.position.y = collarYs[c];
+        colMesh.rotation.y = octRot;
+        pGroup.add(colMesh);
+      }
+
+      const cap = makeOutlinedMeshLocal(capGeo, pillarCapOpts, 0.020, '#101212');
+      cap.position.y = 2.13;
+      cap.rotation.y = octRot;
+      pGroup.add(cap);
+
+      // 柱顶镇雷铜鼎灯座
+      const bowl = new THREE.Mesh(bowlGeo, bronzeMat);
+      bowl.position.y = 2.30;
+      bowl.rotation.y = octRot;
+      pGroup.add(bowl);
+
+      // 柱顶发光翡翠金玉灵珠（每次落雷爆亮火星）
+      const finialMat = new THREE.MeshBasicMaterial({
+        color: '#76e4be',
+        transparent: true,
+        opacity: 0.96,
+      });
+      const finialMesh = new THREE.Mesh(finialGeo, finialMat);
+      finialMesh.position.y = 2.53;
+      pGroup.add(finialMesh);
+
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: '#f5d878',
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+      });
+      const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+      haloMesh.position.y = 2.53;
+      pGroup.add(haloMesh);
+
+      const wardRingMat = new THREE.MeshBasicMaterial({
+        color: '#f2ca62',
+        transparent: true,
+        opacity: 0.68,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const wardRingMesh = new THREE.Mesh(wardRingGeo, wardRingMat);
+      wardRingMesh.position.y = 2.53;
+      wardRingMesh.rotation.x = Math.PI * 0.5;
+      pGroup.add(wardRingMesh);
+
+      terraceGroup.add(pGroup);
+      pillars.push({
+        group: pGroup,
+        worldTopX: px,
+        worldTopY: 0.52,
+        worldTopZ: pz,
+        finialMesh,
+        finialMat,
+        haloMesh,
+        haloMat,
+        wardRingMesh,
+        wardRingMat,
+        phase: i * 1.57,
+      });
+    }
+
+    return { terraceGroup, pillars };
   }
 
   function initTribulationScene(canvasEl) {
@@ -1193,42 +1646,84 @@
     renderer.outputEncoding = THREE.sRGBEncoding;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(44, 1.0, 0.1, 60);
-    camera.position.set(0, 1.15, 7.2);
-    camera.lookAt(0, 0.55, 0);
+    const camera = new THREE.PerspectiveCamera(46, 1.0, 0.1, 65);
+    camera.position.set(0, 1.56, 9.35);
+    camera.lookAt(0, 0.25, 0);
 
-    // 1. 翻涌墨紫雷云天幕
+    // 1. 翻涌水墨黑云压境雷穹天幕
     const skyMat = new THREE.ShaderMaterial({
       vertexShader: SIMPLE_VERT,
       fragmentShader: STORM_SKY_FRAG,
       depthWrite: false,
       uniforms: {
-        uTime:   { value: 0 },
-        uFlash:  { value: 0 },
-        uAscend: { value: 0 },
-        uFail:   { value: 0 },
+        uTime:      { value: 0 },
+        uFlash:     { value: 0 },
+        uAscend:    { value: 0 },
+        uFail:      { value: 0 },
+        uIntensity: { value: 0 },
       },
     });
-    const skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(28, 22), skyMat);
-    skyMesh.position.set(0, 1.4, -10);
+    const skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(34, 26), skyMat);
+    skyMesh.position.set(0, 1.5, -12);
     scene.add(skyMesh);
 
-    // 2. 高空 3D 浓墨劫云团（渡劫成功时向左右缓缓散开）
+    // 2. 高空三层旋转黑云压境涡环 (y = +3.28 .. +4.82)
+    const vortexGroup = new THREE.Group();
+    const vortexLayers = [];
+    const vortexSpecs = [
+      { y: 3.28, z: -0.55, size: 11.6, rotX: Math.PI * 0.44, layer: 0.0, spin:  0.32 },
+      { y: 4.02, z: -1.15, size: 14.8, rotX: Math.PI * 0.46, layer: 1.0, spin: -0.22 },
+      { y: 4.82, z: -1.85, size: 18.2, rotX: Math.PI * 0.48, layer: 2.0, spin:  0.14 },
+    ];
+    for (let i = 0; i < vortexSpecs.length; i++) {
+      const vs = vortexSpecs[i];
+      const vMat = new THREE.ShaderMaterial({
+        vertexShader: SIMPLE_VERT,
+        fragmentShader: STORM_VORTEX_CLOUD_FRAG,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uTime:   { value: 0 },
+          uFlash:  { value: 0 },
+          uAscend: { value: 0 },
+          uFail:   { value: 0 },
+          uLayer:  { value: vs.layer },
+        },
+      });
+      const vMesh = new THREE.Mesh(new THREE.PlaneGeometry(vs.size, vs.size), vMat);
+      vMesh.position.set(0, vs.y, vs.z);
+      vMesh.rotation.x = vs.rotX;
+      vortexGroup.add(vMesh);
+      vortexLayers.push({
+        mesh: vMesh,
+        mat: vMat,
+        baseY: vs.y,
+        baseZ: vs.z,
+        spin: vs.spin,
+        layer: vs.layer,
+      });
+    }
+    scene.add(vortexGroup);
+
+    // 3. 高空外围 3D 浓墨翻涌劫云团（增强体积层次，飞升时向两侧拨散）
     const cloudGroup = new THREE.Group();
     const cloudPuffs = [];
-    const cloudGeo = new THREE.DodecahedronGeometry(0.95, 1);
+    const cloudGeo = new THREE.DodecahedronGeometry(0.98, 1);
     const cloudLayout = [
-      { x: -2.2, y: 3.15, z: -1.8, sx: 1.75, sy: 0.72, sz: 0.95, dir: -1 },
-      { x:  2.2, y: 3.18, z: -1.6, sx: 1.80, sy: 0.75, sz: 0.95, dir:  1 },
-      { x: -0.9, y: 3.45, z: -1.2, sx: 1.55, sy: 0.68, sz: 0.85, dir: -1 },
-      { x:  0.9, y: 3.42, z: -1.3, sx: 1.60, sy: 0.66, sz: 0.85, dir:  1 },
-      { x:  0.0, y: 3.62, z: -1.9, sx: 2.05, sy: 0.62, sz: 0.90, dir:  0 },
+      { x: -3.2, y: 3.45, z: -2.0, sx: 2.15, sy: 0.78, sz: 1.15, dir: -1 },
+      { x:  3.2, y: 3.48, z: -1.9, sx: 2.20, sy: 0.80, sz: 1.15, dir:  1 },
+      { x: -1.6, y: 3.88, z: -1.5, sx: 1.85, sy: 0.72, sz: 1.05, dir: -1 },
+      { x:  1.6, y: 3.85, z: -1.5, sx: 1.90, sy: 0.70, sz: 1.05, dir:  1 },
+      { x: -0.5, y: 4.35, z: -2.4, sx: 2.40, sy: 0.68, sz: 1.10, dir: -0.6 },
+      { x:  0.6, y: 4.38, z: -2.5, sx: 2.35, sy: 0.66, sz: 1.10, dir:  0.6 },
     ];
-    cloudLayout.forEach((cl) => {
+    for (let i = 0; i < cloudLayout.length; i++) {
+      const cl = cloudLayout[i];
       const cMat = new THREE.MeshBasicMaterial({
-        color: '#1b1628',
+        color: '#131622',
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.84,
         depthWrite: false,
       });
       const cMesh = new THREE.Mesh(cloudGeo, cMat);
@@ -1236,43 +1731,62 @@
       cMesh.scale.set(cl.sx, cl.sy, cl.sz);
       cloudGroup.add(cMesh);
       cloudPuffs.push({ mesh: cMesh, mat: cMat, baseX: cl.x, baseY: cl.y, dir: cl.dir });
-    });
+    }
     scene.add(cloudGroup);
 
-    // 3. 脚下旋转金色护体八卦剑阵
+    // 4. 三层八角水墨白玉升仙台 + 四根镇雷石柱 (y = -2.35 .. -1.45)
+    const { terraceGroup, pillars } = buildAscensionTerrace();
+    scene.add(terraceGroup);
+
+    // 5. 升仙台顶面蚀刻发光太极八卦升仙印 (y = -1.432)
     const arrayMat = new THREE.ShaderMaterial({
       vertexShader: SIMPLE_VERT,
-      fragmentShader: RUNE_ARRAY_FRAG,
+      fragmentShader: ASCENSION_SEAL_FRAG,
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
       uniforms: {
-        uTime:    { value: 0 },
-        uColor:   { value: new THREE.Color('#d8a43b') },
-        uAccent:  { value: new THREE.Color('#fff2b8') },
-        uPulse:   { value: 0 },
-        uOpacity: { value: 0.92 },
+        uTime:      { value: 0 },
+        uPulse:     { value: 0 },
+        uAscend:    { value: 0 },
+        uFail:      { value: 0 },
+        uIntensity: { value: 0 },
+        uOpacity:   { value: 0.94 },
       },
     });
-    const arrayMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), arrayMat);
+    const arrayMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.42, 4.42), arrayMat);
     arrayMesh.rotation.x = -Math.PI * 0.5;
-    arrayMesh.position.set(0, -1.38, 0);
+    arrayMesh.position.set(0, -1.432, 0);
     scene.add(arrayMesh);
+
+    // 台沿八角浮空金玉阵环
+    const sealRimMat = new THREE.MeshBasicMaterial({
+      color: '#d4a84c',
+      transparent: true,
+      opacity: 0.56,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const sealRimMesh = new THREE.Mesh(new THREE.TorusGeometry(2.36, 0.022, 6, 8), sealRimMat);
+    sealRimMesh.rotation.x = Math.PI * 0.5;
+    sealRimMesh.rotation.z = Math.PI / 8;
+    sealRimMesh.position.set(0, -1.418, 0);
+    scene.add(sealRimMesh);
 
     // 护体半透明金光剑罡罩（每次受雷劈时骤亮抵御）
     const shieldMat = new THREE.MeshBasicMaterial({
       color: '#f2ca68',
       transparent: true,
-      opacity: 0.14,
+      opacity: 0.13,
       side: THREE.DoubleSide,
       wireframe: false,
       depthWrite: false,
     });
-    const shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.48, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.65), shieldMat);
-    shieldMesh.position.set(0, -0.82, 0);
+    const shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.52, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.65), shieldMat);
+    shieldMesh.position.set(0, -0.78, 0);
     scene.add(shieldMesh);
 
-    // 飞升接引金光柱（渡劫成功时展开）
+    // 飞升接引双层金玉光柱（渡劫成功时自升仙台冲破黑云直贯九霄）
     const ascendBeamMat = new THREE.MeshBasicMaterial({
       color: '#ffe89c',
       transparent: true,
@@ -1280,30 +1794,41 @@
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const ascendBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 1.35, 7.6, 20, 1, true), ascendBeamMat);
-    ascendBeam.position.set(0, 1.6, -0.15);
+    const ascendBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 1.18, 8.2, 20, 1, true), ascendBeamMat);
+    ascendBeam.position.set(0, 2.67, -0.06);
     scene.add(ascendBeam);
 
-    // 4. 玩家本命 3D 飞剑挂载容器
+    const ascendBeamOuterMat = new THREE.MeshBasicMaterial({
+      color: '#7be8c2',
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ascendBeamOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 1.86, 8.2, 20, 1, true), ascendBeamOuterMat);
+    ascendBeamOuter.position.set(0, 2.67, -0.08);
+    scene.add(ascendBeamOuter);
+
+    // 6. 玩家本命 3D 飞剑挂载容器（稳悬于升仙台太极印正上方）
     const swordHolder = new THREE.Group();
-    swordHolder.position.set(0, -0.18, 0);
+    swordHolder.position.set(0, 0.08, 0);
     scene.add(swordHolder);
 
-    // 5. 空中灵气/劫雷微粒
-    const moteCnt = 54;
+    // 7. 空中灵气/劫雷微粒
+    const moteCnt = 56;
     const motePos = new Float32Array(moteCnt * 3);
     const moteSeeds = [];
     for (let i = 0; i < moteCnt; i++) {
-      motePos[i * 3] = (Math.random() - 0.5) * 7.2;
-      motePos[i * 3 + 1] = -1.6 + Math.random() * 5.6;
-      motePos[i * 3 + 2] = -3.0 + Math.random() * 4.5;
-      moteSeeds.push({ sp: 0.012 + Math.random() * 0.025, ph: Math.random() * Math.PI * 2 });
+      motePos[i * 3] = (Math.random() - 0.5) * 8.2;
+      motePos[i * 3 + 1] = -1.8 + Math.random() * 6.0;
+      motePos[i * 3 + 2] = -3.4 + Math.random() * 5.2;
+      moteSeeds.push({ sp: 0.012 + Math.random() * 0.024, ph: Math.random() * Math.PI * 2 });
     }
     const moteGeo = new THREE.BufferGeometry();
     moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
     const moteMat = new THREE.PointsMaterial({
-      color: '#c9a4ff',
-      size: 0.088,
+      color: '#b89aff',
+      size: 0.09,
       transparent: true,
       opacity: 0.62,
       depthWrite: false,
@@ -1311,10 +1836,9 @@
     const motePoints = new THREE.Points(moteGeo, moteMat);
     scene.add(motePoints);
 
-    // 共享轻量粒子/震波几何体
-    const sharedSparkGeo = markSharedGeo(new THREE.OctahedronGeometry(0.072, 0));
-    const sharedRingGeo = markSharedGeo(new THREE.RingGeometry(0.76, 1.0, 36));
-    sharedRingGeo.rotateX(-Math.PI * 0.5);
+    // 共享轻量粒子/震波几何体（模块级单例，零重复分配）
+    const sharedSparkGeo = getSharedTribSparkGeo();
+    const sharedRingGeo = getSharedTribRingGeo();
 
     return {
       canvas: canvasEl,
@@ -1331,6 +1855,10 @@
       flash: 0,
       shake: 0,
       shieldFlash: 0,
+      pillarFlash: 0,
+      terraceFlash: 0,
+      intensity: 0,
+      strikeCount: 0,
       swordRecoil: 0,
       swordHitFlash: 0,
       state: 'active', // 'active' | 'success' | 'fail'
@@ -1339,13 +1867,20 @@
       swordSig: '',
       swordMesh: null,
       skyMat,
+      vortexLayers,
       cloudPuffs,
+      terraceGroup,
+      pillars,
       arrayMat,
       arrayMesh,
+      sealRimMat,
+      sealRimMesh,
       shieldMat,
       shieldMesh,
       ascendBeamMat,
       ascendBeam,
+      ascendBeamOuterMat,
+      ascendBeamOuter,
       swordHolder,
       motePoints,
       motePos,
@@ -1356,7 +1891,48 @@
       sparks: [],
       rings: [],
       lotusBursts: [],
+      smokePuffs: [],
     };
+  }
+
+  function resetTribSceneState(ctx) {
+    if (!ctx) return;
+    ctx.state = 'active';
+    ctx.ascendLerp = 0;
+    ctx.failLerp = 0;
+    ctx.flash = 0;
+    ctx.shake = 0;
+    ctx.shieldFlash = 0.45;
+    ctx.pillarFlash = 0.35;
+    ctx.terraceFlash = 0;
+    ctx.intensity = 0.15;
+    ctx.strikeCount = 0;
+    ctx.swordRecoil = 0;
+    ctx.swordHitFlash = 0;
+    ctx.swordHolder.position.set(0, 0.08, 0);
+    ctx.swordHolder.rotation.set(0, 0, 0);
+    setGroupHitFlash(ctx.terraceGroup, 0);
+    ctx.skyMat.uniforms.uFlash.value = 0;
+    ctx.skyMat.uniforms.uAscend.value = 0;
+    ctx.skyMat.uniforms.uFail.value = 0;
+    ctx.skyMat.uniforms.uIntensity.value = 0.15;
+    ctx.ascendBeamMat.opacity = 0;
+    ctx.ascendBeamOuterMat.opacity = 0;
+    for (let i = 0; i < ctx.vortexLayers.length; i++) {
+      const vl = ctx.vortexLayers[i];
+      vl.mesh.position.set(0, vl.baseY, vl.baseZ);
+      vl.mesh.scale.setScalar(1.0);
+      vl.mat.uniforms.uFlash.value = 0;
+      vl.mat.uniforms.uAscend.value = 0;
+      vl.mat.uniforms.uFail.value = 0;
+    }
+    for (let i = 0; i < ctx.cloudPuffs.length; i++) {
+      const cp = ctx.cloudPuffs[i];
+      cp.mesh.position.x = cp.baseX;
+      cp.mesh.position.y = cp.baseY;
+      cp.mat.opacity = 0.84;
+      cp.mat.color.copy(_cCloudNorm);
+    }
   }
 
   function setTribulationSword(ctx, opts = {}) {
@@ -1377,31 +1953,13 @@
     ctx.swordMesh = sw;
   }
 
-  /* 构建 3D 多段锯齿体积天雷（共享单位圆柱几何体按段缩放，零 Geometry 分配/销毁） */
-  function build3DLightningBolt(startVec, endVec, radius = 0.085, coreColor = '#fffaf0', glowColor = '#b47cff', segments = 11) {
-    const group = new THREE.Group();
-    const segs = Math.min(segments, _boltPts.length - 1);
-    for (let i = 0; i <= segs; i++) {
-      const f = i / segs;
-      const p = _boltPts[i];
-      p.lerpVectors(startVec, endVec, f);
-      if (i > 0 && i < segs) {
-        const jag = Math.sin(f * Math.PI) * 0.62;
-        p.x += (Math.random() - 0.5) * jag * 1.45;
-        p.z += (Math.random() - 0.5) * jag * 0.9;
-      }
-    }
-
-    const segGeo = getSharedBoltSegGeo();
-    const coreMat = new THREE.MeshBasicMaterial({ color: coreColor, transparent: true, opacity: 0.98, depthWrite: false });
-    const glowMat = new THREE.MeshBasicMaterial({ color: glowColor, transparent: true, opacity: 0.52, depthWrite: false });
-
-    for (let i = 0; i < segs; i++) {
-      const a = _boltPts[i];
-      const b = _boltPts[i + 1];
+  function addBoltPolylineSegments(group, pts, count, radius, segGeo, coreMat, glowMat) {
+    for (let i = 0; i < count; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
       _v1.subVectors(b, a);
-      const len = Math.max(0.05, _v1.length());
-      const taper = 1.0 - (i / (segs + 1)) * 0.35;
+      const len = Math.max(0.04, _v1.length());
+      const taper = 1.0 - (i / (count + 1)) * 0.42;
       const rBot = radius * taper * 0.86;
 
       _v2.addVectors(a, b).multiplyScalar(0.5);
@@ -1417,8 +1975,55 @@
       const gMesh = new THREE.Mesh(segGeo, glowMat);
       gMesh.position.copy(_v2);
       gMesh.quaternion.copy(_q1);
-      gMesh.scale.set(rBot * 1.35, len + 0.05, rBot * 1.35);
+      gMesh.scale.set(rBot * 1.42, len + 0.05, rBot * 1.42);
       group.add(gMesh);
+    }
+  }
+
+  /* 构建 3D 多段锯齿分叉体积天雷（共享单位圆柱几何体按段缩放，零 Geometry 分配/销毁） */
+  function build3DLightningBolt(startVec, endVec, radius = 0.085, coreColor = '#fffaf0', glowColor = '#b47cff', segments = 11, forkCount = 2) {
+    const group = new THREE.Group();
+    const segs = Math.min(segments, _boltPts.length - 1);
+    for (let i = 0; i <= segs; i++) {
+      const f = i / segs;
+      const p = _boltPts[i];
+      p.lerpVectors(startVec, endVec, f);
+      if (i > 0 && i < segs) {
+        const jag = Math.sin(f * Math.PI) * 0.68;
+        p.x += (Math.random() - 0.5) * jag * 1.55;
+        p.z += (Math.random() - 0.5) * jag * 0.95;
+      }
+    }
+
+    const segGeo = getSharedBoltSegGeo();
+    const coreMat = new THREE.MeshBasicMaterial({ color: coreColor, transparent: true, opacity: 0.98, depthWrite: false });
+    const glowMat = new THREE.MeshBasicMaterial({ color: glowColor, transparent: true, opacity: 0.56, depthWrite: false });
+
+    addBoltPolylineSegments(group, _boltPts, segs, radius, segGeo, coreMat, glowMat);
+
+    // 锯齿分叉支雷（自雷柱中段劈散而出，增强九重天雷撕裂感）
+    const forks = Math.max(0, Math.min(4, forkCount));
+    for (let fIdx = 0; fIdx < forks; fIdx++) {
+      const anchorIdx = Math.max(2, Math.min(segs - 2, Math.floor((0.24 + (fIdx / Math.max(1, forks)) * 0.48) * segs)));
+      const anchor = _boltPts[anchorIdx];
+      const side = (fIdx % 2 === 0 ? 1 : -1) * (0.95 + Math.random() * 0.95);
+      const forkSegs = 5;
+      _v4.set(
+        anchor.x + side * (1.05 + Math.random() * 0.75),
+        Math.max(-1.42, anchor.y - (1.15 + Math.random() * 1.25)),
+        anchor.z + (Math.random() - 0.5) * 1.4
+      );
+      for (let j = 0; j <= forkSegs; j++) {
+        const t = j / forkSegs;
+        const fp = _forkPts[j];
+        fp.lerpVectors(anchor, _v4, t);
+        if (j > 0 && j < forkSegs) {
+          const fj = Math.sin(t * Math.PI) * 0.38;
+          fp.x += (Math.random() - 0.5) * fj * 1.4;
+          fp.z += (Math.random() - 0.5) * fj;
+        }
+      }
+      addBoltPolylineSegments(group, _forkPts, forkSegs, radius * 0.52, segGeo, coreMat, glowMat);
     }
 
     return { group, coreMat, glowMat, life: 1.0, decay: 0.055 };
@@ -1433,16 +2038,20 @@
     ctx.rings.push({ mesh, mat, maxScale, life: 1.0 });
   }
 
-  function spawnTribSparks(ctx, count, colors, originY = 0.0, upwardBias = 0.08) {
+  function spawnTribSparks(ctx, count, colors, originY = 0.0, upwardBias = 0.08, originX = 0.0, originZ = 0.0, spread = 0.45) {
     for (let i = 0; i < count; i++) {
       const mat = getSharedSparkMat(colors[i % colors.length]);
       const baseScale = 0.62 + Math.random() * 0.9;
       const mesh = new THREE.Mesh(ctx.sharedSparkGeo, mat);
-      mesh.position.set((Math.random() - 0.5) * 0.45, originY + (Math.random() - 0.5) * 0.55, (Math.random() - 0.5) * 0.45);
+      mesh.position.set(
+        originX + (Math.random() - 0.5) * spread,
+        originY + (Math.random() - 0.5) * spread,
+        originZ + (Math.random() - 0.5) * spread
+      );
       mesh.scale.setScalar(baseScale);
       ctx.scene.add(mesh);
       const a = Math.random() * Math.PI * 2;
-      const sp = 0.06 + Math.random() * 0.13;
+      const sp = 0.055 + Math.random() * 0.125;
       ctx.sparks.push({
         mesh,
         baseScale,
@@ -1456,10 +2065,45 @@
     }
   }
 
+  /* 渡劫失败专属：墨煞浓烟翻涌散逸 */
+  function spawnFailInkSmoke(ctx, count = 12) {
+    const geo = getSharedSmokePuffGeo();
+    for (let i = 0; i < count; i++) {
+      const isUpper = i < Math.floor(count * 0.5);
+      const mat = new THREE.MeshBasicMaterial({
+        color: i % 3 === 0 ? '#2b1316' : '#141318',
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const rad = isUpper ? (0.4 + Math.random() * 2.2) : (0.3 + Math.random() * 1.9);
+      mesh.position.set(
+        Math.cos(ang) * rad,
+        isUpper ? (2.6 + Math.random() * 1.2) : (-1.1 + Math.random() * 1.0),
+        Math.sin(ang) * rad * 0.75
+      );
+      const baseSc = 0.75 + Math.random() * 0.85;
+      mesh.scale.set(baseSc * 1.25, baseSc * 0.72, baseSc);
+      ctx.scene.add(mesh);
+      ctx.smokePuffs.push({
+        mesh,
+        mat,
+        vx: Math.cos(ang) * (0.014 + Math.random() * 0.018),
+        vy: isUpper ? (-0.012 - Math.random() * 0.012) : (0.018 + Math.random() * 0.016),
+        vz: Math.sin(ang) * (0.012 + Math.random() * 0.014),
+        baseSc,
+        life: 1.0,
+        decay: 0.009 + Math.random() * 0.006,
+      });
+    }
+  }
+
   /* 渡劫成功专属：绽放 3D 金莲光轮 */
   function spawnAscensionLotus(ctx) {
     const group = new THREE.Group();
-    group.position.set(0, -0.45, 0);
+    group.position.set(0, -1.05, 0);
     const petalCount = 8;
     const { petalGeo, ringGeo } = getSharedLotusGeos();
     const petalMat = new THREE.MeshBasicMaterial({
@@ -1472,12 +2116,12 @@
     for (let i = 0; i < petalCount; i++) {
       const ang = (Math.PI * 2 * i) / petalCount;
       const p = new THREE.Mesh(petalGeo, petalMat);
-      p.position.set(Math.cos(ang) * 0.55, 0, Math.sin(ang) * 0.55);
+      p.position.set(Math.cos(ang) * 0.62, 0, Math.sin(ang) * 0.62);
       p.rotation.z = -Math.cos(ang) * 1.05;
       p.rotation.x = Math.sin(ang) * 1.05;
       group.add(p);
     }
-    const sunRingMat = new THREE.MeshBasicMaterial({ color: '#fff3b8', transparent: true, opacity: 0.9, depthWrite: false });
+    const sunRingMat = new THREE.MeshBasicMaterial({ color: '#9cf2d2', transparent: true, opacity: 0.9, depthWrite: false });
     const sunRing = new THREE.Mesh(ringGeo, sunRingMat);
     sunRing.rotation.x = Math.PI * 0.5;
     group.add(sunRing);
@@ -1509,69 +2153,132 @@
 
     trib.t += dt;
     trib.flash = Math.max(0, trib.flash - 0.045 * dtNorm);
-    trib.shieldFlash = Math.max(0, trib.shieldFlash - 0.035 * dtNorm);
+    trib.shieldFlash = Math.max(0, trib.shieldFlash - 0.032 * dtNorm);
+    trib.pillarFlash = Math.max(0, trib.pillarFlash - 0.036 * dtNorm);
+    trib.terraceFlash = Math.max(0, trib.terraceFlash - 0.048 * dtNorm);
     trib.swordRecoil = Math.max(0, trib.swordRecoil - 0.06 * dtNorm);
     trib.swordHitFlash = Math.max(0, trib.swordHitFlash - 0.055 * dtNorm);
 
     const targetAsc = trib.state === 'success' ? 1.0 : 0.0;
     const targetFail = trib.state === 'fail' ? 1.0 : 0.0;
-    trib.ascendLerp += (targetAsc - trib.ascendLerp) * (1 - Math.pow(1 - 0.045, dtNorm));
-    trib.failLerp += (targetFail - trib.failLerp) * (1 - Math.pow(1 - 0.06, dtNorm));
+    trib.ascendLerp += (targetAsc - trib.ascendLerp) * (1 - Math.pow(1 - 0.042, dtNorm));
+    trib.failLerp += (targetFail - trib.failLerp) * (1 - Math.pow(1 - 0.055, dtNorm));
 
-    // 1. 更新天幕与劫云
+    // 1. 更新黑云压境天幕与三层旋转黑云涡环
     trib.skyMat.uniforms.uTime.value = trib.t;
     trib.skyMat.uniforms.uFlash.value = trib.flash;
     trib.skyMat.uniforms.uAscend.value = trib.ascendLerp;
     trib.skyMat.uniforms.uFail.value = trib.failLerp;
+    trib.skyMat.uniforms.uIntensity.value = trib.intensity;
+
+    for (let i = 0; i < trib.vortexLayers.length; i++) {
+      const vl = trib.vortexLayers[i];
+      vl.mat.uniforms.uTime.value = trib.t;
+      vl.mat.uniforms.uFlash.value = trib.flash;
+      vl.mat.uniforms.uAscend.value = trib.ascendLerp;
+      vl.mat.uniforms.uFail.value = trib.failLerp;
+      vl.mesh.rotation.z = trib.t * vl.spin * (1.0 + trib.intensity * 0.55);
+      // 飞升时黑云涡环缓缓抬升并向四周扩散；失败时压低沉霾
+      vl.mesh.position.y = vl.baseY + trib.ascendLerp * (1.35 + vl.layer * 0.35) - trib.failLerp * 0.38;
+      const vScale = 1.0 + trib.ascendLerp * (0.42 + vl.layer * 0.12) + trib.flash * 0.05;
+      vl.mesh.scale.setScalar(vScale);
+    }
 
     for (let idx = 0; idx < trib.cloudPuffs.length; idx++) {
       const cp = trib.cloudPuffs[idx];
-      const drift = Math.sin(trib.t * 0.65 + idx * 1.4) * 0.16;
-      const partOffset = cp.dir * trib.ascendLerp * 4.4;
+      const drift = Math.sin(trib.t * 0.65 + idx * 1.4) * 0.18;
+      const partOffset = cp.dir * trib.ascendLerp * 4.8;
       cp.mesh.position.x = cp.baseX + drift + partOffset;
-      cp.mesh.position.y = cp.baseY + trib.ascendLerp * 1.25;
-      cp.mat.opacity = Math.max(0, (0.88 - trib.ascendLerp * 0.82) * (1.0 - trib.flash * 0.25));
-      if (trib.flash > 0.1) {
-        cp.mat.color.copy(_cFlashBase).lerp(_cFlashHi, trib.flash * 0.55);
+      cp.mesh.position.y = cp.baseY + trib.ascendLerp * 1.45 - trib.failLerp * 0.42;
+      cp.mat.opacity = Math.max(0, (0.84 - trib.ascendLerp * 0.72 + trib.failLerp * 0.10) * (1.0 - trib.flash * 0.18));
+      if (trib.ascendLerp > 0.25) {
+        cp.mat.color.copy(_cCloudNorm).lerp(_cCloudDawn, trib.ascendLerp);
+      } else if (trib.flash > 0.08) {
+        cp.mat.color.copy(_cFlashBase).lerp(_cFlashHi, trib.flash * 0.62);
       } else {
         cp.mat.color.copy(trib.failLerp > 0.2 ? _cCloudFail : _cCloudNorm);
       }
     }
 
-    // 2. 八卦护体阵与金光罩
+    // 2. 升仙台白玉闪光、四角镇雷石柱灵珠与台面太极八卦升仙印
+    setGroupHitFlash(trib.terraceGroup, Math.min(0.85, trib.terraceFlash * 0.52 + trib.ascendLerp * 0.14));
+
+    for (let i = 0; i < trib.pillars.length; i++) {
+      const pl = trib.pillars[i];
+      const breathe = 0.5 + 0.5 * Math.sin(trib.t * 3.4 + pl.phase);
+      const failDim = 1.0 - trib.failLerp * 0.78;
+      const failFlicker = trib.failLerp > 0.1 ? (0.7 + 0.3 * Math.sin(trib.t * 19.0 + pl.phase * 3.0)) : 1.0;
+
+      pl.finialMesh.rotation.y = trib.t * (1.4 + trib.pillarFlash * 2.5 + trib.ascendLerp * 1.8) + pl.phase;
+      pl.finialMesh.position.y = 2.53 + Math.sin(trib.t * 2.8 + pl.phase) * 0.045 * failDim;
+      pl.wardRingMesh.rotation.z = trib.t * (i % 2 === 0 ? 1.8 : -1.8) + pl.phase;
+      pl.wardRingMesh.rotation.x = Math.PI * 0.5 + Math.sin(trib.t * 1.9 + pl.phase) * 0.24;
+
+      const fScale = (0.95 + breathe * 0.12 + trib.pillarFlash * 0.45 + trib.ascendLerp * 0.24) * (1.0 - trib.failLerp * 0.32);
+      pl.finialMesh.scale.setScalar(fScale);
+
+      const hScale = (0.92 + breathe * 0.18 + trib.pillarFlash * 1.05 + trib.ascendLerp * 0.48) * (1.0 - trib.failLerp * 0.55);
+      pl.haloMesh.scale.setScalar(hScale);
+
+      if (trib.failLerp > 0.15) {
+        pl.finialMat.color.copy(_cFinialNorm).lerp(_cFinialFail, trib.failLerp);
+        pl.haloMat.color.copy(_cFinialGold).lerp(_cFinialFail, trib.failLerp);
+      } else {
+        _cTmp.copy(_cFinialNorm).lerp(_cFinialGold, Math.min(1, 0.35 + trib.ascendLerp * 0.55 + breathe * 0.2));
+        if (trib.pillarFlash > 0.05) {
+          _cTmp.lerp(_cFinialFlash, Math.min(1, trib.pillarFlash * 0.85));
+        }
+        pl.finialMat.color.copy(_cTmp);
+        pl.haloMat.color.copy(_cFinialGold).lerp(_cFinialFlash, Math.min(1, trib.pillarFlash * 0.72));
+      }
+      pl.finialMat.opacity = Math.max(0.28, (0.95 * failDim) * failFlicker);
+      pl.haloMat.opacity = Math.max(0.04, (0.28 + breathe * 0.12 + trib.pillarFlash * 0.58 + trib.ascendLerp * 0.28) * failDim * failFlicker);
+      pl.wardRingMat.opacity = Math.max(0.08, (0.58 + trib.pillarFlash * 0.38 + trib.ascendLerp * 0.24) * failDim);
+    }
+
     trib.arrayMat.uniforms.uTime.value = trib.t;
     trib.arrayMat.uniforms.uPulse.value = trib.shieldFlash + trib.ascendLerp * 0.85;
-    trib.arrayMat.uniforms.uOpacity.value = Math.max(0.18, 0.92 - trib.failLerp * 0.65);
-    trib.arrayMesh.rotation.z = trib.t * (0.45 + trib.ascendLerp * 1.2);
+    trib.arrayMat.uniforms.uAscend.value = trib.ascendLerp;
+    trib.arrayMat.uniforms.uFail.value = trib.failLerp;
+    trib.arrayMat.uniforms.uIntensity.value = trib.intensity;
+    trib.arrayMat.uniforms.uOpacity.value = Math.max(0.24, 0.94 - trib.failLerp * 0.58);
+
+    trib.sealRimMat.color.copy(_cSealRimNorm);
+    if (trib.ascendLerp > 0.05) trib.sealRimMat.color.lerp(_cSealRimDawn, trib.ascendLerp * 0.82);
+    if (trib.failLerp > 0.05) trib.sealRimMat.color.lerp(_cSealRimFail, trib.failLerp * 0.85);
+    trib.sealRimMat.opacity = Math.max(0.14, (0.52 + trib.shieldFlash * 0.45 + trib.ascendLerp * 0.32) * (1.0 - trib.failLerp * 0.68));
 
     trib.shieldMat.opacity = Math.max(
       0,
-      (0.10 + trib.shieldFlash * 0.42 + trib.ascendLerp * 0.16) * (1.0 - trib.failLerp)
+      (0.09 + trib.shieldFlash * 0.42 + trib.ascendLerp * 0.14) * (1.0 - trib.failLerp)
     );
-    const shScale = 1.0 + trib.shieldFlash * 0.14 + Math.sin(trib.t * 3.6) * 0.025;
+    const shScale = 1.0 + trib.shieldFlash * 0.15 + Math.sin(trib.t * 3.6) * 0.025;
     trib.shieldMesh.scale.setScalar(shScale);
 
-    // 飞升金色接引光柱
-    trib.ascendBeamMat.opacity = trib.ascendLerp * (0.34 + 0.08 * Math.sin(trib.t * 4.2));
-    trib.ascendBeam.scale.set(0.85 + trib.ascendLerp * 0.5, 1.0, 0.85 + trib.ascendLerp * 0.5);
+    // 飞升双层金玉接引光柱（自升仙台直贯破云天门）
+    const beamBreath = 0.36 + 0.09 * Math.sin(trib.t * 4.4);
+    trib.ascendBeamMat.opacity = trib.ascendLerp * beamBreath;
+    trib.ascendBeam.scale.set(0.85 + trib.ascendLerp * 0.45, 1.0, 0.85 + trib.ascendLerp * 0.45);
+    trib.ascendBeamOuterMat.opacity = trib.ascendLerp * (0.22 + 0.06 * Math.cos(trib.t * 3.6));
+    trib.ascendBeamOuter.scale.set(0.90 + trib.ascendLerp * 0.55, 1.0, 0.90 + trib.ascendLerp * 0.55);
 
     // 3. 玩家 3D 本命飞剑姿态（抗雷稳悬 / 成功凌云飞升 / 失败受挫倾跌）
     if (trib.swordMesh) {
-      const recoilDip = Math.sin(trib.swordRecoil * Math.PI) * 0.26;
+      const recoilDip = Math.sin(trib.swordRecoil * Math.PI) * 0.24;
       if (trib.state === 'success') {
-        trib.swordHolder.position.y = -0.18 + trib.ascendLerp * 1.95 + Math.sin(trib.t * 3.0) * 0.10;
-        trib.swordHolder.rotation.y = trib.t * 1.85;
-        trib.swordHolder.rotation.z = Math.sin(trib.t * 2.2) * 0.06;
+        trib.swordHolder.position.y = 0.08 + trib.ascendLerp * 2.15 + Math.sin(trib.t * 3.0) * 0.10;
+        trib.swordHolder.rotation.y = trib.t * 1.95;
+        trib.swordHolder.rotation.z = Math.sin(trib.t * 2.2) * 0.05;
         trib.swordHolder.rotation.x = 0.04;
       } else if (trib.state === 'fail') {
-        trib.swordHolder.position.y = -0.18 - trib.failLerp * 0.68;
-        trib.swordHolder.rotation.z = -trib.failLerp * 0.92 + Math.sin(trib.t * 8.0) * 0.05 * (1.0 - trib.failLerp * 0.5);
-        trib.swordHolder.rotation.x = trib.failLerp * 0.48;
+        trib.swordHolder.position.y = 0.08 - trib.failLerp * 0.62;
+        trib.swordHolder.rotation.z = -trib.failLerp * 0.88 + Math.sin(trib.t * 8.0) * 0.05 * (1.0 - trib.failLerp * 0.5);
+        trib.swordHolder.rotation.x = trib.failLerp * 0.44;
       } else {
-        trib.swordHolder.position.y = -0.18 + Math.sin(trib.t * 2.8) * 0.12 - recoilDip;
+        trib.swordHolder.position.y = 0.08 + Math.sin(trib.t * 2.8) * 0.11 - recoilDip;
         trib.swordHolder.rotation.y = Math.sin(trib.t * 1.1) * 0.35;
         trib.swordHolder.rotation.z = -0.05 + Math.sin(trib.t * 18.0) * trib.swordRecoil * 0.22;
-        trib.swordHolder.rotation.x = 0.08 + recoilDip * 0.35;
+        trib.swordHolder.rotation.x = 0.08 + recoilDip * 0.32;
       }
       setGroupHitFlash(trib.swordMesh, Math.min(1.0, trib.swordHitFlash + trib.ascendLerp * 0.28));
       setGroupTime(trib.swordMesh, trib.t);
@@ -1581,14 +2288,13 @@
       }
     }
 
-    // 4. 3D 体积天雷衰减与释放
+    // 4. 3D 多分叉体积天雷衰减与释放
     for (let i = trib.bolts.length - 1; i >= 0; i--) {
       const b = trib.bolts[i];
       b.life -= b.decay * dtNorm;
-      // 雷电高频闪烁
       const flicker = b.life > 0.35 ? (0.72 + 0.28 * Math.sin(trib.t * 95.0 + i * 7.0)) : 1.0;
       b.coreMat.opacity = Math.max(0, b.life * flicker);
-      b.glowMat.opacity = Math.max(0, b.life * 0.58 * flicker);
+      b.glowMat.opacity = Math.max(0, b.life * 0.60 * flicker);
       if (b.life <= 0) {
         trib.scene.remove(b.group);
         disposeObject3D(b.group);
@@ -1599,7 +2305,7 @@
     // 5. 扩散电环与火花（归还材质池，零销毁）
     for (let i = trib.rings.length - 1; i >= 0; i--) {
       const r = trib.rings[i];
-      r.life -= 0.04 * dtNorm;
+      r.life -= 0.038 * dtNorm;
       r.mesh.scale.setScalar(0.32 + (1.0 - r.life) * r.maxScale);
       r.mat.opacity = Math.max(0, r.life * 0.88);
       if (r.life <= 0) {
@@ -1625,15 +2331,33 @@
       }
     }
 
-    // 6. 飞升金莲展开动画
+    // 6. 失败墨煞浓烟翻涌更新与释放
+    for (let i = trib.smokePuffs.length - 1; i >= 0; i--) {
+      const sp = trib.smokePuffs[i];
+      sp.life -= sp.decay * dtNorm;
+      sp.mesh.position.x += sp.vx * dtNorm;
+      sp.mesh.position.y += sp.vy * dtNorm;
+      sp.mesh.position.z += sp.vz * dtNorm;
+      sp.mesh.rotation.y += 0.012 * dtNorm;
+      const expand = sp.baseSc * (1.0 + (1.0 - sp.life) * 1.15);
+      sp.mesh.scale.set(expand * 1.25, expand * 0.72, expand);
+      sp.mat.opacity = Math.max(0, sp.life * 0.72);
+      if (sp.life <= 0) {
+        trib.scene.remove(sp.mesh);
+        sp.mat.dispose();
+        trib.smokePuffs.splice(i, 1);
+      }
+    }
+
+    // 7. 飞升金莲展开动画
     for (let i = trib.lotusBursts.length - 1; i >= 0; i--) {
       const lb = trib.lotusBursts[i];
       lb.life -= 0.012 * dtNorm;
       lb.group.rotation.y += 0.025 * dtNorm;
-      lb.group.position.y += 0.014 * dtNorm;
-      const sc = 0.65 + (1.0 - lb.life) * 2.15;
+      lb.group.position.y += 0.016 * dtNorm;
+      const sc = 0.65 + (1.0 - lb.life) * 2.25;
       lb.group.scale.setScalar(sc);
-      const op = Math.max(0, lb.life * 0.85);
+      const op = Math.max(0, lb.life * 0.88);
       for (let j = 0; j < lb.mats.length; j++) {
         lb.mats[j].opacity = op;
       }
@@ -1644,29 +2368,29 @@
       }
     }
 
-    // 7. 漂浮劫雷/飞升灵气微粒
+    // 8. 漂浮劫雷/飞升灵气微粒
     const mp = trib.motePos;
     const isAsc = trib.state === 'success';
     trib.motePoints.material.color.copy(isAsc ? _cMoteAsc : trib.state === 'fail' ? _cMoteFail : _cMoteNorm);
     for (let i = 0; i < trib.moteSeeds.length; i++) {
       const sd = trib.moteSeeds[i];
-      mp[i * 3 + 1] += (isAsc ? (sd.sp * 2.6) : (sd.sp * 0.8)) * dtNorm;
+      mp[i * 3 + 1] += (isAsc ? (sd.sp * 2.8) : (sd.sp * 0.85)) * dtNorm;
       mp[i * 3] += Math.sin(trib.t * 1.8 + sd.ph) * 0.008 * dtNorm;
-      if (mp[i * 3 + 1] > 4.1) mp[i * 3 + 1] = -1.6;
+      if (mp[i * 3 + 1] > 4.4) mp[i * 3 + 1] = -1.8;
     }
     trib.motePoints.geometry.attributes.position.needsUpdate = true;
 
-    // 8. 摄像机呼吸 + 天雷震屏
+    // 9. 摄像机呼吸 + 天雷震屏（兼顾八角升仙台、四根石柱、悬空飞剑与压顶黑云）
     let sx = 0, sy = 0;
     if (trib.shake > 0.005) {
       sx = (Math.random() - 0.5) * trib.shake;
       sy = (Math.random() - 0.5) * trib.shake;
       trib.shake *= Math.pow(0.82, dtNorm);
     }
-    trib.camera.position.x = Math.sin(trib.t * 0.42) * 0.25 + sx;
-    trib.camera.position.y = 1.15 + trib.ascendLerp * 0.55 + sy;
-    trib.camera.position.z = 7.2 - trib.ascendLerp * 0.45;
-    trib.camera.lookAt(0, 0.52 + trib.ascendLerp * 0.72, 0);
+    trib.camera.position.x = Math.sin(trib.t * 0.38) * 0.30 + sx;
+    trib.camera.position.y = 1.56 + trib.ascendLerp * 0.62 + sy;
+    trib.camera.position.z = 9.35 - trib.ascendLerp * 0.55;
+    trib.camera.lookAt(0, 0.25 + trib.ascendLerp * 0.92, 0);
 
     trib.renderer.render(trib.scene, trib.camera);
   }
@@ -1688,16 +2412,7 @@
         trib = initTribulationScene(canvasEl);
         if (!trib) return false;
       }
-      trib.state = 'active';
-      trib.ascendLerp = 0;
-      trib.failLerp = 0;
-      trib.flash = 0;
-      trib.shake = 0;
-      trib.shieldFlash = 0.45;
-      trib.swordRecoil = 0;
-      trib.swordHitFlash = 0;
-      trib.swordHolder.position.set(0, -0.18, 0);
-      trib.swordHolder.rotation.set(0, 0, 0);
+      resetTribSceneState(trib);
       setTribulationSword(trib, opts);
       syncCanvasSize(trib);
       trib.lastMs = 0;
@@ -1713,58 +2428,117 @@
   function strikeTribulation(stepIdx = 0, totalSteps = 3, isFinal = false) {
     if (!trib || !trib.running) return;
     const finalBolt = Boolean(isFinal) || (totalSteps > 0 && stepIdx >= totalSteps - 1);
+    const prog = totalSteps > 1 ? Math.min(1, Math.max(0, stepIdx / (totalSteps - 1))) : 1;
+    trib.intensity = Math.max(trib.intensity, 0.32 + prog * 0.68);
+    trib.strikeCount += 1;
+
     const boltCount = finalBolt ? 3 : 2;
     const startVec = _v3;
     const endVec = _vEnd;
 
+    // 1. 主天雷与侧翼分叉劫雷：自翻涌黑云涡眼直劈飞剑与升仙台
     for (let i = 0; i < boltCount; i++) {
-      const spreadX = i === 0 ? (Math.random() - 0.5) * 0.5 : (i === 1 ? -1.45 : 1.45) + (Math.random() - 0.5) * 0.6;
-      startVec.set(spreadX, 3.85, -0.55 + (Math.random() - 0.5) * 0.5);
-      endVec.set((Math.random() - 0.5) * 0.26, 0.28 + (Math.random() - 0.5) * 0.35, 0);
-      const rad = (finalBolt && i === 0) ? 0.135 : (i === 0 ? 0.095 : 0.062);
+      const spreadX = i === 0
+        ? (Math.random() - 0.5) * 0.45
+        : (i === 1 ? -1.65 : 1.65) + (Math.random() - 0.5) * 0.65;
+      startVec.set(spreadX, 4.35, -0.45 + (Math.random() - 0.5) * 0.55);
+      // 主雷直贯剑身乃至升仙台心；末道九重天雷直落八角台面太极印
+      const hitY = (i === 0 && finalBolt) ? -1.36 : (i === 0 ? -0.12 : 0.24 + (Math.random() - 0.5) * 0.45);
+      endVec.set((Math.random() - 0.5) * 0.24, hitY, (Math.random() - 0.5) * 0.22);
+      const rad = (finalBolt && i === 0) ? 0.145 : (i === 0 ? 0.102 : 0.068);
       const glowCol = finalBolt ? (i === 0 ? '#ffd25a' : '#c084ff') : (i === 0 ? '#c48cff' : '#f2c85b');
-      const bolt = build3DLightningBolt(startVec, endVec, rad, '#fffdf5', glowCol, finalBolt ? 13 : 10);
-      bolt.decay = finalBolt ? 0.038 : 0.052;
+      const forks = (i === 0) ? (finalBolt ? 3 : 2) : 1;
+      const bolt = build3DLightningBolt(startVec, endVec, rad, '#fffdf5', glowCol, finalBolt ? 14 : 11, forks);
+      bolt.decay = finalBolt ? 0.036 : 0.050;
       trib.scene.add(bolt.group);
       trib.bolts.push(bolt);
     }
 
-    trib.flash = finalBolt ? 1.0 : 0.78;
-    trib.shake = Math.max(trib.shake, finalBolt ? 0.52 : 0.34);
-    trib.shieldFlash = 1.0;
+    // 2. 引雷镇柱支弧：自黑云劈向四角镇雷石柱灵珠（末道天雷双柱齐引！）
+    if (trib.pillars && trib.pillars.length) {
+      const wardArcCount = finalBolt ? 2 : 1;
+      for (let k = 0; k < wardArcCount; k++) {
+        const pl = trib.pillars[(trib.strikeCount + k * 2) % trib.pillars.length];
+        startVec.set(pl.worldTopX * 0.72 + (Math.random() - 0.5) * 0.6, 4.1, pl.worldTopZ * 0.72 - 0.35);
+        endVec.set(pl.worldTopX, pl.worldTopY, pl.worldTopZ);
+        const arcBolt = build3DLightningBolt(startVec, endVec, 0.052, '#fffdf5', '#76e8c4', 8, 1);
+        arcBolt.decay = 0.062;
+        trib.scene.add(arcBolt.group);
+        trib.bolts.push(arcBolt);
+      }
+    }
+
+    // 3. 照亮黑云穹顶、八角升仙台与四根镇雷石柱灵珠
+    trib.flash = finalBolt ? 1.0 : 0.84;
+    trib.pillarFlash = finalBolt ? 1.25 : 1.0;
+    trib.terraceFlash = finalBolt ? 0.90 : 0.65;
+    trib.shake = Math.max(trib.shake, finalBolt ? 0.54 : 0.36);
+    trib.shieldFlash = 1.05;
     trib.swordRecoil = 1.0;
     trib.swordHitFlash = 1.0;
 
-    spawnTribRing(trib, -0.85, finalBolt ? 3.8 : 2.9, finalBolt ? '#ffd45e' : '#c48cff');
-    spawnTribRing(trib, 0.18, finalBolt ? 2.6 : 1.9, '#fff2c2');
+    // 4. 升仙台面横扫扩散震波环 + 剑身受击光环
+    spawnTribRing(trib, -1.40, finalBolt ? 5.2 : 4.2, finalBolt ? '#ffd45e' : '#c48cff');
+    spawnTribRing(trib, -1.39, finalBolt ? 3.8 : 3.0, '#7de8c2');
+    spawnTribRing(trib, 0.22, finalBolt ? 2.8 : 2.1, '#fff2c2');
+
+    // 5. 剑心电弧火星 + 四角镇雷石柱玉鼎迸发灵火
     spawnTribSparks(
       trib,
-      finalBolt ? 28 : 18,
-      ['#fff6cc', '#ffd25a', '#c48cff', '#9156e8'],
+      finalBolt ? 26 : 16,
+      ['#fff6cc', '#ffd25a', '#c48cff', '#7de8c2'],
       0.15,
       0.08
     );
+    if (trib.pillars && trib.pillars.length) {
+      const perPillar = finalBolt ? 5 : 3;
+      for (let i = 0; i < trib.pillars.length; i++) {
+        const pl = trib.pillars[i];
+        spawnTribSparks(
+          trib,
+          perPillar,
+          ['#fff7d2', '#7de8c2', '#ffd25a'],
+          pl.worldTopY,
+          0.075,
+          pl.worldTopX,
+          pl.worldTopZ,
+          0.22
+        );
+      }
+    }
   }
 
   function finishTribulation(success) {
     if (!trib) return;
     if (success) {
       trib.state = 'success';
-      trib.flash = 0.85;
-      trib.shieldFlash = 1.1;
-      trib.shake = 0.22;
+      trib.flash = 0.92;
+      trib.pillarFlash = 1.2;
+      trib.terraceFlash = 0.75;
+      trib.shieldFlash = 1.15;
+      trib.shake = 0.24;
       spawnAscensionLotus(trib);
-      spawnTribRing(trib, -1.15, 4.4, '#ffd866');
-      spawnTribRing(trib, -0.35, 3.4, '#fff6cc');
-      spawnTribSparks(trib, 34, ['#fff7cf', '#ffd966', '#f2b842', '#94e6c8'], -0.35, 0.16);
+      spawnTribRing(trib, -1.40, 5.4, '#ffd866');
+      spawnTribRing(trib, -1.38, 4.0, '#84ecd0');
+      spawnTribRing(trib, -0.25, 3.4, '#fff6cc');
+      spawnTribSparks(trib, 32, ['#fff7cf', '#ffd966', '#f2b842', '#84ecd0'], -0.65, 0.16);
+      if (trib.pillars && trib.pillars.length) {
+        for (let i = 0; i < trib.pillars.length; i++) {
+          const pl = trib.pillars[i];
+          spawnTribSparks(trib, 6, ['#fff7cf', '#84ecd0', '#ffd966'], pl.worldTopY, 0.14, pl.worldTopX, pl.worldTopZ, 0.25);
+        }
+      }
     } else {
       trib.state = 'fail';
-      trib.flash = 0.45;
+      trib.flash = 0.42;
+      trib.pillarFlash = 0.22;
+      trib.terraceFlash = 0.35;
       trib.shake = 0.46;
       trib.swordRecoil = 1.0;
-      spawnTribRing(trib, -0.85, 3.6, '#b82e24');
-      spawnTribRing(trib, 0.0, 2.5, '#1b1618');
-      spawnTribSparks(trib, 26, ['#c83828', '#ff6448', '#221c1e', '#5a2220'], 0.0, 0.05);
+      spawnFailInkSmoke(trib, 14);
+      spawnTribRing(trib, -1.40, 4.4, '#8f251e');
+      spawnTribRing(trib, -0.20, 2.6, '#181418');
+      spawnTribSparks(trib, 24, ['#b83226', '#e8583e', '#1f1a1c', '#5a2220'], 0.0, 0.05);
     }
   }
 

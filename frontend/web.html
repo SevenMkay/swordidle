@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#d6d0c2">
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 山海大世界</title>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw33">
-  <link rel="stylesheet" href="./web-world.css?v=sw33">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw34">
+  <link rel="stylesheet" href="./web-world.css?v=sw34">
 </head>
 <body class="web-world-body" data-game-platform="web" data-world-host="static">
   <div id="web-world-shell">
@@ -42,6 +42,12 @@
             </div>
           </div>
         </div>
+        <div class="web-hp-row" id="web-hp-row">
+          <div class="web-ink-bar-frame is-hero-hp">
+            <div class="web-hp-fill" id="hud-hp-fill" style="width:100%"></div>
+            <span class="web-hp-txt" id="hud-hp-txt">气血 100/100</span>
+          </div>
+        </div>
         <div class="web-cult-row">
           <div class="web-cult-track"><div class="web-cult-fill" id="cult-fill"></div></div>
           <span class="web-cult-pct" id="cult-pct">0.0%</span>
@@ -56,38 +62,47 @@
         <button type="button" class="web-landmark-pill" id="web-landmark-pill" aria-expanded="false" aria-controls="web-region-popover" title="点击展开山海八域御剑传送">
           <span class="web-landmark-dot" aria-hidden="true"></span>
           <span id="web-landmark-txt">青云仙镇</span>
-          <span class="web-landmark-warp-tag">· 传送 ▾</span>
+          <span class="web-danger-pill is-safe" id="web-danger-pill">安全区</span>
+          <span class="web-landmark-warp-tag">传送 ▾</span>
         </button>
 
         <div class="web-region-popover" id="web-region-popover" hidden role="dialog" aria-label="山海八域御剑传送">
           <div class="web-region-pop-head">
             <span class="web-region-pop-title">山海八域 · 御剑传送</span>
-            <span class="web-region-pop-hint">点击瞬抵</span>
+            <span class="web-region-pop-hint">按境界择域瞬抵</span>
           </div>
+          <button type="button" class="web-terrace-warp-btn" id="btn-warp-terrace" data-teleport-landmark="ascension_terrace">
+            <span class="web-terrace-seal" aria-hidden="true">仙</span>
+            <span class="web-terrace-meta">
+              <strong>升仙台 · 渡劫破境</strong>
+              <small>御剑直抵北巅升仙台</small>
+            </span>
+            <span class="web-terrace-go">登台 ›</span>
+          </button>
           <div class="web-region-grid" id="web-region-grid">
-            <button type="button" class="web-region-btn" data-region-id="sanctum" data-region-name="青云仙镇">
-              <strong>青云仙镇</strong><small>仙镇中心</small>
+            <button type="button" class="web-region-btn" data-region-id="sanctum" data-region-name="青云仙镇" data-region-tier="0">
+              <strong>青云仙镇</strong><small class="web-region-tier is-safe">安全区</small>
             </button>
-            <button type="button" class="web-region-btn" data-region-id="bamboo" data-region-name="幽篁竹海">
-              <strong>幽篁竹海</strong><small>苍竹剑林</small>
+            <button type="button" class="web-region-btn" data-region-id="bamboo" data-region-name="幽篁竹海" data-region-tier="1">
+              <strong>幽篁竹海</strong><small class="web-region-tier is-fair">一阶·适宜</small>
             </button>
-            <button type="button" class="web-region-btn" data-region-id="tomb" data-region-name="古剑冢">
-              <strong>古剑冢</strong><small>荒碑剑墟</small>
+            <button type="button" class="web-region-btn" data-region-id="stream" data-region-name="墨溪寒潭" data-region-tier="2">
+              <strong>墨溪寒潭</strong><small class="web-region-tier is-fair">二阶·适宜</small>
             </button>
-            <button type="button" class="web-region-btn" data-region-id="stream" data-region-name="墨溪寒潭">
-              <strong>墨溪寒潭</strong><small>寒雾碧潭</small>
+            <button type="button" class="web-region-btn" data-region-id="tomb" data-region-name="古剑冢" data-region-tier="3">
+              <strong>古剑冢</strong><small class="web-region-tier is-danger">三阶·凶险</small>
             </button>
-            <button type="button" class="web-region-btn" data-region-id="pillars" data-region-name="太虚石阵">
-              <strong>太虚石阵</strong><small>太虚古阵</small>
+            <button type="button" class="web-region-btn" data-region-id="pillars" data-region-name="太虚石阵" data-region-tier="4">
+              <strong>太虚石阵</strong><small class="web-region-tier is-danger">四阶·凶险</small>
             </button>
-            <button type="button" class="web-region-btn" data-region-id="crimson" data-region-name="落霞赤谷">
-              <strong>落霞赤谷</strong><small>丹霞赤谷</small>
+            <button type="button" class="web-region-btn" data-region-id="crimson" data-region-name="落霞赤谷" data-region-tier="5">
+              <strong>落霞赤谷</strong><small class="web-region-tier is-deadly">五阶·绝境</small>
             </button>
-            <button type="button" class="web-region-btn" data-region-id="frost" data-region-name="玄霜雪峰">
-              <strong>玄霜雪峰</strong><small>冰霜险峰</small>
+            <button type="button" class="web-region-btn" data-region-id="frost" data-region-name="玄霜雪峰" data-region-tier="6">
+              <strong>玄霜雪峰</strong><small class="web-region-tier is-deadly">六阶·绝境</small>
             </button>
-            <button type="button" class="web-region-btn" data-region-id="lotus" data-region-name="青莲秘境">
-              <strong>青莲秘境</strong><small>青莲灵域</small>
+            <button type="button" class="web-region-btn" data-region-id="lotus" data-region-name="青莲秘境" data-region-tier="7">
+              <strong>青莲秘境</strong><small class="web-region-tier is-deadly">七阶·绝境</small>
             </button>
           </div>
         </div>
@@ -140,12 +155,47 @@
         <div class="boss-time-track"><div class="boss-time-fill" id="boss-time-fill"></div></div>
       </div>
 
+      <!-- 野外目标妖物水墨血条（非安全区交战时浮现，首领战/安全区隐藏） -->
+      <div class="web-target-bar" id="web-target-bar" hidden aria-label="目标妖物气血">
+        <div class="web-target-head">
+          <strong class="web-target-name" id="target-mob-name">枯木剑傀</strong>
+          <span class="web-target-tier" id="target-mob-tier">一阶·幽篁竹海</span>
+        </div>
+        <div class="web-ink-bar-frame is-target-hp">
+          <div class="web-target-hp-fill" id="target-hp-fill" style="width:100%"></div>
+          <span class="web-hp-txt" id="target-hp-txt">100 / 100</span>
+        </div>
+      </div>
+
       <button type="button" class="adventure-float-btn web-adventure-pill" id="btn-adventure-pill" hidden>
         <svg class="web-pill-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="2.8" height="15" rx="1.4"/><rect x="18.2" y="4.5" width="2.8" height="15" rx="1.4"/><path d="M5.8 6.5H18.2M5.8 17.5H18.2"/><path d="M8.5 10.5H15.5M8.5 13.8H13.5"/></svg>
         <span>奇遇</span>
         <b id="adv-pill-cnt">0</b>
       </button>
     </div>
+
+    <!-- 青云仙镇 · 离线挂机结算浮卡（非遮挡，打开抽屉/摸鱼/隐UI/Esc自动隐藏） -->
+    <section class="web-offline-banner" id="web-offline-banner" hidden aria-label="青云仙镇离线挂机结算">
+      <div class="web-off-head">
+        <div class="web-off-title-wrap">
+          <span class="web-off-seal" aria-hidden="true">息</span>
+          <div class="web-off-title-meta">
+            <strong class="web-off-title">青云仙镇 · 离线挂机结算</strong>
+            <span class="web-off-sub" id="off-sub-txt">当前挂机：青竹山径 · 挂机产出中</span>
+          </div>
+        </div>
+        <button type="button" class="web-off-close" id="btn-off-close" title="收起挂机结算" aria-label="收起挂机结算">×</button>
+      </div>
+      <div class="web-off-stats">
+        <div class="web-off-stat"><span>修为</span><b class="web-num-jade" id="off-exp-val">+0</b></div>
+        <div class="web-off-stat"><span>灵金</span><b class="web-num-gold" id="off-gold-val">+0</b></div>
+        <div class="web-off-stat"><span>剑灵</span><b class="web-num-red" id="off-spirit-val">+0</b></div>
+      </div>
+      <div class="web-off-acts">
+        <button type="button" class="web-off-btn is-primary" id="btn-off-claim">领取收益</button>
+        <button type="button" class="web-off-btn" id="btn-off-roam">出城巡山</button>
+      </div>
+    </section>
 
     <!-- 右上：山海圆形小地图 + 摸鱼/隐身工具条 -->
     <aside class="web-right-top" aria-label="小地图与摸鱼控制">
@@ -502,7 +552,7 @@
       <canvas id="trib-canvas" aria-hidden="true"></canvas>
       <div class="trib-stage" id="trib-stage">
         <div class="trib-header">
-          <span class="trib-pill" id="trib-pill">登升仙台 · 天劫降临</span>
+          <span class="trib-pill" id="trib-pill">升仙台 · 九重天雷破境</span>
           <h2 class="trib-title" id="trib-title">三道玄雷劫</h2>
           <p class="trib-sub" id="trib-sub">凡胎境 → 炼体境</p>
         </div>
@@ -542,12 +592,12 @@
   </div>
 
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw33"></script>
-  <script defer src="./cultivation-analytics.js?v=sw33"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw33"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw33"></script>
-  <script defer src="./webgl-big-world.js?v=sw33"></script>
-  <script defer src="./sword-spirit-art.js?v=sw33"></script>
-  <script defer src="./web-world.js?v=sw33"></script>
+  <script defer src="./ink-icons.js?v=sw34"></script>
+  <script defer src="./cultivation-analytics.js?v=sw34"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw34"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw34"></script>
+  <script defer src="./webgl-big-world.js?v=sw34"></script>
+  <script defer src="./sword-spirit-art.js?v=sw34"></script>
+  <script defer src="./web-world.js?v=sw34"></script>
 </body>
 </html>

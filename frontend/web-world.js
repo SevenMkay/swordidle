@@ -580,6 +580,7 @@
   const LANDMARK_NAME_SHORT_MAP = {
     '青云仙镇': '仙镇',
     '试剑台': '仙镇',
+    '升仙台': '仙台',
     '幽篁竹海': '竹海',
     '古剑冢': '剑冢',
     '墨溪寒潭': '寒潭',
@@ -589,6 +590,65 @@
     '青莲秘境': '秘境',
   };
 
+  const TIER_CN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  const REGION_TIERS = {
+    sanctum: { tier: 0, reqStage: 0, isTown: true, name: '青云仙镇' },
+    town:    { tier: 0, reqStage: 0, isTown: true, name: '青云仙镇' },
+    qingyun: { tier: 0, reqStage: 0, isTown: true, name: '青云仙镇' },
+    bamboo:  { tier: 1, reqStage: 0, isTown: false, name: '幽篁竹海' },
+    stream:  { tier: 2, reqStage: 1, isTown: false, name: '墨溪寒潭' },
+    tomb:    { tier: 3, reqStage: 2, isTown: false, name: '古剑冢' },
+    pillars: { tier: 4, reqStage: 3, isTown: false, name: '太虚石阵' },
+    stones:  { tier: 4, reqStage: 3, isTown: false, name: '太虚石阵' },
+    crimson: { tier: 5, reqStage: 4, isTown: false, name: '落霞赤谷' },
+    canyon:  { tier: 5, reqStage: 4, isTown: false, name: '落霞赤谷' },
+    frost:   { tier: 6, reqStage: 5, isTown: false, name: '玄霜雪峰' },
+    snow:    { tier: 6, reqStage: 5, isTown: false, name: '玄霜雪峰' },
+    lotus:   { tier: 7, reqStage: 6, isTown: false, name: '青莲秘境' },
+    ascension_terrace: { tier: 0, reqStage: 0, isTown: true, name: '升仙台' },
+  };
+  const REGION_NAME_ID_MAP = {
+    '青云仙镇': 'sanctum',
+    '试剑台': 'sanctum',
+    '升仙台': 'ascension_terrace',
+    '幽篁竹海': 'bamboo',
+    '墨溪寒潭': 'stream',
+    '古剑冢': 'tomb',
+    '太虚石阵': 'pillars',
+    '落霞赤谷': 'crimson',
+    '玄霜雪峰': 'frost',
+    '青莲秘境': 'lotus',
+  };
+
+  function getCurrentRealmStage() {
+    const w = state.world || {};
+    return Math.max(0, Number(w.sword_evolution?.realm_stage ?? w.ascension?.stage ?? 0));
+  }
+
+  function computeRegionDanger(regionIdOrName, realmStage = getCurrentRealmStage(), engineLm = null) {
+    const key = REGION_TIERS[regionIdOrName]
+      ? regionIdOrName
+      : (REGION_NAME_ID_MAP[regionIdOrName] || '');
+    const meta = REGION_TIERS[key] || { tier: 0, reqStage: 0, isTown: false, name: String(regionIdOrName || '青云仙镇') };
+    const isTown = engineLm?.isTown !== undefined ? Boolean(engineLm.isTown) : meta.isTown;
+    const tier = engineLm?.tier !== undefined ? Number(engineLm.tier) : meta.tier;
+    const reqStage = engineLm?.reqStage !== undefined ? Number(engineLm.reqStage) : (tier > 0 ? Math.max(0, tier - 1) : meta.reqStage);
+    const name = String(engineLm?.name || meta.name || regionIdOrName || '青云仙镇');
+
+    if (isTown || tier <= 0) {
+      return { code: 'safe', pill: '安全区', short: '安全区', tier: 0, tierTag: name, name };
+    }
+    const cn = TIER_CN[tier] || String(tier);
+    const diff = reqStage - realmStage;
+    if (diff <= 0) {
+      return { code: 'fair', pill: '适宜', short: `${cn}阶·适宜`, tier, tierTag: `${cn}阶·${name}`, name };
+    }
+    if (diff === 1) {
+      return { code: 'danger', pill: '⚠ 凶险', short: `${cn}阶·凶险`, tier, tierTag: `${cn}阶·${name}`, name };
+    }
+    return { code: 'deadly', pill: '☠ 绝境', short: `${cn}阶·绝境`, tier, tierTag: `${cn}阶·${name}`, name };
+  }
+
   const PAGE_TITLES = {
     0: '墨鱼修仙 · 山海大世界',
     1: '山海笔记 · 静修中',
@@ -596,13 +656,31 @@
   };
 
   /* ==========================================================================
-     2. 2D 降级渡劫天雷特效（仅当 WebGLCeremonies 不可用时启用）
+     2. 2D 降级渡劫天雷特效（水墨升仙台 + 四镇雷石柱 + 黑云压境 + 分叉天雷）
      ========================================================================== */
   const TribulationFx2D = (() => {
     let canvas = null, ctx = null, w = 480, h = 640, dpr = 1;
-    let rafId = 0, running = false, flashAlpha = 0;
+    let rafId = 0, running = false, flashAlpha = 0, clock = 0, runePulse = 0;
     const bolts = [];
     const sparks = [];
+    const rings = [];
+    const clouds = [];
+
+    function initClouds() {
+      clouds.length = 0;
+      const count = 14;
+      for (let i = 0; i < count; i++) {
+        const layer = i < 7 ? 0 : 1;
+        clouds.push({
+          x: (w / 7) * (i % 7) + (Math.random() - 0.5) * 60,
+          y: layer === 0 ? (h * 0.04 + Math.random() * h * 0.11) : (h * 0.12 + Math.random() * h * 0.14),
+          rx: (layer === 0 ? 110 : 88) + Math.random() * 85,
+          ry: (layer === 0 ? 44 : 34) + Math.random() * 28,
+          vx: (layer === 0 ? 0.24 : -0.36) * (0.7 + Math.random() * 0.6),
+          alpha: layer === 0 ? 0.78 : 0.62,
+        });
+      }
+    }
 
     function resize() {
       if (!canvas) return;
@@ -616,6 +694,20 @@
       if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
+    function getTerraceGeom() {
+      const cx = w * 0.5;
+      const baseY = h * 0.87;
+      const s = Math.min(w * 0.42, 235);
+      const topDeckY = baseY - 56;
+      const pillars = [
+        { x: cx - s * 0.84, y: baseY - 22, h: 74, w: 12 },
+        { x: cx - s * 0.48, y: baseY - 40, h: 86, w: 13 },
+        { x: cx + s * 0.48, y: baseY - 40, h: 86, w: 13 },
+        { x: cx + s * 0.84, y: baseY - 22, h: 74, w: 12 },
+      ];
+      return { cx, baseY, s, topDeckY, pillars };
+    }
+
     function start() {
       canvas = $('#trib-canvas');
       if (!canvas) return;
@@ -623,7 +715,11 @@
       resize();
       bolts.length = 0;
       sparks.length = 0;
+      rings.length = 0;
       flashAlpha = 0;
+      clock = 0;
+      runePulse = 0;
+      initClouds();
       if (!running) {
         running = true;
         loop();
@@ -638,90 +734,307 @@
       }
     }
 
-    function strike(isGolden = false) {
-      if (!ctx) return;
-      flashAlpha = isGolden ? 0.52 : 0.38;
-      const startX = w * (0.3 + Math.random() * 0.4);
-      const endX = w * 0.5 + (Math.random() - 0.5) * 32;
-      const endY = h * 0.46;
-      const pts = [{ x: startX, y: 0 }];
-      for (let i = 1; i < 11; i++) {
-        const t = i / 11;
+    function buildJaggedPath(sx, sy, ex, ey, segs, jitter) {
+      const pts = [{ x: sx, y: sy }];
+      for (let i = 1; i < segs; i++) {
+        const t = i / segs;
         pts.push({
-          x: startX + (endX - startX) * t + (Math.random() - 0.5) * 56,
-          y: endY * t + (Math.random() - 0.5) * 14,
+          x: sx + (ex - sx) * t + (Math.random() - 0.5) * jitter,
+          y: sy + (ey - sy) * t + (Math.random() - 0.5) * (jitter * 0.25),
         });
       }
-      pts.push({ x: endX, y: endY });
-      bolts.push({ pts, life: 1, color: isGolden ? '#f7d882' : '#c6a2ff', core: '#ffffff' });
-      for (let i = 0; i < 20; i++) {
+      pts.push({ x: ex, y: ey });
+      return pts;
+    }
+
+    function strike(isGolden = false) {
+      if (!ctx) return;
+      flashAlpha = isGolden ? 0.72 : 0.52;
+      runePulse = 1;
+      const g = getTerraceGeom();
+      const hitPillar = Math.random() < 0.45 ? g.pillars[Math.floor(Math.random() * g.pillars.length)] : null;
+      const startX = w * (0.24 + Math.random() * 0.52);
+      const startY = h * 0.04;
+      const endX = hitPillar ? hitPillar.x : (g.cx + (Math.random() - 0.5) * 28);
+      const endY = hitPillar ? (hitPillar.y - hitPillar.h) : (g.topDeckY - 6);
+      const pts = buildJaggedPath(startX, startY, endX, endY, 12, 58);
+
+      const branches = [];
+      for (let b = 0; b < 3; b++) {
+        const idx = 2 + Math.floor(Math.random() * (pts.length - 5));
+        const src = pts[idx];
+        const dir = (b % 2 === 0 ? -1 : 1) * (40 + Math.random() * 68);
+        const drop = 55 + Math.random() * 95;
+        branches.push(buildJaggedPath(src.x, src.y, src.x + dir, Math.min(g.baseY, src.y + drop), 5, 24));
+      }
+      if (hitPillar) {
+        branches.push(buildJaggedPath(endX, endY, g.cx, g.topDeckY - 6, 6, 18));
+      }
+
+      bolts.push({
+        pts,
+        branches,
+        life: 1,
+        color: isGolden ? '#f7d882' : '#c6a2ff',
+        core: '#ffffff',
+      });
+      rings.push({ x: g.cx, y: g.topDeckY, rx: 22, ry: 8, maxRx: g.s * 0.96, life: 1, color: isGolden ? '#f7d882' : '#c6a2ff' });
+      rings.push({ x: endX, y: endY, rx: 10, ry: 4, maxRx: 78, life: 0.9, color: '#ffffff' });
+
+      for (let i = 0; i < 26; i++) {
         const a = Math.random() * Math.PI * 2;
-        const sp = 2 + Math.random() * 4.2;
+        const sp = 2.2 + Math.random() * 4.8;
         sparks.push({
           x: endX, y: endY,
           vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp - 1.2,
-          r: 1.5 + Math.random() * 2.5,
+          vy: Math.sin(a) * sp - 1.5,
+          r: 1.5 + Math.random() * 2.6,
           life: 1,
-          c: i % 3 === 0 ? '#ffffff' : (isGolden ? '#f0c45a' : '#b78bfa'),
+          c: i % 3 === 0 ? '#ffffff' : (isGolden ? '#f0c45a' : '#c6a2ff'),
         });
       }
     }
 
     function burstSuccess() {
       if (!ctx) return;
-      flashAlpha = 0.6;
-      const cx = w * 0.5, cy = h * 0.46;
-      for (let i = 0; i < 36; i++) {
-        const a = (Math.PI * 2 * i) / 36;
-        const sp = 2.6 + Math.random() * 4.5;
+      flashAlpha = 0.78;
+      runePulse = 1.3;
+      const g = getTerraceGeom();
+      rings.push({ x: g.cx, y: g.topDeckY, rx: 18, ry: 7, maxRx: g.s * 1.25, life: 1.2, color: '#f3cf74' });
+      rings.push({ x: g.cx, y: g.topDeckY, rx: 10, ry: 4, maxRx: g.s * 0.95, life: 1.0, color: '#58c9aa' });
+      for (let i = 0; i < 44; i++) {
+        const a = (Math.PI * 2 * i) / 44;
+        const sp = 2.6 + Math.random() * 5.0;
         sparks.push({
-          x: cx, y: cy,
+          x: g.cx, y: g.topDeckY - 24,
           vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp,
-          r: 2 + Math.random() * 3,
-          life: 1.2,
+          vy: Math.sin(a) * sp - 1.2,
+          r: 2 + Math.random() * 3.0,
+          life: 1.25,
           c: i % 2 === 0 ? '#f3cf74' : '#58c9aa',
         });
       }
+    }
+
+    function drawOctagonTier(cx, cy, rx, ry, hTier, topCol, sideCol, strokeCol) {
+      const k = 0.62;
+      const ptsTop = [
+        { x: cx - rx * k, y: cy - ry },
+        { x: cx + rx * k, y: cy - ry },
+        { x: cx + rx,     y: cy - ry * 0.2 },
+        { x: cx + rx * k, y: cy + ry },
+        { x: cx - rx * k, y: cy + ry },
+        { x: cx - rx,     y: cy - ry * 0.2 },
+      ];
+      // Front skirt
+      ctx.beginPath();
+      ctx.moveTo(ptsTop[5].x, ptsTop[5].y);
+      ctx.lineTo(ptsTop[4].x, ptsTop[4].y);
+      ctx.lineTo(ptsTop[3].x, ptsTop[3].y);
+      ctx.lineTo(ptsTop[2].x, ptsTop[2].y);
+      ctx.lineTo(ptsTop[2].x, ptsTop[2].y + hTier);
+      ctx.lineTo(ptsTop[3].x, ptsTop[3].y + hTier);
+      ctx.lineTo(ptsTop[4].x, ptsTop[4].y + hTier);
+      ctx.lineTo(ptsTop[5].x, ptsTop[5].y + hTier);
+      ctx.closePath();
+      ctx.fillStyle = sideCol;
+      ctx.fill();
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Top stone deck
+      ctx.beginPath();
+      ptsTop.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.fillStyle = topCol;
+      ctx.fill();
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    function drawAscensionTerrace() {
+      const g = getTerraceGeom();
+      const { cx, baseY, s, topDeckY, pillars } = g;
+
+      ctx.save();
+      // Subtle ink mist beneath terrace
+      const mist = ctx.createRadialGradient(cx, baseY + 14, s * 0.15, cx, baseY + 14, s * 1.25);
+      mist.addColorStop(0, 'rgba(18, 18, 22, 0.72)');
+      mist.addColorStop(0.65, 'rgba(28, 26, 30, 0.32)');
+      mist.addColorStop(1, 'rgba(18, 18, 22, 0)');
+      ctx.fillStyle = mist;
+      ctx.fillRect(cx - s * 1.35, baseY - 36, s * 2.7, 92);
+
+      // 3-tier octagonal Sumi-e 升仙台
+      drawOctagonTier(cx, baseY - 12, s * 1.00, 26, 22, '#2d2b29', '#191817', 'rgba(225, 218, 202, 0.34)');
+      drawOctagonTier(cx, baseY - 34, s * 0.78, 21, 20, '#383532', '#201e1d', 'rgba(232, 225, 210, 0.42)');
+      drawOctagonTier(cx, topDeckY,   s * 0.56, 16, 16, '#46423c', '#262422', 'rgba(242, 236, 220, 0.52)');
+
+      // Central stone steps
+      ctx.fillStyle = '#3c3935';
+      ctx.strokeStyle = 'rgba(232, 225, 210, 0.42)';
+      ctx.lineWidth = 1.1;
+      for (let st = 0; st < 4; st++) {
+        const sw = 28 + st * 7;
+        const sy = topDeckY + 14 + st * 11;
+        ctx.fillRect(cx - sw * 0.5, sy, sw, 8);
+        ctx.strokeRect(cx - sw * 0.5, sy, sw, 8);
+      }
+
+      // Glowing Daoist rune seal on top deck
+      const glowA = 0.24 + runePulse * 0.55 + Math.sin(clock * 0.08) * 0.06;
+      ctx.save();
+      ctx.translate(cx, topDeckY);
+      ctx.scale(1, 0.30);
+      ctx.strokeStyle = `rgba(240, 210, 132, ${Math.min(0.95, glowA)})`;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.40, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.28, clock * 0.015, clock * 0.015 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // 4 镇雷石柱 (Thunder-Arresting Pillars)
+      for (const pl of pillars) {
+        const topY = pl.y - pl.h;
+        ctx.fillStyle = '#252321';
+        ctx.strokeStyle = 'rgba(236, 228, 210, 0.48)';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(pl.x - pl.w * 0.62, pl.y);
+        ctx.lineTo(pl.x - pl.w * 0.44, topY + 8);
+        ctx.lineTo(pl.x + pl.w * 0.44, topY + 8);
+        ctx.lineTo(pl.x + pl.w * 0.62, pl.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Carved pillar cap & rune bands
+        ctx.fillStyle = '#3a3631';
+        ctx.fillRect(pl.x - pl.w * 0.66, topY + 4, pl.w * 1.32, 6);
+        ctx.strokeRect(pl.x - pl.w * 0.66, topY + 4, pl.w * 1.32, 6);
+        ctx.fillStyle = runePulse > 0.15 ? '#f5d784' : 'rgba(202, 176, 255, 0.65)';
+        ctx.beginPath();
+        ctx.arc(pl.x, topY, 3.2 + runePulse * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = `rgba(218, 194, 255, ${0.22 + runePulse * 0.55})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(pl.x - pl.w * 0.45, topY + pl.h * 0.36);
+        ctx.lineTo(pl.x + pl.w * 0.45, topY + pl.h * 0.36);
+        ctx.moveTo(pl.x - pl.w * 0.50, topY + pl.h * 0.62);
+        ctx.lineTo(pl.x + pl.w * 0.50, topY + pl.h * 0.62);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawBoltPath(pts, width, color, alpha) {
+      if (!pts || pts.length < 2) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.stroke();
+      ctx.restore();
     }
 
     function loop() {
       if (!running) return;
       rafId = root.requestAnimationFrame(loop);
       if (!ctx) return;
+      clock += 1;
+      runePulse *= 0.94;
       ctx.clearRect(0, 0, w, h);
-      if (flashAlpha > 0.01) {
-        ctx.fillStyle = `rgba(248, 238, 255, ${flashAlpha * 0.42})`;
-        ctx.fillRect(0, 0, w, h);
-        flashAlpha *= 0.86;
-      }
-      for (let i = bolts.length - 1; i >= 0; i--) {
-        const b = bolts[i];
-        b.life -= 0.055;
-        if (b.life <= 0) { bolts.splice(i, 1); continue; }
+
+      // 1. 黑云压境 · 暗墨雷穹底色
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+      skyGrad.addColorStop(0, 'rgba(8, 8, 12, 0.84)');
+      skyGrad.addColorStop(0.36, 'rgba(18, 17, 24, 0.44)');
+      skyGrad.addColorStop(1, 'rgba(12, 12, 15, 0.22)');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // 2. 翻涌重墨劫云（雷击时云底泛出紫金电光）
+      for (const cl of clouds) {
+        cl.x += cl.vx;
+        if (cl.x < -cl.rx * 1.2) cl.x = w + cl.rx * 1.1;
+        if (cl.x > w + cl.rx * 1.2) cl.x = -cl.rx * 1.1;
+        const grd = ctx.createRadialGradient(cl.x, cl.y, cl.ry * 0.15, cl.x, cl.y, cl.rx);
+        const lit = Math.min(1, flashAlpha * 0.85);
+        grd.addColorStop(0, `rgba(${Math.round(14 + lit * 56)}, ${Math.round(13 + lit * 44)}, ${Math.round(18 + lit * 82)}, ${cl.alpha})`);
+        grd.addColorStop(0.6, `rgba(16, 15, 20, ${cl.alpha * 0.58})`);
+        grd.addColorStop(1, 'rgba(16, 15, 20, 0)');
         ctx.save();
-        ctx.globalAlpha = Math.min(1, b.life * 1.25);
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = b.color;
-        ctx.lineWidth = 6 * b.life;
+        ctx.translate(cl.x, cl.y);
+        ctx.scale(1, cl.ry / cl.rx);
+        ctx.fillStyle = grd;
         ctx.beginPath();
-        b.pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-        ctx.stroke();
-        ctx.strokeStyle = b.core;
-        ctx.lineWidth = 2.2 * b.life;
+        ctx.arc(0, 0, cl.rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 3. 底部水墨三层八角「升仙台」与四尊「镇雷石柱」
+      drawAscensionTerrace();
+
+      // 4. 雷劫白闪
+      if (flashAlpha > 0.01) {
+        ctx.fillStyle = `rgba(246, 238, 255, ${flashAlpha * 0.40})`;
+        ctx.fillRect(0, 0, w, h);
+        flashAlpha *= 0.85;
+      }
+
+      // 5. 仙台冲击波纹
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const rg = rings[i];
+        rg.rx += (rg.maxRx - rg.rx) * 0.14;
+        rg.ry = rg.rx * 0.30;
+        rg.life -= 0.04;
+        if (rg.life <= 0) { rings.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, rg.life * 0.85);
+        ctx.strokeStyle = rg.color;
+        ctx.lineWidth = 2.4 * rg.life;
         ctx.beginPath();
-        b.pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.ellipse(rg.x, rg.y, rg.rx, rg.ry, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
+
+      // 6. 多分叉紫金天雷
+      for (let i = bolts.length - 1; i >= 0; i--) {
+        const b = bolts[i];
+        b.life -= 0.052;
+        if (b.life <= 0) { bolts.splice(i, 1); continue; }
+        const a = Math.min(1, b.life * 1.25);
+        drawBoltPath(b.pts, 8.5 * b.life, b.color, a * 0.45);
+        drawBoltPath(b.pts, 4.6 * b.life, b.color, a);
+        drawBoltPath(b.pts, 2.0 * b.life, b.core, a);
+        for (const br of b.branches) {
+          drawBoltPath(br, 3.0 * b.life, b.color, a * 0.72);
+          drawBoltPath(br, 1.2 * b.life, b.core, a * 0.8);
+        }
+      }
+
+      // 7. 飞溅雷火火星
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
         s.x += s.vx;
         s.y += s.vy;
-        s.vy += 0.07;
-        s.life -= 0.028;
+        s.vy += 0.08;
+        s.life -= 0.026;
         if (s.life <= 0) { sparks.splice(i, 1); continue; }
         ctx.save();
         ctx.globalAlpha = Math.min(1, s.life);
@@ -762,9 +1075,15 @@
     hudHidden: false,
     stealthFarmTimer: null,
 
-    // PC 大世界键鼠控制
+    // PC 大世界键鼠控制（初始在青云仙镇静候，由玩家决定出城巡山）
     keys: new Set(),
-    autoRoam: true,
+    autoRoam: false,
+    offlineBannerDismissed: false,
+    heroHp: 0,
+    heroMaxHp: 0,
+    heroHurtTimer: null,
+    lastDangerKey: '',
+    lastTargetKey: '',
     lastMouseX: Math.round((root.innerWidth || 1280) * 0.5),
     lastMouseY: Math.round((root.innerHeight || 720) * 0.5),
     leftHolding: false,
@@ -1440,6 +1759,15 @@
     state.guideCacheKey = '';
     state.bossOutcomeBootstrapped = false;
     state.trialOutcomeBootstrapped = false;
+    state.offlineBannerDismissed = false;
+    state.heroHp = 0;
+    state.heroMaxHp = 0;
+    state.lastDangerKey = '';
+    state.lastTargetKey = '';
+    const ob = $('#web-offline-banner');
+    if (ob) ob.hidden = true;
+    const tb = $('#web-target-bar');
+    if (tb) tb.hidden = true;
     const fl = $('#float-layer');
     if (fl) fl.innerHTML = '';
     const cb = $('#combo-badge');
@@ -1575,6 +1903,13 @@
     const curSpec = w.class_talent?.current || null;
     const swordShape = curSpec?.sword_shape || 'classic';
 
+    const ab = readAbility();
+    if (!state.heroMaxHp || state.heroMaxHp !== ab.maxHp) {
+      const ratio = state.heroMaxHp > 0 && state.heroHp > 0 ? Math.min(1, state.heroHp / state.heroMaxHp) : 1;
+      state.heroMaxHp = ab.maxHp;
+      state.heroHp = Math.max(1, Math.round(ab.maxHp * ratio));
+    }
+
     const cfg = {
       spriteUrl: mobSpriteUrl(tgt.name),
       areaId: zone.area,
@@ -1582,6 +1917,9 @@
       realmStage: rStage,
       swordStage: rStage,
       stage: rStage,
+      heroMaxHp: ab.maxHp,
+      onHeroHit: handleHeroHit,
+      onHeroDeath: handleHeroDeath,
       onSpecialSpawn: handleSpecialSpawnNotice,
       eliteWave: !!zone.elite_wave || tgt.elite || !!activeTrial,
       bossMode: !!activeBoss || !!tgt.boss,
@@ -1758,6 +2096,15 @@
     setTextIfChanged('hud-gold', goldTxt);
     setTextIfChanged('hud-jade', fmtNum(lingfu));
 
+    // 水墨气血条同步
+    const curMaxHp = Math.max(1, ab.maxHp);
+    const curHp = state.heroMaxHp > 0
+      ? Math.max(0, Math.min(curMaxHp, Math.round((state.heroHp / state.heroMaxHp) * curMaxHp)))
+      : curMaxHp;
+    state.heroMaxHp = curMaxHp;
+    state.heroHp = curHp;
+    updateHeroHpHud(curHp, curMaxHp);
+
     // 修为条 + 主屏直显修炼速率与破境预计时间
     const evo = w.sword_evolution || {};
     const exp = Number(self.exp ?? state.view?.saved_ability?.exp ?? 0);
@@ -1909,14 +2256,238 @@
       }
     }
 
-    // 7. 双线新手成长引导卡
+    // 7. 双线新手成长引导卡 & 青云仙镇离线挂机结算卡
     renderGuideCard();
+    renderOfflineBanner();
 
     // 8. 技能 / 倒计时 / 自动巡山
     updateBossCountdown();
     updateSpiritSkillButton();
     renderIntentBar();
     updateAutoRoamButton();
+  }
+
+  function updateHeroHpHud(hp, maxHp) {
+    const safeMax = Math.max(1, Number(maxHp || state.heroMaxHp || 100));
+    const safeHp = Math.max(0, Math.min(safeMax, Number(hp ?? safeMax)));
+    const pct = Math.max(0, Math.min(100, (safeHp / safeMax) * 100));
+    const fill = $('#hud-hp-fill');
+    const row = $('#web-hp-row');
+    if (fill) fill.style.width = pct.toFixed(1) + '%';
+    if (row) row.classList.toggle('is-low-hp', pct < 35);
+    setTextIfChanged('hud-hp-txt', `气血 ${fmtNum(safeHp)}/${fmtNum(safeMax)}`);
+  }
+
+  function handleHeroHit(info = {}) {
+    const ab = readAbility();
+    const maxHp = Math.max(1, Number(info?.maxHp || state.heroMaxHp || ab.maxHp || 100));
+    const dmg = Math.max(1, Math.round(Number(info?.dmg ?? info?.damage ?? 0)));
+    const nextHp = info?.hp !== undefined
+      ? Math.max(0, Math.min(maxHp, Number(info.hp)))
+      : Math.max(0, (state.heroHp || maxHp) - dmg);
+    state.heroMaxHp = maxHp;
+    state.heroHp = nextHp;
+    updateHeroHpHud(nextHp, maxHp);
+
+    if (state.moyuMode > 0) return;
+    const card = $('.web-hero-card');
+    if (card) {
+      card.classList.remove('is-hurt');
+      void card.offsetWidth;
+      card.classList.add('is-hurt');
+      clearTimeout(state.heroHurtTimer);
+      state.heroHurtTimer = setTimeout(() => card.classList.remove('is-hurt'), 260);
+    }
+    if (dmg > 0) {
+      spawnFloat(`-${fmtNum(dmg)}`, 'is-hero-dmg', -24);
+    }
+  }
+
+  function handleHeroDeath(info = {}) {
+    const regionName = String(info?.regionName || info?.landmarkName || state.lastLandmarkName || '险境');
+    const ab = readAbility();
+    state.heroMaxHp = Math.max(1, ab.maxHp);
+    state.heroHp = state.heroMaxHp;
+    updateHeroHpHud(state.heroHp, state.heroMaxHp);
+    setAutoRoam(false, false);
+    triggerWarpFlash();
+    playSwordChime('shatter');
+    state.lastLandmarkName = '青云仙镇';
+    setTextIfChanged('web-landmark-txt', '青云仙镇');
+    setTextIfChanged('minimap-loc', '青云仙镇');
+    toast(`【重伤败退】${regionName} 过于凶险，已御剑退回青云仙镇疗伤！`, true);
+    spiritSay(`${regionName}妖气滔天，主人险些陨落！已退回青云仙镇疗伤，待淬剑破境后再来斩之！`);
+  }
+
+  function dismissOfflineBanner(permanent = true) {
+    if (permanent) state.offlineBannerDismissed = true;
+    const el = $('#web-offline-banner');
+    if (el) el.hidden = true;
+  }
+
+  function resolveActiveWildRegionId() {
+    const areaRaw = String(state.world?.zone?.area || '');
+    const areaName = loreText(String(state.world?.zone?.area_name || areaRaw).replace(/^\d+:/, ''));
+    if (/蟾|寒潭|墨溪/.test(areaName)) return 'stream';
+    if (/蛛|骨|冢/.test(areaName)) return 'tomb';
+    if (/石阵|太虚/.test(areaName)) return 'pillars';
+    if (/赤|炎|火/.test(areaName)) return 'crimson';
+    if (/霜|雪/.test(areaName)) return 'frost';
+    if (/莲/.test(areaName)) return 'lotus';
+    return 'bamboo';
+  }
+
+  function renderOfflineBanner() {
+    const el = $('#web-offline-banner');
+    if (!el) return;
+    const w = state.world;
+    const inSpecial = Boolean(w?.sword_tomb?.active_battle || w?.endless_trial?.active);
+    const snapHero = BW()?.getWorldState?.()?.hero || null;
+    const inTownNow = snapHero ? (snapHero.inTown !== false) : true;
+    const shouldShow = Boolean(
+      w
+      && !state.offlineBannerDismissed
+      && !state.drawerOpen
+      && !state.hudHidden
+      && state.moyuMode === 0
+      && !isAnyModalOpen()
+      && !inSpecial
+      && !state.autoRoam
+      && inTownNow
+      && w.sword_drawn !== false
+    );
+    if (!shouldShow) {
+      el.hidden = true;
+      return;
+    }
+
+    const ic = w.idle_combat || w.zone?.idle_reward || null;
+    const rawArea = String(w.zone?.area_name || w.zone?.area || '青竹山径').replace(/^\d+:/, '');
+    const areaName = loreText(rawArea || '青竹山径');
+    const exp = Number(ic?.exp || 0);
+    const gold = Number(ic?.gold || 0);
+    const spirit = Number(ic?.spirit || 0);
+    const mins = Number(ic?.minutes ?? Math.floor(Number(ic?.elapsed_sec || 0) / 60));
+    const hasPending = exp > 0 || gold > 0 || spirit > 0;
+
+    const claimBtn = $('#btn-off-claim');
+    if (hasPending) {
+      setTextIfChanged('off-sub-txt', `当前挂机：${areaName} · ${mins > 0 ? `已静修 ${mins} 分钟` : '挂机产出中'}`);
+      setTextIfChanged('off-exp-val', `+${fmtNum(exp)}`);
+      setTextIfChanged('off-gold-val', `+${fmtNum(gold)}`);
+      setTextIfChanged('off-spirit-val', `+${fmtNum(spirit)}`);
+      if (claimBtn) {
+        claimBtn.dataset.hasPending = '1';
+        claimBtn.textContent = '领取收益';
+      }
+    } else {
+      const ca = root.CultivationAnalytics?.compute?.(w) || null;
+      const ab = readAbility();
+      const rStage = getCurrentRealmStage();
+      const estExp = Math.max(240, Math.round((ca?.expPerMin || (24 + ab.lv * 4)) * 15));
+      const estGold = Math.max(160, Math.round((160 + ab.lv * 28) * Math.pow(1.3, rStage)));
+      const estSpirit = Math.max(36, 36 + rStage * 18);
+      setTextIfChanged('off-sub-txt', `当前挂机：${areaName} · 挂机产出中（15分预估）`);
+      setTextIfChanged('off-exp-val', `~+${fmtNum(estExp)}`);
+      setTextIfChanged('off-gold-val', `~+${fmtNum(estGold)}`);
+      setTextIfChanged('off-spirit-val', `~+${fmtNum(estSpirit)}`);
+      if (claimBtn) {
+        claimBtn.dataset.hasPending = '0';
+        claimBtn.textContent = '领取收益';
+      }
+    }
+    el.hidden = false;
+  }
+
+  function updateDangerPill(dangerInfo) {
+    const pill = $('#web-danger-pill');
+    if (!pill || !dangerInfo) return;
+    const code = dangerInfo.code || 'safe';
+    const label = dangerInfo.pill || '安全区';
+    const key = `${code}|${label}`;
+    if (state.lastDangerKey === key) return;
+    state.lastDangerKey = key;
+    pill.classList.remove('is-safe', 'is-fair', 'is-danger', 'is-deadly');
+    pill.classList.add('is-' + code);
+    pill.textContent = label;
+  }
+
+  function updateCombatHudFromWorld(snap) {
+    if (!snap || !state.world) return;
+    const ab = readAbility();
+    if (Number.isFinite(snap.heroMaxHp) && snap.heroMaxHp > 0 && Number.isFinite(snap.heroHp)) {
+      state.heroMaxHp = snap.heroMaxHp;
+      state.heroHp = snap.heroHp;
+      updateHeroHpHud(snap.heroHp, snap.heroMaxHp);
+    } else if (!state.heroMaxHp) {
+      state.heroMaxHp = ab.maxHp;
+      state.heroHp = ab.maxHp;
+      updateHeroHpHud(state.heroHp, state.heroMaxHp);
+    }
+
+    const rStage = getCurrentRealmStage();
+    let dangerInfo = null;
+    if (snap.heroDangerLv !== null) {
+      const lv = snap.heroDangerLv;
+      const code = lv <= 0 ? 'safe' : lv === 1 ? 'fair' : lv === 2 ? 'danger' : 'deadly';
+      const pill = lv <= 0 ? '安全区' : lv === 1 ? '适宜' : lv === 2 ? '⚠ 凶险' : '☠ 绝境';
+      const baseMeta = computeRegionDanger(snap.landmark?.id || snap.nearestLandmark || 'sanctum', rStage, snap.landmark);
+      dangerInfo = { code, pill, tierTag: snap.landmark?.tierTag || baseMeta.tierTag || snap.nearestLandmark || '' };
+    } else if (snap.regionDanger && typeof snap.regionDanger === 'object' && snap.regionDanger.code) {
+      dangerInfo = {
+        code: String(snap.regionDanger.code),
+        pill: String(snap.regionDanger.pill || snap.regionDanger.label || '适宜'),
+        tierTag: String(snap.regionDanger.tierTag || snap.nearestLandmark || ''),
+      };
+    } else {
+      dangerInfo = computeRegionDanger(snap.landmark?.id || snap.nearestLandmark || 'sanctum', rStage, snap.landmark);
+    }
+    updateDangerPill(dangerInfo);
+
+    // 顶部居中野外目标妖物血条
+    const bar = $('#web-target-bar');
+    if (!bar) return;
+    const inBossOrTrial = Boolean(state.world.sword_tomb?.active_battle || state.world.endless_trial?.active);
+    const inTown = Boolean(
+      snap.heroInTown === true
+      || (snap.heroInTown === null && (
+        snap.landmark?.isTown
+        || dangerInfo.code === 'safe'
+        || snap.nearestLandmark === '青云仙镇'
+        || snap.nearestLandmark === '升仙台'
+      ))
+    );
+    const tm = snap.targetMob || null;
+    const showTarget = Boolean(
+      tm
+      && !inBossOrTrial
+      && !inTown
+      && !state.drawerOpen
+      && !state.hudHidden
+      && state.moyuMode === 0
+      && Number(tm.hp ?? tm.maxHp ?? 0) > 0
+    );
+    if (!showTarget) {
+      bar.hidden = true;
+      return;
+    }
+
+    const mMax = Math.max(1, Number(tm.maxHp || tm.hp || 100));
+    const mHp = Math.max(0, Math.min(mMax, Number(tm.hp ?? mMax)));
+    const mPct = Math.max(0, Math.min(100, (mHp / mMax) * 100));
+    const mName = loreText(tm.name || tm.label || currentTarget().name || '山海妖物');
+    const tierTag = tm.tierTag || dangerInfo.tierTag || snap.nearestLandmark || '山海野外';
+    setTextIfChanged('target-mob-name', mName);
+    setTextIfChanged('target-mob-tier', tierTag);
+    setTextIfChanged('target-hp-txt', `${fmtNum(mHp)} / ${fmtNum(mMax)}`);
+    const tierEl = $('#target-mob-tier');
+    if (tierEl) {
+      tierEl.classList.toggle('is-danger', dangerInfo.code === 'danger');
+      tierEl.classList.toggle('is-deadly', dangerInfo.code === 'deadly');
+    }
+    const fill = $('#target-hp-fill');
+    if (fill) fill.style.width = mPct.toFixed(1) + '%';
+    bar.hidden = false;
   }
 
   function renderGuideCard() {
@@ -2015,6 +2586,7 @@
   function setAutoRoam(enabled, showHint = false) {
     const next = !!enabled;
     state.autoRoam = next;
+    if (next) dismissOfflineBanner(true);
     BW()?.setAutoRoam?.(next);
     updateAutoRoamButton();
     if (next && state.world && !state.world.zone?.hunting) {
@@ -2044,6 +2616,7 @@
       document.title = PAGE_TITLES[0];
       requestAnimationFrame(() => BW()?.resize?.());
     } else if (lv === 1) {
+      dismissOfflineBanner(true);
       closeRegionPopover();
       closeDrawer();
       clearMovementInputs();
@@ -2054,6 +2627,7 @@
       document.title = PAGE_TITLES[1];
     } else {
       // Level 2: Boss Key Full Disguise -> 0% GPU + 全局静音 + 静默挂机
+      dismissOfflineBanner(true);
       closeRegionPopover();
       closeDrawer();
       stopForgeLoop();
@@ -2074,6 +2648,7 @@
     if (state.moyuMode > 0) return;
     state.hudHidden = !state.hudHidden;
     document.body.classList.toggle('is-hud-hidden', state.hudHidden);
+    if (state.hudHidden) dismissOfflineBanner(true);
     const btn = $('#btn-toggle-hud');
     if (btn) btn.classList.toggle('is-active', state.hudHidden);
     if (!state.hudHidden) toast('已恢复界面 HUD');
@@ -2252,11 +2827,62 @@
 
   function syncRegionPopoverActive() {
     const curName = state.lastLandmarkName || $('#web-landmark-txt')?.textContent?.trim() || '青云仙镇';
+    const rStage = getCurrentRealmStage();
+    const snap = readMinimapSnapshot();
+    const liveLms = Array.isArray(snap.landmarks) ? snap.landmarks : [];
     $$('#web-region-grid .web-region-btn').forEach((btn) => {
+      const rId = btn.dataset.regionId || '';
       const rName = btn.dataset.regionName || '';
       const isCur = rName === curName || (rName === '青云仙镇' && curName === '试剑台');
       btn.classList.toggle('is-current', isCur);
+      const liveLm = liveLms.find((lm) => lm.id === rId || lm.name === rName) || null;
+      const info = computeRegionDanger(rId || rName, rStage, liveLm);
+      const sub = btn.querySelector('small');
+      if (sub) {
+        sub.textContent = info.short;
+        sub.className = 'web-region-tier is-' + info.code;
+      }
     });
+  }
+
+  function flyToAscensionTerrace() {
+    if (state.moyuMode > 0) return;
+    dismissOfflineBanner(true);
+    if (state.autoRoam) setAutoRoam(false, false);
+    const bw = BW();
+    if (bw && typeof bw.teleportToAscensionTerrace === 'function') {
+      bw.teleportToAscensionTerrace();
+    } else if (bw && typeof bw.teleportToLandmark === 'function') {
+      bw.teleportToLandmark('ascension_terrace');
+    } else if (bw && typeof bw.moveToWorldPoint === 'function') {
+      bw.moveToWorldPoint(0, -22);
+    }
+    triggerWarpFlash();
+    playSwordChime('dash');
+    state.lastLandmarkName = '升仙台';
+    setTextIfChanged('web-landmark-txt', '升仙台');
+    setTextIfChanged('minimap-loc', '升仙台');
+    closeRegionPopover();
+    toast('御剑直抵【升仙台】· 聚气渡劫破境');
+    renderMinimap();
+  }
+
+  async function triggerAscensionFromTerrace() {
+    closeRegionPopover();
+    dismissOfflineBanner(true);
+    const asc = state.world?.ascension || {};
+    if (asc.can_attempt) {
+      playSwordChime('ult');
+      const res = await doAction('ascension_start', { use_body_elixir: false }, true);
+      if (res?.tribulation) {
+        playTribulationSequence(res.tribulation);
+        return;
+      }
+      if (res?.issue) toast(res.issue);
+    }
+    openDrawer('cultivate');
+    playSwordChime('crit');
+    toast('步入【升仙台】· 聚满修为即可引动九重天雷破境！');
   }
 
   function closeRegionPopover() {
@@ -2369,6 +2995,11 @@
 
     const drawer = String(poi.drawer || '');
     const kind = String(poi.kind || poi.type || '');
+
+    if (drawer === 'ascend' || kind === 'ascension_terrace' || poi.id === 'ascension_terrace') {
+      void triggerAscensionFromTerrace();
+      return;
+    }
 
     if (drawer === 'cultivate' || drawer === 'dongfu' || drawer === 'bag' || drawer === 'adventure' || drawer === 'settings') {
       closeRegionPopover();
@@ -2555,6 +3186,7 @@
     }
 
     const pRaw = raw.player || raw.hero || {};
+    const hRaw = raw.hero || {};
     const player = {
       x: Number(pRaw.x ?? raw.px ?? 0),
       z: Number(pRaw.z ?? raw.pz ?? 0),
@@ -2598,6 +3230,14 @@
       peers,
       moveTarget,
       nearestLandmark: nearest || '青云仙镇',
+      landmark: raw.landmark || null,
+      heroHp: Number.isFinite(Number(hRaw.hp ?? raw.heroHp)) ? Number(hRaw.hp ?? raw.heroHp) : NaN,
+      heroMaxHp: Number.isFinite(Number(hRaw.maxHp ?? raw.heroMaxHp)) ? Number(hRaw.maxHp ?? raw.heroMaxHp) : NaN,
+      heroInTown: hRaw.inTown !== undefined ? Boolean(hRaw.inTown) : null,
+      heroDangerLv: Number.isFinite(Number(hRaw.dangerLv)) ? Number(hRaw.dangerLv) : null,
+      heroDangerLabel: typeof hRaw.dangerLabel === 'string' ? hRaw.dangerLabel : '',
+      targetMob: raw.targetMob || raw.lockedMob || null,
+      regionDanger: raw.regionDanger || raw.danger || null,
     };
   }
 
@@ -2946,6 +3586,7 @@
       setTextIfChanged('minimap-loc', snap.nearestLandmark);
       if (state.regionPopoverOpen) syncRegionPopoverActive();
     }
+    updateCombatHudFromWorld(snap);
   }
 
   function handleMinimapClick(e) {
@@ -3025,6 +3666,7 @@
     const resolved = resolveDrawerId(tabId);
     const valid = DRAWER_TABS.find((t) => t.id === resolved);
     if (!valid) return;
+    dismissOfflineBanner(true);
     closeRegionPopover();
     if (state.moyuMode > 0) setMoyuMode(0);
     state.drawerTab = valid.id;
@@ -3444,9 +4086,13 @@
           <div class="web-cta-row">
             <button type="button" class="btn-ink is-primary" data-rl-act="ascension_start" ${asc.can_attempt ? '' : 'disabled'}>${esc(ascBtnLabel)}</button>
             ${ascSecondaryBtn}
+            <button type="button" class="btn-ink" data-go-terrace="1" title="御剑直抵青云北巅升仙台">升仙台</button>
           </div>
         ` : `
-          <div class="v-maxed-badge">✦ 化神圆满 ✦</div>
+          <div class="web-cta-row">
+            <div class="v-maxed-badge" style="flex:1;margin:0;">✦ 化神圆满 ✦</div>
+            <button type="button" class="btn-ink" data-go-terrace="1" title="御剑直抵青云北巅升仙台">升仙台</button>
+          </div>
         `}
       </section>
 
@@ -5129,7 +5775,10 @@
     const overlay = $('#tribulation-overlay');
     if (!overlay || !trib) return;
     state.tribulating = true;
+    dismissOfflineBanner(true);
     closeDrawer();
+    BW()?.teleportToAscensionTerrace?.();
+    BW()?.setWorldStorm?.(true);
     const totalBolts = Math.max(3, Math.min(9, Number(trib.bolts || 3)));
     const titleEl = $('#trib-title');
     const subEl = $('#trib-sub');
@@ -5147,8 +5796,8 @@
 
     if (pillEl) {
       pillEl.textContent = isIncarnateTrib
-        ? '炼气圆满 · 以身化剑大劫'
-        : trib.used_elixir ? '登升仙台 · 护体金丹护法' : '登升仙台 · 天劫降临';
+        ? '升仙台 · 以身化剑大劫'
+        : trib.used_elixir ? '升仙台 · 护体金丹护法' : '升仙台 · 九重天雷破境';
     }
     if (titleEl) titleEl.textContent = trib.trib_name || '玄雷天劫';
     if (subEl) subEl.textContent = `${trib.from_realm} → ${trib.to_realm} · 渡劫成率 ${trib.rate}%`;
@@ -5474,6 +6123,7 @@
       if (e.code === 'Escape') {
         if (e.repeat) return;
         e.preventDefault();
+        dismissOfflineBanner(true);
         if (state.moyuMode === 2) {
           setMoyuMode(0);
           return;
@@ -5610,11 +6260,49 @@
       toggleRegionPopover();
     });
 
+    // 升仙台传送按钮点击 -> 直抵青云北巅升仙台
+    $('#btn-warp-terrace')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      flyToAscensionTerrace();
+    });
+
+    // 青云仙镇离线挂机结算浮卡操作
+    $('#btn-off-close')?.addEventListener('click', () => {
+      dismissOfflineBanner(true);
+    });
+    $('#btn-off-claim')?.addEventListener('click', async () => {
+      const btn = $('#btn-off-claim');
+      const hasPending = btn?.dataset.hasPending === '1';
+      if (hasPending) {
+        const res = await doAction('claim_idle_combat', {}, true);
+        dismissOfflineBanner(true);
+        if (res?.offline_report) {
+          showOfflineReportModal(res.offline_report);
+        } else if (res) {
+          triggerSpiritBurstFx();
+          playSwordChime('victory');
+          toast(res.issue || '离线挂机收益已悉数入囊！');
+        }
+      } else {
+        dismissOfflineBanner(true);
+        playSwordChime('normal');
+        toast('挂机灵气持续积蓄中，随时可出城巡山！');
+      }
+    });
+    $('#btn-off-roam')?.addEventListener('click', () => {
+      dismissOfflineBanner(true);
+      const targetRegionId = resolveActiveWildRegionId();
+      teleportToRegion(targetRegionId);
+      setAutoRoam(true, false);
+      toast('御剑出城巡山，自动斩妖挂机已开启 (R)');
+    });
+
     // 八域传送按钮点击 -> 御剑瞬抵
     $('#web-region-grid')?.addEventListener('click', (e) => {
       const btn = e.target?.closest?.('.web-region-btn');
       if (!btn) return;
       e.stopPropagation();
+      dismissOfflineBanner(true);
       teleportToRegion(btn.dataset.regionId || '', btn.dataset.regionName || '');
     });
 
@@ -5749,6 +6437,13 @@
       if (jumpTarget) {
         playSwordChime('normal');
         openDrawer(jumpTarget);
+        return;
+      }
+
+      // 修行破境卡 -> 直抵升仙台
+      if (e.target.closest('[data-go-terrace]')) {
+        closeDrawer();
+        flyToAscensionTerrace();
         return;
       }
 
@@ -6322,6 +7017,7 @@
         state.tribulating = false;
         root.WebGLCeremonies?.stopTribulation?.();
         TribulationFx2D.stop();
+        BW()?.setWorldStorm?.(false);
         const ov = $('#tribulation-overlay');
         if (ov) {
           ov.classList.remove('is-webgl-trib');
@@ -6618,8 +7314,19 @@
         state.worldReady = Boolean(bw.init(canvas));
         bw.setAutoRoam?.(state.autoRoam);
         bw.setStealthMode?.(0);
-        if (typeof bw.syncConfig === 'function') bw.syncConfig({ onExploreInteract: handleExploreInteract });
-        else if (typeof bw.syncHordeConfig === 'function') bw.syncHordeConfig({ onExploreInteract: handleExploreInteract });
+        if (typeof bw.syncConfig === 'function') {
+          bw.syncConfig({
+            onExploreInteract: handleExploreInteract,
+            onHeroHit: handleHeroHit,
+            onHeroDeath: handleHeroDeath,
+          });
+        } else if (typeof bw.syncHordeConfig === 'function') {
+          bw.syncHordeConfig({
+            onExploreInteract: handleExploreInteract,
+            onHeroHit: handleHeroHit,
+            onHeroDeath: handleHeroDeath,
+          });
+        }
       } catch (err) {
         console.warn('[WebWorld] WebGLBigWorld.init failed:', err);
       }

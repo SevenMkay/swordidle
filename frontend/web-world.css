@@ -1523,6 +1523,7 @@ body.is-drawer-open .web-bottom-dock {
    ========================================================================== */
 body.is-hud-hidden .web-hero-hud,
 body.is-hud-hidden .web-top-center,
+body.is-hud-hidden .web-offline-banner,
 body.is-hud-hidden .web-bottom-dock,
 body.is-hud-hidden .web-spirit-companion,
 body.is-hud-hidden .web-minimap-shell,
@@ -1557,6 +1558,7 @@ body.is-moyu-lite #web-world-canvas {
 body.is-moyu-lite .web-hero-hud,
 body.is-moyu-lite .web-right-top,
 body.is-moyu-lite .web-top-center,
+body.is-moyu-lite .web-offline-banner,
 body.is-moyu-lite .web-bottom-dock,
 body.is-moyu-lite .web-spirit-companion,
 body.is-moyu-lite .web-float-layer,
@@ -5755,4 +5757,452 @@ button.v-tile:hover:not(:disabled),
   padding: 14px 0;
   font-size: 11px;
   color: var(--web-ink-faint);
+}
+
+/* ==========================================================================
+   v=sw34 · 水墨气血条 / 危险阶位 / 目标血条 / 仙镇离线挂机结算卡 / 升仙台传送
+   ========================================================================== */
+.web-hp-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.web-ink-bar-frame {
+  position: relative;
+  width: 100%;
+  height: 16px;
+  border-radius: 4px;
+  background: #e5dfd1;
+  border: 1.5px solid #1c1c1a;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 232, 0.78), 0 1px 0 rgba(28, 28, 26, 0.14);
+  overflow: hidden;
+}
+
+.web-ink-bar-frame::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border: 1px solid rgba(28, 28, 26, 0.20);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.web-hp-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #255d4f 0%, #5e4b3c 64%, #9e3026 100%);
+  transition: width 0.2s ease, background 0.22s ease;
+}
+
+.web-hp-row.is-low-hp .web-ink-bar-frame {
+  border-color: var(--web-accent-cinnabar);
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 232, 0.65), 0 0 0 1px rgba(158, 48, 38, 0.28);
+}
+
+.web-hp-row.is-low-hp .web-hp-fill {
+  background: linear-gradient(90deg, #7c1c14 0%, #b43125 60%, #d1483b 100%);
+  animation: webLowHpPulse 0.9s ease-in-out infinite;
+}
+
+@keyframes webLowHpPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.68; }
+}
+
+.web-hp-txt {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fffdf8;
+  text-shadow: 0 1px 2px rgba(18, 18, 16, 0.78);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.web-hero-card.is-hurt {
+  border-color: var(--web-accent-cinnabar);
+  box-shadow: 0 0 0 2px rgba(158, 48, 38, 0.24), var(--web-shadow-sm);
+  animation: webHeroHurtShake 0.24s ease;
+}
+
+@keyframes webHeroHurtShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+
+.float-num.is-hero-dmg {
+  color: #b42d22;
+  font-weight: 800;
+  font-size: 15px;
+  text-shadow: 0 1px 0 rgba(244, 240, 232, 0.95), 0 0 4px rgba(244, 240, 232, 0.75);
+}
+
+/* 区域危险阶位胶囊 */
+.web-danger-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.35;
+  border: 1px solid var(--web-ink-line-strong);
+  background: var(--web-paper-slot);
+  color: var(--web-ink-text);
+  white-space: nowrap;
+}
+
+.web-danger-pill.is-safe {
+  color: var(--web-accent-jade);
+  border-color: rgba(37, 93, 79, 0.42);
+  background: rgba(37, 93, 79, 0.08);
+}
+
+.web-danger-pill.is-fair {
+  color: var(--web-ink-text);
+  border-color: var(--web-ink-line-strong);
+  background: var(--web-paper-slot);
+}
+
+.web-danger-pill.is-danger {
+  color: #9b4b18;
+  border-color: rgba(155, 75, 24, 0.48);
+  background: rgba(155, 75, 24, 0.09);
+}
+
+.web-danger-pill.is-deadly {
+  color: var(--web-accent-cinnabar);
+  border-color: rgba(158, 48, 38, 0.56);
+  background: rgba(158, 48, 38, 0.10);
+}
+
+/* 顶部居中：野外目标妖物水墨血条 */
+.web-target-bar {
+  pointer-events: none;
+  width: 300px;
+  max-width: 100%;
+  padding: 6px 10px 7px;
+  border-radius: 10px;
+  background: var(--web-paper-bg);
+  border: 1.5px solid var(--web-ink-solid);
+  box-shadow: var(--web-shadow-sm), inset 0 1px 0 rgba(255, 253, 248, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.web-target-bar[hidden],
+body.is-drawer-open .web-target-bar {
+  display: none;
+}
+
+.web-target-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.web-target-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.web-target-tier {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line-strong);
+  color: var(--web-ink-muted);
+  white-space: nowrap;
+}
+
+.web-target-tier.is-danger {
+  color: #9b4b18;
+  border-color: rgba(155, 75, 24, 0.42);
+}
+
+.web-target-tier.is-deadly {
+  color: var(--web-accent-cinnabar);
+  border-color: rgba(158, 48, 38, 0.50);
+}
+
+.web-ink-bar-frame.is-target-hp {
+  height: 15px;
+}
+
+.web-target-hp-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #7e1c14 0%, #9e3026 55%, #c44336 100%);
+  transition: width 0.14s ease;
+}
+
+/* 八域传送浮窗：升仙台顶栏 + 阶位危险色标 */
+.web-terrace-warp-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--web-ink-solid);
+  border: 1px solid #141412;
+  color: var(--web-paper-text);
+  text-align: left;
+  cursor: var(--cursor-sword-pointer);
+  box-shadow: 0 2px 8px rgba(18, 18, 16, 0.16), inset 0 0 0 1px rgba(244, 240, 230, 0.16);
+  transition: background-color 0.12s ease, transform 0.1s ease;
+}
+
+.web-terrace-warp-btn:hover {
+  background: var(--web-ink-hover);
+}
+
+.web-terrace-warp-btn:active {
+  transform: scale(0.99);
+}
+
+.web-terrace-seal {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--web-paper-solid);
+  color: var(--web-ink-solid);
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.web-terrace-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.web-terrace-meta strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--web-paper-text);
+  line-height: 1.2;
+}
+
+.web-terrace-meta small {
+  font-size: 10px;
+  color: rgba(244, 240, 230, 0.72);
+  line-height: 1.2;
+}
+
+.web-terrace-go {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e9c97b;
+  flex-shrink: 0;
+}
+
+.web-region-btn small.web-region-tier.is-safe {
+  color: var(--web-accent-jade);
+  font-weight: 600;
+}
+
+.web-region-btn small.web-region-tier.is-fair {
+  color: var(--web-ink-muted);
+}
+
+.web-region-btn small.web-region-tier.is-danger {
+  color: #9b4b18;
+  font-weight: 700;
+}
+
+.web-region-btn small.web-region-tier.is-deadly {
+  color: var(--web-accent-cinnabar);
+  font-weight: 700;
+}
+
+/* 青云仙镇 · 离线挂机结算浮卡（纯黑白宣纸水墨，非遮挡） */
+.web-offline-banner {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  width: 392px;
+  max-width: calc(100vw - 680px);
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--web-paper-strong);
+  border: 1.5px solid var(--web-ink-solid);
+  box-shadow: var(--web-shadow), inset 0 0 0 2px rgba(244, 240, 232, 0.80);
+  color: var(--web-ink-text);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.web-offline-banner[hidden],
+body.is-drawer-open .web-offline-banner,
+body.is-boss-key .web-offline-banner {
+  display: none;
+}
+
+.web-off-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.web-off-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.web-off-seal {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--web-ink-solid);
+  color: var(--web-paper-text);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.web-off-title-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.web-off-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  line-height: 1.25;
+}
+
+.web-off-sub {
+  font-size: 10.5px;
+  color: var(--web-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.web-off-close {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--web-ink-line);
+  background: var(--web-paper-slot);
+  color: var(--web-ink-muted);
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: var(--cursor-sword-pointer);
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.web-off-close:hover {
+  border-color: var(--web-ink-solid);
+  background: var(--web-paper-hover);
+  color: var(--web-ink-text);
+}
+
+.web-off-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.web-off-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  font-size: 11px;
+  color: var(--web-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.web-off-stat b {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.web-off-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.web-off-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--web-ink-line-strong);
+  background: var(--web-paper-solid);
+  color: var(--web-ink-text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: var(--cursor-sword-pointer);
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.1s ease;
+}
+
+.web-off-btn:hover {
+  background: var(--web-paper-hover);
+  border-color: var(--web-ink-solid);
+}
+
+.web-off-btn:active {
+  transform: scale(0.98);
+}
+
+.web-off-btn.is-primary {
+  background: var(--web-ink-solid);
+  border-color: #141412;
+  color: var(--web-paper-text);
+}
+
+.web-off-btn.is-primary:hover {
+  background: var(--web-ink-hover);
 }
