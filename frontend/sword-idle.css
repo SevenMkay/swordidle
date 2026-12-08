@@ -6607,13 +6607,13 @@ html, body {
   background: linear-gradient(90deg, #3a3a37, #1c1c1a);
 }
 
-/* 7. 底部 4 格水墨极简导航栏 */
+/* 7. 底部 5 格水墨极简导航栏 */
 .bottom-nav {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   background: #f2eee5;
   border-top: 1px solid rgba(24, 24, 22, 0.16);
-  padding: 5px 8px calc(7px + var(--safe-bottom));
-  gap: 4px;
+  padding: 5px 6px calc(7px + var(--safe-bottom));
+  gap: 2px;
   box-shadow: 0 -2px 10px rgba(18, 18, 16, 0.05);
 }
 .nav-item {
@@ -7224,4 +7224,409 @@ html, body {
 .btn-ink.is-jade,
 .btn-ink.is-gold {
   box-shadow: 0 2px 6px rgba(18, 18, 16, 0.12);
+}
+
+/* ==========================================================================
+   v=sw28 · 洞府（青云剑府）极简宣纸黑白水墨系统样式
+   - 仅保留「剑灵总收」单一浓墨主锚点；其余操作均采用宣纸素底 + 细墨边；
+   - 彩色严格限定于关键数字与状态小字 (.num-jade / .num-gold / .num-red)；
+   - 纯宣纸固色无模糊滤镜、无衬线字体 var(--sans)、460px / 360px 零水平溢出。
+   ========================================================================== */
+.df-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+  max-width: 100%;
+}
+.df-kpi-cell {
+  background: #ece7dc;
+  border: 1px solid rgba(24, 24, 22, 0.14);
+  border-radius: 6px;
+  padding: 6px 4px;
+  text-align: center;
+  min-width: 0;
+}
+.df-kpi-cell small {
+  display: block;
+  font-size: 10px;
+  color: var(--ink-3);
+  margin-bottom: 2px;
+}
+.df-kpi-cell b {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-pending-bar {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  background: #f5f2ea;
+  border: 1px dashed rgba(24, 24, 22, 0.18);
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  word-break: break-word;
+}
+.df-harvest-cta {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+}
+
+.df-soul-card {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.df-soul-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.df-soul-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 99px;
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.24);
+  color: #1c1c1a;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+  max-width: 100%;
+}
+.df-soul-pill:hover,
+.df-soul-pill:active {
+  background: #eae4d8;
+  border-color: rgba(24, 24, 22, 0.44);
+}
+.df-role-tag {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: #ece7dc;
+  border: 1px solid rgba(24, 24, 22, 0.16);
+  color: #255d4f;
+}
+.df-role-tag.is-alchemy {
+  color: #8a611c;
+}
+.df-role-tag.is-array {
+  color: #1c1c1a;
+}
+.df-split-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 99px;
+  background: #ece7dc;
+  border: 1px dashed rgba(24, 24, 22, 0.34);
+  color: #1c1c1a;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.df-split-btn small {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.df-split-btn.is-dim {
+  opacity: 0.72;
+}
+
+.seg-switch.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.seg-switch.cols-4 .seg-btn {
+  padding: 6px 4px;
+  font-size: 11.5px;
+}
+
+.df-bonus-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 9px;
+}
+.df-bonus-chip {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 99px;
+  background: #ece7dc;
+  border: 1px solid rgba(24, 24, 22, 0.14);
+  color: var(--ink-2);
+}
+
+.df-slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.df-slot-row {
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.18);
+  border-radius: 7px;
+  padding: 8px 9px;
+}
+.df-slot-row.is-empty {
+  background: #efeae0;
+  border-style: dashed;
+}
+.df-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.df-slot-head strong {
+  font-size: 12.5px;
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.df-slot-eff {
+  font-size: 11px;
+  color: var(--ink-2);
+  margin-bottom: 7px;
+}
+.df-slot-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.df-slot-actions .btn-ink {
+  flex: 1;
+  min-width: 0;
+}
+.df-slot-actions .df-remove-btn {
+  flex: 0 0 auto;
+}
+.df-deploy-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 6px;
+}
+.df-deploy-btn {
+  padding: 5px 2px;
+  border-radius: 5px;
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.22);
+  color: #1c1c1a;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  line-height: 1.25;
+  min-width: 0;
+}
+.df-deploy-btn small {
+  display: block;
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--ink-3);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.df-deploy-btn:active {
+  background: #e5dfd2;
+}
+.df-locked-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.df-sub-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink-2);
+  margin-bottom: 8px;
+}
+.df-crop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.df-crop-card {
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.16);
+  border-radius: 7px;
+  padding: 7px 6px;
+  min-width: 0;
+}
+.df-crop-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 5px;
+}
+.df-crop-top span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-recipe-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: 7px 0 9px;
+}
+.df-recipe-btn {
+  padding: 6px 4px;
+  border-radius: 6px;
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.20);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  min-width: 0;
+}
+.df-recipe-btn.is-active {
+  background: #ece7dc;
+  border-color: #1c1c1a;
+  color: #1c1c1a;
+  box-shadow: inset 0 -2px 0 #1c1c1a;
+}
+
+.df-pill-list,
+.df-wing-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 9px;
+}
+.df-pill-row,
+.df-wing-row {
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.16);
+  border-radius: 7px;
+  padding: 8px 9px;
+}
+.df-pill-head,
+.df-wing-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.df-pill-head strong,
+.df-wing-head strong {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.df-pill-desc,
+.df-wing-desc {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ink-3);
+  margin-bottom: 6px;
+}
+.df-pill-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.df-pill-cost {
+  font-size: 10.5px;
+  color: var(--ink-2);
+}
+.df-pill-btns {
+  display: flex;
+  gap: 5px;
+}
+.df-wing-status {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: #ece7dc;
+  border: 1px solid rgba(24, 24, 22, 0.16);
+  color: var(--ink-2);
+}
+.df-wing-status.is-active {
+  color: #255d4f;
+}
+.df-explore-note {
+  font-size: 11px;
+  color: var(--ink-2);
+  background: #ece7dc;
+  border: 1px solid rgba(24, 24, 22, 0.14);
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.df-inline-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: #ece7dc;
+  border: 1px solid rgba(24, 24, 22, 0.14);
+  font-size: 11px;
+  color: var(--ink-2);
+}
+.df-inline-link .df-inline-acts {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.df-kpi-grid,
+.df-crop-grid,
+.df-deploy-grid,
+.df-recipe-strip,
+.df-slot-row,
+.df-pill-row,
+.df-wing-row {
+  max-width: 100%;
+  box-sizing: border-box;
 }

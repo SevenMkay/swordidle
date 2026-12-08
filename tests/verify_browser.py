@@ -336,8 +336,8 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
             check_true(max_dt < 500.0, f"Severe compositor stall detected in rAF: max_dt={max_dt:.1f}ms")
             print(f"[PASS] Active combat + {len(raf_timestamps)} rAF frames (median={med_dt:.1f}ms, max={max_dt:.1f}ms)")
 
-            # 2. Check all 4 consolidated monochrome tabs (+ settings button): overflow, visible images, accordions, re-render persistence
-            tabs = ["dao", "cultivate", "bag", "adventure"]
+            # 2. Check all 5 consolidated monochrome tabs (with Dongfu): overflow, visible images, accordions, re-render persistence
+            tabs = ["dao", "cultivate", "dongfu", "bag", "adventure"]
             for tab in tabs:
                 await cdp.eval_js(f"document.querySelector('.nav-item[data-tab=\"{tab}\"]')?.click()")
                 await asyncio.sleep(0.18)

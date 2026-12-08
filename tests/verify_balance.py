@@ -671,6 +671,128 @@ def test_full_progression_0_to_6(app_mod: types.ModuleType, tmp_dir: Path) -> No
     print(f"[PASS] Full progression simulation S0->S6 L1->L10 ({summary})")
 
 
+def test_dongfu_system(app_mod: types.ModuleType, tmp_dir: Path) -> None:
+    eng = make_engine(app_mod, tmp_dir / "dongfu_test.json")
+    snap0 = eng.snapshot()
+    assert_snapshot_invariants(snap0, "dongfu initial")
+    df0 = snap0["world"].get("dongfu")
+    check_true(isinstance(df0, dict), "world.dongfu missing from snapshot")
+
+    required_keys = (
+        "name", "level", "herbs", "pending_herbs", "pending_gold", "pending_exp",
+        "pending_spirit", "pending_pills", "total_pending_items", "pills",
+        "pill_catalog", "souls", "arrays", "farm", "alchemy", "exploration",
+    )
+    for k in required_keys:
+        check_true(k in df0, f"world.dongfu missing required key: {k}")
+
+    check_true(df0["herbs"] == 60, f"Expected starter herbs=60, got {df0['herbs']}")
+    check_true(df0["souls"]["count"] == 2 and df0["souls"]["max"] == 5, f"Unexpected starter souls: {df0['souls']}")
+    check_true(df0["arrays"]["unlocked_slots"] == 4 and df0["arrays"]["max_slots"] == 6, f"Unexpected starter slots: {df0['arrays']}")
+    check_true(df0["pending_herbs"] >= 12 and df0["pending_gold"] >= 180, f"Missing starter pending harvest: {df0}")
+
+    # 1. Harvest all starter pending resources
+    gold_before = eng.state["gold"]
+    herbs_before = df0["herbs"]
+    snap_h, msg_h, ex_h = eng.action({"action": "dongfu_harvest_all"})
+    check_true("总收" in msg_h, f"dongfu_harvest_all unexpected message: {msg_h}")
+    check_true(eng.state["gold"] > gold_before, "dongfu_harvest_all did not grant gold")
+    check_true(snap_h["world"]["dongfu"]["herbs"] > herbs_before, "dongfu_harvest_all did not grant herbs")
+    check_true(snap_h["world"]["dongfu"]["pending_herbs"] == 0, "pending_herbs not cleared after harvest")
+    check_true((ex_h.get("dongfu_harvest") or {}).get("herbs", 0) >= 12, f"Unexpected harvest extra: {ex_h}")
+
+    # 2. Simulate 45 minutes of passive production & auto-alchemy
+    eng.state["dongfu"]["last_tick_at"] = time.time() - 2700.0
+    snap_tick = eng.snapshot()
+    df_tick = snap_tick["world"]["dongfu"]
+    check_true(df_tick["pending_herbs"] > 0 and df_tick["pending_gold"] > 0 and df_tick["pending_exp"] > 0, "Passive Dongfu tick did not accrue resources")
+    check_true(df_tick["pending_pills"] >= 1, f"Auto-alchemy did not produce >=1 pill in 45m: {df_tick}")
+    eng.action({"action": "dongfu_harvest_all"})
+
+    # 3. Deploy & upgrade jianyi array -> confirm power/atk/hp strictly increase
+    eng.state["gold"] += 5000
+    eng.state["flying_sword"]["spirit"] += 500
+    snap_pre_arr = eng.snapshot()
+    p_before = snap_pre_arr["world"]["self"]["power"]
+    dc_before = snap_pre_arr["world"]["self"]["dc_max"]
+    hp_before = snap_pre_arr["world"]["self"]["max_hp"]
+
+    snap_dep, _, _ = eng.action({"action": "dongfu_deploy_array", "slot": 2, "array_id": "jianyi"})
+    p_dep = snap_dep["world"]["self"]["power"]
+    check_true(p_dep > p_before, f"Deploying jianyi array did not increase power: {p_before} -> {p_dep}")
+    check_true(snap_dep["world"]["self"]["dc_max"] > dc_before, "Deploying jianyi did not increase dc_max")
+    check_true(snap_dep["world"]["self"]["max_hp"] > hp_before, "Deploying jianyi did not increase max_hp")
+
+    snap_upg, _, _ = eng.action({"action": "dongfu_upgrade_array", "slot": 2})
+    p_upg = snap_upg["world"]["self"]["power"]
+    check_true(p_upg > p_dep, f"Upgrading jianyi array did not increase power: {p_dep} -> {p_upg}")
+    check_true(snap_upg["world"]["dongfu"]["arrays"]["slots"][2]["level"] == 2, "Array level did not increment to 2")
+
+    # 4. Assign soul to array -> array_soul_mult rises to 1.25 and boosts bonuses; split soul -> 3 souls
+    snap_asgn, _, _ = eng.action({"action": "dongfu_assign_soul", "soul_id": "soul_1", "role": "array"})
+    bon_asgn = snap_asgn["world"]["dongfu"]["arrays"]["bonuses"]
+    check_true(bon_asgn["array_soul_mult"] == 1.25, f"Expected array_soul_mult=1.25, got {bon_asgn}")
+    check_true(bon_asgn["combat_pct"] > snap_upg["world"]["dongfu"]["arrays"]["bonuses"]["combat_pct"], "Array soul did not boost combat_pct")
+
+    snap_split, _, _ = eng.action({"action": "dongfu_split_soul"})
+    check_true(snap_split["world"]["dongfu"]["souls"]["count"] == 3, "dongfu_split_soul did not create 3rd soul")
+    check_true(snap_split["world"]["dongfu"]["souls"]["list"][2]["name"] == "太虚分魂", "3rd soul name mismatch")
+
+    # 5. Upgrade farm & alchemy, switch recipe, remove array
+    snap_fm, _, _ = eng.action({"action": "dongfu_upgrade_farm"})
+    check_true(snap_fm["world"]["dongfu"]["farm"]["level"] == 2 and snap_fm["world"]["dongfu"]["farm"]["plots"] == 4, "dongfu_upgrade_farm failed")
+    check_true(snap_fm["world"]["dongfu"]["arrays"]["unlocked_slots"] == 5, "Slot 5 did not unlock at farm Lv.2")
+
+    eng.state["dongfu"]["herbs"] += 100
+    snap_al, _, _ = eng.action({"action": "dongfu_upgrade_alchemy"})
+    check_true(snap_al["world"]["dongfu"]["alchemy"]["level"] == 2, "dongfu_upgrade_alchemy failed")
+    snap_rec, _, _ = eng.action({"action": "dongfu_set_recipe", "pill_id": "juling"})
+    check_true(snap_rec["world"]["dongfu"]["alchemy"]["active_recipe"] == "juling", "dongfu_set_recipe failed")
+
+    # 6. Brew & use pills (peiyuan increases atk/hp; juling grants spirit/gold; jindan sets 100% breakthrough buff)
+    snap_pre_pill = eng.snapshot()
+    dc_pre_pill = snap_pre_pill["world"]["self"]["dc_max"]
+    hp_pre_pill = snap_pre_pill["world"]["self"]["max_hp"]
+    eng.action({"action": "dongfu_brew_pill", "pill_id": "peiyuan"})
+    snap_use_py, _, _ = eng.action({"action": "dongfu_use_pill", "pill_id": "peiyuan"})
+    check_true(snap_use_py["world"]["self"]["dc_max"] > dc_pre_pill, "peiyuan pill did not increase dc_max")
+    check_true(snap_use_py["world"]["self"]["max_hp"] > hp_pre_pill, "peiyuan pill did not increase max_hp")
+
+    sp_pre_jl = eng.state["flying_sword"]["spirit"]
+    eng.action({"action": "dongfu_brew_pill", "pill_id": "juling"})
+    eng.action({"action": "dongfu_use_pill", "pill_id": "juling"})
+    check_true(eng.state["flying_sword"]["spirit"] > sp_pre_jl, "juling pill did not grant spirit")
+
+    eng.action({"action": "dongfu_brew_pill", "pill_id": "jindan"})
+    snap_jd, _, _ = eng.action({"action": "dongfu_use_pill", "pill_id": "jindan"})
+    check_true(snap_jd["world"]["dongfu"].get("jindan_buff") is True, "jindan pill did not activate jindan_buff")
+    check_true(snap_jd["world"]["ascension"]["elixir_rate"] == 100, "jindan_buff did not set elixir_rate=100")
+
+    # 7. Remove array refunds 50% base cost
+    gold_pre_rm = eng.state["gold"]
+    snap_rm, _, _ = eng.action({"action": "dongfu_remove_array", "slot": 2})
+    check_true(snap_rm["world"]["dongfu"]["arrays"]["slots"][2]["array_id"] is None, "dongfu_remove_array did not clear slot")
+    check_true(eng.state["gold"] == gold_pre_rm + 150, "dongfu_remove_array did not refund 50% jianyi base gold")
+
+    # 8. Scout sealed wing & enforce cooldown
+    wings_before = [w["progress_pct"] for w in snap_rm["world"]["dongfu"]["exploration"]["wings"]]
+    snap_sc, _, ex_sc = eng.action({"action": "dongfu_scout"})
+    wings_after = [w["progress_pct"] for w in snap_sc["world"]["dongfu"]["exploration"]["wings"]]
+    check_true(sum(wings_after) > sum(wings_before), f"dongfu_scout did not advance wing progress: {wings_before} -> {wings_after}")
+    check_true(snap_sc["world"]["dongfu"]["exploration"]["scout_cooldown_sec"] > 0, "dongfu_scout did not set cooldown")
+    check_true(bool(ex_sc.get("scout_result")), "dongfu_scout missing scout_result")
+
+    cd_rejected = False
+    try:
+        eng.action({"action": "dongfu_scout"})
+    except ValueError:
+        cd_rejected = True
+    check_true(cd_rejected, "Immediate second dongfu_scout did not raise ValueError cooldown check")
+
+    assert_snapshot_invariants(snap_sc, "dongfu final")
+    print("[PASS] Dongfu system: hydration, harvest_all, passive tick, arrays, souls, farm, alchemy, pills, scout")
+
+
 def main() -> int:
     try:
         check_app_stdlib()
@@ -687,6 +809,7 @@ def main() -> int:
             test_zone_area_gating(app_mod, tmp_dir)
             test_idle_combat_time_scaling(app_mod, tmp_dir)
             test_bag_endless_adventure(app_mod, tmp_dir)
+            test_dongfu_system(app_mod, tmp_dir)
             test_full_progression_0_to_6(app_mod, tmp_dir)
     except VerificationFailure as exc:
         print(f"[FAIL] {exc}", file=sys.stderr)

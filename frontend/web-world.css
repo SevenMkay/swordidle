@@ -2790,7 +2790,7 @@ body.web-world-body #ink-toast.is-err {
   background: rgba(24, 24, 22, 0.18);
 }
 
-/* 右侧 1–4 卷宗：无框轻态，选中仅用浓墨下划线，不再用实心大黑块抢焦 */
+/* 右侧 1–5 卷宗：无框轻态，细竖线轻隔，选中仅用浓墨下划线，不再用实心大黑块抢焦 */
 .web-drawer-tabs {
   display: inline-flex;
   align-items: stretch;
@@ -2804,15 +2804,26 @@ body.web-world-body #ink-toast.is-err {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  min-width: 48px;
+  min-width: 46px;
   height: 38px;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
   color: rgba(28, 28, 26, 0.68);
   box-shadow: none;
   transition: background 120ms ease, color 120ms ease;
+}
+
+.web-drawer-tabs .web-drawer-tab + .web-drawer-tab::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 10px;
+  bottom: 10px;
+  width: 1px;
+  background: rgba(24, 24, 22, 0.09);
+  pointer-events: none;
 }
 
 .web-drawer-tab:hover {
@@ -2873,6 +2884,11 @@ body.web-world-body #ink-toast.is-err {
   font-size: 9px;
   line-height: 14px;
   background: #9e3026;
+  color: #f8f5ef;
+}
+
+.web-nav-badge.is-dongfu {
+  background: #255d4f;
   color: #f8f5ef;
 }
 
@@ -2958,7 +2974,504 @@ body.web-world-body #ink-toast.is-err {
     min-width: 60px;
   }
   .web-drawer-tab {
-    min-width: 44px;
-    padding: 2px 6px;
+    min-width: 42px;
+    padding: 2px 5px;
   }
+}
+
+/* ==========================================================================
+   v=sw28 · 洞府纯水墨黑白抽屉样式 (.web-df-*)
+   - 仅「剑灵总收」为单一浓墨实底主钮；所有分魂/布阵/升级/炼丹/探路钮统一宣纸墨线
+   - 彩色仅用于数值与状态文字（矿绿/泥金/淡朱砂），严禁彩色实心块
+   ========================================================================== */
+.web-num-ink {
+  color: var(--web-ink-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.web-kpi-strip-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.web-kpi-strip-4 .web-kpi-item {
+  padding: 6px 4px;
+  background: var(--web-paper-slot);
+  border-radius: 8px;
+}
+
+.web-kpi-strip-4 .web-kpi-item b {
+  font-size: 13px;
+}
+
+.web-df-pending-box {
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--web-paper-slot);
+  border: 1px dashed var(--web-ink-line-strong);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--web-ink-muted);
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.web-df-pending-box b {
+  font-weight: 700;
+}
+
+.web-df-harvest-btn {
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  letter-spacing: 0.4px;
+}
+
+/* 剑灵分魂委派条 */
+.web-df-soul-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.web-df-soul-head h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+}
+
+.web-df-soul-tip {
+  font-size: 10.5px;
+  color: var(--web-ink-faint);
+}
+
+.web-df-soul-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.web-df-soul-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 27px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--web-ink-line-strong);
+  background: var(--web-paper-slot);
+  color: var(--web-ink-text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.web-df-soul-chip:hover {
+  background: var(--web-paper-hover);
+  border-color: var(--web-ink-solid);
+}
+
+.web-df-soul-chip:active {
+  transform: scale(0.97);
+}
+
+.web-df-soul-role {
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.web-df-soul-role.is-farm {
+  color: var(--web-accent-jade);
+}
+
+.web-df-soul-role.is-alchemy {
+  color: var(--web-accent-gold);
+}
+
+.web-df-soul-role.is-array {
+  color: var(--web-ink-muted);
+}
+
+.web-df-split-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 27px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px dashed var(--web-ink-solid);
+  background: var(--web-paper-solid);
+  color: var(--web-ink-text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.web-df-split-btn:hover:not(:disabled) {
+  background: var(--web-paper-hover);
+}
+
+.web-df-split-btn:disabled {
+  border-color: var(--web-ink-line);
+  color: rgba(28, 28, 26, 0.40);
+  cursor: not-allowed;
+}
+
+/* 4 分段切换条（阵法 | 仙田 | 炼药 | 探索） */
+.web-seg-bar.is-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.web-seg-bar.is-4 .web-seg-btn {
+  height: 29px;
+  font-size: 11.5px;
+  padding: 0 4px;
+}
+
+/* 阵法总览与阵眼槽 */
+.web-df-bonus-bar {
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--web-ink-muted);
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.web-df-bonus-bar b {
+  font-weight: 700;
+}
+
+.web-df-slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.web-df-slot-card {
+  padding: 8px 9px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+}
+
+.web-df-slot-card.is-empty {
+  background: rgba(234, 228, 216, 0.52);
+  border-style: dashed;
+}
+
+.web-df-slot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.web-df-slot-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  min-width: 0;
+}
+
+.web-df-lv-pill {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--web-paper-solid);
+  border: 1px solid var(--web-ink-line-strong);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.web-df-slot-eff {
+  font-size: 11px;
+  color: var(--web-accent-jade);
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.web-df-slot-acts {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.web-df-slot-acts .btn-ink {
+  padding: 4px 8px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.web-df-deploy-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.web-df-deploy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--web-ink-line-strong);
+  background: var(--web-paper-solid);
+  color: var(--web-ink-text);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.web-df-deploy-chip:hover:not(:disabled) {
+  background: var(--web-paper-hover);
+  border-color: var(--web-ink-solid);
+}
+
+.web-df-deploy-chip:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.web-df-deploy-chip small {
+  font-size: 9.5px;
+  color: var(--web-ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 仙田地块卡片 */
+.web-df-meta-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  font-size: 11px;
+  color: var(--web-ink-muted);
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.web-df-crop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-bottom: 9px;
+}
+
+.web-df-crop-card {
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  min-width: 0;
+}
+
+.web-df-crop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11.5px;
+  margin-bottom: 5px;
+}
+
+.web-df-crop-head strong {
+  color: var(--web-ink-text);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.web-df-crop-head span {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--web-accent-jade);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* 炼药丹方与丹药列表 */
+.web-df-recipe-box {
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  margin-bottom: 8px;
+}
+
+.web-df-recipe-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.web-df-pill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+
+.web-df-pill-row {
+  padding: 8px 9px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+}
+
+.web-df-pill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.web-df-pill-head strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+}
+
+.web-df-pill-desc {
+  font-size: 10.5px;
+  color: var(--web-ink-muted);
+  line-height: 1.4;
+  margin-bottom: 6px;
+}
+
+.web-df-pill-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.web-df-pill-cost {
+  font-size: 10.5px;
+  color: var(--web-ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.web-df-pill-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.web-df-pill-btns .btn-ink {
+  padding: 4px 8px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+/* 洞府深处探索秘殿 */
+.web-df-explore-intro {
+  font-size: 11px;
+  color: var(--web-ink-muted);
+  line-height: 1.45;
+  margin: 0 0 8px;
+}
+
+.web-df-wing-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 9px;
+}
+
+.web-df-wing-card {
+  padding: 8px 9px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+}
+
+.web-df-wing-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+
+.web-df-wing-head strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+}
+
+.web-df-wing-status {
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--web-paper-solid);
+  border: 1px solid var(--web-ink-line);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--web-ink-muted);
+}
+
+.web-df-wing-desc {
+  font-size: 10.5px;
+  color: var(--web-ink-muted);
+  line-height: 1.42;
+  margin-top: 5px;
+}
+
+.web-df-note {
+  font-size: 10.5px;
+  color: var(--web-ink-faint);
+  margin: 7px 0 0;
+  text-align: center;
+}
+
+/* 修行 / 历练跨抽屉洞府联动轻条 */
+.web-df-jump-bar {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--web-ink-muted);
+}
+
+.web-df-jump-bar > span {
+  min-width: 0;
+  line-height: 1.35;
 }

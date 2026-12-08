@@ -74,14 +74,14 @@ PRESERVED_FILES = (
 )
 
 EXPECTED_WEB_HTML_ASSETS = (
-    "./sword-idle.css?v=sw27",
-    "./web-world.css?v=sw27",
+    "./sword-idle.css?v=sw28",
+    "./web-world.css?v=sw28",
     "./vendor/three.min.js?v=r147",
-    "./webgl-ink-stage.js?v=sw27",
-    "./webgl-ceremonies.js?v=sw27",
-    "./webgl-big-world.js?v=sw27",
-    "./sword-spirit-art.js?v=sw27",
-    "./web-world.js?v=sw27",
+    "./webgl-ink-stage.js?v=sw28",
+    "./webgl-ceremonies.js?v=sw28",
+    "./webgl-big-world.js?v=sw28",
+    "./sword-spirit-art.js?v=sw28",
+    "./web-world.js?v=sw28",
 )
 
 VIEWPORT_W = 1280
@@ -177,7 +177,7 @@ def run_static_checks(check_mobile_clean: bool) -> None:
         f"frontend/web.html still references stale ?v=sw20 asset(s): {stale_sw20}",
     )
 
-    print("[PASS] Static PC checks: zero backdrop-filter, zero '🪷', zero KaiTi/楷体, ?v=sw27 cache-busting verified")
+    print("[PASS] Static PC checks: zero backdrop-filter, zero '🪷', zero KaiTi/楷体, ?v=sw28 cache-busting verified")
 
     if check_mobile_clean:
         res = subprocess.run(
@@ -678,12 +678,13 @@ async def verify_pc_launch(
             await cdp.key_press("KeyR", "r", 82)
             await asyncio.sleep(0.08)
 
-            # Controls test 4: 1-4 consolidated monochrome drawer tabs + screenshot + close
+            # Controls test 4: 1-5 consolidated monochrome drawer tabs (with Dongfu) + screenshot + close
             expected_tabs = [
                 ("Digit1", "1", 49, "cultivate", "修行"),
-                ("Digit2", "2", 50, "bag", "行囊"),
-                ("Digit3", "3", 51, "adventure", "历练"),
-                ("Digit4", "4", 52, "settings", "设置"),
+                ("Digit2", "2", 50, "dongfu", "洞府"),
+                ("Digit3", "3", 51, "bag", "行囊"),
+                ("Digit4", "4", 52, "adventure", "历练"),
+                ("Digit5", "5", 53, "settings", "设置"),
             ]
             for idx, (code, key, vk, tab_id, tab_title) in enumerate(expected_tabs):
                 await cdp.key_press(code, key, vk)
@@ -761,7 +762,7 @@ async def verify_pc_launch(
                     not any(ov.values()),
                     f"[{mode_tag}] HUD/Drawer/Dock overlap with drawer {tab_id} open: overlaps={ov}, rects={d_info['rects']}",
                 )
-                if idx == 0 and screenshot_dir is not None:
+                if idx == 1 and screenshot_dir is not None:
                     await cdp.capture_screenshot(screenshot_dir / f"{prefix}_drawer.png")
 
             # Close drawer via #btn-close-drawer
@@ -769,7 +770,7 @@ async def verify_pc_launch(
             await asyncio.sleep(0.12)
             drawer_closed = await cdp.eval_js("document.querySelector('#web-drawer')?.hidden")
             check_true(drawer_closed is True, f"[{mode_tag}] Drawer failed to close on #btn-close-drawer")
-            print(f"[PASS] {mode_tag} drawers 1-4 open/overflow/images/typography/close verified")
+            print(f"[PASS] {mode_tag} drawers 1-5 open/overflow/images/typography/close verified")
 
             # Controls test 5: H hide/show HUD
             await cdp.key_press("KeyH", "h", 72)

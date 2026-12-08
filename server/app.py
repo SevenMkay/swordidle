@@ -740,6 +740,112 @@ CODEX_MILESTONES = [
     {"id": "cx_30", "need": 30, "reward": {"gold": 6800, "spirit": 1500, "lingfu": 120}, "reward_text": "灵金+6800 · 剑灵+1500 · 灵元+120"},
 ]
 
+DONGFU_MAX_SOULS = 5
+DONGFU_MAX_SLOTS = 6
+DONGFU_MAX_PLOTS = 6
+DONGFU_MAX_ARRAY_LV = 15
+DONGFU_MAX_FARM_LV = 12
+DONGFU_MAX_ALCH_LV = 12
+DONGFU_SCOUT_COOLDOWN = 15.0
+DONGFU_MAX_TICK_SEC = 12.0 * 3600.0
+
+DONGFU_SOUL_NAMES = ["青霜分魂", "赤霄分魂", "太虚分魂", "玄灵分魂", "鸿蒙分魂"]
+DONGFU_SOUL_ROLES = {"farm": "仙田", "alchemy": "炼药", "array": "护阵"}
+DONGFU_CROP_NAMES = ["青灵草", "朱砂灵果", "紫霄灵芝", "玄冰玉莲", "九叶剑兰", "鸿蒙仙芽"]
+
+DONGFU_PILL_CATALOG = [
+    {
+        "id": "peiyuan",
+        "name": "培元丹",
+        "desc": "服用立得修为并永久增攻+12、气血+90",
+        "herb_cost": 15,
+        "gold_cost": 120,
+    },
+    {
+        "id": "juling",
+        "name": "聚灵丹",
+        "desc": "服用立得剑灵与灵金",
+        "herb_cost": 12,
+        "gold_cost": 100,
+    },
+    {
+        "id": "jindan",
+        "name": "护体金丹",
+        "desc": "服用后下次渡劫成率直达100%（同步境界护体金丹）",
+        "herb_cost": 25,
+        "gold_cost": 220,
+    },
+]
+DONGFU_PILL_MAP = {p["id"]: p for p in DONGFU_PILL_CATALOG}
+
+DONGFU_ARRAY_CATALOG = [
+    {
+        "id": "juling",
+        "name": "聚灵阵",
+        "tag": "修为",
+        "desc": "聚天地灵气，提升挂机修为与洞府灵脉产出",
+        "build_gold": 180,
+        "build_spirit": 15,
+    },
+    {
+        "id": "shengjin",
+        "name": "生金阵",
+        "tag": "灵金",
+        "desc": "引地脉灵金，持续生金并提升斩妖灵金掉落",
+        "build_gold": 180,
+        "build_spirit": 15,
+    },
+    {
+        "id": "lingtian",
+        "name": "滋木灵田阵",
+        "tag": "仙田",
+        "desc": "滋养洞府灵田，大幅提升仙草生长与收获量",
+        "build_gold": 220,
+        "build_spirit": 18,
+    },
+    {
+        "id": "danhuo",
+        "name": "三昧丹火阵",
+        "tag": "炼药",
+        "desc": "温养丹炉真火，加快剑灵炼药成丹效率",
+        "build_gold": 240,
+        "build_spirit": 20,
+    },
+    {
+        "id": "jianyi",
+        "name": "剑意共鸣阵",
+        "tag": "战力",
+        "desc": "温养本命剑意，直接提升主角全局攻击与气血",
+        "build_gold": 300,
+        "build_spirit": 25,
+    },
+]
+DONGFU_ARRAY_MAP = {a["id"]: a for a in DONGFU_ARRAY_CATALOG}
+
+DONGFU_WINGS_DEFAULT = [
+    {
+        "id": "library",
+        "name": "藏经阁",
+        "progress_pct": 38,
+        "status": "探索中",
+        "preview": "剑灵抄录太古剑诀，永久提升绝技威力与悟道效率",
+    },
+    {
+        "id": "spring",
+        "name": "灵泉池",
+        "progress_pct": 16,
+        "status": "迷雾封锁",
+        "preview": "引山海灵脉洗髓伐毛，大幅拔高气血上限与渡劫抗性",
+    },
+    {
+        "id": "forge",
+        "name": "炼器坊",
+        "progress_pct": 5,
+        "status": "待寻踪迹",
+        "preview": "剑灵执掌天火熔炉，自主重铸法宝词条与升品",
+    },
+]
+
 
 class SwordWorldEngine:
     def __init__(
@@ -845,6 +951,8 @@ class SwordWorldEngine:
                 ],
             },
             "events": ["欢迎踏入一剑问道！点击「挥剑」斩妖寻宝，或进入剑冢挑战妖王。"],
+            "dongfu_jindan_buff": False,
+            "dongfu": self._default_dongfu(),
         }
 
     def _load(self) -> dict:
@@ -925,6 +1033,7 @@ class SwordWorldEngine:
                 fs = st.setdefault("flying_sword", {})
                 fs.setdefault("spirit_form", SPIRIT_TIERS[min(4, max(0, int(fs.get("tier", 1)) - 1))]["id"])
                 fs.setdefault("unlocked_forms", [SPIRIT_TIERS[i]["id"] for i in range(min(5, max(1, int(fs.get("tier", 1)))))])
+                self._ensure_dongfu(st)
                 return st
             except Exception:
                 pass
@@ -1649,6 +1758,519 @@ class SwordWorldEngine:
             "exp_pct": min(48, exp_pct),
         }
 
+    def _default_dongfu(self) -> dict:
+        now = time.time()
+        return {
+            "name": "青云剑府",
+            "level": 1,
+            "herbs": 60,
+            "pills": {"peiyuan": 1, "juling": 1, "jindan": 0},
+            "perm_atk": 0,
+            "perm_hp": 0,
+            "jindan_buff": False,
+            "souls": [
+                {"id": "soul_1", "name": DONGFU_SOUL_NAMES[0], "role": "farm", "level": 1, "efficiency": 1.0},
+                {"id": "soul_2", "name": DONGFU_SOUL_NAMES[1], "role": "alchemy", "level": 1, "efficiency": 1.0},
+            ],
+            "arrays": [
+                {"array_id": "juling", "level": 1},
+                {"array_id": "shengjin", "level": 1},
+                None,
+                None,
+                None,
+                None,
+            ],
+            "farm": {"level": 1, "plots": 3},
+            "alchemy": {"level": 1, "active_recipe": "peiyuan", "auto_progress": 0.0},
+            "pending": {
+                "herbs": 12.0,
+                "gold": 180.0,
+                "exp": 120.0,
+                "spirit": 12.0,
+                "pills": {"peiyuan": 0, "juling": 0, "jindan": 0},
+            },
+            "exploration": {
+                "wings": [dict(w) for w in DONGFU_WINGS_DEFAULT],
+                "last_scout_at": 0.0,
+                "total_scouts": 0,
+            },
+            "last_tick_at": now,
+        }
+
+    def _ensure_dongfu(self, st: dict | None = None) -> dict:
+        target = st if st is not None else self.state
+        df = target.get("dongfu")
+        if not isinstance(df, dict):
+            df = self._default_dongfu()
+            target["dongfu"] = df
+        df.setdefault("name", "青云剑府")
+        df["level"] = max(1, int(df.get("level", 1)))
+        df["herbs"] = max(0, int(df.get("herbs", 60)))
+        df["perm_atk"] = max(0, int(df.get("perm_atk", 0)))
+        df["perm_hp"] = max(0, int(df.get("perm_hp", 0)))
+
+        pills = df.get("pills")
+        if not isinstance(pills, dict):
+            pills = {"peiyuan": 1, "juling": 1, "jindan": 0}
+            df["pills"] = pills
+        for pid in DONGFU_PILL_MAP:
+            pills[pid] = max(0, int(pills.get(pid, 0)))
+
+        jindan_buff = bool(target.get("dongfu_jindan_buff", df.get("jindan_buff", False)))
+        target["dongfu_jindan_buff"] = jindan_buff
+        df["jindan_buff"] = jindan_buff
+
+        souls = df.get("souls")
+        if not isinstance(souls, list) or not souls:
+            souls = [
+                {"id": "soul_1", "name": DONGFU_SOUL_NAMES[0], "role": "farm", "level": 1, "efficiency": 1.0},
+                {"id": "soul_2", "name": DONGFU_SOUL_NAMES[1], "role": "alchemy", "level": 1, "efficiency": 1.0},
+            ]
+            df["souls"] = souls
+        for idx, s in enumerate(souls):
+            if not isinstance(s, dict):
+                souls[idx] = {
+                    "id": f"soul_{idx + 1}",
+                    "name": DONGFU_SOUL_NAMES[min(idx, len(DONGFU_SOUL_NAMES) - 1)],
+                    "role": "farm" if idx == 0 else ("alchemy" if idx == 1 else "array"),
+                    "level": 1,
+                    "efficiency": 1.0,
+                }
+            else:
+                s.setdefault("id", f"soul_{idx + 1}")
+                s.setdefault("name", DONGFU_SOUL_NAMES[min(idx, len(DONGFU_SOUL_NAMES) - 1)])
+                if s.get("role") not in DONGFU_SOUL_ROLES:
+                    s["role"] = "farm"
+                s["level"] = max(1, int(s.get("level", 1)))
+                s["efficiency"] = round(max(0.5, float(s.get("efficiency", 1.0))), 2)
+        if len(souls) > DONGFU_MAX_SOULS:
+            del souls[DONGFU_MAX_SOULS:]
+
+        arrays = df.get("arrays")
+        if not isinstance(arrays, list):
+            arrays = [
+                {"array_id": "juling", "level": 1},
+                {"array_id": "shengjin", "level": 1},
+                None,
+                None,
+                None,
+                None,
+            ]
+            df["arrays"] = arrays
+        while len(arrays) < DONGFU_MAX_SLOTS:
+            arrays.append(None)
+        if len(arrays) > DONGFU_MAX_SLOTS:
+            del arrays[DONGFU_MAX_SLOTS:]
+        for idx, slot_val in enumerate(arrays):
+            if slot_val is None:
+                continue
+            if not isinstance(slot_val, dict) or slot_val.get("array_id") not in DONGFU_ARRAY_MAP:
+                arrays[idx] = None
+            else:
+                slot_val["level"] = max(1, min(DONGFU_MAX_ARRAY_LV, int(slot_val.get("level", 1))))
+
+        farm = df.get("farm")
+        if not isinstance(farm, dict):
+            farm = {"level": 1, "plots": 3}
+            df["farm"] = farm
+        farm["level"] = max(1, min(DONGFU_MAX_FARM_LV, int(farm.get("level", 1))))
+        farm["plots"] = max(1, min(DONGFU_MAX_PLOTS, int(farm.get("plots", 3))))
+
+        alchemy = df.get("alchemy")
+        if not isinstance(alchemy, dict):
+            alchemy = {"level": 1, "active_recipe": "peiyuan", "auto_progress": 0.0}
+            df["alchemy"] = alchemy
+        alchemy["level"] = max(1, min(DONGFU_MAX_ALCH_LV, int(alchemy.get("level", 1))))
+        if alchemy.get("active_recipe") not in DONGFU_PILL_MAP:
+            alchemy["active_recipe"] = "peiyuan"
+        alchemy["auto_progress"] = max(0.0, min(99.99, float(alchemy.get("auto_progress", 0.0))))
+
+        pending = df.get("pending")
+        if not isinstance(pending, dict):
+            pending = {
+                "herbs": 12.0,
+                "gold": 180.0,
+                "exp": 120.0,
+                "spirit": 12.0,
+                "pills": {"peiyuan": 0, "juling": 0, "jindan": 0},
+            }
+            df["pending"] = pending
+        for k in ("herbs", "gold", "exp", "spirit"):
+            pending[k] = max(0.0, float(pending.get(k, 0.0)))
+        ppills = pending.get("pills")
+        if not isinstance(ppills, dict):
+            ppills = {"peiyuan": 0, "juling": 0, "jindan": 0}
+            pending["pills"] = ppills
+        for pid in DONGFU_PILL_MAP:
+            ppills[pid] = max(0, int(ppills.get(pid, 0)))
+
+        exp_d = df.get("exploration")
+        if not isinstance(exp_d, dict):
+            exp_d = {
+                "wings": [dict(w) for w in DONGFU_WINGS_DEFAULT],
+                "last_scout_at": 0.0,
+                "total_scouts": 0,
+            }
+            df["exploration"] = exp_d
+        wings = exp_d.get("wings")
+        if not isinstance(wings, list) or len(wings) < len(DONGFU_WINGS_DEFAULT):
+            exp_d["wings"] = [dict(w) for w in DONGFU_WINGS_DEFAULT]
+        else:
+            for idx, default_w in enumerate(DONGFU_WINGS_DEFAULT):
+                w = wings[idx] if isinstance(wings[idx], dict) else dict(default_w)
+                w.setdefault("id", default_w["id"])
+                w.setdefault("name", default_w["name"])
+                w["progress_pct"] = max(0, min(99, int(w.get("progress_pct", default_w["progress_pct"]))))
+                w.setdefault("status", default_w["status"])
+                w.setdefault("preview", default_w["preview"])
+                wings[idx] = w
+        exp_d["last_scout_at"] = max(0.0, float(exp_d.get("last_scout_at", 0.0)))
+        exp_d["total_scouts"] = max(0, int(exp_d.get("total_scouts", 0)))
+
+        if "last_tick_at" not in df or not isinstance(df.get("last_tick_at"), (int, float)):
+            df["last_tick_at"] = time.time()
+
+        # 洞府等阶随仙田、丹炉、分魂修筑水到渠成
+        derived_lv = 1 + ((farm["level"] - 1) + (alchemy["level"] - 1) + max(0, len(souls) - 2)) // 2
+        if derived_lv > df["level"]:
+            df["level"] = derived_lv
+        return df
+
+    @staticmethod
+    def _dongfu_unlocked_slots(st: dict, df: dict) -> int:
+        r_stage = max(0, int(st.get("realm_stage", 0)))
+        farm_lv = int((df.get("farm") or {}).get("level", 1))
+        df_lv = int(df.get("level", 1))
+        slots = 4
+        if r_stage >= 2 or farm_lv >= 2:
+            slots = 5
+        if r_stage >= 4 or df_lv >= 3:
+            slots = 6
+        return min(DONGFU_MAX_SLOTS, slots)
+
+    @staticmethod
+    def _dongfu_split_cost(count: int) -> tuple[int, int]:
+        # (spirit_cost, gold_cost)
+        table = {
+            2: (60, 400),
+            3: (140, 900),
+            4: (300, 2000),
+        }
+        if count in table:
+            return table[count]
+        k = max(0, count - 2)
+        return int(60 * (2.2 ** k)), int(400 * (2.2 ** k))
+
+    @staticmethod
+    def _dongfu_array_upgrade_cost(array_id: str, level: int) -> tuple[int, int]:
+        spec = DONGFU_ARRAY_MAP.get(array_id, DONGFU_ARRAY_CATALOG[0])
+        lv = max(1, int(level))
+        gold = int(round((spec["build_gold"] + 80) * (1.45 ** (lv - 1))))
+        spirit = int(round((spec["build_spirit"] + 5) * (1.40 ** (lv - 1))))
+        return gold, spirit
+
+    @staticmethod
+    def _dongfu_farm_upgrade_cost(level: int) -> tuple[int, int]:
+        lv = max(1, int(level))
+        return int(round(320 * (1.55 ** (lv - 1)))), int(round(20 * (1.45 ** (lv - 1))))
+
+    @staticmethod
+    def _dongfu_alchemy_upgrade_cost(level: int) -> tuple[int, int]:
+        lv = max(1, int(level))
+        return int(round(360 * (1.55 ** (lv - 1)))), int(round(25 * (1.45 ** (lv - 1))))
+
+    def _dongfu_bonuses(self, df: dict, st: dict | None = None) -> dict:
+        target = st if st is not None else self.state
+        r_stage = max(0, min(len(REALMS) - 1, int(target.get("realm_stage", 0))))
+        unlocked = self._dongfu_unlocked_slots(target, df)
+        num_array_souls = sum(1 for s in df.get("souls") or [] if s.get("role") == "array")
+        array_soul_mult = round(1.0 + 0.25 * num_array_souls, 2)
+
+        raw_exp = 0.0
+        raw_gold = 0.0
+        raw_farm = 0.0
+        raw_alch = 0.0
+        raw_combat = 0.0
+        exp_per_min = 0.0
+        spirit_per_min = 0.0
+        gold_per_min = 0.0
+        realm_prod_scale = 1.0 + r_stage * 0.5
+        spirit_prod_scale = 1.0 + r_stage * 0.25
+
+        arrays = df.get("arrays") or []
+        for idx in range(min(unlocked, len(arrays))):
+            slot_val = arrays[idx]
+            if not slot_val:
+                continue
+            aid = slot_val.get("array_id")
+            lv = max(1, int(slot_val.get("level", 1)))
+            if aid == "juling":
+                raw_exp += 8.0 * lv
+                exp_per_min += 45.0 * lv * realm_prod_scale * array_soul_mult
+                spirit_per_min += 4.5 * lv * spirit_prod_scale * array_soul_mult
+            elif aid == "shengjin":
+                raw_gold += 10.0 * lv
+                gold_per_min += 60.0 * lv * realm_prod_scale * array_soul_mult
+            elif aid == "lingtian":
+                raw_farm += 30.0 * lv
+            elif aid == "danhuo":
+                raw_alch += 25.0 * lv
+            elif aid == "jianyi":
+                raw_combat += 4.0 * lv
+
+        return {
+            "exp_pct": min(120, int(round(raw_exp * array_soul_mult))),
+            "gold_pct": min(150, int(round(raw_gold * array_soul_mult))),
+            "farm_pct": int(round(raw_farm * array_soul_mult)),
+            "alchemy_pct": int(round(raw_alch * array_soul_mult)),
+            "combat_pct": min(60, int(round(raw_combat * array_soul_mult))),
+            "array_soul_mult": array_soul_mult,
+            "exp_per_min": exp_per_min,
+            "spirit_per_min": spirit_per_min,
+            "gold_per_min": gold_per_min,
+        }
+
+    def _dongfu_rates(self, df: dict, bonuses: dict) -> tuple[float, float, int, int]:
+        farm = df["farm"]
+        alchemy = df["alchemy"]
+        souls = df.get("souls") or []
+        farm_souls = sum(1 for s in souls if s.get("role") == "farm")
+        alch_souls = sum(1 for s in souls if s.get("role") == "alchemy")
+
+        farm_soul_mult = 0.35 if farm_souls == 0 else (1.0 + 0.45 * (farm_souls - 1))
+        herbs_per_min = (
+            (int(farm["plots"]) * 3.5 + int(farm["level"]) * 3.5)
+            * farm_soul_mult
+            * (1.0 + bonuses["farm_pct"] / 100.0)
+        )
+
+        if alch_souls <= 0:
+            pills_per_hour = 0.0
+        else:
+            recipe_id = str(alchemy.get("active_recipe") or "peiyuan")
+            recipe_factor = {"peiyuan": 1.0, "juling": 1.15, "jindan": 0.65}.get(recipe_id, 1.0)
+            alch_soul_mult = 1.0 + 0.55 * (alch_souls - 1)
+            pills_per_hour = round(
+                (2.4 + int(alchemy["level"]) * 0.8)
+                * alch_soul_mult
+                * (1.0 + bonuses["alchemy_pct"] / 100.0)
+                * recipe_factor,
+                1,
+            )
+        return herbs_per_min, pills_per_hour, farm_souls, alch_souls
+
+    def _tick_dongfu(self, st: dict | None = None, now: float | None = None) -> dict:
+        target = st if st is not None else self.state
+        df = self._ensure_dongfu(target)
+        now_ts = time.time() if now is None else float(now)
+        last_ts = float(df.get("last_tick_at", now_ts))
+        dt = max(0.0, min(DONGFU_MAX_TICK_SEC, now_ts - last_ts))
+        df["last_tick_at"] = now_ts
+        if dt <= 0.05:
+            return df
+
+        bonuses = self._dongfu_bonuses(df, target)
+        herbs_per_min, pills_per_hour, _, alch_souls = self._dongfu_rates(df, bonuses)
+        pending = df["pending"]
+        mins = dt / 60.0
+
+        # 1. 阵法灵脉产出
+        if bonuses["exp_per_min"] > 0:
+            pending["exp"] = min(5_000_000.0, float(pending["exp"]) + bonuses["exp_per_min"] * mins)
+        if bonuses["spirit_per_min"] > 0:
+            pending["spirit"] = min(500_000.0, float(pending["spirit"]) + bonuses["spirit_per_min"] * mins)
+        if bonuses["gold_per_min"] > 0:
+            pending["gold"] = min(5_000_000.0, float(pending["gold"]) + bonuses["gold_per_min"] * mins)
+
+        # 2. 仙田灵草产出
+        if herbs_per_min > 0:
+            pending["herbs"] = min(99_999.0, float(pending["herbs"]) + herbs_per_min * mins)
+
+        # 3. 剑灵分魂自动炼丹
+        if alch_souls >= 1 and pills_per_hour > 0:
+            alchemy = df["alchemy"]
+            recipe_id = str(alchemy.get("active_recipe") or "peiyuan")
+            if recipe_id not in DONGFU_PILL_MAP:
+                recipe_id = "peiyuan"
+                alchemy["active_recipe"] = recipe_id
+            herb_cost = int(DONGFU_PILL_MAP[recipe_id]["herb_cost"])
+            avail_herbs = int(df.get("herbs", 0)) + int(pending.get("herbs", 0.0))
+            eff_rate = pills_per_hour if avail_herbs >= herb_cost else pills_per_hour * 0.35
+            prog = float(alchemy.get("auto_progress", 0.0)) + eff_rate * (dt / 3600.0) * 100.0
+            brewed = 0
+            ppills = pending["pills"]
+            while prog >= 100.0 and brewed < 40:
+                if int(df["herbs"]) >= herb_cost:
+                    df["herbs"] -= herb_cost
+                elif int(df["herbs"]) + int(pending["herbs"]) >= herb_cost:
+                    rem = herb_cost - int(df["herbs"])
+                    df["herbs"] = 0
+                    pending["herbs"] = max(0.0, float(pending["herbs"]) - rem)
+                # 若灵草不足，已按 0.35x 慢速天地灵气凝丹，不再扣草
+                ppills[recipe_id] = int(ppills.get(recipe_id, 0)) + 1
+                prog -= 100.0
+                brewed += 1
+            alchemy["auto_progress"] = round(max(0.0, min(99.9, prog)), 2)
+
+        return df
+
+    def _dongfu_info(self, now: float | None = None) -> dict:
+        st = self.state
+        now_ts = time.time() if now is None else float(now)
+        df = self._tick_dongfu(st, now=now_ts)
+        fs = st["flying_sword"]
+        bonuses = self._dongfu_bonuses(df, st)
+        herbs_per_min, pills_per_hour, farm_souls, alch_souls = self._dongfu_rates(df, bonuses)
+        unlocked = self._dongfu_unlocked_slots(st, df)
+        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+        realm_prod_scale = 1.0 + r_stage * 0.5
+        array_soul_mult = bonuses["array_soul_mult"]
+
+        pending = df["pending"]
+        p_herbs = int(pending["herbs"])
+        p_gold = int(pending["gold"])
+        p_exp = int(pending["exp"])
+        p_spirit = int(pending["spirit"])
+        p_pills = sum(int(v) for v in (pending.get("pills") or {}).values())
+        total_pending_items = sum(1 for v in (p_herbs, p_gold, p_exp, p_spirit, p_pills) if v > 0)
+
+        souls = df["souls"]
+        soul_cnt = len(souls)
+        next_sp, next_gd = self._dongfu_split_cost(soul_cnt)
+        can_split = (
+            soul_cnt < DONGFU_MAX_SOULS
+            and int(fs.get("spirit", 0)) >= next_sp
+            and int(st.get("gold", 0)) >= next_gd
+        )
+        souls_list = [
+            {
+                "id": s["id"],
+                "name": s["name"],
+                "role": s["role"],
+                "role_name": DONGFU_SOUL_ROLES.get(s["role"], "仙田"),
+                "level": int(s.get("level", 1)),
+                "efficiency": round(float(s.get("efficiency", 1.0)), 2),
+            }
+            for s in souls
+        ]
+
+        slots_out = []
+        raw_arrays = df["arrays"]
+        for i in range(unlocked):
+            entry = raw_arrays[i] if i < len(raw_arrays) else None
+            if not entry:
+                slots_out.append({"slot": i, "array_id": None})
+            else:
+                aid = entry["array_id"]
+                lv = int(entry["level"])
+                spec = DONGFU_ARRAY_MAP[aid]
+                ug, us = self._dongfu_array_upgrade_cost(aid, lv)
+                if aid == "juling":
+                    epm = int(round(45.0 * lv * realm_prod_scale * array_soul_mult))
+                    eff_txt = f"修为产出 +{int(round(8 * lv * array_soul_mult))}% · {epm}修为/分"
+                elif aid == "shengjin":
+                    gpm = int(round(60.0 * lv * realm_prod_scale * array_soul_mult))
+                    eff_txt = f"灵金产出 +{int(round(10 * lv * array_soul_mult))}% · {gpm}金/分"
+                elif aid == "lingtian":
+                    eff_txt = f"仙田产量 +{int(round(30 * lv * array_soul_mult))}%"
+                elif aid == "danhuo":
+                    eff_txt = f"炼药效率 +{int(round(25 * lv * array_soul_mult))}%"
+                else:
+                    eff_txt = f"全局攻血 +{int(round(4 * lv * array_soul_mult))}%"
+                slots_out.append({
+                    "slot": i,
+                    "array_id": aid,
+                    "name": spec["name"],
+                    "level": lv,
+                    "effect_text": eff_txt,
+                    "upgrade_gold": ug,
+                    "upgrade_spirit": us,
+                })
+
+        farm = df["farm"]
+        farm_ug, farm_uh = self._dongfu_farm_upgrade_cost(farm["level"])
+        crops_out = []
+        for pi in range(int(farm["plots"])):
+            # 随时间与仙田产速平滑轮转成熟度，给玩家生动生长感
+            cycle_sec = max(18.0, 65.0 - min(35.0, herbs_per_min * 0.6))
+            phase = ((now_ts + pi * 13.7) % cycle_sec) / cycle_sec
+            ready_pct = max(12, min(99, int(round(15 + phase * 84))))
+            crops_out.append({
+                "plot": pi,
+                "name": DONGFU_CROP_NAMES[pi % len(DONGFU_CROP_NAMES)],
+                "ready_pct": ready_pct,
+            })
+
+        alchemy = df["alchemy"]
+        alch_ug, alch_uh = self._dongfu_alchemy_upgrade_cost(alchemy["level"])
+
+        exp_d = df["exploration"]
+        rem_cd = max(0.0, DONGFU_SCOUT_COOLDOWN - (now_ts - float(exp_d.get("last_scout_at", 0.0))))
+        scout_cd_sec = int(rem_cd) if rem_cd <= 0.0 else max(1, int(round(rem_cd)))
+
+        return {
+            "name": str(df.get("name") or "青云剑府"),
+            "level": int(df["level"]),
+            "herbs": int(df["herbs"]),
+            "pending_herbs": p_herbs,
+            "pending_gold": p_gold,
+            "pending_exp": p_exp,
+            "pending_spirit": p_spirit,
+            "pending_pills": p_pills,
+            "total_pending_items": total_pending_items,
+            "perm_atk": int(df.get("perm_atk", 0)),
+            "perm_hp": int(df.get("perm_hp", 0)),
+            "jindan_buff": bool(st.get("dongfu_jindan_buff", False)),
+            "pills": {pid: int(df["pills"].get(pid, 0)) for pid in DONGFU_PILL_MAP},
+            "pill_catalog": [dict(p) for p in DONGFU_PILL_CATALOG],
+            "souls": {
+                "count": soul_cnt,
+                "max": DONGFU_MAX_SOULS,
+                "next_cost_spirit": next_sp,
+                "next_cost_gold": next_gd,
+                "can_split": can_split,
+                "list": souls_list,
+            },
+            "arrays": {
+                "max_slots": DONGFU_MAX_SLOTS,
+                "unlocked_slots": unlocked,
+                "slots": slots_out,
+                "catalog": [dict(a) for a in DONGFU_ARRAY_CATALOG],
+                "bonuses": {
+                    "exp_pct": bonuses["exp_pct"],
+                    "gold_pct": bonuses["gold_pct"],
+                    "farm_pct": bonuses["farm_pct"],
+                    "alchemy_pct": bonuses["alchemy_pct"],
+                    "combat_pct": bonuses["combat_pct"],
+                    "array_soul_mult": bonuses["array_soul_mult"],
+                },
+            },
+            "farm": {
+                "level": int(farm["level"]),
+                "plots": int(farm["plots"]),
+                "max_plots": DONGFU_MAX_PLOTS,
+                "herbs_per_min": int(round(herbs_per_min)),
+                "assigned_souls": farm_souls,
+                "upgrade_gold": farm_ug,
+                "upgrade_herbs": farm_uh,
+                "crops": crops_out,
+            },
+            "alchemy": {
+                "level": int(alchemy["level"]),
+                "assigned_souls": alch_souls,
+                "auto_progress_pct": int(round(float(alchemy.get("auto_progress", 0.0)))),
+                "pills_per_hour": pills_per_hour,
+                "upgrade_gold": alch_ug,
+                "upgrade_herbs": alch_uh,
+                "active_recipe": str(alchemy.get("active_recipe") or "peiyuan"),
+            },
+            "exploration": {
+                "scout_cooldown_sec": scout_cd_sec,
+                "total_scouts": int(exp_d.get("total_scouts", 0)),
+                "wings": [dict(w) for w in exp_d["wings"]],
+            },
+        }
+
     def _stats(self) -> dict:
         st = self.state
         lv = int(st["level"])
@@ -1661,6 +2283,13 @@ class SwordWorldEngine:
 
         affix_stats = self._parse_worn_affixes(worn)
         rune_stats = self._parse_sword_runes(fs)
+        df = self._ensure_dongfu(st)
+        df_bonuses = self._dongfu_bonuses(df, st)
+        df_perm_atk = max(0, int(df.get("perm_atk", 0)))
+        df_perm_hp = max(0, int(df.get("perm_hp", 0)))
+        df_combat_pct = int(df_bonuses["combat_pct"])
+        df_exp_pct = int(df_bonuses["exp_pct"])
+        df_gold_pct = int(df_bonuses["gold_pct"])
 
         # 受控叠加（加法合算 + 上限封顶），杜绝多维乘算通胀
         r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
@@ -1685,7 +2314,7 @@ class SwordWorldEngine:
         codex_bonus_pct = min(40, codex_unlocked)
 
         total_atk_pct = min(
-            320,
+            360,
             tomb_atk_pct
             + intent_atk_pct
             + spec_atk_pct
@@ -1694,24 +2323,25 @@ class SwordWorldEngine:
             + trial_bonus_pct
             + codex_bonus_pct
             + rune_stats["atk_pct"]
-            + affix_stats["jianyi_pct"],
+            + affix_stats["jianyi_pct"]
+            + df_combat_pct,
         )
         atk_mult = 1.0 + total_atk_pct / 100.0
 
         synergy_hp_pct = int(syn["team_dr_pct"] * 0.4 + syn["team_heal_pct"] * 0.3)
-        total_hp_pct = min(150, intent_hp_pct + spec_hp_pct + codex_bonus_pct + synergy_hp_pct)
+        total_hp_pct = min(190, intent_hp_pct + spec_hp_pct + codex_bonus_pct + synergy_hp_pct + df_combat_pct)
         hp_mult = 1.0 + total_hp_pct / 100.0
 
-        base_dc_min = 6 + lv * 2.4 + fs["forge_lv"] * 4.5 + gear_atk * 0.72 + tier_bonus * 0.5 + realm_atk * 0.65
-        base_dc_max = 12 + lv * 4.2 + fs["forge_lv"] * 7.5 + gear_atk * 1.15 + tier_bonus + realm_atk
+        base_dc_min = 6 + lv * 2.4 + fs["forge_lv"] * 4.5 + gear_atk * 0.72 + tier_bonus * 0.5 + realm_atk * 0.65 + df_perm_atk * 0.75
+        base_dc_max = 12 + lv * 4.2 + fs["forge_lv"] * 7.5 + gear_atk * 1.15 + tier_bonus + realm_atk + df_perm_atk
         dc_min = max(1, int(base_dc_min * atk_mult) + affix_stats["armor_pen"])
         dc_max = max(dc_min, int(base_dc_max * atk_mult) + affix_stats["armor_pen"])
         ac_min = max(0, int(4 + lv * 1.4 + gear_score * 0.25 + realm_atk * 0.25))
         ac_max = max(ac_min, int(8 + lv * 2.4 + gear_score * 0.45 + realm_atk * 0.45))
-        max_hp = max(1, int((120 + lv * 38 + gear_hp + affix_stats["affix_hp"] + gear_score * 2 + realm_hp) * hp_mult))
+        max_hp = max(1, int((120 + lv * 38 + gear_hp + affix_stats["affix_hp"] + gear_score * 2 + realm_hp + df_perm_hp) * hp_mult))
 
         crit_chance_pct = min(75, 24 + (6 if fs.get("intent") == "slay" else 0) + affix_stats["crit_pct"] + rune_stats["crit_pct"])
-        exp_bonus_pct = min(100, (15 if fs.get("intent") == "dao" else 0) + affix_stats["exp_pct"] + rune_stats["exp_pct"])
+        exp_bonus_pct = min(140, (15 if fs.get("intent") == "dao" else 0) + affix_stats["exp_pct"] + rune_stats["exp_pct"] + df_exp_pct)
         speed_bonus = int(fs["forge_lv"] * 3 + int(fs.get("tier", 1)) * 5 + rune_stats["speed_pct"])
 
         power = max(
@@ -1737,6 +2367,8 @@ class SwordWorldEngine:
             "aff_atk_pct": aff_atk_pct,
             "trial_bonus_pct": trial_bonus_pct,
             "codex_bonus_pct": codex_bonus_pct,
+            "dongfu_combat_pct": df_combat_pct,
+            "dongfu_gold_pct": df_gold_pct,
             "total_atk_pct": total_atk_pct,
             "crit_chance_pct": crit_chance_pct,
             "armor_pen": affix_stats["armor_pen"],
@@ -1771,7 +2403,9 @@ class SwordWorldEngine:
         fs = st["flying_sword"]
         affix_stats = self._parse_worn_affixes(st.get("worn") or {})
         rune_stats = self._parse_sword_runes(fs)
-        exp_bonus_pct = min(100, (15 if fs.get("intent") == "dao" else 0) + affix_stats["exp_pct"] + rune_stats["exp_pct"])
+        df = self._ensure_dongfu(st)
+        df_exp_pct = int(self._dongfu_bonuses(df, st)["exp_pct"])
+        exp_bonus_pct = min(140, (15 if fs.get("intent") == "dao" else 0) + affix_stats["exp_pct"] + rune_stats["exp_pct"] + df_exp_pct)
         mult = 1.0 + exp_bonus_pct / 100.0
         gain = max(1, int(amount * mult))
         st["exp"] += gain
@@ -2147,8 +2781,11 @@ class SwordWorldEngine:
         base_gold = (160 + lv * 28) * (1.35 ** r_stage) + area["gold"] * 0.35
         base_spirit = 36 + syn["count"] * 12 + r_stage * 18
 
+        df = self._ensure_dongfu(st)
+        df_gold_mult = 1.0 + int(self._dongfu_bonuses(df, st)["gold_pct"]) / 100.0
+
         raw_exp = max(1, int(base_exp * time_factor * mult))
-        raw_gold = max(1, int(base_gold * time_factor * mult))
+        raw_gold = max(1, int(base_gold * time_factor * mult * df_gold_mult))
         raw_spirit = max(1, int(base_spirit * time_factor * mult))
         raw_sense = max(0, int(45 * time_factor * mult)) if r_stage >= 2 else 0
         return {
@@ -2182,7 +2819,8 @@ class SwordWorldEngine:
             st["kills"] += 1
             self._unlock_codex("codex_mobs", st["area"])
             self._grant_exp(area["exp"])
-            st["gold"] += area["gold"]
+            df_gold_mult = 1.0 + int(self._dongfu_bonuses(self._ensure_dongfu(st), st)["gold_pct"]) / 100.0
+            st["gold"] += max(1, int(round(area["gold"] * df_gold_mult)))
             st["flying_sword"]["spirit"] += 12 + (8 if area["elite"] else 0)
             self._sync_spirit_tier()
             if random.random() < (0.72 if area["elite"] else 0.52):
@@ -2267,7 +2905,8 @@ class SwordWorldEngine:
 
         ratio = int(stats["power"]) / max(1, nxt["req_power"])
         base_rate = int(max(45, min(95, round(58 + (ratio - 0.75) * 70 + pity))))
-        elixir_rate = min(100, base_rate + 20)
+        has_jindan_buff = bool(st.get("dongfu_jindan_buff", False))
+        elixir_rate = 100 if has_jindan_buff else min(100, base_rate + 20)
 
         return {
             "stage": cur_idx,
@@ -2281,6 +2920,7 @@ class SwordWorldEngine:
             "base_rate": base_rate,
             "elixir_rate": elixir_rate,
             "elixir_cost": ELIXIR_LINGFU_COST,
+            "dongfu_jindan_buff": has_jindan_buff,
             "pity_bonus": pity,
             "realm_atk": stats["realm_atk"],
             "realm_hp": stats["realm_hp"],
@@ -2407,7 +3047,8 @@ class SwordWorldEngine:
                 elite_wave = (wave_no % 3 == 0)
                 scale = 0.65 if slain > 1 else 1.0
                 exp_gain = self._grant_exp(int(area["exp"] * slain * scale * (1.25 if elite_wave else 1.0)))
-                gold_gain = int(area["gold"] * slain * scale * (1.25 if elite_wave else 1.0))
+                df_gold_mult = 1.0 + int(self._dongfu_bonuses(self._ensure_dongfu(st), st)["gold_pct"]) / 100.0
+                gold_gain = int(area["gold"] * slain * scale * (1.25 if elite_wave else 1.0) * df_gold_mult)
                 spirit_gain = int((8 + r_stage * 3 + (4 if elite_wave else 0)) * slain)
                 st["kills"] += slain
                 if st.get("endless_active"):
@@ -2603,14 +3244,28 @@ class SwordWorldEngine:
                 raise ValueError(f"当前战力过低（建议 {nxt['req_power']}），恐难抗天雷，请先铸剑换装！")
 
             use_elixir = bool(body.get("use_body_elixir"))
-            if use_elixir:
-                if int(st["lingfu"]) < ELIXIR_LINGFU_COST:
-                    raise ValueError(f"灵元不足，祭出护体金丹需要 {ELIXIR_LINGFU_COST} 灵元")
-                st["lingfu"] -= ELIXIR_LINGFU_COST
+            df = self._ensure_dongfu(st)
+            jindan_protected = bool(st.get("dongfu_jindan_buff", False))
+            if jindan_protected:
+                st["dongfu_jindan_buff"] = False
+                df["jindan_buff"] = False
+                rate = 100
+                use_elixir = True
+            elif use_elixir:
+                if int(df["pills"].get("jindan", 0)) > 0 and int(st["lingfu"]) < ELIXIR_LINGFU_COST:
+                    df["pills"]["jindan"] -= 1
+                    jindan_protected = True
+                    rate = 100
+                else:
+                    if int(st["lingfu"]) < ELIXIR_LINGFU_COST:
+                        raise ValueError(f"灵元不足，祭出护体金丹需要 {ELIXIR_LINGFU_COST} 灵元")
+                    st["lingfu"] -= ELIXIR_LINGFU_COST
+                    rate = asc["elixir_rate"]
+            else:
+                rate = asc["base_rate"]
 
-            rate = asc["elixir_rate"] if use_elixir else asc["base_rate"]
             roll = random.randint(1, 100)
-            success = roll <= rate
+            success = True if jindan_protected else (roll <= rate)
             before_power = stats["power"]
 
             if success:
@@ -3392,6 +4047,330 @@ class SwordWorldEngine:
             self._log(f"✒️ 道号更易：「{old_name}」更名为「{clean_name}」。")
             self._save(force=True)
             return self.snapshot(), f"道号已更名为「{clean_name}」", extra
+        elif act.startswith("dongfu_"):
+            now = time.time()
+            df = self._tick_dongfu(st, now=now)
+            unlocked_slots = self._dongfu_unlocked_slots(st, df)
+
+            if act == "dongfu_harvest_all":
+                pending = df["pending"]
+                h_gain = int(pending["herbs"])
+                g_gain = int(pending["gold"])
+                e_gain_raw = int(pending["exp"])
+                s_gain = int(pending["spirit"])
+                pending["herbs"] = max(0.0, float(pending["herbs"]) - h_gain)
+                pending["gold"] = max(0.0, float(pending["gold"]) - g_gain)
+                pending["exp"] = max(0.0, float(pending["exp"]) - e_gain_raw)
+                pending["spirit"] = max(0.0, float(pending["spirit"]) - s_gain)
+
+                pills_harvested: dict[str, int] = {}
+                total_pills_harvested = 0
+                for pid in DONGFU_PILL_MAP:
+                    cnt = int(pending["pills"].get(pid, 0))
+                    if cnt > 0:
+                        df["pills"][pid] = int(df["pills"].get(pid, 0)) + cnt
+                        pending["pills"][pid] = 0
+                        pills_harvested[pid] = cnt
+                        total_pills_harvested += cnt
+
+                # 若离线挂机已积攒满 5 分钟，一并归拢进本次总收
+                offline_included = False
+                offline_elapsed = max(0.0, now - float(st.get("last_offline_claim_ts", now)))
+                if offline_elapsed >= 300.0:
+                    st["last_offline_claim_ts"] = now
+                    offline_included = True
+                    clamped_el = min(28800.0, offline_elapsed)
+                    if clamped_el >= 900.0:
+                        idle_rew = self._calc_idle_rewards(clamped_el)
+                        off_exp, off_gold, off_spirit, off_sense = (
+                            idle_rew["exp"],
+                            idle_rew["gold"],
+                            idle_rew["spirit"],
+                            idle_rew["sense"],
+                        )
+                    else:
+                        base_rew = self._calc_idle_rewards(900.0)
+                        frac = clamped_el / 900.0
+                        off_exp = max(1, int(base_rew["exp"] * frac))
+                        off_gold = max(1, int(base_rew["gold"] * frac))
+                        off_spirit = max(1, int(base_rew["spirit"] * frac))
+                        off_sense = int(base_rew["sense"] * frac)
+                    e_gain_raw += off_exp
+                    g_gain += off_gold
+                    s_gain += off_spirit
+                    if off_sense > 0:
+                        self._add_spirit_sense(off_sense)
+
+                df["herbs"] = int(df.get("herbs", 0)) + h_gain
+                st["gold"] += g_gain
+                e_gain = self._grant_exp(e_gain_raw) if e_gain_raw > 0 else 0
+                fs["spirit"] = int(fs.get("spirit", 0)) + s_gain
+                self._sync_spirit_tier()
+
+                extra["dongfu_harvest"] = {
+                    "herbs": h_gain,
+                    "gold": g_gain,
+                    "exp": e_gain,
+                    "spirit": s_gain,
+                    "pills": pills_harvested,
+                    "pills_total": total_pills_harvested,
+                    "offline_included": offline_included,
+                }
+                if h_gain or g_gain or e_gain or s_gain or total_pills_harvested:
+                    parts = []
+                    if h_gain:
+                        parts.append(f"灵草+{h_gain}")
+                    if g_gain:
+                        parts.append(f"灵金+{g_gain}")
+                    if e_gain:
+                        parts.append(f"修为+{e_gain}")
+                    if s_gain:
+                        parts.append(f"剑灵+{s_gain}")
+                    if total_pills_harvested:
+                        parts.append(f"丹药+{total_pills_harvested}")
+                    issue = f"剑灵分魂归位，总收{'、'.join(parts)}"
+                    self._log("⛰️ " + issue)
+                else:
+                    issue = "洞府灵脉方才收讫，剑灵分魂正在继续吐纳蕴养，稍后再收！"
+
+            elif act == "dongfu_split_soul":
+                souls = df["souls"]
+                if len(souls) >= DONGFU_MAX_SOULS:
+                    raise ValueError("剑灵分魂已达五魂圆满之境")
+                cost_sp, cost_gd = self._dongfu_split_cost(len(souls))
+                if int(fs.get("spirit", 0)) < cost_sp:
+                    raise ValueError(f"剑灵修为不足，凝聚新分魂需要 {cost_sp} 剑灵")
+                if int(st.get("gold", 0)) < cost_gd:
+                    raise ValueError(f"灵金不足，凝聚新分魂需要 {cost_gd} 灵金")
+                fs["spirit"] -= cost_sp
+                st["gold"] -= cost_gd
+                idx = len(souls)
+                default_role = "array" if idx == 2 else ("farm" if idx == 3 else "alchemy")
+                new_soul = {
+                    "id": f"soul_{idx + 1}",
+                    "name": DONGFU_SOUL_NAMES[min(idx, len(DONGFU_SOUL_NAMES) - 1)],
+                    "role": default_role,
+                    "level": 1,
+                    "efficiency": 1.0,
+                }
+                souls.append(new_soul)
+                self._ensure_dongfu(st)
+                issue = f"本命剑分化灵光！「{new_soul['name']}」凝形出世，已委派至{DONGFU_SOUL_ROLES[default_role]}！"
+                self._log("⛰️ " + issue)
+
+            elif act == "dongfu_assign_soul":
+                soul_id = str(body.get("soul_id") or "")
+                role = str(body.get("role") or "")
+                if role not in DONGFU_SOUL_ROLES:
+                    raise ValueError("无效的分魂委派去处，仅支持仙田、炼药或护阵")
+                soul = next((s for s in df["souls"] if s.get("id") == soul_id), None)
+                if not soul:
+                    raise ValueError("未找到对应的剑灵分魂")
+                soul["role"] = role
+                issue = f"已委派「{soul['name']}」前往{DONGFU_SOUL_ROLES[role]}执事！"
+
+            elif act == "dongfu_deploy_array":
+                try:
+                    slot = int(body.get("slot", -1))
+                except (TypeError, ValueError):
+                    slot = -1
+                if slot < 0 or slot >= unlocked_slots:
+                    raise ValueError("该阵眼尚未开启或槽位无效")
+                array_id = str(body.get("array_id") or "")
+                spec = DONGFU_ARRAY_MAP.get(array_id)
+                if not spec:
+                    raise ValueError("未知的洞府阵法")
+                cost_gd = int(spec["build_gold"])
+                cost_sp = int(spec["build_spirit"])
+                if int(st.get("gold", 0)) < cost_gd:
+                    raise ValueError(f"灵金不足，布设「{spec['name']}」需要 {cost_gd} 灵金")
+                if int(fs.get("spirit", 0)) < cost_sp:
+                    raise ValueError(f"剑灵修为不足，布设「{spec['name']}」需要 {cost_sp} 剑灵")
+                old = df["arrays"][slot]
+                if old and old.get("array_id") in DONGFU_ARRAY_MAP:
+                    old_spec = DONGFU_ARRAY_MAP[old["array_id"]]
+                    st["gold"] += int(old_spec["build_gold"]) // 2
+                    fs["spirit"] += int(old_spec["build_spirit"]) // 2
+                st["gold"] -= cost_gd
+                fs["spirit"] -= cost_sp
+                df["arrays"][slot] = {"array_id": array_id, "level": 1}
+                issue = f"已在阵眼 #{slot + 1} 布设「{spec['name']}」Lv.1！"
+                self._log("⛰️ " + issue)
+
+            elif act == "dongfu_upgrade_array":
+                try:
+                    slot = int(body.get("slot", -1))
+                except (TypeError, ValueError):
+                    slot = -1
+                if slot < 0 or slot >= unlocked_slots or not df["arrays"][slot]:
+                    raise ValueError("该阵眼尚未布设阵法")
+                entry = df["arrays"][slot]
+                aid = entry["array_id"]
+                lv = int(entry.get("level", 1))
+                if lv >= DONGFU_MAX_ARRAY_LV:
+                    raise ValueError("该阵法已达圆满巅峰")
+                spec = DONGFU_ARRAY_MAP[aid]
+                ug, us = self._dongfu_array_upgrade_cost(aid, lv)
+                if int(st.get("gold", 0)) < ug:
+                    raise ValueError(f"灵金不足，升阶「{spec['name']}」需要 {ug} 灵金")
+                if int(fs.get("spirit", 0)) < us:
+                    raise ValueError(f"剑灵修为不足，升阶「{spec['name']}」需要 {us} 剑灵")
+                st["gold"] -= ug
+                fs["spirit"] -= us
+                entry["level"] = lv + 1
+                issue = f"「{spec['name']}」已升至 Lv.{entry['level']}！"
+                self._log("⛰️ " + issue)
+
+            elif act == "dongfu_remove_array":
+                try:
+                    slot = int(body.get("slot", -1))
+                except (TypeError, ValueError):
+                    slot = -1
+                if slot < 0 or slot >= len(df["arrays"]) or not df["arrays"][slot]:
+                    raise ValueError("该阵眼当前为空")
+                old = df["arrays"][slot]
+                spec = DONGFU_ARRAY_MAP.get(old.get("array_id", ""), DONGFU_ARRAY_CATALOG[0])
+                ref_g = int(spec["build_gold"]) // 2
+                ref_s = int(spec["build_spirit"]) // 2
+                st["gold"] += ref_g
+                fs["spirit"] += ref_s
+                df["arrays"][slot] = None
+                issue = f"已撤除阵眼 #{slot + 1} 的「{spec['name']}」，返还灵金+{ref_g} · 剑灵+{ref_s}"
+
+            elif act == "dongfu_upgrade_farm":
+                farm = df["farm"]
+                lv = int(farm["level"])
+                if lv >= DONGFU_MAX_FARM_LV:
+                    raise ValueError("仙田已扩建至最高灵阶")
+                ug, uh = self._dongfu_farm_upgrade_cost(lv)
+                if int(st.get("gold", 0)) < ug:
+                    raise ValueError(f"灵金不足，扩建仙田需要 {ug} 灵金")
+                if int(df.get("herbs", 0)) < uh:
+                    raise ValueError(f"灵草不足，扩建仙田需要 {uh} 灵草")
+                st["gold"] -= ug
+                df["herbs"] -= uh
+                farm["level"] = lv + 1
+                farm["plots"] = min(DONGFU_MAX_PLOTS, int(farm["plots"]) + 1)
+                self._ensure_dongfu(st)
+                issue = f"仙田已升至 Lv.{farm['level']}，灵畦扩至 {farm['plots']} 块！"
+                self._log("⛰️ " + issue)
+
+            elif act == "dongfu_set_recipe":
+                pill_id = str(body.get("pill_id") or "")
+                if pill_id not in DONGFU_PILL_MAP:
+                    raise ValueError("未知的丹药配方")
+                df["alchemy"]["active_recipe"] = pill_id
+                issue = f"丹炉自动炼制配方已切换为「{DONGFU_PILL_MAP[pill_id]['name']}」"
+
+            elif act == "dongfu_brew_pill":
+                pill_id = str(body.get("pill_id") or df["alchemy"].get("active_recipe") or "peiyuan")
+                spec = DONGFU_PILL_MAP.get(pill_id)
+                if not spec:
+                    raise ValueError("未知的丹药配方")
+                hc = int(spec["herb_cost"])
+                gc = int(spec["gold_cost"])
+                if int(df.get("herbs", 0)) < hc:
+                    raise ValueError(f"灵草不足，炼制「{spec['name']}」需要 {hc} 灵草")
+                if int(st.get("gold", 0)) < gc:
+                    raise ValueError(f"灵金不足，炼制「{spec['name']}」需要 {gc} 灵金")
+                df["herbs"] -= hc
+                st["gold"] -= gc
+                df["pills"][pill_id] = int(df["pills"].get(pill_id, 0)) + 1
+                extra["brew_result"] = {"pill_id": pill_id, "name": spec["name"], "count": df["pills"][pill_id]}
+                issue = f"丹火凝成！剑灵即刻炼出「{spec['name']}」×1！"
+                self._log("⛰️ " + issue)
+
+            elif act == "dongfu_use_pill":
+                pill_id = str(body.get("pill_id") or "")
+                spec = DONGFU_PILL_MAP.get(pill_id)
+                if not spec:
+                    raise ValueError("未知的丹药类型")
+                if int(df["pills"].get(pill_id, 0)) < 1:
+                    raise ValueError(f"当前暂无「{spec['name']}」，请先炼制或总收成丹")
+                df["pills"][pill_id] -= 1
+                r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+                if pill_id == "peiyuan":
+                    exp_raw = max(160, int(self._max_exp() * 0.28))
+                    exp_gain = self._grant_exp(exp_raw)
+                    df["perm_atk"] = int(df.get("perm_atk", 0)) + 12
+                    df["perm_hp"] = int(df.get("perm_hp", 0)) + 90
+                    extra["pill_result"] = {"pill_id": pill_id, "exp": exp_gain, "perm_atk": 12, "perm_hp": 90}
+                    issue = f"服下「培元丹」！修为+{exp_gain}，永久攻击+12 · 气血+90！"
+                elif pill_id == "juling":
+                    sp_gain = 80 + r_stage * 40
+                    gd_gain = 220 + r_stage * 140
+                    fs["spirit"] = int(fs.get("spirit", 0)) + sp_gain
+                    st["gold"] += gd_gain
+                    self._sync_spirit_tier()
+                    extra["pill_result"] = {"pill_id": pill_id, "spirit": sp_gain, "gold": gd_gain}
+                    issue = f"服下「聚灵丹」！剑灵+{sp_gain} · 灵金+{gd_gain}！"
+                else:
+                    st["dongfu_jindan_buff"] = True
+                    df["jindan_buff"] = True
+                    sp_gain = 35
+                    fs["spirit"] = int(fs.get("spirit", 0)) + sp_gain
+                    self._sync_spirit_tier()
+                    extra["pill_result"] = {"pill_id": pill_id, "jindan_buff": True, "spirit": sp_gain}
+                    issue = f"服下「护体金丹」！金光护体，下次渡劫成功率直达 100%（剑灵+{sp_gain}）！"
+                self._log("💊 " + issue)
+
+            elif act == "dongfu_upgrade_alchemy":
+                alchemy = df["alchemy"]
+                lv = int(alchemy["level"])
+                if lv >= DONGFU_MAX_ALCH_LV:
+                    raise ValueError("三昧丹炉已达最高灵阶")
+                ug, uh = self._dongfu_alchemy_upgrade_cost(lv)
+                if int(st.get("gold", 0)) < ug:
+                    raise ValueError(f"灵金不足，升级丹炉需要 {ug} 灵金")
+                if int(df.get("herbs", 0)) < uh:
+                    raise ValueError(f"灵草不足，升级丹炉需要 {uh} 灵草")
+                st["gold"] -= ug
+                df["herbs"] -= uh
+                alchemy["level"] = lv + 1
+                self._ensure_dongfu(st)
+                issue = f"三昧丹炉已升至 Lv.{alchemy['level']}，剑灵成丹效率提升！"
+                self._log("⛰️ " + issue)
+
+            elif act == "dongfu_scout":
+                exp_d = df["exploration"]
+                elapsed_sc = now - float(exp_d.get("last_scout_at", 0.0))
+                if elapsed_sc < DONGFU_SCOUT_COOLDOWN:
+                    rem = max(1, int(round(DONGFU_SCOUT_COOLDOWN - elapsed_sc)))
+                    raise ValueError(f"剑灵分魂尚在归途，请 {rem} 秒后再遣探秘")
+                wings = exp_d["wings"]
+                candidates = [w for w in wings if int(w.get("progress_pct", 0)) < 99] or wings
+                wing = candidates[int(exp_d.get("total_scouts", 0)) % len(candidates)]
+                step = random.choice([1, 2])
+                wing["progress_pct"] = min(99, int(wing.get("progress_pct", 0)) + step)
+                if wing["progress_pct"] >= 30:
+                    wing["status"] = "探索中"
+                elif wing["progress_pct"] >= 10:
+                    wing["status"] = "迷雾封锁"
+                else:
+                    wing["status"] = "待寻踪迹"
+
+                r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+                h_gain = random.randint(6, 12)
+                s_gain = random.randint(14, 24) + r_stage * 6
+                g_gain = random.randint(70, 130) + r_stage * 45
+                df["herbs"] = int(df.get("herbs", 0)) + h_gain
+                fs["spirit"] = int(fs.get("spirit", 0)) + s_gain
+                st["gold"] += g_gain
+                self._sync_spirit_tier()
+                exp_d["last_scout_at"] = now
+                exp_d["total_scouts"] = int(exp_d.get("total_scouts", 0)) + 1
+                extra["scout_result"] = {
+                    "wing_id": wing["id"],
+                    "wing_name": wing["name"],
+                    "progress_pct": wing["progress_pct"],
+                    "herbs": h_gain,
+                    "spirit": s_gain,
+                    "gold": g_gain,
+                }
+                issue = f"剑灵潜入「{wing['name']}」探秘（进度 {wing['progress_pct']}%），寻得灵草+{h_gain} · 剑灵+{s_gain} · 灵金+{g_gain}！"
+                self._log("🧭 " + issue)
+            else:
+                raise ValueError(f"未知的洞府操作：{act}")
 
         self._save(force=force_save)
         return self.snapshot(), issue, extra
@@ -3544,6 +4523,7 @@ class SwordWorldEngine:
                 "spirit_bond": self._spirit_bond_info(),
                 "endless_trial": self._endless_trial_info(),
                 "codex": self._codex_info(),
+                "dongfu": self._dongfu_info(now),
                 "ascension": self._ascension_info(stats),
                 "idle_combat": idle_combat,
                 "stage_task": self._current_stage_task(),
@@ -3838,12 +4818,14 @@ class Handler(BaseHTTPRequestHandler):
                         snap, issue, extra = eng.action(body)
                         if issue:
                             snap["issue"] = issue
+                            snap["message"] = issue
                         if extra:
                             snap.update(extra)
                         return self._send_json(200, snap, set_sid=new_sid)
                     snap, issue, extra = ENGINE.action(body)
                     if issue:
                         snap["issue"] = issue
+                        snap["message"] = issue
                     if extra:
                         snap.update(extra)
                     return self._send_json(200, snap)

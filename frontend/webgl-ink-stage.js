@@ -4752,7 +4752,9 @@
         isYujian: yujian,
       });
       swordsmanGroup.scale.setScalar(0.88);
-      swordsmanGroup.rotation.y = 0.42;
+      // 手机端：背向镜头、面向前方妖潮（-Z）的 3/4 侠客背影站姿
+      swordsmanGroup.rotation.y = Math.PI + 0.16;
+      swordsmanGroup.position.set(0, 0, 0);
       heroAnchor.add(swordsmanGroup);
     }
 
@@ -5770,7 +5772,11 @@
         _heroAnimState.dashProgress = 0;
         _heroAnimState.isYujian = yujian;
         animate3DSwordsman(swordsmanGroup, _heroAnimState);
-        swordsmanGroup.rotation.y = 0.42 + Math.sin(clockTime * 0.75) * 0.05;
+        // 手机端：背向玩家、面向前方妖敌（-Z）的 3/4 仙侠背影立姿，挥剑时向前方妖潮突进
+        const slashLunge = slashSwing > 0.001 ? Math.sin(sp * Math.PI) : 0;
+        const castLunge = castTimer > 0.001 ? Math.sin(cp * Math.PI) * 0.14 : 0;
+        swordsmanGroup.rotation.y = Math.PI + 0.16 + Math.sin(clockTime * 0.75) * 0.05;
+        swordsmanGroup.position.z = -slashLunge * 0.34 - castLunge;
       }
 
       // 五人剑阵副剑呼吸与突刺
