@@ -6622,3 +6622,458 @@ body.is-moyu-lite .web-rally-pill {
   font-weight: 800;
   letter-spacing: 0.4px;
 }
+
+/* ==========================================================================
+   sw36 · 洞府水墨画卷交互工坊 (Dongfu Visual Playground · PC)
+   严格宣纸墨韵 · 零滤镜模糊 · 零水平溢出
+   ========================================================================== */
+.df-scene-banner {
+  position: relative;
+  width: 100%;
+  margin: 0 0 8px 0;
+  border-radius: 8px;
+  background: var(--web-paper-solid);
+  border: 1px solid var(--web-ink-line-strong);
+  overflow: hidden;
+  min-height: 76px;
+}
+
+.df-scene-banner svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 112px;
+}
+
+.df-scene-caption {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(244, 240, 232, 0.92);
+  border: 1px solid rgba(24, 24, 22, 0.22);
+  color: var(--web-ink-text);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.2px;
+  pointer-events: none;
+  max-width: calc(100% - 14px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 仙田：6 种灵草种子选择条（3列×2行） */
+.df-seed-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.df-seed-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 6px;
+  border-radius: 7px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  color: var(--web-ink-text);
+  cursor: var(--cursor-sword-pointer);
+  min-width: 0;
+  text-align: left;
+  font-family: var(--sans);
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.df-seed-chip:hover:not(.is-locked) {
+  background: var(--web-paper-solid);
+  border-color: var(--web-ink-line-strong);
+}
+
+.df-seed-chip.is-selected {
+  background: var(--web-paper-solid);
+  border-color: var(--web-ink-solid);
+  box-shadow: inset 0 0 0 1px var(--web-ink-solid);
+}
+
+.df-seed-chip.is-locked {
+  opacity: 0.56;
+  border-style: dashed;
+}
+
+.df-seed-ico {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.df-seed-ico svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.df-seed-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.df-seed-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-seed-tag {
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--web-ink-muted);
+}
+
+.df-seed-tag.is-jade {
+  color: var(--web-accent-jade);
+}
+
+/* 仙田：3×3 九宫灵田网格 */
+.df-plot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+@keyframes df-ready-shimmer {
+  0%, 100% {
+    border-color: rgba(37, 93, 79, 0.55);
+    color: var(--web-accent-jade);
+  }
+  50% {
+    border-color: rgba(138, 97, 28, 0.72);
+    color: var(--web-accent-gold);
+  }
+}
+
+.df-plot-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 5px 6px;
+  min-height: 82px;
+  border-radius: 8px;
+  background: var(--web-paper-solid);
+  border: 1px solid var(--web-ink-line);
+  color: var(--web-ink-text);
+  cursor: var(--cursor-sword-pointer);
+  min-width: 0;
+  font-family: var(--sans);
+  transition: border-color 0.12s ease, background-color 0.12s ease, transform 0.1s ease;
+}
+
+.df-plot-tile.is-unlocked {
+  background: #f3efe5;
+  border-color: rgba(24, 24, 22, 0.22);
+}
+
+.df-plot-tile.is-unlocked:hover {
+  background: #f8f4ec;
+  border-color: var(--web-ink-solid);
+  transform: translateY(-1px);
+}
+
+.df-plot-tile.is-unlocked.is-ready {
+  border-color: rgba(37, 93, 79, 0.56);
+  box-shadow: inset 0 0 0 1px rgba(138, 97, 28, 0.22);
+}
+
+.df-plot-tile.is-locked {
+  background: var(--web-paper-slot);
+  border-style: dashed;
+  border-color: rgba(24, 24, 22, 0.24);
+  opacity: 0.78;
+}
+
+.df-plot-tile.is-locked.is-can-unlock:hover {
+  opacity: 1;
+  border-style: solid;
+  border-color: var(--web-ink-solid);
+  background: var(--web-paper-solid);
+}
+
+.df-plot-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(244, 240, 232, 0.94);
+  border: 1px solid rgba(24, 24, 22, 0.18);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--web-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.df-plot-badge.is-ready {
+  background: #f6f2e6;
+  animation: df-ready-shimmer 2.2s ease-in-out infinite;
+}
+
+.df-plot-badge.is-locked {
+  color: var(--web-ink-faint);
+}
+
+.df-plot-svg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.df-plot-tile.is-unlocked .df-plot-svg svg {
+  width: 38px;
+  height: 38px;
+  display: block;
+}
+
+.df-plot-tile.is-locked .df-plot-svg svg {
+  width: 36px;
+  height: 36px;
+  display: block;
+}
+
+.df-plot-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  line-height: 1.25;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-plot-name.is-unlock-cost {
+  font-size: 9.5px;
+  color: var(--web-accent-gold);
+}
+
+.df-plot-bar {
+  width: 100%;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(24, 24, 22, 0.12);
+  overflow: hidden;
+}
+
+.df-plot-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--web-accent-jade);
+  transition: width 0.2s ease;
+}
+
+.df-plot-bar-fill.is-ready {
+  background: var(--web-accent-gold);
+}
+
+.df-farm-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 6px;
+}
+
+.df-farm-actions .btn-ink {
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 炼丹：顶部水墨丹炉画卷舞台 */
+.df-alch-stage {
+  margin-bottom: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--web-ink-line-strong);
+  background: var(--web-paper-solid);
+  overflow: hidden;
+}
+
+.df-alch-stage .df-scene-banner {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--web-ink-line);
+}
+
+.df-alch-stage-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 8px;
+  background: var(--web-paper-slot);
+}
+
+.df-alch-stage-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.df-alch-active-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--web-ink-muted);
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-alch-active-lbl strong {
+  color: var(--web-ink-text);
+  font-weight: 700;
+}
+
+.df-alch-pct {
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.df-alch-up-btn {
+  padding: 3px 7px;
+  font-size: 10.5px;
+  flex-shrink: 0;
+}
+
+/* 灵境：2列 4 殿生活技艺蓝图卡片 */
+.df-wing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.df-wing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  min-width: 0;
+}
+
+.df-wing-card.is-active {
+  background: var(--web-paper-solid);
+  border-color: rgba(24, 24, 22, 0.24);
+}
+
+.df-wing-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.df-wing-ico {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--web-paper-solid);
+  border: 1px solid var(--web-ink-line);
+}
+
+.df-wing-ico svg {
+  width: 32px;
+  height: 32px;
+  display: block;
+}
+
+.df-wing-title-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.df-wing-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--web-ink-text);
+  line-height: 1.2;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-wing-prog-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.df-wing-prog-row .v-prog-bar {
+  flex: 1;
+}
+
+.df-wing-pct {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--web-ink-muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.df-wing-benefit {
+  font-size: 10px;
+  color: var(--web-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-scout-btn {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+}

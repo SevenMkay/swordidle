@@ -938,7 +938,7 @@ CODEX_MILESTONES = [
 
 DONGFU_MAX_SOULS = 5
 DONGFU_MAX_SLOTS = 6
-DONGFU_MAX_PLOTS = 6
+DONGFU_MAX_PLOTS = 9
 DONGFU_MAX_ARRAY_LV = 15
 DONGFU_MAX_FARM_LV = 12
 DONGFU_MAX_ALCH_LV = 12
@@ -947,7 +947,18 @@ DONGFU_MAX_TICK_SEC = 12.0 * 3600.0
 
 DONGFU_SOUL_NAMES = ["青霜分魂", "赤霄分魂", "太虚分魂", "玄灵分魂", "鸿蒙分魂"]
 DONGFU_SOUL_ROLES = {"farm": "仙田", "alchemy": "炼药", "array": "护阵"}
-DONGFU_CROP_NAMES = ["青灵草", "朱砂灵果", "紫霄灵芝", "玄冰玉莲", "九叶剑兰", "鸿蒙仙芽"]
+
+DONGFU_HERB_CATALOG = [
+    {"id": "qingling", "name": "青灵草",   "req_farm_lv": 1, "yield_mult": 1.00, "grow_sec": 35, "bonus_tag": "基础灵草", "tone": "jade"},
+    {"id": "zhusha",   "name": "朱砂灵果", "req_farm_lv": 1, "yield_mult": 1.20, "grow_sec": 45, "bonus_tag": "+灵金",    "tone": "red"},
+    {"id": "lingzhi",  "name": "紫霄灵芝", "req_farm_lv": 2, "yield_mult": 1.38, "grow_sec": 55, "bonus_tag": "+修为",    "tone": "blue"},
+    {"id": "binglian", "name": "玄冰玉莲", "req_farm_lv": 3, "yield_mult": 1.55, "grow_sec": 65, "bonus_tag": "+剑灵",    "tone": "blue"},
+    {"id": "jianlan",  "name": "九叶剑兰", "req_farm_lv": 4, "yield_mult": 1.75, "grow_sec": 50, "bonus_tag": "速生丰产", "tone": "jade"},
+    {"id": "hongmeng", "name": "鸿蒙仙芽", "req_farm_lv": 6, "yield_mult": 2.10, "grow_sec": 75, "bonus_tag": "全资源+",  "tone": "gold"},
+]
+DONGFU_HERB_MAP = {h["id"]: h for h in DONGFU_HERB_CATALOG}
+DONGFU_CROP_NAMES = [h["name"] for h in DONGFU_HERB_CATALOG]
+DONGFU_PLOT_UNLOCK_COSTS = [0, 0, 0, 240, 480, 880, 1500, 2600, 4200]
 
 DONGFU_PILL_CATALOG = [
     {
@@ -1039,6 +1050,13 @@ DONGFU_WINGS_DEFAULT = [
         "progress_pct": 5,
         "status": "待寻踪迹",
         "preview": "剑灵执掌天火熔炉，自主重铸法宝词条与升品",
+    },
+    {
+        "id": "beast",
+        "name": "灵兽园",
+        "progress_pct": 12,
+        "status": "待启兽栏",
+        "preview": "剑灵驯养青鸾灵狐，巡山拾宝与移速加持",
     },
 ]
 
@@ -2318,7 +2336,19 @@ class SwordWorldEngine:
                 None,
                 None,
             ],
-            "farm": {"level": 1, "plots": 3},
+            "farm": {
+                "level": 1,
+                "plots": 3,
+                "plot_grid": [
+                    {
+                        "idx": i,
+                        "unlocked": i < 3,
+                        "crop_id": "zhusha" if i == 2 else "qingling",
+                        "planted_at": now - (20.0 if i < 3 else 0.0),
+                    }
+                    for i in range(DONGFU_MAX_PLOTS)
+                ],
+            },
             "alchemy": {"level": 1, "active_recipe": "peiyuan", "auto_progress": 0.0},
             "pending": {
                 "herbs": 12.0,
@@ -2412,7 +2442,43 @@ class SwordWorldEngine:
             farm = {"level": 1, "plots": 3}
             df["farm"] = farm
         farm["level"] = max(1, min(DONGFU_MAX_FARM_LV, int(farm.get("level", 1))))
-        farm["plots"] = max(1, min(DONGFU_MAX_PLOTS, int(farm.get("plots", 3))))
+        legacy_plots = max(1, min(DONGFU_MAX_PLOTS, int(farm.get("plots", 3))))
+        raw_grid = farm.get("plot_grid")
+        now_ts = time.time()
+        plot_grid: list[dict] = []
+        if isinstance(raw_grid, list) and raw_grid:
+            for i in range(DONGFU_MAX_PLOTS):
+                entry = raw_grid[i] if i < len(raw_grid) and isinstance(raw_grid[i], dict) else None
+                unlocked = bool(entry.get("unlocked", i < legacy_plots)) if entry is not None else (i < legacy_plots)
+                default_crop = "zhusha" if (i == 2 and unlocked) else "qingling"
+                crop_id = str(entry.get("crop_id") or default_crop) if entry is not None else default_crop
+                if crop_id not in DONGFU_HERB_MAP:
+                    crop_id = "qingling"
+                if entry is not None and isinstance(entry.get("planted_at"), (int, float)):
+                    planted_at = float(entry["planted_at"])
+                else:
+                    planted_at = now_ts - (20.0 if unlocked else 0.0)
+                plot_grid.append({
+                    "idx": i,
+                    "unlocked": unlocked,
+                    "crop_id": crop_id,
+                    "planted_at": planted_at,
+                })
+        else:
+            for i in range(DONGFU_MAX_PLOTS):
+                unlocked = i < legacy_plots
+                default_crop = "zhusha" if (i == 2 and unlocked) else "qingling"
+                plot_grid.append({
+                    "idx": i,
+                    "unlocked": unlocked,
+                    "crop_id": default_crop,
+                    "planted_at": now_ts - (20.0 if unlocked else 0.0),
+                })
+        if not any(p["unlocked"] for p in plot_grid):
+            plot_grid[0]["unlocked"] = True
+            plot_grid[0]["planted_at"] = now_ts - 20.0
+        farm["plot_grid"] = plot_grid
+        farm["plots"] = sum(1 for p in plot_grid if p["unlocked"])
 
         alchemy = df.get("alchemy")
         if not isinstance(alchemy, dict):
@@ -2450,18 +2516,32 @@ class SwordWorldEngine:
                 "total_scouts": 0,
             }
             df["exploration"] = exp_d
-        wings = exp_d.get("wings")
-        if not isinstance(wings, list) or len(wings) < len(DONGFU_WINGS_DEFAULT):
-            exp_d["wings"] = [dict(w) for w in DONGFU_WINGS_DEFAULT]
-        else:
-            for idx, default_w in enumerate(DONGFU_WINGS_DEFAULT):
-                w = wings[idx] if isinstance(wings[idx], dict) else dict(default_w)
-                w.setdefault("id", default_w["id"])
-                w.setdefault("name", default_w["name"])
-                w["progress_pct"] = max(0, min(99, int(w.get("progress_pct", default_w["progress_pct"]))))
-                w.setdefault("status", default_w["status"])
-                w.setdefault("preview", default_w["preview"])
-                wings[idx] = w
+        raw_wings = exp_d.get("wings")
+        existing_by_id: dict[str, dict] = {}
+        if isinstance(raw_wings, list):
+            for w in raw_wings:
+                if isinstance(w, dict) and w.get("id"):
+                    existing_by_id[str(w["id"])] = w
+        hydrated_wings: list[dict] = []
+        for idx, default_w in enumerate(DONGFU_WINGS_DEFAULT):
+            wid = default_w["id"]
+            src_w = existing_by_id.get(wid)
+            if (
+                src_w is None
+                and isinstance(raw_wings, list)
+                and idx < len(raw_wings)
+                and isinstance(raw_wings[idx], dict)
+                and not raw_wings[idx].get("id")
+            ):
+                src_w = raw_wings[idx]
+            w = dict(src_w) if src_w is not None else dict(default_w)
+            w["id"] = wid
+            w.setdefault("name", default_w["name"])
+            w["progress_pct"] = max(0, min(99, int(w.get("progress_pct", default_w["progress_pct"]))))
+            w.setdefault("status", default_w["status"])
+            w.setdefault("preview", default_w["preview"])
+            hydrated_wings.append(w)
+        exp_d["wings"] = hydrated_wings
         exp_d["last_scout_at"] = max(0.0, float(exp_d.get("last_scout_at", 0.0)))
         exp_d["total_scouts"] = max(0, int(exp_d.get("total_scouts", 0)))
 
@@ -2597,6 +2677,64 @@ class SwordWorldEngine:
             )
         return herbs_per_min, pills_per_hour, farm_souls, alch_souls
 
+    def _dongfu_eval_plots(self, df: dict, bonuses: dict, now_ts: float) -> tuple[list[dict], float]:
+        farm = df["farm"]
+        farm_lv = max(1, int(farm.get("level", 1)))
+        souls = df.get("souls") or []
+        farm_souls = sum(1 for s in souls if s.get("role") == "farm")
+        farm_soul_speed = 0.65 if farm_souls == 0 else (1.0 + 0.30 * (farm_souls - 1))
+        lv_speed = 1.0 + 0.12 * (farm_lv - 1)
+        array_speed = 1.0 + float(bonuses.get("farm_pct", 0)) / 100.0
+        speed_mult = lv_speed * array_speed * farm_soul_speed
+
+        plot_grid = farm.get("plot_grid") or []
+        out: list[dict] = []
+        for i in range(DONGFU_MAX_PLOTS):
+            raw = (
+                plot_grid[i]
+                if i < len(plot_grid) and isinstance(plot_grid[i], dict)
+                else {
+                    "idx": i,
+                    "unlocked": i < int(farm.get("plots", 3)),
+                    "crop_id": "qingling",
+                    "planted_at": now_ts,
+                }
+            )
+            unlocked = bool(raw.get("unlocked", False))
+            crop_id = str(raw.get("crop_id") or "qingling")
+            if crop_id not in DONGFU_HERB_MAP:
+                crop_id = "qingling"
+            spec = DONGFU_HERB_MAP[crop_id]
+            planted_at = float(raw.get("planted_at", now_ts))
+            grow_sec = float(spec["grow_sec"])
+            eff_grow_sec = max(8.0, grow_sec / max(0.25, speed_mult))
+            if unlocked:
+                elapsed = max(0.0, now_ts - planted_at)
+                progress_pct = max(0, min(100, int((elapsed / eff_grow_sec) * 100.0)))
+                ready = progress_pct >= 100
+                remain_sec = 0 if ready else max(1, int(math.ceil(eff_grow_sec - elapsed)))
+            else:
+                progress_pct = 0
+                ready = False
+                remain_sec = 0
+            out.append({
+                "idx": i,
+                "unlocked": unlocked,
+                "crop_id": crop_id,
+                "crop_name": spec["name"],
+                "tone": spec["tone"],
+                "yield_mult": float(spec["yield_mult"]),
+                "grow_sec": int(spec["grow_sec"]),
+                "eff_grow_sec": round(eff_grow_sec, 1),
+                "remain_sec": remain_sec,
+                "bonus_tag": spec["bonus_tag"],
+                "planted_at": round(planted_at, 2),
+                "progress_pct": progress_pct,
+                "ready": ready,
+                "unlock_cost_gold": int(DONGFU_PLOT_UNLOCK_COSTS[i]),
+            })
+        return out, speed_mult
+
     def _tick_dongfu(self, st: dict | None = None, now: float | None = None) -> dict:
         target = st if st is not None else self.state
         df = self._ensure_dongfu(target)
@@ -2604,10 +2742,18 @@ class SwordWorldEngine:
         last_ts = float(df.get("last_tick_at", now_ts))
         dt = max(0.0, min(DONGFU_MAX_TICK_SEC, now_ts - last_ts))
         df["last_tick_at"] = now_ts
+        bonuses = self._dongfu_bonuses(df, target)
+        # 同步九宫灵畦实时长势
+        plot_states, _ = self._dongfu_eval_plots(df, bonuses, now_ts)
+        raw_grid = df["farm"]["plot_grid"]
+        for i, ps in enumerate(plot_states):
+            if i < len(raw_grid) and isinstance(raw_grid[i], dict):
+                raw_grid[i]["progress_pct"] = ps["progress_pct"]
+                raw_grid[i]["ready"] = ps["ready"]
+        df["farm"]["plots"] = sum(1 for p in plot_states if p["unlocked"])
         if dt <= 0.05:
             return df
 
-        bonuses = self._dongfu_bonuses(df, target)
         herbs_per_min, pills_per_hour, _, alch_souls = self._dongfu_rates(df, bonuses)
         pending = df["pending"]
         mins = dt / 60.0
@@ -2726,18 +2872,28 @@ class SwordWorldEngine:
                 })
 
         farm = df["farm"]
-        farm_ug, farm_uh = self._dongfu_farm_upgrade_cost(farm["level"])
-        crops_out = []
-        for pi in range(int(farm["plots"])):
-            # 随时间与仙田产速平滑轮转成熟度，给玩家生动生长感
-            cycle_sec = max(18.0, 65.0 - min(35.0, herbs_per_min * 0.6))
-            phase = ((now_ts + pi * 13.7) % cycle_sec) / cycle_sec
-            ready_pct = max(12, min(99, int(round(15 + phase * 84))))
-            crops_out.append({
-                "plot": pi,
-                "name": DONGFU_CROP_NAMES[pi % len(DONGFU_CROP_NAMES)],
-                "ready_pct": ready_pct,
-            })
+        farm_lv = int(farm["level"])
+        farm_ug, farm_uh = self._dongfu_farm_upgrade_cost(farm_lv)
+        plot_grid_out, plot_speed_mult = self._dongfu_eval_plots(df, bonuses, now_ts)
+        unlocked_plots = sum(1 for p in plot_grid_out if p["unlocked"])
+        ready_plots = sum(1 for p in plot_grid_out if p["ready"])
+        farm["plots"] = unlocked_plots
+        crops_out = [
+            {
+                "plot": p["idx"],
+                "name": p["crop_name"],
+                "ready_pct": p["progress_pct"],
+            }
+            for p in plot_grid_out
+            if p["unlocked"]
+        ]
+        herb_catalog_out = [
+            {
+                **h,
+                "unlocked": farm_lv >= int(h["req_farm_lv"]),
+            }
+            for h in DONGFU_HERB_CATALOG
+        ]
 
         alchemy = df["alchemy"]
         alch_ug, alch_uh = self._dongfu_alchemy_upgrade_cost(alchemy["level"])
@@ -2784,14 +2940,19 @@ class SwordWorldEngine:
                 },
             },
             "farm": {
-                "level": int(farm["level"]),
-                "plots": int(farm["plots"]),
+                "level": farm_lv,
+                "plots": unlocked_plots,
+                "unlocked_plots": unlocked_plots,
                 "max_plots": DONGFU_MAX_PLOTS,
+                "ready_plots": ready_plots,
+                "speed_mult": round(plot_speed_mult, 2),
                 "herbs_per_min": int(round(herbs_per_min)),
                 "assigned_souls": farm_souls,
                 "upgrade_gold": farm_ug,
                 "upgrade_herbs": farm_uh,
                 "crops": crops_out,
+                "plot_grid": plot_grid_out,
+                "herb_catalog": herb_catalog_out,
             },
             "alchemy": {
                 "level": int(alchemy["level"]),
@@ -5050,10 +5211,171 @@ class SwordWorldEngine:
                 st["gold"] -= ug
                 df["herbs"] -= uh
                 farm["level"] = lv + 1
-                farm["plots"] = min(DONGFU_MAX_PLOTS, int(farm["plots"]) + 1)
+                plot_grid = farm["plot_grid"]
+                for p in plot_grid:
+                    if not p.get("unlocked"):
+                        p["unlocked"] = True
+                        p["crop_id"] = "qingling"
+                        p["planted_at"] = now
+                        break
+                farm["plots"] = sum(1 for p in plot_grid if p.get("unlocked"))
                 self._ensure_dongfu(st)
                 issue = f"仙田已升至 Lv.{farm['level']}，灵畦扩至 {farm['plots']} 块！"
                 self._log("⛰️ " + issue)
+
+            elif act == "dongfu_plot_unlock":
+                try:
+                    plot_idx = int(body.get("plot_idx", -1))
+                except (TypeError, ValueError):
+                    plot_idx = -1
+                if plot_idx < 0 or plot_idx >= DONGFU_MAX_PLOTS:
+                    raise ValueError("灵畦编号无效")
+                farm = df["farm"]
+                plot_grid = farm["plot_grid"]
+                plot = plot_grid[plot_idx]
+                if plot.get("unlocked"):
+                    raise ValueError(f"第 {plot_idx + 1} 号灵畦已开垦")
+                cost_gd = int(DONGFU_PLOT_UNLOCK_COSTS[plot_idx])
+                if int(st.get("gold", 0)) < cost_gd:
+                    raise ValueError(f"灵金不足，开垦第 {plot_idx + 1} 号灵畦需要 {cost_gd} 灵金")
+                st["gold"] -= cost_gd
+                plot["unlocked"] = True
+                plot["crop_id"] = "qingling"
+                plot["planted_at"] = now
+                farm["plots"] = sum(1 for p in plot_grid if p.get("unlocked"))
+                st["guide_dongfu_done"] = True
+                extra["plot_idx"] = plot_idx
+                extra["cost_gold"] = cost_gd
+                issue = f"灵脉贯通！已开垦第 {plot_idx + 1} 号灵畦并种下「青灵草」（消耗 {cost_gd} 灵金）"
+                self._log("🌱 " + issue)
+
+            elif act == "dongfu_plot_plant":
+                try:
+                    plot_idx = int(body.get("plot_idx", -1))
+                except (TypeError, ValueError):
+                    plot_idx = -1
+                if plot_idx < 0 or plot_idx >= DONGFU_MAX_PLOTS:
+                    raise ValueError("灵畦编号无效")
+                farm = df["farm"]
+                plot_grid = farm["plot_grid"]
+                plot = plot_grid[plot_idx]
+                if not plot.get("unlocked"):
+                    raise ValueError(f"第 {plot_idx + 1} 号灵畦尚未开垦，请先消耗灵金开垦")
+                crop_id = str(body.get("crop_id") or "").strip()
+                spec = DONGFU_HERB_MAP.get(crop_id)
+                if not spec:
+                    raise ValueError("未知的灵草品种")
+                if int(farm["level"]) < int(spec["req_farm_lv"]):
+                    raise ValueError(f"仙田需达到 Lv.{spec['req_farm_lv']} 方可栽种「{spec['name']}」")
+                plot["crop_id"] = crop_id
+                plot["planted_at"] = now
+                st["guide_dongfu_done"] = True
+                extra["plot_idx"] = plot_idx
+                extra["crop_id"] = crop_id
+                extra["crop_name"] = spec["name"]
+                issue = f"第 {plot_idx + 1} 号灵畦已改种「{spec['name']}」（{spec['bonus_tag']}）"
+                self._log("🌱 " + issue)
+
+            elif act == "dongfu_plot_harvest":
+                try:
+                    plot_idx = int(body.get("plot_idx", -1))
+                except (TypeError, ValueError):
+                    plot_idx = -1
+                farm = df["farm"]
+                farm_lv = int(farm["level"])
+                plot_grid = farm["plot_grid"]
+                bonuses = self._dongfu_bonuses(df, st)
+                plot_states, _ = self._dongfu_eval_plots(df, bonuses, now)
+                r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+                herb_lv_scale = 1.0 + 0.18 * (farm_lv - 1)
+
+                target_indices: list[int] = []
+                include_pending = False
+                if plot_idx == -1:
+                    target_indices = [p["idx"] for p in plot_states if p["unlocked"] and p["ready"]]
+                    include_pending = True
+                else:
+                    if plot_idx < 0 or plot_idx >= DONGFU_MAX_PLOTS:
+                        raise ValueError("灵畦编号无效")
+                    p_info = plot_states[plot_idx]
+                    if not p_info["unlocked"]:
+                        raise ValueError(f"第 {plot_idx + 1} 号灵畦尚未开垦")
+                    if not p_info["ready"]:
+                        raise ValueError(
+                            f"第 {plot_idx + 1} 号「{p_info['crop_name']}」尚在生长（{p_info['progress_pct']}% · 约 {p_info['remain_sec']} 秒后成熟）"
+                        )
+                    target_indices = [plot_idx]
+
+                harvested_plots: list[int] = []
+                herbs_gained = 0
+                gold_bonus = 0
+                exp_bonus_raw = 0
+                spirit_bonus = 0
+
+                for idx in target_indices:
+                    p_raw = plot_grid[idx]
+                    cid = str(p_raw.get("crop_id") or "qingling")
+                    spec = DONGFU_HERB_MAP.get(cid, DONGFU_HERB_CATALOG[0])
+                    h_plot = max(1, int(round(8.0 * float(spec["yield_mult"]) * herb_lv_scale)))
+                    if cid == "jianlan":
+                        h_plot += max(2, int(round(3.0 * herb_lv_scale)))
+                    elif cid == "zhusha":
+                        gold_bonus += int(round((85 + r_stage * 45) * herb_lv_scale))
+                    elif cid == "lingzhi":
+                        exp_bonus_raw += int(round((110 + r_stage * 90) * herb_lv_scale))
+                    elif cid == "binglian":
+                        spirit_bonus += int(round((22 + r_stage * 10) * herb_lv_scale))
+                    elif cid == "hongmeng":
+                        gold_bonus += int(round((110 + r_stage * 55) * herb_lv_scale))
+                        exp_bonus_raw += int(round((140 + r_stage * 110) * herb_lv_scale))
+                        spirit_bonus += int(round((28 + r_stage * 14) * herb_lv_scale))
+                    herbs_gained += h_plot
+                    harvested_plots.append(idx)
+                    p_raw["planted_at"] = now
+
+                pending_herbs_taken = 0
+                if include_pending:
+                    pending_herbs_taken = int(df["pending"].get("herbs", 0.0))
+                    if pending_herbs_taken > 0:
+                        df["pending"]["herbs"] = max(0.0, float(df["pending"]["herbs"]) - pending_herbs_taken)
+                        herbs_gained += pending_herbs_taken
+
+                if herbs_gained > 0:
+                    df["herbs"] = int(df.get("herbs", 0)) + herbs_gained
+                if gold_bonus > 0:
+                    st["gold"] += gold_bonus
+                exp_bonus = self._grant_exp(exp_bonus_raw) if exp_bonus_raw > 0 else 0
+                if spirit_bonus > 0:
+                    fs["spirit"] = int(fs.get("spirit", 0)) + spirit_bonus
+                    self._sync_spirit_tier()
+
+                st["guide_dongfu_done"] = True
+                bonus_parts: list[str] = []
+                if gold_bonus > 0:
+                    bonus_parts.append(f"灵金+{gold_bonus}")
+                if exp_bonus > 0:
+                    bonus_parts.append(f"修为+{exp_bonus}")
+                if spirit_bonus > 0:
+                    bonus_parts.append(f"剑灵+{spirit_bonus}")
+                bonus_text = " · ".join(bonus_parts)
+
+                extra["harvested_plots"] = harvested_plots
+                extra["herbs_gained"] = herbs_gained
+                extra["bonus_text"] = bonus_text
+                extra["bonus"] = {"gold": gold_bonus, "exp": exp_bonus, "spirit": spirit_bonus}
+
+                if harvested_plots or herbs_gained > 0:
+                    tail = f"（附得 {bonus_text}）" if bonus_text else ""
+                    if len(harvested_plots) == 1 and plot_idx >= 0:
+                        cname = DONGFU_HERB_MAP[plot_grid[plot_idx]["crop_id"]]["name"]
+                        issue = f"采收第 {plot_idx + 1} 号灵畦「{cname}」：灵草+{herbs_gained}{tail}"
+                    elif harvested_plots:
+                        issue = f"共采收 {len(harvested_plots)} 块成熟灵畦：灵草+{herbs_gained}{tail}"
+                    else:
+                        issue = f"归拢仙田灵草+{herbs_gained}"
+                    self._log("🌿 " + issue)
+                else:
+                    issue = "九宫灵畦尚在吐纳生长中，稍候片刻即可采收！"
 
             elif act == "dongfu_set_recipe":
                 pill_id = str(body.get("pill_id") or "")

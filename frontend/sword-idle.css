@@ -9881,3 +9881,445 @@ textarea {
   font-size: 12px;
   font-weight: 800;
 }
+
+/* ==========================================================================
+   sw36 · 洞府水墨画卷交互工坊 (Dongfu Visual Playground · Mobile 460px)
+   严格宣纸墨韵 · 零滤镜模糊 · 460px 零溢出
+   ========================================================================== */
+.df-scene-banner {
+  position: relative;
+  width: 100%;
+  margin: 0 0 8px 0;
+  border-radius: 7px;
+  background: var(--paper-solid);
+  border: 1px solid var(--line-strong);
+  overflow: hidden;
+  min-height: 70px;
+}
+
+.df-scene-banner svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 104px;
+}
+
+.df-scene-caption {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(245, 242, 234, 0.92);
+  border: 1px solid rgba(24, 24, 22, 0.22);
+  color: var(--ink);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  pointer-events: none;
+  max-width: calc(100% - 12px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-seed-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+  max-width: 100%;
+}
+
+.df-seed-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 5px;
+  border-radius: 6px;
+  background: #ece7dc;
+  border: 1px solid rgba(24, 24, 22, 0.16);
+  color: var(--ink);
+  cursor: pointer;
+  min-width: 0;
+  text-align: left;
+  font-family: var(--sans);
+}
+
+.df-seed-chip.is-selected {
+  background: var(--paper-solid);
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.df-seed-chip.is-locked {
+  opacity: 0.56;
+  border-style: dashed;
+}
+
+.df-seed-ico {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.df-seed-ico svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.df-seed-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.df-seed-name {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-seed-tag {
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+}
+
+.df-seed-tag.is-jade {
+  color: var(--jade);
+}
+
+.df-plot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+  max-width: 100%;
+}
+
+@keyframes df-ready-shimmer-m {
+  0%, 100% {
+    border-color: rgba(37, 93, 79, 0.55);
+    color: var(--jade);
+  }
+  50% {
+    border-color: rgba(138, 97, 28, 0.72);
+    color: var(--gold);
+  }
+}
+
+.df-plot-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 7px 4px 6px;
+  min-height: 76px;
+  border-radius: 7px;
+  background: var(--paper-solid);
+  border: 1px solid rgba(24, 24, 22, 0.18);
+  color: var(--ink);
+  cursor: pointer;
+  min-width: 0;
+  font-family: var(--sans);
+}
+
+.df-plot-tile.is-unlocked {
+  background: #f4f0e6;
+  border-color: rgba(24, 24, 22, 0.22);
+}
+
+.df-plot-tile.is-unlocked.is-ready {
+  border-color: rgba(37, 93, 79, 0.56);
+  box-shadow: inset 0 0 0 1px rgba(138, 97, 28, 0.24);
+}
+
+.df-plot-tile.is-locked {
+  background: #e9e3d7;
+  border-style: dashed;
+  border-color: rgba(24, 24, 22, 0.24);
+  opacity: 0.78;
+}
+
+.df-plot-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(245, 242, 234, 0.94);
+  border: 1px solid rgba(24, 24, 22, 0.18);
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.df-plot-badge.is-ready {
+  background: #f6f2e6;
+  animation: df-ready-shimmer-m 2.2s ease-in-out infinite;
+}
+
+.df-plot-badge.is-locked {
+  color: var(--ink-3);
+}
+
+.df-plot-svg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.df-plot-tile.is-unlocked .df-plot-svg svg {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+
+.df-plot-tile.is-locked .df-plot-svg svg {
+  width: 32px;
+  height: 32px;
+  display: block;
+}
+
+.df-plot-name {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.2;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-plot-name.is-unlock-cost {
+  font-size: 9px;
+  color: var(--gold);
+}
+
+.df-plot-bar {
+  width: 100%;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(24, 24, 22, 0.12);
+  overflow: hidden;
+}
+
+.df-plot-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--jade);
+  transition: width 0.2s ease;
+}
+
+.df-plot-bar-fill.is-ready {
+  background: var(--gold);
+}
+
+.df-farm-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 6px;
+  max-width: 100%;
+}
+
+.df-farm-actions .btn-ink {
+  width: 100%;
+  padding: 7px 6px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-alch-stage {
+  margin-bottom: 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper-solid);
+  overflow: hidden;
+}
+
+.df-alch-stage .df-scene-banner {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.df-alch-stage-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 8px;
+  background: #ece7dc;
+}
+
+.df-alch-stage-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.df-alch-active-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--ink-2);
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-alch-active-lbl strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.df-alch-pct {
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.df-alch-up-btn {
+  flex-shrink: 0;
+}
+
+.df-alch-stage-foot .df-recipe-strip {
+  margin-bottom: 0;
+}
+
+.df-wing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+  max-width: 100%;
+}
+
+.df-wing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px;
+  border-radius: 7px;
+  background: #ece7dc;
+  border: 1px solid rgba(24, 24, 22, 0.16);
+  min-width: 0;
+}
+
+.df-wing-card.is-active {
+  background: var(--paper-solid);
+  border-color: rgba(24, 24, 22, 0.26);
+}
+
+.df-wing-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.df-wing-ico {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--paper-solid);
+  border: 1px solid rgba(24, 24, 22, 0.14);
+}
+
+.df-wing-ico svg {
+  width: 32px;
+  height: 32px;
+  display: block;
+}
+
+.df-wing-title-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.df-wing-name {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.2;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-wing-prog-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.df-wing-prog-row .v-prog-bar {
+  flex: 1;
+}
+
+.df-wing-pct {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.df-wing-benefit {
+  font-size: 9.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-scout-btn {
+  width: 100%;
+}
+
+@media (max-width: 390px) {
+  .df-seed-strip { gap: 3px; }
+  .df-seed-chip { padding: 4px; gap: 3px; }
+  .df-plot-grid { gap: 5px; }
+  .df-plot-tile { padding: 6px 3px 5px; min-height: 72px; }
+  .df-wing-grid { gap: 5px; }
+  .df-wing-card { padding: 6px; }
+}

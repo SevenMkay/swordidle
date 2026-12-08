@@ -789,8 +789,82 @@ def test_dongfu_system(app_mod: types.ModuleType, tmp_dir: Path) -> None:
         cd_rejected = True
     check_true(cd_rejected, "Immediate second dongfu_scout did not raise ValueError cooldown check")
 
+    # 9. Verify 4 Dongfu wings (library, spring, forge, beast) & legacy 3-wing hydration
+    wing_ids = [w["id"] for w in snap_sc["world"]["dongfu"]["exploration"]["wings"]]
+    check_true(
+        wing_ids == ["library", "spring", "forge", "beast"],
+        f"Expected 4 Dongfu wings ['library', 'spring', 'forge', 'beast'], got {wing_ids}",
+    )
+    eng.state["dongfu"]["exploration"]["wings"] = [
+        {"id": "library", "name": "藏经阁", "progress_pct": 55, "status": "探索中", "preview": "x"},
+        {"id": "spring", "name": "灵泉池", "progress_pct": 22, "status": "迷雾封锁", "preview": "y"},
+        {"id": "forge", "name": "炼器坊", "progress_pct": 9, "status": "待寻踪迹", "preview": "z"},
+    ]
+    eng._ensure_dongfu(eng.state)
+    hyd_wings = eng.state["dongfu"]["exploration"]["wings"]
+    check_true(
+        [w["id"] for w in hyd_wings] == ["library", "spring", "forge", "beast"]
+        and hyd_wings[0]["progress_pct"] == 55
+        and hyd_wings[3]["name"] == "灵兽园",
+        f"Legacy 3-wing hydration failed: {hyd_wings}",
+    )
+
+    # 10. 3x3 Nine-Palace Interactive Spirit-Herb Garden (plot_grid, unlock, plant, harvest)
+    eng_p = make_engine(app_mod, tmp_dir / "dongfu_plots_test.json")
+    snap_p0 = eng_p.snapshot()
+    farm0 = snap_p0["world"]["dongfu"]["farm"]
+    plot_grid0 = farm0.get("plot_grid")
+    herb_cat0 = farm0.get("herb_catalog")
+    check_true(isinstance(plot_grid0, list) and len(plot_grid0) == 9, f"Expected 9 plots in plot_grid, got {len(plot_grid0) if isinstance(plot_grid0, list) else plot_grid0}")
+    check_true(farm0.get("max_plots") == 9 and farm0.get("unlocked_plots") == 3 and farm0.get("plots") == 3, f"Expected 3/9 unlocked plots initially: {farm0}")
+    check_true(sum(1 for p in plot_grid0 if p["unlocked"]) == 3, "plot_grid unlocked count mismatch")
+    check_true(isinstance(herb_cat0, list) and len(herb_cat0) == 6, f"Expected 6 herbs in herb_catalog, got {herb_cat0}")
+    check_true(plot_grid0[3]["unlocked"] is False and plot_grid0[3]["unlock_cost_gold"] == 240, f"Unexpected plot 3 initial state: {plot_grid0[3]}")
+
+    # Unlock plot 3 and verify exact gold deduction
+    eng_p.state["gold"] = 1000
+    snap_un, _, ex_un = eng_p.action({"action": "dongfu_plot_unlock", "plot_idx": 3})
+    farm_un = snap_un["world"]["dongfu"]["farm"]
+    check_true(eng_p.state["gold"] == 1000 - 240, f"dongfu_plot_unlock did not deduct 240 gold: {eng_p.state['gold']}")
+    check_true(farm_un["plot_grid"][3]["unlocked"] is True and farm_un["unlocked_plots"] == 4 and farm_un["plots"] == 4, f"Plot 3 unlock state mismatch: {farm_un}")
+    check_true(ex_un.get("plot_idx") == 3, f"dongfu_plot_unlock missing plot_idx extra: {ex_un}")
+
+    # Plant zhusha (朱砂灵果) on plot 0
+    snap_pl, _, ex_pl = eng_p.action({"action": "dongfu_plot_plant", "plot_idx": 0, "crop_id": "zhusha"})
+    p0_after = snap_pl["world"]["dongfu"]["farm"]["plot_grid"][0]
+    check_true(p0_after["crop_id"] == "zhusha" and p0_after["crop_name"] == "朱砂灵果", f"dongfu_plot_plant failed: {p0_after}")
+    check_true(ex_pl.get("crop_id") == "zhusha" and ex_pl.get("crop_name") == "朱砂灵果", f"dongfu_plot_plant extra mismatch: {ex_pl}")
+
+    # Single-plot harvest while immature must raise ValueError
+    immature_rejected = False
+    try:
+        eng_p.action({"action": "dongfu_plot_harvest", "plot_idx": 0})
+    except ValueError:
+        immature_rejected = True
+    check_true(immature_rejected, "dongfu_plot_harvest allowed harvesting immature plot 0")
+
+    # Fast-forward plot 0 (zhusha) to mature -> single-plot harvest grants herbs + gold bonus
+    eng_p.state["dongfu"]["farm"]["plot_grid"][0]["planted_at"] = time.time() - 120.0
+    herbs_pre_h0 = eng_p.state["dongfu"]["herbs"]
+    gold_pre_h0 = eng_p.state["gold"]
+    snap_h0, _, ex_h0 = eng_p.action({"action": "dongfu_plot_harvest", "plot_idx": 0})
+    check_true(eng_p.state["dongfu"]["herbs"] > herbs_pre_h0, "dongfu_plot_harvest(0) did not grant herbs")
+    check_true(eng_p.state["gold"] > gold_pre_h0, "dongfu_plot_harvest(0) zhusha did not grant gold bonus")
+    check_true(ex_h0.get("harvested_plots") == [0] and ex_h0.get("herbs_gained", 0) > 0 and "灵金+" in str(ex_h0.get("bonus_text", "")), f"Unexpected single harvest extra: {ex_h0}")
+    check_true(snap_h0["world"]["dongfu"]["farm"]["plot_grid"][0]["progress_pct"] < 20, "Harvested plot 0 did not reset planted_at")
+
+    # Fast-forward plots 1, 2, 3 to mature -> harvest all (-1) collects all ready plots + pending herbs
+    for pi in (1, 2, 3):
+        eng_p.state["dongfu"]["farm"]["plot_grid"][pi]["planted_at"] = time.time() - 120.0
+    herbs_pre_all = eng_p.state["dongfu"]["herbs"]
+    snap_hall, _, ex_hall = eng_p.action({"action": "dongfu_plot_harvest", "plot_idx": -1})
+    check_true(ex_hall.get("harvested_plots") == [1, 2, 3], f"dongfu_plot_harvest(-1) unexpected harvested_plots: {ex_hall}")
+    check_true(eng_p.state["dongfu"]["herbs"] > herbs_pre_all and ex_hall.get("herbs_gained", 0) >= 24, f"dongfu_plot_harvest(-1) herbs gain too low: {ex_hall}")
+    check_true(snap_hall["world"]["dongfu"]["pending_herbs"] == 0, "dongfu_plot_harvest(-1) did not collect pending herbs")
+
     assert_snapshot_invariants(snap_sc, "dongfu final")
-    print("[PASS] Dongfu system: hydration, harvest_all, passive tick, arrays, souls, farm, alchemy, pills, scout")
+    assert_snapshot_invariants(snap_hall, "dongfu 9-plot final")
+    print("[PASS] Dongfu system: hydration, harvest_all, passive tick, arrays, souls, 9-plot farm, alchemy, pills, 4 wings & scout")
 
 
 def test_multi_affix_and_junk_vault(app_mod: types.ModuleType, tmp_dir: Path) -> None:

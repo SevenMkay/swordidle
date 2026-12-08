@@ -905,11 +905,790 @@
     return `<svg class="ink-cultivator-svg" viewBox="0 0 120 196" width="120" height="196" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${label}">${cultivatorInnerCache[st]}</svg>`;
   }
 
+  /* ==========================================================================
+     洞府六大灵草 + 荒地杂草 · 宋韵工笔写意植物水墨 SVG herbSvg(cropId, stage)
+     viewBox="0 0 48 48" · 6 种药材廓形与矿色各具风骨，一眼可辨：
+     - qingling（青灵草） / zhusha（朱砂灵果） / lingzhi（紫霄灵芝）
+     - binglian（玄冰玉莲） / jianlan（九叶剑兰） / hongmeng（鸿蒙仙芽）
+     - overgrown（荒地杂草 + 古石横锁）
+     支持 stage: 'mature'（成熟繁茂 + 灵气微芒）| 'growing'（幼芽微缩 + 滴露水珠）
+     按 cropId|stage 缓存，零重复渲染开销
+     ========================================================================== */
+  const HERB_META = {
+    qingling: { label: '青灵草', moteColor: '#255d4f' },
+    zhusha: { label: '朱砂灵果', moteColor: '#9e3026' },
+    lingzhi: { label: '紫霄灵芝', moteColor: '#4a3a72' },
+    binglian: { label: '玄冰玉莲', moteColor: '#2e5077' },
+    jianlan: { label: '九叶剑兰', moteColor: '#8a611c' },
+    hongmeng: { label: '鸿蒙仙芽', moteColor: '#8a611c' },
+    overgrown: { label: '荒地杂草', moteColor: '#6f6b63' },
+  };
+
+  const HERB_DRAWERS = {
+    // 1. 青灵草：三叶飘逸翡翠墨草拱弧舒展 + 墨土丘 + 宣白晶莹露珠
+    qingling() {
+      const jade = '#255d4f';
+      return [
+        // 淡翡翠墨气晕染
+        `<ellipse cx="24.0" cy="26.0" rx="14.5" ry="12.0" fill="${jade}" fill-opacity="0.09"/>`,
+        // 墨土小丘与细笔根土
+        `<path d="M10.8 40.4C15.4 37.6 32.6 37.6 37.2 40.4C32.4 42.4 15.6 42.4 10.8 40.4Z" fill="${INK_WASH}" fill-opacity="0.26"/>`,
+        `<path d="M11.6 40.2C16.8 38.2 31.2 38.2 36.4 40.2" stroke="${INK_DARK}" stroke-width="1.35" stroke-linecap="round"/>`,
+        // 左拱书法长草叶（柔婉撇锋）
+        `<path d="M22.4 39.2C18.6 30.8 14.4 23.0 8.6 17.6C13.6 19.6 18.4 24.4 22.8 33.4L23.8 39.2Z" fill="${jade}" fill-opacity="0.34" stroke="${INK_DARK}" stroke-width="1.35" stroke-linejoin="round"/>`,
+        `<path d="M21.8 36.8C18.4 29.8 14.8 23.8 10.8 19.6" stroke="${jade}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.82"/>`,
+        // 右拱书法长草叶（舒展捺锋）
+        `<path d="M25.6 39.2C29.4 31.6 34.0 25.0 39.6 20.4C35.2 22.2 30.8 26.6 26.2 34.4L24.6 39.2Z" fill="${jade}" fill-opacity="0.32" stroke="${INK_DARK}" stroke-width="1.35" stroke-linejoin="round"/>`,
+        `<path d="M26.2 37.0C29.6 30.8 33.4 25.6 37.4 22.2" stroke="${jade}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.78"/>`,
+        // 中央修长主草叶（S 形写意中锋，傲然拱秀）
+        `<path d="M23.2 39.4C22.4 29.2 23.4 17.8 29.6 8.6C27.2 17.2 26.8 27.6 25.2 39.4Z" fill="${jade}" fill-opacity="0.48" stroke="${INK_DARK}" stroke-width="1.45" stroke-linejoin="round"/>`,
+        `<path d="M24.2 37.4C24.2 28.0 25.0 19.2 28.4 11.4" stroke="${PAPER_LIT}" stroke-width="0.9" stroke-linecap="round" stroke-opacity="0.86"/>`,
+        // 嫩芽小副叶点缀层次
+        `<path d="M22.2 38.8C19.8 34.6 17.0 31.6 14.2 30.4C17.4 30.4 20.4 32.8 23.0 37.4Z" fill="${jade}" fill-opacity="0.52" stroke="${INK_DARK}" stroke-width="1.05" stroke-linejoin="round"/>`,
+        `<path d="M25.8 38.8C28.4 35.2 31.0 32.8 33.6 32.0C30.8 31.8 28.0 33.8 25.2 37.6Z" fill="${jade}" fill-opacity="0.44" stroke="${INK_DARK}" stroke-width="1.05" stroke-linejoin="round"/>`,
+        // 叶梢晶莹宣白灵露珠
+        `<path d="M30.8 14.6C32.4 16.8 32.8 18.6 30.8 19.8C28.8 18.6 29.2 16.8 30.8 14.6Z" fill="${PAPER_LIT}" stroke="${jade}" stroke-width="1.15" stroke-linejoin="round"/>`,
+        `<circle cx="30.2" cy="17.6" r="0.7" fill="${jade}" fill-opacity="0.65"/>`,
+        `<circle cx="30.4" cy="16.9" r="0.45" fill="${PAPER_LIT}"/>`,
+      ].join('');
+    },
+
+    // 2. 朱砂灵果：虬曲古墨盆景枝 + 细墨叶 + 三颗悬垂朱砂灵果（宣白月牙高光）
+    zhusha() {
+      const red = '#9e3026';
+      const leaf = '#354a3e';
+      return [
+        // 淡朱墨晕染底气
+        `<circle cx="24.0" cy="24.5" r="14.0" fill="${red}" fill-opacity="0.07"/>`,
+        // 苔石土基
+        `<path d="M11.6 40.4C16.2 37.8 31.8 37.8 36.4 40.4C32.0 42.2 16.0 42.2 11.6 40.4Z" fill="${INK_WASH}" fill-opacity="0.28"/>`,
+        `<path d="M12.4 40.2C17.4 38.4 30.6 38.4 35.6 40.2" stroke="${INK_DARK}" stroke-width="1.35" stroke-linecap="round"/>`,
+        // 虬曲苍劲老梅式古枝干
+        `<path d="M19.8 40.0C19.6 35.4 23.4 32.6 24.4 28.4C25.4 24.2 21.8 21.8 22.8 17.6C23.6 14.2 27.6 12.6 32.4 12.0" stroke="${INK_DARK}" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<path d="M22.8 25.4C19.0 24.2 15.6 22.4 11.6 21.8" stroke="${INK_DARK}" stroke-width="1.8" stroke-linecap="round"/>`,
+        `<path d="M24.2 19.8C27.8 18.8 31.4 17.8 36.2 18.6" stroke="${INK_DARK}" stroke-width="1.7" stroke-linecap="round"/>`,
+        `<path d="M23.2 17.8C21.0 14.6 18.6 12.6 15.8 11.2" stroke="${INK_DARK}" stroke-width="1.35" stroke-linecap="round"/>`,
+        // 雅致墨叶簇生枝节
+        `<path d="M16.2 23.4C13.6 20.6 12.6 17.6 14.2 15.4C16.4 17.0 17.6 19.8 16.2 23.4Z" fill="${leaf}" fill-opacity="0.52" stroke="${INK_DARK}" stroke-width="1.05" stroke-linejoin="round"/>`,
+        `<path d="M26.6 14.6C27.8 11.4 30.2 9.2 33.0 8.8C32.2 11.6 29.8 13.8 26.6 14.6Z" fill="${leaf}" fill-opacity="0.54" stroke="${INK_DARK}" stroke-width="1.05" stroke-linejoin="round"/>`,
+        `<path d="M20.2 14.4C18.6 11.4 18.4 8.6 20.2 6.8C21.8 9.0 21.8 11.8 20.2 14.4Z" fill="${leaf}" fill-opacity="0.46" stroke="${INK_DARK}" stroke-width="1.0" stroke-linejoin="round"/>`,
+        `<path d="M31.6 18.2C33.8 15.6 36.8 14.2 39.4 14.8C37.6 17.0 34.8 18.4 31.6 18.2Z" fill="${leaf}" fill-opacity="0.50" stroke="${INK_DARK}" stroke-width="1.05" stroke-linejoin="round"/>`,
+        // 细果柄 + 三颗浑圆朱砂灵果（错落悬垂）
+        `<path d="M14.4 22.6L13.8 26.4M24.6 14.8L24.8 17.8M33.6 18.4L34.0 22.2" stroke="${INK_DARK}" stroke-width="1.15" stroke-linecap="round"/>`,
+        // 灵果一（左下）
+        `<circle cx="13.8" cy="29.8" r="4.1" fill="${red}" stroke="${INK_DARK}" stroke-width="1.25"/>`,
+        `<path d="M11.6 28.4C12.0 27.2 13.0 26.6 14.2 26.8" stroke="${PAPER_LIT}" stroke-width="1.2" stroke-linecap="round"/>`,
+        `<circle cx="13.8" cy="25.8" r="0.85" fill="${INK_DARK}"/>`,
+        // 灵果二（中上）
+        `<circle cx="24.8" cy="21.4" r="4.3" fill="${red}" stroke="${INK_DARK}" stroke-width="1.25"/>`,
+        `<path d="M22.5 19.9C23.0 18.6 24.0 18.0 25.3 18.2" stroke="${PAPER_LIT}" stroke-width="1.25" stroke-linecap="round"/>`,
+        `<circle cx="24.8" cy="17.2" r="0.85" fill="${INK_DARK}"/>`,
+        // 灵果三（右中）
+        `<circle cx="34.0" cy="25.8" r="4.4" fill="${red}" stroke="${INK_DARK}" stroke-width="1.25"/>`,
+        `<path d="M31.6 24.3C32.2 23.0 33.2 22.4 34.5 22.6" stroke="${PAPER_LIT}" stroke-width="1.25" stroke-linecap="round"/>`,
+        `<circle cx="34.0" cy="21.5" r="0.85" fill="${INK_DARK}"/>`,
+      ].join('');
+    },
+
+    // 3. 紫霄灵芝：层叠如意瑞云菌盖（紫黛渲染 + 墨线勾勒）+ 袅袅紫霄灵烟
+    lingzhi() {
+      const violet = '#4a3a72';
+      return [
+        // 紫气淡染背景
+        `<ellipse cx="24.0" cy="24.0" rx="15.0" ry="12.5" fill="${violet}" fill-opacity="0.10"/>`,
+        // 袅袅上升灵气游丝
+        `<path d="M17.2 13.6C15.6 11.2 18.4 9.0 17.0 6.4M24.8 11.4C23.4 8.8 26.6 7.0 25.2 4.6M31.8 14.8C30.6 12.6 33.2 10.8 32.0 8.6" stroke="${violet}" stroke-width="1.15" stroke-linecap="round" stroke-opacity="0.62"/>`,
+        // 灵苔石基
+        `<path d="M11.0 40.4C15.8 37.8 32.2 37.8 37.0 40.4C32.2 42.4 15.8 42.4 11.0 40.4Z" fill="${INK_WASH}" fill-opacity="0.26"/>`,
+        `<path d="M11.8 40.2C17.0 38.4 31.0 38.4 36.2 40.2" stroke="${INK_DARK}" stroke-width="1.35" stroke-linecap="round"/>`,
+        // 三枝漆亮虬曲芝茎
+        `<path d="M23.4 39.8C22.2 33.6 21.2 27.8 22.6 21.8" stroke="${INK_DARK}" stroke-width="2.8" stroke-linecap="round"/>`,
+        `<path d="M24.4 39.8C27.2 35.8 29.8 32.4 31.4 28.4" stroke="${INK_DARK}" stroke-width="2.1" stroke-linecap="round"/>`,
+        `<path d="M21.8 39.6C18.6 36.8 15.8 34.4 14.4 31.6" stroke="${INK_DARK}" stroke-width="1.8" stroke-linecap="round"/>`,
+        `<path d="M22.6 36.2C21.8 31.8 21.6 27.6 22.4 23.6" stroke="${PAPER_LIT}" stroke-width="0.7" stroke-linecap="round" stroke-opacity="0.65"/>`,
+        // 下层左小灵芝云盖
+        `<path d="M7.6 31.4C7.8 28.2 11.2 26.6 14.4 27.2C17.6 26.6 20.6 28.4 20.4 31.4C17.8 33.2 10.6 33.2 7.6 31.4Z" fill="${violet}" fill-opacity="0.42" stroke="${INK_DARK}" stroke-width="1.3" stroke-linejoin="round"/>`,
+        `<path d="M9.8 30.2C12.2 28.8 16.0 28.8 18.4 30.2" stroke="${PAPER_LIT}" stroke-width="0.85" stroke-linecap="round" stroke-opacity="0.78"/>`,
+        // 中层右灵芝如意盖
+        `<path d="M23.0 28.6C22.6 24.4 27.0 22.2 31.4 23.0C35.8 22.2 40.4 24.4 39.8 28.6C36.6 30.8 26.6 30.8 23.0 28.6Z" fill="${violet}" fill-opacity="0.48" stroke="${INK_DARK}" stroke-width="1.35" stroke-linejoin="round"/>`,
+        `<path d="M25.6 26.6C28.8 24.8 34.0 24.8 37.2 26.6" stroke="${PAPER_LIT}" stroke-width="0.9" stroke-linecap="round" stroke-opacity="0.80"/>`,
+        `<path d="M28.0 28.4C30.2 27.4 32.8 27.4 34.8 28.4" stroke="${INK_DARK}" stroke-width="0.9" stroke-linecap="round" stroke-opacity="0.62"/>`,
+        // 顶层主紫霄如意灵芝华盖（云卷三重环纹）
+        `<path d="M10.4 21.4C9.6 16.2 14.2 13.0 19.2 14.2C20.8 11.8 25.4 11.8 27.0 14.2C32.0 13.0 36.4 16.2 35.6 21.4C31.2 24.2 14.8 24.2 10.4 21.4Z" fill="${violet}" fill-opacity="0.56" stroke="${INK_DARK}" stroke-width="1.5" stroke-linejoin="round"/>`,
+        // 顶盖内层浅紫与宣白卷云轮纹
+        `<path d="M14.2 19.6C16.8 16.6 21.0 15.8 23.0 16.8C25.0 15.8 29.2 16.6 31.8 19.6" stroke="${PAPER_LIT}" stroke-width="1.15" stroke-linecap="round" stroke-opacity="0.86"/>`,
+        `<path d="M17.2 21.4C20.4 19.6 25.6 19.6 28.8 21.4" stroke="${INK_DARK}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.68"/>`,
+        `<path d="M13.0 21.8C17.6 23.2 28.4 23.2 33.0 21.8" stroke="${violet}" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.72"/>`,
+      ].join('');
+    },
+
+    // 4. 玄冰玉莲：淡靛青与宣白多瓣玉莲绽放 + 同心水墨涟漪与荷盘
+    binglian() {
+      const ice = '#2e5077';
+      return [
+        // 淡冰青灵光晕
+        `<circle cx="24.0" cy="23.5" r="14.5" fill="${ice}" fill-opacity="0.09"/>`,
+        // 水面同心墨韵涟漪
+        `<ellipse cx="24.0" cy="38.2" rx="16.8" ry="4.0" fill="${ice}" fill-opacity="0.11" stroke="${ice}" stroke-width="1.05" stroke-opacity="0.48"/>`,
+        `<path d="M11.6 41.0C16.8 42.6 31.2 42.6 36.4 41.0" stroke="${INK_WASH}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.44"/>`,
+        // 承水墨荷叶盘
+        `<path d="M8.8 34.4C14.2 31.6 33.8 31.6 39.2 34.4C35.8 37.8 12.2 37.8 8.8 34.4Z" fill="${ice}" fill-opacity="0.24" stroke="${INK_DARK}" stroke-width="1.3" stroke-linejoin="round"/>`,
+        // 外层舒展双侧莲瓣（淡靛染底）
+        `<path d="M17.8 33.2C11.4 32.0 7.2 27.6 7.4 22.0C12.2 22.4 16.4 25.6 19.6 31.8Z" fill="${ice}" fill-opacity="0.32" stroke="${INK_DARK}" stroke-width="1.3" stroke-linejoin="round"/>`,
+        `<path d="M30.2 33.2C36.6 32.0 40.8 27.6 40.6 22.0C35.8 22.4 31.6 25.6 28.4 31.8Z" fill="${ice}" fill-opacity="0.32" stroke="${INK_DARK}" stroke-width="1.3" stroke-linejoin="round"/>`,
+        // 中后层双玉莲瓣（半透靛白）
+        `<path d="M20.2 32.4C14.6 27.8 12.8 21.0 15.2 14.8C19.6 17.6 22.0 23.0 22.6 31.4Z" fill="${ice}" fill-opacity="0.22" stroke="${INK_DARK}" stroke-width="1.3" stroke-linejoin="round"/>`,
+        `<path d="M27.8 32.4C33.4 27.8 35.2 21.0 32.8 14.8C28.4 17.6 26.0 23.0 25.4 31.4Z" fill="${ice}" fill-opacity="0.22" stroke="${INK_DARK}" stroke-width="1.3" stroke-linejoin="round"/>`,
+        // 前层左右宣白玉瓣
+        `<path d="M22.2 33.4C16.2 30.8 13.8 25.6 15.4 19.8C19.4 21.4 22.2 25.6 23.4 32.8Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.35" stroke-linejoin="round"/>`,
+        `<path d="M25.8 33.4C31.8 30.8 34.2 25.6 32.6 19.8C28.6 21.4 25.8 25.6 24.6 32.8Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.35" stroke-linejoin="round"/>`,
+        // 中央主玉莲心瓣（宣白冷玉 + 冰青脉络）
+        `<path d="M24.0 10.6C28.2 16.4 29.0 25.4 26.2 33.6H21.8C19.0 25.4 19.8 16.4 24.0 10.6Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.45" stroke-linejoin="round"/>`,
+        `<path d="M24.0 14.4V29.6" stroke="${ice}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.62"/>`,
+        `<path d="M18.0 23.6C19.6 25.8 21.0 28.4 21.8 31.0M30.0 23.6C28.4 25.8 27.0 28.4 26.2 31.0" stroke="${ice}" stroke-width="0.85" stroke-linecap="round" stroke-opacity="0.52"/>`,
+        // 玉莲心微露玄冰灵蕊
+        `<circle cx="24.0" cy="26.2" r="1.65" fill="${ice}" fill-opacity="0.78"/>`,
+        `<circle cx="24.0" cy="26.2" r="0.65" fill="${PAPER_LIT}"/>`,
+      ].join('');
+    },
+
+    // 5. 九叶剑兰：直立锋锐剑形兰叶如利刃林立 + 古金墨色剑兰花苞锋尖
+    jianlan() {
+      const jade = '#255d4f';
+      const gold = '#8a611c';
+      return [
+        // 凌厉剑意竖光晕
+        `<ellipse cx="24.0" cy="23.0" rx="12.5" ry="15.0" fill="${jade}" fill-opacity="0.08"/>`,
+        // 峭石墨基
+        `<path d="M12.2 40.4L16.4 37.8H31.6L35.8 40.4C31.4 42.2 16.6 42.2 12.2 40.4Z" fill="${INK_WASH}" fill-opacity="0.30" stroke="${INK_DARK}" stroke-width="1.25" stroke-linejoin="round"/>`,
+        // 外侧锐利剑叶（左右斜展如出鞘副剑）
+        `<path d="M21.4 38.8L9.6 18.2L15.4 24.8L22.8 38.8Z" fill="${jade}" fill-opacity="0.36" stroke="${INK_DARK}" stroke-width="1.25" stroke-linejoin="round"/>`,
+        `<path d="M26.6 38.8L38.4 18.2L32.6 24.8L25.2 38.8Z" fill="${jade}" fill-opacity="0.36" stroke="${INK_DARK}" stroke-width="1.25" stroke-linejoin="round"/>`,
+        // 次内侧高耸双剑叶（直刺青冥）
+        `<path d="M22.4 39.0L15.8 11.4L20.4 19.6L24.0 39.0Z" fill="${INK_DARK}" fill-opacity="0.82" stroke="${INK_DARK}" stroke-width="1.15" stroke-linejoin="round"/>`,
+        `<path d="M25.6 39.0L32.2 11.4L27.6 19.6L24.0 39.0Z" fill="${INK_DARK}" fill-opacity="0.82" stroke="${INK_DARK}" stroke-width="1.15" stroke-linejoin="round"/>`,
+        // 下侧护剑短锋叶
+        `<path d="M20.6 39.0L11.4 29.4L17.4 32.8L22.0 39.0Z" fill="${jade}" fill-opacity="0.48" stroke="${INK_DARK}" stroke-width="1.05" stroke-linejoin="round"/>`,
+        `<path d="M27.4 39.0L36.6 29.4L30.6 32.8L26.0 39.0Z" fill="${jade}" fill-opacity="0.48" stroke="${INK_DARK}" stroke-width="1.05" stroke-linejoin="round"/>`,
+        // 中央主剑兰叶（最峭拔如菱脊古剑 + 宣白中锋脊线）
+        `<path d="M24.0 6.8L26.8 16.4L25.6 39.2H22.4L21.2 16.4Z" fill="${jade}" fill-opacity="0.62" stroke="${INK_DARK}" stroke-width="1.4" stroke-linejoin="round"/>`,
+        `<path d="M24.0 9.6V37.6" stroke="${PAPER_LIT}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.90"/>`,
+        // 古金墨剑兰锋尖与金兰花苞
+        `<path d="M24.0 6.8L25.5 11.2L24.0 10.2L22.5 11.2Z" fill="${gold}"/>`,
+        `<path d="M15.8 11.4L18.2 14.8L16.2 15.2Z" fill="${gold}"/>`,
+        `<path d="M32.2 11.4L29.8 14.8L31.8 15.2Z" fill="${gold}"/>`,
+        // 两朵凝金小剑兰花苞点缀叶侧
+        `<path d="M17.2 21.8C15.6 20.6 15.6 18.6 17.2 17.2C18.8 18.6 18.8 20.6 17.2 21.8Z" fill="${gold}" stroke="${INK_DARK}" stroke-width="0.9"/>`,
+        `<path d="M30.8 21.8C29.2 20.6 29.2 18.6 30.8 17.2C32.4 18.6 32.4 20.6 30.8 21.8Z" fill="${gold}" stroke="${INK_DARK}" stroke-width="0.9"/>`,
+        `<circle cx="17.2" cy="19.5" r="0.65" fill="${PAPER_LIT}"/>`,
+        `<circle cx="30.8" cy="19.5" r="0.65" fill="${PAPER_LIT}"/>`,
+      ].join('');
+    },
+
+    // 6. 鸿蒙仙芽：浓墨古金双叶仙芽 + 虚线古金鸿蒙光轮 + 悬空先天金种
+    hongmeng() {
+      const gold = '#8a611c';
+      const goldLit = '#c48e32';
+      return [
+        // 鸿蒙古金虚线仙光轮（极具辨识度的神品环晕）
+        `<circle cx="24.0" cy="23.2" r="14.2" fill="${gold}" fill-opacity="0.10"/>`,
+        `<circle cx="24.0" cy="23.2" r="17.4" stroke="${gold}" stroke-width="1.2" stroke-dasharray="2.6 2.8" stroke-opacity="0.78"/>`,
+        `<circle cx="24.0" cy="23.2" r="13.8" stroke="${goldLit}" stroke-width="0.8" stroke-opacity="0.42"/>`,
+        // 四极星芒微刻
+        `<path d="M24.0 3.6V5.6M24.0 40.8V42.6M4.4 23.2H6.4M41.6 23.2H43.6" stroke="${gold}" stroke-width="1.15" stroke-linecap="round" stroke-opacity="0.72"/>`,
+        // 鸿蒙灵土云座
+        `<path d="M13.2 40.2C17.2 37.8 30.8 37.8 34.8 40.2C30.8 42.0 17.2 42.0 13.2 40.2Z" fill="${gold}" fill-opacity="0.22" stroke="${INK_DARK}" stroke-width="1.2" stroke-linejoin="round"/>`,
+        // 苍古墨金仙茎
+        `<path d="M24.0 39.4V22.4" stroke="${INK_DARK}" stroke-width="2.2" stroke-linecap="round"/>`,
+        `<path d="M24.0 37.8V24.0" stroke="${goldLit}" stroke-width="0.9" stroke-linecap="round" stroke-opacity="0.85"/>`,
+        // 对称舒展鸿蒙仙双叶（左玄墨金脉、右古金墨骨）
+        `<path d="M23.8 28.4C16.8 28.2 11.4 23.6 10.6 17.0C16.6 16.4 22.0 20.4 23.8 28.4Z" fill="${gold}" fill-opacity="0.34" stroke="${INK_DARK}" stroke-width="1.45" stroke-linejoin="round"/>`,
+        `<path d="M24.2 28.4C31.2 28.2 36.6 23.6 37.4 17.0C31.4 16.4 26.0 20.4 24.2 28.4Z" fill="${gold}" fill-opacity="0.34" stroke="${INK_DARK}" stroke-width="1.45" stroke-linejoin="round"/>`,
+        // 双叶内金脉与宣白流光
+        `<path d="M22.4 26.4C18.6 24.0 15.6 21.4 13.2 18.8M25.6 26.4C29.4 24.0 32.4 21.4 34.8 18.8" stroke="${gold}" stroke-width="1.15" stroke-linecap="round"/>`,
+        `<path d="M14.2 18.8C16.8 18.8 19.2 20.2 21.0 22.4M33.8 18.8C31.2 18.8 28.8 20.2 27.0 22.4" stroke="${PAPER_LIT}" stroke-width="0.85" stroke-linecap="round" stroke-opacity="0.84"/>`,
+        // 嫩芽双卷须
+        `<path d="M23.8 23.6C21.8 20.6 20.4 18.6 19.6 16.4M24.2 23.6C26.2 20.6 27.6 18.6 28.4 16.4" stroke="${INK_DARK}" stroke-width="1.15" stroke-linecap="round"/>`,
+        // 悬于双叶之间的鸿蒙先天灵珠
+        `<circle cx="24.0" cy="14.2" r="3.4" fill="${goldLit}" fill-opacity="0.45" stroke="${gold}" stroke-width="1.25"/>`,
+        `<circle cx="24.0" cy="14.2" r="1.7" fill="${gold}"/>`,
+        `<circle cx="23.2" cy="13.4" r="0.65" fill="${PAPER_LIT}"/>`,
+      ].join('');
+    },
+
+    // 7. 荒地杂草：交错淡墨荒荆杂草 + 正中古石横锁（指示未开垦荒田）
+    overgrown() {
+      const weed = '#6f6b63';
+      const weedDark = '#4e4a43';
+      return [
+        // 荒土淡墨基底
+        `<path d="M9.0 40.4C15.0 37.8 33.0 37.8 39.0 40.4C33.6 42.4 14.4 42.4 9.0 40.4Z" fill="${weed}" fill-opacity="0.22"/>`,
+        // 交错纠结荒草丛与枯荆棘
+        `<path d="M12.4 39.6C10.2 31.8 8.6 24.4 7.4 17.8M15.8 39.4C14.2 31.2 15.6 23.0 12.2 13.8M35.6 39.6C37.8 31.8 39.4 24.4 40.6 17.8M32.2 39.4C33.8 31.2 32.4 23.0 35.8 13.8" stroke="${weed}" stroke-width="1.35" stroke-linecap="round"/>`,
+        `<path d="M10.0 33.6C14.8 28.2 19.4 21.8 25.4 11.8M38.0 33.6C33.2 28.2 28.6 21.8 22.6 11.8" stroke="${weedDark}" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.72"/>`,
+        `<path d="M8.6 27.6C13.6 29.8 18.0 33.8 20.8 39.2M39.4 27.6C34.4 29.8 30.0 33.8 27.2 39.2" stroke="${weed}" stroke-width="1.2" stroke-linecap="round"/>`,
+        // 细小棘刺笔意
+        `<path d="M9.8 22.4L12.0 21.2M38.2 22.4L36.0 21.2M13.6 17.8L15.4 16.4M34.4 17.8L32.6 16.4" stroke="${weedDark}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.75"/>`,
+        // 正中古风石质横锁（清晰可辨未开垦封印）
+        `<path d="M19.8 22.8V18.8C19.8 16.2 21.6 14.4 24.0 14.4C26.4 14.4 28.2 16.2 28.2 18.8V22.8" stroke="${INK_MID}" stroke-width="2.0" stroke-linecap="round"/>`,
+        `<rect x="15.8" y="22.4" width="16.4" height="11.4" rx="1.8" fill="#ece5d5" stroke="${INK_MID}" stroke-width="1.65" stroke-linejoin="round"/>`,
+        `<path d="M19.0 22.6V33.6M29.0 22.6V33.6" stroke="${weed}" stroke-width="1.15" stroke-opacity="0.78"/>`,
+        `<circle cx="24.0" cy="27.0" r="1.7" fill="${INK_MID}"/>`,
+        `<path d="M24.0 28.5V31.0" stroke="${INK_MID}" stroke-width="1.45" stroke-linecap="round"/>`,
+      ].join('');
+    },
+  };
+
+  function matureMotes(color) {
+    return [
+      `<circle cx="10.4" cy="11.8" r="1.15" fill="${color}" fill-opacity="0.58"/>`,
+      `<circle cx="37.8" cy="10.8" r="1.25" fill="${color}" fill-opacity="0.62"/>`,
+      `<path d="M36.8 14.6L37.4 16.2L39.0 16.8L37.4 17.4L36.8 19.0L36.2 17.4L34.6 16.8L36.2 16.2Z" fill="${color}" fill-opacity="0.54"/>`,
+      `<circle cx="12.2" cy="16.6" r="0.75" fill="${PAPER_LIT}" stroke="${color}" stroke-width="0.65" stroke-opacity="0.72"/>`,
+    ].join('');
+  }
+
+  function growingDroplet() {
+    return [
+      // 柔和墨水润露珠 + 落地小水纹（幼苗灌溉中意象）
+      `<path d="M35.2 12.6C37.2 15.4 37.8 17.6 35.2 19.2C32.6 17.6 33.2 15.4 35.2 12.6Z" fill="#2e5077" fill-opacity="0.26" stroke="#2e5077" stroke-width="1.15" stroke-linejoin="round"/>`,
+      `<path d="M34.4 15.8C34.2 16.8 34.4 17.5 35.0 18.0" stroke="${PAPER_LIT}" stroke-width="0.9" stroke-linecap="round"/>`,
+      `<path d="M16.2 41.8C20.2 43.2 27.8 43.2 31.8 41.8" stroke="#2e5077" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.45"/>`,
+    ].join('');
+  }
+
+  const herbSvgCache = Object.create(null);
+
+  function herbSvg(cropId, stage = 'mature') {
+    const raw = String(cropId || '').trim().toLowerCase();
+    const canon = HERB_DRAWERS[raw] ? raw : 'qingling';
+    const st = String(stage || 'mature').trim().toLowerCase() === 'growing' ? 'growing' : 'mature';
+    const cacheKey = `${canon}|${st}`;
+    if (!herbSvgCache[cacheKey]) {
+      const meta = HERB_META[canon];
+      const baseDrawing = HERB_DRAWERS[canon]();
+      let inner;
+      if (canon === 'overgrown') {
+        inner = st === 'growing'
+          ? `<g transform="translate(24 40) scale(0.72) translate(-24 -40)">${baseDrawing}</g>`
+          : baseDrawing;
+      } else if (st === 'growing') {
+        inner = `<g transform="translate(24 40) scale(0.72) translate(-24 -40)">${baseDrawing}</g>${growingDroplet()}`;
+      } else {
+        inner = baseDrawing + matureMotes(meta.moteColor);
+      }
+      const aria = escapeAttr(st === 'growing' && canon !== 'overgrown' ? `${meta.label}（生长中）` : meta.label);
+      herbSvgCache[cacheKey] = `<svg class="ink-herb-svg" viewBox="0 0 48 48" width="48" height="48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${aria}">${inner}</svg>`;
+    }
+    return herbSvgCache[cacheKey];
+  }
+
+  /* ==========================================================================
+     洞府四境水墨横卷画屏 SVG dongfuSceneSvg(tabKind, stateObj = {})
+     viewBox="0 0 320 88" · 暖生宣底色 #f3ede0 + 远山淡墨层染 + 书法工笔矿色点睛：
+     - farm（九宫仙田画卷）
+     - alchemy（三昧丹炉画卷）
+     - arrays（六合灵阵画卷，支持 stateObj.slotTones 动态点亮六方阵眼）
+     - explore（洞府秘境画卷，四座生活殿阁山水长卷）
+     ========================================================================== */
+  const SCENE_PAPER = '#f3ede0';
+
+  const ARRAY_SLOT_TONES = {
+    jade: { color: '#255d4f', wash: '#3f7f6f' },
+    gold: { color: '#8a611c', wash: '#c48e32' },
+    red: { color: '#9e3026', wash: '#c05044' },
+    blue: { color: '#2e5077', wash: '#4e749f' },
+    purple: { color: '#4a3a72', wash: '#6c5899' },
+    ink: { color: '#1f1d1a', wash: '#4a4640' },
+  };
+
+  function sceneScrollFrame() {
+    return [
+      `<rect x="0" y="0" width="320" height="88" fill="${SCENE_PAPER}"/>`,
+      // 生宣上下水墨暗界线与微微留白边韵
+      `<path d="M8 4.5H312M8 83.5H312" stroke="${INK_WASH}" stroke-width="0.65" stroke-opacity="0.16"/>`,
+    ].join('');
+  }
+
+  // 1. 九宫仙田画卷：层叠远山云岚 + 梯田垄沟 + 翡翠灵溪 + 竹篱 + 双鹤 + 御剑剑灵润芽
+  function buildFarmScene() {
+    const jade = '#255d4f';
+    const gold = '#8a611c';
+    const blue = '#2e5077';
+    return [
+      sceneScrollFrame(),
+      // 远景层叠水墨山峰（三层淡墨宣染）
+      `<path d="M0 44C26 22 48 16 74 28C96 14 128 10 158 26C188 12 222 14 252 28C276 18 298 16 320 28V60H0Z" fill="${INK_WASH}" fill-opacity="0.08"/>`,
+      `<path d="M0 50C28 32 54 30 82 40C114 24 144 26 172 38C204 24 238 26 272 38C294 30 308 32 320 38V68H0Z" fill="${INK_WASH}" fill-opacity="0.13"/>`,
+      `<path d="M0 54C36 42 74 44 114 48C152 38 194 40 238 48C272 40 298 42 320 46V74H0Z" fill="${jade}" fill-opacity="0.09"/>`,
+      // 山脊轻勾笔意
+      `<path d="M16 36C38 22 58 20 78 30M108 26C132 16 154 18 176 30M218 28C242 20 264 24 288 34" stroke="${INK_WASH}" stroke-width="0.9" stroke-linecap="round" stroke-opacity="0.28"/>`,
+      // 山腰流岚宣白雾带
+      `<path d="M10 42C52 36 96 42 146 38C194 34 246 42 308 36" stroke="${PAPER_LIT}" stroke-width="4.2" stroke-linecap="round" stroke-opacity="0.72"/>`,
+      // 空中双飞墨鹤
+      `<path d="M52 19C55 15.5 58.5 15.8 60.5 18.5C63.0 15.5 67.2 15.4 70.6 18.2" stroke="${INK_DARK}" stroke-width="1.25" stroke-linecap="round"/>`,
+      `<circle cx="60.8" cy="18.2" r="0.75" fill="#9e3026"/>`,
+      `<path d="M78 14C80.5 11.4 83.2 11.6 84.8 13.6C86.6 11.4 89.6 11.4 92.2 13.4" stroke="${INK_DARK}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.78"/>`,
+      // 中前景层叠梯田土坡（左右呼应）
+      `<path d="M0 58C48 48 102 50 152 58C198 52 256 50 320 60V88H0Z" fill="${jade}" fill-opacity="0.14"/>`,
+      `<path d="M0 66C54 58 106 60 158 68C214 60 268 62 320 70V88H0Z" fill="${INK_WASH}" fill-opacity="0.12"/>`,
+      // 梯田曲垄墨线（左侧九宫梯田韵律）
+      `<path d="M6 60C44 53 86 55 126 62M4 68C44 61 84 63 122 70M6 76C42 70 82 72 118 78" stroke="${INK_MID}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.54"/>`,
+      `<path d="M36 56L28 80M66 56L62 80M96 58L94 80" stroke="${INK_MID}" stroke-width="0.7" stroke-linecap="round" stroke-opacity="0.34"/>`,
+      // 右侧仙田垄纹
+      `<path d="M188 64C226 57 268 58 312 66M184 73C224 67 268 68 314 75M194 81C234 76 274 77 312 82" stroke="${INK_MID}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.50"/>`,
+      // 蜿蜒翡翠灌溉灵溪（自中左山涧曲折流向前景）
+      `<path d="M150 42C142 50 156 56 144 65C134 72 144 79 132 88H166C174 78 162 71 170 63C178 55 162 49 162 42Z" fill="${blue}" fill-opacity="0.22"/>`,
+      `<path d="M152 44C146 51 158 57 148 65C139 72 148 79 138 87M161 44C162 50 174 56 166 64C158 72 169 78 160 87" stroke="${jade}" stroke-width="1.15" stroke-linecap="round" stroke-opacity="0.68"/>`,
+      `<path d="M154 55C157 57 154 60 151 62M156 70C160 72 156 76 152 78" stroke="${PAPER_LIT}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.85"/>`,
+      // 左前景古雅竹篱笆 + 竹叶
+      `<path d="M10 73.5C34 70.5 58 70.5 82 73.0M10 78.5C34 75.8 58 75.8 82 78.0" stroke="${INK_DARK}" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.76"/>`,
+      `<path d="M16 69.5V82.5M32 68.5V81.5M48 68.2V81.2M64 68.8V81.8M78 69.8V82.2" stroke="${INK_DARK}" stroke-width="1.4" stroke-linecap="round" stroke-opacity="0.80"/>`,
+      `<path d="M16 70.5C12.5 68.5 11.2 66.2 13.0 65.2M16.5 70.2C19.5 68.0 21.6 66.8 23.4 67.6" stroke="${jade}" stroke-width="1.1" stroke-linecap="round"/>`,
+      // 田间星罗棋布的微缩灵芽（左侧）
+      `<path d="M44 64C42 61 41 59 42 57M44 64C46 61 47 59 46 57" stroke="${jade}" stroke-width="1.15" stroke-linecap="round"/>`,
+      `<path d="M78 64C76 61 75 59 76 57M78 64C80 61 81 59 80 57" stroke="${jade}" stroke-width="1.15" stroke-linecap="round"/>`,
+      `<circle cx="44" cy="56.5" r="1.0" fill="${gold}"/><circle cx="78" cy="56.5" r="1.0" fill="${jade}"/>`,
+      // 右侧发光灵芽簇 + 悬空袖珍剑灵浇灌灵露
+      `<circle cx="246" cy="65" r="10.5" fill="${jade}" fill-opacity="0.14"/>`,
+      `<path d="M236 69C234 64.5 232.5 62 233.5 59.5M236 69C238 64.5 239.5 62 238.5 59.5" stroke="${jade}" stroke-width="1.25" stroke-linecap="round"/>`,
+      `<path d="M248 68C246 62.5 244.8 59.5 246.2 56.5M248 68C250.2 62.5 251.6 59.5 250.2 56.5" stroke="${jade}" stroke-width="1.35" stroke-linecap="round"/>`,
+      `<path d="M260 69.5C258.2 65.2 257.0 62.8 258.2 60.4M260 69.5C262.0 65.2 263.2 62.8 262.0 60.4" stroke="${jade}" stroke-width="1.2" stroke-linecap="round"/>`,
+      `<circle cx="236" cy="59.0" r="1.2" fill="${gold}"/><circle cx="248" cy="55.6" r="1.5" fill="#c48e32"/><circle cx="260" cy="59.8" r="1.15" fill="${jade}"/>`,
+      // 袖珍浮空剑灵（悬停灵芽上空，环绕灵丝撒下露滴）
+      `<path d="M234 45C242 36 258 34 268 42C261 48 248 50 238 48" stroke="${jade}" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.56"/>`,
+      `<path d="M267 31.2L252.5 41.4L249.8 39.2L264.2 29.2L271.2 26.8Z" fill="${INK_DARK}"/>`,
+      `<path d="M268.2 28.4L252.2 39.6" stroke="${PAPER_LIT}" stroke-width="0.95" stroke-linecap="round"/>`,
+      `<path d="M248.4 37.4L253.8 43.0M250.4 40.8L246.8 43.4" stroke="${INK_DARK}" stroke-width="1.35" stroke-linecap="round"/>`,
+      `<circle cx="251.2" cy="40.2" r="1.2" fill="${gold}"/>`,
+      // 剑灵洒下润芽微光滴
+      `<circle cx="246.5" cy="48.0" r="1.1" fill="#c48e32" fill-opacity="0.82"/>`,
+      `<circle cx="253.0" cy="51.2" r="0.95" fill="${jade}" fill-opacity="0.78"/>`,
+      `<circle cx="241.0" cy="52.4" r="0.9" fill="${gold}" fill-opacity="0.72"/>`,
+      // 右上角极简宋画朱砂微印
+      `<rect x="301" y="10" width="8" height="8" rx="1.2" fill="#9e3026" fill-opacity="0.16" stroke="#9e3026" stroke-width="0.95" stroke-opacity="0.72"/>`,
+      `<path d="M303.2 12.2H306.8V15.8H303.2ZM305.0 12.2V15.8M303.2 14.0H306.8" stroke="#9e3026" stroke-width="0.75" stroke-opacity="0.82"/>`,
+    ].join('');
+  }
+
+  // 2. 三昧丹炉画卷：八角丹台 + 朱金三昧真火 + 三足青铜古丹炉 + 墨韵丹雾 + 悬空金丹 + 葫芦古卷
+  function buildAlchemyScene() {
+    const red = '#9e3026';
+    const gold = '#8a611c';
+    const flameGold = '#c48e32';
+    const jade = '#255d4f';
+    return [
+      sceneScrollFrame(),
+      // 丹室远岫淡墨影与地面基线
+      `<path d="M0 54C34 30 62 28 96 44C126 36 194 36 224 44C258 28 286 30 320 54V88H0Z" fill="${INK_WASH}" fill-opacity="0.07"/>`,
+      `<path d="M16 77.5H304" stroke="${INK_MID}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.46"/>`,
+      `<ellipse cx="160" cy="78.5" rx="54" ry="5.2" fill="${INK_WASH}" fill-opacity="0.13"/>`,
+      // 悬空金丹光晕与袅袅丹雾墨带
+      `<circle cx="160" cy="17.5" r="13.5" fill="${flameGold}" fill-opacity="0.14"/>`,
+      `<circle cx="160" cy="17.5" r="9.6" stroke="${gold}" stroke-width="0.8" stroke-dasharray="2.4 2.4" stroke-opacity="0.58"/>`,
+      // 两侧升腾书法丹烟丝带
+      `<path d="M148 34C138 26 144 18 134 11M172 34C182 26 176 18 186 11" stroke="${INK_WASH}" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.34"/>`,
+      `<path d="M154 31C146 24 152 17 148 9M166 31C174 24 168 17 172 9" stroke="${gold}" stroke-width="1.15" stroke-linecap="round" stroke-opacity="0.52"/>`,
+      // 正中八角炼丹石台
+      `<path d="M118 71.5L130 66.5H190L202 71.5L194 79.5H126Z" fill="#e6dcc6" stroke="${INK_DARK}" stroke-width="1.45" stroke-linejoin="round"/>`,
+      `<path d="M118 71.5H202M136 71.5V79.2M160 71.5V79.2M184 71.5V79.2" stroke="${INK_MID}" stroke-width="0.95" stroke-opacity="0.62"/>`,
+      // 炉底炽盛朱金三昧真火
+      `<path d="M142 71.0C140 64.0 146 60.5 148 56.5C150 60.5 153 58.0 160 51.5C167 58.0 170 60.5 172 56.5C174 60.5 180 64.0 178 71.0Z" fill="${red}" fill-opacity="0.82"/>`,
+      `<path d="M148 71.0C148 65.5 153 62.5 160 56.8C167 62.5 172 65.5 172 71.0Z" fill="${flameGold}" fill-opacity="0.92"/>`,
+      `<path d="M154.5 71.0C155.0 67.4 157.4 64.8 160.0 62.5C162.6 64.8 165.0 67.4 165.5 71.0Z" fill="${PAPER_LIT}" fill-opacity="0.86"/>`,
+      // 三足古丹炉（双耳 + 饱满鼎腹 + 三兽足 + 云纹宝盖）
+      // 三足
+      `<path d="M145 59.5L139.5 70.8M160 61.0V71.4M175 59.5L180.5 70.8" stroke="${INK_DARK}" stroke-width="2.6" stroke-linecap="round"/>`,
+      // 双卷云耳
+      `<path d="M137 42.5C130 41.5 129 49.5 136 50.8M183 42.5C190 41.5 191 49.5 184 50.8" stroke="${INK_DARK}" stroke-width="2.0" stroke-linecap="round"/>`,
+      // 鼎腹本体（古铜墨晕 + 暗金环带）
+      `<path d="M138.5 40.5H181.5C184.5 52.8 176.8 62.2 160.0 62.2C143.2 62.2 135.5 52.8 138.5 40.5Z" fill="#2b2824" fill-opacity="0.88" stroke="${INK_DARK}" stroke-width="1.6" stroke-linejoin="round"/>`,
+      `<path d="M140.2 46.8C149.0 49.2 171.0 49.2 179.8 46.8M141.6 52.6C150.2 54.6 169.8 54.6 178.4 52.6" stroke="${flameGold}" stroke-width="1.15" stroke-linecap="round" stroke-opacity="0.78"/>`,
+      // 鼎腹古纹与核心太极火印
+      `<circle cx="160.0" cy="50.0" r="4.0" fill="${gold}" fill-opacity="0.34" stroke="${flameGold}" stroke-width="1.05"/>`,
+      `<circle cx="160.0" cy="50.0" r="1.5" fill="${red}"/>`,
+      // 丹炉穹盖（微启吐丹光）
+      `<path d="M136.5 40.2H183.5" stroke="${INK_DARK}" stroke-width="2.1" stroke-linecap="round"/>`,
+      `<path d="M141.5 38.6C144.8 32.8 152.0 30.2 160.0 30.2C168.0 30.2 175.2 32.8 178.5 38.6Z" fill="#3a352e" stroke="${INK_DARK}" stroke-width="1.45" stroke-linejoin="round"/>`,
+      `<path d="M147.0 36.2C152.2 33.4 167.8 33.4 173.0 36.2" stroke="${PAPER_LIT}" stroke-width="0.9" stroke-linecap="round" stroke-opacity="0.58"/>`,
+      `<circle cx="160.0" cy="28.6" r="2.1" fill="${flameGold}" stroke="${INK_DARK}" stroke-width="1.0"/>`,
+      // 悬空炽亮金丹宝珠
+      `<circle cx="160.0" cy="17.5" r="5.0" fill="${flameGold}" fill-opacity="0.86" stroke="${red}" stroke-width="1.2"/>`,
+      `<circle cx="160.0" cy="17.5" r="2.6" fill="${red}" fill-opacity="0.46"/>`,
+      `<path d="M157.2 16.0C157.8 14.4 159.2 13.8 160.8 14.0" stroke="${PAPER_LIT}" stroke-width="1.35" stroke-linecap="round"/>`,
+      `<circle cx="144.5" cy="18.0" r="1.2" fill="${flameGold}"/><circle cx="175.5" cy="16.5" r="1.2" fill="${red}" fill-opacity="0.78"/>`,
+      // 左侧案几：丹药双葫芦 + 灵草束
+      `<path d="M24 68.5H104M32 68.5V77.2M96 68.5V77.2" stroke="${INK_MID}" stroke-width="1.35" stroke-linecap="round"/>`,
+      // 大丹葫芦
+      `<path d="M50.0 48.0C52.6 48.0 54.0 50.2 53.2 52.8C52.6 54.6 51.6 55.2 52.8 56.6C55.6 58.6 56.2 63.4 53.8 66.2C52.2 68.0 47.8 68.0 46.2 66.2C43.8 63.4 44.4 58.6 47.2 56.6C48.4 55.2 47.4 54.6 46.8 52.8C46.0 50.2 47.4 48.0 50.0 48.0Z" fill="#e6dcc6" stroke="${INK_DARK}" stroke-width="1.35" stroke-linejoin="round"/>`,
+      `<path d="M47.4 55.8H52.6M52.4 55.8C54.6 56.8 55.6 58.2 56.4 59.6" stroke="${red}" stroke-width="1.2" stroke-linecap="round"/>`,
+      // 小玉瓶
+      `<path d="M68.0 54.5H72.0L73.2 58.8C74.6 61.6 74.0 66.2 71.8 67.8H68.2C66.0 66.2 65.4 61.6 66.8 58.8Z" fill="${jade}" fill-opacity="0.28" stroke="${INK_DARK}" stroke-width="1.25" stroke-linejoin="round"/>`,
+      `<path d="M67.2 54.4H72.8" stroke="${INK_DARK}" stroke-width="1.35" stroke-linecap="round"/>`,
+      // 青灵药草束
+      `<path d="M84 67.5C82 61 81 56 83 52M85.5 67.5C87 62 89.5 58 92 55M84.5 67.5C84.5 62 85.8 56.5 87.2 52.5" stroke="${jade}" stroke-width="1.25" stroke-linecap="round"/>`,
+      `<path d="M82.4 64.2H88.2" stroke="${gold}" stroke-width="1.35" stroke-linecap="round"/>`,
+      // 右侧案几：展卷丹方古籍 + 玉匣
+      `<path d="M216 68.5H296M224 68.5V77.2M288 68.5V77.2" stroke="${INK_MID}" stroke-width="1.35" stroke-linecap="round"/>`,
+      // 展开丹方手卷
+      `<rect x="228" y="55.5" width="38" height="12.6" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.25" stroke-linejoin="round"/>`,
+      `<rect x="225.2" y="54.2" width="3.2" height="15.2" rx="1.2" fill="${INK_DARK}"/>`,
+      `<rect x="265.6" y="54.2" width="3.2" height="15.2" rx="1.2" fill="${INK_DARK}"/>`,
+      `<path d="M233 58.8V65.0M238 58.8V64.2M243 58.8V65.4M248 58.8V63.6M253 58.8V65.0" stroke="${INK_MID}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.72"/>`,
+      `<rect x="257.6" y="61.2" width="4.2" height="4.2" rx="0.6" fill="${red}" fill-opacity="0.82"/>`,
+      // 束带古卷筒
+      `<ellipse cx="279" cy="63.5" rx="5.5" ry="4.6" fill="#e6dcc6" stroke="${INK_DARK}" stroke-width="1.2"/>`,
+      `<circle cx="279" cy="63.5" r="1.8" stroke="${INK_MID}" stroke-width="0.9"/>`,
+    ].join('');
+  }
+
+  // 3. 六合灵阵画卷：远山宣卷 + 中央太极阴阳墨环 + 几何灵脉连线 + 六方六边形阵眼（支持 slotTones）
+  const ARRAY_NODE_POS = [
+    { x: 102, y: 20 }, // 0 乾位（左上）
+    { x: 218, y: 20 }, // 1 兑位（右上）
+    { x: 266, y: 44 }, // 2 震位（右极）
+    { x: 218, y: 68 }, // 3 巽位（右下）
+    { x: 102, y: 68 }, // 4 坎位（左下）
+    { x: 54, y: 44 },  // 5 艮位（左极）
+  ];
+
+  function hexPoints(cx, cy, r) {
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i - Math.PI / 6;
+      pts.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`);
+    }
+    return pts.join(' ');
+  }
+
+  function arrayNodeRune(idx, cx, cy, color) {
+    switch (idx) {
+      case 0: // 聚灵涡
+        return `<circle cx="${cx}" cy="${cy}" r="3.4" stroke="${color}" stroke-width="1.15" stroke-dasharray="4 2"/><circle cx="${cx}" cy="${cy}" r="1.35" fill="${color}"/>`;
+      case 1: // 生金方孔泉
+        return `<rect x="${(cx - 2.6).toFixed(1)}" y="${(cy - 2.6).toFixed(1)}" width="5.2" height="5.2" stroke="${color}" stroke-width="1.15"/><circle cx="${cx}" cy="${cy}" r="1.1" fill="${color}"/>`;
+      case 2: // 剑意交锋
+        return `<path d="M${cx - 3.2} ${cy - 3.2}L${cx + 3.2} ${cy + 3.2}M${cx + 3.2} ${cy - 3.2}L${cx - 3.2} ${cy + 3.2}" stroke="${color}" stroke-width="1.25" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="1.15" fill="${PAPER_LIT}" stroke="${color}" stroke-width="0.9"/>`;
+      case 3: // 采灵星菱
+        return `<polygon points="${cx},${cy - 3.8} ${cx + 3.4},${cy} ${cx},${cy + 3.8} ${cx - 3.4},${cy}" fill="${color}" fill-opacity="0.32" stroke="${color}" stroke-width="1.1"/>`;
+      case 4: // 护法盾印
+        return `<path d="M${cx} ${cy - 3.8}L${cx + 3.4} ${cy - 1.6}V${cy + 1.4}L${cx} ${cy + 3.8}L${cx - 3.4} ${cy + 1.4}V${cy - 1.6}Z" fill="${color}" fill-opacity="0.28" stroke="${color}" stroke-width="1.1"/>`;
+      default: // 六合卦符
+        return `<path d="M${cx - 3.4} ${cy - 2.2}H${cx + 3.4}M${cx - 3.4} ${cy}H${cx - 0.8}M${cx + 0.8} ${cy}H${cx + 3.4}M${cx - 3.4} ${cy + 2.2}H${cx + 3.4}" stroke="${color}" stroke-width="1.15" stroke-linecap="round"/>`;
+    }
+  }
+
+  function buildArraysScene(slotTones) {
+    const litCount = slotTones.filter(Boolean).length;
+    const parts = [
+      sceneScrollFrame(),
+      // 远山淡墨云岫护持阵图两侧
+      `<path d="M0 64C22 38 44 36 68 54C88 64 114 70 160 72C206 70 232 64 252 54C276 36 298 38 320 64V88H0Z" fill="${INK_WASH}" fill-opacity="0.08"/>`,
+      `<path d="M8 52C26 36 46 38 66 50M254 50C274 38 294 36 312 52" stroke="${INK_WASH}" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.26"/>`,
+      // 阵图外环虚椭圆灵脉场
+      `<ellipse cx="160" cy="44" rx="118" ry="34" stroke="${INK_WASH}" stroke-width="0.8" stroke-dasharray="4 4" stroke-opacity="0.26"/>`,
+      `<ellipse cx="160" cy="44" rx="82" ry="27" stroke="${INK_WASH}" stroke-width="0.7" stroke-opacity="0.18"/>`,
+      // 六方阵眼外周六边形连脉
+      `<polygon points="102,20 218,20 266,44 218,68 102,68 54,44" stroke="${INK_MID}" stroke-width="0.95" stroke-dasharray="3.5 3.5" stroke-opacity="0.34"/>`,
+    ];
+
+    // 中心到六方节点的几何灵脉线（点亮则呈矿色实线，未点亮为浅墨虚线）
+    for (let i = 0; i < 6; i++) {
+      const n = ARRAY_NODE_POS[i];
+      const tone = slotTones[i];
+      if (tone) {
+        parts.push(`<line x1="160" y1="44" x2="${n.x}" y2="${n.y}" stroke="${tone.wash}" stroke-width="2.4" stroke-opacity="0.22"/>`);
+        parts.push(`<line x1="160" y1="44" x2="${n.x}" y2="${n.y}" stroke="${tone.color}" stroke-width="1.2" stroke-opacity="0.82"/>`);
+      } else {
+        parts.push(`<line x1="160" y1="44" x2="${n.x}" y2="${n.y}" stroke="${INK_MID}" stroke-width="0.95" stroke-dasharray="2.6 3.4" stroke-opacity="0.36"/>`);
+      }
+    }
+
+    // 中央八卦刻度环与太极阴阳墨图
+    parts.push(`<circle cx="160" cy="44" r="26.5" fill="${SCENE_PAPER}" fill-opacity="0.72" stroke="${INK_MID}" stroke-width="0.9" stroke-dasharray="2 3" stroke-opacity="0.45"/>`);
+    if (litCount > 0) {
+      parts.push(`<circle cx="160" cy="44" r="23.0" stroke="#8a611c" stroke-width="0.95" stroke-opacity="${Math.min(0.68, 0.24 + litCount * 0.08).toFixed(2)}"/>`);
+    }
+    // 八方极简卦爻短刻
+    parts.push(`<path d="M156.5 14.5H163.5M156.5 73.5H163.5M130.5 40.5V47.5M189.5 40.5V47.5M138.0 23.0L142.0 19.8M182.0 23.0L178.0 19.8M138.0 65.0L142.0 68.2M182.0 65.0L178.0 68.2" stroke="${INK_DARK}" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.62"/>`);
+    // 太极阴阳主体（r=17.5）
+    parts.push(`<circle cx="160" cy="44" r="17.5" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.6"/>`);
+    parts.push(`<path d="M160 26.5A17.5 17.5 0 0 1 160 61.5A8.75 8.75 0 0 1 160 44A8.75 8.75 0 0 0 160 26.5Z" fill="${INK_DARK}" fill-opacity="0.90"/>`);
+    parts.push(`<circle cx="160" cy="35.25" r="2.4" fill="${PAPER_LIT}"/>`);
+    parts.push(`<circle cx="160" cy="52.75" r="2.4" fill="${INK_DARK}"/>`);
+
+    // 绘制 6 个六边形灵阵阵眼
+    for (let i = 0; i < 6; i++) {
+      const n = ARRAY_NODE_POS[i];
+      const tone = slotTones[i];
+      if (tone) {
+        parts.push(`<circle cx="${n.x}" cy="${n.y}" r="13.8" fill="${tone.wash}" fill-opacity="0.18"/>`);
+        parts.push(`<polygon points="${hexPoints(n.x, n.y, 10.6)}" fill="${PAPER_LIT}" stroke="${tone.color}" stroke-width="1.5" stroke-linejoin="round"/>`);
+        parts.push(`<polygon points="${hexPoints(n.x, n.y, 8.2)}" fill="${tone.wash}" fill-opacity="0.18" stroke="${INK_DARK}" stroke-width="0.75" stroke-opacity="0.55" stroke-linejoin="round"/>`);
+        parts.push(arrayNodeRune(i, n.x, n.y, tone.color));
+      } else {
+        parts.push(`<polygon points="${hexPoints(n.x, n.y, 9.6)}" fill="${SCENE_PAPER}" fill-opacity="0.88" stroke="#6f6b63" stroke-width="1.15" stroke-dasharray="2.8 2.2" stroke-linejoin="round"/>`);
+        parts.push(`<circle cx="${n.x}" cy="${n.y}" r="1.8" stroke="#6f6b63" stroke-width="0.95" stroke-opacity="0.65"/>`);
+      }
+    }
+
+    return parts.join('');
+  }
+
+  // 4. 洞府秘境画卷：绵延水墨云山显露四大秘境建筑（藏经阁 / 灵泉池 / 炼器坊 / 灵兽园）
+  function buildExploreScene() {
+    const jade = '#255d4f';
+    const blue = '#2e5077';
+    const gold = '#8a611c';
+    const red = '#9e3026';
+    return [
+      sceneScrollFrame(),
+      // 连绵云山远岫淡墨三叠
+      `<path d="M0 54C28 24 54 20 82 38C108 18 138 14 166 36C194 20 226 18 256 36C282 22 302 22 320 38V88H0Z" fill="${INK_WASH}" fill-opacity="0.09"/>`,
+      `<path d="M0 62C34 42 68 44 102 52C136 34 168 38 202 52C238 38 276 40 320 56V88H0Z" fill="${INK_WASH}" fill-opacity="0.14"/>`,
+      `<path d="M18 40C42 24 62 24 84 40M118 32C140 18 160 20 182 36M212 34C236 22 258 24 284 38" stroke="${INK_WASH}" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.28"/>`,
+
+      // ① 左侧：藏经阁（三重飞檐古楼塔 + 崖畔孤松 + 窗灯微金）
+      `<path d="M16 74C28 62 56 62 72 74V84H16Z" fill="${INK_WASH}" fill-opacity="0.22"/>`,
+      // 塔身与飞檐三层
+      `<rect x="35.5" y="47" width="17" height="22" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.25"/>`,
+      `<rect x="38.5" y="34" width="11" height="13" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.2"/>`,
+      `<path d="M44 18V24M33 34C38 31 41 28 44 24C47 28 50 31 55 34Z" fill="${INK_DARK}"/>`,
+      `<path d="M29 47C36 44 40 41 44 38C48 41 52 44 59 47Z" fill="${INK_DARK}"/>`,
+      `<path d="M26 59C34 56.5 40 54.5 44 52.5C48 54.5 54 56.5 62 59Z" fill="${INK_DARK}"/>`,
+      `<rect x="42.2" y="38.5" width="3.6" height="4.8" rx="0.6" fill="${gold}" fill-opacity="0.86"/>`,
+      `<rect x="41.8" y="61.0" width="4.4" height="6.8" rx="0.6" fill="${gold}" fill-opacity="0.72"/>`,
+      // 藏经阁旁青松
+      `<path d="M24 72V56M19 60C22 57 26 57 29 60M20 56C22.5 53.5 25.5 53.5 28 56" stroke="${jade}" stroke-width="1.35" stroke-linecap="round"/>`,
+
+      // ② 中左：灵泉池（峭壁飞瀑直泻 + 拱桥 + 翡翠蒸腾温泉池）
+      `<path d="M98 66C106 42 118 32 134 32C146 32 152 44 158 66Z" fill="${INK_WASH}" fill-opacity="0.20"/>`,
+      // 飞瀑白练
+      `<path d="M127 33C125 44 126 54 124 66H134C133 54 134 44 132 33Z" fill="${PAPER_LIT}" fill-opacity="0.90"/>`,
+      `<path d="M128.5 35C127.5 45 128.5 55 127.2 64M131.2 35C130.6 46 131.6 55 130.8 64" stroke="${blue}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.72"/>`,
+      // 翡翠灵泉池与同心波纹
+      `<ellipse cx="131" cy="72.5" rx="25" ry="7.8" fill="${jade}" fill-opacity="0.24" stroke="${jade}" stroke-width="1.15" stroke-opacity="0.74"/>`,
+      `<ellipse cx="131" cy="72.5" rx="14" ry="3.8" stroke="${PAPER_LIT}" stroke-width="1.0" stroke-opacity="0.82"/>`,
+      // 小拱桥横跨灵泉边缘
+      `<path d="M111 67.5C119 61.5 131 61.5 139 67.5" stroke="${INK_DARK}" stroke-width="1.4" stroke-linecap="round"/>`,
+      // 泉面袅袅雾气
+      `<path d="M116 62C114 58 117 55 115 51M146 62C144 58 147 55 145 51" stroke="${PAPER_LIT}" stroke-width="1.3" stroke-linecap="round" stroke-opacity="0.84"/>`,
+
+      // ③ 中右：炼器坊（山麓重檐锻造殿阁 + 朱金炉火 + 袅袅锻烟火星）
+      // 升腾墨烟与赤金火星
+      `<path d="M214 39C212 31 220 26 218 18C217 14 222 11 226 9" stroke="${INK_WASH}" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.32"/>`,
+      `<path d="M216 37C215 31 221 27 220 20" stroke="${INK_MID}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.48"/>`,
+      `<circle cx="212" cy="24" r="1.1" fill="${red}" fill-opacity="0.78"/><circle cx="223" cy="17" r="1.0" fill="#c48e32"/>`,
+      // 炼器坊建筑本体与翘角屋檐
+      `<rect x="186" y="51" width="38" height="20" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.3"/>`,
+      `<path d="M179 51.5C188 47.5 196 43.5 205 39.5C214 43.5 222 47.5 231 51.5Z" fill="${INK_DARK}"/>`,
+      `<rect x="211" y="38.5" width="5.5" height="9" fill="${INK_DARK}"/>`,
+      // 殿门炽红炉火辉光
+      `<path d="M198.5 71V60.5C198.5 57.5 201.4 55.8 205 55.8C208.6 55.8 211.5 57.5 211.5 60.5V71Z" fill="${red}" fill-opacity="0.84"/>`,
+      `<path d="M201.5 71C202.0 66.2 203.4 63.6 205.0 61.5C206.6 63.6 208.0 66.2 208.5 71Z" fill="#c48e32"/>`,
+      `<path d="M189 56V69M221 56V69" stroke="${INK_MID}" stroke-width="1.0" stroke-opacity="0.62"/>`,
+
+      // ④ 右侧：灵兽园（虬枝苍松高台 + 栖鹤与展翼仙鹤）
+      `<path d="M248 73C262 63 292 62 312 73V84H248Z" fill="${jade}" fill-opacity="0.16"/>`,
+      // 古松虬干与针叶云盖
+      `<path d="M294 74C293 62 296 52 288 43C282 37 272 36 264 38" stroke="${INK_DARK}" stroke-width="2.1" stroke-linecap="round"/>`,
+      `<path d="M262 38C268 33 279 32 287 36C293 32 303 33 308 38C302 42 292 42 286 40C279 42 269 42 262 38Z" fill="${jade}" fill-opacity="0.46" stroke="${INK_DARK}" stroke-width="1.15" stroke-linejoin="round"/>`,
+      // 栖于松台之仙鹤
+      `<path d="M273 66V59.5M276 66V59.5" stroke="${INK_DARK}" stroke-width="1.05" stroke-linecap="round"/>`,
+      `<path d="M268 58.2C271 55.2 277.5 55.4 281.5 58.5C277.8 60.8 271.5 60.8 268 58.2Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.15" stroke-linejoin="round"/>`,
+      `<path d="M279.5 57.4L282.5 52.8L286.0 53.2" stroke="${INK_DARK}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+      `<circle cx="282.8" cy="52.0" r="0.95" fill="${red}"/>`,
+      // 空中展翼仙鹤
+      `<path d="M250 26C255 20.5 261.5 21.0 265 25.0C269 20.5 275.5 20.2 281 24.4" stroke="${INK_DARK}" stroke-width="1.35" stroke-linecap="round"/>`,
+      `<circle cx="265.2" cy="24.2" r="0.85" fill="${red}"/>`,
+
+      // 串联四境的宣白轻云雾带与山径虚线
+      `<path d="M12 75C46 69 78 76 112 72M152 74C174 69 196 74 224 72M236 74C258 68 286 73 308 71" stroke="${PAPER_LIT}" stroke-width="3.2" stroke-linecap="round" stroke-opacity="0.72"/>`,
+      `<path d="M70 74C86 72 96 74 106 72M158 73C170 72 178 72 186 71M226 72C236 72 244 73 254 72" stroke="${INK_MID}" stroke-width="0.9" stroke-dasharray="2.5 2.5" stroke-linecap="round" stroke-opacity="0.45"/>`,
+    ].join('');
+  }
+
+  const SCENE_LABELS = {
+    farm: '九宫仙田水墨画卷',
+    alchemy: '三昧丹炉水墨画卷',
+    arrays: '六合灵阵水墨画卷',
+    explore: '洞府秘境水墨画卷',
+  };
+
+  const sceneCache = Object.create(null);
+
+  function dongfuSceneSvg(tabKind, stateObj = {}) {
+    const raw = String(tabKind || '').trim().toLowerCase();
+    const canon = SCENE_LABELS[raw] ? raw : 'farm';
+
+    let cacheKey = canon;
+    let normalizedTones = null;
+
+    if (canon === 'arrays') {
+      const src = stateObj && Array.isArray(stateObj.slotTones) ? stateObj.slotTones : [];
+      const keys = [];
+      normalizedTones = [];
+      for (let i = 0; i < 6; i++) {
+        const tk = String(src[i] || '').trim().toLowerCase();
+        if (tk && ARRAY_SLOT_TONES[tk]) {
+          keys.push(tk);
+          normalizedTones.push(ARRAY_SLOT_TONES[tk]);
+        } else {
+          keys.push('');
+          normalizedTones.push(null);
+        }
+      }
+      cacheKey = `arrays|${keys.join(',')}`;
+    }
+
+    if (!sceneCache[cacheKey]) {
+      let inner;
+      if (canon === 'alchemy') {
+        inner = buildAlchemyScene();
+      } else if (canon === 'arrays') {
+        inner = buildArraysScene(normalizedTones);
+      } else if (canon === 'explore') {
+        inner = buildExploreScene();
+      } else {
+        inner = buildFarmScene();
+      }
+      const aria = escapeAttr(SCENE_LABELS[canon]);
+      sceneCache[cacheKey] = `<svg class="ink-df-scene-svg" viewBox="0 0 320 88" width="320" height="88" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${aria}">${inner}</svg>`;
+    }
+    return sceneCache[cacheKey];
+  }
+
+  /* ==========================================================================
+     洞府四大生活殿阁水墨图标 SVG wingSvg(wingId)
+     viewBox="0 0 40 40" · 宋韵写意工笔建筑与器物徽章：
+     - library（藏经阁）：飞檐宝阁 + 展开剑谱古卷
+     - spring（灵泉池）：飞瀑山崖 + 蒸腾翡翠温泉涟漪
+     - forge（炼器坊）：古石铁砧 + 锻锤 + 赤金炉火火星
+     - beast（灵兽园）：苍松虬枝 + 展翼仙鹤
+     按 wingId 缓存，零重复渲染开销
+     ========================================================================== */
+  const WING_LABELS = {
+    library: '藏经阁',
+    spring: '灵泉池',
+    forge: '炼器坊',
+    beast: '灵兽园',
+  };
+
+  const WING_DRAWERS = {
+    // 1. 藏经阁：重檐飞翘古阁 + 展开古剑谱手卷
+    library() {
+      const blue = '#2e5077';
+      const gold = '#8a611c';
+      const red = '#9e3026';
+      return [
+        `<circle cx="20" cy="20" r="16" fill="${blue}" fill-opacity="0.09"/>`,
+        // 上部双层飞檐宝阁
+        `<path d="M20 4.5V8.2M12.2 13.8C15.6 12.2 17.8 10.4 20.0 8.2C22.2 10.4 24.4 12.2 27.8 13.8Z" fill="${INK_DARK}"/>`,
+        `<path d="M8.8 20.4C13.2 18.6 16.6 16.8 20.0 14.8C23.4 16.8 26.8 18.6 31.2 20.4Z" fill="${INK_DARK}"/>`,
+        `<rect x="14.2" y="13.8" width="11.6" height="5.6" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.2"/>`,
+        `<rect x="12.2" y="20.2" width="15.6" height="6.2" fill="${blue}" fill-opacity="0.16" stroke="${INK_DARK}" stroke-width="1.2"/>`,
+        `<circle cx="20.0" cy="16.6" r="1.4" fill="${gold}"/>`,
+        // 下部前景展开剑谱古卷
+        `<rect x="8.8" y="24.2" width="22.4" height="10.4" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.35" stroke-linejoin="round"/>`,
+        `<rect x="5.8" y="22.8" width="3.2" height="13.2" rx="1.3" fill="${INK_DARK}"/>`,
+        `<rect x="31.0" y="22.8" width="3.2" height="13.2" rx="1.3" fill="${INK_DARK}"/>`,
+        // 卷中微缩剑意行文与朱印
+        `<path d="M12.6 26.8V32.0M16.0 26.8V31.4M19.4 26.8V32.2M22.8 26.8V31.0" stroke="${INK_MID}" stroke-width="1.1" stroke-linecap="round"/>`,
+        `<rect x="25.6" y="28.6" width="3.4" height="3.4" rx="0.5" fill="${red}"/>`,
+      ].join('');
+    },
+
+    // 2. 灵泉池：墨崖飞瀑直落 + 翡翠灵泉同心涟漪 + 袅袅热雾
+    spring() {
+      const jade = '#255d4f';
+      const blue = '#2e5077';
+      return [
+        `<circle cx="20" cy="20" r="16" fill="${jade}" fill-opacity="0.09"/>`,
+        // 两侧墨山峭壁
+        `<path d="M5.5 26.5C8.5 14.5 12.2 8.5 16.8 8.2L15.4 26.5Z" fill="${INK_WASH}" fill-opacity="0.28" stroke="${INK_DARK}" stroke-width="1.25" stroke-linejoin="round"/>`,
+        `<path d="M34.5 26.5C31.8 15.8 28.4 10.5 23.8 10.2L25.0 26.5Z" fill="${INK_WASH}" fill-opacity="0.24" stroke="${INK_DARK}" stroke-width="1.25" stroke-linejoin="round"/>`,
+        // 中央垂落白练飞瀑
+        `<path d="M16.2 9.2H23.8C23.0 16.0 23.6 21.5 24.4 27.6H15.6C16.4 21.5 17.0 16.0 16.2 9.2Z" fill="${PAPER_LIT}"/>`,
+        `<path d="M18.4 9.6C18.0 15.6 18.6 21.2 17.8 26.8M21.4 9.6C21.0 16.0 21.8 21.4 21.2 26.8" stroke="${blue}" stroke-width="1.35" stroke-linecap="round"/>`,
+        // 蒸腾热雾细线
+        `<path d="M11.0 24.2C9.6 21.6 11.8 19.6 10.4 17.0M29.4 24.2C28.0 21.6 30.2 19.6 28.8 17.0" stroke="${jade}" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.72"/>`,
+        // 翡翠灵泉池与同心涟漪
+        `<ellipse cx="20.0" cy="30.6" rx="14.6" ry="5.0" fill="${jade}" fill-opacity="0.24" stroke="${INK_DARK}" stroke-width="1.35"/>`,
+        `<ellipse cx="20.0" cy="30.6" rx="9.2" ry="2.6" stroke="${jade}" stroke-width="1.15"/>`,
+        `<path d="M16.4 30.6C18.6 29.8 21.4 29.8 23.6 30.6" stroke="${PAPER_LIT}" stroke-width="1.1" stroke-linecap="round"/>`,
+      ].join('');
+    },
+
+    // 3. 炼器坊：古石铁砧 + 悬势锻锤 + 赤金淬火灵焰与火星
+    forge() {
+      const red = '#9e3026';
+      const flameGold = '#c48e32';
+      return [
+        `<circle cx="20" cy="20" r="16" fill="${red}" fill-opacity="0.08"/>`,
+        // 赤金炉火与跳动火星
+        `<path d="M26.4 7.0C29.8 10.4 30.2 14.8 27.6 17.8C26.0 19.6 23.6 18.8 23.8 16.4C21.6 17.8 21.0 14.0 23.2 11.0C24.4 9.4 25.4 8.2 26.4 7.0Z" fill="${red}" fill-opacity="0.28" stroke="${red}" stroke-width="1.3" stroke-linejoin="round"/>`,
+        `<path d="M26.2 11.4C27.6 13.4 27.6 15.8 26.0 17.2C24.8 15.8 25.0 13.4 26.2 11.4Z" fill="${flameGold}"/>`,
+        `<circle cx="32.4" cy="14.8" r="1.4" fill="${red}"/><circle cx="30.8" cy="19.6" r="1.1" fill="${flameGold}"/>`,
+        // 书法重锻锤
+        `<path d="M8.4 13.4L13.8 8.0L18.4 12.6L13.0 18.0Z" fill="${INK_DARK}" stroke="${INK_DARK}" stroke-width="1.1" stroke-linejoin="round"/>`,
+        `<path d="M10.4 13.2L13.8 9.8" stroke="${PAPER_LIT}" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.82"/>`,
+        `<path d="M15.4 15.4L20.8 20.8" stroke="${INK_DARK}" stroke-width="2.4" stroke-linecap="round"/>`,
+        // 厚重古石铁砧
+        `<path d="M6.0 24.0H32.6L28.6 28.6H26.2L28.8 33.8H12.2L14.8 28.6H10.6C7.8 28.6 6.0 26.8 6.0 24.0Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.55" stroke-linejoin="round"/>`,
+        `<path d="M14.8 28.6H26.2L28.2 33.4H12.8Z" fill="${INK_WASH}" fill-opacity="0.26"/>`,
+        `<path d="M18.6 24.0H26.2" stroke="${red}" stroke-width="1.45" stroke-linecap="round"/>`,
+      ].join('');
+    },
+
+    // 4. 灵兽园：展翼仙鹤翔临苍松虬枝（丹顶朱点）
+    beast() {
+      const jade = '#255d4f';
+      const red = '#9e3026';
+      return [
+        `<circle cx="20" cy="20" r="16" fill="${jade}" fill-opacity="0.08"/>`,
+        // 下方虬曲松枝与翡翠松针簇
+        `<path d="M5.5 33.4C12.8 30.8 20.6 29.8 31.8 32.0" stroke="${INK_DARK}" stroke-width="2.0" stroke-linecap="round"/>`,
+        `<path d="M14.6 30.8C17.2 28.6 19.6 27.6 22.8 27.6" stroke="${INK_DARK}" stroke-width="1.35" stroke-linecap="round"/>`,
+        `<path d="M8.0 30.4C10.2 27.6 13.6 27.2 16.0 29.4M18.6 27.2C21.2 24.6 24.8 24.6 27.0 27.0M26.2 30.6C28.8 28.2 32.2 28.2 34.6 30.4" stroke="${jade}" stroke-width="1.65" stroke-linecap="round"/>`,
+        // 展翼水墨仙鹤（宣白羽身 + 浓墨翅梢 + 丹顶朱点）
+        // 后翼高扬
+        `<path d="M19.8 18.8C15.6 12.6 10.6 9.0 5.4 8.2C8.6 12.8 12.4 16.8 17.6 20.6Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.35" stroke-linejoin="round"/>`,
+        `<path d="M6.8 9.2L11.2 12.6M8.8 12.2L13.2 15.0" stroke="${INK_DARK}" stroke-width="1.15" stroke-linecap="round"/>`,
+        // 前翼舒展
+        `<path d="M21.8 18.6C25.8 13.0 30.2 9.6 35.0 9.6C31.8 14.0 27.6 17.8 22.8 21.2Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.35" stroke-linejoin="round"/>`,
+        `<path d="M33.4 10.6L29.0 13.8M31.2 13.6L26.8 16.2" stroke="${INK_DARK}" stroke-width="1.15" stroke-linecap="round"/>`,
+        // 鹤身与尾墨羽
+        `<path d="M13.2 22.8C16.8 19.6 22.4 19.2 26.2 21.6C23.0 24.4 17.4 25.0 13.2 22.8Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.35" stroke-linejoin="round"/>`,
+        `<path d="M13.2 22.8L9.6 25.2L14.4 24.2Z" fill="${INK_DARK}"/>`,
+        // 修长鹤颈、喙与丹顶
+        `<path d="M25.0 20.8C27.2 18.2 28.4 15.6 29.0 13.6L33.4 14.2" stroke="${INK_DARK}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<circle cx="29.4" cy="12.8" r="1.35" fill="${red}"/>`,
+        // 纤长鹤足微垂欲栖松枝
+        `<path d="M19.8 24.0L18.4 28.2M22.0 24.0L21.4 27.8" stroke="${INK_DARK}" stroke-width="1.05" stroke-linecap="round"/>`,
+      ].join('');
+    },
+  };
+
+  const wingSvgCache = Object.create(null);
+
+  function wingSvg(wingId) {
+    const raw = String(wingId || '').trim().toLowerCase();
+    const canon = WING_DRAWERS[raw] ? raw : 'library';
+    if (!wingSvgCache[canon]) {
+      const aria = escapeAttr(WING_LABELS[canon]);
+      wingSvgCache[canon] = `<svg class="ink-wing-svg" viewBox="0 0 40 40" width="40" height="40" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${aria}">${WING_DRAWERS[canon]()}</svg>`;
+    }
+    return wingSvgCache[canon];
+  }
+
   root.InkIcons = {
     artifactSvg,
     artifactDataUri,
     swordOrbSvg,
     cultivatorFigureSvg,
+    herbSvg,
+    dongfuSceneSvg,
+    wingSvg,
     uiSvg,
     slotLabel,
     tierColor,

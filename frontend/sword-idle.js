@@ -4928,6 +4928,7 @@
     adventureMode: null, // 'solo' | 'squad'
     squadTargetArea: '',
     dongfuSeg: 'array',
+    dongfuSelectedHerb: 'qingling',
     dongfuScoutReadyAt: 0,
     lastNonSettingsTab: 'dao',
   };
@@ -7597,6 +7598,47 @@
     return '仙田';
   }
 
+  const DONGFU_ARRAY_TONE_MAP = {
+    juling: 'jade',
+    shengjin: 'gold',
+    lingtian: 'jade',
+    danhuo: 'red',
+    jianyi: 'blue',
+  };
+
+  const DONGFU_DEFAULT_HERBS = [
+    { id: 'qingling', name: '青灵草',   bonus_tag: '速生',  req_farm_lv: 1 },
+    { id: 'zhusha',   name: '朱砂灵果', bonus_tag: '+灵金', req_farm_lv: 1 },
+    { id: 'lingzhi',  name: '紫霄灵芝', bonus_tag: '+修为', req_farm_lv: 2 },
+    { id: 'binglian', name: '玄冰玉莲', bonus_tag: '+剑灵', req_farm_lv: 3 },
+    { id: 'jianlan',  name: '九叶剑兰', bonus_tag: '+攻血', req_farm_lv: 5 },
+    { id: 'hongmeng', name: '鸿蒙仙芽', bonus_tag: '全+',   req_farm_lv: 7 },
+  ];
+
+  const DONGFU_HERB_SHORT_BONUS = {
+    qingling: '速生',
+    zhusha: '+灵金',
+    lingzhi: '+修为',
+    binglian: '+剑灵',
+    jianlan: '+攻血',
+    hongmeng: '全+',
+  };
+
+  const DONGFU_DEFAULT_WINGS = [
+    { id: 'library', name: '藏经阁', status: '探索中',   progress_pct: 38, short_benefit: '剑诀悟道 · 绝技增威' },
+    { id: 'spring',  name: '灵泉池', status: '迷雾封锁', progress_pct: 16, short_benefit: '洗髓伐毛 · 渡劫抗性' },
+    { id: 'forge',   name: '炼器坊', status: '待寻踪迹', progress_pct: 5,  short_benefit: '天火重铸 · 法宝升品' },
+    { id: 'beast',   name: '灵兽园', status: '待寻踪迹', progress_pct: 0,  short_benefit: '驯养灵兽 · 随行护道' },
+  ];
+
+  const DONGFU_WING_BENEFITS = {
+    library: '剑诀悟道 · 绝技增威',
+    spring: '洗髓伐毛 · 渡劫抗性',
+    forge: '天火重铸 · 法宝升品',
+    beast: '驯养灵兽 · 随行护道',
+    beasts: '驯养灵兽 · 随行护道',
+  };
+
   function renderDongfuTab() {
     const pane = $('#pane-dongfu');
     const w = state.world;
@@ -7609,8 +7651,45 @@
     const arrSlots = Array.isArray(arrays.slots) ? arrays.slots : [];
     const arrCatalog = Array.isArray(arrays.catalog) ? arrays.catalog : [];
     const bonuses = arrays.bonuses || {};
-    const farm = df.farm || { level: 1, plots: 3, max_plots: 6, herbs_per_min: 0, assigned_souls: 0, upgrade_gold: 320, upgrade_herbs: 20, crops: [] };
+    const occupiedArrays = arrSlots.filter((s) => s && s.array_id).length;
+
+    const farm = df.farm || { level: 1, plots: 3, max_plots: 9, herbs_per_min: 0, assigned_souls: 0, upgrade_gold: 320, upgrade_herbs: 20, crops: [], plot_grid: [], herb_catalog: [] };
+    const farmLv = Math.max(1, Number(farm.level || 1));
     const crops = Array.isArray(farm.crops) ? farm.crops : [];
+    const herbCatalog = (Array.isArray(farm.herb_catalog) && farm.herb_catalog.length)
+      ? farm.herb_catalog
+      : DONGFU_DEFAULT_HERBS;
+    const herbById = Object.create(null);
+    for (const h of herbCatalog) {
+      if (h && h.id) herbById[h.id] = h;
+    }
+    let selectedHerb = String(state.dongfuSelectedHerb || 'qingling');
+    if (!herbById[selectedHerb] || farmLv < Number(herbById[selectedHerb].req_farm_lv || 1)) {
+      const firstUnlocked = herbCatalog.find((h) => farmLv >= Number(h.req_farm_lv || 1)) || herbCatalog[0];
+      selectedHerb = firstUnlocked ? firstUnlocked.id : 'qingling';
+      state.dongfuSelectedHerb = selectedHerb;
+    }
+    const rawPlotGrid = Array.isArray(farm.plot_grid) && farm.plot_grid.length ? farm.plot_grid : null;
+    const plotGrid = rawPlotGrid
+      ? rawPlotGrid.slice(0, 9)
+      : Array.from({ length: 9 }, (_, i) => {
+          const unlockedPlots = Math.max(1, Number(farm.plots || crops.length || 3));
+          const isUnlocked = i < unlockedPlots;
+          const fallbackHerb = herbCatalog[i % herbCatalog.length] || DONGFU_DEFAULT_HERBS[0];
+          const crop = crops[i];
+          const pct = crop ? Math.max(0, Math.min(100, Math.round(Number(crop.ready_pct || 0)))) : 35;
+          return {
+            idx: i,
+            unlocked: isUnlocked,
+            crop_id: isUnlocked ? (crop?.crop_id || fallbackHerb.id) : null,
+            crop_name: isUnlocked ? (crop?.name || fallbackHerb.name) : '荒地',
+            progress_pct: isUnlocked ? pct : 0,
+            ready: isUnlocked && pct >= 100,
+            unlock_cost_gold: Math.round(180 * Math.pow(1.65, Math.max(0, i - 2))),
+          };
+        });
+    const readyPlotCount = plotGrid.filter((p) => p && p.unlocked && p.ready).length;
+
     const alchemy = df.alchemy || { level: 1, assigned_souls: 0, auto_progress_pct: 0, pills_per_hour: 0, upgrade_gold: 360, upgrade_herbs: 25, active_recipe: 'peiyuan' };
     const pills = df.pills || {};
     const pillCatalog = Array.isArray(df.pill_catalog) && df.pill_catalog.length ? df.pill_catalog : [
@@ -7620,12 +7699,17 @@
     ];
     const PILL_SHORT = { peiyuan: '修为+攻血', juling: '剑灵+灵金', jindan: '破境100%' };
     const exploration = df.exploration || { scout_cooldown_sec: 0, total_scouts: 0, wings: [] };
-    const defaultWings = [
-      { name: '灵兽园', status: '待解', progress_pct: 0 },
-      { name: '剑阁', status: '待解', progress_pct: 0 },
-      { name: '仙脉', status: '待解', progress_pct: 0 },
-    ];
-    const wings = (Array.isArray(exploration.wings) && exploration.wings.length) ? exploration.wings : defaultWings;
+    const rawWings = Array.isArray(exploration.wings) ? exploration.wings : [];
+    const wingMap = Object.create(null);
+    for (const wg of rawWings) {
+      if (wg && wg.id) wingMap[wg.id] = wg;
+    }
+    const wings = rawWings.length >= 4
+      ? rawWings.slice(0, 4)
+      : DONGFU_DEFAULT_WINGS.map((dw) => {
+          const srv = wingMap[dw.id] || (dw.id === 'beast' ? wingMap.beasts : null);
+          return srv ? { ...dw, ...srv } : dw;
+        });
 
     const unlockedSlots = Number(arrays.unlocked_slots || arrSlots.length || 4);
     const maxSlots = Number(arrays.max_slots || 6);
@@ -7633,6 +7717,12 @@
     const herbsNow = Number(df.herbs || 0);
     const goldNow = Number(v.currencies?.gold ?? w.growth?.gold ?? w.self?.gold ?? 0);
     const expNow = Number(w.self?.exp ?? v.saved_ability?.exp ?? 0);
+    const farmUpgradeGold = Number(farm.upgrade_gold || 0);
+    const farmUpgradeHerbs = Number(farm.upgrade_herbs || 0);
+    const canUpgradeFarm = goldNow >= farmUpgradeGold && herbsNow >= farmUpgradeHerbs;
+    const alchUpgradeGold = Number(alchemy.upgrade_gold || 0);
+    const alchUpgradeHerbs = Number(alchemy.upgrade_herbs || 0);
+    const canUpgradeAlch = goldNow >= alchUpgradeGold && herbsNow >= alchUpgradeHerbs;
 
     const pHerbs = Number(df.pending_herbs || 0);
     const pGold = Number(df.pending_gold || 0);
@@ -7656,6 +7746,15 @@
     const scoutCdLeft = Math.max(0, Math.ceil((state.dongfuScoutReadyAt - Date.now()) / 1000));
 
     const seg = ['array', 'farm', 'alchemy', 'explore'].includes(state.dongfuSeg) ? state.dongfuSeg : 'array';
+    const renderSceneBanner = (subTab, sceneOpts, caption) => {
+      const svg = root.InkIcons?.dongfuSceneSvg?.(subTab, sceneOpts) || '';
+      return `
+        <div class="df-scene-banner is-${esc(subTab)}">
+          ${svg}
+          ${caption ? `<span class="df-scene-caption">${esc(caption)}</span>` : ''}
+        </div>
+      `;
+    };
     const shortArrName = (c) => {
       const id = String(c.id || '');
       if (id === 'juling') return '聚灵';
@@ -7678,9 +7777,14 @@
 
     let segBodyHtml = '';
     if (seg === 'array') {
+      const slotTones = Array.from({ length: 6 }, (_, i) => {
+        const aid = arrSlots[i]?.array_id;
+        return aid ? (DONGFU_ARRAY_TONE_MAP[aid] || 'jade') : null;
+      });
       const mult = Number(bonuses.array_soul_mult || 1);
       const lockedCount = Math.max(0, maxSlots - arrSlots.length);
       segBodyHtml = `
+        ${renderSceneBanner('arrays', { slotTones }, `六合八卦阵 · ${occupiedArrays}/${unlockedSlots}`)}
         <div class="df-bonus-strip">
           <span class="df-bonus-chip">修为 <b class="num-jade">+${Number(bonuses.exp_pct || 0)}%</b></span>
           <span class="df-bonus-chip">灵金 <b class="num-gold">+${Number(bonuses.gold_pct || 0)}%</b></span>
@@ -7737,51 +7841,109 @@
         </div>
       `;
     } else if (seg === 'farm') {
-      const maxed = Number(farm.plots || 0) >= Number(farm.max_plots || 6) && Number(farm.level || 1) >= 10;
+      const unlockedPlotsCnt = plotGrid.filter((p) => p && p.unlocked).length;
       segBodyHtml = `
-        <div class="v-stat-pills cols-3">
-          <div class="v-stat-pill"><span class="v-stat-pill-top">${uiIco('farm', 'jade', 'is-sm')}等级</span><b>Lv.${Number(farm.level || 1)}</b></div>
-          <div class="v-stat-pill"><span class="v-stat-pill-top">产草</span><b class="num-jade">${fmtNum(farm.herbs_per_min || 0)}/分</b></div>
-          <div class="v-stat-pill"><span class="v-stat-pill-top">${uiIco('soul', 'jade', 'is-sm')}驻守</span><b class="num-jade">${Number(farm.assigned_souls || 0)}魂</b></div>
-        </div>
-        <div class="v-tile-grid" style="margin-bottom:8px;">
-          ${crops.map((c, idx) => {
-            const pct = Math.max(0, Math.min(100, Math.round(Number(c.ready_pct || 0))));
+        ${renderSceneBanner('farm', {}, `九宫灵田 · Lv.${farmLv} · ${unlockedPlotsCnt}/9畦 · ${fmtNum(farm.herbs_per_min || 0)}草/分`)}
+        <div class="df-seed-strip" role="radiogroup" aria-label="择种灵草">
+          ${herbCatalog.map((h) => {
+            const reqLv = Number(h.req_farm_lv || 1);
+            const isUnlocked = farmLv >= reqLv;
+            const isSelected = isUnlocked && selectedHerb === h.id;
+            const bonusTag = h.bonus_tag || h.short_bonus || DONGFU_HERB_SHORT_BONUS[h.id] || '灵草';
+            const herbIcon = root.InkIcons?.herbSvg?.(h.id, 'mature') || uiIco('farm', 'jade', 'is-sm');
             return `
-              <div class="v-tile ${pct >= 100 ? 'is-active' : ''}">
-                <div class="v-tile-top">
-                  <span class="v-tile-name">${uiIco('farm', pct >= 100 ? 'jade' : 'ink', 'is-sm')}<span>${esc(c.name || `灵田#${idx + 1}`)}</span></span>
-                  <span class="v-pill is-jade">${pct}%</span>
-                </div>
-                <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${pct}%"></div></div>
-              </div>
+              <button type="button"
+                class="df-seed-chip ${isSelected ? 'is-selected' : ''} ${isUnlocked ? '' : 'is-locked'}"
+                data-df-select-herb="${esc(h.id)}"
+                data-df-herb-req="${reqLv}"
+                data-df-herb-name="${esc(h.name)}"
+                aria-checked="${isSelected ? 'true' : 'false'}"
+                role="radio">
+                <span class="df-seed-ico">${herbIcon}</span>
+                <span class="df-seed-meta">
+                  <strong class="df-seed-name">${esc(h.name)}</strong>
+                  <span class="df-seed-tag ${isUnlocked ? 'is-jade' : 'is-locked'}">${isUnlocked ? esc(bonusTag) : `Lv.${reqLv}解锁`}</span>
+                </span>
+              </button>
             `;
           }).join('')}
         </div>
-        <button type="button" class="btn-ink" style="width:100%;" data-df-act="upgrade_farm" ${maxed ? 'disabled' : ''}>
-          ${maxed ? '仙田已满' : `扩建灵田 (${fmtNum(farm.upgrade_gold || 0)}金 · ${fmtNum(farm.upgrade_herbs || 0)}草)`}
-        </button>
+        <div class="df-plot-grid" aria-label="九宫仙田地块">
+          ${plotGrid.map((plot, i) => {
+            const pIdx = Number(plot?.idx ?? i);
+            if (plot && plot.unlocked) {
+              const cropId = String(plot.crop_id || 'qingling');
+              const cropName = String(plot.crop_name || herbById[cropId]?.name || '青灵草');
+              const pct = Math.max(0, Math.min(100, Math.round(Number(plot.progress_pct || 0))));
+              const isReady = Boolean(plot.ready) || pct >= 100;
+              const willSwitch = Boolean(selectedHerb && selectedHerb !== cropId);
+              const herbSvg = root.InkIcons?.herbSvg?.(cropId, isReady ? 'mature' : 'growing') || uiIco('farm', isReady ? 'jade' : 'ink');
+              return `
+                <button type="button"
+                  class="df-plot-tile is-unlocked ${isReady ? 'is-ready' : ''} ${willSwitch ? 'is-switch-ready' : ''}"
+                  data-df-plot-idx="${pIdx}"
+                  data-df-plot-crop="${esc(cropId)}"
+                  data-df-plot-name="${esc(cropName)}"
+                  data-df-plot-ready="${isReady ? '1' : '0'}"
+                  data-df-plot-pct="${pct}">
+                  <span class="df-plot-badge ${isReady ? 'is-ready' : ''}">${isReady ? '熟' : `${pct}%`}</span>
+                  <span class="df-plot-svg">${herbSvg}</span>
+                  <span class="df-plot-name">${esc(cropName)}</span>
+                  <span class="df-plot-bar"><span class="df-plot-bar-fill ${isReady ? 'is-ready' : ''}" style="width:${pct}%"></span></span>
+                </button>
+              `;
+            }
+            const unlockCost = Number(plot?.unlock_cost_gold ?? Math.round(180 * Math.pow(1.65, Math.max(0, pIdx - 2))));
+            const canUnlock = goldNow >= unlockCost;
+            const weedsSvg = root.InkIcons?.herbSvg?.('overgrown') || uiIco('lock', 'muted');
+            return `
+              <button type="button"
+                class="df-plot-tile is-locked ${canUnlock ? 'is-can-unlock' : ''}"
+                data-df-unlock-plot="${pIdx}"
+                data-df-unlock-cost="${unlockCost}">
+                <span class="df-plot-badge is-locked">荒地</span>
+                <span class="df-plot-svg">${weedsSvg}</span>
+                <span class="df-plot-name is-unlock-cost">${fmtNum(unlockCost)}金开垦</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+        <div class="df-farm-actions">
+          <button type="button" class="btn-ink ${readyPlotCount > 0 || pHerbs > 0 ? 'is-primary' : ''}" data-df-act="plot_harvest_all">
+            一键收获${readyPlotCount > 0 ? ` (${readyPlotCount}熟)` : (pHerbs > 0 ? ` +${fmtNum(pHerbs)}` : '')}
+          </button>
+          <button type="button" class="btn-ink" data-df-act="upgrade_farm" ${canUpgradeFarm ? '' : 'disabled'}>
+            升级仙田 Lv.${farmLv}→${farmLv + 1} · ${fmtNum(farmUpgradeGold)}金
+          </button>
+        </div>
       `;
     } else if (seg === 'alchemy') {
+      const alchLv = Math.max(1, Number(alchemy.level || 1));
       const activeRecipe = String(alchemy.active_recipe || 'peiyuan');
       const activePill = pillCatalog.find((p) => p.id === activeRecipe) || pillCatalog[0];
       const autoPct = Math.max(0, Math.min(100, Math.round(Number(alchemy.auto_progress_pct || 0))));
       segBodyHtml = `
-        <div class="v-prog-wrap">
-          <div class="v-prog-meta">
-            <span>${uiIco('alchemy', 'gold', 'is-sm')}丹炉 Lv.${Number(alchemy.level || 1)} · ${esc(activePill?.name || '培元丹')} (${Number(alchemy.pills_per_hour || 0).toFixed(1)}/时)</span>
-            <b class="num-gold">${autoPct}%</b>
+        <div class="df-alch-stage">
+          ${renderSceneBanner('alchemy', {}, `三昧丹炉 · Lv.${alchLv} · ${Number(alchemy.pills_per_hour || 0).toFixed(1)}丹/时`)}
+          <div class="df-alch-stage-foot">
+            <div class="df-alch-stage-top">
+              <span class="df-alch-active-lbl">${uiIco('alchemy', 'gold', 'is-sm')}自动炼制：<strong>${esc(activePill?.name || '培元丹')}</strong></span>
+              <span class="df-alch-pct num-gold">${autoPct}%</span>
+              <button type="button" class="btn-ink btn-xs df-alch-up-btn" data-df-act="upgrade_alchemy" ${canUpgradeAlch ? '' : 'disabled'}>
+                升炉 · ${fmtNum(alchUpgradeGold)}金
+              </button>
+            </div>
+            <div class="v-prog-bar"><div class="v-prog-fill is-gold" style="width:${autoPct}%"></div></div>
+            <div class="df-recipe-strip" role="group" aria-label="自动炼丹">
+              ${pillCatalog.map((p) => `
+                <button type="button" class="df-recipe-btn ${activeRecipe === p.id ? 'is-active' : ''}" data-df-recipe="${esc(p.id)}">
+                  ${esc(p.name)}${activeRecipe === p.id ? ' ✓' : ''}
+                </button>
+              `).join('')}
+            </div>
           </div>
-          <div class="v-prog-bar"><div class="v-prog-fill is-gold" style="width:${autoPct}%"></div></div>
         </div>
-        <div class="df-recipe-strip" role="group" aria-label="自动炼丹">
-          ${pillCatalog.map((p) => `
-            <button type="button" class="df-recipe-btn ${activeRecipe === p.id ? 'is-active' : ''}" data-df-recipe="${esc(p.id)}">
-              ${esc(p.name)}${activeRecipe === p.id ? ' ✓' : ''}
-            </button>
-          `).join('')}
-        </div>
-        <div class="v-tile-grid" style="margin-bottom:8px;">
+        <div class="v-tile-grid">
           ${pillCatalog.map((p) => {
             const owned = Number(pills[p.id] || 0);
             const hCost = Math.max(1, Number(p.herb_cost || 10));
@@ -7805,27 +7967,35 @@
             `;
           }).join('')}
         </div>
-        <button type="button" class="btn-ink" style="width:100%;" data-df-act="upgrade_alchemy">
-          升级丹炉 (${fmtNum(alchemy.upgrade_gold || 0)}金 · ${fmtNum(alchemy.upgrade_herbs || 0)}草)
-        </button>
       `;
     } else {
       segBodyHtml = `
-        <div class="v-tile-grid cols-3" style="margin-bottom:8px;">
-          ${wings.slice(0, 3).map((wing) => {
-            const pct = Math.max(0, Math.min(100, Math.round(Number(wing.progress_pct || 0))));
+        ${renderSceneBanner('explore', {}, `洞府灵境 · 已探${fmtNum(exploration.total_scouts || 0)}次`)}
+        <div class="df-wing-grid">
+          ${wings.map((wg) => {
+            const pct = Math.max(0, Math.min(100, Math.round(Number(wg.progress_pct || 0))));
+            const benefit = String(wg.short_benefit || DONGFU_WING_BENEFITS[wg.id] || '灵脉探索 · 机缘待启');
+            const wingIcon = root.InkIcons?.wingSvg?.(wg.id) || uiIco('lock', pct >= 30 ? 'gold' : 'muted');
             return `
-              <div class="v-tile ${pct >= 30 ? '' : 'is-locked'}" style="align-items:center;text-align:center;">
-                ${uiIco('lock', pct >= 30 ? 'gold' : 'muted')}
-                <strong style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${esc(wing.name || '秘殿')}</strong>
-                <span class="v-tile-sub">${pct}%</span>
-                <div class="v-prog-bar"><div class="v-prog-fill is-gold" style="width:${pct}%"></div></div>
+              <div class="df-wing-card ${pct >= 30 ? 'is-active' : 'is-mist'}">
+                <div class="df-wing-head">
+                  <span class="df-wing-ico">${wingIcon}</span>
+                  <div class="df-wing-title-wrap">
+                    <strong class="df-wing-name">${esc(wg.name || '灵殿')}</strong>
+                    <span class="v-pill ${pct >= 30 ? 'is-jade' : ''}">${esc(wg.status || '待探')}</span>
+                  </div>
+                </div>
+                <div class="df-wing-prog-row">
+                  <div class="v-prog-bar"><div class="v-prog-fill ${pct >= 30 ? 'is-jade' : 'is-gold'}" style="width:${pct}%"></div></div>
+                  <span class="df-wing-pct">${pct}%</span>
+                </div>
+                <span class="df-wing-benefit">${esc(benefit)}</span>
               </div>
             `;
           }).join('')}
         </div>
-        <button type="button" class="btn-ink is-primary" id="btn-dongfu-scout" style="width:100%;" data-df-act="scout" ${scoutCdLeft > 0 ? 'disabled' : ''}>
-          ${scoutCdLeft > 0 ? `探路冷却 ${scoutCdLeft}s` : `派剑灵探路 (已探${fmtNum(exploration.total_scouts || 0)})`}
+        <button type="button" class="btn-ink is-primary df-scout-btn" id="btn-dongfu-scout" data-df-act="scout" ${scoutCdLeft > 0 ? 'disabled' : ''}>
+          ${scoutCdLeft > 0 ? `探查冷却 ${scoutCdLeft}s` : `剑灵探查 · 已探${fmtNum(exploration.total_scouts || 0)}次`}
         </button>
       `;
     }
@@ -7889,34 +8059,16 @@
         </div>
       </div>
 
-      <!-- 洞府四象分段：阵法 | 仙田 | 炼丹 | 探索 -->
+      <!-- 洞府四象分段：阵法 | 仙田 | 炼丹 | 灵境 -->
       <div class="ink-card" id="dongfu-main-card">
         <div class="seg-switch cols-4" role="tablist" aria-label="洞府功能切换">
           <button type="button" class="seg-btn ${seg === 'array' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'array' ? 'true' : 'false'}" data-df-seg="array">阵法</button>
           <button type="button" class="seg-btn ${seg === 'farm' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'farm' ? 'true' : 'false'}" data-df-seg="farm">仙田</button>
           <button type="button" class="seg-btn ${seg === 'alchemy' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'alchemy' ? 'true' : 'false'}" data-df-seg="alchemy">炼丹</button>
-          <button type="button" class="seg-btn ${seg === 'explore' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'explore' ? 'true' : 'false'}" data-df-seg="explore">秘境</button>
+          <button type="button" class="seg-btn ${seg === 'explore' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'explore' ? 'true' : 'false'}" data-df-seg="explore">灵境</button>
         </div>
         ${segBodyHtml}
       </div>
-
-      ${seg !== 'explore' ? `
-        <div class="ink-card" style="padding:9px 10px;">
-          <div class="v-card-head" style="margin-bottom:6px;padding-bottom:5px;">
-            <span class="v-card-title">${uiIco('lock', 'muted', 'is-sm')}<span>秘境探索预告</span></span>
-            <span class="v-pill">已探 ${fmtNum(exploration.total_scouts || 0)}</span>
-          </div>
-          <div class="v-tile-grid cols-3">
-            ${wings.slice(0, 3).map((wing) => `
-              <button type="button" class="v-lock-tile" data-df-seg="explore">
-                ${uiIco('lock', 'muted', 'is-sm')}
-                <strong>${esc(wing.name || '秘殿')}</strong>
-                <small>${Math.round(Number(wing.progress_pct || 0))}%</small>
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      ` : ''}
     `;
     setPaneHtmlIfChanged('dongfu', pane, html);
   }
@@ -9409,6 +9561,70 @@
         return;
       }
 
+      const selectHerbBtn = e.target.closest('[data-df-select-herb]');
+      if (selectHerbBtn) {
+        const herbId = selectHerbBtn.dataset.dfSelectHerb || 'qingling';
+        const reqLv = Number(selectHerbBtn.dataset.dfHerbReq || 1);
+        const herbName = selectHerbBtn.dataset.dfHerbName || herbId;
+        const curFarmLv = Math.max(1, Number(state.world?.dongfu?.farm?.level || 1));
+        if (curFarmLv < reqLv) {
+          playSwordChime('normal');
+          toast(`需仙田 Lv.${reqLv} 解锁【${herbName}】`);
+          return;
+        }
+        if (state.dongfuSelectedHerb !== herbId) {
+          state.dongfuSelectedHerb = herbId;
+          playSwordChime('normal');
+          renderDongfuTab();
+        }
+        return;
+      }
+
+      const plotBtn = e.target.closest('[data-df-plot-idx]');
+      if (plotBtn) {
+        const plotIdx = Number(plotBtn.dataset.dfPlotIdx || 0);
+        const curCropId = String(plotBtn.dataset.dfPlotCrop || '');
+        const curCropName = String(plotBtn.dataset.dfPlotName || '灵草');
+        const isReady = plotBtn.dataset.dfPlotReady === '1';
+        const pct = Math.round(Number(plotBtn.dataset.dfPlotPct || 0));
+        const selHerb = String(state.dongfuSelectedHerb || 'qingling');
+        const catalog = state.world?.dongfu?.farm?.herb_catalog || DONGFU_DEFAULT_HERBS;
+        const selObj = catalog.find((h) => h.id === selHerb) || DONGFU_DEFAULT_HERBS[0];
+        const selName = selObj ? selObj.name : selHerb;
+        if (selHerb && selHerb !== curCropId) {
+          const res = await doAction('dongfu_plot_plant', { plot_idx: plotIdx, crop_id: selHerb });
+          if (res) {
+            InkVfx.spawnSpiritBurst();
+            playSwordChime('normal');
+            toast(res.message || `已改种【${selName}】`);
+          }
+        } else if (isReady) {
+          const res = await doAction('dongfu_plot_harvest', { plot_idx: plotIdx });
+          if (res) {
+            InkVfx.spawnSpiritBurst();
+            playSwordChime('victory');
+            const gained = Number(res.herbs_gained ?? res.harvest_result?.herbs_gained ?? res.harvest_result?.herbs ?? 0);
+            toast(res.message || (gained > 0 ? `收获灵草 +${fmtNum(gained)}` : `已收获【${curCropName}】！`));
+          }
+        } else {
+          playSwordChime('normal');
+          toast(`【${curCropName}】生长中 (${pct}%)，点上方种子可随时换种！`);
+        }
+        return;
+      }
+
+      const unlockPlotBtn = e.target.closest('[data-df-unlock-plot]');
+      if (unlockPlotBtn) {
+        const plotIdx = Number(unlockPlotBtn.dataset.dfUnlockPlot || 0);
+        const res = await doAction('dongfu_plot_unlock', { plot_idx: plotIdx });
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('crit');
+          toast(res.message || `已开垦第 ${plotIdx + 1} 号灵田！`);
+        }
+        return;
+      }
+
       const soulBtn = e.target.closest('[data-df-soul]');
       if (soulBtn) {
         const soulId = soulBtn.dataset.dfSoul;
@@ -9508,6 +9724,14 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('ult');
           if (res.message) toast(res.message);
+        }
+      } else if (act === 'plot_harvest_all') {
+        const res = await doAction('dongfu_plot_harvest', { plot_idx: -1 });
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('victory');
+          const gained = Number(res.herbs_gained ?? res.harvest_result?.herbs_gained ?? res.harvest_result?.herbs ?? 0);
+          toast(res.message || (gained > 0 ? `收获灵草 +${fmtNum(gained)}` : '灵田成熟灵草已尽数收获！'));
         }
       } else if (act === 'upgrade_farm') {
         const res = await doAction('dongfu_upgrade_farm', {});
@@ -9931,12 +10155,13 @@
           const left = Math.max(0, Math.ceil((state.dongfuScoutReadyAt - Date.now()) / 1000));
           if (left > 0) {
             scoutBtn.disabled = true;
-            const lbl = `探路冷却 ${left}s`;
+            const lbl = `探查冷却 ${left}s`;
             if (scoutBtn.textContent !== lbl) scoutBtn.textContent = lbl;
           } else {
             state.dongfuScoutReadyAt = 0;
             scoutBtn.disabled = false;
-            scoutBtn.textContent = '派剑灵探路';
+            const total = Number(state.world?.dongfu?.exploration?.total_scouts || 0);
+            scoutBtn.textContent = `剑灵探查 · 已探${fmtNum(total)}次`;
           }
         }
       }
