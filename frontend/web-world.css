@@ -2512,3 +2512,453 @@ body.web-world-body #ink-toast.is-err {
     height: 98px;
   }
 }
+
+
+/* ==========================================================================
+   v=sw27 · 极简一字墨条与单主锚点按钮精简层
+   彻底消除“多重嵌套圆角框 + 多个大黑块抢焦 + 冗长快捷键胶囊”的视觉噪点：
+   - 底部仅一条 46px 宣纸墨线长条，内部无框扁平单元格以细竖线分隔；
+   - 整条仅保留「挥剑」单一浓墨实底锚点，巡山/绝技/万剑/抽屉激活均以淡雅底墨线+微点示意；
+   - 「推荐新装」移至墨条上方悬浮轻胶囊，不再撑宽主操作栏；
+   - 右上摸鱼工具栏合并为一条极简宣纸细条，底部快捷键提示去框淡化。
+   ========================================================================== */
+.web-bottom-dock {
+  gap: 5px;
+  bottom: 10px;
+}
+
+.web-rec-float-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: rgba(245, 241, 232, 0.96);
+  border: 1px solid rgba(24, 24, 22, 0.24);
+  color: #1c1c1a;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  box-shadow: 0 3px 10px rgba(20, 20, 18, 0.08);
+  cursor: pointer;
+  transition: background 120ms ease, transform 100ms ease, border-color 120ms ease;
+}
+
+.web-rec-float-pill[hidden] {
+  display: none;
+}
+
+.web-rec-float-pill:hover {
+  background: #ece6d9;
+  border-color: rgba(24, 24, 22, 0.42);
+  transform: translateY(-1px);
+}
+
+.web-rec-float-pill #rec-gear-txt {
+  color: #255d4f;
+}
+
+.web-dock-bar {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 4px 5px;
+  height: 48px;
+  border-radius: 12px;
+  background: rgba(245, 241, 233, 0.95);
+  border: 1px solid rgba(24, 24, 22, 0.22);
+  box-shadow: 0 6px 20px rgba(20, 20, 18, 0.10);
+}
+
+.web-combat-hotbar {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.web-act-btn {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 56px;
+  height: 38px;
+  padding: 2px 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #1d1d1b;
+  box-shadow: none;
+  overflow: hidden;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 90ms ease;
+}
+
+.web-act-btn:hover:not(:disabled) {
+  background: rgba(24, 24, 22, 0.065);
+  border-color: transparent;
+  transform: none;
+}
+
+.web-act-btn:active:not(:disabled) {
+  background: rgba(24, 24, 22, 0.11);
+  transform: scale(0.98);
+}
+
+.web-dock-bar .web-act-btn:not(.is-slash),
+.web-dock-bar .web-act-btn.is-dash,
+.web-dock-bar .web-act-btn.is-spirit,
+.web-dock-bar .web-act-btn.is-spirit.is-ready,
+.web-dock-bar .web-act-btn.is-spirit.is-cd,
+.web-dock-bar .web-act-btn.is-ult,
+.web-dock-bar .web-act-btn.is-ult.is-ready,
+.web-dock-bar .web-act-btn.is-roam {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.web-dock-bar .web-act-btn:not(.is-slash):hover:not(:disabled) {
+  background: rgba(24, 24, 22, 0.065);
+  border-color: transparent;
+}
+
+/* 单元格之间柔和细竖墨线（非挥剑主钮） */
+.web-combat-hotbar .web-act-btn + .web-act-btn::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 9px;
+  bottom: 9px;
+  width: 1px;
+  background: rgba(24, 24, 22, 0.10);
+  pointer-events: none;
+}
+
+.web-combat-hotbar .web-act-btn.is-slash + .web-act-btn::before {
+  display: none;
+}
+
+.web-act-main {
+  position: relative;
+  z-index: 2;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+}
+
+.web-act-meta {
+  position: relative;
+  z-index: 2;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.05;
+  color: rgba(28, 28, 26, 0.56);
+}
+
+/* 去除笨重灰胶囊，快捷键改为角落极轻角标 */
+.web-act-btn .web-keycap {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  z-index: 2;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: rgba(28, 28, 26, 0.36);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: none;
+}
+
+/* 唯一浓墨实底主锚点：挥剑 */
+.web-act-btn.is-slash {
+  min-width: 68px;
+  margin-right: 4px;
+  background: #1c1c1a;
+  color: #f4f0e6;
+  border-color: #141412;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 230, 0.14);
+}
+
+.web-act-btn.is-slash:hover {
+  background: #2e2d2a;
+  border-color: #141412;
+}
+
+.web-act-btn.is-slash:active {
+  background: #111110;
+}
+
+.web-act-btn.is-slash .web-keycap {
+  color: rgba(244, 240, 230, 0.52);
+}
+
+/* 绝技 Q：就绪仅用极简青黛小字，不抢主锚点 */
+.web-act-btn.is-spirit {
+  min-width: 56px;
+}
+
+.web-act-btn.is-spirit.is-ready .web-act-meta {
+  color: #255d4f;
+}
+
+.web-act-btn.is-spirit.is-ready::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: #255d4f;
+  opacity: 0.72;
+}
+
+/* 万剑 E：淡墨进度底条 + 克制百分比 */
+.web-act-btn.is-ult {
+  min-width: 58px;
+}
+
+.web-act-btn.is-ult .web-ult-prog {
+  background: rgba(24, 24, 22, 0.08);
+  border-radius: 0;
+}
+
+.web-act-btn.is-ult.is-ready .web-act-meta {
+  color: #8a611c;
+}
+
+.web-act-btn.is-ult.is-ready::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: #1c1c1a;
+}
+
+/* 巡山 R：开启态改用底墨线 + 青黛微点，告别第二个大黑块 */
+.web-act-btn.is-roam {
+  min-width: 64px;
+}
+
+.web-act-btn.is-roam.is-active,
+.web-act-btn.is-roam[aria-pressed="true"] {
+  background: rgba(24, 24, 22, 0.06);
+  color: #1c1c1a;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.web-act-btn.is-roam.is-active:hover,
+.web-act-btn.is-roam[aria-pressed="true"]:hover {
+  background: rgba(24, 24, 22, 0.10);
+}
+
+.web-act-btn.is-roam.is-active .web-keycap,
+.web-act-btn.is-roam[aria-pressed="true"] .web-keycap {
+  color: rgba(28, 28, 26, 0.45);
+  background: transparent;
+}
+
+.web-act-btn.is-roam.is-active::after,
+.web-act-btn.is-roam[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: #1c1c1a;
+}
+
+.web-dock-divider {
+  width: 1px;
+  height: 22px;
+  align-self: center;
+  margin: 0 5px;
+  background: rgba(24, 24, 22, 0.18);
+}
+
+/* 右侧 1–4 卷宗：无框轻态，选中仅用浓墨下划线，不再用实心大黑块抢焦 */
+.web-drawer-tabs {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.web-drawer-tab {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 48px;
+  height: 38px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(28, 28, 26, 0.68);
+  box-shadow: none;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.web-drawer-tab:hover {
+  background: rgba(24, 24, 22, 0.06);
+  color: #1c1c1a;
+  border-color: transparent;
+}
+
+.web-drawer-tab.is-active {
+  background: rgba(24, 24, 22, 0.075);
+  color: #1c1c1a;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.web-drawer-tab.is-active:hover {
+  background: rgba(24, 24, 22, 0.10);
+}
+
+.web-drawer-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: #1c1c1a;
+}
+
+.web-drawer-tab .web-tab-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.web-drawer-tab .web-tab-key {
+  top: 2px;
+  right: 4px;
+  font-size: 9px;
+  color: rgba(28, 28, 26, 0.34);
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.web-drawer-tab.is-active .web-tab-key {
+  color: rgba(28, 28, 26, 0.56);
+}
+
+.web-nav-badge {
+  top: 2px;
+  left: 4px;
+  right: auto;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  font-size: 9px;
+  line-height: 14px;
+  background: #9e3026;
+  color: #f8f5ef;
+}
+
+/* 底部快捷键说明去框、去背景、极致轻淡 */
+.web-controls-hint {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  color: rgba(28, 28, 26, 0.44);
+}
+
+/* 右上角摸鱼/老板键/隐UI/手机合并为一条极简细条 */
+.web-stealth-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  padding: 2px 4px;
+  border-radius: 10px;
+  background: rgba(245, 241, 233, 0.92);
+  border: 1px solid rgba(24, 24, 22, 0.18);
+  box-shadow: 0 3px 12px rgba(20, 20, 18, 0.07);
+}
+
+.web-util-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #1d1d1b;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.web-util-btn + .web-util-btn::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: rgba(24, 24, 22, 0.12);
+}
+
+.web-util-btn:hover {
+  background: rgba(24, 24, 22, 0.065);
+  border: none;
+}
+
+.web-util-btn kbd {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 9.5px;
+  color: rgba(28, 28, 26, 0.42);
+}
+
+.web-util-btn.is-boss {
+  color: #9a2f26;
+}
+
+.web-util-btn.is-boss kbd {
+  color: rgba(154, 47, 38, 0.56);
+}
+
+@media (max-width: 1120px) {
+  .web-dock-bar {
+    height: 46px;
+    padding: 4px;
+  }
+  .web-act-btn {
+    min-width: 50px;
+    padding: 2px 8px;
+  }
+  .web-act-btn.is-slash {
+    min-width: 60px;
+  }
+  .web-drawer-tab {
+    min-width: 44px;
+    padding: 2px 6px;
+  }
+}

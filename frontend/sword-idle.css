@@ -7146,3 +7146,82 @@ html, body {
 
 
 
+
+
+/* ==========================================================================
+   v=sw27 · 手机端单主锚点极简按钮精简层
+   - 主舞台底部仅保留「挥剑」单一浓墨主锚点；「御剑中」改为轻雅宣纸底 + 墨线激活底边，消除双大黑块抢焦；
+   - 绝技/万剑浮钮收薄去重影，卡片次按钮边框淡化，视觉更轻透留白。
+   ========================================================================== */
+#pane-dao .side-act-btn,
+#pane-dao .side-act-btn.is-on {
+  background: rgba(245, 241, 233, 0.94);
+  color: #1c1c1a;
+  border: 1px solid rgba(24, 24, 22, 0.20);
+  box-shadow: 0 2px 6px rgba(20, 20, 18, 0.05);
+}
+
+#pane-dao .side-act-btn.is-on {
+  position: relative;
+  border-color: rgba(24, 24, 22, 0.34);
+}
+
+#pane-dao .side-act-btn.is-on::after {
+  content: "";
+  position: absolute;
+  left: 26%;
+  right: 26%;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: #1c1c1a;
+}
+
+#pane-dao .side-act-btn.is-on small {
+  color: #255d4f;
+}
+
+#pane-dao .spirit-skill-btn,
+#pane-dao .ult-fab {
+  padding: 5px 11px;
+  border-radius: 99px;
+  background: rgba(245, 241, 233, 0.94);
+  color: #1c1c1a;
+  border: 1px solid rgba(24, 24, 22, 0.22);
+  box-shadow: 0 2px 8px rgba(20, 20, 18, 0.07);
+}
+
+#pane-dao .spirit-skill-btn.is-ready,
+#pane-dao .ult-fab.is-ready {
+  background: rgba(245, 241, 233, 0.97);
+  color: #1c1c1a;
+  border-color: rgba(24, 24, 22, 0.42);
+}
+
+#pane-dao .spirit-skill-btn strong,
+#pane-dao .spirit-skill-btn span,
+#pane-dao .spirit-skill-btn .spirit-skill-ico {
+  color: #1c1c1a;
+}
+
+#pane-dao .spirit-skill-btn .spirit-skill-ico {
+  background: rgba(24, 24, 22, 0.08);
+  border-color: rgba(24, 24, 22, 0.20);
+}
+
+#pane-dao .spirit-skill-btn.is-ready small,
+#pane-dao .ult-fab.is-ready {
+  color: #255d4f;
+}
+
+.btn-ink {
+  border-color: rgba(24, 24, 22, 0.20);
+  box-shadow: none;
+}
+
+.btn-ink.is-primary,
+.btn-ink.is-red,
+.btn-ink.is-jade,
+.btn-ink.is-gold {
+  box-shadow: 0 2px 6px rgba(18, 18, 16, 0.12);
+}

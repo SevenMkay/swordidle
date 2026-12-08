@@ -1347,12 +1347,13 @@
     const fill = $('#intent-fill');
     const btn = $('#btn-ult');
     const lbl = $('#ult-lbl');
+    const pct = $('#ult-pct');
     if (fill) fill.style.width = state.intentCharge + '%';
     if (btn) {
       const ready = state.intentCharge >= 100;
       btn.classList.toggle('is-ready', ready);
-      const txt = ready ? '万剑归宗!' : `万剑 ${state.intentCharge}%`;
-      if (lbl) lbl.textContent = txt;
+      if (lbl) lbl.textContent = '万剑';
+      if (pct) pct.textContent = ready ? '可放' : `${state.intentCharge}%`;
     }
   }
 
@@ -1381,10 +1382,10 @@
     const cooling = remMs > 50 || (ask.ready === false && state.spiritSkillReadyAt === 0);
     const isReady = !cooling;
 
-    if (nameEl) nameEl.textContent = ask.name || '剑灵绝技';
+    if (nameEl) nameEl.textContent = '绝技';
     if (cdEl) cdEl.textContent = isReady ? '就绪' : (remMs > 50 ? `${Math.ceil(remSec)}s` : '蓄力');
     btn.disabled = !isReady;
-    btn.title = ask.desc || ask.name || '剑灵助战绝技 (Q)';
+    btn.title = `${ask.name || '剑灵绝技'} (Q)${ask.desc ? ' — ' + ask.desc : ''}`;
     btn.classList.remove('is-ready', 'is-cd', 'is-form-embryo', 'is-form-lotus', 'is-form-crimson', 'is-form-void', 'is-form-primordial');
     btn.classList.add(isReady ? 'is-ready' : 'is-cd', 'is-form-' + form);
   }
@@ -1414,7 +1415,7 @@
     btn.setAttribute('aria-pressed', state.autoRoam ? 'true' : 'false');
     const mainEl = btn.querySelector('.web-act-main');
     if (mainEl) {
-      const txt = state.autoRoam ? '自动巡山·开' : '自动巡山';
+      const txt = state.autoRoam ? '巡山·开' : '巡山';
       if (state.hudCache.roamTxt !== txt) {
         state.hudCache.roamTxt = txt;
         mainEl.textContent = txt;
@@ -1553,7 +1554,7 @@
           const img = recBtn.querySelector('img');
           if (img) img.src = iconSrc;
         }
-        setTextIfChanged('rec-gear-txt', `推荐新装 ×${rec.count} (+${fmtNum(rec.total_delta)})`);
+        setTextIfChanged('rec-gear-txt', `新装 ×${rec.count} +${fmtNum(rec.total_delta)}`);
       }
     }
 
