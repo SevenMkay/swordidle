@@ -374,9 +374,540 @@
     return resolveTier(tier).accent;
   }
 
+  /* ==========================================================================
+     参数化水墨本命剑 SVG 铸剑引擎 customSwordSvg(spec = {}, opts = {})
+     支持 5 剑刃形制 × 5 护手形制 × 4 剑首形制 × 5 墨彩胎质 × 3 连续几何滑杆
+     输出 3 种模式：
+     - 'blueprint' (240×96)：铸剑图谱（建筑尺寸线 + 剑气水墨投影 + 留白剑脊 + 血槽铭纹 + 落款朱印）
+     - 'orb'       (48×48) ：左下角本命剑印圆徽（-45° 斜势出鞘 + 飞白剑气弯弧）
+     - 'card'      (160×44)：修行面板紧凑横式剑影
+     ========================================================================== */
+  const CUSTOM_SWORD_FINISHES = {
+    songyan:  { dark: '#1d1b18', light: '#d6d0c4', accent: '#5c5852', wash: '#6e6961', seal: '烟', label: '松烟墨' },
+    qingcui:  { dark: '#1d3830', light: '#d8e6df', accent: '#255d4f', wash: '#3f7c6c', seal: '翠', label: '青翠黛' },
+    zhusha:   { dark: '#3a1917', light: '#edd9d1', accent: '#9e3026', wash: '#b84b3e', seal: '朱', label: '朱砂焰' },
+    gilt:     { dark: '#2b2419', light: '#ede2c7', accent: '#8a611c', wash: '#b3893b', seal: '金', label: '鎏金宣' },
+    xuanbing: { dark: '#1c2c3d', light: '#dae4ee', accent: '#2e5077', wash: '#4e759e', seal: '冰', label: '玄冰霜' },
+  };
+
+  function clampNum(val, min, max, fallback) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  function fmtN(v) {
+    return (Math.round(v * 100) / 100).toString();
+  }
+
+  function ptsToPolyPath(pts, close) {
+    if (!pts.length) return '';
+    let d = `M${fmtN(pts[0][0])} ${fmtN(pts[0][1])}`;
+    for (let i = 1; i < pts.length; i++) {
+      d += `L${fmtN(pts[i][0])} ${fmtN(pts[i][1])}`;
+    }
+    return close ? `${d}Z` : d;
+  }
+
+  function normalizeCustomSwordSpec(spec) {
+    const s = (spec && typeof spec === 'object') ? spec : {};
+    const bladeStyle = ['qingfeng', 'zhongjian', 'wanren', 'longyuan', 'taixu'].includes(s.blade_style)
+      ? s.blade_style : 'qingfeng';
+    const guardStyle = ['cloud', 'lotus', 'bagua', 'wing', 'ring'].includes(s.guard_style)
+      ? s.guard_style : 'cloud';
+    const pommelStyle = ['tassel', 'ring', 'jade', 'bead'].includes(s.pommel_style)
+      ? s.pommel_style : 'tassel';
+    const inkFinish = CUSTOM_SWORD_FINISHES[s.ink_finish] ? s.ink_finish : 'songyan';
+    const bladeLen = clampNum(s.blade_len, 0.78, 1.28, 1.0);
+    const bladeWidth = clampNum(s.blade_width, 0.72, 1.35, 1.0);
+    const curve = clampNum(s.curve, -0.35, 0.35, 0.0);
+    const customSeal = typeof s.seal === 'string' && s.seal.trim() ? s.seal.trim().slice(0, 1) : '';
+    return {
+      blade_style: bladeStyle,
+      guard_style: guardStyle,
+      pommel_style: pommelStyle,
+      ink_finish: inkFinish,
+      blade_len: bladeLen,
+      blade_width: bladeWidth,
+      curve,
+      name: typeof s.name === 'string' ? s.name.trim() : '',
+      seal: customSeal,
+    };
+  }
+
+  function buildCustomSwordParts(cfg, isOrb) {
+    const fin = CUSTOM_SWORD_FINISHES[cfg.ink_finish] || CUSTOM_SWORD_FINISHES.songyan;
+    const L = 104 * cfg.blade_len;
+    const styleWidthMul = cfg.blade_style === 'zhongjian' ? 1.42
+      : cfg.blade_style === 'qingfeng' ? 0.84
+      : cfg.blade_style === 'taixu' ? 1.12
+      : cfg.blade_style === 'wanren' ? 1.04
+      : 1.02;
+    const W = 7.2 * cfg.blade_width * styleWidthMul;
+    const effCurve = cfg.blade_style === 'wanren'
+      ? clampNum(cfg.curve - 0.22, -0.52, 0.35, -0.22)
+      : cfg.curve;
+
+    // 剑脊曲线中心线：从护手 (0,0) 平滑延展至剑尖
+    const spineY = (t) => effCurve * L * 0.24 * Math.pow(Math.max(0, t), 1.55);
+    const spineX = (t) => t * L;
+
+    // 计算各形制在参数 t∈[0,1] 处的上下半刃宽
+    function halfWidths(t) {
+      const st = cfg.blade_style;
+      if (st === 'qingfeng') {
+        // 青锋直剑：修长收腰、八面菱脊、柳叶锐锋
+        const taper = t < 0.78
+          ? (1.0 - t * 0.22 - Math.sin(t * Math.PI) * 0.07)
+          : Math.max(0, (1.0 - t) / 0.22) * 0.82;
+        const hw = W * taper;
+        return [hw, hw];
+      }
+      if (st === 'zhongjian') {
+        // 重剑巨刃：宽厚霸气、吞口阶肩、平阔剑腹、凿锋重尖
+        const shoulder = t < 0.12 ? (1.14 - t * 0.8) : 1.0;
+        const body = t < 0.80
+          ? shoulder * (1.02 - t * 0.08)
+          : Math.max(0, Math.pow((1.0 - t) / 0.20, 0.78)) * 0.96;
+        const hw = W * body;
+        return [hw, hw];
+      }
+      if (st === 'wanren') {
+        // 弯刃流云：背挺刃阔、弦月弧腹、上挑锋锐
+        const tipFade = t < 0.74 ? 1.0 : Math.max(0, Math.pow((1.0 - t) / 0.26, 0.85));
+        const backW = W * (0.46 - t * 0.10) * tipFade;
+        const bellyW = W * (0.86 + Math.sin(t * Math.PI * 0.88) * 0.34) * tipFade;
+        return [backW, bellyW];
+      }
+      if (st === 'longyuan') {
+        // 龙渊古剑：蛇焰锯齿波刃（古法火纹龙脊）
+        const env = t < 0.82
+          ? (1.0 - t * 0.18)
+          : Math.max(0, (1.0 - t) / 0.18) * 0.85;
+        const waveEnv = Math.sin(Math.min(1, t / 0.84) * Math.PI);
+        const waveTop = Math.sin(t * Math.PI * 7.0) * 0.26 * waveEnv;
+        const waveBot = Math.sin(t * Math.PI * 7.0 + Math.PI * 0.55) * 0.26 * waveEnv;
+        return [W * Math.max(0.05, env * (0.94 + waveTop)), W * Math.max(0.05, env * (0.94 + waveBot))];
+      }
+      // taixu: 太虚灵剑（宽肩收腰、后段双叉分锋）
+      const env = t < 0.72
+        ? (1.08 - Math.sin(t * Math.PI * 1.1) * 0.14 - t * 0.08)
+        : (0.94 * (1.0 - (t - 0.72) / 0.28 * 0.34));
+      const hw = W * env;
+      return [hw, hw];
+    }
+
+    const steps = cfg.blade_style === 'longyuan' ? 28 : 16;
+    const upperPts = [];
+    const lowerPts = [];
+    const spinePts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const sx = spineX(t);
+      const sy = spineY(t);
+      const [wu, wl] = halfWidths(t);
+      spinePts.push([sx, sy]);
+      upperPts.push([sx, sy - wu]);
+      lowerPts.push([sx, sy + wl]);
+    }
+
+    const bladeParts = [];
+    const strokeMain = isOrb ? 2.4 : 1.55;
+
+    // 剑身下方淡墨剑气投影（在 blueprint 与 card 中烘托悬浮气场）
+    const auraPts = [];
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
+      const sx = spineX(t) + 3;
+      const sy = spineY(t) + W * 1.15 + 4.5 + Math.sin(t * Math.PI) * 3.2;
+      auraPts.push([sx, sy]);
+    }
+    const auraBack = [];
+    for (let i = 12; i >= 0; i--) {
+      const t = i / 12;
+      const sx = spineX(t) - 2;
+      const sy = spineY(t) + W * 0.45 + 2.5 - Math.sin(t * Math.PI) * 1.2;
+      auraBack.push([sx, sy]);
+    }
+    if (!isOrb) {
+      bladeParts.push(
+        `<path d="${ptsToPolyPath(auraPts.concat(auraBack), true)}" fill="${fin.wash}" fill-opacity="0.14"/>`
+      );
+      bladeParts.push(
+        `<path d="${ptsToPolyPath(auraPts.slice(1, 11), false)}" stroke="${fin.accent}" stroke-width="1.35" stroke-linecap="round" stroke-opacity="0.22"/>`
+      );
+    }
+
+    if (cfg.blade_style === 'taixu') {
+      // 太虚双叉灵剑：主身至 t=0.72 后分出上下双针叉锋，中段镂空符槽
+      const splitIdx = Math.round(steps * 0.72);
+      const tipX = spineX(1.0);
+      const tipY = spineY(1.0);
+      const notchX = spineX(0.76);
+      const notchY = spineY(0.76);
+      const prongGap = W * 0.62;
+      const upOutline = upperPts.slice(0, splitIdx + 1)
+        .concat([[tipX, tipY - prongGap * 0.72], [spineX(0.92), spineY(0.92) - prongGap * 0.14], [notchX, notchY]]);
+      const loOutline = lowerPts.slice(0, splitIdx + 1)
+        .concat([[tipX, tipY + prongGap * 0.72], [spineX(0.92), spineY(0.92) + prongGap * 0.14], [notchX, notchY]]);
+      const fullPoly = upperPts.slice(0, splitIdx + 1)
+        .concat([[tipX, tipY - prongGap * 0.72], [spineX(0.92), spineY(0.92) - prongGap * 0.14], [notchX, notchY]])
+        .concat([[spineX(0.92), spineY(0.92) + prongGap * 0.14], [tipX, tipY + prongGap * 0.72]])
+        .concat(lowerPts.slice(0, splitIdx + 1).reverse());
+
+      // 上半受光淡宣刃面 + 下半浓墨刃面
+      const spineToNotch = spinePts.slice(0, splitIdx + 1).concat([[notchX, notchY]]);
+      bladeParts.push(
+        `<path d="${ptsToPolyPath(upOutline.concat(spineToNotch.slice().reverse()), true)}" fill="${fin.light}"/>`,
+        `<path d="${ptsToPolyPath(loOutline.concat(spineToNotch.slice().reverse()), true)}" fill="${fin.dark}" fill-opacity="0.90"/>`,
+        `<path d="${ptsToPolyPath(fullPoly, true)}" stroke="${fin.dark}" stroke-width="${strokeMain}" stroke-linejoin="round"/>`
+      );
+      // 镂空太虚符槽（t=0.18..0.56，以宣纸留白开孔 + 三枚矿色灵篆点）
+      const slotTop = [];
+      const slotBot = [];
+      for (let i = 0; i <= 8; i++) {
+        const u = i / 8;
+        const t = 0.18 + u * 0.38;
+        const sx = spineX(t);
+        const sy = spineY(t);
+        const sh = W * 0.30 * Math.sin(u * Math.PI);
+        slotTop.push([sx, sy - sh]);
+        slotBot.push([sx, sy + sh]);
+      }
+      bladeParts.push(
+        `<path d="${ptsToPolyPath(slotTop.concat(slotBot.reverse()), true)}" fill="${PAPER_LIT}" stroke="${fin.dark}" stroke-width="${isOrb ? 1.6 : 1.05}"/>`
+      );
+      for (const rt of [0.28, 0.37, 0.46]) {
+        bladeParts.push(
+          `<circle cx="${fmtN(spineX(rt))}" cy="${fmtN(spineY(rt))}" r="${fmtN(Math.max(1.2, W * 0.14))}" fill="${fin.accent}"/>`
+        );
+      }
+      // 双叉锋宣白高光线
+      bladeParts.push(
+        `<path d="M${fmtN(spineX(0.05))} ${fmtN(spineY(0.05))} L${fmtN(spineX(0.17))} ${fmtN(spineY(0.17))}" stroke="${PAPER_LIT}" stroke-width="${isOrb ? 2.1 : 1.35}" stroke-linecap="round"/>`,
+        `<path d="M${fmtN(spineX(0.58))} ${fmtN(spineY(0.58))} L${fmtN(spineX(0.74))} ${fmtN(spineY(0.74))}" stroke="${PAPER_LIT}" stroke-width="${isOrb ? 2.1 : 1.35}" stroke-linecap="round"/>`,
+        `<path d="M${fmtN(spineX(0.75))} ${fmtN(spineY(0.75) - W * 0.38)} L${fmtN(tipX - 2)} ${fmtN(tipY - prongGap * 0.64)}" stroke="${PAPER_LIT}" stroke-width="${isOrb ? 1.8 : 1.1}" stroke-linecap="round" stroke-opacity="0.92"/>`
+      );
+    } else {
+      // 标准单锋双斜面水墨剑身（青锋 / 重剑 / 弯刃 / 龙渊）
+      const upperHalf = upperPts.concat(spinePts.slice().reverse());
+      const lowerHalf = spinePts.concat(lowerPts.slice().reverse());
+      const fullContour = upperPts.concat(lowerPts.slice(0, -1).reverse());
+
+      bladeParts.push(
+        `<path d="${ptsToPolyPath(upperHalf, true)}" fill="${fin.light}"/>`,
+        `<path d="${ptsToPolyPath(lowerHalf, true)}" fill="${fin.dark}" fill-opacity="0.90"/>`,
+        // 下半刃近脊微带矿色韵染
+        `<path d="${ptsToPolyPath(lowerHalf, true)}" fill="${fin.accent}" fill-opacity="0.18"/>`,
+        `<path d="${ptsToPolyPath(fullContour, true)}" stroke="${fin.dark}" stroke-width="${strokeMain}" stroke-linejoin="round"/>`
+      );
+
+      // 宣白剑脊留白寒芒
+      const ridgePts = spinePts.slice(1, spinePts.length - 1);
+      bladeParts.push(
+        `<path d="${ptsToPolyPath(ridgePts, false)}" stroke="${PAPER_LIT}" stroke-width="${isOrb ? 2.4 : 1.55}" stroke-linecap="round" stroke-opacity="0.92"/>`
+      );
+
+      // 各形制专属血槽与铭纹细节
+      if (cfg.blade_style === 'zhongjian') {
+        // 重剑宽血槽 + 阶肩双铭刻
+        const fTop = [];
+        const fBot = [];
+        for (let i = 0; i <= 10; i++) {
+          const t = 0.08 + (i / 10) * 0.64;
+          const sx = spineX(t);
+          const sy = spineY(t);
+          const fh = W * 0.24 * (1 - (i / 10) * 0.28);
+          fTop.push([sx, sy - fh]);
+          fBot.push([sx, sy + fh]);
+        }
+        bladeParts.push(
+          `<path d="${ptsToPolyPath(fTop.concat(fBot.reverse()), true)}" fill="${fin.dark}" fill-opacity="0.46" stroke="${fin.accent}" stroke-width="${isOrb ? 1.2 : 0.8}" stroke-opacity="0.82"/>`
+        );
+        // 吞口锻打斜脊刻痕
+        const nx = spineX(0.12);
+        const ny = spineY(0.12);
+        bladeParts.push(
+          `<path d="M${fmtN(nx)} ${fmtN(ny - W * 0.92)} L${fmtN(nx + 4)} ${fmtN(ny)} L${fmtN(nx)} ${fmtN(ny + W * 0.92)}" stroke="${fin.accent}" stroke-width="${isOrb ? 1.6 : 1.05}" stroke-linecap="round" stroke-linejoin="round"/>`
+        );
+      } else if (cfg.blade_style === 'wanren') {
+        // 弯刃水墨烧刃波纹 (hamon)
+        const hamonPts = [];
+        for (let i = 1; i <= 12; i++) {
+          const t = i / 13;
+          const sx = spineX(t);
+          const sy = spineY(t) + W * (0.42 + Math.sin(t * Math.PI * 5.0) * 0.14);
+          hamonPts.push([sx, sy]);
+        }
+        bladeParts.push(
+          `<path d="${ptsToPolyPath(hamonPts, false)}" stroke="${fin.light}" stroke-width="${isOrb ? 1.4 : 0.95}" stroke-linecap="round" stroke-opacity="0.62"/>`
+        );
+      } else if (cfg.blade_style === 'longyuan') {
+        // 龙渊古剑：蜿蜒龙脊血槽 + 吞口龙睛点
+        const dragonSpine = [];
+        for (let i = 1; i <= 18; i++) {
+          const t = 0.07 + (i / 18) * 0.72;
+          const sx = spineX(t);
+          const sy = spineY(t) + Math.sin(t * Math.PI * 7.0) * W * 0.14;
+          dragonSpine.push([sx, sy]);
+        }
+        bladeParts.push(
+          `<path d="${ptsToPolyPath(dragonSpine, false)}" stroke="${fin.accent}" stroke-width="${isOrb ? 1.8 : 1.15}" stroke-linecap="round" stroke-opacity="0.85"/>`,
+          `<circle cx="${fmtN(spineX(0.09))}" cy="${fmtN(spineY(0.09))}" r="${fmtN(Math.max(1.4, W * 0.18))}" fill="${fin.accent}" stroke="${PAPER_LIT}" stroke-width="0.65"/>`
+        );
+      } else {
+        // 青锋直剑：纤细双血槽与七星剑铭微点
+        const fullerPts = [];
+        for (let i = 0; i <= 8; i++) {
+          const t = 0.08 + (i / 8) * 0.56;
+          fullerPts.push([spineX(t), spineY(t) + W * 0.20]);
+        }
+        bladeParts.push(
+          `<path d="${ptsToPolyPath(fullerPts, false)}" stroke="${fin.accent}" stroke-width="${isOrb ? 1.3 : 0.85}" stroke-linecap="round" stroke-opacity="0.72"/>`,
+          `<circle cx="${fmtN(spineX(0.11))}" cy="${fmtN(spineY(0.11) - W * 0.24)}" r="${fmtN(Math.max(0.95, W * 0.11))}" fill="${fin.accent}" fill-opacity="0.88"/>`,
+          `<circle cx="${fmtN(spineX(0.17))}" cy="${fmtN(spineY(0.17) - W * 0.20)}" r="${fmtN(Math.max(0.85, W * 0.09))}" fill="${fin.accent}" fill-opacity="0.75"/>`
+        );
+      }
+    }
+
+    // =========================================================================
+    // 剑格 / 护手 (5 种形制，居中于 x=0, y=0)
+    // =========================================================================
+    const gH = Math.max(11.5, W * 1.85);
+    const guardParts = [];
+    if (cfg.guard_style === 'cloud') {
+      // 如意云翼护手
+      guardParts.push(
+        `<path d="M-4.5 ${fmtN(-gH * 0.62)} C-9.5 ${fmtN(-gH * 0.92)} -3.5 ${fmtN(-gH * 1.18)} 2.5 ${fmtN(-gH * 0.96)} C7.5 ${fmtN(-gH * 0.78)} 6.8 ${fmtN(-gH * 0.36)} 3.8 ${fmtN(-gH * 0.16)} L5.8 0 L3.8 ${fmtN(gH * 0.16)} C6.8 ${fmtN(gH * 0.36)} 7.5 ${fmtN(gH * 0.78)} 2.5 ${fmtN(gH * 0.96)} C-3.5 ${fmtN(gH * 1.18)} -9.5 ${fmtN(gH * 0.92)} -4.5 ${fmtN(gH * 0.62)} C-2.5 ${fmtN(gH * 0.42)} -4.0 ${fmtN(gH * 0.18)} -5.0 0 C-4.0 ${fmtN(-gH * 0.18)} -2.5 ${fmtN(-gH * 0.42)} -4.5 ${fmtN(-gH * 0.62)}Z" fill="${fin.dark}" stroke="${fin.dark}" stroke-width="${isOrb ? 1.4 : 1.0}" stroke-linejoin="round"/>`,
+        `<path d="M-3.0 ${fmtN(-gH * 0.80)} C0.5 ${fmtN(-gH * 0.95)} 4.0 ${fmtN(-gH * 0.72)} 2.2 ${fmtN(-gH * 0.40)} M-3.0 ${fmtN(gH * 0.80)} C0.5 ${fmtN(gH * 0.95)} 4.0 ${fmtN(gH * 0.72)} 2.2 ${fmtN(gH * 0.40)}" stroke="${PAPER_LIT}" stroke-width="${isOrb ? 1.3 : 0.9}" stroke-linecap="round" stroke-opacity="0.80"/>`,
+        `<circle cx="0" cy="0" r="${fmtN(Math.max(2.6, W * 0.34))}" fill="${fin.accent}" stroke="${PAPER_LIT}" stroke-width="${isOrb ? 1.1 : 0.8}"/>`
+      );
+    } else if (cfg.guard_style === 'lotus') {
+      // 三瓣玉莲护手
+      guardParts.push(
+        // 上下侧莲瓣
+        `<path d="M-3.5 0 C-5.5 ${fmtN(-gH * 0.56)} -1.5 ${fmtN(-gH * 1.05)} 4.5 ${fmtN(-gH * 0.94)} C7.5 ${fmtN(-gH * 0.62)} 5.2 ${fmtN(-gH * 0.22)} 1.5 0Z" fill="${fin.light}" stroke="${fin.dark}" stroke-width="${isOrb ? 1.8 : 1.35}" stroke-linejoin="round"/>`,
+        `<path d="M-3.5 0 C-5.5 ${fmtN(gH * 0.56)} -1.5 ${fmtN(gH * 1.05)} 4.5 ${fmtN(gH * 0.94)} C7.5 ${fmtN(gH * 0.62)} 5.2 ${fmtN(gH * 0.22)} 1.5 0Z" fill="${fin.light}" stroke="${fin.dark}" stroke-width="${isOrb ? 1.8 : 1.35}" stroke-linejoin="round"/>`,
+        // 中央前托玉莲心瓣
+        `<path d="M-4.5 ${fmtN(-gH * 0.36)} C2.0 ${fmtN(-gH * 0.44)} 8.8 ${fmtN(-gH * 0.20)} 11.2 0 C8.8 ${fmtN(gH * 0.20)} 2.0 ${fmtN(gH * 0.44)} -4.5 ${fmtN(gH * 0.36)}Z" fill="${fin.dark}" stroke="${fin.dark}" stroke-width="0.9"/>`,
+        `<path d="M-1.5 ${fmtN(-gH * 0.16)} C2.8 ${fmtN(-gH * 0.20)} 6.8 ${fmtN(-gH * 0.08)} 8.2 0 C6.8 ${fmtN(gH * 0.08)} 2.8 ${fmtN(gH * 0.20)} -1.5 ${fmtN(gH * 0.16)}Z" fill="${fin.accent}"/>`,
+        `<circle cx="0.6" cy="0" r="${fmtN(Math.max(1.5, W * 0.18))}" fill="${PAPER_LIT}"/>`
+      );
+    } else if (cfg.guard_style === 'bagua') {
+      // 八角八卦玄盘护手
+      const rx = Math.max(6.4, W * 0.88);
+      const ry = Math.max(10.8, gH * 0.92);
+      const oct = [];
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4 + Math.PI / 8;
+        oct.push([Math.cos(a) * rx, Math.sin(a) * ry]);
+      }
+      guardParts.push(
+        `<path d="${ptsToPolyPath(oct, true)}" fill="${fin.light}" stroke="${fin.dark}" stroke-width="${isOrb ? 2.1 : 1.5}" stroke-linejoin="round"/>`,
+        `<ellipse cx="0" cy="0" rx="${fmtN(rx * 0.62)}" ry="${fmtN(ry * 0.64)}" fill="${fin.dark}" fill-opacity="0.16" stroke="${fin.dark}" stroke-width="${isOrb ? 1.2 : 0.85}"/>`
+      );
+      // 卦象短刻线
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        const x1 = Math.cos(a) * rx * 0.72;
+        const y1 = Math.sin(a) * ry * 0.74;
+        const x2 = Math.cos(a) * rx * 0.88;
+        const y2 = Math.sin(a) * ry * 0.90;
+        guardParts.push(
+          `<path d="M${fmtN(x1)} ${fmtN(y1)} L${fmtN(x2)} ${fmtN(y2)}" stroke="${fin.dark}" stroke-width="${isOrb ? 1.2 : 0.85}" stroke-linecap="round"/>`
+        );
+      }
+      guardParts.push(
+        `<circle cx="0" cy="0" r="${fmtN(Math.max(2.3, W * 0.30))}" fill="${fin.accent}"/>`,
+        `<circle cx="-0.6" cy="-0.6" r="${fmtN(Math.max(0.85, W * 0.11))}" fill="${PAPER_LIT}"/>`
+      );
+    } else if (cfg.guard_style === 'wing') {
+      // 鹤翼飞锋护手
+      guardParts.push(
+        `<path d="M-5.2 0 L-1.5 ${fmtN(-gH * 0.46)} L11.5 ${fmtN(-gH * 1.12)} L5.4 ${fmtN(-gH * 0.42)} L9.0 ${fmtN(-gH * 0.24)} L3.8 0 L9.0 ${fmtN(gH * 0.24)} L5.4 ${fmtN(gH * 0.42)} L11.5 ${fmtN(gH * 1.12)} L-1.5 ${fmtN(gH * 0.46)}Z" fill="${fin.dark}" stroke="${fin.dark}" stroke-width="${isOrb ? 1.4 : 1.0}" stroke-linejoin="round"/>`,
+        `<path d="M0.4 ${fmtN(-gH * 0.34)} L9.2 ${fmtN(-gH * 0.94)} M0.4 ${fmtN(gH * 0.34)} L9.2 ${fmtN(gH * 0.94)}" stroke="${PAPER_LIT}" stroke-width="${isOrb ? 1.3 : 0.9}" stroke-linecap="round" stroke-opacity="0.82"/>`,
+        `<polygon points="${fmtN(5.2)},0 0,${fmtN(-3.2)} ${fmtN(-3.4)},0 0,${fmtN(3.2)}" fill="${fin.accent}"/>`
+      );
+    } else {
+      // ring: 古朴玄铁圆环护手
+      const rx = Math.max(5.2, W * 0.68);
+      const ry = Math.max(9.8, gH * 0.86);
+      guardParts.push(
+        `<ellipse cx="0" cy="0" rx="${fmtN(rx)}" ry="${fmtN(ry)}" stroke="${fin.dark}" stroke-width="${isOrb ? 3.2 : 2.35}"/>`,
+        `<ellipse cx="-0.6" cy="-0.5" rx="${fmtN(rx * 0.82)}" ry="${fmtN(ry * 0.84)}" stroke="${PAPER_LIT}" stroke-width="${isOrb ? 1.0 : 0.7}" stroke-opacity="0.68"/>`,
+        `<rect x="-3.4" y="${fmtN(-W * 0.56)}" width="6.8" height="${fmtN(W * 1.12)}" rx="1.6" fill="${fin.dark}" stroke="${fin.accent}" stroke-width="${isOrb ? 1.2 : 0.85}"/>`
+      );
+    }
+
+    // =========================================================================
+    // 缠丝剑柄与 4 种剑首 (x = -30..0)
+    // =========================================================================
+    const hiltLen = 30;
+    const hiltW = Math.max(2.9, Math.min(4.6, W * 0.46));
+    const hiltParts = [
+      // 吞口金属箍
+      `<rect x="-5.5" y="${fmtN(-hiltW * 1.15)}" width="4.2" height="${fmtN(hiltW * 2.3)}" rx="1.0" fill="${fin.accent}"/>`,
+      // 剑柄主干（墨色微收腰）
+      `<path d="M-5.2 ${fmtN(-hiltW)} L${fmtN(-hiltLen)} ${fmtN(-hiltW * 0.84)} L${fmtN(-hiltLen)} ${fmtN(hiltW * 0.84)} L-5.2 ${fmtN(hiltW)}Z" fill="${fin.dark}"/>`,
+    ];
+    // 交错缠丝菱格纹
+    for (let x = -9; x >= -26; x -= 4.2) {
+      hiltParts.push(
+        `<path d="M${fmtN(x)} ${fmtN(-hiltW * 0.78)} L${fmtN(x - 2.6)} ${fmtN(hiltW * 0.78)}" stroke="${PAPER_LIT}" stroke-width="${isOrb ? 1.25 : 0.85}" stroke-linecap="round" stroke-opacity="0.82"/>`,
+        `<path d="M${fmtN(x - 2.6)} ${fmtN(-hiltW * 0.78)} L${fmtN(x)} ${fmtN(hiltW * 0.78)}" stroke="${fin.accent}" stroke-width="${isOrb ? 0.95 : 0.65}" stroke-linecap="round" stroke-opacity="0.72"/>`
+      );
+    }
+
+    // 剑首 4 形制
+    const px = -hiltLen;
+    let tailMinX = px - 9;
+    let tailMaxY = hiltW + 6;
+    if (cfg.pommel_style === 'tassel') {
+      tailMinX = isOrb ? px - 14 : px - 22;
+      tailMaxY = isOrb ? 14 : 18;
+      hiltParts.push(
+        `<circle cx="${fmtN(px - 2.6)}" cy="0" r="${fmtN(hiltW * 1.15)}" fill="${fin.dark}" stroke="${PAPER_LIT}" stroke-width="${isOrb ? 1.0 : 0.7}"/>`,
+        `<circle cx="${fmtN(px - 2.6)}" cy="0" r="${fmtN(hiltW * 0.45)}" fill="${fin.accent}"/>`,
+        // 飘逸书法丝绸剑穗（三缕主次墨彩流苏）
+        `<path d="M${fmtN(px - 5.2)} 0.6 C${fmtN(px - 10.5)} 3.2 ${fmtN(px - 14.5)} 9.4 ${fmtN(px - 21.5)} 12.2 C${fmtN(px - 16.0)} 13.8 ${fmtN(px - 11.2)} 10.6 ${fmtN(px - 6.8)} 5.0Z" fill="${fin.accent}" fill-opacity="0.86"/>`,
+        `<path d="M${fmtN(px - 5.2)} 0.2 C${fmtN(px - 12.0)} 1.2 ${fmtN(px - 16.8)} 5.6 ${fmtN(px - 22.8)} 6.8" stroke="${fin.accent}" stroke-width="${isOrb ? 1.8 : 1.25}" stroke-linecap="round" stroke-opacity="0.82"/>`,
+        `<path d="M${fmtN(px - 4.8)} 1.6 C${fmtN(px - 9.0)} 6.8 ${fmtN(px - 11.4)} 12.8 ${fmtN(px - 15.6)} 15.8" stroke="${fin.dark}" stroke-width="${isOrb ? 1.3 : 0.95}" stroke-linecap="round" stroke-opacity="0.56"/>`
+      );
+    } else if (cfg.pommel_style === 'ring') {
+      tailMinX = px - 14;
+      hiltParts.push(
+        `<circle cx="${fmtN(px - 6.8)}" cy="0" r="6.0" stroke="${fin.dark}" stroke-width="${isOrb ? 2.8 : 2.15}"/>`,
+        `<circle cx="${fmtN(px - 6.8)}" cy="0" r="4.5" stroke="${PAPER_LIT}" stroke-width="${isOrb ? 0.9 : 0.65}" stroke-opacity="0.62"/>`,
+        `<circle cx="${fmtN(px - 1.2)}" cy="0" r="2.1" fill="${fin.accent}"/>`
+      );
+    } else if (cfg.pommel_style === 'jade') {
+      tailMinX = px - 13;
+      hiltParts.push(
+        `<circle cx="${fmtN(px - 5.2)}" cy="0" r="5.6" fill="${fin.wash}" fill-opacity="0.22"/>`,
+        `<circle cx="${fmtN(px - 5.2)}" cy="0" r="4.6" fill="${PAPER_LIT}" stroke="${fin.dark}" stroke-width="${isOrb ? 1.7 : 1.25}"/>`,
+        `<path d="M${fmtN(px - 7.6)} -1.8 C${fmtN(px - 6.2)} -3.4 ${fmtN(px - 3.8)} -3.2 ${fmtN(px - 2.8)} -1.6" stroke="${fin.accent}" stroke-width="${isOrb ? 1.3 : 0.95}" stroke-linecap="round"/>`,
+        `<circle cx="${fmtN(px - 6.2)}" cy="-1.2" r="1.05" fill="#ffffff"/>`
+      );
+    } else {
+      // bead: 玄铁八角镇重剑首
+      tailMinX = px - 13;
+      hiltParts.push(
+        `<polygon points="${fmtN(px - 10.8)},-2.4 ${fmtN(px - 8.2)},-5.0 ${fmtN(px - 3.2)},-5.0 ${fmtN(px - 0.6)},-2.4 ${fmtN(px - 0.6)},2.4 ${fmtN(px - 3.2)},5.0 ${fmtN(px - 8.2)},5.0 ${fmtN(px - 10.8)},2.4" fill="${fin.dark}" stroke="${fin.dark}" stroke-width="0.9"/>`,
+        `<path d="M${fmtN(px - 8.8)} -2.0 L${fmtN(px - 3.4)} -2.0 L${fmtN(px - 2.2)} 0" stroke="${fin.light}" stroke-width="${isOrb ? 1.3 : 0.9}" stroke-linecap="round" stroke-opacity="0.72"/>`,
+        `<circle cx="${fmtN(px - 5.7)}" cy="0" r="1.8" fill="${fin.accent}"/>`
+      );
+    }
+
+    // 计算精准包围盒以供所有模式无裁切自动居中
+    let minY = -gH - 2;
+    let maxY = Math.max(gH + 2, tailMaxY);
+    for (let i = 0; i < upperPts.length; i++) {
+      if (upperPts[i][1] - 2 < minY) minY = upperPts[i][1] - 2;
+      if (lowerPts[i][1] + 2 > maxY) maxY = lowerPts[i][1] + 2;
+    }
+
+    return {
+      fin,
+      L,
+      W,
+      minX: tailMinX,
+      maxX: L + 3,
+      minY,
+      maxY,
+      tipX: spineX(1.0),
+      tipY: spineY(1.0),
+      swordMarkup: hiltParts.join('') + bladeParts.join('') + guardParts.join(''),
+    };
+  }
+
+  function customSwordSvg(spec = {}, opts = {}) {
+    const cfg = normalizeCustomSwordSpec(spec);
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const mode = o.mode === 'orb' || o.mode === 'card' ? o.mode : 'blueprint';
+    const isOrb = mode === 'orb';
+    const built = buildCustomSwordParts(cfg, isOrb);
+    const { fin, L, W, minX, maxX, minY, maxY, tipX, tipY, swordMarkup } = built;
+    const spanX = Math.max(40, maxX - minX);
+    const spanY = Math.max(24, maxY - minY);
+    const midX = (minX + maxX) * 0.5;
+    const midY = (minY + maxY) * 0.5;
+    const aria = escapeAttr(o.label || cfg.name || `自定义灵剑 · ${fin.label}`);
+
+    if (mode === 'orb') {
+      // 左下角 48×48 圆形本命剑徽章（-45° 斜势出鞘 + 书法飞白剑气弯弧）
+      const s = Math.min(36.2 / spanX, 24.0 / spanY);
+      return [
+        `<svg class="ink-sword-orb-svg ink-custom-sword-orb" viewBox="0 0 48 48" width="38" height="38" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${aria}">`,
+        // 书法飞白剑气弯弧
+        `<path d="M8.4 29.8C10.2 16.4 21.0 8.0 35.6 8.4C24.8 11.4 15.6 18.8 11.6 28.6C10.6 31.0 8.0 31.6 8.4 29.8Z" fill="${fin.wash}" fill-opacity="0.24"/>`,
+        `<path d="M11.0 26.4C14.6 16.6 22.8 11.0 33.6 10.0" stroke="${fin.accent}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.52"/>`,
+        `<circle cx="24" cy="24" r="18.6" stroke="${fin.accent}" stroke-width="0.85" stroke-dasharray="5 3.6" stroke-opacity="0.38"/>`,
+        `<g transform="translate(24 24) rotate(-45) scale(${fmtN(s)}) translate(${fmtN(-midX)} ${fmtN(-midY)})">${swordMarkup}</g>`,
+        `</svg>`,
+      ].join('');
+    }
+
+    if (mode === 'card') {
+      // 修行卡紧凑横式剑图 (160×44)
+      const s = Math.min(136 / spanX, 34 / spanY);
+      const tx = 80 - midX * s;
+      const ty = 22 - midY * s;
+      return [
+        `<svg class="ink-custom-sword-svg ink-custom-sword-card" viewBox="0 0 160 44" width="160" height="44" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${aria}">`,
+        `<path d="M12 29 C46 21 104 19 148 15 C118 22 68 27 16 32Z" fill="${fin.wash}" fill-opacity="0.14"/>`,
+        `<path d="M8 22H152" stroke="${fin.dark}" stroke-width="0.5" stroke-dasharray="2.5 3.5" stroke-opacity="0.16"/>`,
+        `<g transform="translate(${fmtN(tx)} ${fmtN(ty)}) scale(${fmtN(s)})">${swordMarkup}</g>`,
+        `</svg>`,
+      ].join('');
+    }
+
+    // 默认 'blueprint' 模式：240×96 博物馆级水墨铸剑图谱
+    const s = Math.min(188 / spanX, 60 / spanY);
+    const tx = 115 - midX * s;
+    const ty = 50 - midY * s;
+    const guardScrX = tx;
+    const tipScrX = tx + tipX * s;
+    const tipScrY = ty + tipY * s;
+    const dimY = 14.5;
+    const calX = Math.max(18, Math.min(200, guardScrX + Math.min(28, L * 0.24) * s));
+    const calHalf = W * s;
+    const sealChar = escapeAttr(cfg.seal || fin.seal || '剑');
+    const lenRatio = `${Math.round(cfg.blade_len * 100)}%`;
+
+    return [
+      `<svg class="ink-custom-sword-svg ink-custom-sword-blueprint" viewBox="0 0 240 96" width="240" height="96" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${aria}">`,
+      // 四角工笔图谱角标与淡宣中轴参考线
+      `<path d="M8 16V8H16M224 8H232V16M8 80V88H16M224 88H232V80" stroke="${fin.dark}" stroke-width="0.9" stroke-opacity="0.28"/>`,
+      `<path d="M14 ${fmtN(ty)}H226" stroke="${fin.dark}" stroke-width="0.55" stroke-dasharray="3 3.5" stroke-opacity="0.18"/>`,
+      `<path d="M${fmtN(guardScrX)} 12V84" stroke="${fin.dark}" stroke-width="0.55" stroke-dasharray="2.2 3.2" stroke-opacity="0.20"/>`,
+      // 顶部刃长建筑尺寸标尺线（随 blade_len 动态联动）
+      `<path d="M${fmtN(guardScrX)} ${fmtN(dimY)}H${fmtN(tipScrX)}" stroke="${fin.accent}" stroke-width="0.7" stroke-opacity="0.46"/>`,
+      `<path d="M${fmtN(guardScrX)} ${fmtN(dimY - 3)}V${fmtN(dimY + 3)}M${fmtN(tipScrX)} ${fmtN(dimY - 3)}V${fmtN(dimY + 3)}" stroke="${fin.accent}" stroke-width="0.85" stroke-opacity="0.55"/>`,
+      `<path d="M${fmtN(tipScrX)} ${fmtN(dimY + 4)}V${fmtN(tipScrY - 4)}" stroke="${fin.dark}" stroke-width="0.5" stroke-dasharray="1.8 2.6" stroke-opacity="0.22"/>`,
+      `<text x="${fmtN((guardScrX + tipScrX) * 0.5)}" y="11.2" text-anchor="middle" font-size="7.2" fill="${fin.accent}" fill-opacity="0.72" font-family="serif">刃长 ${lenRatio}</text>`,
+      // 剑身刃宽游标刻度（随 blade_width 动态联动）
+      `<path d="M${fmtN(calX)} ${fmtN(ty - calHalf - 6)}V${fmtN(ty - calHalf - 1.5)}M${fmtN(calX)} ${fmtN(ty + calHalf + 1.5)}V${fmtN(ty + calHalf + 6)}" stroke="${fin.accent}" stroke-width="0.75" stroke-opacity="0.46"/>`,
+      `<path d="M${fmtN(calX - 2.4)} ${fmtN(ty - calHalf - 2)}H${fmtN(calX + 2.4)}M${fmtN(calX - 2.4)} ${fmtN(ty + calHalf + 2)}H${fmtN(calX + 2.4)}" stroke="${fin.accent}" stroke-width="0.75" stroke-opacity="0.52"/>`,
+      // 水墨剑气宽笔底晕
+      `<path d="M22 68 C74 58 148 54 214 46 C172 60 102 68 28 74Z" fill="${fin.wash}" fill-opacity="0.11"/>`,
+      // 参数化本命灵剑主体
+      `<g transform="translate(${fmtN(tx)} ${fmtN(ty)}) scale(${fmtN(s)})">${swordMarkup}</g>`,
+      // 右下角金石落款印章
+      `<rect x="211" y="69" width="17" height="17" rx="2.2" fill="${fin.accent}" fill-opacity="0.12" stroke="${fin.accent}" stroke-width="1.25" stroke-opacity="0.88"/>`,
+      `<rect x="213.2" y="71.2" width="12.6" height="12.6" rx="1.2" stroke="${fin.accent}" stroke-width="0.55" stroke-opacity="0.55"/>`,
+      `<text x="219.5" y="81.2" text-anchor="middle" font-size="10.2" font-weight="700" fill="${fin.accent}" fill-opacity="0.92" font-family="KaiTi, STKaiti, Songti SC, serif">${sealChar}</text>`,
+      `</svg>`,
+    ].join('');
+  }
+
   /* 伴身本命飞剑水墨徽章 SVG（按境界 0..6 阶演化：古剑出鞘 → 青霜灵剑 → 太虚凝剑 → 化形仙剑）
-     彻底替代纯文字“胚/剑/识”，以工笔写意飞剑 + 飞白剑弧 + 剑穗呈现剑道意境 */
-  function swordOrbSvg(realmStage = 0, forgeLv = 0, label = '') {
+     彻底替代纯文字“胚/剑/识”，以工笔写意飞剑 + 飞白剑弧 + 剑穗呈现剑道意境；
+     若传入 customSword，则直接委托 customSwordSvg(..., { mode: 'orb' }) 呈现玩家自铸飞剑！ */
+  function swordOrbSvg(realmStage = 0, forgeLv = 0, label = '', customSword = null) {
+    if (customSword && typeof customSword === 'object') {
+      const aria = label || (forgeLv > 0 ? `本命飞剑 +${forgeLv}` : '本命飞剑');
+      return customSwordSvg(customSword, { mode: 'orb', label: aria });
+    }
     const st = Math.max(0, Math.min(6, Number(realmStage) || 0));
     const palette = [
       { accent: '#2b3331', wash: '#5c6460', gem: '#6f6a5e' }, // 0 凡胎 · 墨铁古剑
@@ -1681,9 +2212,168 @@
     return wingSvgCache[canon];
   }
 
+  /* ==========================================================================
+     山海经水墨妖王/妖兽徽章 SVG monsterSvg(nameOrKind = '', size = 48)
+     单色松烟焦墨 + 宣白留白 + 克制朱/青目点，彻底取代违和亮绿像素精灵
+     支持 6 大妖谱原型：
+     - tree   (枯槐/木藤妖灵)
+     - ghost  (剑骨/白骨剑魂)
+     - demon  (魔将/赤炎妖王)
+     - frost  (寒渊/霜尸冰灵)
+     - dragon (古龙/蛟蟒大妖)
+     - beast  (默认山海异兽/石傀)
+     ========================================================================== */
+  function resolveMonsterKind(nameOrKind) {
+    const raw = String(nameOrKind || '').trim();
+    if (!raw) return 'beast';
+    if (/枯槐|槐|树|藤|木|莲|花|草|精|tree|vine|ent|lotus/i.test(raw)) return 'tree';
+    if (/剑骨|白骨|骨|剑魂|剑灵|残魂|鬼|幽|魂|ghost|skeleton|bone/i.test(raw)) return 'ghost';
+    if (/龙|蛟|蟒|蛇|鲲|dragon|wyrm|serpent/i.test(raw)) return 'dragon';
+    if (/寒|冰|霜|雪|尸|渊|蟾|冻|frost|ice|corpse|wraith|toad/i.test(raw)) return 'frost';
+    if (/魔|炎|火|赤|焚|修罗|狐|demon|flame|crimson|fox/i.test(raw)) return 'demon';
+    return 'beast';
+  }
+
+  const MONSTER_DRAWERS = {
+    // 1. 枯槐/妖木：虬曲焦墨枯树干 + 利爪枯枝 + 垂挂藤蔓 + 树洞暗朱妖瞳
+    tree() {
+      return [
+        // 背后淡墨瘴雾晕
+        `<circle cx="24" cy="24" r="18.5" fill="${INK_WASH}" fill-opacity="0.10"/>`,
+        `<path d="M8.5 38.5C14.5 36.2 33.5 36.2 39.5 38.5C34.5 41.8 13.5 41.8 8.5 38.5Z" fill="${INK_DARK}" fill-opacity="0.18"/>`,
+        // 虬曲盘根与裂皮主干
+        `<path d="M12.0 39.2C15.8 35.8 17.6 31.4 17.4 25.8C17.2 21.0 14.4 17.8 9.2 14.8C12.8 14.6 15.8 16.0 18.8 18.8C18.6 13.8 16.4 10.2 13.4 7.4C17.2 8.8 20.2 11.8 21.8 16.0C23.2 11.4 25.8 8.2 30.2 6.8C27.4 10.2 26.2 13.8 26.6 18.0C29.8 15.4 33.4 13.8 38.4 13.2C34.2 16.4 31.0 19.6 29.8 24.4C29.0 29.6 31.2 35.0 36.4 39.2C32.0 38.4 28.8 36.4 26.8 33.4C25.6 36.2 24.8 38.4 24.0 40.4C22.8 38.0 21.8 35.8 20.8 33.2C18.6 36.4 15.8 38.4 12.0 39.2Z" fill="${INK_DARK}"/>`,
+        // 干笔飞白树皮纹理
+        `<path d="M20.2 20.4C19.8 25.2 19.4 29.8 17.6 34.0M27.6 22.0C27.2 26.4 28.2 30.8 30.4 34.4" stroke="${PAPER_LIT}" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.48"/>`,
+        // 垂挂鬼藤与枯枝细锋
+        `<path d="M10.4 15.4C8.4 19.8 8.6 24.2 7.2 28.2M36.6 14.2C38.4 18.8 37.8 23.4 39.8 27.6M15.6 9.8C14.2 13.0 12.4 15.2 10.6 17.8" stroke="${INK_MID}" stroke-width="1.25" stroke-linecap="round"/>`,
+        `<path d="M8.8 22.0L6.8 24.4M38.8 20.6L41.0 23.2" stroke="${INK_DARK}" stroke-width="1.1" stroke-linecap="round"/>`,
+        // 树洞幽邃裂口与克制朱砂妖瞳
+        `<path d="M21.4 21.8C22.4 20.2 25.6 20.2 26.6 21.8C27.2 23.8 26.0 26.8 24.0 27.6C22.0 26.8 20.8 23.8 21.4 21.8Z" fill="${PAPER_LIT}" fill-opacity="0.88"/>`,
+        `<path d="M22.2 23.8C23.2 22.8 24.8 22.8 25.8 23.8C24.8 24.8 23.2 24.8 22.2 23.8Z" fill="#9e3026"/>`,
+        `<circle cx="24.0" cy="23.8" r="0.8" fill="${PAPER_LIT}"/>`,
+      ].join('');
+    },
+
+    // 2. 剑骨/白骨剑魂：交叉残古剑 + 幽墨斗篷骸首 + 鬼火微瞳
+    ghost() {
+      return [
+        `<circle cx="24" cy="24" r="18.2" fill="${INK_WASH}" fill-opacity="0.11"/>`,
+        // 背后交叉残剑影
+        `<path d="M9.0 9.6L14.2 12.2L37.4 35.4L34.8 38.0L11.6 14.8Z" fill="${INK_MID}" fill-opacity="0.72"/>`,
+        `<path d="M39.0 9.6L33.8 12.2L10.6 35.4L13.2 38.0L36.4 14.8Z" fill="${INK_MID}" fill-opacity="0.72"/>`,
+        `<path d="M10.4 33.4L15.2 38.2M37.6 33.4L32.8 38.2" stroke="${INK_DARK}" stroke-width="2.0" stroke-linecap="round"/>`,
+        // 破墨残袍幽影
+        `<path d="M24.0 8.2C17.2 8.8 13.0 14.4 13.2 22.4C13.4 28.4 11.4 34.4 9.6 39.2C14.0 37.8 17.6 39.4 21.0 41.2C22.8 38.8 25.2 38.8 27.0 41.2C30.4 39.4 34.0 37.8 38.4 39.2C36.6 34.4 34.6 28.4 34.8 22.4C35.0 14.4 30.8 8.8 24.0 8.2Z" fill="${INK_DARK}"/>`,
+        // 宣白枯骨面容（极简工笔留白）
+        `<path d="M18.4 18.6C18.4 14.6 20.8 12.4 24.0 12.4C27.2 12.4 29.6 14.6 29.6 18.6C29.6 21.8 28.0 24.4 26.6 25.6V28.4H21.4V25.6C20.0 24.4 18.4 21.8 18.4 18.6Z" fill="${PAPER_LIT}"/>`,
+        // 幽冷目眶与朱砂剑魂点
+        `<path d="M19.8 19.0L22.8 20.2L20.4 21.6Z" fill="${INK_DARK}"/>`,
+        `<path d="M28.2 19.0L25.2 20.2L27.6 21.6Z" fill="${INK_DARK}"/>`,
+        `<circle cx="21.2" cy="20.2" r="0.85" fill="#9e3026"/>`,
+        `<circle cx="26.8" cy="20.2" r="0.85" fill="#9e3026"/>`,
+        `<path d="M22.2 26.2V28.4M24.0 26.0V28.4M25.8 26.2V28.4" stroke="${INK_DARK}" stroke-width="1.0" stroke-linecap="round"/>`,
+        `<path d="M15.8 29.8C18.4 32.6 21.4 34.2 24.0 34.2C26.6 34.2 29.6 32.6 32.2 29.8" stroke="${PAPER_LIT}" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.52"/>`,
+      ].join('');
+    },
+
+    // 3. 魔将/赤炎妖王：双角墨魔假面 + 焰云眉锋 + 獠牙 + 眉心朱印
+    demon() {
+      return [
+        // 背后翻涌焦墨妖焰晕
+        `<path d="M10.4 32.2C6.8 24.2 9.4 13.8 17.6 9.8C15.2 13.8 16.0 16.8 18.2 18.4C19.6 12.0 23.0 7.6 27.6 6.4C26.0 11.4 27.4 14.6 30.2 16.6C32.4 13.6 34.8 11.8 37.8 11.6C39.6 18.8 39.2 27.4 35.4 34.2C30.4 39.6 16.2 39.6 10.4 32.2Z" fill="${INK_WASH}" fill-opacity="0.16"/>`,
+        // 弯曲尖角与威严魔面轮廓
+        `<path d="M15.4 15.8C11.2 13.0 9.6 8.8 11.4 5.4C13.6 8.4 16.2 10.6 19.6 12.2C22.4 11.4 25.6 11.4 28.4 12.2C31.8 10.6 34.4 8.4 36.6 5.4C38.4 8.8 36.8 13.0 32.6 15.8C35.2 20.0 35.6 26.2 32.8 31.8C30.2 36.8 26.8 39.8 24.0 40.8C21.2 39.8 17.8 36.8 15.2 31.8C12.4 26.2 12.8 20.0 15.4 15.8Z" fill="${INK_DARK}"/>`,
+        // 宣白眉弓与骨颧刻线
+        `<path d="M15.8 19.4C18.6 18.0 21.4 19.2 23.2 21.4M32.2 19.4C29.4 18.0 26.6 19.2 24.8 21.4" stroke="${PAPER_LIT}" stroke-width="1.45" stroke-linecap="round"/>`,
+        // 凶厉双目（朱砂微芒）
+        `<path d="M16.8 23.0L22.2 24.4L18.4 26.0Z" fill="#9e3026"/>`,
+        `<path d="M31.2 23.0L25.8 24.4L29.6 26.0Z" fill="#9e3026"/>`,
+        `<circle cx="19.4" cy="24.3" r="0.7" fill="${PAPER_LIT}"/>`,
+        `<circle cx="28.6" cy="24.3" r="0.7" fill="${PAPER_LIT}"/>`,
+        // 眉心朱砂魔印
+        `<polygon points="24.0,14.8 25.6,17.6 24.0,20.4 22.4,17.6" fill="#9e3026"/>`,
+        // 宣白双獠牙与下颌墨纹
+        `<path d="M18.2 32.6L19.6 29.2L21.4 32.8M29.8 32.6L28.4 29.2L26.6 32.8" fill="${PAPER_LIT}"/>`,
+        `<path d="M19.2 33.4C22.0 34.4 26.0 34.4 28.8 33.4" stroke="${PAPER_LIT}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.75"/>`,
+      ].join('');
+    },
+
+    // 4. 寒渊/霜尸冰灵：玄冰棘冠 + 寒雾幽影 + 冰青冷瞳
+    frost() {
+      const ice = '#2e5077';
+      return [
+        `<circle cx="24" cy="24" r="18.2" fill="${ice}" fill-opacity="0.11"/>`,
+        // 冰棘棱冠与浮空霜刃
+        `<path d="M24.0 5.4L26.8 14.4L24.0 16.6L21.2 14.4Z" fill="${INK_DARK}"/>`,
+        `<path d="M14.2 8.6L19.6 15.6L16.4 17.8L13.0 14.0Z" fill="${INK_MID}"/>`,
+        `<path d="M33.8 8.6L28.4 15.6L31.6 17.8L35.0 14.0Z" fill="${INK_MID}"/>`,
+        // 寒雾披风与幽灵躯干
+        `<path d="M14.6 21.0C15.2 15.6 19.2 13.0 24.0 13.0C28.8 13.0 32.8 15.6 33.4 21.0C34.2 27.6 36.2 33.4 38.6 37.8C34.0 36.4 30.8 38.0 27.8 40.6C25.8 38.2 22.2 38.2 20.2 40.6C17.2 38.0 14.0 36.4 9.4 37.8C11.8 33.4 13.8 27.6 14.6 21.0Z" fill="${INK_DARK}"/>`,
+        // 霜白冷面留白与玄冰眼瞳
+        `<path d="M18.6 20.4C19.4 16.8 21.4 15.6 24.0 15.6C26.6 15.6 28.6 16.8 29.4 20.4C28.6 24.6 26.6 27.2 24.0 27.8C21.4 27.2 19.4 24.6 18.6 20.4Z" fill="${PAPER_LIT}" fill-opacity="0.90"/>`,
+        `<path d="M20.2 21.2H22.8L21.4 22.8ZM27.8 21.2H25.2L26.6 22.8Z" fill="${ice}"/>`,
+        `<path d="M8.0 24.6L11.6 23.0L9.8 27.2Z M40.0 24.6L36.4 23.0L38.2 27.2Z" fill="${ice}" fill-opacity="0.72"/>`,
+        `<path d="M15.8 32.0C19.6 30.2 28.4 30.2 32.2 32.0" stroke="${PAPER_LIT}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.52"/>`,
+      ].join('');
+    },
+
+    // 5. 古龙/蛟蟒：盘旋水墨苍龙剪影 + 鹿角须髯 + 宣白龙珠
+    dragon() {
+      return [
+        // 淡墨云海回环
+        `<path d="M9.6 34.2C14.8 38.4 32.2 39.2 38.4 33.2" stroke="${INK_WASH}" stroke-width="2.6" stroke-linecap="round" stroke-opacity="0.18"/>`,
+        // 盘曲 S 形苍龙身躯
+        `<path d="M35.8 36.2C28.2 38.4 18.2 37.6 14.2 32.8C10.8 28.8 13.8 23.8 20.2 22.8C26.8 21.8 31.8 19.2 30.4 14.8C29.4 11.4 25.0 10.2 20.8 11.8L16.4 13.6L19.8 16.4C17.4 17.6 14.4 17.6 11.8 15.8C13.6 12.2 16.8 9.2 21.6 8.2C28.6 6.8 35.6 10.6 35.8 16.4C36.0 22.2 30.4 25.4 23.4 26.8C18.8 27.6 17.6 30.0 19.6 32.2C22.4 35.0 29.8 35.2 35.8 33.2Z" fill="${INK_DARK}"/>`,
+        // 龙角、背棘与飘逸龙须
+        `<path d="M20.4 9.0L18.4 5.4M22.8 8.6L22.2 5.0M13.6 15.8C10.4 17.4 8.2 19.6 7.4 22.2" stroke="${INK_DARK}" stroke-width="1.35" stroke-linecap="round"/>`,
+        `<path d="M26.6 25.0C21.8 26.0 18.2 27.6 16.6 29.8" stroke="${PAPER_LIT}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.62"/>`,
+        // 龙目点朱 + 颔下宣白龙珠
+        `<circle cx="17.8" cy="12.2" r="1.05" fill="#9e3026"/>`,
+        `<circle cx="11.4" cy="24.2" r="3.1" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.35"/>`,
+        `<circle cx="10.6" cy="23.4" r="0.9" fill="#9e3026" fill-opacity="0.72"/>`,
+      ].join('');
+    },
+
+    // 6. 默认山海异兽/石傀：饕餮古纹墨兽剪影 + 岩脊肩廓 + 幽朱双瞳
+    beast() {
+      return [
+        `<circle cx="24" cy="24" r="18.0" fill="${INK_WASH}" fill-opacity="0.11"/>`,
+        // 雄浑斧劈皴兽首与岩肩
+        `<path d="M8.8 36.8L11.2 23.8L8.4 15.2L15.4 16.4L19.6 9.8L24.0 13.6L28.4 9.8L32.6 16.4L39.6 15.2L36.8 23.8L39.2 36.8C34.2 39.2 13.8 39.2 8.8 36.8Z" fill="${INK_DARK}"/>`,
+        // 宣白饕餮卷云眉纹与鼻脊
+        `<path d="M13.8 20.2C16.2 17.8 19.8 18.0 21.8 20.6M34.2 20.2C31.8 17.8 28.2 18.0 26.2 20.6" stroke="${PAPER_LIT}" stroke-width="1.4" stroke-linecap="round"/>`,
+        `<path d="M24.0 17.8V28.4" stroke="${PAPER_LIT}" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.72"/>`,
+        // 幽朱兽目与下颌獠齿
+        `<circle cx="18.2" cy="23.6" r="1.65" fill="#9e3026"/>`,
+        `<circle cx="29.8" cy="23.6" r="1.65" fill="#9e3026"/>`,
+        `<circle cx="17.8" cy="23.1" r="0.55" fill="${PAPER_LIT}"/>`,
+        `<circle cx="29.4" cy="23.1" r="0.55" fill="${PAPER_LIT}"/>`,
+        `<path d="M16.8 32.0L18.6 29.0L20.4 32.0H27.6L29.4 29.0L31.2 32.0" stroke="${PAPER_LIT}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.82"/>`,
+      ].join('');
+    },
+  };
+
+  const monsterSvgCache = Object.create(null);
+
+  function monsterSvg(nameOrKind = '', size = 48) {
+    const kind = resolveMonsterKind(nameOrKind);
+    const sz = Math.max(16, Math.min(160, Math.round(Number(size) || 48)));
+    const labelText = String(nameOrKind || '').trim() || '山海妖兽';
+    const key = `${kind}|${sz}|${labelText}`;
+    if (!monsterSvgCache[key]) {
+      const aria = escapeAttr(labelText);
+      const inner = (MONSTER_DRAWERS[kind] || MONSTER_DRAWERS.beast)();
+      monsterSvgCache[key] = `<svg class="ink-monster-svg ink-monster-${kind}" viewBox="0 0 48 48" width="${sz}" height="${sz}" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${aria}">${inner}</svg>`;
+    }
+    return monsterSvgCache[key];
+  }
+
   root.InkIcons = {
     artifactSvg,
     artifactDataUri,
+    customSwordSvg,
+    monsterSvg,
     swordOrbSvg,
     cultivatorFigureSvg,
     herbSvg,

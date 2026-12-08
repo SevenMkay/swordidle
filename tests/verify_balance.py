@@ -386,7 +386,7 @@ def test_existing_save_compatibility(app_mod: types.ModuleType, tmp_dir: Path) -
     snap_after_boss = eng.snapshot()
     assert_snapshot_invariants(snap_after_boss, "save.json post-tomb_5")
 
-    # Ascend into Stage 6 (化神境)
+    # Ascend into Stage 6 (凝丹境)
     ascended = False
     for _ in range(10):
         _, _, extra = eng.action({"action": "ascension_start", "use_body_elixir": True})
@@ -394,13 +394,16 @@ def test_existing_save_compatibility(app_mod: types.ModuleType, tmp_dir: Path) -
         if trib.get("success"):
             ascended = True
             break
-    check_true(ascended, "data/save.json failed to ascend to Stage 6 (化神境) within 10 attempts")
+    check_true(ascended, "data/save.json failed to ascend to Stage 6 (凝丹境) within 10 attempts")
 
     snap_s6 = eng.snapshot()
     assert_snapshot_invariants(snap_s6, "save.json Stage 6")
     check_true(snap_s6["world"]["ascension"]["stage"] == 6, "Expected realm_stage == 6")
-    check_true(snap_s6["world"]["ascension"]["major_name"] == "化神境", "Expected major_name == '化神境'")
-    print("[PASS] data/save.json compatibility: loaded cleanly, defeated tomb_5, ascended to 化神境")
+    check_true(snap_s6["world"]["ascension"]["major_name"] == "凝丹境", "Expected major_name == '凝丹境'")
+    check_true(snap_s6["world"]["combat_form"]["incarnate_unlocked"] is True, "Stage 6 save should keep incarnate_unlocked == True")
+    cs_leg = snap_s6["world"]["flying_sword"].get("custom_sword")
+    check_true(isinstance(cs_leg, dict) and cs_leg.get("blade_style") == "qingfeng", f"Legacy save missing hydrated custom_sword: {cs_leg}")
+    print("[PASS] data/save.json compatibility: loaded cleanly, defeated tomb_5, ascended to 凝丹境, custom_sword hydrated")
 
 
 # ---------------------------------------------------------------------------
@@ -535,15 +538,150 @@ def test_bag_endless_adventure(app_mod: types.ModuleType, tmp_dir: Path) -> None
     print("[PASS] bag_equip_recommended, bag_melt_inferior, endless_trial, adventure_trigger/choose")
 
 
-def test_full_progression_0_to_6(app_mod: types.ModuleType, tmp_dir: Path) -> None:
-    eng = make_engine(app_mod, tmp_dir / "prog_0_to_6.json")
+def test_custom_sword_shaping(app_mod: types.ModuleType, tmp_dir: Path) -> None:
+    save_path = tmp_dir / "custom_sword_test.json"
+    eng = make_engine(app_mod, save_path)
+    snap0 = eng.snapshot()
+    fs0 = snap0["world"]["flying_sword"]
+    cs0 = fs0.get("custom_sword")
+    cat = fs0.get("custom_sword_catalog")
+
+    check_true(isinstance(cs0, dict), "flying_sword.custom_sword missing from snapshot")
+    check_true(isinstance(cat, dict), "flying_sword.custom_sword_catalog missing from snapshot")
+    for key, expected_len in (("blade_styles", 5), ("guard_styles", 5), ("pommel_styles", 4), ("ink_finishes", 5)):
+        check_true(
+            isinstance(cat.get(key), list) and len(cat[key]) == expected_len,
+            f"custom_sword_catalog.{key} expected {expected_len} entries, got {cat.get(key)}",
+        )
+    check_true(
+        cs0["blade_style"] == "qingfeng"
+        and cs0["guard_style"] == "cloud"
+        and cs0["pommel_style"] == "tassel"
+        and cs0["ink_finish"] == "songyan"
+        and cs0["temper_hits"] == 0,
+        f"Unexpected default custom_sword: {cs0}",
+    )
+
+    # Reject invalid style IDs
+    for field, bad_val in (
+        ("blade_style", "laser_saber"),
+        ("guard_style", "unknown_guard"),
+        ("pommel_style", "bad_pommel"),
+        ("ink_finish", "neon_pink"),
+    ):
+        rejected = False
+        try:
+            eng.action({"action": "sword_customize", field: bad_val})
+        except ValueError:
+            rejected = True
+        check_true(rejected, f"sword_customize accepted invalid {field}={bad_val!r}")
+
+    # Valid customization + slider clamping + HTML-safe custom_name (max 8 chars)
+    snap1, _, ex1 = eng.action({
+        "action": "sword_customize",
+        "blade_style": "longyuan",
+        "guard_style": "bagua",
+        "pommel_style": "jade",
+        "ink_finish": "zhusha",
+        "blade_len": 9.99,
+        "blade_width": 0.10,
+        "curve": -5.0,
+        "custom_name": "<b>太虚青莲神剑九霄</b>",
+    })
+    cs1 = snap1["world"]["flying_sword"]["custom_sword"]
+    check_true(
+        cs1["blade_style"] == "longyuan"
+        and cs1["guard_style"] == "bagua"
+        and cs1["pommel_style"] == "jade"
+        and cs1["ink_finish"] == "zhusha",
+        f"Custom sword styles not saved: {cs1}",
+    )
+    check_true(
+        abs(cs1["blade_len"] - 1.28) < 1e-6
+        and abs(cs1["blade_width"] - 0.72) < 1e-6
+        and abs(cs1["curve"] - (-0.35)) < 1e-6,
+        f"Slider clamping failed: {cs1}",
+    )
+    check_true(
+        "<" not in cs1["custom_name"]
+        and ">" not in cs1["custom_name"]
+        and len(cs1["custom_name"]) == 8
+        and snap1["world"]["flying_sword"]["name"] == cs1["custom_name"],
+        f"custom_name sanitization/reflection failed: {cs1} / {snap1['world']['flying_sword']['name']!r}",
+    )
+    check_true(isinstance(ex1.get("custom_sword"), dict), "sword_customize missing extra.custom_sword")
+
+    # Lower/upper opposite bounds + temper_hit bonus & cap
+    dc_before = snap1["world"]["self"]["dc_max"]
+    for _ in range(10):
+        eng.action({"action": "sword_customize", "blade_len": 0.1, "blade_width": 9.0, "curve": 5.0, "temper_hit": True})
+    snap_t10 = eng.snapshot()
+    cs_t10 = snap_t10["world"]["flying_sword"]["custom_sword"]
+    check_true(
+        abs(cs_t10["blade_len"] - 0.78) < 1e-6
+        and abs(cs_t10["blade_width"] - 1.35) < 1e-6
+        and abs(cs_t10["curve"] - 0.35) < 1e-6,
+        f"Opposite slider clamping failed: {cs_t10}",
+    )
+    check_true(cs_t10["temper_hits"] == 10, f"Expected temper_hits == 10, got {cs_t10['temper_hits']}")
+    check_true(snap_t10["world"]["self"]["dc_max"] > dc_before, "temper_hit did not increase dc_max")
+
+    # Verify cap at 100 temper hits
+    eng.state["flying_sword"]["custom_sword"]["temper_hits"] = 100
+    dc_at_100 = eng.snapshot()["world"]["self"]["dc_max"]
+    eng.action({"action": "sword_customize", "temper_hit": True})
+    snap_at_101 = eng.snapshot()
+    check_true(snap_at_101["world"]["flying_sword"]["custom_sword"]["temper_hits"] == 101, "temper_hits did not increment to 101")
+    check_true(snap_at_101["world"]["self"]["dc_max"] == dc_at_100, f"temper_hits bonus exceeded 100-hit cap: {dc_at_100} -> {snap_at_101['world']['self']['dc_max']}")
+
+    # Persistence across reload
+    eng.flush_save()
+    eng_reloaded = make_engine(app_mod, save_path)
+    snap_rel = eng_reloaded.snapshot()
+    cs_rel = snap_rel["world"]["flying_sword"]["custom_sword"]
+    check_true(
+        cs_rel["blade_style"] == "longyuan"
+        and cs_rel["temper_hits"] == 101
+        and snap_rel["world"]["flying_sword"]["name"] == cs1["custom_name"],
+        f"custom_sword failed to persist across reload: {cs_rel}",
+    )
+    print("[PASS] Custom sword shaping: catalog, validation, clamping, custom_name, temper_hits bonus/cap & persistence")
+
+
+def test_full_progression_0_to_9(app_mod: types.ModuleType, tmp_dir: Path) -> None:
+    expected_realms = ["淬皮境", "锻骨境", "易筋境", "洗髓境", "炼气境", "筑基境", "凝丹境", "元婴境", "化神境", "合道境"]
+    check_true(
+        [r["name"] for r in app_mod.REALMS] == expected_realms,
+        f"Expected 10 realms {expected_realms}, got {[r['name'] for r in app_mod.REALMS]}",
+    )
+    for st_i in range(4):
+        check_true(bool(app_mod.REALMS[st_i].get("is_body_temper")) is True, f"Stage {st_i} must have is_body_temper=True")
+
+    eng = make_engine(app_mod, tmp_dir / "prog_0_to_9.json")
+
+    # Verify 10x-50x slower EXP curve vs legacy formula 95 * (2.15**s) * (1.22**(sub-1))
+    def _legacy_max_exp(s: int, sub: int) -> int:
+        return int(95 * (2.15 ** s) * (1.22 ** (sub - 1)))
+
+    eng.state["realm_stage"] = 0
+    eng.state["sub_layer"] = 1
+    s0_ratio = eng._max_exp() / _legacy_max_exp(0, 1)
+    check_true(s0_ratio >= 10.0, f"Expected S0 L1 max_exp >= 10x slower, got {s0_ratio:.2f}x ({eng._max_exp()})")
+    for hi_s in (4, 6, 8):
+        eng.state["realm_stage"] = hi_s
+        eng.state["sub_layer"] = 10
+        hi_ratio = eng._max_exp() / _legacy_max_exp(hi_s, 10)
+        check_true(hi_ratio >= 25.0, f"Expected S{hi_s} L10 max_exp >= 25x slower, got {hi_ratio:.2f}x ({eng._max_exp()})")
+    eng.state["realm_stage"] = 0
+    eng.state["sub_layer"] = 1
+
     eng.action({"action": "sword_draw_complete"})
     eng.action({"action": "party_quick_trinity"})
 
     stage_layer_records: dict[tuple[int, int], dict] = {}
     tomb_bosses = {b["layer"]: b for b in app_mod.SWORD_TOMB_BOSSES}
 
-    for stage in range(7):
+    for stage in range(10):
         check_true(int(eng.state["realm_stage"]) == stage, f"Expected realm_stage={stage}, got {eng.state['realm_stage']}")
 
         # Switch to highest unlocked area for reasonable EXP pacing
@@ -572,7 +710,6 @@ def test_full_progression_0_to_6(app_mod: types.ModuleType, tmp_dir: Path) -> No
             # Upgrade gear & forge when affordable
             if guard_sweeps % 3 == 0:
                 eng.action({"action": "auto_equip_best"})
-            fs = eng.state["flying_sword"]
             forge_cost = int(eng.snapshot()["world"]["flying_sword"]["forge_cost"])
             if int(eng.state["gold"]) >= forge_cost:
                 eng.action({"action": "sword_forge", "forge_grade": "great"})
@@ -588,12 +725,13 @@ def test_full_progression_0_to_6(app_mod: types.ModuleType, tmp_dir: Path) -> No
             "dc_max": s_l10["world"]["self"]["dc_max"],
         }
 
-        if stage == 6:
+        if stage == 9:
+            check_true(s_l10["world"]["ascension"]["maxed"] is True, "Stage 9 (合道境) should report ascension.maxed == True")
             break
 
         nxt_spec = app_mod.REALMS[stage + 1]
 
-        # Build spirit_sense if needed (Stage 2 -> 3)
+        # Build spirit_sense if needed (Stage 4 炼气境 -> Stage 5 筑基境)
         sense_guard = 0
         while int(eng.state.get("spirit_sense", 0)) < int(nxt_spec.get("req_sense", 0)):
             eng.action({"action": "sword_commune"})
@@ -628,7 +766,7 @@ def test_full_progression_0_to_6(app_mod: types.ModuleType, tmp_dir: Path) -> No
                 won = fight_boss_within_limit(eng, boss_spec["id"])
             check_true(won, f"Soft-lock: failed to defeat {boss_spec['id']} in Stage {stage}")
 
-        # Ensure minimum attempt power (70% of req_power)
+        # Ensure minimum attempt power (reach req_power)
         req_power = int(nxt_spec.get("req_power", 0))
         pwr_guard = 0
         while eng.snapshot()["world"]["self"]["power"] < req_power and pwr_guard < 80:
@@ -649,7 +787,6 @@ def test_full_progression_0_to_6(app_mod: types.ModuleType, tmp_dir: Path) -> No
                 asc_ok = True
                 break
             else:
-                # Verify failure payload includes reward_spirit if backend supports it, and spirit >= 0
                 check_finite_nonneg(trib.get("reward_spirit", 0), "tribulation_fail.reward_spirit")
         check_true(asc_ok, f"Soft-lock: failed ascension_start from Stage {stage} -> {stage + 1}")
 
@@ -658,13 +795,13 @@ def test_full_progression_0_to_6(app_mod: types.ModuleType, tmp_dir: Path) -> No
             eng.action({"action": "select_class_spec", "spec_id": "war_dps"})
 
     # Verify monotonic max_exp within stages and across stages
-    for s in range(7):
+    for s in range(10):
         for sub in range(1, 10):
             if (s, sub) in stage_layer_records and (s, sub + 1) in stage_layer_records:
                 e1 = stage_layer_records[(s, sub)]["max_exp"]
                 e2 = stage_layer_records[(s, sub + 1)]["max_exp"]
                 check_true(e2 > e1, f"Non-monotonic max_exp in Stage {s}: L{sub}={e1} -> L{sub+1}={e2}")
-    for s in range(6):
+    for s in range(9):
         e_cur = stage_layer_records[(s, 10)]["max_exp"]
         e_nxt = stage_layer_records[(s + 1, 10)]["max_exp"]
         check_true(e_nxt > e_cur, f"Non-monotonic max_exp across stages: S{s}L10={e_cur} -> S{s+1}L10={e_nxt}")
@@ -675,9 +812,9 @@ def test_full_progression_0_to_6(app_mod: types.ModuleType, tmp_dir: Path) -> No
 
     summary = ", ".join(
         f"S{s}:P={stage_layer_records[(s, 10)]['power']:,}/EXP={stage_layer_records[(s, 10)]['max_exp']:,}"
-        for s in range(7)
+        for s in range(10)
     )
-    print(f"[PASS] Full progression simulation S0->S6 L1->L10 ({summary})")
+    print(f"[PASS] Full progression simulation S0->S9 L1->L10 (S0={s0_ratio:.1f}x slower) ({summary})")
 
 
 def test_dongfu_system(app_mod: types.ModuleType, tmp_dir: Path) -> None:
@@ -1252,7 +1389,8 @@ def main() -> int:
             test_dongfu_system(app_mod, tmp_dir)
             test_multi_affix_and_junk_vault(app_mod, tmp_dir)
             test_peers_and_guide(app_mod, tmp_dir)
-            test_full_progression_0_to_6(app_mod, tmp_dir)
+            test_custom_sword_shaping(app_mod, tmp_dir)
+            test_full_progression_0_to_9(app_mod, tmp_dir)
     except VerificationFailure as exc:
         print(f"[FAIL] {exc}", file=sys.stderr)
         return 1

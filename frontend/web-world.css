@@ -7316,3 +7316,110 @@ body.web-world-body .btn-ink.is-primary:active:not(:disabled),
   color: var(--web-ink-text);
   font-weight: 700;
 }
+
+/* ==========================================================================
+   sw38 · PC 大世界宋韵深墨双细线框 + 竹影远山水印 + 本命铸剑台弹卷适配
+   (纯宣纸固色 · 轻量矢量 · 60fps 流畅)
+   ========================================================================== */
+
+/* 1. 深松烟墨 (#171614) 边线强化 + 宋韵双细线角标 */
+.web-hero-card,
+.web-guide-card,
+.web-bottom-dock .web-combat-row,
+.web-bottom-dock .web-nav-row.web-drawer-tabs,
+.web-drawer,
+.web-offline-banner,
+.web-region-popover {
+  border-color: rgba(23, 22, 20, 0.25);
+  box-shadow:
+    0 10px 28px rgba(23, 22, 20, 0.11),
+    0 1px 3px rgba(23, 22, 20, 0.08),
+    inset 0 0 0 2.5px rgba(248, 244, 236, 0.86),
+    inset 0 0 0 3.5px rgba(23, 22, 20, 0.095);
+}
+
+.web-core-card {
+  position: relative;
+  border-color: rgba(23, 22, 20, 0.20);
+  box-shadow:
+    0 2px 8px rgba(23, 22, 20, 0.05),
+    inset 0 0 0 2px rgba(250, 247, 240, 0.84),
+    inset 0 0 0 3px rgba(23, 22, 20, 0.065);
+}
+
+/* 抽屉四角双细线墨角框 + 右下淡墨竹影远山水印 (opacity: 0.055) */
+.web-drawer::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 9px;
+  pointer-events: none;
+  background:
+    linear-gradient(#171614, #171614) left top / 12px 1.35px no-repeat,
+    linear-gradient(#171614, #171614) left top / 1.35px 12px no-repeat,
+    linear-gradient(#171614, #171614) right top / 12px 1.35px no-repeat,
+    linear-gradient(#171614, #171614) right top / 1.35px 12px no-repeat,
+    linear-gradient(#171614, #171614) left bottom / 12px 1.35px no-repeat,
+    linear-gradient(#171614, #171614) left bottom / 1.35px 12px no-repeat,
+    linear-gradient(#171614, #171614) right bottom / 12px 1.35px no-repeat,
+    linear-gradient(#171614, #171614) right bottom / 1.35px 12px no-repeat;
+  opacity: 0.28;
+  z-index: 3;
+}
+
+.web-drawer::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 176px;
+  height: 176px;
+  pointer-events: none;
+  opacity: 0.055;
+  background-repeat: no-repeat;
+  background-position: right bottom;
+  background-size: contain;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180' fill='none'%3E%3Cpath d='M16 168 Q62 110 104 126 T174 82 L174 176 L16 176 Z' fill='%23171614' fill-opacity='0.52'/%3E%3Cpath d='M140 172 Q144 108 156 22' stroke='%23171614' stroke-width='3.4' stroke-linecap='round'/%3E%3Cpath d='M118 172 Q122 124 128 58' stroke='%23171614' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M148 64 Q124 52 106 64 Q126 68 148 64 Z' fill='%23171614'/%3E%3Cpath d='M152 44 Q166 28 176 34 Q164 44 152 44 Z' fill='%23171614'/%3E%3Cpath d='M124 98 Q102 88 86 102 Q104 104 124 98 Z' fill='%23171614'/%3E%3C/svg%3E");
+  z-index: 0;
+}
+
+.web-drawer-head,
+.web-drawer-body {
+  position: relative;
+  z-index: 2;
+}
+
+/* 2. 主锚点深松烟墨 (#171614) 强化 */
+body.web-world-body .btn-ink.is-primary,
+.web-combat-row .web-act-btn.is-slash,
+.web-guide-go:not(.is-claimable),
+.web-off-btn.is-primary,
+.df-subtab.is-active,
+.adv-mode-btn.is-active {
+  background: linear-gradient(180deg, #252320 0%, #171614 100%);
+  border-color: #171614;
+}
+
+/* 3. PC 视口本命铸剑台弹卷适配 */
+body.web-world-body #sword-studio-modal.ink-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+}
+
+body.web-world-body .sword-studio-card {
+  max-width: 472px;
+  padding: 16px 18px 15px;
+}
+
+/* 4. 仙途十境 5x2 网格 PC 抽屉内对齐 */
+body.web-world-body .realm-roadmap.is-ten {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+body.web-world-body .realm-roadmap.is-ten .realm-step {
+  padding: 4px 2px;
+  font-size: 10px;
+}

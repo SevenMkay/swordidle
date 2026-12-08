@@ -275,15 +275,15 @@
       vec2 xz = vWorldPos.xz;
       float rOrigin = length(xz);
 
-      // 1. 古绢陈宣基底 + 宋画淡雅青绿水墨色系（古绢留白 / 淡赭石 / 淡墨青 / 淡花青 / 焦墨青黛）
+      // 1. 古绢陈宣基底 + 宋画浓淡青绿水墨色系（古绢留白 / 淡赭石 / 淡墨青 / 淡花青 / 松烟焦墨）
       vec3 paperBase    = mix(vec3(0.840, 0.815, 0.760), vec3(0.67, 0.58, 0.53), uDanger * 0.45);
-      vec3 ochreTea     = mix(vec3(0.758, 0.716, 0.646), vec3(0.54, 0.41, 0.37), uDanger * 0.48);
-      vec3 mineralJade  = mix(vec3(0.578, 0.665, 0.625), vec3(0.43, 0.34, 0.32), uDanger * 0.55);
-      vec3 mineralCyan  = mix(vec3(0.445, 0.558, 0.562), vec3(0.36, 0.27, 0.28), uDanger * 0.55);
-      vec3 splashIndigo = mix(vec3(0.285, 0.335, 0.338), vec3(0.24, 0.17, 0.18), uDanger * 0.55);
-      vec3 inkDark      = vec3(0.185, 0.180, 0.172);
+      vec3 ochreTea     = mix(vec3(0.742, 0.698, 0.628), vec3(0.54, 0.41, 0.37), uDanger * 0.48);
+      vec3 mineralJade  = mix(vec3(0.545, 0.638, 0.596), vec3(0.42, 0.33, 0.31), uDanger * 0.55);
+      vec3 mineralCyan  = mix(vec3(0.392, 0.510, 0.518), vec3(0.34, 0.25, 0.26), uDanger * 0.55);
+      vec3 splashIndigo = mix(vec3(0.195, 0.245, 0.252), vec3(0.20, 0.14, 0.15), uDanger * 0.55);
+      vec3 inkDark      = vec3(0.115, 0.126, 0.125);
 
-      // 域扭曲泼墨场（2-octave 轻量 FBM，合并冗余采样，降 45% 片段着色开销且保留宋画淡雅水墨呼吸感）
+      // 域扭曲泼墨场（2-octave 轻量 FBM，零额外采样，强化宋画泼墨浓淡层次与宣纸留白对比）
       vec2 q = vec2(fbm(xz * 0.055), fbm(xz * 0.055 + vec2(5.2, 1.3)));
       float splash = fbm(xz * 0.085 + q * 2.2);
       float splashSub = noise2(xz * 0.145 - q * 1.45 + vec2(3.4, -2.9));
@@ -293,42 +293,44 @@
       float ndl = dot(N, normalize(vec3(0.48, 0.86, 0.42))) * 0.5 + 0.5;
 
       // 古绢留白呼吸区 + 淡赭石茶晕底色（高俯视战区增加层次丰富的宋画青绿泼墨与苔石肌理）
-      vec3 col = mix(paperBase, ochreTea, smoothstep(0.30, 0.72, splashSub) * 0.44);
+      vec3 col = mix(paperBase, ochreTea, smoothstep(0.30, 0.72, splashSub) * 0.46);
 
-      // 淡雅墨青 / 花青矿物颜料渗化（柔和湿边水痕，清雅不刺眼）
-      float jadePool = smoothstep(0.36, 0.74, splash);
-      float cyanPool = smoothstep(0.49, 0.82, splash + (nMacro - 0.5) * 0.28);
-      float inkPool  = smoothstep(0.60, 0.89, splash * 0.76 + slope * 0.42 + (splashSub - 0.5) * 0.24);
+      // 泼墨浓淡层次与湿墨水痕边 (wet-watercolor pigment rim)
+      float jadePool = smoothstep(0.35, 0.73, splash);
+      float cyanPool = smoothstep(0.47, 0.80, splash + (nMacro - 0.5) * 0.28);
+      float inkPool  = smoothstep(0.56, 0.87, splash * 0.78 + slope * 0.48 + (splashSub - 0.5) * 0.24);
+      float slopeInk = smoothstep(0.10, 0.40, slope) * smoothstep(0.32, 0.78, splash);
 
       // 水彩颜料边缘“水痕边”(wet-watercolor pigment rim)
-      float wetRimJade = smoothstep(0.33, 0.41, splash) * smoothstep(0.50, 0.41, splash);
-      float wetRimCyan = smoothstep(0.46, 0.54, splash) * smoothstep(0.63, 0.54, splash);
+      float wetRimJade = smoothstep(0.32, 0.40, splash) * smoothstep(0.49, 0.40, splash);
+      float wetRimCyan = smoothstep(0.45, 0.53, splash) * smoothstep(0.62, 0.53, splash);
 
-      // 起伏地貌融合淡墨青绿（清晰柔润的宋画青绿墨韵，克制饱和与明度）
+      // 起伏地貌融合宋画泼墨青绿（清晰分明的焦墨浓淡与青绿墨韵）
       float elevTint = smoothstep(-0.08, 1.35, vElev + (q.x - 0.5) * 1.05);
-      col = mix(col, mineralJade, clamp(jadePool * 0.56 + elevTint * 0.24, 0.0, 0.68));
-      col = mix(col, mineralCyan, clamp(cyanPool * 0.54, 0.0, 0.62));
-      col = mix(col, splashIndigo, clamp(inkPool * 0.58 + wetRimCyan * 0.24, 0.0, 0.68));
-      col = mix(col, mineralCyan * 0.78, wetRimJade * 0.28);
+      col = mix(col, mineralJade, clamp(jadePool * 0.58 + elevTint * 0.25, 0.0, 0.70));
+      col = mix(col, mineralCyan, clamp(cyanPool * 0.56, 0.0, 0.65));
+      col = mix(col, splashIndigo, clamp(inkPool * 0.72 + wetRimCyan * 0.30, 0.0, 0.78));
+      col = mix(col, inkDark, clamp(slopeInk * 0.42 + wetRimCyan * 0.14, 0.0, 0.48));
+      col = mix(col, mineralCyan * 0.72, wetRimJade * 0.32);
 
-      // 局部舒朗古绢“留白”透出（克制亮度，绝不刺白）
-      float liubaiPocket = smoothstep(0.40, 0.14, splash) * smoothstep(0.54, 0.22, splashSub);
-      col = mix(col, paperBase * 1.024, liubaiPocket * 0.52);
+      // 局部舒朗古绢“留白”透出（强化宣纸明亮留白与浓墨对比）
+      float liubaiPocket = smoothstep(0.42, 0.14, splash) * smoothstep(0.55, 0.22, splashSub);
+      col = mix(col, paperBase * 1.036, liubaiPocket * 0.58);
 
       // 斜向干笔飞白、披麻皴笔触与细碎山石苔点（丰富高俯视近中景质感）
       vec2 brushRot = vec2(xz.x * 0.82 + xz.y * 0.57, -xz.x * 0.57 + xz.y * 0.82);
       float feibaiStreak = noise2(vec2(brushRot.x * 0.36 + q.x * 1.6, brushRot.y * 2.15 + q.y * 2.8));
-      float dryBristle = smoothstep(0.54, 0.86, feibaiStreak) * (0.14 + slope * 0.34 + wetRimJade * 0.30);
-      col = mix(col, inkDark, clamp(dryBristle * 0.19, 0.0, 0.23));
+      float dryBristle = smoothstep(0.52, 0.85, feibaiStreak) * (0.18 + slope * 0.40 + wetRimJade * 0.34);
+      col = mix(col, inkDark, clamp(dryBristle * 0.26, 0.0, 0.32));
       float mossDapple = smoothstep(0.64, 0.86, noise2(xz * 1.35 + q * 1.8));
-      col = mix(col, mineralJade * 0.84, mossDapple * 0.16);
+      col = mix(col, mineralJade * 0.76, mossDapple * 0.20);
 
-      // 宋画淡墨等高渗化晕边（零额外 FBM：借用现有坡度、高程与域扭曲，沿缓坡自然勾染细柔墨韵）
+      // 宋画焦墨等高渗化晕边（零额外 FBM：沿缓坡与秘境台地自然勾勒写意山石等高墨韵）
       float contourWave = fract((vElev + (q.x - 0.5) * 0.44 + (splashSub - 0.5) * 0.22) * 1.55);
       float contourStroke = smoothstep(0.05, 0.13, contourWave) * smoothstep(0.27, 0.13, contourWave);
       float gentleSlope = smoothstep(0.014, 0.095, slope) * smoothstep(0.45, 0.16, slope);
-      float contourWash = contourStroke * gentleSlope * (0.42 + 0.58 * splashSub);
-      col = mix(col, mix(inkDark, splashIndigo, 0.42), clamp(contourWash * 0.22, 0.0, 0.24));
+      float contourWash = contourStroke * gentleSlope * (0.45 + 0.55 * splashSub);
+      col = mix(col, mix(inkDark, splashIndigo, 0.35), clamp(contourWash * 0.30, 0.0, 0.34));
 
       // 1B. 蜿蜒青石古道（连接青云仙镇四方山门与外围战区：古剑冢 / 幽篁竹海 / 墨溪寒潭 / 太虚石阵）
       vec3 rdN = roadSample(xz, vec2(0.0, -15.5), vec2(0.0, -56.0), 5.6, 2.2, 0.55, 1.70);
@@ -477,23 +479,25 @@
 
       if (waterMask > 0.004) {
         float bankBleed = smoothstep(0.01, 0.36, waterMask) * smoothstep(0.78, 0.16, waterMask);
-        col = mix(col, mix(splashIndigo * 0.92, inkDark, 0.22), bankBleed * 0.42);
+        float bankCrisp = smoothstep(0.02, 0.15, waterMask) * smoothstep(0.36, 0.14, waterMask) * (0.62 + 0.38 * splashSub);
+        col = mix(col, mix(splashIndigo * 0.82, inkDark, 0.38), bankBleed * 0.50);
+        col = mix(col, inkDark, clamp(bankCrisp * 0.58, 0.0, 0.62));
 
         vec2 flowUv = vec2(xz.x * 0.48 + q.x * 0.4, xz.y * 0.36 - uTime * 0.48);
         float rip1 = noise2(flowUv * 2.1);
         float rip2 = noise2(vec2(xz.x * 0.80 + uTime * 0.18, xz.y * 0.76 - uTime * 0.36));
         float ripple = smoothstep(0.54, 0.88, rip1 * 0.58 + rip2 * 0.42);
         float pondWave = sin(dPond * 2.6 - uTime * 1.7 + q.y * 2.4) * 0.5 + 0.5;
-        float pondSheen = smoothstep(0.68, 0.95, pondWave) * pondField * 0.36;
+        float pondSheen = smoothstep(0.68, 0.95, pondWave) * pondField * 0.38;
 
-        vec3 waterDeep = mix(vec3(0.285, 0.405, 0.428), vec3(0.30, 0.30, 0.33), uDanger * 0.50);
-        vec3 waterLite = mix(vec3(0.525, 0.635, 0.638), vec3(0.52, 0.52, 0.54), uDanger * 0.44);
-        vec3 liubaiCol = paperBase * 1.03;
+        vec3 waterDeep = mix(vec3(0.205, 0.315, 0.342), vec3(0.24, 0.24, 0.27), uDanger * 0.50);
+        vec3 waterLite = mix(vec3(0.495, 0.615, 0.622), vec3(0.50, 0.50, 0.52), uDanger * 0.44);
+        vec3 liubaiCol = paperBase * 1.04;
 
         vec3 wCol = mix(waterDeep, waterLite, clamp(ripple * 0.65 + pondSheen, 0.0, 1.0));
-        float shoreLiubai = smoothstep(0.08, 0.30, waterMask) * smoothstep(0.54, 0.25, waterMask) * (0.45 + 0.55 * rip1);
-        wCol = mix(wCol, liubaiCol, clamp(shoreLiubai * 0.50 + ripple * 0.22, 0.0, 0.64));
-        col = mix(col, wCol, smoothstep(0.05, 0.55, waterMask) * 0.88);
+        float shoreLiubai = smoothstep(0.10, 0.32, waterMask) * smoothstep(0.56, 0.26, waterMask) * (0.45 + 0.55 * rip1);
+        wCol = mix(wCol, liubaiCol, clamp(shoreLiubai * 0.52 + ripple * 0.24, 0.0, 0.66));
+        col = mix(col, wCol, smoothstep(0.07, 0.55, waterMask) * 0.90);
       }
 
       // 4. 流动山海云海雾带（轻量合并采样，保留柔静古绢雾岚）
@@ -1264,8 +1268,88 @@
     // 同步配置
     let cfgIsIncarnate = false;
     let cfgSwordShape = 'classic';
+    let cfgBasePalette = { blade: '#eef5f1', edge: '#2b6b5c', guard: '#b58732', vfx: '#2b6b5c' };
     let cfgPalette = { blade: '#eef5f1', edge: '#2b6b5c', guard: '#b58732', vfx: '#2b6b5c' };
+    let cfgCustomSword = null;
     let cfgRealmStage = 0;
+
+    const CUSTOM_SWORD_FINISH_PALETTES = {
+      songyan:  { blade: '#d6d0c4', edge: '#1d1b18', guard: '#5c5852', vfx: '#4a4640' },
+      qingcui:  { blade: '#d8e6df', edge: '#1d3830', guard: '#255d4f', vfx: '#255d4f' },
+      zhusha:   { blade: '#edd9d1', edge: '#9e3026', guard: '#7a251e', vfx: '#9e3026' },
+      gilt:     { blade: '#ede2c7', edge: '#8a611c', guard: '#b58732', vfx: '#9e7222' },
+      xuanbing: { blade: '#dae4ee', edge: '#2e5077', guard: '#3b648f', vfx: '#2e5077' },
+    };
+
+    function hexToRgbTriplet(hex) {
+      const s = String(hex || '').replace('#', '').trim();
+      if (s.length === 3) {
+        return [
+          parseInt(s[0] + s[0], 16) || 0,
+          parseInt(s[1] + s[1], 16) || 0,
+          parseInt(s[2] + s[2], 16) || 0,
+        ];
+      }
+      if (s.length >= 6) {
+        return [
+          parseInt(s.slice(0, 2), 16) || 0,
+          parseInt(s.slice(2, 4), 16) || 0,
+          parseInt(s.slice(4, 6), 16) || 0,
+        ];
+      }
+      return null;
+    }
+
+    function blendHexColor(hexA, hexB, t) {
+      const a = hexToRgbTriplet(hexA);
+      const b = hexToRgbTriplet(hexB);
+      if (!a || !b) return hexB || hexA || '#2b6b5c';
+      const k = Math.max(0, Math.min(1, Number(t) || 0));
+      const r = Math.round(a[0] + (b[0] - a[0]) * k);
+      const g = Math.round(a[1] + (b[1] - a[1]) * k);
+      const bl = Math.round(a[2] + (b[2] - a[2]) * k);
+      return '#' + [r, g, bl].map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
+    }
+
+    function getCustomSwordMetrics(spec) {
+      const s = (spec && typeof spec === 'object') ? spec : null;
+      if (!s) {
+        return { active: false, lenScale: 1.0, widthScale: 1.0, curve: 0, bladeStyle: '', guardStyle: '', pommelStyle: '', inkFinish: '' };
+      }
+      const bladeStyle = String(s.blade_style || '');
+      const rawLen = Number(s.blade_len);
+      const rawWid = Number(s.blade_width);
+      const rawCur = Number(s.curve);
+      const lenScale = Number.isFinite(rawLen) ? Math.max(0.78, Math.min(1.28, rawLen)) : 1.0;
+      const baseWid = Number.isFinite(rawWid) ? Math.max(0.72, Math.min(1.35, rawWid)) : 1.0;
+      const styleWidMul = bladeStyle === 'zhongjian' ? 1.18 : bladeStyle === 'qingfeng' ? 0.90 : 1.0;
+      const widthScale = Math.max(0.68, Math.min(1.52, baseWid * styleWidMul));
+      const curve = Number.isFinite(rawCur) ? Math.max(-0.35, Math.min(0.35, rawCur)) : 0;
+      return {
+        active: true,
+        lenScale,
+        widthScale,
+        curve,
+        bladeStyle,
+        guardStyle: String(s.guard_style || ''),
+        pommelStyle: String(s.pommel_style || ''),
+        inkFinish: String(s.ink_finish || ''),
+      };
+    }
+
+    function recomputeEffectivePalette() {
+      const next = { ...cfgBasePalette };
+      const fin = cfgCustomSword && cfgCustomSword.ink_finish
+        ? CUSTOM_SWORD_FINISH_PALETTES[cfgCustomSword.ink_finish]
+        : null;
+      if (fin) {
+        next.blade = blendHexColor(next.blade || '#eef5f1', fin.blade, 0.62);
+        next.edge = blendHexColor(next.edge || '#2b6b5c', fin.edge, 0.65);
+        next.guard = blendHexColor(next.guard || '#b58732', fin.guard, 0.56);
+        next.vfx = blendHexColor(next.vfx || '#2b6b5c', fin.vfx, 0.45);
+      }
+      cfgPalette = next;
+    }
     let cfgBaseHp = 60;
     let cfgBossMode = false;
     let cfgTrialMode = false;
@@ -1320,6 +1404,13 @@
     const pillarRings = [];      // 太虚石阵悬浮金印环引用
     const lotusPads3d = [];      // 墨溪寒潭漂浮墨莲
     const petalMotes = [];       // 随行飘落墨瓣
+    const distantBirds3d = [];   // 4 只远空墨鸿（轻量 V 翼水墨飞鸟，< 0.02ms GPU 开销）
+    const distantBirds2d = [
+      { nx: 0.14, ny: 0.105, vx: 0.017, sc: 1.00, phase: 0.3, flapSpd: 4.2, bobAmp: 0.008 },
+      { nx: 0.185, ny: 0.128, vx: 0.017, sc: 0.84, phase: 1.4, flapSpd: 4.5, bobAmp: 0.007 },
+      { nx: 0.228, ny: 0.095, vx: 0.017, sc: 0.72, phase: 2.6, flapSpd: 4.8, bobAmp: 0.006 },
+      { nx: 0.74, ny: 0.145, vx: 0.013, sc: 0.78, phase: 4.1, flapSpd: 3.9, bobAmp: 0.007 },
+    ];
     const allySwords = [];       // 保持空置，绝不在主角左右常驻悬浮副剑
     const fleetingStrikes3d = []; // 战斗协斩时飞掠而过的「飞剑掠影」墨气剑光
     const coopPeers = [];        // 同屏共战道友（AI剑修 + 实时在线道友）
@@ -1340,6 +1431,10 @@
         || rallyState.active
         || dashTimer > 0
       );
+    }
+
+    function isHeroManuallyWalking() {
+      return Boolean(!autoRoam && (Math.hypot(inputVx, inputVz) > 0.05 || moveTarget !== null));
     }
 
     function isHeroYujian() {
@@ -2439,6 +2534,66 @@
         });
       }
 
+      // 4.6B 远空墨鸿 (4 只极轻量水墨飞鸟剪影，共享 2 三角形翼片，< 0.02ms GPU 开销)
+      distantBirds3d.length = 0;
+      const birdWingGeoL = new THREE.BufferGeometry();
+      birdWingGeoL.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+        0.00, 0.00,  0.14,
+        0.00, 0.00, -0.14,
+       -0.68, 0.06, -0.22,
+       -0.68, 0.06, -0.22,
+       -0.36, 0.03,  0.04,
+        0.00, 0.00,  0.14,
+      ]), 3));
+      markSharedGeo(birdWingGeoL);
+      const birdWingGeoR = new THREE.BufferGeometry();
+      birdWingGeoR.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+        0.00, 0.00,  0.14,
+        0.36, 0.03,  0.04,
+        0.68, 0.06, -0.22,
+        0.68, 0.06, -0.22,
+        0.00, 0.00, -0.14,
+        0.00, 0.00,  0.14,
+      ]), 3));
+      markSharedGeo(birdWingGeoR);
+      const birdMat3d = new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#1c2321'),
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const birdSpecs3d = [
+        { ox: -10.5, zOff: 3.4, yOff: 7.4, speed: 1.85, sc: 1.05, phase: 0.2, flapSpd: 4.3 },
+        { ox: -12.8, zOff: 4.1, yOff: 7.9, speed: 1.85, sc: 0.86, phase: 1.3, flapSpd: 4.6 },
+        { ox: -14.6, zOff: 2.9, yOff: 7.1, speed: 1.85, sc: 0.78, phase: 2.5, flapSpd: 4.9 },
+        { ox:   9.2, zOff: 4.4, yOff: 8.1, speed: 1.42, sc: 0.82, phase: 3.8, flapSpd: 4.0 },
+      ];
+      for (let i = 0; i < birdSpecs3d.length; i++) {
+        const bs = birdSpecs3d[i];
+        const bg = new THREE.Group();
+        const wL = new THREE.Mesh(birdWingGeoL, birdMat3d);
+        const wR = new THREE.Mesh(birdWingGeoR, birdMat3d);
+        bg.add(wL);
+        bg.add(wR);
+        bg.scale.setScalar(bs.sc);
+        bg.rotation.y = Math.PI * 0.5; // 翼展对齐前进方向 (+X 滑翔)
+        bg.renderOrder = 8;
+        scene.add(bg);
+        distantBirds3d.push({
+          group: bg,
+          wingL: wL,
+          wingR: wR,
+          mat: birdMat3d,
+          ox: bs.ox,
+          zOff: bs.zOff,
+          yOff: bs.yOff,
+          speed: bs.speed,
+          phase: bs.phase,
+          flapSpd: bs.flapSpd,
+        });
+      }
+
       // 4.7 主角挂载根节点与脚底手绘破墨灵环
       heroRoot = new THREE.Group();
       heroPos.set(0, terrainHeight(0, 0), 0);
@@ -2678,7 +2833,7 @@
         const chamber = new THREE.Mesh(chamberGeo, getSharedBasicMat('#ebd8ab', false, 0.92));
         chamber.position.y = 1.84;
         lantern.add(chamber);
-        const roof = new THREE.Mesh(lanternRoofGeo, getSharedBasicMat('#344743', false, 1.0));
+        const roof = new THREE.Mesh(lanternRoofGeo, getSharedBasicMat('#212c2a', false, 1.0));
         roof.position.y = 2.24;
         lantern.add(roof);
         const core = new THREE.Mesh(coreGeo, coreMat);
@@ -2699,10 +2854,10 @@
       const pavFinialGeo = markSharedGeo(new THREE.OctahedronGeometry(0.26, 0));
 
       const pavilions = [
-        { x: -11, z: -10, name: '炼剑坊',     sub: '淬剑 · 升阶', accent: '#c83b2b', pillar: '#5c2822', roof: '#2c3735', isWarp: false },
-        { x:  11, z: -10, name: '丹药阁',     sub: '洞府 · 炼丹', accent: '#2d7a64', pillar: '#2d4a41', roof: '#2d3f3b', isWarp: false },
-        { x: -11, z:  10, name: '藏宝楼',     sub: '百宝 · 灵囊', accent: '#c6922e', pillar: '#594222', roof: '#323b39', isWarp: false },
-        { x:  11, z:  10, name: '山海传送阵', sub: '御剑 · 跨界', accent: '#35688f', pillar: '#2b4054', roof: '#273842', isWarp: true  },
+        { x: -11, z: -10, name: '炼剑坊',     sub: '淬剑 · 升阶', accent: '#c83b2b', pillar: '#4a1f1a', roof: '#1c2321', isWarp: false },
+        { x:  11, z: -10, name: '丹药阁',     sub: '洞府 · 炼丹', accent: '#2d7a64', pillar: '#223a33', roof: '#1d2926', isWarp: false },
+        { x: -11, z:  10, name: '藏宝楼',     sub: '百宝 · 灵囊', accent: '#c6922e', pillar: '#4a3519', roof: '#212826', isWarp: false },
+        { x:  11, z:  10, name: '山海传送阵', sub: '御剑 · 跨界', accent: '#35688f', pillar: '#213344', roof: '#1a252c', isWarp: true  },
       ];
 
       for (let i = 0; i < pavilions.length; i++) {
@@ -2752,7 +2907,7 @@
         roof1.position.y = 3.85;
         pg.add(roof1);
 
-        const ridgeMat = getSharedBasicMat('#181d1c', false, 1.0);
+        const ridgeMat = getSharedBasicMat('#111615', false, 1.0);
         const rDiag1 = new THREE.Mesh(pavRidgeDiagGeo, ridgeMat);
         rDiag1.position.y = 4.02;
         rDiag1.rotation.y = Math.PI * 0.25;
@@ -2762,7 +2917,7 @@
         rDiag2.rotation.y = -Math.PI * 0.25;
         pg.add(rDiag2);
 
-        const roof2 = new THREE.Mesh(pavTopRoofGeo, getSharedBasicMat('#1e2826', true, 1.0));
+        const roof2 = new THREE.Mesh(pavTopRoofGeo, getSharedBasicMat('#141b1a', true, 1.0));
         roof2.scale.setScalar(0.58);
         roof2.position.y = 4.92;
         pg.add(roof2);
@@ -2820,7 +2975,7 @@
         const lintel = new THREE.Mesh(gateLintGeo, getSharedBasicMat('#78736b', false, 1.0));
         lintel.position.set(0, 3.45, 0);
         gg.add(lintel);
-        const cap = new THREE.Mesh(gateRoofGeo, getSharedBasicMat('#30433f', false, 1.0));
+        const cap = new THREE.Mesh(gateRoofGeo, getSharedBasicMat('#1e2a27', false, 1.0));
         cap.position.set(0, 3.76, 0);
         gg.add(cap);
         scene.add(gg);
@@ -2831,7 +2986,7 @@
       const wallCapGeo = markSharedGeo(new THREE.BoxGeometry(10.85, 0.22, 0.90));
       const wallMerlonGeo = markSharedGeo(new THREE.BoxGeometry(0.72, 0.34, 0.78));
       const wallStoneMat = getSharedBasicMat('#968f83', false, 1.0);
-      const wallCapMat = getSharedBasicMat('#2e3c39', false, 1.0);
+      const wallCapMat = getSharedBasicMat('#1e2725', false, 1.0);
       const wallMerlonMat = getSharedBasicMat('#787268', false, 1.0);
 
       const wallSegments = [
@@ -2885,10 +3040,10 @@
         const wRoom = new THREE.Mesh(wtRoomGeo, getSharedBasicMat('#e5ddd0', false, 1.0));
         wRoom.position.y = 2.62;
         wt.add(wRoom);
-        const wEave = new THREE.Mesh(wtEaveGeo, getSharedBasicMat('#303d3a', false, 1.0));
+        const wEave = new THREE.Mesh(wtEaveGeo, getSharedBasicMat('#1f2a28', false, 1.0));
         wEave.position.y = 3.38;
         wt.add(wEave);
-        const wRoof = new THREE.Mesh(pavRoofGeo, getSharedBasicMat('#243330', true, 1.0));
+        const wRoof = new THREE.Mesh(pavRoofGeo, getSharedBasicMat('#192321', true, 1.0));
         wRoof.scale.setScalar(0.47);
         wRoof.position.y = 3.74;
         wt.add(wRoof);
@@ -2902,17 +3057,17 @@
         scene.add(wt);
       }
 
-      // 6. 青玉墨韵安全区护镇结界光环 (r = 17.5，清晰划定青云仙镇禁武安全区边界：城内仅可移步，出界即战)
+      // 6. 青玉墨韵安全区护镇结界光环 (r = 18.8，与青云仙镇青石广场/围墙严密对齐：城内禁武，出界即战)
       const safeRingGroup = new THREE.Group();
       safeRingGroup.position.set(0, baseY + 0.08, 0);
       const safeOuter = new THREE.Mesh(
-        markSharedGeo(new THREE.RingGeometry(17.24, 17.82, 72)),
+        markSharedGeo(new THREE.RingGeometry(18.52, 19.10, 72)),
         new THREE.MeshBasicMaterial({ color: '#255d4f', transparent: true, opacity: 0.58, side: THREE.DoubleSide, depthWrite: false })
       );
       safeOuter.rotation.x = -Math.PI * 0.5;
       safeRingGroup.add(safeOuter);
       const safeInner = new THREE.Mesh(
-        markSharedGeo(new THREE.RingGeometry(16.86, 17.04, 72)),
+        markSharedGeo(new THREE.RingGeometry(18.14, 18.32, 72)),
         new THREE.MeshBasicMaterial({ color: '#c49d4c', transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
       );
       safeInner.rotation.x = -Math.PI * 0.5;
@@ -3248,7 +3403,7 @@
       for (let i = 0; i < rocks.length; i++) {
         const rk = rocks[i];
         const rockGeo = markSharedGeo(createOrganicRockGeo(1.0, rk.seed));
-        const m = new THREE.Mesh(rockGeo, getSharedBasicMat('#566662', false, 1.0));
+        const m = new THREE.Mesh(rockGeo, getSharedBasicMat('#283330', false, 1.0));
         m.position.set(rk.x, terrainHeight(rk.x, rk.z) + rk.sy * 0.34, rk.z);
         m.scale.set(rk.sx, rk.sy, rk.sz);
         m.rotation.set(0.12 * i, 0.9 * i, 0.08 * i);
@@ -3576,11 +3731,11 @@
       ];
       const trunkGeo = markSharedGeo(createGnarledTrunkGeo(4.4, 0.55));
       const branchGeo = markSharedGeo(createGnarledTrunkGeo(2.0, 0.30));
-      const trunkMat = getSharedBasicMat('#4a3f35', false, 1.0);
+      const trunkMat = getSharedBasicMat('#2a241f', false, 1.0);
       const crownMats = [
-        getSharedBasicMat('#36524a', false, 1.0),
-        getSharedBasicMat('#446458', false, 1.0),
-        getSharedBasicMat('#2c443f', false, 1.0),
+        getSharedBasicMat('#1c2623', false, 1.0),
+        getSharedBasicMat('#24302c', false, 1.0),
+        getSharedBasicMat('#161f1d', false, 1.0),
       ];
 
       const pines = [
@@ -3693,8 +3848,8 @@
         markSharedGeo(createOrganicRockGeo(1.0, 4.3)),
         markSharedGeo(createOrganicRockGeo(1.0, 7.1)),
       ];
-      const rockMatA = getSharedBasicMat('#54645d', false, 1.0);
-      const rockMatB = getSharedBasicMat('#45554f', false, 1.0);
+      const rockMatA = getSharedBasicMat('#283330', false, 1.0);
+      const rockMatB = getSharedBasicMat('#1e2725', false, 1.0);
       const boulderClusters = [
         { x: -10.5, z: -24.0, sc: 1.12 },
         { x:  11.0, z: -26.5, sc: 1.08 },
@@ -3797,12 +3952,34 @@
     /* ----------------------------------------------------------------------
        5. 主角剑修重建（始终保留可见剑修本尊；初境持剑 / 高境御剑；绝无左右常驻副剑）
        ---------------------------------------------------------------------- */
+    function applyHeroCustomSwordScale() {
+      if (mode2D || !heroModel || !heroModel.userData) return;
+      const ud = heroModel.userData;
+      const cm = getCustomSwordMetrics(cfgCustomSword);
+      const ls = cm.lenScale;
+      const ws = cm.widthScale;
+      const zs = Math.sqrt(ws);
+      if (ud.rideSword) {
+        if (!ud._baseRideScale) ud._baseRideScale = ud.rideSword.scale.x || 1.04;
+        const b = ud._baseRideScale;
+        ud.rideSword.scale.set(b * ws, b * ls, b * zs);
+      }
+      if (ud.handSword) {
+        if (!ud._baseHandScale) ud._baseHandScale = ud.handSword.scale.x || 0.78;
+        const b = ud._baseHandScale;
+        ud.handSword.scale.set(b * ws, b * ls, b * zs);
+      }
+    }
+
     function rebuildHeroModel() {
       if (mode2D || !heroRoot) return;
       const baseYujian = Boolean(cfgIsIncarnate || cfgRealmStage >= 2);
       const stageTag = `${baseYujian ? 'yujian' : 'chijian'}_${Math.min(2, Math.max(0, cfgRealmStage | 0))}`;
-      const sig = `${stageTag}|${cfgSwordShape}|${cfgPalette.edge || ''}|${cfgPalette.blade || ''}|${cfgPalette.vfx || ''}`;
-      if (sig === cfgHeroSig && heroModel) return;
+      const sig = `${stageTag}|${cfgSwordShape}|${cfgPalette.edge || ''}|${cfgPalette.blade || ''}|${cfgPalette.guard || ''}|${cfgPalette.vfx || ''}`;
+      if (sig === cfgHeroSig && heroModel) {
+        applyHeroCustomSwordScale();
+        return;
+      }
       cfgHeroSig = sig;
 
       if (heroModel) {
@@ -3837,8 +4014,10 @@
         rideMount.position.set(0, 0.28, 0);
         heroModel.add(rideMount);
         ud.rideSwordAnchor = rideMount;
+        ud.rideSword = rideSw;
         ud._bwFallbackRide = true;
       }
+      applyHeroCustomSwordScale();
 
       const hasBuiltInRibbons = Boolean(ud.ribbonL || ud.ribbonR);
       heroAuraGroup = buildHeroEtherealAura(cfgPalette, true, hasBuiltInRibbons);
@@ -3995,6 +4174,34 @@
       return 'sword_ghost';
     }
 
+    /* 严守青云仙镇 (r >= 24.5) 与升仙台 (d >= 9.0) 野外妖物禁入结界，绝不刷入或漫步至亭阁周边 */
+    function clampMobOutsideTown(pos) {
+      const TOWN_MIN_R = 24.5;
+      const ASC_MIN_R = 9.0;
+      for (let pass = 0; pass < 2; pass++) {
+        const rOrig = Math.hypot(pos.x, pos.z);
+        if (rOrig < TOWN_MIN_R) {
+          const pushA = rOrig > 0.05 ? Math.atan2(pos.z, pos.x) : (Math.random() * Math.PI * 2);
+          pos.x = Math.cos(pushA) * TOWN_MIN_R;
+          pos.z = Math.sin(pushA) * TOWN_MIN_R;
+        }
+        const dAsc = Math.hypot(pos.x, pos.z + 22.0);
+        if (dAsc < ASC_MIN_R) {
+          // 若夹在城北门与升仙台之间，顺势推向升仙台以北/外侧
+          const pushAsc = dAsc > 0.05 ? Math.atan2(pos.z + 22.0, pos.x) : -Math.PI * 0.5;
+          pos.x = Math.cos(pushAsc) * ASC_MIN_R;
+          pos.z = -22.0 + Math.sin(pushAsc) * ASC_MIN_R;
+        }
+      }
+      const rFinal = Math.hypot(pos.x, pos.z);
+      if (rFinal > WORLD_RADIUS - 2.5) {
+        const sc = (WORLD_RADIUS - 2.5) / rFinal;
+        pos.x *= sc;
+        pos.z *= sc;
+      }
+      return pos;
+    }
+
     function spawnWorldMob(landmarkIdx, forcedSpecial = null, initial = false, customPos = null) {
       if (!scene && !mode2D) return;
       const lm = LANDMARKS[landmarkIdx % LANDMARKS.length];
@@ -4022,32 +4229,18 @@
         x = customPos.x;
         z = customPos.z;
       } else {
-        // 仙镇在山门外环 18~26 刷怪（绝不侵入坊市中心），外围七大秘境在 5~18 环形刷怪
-        const minR = lm.isTown ? 18.5 : 5.0;
-        const maxR = lm.isTown ? 26.5 : 18.0;
+        // 仙镇外环在 r=26~35 处刷怪（严守城墙与升仙台禁区），外围七大秘境在 5~18 环形刷怪
+        const minR = lm.isTown ? 26.0 : 5.0;
+        const maxR = lm.isTown ? 35.0 : 18.0;
         const ang = Math.random() * Math.PI * 2;
         const rad = minR + Math.random() * (maxR - minR);
         x = lm.x + Math.cos(ang) * rad;
         z = lm.z + Math.sin(ang) * rad;
       }
 
-      // 确保不刷入青云仙镇安全区 (r < 18.0) 或升仙台 (0, -22) 范围 (d < 6.8)，且在世界边界内
-      const rOrig = Math.hypot(x, z);
-      if (rOrig < 18.0) {
-        const pushA = rOrig > 0.1 ? Math.atan2(z, x) : (Math.random() * Math.PI * 2);
-        x = Math.cos(pushA) * 19.2;
-        z = Math.sin(pushA) * 19.2;
-      } else if (rOrig > WORLD_RADIUS - 3.5) {
-        const scale = (WORLD_RADIUS - 3.5) / rOrig;
-        x *= scale;
-        z *= scale;
-      }
-      const dAscSpawn = Math.hypot(x, z + 22);
-      if (dAscSpawn < 6.8) {
-        const pushAsc = dAscSpawn > 0.05 ? Math.atan2(z + 22, x) : -Math.PI * 0.5;
-        x = Math.cos(pushAsc) * 7.2;
-        z = -22 + Math.sin(pushAsc) * 7.2;
-      }
+      const clamped = clampMobOutsideTown({ x, z });
+      x = clamped.x;
+      z = clamped.z;
 
       const y = terrainHeight(x, z);
       let mesh = null;
@@ -4085,8 +4278,8 @@
         vx: 0, vz: 0,
         facing: Math.random() * Math.PI * 2,
         bob: 0,
-        homeX: customPos ? x : lm.x,
-        homeZ: customPos ? z : lm.z,
+        homeX: (customPos || lm.isTown) ? x : lm.x,
+        homeZ: (customPos || lm.isTown) ? z : lm.z,
         patrolAng: Math.random() * Math.PI * 2,
         patrolRad: 4.5 + Math.random() * 7.5,
         patrolDir: Math.random() < 0.5 ? 1 : -1,
@@ -4111,10 +4304,10 @@
       const baseAng = heroFacing + (Math.random() - 0.5) * 1.4;
       for (let k = 0; k < count; k++) {
         let sx, sz;
-        if (heroR <= 13.0) {
-          // 主角在青云仙镇广场内：在面向方向的城门外 18~25 处刷出妖群
+        if (heroR <= 19.5) {
+          // 主角在青云仙镇广场内：在面向方向的城外荒野 r=26~34 处刷出妖群（严守禁武城郭边界）
           const a = baseAng + (k - (count - 1) * 0.5) * 0.34;
-          const r = 18.5 + Math.random() * 6.5;
+          const r = 26.0 + Math.random() * 8.0;
           sx = Math.cos(a) * r;
           sz = Math.sin(a) * r;
         } else {
@@ -4130,8 +4323,9 @@
 
     function spawnMiniSplitMob(ox, oz, dirSign) {
       if ((!scene && !mode2D) || mobs.length >= MAX_MOBS + 8) return;
-      const x = ox + dirSign * 0.95;
-      const z = oz + (Math.random() - 0.5) * 0.7;
+      const splitPos = clampMobOutsideTown({ x: ox + dirSign * 0.95, z: oz + (Math.random() - 0.5) * 0.7 });
+      const x = splitPos.x;
+      const z = splitPos.z;
       const y = terrainHeight(x, z);
       let mesh = null;
       if (!mode2D && scene) {
@@ -5071,7 +5265,7 @@
     }
 
     function isPointInSafeZone(x, z) {
-      return Math.hypot(x, z) <= 17.5 || Math.hypot(x, z + 22) <= 5.5;
+      return Math.hypot(x, z) <= 18.8 || Math.hypot(x, z + 22) <= 6.2;
     }
 
     function isPeacefulTownMode() {
@@ -5909,6 +6103,14 @@
     }
 
     function slash(opts = {}) {
+      if (isPeacefulTownMode()) {
+        const specialSlain = { treasure: 0, shield: 0, split: 0 };
+        return {
+          slain: 0, hitCount: 0, specialSlain, shieldBroken: false,
+          hits: 0, kills: 0, specials: specialSlain, hitSpecials: [], cleaveCount: 0,
+          inSafeZone: true,
+        };
+      }
       if (typeof opts === 'number') {
         return cleaveDirection(heroFacing, opts, false);
       }
@@ -6049,16 +6251,46 @@
     }
 
     function cleaveAtScreenPoint(clientX, clientY, dmg, crit, color1, color2) {
-      return castFlyingSwordAt(clientX, clientY, dmg, crit, color1, color2);
-    }
-
-    function autoSlashNearest(dmg, crit) {
       if (isPeacefulTownMode()) {
         const specialSlain = { treasure: 0, shield: 0, split: 0 };
         return {
           slain: 0, hitCount: 0, specialSlain, shieldBroken: false,
           hits: 0, kills: 0, specials: specialSlain, hitSpecials: [], cleaveCount: 0,
           inSafeZone: true,
+        };
+      }
+      return castFlyingSwordAt(clientX, clientY, dmg, crit, color1, color2);
+    }
+
+    function cleaveHorde(dmg, crit, isIncarnate, color1, color2, swipeAngle) {
+      if (isPeacefulTownMode()) {
+        const specialSlain = { treasure: 0, shield: 0, split: 0 };
+        return {
+          slain: 0, hitCount: 0, specialSlain, shieldBroken: false,
+          hits: 0, kills: 0, specials: specialSlain, hitSpecials: [], cleaveCount: 0,
+          inSafeZone: true,
+        };
+      }
+      if (Number.isFinite(swipeAngle)) {
+        return cleaveDirection(swipeAngle, dmg, Boolean(crit), color1, color2);
+      }
+      return autoSlashNearest(dmg, Boolean(crit));
+    }
+
+    function clearHordeWithWanJian(color1) {
+      if (isPeacefulTownMode()) return 0;
+      const res = castUlt(color1);
+      return res ? (res.slain || 0) : 0;
+    }
+
+    function autoSlashNearest(dmg, crit) {
+      if (isPeacefulTownMode() || isHeroManuallyWalking()) {
+        const specialSlain = { treasure: 0, shield: 0, split: 0 };
+        return {
+          slain: 0, hitCount: 0, specialSlain, shieldBroken: false,
+          hits: 0, kills: 0, specials: specialSlain, hitSpecials: [], cleaveCount: 0,
+          inSafeZone: isPeacefulTownMode(),
+          walkingSuppressed: isHeroManuallyWalking(),
         };
       }
       let aim = heroFacing;
@@ -6084,7 +6316,7 @@
 
     function triggerEmbryoAssist(dmg, color) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
-      if (!ready || !mobs.length || isPeacefulTownMode()) return { slain: 0, specialSlain };
+      if (!ready || !mobs.length || isPeacefulTownMode() || isHeroManuallyWalking()) return { slain: 0, specialSlain };
       let target = null;
       let bestD2 = 100;
       for (let i = 0; i < mobs.length; i++) {
@@ -6104,7 +6336,7 @@
 
     function triggerDragonPierce(dmg, color) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
-      if (!ready || !mobs.length || isPeacefulTownMode()) return { slain: 0, specialSlain };
+      if (!ready || !mobs.length || isPeacefulTownMode() || isHeroManuallyWalking()) return { slain: 0, specialSlain };
       let nearest = null;
       let bestD2 = 196;
       for (let i = 0; i < mobs.length; i++) {
@@ -6132,7 +6364,7 @@
 
     function tickSwordWheel(dmg, color) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
-      if (!ready || isPeacefulTownMode()) return { slain: 0, specialSlain };
+      if (!ready || isPeacefulTownMode() || isHeroManuallyWalking()) return { slain: 0, specialSlain };
       const col = color || cfgPalette.vfx || '#2b6b5c';
       spawn3DRing(heroPos.x, heroPos.y + 0.15, heroPos.z, 5.2, col, 3.2);
       const hitList = [];
@@ -6148,7 +6380,7 @@
 
     function triggerPartyCoop(dmg) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
-      if (!ready || !Array.isArray(cfgPartyAllies) || !cfgPartyAllies.length || !mobs.length || isPeacefulTownMode()) {
+      if (!ready || !Array.isArray(cfgPartyAllies) || !cfgPartyAllies.length || !mobs.length || isPeacefulTownMode() || isHeroManuallyWalking()) {
         return { slain: 0, label: '', specialSlain };
       }
       let target = null;
@@ -6667,6 +6899,7 @@
         speed: spd,
         isYujian: isHeroYujian(),
         isManualFlight: isManualFlight(),
+        isWalking: isHeroManuallyWalking(),
         hp: Math.max(0, Math.round(heroHp)),
         maxHp: Math.max(1, Math.round(heroMaxHp)),
         shield: Math.max(0, Math.round(heroShield)),
@@ -6730,11 +6963,20 @@
         cfgOnPeerSkill = typeof opts.onPeerSkill === 'function' ? opts.onPeerSkill : null;
       }
       if (opts.palette) {
-        cfgPalette = { ...cfgPalette, ...opts.palette };
+        cfgBasePalette = { ...cfgBasePalette, ...opts.palette };
+      }
+      if (opts.customSword !== undefined) {
+        cfgCustomSword = (opts.customSword && typeof opts.customSword === 'object')
+          ? { ...opts.customSword }
+          : null;
+      }
+      if (opts.palette || opts.customSword !== undefined) {
+        recomputeEffectivePalette();
       }
 
       if (ready) {
         rebuildHeroModel();
+        applyHeroCustomSwordScale();
         rebuildPartySwords();
       }
     }
@@ -6975,10 +7217,10 @@
         worldProps2d.push({ kind: 'lantern', x: lx, z: lz, y: terrainHeight(lx, lz), phase: i * 1.4 });
       }
       const townPavs2d = [
-        { x: -11, z: -10, name: '炼剑坊',     sub: '淬剑 · 升阶', accent: '#c83b2b', roof: '#2d3b39', isWarp: false },
-        { x:  11, z: -10, name: '丹药阁',     sub: '洞府 · 炼丹', accent: '#2d7a64', roof: '#2f4540', isWarp: false },
-        { x: -11, z:  10, name: '藏宝楼',     sub: '百宝 · 灵囊', accent: '#c6922e', roof: '#34403e', isWarp: false },
-        { x:  11, z:  10, name: '山海传送阵', sub: '御剑 · 跨界', accent: '#35688f', roof: '#283d4a', isWarp: true  },
+        { x: -11, z: -10, name: '炼剑坊',     sub: '淬剑 · 升阶', accent: '#c83b2b', roof: '#1c2321', isWarp: false },
+        { x:  11, z: -10, name: '丹药阁',     sub: '洞府 · 炼丹', accent: '#2d7a64', roof: '#1d2926', isWarp: false },
+        { x: -11, z:  10, name: '藏宝楼',     sub: '百宝 · 灵囊', accent: '#c6922e', roof: '#212826', isWarp: false },
+        { x:  11, z:  10, name: '山海传送阵', sub: '御剑 · 跨界', accent: '#35688f', roof: '#1a252c', isWarp: true  },
       ];
       for (let i = 0; i < townPavs2d.length; i++) {
         const pv = townPavs2d[i];
@@ -7549,16 +7791,16 @@
         }
       }
 
-      // 2. 预烘焙宋画淡墨青绿印章、流云雾纱、一笔破墨圆相与古松云冠（低饱和淡雅水墨）
+      // 2. 预烘焙宋画浓淡青绿印章、流云雾纱、一笔破墨圆相与松烟古松云冠
       if (!splashInkStamp2d) {
-        splashInkStamp2d = makeSplashedInkStamp2D(224, [54, 66, 66], [82, 96, 94], 1103, { alpha: 0.24, rimAlpha: 0.13, specks: 12 });
-        splashCyanStamp2d = makeSplashedInkStamp2D(224, [78, 114, 118], [102, 136, 134], 2417, { alpha: 0.24, rimAlpha: 0.14, specks: 11 });
-        splashJadeStamp2d = makeSplashedInkStamp2D(224, [96, 128, 116], [122, 148, 136], 3821, { alpha: 0.24, rimAlpha: 0.13, specks: 10 });
+        splashInkStamp2d = makeSplashedInkStamp2D(224, [32, 40, 40], [52, 62, 62], 1103, { alpha: 0.32, rimAlpha: 0.18, specks: 12 });
+        splashCyanStamp2d = makeSplashedInkStamp2D(224, [66, 102, 108], [92, 126, 126], 2417, { alpha: 0.28, rimAlpha: 0.16, specks: 11 });
+        splashJadeStamp2d = makeSplashedInkStamp2D(224, [82, 114, 102], [108, 136, 124], 3821, { alpha: 0.27, rimAlpha: 0.15, specks: 10 });
         splashOchreStamp2d = makeSplashedInkStamp2D(208, [164, 142, 110], [146, 126, 100], 5197, { alpha: 0.22, rimAlpha: 0.11, specks: 8 });
         cloudVeilStamp2d = makeCloudVeilStamp2D(256, 112);
 
-        pineCloudDark2d = makeSplashedInkStamp2D(160, [42, 66, 60], [28, 46, 42], 6203, { alpha: 0.52, rimAlpha: 0.22, specks: 10, elongateY: 0.62 });
-        pineCloudJade2d = makeSplashedInkStamp2D(160, [74, 106, 94], [52, 82, 72], 7321, { alpha: 0.48, rimAlpha: 0.20, specks: 9, elongateY: 0.64 });
+        pineCloudDark2d = makeSplashedInkStamp2D(160, [24, 34, 32], [18, 26, 24], 6203, { alpha: 0.72, rimAlpha: 0.32, specks: 10, elongateY: 0.62 });
+        pineCloudJade2d = makeSplashedInkStamp2D(160, [36, 52, 47], [26, 40, 36], 7321, { alpha: 0.64, rimAlpha: 0.28, specks: 9, elongateY: 0.64 });
         willowCloudStamp2d = makeSplashedInkStamp2D(160, [96, 130, 112], [128, 156, 136], 7907, { alpha: 0.42, rimAlpha: 0.15, specks: 8, elongateY: 0.72 });
         mobSmokeDark2d = makeSplashedInkStamp2D(128, [30, 34, 40], [54, 60, 70], 6619, { alpha: 0.50, rimAlpha: 0.20, specks: 8, elongateY: 0.92 });
         heroAuraStamp2d = makeRadialWashStamp2D(128, [
@@ -7788,9 +8030,9 @@
         ctx.fill();
         ctx.stroke();
 
-        // 青玉墨韵安全区结界圆环 (r = 17.5，清晰划定城内禁武区边界)
+        // 青玉墨韵安全区结界圆环 (r = 18.8，与青云仙镇青石广场/围墙严密对齐)
         const c0 = w2s2D(0, 0, 0, ppu);
-        const safeR = 17.5 * ppu * c0.scale;
+        const safeR = 18.8 * ppu * c0.scale;
         ctx.strokeStyle = 'rgba(37, 93, 79, 0.58)';
         ctx.lineWidth = Math.max(2.6, 4.2 * c0.scale);
         ctx.beginPath();
@@ -8937,8 +9179,8 @@
           ctx.drawImage(splashInkStamp2d, -rx * 1.4, -ry * 0.42, rx * 2.8, ry * 0.96);
           ctx.restore();
         }
-        // 体积感三阶泼墨太湖奇石（受光淡石青 / 中调青黛 / 背光浓墨）
-        ctx.fillStyle = 'rgba(72, 92, 90, 0.90)';
+        // 体积感三阶松烟泼墨太湖奇石（受光淡宣青 / 中调松烟黛 / 背光焦墨岩腹 + 斧劈皴墨脊）
+        ctx.fillStyle = 'rgba(40, 52, 49, 0.94)';
         ctx.beginPath();
         ctx.moveTo(-rx, 2);
         ctx.bezierCurveTo(-rx * 0.94, -ry * 0.80, -rx * 0.42, -ry * 1.22, -rx * 0.08, -ry * 1.08);
@@ -8948,7 +9190,7 @@
         ctx.fill();
 
         // 受光顶脊面
-        ctx.fillStyle = 'rgba(192, 212, 204, 0.46)';
+        ctx.fillStyle = 'rgba(182, 198, 190, 0.38)';
         ctx.beginPath();
         ctx.moveTo(-rx * 0.74, -ry * 0.36);
         ctx.bezierCurveTo(-rx * 0.62, -ry * 0.92, -rx * 0.22, -ry * 1.16, rx * 0.12, -ry * 0.66);
@@ -8956,14 +9198,22 @@
         ctx.closePath();
         ctx.fill();
 
-        // 背光浓墨岩腹
-        ctx.fillStyle = 'rgba(28, 42, 44, 0.44)';
+        // 背光焦墨岩腹
+        ctx.fillStyle = 'rgba(18, 25, 25, 0.68)';
         ctx.beginPath();
         ctx.moveTo(rx * 0.08, -ry * 0.82);
         ctx.bezierCurveTo(rx * 0.52, -ry * 0.74, rx * 0.88, -ry * 0.42, rx * 0.96, 2);
         ctx.quadraticCurveTo(rx * 0.32, ry * 0.16, -rx * 0.06, 1);
         ctx.closePath();
         ctx.fill();
+
+        // 焦墨勾勒石棱
+        ctx.strokeStyle = 'rgba(20, 26, 25, 0.52)';
+        ctx.lineWidth = Math.max(1.0, 1.3 * ps);
+        ctx.beginPath();
+        ctx.moveTo(-rx * 0.86, -ry * 0.22);
+        ctx.bezierCurveTo(-rx * 0.56, -ry * 0.98, -rx * 0.14, -ry * 1.18, rx * 0.32, -ry * 0.86);
+        ctx.stroke();
         ctx.restore();
       } else if (p.kind === 'willow') {
         const sc = ppuS * 1.04;
@@ -9110,10 +9360,10 @@
           ctx.restore();
         }
 
-        // 体积感遒劲 S 曲苍松古干（实心渐变树干 + 左受光赭灰皮 + 右深墨背光）
+        // 体积感遒劲 S 曲松烟苍松古干（实心焦墨树干 + 左受光枯灰皮 + 右浓墨背光）
         const topX = p.lean * sc * 2.7;
         const topY = -sc * 3.95;
-        ctx.fillStyle = '#3c332b';
+        ctx.fillStyle = '#25211d';
         ctx.beginPath();
         ctx.moveTo(-sc * 0.34, sc * 0.06);
         ctx.bezierCurveTo(p.lean * sc * 2.5 - sc * 0.24, -sc * 1.25, -p.lean * sc * 0.7 - sc * 0.16, -sc * 2.45, topX - sc * 0.13, topY);
@@ -9264,7 +9514,7 @@
         // 古朴石额横梁与青黛瓦顶
         ctx.fillStyle = '#8e887d';
         ctx.fillRect(-span * 1.24, -h - sc * 0.14, span * 2.48, sc * 0.32);
-        ctx.fillStyle = '#3c504b';
+        ctx.fillStyle = '#212d2a';
         ctx.beginPath();
         ctx.moveTo(-span * 1.40, -h - sc * 0.14);
         ctx.quadraticCurveTo(0, -h - sc * 0.58, span * 1.40, -h - sc * 0.14);
@@ -9322,8 +9572,8 @@
         ctx.fillStyle = p.accent || '#4a2c24';
         ctx.fillRect(-sc * 2.05, -sc * 2.75, sc * 0.28, sc * 2.32);
         ctx.fillRect(sc * 1.77, -sc * 2.75, sc * 0.28, sc * 2.32);
-        // 飞檐黛瓦主屋顶
-        ctx.fillStyle = p.roof || '#2e3f3c';
+        // 飞檐松烟黛瓦主屋顶
+        ctx.fillStyle = p.roof || '#1c2321';
         ctx.beginPath();
         ctx.moveTo(-sc * 3.15, -sc * 2.55);
         ctx.quadraticCurveTo(-sc * 1.5, -sc * 3.25, 0, -sc * 4.35);
@@ -9331,8 +9581,8 @@
         ctx.quadraticCurveTo(0, -sc * 2.85, -sc * 3.15, -sc * 2.55);
         ctx.closePath();
         ctx.fill();
-        // 二层重檐尖顶与主题宝顶
-        ctx.fillStyle = '#202d2b';
+        // 二层重檐焦墨尖顶与主题宝顶
+        ctx.fillStyle = '#141b1a';
         ctx.beginPath();
         ctx.moveTo(-sc * 1.85, -sc * 3.95);
         ctx.quadraticCurveTo(0, -sc * 4.95, sc * 1.85, -sc * 3.95);
@@ -9588,38 +9838,56 @@
       ctx.restore();
     }
 
-    function drawFlyingSwordShape2D(ctx, len, shape, pal, withTassel, timeVal) {
+    function drawFlyingSwordShape2D(ctx, len, shape, pal, withTassel, timeVal, customSpec = null) {
       const bladeCol = (pal && pal.blade) || '#f4faf7';
       const edgeCol = (pal && pal.edge) || '#2b6b5c';
       const guardCol = (pal && pal.guard) || '#c89738';
-      const sh = String(shape || 'classic');
+      const cm = customSpec ? getCustomSwordMetrics(customSpec) : null;
+      const effLen = cm && cm.active ? len * cm.lenScale : len;
+      const sh = cm && cm.active && cm.bladeStyle === 'longyuan'
+        ? 'thunder'
+        : cm && cm.active && cm.bladeStyle === 'zhongjian'
+        ? 'heavy'
+        : cm && cm.active && cm.guardStyle === 'bagua'
+        ? 'bagua'
+        : cm && cm.active && cm.guardStyle === 'lotus'
+        ? 'lotus'
+        : String(shape || 'classic');
 
-      // 剑刃宽窄比例（朝 +X 指向剑尖）
-      let bWidth = len * 0.132;
-      if (sh === 'heavy') bWidth = len * 0.21;
-      else if (sh === 'shield') bWidth = len * 0.185;
-      else if (sh === 'lotus' || sh === 'talisman') bWidth = len * 0.112;
+      // 剑刃宽窄比例（朝 +X 指向剑尖；融合玩家自铸 blade_len / blade_width / curve）
+      let bWidth = effLen * 0.132;
+      if (sh === 'heavy') bWidth = effLen * 0.21;
+      else if (sh === 'shield') bWidth = effLen * 0.185;
+      else if (sh === 'lotus' || sh === 'talisman') bWidth = effLen * 0.112;
+      if (cm && cm.active) {
+        bWidth *= cm.widthScale;
+      }
+      const curveShift = cm && cm.active
+        ? (cm.curve + (cm.bladeStyle === 'wanren' ? -0.18 : 0)) * effLen * 0.24
+        : 0;
+      const isTaixuFork = Boolean(cm && cm.active && cm.bladeStyle === 'taixu');
+      len = effLen;
 
       // 1. 柔光水彩剑气外晕（双层柔晕，零生硬黑线轮廓）
       ctx.save();
       ctx.fillStyle = edgeCol;
       ctx.globalAlpha = 0.15;
       ctx.beginPath();
-      ctx.moveTo(len * 0.68, 0);
-      ctx.quadraticCurveTo(len * 0.36, -bWidth * 1.95, -len * 0.22, -bWidth * 1.45);
+      ctx.moveTo(len * 0.68, curveShift);
+      ctx.quadraticCurveTo(len * 0.36, -bWidth * 1.95 + curveShift * 0.45, -len * 0.22, -bWidth * 1.45);
       ctx.lineTo(-len * 0.26, 0);
       ctx.lineTo(-len * 0.22, bWidth * 1.45);
-      ctx.quadraticCurveTo(len * 0.36, bWidth * 1.95, len * 0.68, 0);
+      ctx.quadraticCurveTo(len * 0.36, bWidth * 1.95 + curveShift * 0.45, len * 0.68, curveShift);
       ctx.closePath();
       ctx.fill();
 
       ctx.globalAlpha = 0.24;
       ctx.beginPath();
-      ctx.moveTo(len * 0.63, 0);
-      ctx.lineTo(len * 0.34, -bWidth * 1.38);
+      ctx.moveTo(len * 0.63, curveShift);
+      ctx.lineTo(len * 0.34, -bWidth * 1.38 + curveShift * 0.45);
       ctx.lineTo(-len * 0.20, -bWidth * 1.15);
       ctx.lineTo(-len * 0.20, bWidth * 1.15);
-      ctx.lineTo(len * 0.34, bWidth * 1.38);
+      ctx.lineTo(len * 0.34, bWidth * 1.38 + curveShift * 0.45);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
@@ -9628,15 +9896,22 @@
       // 2A. 上半刃（受光亮面）
       ctx.fillStyle = bladeCol;
       ctx.beginPath();
-      ctx.moveTo(len * 0.60, 0);
-      if (sh === 'thunder') {
-        ctx.lineTo(len * 0.38, -bWidth * 0.98);
-        ctx.lineTo(len * 0.23, -bWidth * 0.56);
-        ctx.lineTo(len * 0.08, -bWidth * 1.12);
+      if (isTaixuFork) {
+        ctx.moveTo(len * 0.62, curveShift - bWidth * 0.56);
+        ctx.lineTo(len * 0.42, curveShift * 0.65);
+        ctx.lineTo(len * 0.46, curveShift * 0.72 - bWidth * 0.85);
         ctx.lineTo(-len * 0.18, -bWidth * 0.92);
       } else {
-        ctx.lineTo(len * 0.35, -bWidth);
-        ctx.lineTo(-len * 0.18, -bWidth * 0.92);
+        ctx.moveTo(len * 0.60, curveShift);
+        if (sh === 'thunder') {
+          ctx.lineTo(len * 0.38, -bWidth * 0.98 + curveShift * 0.58);
+          ctx.lineTo(len * 0.23, -bWidth * 0.56 + curveShift * 0.36);
+          ctx.lineTo(len * 0.08, -bWidth * 1.12 + curveShift * 0.18);
+          ctx.lineTo(-len * 0.18, -bWidth * 0.92);
+        } else {
+          ctx.lineTo(len * 0.35, -bWidth + curveShift * 0.48);
+          ctx.lineTo(-len * 0.18, -bWidth * 0.92);
+        }
       }
       ctx.lineTo(-len * 0.18, 0);
       ctx.closePath();
@@ -9647,8 +9922,8 @@
       ctx.fillStyle = '#ffffff';
       ctx.globalAlpha = 0.55;
       ctx.beginPath();
-      ctx.moveTo(len * 0.58, 0);
-      ctx.lineTo(len * 0.33, -bWidth * 0.62);
+      ctx.moveTo(len * 0.58, curveShift);
+      ctx.lineTo(len * 0.33, -bWidth * 0.62 + curveShift * 0.48);
       ctx.lineTo(-len * 0.14, -bWidth * 0.50);
       ctx.lineTo(-len * 0.14, 0);
       ctx.closePath();
@@ -9657,16 +9932,24 @@
 
       // 2B. 下半刃（3D 背光阴影斜面：基色 + 流派矿彩 + 深黛影）
       ctx.beginPath();
-      ctx.moveTo(len * 0.60, 0);
-      ctx.lineTo(-len * 0.18, 0);
-      if (sh === 'thunder') {
+      if (isTaixuFork) {
+        ctx.moveTo(len * 0.42, curveShift * 0.65);
+        ctx.lineTo(-len * 0.18, 0);
         ctx.lineTo(-len * 0.18, bWidth * 0.92);
-        ctx.lineTo(len * 0.08, bWidth * 1.12);
-        ctx.lineTo(len * 0.23, bWidth * 0.56);
-        ctx.lineTo(len * 0.38, bWidth * 0.98);
+        ctx.lineTo(len * 0.46, curveShift * 0.72 + bWidth * 0.85);
+        ctx.lineTo(len * 0.62, curveShift + bWidth * 0.56);
       } else {
-        ctx.lineTo(-len * 0.18, bWidth * 0.92);
-        ctx.lineTo(len * 0.35, bWidth);
+        ctx.moveTo(len * 0.60, curveShift);
+        ctx.lineTo(-len * 0.18, 0);
+        if (sh === 'thunder') {
+          ctx.lineTo(-len * 0.18, bWidth * 0.92);
+          ctx.lineTo(len * 0.08, bWidth * 1.12 + curveShift * 0.18);
+          ctx.lineTo(len * 0.23, bWidth * 0.56 + curveShift * 0.36);
+          ctx.lineTo(len * 0.38, bWidth * 0.98 + curveShift * 0.58);
+        } else {
+          ctx.lineTo(-len * 0.18, bWidth * 0.92);
+          ctx.lineTo(len * 0.35, bWidth + curveShift * 0.48);
+        }
       }
       ctx.closePath();
       ctx.fillStyle = '#bccac6';
@@ -9687,7 +9970,7 @@
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-len * 0.16, bWidth * 0.08);
-      ctx.lineTo(len * 0.48, 0);
+      ctx.quadraticCurveTo(len * 0.22, curveShift * 0.36, len * 0.48, curveShift * 0.82);
       ctx.stroke();
 
       ctx.strokeStyle = 'rgba(255, 253, 246, 0.94)';
@@ -9695,7 +9978,7 @@
       ctx.lineWidth = Math.max(0.9, len * 0.024);
       ctx.beginPath();
       ctx.moveTo(-len * 0.16, -bWidth * 0.04);
-      ctx.lineTo(len * 0.56, 0);
+      ctx.quadraticCurveTo(len * 0.24, curveShift * 0.38, len * 0.56, curveShift * 0.94);
       ctx.stroke();
 
       // 3. 立体雕塑流派护手（6 大造型 + 暗面底托 + 受光金棱 + 发光灵核）
@@ -10008,7 +10291,7 @@
           ctx.restore();
         }
         ctx.scale(faceDir, 0.70);
-        drawFlyingSwordShape2D(ctx, sc * 2.08, swShape, palUse, true, tAnim);
+        drawFlyingSwordShape2D(ctx, sc * 2.08, swShape, palUse, true, tAnim, isPeer ? null : cfgCustomSword);
         ctx.restore();
       }
 
@@ -10299,7 +10582,7 @@
           : (faceDir > 0 ? (0.26 + stride * 0.14) : (Math.PI - 0.26 - stride * 0.14));
         ctx.rotate(heldAng);
         ctx.translate(sc * 0.36, 0);
-        drawFlyingSwordShape2D(ctx, sc * 1.68, swShape, palUse, true, tAnim);
+        drawFlyingSwordShape2D(ctx, sc * 1.68, swShape, palUse, true, tAnim, isPeer ? null : cfgCustomSword);
         ctx.restore();
       }
       ctx.restore();
@@ -10313,7 +10596,7 @@
         const orbitR = sc * 1.50;
         ctx.translate(Math.cos(sweepAng) * orbitR, -sc * 0.98 + Math.sin(sweepAng) * orbitR * Y_SQUASH_2D);
         ctx.rotate(sweepAng + (comboForm === 1 ? -Math.PI * 0.35 : Math.PI * 0.35));
-        drawFlyingSwordShape2D(ctx, sc * 1.98, swShape, palUse, true, tAnim);
+        drawFlyingSwordShape2D(ctx, sc * 1.98, swShape, palUse, true, tAnim, isPeer ? null : cfgCustomSword);
         ctx.restore();
       }
 
@@ -11378,6 +11661,27 @@
         }
         ctx.restore();
       }
+      // 远空墨鸿：4 只工笔水墨 V 翼飞鸟掠过上空云天（< 0.02ms，宋画诗意留白点睛）
+      ctx.save();
+      const birdAlpha = Math.max(0.16, 0.64 * (1 - stealthLerp * 0.55) * (1 - worldStormFactor * 0.45));
+      ctx.strokeStyle = `rgba(28, 35, 33, ${birdAlpha.toFixed(3)})`;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < distantBirds2d.length; i++) {
+        const b = distantBirds2d[i];
+        const bx = (((b.nx + clockTime * b.vx) % 1.18) - 0.09) * width;
+        const by = (b.ny + Math.sin(clockTime * 0.85 + b.phase) * b.bobAmp) * height;
+        const flap = Math.sin(clockTime * b.flapSpd + b.phase);
+        const span = 10.5 * b.sc;
+        const wingTipY = -2.4 * b.sc + flap * 3.8 * b.sc;
+        ctx.lineWidth = Math.max(1.1, 1.85 * b.sc);
+        ctx.beginPath();
+        ctx.moveTo(bx - span, by + wingTipY);
+        ctx.quadraticCurveTo(bx - span * 0.42, by - 3.6 * b.sc + flap * 1.2 * b.sc, bx, by + 0.8 * b.sc);
+        ctx.quadraticCurveTo(bx + span * 0.42, by - 3.6 * b.sc + flap * 1.2 * b.sc, bx + span, by + wingTipY);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     function update2DEffects(dt) {
@@ -12583,17 +12887,7 @@
               m.x += (pdx / pd) * step;
               m.z += (pdz / pd) * step;
             }
-            const rm = Math.hypot(m.x, m.z);
-            if (rm < 17.5 && rm > 0.01) {
-              m.x *= 17.5 / rm;
-              m.z *= 17.5 / rm;
-            }
-            const daRemote = Math.hypot(m.x, m.z + 22.0);
-            if (daRemote < 6.5) {
-              const aAng = daRemote > 0.01 ? Math.atan2(m.z + 22.0, m.x) : -Math.PI * 0.5;
-              m.x = Math.cos(aAng) * 6.5;
-              m.z = -22.0 + Math.sin(aAng) * 6.5;
-            }
+            clampMobOutsideTown(m);
             m.y = terrainHeight(m.x, m.z);
           }
           continue;
@@ -12713,30 +13007,13 @@
           }
         }
 
-        // 击退惯性衰减 + 青云仙镇守护结界 (r >= 17.5) + 升仙台守护结界 (d >= 6.5) + 开放世界边界限制
+        // 击退惯性衰减 + 青云仙镇守护结界 (r >= 24.5) + 升仙台守护结界 (d >= 9.0) + 开放世界边界限制
         m.x += m.vx * dt;
         m.z += m.vz * dt;
         m.vx *= kbDamp;
         m.vz *= kbDamp;
 
-        const mr = Math.hypot(m.x, m.z);
-        if (mr < 17.5 && mr > 0.01) {
-          const pushS = 17.5 / mr;
-          m.x *= pushS;
-          m.z *= pushS;
-        } else if (mr > WORLD_RADIUS - 2.0) {
-          const cs = (WORLD_RADIUS - 2.0) / mr;
-          m.x *= cs;
-          m.z *= cs;
-        }
-        const dax = m.x;
-        const daz = m.z + 22.0;
-        const da = Math.hypot(dax, daz);
-        if (da < 6.5) {
-          const aAng = da > 0.01 ? Math.atan2(daz, dax) : -Math.PI * 0.5;
-          m.x = Math.cos(aAng) * 6.5;
-          m.z = -22.0 + Math.sin(aAng) * 6.5;
-        }
+        clampMobOutsideTown(m);
         m.y = terrainHeight(m.x, m.z);
         m.facing = Math.atan2(lookZ - m.z, lookX - m.x);
 
@@ -12852,6 +13129,26 @@
         _tmpColor.copy(_petalPeaceCols[pm.colorIdx]).lerp(_petalDangerCols[pm.colorIdx], dangerLerp);
         pm.mat.color.copy(_tmpColor);
         pm.mat.opacity = (0.58 - stealthLerp * 0.28) + 0.16 * Math.sin(clockTime * 2.2 + pm.phase);
+      }
+
+      // 10.7B 远空墨鸿 (4 只高空水墨飞鸟剪影随风滑翔)
+      if (distantBirds3d.length) {
+        const camScale = camDist / 44.0;
+        const bOpacity = Math.max(0.18, 0.72 * (1 - stealthLerp * 0.55) * (1 - worldStormFactor * 0.45));
+        distantBirds3d[0].mat.opacity = bOpacity;
+        for (let i = 0; i < distantBirds3d.length; i++) {
+          const b = distantBirds3d[i];
+          b.ox += b.speed * dt;
+          if (b.ox > 22.0) b.ox -= 44.0;
+          const flap = Math.sin(clockTime * b.flapSpd + b.phase) * 0.48;
+          b.wingL.rotation.z = flap;
+          b.wingR.rotation.z = -flap;
+          b.group.position.set(
+            heroPos.x + b.ox * camScale,
+            heroPos.y + (b.yOff + Math.sin(clockTime * 0.9 + b.phase) * 0.28) * camScale,
+            heroPos.z - (b.zOff + Math.cos(clockTime * 0.5 + b.phase) * 0.35) * camScale
+          );
+        }
       }
 
       // 10.8 战斗特效更新（3D 剑气弧 / 扩散墨环 / 天降万剑 / 粒子 / 灵珠）
@@ -13049,6 +13346,8 @@
       slash,
       castFlyingSwordAt,
       cleaveAtScreenPoint,
+      cleaveHorde,
+      clearHordeWithWanJian,
       cleaveDirection,
       autoSlashNearest,
       interactAtScreenPoint,

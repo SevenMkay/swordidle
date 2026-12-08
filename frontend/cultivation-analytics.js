@@ -10,13 +10,16 @@
   var STYLE_ID = "cultivation-analytics-style";
 
   var REALM_NAMES = [
-    "凡胎境",
-    "炼体境",
+    "淬皮境",
+    "锻骨境",
+    "易筋境",
+    "洗髓境",
     "炼气境",
     "筑基境",
     "凝丹境",
     "元婴境",
     "化神境",
+    "合道境",
   ];
 
   var LAYER_CN = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
@@ -35,6 +38,9 @@
     "4:赤炎古魔": { id: "4:赤炎古魔", name: "赤炎古魔", map: "焚天剑池", hp: 22000, exp: 12500, gold: 12000, elite: true, req_stage: 4 },
     "5:太虚石魔": { id: "5:太虚石魔", name: "太虚石魔", map: "太虚裂隙", hp: 48000, exp: 26500, gold: 26000, elite: false, req_stage: 5 },
     "6:鸿蒙妖龙": { id: "6:鸿蒙妖龙", name: "鸿蒙妖龙", map: "鸿蒙剑墟", hp: 98000, exp: 56000, gold: 54000, elite: true, req_stage: 6 },
+    "7:九霄雷灵": { id: "7:九霄雷灵", name: "九霄雷灵", map: "九霄雷池", hp: 185000, exp: 118000, gold: 108000, elite: false, req_stage: 7 },
+    "8:太虚神傀": { id: "8:太虚神傀", name: "太虚神傀", map: "太虚星海", hp: 340000, exp: 245000, gold: 215000, elite: false, req_stage: 8 },
+    "9:鸿蒙道影": { id: "9:鸿蒙道影", name: "鸿蒙道影", map: "鸿蒙天门", hp: 620000, exp: 510000, gold: 420000, elite: true, req_stage: 9 },
   };
 
   var STAGE_DEFAULT_AREA = [
@@ -45,6 +51,9 @@
     "4:赤炎古魔",
     "5:太虚石魔",
     "6:鸿蒙妖龙",
+    "7:九霄雷灵",
+    "8:太虚神傀",
+    "9:鸿蒙道影",
   ];
 
   var RUNE_EXP_RE = /斩妖修为\s*\+(\d+)%/g;
@@ -73,11 +82,11 @@
       .replace(/'/g, "&#39;");
   }
 
-  // Exact backend formula: int(95 * (2.15 ** r_stage) * (1.22 ** (sub - 1)))
+  // Exact backend formula: int(round(1150.0 * (2.25 ** r_stage) * (1.30 ** (sub - 1))))
   function calcExpNeed(realmStage, subLayer) {
     var st = clampInt(realmStage, 0, REALM_NAMES.length - 1);
     var sub = clampInt(subLayer, 1, 10);
-    return Math.max(1, Math.floor(95 * Math.pow(2.15, st) * Math.pow(1.22, sub - 1)));
+    return Math.max(1, Math.round(1150 * Math.pow(2.25, st) * Math.pow(1.30, sub - 1)));
   }
 
   // Exact backend formula: int(180 + lv * 160 + (lv ** 2) * 18)
@@ -114,21 +123,26 @@
     if (num === 0) return "已就绪";
     var s = Math.max(1, Math.round(num));
     if (s < 60) {
-      return "约 " + s + " 秒";
+      return "约 " + s + "秒";
     }
     if (s < 3600) {
       var m = Math.floor(s / 60);
       var remS = s % 60;
-      return remS > 0 ? ("约 " + m + " 分 " + remS + " 秒") : ("约 " + m + " 分");
+      return remS > 0 ? ("约 " + m + "分" + remS + "秒") : ("约 " + m + "分");
     }
     if (s < 86400) {
       var h = Math.floor(s / 3600);
       var remM = Math.floor((s % 3600) / 60);
-      return remM > 0 ? ("约 " + h + " 小时 " + remM + " 分") : ("约 " + h + " 小时");
+      return remM > 0 ? ("约 " + h + "小时" + remM + "分") : ("约 " + h + "小时");
     }
     var d = Math.floor(s / 86400);
+    if (d >= 30) {
+      var mo = Math.floor(d / 30);
+      var remD = d % 30;
+      return remD > 0 ? ("约 " + mo + "月" + remD + "天") : ("约 " + mo + "月");
+    }
     var remH = Math.floor((s % 86400) / 3600);
-    return remH > 0 ? ("约 " + d + " 天 " + remH + " 小时") : ("约 " + d + " 天");
+    return remH > 0 ? ("约 " + d + "天" + remH + "小时") : ("约 " + d + "天");
   }
 
   function formatRateNum(n) {
@@ -160,11 +174,16 @@
     if (s < 86400) {
       var h = Math.floor(s / 3600);
       var remM = Math.floor((s % 3600) / 60);
-      return remM > 0 ? ("约" + h + "时" + remM + "分") : ("约" + h + "小时");
+      return remM > 0 ? ("约" + h + "小时" + remM + "分") : ("约" + h + "小时");
     }
     var d = Math.floor(s / 86400);
+    if (d >= 30) {
+      var mo = Math.floor(d / 30);
+      var remD = d % 30;
+      return remD > 0 ? ("约" + mo + "月" + remD + "天") : ("约" + mo + "月");
+    }
     var remH = Math.floor((s % 86400) / 3600);
-    return remH > 0 ? ("约" + d + "天" + remH + "时") : ("约" + d + "天");
+    return remH > 0 ? ("约" + d + "天" + remH + "小时") : ("约" + d + "天");
   }
 
   function ensureStyles() {
@@ -445,7 +464,7 @@
       ? w.flying_sword
       : ((w.sword && typeof w.sword === "object") ? w.sword : {});
 
-    // Realm stage (0..6) & layer (1..10)
+    // Realm stage (0..9) & layer (1..10)
     var level = Math.max(1, Math.floor(toNum(selfObj.level, toNum(w.level, toNum(w.player && w.player.level, 1)))));
     var derivedStage = Math.floor((level - 1) / 10);
     var derivedLayer = ((level - 1) % 10) + 1;
@@ -466,7 +485,7 @@
       10
     );
 
-    var realmName = REALM_NAMES[realmStage] || "凡胎境";
+    var realmName = REALM_NAMES[realmStage] || "淬皮境";
     var realmDisplay = String(asc.realm_name || (realmName + "·" + (LAYER_CN[realmLayer - 1] || "一") + "层"));
 
     // EXP & Need

@@ -88,18 +88,21 @@ def _get_static_cached(target: Path) -> tuple[bytes, bytes | None, str]:
     return raw, gz, mime
 
 AREAS = {
-    "0:稻草人": {"name": "枯木剑傀", "map": "青竹山径", "lv": "凡胎初阶", "hp": 36, "exp": 45, "gold": 25, "elite": False, "req_stage": 0},
-    "0:稻草人(精英)": {"name": "百年槐灵(精英)", "map": "青竹山径", "lv": "凡胎中阶", "hp": 96, "exp": 120, "gold": 68, "elite": True, "req_stage": 0},
-    "0:蛤蟆": {"name": "碧潭吞雾蟾", "map": "墨溪浅滩", "lv": "凡胎高阶", "hp": 160, "exp": 200, "gold": 110, "elite": False, "req_stage": 0},
-    "0:多钩猫": {"name": "幽影灵狸", "map": "幽篁竹海", "lv": "凡胎圆满", "hp": 260, "exp": 320, "gold": 175, "elite": False, "req_stage": 0},
-    "0:钉耙猫(精英)": {"name": "赤爪山魈(精英)", "map": "幽篁深处", "lv": "炼体前夕", "hp": 420, "exp": 540, "gold": 300, "elite": True, "req_stage": 0},
-    "0:毒蜘蛛": {"name": "蚀骨玄蛛", "map": "寒烟古谷", "lv": "破境秘谷", "hp": 620, "exp": 800, "gold": 460, "elite": False, "req_stage": 0},
-    "1:黑风妖卒": {"name": "黑风妖卒", "map": "落霞山坡", "lv": "炼体境", "hp": 1400, "exp": 1150, "gold": 820, "elite": False, "req_stage": 1},
-    "2:古冢剑骨": {"name": "古冢剑骨", "map": "残剑古冢", "lv": "炼气境", "hp": 3800, "exp": 2600, "gold": 2100, "elite": False, "req_stage": 2},
-    "3:阴煞尸傀": {"name": "阴煞尸傀", "map": "寒渊禁地", "lv": "筑基境", "hp": 9500, "exp": 5800, "gold": 5200, "elite": False, "req_stage": 3},
-    "4:赤炎古魔": {"name": "赤炎古魔", "map": "焚天剑池", "lv": "凝丹境", "hp": 22000, "exp": 12500, "gold": 12000, "elite": True, "req_stage": 4},
-    "5:太虚石魔": {"name": "太虚石魔", "map": "太虚裂隙", "lv": "元婴境", "hp": 48000, "exp": 26500, "gold": 26000, "elite": False, "req_stage": 5},
-    "6:鸿蒙妖龙": {"name": "鸿蒙妖龙", "map": "鸿蒙剑墟", "lv": "化神境", "hp": 98000, "exp": 56000, "gold": 54000, "elite": True, "req_stage": 6},
+    "0:稻草人": {"name": "枯木剑傀", "map": "青竹山径", "lv": "淬皮初阶", "hp": 36, "exp": 45, "gold": 25, "elite": False, "req_stage": 0},
+    "0:稻草人(精英)": {"name": "百年槐灵(精英)", "map": "青竹山径", "lv": "淬皮中阶", "hp": 96, "exp": 120, "gold": 68, "elite": True, "req_stage": 0},
+    "0:蛤蟆": {"name": "碧潭吞雾蟾", "map": "墨溪浅滩", "lv": "淬皮高阶", "hp": 160, "exp": 200, "gold": 110, "elite": False, "req_stage": 0},
+    "0:多钩猫": {"name": "幽影灵狸", "map": "幽篁竹海", "lv": "淬皮圆满", "hp": 260, "exp": 320, "gold": 175, "elite": False, "req_stage": 0},
+    "0:钉耙猫(精英)": {"name": "赤爪山魈(精英)", "map": "幽篁深处", "lv": "锻骨前夕", "hp": 420, "exp": 540, "gold": 300, "elite": True, "req_stage": 0},
+    "0:毒蜘蛛": {"name": "蚀骨玄蛛", "map": "寒烟古谷", "lv": "淬体秘谷", "hp": 620, "exp": 800, "gold": 460, "elite": False, "req_stage": 0},
+    "1:黑风妖卒": {"name": "黑风妖卒", "map": "落霞山坡", "lv": "锻骨境", "hp": 1400, "exp": 1150, "gold": 820, "elite": False, "req_stage": 1},
+    "2:古冢剑骨": {"name": "古冢剑骨", "map": "残剑古冢", "lv": "易筋境", "hp": 3800, "exp": 2600, "gold": 2100, "elite": False, "req_stage": 2},
+    "3:阴煞尸傀": {"name": "阴煞尸傀", "map": "寒渊禁地", "lv": "洗髓境", "hp": 9500, "exp": 5800, "gold": 5200, "elite": False, "req_stage": 3},
+    "4:赤炎古魔": {"name": "赤炎古魔", "map": "焚天剑池", "lv": "炼气境", "hp": 22000, "exp": 12500, "gold": 12000, "elite": True, "req_stage": 4},
+    "5:太虚石魔": {"name": "太虚石魔", "map": "太虚裂隙", "lv": "筑基境", "hp": 48000, "exp": 26500, "gold": 26000, "elite": False, "req_stage": 5},
+    "6:鸿蒙妖龙": {"name": "鸿蒙妖龙", "map": "鸿蒙剑墟", "lv": "凝丹境", "hp": 98000, "exp": 56000, "gold": 54000, "elite": True, "req_stage": 6},
+    "7:九霄雷灵": {"name": "九霄雷灵", "map": "九霄雷池", "lv": "元婴境", "hp": 185000, "exp": 118000, "gold": 108000, "elite": False, "req_stage": 7},
+    "8:太虚神傀": {"name": "太虚神傀", "map": "太虚星海", "lv": "化神境", "hp": 340000, "exp": 245000, "gold": 215000, "elite": False, "req_stage": 8},
+    "9:鸿蒙道影": {"name": "鸿蒙道影", "map": "鸿蒙天门", "lv": "合道境", "hp": 620000, "exp": 510000, "gold": 420000, "elite": True, "req_stage": 9},
 }
 
 SWORD_TOMB_BOSSES = [
@@ -173,8 +176,8 @@ SWORD_TOMB_BOSSES = [
 REALMS = [
     {
         "stage": 0,
-        "name": "凡胎境",
-        "trib_name": "剑冢得胚",
+        "name": "淬皮境",
+        "trib_name": "古冢得胚",
         "bolts": 0,
         "req_sub_layer": 1,
         "req_power": 0,
@@ -184,100 +187,189 @@ REALMS = [
         "bonus_hp": 0,
         "reward_spirit": 0,
         "reward_lingfu": 0,
-        "desc": "古剑冢得蒙尘剑胚，简单招式割草斩妖；层数越高，剑胚主动出手助战越强。",
+        "is_body_temper": True,
+        "desc": "古剑冢得蒙尘剑胚，以剑气淬炼皮膜；层数越高，剑胚主动出手助战越强。",
     },
     {
         "stage": 1,
-        "name": "炼体境",
-        "trib_name": "三道玄雷劫",
+        "name": "锻骨境",
+        "trib_name": "三道淬骨雷",
         "bolts": 3,
         "req_sub_layer": 10,
-        "req_power": 4500,
+        "req_power": 3500,
         "req_tomb": 0,
         "req_sense": 0,
-        "bonus_atk": 24,
-        "bonus_hp": 160,
-        "reward_spirit": 120,
-        "reward_lingfu": 18,
-        "desc": "剑胚脱胎化为灵剑！通过基础招式积累运剑时长，逐步领悟青霜弧斩、游龙穿刺、回旋剑轮三大剑技。",
+        "bonus_atk": 18,
+        "bonus_hp": 140,
+        "reward_spirit": 100,
+        "reward_lingfu": 15,
+        "is_body_temper": True,
+        "desc": "引三道淬骨雷锻打周身玉骨，剑胚脱胎化为灵剑，领悟青霜弧斩、游龙穿刺、回旋剑轮三大剑技。",
     },
     {
         "stage": 2,
-        "name": "炼气境",
-        "trib_name": "五雷淬体劫",
-        "bolts": 5,
+        "name": "易筋境",
+        "trib_name": "四方易筋劫",
+        "bolts": 4,
         "req_sub_layer": 10,
-        "req_power": 18000,
-        "req_tomb": 1,
+        "req_power": 9500,
+        "req_tomb": 0,
         "req_sense": 0,
-        "bonus_atk": 55,
-        "bonus_hp": 380,
-        "reward_spirit": 260,
-        "reward_lingfu": 30,
-        "desc": "灵剑开始蕴养灵识，微光初现、心语渐明；灵识圆满即可冲击筑基，唤醒剑灵！",
+        "bonus_atk": 36,
+        "bonus_hp": 280,
+        "reward_spirit": 180,
+        "reward_lingfu": 24,
+        "is_body_temper": True,
+        "desc": "四方雷罡舒展经络易筋换骨，挥剑疾如游龙惊电，剑气绵长不绝。",
     },
     {
         "stage": 3,
+        "name": "洗髓境",
+        "trib_name": "五雷洗髓劫",
+        "bolts": 5,
+        "req_sub_layer": 10,
+        "req_power": 22000,
+        "req_tomb": 1,
+        "req_sense": 0,
+        "bonus_atk": 65,
+        "bonus_hp": 520,
+        "reward_spirit": 300,
+        "reward_lingfu": 36,
+        "is_body_temper": True,
+        "desc": "五雷洗髓伐毛，脱尽后天凡浊铸就无垢剑体，炼体四境圆满在即。",
+    },
+    {
+        "stage": 4,
+        "name": "炼气境",
+        "trib_name": "引气入剑劫",
+        "bolts": 5,
+        "req_sub_layer": 10,
+        "req_power": 42000,
+        "req_tomb": 1,
+        "req_sense": 0,
+        "bonus_atk": 105,
+        "bonus_hp": 820,
+        "reward_spirit": 460,
+        "reward_lingfu": 48,
+        "is_body_temper": False,
+        "desc": "脱胎炼体四境，正式引天地灵气入剑！灵剑开始蕴养灵识，灵识圆满即可冲击筑基、唤醒剑灵！",
+    },
+    {
+        "stage": 5,
         "name": "筑基境",
         "trib_name": "筑基化剑劫",
         "is_sword_incarnation": True,
         "bolts": 6,
         "req_sub_layer": 10,
-        "req_power": 45000,
+        "req_power": 72000,
         "req_tomb": 2,
         "req_sense": 300,
-        "bonus_atk": 110,
-        "bonus_hp": 820,
-        "reward_spirit": 520,
-        "reward_lingfu": 50,
+        "bonus_atk": 175,
+        "bonus_hp": 1380,
+        "reward_spirit": 720,
+        "reward_lingfu": 68,
+        "is_body_temper": False,
         "desc": "灵识圆满、剑灵正式出世！肉身化作剑光融入灵剑，步入「人剑合一」超凡之境。",
     },
     {
-        "stage": 4,
+        "stage": 6,
         "name": "凝丹境",
         "trib_name": "七星凝丹劫",
         "bolts": 7,
         "req_sub_layer": 10,
-        "req_power": 78000,
+        "req_power": 115000,
         "req_tomb": 3,
         "req_sense": 0,
-        "bonus_atk": 210,
-        "bonus_hp": 1650,
-        "reward_spirit": 920,
-        "reward_lingfu": 80,
+        "bonus_atk": 280,
+        "bonus_hp": 2250,
+        "reward_spirit": 1100,
+        "reward_lingfu": 95,
+        "is_body_temper": False,
         "desc": "剑意凝成无垢剑丹，一剑破苍穹，万妖皆俯首。",
     },
     {
-        "stage": 5,
+        "stage": 7,
         "name": "元婴境",
         "trib_name": "九霄元婴劫",
         "bolts": 9,
         "req_sub_layer": 10,
-        "req_power": 125000,
+        "req_power": 165000,
         "req_tomb": 4,
         "req_sense": 0,
-        "bonus_atk": 380,
-        "bonus_hp": 3200,
-        "reward_spirit": 1600,
-        "reward_lingfu": 120,
+        "bonus_atk": 450,
+        "bonus_hp": 3700,
+        "reward_spirit": 1750,
+        "reward_lingfu": 135,
+        "is_body_temper": False,
         "desc": "碎丹成婴，神念化万剑，千里之外取妖王首级。",
     },
     {
-        "stage": 6,
+        "stage": 8,
         "name": "化神境",
+        "trib_name": "太虚化神劫",
+        "bolts": 9,
+        "req_sub_layer": 10,
+        "req_power": 220000,
+        "req_tomb": 5,
+        "req_sense": 0,
+        "bonus_atk": 720,
+        "bonus_hp": 6200,
+        "reward_spirit": 2800,
+        "reward_lingfu": 190,
+        "is_body_temper": False,
+        "desc": "元神合于太虚灵脉，剑影横跨九天十地，威压山海妖帝。",
+    },
+    {
+        "stage": 9,
+        "name": "合道境",
         "trib_name": "鸿蒙天门劫",
         "bolts": 9,
         "req_sub_layer": 10,
-        "req_power": 155000,
+        "req_power": 310000,
         "req_tomb": 5,
         "req_sense": 0,
-        "bonus_atk": 680,
-        "bonus_hp": 6000,
-        "reward_spirit": 3000,
-        "reward_lingfu": 200,
-        "desc": "神合天地大道，一剑开天门，万古剑道独尊。",
+        "bonus_atk": 1150,
+        "bonus_hp": 9800,
+        "reward_spirit": 4500,
+        "reward_lingfu": 280,
+        "is_body_temper": False,
+        "desc": "身合天地鸿蒙大道，一剑开天门，万古剑道独尊。",
     },
 ]
+
+CUSTOM_SWORD_CATALOG = {
+    "blade_styles": [
+        {"id": "qingfeng", "name": "青锋直剑", "desc": "修长笔直，锋芒如秋水寒霜"},
+        {"id": "zhongjian", "name": "玄铁重剑", "desc": "阔背沉锋，大巧不工势如崩岳"},
+        {"id": "wanren", "name": "流云弯刃", "desc": "弧刃掠影，疾风连斩飘逸无双"},
+        {"id": "longyuan", "name": "龙渊古剑", "desc": "七星龙纹，古朴厚重自带龙威"},
+        {"id": "taixu", "name": "太虚分影", "desc": "双锋镂空，剑气分影流转太虚"},
+    ],
+    "guard_styles": [
+        {"id": "cloud", "name": "祥云纹格", "desc": "云卷云舒，守中带柔"},
+        {"id": "lotus", "name": "青莲瓣格", "desc": "青莲吐萼，剑心澄明"},
+        {"id": "bagua", "name": "太极八卦", "desc": "阴阳流转，镇邪聚灵"},
+        {"id": "wing", "name": "玄鹤展翼", "desc": "双翼凌风，轻灵迅捷"},
+        {"id": "ring", "name": "古铜环格", "desc": "古朴环格，厚重稳固"},
+    ],
+    "pommel_styles": [
+        {"id": "tassel", "name": "朱墨长穗", "desc": "长穗随风，写意剑客风骨"},
+        {"id": "ring", "name": "太古剑环", "desc": "古环铿锵，御剑回旋更稳"},
+        {"id": "jade", "name": "白玉剑首", "desc": "温润古玉，涵养剑灵神识"},
+        {"id": "bead", "name": "玄铁重坠", "desc": "沉铁配重，劈斩收势如雷"},
+    ],
+    "ink_finishes": [
+        {"id": "songyan", "name": "松烟古墨", "color": "#232320", "accent": "#7c786e", "desc": "千年松烟墨色，沉稳内敛"},
+        {"id": "qingcui", "name": "竹青冷霜", "color": "#255d4f", "accent": "#6aa895", "desc": "山海竹青淬寒，澄澈如霜"},
+        {"id": "zhusha", "name": "朱砂赤焰", "color": "#9e3026", "accent": "#d97a66", "desc": "朱砂赤金淬火，杀伐炽烈"},
+        {"id": "gilt", "name": "鎏金玄铁", "color": "#8a611c", "accent": "#d4af5a", "desc": "玄铁错金纹路，古韵尊贵"},
+        {"id": "xuanbing", "name": "玄冰寒玉", "color": "#2f5b82", "accent": "#7ab3d4", "desc": "寒渊玄冰凝玉，清冷孤绝"},
+    ],
+}
+CUSTOM_SWORD_BLADE_IDS = frozenset(x["id"] for x in CUSTOM_SWORD_CATALOG["blade_styles"])
+CUSTOM_SWORD_GUARD_IDS = frozenset(x["id"] for x in CUSTOM_SWORD_CATALOG["guard_styles"])
+CUSTOM_SWORD_POMMEL_IDS = frozenset(x["id"] for x in CUSTOM_SWORD_CATALOG["pommel_styles"])
+CUSTOM_SWORD_FINISH_IDS = frozenset(x["id"] for x in CUSTOM_SWORD_CATALOG["ink_finishes"])
 
 STAGE_TASKS = [
     {
@@ -314,8 +406,8 @@ STAGE_TASKS = [
     },
     {
         "id": "task_5",
-        "title": "初渡玄雷劫",
-        "desc": "前往「破境」登升仙台，成功渡劫晋入「炼体境」",
+        "title": "初渡淬骨雷",
+        "desc": "前往「破境」登升仙台，成功渡劫晋入「锻骨境」",
         "metric": "realm_stage",
         "target": 1,
         "reward": {"gold": 920, "spirit": 240, "lingfu": 28},
@@ -338,10 +430,10 @@ STAGE_TASKS = [
     },
     {
         "id": "task_8",
-        "title": "五雷破炼气",
-        "desc": "成功渡过五雷淬体劫，境界晋入「炼气境」",
+        "title": "引气破炼气",
+        "desc": "圆满炼体四境并渡过引气入剑劫，境界晋入「炼气境」",
         "metric": "realm_stage",
-        "target": 2,
+        "target": 4,
         "reward": {"gold": 2400, "spirit": 650, "lingfu": 50},
     },
     {
@@ -355,9 +447,9 @@ STAGE_TASKS = [
     {
         "id": "task_10",
         "title": "以身化剑 · 问道筑基",
-        "desc": "炼气圆满渡过「以身化剑劫」晋入筑基境，彻底化身本命飞剑纵横山海",
+        "desc": "炼气圆满渡过「筑基化剑劫」晋入筑基境，彻底化身本命飞剑纵横山海",
         "metric": "realm_stage",
-        "target": 3,
+        "target": 5,
         "reward": {"gold": 6200, "spirit": 1500, "lingfu": 100},
     },
 ]
@@ -1181,6 +1273,7 @@ class SwordWorldEngine:
                 "morph": "qing",
                 "intent": "slay",
                 "recycle_to_sword": False,
+                "custom_sword": self._default_custom_sword(),
                 "runes": [
                     {"slot_name": "剑锋韵", "unlocked": True, "name": "青莲初绽", "desc": "挥剑伤害 +12%"},
                     {"slot_name": "剑脊韵", "unlocked": False, "name": "尚未蕴养", "unlock_hint": "铸剑 +5 开启"},
@@ -1211,7 +1304,7 @@ class SwordWorldEngine:
                 r_st = int(st.get("realm_stage", 0))
                 st.setdefault("sub_layer", min(10, max(1, ((int(st.get("level", 1)) - 1) % 10) + 1)))
                 st.setdefault("wield_seconds", 120.0 if r_st >= 2 else (30.0 if r_st == 1 else 0.0))
-                st.setdefault("spirit_sense", 300 if r_st >= 3 else 0)
+                st.setdefault("spirit_sense", 300 if r_st >= 5 else 0)
                 st.setdefault("trib_pity", 0)
                 st.setdefault("class_spec", None)
                 st.setdefault("pending_talent_choice", False)
@@ -1270,6 +1363,7 @@ class SwordWorldEngine:
                 fs = st.setdefault("flying_sword", {})
                 fs.setdefault("spirit_form", SPIRIT_TIERS[min(4, max(0, int(fs.get("tier", 1)) - 1))]["id"])
                 fs.setdefault("unlocked_forms", [SPIRIT_TIERS[i]["id"] for i in range(min(5, max(1, int(fs.get("tier", 1)))))])
+                self._ensure_custom_sword(fs)
                 self._ensure_dongfu(st)
                 self._ensure_junk_vault(st)
                 st.setdefault("guide_dismissed", False)
@@ -1320,10 +1414,73 @@ class SwordWorldEngine:
                 except Exception:
                     pass
 
+    @staticmethod
+    def _default_custom_sword() -> dict:
+        return {
+            "blade_style": "qingfeng",
+            "guard_style": "cloud",
+            "pommel_style": "tassel",
+            "ink_finish": "songyan",
+            "blade_len": 1.0,
+            "blade_width": 1.0,
+            "curve": 0.0,
+            "custom_name": "",
+            "temper_hits": 0,
+        }
+
+    @staticmethod
+    def _sanitize_sword_name(raw: object) -> str:
+        s = str(raw or "")
+        s = re.sub(r"[<>&\"'`\\/]+", "", s)
+        s = re.sub(r"[\x00-\x1f\x7f]+", "", s)
+        s = re.sub(r"\s+", " ", s).strip()
+        return s[:8]
+
+    @staticmethod
+    def _clamp_float(val: object, lo: float, hi: float, default: float) -> float:
+        if isinstance(val, bool):
+            return default
+        try:
+            f = float(val)
+            if not math.isfinite(f):
+                return default
+        except (TypeError, ValueError):
+            return default
+        return round(max(lo, min(hi, f)), 2)
+
+    def _ensure_custom_sword(self, fs: dict | None = None) -> dict:
+        target_fs = fs if fs is not None else self.state["flying_sword"]
+        cs = target_fs.get("custom_sword")
+        if not isinstance(cs, dict):
+            cs = self._default_custom_sword()
+            target_fs["custom_sword"] = cs
+        if cs.get("blade_style") not in CUSTOM_SWORD_BLADE_IDS:
+            cs["blade_style"] = "qingfeng"
+        if cs.get("guard_style") not in CUSTOM_SWORD_GUARD_IDS:
+            cs["guard_style"] = "cloud"
+        if cs.get("pommel_style") not in CUSTOM_SWORD_POMMEL_IDS:
+            cs["pommel_style"] = "tassel"
+        if cs.get("ink_finish") not in CUSTOM_SWORD_FINISH_IDS:
+            cs["ink_finish"] = "songyan"
+        cs["blade_len"] = self._clamp_float(cs.get("blade_len", 1.0), 0.78, 1.28, 1.0)
+        cs["blade_width"] = self._clamp_float(cs.get("blade_width", 1.0), 0.72, 1.35, 1.0)
+        cs["curve"] = self._clamp_float(cs.get("curve", 0.0), -0.35, 0.35, 0.0)
+        cs["custom_name"] = self._sanitize_sword_name(cs.get("custom_name", ""))
+        try:
+            hits = int(cs.get("temper_hits", 0))
+        except (TypeError, ValueError):
+            hits = 0
+        cs["temper_hits"] = max(0, hits)
+        if cs["custom_name"]:
+            target_fs["name"] = cs["custom_name"]
+        elif not target_fs.get("name"):
+            target_fs["name"] = "引仙剑"
+        return cs
+
     def _max_exp(self, lv: int | None = None) -> int:
         r_stage = max(0, min(len(REALMS) - 1, int(self.state.get("realm_stage", 0))))
         sub = max(1, min(10, int(self.state.get("sub_layer", 1))))
-        return int(95 * (2.15 ** r_stage) * (1.22 ** (sub - 1)))
+        return int(round(1150.0 * (2.25 ** r_stage) * (1.30 ** (sub - 1))))
 
     def _realm_spec(self, stage: int | None = None) -> dict:
         idx = int(self.state.get("realm_stage", 0)) if stage is None else int(stage)
@@ -1510,16 +1667,17 @@ class SwordWorldEngine:
         wield_sec = int(float(st.get("wield_seconds", 0.0)))
         sense_now = int(st.get("spirit_sense", 0))
         sense_target = 300
+        realm_nm = REALMS[r_stage]["name"]
 
         if r_stage == 0:
             stage_key = "mortal_embryo"
             stage_label = "人 + 剑胚"
-            stage_desc = f"凡胎{sub}层：基础招式刷怪，剑胚每 {(max(1400, 3800 - (sub - 1) * 260) / 1000):.1f}s 自动飞出助战。"
-        elif r_stage == 1:
+            stage_desc = f"淬皮{sub}层：炼体初阶打磨凡躯，剑胚每 {(max(1400, 3800 - (sub - 1) * 260) / 1000):.1f}s 自动飞出助战。"
+        elif r_stage in (1, 2, 3):
             stage_key = "mortal_blade"
-            stage_label = "人 + 灵剑"
-            stage_desc = f"炼体{sub}层：剑胚化灵剑，已运剑 {wield_sec}s，随运剑时长不断领悟割草剑技！"
-        elif r_stage == 2:
+            stage_label = f"炼体 · {realm_nm}"
+            stage_desc = f"{realm_nm}{sub}层：炼体淬锋，已运剑 {wield_sec}s，随运剑时长与体魄精进领悟割草剑技！"
+        elif r_stage == 4:
             stage_key = "mortal_sense"
             stage_label = "人 + 灵剑·蕴识"
             stage_desc = f"炼气{sub}层：灵剑正在蕴养灵识（{min(sense_now, sense_target)}/{sense_target}），满后渡筑基劫出剑灵！"
@@ -1528,36 +1686,36 @@ class SwordWorldEngine:
             stage_label = "人剑合一"
             stage_desc = "剑灵正式出世，人剑彻底合一！本命飞剑携全部绝技凌空割草。"
 
-        # 凡胎剑胚助战参数（层数越高出手越快、越强）
+        # 淬皮剑胚助战参数（层数越高出手越快、越强）
         assist_lv = sub if r_stage == 0 else 10
         assist_interval_ms = max(1400, 3800 - (assist_lv - 1) * 260)
         assist_power_pct = 55 + assist_lv * 10
 
-        # 炼体境运剑领悟三大灵剑技能
+        # 锻骨/易筋/洗髓炼体期运剑领悟三大灵剑技能
         sk_arc = r_stage >= 1
         sk_dragon = (r_stage >= 2) or (r_stage == 1 and (sub >= 4 or wield_sec >= 45))
-        sk_wheel = (r_stage >= 2) or (r_stage == 1 and (sub >= 7 or wield_sec >= 100))
+        sk_wheel = (r_stage >= 3) or (r_stage == 2 and (sub >= 4 or wield_sec >= 100)) or (r_stage == 1 and (sub >= 7 or wield_sec >= 100))
         skills = [
             {
                 "id": "arc",
                 "name": "青霜弧斩",
                 "unlocked": sk_arc,
                 "desc": "扩大横扫水墨剑气范围，一剑多斩 2 只妖物",
-                "unlock_hint": "晋入炼体境解锁",
+                "unlock_hint": "晋入锻骨境解锁",
             },
             {
                 "id": "dragon",
                 "name": "游龙穿刺",
                 "unlocked": sk_dragon,
                 "desc": "灵剑每 3 秒化作游龙剑影连刺 3 只妖物",
-                "unlock_hint": "炼体四层 或 运剑 45 秒领悟",
+                "unlock_hint": "锻骨四层 / 易筋境 或 运剑 45 秒领悟",
             },
             {
                 "id": "wheel",
                 "name": "回旋剑轮",
                 "unlocked": sk_wheel,
                 "desc": "生出 3 把护体剑轮环绕旋转，绞杀近身妖潮",
-                "unlock_hint": "炼体七层 或 运剑 100 秒领悟",
+                "unlock_hint": "易筋四层 / 洗髓境 或 运剑 100 秒领悟",
             },
         ]
 
@@ -1568,6 +1726,7 @@ class SwordWorldEngine:
             "realm_stage": r_stage,
             "sub_layer": sub,
             "wield_seconds": wield_sec,
+            "is_body_temper": bool(REALMS[r_stage].get("is_body_temper", False)),
             "embryo_assist": {
                 "active": True,
                 "lv": assist_lv,
@@ -1577,12 +1736,12 @@ class SwordWorldEngine:
             "skills": skills,
             "unlocked_skill_ids": [s["id"] for s in skills if s["unlocked"]],
             "spirit_sense": {
-                "active": r_stage >= 2,
-                "current": min(sense_now, sense_target) if r_stage < 3 else sense_target,
+                "active": r_stage >= 4,
+                "current": min(sense_now, sense_target) if r_stage < 5 else sense_target,
                 "raw": sense_now,
                 "target": sense_target,
-                "ready": sense_now >= sense_target or r_stage >= 3,
-                "awakened": r_stage >= 3,
+                "ready": sense_now >= sense_target or r_stage >= 5,
+                "awakened": r_stage >= 5,
             },
         }
 
@@ -2238,7 +2397,7 @@ class SwordWorldEngine:
                 live_peers.append({
                     "id": str(rec.get("id") or pid),
                     "name": str(rec.get("name") or "道友"),
-                    "realm": str(rec.get("realm") or "凡胎境·一层"),
+                    "realm": str(rec.get("realm") or "淬皮境·一层"),
                     "realm_stage": int(rec.get("realm_stage", 0)),
                     "sword_shape": str(rec.get("sword_shape") or "lotus"),
                     "is_yujian": bool(rec.get("is_yujian", False)),
@@ -2275,7 +2434,7 @@ class SwordWorldEngine:
                 "realm": f"{REALMS[p_stage]['name']}·{cn[sub_idx]}层",
                 "realm_stage": p_stage,
                 "sword_shape": spec["sword_shape"],
-                "is_yujian": p_stage >= 3 or (spec["id"] == "npc_taixu" and p_stage >= 2),
+                "is_yujian": p_stage >= 5 or (spec["id"] == "npc_taixu" and p_stage >= 4),
                 "x": x,
                 "z": z,
                 "facing": facing,
@@ -3020,6 +3179,10 @@ class SwordWorldEngine:
 
         affix_stats = self._parse_worn_affixes(worn)
         rune_stats = self._parse_sword_runes(fs)
+        cs = self._ensure_custom_sword(fs)
+        temper_capped = min(100, int(cs.get("temper_hits", 0)))
+        temper_bonus_atk = temper_capped * 0.5
+        temper_atk_pct = min(5.0, temper_capped * 0.05)
         df = self._ensure_dongfu(st)
         df_bonuses = self._dongfu_bonuses(df, st)
         df_perm_atk = max(0, int(df.get("perm_atk", 0)))
@@ -3051,7 +3214,7 @@ class SwordWorldEngine:
         codex_bonus_pct = min(40, codex_unlocked)
 
         total_atk_pct = min(
-            360,
+            365,
             tomb_atk_pct
             + intent_atk_pct
             + spec_atk_pct
@@ -3061,7 +3224,8 @@ class SwordWorldEngine:
             + codex_bonus_pct
             + rune_stats["atk_pct"]
             + affix_stats["jianyi_pct"]
-            + df_combat_pct,
+            + df_combat_pct
+            + temper_atk_pct,
         )
         atk_mult = 1.0 + total_atk_pct / 100.0
 
@@ -3069,8 +3233,8 @@ class SwordWorldEngine:
         total_hp_pct = min(190, intent_hp_pct + spec_hp_pct + codex_bonus_pct + synergy_hp_pct + df_combat_pct)
         hp_mult = 1.0 + total_hp_pct / 100.0
 
-        base_dc_min = 6 + lv * 2.4 + fs["forge_lv"] * 4.5 + gear_atk * 0.72 + tier_bonus * 0.5 + realm_atk * 0.65 + df_perm_atk * 0.75
-        base_dc_max = 12 + lv * 4.2 + fs["forge_lv"] * 7.5 + gear_atk * 1.15 + tier_bonus + realm_atk + df_perm_atk
+        base_dc_min = 6 + lv * 2.4 + fs["forge_lv"] * 4.5 + gear_atk * 0.72 + tier_bonus * 0.5 + realm_atk * 0.65 + df_perm_atk * 0.75 + temper_bonus_atk * 0.65
+        base_dc_max = 12 + lv * 4.2 + fs["forge_lv"] * 7.5 + gear_atk * 1.15 + tier_bonus + realm_atk + df_perm_atk + temper_bonus_atk
         dc_min = max(1, int(base_dc_min * atk_mult) + affix_stats["armor_pen"])
         dc_max = max(dc_min, int(base_dc_max * atk_mult) + affix_stats["armor_pen"])
         ac_min = max(0, int(4 + lv * 1.4 + gear_score * 0.25 + realm_atk * 0.25))
@@ -3149,12 +3313,12 @@ class SwordWorldEngine:
 
     def _add_spirit_sense(self, amount: int) -> int:
         st = self.state
-        if int(st.get("realm_stage", 0)) < 2:
+        if int(st.get("realm_stage", 0)) < 4:
             return 0
         prev = int(st.get("spirit_sense", 0))
         nxt = min(9999, prev + max(1, int(amount)))
         st["spirit_sense"] = nxt
-        if prev < 300 <= nxt and int(st.get("realm_stage", 0)) == 2:
+        if prev < 300 <= nxt and int(st.get("realm_stage", 0)) == 4:
             self._log("✨ 灵识圆满！灵剑已孕育剑灵雏形，炼气十层圆满即可渡筑基劫唤醒剑灵！")
         return nxt - prev
 
@@ -3580,7 +3744,7 @@ class SwordWorldEngine:
         raw_exp = max(1, int(base_exp * time_factor * mult * squad_exp_mult))
         raw_gold = max(1, int(base_gold * time_factor * mult * df_gold_mult))
         raw_spirit = max(1, int(base_spirit * time_factor * mult))
-        raw_sense = max(0, int(45 * time_factor * mult)) if r_stage >= 2 else 0
+        raw_sense = max(0, int(45 * time_factor * mult)) if r_stage >= 4 else 0
         return {
             "elapsed_sec": int(elapsed),
             "minutes": mins,
@@ -3679,6 +3843,7 @@ class SwordWorldEngine:
                 "stage": cur_idx,
                 "realm_name": self._realm_display_name(),
                 "major_name": cur["name"],
+                "is_body_temper": bool(cur.get("is_body_temper", False)),
                 "desc": cur["desc"],
                 "maxed": True,
                 "can_attempt": False,
@@ -3711,6 +3876,7 @@ class SwordWorldEngine:
             "sub_layer": sub_now,
             "realm_name": self._realm_display_name(),
             "major_name": cur["name"],
+            "is_body_temper": bool(cur.get("is_body_temper", False)),
             "desc": cur["desc"],
             "maxed": False,
             "can_attempt": can_attempt,
@@ -3726,6 +3892,7 @@ class SwordWorldEngine:
                 "stage": nxt["stage"],
                 "name": nxt["name"],
                 "trib_name": nxt["trib_name"],
+                "is_body_temper": bool(nxt.get("is_body_temper", False)),
                 "is_sword_incarnation": bool(nxt.get("is_sword_incarnation", False)),
                 "bolts": nxt["bolts"],
                 "req_sub_layer": req_sub,
@@ -3976,8 +4143,8 @@ class SwordWorldEngine:
                     "elite_wave": elite_wave,
                 }
         elif act == "combat_form_toggle":
-            if int(st.get("realm_stage", 0)) < 3:
-                raise ValueError("炼气圆满渡过「以身化剑劫」晋入筑基境后，方可解锁「以身化剑」形态！")
+            if int(st.get("realm_stage", 0)) < 5:
+                raise ValueError("炼气圆满渡过「筑基化剑劫」晋入筑基境后，方可解锁「以身化剑」形态！")
             want = str(body.get("mode") or "")
             if want not in ("mortal", "incarnate"):
                 cur_pref = st.get("combat_form_pref", "auto")
@@ -4041,7 +4208,7 @@ class SwordWorldEngine:
             stats = self._stats()
             asc = self._ascension_info(stats)
             if asc["maxed"]:
-                raise ValueError("你已登临化神绝巅，万古无双！")
+                raise ValueError("你已登临合道绝巅，万古无双！")
             nxt = asc["next"]
             if not nxt["lv_ok"]:
                 raise ValueError(f"小境界尚未圆满，需达到 {asc['major_name']}·十层 方可渡「{nxt['trib_name']}」")
@@ -4094,9 +4261,9 @@ class SwordWorldEngine:
                 if is_incarnate:
                     self._log(f"⚔️ 剑灵出世 · 人剑合一！肉身化作剑光融入灵剑，晋入【{nxt['name']}·一层】！")
                 elif st["realm_stage"] == 1:
-                    self._log(f"⚡ 剑胚化灵剑！晋入【炼体境·一层】，领悟首式剑技「青霜弧斩」，请抉择战/法/牧天赋！")
-                elif st["realm_stage"] == 2:
-                    self._log(f"✨ 晋入【炼气境·一层】！灵剑开始蕴养灵识，蓄满灵识即可筑基唤醒剑灵！")
+                    self._log(f"⚡ 淬皮大成，锻骨成锋！晋入【锻骨境·一层】，领悟首式剑技「青霜弧斩」，请抉择战/法/牧天赋！")
+                elif st["realm_stage"] == 4:
+                    self._log(f"✨ 脱胎炼体四境，引气入剑！晋入【炼气境·一层】，灵剑始蕴灵识，蓄满灵识即可筑基唤醒剑灵！")
                 else:
                     self._log(f"⚡ 渡劫飞升！成功抗过「{nxt['trib_name']}」，晋入【{nxt['name']}·一层】！战力 +{after_stats['power'] - before_power}！")
                 extra["tribulation"] = {
@@ -4554,6 +4721,53 @@ class SwordWorldEngine:
         elif act == "sword_toggle_recycle":
             fs["recycle_to_sword"] = not fs.get("recycle_to_sword", False)
             issue = "已开启废装自动融剑" if fs["recycle_to_sword"] else "已关闭废装自动融剑（掉落法宝将直接收入剑匣）"
+        elif act == "sword_customize":
+            cs = self._ensure_custom_sword(fs)
+            if "blade_style" in body and body["blade_style"] is not None:
+                val = str(body["blade_style"]).strip()
+                if val not in CUSTOM_SWORD_BLADE_IDS:
+                    raise ValueError(f"无效的剑身形制：{val}")
+                cs["blade_style"] = val
+            if "guard_style" in body and body["guard_style"] is not None:
+                val = str(body["guard_style"]).strip()
+                if val not in CUSTOM_SWORD_GUARD_IDS:
+                    raise ValueError(f"无效的剑格形制：{val}")
+                cs["guard_style"] = val
+            if "pommel_style" in body and body["pommel_style"] is not None:
+                val = str(body["pommel_style"]).strip()
+                if val not in CUSTOM_SWORD_POMMEL_IDS:
+                    raise ValueError(f"无效的剑首形制：{val}")
+                cs["pommel_style"] = val
+            if "ink_finish" in body and body["ink_finish"] is not None:
+                val = str(body["ink_finish"]).strip()
+                if val not in CUSTOM_SWORD_FINISH_IDS:
+                    raise ValueError(f"无效的墨色淬火：{val}")
+                cs["ink_finish"] = val
+            if "blade_len" in body and body["blade_len"] is not None:
+                cs["blade_len"] = self._clamp_float(body["blade_len"], 0.78, 1.28, cs["blade_len"])
+            if "blade_width" in body and body["blade_width"] is not None:
+                cs["blade_width"] = self._clamp_float(body["blade_width"], 0.72, 1.35, cs["blade_width"])
+            if "curve" in body and body["curve"] is not None:
+                cs["curve"] = self._clamp_float(body["curve"], -0.35, 0.35, cs["curve"])
+            name_updated = False
+            if "custom_name" in body and body["custom_name"] is not None:
+                clean_nm = self._sanitize_sword_name(body["custom_name"])
+                cs["custom_name"] = clean_nm
+                fs["name"] = clean_nm if clean_nm else "引仙剑"
+                name_updated = True
+            hit_done = False
+            if bool(body.get("temper_hit")):
+                cs["temper_hits"] = int(cs.get("temper_hits", 0)) + 1
+                hit_done = True
+            temper_capped = min(100, int(cs["temper_hits"]))
+            temper_atk = round(temper_capped * 0.5, 1)
+            extra["custom_sword"] = dict(cs)
+            if hit_done:
+                issue = f"🔨 千锤百炼！本命剑已锻打 {cs['temper_hits']} 锤（锻锋 +{temper_atk} 攻）"
+            elif name_updated and cs["custom_name"]:
+                issue = f"✒️ 剑铭已镌！本命飞剑定名为「{fs['name']}」"
+            else:
+                issue = f"⚒️ 本命飞剑「{fs['name']}」形制已重塑！"
         elif act == "bag_equip_item":
             item_id = str(body.get("item_id") or "")
             bag = st.setdefault("bag", [])
@@ -4716,7 +4930,7 @@ class SwordWorldEngine:
             slashing = bool(body.get("slashing", False))
             r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
             c_spec = self._class_spec()
-            is_yujian = bool(r_stage >= 3 and st.get("combat_form_pref", "auto") != "mortal")
+            is_yujian = bool(r_stage >= 5 and st.get("combat_form_pref", "auto") != "mortal")
             p_role, p_role_label, p_skill = self._live_peer_role(c_spec)
             with _LIVE_PEERS_LOCK:
                 _LIVE_PEERS[self.account_id] = {
@@ -5025,14 +5239,14 @@ class SwordWorldEngine:
             issue = f"山海图鉴里程碑（{spec['need']}条）领奖成功：{spec['reward_text']}"
             self._log("📚 " + issue)
         elif act == "reincarnate_new":
-            # 重修轮回：从凡胎一层「人+剑胚」重新体验完整三段式修仙路
+            # 重修轮回：从淬皮一层「人+剑胚」重新体验完整十境修仙路
             old_name = st.get("name") or f"剑修{random.randint(1000, 9999)}"
             self.state = self._default_state()
             self.state["name"] = old_name
             self.state["sword_drawn"] = False
-            self.state["events"] = ["重返古剑冢！拾起蒙尘剑胚，从凡胎一层再启问道之路！"]
+            self.state["events"] = ["重返古剑冢！拾起蒙尘剑胚，从淬皮一层再启问道之路！"]
             self._save(force=True)
-            return self.snapshot(), "已重修轮回，重返凡胎一层「人+剑胚」之境！", extra
+            return self.snapshot(), "已重修轮回，重返淬皮一层「人+剑胚」之境！", extra
         elif act == "rename_hero":
             raw_name = str(body.get("name") or "").strip()
             clean_name = re.sub(r"\s+", " ", raw_name).strip()[:12]
@@ -5450,7 +5664,7 @@ class SwordWorldEngine:
                 df["pills"][pill_id] -= 1
                 r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
                 if pill_id == "peiyuan":
-                    exp_raw = max(160, int(self._max_exp() * 0.28))
+                    exp_raw = max(160, int(self._max_exp() * 0.12))
                     exp_gain = self._grant_exp(exp_raw)
                     df["perm_atk"] = int(df.get("perm_atk", 0)) + 12
                     df["perm_hp"] = int(df.get("perm_hp", 0)) + 90
@@ -5714,9 +5928,9 @@ class SwordWorldEngine:
                 "squad_idle": squad_idle_view,
                 "pending_loot": st.get("pending_loot", []),
                 "combat_form": {
-                    "mode": "incarnate" if (int(st.get("realm_stage", 0)) >= 3 and st.get("combat_form_pref", "auto") != "mortal") else "mortal",
-                    "incarnate_unlocked": int(st.get("realm_stage", 0)) >= 3,
-                    "label": "人剑合一" if (int(st.get("realm_stage", 0)) >= 3 and st.get("combat_form_pref", "auto") != "mortal") else ("人 + 灵剑" if int(st.get("realm_stage", 0)) >= 1 else "人 + 剑胚"),
+                    "mode": "incarnate" if (int(st.get("realm_stage", 0)) >= 5 and st.get("combat_form_pref", "auto") != "mortal") else "mortal",
+                    "incarnate_unlocked": int(st.get("realm_stage", 0)) >= 5,
+                    "label": "人剑合一" if (int(st.get("realm_stage", 0)) >= 5 and st.get("combat_form_pref", "auto") != "mortal") else ("人 + 灵剑" if int(st.get("realm_stage", 0)) >= 1 else "人 + 剑胚"),
                     "next_unlock_hint": "炼气十层 + 灵识圆满，渡「筑基化剑劫」解锁人剑合一与剑灵出世",
                 },
                 "sword_evolution": self._evolution_info(),
@@ -5765,6 +5979,8 @@ class SwordWorldEngine:
                 },
                 "flying_sword": {
                     **fs,
+                    "custom_sword": dict(self._ensure_custom_sword(fs)),
+                    "custom_sword_catalog": CUSTOM_SWORD_CATALOG,
                     "forge_cost": _calc_forge_cost(fs.get("forge_lv", 0)),
                     "feed_cost": _calc_feed_cost(r_stage, fs.get("tier", 1)),
                     "feed_spirit_gain": _calc_feed_spirit(r_stage, fs.get("tier", 1)),

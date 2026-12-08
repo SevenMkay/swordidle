@@ -4913,6 +4913,8 @@
     confirmReincarnate: false,
     spiritSkillReadyAt: 0,
     lastSpiritCastAt: 0,
+    swordStudioDraft: null,
+    swordStudioBusy: false,
     lastGiftQuote: '',
     openStoryId: null,
     selectedBagItemId: null,
@@ -5042,9 +5044,9 @@
   }
 
   function realmByLevel(lv) {
-    const n = Math.max(1, Math.min(70, Number(lv) || 1));
+    const n = Math.max(1, Math.min(100, Number(lv) || 1));
     const cn = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
-    const realms = ['凡胎', '炼体', '炼气', '筑基', '凝丹', '元婴', '化神'];
+    const realms = ['淬皮', '锻骨', '易筋', '洗髓', '炼气', '筑基', '凝丹', '元婴', '化神', '合道'];
     const stage = Math.min(realms.length - 1, Math.floor((n - 1) / 10));
     const sub = Math.min(9, (n - 1) % 10);
     return realms[stage] + cn[sub] + '层';
@@ -5087,10 +5089,11 @@
     const w = state.world || {};
     const fs = w.flying_sword || {};
     const eqWeapon = w.equipment?.['武器'] || null;
+    if (fs.custom_sword?.custom_name) return String(fs.custom_sword.custom_name);
     if (fs.name) return String(fs.name);
     if (eqWeapon?.name) return String(eqWeapon.name);
     const rStage = Number(w.sword_evolution?.realm_stage ?? w.ascension?.stage ?? 0);
-    return ['引仙古剑', '青霜灵剑', '太虚灵剑', '青莲仙剑', '金芒神剑', '赤霄古剑', '鸿蒙道剑'][Math.max(0, Math.min(6, rStage))] || '引仙古剑';
+    return ['引仙古剑', '青锋灵剑', '寒霜灵剑', '洗髓古剑', '太虚灵剑', '青莲仙剑', '金芒神剑', '赤霄古剑', '鸿蒙道剑', '合道玄剑'][Math.max(0, Math.min(9, rStage))] || '引仙古剑';
   }
 
   function spiritSay(customText) {
@@ -5745,6 +5748,213 @@
     state.forgeRaf = root.requestAnimationFrame(step);
   }
 
+  /* ==========================================================================
+     本命铸剑台 · 自由塑形工坊 + 剑冢妖王水墨头像 (sw38)
+     ========================================================================== */
+  const SWORD_STUDIO_BLADES = [
+    { id: 'qingfeng',  label: '青锋直剑' },
+    { id: 'zhongjian', label: '玄铁重剑' },
+    { id: 'wanren',    label: '流云弯刃' },
+    { id: 'longyuan',  label: '龙渊古剑' },
+    { id: 'taixu',     label: '太虚分影' },
+  ];
+  const SWORD_STUDIO_GUARDS = [
+    { id: 'cloud', label: '祥云' },
+    { id: 'lotus', label: '青莲' },
+    { id: 'bagua', label: '八卦' },
+    { id: 'wing',  label: '玄鹤' },
+    { id: 'ring',  label: '古环' },
+  ];
+  const SWORD_STUDIO_POMMELS = [
+    { id: 'tassel', label: '长穗' },
+    { id: 'ring',   label: '剑环' },
+    { id: 'jade',   label: '白玉' },
+    { id: 'bead',   label: '玄坠' },
+  ];
+  const SWORD_STUDIO_FINISHES = [
+    { id: 'songyan',  label: '松烟', dot: '#232320' },
+    { id: 'qingcui',  label: '竹青', dot: '#255d4f' },
+    { id: 'zhusha',   label: '朱砂', dot: '#9e3026' },
+    { id: 'gilt',     label: '鎏金', dot: '#8a611c' },
+    { id: 'xuanbing', label: '玄冰', dot: '#2f5b82' },
+  ];
+
+  function normalizeCustomSword(raw) {
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    const clamp = (v, lo, hi, def) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.round(Math.max(lo, Math.min(hi, n)) * 100) / 100 : def;
+    };
+    return {
+      blade_style: SWORD_STUDIO_BLADES.some((x) => x.id === src.blade_style) ? src.blade_style : 'qingfeng',
+      guard_style: SWORD_STUDIO_GUARDS.some((x) => x.id === src.guard_style) ? src.guard_style : 'cloud',
+      pommel_style: SWORD_STUDIO_POMMELS.some((x) => x.id === src.pommel_style) ? src.pommel_style : 'tassel',
+      ink_finish: SWORD_STUDIO_FINISHES.some((x) => x.id === src.ink_finish) ? src.ink_finish : 'songyan',
+      blade_len: clamp(src.blade_len, 0.78, 1.28, 1.0),
+      blade_width: clamp(src.blade_width, 0.72, 1.35, 1.0),
+      curve: clamp(src.curve, -0.35, 0.35, 0.0),
+      custom_name: String(src.custom_name || '').trim().slice(0, 8),
+      temper_hits: Math.max(0, Math.floor(Number(src.temper_hits || 0))),
+    };
+  }
+
+  function customSwordSvgHtml(spec, mode = 'blueprint', label = '') {
+    const cfg = normalizeCustomSword(spec);
+    if (root.InkIcons && typeof root.InkIcons.customSwordSvg === 'function') {
+      return root.InkIcons.customSwordSvg(cfg, { mode, label: label || cfg.custom_name || '本命飞剑' });
+    }
+    const w = mode === 'card' ? 160 : 240;
+    const h = mode === 'card' ? 44 : 96;
+    const cy = h * 0.5;
+    return `<svg class="ink-custom-sword-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" fill="none" aria-label="${esc(label || '本命飞剑')}">
+      <path d="M20 ${cy} H${w - 18}" stroke="#171614" stroke-width="2.6" stroke-linecap="round"/>
+      <polygon points="${w * 0.34},${cy - 6} ${w - 22},${cy - 4} ${w - 12},${cy} ${w - 22},${cy + 4} ${w * 0.34},${cy + 6}" fill="#232320"/>
+      <rect x="${w * 0.31}" y="${cy - 11}" width="5" height="22" rx="2" fill="#8a611c" stroke="#171614" stroke-width="1.2"/>
+    </svg>`;
+  }
+
+  function bossPortraitSvg(bossName) {
+    const nm = String(bossName || '剑冢妖王');
+    if (root.InkIcons && typeof root.InkIcons.monsterSvg === 'function') {
+      return root.InkIcons.monsterSvg(nm, 44);
+    }
+    const tombIco = root.InkIcons?.uiSvg?.('tomb', 'red');
+    if (tombIco) {
+      return `<div class="sumie-boss-medallion" aria-label="${esc(nm)}">${tombIco}</div>`;
+    }
+    return `<svg class="sumie-boss-svg" viewBox="0 0 44 44" width="44" height="44" fill="none" role="img" aria-label="${esc(nm)}">
+      <circle cx="22" cy="22" r="19" fill="#efe9db" stroke="#171614" stroke-width="1.4"/>
+      <circle cx="22" cy="22" r="16" stroke="#9e3026" stroke-width="0.7" stroke-dasharray="3 2.5" stroke-opacity="0.65"/>
+      <path d="M12 31 C13 21 17 14 22 12 C27 14 31 21 32 31 Z" fill="#171614" fill-opacity="0.86"/>
+      <path d="M16 15 L13 9 L19 13 M28 15 L31 9 L25 13" stroke="#171614" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="18.5" cy="21" r="1.6" fill="#9e3026"/>
+      <circle cx="25.5" cy="21" r="1.6" fill="#9e3026"/>
+      <path d="M9 33 Q22 29 35 33" stroke="#171614" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function refreshSwordStudioBlueprint() {
+    const draft = state.swordStudioDraft;
+    if (!draft) return;
+    const wrap = $('#sw-blueprint-svg-wrap');
+    if (wrap) {
+      wrap.innerHTML = customSwordSvgHtml(draft, 'blueprint', draft.custom_name || '本命飞剑');
+    }
+    const lenVal = $('#sw-val-len');
+    if (lenVal) lenVal.textContent = `${Math.round(draft.blade_len * 100)}%`;
+    const widVal = $('#sw-val-width');
+    if (widVal) widVal.textContent = `${Math.round(draft.blade_width * 100)}%`;
+    const crvVal = $('#sw-val-curve');
+    if (crvVal) {
+      const deg = Math.round(draft.curve * 100);
+      crvVal.textContent = `${deg > 0 ? '+' : ''}${deg}°`;
+    }
+    const tag = $('#sw-temper-tag');
+    if (tag) tag.textContent = `已锤炼 ${draft.temper_hits} 锤`;
+  }
+
+  function renderSwordStudio() {
+    const modal = $('#sword-studio-modal');
+    const card = $('#sword-studio-card');
+    if (!modal || !card || !state.swordStudioDraft) return;
+    const d = state.swordStudioDraft;
+    const deg = Math.round(d.curve * 100);
+    const chipRow = (label, field, items) => `
+      <div class="sw-opt-row">
+        <span class="sw-opt-lbl">${label}</span>
+        <div class="sw-chip-group">
+          ${items.map((it) => `
+            <button type="button" class="sw-chip ${d[field] === it.id ? 'is-active' : ''}" data-sw-field="${field}" data-sw-val="${it.id}">
+              ${it.dot ? `<i class="sw-tone-dot" style="background:${it.dot};"></i>` : ''}
+              <span>${esc(it.label)}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+
+    card.innerHTML = `
+      <div class="sw-studio-head">
+        <div class="sw-studio-title">
+          <span class="sw-studio-seal" aria-hidden="true">铸</span>
+          <strong>本命铸剑台</strong>
+          <small>自由塑形</small>
+        </div>
+        <button type="button" class="sw-studio-close" id="btn-close-sword-studio" aria-label="关闭本命铸剑台">×</button>
+      </div>
+
+      <div class="sw-blueprint-stage" id="sw-blueprint-stage">
+        <div class="sw-blueprint-svg-wrap" id="sw-blueprint-svg-wrap">
+          ${customSwordSvgHtml(d, 'blueprint', d.custom_name || '本命飞剑')}
+        </div>
+        <div class="sw-temper-sparks" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <span class="sw-temper-tag" id="sw-temper-tag">已锤炼 ${d.temper_hits} 锤</span>
+      </div>
+
+      <div class="sw-opts-panel">
+        ${chipRow('剑身', 'blade_style', SWORD_STUDIO_BLADES)}
+        ${chipRow('剑格', 'guard_style', SWORD_STUDIO_GUARDS)}
+        ${chipRow('剑首', 'pommel_style', SWORD_STUDIO_POMMELS)}
+        ${chipRow('墨色', 'ink_finish', SWORD_STUDIO_FINISHES)}
+      </div>
+
+      <div class="sw-sliders-panel">
+        <label class="sw-slider-row">
+          <span class="sw-slider-lbl">剑身修长</span>
+          <input type="range" class="sw-range" data-sw-range="blade_len" min="0.78" max="1.28" step="0.02" value="${d.blade_len}">
+          <b class="sw-slider-val" id="sw-val-len">${Math.round(d.blade_len * 100)}%</b>
+        </label>
+        <label class="sw-slider-row">
+          <span class="sw-slider-lbl">剑刃宽厚</span>
+          <input type="range" class="sw-range" data-sw-range="blade_width" min="0.72" max="1.35" step="0.02" value="${d.blade_width}">
+          <b class="sw-slider-val" id="sw-val-width">${Math.round(d.blade_width * 100)}%</b>
+        </label>
+        <label class="sw-slider-row">
+          <span class="sw-slider-lbl">剑弧曲度</span>
+          <input type="range" class="sw-range" data-sw-range="curve" min="-0.35" max="0.35" step="0.02" value="${d.curve}">
+          <b class="sw-slider-val" id="sw-val-curve">${deg > 0 ? '+' : ''}${deg}°</b>
+        </label>
+      </div>
+
+      <div class="sw-name-row">
+        <label class="sw-opt-lbl" for="sw-custom-name-input">铭刻剑名</label>
+        <input type="text" id="sw-custom-name-input" class="sw-name-input" maxlength="8" placeholder="自定义剑名（如：青萍、太阿）" value="${esc(d.custom_name)}">
+      </div>
+
+      <div class="sw-studio-actions">
+        <button type="button" class="btn-ink sw-temper-btn" id="btn-sw-temper">落锤锻打</button>
+        <button type="button" class="btn-ink is-primary sw-save-btn" id="btn-sw-save">定型铭刻保存</button>
+      </div>
+    `;
+    modal.hidden = false;
+  }
+
+  function openSwordStudio() {
+    const cs = state.world?.flying_sword?.custom_sword || null;
+    state.swordStudioDraft = normalizeCustomSword(cs);
+    if (!state.swordStudioDraft.custom_name && state.world?.flying_sword?.name && state.world.flying_sword.name !== '引仙剑') {
+      state.swordStudioDraft.custom_name = String(state.world.flying_sword.name).slice(0, 8);
+    }
+    playSwordChime('normal');
+    renderSwordStudio();
+  }
+
+  function closeSwordStudio() {
+    const modal = $('#sword-studio-modal');
+    if (modal) modal.hidden = true;
+  }
+
+  function pulseSwordStudioTemperFx() {
+    const stage = $('#sw-blueprint-stage');
+    if (!stage) return;
+    stage.classList.remove('is-tempering');
+    void stage.offsetWidth;
+    stage.classList.add('is-tempering');
+    setTimeout(() => stage.classList.remove('is-tempering'), 460);
+  }
+
   function openForgeModal() {
     state.forgeLastResult = null;
     state.forgePos = 15;
@@ -6307,7 +6517,7 @@
 
   function isAnyModalOpen() {
     const ids = [
-      'auth-overlay', 'boss-result-modal', 'talent-modal', 'forge-modal',
+      'auth-overlay', 'sword-studio-modal', 'boss-result-modal', 'talent-modal', 'forge-modal',
       'adventure-modal', 'story-modal', 'codex-modal', 'tomb-draw-overlay', 'tribulation-overlay',
     ];
     return ids.some((id) => {
@@ -7144,6 +7354,7 @@
       partyAllies: party.allies || [],
       isIncarnate: incarnateFor3D,
       swordShape: swordShapeFor3D,
+      customSword: fs.custom_sword || null,
       palette: { ...pal, edge: curSpecFor3D?.color || pal.edge, vfx: curSpecFor3D?.color || pal.vfx },
     });
 
@@ -7171,17 +7382,23 @@
       $('#foe-kills').textContent = '已斩 ' + fmtNum(zone.kills || zone.session_kills || state.localKills || 0);
     }
 
-    // 左下本命飞剑水墨徽章（全境界展示水墨飞剑 SVG + 淬剑强化角标，替代旧文字“胚/剑/识”）
+    // 左下本命飞剑水墨徽章（全境界展示玩家自铸水墨飞剑 SVG + 淬剑强化角标，替代旧文字“胚/剑/识”）
     const forgeLv = Number(fs.forge_lv || 0);
     const swordName = getSwordDisplayName();
-    const orbKey = `sword:${rStage}:${forgeLv}:${swordName}`;
+    const customSword = fs.custom_sword || null;
+    const customKey = customSword
+      ? `${customSword.blade_style || ''}|${customSword.guard_style || ''}|${customSword.pommel_style || ''}|${customSword.ink_finish || ''}|${customSword.blade_len || 1}|${customSword.blade_width || 1}|${customSword.curve || 0}|${customSword.custom_name || ''}`
+      : '';
+    const orbKey = `sword:${rStage}:${forgeLv}:${swordName}:${customKey}`;
     const orb = $('#spirit-orb');
     if (orb && state.lastOrbForm !== orbKey) {
       state.lastOrbForm = orbKey;
       orb.classList.remove('is-embryo', 'is-blade', 'is-sense');
-      const swordSvg = (root.InkIcons && typeof root.InkIcons.swordOrbSvg === 'function')
-        ? root.InkIcons.swordOrbSvg(rStage, forgeLv, swordName)
-        : '';
+      const swordSvg = (root.InkIcons && typeof root.InkIcons.customSwordSvg === 'function' && customSword)
+        ? root.InkIcons.customSwordSvg(customSword, { mode: 'orb', label: swordName })
+        : (root.InkIcons && typeof root.InkIcons.swordOrbSvg === 'function')
+          ? root.InkIcons.swordOrbSvg(rStage, forgeLv, swordName, customSword)
+          : '';
       const lvBadge = forgeLv > 0 ? `<span class="spirit-orb-lv">+${forgeLv}</span>` : '';
       if (swordSvg) {
         orb.innerHTML = swordSvg + lvBadge;
@@ -7457,7 +7674,8 @@
     const feedCost = Number(fs.feed_cost ?? 200);
     const tombCleared = Number(w.sword_tomb?.cleared || 0);
     const incarnate = isIncarnateMode();
-    const swordDisplayName = curSpec ? curSpec.sword_title : (fs.name || '引仙剑');
+    const customSword = fs.custom_sword || null;
+    const swordDisplayName = customSword?.custom_name || fs.name || (curSpec ? curSpec.sword_title : '引仙剑');
 
     const st = w.stage_task || w.progression?.stage_task || null;
     const taskReady = !!(st && (st.ready || st.can_claim));
@@ -7465,7 +7683,7 @@
     const idle = w.idle_combat || w.zone?.idle_reward || null;
     const idleExp = Number(idle?.exp || 0);
     const idleMins = Number(idle?.minutes || 0);
-    const realmNames = ['凡胎', '炼体', '炼气', '筑基', '凝丹', '元婴', '化神'];
+    const realmNames = ['淬皮', '锻骨', '易筋', '洗髓', '炼气', '筑基', '凝丹', '元婴', '化神', '合道'];
     const curStage = Number(asc.stage || 0);
     const needSense = Number(nxt?.req_sense || 0) > 0;
     const elixirCost = Number(asc.elixir_cost || 15);
@@ -7512,7 +7730,7 @@
 
       <div class="cult-extra-block">
         <div class="v-card-head" style="margin-bottom:7px;padding-bottom:5px;">
-          <span class="v-card-title">${uiIco('rune', 'gold', 'is-sm')}<span>铭文 · 剑色 · 七境</span></span>
+          <span class="v-card-title">${uiIco('rune', 'gold', 'is-sm')}<span>铭文 · 剑色 · 十境</span></span>
           <div style="display:flex;gap:4px;">
             <button type="button" class="btn-ink btn-xs" data-open-forge="1">铸剑炉</button>
             <button type="button" class="btn-ink btn-xs" data-sw-act="sword_refine">洗炼</button>
@@ -7536,7 +7754,7 @@
             <button type="button" class="btn-ink btn-xs ${curMorph === id ? 'is-primary' : ''}" data-sw-morph="${id}">${esc(pal.name)}</button>
           `).join('')}
         </div>
-        <div class="v-stepper steps-7" style="margin-top:7px;margin-bottom:0;">
+        <div class="v-stepper steps-10" style="margin-top:7px;margin-bottom:0;">
           ${realmNames.map((nm, idx) => `
             <div class="v-step ${idx < curStage ? 'is-done' : idx === curStage ? 'is-cur' : ''}"><strong>${nm}</strong></div>
           `).join('')}
@@ -7674,19 +7892,25 @@
           </div>
         ` : `
           <div class="cult-asc-row is-maxed">
-            <span class="v-pill is-gold">化神绝巅 · 战威+${tombCleared * 8}%</span>
+            <span class="v-pill is-gold">合道绝巅 · 战威+${tombCleared * 8}%</span>
             <button type="button" class="btn-ink is-primary" data-sw-act="sword_commune">聚灵打坐</button>
           </div>
         `}
       </div>
 
-      <!-- 卡 3：本命飞剑（极简淬剑 + 4键剑意直切） -->
+      <!-- 卡 3：本命飞剑（自定义剑图预览 + 自由塑形 + 淬剑 + 4键剑意直切） -->
       <div class="ink-card cult-sword-card">
         <div class="v-card-head">
           <span class="v-card-title">${uiIco('forge', 'gold')}<span>${esc(swordDisplayName)} +${forgeLv}</span></span>
           <span class="cult-evo-mini" aria-label="飞剑三境">
             <span class="${rStage > 0 ? 'is-done' : 'is-cur'}">持剑</span><span class="evo-sep">→</span><span class="${rStage >= 3 ? 'is-done' : (rStage === 1 || rStage === 2) ? 'is-cur' : ''}">灵剑</span><span class="evo-sep">→</span><span class="${rStage >= 3 ? 'is-cur' : ''}">御剑</span>
           </span>
+        </div>
+        <div class="sw-card-preview-row">
+          <div class="sw-card-preview-svg" title="本命飞剑当前形制">
+            ${customSwordSvgHtml(customSword, 'card', swordDisplayName)}
+          </div>
+          <button type="button" class="btn-ink sw-studio-launch-btn" data-open-sword-studio="1">自由塑形</button>
         </div>
         ${fs.unlocked === false ? `
           <button type="button" class="btn-ink is-primary" style="width:100%;margin-bottom:7px;" data-sw-act="sword_intro_ack">滴血认主</button>
@@ -8736,7 +8960,7 @@
             return `
               <div class="v-boss-card ${stateCls}">
                 <div class="v-boss-top">
-                  <div class="v-boss-ava"><img src="${esc(mobSpriteUrl(b.name))}" alt="${esc(b.name)}"></div>
+                  <div class="v-boss-ava is-sumie-svg">${bossPortraitSvg(b.name)}</div>
                   <div class="v-boss-info">
                     <div class="v-boss-head">
                       <strong>${b.layer}重 · ${esc(b.name)}</strong>
@@ -9204,6 +9428,109 @@
       }
     });
 
+    // 本命铸剑台 · 自由塑形水墨工坊弹卷
+    const studioModal = $('#sword-studio-modal');
+    studioModal?.addEventListener('click', async (e) => {
+      if (e.target.closest('#btn-close-sword-studio') || e.target === studioModal) {
+        closeSwordStudio();
+        return;
+      }
+      const chip = e.target.closest('[data-sw-field]');
+      if (chip && state.swordStudioDraft) {
+        const field = chip.dataset.swField;
+        const val = chip.dataset.swVal;
+        if (field && val) {
+          state.swordStudioDraft[field] = val;
+          const group = chip.closest('.sw-chip-group');
+          if (group) {
+            group.querySelectorAll('.sw-chip').forEach((b) => b.classList.toggle('is-active', b === chip));
+          }
+          playSwordChime('normal');
+          refreshSwordStudioBlueprint();
+        }
+        return;
+      }
+      if (e.target.closest('#btn-sw-temper') && state.swordStudioDraft && !state.swordStudioBusy) {
+        state.swordStudioBusy = true;
+        try {
+          playSwordChime('crit');
+          pulseSwordStudioTemperFx();
+          const nameInput = $('#sw-custom-name-input');
+          if (nameInput) state.swordStudioDraft.custom_name = nameInput.value.trim().slice(0, 8);
+          const payload = {
+            blade_style: state.swordStudioDraft.blade_style,
+            guard_style: state.swordStudioDraft.guard_style,
+            pommel_style: state.swordStudioDraft.pommel_style,
+            ink_finish: state.swordStudioDraft.ink_finish,
+            blade_len: state.swordStudioDraft.blade_len,
+            blade_width: state.swordStudioDraft.blade_width,
+            curve: state.swordStudioDraft.curve,
+            custom_name: state.swordStudioDraft.custom_name,
+            temper_hit: true,
+          };
+          const res = await doAction('sword_customize', payload, true);
+          const updated = res?.custom_sword || state.world?.flying_sword?.custom_sword || null;
+          if (updated) {
+            state.swordStudioDraft.temper_hits = Number(updated.temper_hits || (state.swordStudioDraft.temper_hits + 1));
+          } else {
+            state.swordStudioDraft.temper_hits += 1;
+          }
+          refreshSwordStudioBlueprint();
+          state.lastOrbForm = '';
+          renderAll();
+          if (res?.issue) toast(res.issue);
+        } finally {
+          state.swordStudioBusy = false;
+        }
+        return;
+      }
+      if (e.target.closest('#btn-sw-save') && state.swordStudioDraft && !state.swordStudioBusy) {
+        state.swordStudioBusy = true;
+        try {
+          const nameInput = $('#sw-custom-name-input');
+          if (nameInput) state.swordStudioDraft.custom_name = nameInput.value.trim().slice(0, 8);
+          const payload = {
+            blade_style: state.swordStudioDraft.blade_style,
+            guard_style: state.swordStudioDraft.guard_style,
+            pommel_style: state.swordStudioDraft.pommel_style,
+            ink_finish: state.swordStudioDraft.ink_finish,
+            blade_len: state.swordStudioDraft.blade_len,
+            blade_width: state.swordStudioDraft.blade_width,
+            curve: state.swordStudioDraft.curve,
+            custom_name: state.swordStudioDraft.custom_name,
+          };
+          const res = await doAction('sword_customize', payload);
+          if (res) {
+            playSwordChime('victory');
+            closeSwordStudio();
+            state.lastOrbForm = '';
+            InkVfx.spawnSpiritBurst();
+            renderAll();
+            spiritSay(`本命飞剑「${getSwordDisplayName()}」已重塑定型！`);
+          }
+        } finally {
+          state.swordStudioBusy = false;
+        }
+      }
+    });
+
+    studioModal?.addEventListener('input', (e) => {
+      if (!state.swordStudioDraft) return;
+      const range = e.target.closest('[data-sw-range]');
+      if (range) {
+        const key = range.dataset.swRange;
+        const num = parseFloat(range.value);
+        if (key && Number.isFinite(num)) {
+          state.swordStudioDraft[key] = num;
+          refreshSwordStudioBlueprint();
+        }
+        return;
+      }
+      if (e.target.id === 'sw-custom-name-input') {
+        state.swordStudioDraft.custom_name = String(e.target.value || '').trim().slice(0, 8);
+      }
+    });
+
     // 《山海图鉴》收集成就弹卷
     $('#codex-modal')?.addEventListener('click', async (e) => {
       if (e.target.closest('#btn-close-codex') || e.target === $('#codex-modal')) {
@@ -9644,6 +9971,10 @@
       }
       if (e.target.closest('[data-open-forge]')) {
         openForgeModal();
+        return;
+      }
+      if (e.target.closest('[data-open-sword-studio]')) {
+        openSwordStudio();
         return;
       }
       if (e.target.closest('[data-replay-draw]')) {
