@@ -131,23 +131,58 @@
     return remH > 0 ? ("约 " + d + " 天 " + remH + " 小时") : ("约 " + d + " 天");
   }
 
+  function formatRateNum(n) {
+    var num = Number(n);
+    if (!Number.isFinite(num)) return "0";
+    var abs = Math.abs(num);
+    if (abs >= 1e4 || (abs > 0 && abs < 1)) {
+      return formatNum(num);
+    }
+    var sign = num < 0 ? "-" : "";
+    return sign + String(Math.round(abs)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  function formatCompactEta(seconds) {
+    if (seconds === null || seconds === undefined) return "--";
+    var num = Number(seconds);
+    if (!Number.isFinite(num) || num < 0) return "--";
+    if (num === 0) return "已就绪";
+    var s = Math.max(1, Math.round(num));
+    if (s < 60) {
+      return "约" + s + "秒";
+    }
+    if (s < 3600) {
+      var m = Math.floor(s / 60);
+      var remS = s % 60;
+      if (m >= 10 || remS === 0) return "约" + m + "分";
+      return "约" + m + "分" + remS + "秒";
+    }
+    if (s < 86400) {
+      var h = Math.floor(s / 3600);
+      var remM = Math.floor((s % 3600) / 60);
+      return remM > 0 ? ("约" + h + "时" + remM + "分") : ("约" + h + "小时");
+    }
+    var d = Math.floor(s / 86400);
+    var remH = Math.floor((s % 86400) / 3600);
+    return remH > 0 ? ("约" + d + "天" + remH + "时") : ("约" + d + "天");
+  }
+
   function ensureStyles() {
     if (typeof document === "undefined" || !document.head) return;
     if (document.getElementById(STYLE_ID)) return;
     var style = document.createElement("style");
     style.id = STYLE_ID;
     style.textContent = [
-      ".ca-card{box-sizing:border-box;flex:0 0 auto;flex-shrink:0;width:100%;max-width:100%;margin-bottom:8px;overflow:hidden;background:var(--paper-solid,#f4f0e8);color:var(--ink,#1c1c1a);border:1px solid var(--line-strong,rgba(24,24,22,0.24));border-radius:10px;padding:10px 11px;font-family:\"PingFang SC\",\"Microsoft YaHei\",\"Microsoft YaHei UI\",\"Noto Sans SC\",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;line-height:1.4;box-shadow:0 2px 8px rgba(18,18,16,0.06);}",
+      ".ca-card{box-sizing:border-box;flex:0 0 auto;flex-shrink:0;width:100%;max-width:100%;margin-bottom:6px;overflow:hidden;background:var(--paper-solid,#f4f0e8);color:var(--ink,#1c1c1a);border:1px solid var(--line-strong,rgba(24,24,22,0.22));border-radius:9px;padding:8px 10px;font-family:\"PingFang SC\",\"Microsoft YaHei\",\"Microsoft YaHei UI\",\"Noto Sans SC\",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;line-height:1.35;box-shadow:0 2px 6px rgba(18,18,16,0.05);}",
       ".ca-card *,.ca-card *::before,.ca-card *::after{box-sizing:border-box;}",
-      ".ca-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;padding-bottom:7px;margin-bottom:8px;border-bottom:1px solid var(--line,rgba(24,24,22,0.14));}",
-      ".ca-head-left{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;}",
-      ".ca-title{font-size:13px;font-weight:700;color:var(--ink,#1c1c1a);letter-spacing:0.02em;white-space:nowrap;}",
-      ".ca-realm-tag{font-size:11px;font-weight:600;color:var(--ink-2,#4a4843);background:rgba(28,28,26,0.06);border:1px solid rgba(28,28,26,0.14);border-radius:4px;padding:1px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
-      ".ca-meta{font-size:11px;color:var(--ink-3,#7c786e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:1;min-width:0;}",
-      ".ca-bars{display:flex;flex-direction:column;gap:6px;flex-shrink:0;padding:7px 8px;margin-bottom:8px;background:rgba(28,28,26,0.03);border:1px solid var(--line,rgba(24,24,22,0.13));border-radius:7px;}",
-      ".ca-bar-item{display:flex;flex-direction:column;gap:3px;flex-shrink:0;}",
-      ".ca-bar-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:11px;line-height:1.3;}",
-      ".ca-bar-lbl{font-weight:700;color:var(--ink,#1c1c1a);white-space:nowrap;flex-shrink:0;}",
+      ".ca-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:0 0 auto;flex-shrink:0;padding-bottom:5px;margin-bottom:6px;border-bottom:1px solid var(--line,rgba(24,24,22,0.13));}",
+      ".ca-head-left{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;}",
+      ".ca-title{font-size:12.5px;font-weight:700;color:var(--ink,#1c1c1a);letter-spacing:0.02em;white-space:nowrap;}",
+      ".ca-realm-tag{font-size:10.5px;font-weight:600;color:var(--ink-2,#4a4843);background:rgba(28,28,26,0.06);border:1px solid rgba(28,28,26,0.14);border-radius:4px;padding:0 5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      ".ca-meta{font-size:10.5px;color:var(--ink-3,#7c786e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:1;min-width:0;}",
+      ".ca-bars{display:flex;flex-direction:column;gap:5px;flex:0 0 auto;flex-shrink:0;padding:6px 8px;margin-bottom:6px;background:rgba(28,28,26,0.03);border:1px solid var(--line,rgba(24,24,22,0.12));border-radius:6px;}",
+      ".ca-bar-row{display:grid;grid-template-columns:28px minmax(44px,1fr) auto;align-items:center;gap:7px;flex-shrink:0;}",
+      ".ca-bar-lbl{font-size:11px;font-weight:700;color:var(--ink,#1c1c1a);white-space:nowrap;}",
       ".ca-bar-nums{font-size:10.5px;color:var(--ink-2,#4a4843);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
       ".ca-bar-nums b{font-weight:700;}",
       ".ca-track{width:100%;height:5px;border-radius:99px;background:rgba(28,28,26,0.10);overflow:hidden;flex-shrink:0;}",
@@ -155,43 +190,30 @@
       ".ca-fill.is-jade{background:#255d4f;}",
       ".ca-fill.is-gold{background:#8a611c;}",
       ".ca-fill.is-red{background:#9e3026;}",
-      ".ca-stack-bar{display:flex;width:100%;height:5px;flex-shrink:0;border-radius:99px;overflow:hidden;background:rgba(28,28,26,0.10);margin-bottom:5px;}",
+      ".ca-rate-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;flex:0 0 auto;flex-shrink:0;margin-bottom:6px;}",
+      ".ca-rate-cell{min-width:0;flex:0 0 auto;flex-shrink:0;overflow:hidden;background:rgba(28,28,26,0.03);border:1px solid var(--line,rgba(24,24,22,0.12));border-radius:6px;padding:5px 7px;display:flex;flex-direction:column;gap:1px;}",
+      ".ca-rate-lbl{display:flex;align-items:center;justify-content:space-between;gap:3px;font-size:10.5px;color:var(--ink-3,#7c786e);white-space:nowrap;overflow:hidden;}",
+      ".ca-rate-val{font-size:13.5px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink,#1c1c1a);}",
+      ".ca-pill{font-size:9.5px;font-weight:600;color:#255d4f;background:rgba(37,93,79,0.09);border:1px solid rgba(37,93,79,0.22);border-radius:3px;padding:0 3px;line-height:1.4;flex-shrink:0;}",
+      ".ca-src-inline{display:flex;flex-direction:column;gap:4px;flex:0 0 auto;flex-shrink:0;}",
+      ".ca-stack-bar{display:flex;width:100%;height:5px;flex:0 0 auto;flex-shrink:0;border-radius:99px;overflow:hidden;background:rgba(28,28,26,0.10);}",
       ".ca-seg-combat{background:#255d4f;height:100%;}",
       ".ca-seg-dongfu{background:#8a611c;height:100%;}",
       ".ca-seg-gear{background:#3a3833;height:100%;}",
-      ".ca-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px;vertical-align:1px;}",
+      ".ca-src-legend{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-shrink:0;font-size:10.5px;color:var(--ink-2,#4a4843);white-space:nowrap;overflow:hidden;}",
+      ".ca-src-item{display:inline-flex;align-items:center;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      ".ca-src-item b{font-weight:700;margin-left:2px;}",
+      ".ca-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px;flex-shrink:0;}",
       ".ca-dot-combat{background:#255d4f;}",
       ".ca-dot-dongfu{background:#8a611c;}",
       ".ca-dot-gear{background:#3a3833;}",
-      ".ca-pct-tag{font-size:10px;color:var(--ink-3,#7c786e);margin-left:3px;font-weight:600;}",
-      ".ca-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;flex-shrink:0;margin-bottom:8px;}",
-      ".ca-kpi{min-width:0;flex-shrink:0;overflow:hidden;background:rgba(28,28,26,0.03);border:1px solid var(--line,rgba(24,24,22,0.13));border-radius:7px;padding:7px 8px;display:flex;flex-direction:column;gap:2px;}",
-      ".ca-kpi-label{font-size:11px;color:var(--ink-2,#4a4843);display:flex;align-items:center;justify-content:space-between;gap:4px;white-space:nowrap;overflow:hidden;}",
-      ".ca-kpi-label-txt{overflow:hidden;text-overflow:ellipsis;}",
-      ".ca-pill{font-size:10px;font-weight:600;color:#255d4f;background:rgba(37,93,79,0.09);border:1px solid rgba(37,93,79,0.22);border-radius:3px;padding:0 4px;line-height:1.45;flex-shrink:0;}",
-      ".ca-kpi-val{font-size:14px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink,#1c1c1a);}",
-      ".ca-kpi-unit{font-size:11px;font-weight:500;color:var(--ink-2,#4a4843);margin-left:2px;}",
-      ".ca-kpi-sub{font-size:10.5px;color:var(--ink-3,#7c786e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
       ".ca-jade{color:#255d4f !important;}",
       ".ca-gold{color:#8a611c !important;}",
       ".ca-cinnabar{color:#9e3026 !important;}",
       ".ca-muted{color:var(--ink-3,#7c786e);}",
-      ".ca-breakdown{display:flex;flex-direction:column;gap:4px;flex-shrink:0;padding:6px 8px;margin-bottom:7px;background:rgba(28,28,26,0.025);border:1px solid var(--line,rgba(24,24,22,0.11));border-radius:7px;}",
-      ".ca-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0;font-size:11.5px;line-height:1.4;}",
-      ".ca-row-label{color:var(--ink-2,#4a4843);font-weight:600;white-space:nowrap;flex-shrink:0;}",
-      ".ca-row-val{min-width:0;text-align:right;color:var(--ink,#1c1c1a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
-      ".ca-row-detail{font-size:10.5px;color:var(--ink-3,#7c786e);margin-left:4px;}",
-      ".ca-power-strip{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex-shrink:0;padding:0 2px 7px;font-size:11px;color:var(--ink-2,#4a4843);}",
-      ".ca-power-item{white-space:nowrap;}",
-      ".ca-power-num{font-weight:600;color:#8a611c;}",
-      ".ca-tip{display:flex;align-items:center;gap:5px;flex-shrink:0;padding:6px 8px;border:1px dashed rgba(28,28,26,0.28);border-radius:6px;background:rgba(244,240,232,0.75);font-size:11.5px;line-height:1.4;color:var(--ink,#1c1c1a);word-break:break-word;}",
-      ".ca-tip-alert{border-color:rgba(158,48,38,0.42);}",
-      ".ca-tip-tag{flex-shrink:0;font-size:10.5px;font-weight:700;padding:0 4px;border-radius:3px;border:1px solid rgba(28,28,26,0.25);color:var(--ink,#1c1c1a);line-height:1.5;}",
-      ".ca-tip-alert .ca-tip-tag{color:#9e3026;border-color:rgba(158,48,38,0.38);}",
-      ".ca-tip-text{min-width:0;flex:1;}",
       ".ca-compact-line{display:inline-flex;align-items:center;flex-wrap:wrap;gap:3px;max-width:100%;font-size:11.5px;line-height:1.35;color:var(--ink-2,#4a4843);font-variant-numeric:tabular-nums;}",
       ".ca-compact-line b{font-weight:700;}",
-      "@media (max-width:390px){.ca-card{padding:8px 9px;}.ca-grid{gap:5px;}.ca-kpi{padding:6px 7px;}.ca-kpi-val{font-size:13px;}.ca-row{font-size:11px;}.ca-row-detail{display:none;}}",
+      "@media (max-width:390px){.ca-card{padding:7px 8px;}.ca-bar-row{grid-template-columns:26px minmax(36px,1fr) auto;gap:5px;}.ca-rate-cell{padding:4px 5px;}.ca-rate-val{font-size:12.5px;}.ca-src-legend{font-size:10px;}}",
     ].join("");
     document.head.appendChild(style);
   }
@@ -834,143 +856,113 @@
 
     var areaMeta = m.isHunting
       ? (m.area.map + " · " + formatNum(m.killsPerMin) + "只/分")
-      : (m.area.map + " · 挂机暂停");
+      : (m.area.map + " · 已暂停");
 
-    var nextValClass = m.isAscensionReady ? "ca-cinnabar" : (m.isMaxedRealm ? "ca-gold" : "ca-jade");
-    var nextSubText = m.isAscensionReady
-      ? "前往【修行】渡劫破境"
-      : (m.isMaxedRealm
-        ? "已登鸿蒙巅峰"
-        : (m.nextLayerRemainingExp > 0
-          ? ("还差 " + formatNum(m.nextLayerRemainingExp) + " 修为")
-          : "修为已满即将进境"));
-
-    var fullValClass = m.isAscensionReady ? "ca-cinnabar" : "ca-gold";
-    var fullSubText = (m.isAscensionReady || m.isMaxedRealm)
-      ? "本境十层已圆满"
-      : ("距十层圆满差 " + formatNum(m.fullRealmRemainingExp));
-
-    var forgeSubText = m.nextForgeEtaSec === 0
-      ? ("立即可淬 · 需 " + formatNum(m.forgeCost) + " 金")
-      : (m.nextForgeShortText + " · 差 " + formatNum(m.forgeRemainingGold) + " 金");
-
-    var bonusPill = m.expBonusPct > 0
-      ? '<span class="ca-pill">+' + escapeHtml(formatNum(m.expBonusPct)) + "%</span>"
-      : '<span class="ca-pill">100%</span>';
-
-    var dongfuDetail = "灵脉 +" + formatNum(m.dongfuPassiveExpPerMin) + " · 聚灵 +" + formatNum(m.arrayExpPct) + "%";
-    var gearDetail = "悟道 +" + formatNum(m.gearPlusRuneExpPct) + "% · 剑意 +" + formatNum(m.intentBonusPct) + "%";
-    var combatDetail = m.isHunting ? ("约 " + formatNum(m.killsPerMin) + " 只/分") : "未挂机";
-
-    var pb = m.powerBreakdown;
-    var powerItems = [
-      '<span class="ca-power-item">战力 <span class="ca-power-num">' + escapeHtml(formatNum(pb.power)) + "</span></span>",
-      '<span class="ca-power-item">攻 <span class="ca-power-num">' + escapeHtml(pb.atkText) + "</span></span>",
-      '<span class="ca-power-item">血 <span class="ca-power-num">' + escapeHtml(formatNum(pb.hp)) + "</span></span>",
-      '<span class="ca-power-item">暴 <span class="ca-power-num">' + escapeHtml(pb.critRate) + "%/" + escapeHtml(pb.critDmg) + "%</span></span>",
-      '<span class="ca-power-item">速 <span class="ca-power-num">+' + escapeHtml(pb.atkSpeed) + "%</span></span>",
-    ];
-    if (pb.dongfuCombatPct > 0) {
-      powerItems.push('<span class="ca-power-item">阵法攻血 <span class="ca-power-num">+' + escapeHtml(pb.dongfuCombatPct) + "%</span></span>");
-    }
-
-    // 直观三联进度条：本层修为 / 本境十层 / 本命淬剑灵金
-    var layerBarPct = m.isAscensionReady || m.isMaxedRealm ? 100 : clamp(m.expPct, 0, 100);
-    var layerFillCls = m.isAscensionReady ? "is-red" : "is-jade";
+    // 1. 本层进度条
+    var layerBarPct = (m.isAscensionReady || m.isMaxedRealm) ? 100 : clamp(m.expPct, 0, 100);
+    var layerFillCls = m.isAscensionReady ? "is-red" : (m.isMaxedRealm ? "is-gold" : "is-jade");
     var layerRightHtml = m.isAscensionReady
-      ? '<b class="ca-cinnabar">已满 · 立即破境</b>'
+      ? '<b class="ca-cinnabar">已圆满 · 可破境</b>'
       : (m.isMaxedRealm
-        ? '<b class="ca-gold">100% · 鸿蒙巅峰</b>'
-        : (escapeHtml(formatNum(m.exp)) + "/" + escapeHtml(formatNum(m.expNeed)) + ' · <b class="ca-jade">' + escapeHtml(layerBarPct.toFixed(1)) + "%</b> · " + escapeHtml(m.nextLayerEtaText)));
+        ? '<b class="ca-gold">100% · 已圆满</b>'
+        : (m.nextLayerEtaSec === 0
+          ? '<b class="ca-jade">100%</b> · 即将进境'
+          : (m.nextLayerEtaSec === null
+            ? ('<b class="ca-jade">' + Math.round(layerBarPct) + '%</b> · 已暂停')
+            : ('<b class="ca-jade">' + Math.round(layerBarPct) + '%</b> · ' + escapeHtml(formatCompactEta(m.nextLayerEtaSec))))));
+    var layerTitle = "本层修为 " + formatNum(m.exp) + " / " + formatNum(m.expNeed);
 
-    var realmProgressPct = m.isAscensionReady || m.isMaxedRealm
+    // 2. 圆满进度条
+    var realmProgressPct = (m.isAscensionReady || m.isMaxedRealm)
       ? 100
       : clamp(((Math.max(1, m.realmLayer) - 1 + (layerBarPct / 100)) / 10) * 100, 0, 100);
     var realmFillCls = m.isAscensionReady ? "is-red" : "is-gold";
     var realmRightHtml = (m.isAscensionReady || m.isMaxedRealm)
       ? '<b class="' + (m.isAscensionReady ? "ca-cinnabar" : "ca-gold") + '">10/10层 · 已圆满</b>'
-      : (escapeHtml(m.realmLayer) + '/10层 · 圆满 <b class="ca-gold">' + escapeHtml(m.fullRealmEtaText) + "</b>");
+      : (m.fullRealmEtaSec === null
+        ? (escapeHtml(m.realmLayer) + "/10层 · 已暂停")
+        : (escapeHtml(m.realmLayer) + '/10层 · <b class="ca-gold">' + escapeHtml(formatCompactEta(m.fullRealmEtaSec)) + "</b>"));
+    var realmTitle = (m.isAscensionReady || m.isMaxedRealm)
+      ? "本境十层已圆满"
+      : ("距十层圆满差 " + formatNum(m.fullRealmRemainingExp) + " 修为");
 
+    // 3. 淬剑进度条
     var forgeBarPct = m.forgeCost > 0 ? clamp((m.gold / m.forgeCost) * 100, 0, 100) : 100;
     var forgeFillCls = m.nextForgeEtaSec === 0 ? "is-gold" : "";
+    var forgePrefix = "+" + escapeHtml(m.forgeLv) + "→+" + escapeHtml(m.forgeLv + 1);
     var forgeRightHtml = m.nextForgeEtaSec === 0
-      ? ('+' + escapeHtml(m.forgeLv) + '→+' + escapeHtml(m.forgeLv + 1) + ' · <b class="ca-gold">立即可淬</b>')
-      : ('+' + escapeHtml(m.forgeLv) + '→+' + escapeHtml(m.forgeLv + 1) + ' · ' + escapeHtml(formatNum(m.gold)) + '/' + escapeHtml(formatNum(m.forgeCost)) + '金 · <b class="ca-gold">' + escapeHtml(m.nextForgeShortText) + "</b>");
+      ? (forgePrefix + ' · <b class="ca-gold">立即可淬</b>')
+      : (m.nextForgeEtaSec === null
+        ? (forgePrefix + " · 已暂停")
+        : (forgePrefix + ' · <b class="ca-gold">' + escapeHtml(formatCompactEta(m.nextForgeEtaSec)) + "</b>"));
+    var forgeTitle = "灵金 " + formatNum(m.gold) + " / " + formatNum(m.forgeCost);
 
-    // 堆叠占比条（斩妖 / 洞府 / 法器悟道）
+    // 效率加成徽章
+    var bonusPill = m.expBonusPct > 0
+      ? '<span class="ca-pill">+' + escapeHtml(formatNum(m.expBonusPct)) + "%</span>"
+      : "";
+
+    // 堆叠来源占比（斩妖 / 洞府 / 悟道）
     var sumSrc = Math.max(1, m.combatBaseExpPerMin + m.dongfuTotalExpPerMin + m.gearAndIntentExpPerMin);
     var pctCombat = Math.round((m.combatBaseExpPerMin / sumSrc) * 100);
     var pctDongfu = Math.round((m.dongfuTotalExpPerMin / sumSrc) * 100);
     var pctGear = Math.max(0, 100 - pctCombat - pctDongfu);
 
+    var titleCombat = "斩妖 +" + formatNum(m.combatBaseExpPerMin) + "/分";
+    var titleDongfu = "洞府 +" + formatNum(m.dongfuTotalExpPerMin) + "/分（灵脉 +" + formatNum(m.dongfuPassiveExpPerMin) + " · 聚灵 +" + formatNum(m.arrayExpPct) + "%）";
+    var titleGear = "悟道 +" + formatNum(m.gearAndIntentExpPerMin) + "/分（法器/剑篆 +" + formatNum(m.gearPlusRuneExpPct) + "% · 剑意 +" + formatNum(m.intentBonusPct) + "%）";
+
     return [
       '<section class="ca-card" data-ca-stage="', m.realmStage, '" data-ca-layer="', m.realmLayer, '">',
       '  <div class="ca-head">',
       '    <div class="ca-head-left">',
-      '      <span class="ca-title">修炼效率总览</span>',
+      '      <span class="ca-title">修炼效率</span>',
       '      <span class="ca-realm-tag">', escapeHtml(m.realmDisplay), "</span>",
       "    </div>",
       '    <span class="ca-meta">', escapeHtml(areaMeta), "</span>",
       "  </div>",
       '  <div class="ca-bars">',
-      '    <div class="ca-bar-item">',
-      '      <div class="ca-bar-top"><span class="ca-bar-lbl">本层修为</span><span class="ca-bar-nums">', layerRightHtml, "</span></div>",
+      '    <div class="ca-bar-row" title="', escapeHtml(layerTitle), '">',
+      '      <span class="ca-bar-lbl">本层</span>',
       '      <div class="ca-track"><div class="ca-fill ', layerFillCls, '" style="width:', layerBarPct.toFixed(1), '%"></div></div>',
+      '      <span class="ca-bar-nums">', layerRightHtml, "</span>",
       "    </div>",
-      '    <div class="ca-bar-item">',
-      '      <div class="ca-bar-top"><span class="ca-bar-lbl">本境圆满</span><span class="ca-bar-nums">', realmRightHtml, "</span></div>",
+      '    <div class="ca-bar-row" title="', escapeHtml(realmTitle), '">',
+      '      <span class="ca-bar-lbl">圆满</span>',
       '      <div class="ca-track"><div class="ca-fill ', realmFillCls, '" style="width:', realmProgressPct.toFixed(1), '%"></div></div>',
+      '      <span class="ca-bar-nums">', realmRightHtml, "</span>",
       "    </div>",
-      '    <div class="ca-bar-item">',
-      '      <div class="ca-bar-top"><span class="ca-bar-lbl">本命淬剑</span><span class="ca-bar-nums">', forgeRightHtml, "</span></div>",
+      '    <div class="ca-bar-row" title="', escapeHtml(forgeTitle), '">',
+      '      <span class="ca-bar-lbl">淬剑</span>',
       '      <div class="ca-track"><div class="ca-fill ', forgeFillCls, '" style="width:', forgeBarPct.toFixed(1), '%"></div></div>',
+      '      <span class="ca-bar-nums">', forgeRightHtml, "</span>",
       "    </div>",
       "  </div>",
-      '  <div class="ca-grid">',
-      '    <div class="ca-kpi">',
-      '      <div class="ca-kpi-label"><span class="ca-kpi-label-txt">修为效率</span>', bonusPill, "</div>",
-      '      <div class="ca-kpi-val ca-jade">+', escapeHtml(formatNum(m.expPerMin)), '<span class="ca-kpi-unit">/分</span></div>',
-      '      <div class="ca-kpi-sub">倍率 ', escapeHtml(m.totalExpMultPct), "% · 时产 ", escapeHtml(formatNum(m.expPerHour)), "</div>",
+      '  <div class="ca-rate-strip">',
+      '    <div class="ca-rate-cell">',
+      '      <div class="ca-rate-lbl"><span>修为/分</span>', bonusPill, "</div>",
+      '      <div class="ca-rate-val ca-jade">+', escapeHtml(formatRateNum(m.expPerMin)), "</div>",
       "    </div>",
-      '    <div class="ca-kpi">',
-      '      <div class="ca-kpi-label"><span class="ca-kpi-label-txt">下层倒计时</span></div>',
-      '      <div class="ca-kpi-val ', nextValClass, '">', escapeHtml(m.nextLayerEtaText), "</div>",
-      '      <div class="ca-kpi-sub">', escapeHtml(nextSubText), "</div>",
+      '    <div class="ca-rate-cell">',
+      '      <div class="ca-rate-lbl"><span>灵金/分</span></div>',
+      '      <div class="ca-rate-val ca-gold">+', escapeHtml(formatRateNum(m.goldPerMin)), "</div>",
       "    </div>",
-      '    <div class="ca-kpi">',
-      '      <div class="ca-kpi-label"><span class="ca-kpi-label-txt">圆满倒计时</span></div>',
-      '      <div class="ca-kpi-val ', fullValClass, '">', escapeHtml(m.fullRealmEtaText), "</div>",
-      '      <div class="ca-kpi-sub">', escapeHtml(fullSubText), "</div>",
-      "    </div>",
-      '    <div class="ca-kpi">',
-      '      <div class="ca-kpi-label"><span class="ca-kpi-label-txt">灵金 / 淬剑</span></div>',
-      '      <div class="ca-kpi-val ca-gold">+', escapeHtml(formatNum(m.goldPerMin)), '<span class="ca-kpi-unit">金/分</span></div>',
-      '      <div class="ca-kpi-sub">', escapeHtml(forgeSubText), "</div>",
+      '    <div class="ca-rate-cell">',
+      '      <div class="ca-rate-lbl"><span>时产修为</span></div>',
+      '      <div class="ca-rate-val">', escapeHtml(formatRateNum(m.expPerHour)), "</div>",
       "    </div>",
       "  </div>",
-      '  <div class="ca-breakdown">',
+      '  <div class="ca-src-inline">',
       '    <div class="ca-stack-bar" title="修为来源占比">',
       '      <div class="ca-seg-combat" style="width:', pctCombat, '%"></div>',
       '      <div class="ca-seg-dongfu" style="width:', pctDongfu, '%"></div>',
       '      <div class="ca-seg-gear" style="width:', pctGear, '%"></div>',
       "    </div>",
-      '    <div class="ca-row">',
-      '      <span class="ca-row-label"><i class="ca-dot ca-dot-combat"></i>斩妖御剑<span class="ca-pct-tag">', pctCombat, "%</span></span>",
-      '      <span class="ca-row-val"><strong class="ca-jade">+', escapeHtml(formatNum(m.combatBaseExpPerMin)), '/分</strong><span class="ca-row-detail">', escapeHtml(combatDetail), "</span></span>",
+      '    <div class="ca-src-legend">',
+      '      <span class="ca-src-item" title="', escapeHtml(titleCombat), '"><i class="ca-dot ca-dot-combat"></i>斩妖<b class="ca-jade">', pctCombat, "%</b></span>",
+      '      <span class="ca-src-item" title="', escapeHtml(titleDongfu), '"><i class="ca-dot ca-dot-dongfu"></i>洞府<b class="ca-gold">', pctDongfu, "%</b></span>",
+      '      <span class="ca-src-item" title="', escapeHtml(titleGear), '"><i class="ca-dot ca-dot-gear"></i>悟道<b>', pctGear, "%</b></span>",
       "    </div>",
-      '    <div class="ca-row">',
-      '      <span class="ca-row-label"><i class="ca-dot ca-dot-dongfu"></i>洞府阵法<span class="ca-pct-tag">', pctDongfu, "%</span></span>",
-      '      <span class="ca-row-val"><strong class="ca-gold">+', escapeHtml(formatNum(m.dongfuTotalExpPerMin)), '/分</strong><span class="ca-row-detail">', escapeHtml(dongfuDetail), "</span></span>",
-      "    </div>",
-      '    <div class="ca-row">',
-      '      <span class="ca-row-label"><i class="ca-dot ca-dot-gear"></i>法器悟道<span class="ca-pct-tag">', pctGear, "%</span></span>",
-      '      <span class="ca-row-val"><strong>+', escapeHtml(formatNum(m.gearAndIntentExpPerMin)), '/分</strong><span class="ca-row-detail">', escapeHtml(gearDetail), "</span></span>",
-      "    </div>",
-      "  </div>",
-      '  <div class="ca-power-strip">', powerItems.join(""), "</div>",
-      '  <div class="ca-tip', (m.smartTipAlert ? " ca-tip-alert" : ""), '">',
-      '    <span class="ca-tip-tag">', escapeHtml(m.smartTipTag), "</span>",
-      '    <span class="ca-tip-text">', escapeHtml(m.smartTip), "</span>",
       "  </div>",
       "</section>",
     ].join("");

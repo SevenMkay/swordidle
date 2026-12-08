@@ -705,10 +705,211 @@
     return uiSvgCache[cacheKey];
   }
 
+  /* ==========================================================================
+     剑修法相 · 宋韵写意水墨全身立绘 SVG cultivatorFigureSvg(realmStage, swordName)
+     viewBox="0 0 120 196" · 专为三栏法器纸娃娃舞台正中打造：
+     - 纯水墨宣白写意 + 境界矿色微染（0 凡胎戴竹编斗笠，1..6 阶高束发髻白玉莲冠）
+     - 淡墨太极道轮光晕 + 仙气披帛 + 背后斜悬本命飞剑与飞白剑气弧 + 鹤氅广袖 + 脚下云岚
+     - 按 realmStage 0..6 缓存，零重复渲染开销
+     ========================================================================== */
+  const CULTIVATOR_STAGES = [
+    { name: '凡胎', accent: '#4a5452', wash: '#6e7672', gem: '#6f6a5e', haloOp: 0.16, hat: true },
+    { name: '炼体', accent: '#255d4f', wash: '#3f7f6f', gem: '#255d4f', haloOp: 0.18, hat: false },
+    { name: '炼气', accent: '#2e5077', wash: '#4e749f', gem: '#2e5077', haloOp: 0.20, hat: false },
+    { name: '筑基', accent: '#255d4f', wash: '#3f7f6f', gem: '#8a611c', haloOp: 0.22, hat: false },
+    { name: '凝丹', accent: '#8a611c', wash: '#b2873a', gem: '#8a611c', haloOp: 0.24, hat: false },
+    { name: '元婴', accent: '#9e3026', wash: '#c05044', gem: '#9e3026', haloOp: 0.26, hat: false },
+    { name: '化神', accent: '#9e3026', wash: '#8a611c', gem: '#9e3026', haloOp: 0.28, hat: false },
+  ];
+
+  const cultivatorInnerCache = Object.create(null);
+  const cultivatorFullCache = Object.create(null);
+
+  function buildCultivatorInner(st) {
+    const p = CULTIVATOR_STAGES[st] || CULTIVATOR_STAGES[0];
+    const haloSoft = (p.haloOp * 0.44).toFixed(2);
+    const haloMid = p.haloOp.toFixed(2);
+    const haloAccent = Math.min(0.42, p.haloOp + 0.08).toFixed(2);
+
+    // 高阶外环道枢刻度与浮墨星芒
+    const highRealmHalo = st >= 3
+      ? [
+          `<circle cx="60" cy="56" r="42.5" stroke="${p.accent}" stroke-width="0.85" stroke-dasharray="3.5 5.5" stroke-opacity="${haloMid}"/>`,
+          st >= 5
+            ? `<path d="M60 10.5V14.5M60 97.5V101.5M14.5 56H18.5M101.5 56H105.5" stroke="${p.accent}" stroke-width="1.15" stroke-linecap="round" stroke-opacity="${haloAccent}"/>`
+            : '',
+          st >= 4
+            ? `<circle cx="96" cy="36" r="1.4" fill="${p.gem}" fill-opacity="0.58"/><circle cx="24" cy="40" r="1.2" fill="${p.accent}" fill-opacity="0.46"/><circle cx="92" cy="76" r="1.1" fill="${p.wash}" fill-opacity="0.52"/>`
+            : '',
+        ].join('')
+      : '';
+
+    // 冠饰：0 阶竹编斗笠；1..6 阶高束墨髻 + 白玉莲冠 + 横贯玉簪
+    const headGear = p.hat
+      ? [
+          // 竹编斗笠背影与笠檐
+          `<path d="M26.5 34.8C36.8 24.4 48.2 19.2 60.0 18.8C71.8 19.2 83.2 24.4 93.5 34.8C81.8 39.2 70.6 40.6 60.0 40.6C49.4 40.6 38.2 39.2 26.5 34.8Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.45" stroke-linejoin="round"/>`,
+          // 斗笠水墨笠面晕染与竹篾编纹
+          `<path d="M32.0 34.2C43.5 37.4 76.5 37.4 88.0 34.2C81.0 26.4 70.8 21.4 60.0 20.6C49.2 21.4 39.0 26.4 32.0 34.2Z" fill="${INK_WASH}" fill-opacity="0.16"/>`,
+          `<path d="M37.5 31.2C46.8 33.8 73.2 33.8 82.5 31.2M45.2 26.6C52.4 28.4 67.6 28.4 74.8 26.6" stroke="${INK_MID}" stroke-width="0.75" stroke-linecap="round" stroke-opacity="0.46"/>`,
+          `<path d="M60.0 18.8L44.0 37.2M60.0 18.8L60.0 38.4M60.0 18.8L76.0 37.2" stroke="${INK_MID}" stroke-width="0.65" stroke-opacity="0.34"/>`,
+          // 笠顶墨结与随风垂带
+          `<circle cx="60.0" cy="18.6" r="2.2" fill="${INK_DARK}"/>`,
+          `<path d="M51.5 39.6C49.2 44.4 48.0 48.8 47.4 53.2M68.2 39.6C70.4 43.8 72.2 47.6 73.6 51.8" stroke="${p.accent}" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.62"/>`,
+        ].join('')
+      : [
+          // 高束墨玉发髻
+          `<path d="M55.2 28.6C54.6 24.4 56.6 21.2 60.0 21.0C63.4 21.2 65.4 24.4 64.8 28.6Z" fill="${INK_DARK}"/>`,
+          // 横贯白玉发簪
+          `<path d="M47.6 26.8L72.6 25.4" stroke="${INK_DARK}" stroke-width="1.35" stroke-linecap="round"/>`,
+          `<path d="M49.0 26.7L71.2 25.5" stroke="${p.accent}" stroke-width="0.75" stroke-linecap="round" stroke-opacity="0.82"/>`,
+          `<circle cx="47.4" cy="26.8" r="1.4" fill="${p.gem}"/>`,
+          // 三瓣白玉莲冠
+          `<path d="M54.6 30.0C53.2 26.6 53.8 23.6 55.6 22.0C57.0 24.0 57.6 26.6 57.4 29.8Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="0.95" stroke-linejoin="round"/>`,
+          `<path d="M65.4 30.0C66.8 26.6 66.2 23.6 64.4 22.0C63.0 24.0 62.4 26.6 62.6 29.8Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="0.95" stroke-linejoin="round"/>`,
+          `<path d="M60.0 19.6C62.2 22.4 62.6 26.4 61.6 30.0H58.4C57.4 26.4 57.8 22.4 60.0 19.6Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.05" stroke-linejoin="round"/>`,
+          // 抹额冠带与中心灵珠
+          `<path d="M53.2 30.0C56.8 31.4 63.2 31.4 66.8 30.0" stroke="${INK_DARK}" stroke-width="1.6" stroke-linecap="round"/>`,
+          `<circle cx="60.0" cy="29.4" r="1.45" fill="${p.gem}" stroke="${PAPER_LIT}" stroke-width="0.55"/>`,
+          st >= 5 ? `<circle cx="59.4" cy="34.8" r="0.85" fill="${p.gem}" fill-opacity="0.85"/>` : '',
+        ].join('');
+
+    return [
+      // 1. 淡墨太极道轮光晕（隐约悬于肩背之后）
+      `<circle cx="60" cy="56" r="34" fill="${p.wash}" fill-opacity="${haloSoft}"/>`,
+      `<path d="M26.5 46.5C30.4 27.6 47.6 17.2 66.4 19.8C86.2 22.6 98.4 39.6 95.8 59.6C93.2 78.6 76.2 92.0 56.8 91.2C41.2 90.6 28.4 79.4 24.8 64.6" stroke="${INK_WASH}" stroke-width="2.1" stroke-linecap="round" stroke-opacity="${haloMid}"/>`,
+      `<path d="M32.4 39.2C41.2 25.4 59.4 20.6 74.6 27.8C88.8 34.6 94.4 51.8 88.2 66.8" stroke="${p.accent}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="${haloAccent}"/>`,
+      // 极淡太极S气韵笔意
+      `<path d="M60.0 24.5C70.2 27.2 71.2 42.4 60.0 54.5C48.8 66.6 50.0 82.4 60.2 87.2" stroke="${INK_WASH}" stroke-width="1.15" stroke-linecap="round" stroke-opacity="${(p.haloOp * 0.55).toFixed(2)}"/>`,
+      highRealmHalo,
+
+      // 2. 斜悬本命飞剑（背后自左下穿至右上，露锋芒剑尖与云纹剑柄）+ 飞白剑气弧
+      `<path d="M16.5 119.5C21.2 74.0 49.0 34.0 103.5 19.5C74.0 35.5 42.5 67.5 25.0 116.5C22.2 124.2 15.8 125.5 16.5 119.5Z" fill="${p.wash}" fill-opacity="0.16"/>`,
+      `<path d="M21.0 107.0C30.5 68.5 57.0 37.5 99.5 23.0" stroke="${p.accent}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.44"/>`,
+      // 剑身长刃（菱脊墨刃 + 向光淡墨 + 宣白寒芒脊线）
+      `<path d="M27.4 113.2L97.6 31.8L106.8 21.8L101.4 35.4L31.4 116.6Z" fill="${INK_DARK}" fill-opacity="0.94"/>`,
+      `<path d="M27.4 113.2L97.6 31.8L106.8 21.8L29.4 114.9Z" fill="${INK_MID}" fill-opacity="0.58"/>`,
+      `<path d="M31.6 112.4L103.8 25.4" stroke="${PAPER_LIT}" stroke-width="1.3" stroke-linecap="round" stroke-opacity="0.92"/>`,
+      `<path d="M84.0 49.4L104.2 24.8" stroke="${p.accent}" stroke-width="0.9" stroke-linecap="round" stroke-opacity="0.66"/>`,
+      // 飞剑云纹护手、灵珠、缠丝柄与飘逸剑穗（左下露出）
+      `<path d="M23.4 108.8C25.8 110.2 28.6 112.6 31.2 115.0C33.4 117.2 35.0 119.4 35.8 121.6C33.2 121.4 30.8 119.8 28.4 117.4C25.8 114.8 24.0 112.0 23.4 108.8Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.25" stroke-linejoin="round"/>`,
+      `<circle cx="29.4" cy="115.2" r="2.0" fill="${p.gem}" stroke="${INK_DARK}" stroke-width="0.75"/>`,
+      `<path d="M27.2 117.6L16.6 129.6" stroke="${INK_DARK}" stroke-width="3.0" stroke-linecap="round"/>`,
+      `<path d="M26.0 119.0L17.8 128.2" stroke="${PAPER_LIT}" stroke-width="0.85" stroke-dasharray="1.6 2.0" stroke-linecap="round" stroke-opacity="0.85"/>`,
+      `<circle cx="15.4" cy="131.0" r="2.1" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.15"/>`,
+      `<path d="M14.8 133.0C13.6 138.2 11.4 142.8 8.4 146.2" stroke="${p.gem}" stroke-width="1.35" stroke-linecap="round" stroke-opacity="0.86"/>`,
+      `<path d="M15.8 133.2C16.2 138.6 15.0 143.8 12.6 147.8" stroke="${INK_MID}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.58"/>`,
+
+      // 3. 仙气披帛（绕肩浮空、两翼垂逸）
+      `<path d="M36.5 64.5C24.5 54.0 20.0 43.0 28.5 39.5C37.5 35.8 49.5 46.2 60.0 48.0C70.5 46.2 83.0 36.2 92.2 40.5C100.4 44.4 95.8 55.2 84.0 65.2" stroke="${INK_MID}" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.45"/>`,
+      `<path d="M29.0 44.0C21.2 58.0 17.8 78.0 20.4 98.5C22.2 112.0 17.4 123.5 12.2 131.5C16.8 129.0 22.8 121.5 25.0 109.0C27.2 96.0 24.4 76.0 31.8 60.0Z" fill="${p.wash}" fill-opacity="0.13" stroke="${INK_MID}" stroke-width="0.95" stroke-opacity="0.42" stroke-linejoin="round"/>`,
+      `<path d="M91.5 44.8C99.0 59.5 102.2 80.5 99.6 101.5C98.0 115.0 102.6 126.0 108.0 133.5C103.0 131.0 97.2 123.0 94.8 110.5C92.6 98.0 95.2 77.5 88.2 61.5Z" fill="${p.wash}" fill-opacity="0.13" stroke="${INK_MID}" stroke-width="0.95" stroke-opacity="0.42" stroke-linejoin="round"/>`,
+      `<path d="M23.0 62.0C20.2 81.5 22.2 103.0 16.5 124.5M97.2 62.5C99.8 82.0 97.8 103.5 103.5 125.0" stroke="${p.accent}" stroke-width="0.85" stroke-linecap="round" stroke-opacity="0.48"/>`,
+
+      // 4. 脚下水墨山岚云雾（底层）
+      `<path d="M10.5 184.0C22.5 174.5 39.5 175.8 54.0 178.5C69.5 174.8 89.0 173.8 109.5 184.0C94.5 191.5 25.5 191.5 10.5 184.0Z" fill="${INK_WASH}" fill-opacity="0.13"/>`,
+      `<path d="M21.0 186.5C36.0 179.8 53.0 183.2 68.5 180.4C82.5 177.8 94.5 181.2 102.0 186.8C86.0 192.2 35.0 192.2 21.0 186.5Z" fill="${p.wash}" fill-opacity="0.18"/>`,
+      `<path d="M15.0 184.6C27.0 179.2 39.5 180.6 49.5 183.8M71.5 183.4C82.5 179.4 94.5 180.2 105.0 184.6" stroke="${INK_WASH}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.32"/>`,
+
+      // 5. 剑履（微侧三七步态）
+      `<path d="M46.5 171.5H56.2L55.6 179.2C52.4 180.6 46.8 180.8 43.2 178.8C42.2 176.6 44.4 174.2 46.5 171.5Z" fill="${INK_DARK}"/>`,
+      `<path d="M44.2 178.4C47.4 179.8 52.0 179.8 55.2 178.6" stroke="${PAPER_LIT}" stroke-width="0.8" stroke-linecap="round" stroke-opacity="0.72"/>`,
+      `<path d="M63.8 171.5H73.2C75.2 174.2 77.6 176.6 76.6 178.8C73.0 180.8 67.4 180.6 64.4 179.2Z" fill="${INK_DARK}"/>`,
+      `<path d="M64.8 178.6C68.0 179.8 72.6 179.8 75.8 178.4" stroke="${PAPER_LIT}" stroke-width="0.8" stroke-linecap="round" stroke-opacity="0.72"/>`,
+
+      // 6. 中衣下裳（宣白素裾 + 下摆水墨晕染渐深）
+      `<path d="M47.2 95.5L36.2 173.8C48.5 177.2 71.5 177.2 83.8 173.8L72.8 95.5Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.45" stroke-linejoin="round"/>`,
+      `<path d="M39.4 149.0C49.5 146.2 58.5 151.0 69.5 147.6C74.5 146.2 78.2 147.4 80.6 149.2L83.6 173.5C71.2 176.8 48.8 176.8 36.4 173.5Z" fill="${INK_WASH}" fill-opacity="0.24"/>`,
+      `<path d="M37.4 162.4C49.0 159.8 63.0 163.4 82.4 161.4L83.6 173.5C71.2 176.8 48.8 176.8 36.4 173.5Z" fill="${INK_DARK}" fill-opacity="0.30"/>`,
+      `<path d="M38.2 167.0C51.0 165.4 67.5 167.8 82.8 166.4L83.6 173.5C71.2 176.8 48.8 176.8 36.4 173.5Z" fill="${p.wash}" fill-opacity="0.16"/>`,
+      // 下裳行笔褶纹
+      `<path d="M51.4 106.0L46.4 172.0M60.0 108.0L59.4 173.5M68.6 106.0L73.6 172.0" stroke="${INK_MID}" stroke-width="0.85" stroke-linecap="round" stroke-opacity="0.42"/>`,
+
+      // 7. 飘逸长发（垂落肩背之后）
+      `<path d="M51.0 43.0C47.2 53.0 46.8 66.5 48.8 78.5M69.2 43.0C73.2 52.5 74.5 65.5 72.2 77.5" stroke="${INK_DARK}" stroke-width="2.0" stroke-linecap="round" stroke-opacity="0.78"/>`,
+
+      // 8. 广袖鹤氅外袍（宣白鹤氅 + 广袖垂摆 + 下摆浓淡墨染 + 交领右衽）
+      // 颈部
+      `<path d="M56.2 46.5H63.8V54.8L60.0 58.4L56.2 54.8Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.1" stroke-linejoin="round"/>`,
+      // 左广袖（垂逸负手）
+      `<path d="M44.6 55.8C36.6 59.8 29.8 72.2 25.4 91.6C23.8 98.8 26.8 112.4 33.4 123.6C38.6 116.8 42.4 106.8 45.6 95.8L48.6 86.2Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.45" stroke-linejoin="round"/>`,
+      `<path d="M25.8 96.0C28.8 106.2 31.6 115.6 33.6 122.8C37.6 117.2 40.8 109.2 43.4 100.4C37.2 100.8 30.8 99.4 25.8 96.0Z" fill="${INK_WASH}" fill-opacity="0.28"/>`,
+      `<path d="M27.4 99.8C31.0 109.0 32.8 116.0 34.0 120.8" stroke="${p.accent}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.58"/>`,
+      // 右广袖（微抬袖口作御剑剑诀姿）
+      `<path d="M75.4 55.8C83.2 60.0 89.6 71.2 93.8 88.6C95.4 95.4 92.8 109.8 86.4 120.8C81.2 114.2 77.4 104.2 74.2 93.8L71.2 84.8Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.45" stroke-linejoin="round"/>`,
+      `<path d="M93.4 93.8C90.6 103.8 88.0 113.2 86.0 120.0C82.0 114.4 79.0 106.6 76.4 98.0C82.6 98.4 88.8 97.0 93.4 93.8Z" fill="${INK_WASH}" fill-opacity="0.28"/>`,
+      `<path d="M91.8 97.6C88.4 106.8 86.8 113.8 85.6 118.4" stroke="${p.accent}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.58"/>`,
+
+      // 鹤氅主体上身与分裾大襟
+      `<path d="M54.2 52.6L43.2 56.6L46.8 92.5L35.4 159.0C42.2 162.8 49.0 163.8 54.6 161.4L58.4 103.0L61.6 103.0L65.4 161.4C71.0 163.8 77.8 162.8 84.6 159.0L73.2 92.5L76.8 56.6L65.8 52.6L60.0 60.4Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.5" stroke-linejoin="round"/>`,
+      // 鹤氅大襟下摆淡墨渐染
+      `<path d="M38.2 142.0C44.4 140.4 50.6 142.8 55.6 141.6L54.6 161.0C49.0 163.4 42.4 162.4 35.8 158.8Z" fill="${INK_WASH}" fill-opacity="0.24"/>`,
+      `<path d="M81.8 142.0C75.6 140.4 69.4 142.8 64.4 141.6L65.4 161.0C71.0 163.4 77.6 162.4 84.2 158.8Z" fill="${INK_WASH}" fill-opacity="0.24"/>`,
+      // 轻雅云肩矿色暗纹
+      `<path d="M53.6 53.2C49.2 55.8 45.8 58.6 43.8 61.6C48.2 61.6 52.0 60.2 55.6 57.6M66.4 53.2C70.8 55.8 74.2 58.6 76.2 61.6C71.8 61.6 68.0 60.2 64.4 57.6" stroke="${p.accent}" stroke-width="1.15" stroke-linecap="round" stroke-opacity="0.72"/>`,
+      // 交领右衽浓墨领缘与素白细线
+      `<path d="M53.8 53.0L66.4 84.8" stroke="${INK_DARK}" stroke-width="2.1" stroke-linecap="round"/>`,
+      `<path d="M66.2 53.0L57.6 69.4" stroke="${INK_DARK}" stroke-width="1.75" stroke-linecap="round"/>`,
+      `<path d="M55.0 54.4L64.8 79.4" stroke="${p.accent}" stroke-width="0.9" stroke-linecap="round" stroke-opacity="0.76"/>`,
+      // 胸前微抬御剑手势（极简水墨写意袖中剑指）
+      `<path d="M67.2 76.8C64.4 75.8 62.0 76.2 60.4 77.8C62.4 78.6 64.8 78.8 67.4 78.4" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/>`,
+      `<path d="M60.8 77.6L58.4 74.6M61.6 78.2L59.4 75.4" stroke="${INK_DARK}" stroke-width="0.9" stroke-linecap="round"/>`,
+
+      // 9. 束腰玉带 + 双垂飘带 + 悬腰玉佩与流苏
+      `<path d="M46.4 90.4C54.2 92.8 65.8 92.8 73.6 90.4L73.2 95.8C65.6 97.8 54.4 97.8 46.8 95.8Z" fill="${INK_DARK}"/>`,
+      `<path d="M47.6 93.0C54.8 94.8 65.2 94.8 72.4 93.0" stroke="${p.accent}" stroke-width="1.35" stroke-linecap="round" stroke-opacity="0.86"/>`,
+      // 中央方玉带扣
+      `<rect x="56.4" y="89.8" width="7.2" height="6.4" rx="1.4" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.15"/>`,
+      `<rect x="58.4" y="91.5" width="3.2" height="3.0" rx="0.6" fill="${p.gem}"/>`,
+      // 双垂书法飘带
+      `<path d="M57.6 96.4C55.8 113.0 53.2 130.0 49.4 146.5" stroke="${p.accent}" stroke-width="1.55" stroke-linecap="round" stroke-opacity="0.84"/>`,
+      `<path d="M62.4 96.4C64.4 114.5 67.2 133.0 71.2 150.5" stroke="${INK_MID}" stroke-width="1.3" stroke-linecap="round" stroke-opacity="0.72"/>`,
+      // 悬腰玉璧佩饰与细密流苏
+      `<path d="M49.6 96.2V104.0" stroke="${INK_DARK}" stroke-width="1.05" stroke-linecap="round"/>`,
+      `<circle cx="49.6" cy="108.0" r="3.8" fill="${p.wash}" fill-opacity="0.34" stroke="${INK_DARK}" stroke-width="1.15"/>`,
+      `<circle cx="49.6" cy="108.0" r="1.35" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="0.7"/>`,
+      `<path d="M48.8 112.0C47.8 117.2 46.8 122.2 45.8 126.4M49.8 112.2C49.8 117.8 50.0 123.0 50.4 127.6M50.8 112.0C51.8 116.8 52.8 121.0 53.8 124.8" stroke="${p.gem}" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.82"/>`,
+
+      // 10. 仙风面容与鬓发（微侧三七面，宋画淡雅留白）
+      `<path d="M52.8 34.4C52.6 40.4 55.2 46.6 59.6 47.4C64.2 46.6 67.0 40.4 66.8 34.4C66.6 30.0 63.8 27.6 59.8 27.6C55.8 27.6 53.0 30.0 52.8 34.4Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.25"/>`,
+      // 额前墨发与两鬓垂丝
+      `<path d="M52.4 35.8C52.0 30.6 55.2 27.0 59.8 27.0C64.4 27.0 67.6 30.6 67.2 35.8C65.4 32.0 63.0 30.4 59.8 30.2C56.6 30.4 54.2 32.0 52.4 35.8Z" fill="${INK_DARK}"/>`,
+      `<path d="M52.6 36.2C51.2 42.6 50.4 49.4 49.6 56.4M67.0 36.2C68.6 42.4 69.8 48.8 70.8 55.2" stroke="${INK_DARK}" stroke-width="1.5" stroke-linecap="round"/>`,
+      // 极克制宋画眉目意韵（宁静远眺）
+      `<path d="M55.2 37.8C56.2 37.3 57.4 37.3 58.2 37.7M61.2 37.7C62.2 37.3 63.4 37.3 64.2 37.8" stroke="${INK_DARK}" stroke-width="0.85" stroke-linecap="round" stroke-opacity="0.72"/>`,
+      `<path d="M56.2 39.4H57.6M61.8 39.4H63.2" stroke="${INK_DARK}" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.76"/>`,
+
+      // 11. 冠饰（斗笠或白玉莲冠）
+      headGear,
+
+      // 12. 前景轻岚一笔（托起袍裾，人景相融）
+      `<path d="M24.0 183.2C37.5 178.4 51.0 181.6 64.0 180.0C76.5 178.4 88.5 180.8 97.5 183.8" stroke="${PAPER_LIT}" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.65"/>`,
+      `<path d="M32.0 186.6C48.5 183.8 72.5 183.8 88.0 186.6" stroke="${p.accent}" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.34"/>`,
+    ].join('');
+  }
+
+  function cultivatorFigureSvg(realmStage = 0, swordName = '') {
+    const st = Math.max(0, Math.min(6, Math.floor(Number(realmStage) || 0)));
+    const sw = String(swordName || '').trim();
+    if (!cultivatorInnerCache[st]) {
+      cultivatorInnerCache[st] = buildCultivatorInner(st);
+    }
+    if (!sw) {
+      if (!cultivatorFullCache[st]) {
+        const label = escapeAttr(`${CULTIVATOR_STAGES[st].name}剑修法相`);
+        cultivatorFullCache[st] = `<svg class="ink-cultivator-svg" viewBox="0 0 120 196" width="120" height="196" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${label}">${cultivatorInnerCache[st]}</svg>`;
+      }
+      return cultivatorFullCache[st];
+    }
+    const label = escapeAttr(`${CULTIVATOR_STAGES[st].name}剑修法相 · ${sw}`);
+    return `<svg class="ink-cultivator-svg" viewBox="0 0 120 196" width="120" height="196" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${label}">${cultivatorInnerCache[st]}</svg>`;
+  }
+
   root.InkIcons = {
     artifactSvg,
     artifactDataUri,
     swordOrbSvg,
+    cultivatorFigureSvg,
     uiSvg,
     slotLabel,
     tierColor,

@@ -8995,3 +8995,672 @@ textarea {
   .v-tile { padding: 7px; }
   .v-role-btn { padding: 3px 5px; font-size: 9.5px; }
 }
+
+/* ==========================================================================
+   sw33 · 极简修行页 + 剑修法相三列八方装备台 (Paper-Doll Sumi-e Architecture)
+   严格生宣纸底 + 徽墨文字 + 仅数值/品阶印/状态着矿色 · 零 backdrop-filter · 460px 零溢出
+   ========================================================================== */
+
+/* --- 1. 极简修行页：破境就绪条 / 单行动作 / 飞剑三境 / 4键剑意 --- */
+.cult-realm-card .v-card-head,
+.cult-sword-card .v-card-head {
+  margin-bottom: 8px;
+}
+
+.cult-check-strip {
+  margin-bottom: 8px;
+}
+.cult-check-strip .v-check-chip {
+  padding: 5px 3px;
+  min-height: 28px;
+  border-radius: 5px;
+  background: #ece7dc;
+  border: 1px solid rgba(28, 28, 26, 0.14);
+}
+.cult-check-strip .v-check-chip b {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.cult-check-strip .v-check-chip.is-ok {
+  background: #f5f2ea;
+  border-color: rgba(37, 93, 79, 0.42);
+}
+.cult-check-strip .v-check-chip.is-ok b {
+  color: var(--jade);
+}
+
+.cult-asc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) auto auto;
+  gap: 6px;
+  align-items: stretch;
+  max-width: 100%;
+}
+.cult-asc-row.is-maxed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cult-asc-main {
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cult-asc-sub {
+  padding: 8px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cult-evo-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #ece7dc;
+  border: 1px solid rgba(28, 28, 26, 0.15);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-3);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.cult-evo-mini .is-done {
+  color: var(--jade);
+  font-weight: 700;
+}
+.cult-evo-mini .is-cur {
+  color: var(--ink);
+  font-weight: 800;
+}
+.cult-evo-mini .evo-sep {
+  opacity: 0.45;
+  font-size: 9px;
+}
+
+.cult-sword-card .cult-forge-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.cult-sword-card .cult-forge-row .btn-ink {
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cult-intent-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  max-width: 100%;
+}
+.cult-intent-btn {
+  min-width: 0;
+  padding: 6px 2px;
+  border-radius: 5px;
+  border: 1px solid rgba(28, 28, 26, 0.18);
+  background: #ece7dc;
+  color: var(--ink-2);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.cult-intent-btn:active {
+  transform: scale(0.97);
+}
+.cult-intent-btn.is-dao {
+  color: var(--jade);
+  border-color: rgba(37, 93, 79, 0.30);
+}
+.cult-intent-btn.is-active {
+  background: #1c1c1a;
+  border-color: #1c1c1a;
+  color: #f4f0e6;
+}
+.cult-intent-btn.is-dao.is-active {
+  background: #255d4f;
+  border-color: #255d4f;
+  color: #f5f2ea;
+}
+
+/* --- 2. 行囊页：剑修法相 · 三列八方水墨装备台 (.equip-stage-card) --- */
+.tier-txt-5 { color: #9e3026 !important; }
+.lc-badge.t5 {
+  background: rgba(158, 48, 38, 0.10);
+  color: #9e3026;
+  border: 1px solid rgba(158, 48, 38, 0.36);
+}
+
+.equip-stage-card {
+  padding: 10px 10px 8px;
+}
+
+.eq-paperdoll {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) 60px;
+  gap: 8px;
+  align-items: stretch;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.eq-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 水墨方印法器槽（60×58px，零套娃内框，零换行文字） */
+.eq-socket {
+  position: relative;
+  width: 60px;
+  height: 58px;
+  border-radius: 6px;
+  background-color: #f5f2ea;
+  background-image:
+    linear-gradient(to right, rgba(28, 28, 26, 0.28) 5px, transparent 5px),
+    linear-gradient(to bottom, rgba(28, 28, 26, 0.28) 5px, transparent 5px),
+    linear-gradient(to left, rgba(28, 28, 26, 0.28) 5px, transparent 5px),
+    linear-gradient(to bottom, rgba(28, 28, 26, 0.28) 5px, transparent 5px),
+    linear-gradient(to right, rgba(28, 28, 26, 0.28) 5px, transparent 5px),
+    linear-gradient(to top, rgba(28, 28, 26, 0.28) 5px, transparent 5px),
+    linear-gradient(to left, rgba(28, 28, 26, 0.28) 5px, transparent 5px),
+    linear-gradient(to top, rgba(28, 28, 26, 0.28) 5px, transparent 5px);
+  background-position:
+    2px 2px, 2px 2px,
+    calc(100% - 2px) 2px, calc(100% - 2px) 2px,
+    2px calc(100% - 2px), 2px calc(100% - 2px),
+    calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) calc(100% - 2px);
+  background-size: 5px 1px, 1px 5px;
+  background-repeat: no-repeat;
+  border: 1px solid rgba(28, 28, 26, 0.24);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 2px 13px;
+  box-sizing: border-box;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+}
+.eq-socket:active {
+  transform: scale(0.96);
+}
+.eq-socket:hover,
+.eq-socket.is-active-tip {
+  background-color: #ece7dc;
+  border-color: #1c1c1a;
+  box-shadow: 0 0 0 1px #1c1c1a;
+}
+
+.eq-socket.is-empty {
+  background-color: #ede8dc;
+  border-style: dashed;
+  border-color: rgba(28, 28, 26, 0.20);
+  cursor: default;
+}
+.eq-socket.is-empty .eq-socket-ico {
+  opacity: 0.24;
+}
+.eq-socket.is-empty .eq-socket-score {
+  color: var(--ink-3);
+  background: transparent;
+}
+
+/* 品阶细边框着矿色（宣纸底保持纯雅水墨） */
+.eq-socket.tier-0, .bag-socket.tier-0 { border-color: rgba(92, 88, 82, 0.36); }
+.eq-socket.tier-1, .bag-socket.tier-1 { border-color: rgba(37, 93, 79, 0.56); }
+.eq-socket.tier-2, .bag-socket.tier-2 { border-color: rgba(46, 86, 122, 0.60); }
+.eq-socket.tier-3, .bag-socket.tier-3 { border-color: rgba(100, 55, 140, 0.58); }
+.eq-socket.tier-4, .bag-socket.tier-4 { border-color: rgba(138, 97, 28, 0.72); }
+.eq-socket.tier-5, .bag-socket.tier-5 { border-color: rgba(158, 48, 38, 0.78); }
+
+/* 左上角 13×13 宋印品阶微标 */
+.eq-tier-seal {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 2.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1;
+  color: #f6f1e6;
+  background: #6a665f;
+  pointer-events: none;
+  z-index: 2;
+}
+.eq-tier-seal.t0 { background: #6a665f; }
+.eq-tier-seal.t1 { background: #255d4f; }
+.eq-tier-seal.t2 { background: #2e567a; }
+.eq-tier-seal.t3 { background: #64378c; }
+.eq-tier-seal.t4 { background: #8a611c; }
+.eq-tier-seal.t5 { background: #9e3026; }
+
+/* 右上角淡墨单字部位篆识 */
+.eq-slot-glyph {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: rgba(28, 28, 26, 0.30);
+  pointer-events: none;
+  z-index: 1;
+}
+.eq-socket.is-empty .eq-slot-glyph {
+  color: rgba(28, 28, 26, 0.44);
+}
+
+.eq-socket-ico {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.eq-socket-ico .ink-art-svg {
+  width: 34px;
+  height: 34px;
+}
+
+/* 底部纯数字评分徽标 */
+.eq-socket-score {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  text-align: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--ink);
+  background: rgba(244, 240, 232, 0.88);
+  border-radius: 3px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.eq-socket.tier-4 .eq-socket-score { color: var(--gold); }
+.eq-socket.tier-5 .eq-socket-score { color: var(--red); }
+
+/* 中央剑修法相展示台（古宣墨晕 + 细内框 + 176px 立绘 + 底部道座） */
+.eq-figure-stage {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 6px 7px;
+  border-radius: 8px;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(28, 28, 26, 0.08) 0%, rgba(28, 28, 26, 0.025) 48%, rgba(244, 240, 232, 0) 76%),
+    linear-gradient(180deg, #f6f2e8 0%, #eee8db 100%);
+  border: 1px solid rgba(28, 28, 26, 0.22);
+  box-shadow: inset 0 0 0 3px #f4f0e8, inset 0 0 0 4px rgba(28, 28, 26, 0.09);
+  overflow: hidden;
+}
+
+.eq-figure-halo {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  width: 128px;
+  height: 128px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(37, 93, 79, 0.07) 0%, rgba(28, 28, 26, 0.03) 56%, rgba(28, 28, 26, 0) 74%);
+  border: 1px dashed rgba(28, 28, 26, 0.14);
+  pointer-events: none;
+}
+
+.eq-figure-art {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 176px;
+}
+.eq-figure-art svg {
+  height: 176px;
+  width: auto;
+  max-width: 100%;
+  display: block;
+}
+
+.eq-figure-pedestal {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px solid rgba(28, 28, 26, 0.13);
+}
+.eq-realm-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: rgba(28, 28, 26, 0.06);
+  border: 1px solid rgba(28, 28, 26, 0.16);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eq-power-readout {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.eq-power-readout b {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--gold);
+}
+
+/* 装备台下方单行 5 项细线属性条 (#bag-affix-summary.eq-stat-strip) */
+.eq-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  margin-top: 9px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  max-width: 100%;
+}
+.eq-stat-cell {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 1px 2px;
+  font-variant-numeric: tabular-nums;
+  position: relative;
+}
+.eq-stat-cell + .eq-stat-cell::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 20%;
+  bottom: 20%;
+  width: 1px;
+  background: rgba(28, 28, 26, 0.14);
+}
+.eq-stat-cell span {
+  font-size: 10px;
+  color: var(--ink-3);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.eq-stat-cell b {
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- 3. 废宝极简单行条 (#bag-junk-bin) --- */
+.bag-junk-bin {
+  padding: 7px 10px;
+  gap: 6px;
+}
+.bag-junk-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bag-junk-inline {
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.bag-junk-val {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* --- 4. 行囊法器紧凑工具栏 + 5列印章法器网格 --- */
+.bag-inv-card {
+  padding: 10px;
+}
+.bag-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.bag-tool-primary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto;
+  gap: 5px;
+}
+.bag-tool-primary .btn-ink {
+  padding: 6px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bag-tool-primary .bag-sort-btn {
+  padding: 6px 10px;
+}
+.bag-tool-toggles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.bag-tool-toggles .bag-opt-pill {
+  width: 100%;
+  justify-content: center;
+  padding: 4px 6px;
+  font-size: 10.5px;
+}
+
+.bag-socket-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  max-width: 100%;
+}
+.bag-socket {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  min-height: 60px;
+  width: 100%;
+  min-width: 0;
+  border-radius: 6px;
+  background-color: #f5f2ea;
+  background-image:
+    linear-gradient(to right, rgba(28, 28, 26, 0.24) 4px, transparent 4px),
+    linear-gradient(to bottom, rgba(28, 28, 26, 0.24) 4px, transparent 4px),
+    linear-gradient(to left, rgba(28, 28, 26, 0.24) 4px, transparent 4px),
+    linear-gradient(to bottom, rgba(28, 28, 26, 0.24) 4px, transparent 4px),
+    linear-gradient(to right, rgba(28, 28, 26, 0.24) 4px, transparent 4px),
+    linear-gradient(to top, rgba(28, 28, 26, 0.24) 4px, transparent 4px),
+    linear-gradient(to left, rgba(28, 28, 26, 0.24) 4px, transparent 4px),
+    linear-gradient(to top, rgba(28, 28, 26, 0.24) 4px, transparent 4px);
+  background-position:
+    2px 2px, 2px 2px,
+    calc(100% - 2px) 2px, calc(100% - 2px) 2px,
+    2px calc(100% - 2px), 2px calc(100% - 2px),
+    calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) calc(100% - 2px);
+  background-size: 4px 1px, 1px 4px;
+  background-repeat: no-repeat;
+  border: 1px solid rgba(28, 28, 26, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 2px 13px;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+}
+.bag-socket:active {
+  transform: scale(0.95);
+}
+.bag-socket.is-selected {
+  background-color: #ece7dc;
+  border-color: #1c1c1a;
+  box-shadow: 0 0 0 1.5px #1c1c1a;
+}
+.bag-socket.is-upgrade {
+  border-color: rgba(37, 93, 79, 0.62);
+}
+
+.bag-up-arrow {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--jade);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.bag-socket-ico {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.bag-socket-ico .ink-art-svg {
+  width: 30px;
+  height: 30px;
+}
+
+.bag-socket-score {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--ink);
+  background: rgba(244, 240, 232, 0.88);
+  border-radius: 2.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.bag-socket.tier-4 .bag-socket-score { color: var(--gold); }
+.bag-socket.tier-5 .bag-socket-score { color: var(--red); }
+
+.bag-empty-hint {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  margin: 12px 0;
+}
+
+@media (max-width: 390px) {
+  .eq-paperdoll {
+    grid-template-columns: 54px minmax(0, 1fr) 54px;
+    gap: 6px;
+  }
+  .eq-socket {
+    width: 54px;
+    height: 54px;
+  }
+  .eq-socket-ico,
+  .eq-socket-ico .ink-art-svg {
+    width: 30px;
+    height: 30px;
+  }
+  .eq-figure-art,
+  .eq-figure-art svg {
+    min-height: 158px;
+    height: 158px;
+  }
+  .eq-stat-cell b {
+    font-size: 10px;
+  }
+  .cult-asc-main {
+    font-size: 11.5px;
+    padding: 7px 6px;
+  }
+  .cult-asc-sub {
+    font-size: 10.5px;
+    padding: 7px 6px;
+  }
+  .bag-socket-grid {
+    gap: 4px;
+  }
+  .bag-socket {
+    min-height: 54px;
+  }
+}
+
+/* 防止全宽 WebGL 舞台在震屏动画时瞬时撑破 #pane-dao 460px 边界 */
+.sword-stage.is-webgl.is-ult-shake {
+  animation: none;
+}
+.sword-stage.is-webgl.is-ult-shake #ink-vfx-canvas,
+.sword-stage.is-webgl.is-ult-shake .foe-panel {
+  animation: ultShake 0.36s ease-out;
+}

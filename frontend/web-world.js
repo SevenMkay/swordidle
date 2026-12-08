@@ -269,15 +269,62 @@
   }
 
   const EQUIP_SLOTS_8 = [
-    { key: '武器', label: '武器', aliases: ['武器', '飞剑'] },
-    { key: '道袍', label: '道袍', aliases: ['道袍', '衣服'] },
-    { key: '剑冠', label: '剑冠', aliases: ['剑冠', '头盔'] },
-    { key: '项链', label: '项链', aliases: ['项链', '玉佩'] },
-    { key: '护腕', label: '护腕', aliases: ['护腕', '手镯'] },
-    { key: '玉戒', label: '玉戒', aliases: ['玉戒', '戒指'] },
-    { key: '腰带', label: '腰带', aliases: ['腰带', '剑带'] },
-    { key: '剑履', label: '剑履', aliases: ['剑履', '靴子'] },
+    { key: '武器', label: '武器', glyph: '剑', aliases: ['武器', '飞剑'] },
+    { key: '道袍', label: '道袍', glyph: '袍', aliases: ['道袍', '衣服'] },
+    { key: '剑冠', label: '剑冠', glyph: '冠', aliases: ['剑冠', '头盔'] },
+    { key: '项链', label: '玉佩', glyph: '佩', aliases: ['项链', '玉佩'] },
+    { key: '护腕', label: '护腕', glyph: '腕', aliases: ['护腕', '手镯'] },
+    { key: '玉戒', label: '玉戒', glyph: '戒', aliases: ['玉戒', '戒指'] },
+    { key: '腰带', label: '腰带', glyph: '带', aliases: ['腰带', '剑带'] },
+    { key: '剑履', label: '剑履', glyph: '履', aliases: ['剑履', '靴子'] },
   ];
+
+  const PAPERDOLL_LEFT_SLOTS = [
+    EQUIP_SLOTS_8[0], // 武器
+    EQUIP_SLOTS_8[1], // 道袍
+    EQUIP_SLOTS_8[4], // 护腕
+    EQUIP_SLOTS_8[7], // 剑履
+  ];
+
+  const PAPERDOLL_RIGHT_SLOTS = [
+    EQUIP_SLOTS_8[2], // 剑冠
+    EQUIP_SLOTS_8[3], // 玉佩
+    EQUIP_SLOTS_8[6], // 腰带
+    EQUIP_SLOTS_8[5], // 玉戒
+  ];
+
+  function cultivatorFigureFallbackSvg(realmStage = 0) {
+    const st = Math.max(0, Math.min(6, Number(realmStage) || 0));
+    const accent = st >= 5 ? '#9e3026' : st >= 3 ? '#8a611c' : st >= 1 ? '#255d4f' : '#57544d';
+    const halo = st >= 2
+      ? `<circle cx="70" cy="64" r="36" fill="none" stroke="${accent}" stroke-width="1" stroke-dasharray="4 4" opacity="0.34"/>`
+      : '';
+    return `
+      <svg class="eq-figure-svg" viewBox="0 0 140 200" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <ellipse cx="70" cy="182" rx="44" ry="8" fill="#1c1c1a" opacity="0.10"/>
+        <path d="M26 176 Q70 166 114 176" stroke="#1c1c1a" stroke-width="1.2" stroke-linecap="round" opacity="0.22"/>
+        ${halo}
+        <g opacity="0.88">
+          <path d="M98 30 L103 44 L99 138 L94 138 L92 44 Z" fill="#eae4d8" stroke="#1c1c1a" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="M97 38 V132" stroke="#1c1c1a" stroke-width="0.9" opacity="0.45"/>
+          <path d="M88 136 Q96.5 132 105 136" stroke="${accent}" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M96.5 138 V152" stroke="#1c1c1a" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="96.5" cy="154" r="2.2" fill="${accent}"/>
+        </g>
+        <path d="M62 34 Q70 22 78 34 L75 40 H65 Z" fill="#1c1c1a"/>
+        <path d="M58 31 H82" stroke="${accent}" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="70" cy="48" r="11" fill="#f4f0e8" stroke="#1c1c1a" stroke-width="1.9"/>
+        <path d="M59 46 Q62 35 70 36 Q78 35 81 46 Q76 41 70 42 Q64 41 59 46 Z" fill="#1c1c1a"/>
+        <path d="M58 62 L38 96 L48 112 L57 94 L46 172 Q70 180 94 172 L83 94 L92 112 L102 96 L82 62 L70 72 Z" fill="#f4f0e8" stroke="#1c1c1a" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M49 144 Q70 152 91 144 L94 172 Q70 180 46 172 Z" fill="#1c1c1a" opacity="0.16"/>
+        <path d="M60 64 L76 96 M80 64 L68 82" stroke="#1c1c1a" stroke-width="1.9" stroke-linecap="round"/>
+        <path d="M56 104 Q70 108 84 104" stroke="#1c1c1a" stroke-width="3" stroke-linecap="round"/>
+        <rect x="66.5" y="101.5" width="7" height="6" rx="1.4" fill="${accent}"/>
+        <path d="M68 108 Q64 134 59 156" stroke="${accent}" stroke-width="1.7" stroke-linecap="round" opacity="0.82"/>
+        <path d="M72 108 Q76 130 80 148" stroke="#1c1c1a" stroke-width="1.3" stroke-linecap="round" opacity="0.58"/>
+      </svg>
+    `;
+  }
 
   function normalizeWornMap(rawWorn) {
     const map = {};
@@ -3036,9 +3083,12 @@
       const bagItems = readBagItems(w, v);
       const js = readJunkSummary(w);
       const st = w.player?.stats || w.hero || w.self || {};
+      const asc = w.ascension || {};
       return [
         'bag', ab.power, ab.dcMin, ab.dcMax, ab.maxHp,
         st.crit_rate || 0, st.crit_dmg || 0, st.atk_speed || 0,
+        asc.stage || 0, asc.sub_layer || 1, asc.realm_name || '',
+        w.class_talent?.current?.sword_title || '',
         state.selectedBagItemId || '',
         w.mir_skills?.idle_config?.auto_equip || '',
         w.flying_sword?.recycle_to_sword ? 1 : 0,
@@ -3053,7 +3103,9 @@
       return [
         'cultivate', accKey, ab.power, gold, lingfu,
         w.self?.exp || 0, asc.stage || 0, asc.sub_layer || 0, asc.can_attempt ? 1 : 0,
+        asc.jindan_active ? 1 : 0, asc.base_rate || 0,
         fs.forge_lv || 0, fs.spirit || 0, fs.intent || '', fs.morph || '', fs.spirit_form || '',
+        (fs.runes || []).map((r) => `${r?.name || ''}:${r?.unlocked ? 1 : 0}`).join(','),
         w.class_talent?.current?.id || '', w.spirit_bond?.affinity || 0,
         w.stage_task?.current || 0, w.stage_task?.ready ? 1 : 0,
         state.previewForm || '', state.confirmReincarnate ? 1 : 0, state.lastGiftQuote || '',
@@ -3130,15 +3182,11 @@
 
     const rStage = Number(evo.realm_stage ?? asc.stage ?? 0);
     const subNow = Number(asc.sub_layer ?? evo.sub_layer ?? 1);
-    const exp = Number(self.exp ?? v.saved_ability?.exp ?? 0);
-    const maxExp = Math.max(1, Number(self.max_exp ?? v.saved_ability?.max_exp ?? 100));
-    const expPct = Math.max(0, Math.min(100, (exp / maxExp) * 100));
-    const expLabel = subNow >= 10 && exp >= maxExp ? '圆满' : `${expPct.toFixed(0)}%`;
+    const realmLabel = asc.realm_name || realmByLevel(ab.lv);
 
     const tombCleared = Number(w.sword_tomb?.cleared || 0);
     const needSense = Number(nxt?.req_sense || 0) > 0;
     const sense = evo.spirit_sense || { active: false, current: 0, target: 300, awakened: rStage >= 3 };
-    const sensePct = Math.min(100, Math.round(((sense.current || 0) / Math.max(1, sense.target || 300)) * 100));
 
     const elixirCost = Number(asc.elixir_cost || 15);
     const canElixir = Boolean(asc.can_attempt && lingfu >= elixirCost);
@@ -3159,20 +3207,24 @@
     let ascBtnLabel = `渡劫破境 · ${ascRate}%`;
     if (nxt && !asc.can_attempt) {
       if (!nxt.lv_ok) ascBtnLabel = `差 ${Math.max(1, (nxt.req_sub_layer || 10) - subNow)}层`;
-      else if (!nxt.power_ok) ascBtnLabel = `战力差 ${fmtNum(Math.max(1, Number(nxt.req_power || 0) - ab.power))}`;
-      else if (!nxt.tomb_ok) ascBtnLabel = `差剑冢第${nxt.req_tomb}重`;
-      else if (needSense && !nxt.sense_ok) ascBtnLabel = `灵识差 ${fmtNum(Math.max(1, Number(nxt.req_sense || 0) - Number(nxt.sense_now || 0)))}`;
+      else if (!nxt.power_ok) ascBtnLabel = `差战力 ${fmtNum(Math.max(1, Number(nxt.req_power || 0) - ab.power))}`;
+      else if (!nxt.tomb_ok) ascBtnLabel = `差剑冢${nxt.req_tomb}重`;
+      else if (needSense && !nxt.sense_ok) ascBtnLabel = `差灵识 ${fmtNum(Math.max(1, Number(nxt.req_sense || 0) - Number(nxt.sense_now || 0)))}`;
       else ascBtnLabel = '条件未齐';
     }
 
+    const ascSecondaryBtn = jindanProtected
+      ? '<button type="button" class="btn-ink is-protected" disabled>护体丹 100%</button>'
+      : jindanStock > 0
+        ? `<button type="button" class="btn-ink" data-df-use-pill="jindan" title="服用护体金丹，破境成率直达100%">护体丹 100%</button>`
+        : `<button type="button" class="btn-ink" data-rl-act="ascension_elixir" ${canElixir ? '' : 'disabled'}>灵符稳破</button>`;
+
     // 本命飞剑核心信息
-    const isYujian = isIncarnateMode() || rStage >= 2;
     const curSpec = w.class_talent?.current || null;
     const swordTitle = curSpec?.sword_title || '引仙古剑';
     const forgeLv = Number(fs.forge_lv || 0);
     const forgeCost = Number(fs.forge_cost ?? (180 + forgeLv * 120));
     const canForge = gold >= forgeCost;
-    const forgePct = Math.max(0, Math.min(100, Math.round((gold / Math.max(1, forgeCost)) * 100)));
     const feedCost = Number(fs.feed_cost ?? 200);
     const curIntent = fs.intent || 'slay';
     const curMorph = fs.morph || 'qing';
@@ -3184,7 +3236,7 @@
     const askRemMs = Math.max(0, state.spiritSkillReadyAt - Date.now());
     const askReady = Boolean(ask && !(askRemMs > 50 || (ask.ready === false && state.spiritSkillReadyAt === 0)));
 
-    // 化形 / 羁绊 / 仙途（折叠面板内亦全视觉化）
+    // 折叠面板内容（专精 / 铭文 / 剑色 / 仙途七境 / 剑灵化形 / 羁绊 / 阶段目标 / 重修）
     const activeForm = activeSpiritFormId();
     const unlockedForms = Array.isArray(fs.unlocked_forms) ? fs.unlocked_forms : [activeForm];
     const viewFormId = state.previewForm || activeForm;
@@ -3208,22 +3260,59 @@
 
     const extraMetaParts = [];
     if (storiesClaimable > 0) extraMetaParts.push(`<span class="acc-ready-pill">${storiesClaimable}章</span>`);
-    if (taskReady) extraMetaParts.push('<span class="acc-ready-pill">任务</span>');
+    if (taskReady) extraMetaParts.push('<span class="acc-ready-pill">赏</span>');
     extraMetaParts.push(`${curStage + 1}/7境`);
+
+    const INTENT_COMPACT = [
+      { id: 'slay', label: '斩妖' },
+      { id: 'guard', label: '护体' },
+      { id: 'fortune', label: '寻宝' },
+      { id: 'dao', label: '悟道+15%' },
+    ];
 
     const extraBodyHtml = `
       <div class="web-acc-sec">
         <div class="web-acc-sec-title">
-          <span>仙途七境</span>
-          <button type="button" class="web-inline-chip" data-sw-act="sword_feed">喂剑 · ${fmtNum(feedCost)}金</button>
+          <span>${uiIcoBox('intent', 'ink', 'is-sm')} 专精 · 铭文</span>
+          <div style="display:inline-flex;align-items:center;gap:4px;">
+            <button type="button" class="web-inline-chip" data-open-talent="1">${curSpec ? `${esc(curSpec.archetype_name)}·${esc(curSpec.name)}` : '择专精'}</button>
+            <button type="button" class="web-inline-chip" data-open-forge="1">敲打</button>
+            <button type="button" class="web-inline-chip" data-sw-act="sword_commune">共鸣</button>
+          </div>
         </div>
-        <div class="realm-roadmap" style="margin:0 0 8px;">
+        <div class="v-rune-strip" style="margin-top:0;padding-top:0;border-top:none;">
+          ${runes.map((r) => `
+            <span class="v-rune-chip ${r.unlocked ? 'is-on' : ''}">
+              ${uiIcoBox('rune', r.unlocked ? 'gold' : 'muted', 'is-sm')}
+              <span>${esc(r.unlocked ? (r.name || r.slot_name) : (r.slot_name || '未启'))}</span>
+            </span>
+          `).join('')}
+          <button type="button" class="web-inline-chip" style="margin-left:auto;" data-sw-act="sword_refine">洗炼</button>
+        </div>
+        ${ask ? `
+          <div class="web-spirit-skill-line" style="margin-top:6px;">
+            <span style="display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              ${uiIcoBox('bolt', askReady ? 'jade' : 'muted', 'is-sm')}
+              <b style="color:var(--ink);">${esc(ask.name || '绝技')}</b>
+              <span class="${askReady ? 'web-num-jade' : ''}" style="font-weight:700;">${askReady ? '就绪' : `${Math.max(1, Math.ceil(askRemMs / 1000))}s`}</span>
+            </span>
+            <button type="button" class="web-inline-chip ${askReady ? 'is-active' : ''}" data-cast-spirit-skill="1" ${askReady ? '' : 'disabled'}>Q</button>
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="web-acc-sec">
+        <div class="web-acc-sec-title">
+          <span>${uiIcoBox('realm', 'gold', 'is-sm')} 仙途七境</span>
+          <span class="v-pill">${curStage + 1}/7</span>
+        </div>
+        <div class="realm-roadmap" style="margin:0 0 7px;">
           ${realmNames.map((nm, idx) => `
             <div class="realm-step ${idx < curStage ? 'is-done' : idx === curStage ? 'is-cur' : ''}">${nm}</div>
           `).join('')}
         </div>
         ${evoSkills.length ? `
-          <div class="v-rune-strip" style="margin-top:0;padding-top:0;border-top:none;margin-bottom:7px;">
+          <div class="v-rune-strip" style="margin-top:0;padding-top:0;border-top:none;margin-bottom:6px;">
             ${evoSkills.map((sk) => `
               <span class="v-rune-chip ${sk.unlocked ? 'is-on' : ''}">${sk.unlocked ? '✓' : '○'} ${esc(sk.name)}</span>
             `).join('')}
@@ -3238,7 +3327,7 @@
             <div class="v-prog-bar"><div class="v-prog-fill ${taskReady ? 'is-red' : 'is-jade'}" style="width:${taskPct}%"></div></div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;">
               <span class="web-num-gold" style="font-size:10.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(st.reward_text || '')}</span>
-              <button type="button" class="btn-ink ${taskReady ? 'is-primary' : ''}" style="padding:2px 10px;font-size:10.5px;flex-shrink:0;" data-rl-act="stage_task_claim" ${taskReady ? '' : 'disabled'}>${taskReady ? '领赏' : '进行中'}</button>
+              <button type="button" class="btn-ink ${taskReady ? 'is-primary' : ''}" style="padding:2px 10px;font-size:10.5px;flex-shrink:0;" data-rl-act="stage_task_claim" ${taskReady ? '' : 'disabled'}>${taskReady ? '领赏' : `${taskPct}%`}</button>
             </div>
           </div>
         ` : ''}
@@ -3246,15 +3335,15 @@
 
       <div class="web-acc-sec">
         <div class="web-acc-sec-title">
-          <span>剑色与剑灵化形</span>
+          <span>${uiIcoBox('evolution', 'jade', 'is-sm')} 剑色 · 化形</span>
           <span class="web-core-sub">${esc(viewArt.name)}</span>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:8px;">
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:7px;">
           ${Object.entries(MORPH_PALETTES).map(([id, pal]) => `
             <button type="button" class="web-inline-chip ${curMorph === id ? 'is-active' : ''}" style="padding:0 2px;text-align:center;" data-sw-morph="${id}">${esc(pal.name)}</button>
           `).join('')}
         </div>
-        <div class="spirit-sanctuary" style="margin:0;padding:8px;">
+        <div class="spirit-sanctuary" style="margin:0;padding:7px;">
           <div class="sp-stage-row">
             <div class="sp-portrait-frame ${(sense.awakened && isUnlocked) ? '' : 'is-locked'}">${viewArt.svg || ''}</div>
             <div class="sp-info">
@@ -3264,10 +3353,10 @@
               ${!sense.awakened
                 ? `<button type="button" class="btn-ink" style="width:100%;padding:4px 6px;font-size:10.5px;" disabled>筑基解锁</button>`
                 : isActiveForm
-                  ? `<button type="button" class="btn-ink is-primary" style="width:100%;padding:4px 6px;font-size:10.5px;" disabled>已伴身</button>`
+                  ? `<button type="button" class="btn-ink is-primary" style="width:100%;padding:4px 6px;font-size:10.5px;" disabled>伴身</button>`
                   : isUnlocked
                     ? `<button type="button" class="btn-ink is-primary" style="width:100%;padding:4px 6px;font-size:10.5px;" data-sp-morph="${esc(viewArt.id)}">切换</button>`
-                    : `<button type="button" class="btn-ink" style="width:100%;padding:4px 6px;font-size:10.5px;" disabled>需 ${fmtNum(viewArt.needSpirit)}灵</button>`
+                    : `<button type="button" class="btn-ink" style="width:100%;padding:4px 6px;font-size:10.5px;" disabled>${fmtNum(viewArt.needSpirit)}灵</button>`
               }
             </div>
           </div>
@@ -3287,10 +3376,10 @@
       ${bond ? `
         <div class="web-acc-sec">
           <div class="web-acc-sec-title">
-            <span>剑灵羁绊</span>
+            <span>${uiIcoBox('soul', 'jade', 'is-sm')} 羁绊</span>
             <span class="web-num-jade" style="font-size:11px;font-weight:700;">Lv.${bond.affinity_lv || 1} · 攻+${bond.atk_bonus_pct || 0}%</span>
           </div>
-          <div class="v-prog-bar" style="margin-bottom:7px;"><div class="v-prog-fill is-jade" style="width:${bondPct}%"></div></div>
+          <div class="v-prog-bar" style="margin-bottom:6px;"><div class="v-prog-fill is-jade" style="width:${bondPct}%"></div></div>
           <div class="gift-grid">
             ${bondGifts.map((g) => {
               const cnt = Number(g.count || 0);
@@ -3301,20 +3390,20 @@
                     <img class="px-ico-xs" src="${esc(giftIconUrl(g.id))}" alt="" style="width:18px;height:18px;image-rendering:pixelated;flex-shrink:0;">
                     <strong style="flex:1;min-width:0;text-align:left;">${esc(g.name)}</strong>
                   </div>
-                  <span class="gift-btn-desc">+${g.aff || 0}好感 · +${g.spirit || 0}灵</span>
+                  <span class="gift-btn-desc">+${g.aff || 0}好 · +${g.spirit || 0}灵</span>
                   <span class="gift-cost-pill">${cnt > 0 ? `×${cnt}` : `${fmtNum(g.cost || 0)}${costUnit}`}</span>
                 </button>
               `;
             }).join('')}
           </div>
           ${bondStories.length ? `
-            <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:7px;">
+            <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px;">
               ${bondStories.map((stItem, idx) => {
                 const unlocked = !!stItem.unlocked;
                 const claimed = !!stItem.claimed;
                 return `<button type="button" class="btn-ink ${unlocked && !claimed ? 'is-primary' : ''}" style="padding:4px 2px;font-size:10px;line-height:1.2;" ${unlocked ? `data-read-story="${esc(stItem.id)}"` : 'disabled'} title="${esc(stItem.title)}">
                   <div>第${idx + 1}章</div>
-                  <div style="font-size:9px;opacity:0.86;">${!unlocked ? (stItem.need_aff || 0) : !claimed ? '可领' : '✓'}</div>
+                  <div style="font-size:9px;opacity:0.86;">${!unlocked ? (stItem.need_aff || 0) : !claimed ? '领' : '✓'}</div>
                 </button>`;
               }).join('')}
             </div>
@@ -3324,203 +3413,81 @@
 
       <div class="web-acc-sec">
         <div class="util-link-row" style="margin-top:0;border-top:none;padding-top:0;">
-          <button type="button" class="util-link-btn" data-replay-draw="1">重温拔剑</button>
-          ${cf.incarnate_unlocked ? `<button type="button" class="util-link-btn" data-form-mode="${cf.mode === 'incarnate' ? 'mortal' : 'incarnate'}">人剑切换</button>` : ''}
-          <button type="button" class="util-link-btn ${state.confirmReincarnate ? 'is-danger' : ''}" data-reincarnate="1">${state.confirmReincarnate ? '确认重修?' : '重修'}</button>
+          <button type="button" class="util-link-btn" data-jump-drawer="dongfu">洞府 ›</button>
+          <button type="button" class="util-link-btn" data-replay-draw="1">拔剑</button>
+          ${cf.incarnate_unlocked ? `<button type="button" class="util-link-btn" data-form-mode="${cf.mode === 'incarnate' ? 'mortal' : 'incarnate'}">人剑</button>` : ''}
+          <button type="button" class="util-link-btn ${state.confirmReincarnate ? 'is-danger' : ''}" data-reincarnate="1">${state.confirmReincarnate ? '确认?' : '重修'}</button>
         </div>
       </div>
     `;
 
     body.innerHTML = `
-      <!-- 顶部 3 项核心数值胶囊 -->
-      <div class="v-stat-pills">
-        <div class="v-stat-pill">
-          <span class="v-stat-pill-top">${uiIcoBox('realm', 'gold', 'is-sm')}战力</span>
-          <b class="is-gold">${fmtNum(ab.power)}</b>
-        </div>
-        <div class="v-stat-pill">
-          <span class="v-stat-pill-top">${uiIcoBox('forge', 'gold', 'is-sm')}灵金</span>
-          <b class="is-gold">${fmtNum(gold)}</b>
-        </div>
-        <div class="v-stat-pill">
-          <span class="v-stat-pill-top">${uiIcoBox('soul', 'jade', 'is-sm')}剑灵</span>
-          <b class="is-jade">${fmtNum(spiritNow)}</b>
-        </div>
-      </div>
-
-      <!-- 修炼效率与破境预计耗时分析 -->
+      <!-- 卡 1：修炼效率与破境预计耗时 -->
       ${root.CultivationAnalytics ? root.CultivationAnalytics.renderCardHtml({ world: w, view: v }) : ''}
 
-      <!-- 卡 1：境界破境卡 -->
-      <section class="web-core-card">
+      <!-- 卡 2：境界破境（零冗余数值） -->
+      <section class="web-core-card web-cult-card">
         <div class="v-card-head">
           <div class="v-card-title">
             ${uiIcoBox('realm', 'red')}
-            <span>${esc(asc.realm_name || realmByLevel(ab.lv))}</span>
+            <span>境界破境 · ${esc(realmLabel)}</span>
           </div>
-          <span class="v-pill ${subNow >= 10 ? 'is-jade' : ''}">${subNow}/10层 · ${expLabel}</span>
-        </div>
-        <div class="v-prog-bar" style="margin-bottom:8px;"><div class="v-prog-fill" style="width:${expPct.toFixed(1)}%"></div></div>
-        <div class="v-stat-pills" style="margin-bottom:7px;">
-          <div class="v-stat-pill"><span class="v-stat-pill-top">攻击</span><b>${fmtNum(ab.dcMin)}-${fmtNum(ab.dcMax)}</b></div>
-          <div class="v-stat-pill"><span class="v-stat-pill-top">气血</span><b class="is-jade">${fmtNum(ab.maxHp)}</b></div>
-          <div class="v-stat-pill"><span class="v-stat-pill-top">战力</span><b class="is-gold">${fmtNum(ab.power)}</b></div>
+          <span class="v-pill ${(asc.can_attempt || ascRate >= 100) ? 'is-red' : 'is-jade'}">成率 ${ascRate}%</span>
         </div>
         ${nxt ? `
-          <div class="v-check-row ${needSense ? 'cols-4' : ''}">
-            <div class="v-check-chip ${nxt.lv_ok ? 'is-ok' : ''}">
-              <span class="v-check-chip-top">${nxt.lv_ok ? '✓' : '○'} 层数</span>
-              <b>${subNow}/${nxt.req_sub_layer || 10}层</b>
-            </div>
-            <div class="v-check-chip ${nxt.power_ok ? 'is-ok' : ''}">
-              <span class="v-check-chip-top">${nxt.power_ok ? '✓' : '○'} 战力</span>
-              <b>${fmtNum(ab.power)}/${fmtNum(nxt.req_power)}</b>
-            </div>
-            <div class="v-check-chip ${nxt.tomb_ok ? 'is-ok' : ''}">
-              <span class="v-check-chip-top">${nxt.tomb_ok ? '✓' : '○'} 剑冢印</span>
-              <b>${tombCleared}/${nxt.req_tomb}重</b>
-            </div>
-            ${needSense ? `
-              <div class="v-check-chip ${nxt.sense_ok ? 'is-ok' : ''}">
-                <span class="v-check-chip-top">${nxt.sense_ok ? '✓' : '○'} 灵识</span>
-                <b>${nxt.sense_now || 0}/${nxt.req_sense}</b>
-              </div>
-            ` : ''}
-          </div>
-          ${needSense ? `<div class="v-prog-bar" style="margin-bottom:7px;"><div class="v-prog-fill is-blue" style="width:${sensePct}%"></div></div>` : ''}
-          <div class="v-prog-wrap">
-            <div class="v-prog-head">
-              <span class="v-prog-head-l">${uiIcoBox('bolt', jindanProtected ? 'jade' : 'red', 'is-sm')}${jindanProtected ? '金丹护体' : '破境成率'}</span>
-              <span class="v-prog-head-r ${jindanProtected ? 'web-num-jade' : 'web-num-red'}">成率 ${ascRate}%</span>
-            </div>
-            <div class="v-prog-bar"><div class="v-prog-fill ${jindanProtected ? 'is-jade' : 'is-red'}" style="width:${ascRate}%"></div></div>
+          <div class="v-check-row is-slim ${needSense ? 'cols-4' : ''}">
+            <span class="v-check-chip ${nxt.lv_ok ? 'is-ok' : ''}">${nxt.lv_ok ? '✓' : '○'} ${subNow}/${nxt.req_sub_layer || 10}层</span>
+            <span class="v-check-chip ${nxt.power_ok ? 'is-ok' : ''}">${nxt.power_ok ? '✓ 战力' : `○ 战${fmtNum(nxt.req_power)}`}</span>
+            <span class="v-check-chip ${nxt.tomb_ok ? 'is-ok' : ''}">${nxt.tomb_ok ? '✓' : '○'} 剑冢${tombCleared}/${nxt.req_tomb}</span>
+            ${needSense ? `<span class="v-check-chip ${nxt.sense_ok ? 'is-ok' : ''}">${nxt.sense_ok ? '✓' : '○'} 灵识${nxt.sense_now || 0}/${nxt.req_sense}</span>` : ''}
           </div>
           <div class="web-cta-row">
             <button type="button" class="btn-ink is-primary" data-rl-act="ascension_start" ${asc.can_attempt ? '' : 'disabled'}>${esc(ascBtnLabel)}</button>
-            <button type="button" class="btn-ink" data-rl-act="ascension_elixir" ${canElixir ? '' : 'disabled'}>金丹 ${asc.elixir_rate || 95}% · ${elixirCost}灵</button>
+            ${ascSecondaryBtn}
           </div>
         ` : `
-          <div style="text-align:center;font-size:12px;font-weight:700;padding:4px 0;">✦ 化神圆满 ✦</div>
+          <div class="v-maxed-badge">✦ 化神圆满 ✦</div>
         `}
-        <div class="web-df-jump-bar">
-          <span style="display:inline-flex;align-items:center;gap:5px;">
-            ${uiIcoBox('pill', jindanProtected || jindanStock > 0 ? 'gold' : 'muted', 'is-sm')}
-            ${jindanProtected
-              ? '<b class="web-num-jade">金丹护体 100%</b>'
-              : `护体金丹 <b class="web-num-gold">×${fmtNum(jindanStock)}</b>`}
-          </span>
-          <button type="button" class="web-inline-chip" data-jump-drawer="dongfu">洞府 ›</button>
-        </div>
       </section>
 
-      <!-- 卡 2：本命淬剑与演化卡 -->
-      <section class="web-core-card">
+      <!-- 卡 3：本命飞剑（极简淬剑 + 1行剑意切换） -->
+      <section class="web-core-card web-cult-card">
         <div class="v-card-head">
           <div class="v-card-title">
             ${uiIcoBox('forge', 'gold')}
             <span>${esc(swordTitle)} +${forgeLv}</span>
           </div>
-          <span class="v-pill ${isYujian ? 'is-jade' : ''}">${isYujian ? '御剑' : '持剑'} · 速+${fs.speed_bonus || 0}%</span>
-        </div>
-
-        <!-- 3 阶视觉步进条：持剑 → 灵剑 → 御剑 -->
-        <div class="v-stepper" aria-label="剑道三阶演化">
-          <div class="v-step ${rStage >= 1 ? 'is-done' : 'is-cur'}">
-            <span class="v-step-node">${rStage >= 1 ? '✓' : '1'}</span>
-            <span class="v-step-lbl">① 持剑</span>
-          </div>
-          <div class="v-step ${rStage >= 2 ? 'is-done' : rStage === 1 ? 'is-cur' : ''}">
-            <span class="v-step-node">${rStage >= 2 ? '✓' : '2'}</span>
-            <span class="v-step-lbl">② 灵剑</span>
-          </div>
-          <div class="v-step ${rStage >= 3 ? 'is-done' : rStage === 2 ? 'is-cur' : ''}">
-            <span class="v-step-node">${rStage >= 3 ? '✓' : '3'}</span>
-            <span class="v-step-lbl">③ 御剑</span>
-          </div>
-        </div>
-
-        <!-- 淬剑灵金进度条 -->
-        <div class="v-prog-wrap">
-          <div class="v-prog-head">
-            <span class="v-prog-head-l">${uiIcoBox('forge', 'gold', 'is-sm')}淬剑 +${forgeLv + 1}</span>
-            <span class="v-prog-head-r ${canForge ? 'web-num-jade' : 'web-num-gold'}">${fmtNum(gold)} / ${fmtNum(forgeCost)}金</span>
-          </div>
-          <div class="v-prog-bar"><div class="v-prog-fill ${canForge ? 'is-jade' : 'is-gold'}" style="width:${forgePct}%"></div></div>
-        </div>
-
-        <!-- 剑灵成长进度条 -->
-        <div class="v-prog-wrap">
-          <div class="v-prog-head">
-            <span class="v-prog-head-l">${uiIcoBox('soul', 'jade', 'is-sm')}${esc(sp.name)}</span>
-            <span class="v-prog-head-r web-num-jade">${fmtNum(spiritNow)} / ${fmtNum(nextNeed)}灵</span>
-          </div>
-          <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${spiritPct}%"></div></div>
+          <span class="v-evo-mini" aria-label="剑道三阶">
+            <span class="${rStage === 0 ? 'is-cur' : 'is-done'}">持剑</span>
+            <span class="v-evo-arr">→</span>
+            <span class="${rStage === 1 ? 'is-cur' : rStage > 1 ? 'is-done' : ''}">灵剑</span>
+            <span class="v-evo-arr">→</span>
+            <span class="${rStage >= 2 ? 'is-cur' : ''}">御剑</span>
+          </span>
         </div>
 
         ${fs.unlocked === false ? `
           <button type="button" class="btn-ink is-primary" style="width:100%;margin-bottom:6px;" data-sw-act="sword_intro_ack">滴血认主</button>
         ` : ''}
 
-        <div class="web-cta-row" style="margin-bottom:6px;">
+        <div class="web-cta-row">
           <button type="button" class="btn-ink is-primary" data-sw-act="sword_forge" ${canForge ? '' : 'disabled'}>
             淬剑 +${forgeLv + 1} · ${fmtNum(forgeCost)}金
           </button>
-          <button type="button" class="btn-ink" data-open-forge="1">敲打</button>
-          <button type="button" class="btn-ink" data-sw-act="sword_commune">共鸣</button>
+          <button type="button" class="btn-ink" data-sw-act="sword_feed" title="灵金喂剑 · ${fmtNum(feedCost)}金">喂剑</button>
         </div>
 
-        ${ask ? `
-          <div class="web-spirit-skill-line" style="margin-top:4px;">
-            <span style="display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-              ${uiIcoBox('bolt', askReady ? 'jade' : 'muted', 'is-sm')}
-              <b style="color:var(--ink);">${esc(ask.name || '剑灵绝技')}</b>
-              <span class="${askReady ? 'web-num-jade' : ''}" style="font-weight:700;">${askReady ? '就绪' : `${Math.max(1, Math.ceil(askRemMs / 1000))}s`}</span>
-            </span>
-            <button type="button" class="web-inline-chip ${askReady ? 'is-active' : ''}" data-cast-spirit-skill="1" ${askReady ? '' : 'disabled'}>施放 Q</button>
-          </div>
-        ` : ''}
-      </section>
-
-      <!-- 卡 3：流派 / 铭文 / 专精视觉瓦片卡 -->
-      <section class="web-core-card">
-        <div class="v-card-head">
-          <div class="v-card-title">
-            ${uiIcoBox('intent', 'ink')}
-            <span>流派 · 铭文 · 专精</span>
-          </div>
-          <button type="button" class="web-inline-chip" data-open-talent="1">${curSpec ? `${esc(curSpec.archetype_name)}·${esc(curSpec.name)}` : '择专精'}</button>
-        </div>
-
-        <div class="v-tile-grid">
-          ${SWORD_INTENTS.map((it) => {
-            const on = curIntent === it.id;
-            return `
-              <button type="button" class="v-tile ${on ? 'is-active' : ''}" data-sw-intent="${it.id}">
-                <div class="v-tile-top">
-                  <span class="v-tile-name">${uiIcoBox('intent', on ? it.tone : 'muted', 'is-sm')}${esc(it.short || it.name.slice(0, 2))}</span>
-                  ${on ? '<span class="v-pill is-ink" style="padding:1px 5px;font-size:9.5px;">启用</span>' : ''}
-                </div>
-                <span class="v-tile-stat is-${esc(it.tone || 'jade')}">${esc(it.stat || it.desc)}</span>
-              </button>
-            `;
-          }).join('')}
-        </div>
-
-        <div class="v-rune-strip">
-          ${runes.map((r) => `
-            <span class="v-rune-chip ${r.unlocked ? 'is-on' : ''}">
-              ${uiIcoBox('rune', r.unlocked ? 'gold' : 'muted', 'is-sm')}
-              <span>${esc(r.unlocked ? (r.name || r.slot_name) : (r.slot_name || '未启'))}</span>
-            </span>
+        <div class="v-intent-row" role="group" aria-label="剑意切换">
+          ${INTENT_COMPACT.map((it) => `
+            <button type="button" class="v-intent-btn ${curIntent === it.id ? 'is-active' : ''}" data-sw-intent="${it.id}">${it.label}</button>
           `).join('')}
-          <button type="button" class="web-inline-chip" style="margin-left:auto;" data-sw-act="sword_refine">洗炼铭文</button>
         </div>
       </section>
 
-      <!-- 单一折叠详情：化形与羁绊 -->
+      <!-- 折叠：进阶 · 铭文 · 专精 · 化形 -->
       ${renderAccordion(
         'acc-web-cultivate-extra',
-        '化形 · 羁绊 · 仙途',
+        '进阶 · 铭文 · 专精 · 化形',
         extraMetaParts.join(' '),
         extraBodyHtml
       )}
@@ -3986,6 +3953,8 @@
     const w = state.world;
     const v = state.view || {};
     const fs = w.flying_sword || {};
+    const asc = w.ascension || {};
+    const evo = w.sword_evolution || {};
     const ab = readAbility();
     const wornMap = normalizeWornMap(w.equipment || v.equipment || w.worn || {});
     const bag = readBagItems(w, v);
@@ -4000,6 +3969,17 @@
     const critDmg = Number(pStats.crit_dmg ?? 150);
     const atkSpeed = Number(pStats.atk_speed ?? fs.speed_bonus ?? 0);
 
+    // 境界法相参数
+    const rStage = Number(evo.realm_stage ?? asc.stage ?? 0);
+    const subNow = Number(asc.sub_layer ?? evo.sub_layer ?? 1);
+    const LAYER_CN = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+    const baseRealmName = asc.realm_name || realmByLevel(ab.lv);
+    const realmBadge = /[层阶]$/.test(baseRealmName)
+      ? baseRealmName
+      : `${baseRealmName}·${LAYER_CN[Math.max(0, Math.min(9, subNow - 1))] || subNow}层`;
+    const swordTitle = w.class_talent?.current?.sword_title || '引仙古剑';
+    const figureSvg = root.InkIcons?.cultivatorFigureSvg?.(rStage, swordTitle) || cultivatorFigureFallbackSvg(rStage);
+
     if (state.selectedBagItemId !== null) {
       const stillInBag = bag.some((it) => String(it?.id) === String(state.selectedBagItemId));
       if (!stillInBag) state.selectedBagItemId = null;
@@ -4008,10 +3988,30 @@
       ? bag.find((it) => String(it?.id) === String(state.selectedBagItemId)) || null
       : null;
 
-    const wornCount = EQUIP_SLOTS_8.reduce((acc, s) => acc + (findWornBySlot(wornMap, s) ? 1 : 0), 0);
-    const wornScore = EQUIP_SLOTS_8.reduce((acc, s) => acc + Number(findWornBySlot(wornMap, s)?.score || 0), 0);
+    const eqCount = EQUIP_SLOTS_8.reduce((acc, s) => acc + (findWornBySlot(wornMap, s) ? 1 : 0), 0);
+    const totalEqPower = EQUIP_SLOTS_8.reduce((acc, s) => acc + Number(findWornBySlot(wornMap, s)?.score || 0), 0);
 
     const tipMap = Object.create(null);
+
+    const renderEquipSocket = (s) => {
+      const item = findWornBySlot(wornMap, s);
+      const tier = item ? tierToIndex(item) : 0;
+      const tName = item ? (item.tier || item.aff_tier_name || tierIndexToName(tier)) : '凡品';
+      const sealChar = String(tName || '凡').slice(0, 1);
+      const nm = item ? loreText(item.name || item.item_name) : s.label;
+      const tipKey = 'worn:' + s.key;
+      if (item) {
+        tipMap[tipKey] = { item, wornCur: null, isWorn: true, slotLabel: s.label };
+      }
+      return `
+        <div class="eq-socket ${item ? `tier-${tier}` : 'is-empty'}" ${item ? `tabindex="0" data-art-tip="${esc(tipKey)}"` : ''} aria-label="${esc(s.label)}${item ? `：${esc(nm)}` : '（空）'}">
+          ${item ? `<span class="eq-seal">${esc(sealChar)}</span>` : ''}
+          <span class="eq-glyph" aria-hidden="true">${esc(s.glyph)}</span>
+          <span class="eq-art">${artifactIconSvg(item?.slot || s.key, item ? tName : '', nm)}</span>
+          <span class="eq-score-pill">${item ? fmtNum(item.score || 0) : esc(s.label)}</span>
+        </div>
+      `;
+    };
 
     let inspectorHtml = '';
     if (selectedItem) {
@@ -4029,7 +4029,7 @@
       const affixes = extractAffixList(selectedItem);
 
       inspectorHtml = `
-        <div class="bag-inspector tier-${tier}" style="margin:8px 0;">
+        <div class="bag-inspector tier-${tier}" style="margin:7px 0 8px;">
           <div class="bag-insp-top">
             <div class="bag-insp-ico tier-${tier}">
               <span class="web-art-svg-wrap">${artifactIconSvg(selectedItem.slot, tName, nm)}</span>
@@ -4058,99 +4058,85 @@
       `;
     }
 
-    const junkTierEntries = Object.entries(junk.by_tier || {}).filter(([, cnt]) => Number(cnt) > 0);
-
     body.innerHTML = `
-      <!-- 4×2 宣纸墨框法器装备栏 + 5 项聚合战斗属性条 -->
-      <section class="web-core-card">
+      <!-- 卡 1：剑修法相 · 三列八方装备台 + 5 项单行属性条 -->
+      <section class="web-core-card equip-stage-card">
         <div class="v-card-head">
           <div class="v-card-title">
             ${uiIcoBox('forge', 'ink')}
             <span>法器装备</span>
           </div>
-          <span class="v-pill is-gold">已穿 ${wornCount}/8 · 评 ${fmtNum(wornScore)}</span>
-        </div>
-        <div class="web-equip-grid">
-          ${EQUIP_SLOTS_8.map((s) => {
-            const item = findWornBySlot(wornMap, s);
-            const tier = item ? tierToIndex(item) : 0;
-            const tName = item ? (item.tier || item.aff_tier_name || tierIndexToName(tier)) : '凡品';
-            const nm = item ? loreText(item.name || item.item_name) : '空';
-            const tipKey = 'worn:' + s.key;
-            if (item) {
-              tipMap[tipKey] = { item, wornCur: null, isWorn: true, slotLabel: s.label };
-            }
-            return `
-              <div class="equip-slot-px ${item ? 'tier-' + tier : 'is-empty'}" ${item ? `tabindex="0" data-art-tip="${esc(tipKey)}"` : ''}>
-                <small class="eq-slot-lbl">${esc(s.label)}</small>
-                <span class="px-frame">${artifactIconSvg(item?.slot || s.key, tName, nm)}</span>
-                <strong class="eq-name">${esc(nm.slice(0, 5))}</strong>
-                <span class="eq-score">${item ? fmtNum(item.score || 0) : '—'}</span>
-              </div>
-            `;
-          }).join('')}
+          <span class="v-pill is-gold">已穿 ${eqCount}/8 · 总评分 ${fmtNum(totalEqPower)}</span>
         </div>
 
-        <div class="web-equip-stats-strip" aria-label="法器聚合战斗属性">
-          <div class="web-eq-stat"><small>攻击</small><b class="is-gold">${fmtNum(ab.dcMax)}</b></div>
-          <div class="web-eq-stat"><small>气血</small><b class="is-jade">${fmtNum(ab.maxHp)}</b></div>
-          <div class="web-eq-stat"><small>暴击</small><b class="is-red">${critRate.toFixed(1)}%</b></div>
-          <div class="web-eq-stat"><small>爆伤</small><b class="is-red">${Math.round(critDmg)}%</b></div>
-          <div class="web-eq-stat"><small>攻速</small><b class="is-jade">+${Math.round(atkSpeed)}%</b></div>
+        <div class="eq-paperdoll" aria-label="剑修法相八方装备台">
+          <div class="eq-col">
+            ${PAPERDOLL_LEFT_SLOTS.map(renderEquipSocket).join('')}
+          </div>
+
+          <div class="eq-figure-stage">
+            <div class="eq-figure-wrap" aria-hidden="true">${figureSvg}</div>
+            <div class="eq-pedestal">
+              <span class="eq-pedestal-realm">${esc(realmBadge)}</span>
+              <span class="eq-pedestal-power">战力 <b>${fmtNum(ab.power)}</b></span>
+            </div>
+          </div>
+
+          <div class="eq-col">
+            ${PAPERDOLL_RIGHT_SLOTS.map(renderEquipSocket).join('')}
+          </div>
+        </div>
+
+        <div class="eq-stat-strip" aria-label="法器聚合战斗属性">
+          <div class="eq-stat-cell"><span>攻</span><b class="is-gold">${fmtNum(ab.dcMax)}</b></div>
+          <div class="eq-stat-cell"><span>血</span><b class="is-jade">${fmtNum(ab.maxHp)}</b></div>
+          <div class="eq-stat-cell"><span>暴</span><b class="is-red">${critRate.toFixed(0)}%</b></div>
+          <div class="eq-stat-cell"><span>伤</span><b class="is-red">${Math.round(critDmg)}%</b></div>
+          <div class="eq-stat-cell"><span>速</span><b class="is-jade">+${Math.round(atkSpeed)}%</b></div>
         </div>
       </section>
 
-      <!-- 行囊一键操作 + 废宝分拣汇总 + 水墨 SVG 背包格 -->
-      <section class="web-core-card">
+      <!-- 卡 2：极简单行废宝分拣条 -->
+      <div class="web-junk-bar" id="web-junk-bin">
+        <div class="web-junk-bar-l">
+          ${uiIcoBox('junk', 'gold', 'is-sm')}
+          <span>废宝 <b>${fmtNum(junk.count)}</b>件</span>
+          <b class="web-num-gold">+${fmtNum(junk.gold_value)}金</b>
+        </div>
+        <div class="web-junk-bar-r">
+          <button type="button" class="web-inline-chip ${junk.auto_sort ? 'is-active' : ''}" data-bag-act="bag_toggle_auto_sort">分拣:${junk.auto_sort ? '开' : '关'}</button>
+          <button type="button" class="btn-ink web-junk-reclaim-btn" data-bag-act="bag_reclaim_junk" ${junk.count > 0 ? '' : 'disabled'}>熔炼</button>
+        </div>
+      </div>
+
+      <!-- 卡 3：行囊法器（单行操作条 + 5 列方印格） -->
+      <section class="web-core-card bag-vault-card">
         <div class="v-card-head">
           <div class="v-card-title">
-            ${uiIcoBox('junk', 'gold')}
-            <span>行囊</span>
+            ${uiIcoBox('junk', 'ink')}
+            <span>行囊法器</span>
           </div>
           <span class="v-pill">${bag.length}/${rec.bag_max || 36}</span>
         </div>
 
-        <div class="web-cta-row is-equal">
-          <button type="button" class="btn-ink is-primary" data-bag-act="bag_equip_recommended" ${rec.count > 0 ? '' : 'disabled'}>
-            一键换强装${rec.count > 0 ? ` ×${rec.count} (+${fmtNum(rec.total_delta)})` : ''}
+        <div class="bag-action-bar">
+          <button type="button" class="btn-ink is-primary bag-act-primary" data-bag-act="bag_equip_recommended" ${rec.count > 0 ? '' : 'disabled'}>
+            一键换装${rec.count > 0 ? `×${rec.count}` : ''}
           </button>
-          <button type="button" class="btn-ink" data-bag-act="bag_melt_inferior">熔炼低阶</button>
-        </div>
-
-        <!-- 废宝自动分拣汇总条 -->
-        <div class="web-junk-bin" id="web-junk-bin">
-          <div class="web-junk-top">
-            <span class="web-junk-summary" style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;">
-              ${uiIcoBox('junk', 'gold', 'is-sm')}
-              <span>废宝 <b class="web-num-ink">${fmtNum(junk.count)}</b>件</span>
-              <span>·</span>
-              <b class="web-num-gold">+${fmtNum(junk.gold_value)}金</b>
-              <b class="web-num-jade">+${fmtNum(junk.spirit_value)}灵</b>
-            </span>
-          </div>
-          <div class="web-junk-actions">
-            <div class="web-junk-tiers">
-              <button type="button" class="web-inline-chip ${junk.auto_sort ? 'is-active' : ''}" data-bag-act="bag_toggle_auto_sort">分拣:${junk.auto_sort ? '开' : '关'}</button>
-              ${junkTierEntries.map(([tLbl, cnt]) => `<span class="web-junk-tier-chip">${esc(tLbl)}×${fmtNum(cnt)}</span>`).join('')}
-            </div>
-            <button type="button" class="btn-ink web-junk-reclaim-btn" data-bag-act="bag_reclaim_junk" ${junk.count > 0 ? '' : 'disabled'}>熔炼废宝</button>
-          </div>
-        </div>
-
-        <div class="web-inline-strip" style="margin-top:0;padding-top:6px;margin-bottom:8px;">
-          <span class="web-inline-lbl">自动</span>
-          <button type="button" class="web-inline-chip ${autoEqOn ? 'is-active' : ''}" data-bag-act="toggle_auto_eq">换装:${autoEqOn ? '开' : '关'}</button>
-          <button type="button" class="web-inline-chip ${recycleOn ? 'is-active' : ''}" data-sw-act="sword_toggle_recycle">熔炼:${recycleOn ? '开' : '关'}</button>
-          <button type="button" class="web-inline-chip" data-bag-act="bag_sort" style="margin-left:auto;">整理</button>
+          <button type="button" class="bag-act-chip" data-bag-act="bag_melt_inferior">一键熔炼</button>
+          <button type="button" class="bag-act-chip ${recycleOn ? 'is-active' : ''}" data-sw-act="sword_toggle_recycle">自动熔</button>
+          <button type="button" class="bag-act-chip ${autoEqOn ? 'is-active' : ''}" data-bag-act="toggle_auto_eq">自动换</button>
+          <button type="button" class="bag-act-chip" data-bag-act="bag_sort">整理</button>
         </div>
 
         ${inspectorHtml}
 
-        <div class="bag-grid-px">
+        <div class="bag-socket-grid">
           ${bag.length ? bag.map((item) => {
             const nm = loreText(item.name || item.item_name || '灵物');
             const tier = tierToIndex(item);
             const tName = item.tier || item.aff_tier_name || tierIndexToName(tier);
+            const sealChar = String(tName || '凡').slice(0, 1);
             const score = Number(item.score || 0);
             const wornCur = findWornForItemSlot(wornMap, item.slot);
             const delta = item.score_delta !== undefined
@@ -4162,14 +4148,14 @@
             const tipKey = 'bag:' + String(item.id);
             tipMap[tipKey] = { item, wornCur, isWorn: false, slotLabel: loreText(item.slot || '法器') };
             return `
-              <button type="button" class="bag-cell tier-${tier} ${sel ? 'is-selected' : ''} ${isUp ? 'is-upgrade' : ''}" data-select-bag-item="${esc(item.id)}" data-art-tip="${esc(tipKey)}" style="position:relative;">
-                ${isUp ? `<span class="web-bag-delta">+${fmtNum(delta)}</span>` : ''}
-                <span class="web-art-svg-wrap">${artifactIconSvg(item.slot, tName, nm)}</span>
-                <strong class="bag-name">${esc(nm.slice(0, 4))}</strong>
-                <small class="bag-score">${score > 0 ? fmtNum(score) : (cnt > 1 ? '×' + cnt : esc(tName))}</small>
+              <button type="button" class="bag-socket tier-${tier} ${sel ? 'is-selected' : ''} ${isUp ? 'is-upgrade' : ''}" data-select-bag-item="${esc(item.id)}" data-art-tip="${esc(tipKey)}" aria-label="${esc(nm)}">
+                <span class="eq-seal">${esc(sealChar)}</span>
+                ${isUp ? '<span class="bag-up-tri" aria-label="可提升">▲</span>' : ''}
+                <span class="eq-art">${artifactIconSvg(item.slot, tName, nm)}</span>
+                <span class="eq-score-pill">${score > 0 ? fmtNum(score) : (cnt > 1 ? '×' + cnt : esc(tName.slice(0, 2)))}</span>
               </button>
             `;
-          }).join('') : '<div style="font-size:11px;color:var(--ink-3);grid-column:1/-1;text-align:center;padding:10px 0;">行囊空 · 斩妖获取</div>'}
+          }).join('') : '<div class="bag-empty-hint">行囊空 · 斩妖获取</div>'}
         </div>
       </section>
     `;

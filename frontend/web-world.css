@@ -5155,3 +5155,604 @@ button.v-tile:hover:not(:disabled),
   padding: 4px 8px;
   font-size: 11px;
 }
+
+/* ==========================================================================
+   v=sw33 · 修行极简三卡 & 行囊「剑修法相 · 八方装备台」水墨印格体系
+   - 严格纯水墨黑白宣纸美学，零滤镜模糊，零冗余解释文案
+   ========================================================================== */
+
+/* 1. 修行抽屉极简组件 */
+.web-cult-card {
+  padding: 9px 11px;
+  margin-bottom: 8px;
+}
+
+.web-cult-card .v-card-head {
+  margin-bottom: 7px;
+}
+
+.v-check-row.is-slim {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0 0 8px;
+}
+
+.v-check-row.is-slim.cols-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.v-check-row.is-slim .v-check-chip {
+  flex-direction: row;
+  justify-content: center;
+  padding: 4px 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--web-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v-check-row.is-slim .v-check-chip.is-ok {
+  color: var(--web-accent-jade);
+}
+
+.v-maxed-badge {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--web-accent-gold);
+  padding: 5px 0 2px;
+}
+
+.btn-ink.is-protected {
+  color: var(--web-accent-jade);
+  border-color: rgba(37, 93, 79, 0.42);
+  background: rgba(37, 93, 79, 0.08);
+  opacity: 0.92;
+}
+
+/* 本命飞剑右顶 3 阶微步进：持剑 → 灵剑 → 御剑 */
+.v-evo-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--web-ink-faint);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.v-evo-mini .is-done {
+  color: var(--web-accent-jade);
+}
+
+.v-evo-mini .is-cur {
+  color: var(--web-ink-text);
+  font-weight: 800;
+}
+
+.v-evo-arr {
+  opacity: 0.48;
+  font-size: 9px;
+}
+
+/* 本命飞剑 1 行 4 键剑意切换 */
+.v-intent-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.v-intent-btn {
+  height: 27px;
+  padding: 0 3px;
+  border-radius: 6px;
+  border: 1px solid var(--web-ink-line-strong);
+  background: var(--web-paper-slot);
+  color: var(--web-ink-text);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.13s ease, border-color 0.13s ease, color 0.13s ease;
+}
+
+.v-intent-btn:hover {
+  background: var(--web-paper-hover);
+  border-color: var(--web-ink-solid);
+}
+
+.v-intent-btn.is-active {
+  background: var(--web-ink-solid);
+  border-color: var(--web-ink-solid);
+  color: var(--web-paper-text);
+}
+
+/* 2. 行囊：剑修法相 · 三列八方装备台 (.equip-stage-card) */
+.equip-stage-card {
+  padding: 10px 10px 9px;
+  margin-bottom: 8px;
+}
+
+.equip-stage-card .v-card-head {
+  margin-bottom: 8px;
+}
+
+.eq-paperdoll {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.eq-col {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* 品阶水墨矿色令牌（仅用于边框、角印与评分点缀） */
+.eq-socket,
+.bag-socket {
+  --tier-col: rgba(92, 88, 82, 0.44);
+  --tier-ink: #5c5852;
+  --tier-tint: rgba(92, 88, 82, 0.10);
+}
+
+.eq-socket.tier-1,
+.bag-socket.tier-1 {
+  --tier-col: rgba(37, 93, 79, 0.56);
+  --tier-ink: #255d4f;
+  --tier-tint: rgba(37, 93, 79, 0.11);
+}
+
+.eq-socket.tier-2,
+.bag-socket.tier-2 {
+  --tier-col: rgba(46, 80, 119, 0.62);
+  --tier-ink: #2e5077;
+  --tier-tint: rgba(46, 80, 119, 0.11);
+}
+
+.eq-socket.tier-3,
+.bag-socket.tier-3 {
+  --tier-col: rgba(138, 97, 28, 0.68);
+  --tier-ink: #8a611c;
+  --tier-tint: rgba(138, 97, 28, 0.12);
+}
+
+.eq-socket.tier-4,
+.bag-socket.tier-4 {
+  --tier-col: rgba(158, 48, 38, 0.74);
+  --tier-ink: #9e3026;
+  --tier-tint: rgba(158, 48, 38, 0.12);
+}
+
+/* 装备方印格 (64x62) */
+.eq-socket {
+  position: relative;
+  width: 64px;
+  height: 62px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background-color: var(--web-paper-slot);
+  background-image:
+    linear-gradient(var(--web-ink-line-strong), var(--web-ink-line-strong)),
+    linear-gradient(var(--web-ink-line-strong), var(--web-ink-line-strong));
+  background-size: 6px 1px, 6px 1px;
+  background-position: center 2px, center calc(100% - 2px);
+  background-repeat: no-repeat;
+  border: 1.5px solid var(--tier-col);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.13s ease, border-color 0.13s ease, background-color 0.13s ease, box-shadow 0.13s ease;
+}
+
+.eq-socket:hover,
+.eq-socket:focus-visible {
+  transform: translateY(-1px);
+  background-color: #f8f4ec;
+  border-color: var(--web-ink-solid);
+  box-shadow: 0 3px 10px rgba(18, 18, 16, 0.10);
+  outline: none;
+}
+
+.eq-socket.is-empty {
+  border: 1px dashed var(--web-ink-line-strong);
+  background-color: rgba(234, 228, 216, 0.56);
+  background-image: none;
+  cursor: default;
+}
+
+.eq-socket.is-empty:hover {
+  transform: none;
+  border-color: var(--web-ink-line-strong);
+  box-shadow: none;
+}
+
+.eq-seal {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--tier-ink);
+  background: var(--tier-tint);
+  border: 1px solid var(--tier-col);
+  pointer-events: none;
+}
+
+.eq-glyph {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--web-ink-faint);
+  opacity: 0.44;
+  pointer-events: none;
+}
+
+.eq-socket.is-empty .eq-glyph {
+  opacity: 0.72;
+}
+
+.eq-art {
+  width: 36px;
+  height: 36px;
+  margin-bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.eq-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.eq-socket.is-empty .eq-art {
+  opacity: 0.22;
+}
+
+.eq-score-pill {
+  position: absolute;
+  bottom: 2px;
+  left: 3px;
+  right: 3px;
+  height: 14px;
+  line-height: 14px;
+  padding: 0 2px;
+  border-radius: 4px;
+  background: rgba(244, 240, 232, 0.92);
+  color: var(--web-ink-text);
+  font-size: 9.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.eq-socket.is-empty .eq-score-pill {
+  color: var(--web-ink-faint);
+  font-weight: 600;
+  background: transparent;
+}
+
+/* 中央剑修法相画框 */
+.eq-figure-stage {
+  position: relative;
+  min-width: 0;
+  border-radius: 9px;
+  padding: 6px 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  background:
+    radial-gradient(ellipse 76% 60% at 50% 42%, rgba(28, 28, 26, 0.085) 0%, rgba(28, 28, 26, 0.025) 56%, rgba(244, 240, 232, 0) 100%),
+    linear-gradient(180deg, #f7f3eb 0%, #eee8db 100%);
+  border: 1px solid var(--web-ink-line);
+  box-shadow: inset 0 0 0 3px rgba(244, 240, 232, 0.72), inset 0 0 0 4px rgba(24, 24, 22, 0.07);
+  overflow: hidden;
+}
+
+.eq-figure-wrap {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.eq-figure-wrap svg {
+  height: 186px;
+  width: auto;
+  max-width: 100%;
+  display: block;
+}
+
+.eq-pedestal {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(24, 24, 22, 0.12);
+}
+
+.eq-pedestal-realm {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--web-ink-solid);
+  color: var(--web-paper-text);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.eq-pedestal-power {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--web-ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.eq-pedestal-power b {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--web-accent-gold);
+}
+
+/* 装备台底单行 5 项属性条（极简竖线分隔，零套娃盒） */
+.eq-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 9px;
+  padding-top: 7px;
+  border-top: 1px solid var(--web-ink-line);
+}
+
+.eq-stat-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 0 2px;
+  border-right: 1px solid var(--web-ink-line);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+.eq-stat-cell:last-child {
+  border-right: none;
+}
+
+.eq-stat-cell span {
+  font-size: 9.5px;
+  color: var(--web-ink-faint);
+  line-height: 1.1;
+}
+
+.eq-stat-cell b {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.eq-stat-cell b.is-gold { color: var(--web-accent-gold); }
+.eq-stat-cell b.is-jade { color: var(--web-accent-jade); }
+.eq-stat-cell b.is-red  { color: var(--web-accent-cinnabar); }
+
+/* 3. 单行废宝分拣条 (#web-junk-bin) */
+.web-junk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 9px;
+  margin-bottom: 8px;
+  border-radius: 9px;
+  background: var(--web-paper-solid);
+  border: 1px solid var(--web-ink-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.web-junk-bar-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--web-ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.web-junk-bar-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.web-junk-bar-r .web-inline-chip {
+  height: 24px;
+  padding: 0 7px;
+  font-size: 10.5px;
+}
+
+.web-junk-bar-r .web-junk-reclaim-btn {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 10.5px;
+  line-height: 22px;
+}
+
+/* 4. 行囊法器：单行操作条 + 5 列方印格 */
+.bag-vault-card {
+  padding: 10px 10px 11px;
+  margin-bottom: 8px;
+}
+
+.bag-vault-card .v-card-head {
+  margin-bottom: 7px;
+}
+
+.bag-action-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  flex-wrap: nowrap;
+}
+
+.bag-act-primary {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 10.5px;
+  line-height: 24px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bag-act-chip {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--web-ink-line-strong);
+  background: var(--web-paper-slot);
+  color: var(--web-ink-text);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.bag-act-chip:hover {
+  background: var(--web-paper-hover);
+  border-color: var(--web-ink-solid);
+}
+
+.bag-act-chip.is-active {
+  background: var(--web-ink-solid);
+  border-color: var(--web-ink-solid);
+  color: var(--web-paper-text);
+}
+
+.bag-socket-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.bag-socket {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1.06;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background-color: var(--web-paper-slot);
+  border: 1.5px solid var(--tier-col);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.13s ease, border-color 0.13s ease, background-color 0.13s ease, box-shadow 0.13s ease;
+}
+
+.bag-socket .eq-art {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 11px;
+}
+
+.bag-socket:hover,
+.bag-socket:focus-visible {
+  transform: translateY(-1px);
+  background-color: #f8f4ec;
+  border-color: var(--web-ink-solid);
+  outline: none;
+}
+
+.bag-socket.is-selected {
+  border-color: var(--web-ink-solid);
+  box-shadow: 0 0 0 1.5px var(--web-ink-solid);
+  background-color: #f8f4ec;
+}
+
+.bag-socket.is-upgrade {
+  box-shadow: inset 0 0 0 1px rgba(37, 93, 79, 0.28);
+}
+
+.bag-socket.is-upgrade.is-selected {
+  box-shadow: 0 0 0 1.5px var(--web-ink-solid);
+}
+
+.bag-up-tri {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--web-accent-jade);
+  pointer-events: none;
+}
+
+.bag-empty-hint {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 14px 0;
+  font-size: 11px;
+  color: var(--web-ink-faint);
+}
