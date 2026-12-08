@@ -4919,11 +4919,14 @@
     hudCache: {},
     lastTabHtml: {},
     guideLocalDismissed: null,
+    guideClaimStepId: null,
     activeTipKey: null,
     activeTipPinned: false,
     recPillSrc: '',
     openAccordions: new Set(),
     adventureSubTab: 'tomb',
+    adventureMode: null, // 'solo' | 'squad'
+    squadTargetArea: '',
     dongfuSeg: 'array',
     dongfuScoutReadyAt: 0,
     lastNonSettingsTab: 'dao',
@@ -6030,6 +6033,9 @@
     state.hudCache = {};
     state.lastTabHtml = {};
     state.guideLocalDismissed = null;
+    state.guideClaimStepId = null;
+    state.adventureMode = null;
+    state.squadTargetArea = '';
     state.activeTipKey = null;
     state.activeTipPinned = false;
     const tipEl = $('#artifact-tooltip');
@@ -6551,20 +6557,45 @@
     renderMobileGuideStrip();
   }
 
+  async function copyInviteText(text) {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', 'readonly');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      return true;
+    } catch {}
+    return false;
+  }
+
   function readGuideState() {
     const w = state.world || {};
     const g = w.guide;
     if (g && typeof g === 'object' && Array.isArray(g.steps) && g.steps.length) {
       const dismissed = state.guideLocalDismissed !== null ? state.guideLocalDismissed : Boolean(g.dismissed);
-      const total = Number(g.total_steps || g.steps.length || 4);
+      const total = Number(g.total_steps || g.steps.length || 6);
       const completed = Number(g.completed_count ?? g.steps.filter((s) => s && s.done).length);
-      let activeIdx = Number(g.active_step);
-      if (!Number.isFinite(activeIdx) || activeIdx < 0 || activeIdx >= g.steps.length) {
-        activeIdx = g.steps.findIndex((s) => !s?.done);
+      const claimableIdx = g.steps.findIndex((s) => s && s.can_claim);
+      const firstUndoneIdx = g.steps.findIndex((s) => s && !s.done);
+      let activeIdx = claimableIdx >= 0 ? claimableIdx : firstUndoneIdx;
+      if (activeIdx < 0) {
+        const rawActive = Number(g.active_step);
+        activeIdx = (Number.isFinite(rawActive) && rawActive >= 0 && rawActive < g.steps.length) ? rawActive : -1;
       }
-      return { dismissed, completed, total, activeIdx, steps: g.steps };
+      return { dismissed, completed, total, activeIdx, claimableIdx, steps: g.steps };
     }
-    // 客户端兜底四步双线引导（法器武装 × 境界突破）
+    // 客户端兜底六步渐进引导
     const wornMap = normalizeWornMap(w.equipment || state.view?.equipment || w.worn || {});
     const wornCnt = Object.keys(wornMap).length;
     const kills = Number(w.zone?.kills || w.zone?.session_kills || state.localKills || 0);
@@ -6572,11 +6603,14 @@
     const rStage = Number(w.ascension?.stage || 0);
     const dfArrays = (w.dongfu?.arrays?.slots || []).filter((s) => s && s.array_id).length;
     const dfSouls = Number(w.dongfu?.souls?.count || 0);
+    const sqRallied = Boolean(w.squad_idle?.rallied_once) || Number(w.party?.count || 1) >= 2;
     const steps = [
-      { id: 'slash', title: '① 初试剑锋', route: '法器路线', desc: '点击挥剑斩妖，获取首件高阶法器', done: kills > 0, target: 'dao' },
-      { id: 'gear', title: '② 法器武装', route: '法器路线', desc: '打开行囊一键换强装，激活攻击/暴击/爆伤词条', done: wornCnt >= 2, target: 'bag' },
-      { id: 'cultivate', title: '③ 境界破境', route: '境界路线', desc: '打开修行淬剑破境，迈向御剑飞行', done: forgeLv >= 1 || rStage >= 1, target: 'cultivate' },
-      { id: 'dongfu', title: '④ 开辟洞府', route: '双线加速', desc: '进入洞府布阵并委派剑灵分魂自动产资源', done: dfArrays > 0 || dfSouls > 0, target: 'dongfu' },
+      { id: 'g1_bag', title: '① 整理行囊 · 穿戴法器', route: '法器路线', desc: '打开【行囊】穿戴首件法器，查看攻击/暴击词条', done: wornCnt >= 3, target: 'bag', reward_gold: 180, can_claim: false },
+      { id: 'g2_forge', title: '② 本命淬剑 · 强锋蕴灵', route: '境界路线', desc: '打开【修行】淬炼一次本命飞剑，提升基础剑威', done: forgeLv >= 1, target: 'cultivate', reward_gold: 260, can_claim: false },
+      { id: 'g3_dongfu', title: '③ 开辟洞府 · 剑灵布阵', route: '洞府路线', desc: '前往【洞府】布置灵阵并委派剑灵自动收获资源', done: dfArrays >= 3 || dfSouls >= 3, target: 'dongfu', reward_gold: 360, can_claim: false },
+      { id: 'g4_solo', title: '④ 择地出城 · 初试单刷', route: '历练路线', desc: '打开【历练 → 单刷】选择地域前往，斩妖 5 只', done: kills >= 5, target: 'adventure_solo', reward_gold: 500, can_claim: false },
+      { id: 'g5_squad', title: '⑤ 结阵组队 · 共战妖潮', route: '组队路线', desc: '打开【历练 → 组队挂机】全队集结，享+20%组队修为', done: sqRallied, target: 'adventure_squad', reward_gold: 680, can_claim: false },
+      { id: 'g6_ascend', title: '⑥ 登升仙台 · 渡劫破境', route: '境界路线', desc: '修为满层后前往【修行】引雷渡劫破境', done: rStage >= 1, target: 'ascend', reward_gold: 1000, can_claim: false },
     ];
     const completed = steps.filter((s) => s.done).length;
     const activeIdx = steps.findIndex((s) => !s.done);
@@ -6585,6 +6619,7 @@
       completed,
       total: steps.length,
       activeIdx,
+      claimableIdx: -1,
       steps,
     };
   }
@@ -6598,23 +6633,35 @@
       return;
     }
     strip.hidden = false;
-    const allDone = g.completed >= g.total || g.activeIdx < 0;
+    const hasClaimable = g.claimableIdx >= 0;
+    const allDone = !hasClaimable && (g.completed >= g.total || g.activeIdx < 0);
     const step = allDone ? g.steps[g.steps.length - 1] : (g.steps[g.activeIdx] || g.steps[0]);
-    const stepNo = allDone ? g.total : Math.min(g.total, g.activeIdx + 1);
-    const routeTxt = allDone ? '双线已通' : (step?.route || '法器路线');
-    const titleTxt = allDone ? '✓ 双线成长已贯通' : (step?.title || '① 初试剑锋');
+    const canClaim = Boolean(!allDone && step?.can_claim);
+    const rewardGold = Math.max(0, Number(step?.reward_gold || 0));
+    const stepNo = allDone ? g.total : Math.min(g.total, Math.max(0, g.activeIdx) + 1);
+    const routeTxt = allDone ? '六步已通' : (step?.route || '法器路线');
+    const titleTxt = allDone ? '✓ 六步问道已贯通' : (step?.title || '① 整理行囊 · 穿戴法器');
     const progTxt = `${stepNo}/${g.total}`;
     const descTxt = allDone
-      ? '法器武装(高阶+暴击/爆伤)与境界突破(淬剑御剑)已就绪，可随时收起'
-      : `双线：法器武装 · 境界突破 ｜ ${step?.desc || ''}`;
+      ? '已完成全部新手问道指引，可随时收起或在设置中重看'
+      : (step?.desc || '循序渐进，法器武装与境界突破双线同行');
 
     const routeEl = $('#guide-route-pill');
     if (routeEl) {
       if (state.hudCache.guideRoute !== routeTxt) {
         state.hudCache.guideRoute = routeTxt;
         routeEl.textContent = routeTxt;
-        routeEl.classList.toggle('is-realm', routeTxt.includes('境界'));
-        routeEl.classList.toggle('is-dual', routeTxt.includes('双线'));
+        routeEl.classList.toggle('is-realm', /境界|历练|组队/.test(routeTxt));
+        routeEl.classList.toggle('is-dual', /洞府|双线|六步/.test(routeTxt));
+      }
+    }
+    const rewardEl = $('#guide-reward-pill');
+    if (rewardEl) {
+      if (!allDone && rewardGold > 0) {
+        rewardEl.hidden = false;
+        setTextIfChanged('guide-reward-pill', `+${fmtNum(rewardGold)}金`);
+      } else {
+        rewardEl.hidden = true;
       }
     }
     setTextIfChanged('guide-step-title', titleTxt);
@@ -6623,8 +6670,21 @@
 
     const goBtn = $('#btn-guide-go');
     if (goBtn) {
-      goBtn.dataset.guideTarget = allDone ? 'dismiss' : String(step?.target || 'dao');
-      const goLbl = allDone ? '收起' : (step?.target === 'dao' ? '挥剑' : '前往');
+      if (allDone) {
+        goBtn.dataset.guideTarget = 'dismiss';
+        goBtn.dataset.guideStepId = '';
+        state.guideClaimStepId = null;
+      } else if (canClaim) {
+        goBtn.dataset.guideTarget = 'claim';
+        goBtn.dataset.guideStepId = String(step?.id || '');
+        state.guideClaimStepId = String(step?.id || '');
+      } else {
+        goBtn.dataset.guideTarget = String(step?.target || 'bag');
+        goBtn.dataset.guideStepId = '';
+        state.guideClaimStepId = null;
+      }
+      goBtn.classList.toggle('is-claimable', canClaim);
+      const goLbl = allDone ? '收起' : canClaim ? (rewardGold > 0 ? `领赏 +${fmtNum(rewardGold)}金` : '领赏') : '前往';
       if (state.hudCache.guideGoLbl !== goLbl) {
         state.hudCache.guideGoLbl = goLbl;
         goBtn.textContent = goLbl;
@@ -8258,13 +8318,72 @@
       </div>
     `;
 
-    const html = `
-      <!-- 卡 1：山海挂机地标（2列视觉瓦片） -->
-      <div class="ink-card adv-zones-card">
-        <div class="v-card-head">
-          <span class="v-card-title">${uiIco('map', 'jade')}<span>山海挂机地标</span></span>
-          <span class="v-pill is-jade">${unlockedAreas.length}/${areaList.length}</span>
+    const squadIdle = w.squad_idle || {};
+    const advMode = state.adventureMode || (squadIdle.mode === 'squad' ? 'squad' : 'solo');
+    const defaultSquadArea = (
+      unlockedAreas.find((z) => String(z.id) === String(state.squadTargetArea || ''))?.id
+      || unlockedAreas.find((z) => String(z.id) === String(squadIdle.target_area || ''))?.id
+      || unlockedAreas.find((z) => String(z.id) === curArea)?.id
+      || unlockedAreas[0]?.id
+      || curArea
+    );
+    const selectedSquadAreaObj = unlockedAreas.find((z) => String(z.id) === String(defaultSquadArea)) || unlockedAreas[0] || areaList[0];
+    const selectedSquadAreaName = loreText(selectedSquadAreaObj?.name || String(defaultSquadArea).replace(/^\d+:/, '') || '幽篁竹海');
+    const roomCode = String(squadIdle.room_code || `青云-${String(state.session?.account_id || '8848').slice(-4).toUpperCase()}`);
+    const squadBonusPct = Number(squadIdle.synergy_exp_pct ?? 20);
+    const squadTeammates = [
+      { name: '玄墨剑客', badge: '🛡护盾', cls: 'is-role-tank' },
+      { name: '太虚道姑', badge: '✚治疗', cls: 'is-role-heal' },
+      { name: '青莲剑子', badge: '⚔群剑', cls: 'is-role-aoe' },
+      { name: '赤霄散人', badge: '🔥爆发', cls: 'is-role-burst' },
+    ];
+    const selfShortName = String(w.self?.name || '你').slice(0, 4);
+
+    const huntModeBodyHtml = advMode === 'squad'
+      ? `
+        <div class="squad-board">
+          <div class="squad-room-bar">
+            <div class="squad-room-left">
+              <span class="squad-room-code">剑队口令 #${esc(roomCode)}</span>
+              <button type="button" class="squad-copy-btn" data-copy-room="${esc(roomCode)}">复制约战</button>
+            </div>
+            <span class="v-pill is-jade">+${squadBonusPct}% 组队修为</span>
+          </div>
+
+          <div class="squad-roster-strip" aria-label="五人剑队分工">
+            <div class="squad-member-chip is-self">
+              <span class="squad-member-name">你 · ${esc(selfShortName)}</span>
+              <span class="squad-role-tag is-role-self">主剑</span>
+            </div>
+            ${squadTeammates.map((m) => `
+              <div class="squad-member-chip">
+                <span class="squad-member-name">${esc(m.name)}</span>
+                <span class="squad-role-tag ${m.cls}">${esc(m.badge)}</span>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="squad-area-grid" role="radiogroup" aria-label="选择组队集结秘境">
+            ${unlockedAreas.map((z, idx) => {
+              const dispName = loreText(z.name || String(z.id || '').replace(/^\d+:/, ''));
+              const dispMap = loreText(z.map || dispName);
+              const expRate = Number(z.exp || 0);
+              const isSel = String(z.id) === String(defaultSquadArea);
+              return `
+                <button type="button" class="squad-area-chip ${isSel ? 'is-selected' : ''}" data-squad-area="${esc(z.id)}" data-squad-name="${esc(dispName)}" aria-pressed="${isSel ? 'true' : 'false'}">
+                  <span class="squad-area-chip-name">${esc(dispMap)}</span>
+                  <span class="squad-area-chip-exp">${expRate > 0 ? `+${fmtNum(Math.round(expRate * (1 + squadBonusPct / 100)))}修` : `阶${idx + 1}`}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <button type="button" class="btn-ink is-primary squad-rally-cta" data-squad-rally="1" data-rally-area="${esc(defaultSquadArea)}" data-rally-name="${esc(selectedSquadAreaName)}">
+            全队集结 · 御剑跑图开挂
+          </button>
         </div>
+      `
+      : `
         <div class="v-tile-grid">
           ${visibleAreas.map((z) => {
             const dispName = loreText(z.name || String(z.id || '').replace(/^\d+:/, ''));
@@ -8273,7 +8392,7 @@
             const recPower = Number(z.rec_power || (lvNum > 0 ? lvNum * 120 : 0));
             const expRate = Number(z.exp || 0);
             const unlocked = z.unlocked !== false;
-            const active = !activeBattle && curArea === z.id;
+            const active = !activeBattle && curArea === z.id && squadIdle.mode !== 'squad';
             return `
               <div class="v-tile ${active ? 'is-active' : ''} ${unlocked ? '' : 'is-locked'}">
                 <div class="v-tile-top">
@@ -8282,12 +8401,26 @@
                 </div>
                 <span class="v-tile-sub">${esc(dispMap)}${recPower > 0 ? ` · 荐${fmtNum(recPower)}` : ''}</span>
                 <div class="v-tile-acts">
-                  <button type="button" class="btn-ink btn-xs ${!unlocked ? '' : active ? '' : 'is-primary'}" data-go-area="${esc(z.id)}" data-go-name="${esc(dispName)}" ${unlocked ? '' : 'disabled'}>${!unlocked ? '未解' : active ? '挂机中' : '前往'}</button>
+                  <button type="button" class="btn-ink btn-xs ${!unlocked ? '' : active ? '' : 'is-primary'}" data-go-area="${esc(z.id)}" data-go-name="${esc(dispName)}" ${unlocked ? '' : 'disabled'}>${!unlocked ? '未解' : active ? '挂机中' : '前往寻路'}</button>
                 </div>
               </div>
             `;
           }).join('')}
         </div>
+      `;
+
+    const html = `
+      <!-- 卡 1：山海挂机地标（单刷历练 / 组队挂机 统一切换） -->
+      <div class="ink-card adv-zones-card">
+        <div class="v-card-head">
+          <span class="v-card-title">${uiIco('map', 'jade')}<span>${advMode === 'squad' ? '组队挂机看板' : '山海挂机地标'}</span></span>
+          <span class="v-pill is-jade">${squadIdle.mode === 'squad' ? `组队+${squadBonusPct}%` : `${unlockedAreas.length}/${areaList.length}`}</span>
+        </div>
+        <div class="adv-mode-switch" role="tablist" aria-label="历练挂机模式">
+          <button type="button" class="adv-mode-btn ${advMode === 'solo' ? 'is-active' : ''}" data-adv-mode="solo" role="tab" aria-selected="${advMode === 'solo' ? 'true' : 'false'}">单刷历练</button>
+          <button type="button" class="adv-mode-btn ${advMode === 'squad' ? 'is-active' : ''}" data-adv-mode="squad" role="tab" aria-selected="${advMode === 'squad' ? 'true' : 'false'}">组队挂机</button>
+        </div>
+        ${huntModeBodyHtml}
       </div>
 
       <!-- 卡 2：剑冢妖王（5重封印进度 + 战力比进度条） -->
@@ -8856,14 +8989,44 @@
       }
     });
 
-    // 双线新手引导条：一键前往对应系统 / 收起引导
+    // 六步渐进问道指引条：领赏 / 一键前往对应系统 / 收起引导
     $('#btn-guide-go')?.addEventListener('click', async () => {
-      const target = $('#btn-guide-go')?.dataset.guideTarget || 'dao';
+      const btn = $('#btn-guide-go');
+      const target = btn?.dataset.guideTarget || 'bag';
+      const stepId = btn?.dataset.guideStepId || state.guideClaimStepId || '';
+      if (target === 'claim' && stepId) {
+        const res = await doAction('guide_claim_step', { step_id: stepId });
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('victory');
+          state.hudCache.guideRoute = '';
+          state.hudCache.guideGoLbl = '';
+          renderMobileGuideStrip();
+          if (!res.issue && res.message) toast(res.message);
+        }
+        return;
+      }
       playSwordChime('normal');
       if (target === 'dismiss') {
         state.guideLocalDismissed = true;
         renderMobileGuideStrip();
         await doAction('guide_dismiss', { dismissed: true }, true);
+        return;
+      }
+      if (target === 'adventure_solo') {
+        state.adventureMode = 'solo';
+        switchTab('adventure');
+        renderAdventureTab();
+        return;
+      }
+      if (target === 'adventure_squad') {
+        state.adventureMode = 'squad';
+        switchTab('adventure');
+        renderAdventureTab();
+        return;
+      }
+      if (target === 'ascend') {
+        switchTab('cultivate');
         return;
       }
       const nextTab = normalizeTab(target);
@@ -9550,6 +9713,50 @@
     });
 
     $('#pane-adventure')?.addEventListener('click', async (e) => {
+      const modeBtn = e.target.closest('[data-adv-mode]');
+      if (modeBtn) {
+        const nextMode = modeBtn.dataset.advMode === 'squad' ? 'squad' : 'solo';
+        if (state.adventureMode !== nextMode) {
+          state.adventureMode = nextMode;
+          playSwordChime('normal');
+          renderAdventureTab();
+        }
+        return;
+      }
+      const copyRoomBtn = e.target.closest('[data-copy-room]');
+      if (copyRoomBtn) {
+        const code = copyRoomBtn.dataset.copyRoom || '';
+        await copyInviteText(`墨鱼修仙·剑队口令 #${code}`);
+        playSwordChime('normal');
+        toast('已复制组队口令，发到群里约同道挂机！');
+        return;
+      }
+      const squadAreaBtn = e.target.closest('[data-squad-area]');
+      if (squadAreaBtn) {
+        const nextArea = squadAreaBtn.dataset.squadArea || '';
+        if (nextArea && state.squadTargetArea !== nextArea) {
+          state.squadTargetArea = nextArea;
+          playSwordChime('normal');
+          renderAdventureTab();
+        }
+        return;
+      }
+      const squadRallyBtn = e.target.closest('[data-squad-rally]');
+      if (squadRallyBtn && !squadRallyBtn.disabled) {
+        const area = squadRallyBtn.dataset.rallyArea || state.squadTargetArea || state.world?.zone?.area || '0:稻草人';
+        const name = squadRallyBtn.dataset.rallyName || loreText(String(area).replace(/^\d+:/, ''));
+        state.adventureMode = 'squad';
+        state.squadTargetArea = area;
+        const res = await doAction('squad_rally', { area, mode: 'squad' });
+        if (!res) return;
+        await doAction('zone_hunt', { skill_id: primarySkillId() }, true);
+        const bonusPct = Number(state.world?.squad_idle?.synergy_exp_pct ?? 20);
+        playSwordChime('victory');
+        toast(`全队已集结【${name}】· +${bonusPct}% 组队修为挂机中！`);
+        spiritSay(`五人剑队已集结「${name}」，护盾与回春就位！`);
+        switchTab('dao');
+        return;
+      }
       const segBtn = e.target.closest('[data-adv-seg]');
       if (segBtn) {
         const nextSeg = segBtn.dataset.advSeg === 'trial' ? 'trial' : 'tomb';
@@ -9613,6 +9820,9 @@
       if (!btn || btn.disabled) return;
       const area = btn.dataset.goArea;
       const name = btn.dataset.goName || loreText(area.replace(/^\d+:/, ''));
+      if (state.adventureMode === 'solo' || state.world?.squad_idle?.mode === 'squad') {
+        await doAction('squad_set_mode', { mode: 'solo', area }, true);
+      }
       const resArea = await doAction('zone_area', { area });
       if (!resArea) return;
       await doAction('zone_hunt', { skill_id: primarySkillId() }, true);

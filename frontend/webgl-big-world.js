@@ -20,11 +20,32 @@
   const GROUND_SIZE = 260;
   const MAX_MOBS = 28;
 
+  const PEER_ROLE_SPECS = {
+    aoe:    { role: 'aoe',    roleLabel: '群剑', skillName: '青莲剑雨', color: '#2b6b5c', callout: '⚔ 青莲剑雨', badgeColor: '#2b6b5c' },
+    burst:  { role: 'burst',  roleLabel: '爆发', skillName: '赤霄烈斩', color: '#a93629', callout: '🔥 赤霄烈斩', badgeColor: '#a93629' },
+    healer: { role: 'healer', roleLabel: '治疗', skillName: '青莲回春', color: '#2d8a68', callout: '✚ 青莲回春', badgeColor: '#2d8a68' },
+    tank:   { role: 'tank',   roleLabel: '护盾', skillName: '玄墨护盾', color: '#b07d2b', callout: '🛡 玄墨护盾', badgeColor: '#b07d2b' },
+  };
+  const PEER_ROLE_ORDER = ['aoe', 'burst', 'healer', 'tank'];
+
+  function resolvePeerRoleSpec(raw, idx) {
+    if (raw && raw.role && PEER_ROLE_SPECS[raw.role]) {
+      return PEER_ROLE_SPECS[raw.role];
+    }
+    const id = String((raw && raw.id) || '').toLowerCase();
+    const nm = String((raw && raw.name) || '');
+    if (id === 'npc_qinglian' || nm.indexOf('青莲') >= 0) return PEER_ROLE_SPECS.aoe;
+    if (id === 'npc_chixiao' || nm.indexOf('赤霄') >= 0) return PEER_ROLE_SPECS.burst;
+    if (id === 'npc_taixu' || nm.indexOf('太虚') >= 0) return PEER_ROLE_SPECS.healer;
+    if (id === 'npc_baihe' || id === 'npc_xuanmo' || nm.indexOf('玄墨') >= 0 || nm.indexOf('白鹤') >= 0) return PEER_ROLE_SPECS.tank;
+    return PEER_ROLE_SPECS[PEER_ROLE_ORDER[(idx || 0) % PEER_ROLE_ORDER.length]];
+  }
+
   const DEFAULT_COOP_PEERS = [
-    { id: 'npc_qinglian', name: '青莲剑子', realm: '金丹', sword_shape: 'lotus',    is_yujian: true,  x:  7.5, z: -5.5, facing: 0.4,  color: '#2b6b5c', is_live: false },
-    { id: 'npc_chixiao',  name: '赤霄散人', realm: '筑基', sword_shape: 'heavy',    is_yujian: true,  x: -8.2, z: -4.8, facing: 2.3,  color: '#a93629', is_live: false },
-    { id: 'npc_taixu',    name: '太虚道姑', realm: '凝丹', sword_shape: 'bagua',    is_yujian: true,  x:  6.4, z:  7.2, facing: -1.1, color: '#2f5b82', is_live: false },
-    { id: 'npc_baihe',    name: '白鹤真君', realm: '炼气', sword_shape: 'classic',  is_yujian: false, x: -7.0, z:  6.5, facing: -2.4, color: '#2e3432', is_live: false },
+    { id: 'npc_qinglian', name: '青莲剑子', realm: '金丹', role: 'aoe',    roleLabel: '群剑', skillName: '青莲剑雨', sword_shape: 'lotus',    is_yujian: true,  x:  7.5, z: -5.5, facing: 0.4,  color: '#2b6b5c', is_live: false },
+    { id: 'npc_chixiao',  name: '赤霄散人', realm: '筑基', role: 'burst',  roleLabel: '爆发', skillName: '赤霄烈斩', sword_shape: 'heavy',    is_yujian: true,  x: -8.2, z: -4.8, facing: 2.3,  color: '#a93629', is_live: false },
+    { id: 'npc_taixu',    name: '太虚道姑', realm: '凝丹', role: 'healer', roleLabel: '治疗', skillName: '青莲回春', sword_shape: 'bagua',    is_yujian: true,  x:  6.4, z:  7.2, facing: -1.1, color: '#2d8a68', is_live: false },
+    { id: 'npc_baihe',    name: '玄墨剑客', realm: '炼气', role: 'tank',   roleLabel: '护盾', skillName: '玄墨护盾', sword_shape: 'classic',  is_yujian: false, x: -7.0, z:  6.5, facing: -2.4, color: '#b07d2b', is_live: false },
   ];
 
   const LANDMARKS = [
@@ -1080,6 +1101,17 @@
     let inputVz = 0;
     let moveTarget = null;           // { x, z } 点击寻路目标
     let autoRoam = false;
+    const rallyState = {
+      active: false,
+      id: '',
+      name: '',
+      x: 0,
+      z: 0,
+      dist: 0,
+      arrived: false,
+      squadRally: false,
+    };
+    let rallyTargetIsTown = false;
     let dashTimer = 0;
     const dashDuration = 0.18;
     let dashCooldown = 0;
@@ -1102,9 +1134,12 @@
     let manualFlightTimer = 0;
     let frameCounter = 0;
 
-    // 真实主角血量、地图境界危险分层与锁敌状态
+    // 真实主角血量、护盾、地图境界危险分层与锁敌状态
     let heroMaxHp = 1000;
     let heroHp = 1000;
+    let heroShield = 0;
+    let heroMaxShield = 350;
+    let heroShieldTimer = 0;
     let heroHitFlash = 0;
     let heroDeadTimer = 0;
     let heroRegenAcc = 0;
@@ -1193,6 +1228,8 @@
     let cfgOnExploreInteract = null;
     let cfgOnHeroHit = null;
     let cfgOnHeroDeath = null;
+    let cfgOnRallyArrived = null;
+    let cfgOnPeerSkill = null;
     let cfgHeroSig = '';
     let cfgPartySig = '';
 
@@ -1205,6 +1242,13 @@
     let heroHpBarGroup = null;
     let heroHpFillMesh = null;
     let heroHpFillMat = null;
+    let heroShieldFillMesh = null;
+    let heroShieldMesh = null;
+    let heroShieldMat = null;
+    let rallyBeacon3d = null;
+    let rallyPennantPivot = null;
+    let rallyBeaconRing = null;
+    let rallyBeaconBeamMat = null;
     let groundMat = null;
     let skyMat = null;
     let skyDome = null;
@@ -1232,12 +1276,20 @@
     const fleetingStrikes3d = []; // 战斗协斩时飞掠而过的「飞剑掠影」墨气剑光
     const coopPeers = [];        // 同屏共战道友（AI剑修 + 实时在线道友）
     let coopPeersInitialized = false;
+    const _peerSkillTexCache = Object.create(null);
+    let sharedPeerHpFrameGeo = null;
+    let sharedPeerHpBgGeo = null;
+    let sharedPeerHpFillGeo = null;
+    let sharedPeerShFillGeo = null;
+    let sharedPeerShieldDomeGeo = null;
+    let sharedPeerShieldRingGeo = null;
 
     function isManualFlight() {
       return Boolean(
         manualFlightTimer > 0
         || Math.hypot(inputVx, inputVz) > 0.04
         || moveTarget
+        || rallyState.active
         || dashTimer > 0
       );
     }
@@ -1777,6 +1829,14 @@
       }
       pGeo.computeVertexNormals();
       sharedPetalGeo = markSharedGeo(pGeo);
+
+      // 60fps 共享队友血条、护盾条与护盾光罩几何体（零每帧分配）
+      sharedPeerHpFrameGeo = markSharedGeo(new THREE.PlaneGeometry(1.36, 0.22));
+      sharedPeerHpBgGeo = markSharedGeo(new THREE.PlaneGeometry(1.28, 0.14));
+      sharedPeerHpFillGeo = markSharedGeo(new THREE.PlaneGeometry(1.24, 0.085));
+      sharedPeerShFillGeo = markSharedGeo(new THREE.PlaneGeometry(1.24, 0.045));
+      sharedPeerShieldDomeGeo = markSharedGeo(new THREE.SphereGeometry(1.18, 12, 8));
+      sharedPeerShieldRingGeo = markSharedGeo(new THREE.TorusGeometry(1.18, 0.032, 6, 6));
     }
 
     /* ----------------------------------------------------------------------
@@ -2390,7 +2450,112 @@
       heroHpFillMesh.position.z = 0.016;
       heroHpFillMesh.renderOrder = 27;
       heroHpBarGroup.add(heroHpFillMesh);
+      heroShieldFillMesh = new THREE.Mesh(
+        markSharedGeo(new THREE.PlaneGeometry(1.58, 0.055)),
+        getSharedBasicMat('#e6c56e', true, 0.98)
+      );
+      heroShieldFillMesh.position.set(0, -0.095, 0.020);
+      heroShieldFillMesh.renderOrder = 28;
+      heroShieldFillMesh.visible = false;
+      heroHpBarGroup.add(heroShieldFillMesh);
       heroRoot.add(heroHpBarGroup);
+
+      // 主角 3D 金玉六棱护盾结界（仅 heroShield > 0 时显示，零每帧分配）
+      heroShieldMesh = new THREE.Group();
+      heroShieldMesh.position.set(0, 1.22, 0);
+      heroShieldMat = new THREE.MeshBasicMaterial({
+        color: '#dfc066',
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const heroShieldDome = new THREE.Mesh(markSharedGeo(new THREE.IcosahedronGeometry(1.36, 1)), heroShieldMat);
+      heroShieldDome.renderOrder = 18;
+      heroShieldMesh.add(heroShieldDome);
+      const heroShieldHexRing = new THREE.Mesh(
+        markSharedGeo(new THREE.TorusGeometry(1.38, 0.042, 6, 6)),
+        getSharedBasicMat('#efd37a', true, 0.78)
+      );
+      heroShieldHexRing.rotation.x = Math.PI * 0.5;
+      heroShieldHexRing.renderOrder = 19;
+      heroShieldMesh.add(heroShieldHexRing);
+      const heroShieldJadeRing = new THREE.Mesh(
+        markSharedGeo(new THREE.TorusGeometry(1.24, 0.024, 6, 6)),
+        getSharedBasicMat('#5ec2a0', true, 0.56)
+      );
+      heroShieldJadeRing.rotation.x = Math.PI * 0.5;
+      heroShieldJadeRing.position.y = 0.42;
+      heroShieldJadeRing.renderOrder = 19;
+      heroShieldMesh.add(heroShieldJadeRing);
+      heroShieldMesh.visible = false;
+      heroRoot.add(heroShieldMesh);
+
+      // 4.8 可复用轻量 3D 集合剑幡信标（rallyState.active 时显现于目标秘境）
+      rallyBeacon3d = new THREE.Group();
+      rallyBeacon3d.visible = false;
+      const poleMesh = new THREE.Mesh(
+        markSharedGeo(new THREE.CylinderGeometry(0.06, 0.085, 4.9, 8)),
+        getSharedBasicMat('#1e2e2a', false, 0.96)
+      );
+      poleMesh.position.y = 2.45;
+      rallyBeacon3d.add(poleMesh);
+      const finialMesh = new THREE.Mesh(
+        markSharedGeo(new THREE.OctahedronGeometry(0.18, 0)),
+        getSharedBasicMat('#e6c56e', false, 0.98)
+      );
+      finialMesh.position.y = 4.98;
+      rallyBeacon3d.add(finialMesh);
+
+      rallyPennantPivot = new THREE.Group();
+      rallyPennantPivot.position.set(0, 4.18, 0);
+      const pennantTrim = new THREE.Mesh(
+        markSharedGeo(new THREE.PlaneGeometry(1.94, 0.98)),
+        getSharedBasicMat('#d8b14e', true, 0.95)
+      );
+      pennantTrim.position.set(0.98, 0, -0.01);
+      rallyPennantPivot.add(pennantTrim);
+      const pennantSilk = new THREE.Mesh(
+        markSharedGeo(new THREE.PlaneGeometry(1.80, 0.84)),
+        getSharedBasicMat('#255d4f', true, 0.94)
+      );
+      pennantSilk.position.set(0.98, 0, 0.01);
+      rallyPennantPivot.add(pennantSilk);
+      rallyBeacon3d.add(rallyPennantPivot);
+
+      rallyBeaconRing = new THREE.Mesh(
+        markSharedGeo(new THREE.RingGeometry(1.35, 1.82, 28)),
+        getSharedBasicMat('#e2be5a', true, 0.72)
+      );
+      rallyBeaconRing.rotation.x = -Math.PI * 0.5;
+      rallyBeaconRing.position.y = 0.09;
+      rallyBeaconRing.renderOrder = 14;
+      rallyBeacon3d.add(rallyBeaconRing);
+
+      const rallyInnerRing = new THREE.Mesh(
+        markSharedGeo(new THREE.RingGeometry(0.72, 0.98, 24)),
+        getSharedBasicMat('#3ca386', true, 0.62)
+      );
+      rallyInnerRing.rotation.x = -Math.PI * 0.5;
+      rallyInnerRing.position.y = 0.08;
+      rallyInnerRing.renderOrder = 14;
+      rallyBeacon3d.add(rallyInnerRing);
+
+      rallyBeaconBeamMat = new THREE.MeshBasicMaterial({
+        color: '#5ec2a0',
+        transparent: true,
+        opacity: 0.18,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const rallyBeam = new THREE.Mesh(
+        markSharedGeo(new THREE.CylinderGeometry(0.62, 1.12, 14.5, 14, 1, true)),
+        rallyBeaconBeamMat
+      );
+      rallyBeam.position.y = 7.25;
+      rallyBeam.renderOrder = 13;
+      rallyBeacon3d.add(rallyBeam);
+      scene.add(rallyBeacon3d);
 
       rebuildHeroModel();
       rebuildPartySwords();
@@ -2689,18 +2854,18 @@
         scene.add(wt);
       }
 
-      // 6. 青玉墨韵安全区护镇结界光环 (r = 17.5，直观标示青云仙镇安全区边界)
+      // 6. 青玉墨韵安全区护镇结界光环 (r = 17.5，清晰划定青云仙镇禁武安全区边界：城内仅可移步，出界即战)
       const safeRingGroup = new THREE.Group();
       safeRingGroup.position.set(0, baseY + 0.08, 0);
       const safeOuter = new THREE.Mesh(
-        markSharedGeo(new THREE.RingGeometry(17.28, 17.74, 72)),
-        new THREE.MeshBasicMaterial({ color: '#2b6b5c', transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+        markSharedGeo(new THREE.RingGeometry(17.24, 17.82, 72)),
+        new THREE.MeshBasicMaterial({ color: '#255d4f', transparent: true, opacity: 0.58, side: THREE.DoubleSide, depthWrite: false })
       );
       safeOuter.rotation.x = -Math.PI * 0.5;
       safeRingGroup.add(safeOuter);
       const safeInner = new THREE.Mesh(
-        markSharedGeo(new THREE.RingGeometry(16.96, 17.10, 72)),
-        new THREE.MeshBasicMaterial({ color: '#c49d4c', transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+        markSharedGeo(new THREE.RingGeometry(16.86, 17.04, 72)),
+        new THREE.MeshBasicMaterial({ color: '#c49d4c', transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
       );
       safeInner.rotation.x = -Math.PI * 0.5;
       safeRingGroup.add(safeInner);
@@ -4046,6 +4211,58 @@
       return { sprite: spr, tex, mat };
     }
 
+    function getPeerSkillCalloutTex(role) {
+      if (!THREE || typeof document === 'undefined') return null;
+      const key = PEER_ROLE_SPECS[role] ? role : 'aoe';
+      if (_peerSkillTexCache[key]) return _peerSkillTexCache[key];
+
+      const spec = PEER_ROLE_SPECS[key];
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 56;
+      const ctx = c.getContext('2d');
+      if (!ctx) return null;
+      ctx.clearRect(0, 0, 256, 56);
+
+      const label = spec.callout || spec.skillName;
+      ctx.font = '700 22px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
+      const tw = Math.min(224, Math.ceil(ctx.measureText(label).width));
+      const boxW = Math.min(248, tw + 34);
+      const boxH = 38;
+      const bx = Math.round((256 - boxW) * 0.5);
+      const by = 9;
+      const r = 12;
+
+      ctx.fillStyle = 'rgba(26, 26, 24, 0.90)';
+      ctx.beginPath();
+      ctx.moveTo(bx + r, by);
+      ctx.lineTo(bx + boxW - r, by);
+      ctx.quadraticCurveTo(bx + boxW, by, bx + boxW, by + r);
+      ctx.lineTo(bx + boxW, by + boxH - r);
+      ctx.quadraticCurveTo(bx + boxW, by + boxH, bx + boxW - r, by + boxH);
+      ctx.lineTo(bx + r, by + boxH);
+      ctx.quadraticCurveTo(bx, by + boxH, bx, by + boxH - r);
+      ctx.lineTo(bx, by + r);
+      ctx.quadraticCurveTo(bx, by, bx + r, by);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = spec.badgeColor || '#e6c56e';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8f2e4';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 128, by + boxH * 0.5 + 0.5, boxW - 18);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      _peerSkillTexCache[key] = tex;
+      return tex;
+    }
+
     function disposePeer3D(p) {
       if (!p) return;
       if (scene && p.root3d) scene.remove(p.root3d);
@@ -4056,11 +4273,20 @@
       if (p.nameTex) {
         try { p.nameTex.dispose(); } catch (_) {}
       }
+      if (p.skillMat) {
+        try { p.skillMat.dispose(); } catch (_) {}
+      }
       p.root3d = null;
       p.model3d = null;
       p.nameSprite = null;
       p.nameMat = null;
       p.nameTex = null;
+      p.hpBarGroup = null;
+      p.hpFill = null;
+      p.shieldFill = null;
+      p.shieldDomeMesh = null;
+      p.skillSprite = null;
+      p.skillMat = null;
     }
 
     function ensurePeer3DMesh(p) {
@@ -4091,6 +4317,72 @@
       shadowM.position.y = 0.05;
       rootG.add(shadowM);
 
+      // 60fps 轻量水墨队友血条 + 金色护盾细条（共享几何体与材质，零每帧分配）
+      const hpG = new THREE.Group();
+      hpG.position.set(0, 2.38, 0);
+      const pFrame = new THREE.Mesh(
+        sharedPeerHpFrameGeo || markSharedGeo(new THREE.PlaneGeometry(1.36, 0.22)),
+        getSharedBasicMat('#1c1c1a', true, 0.90)
+      );
+      pFrame.renderOrder = 22;
+      hpG.add(pFrame);
+      const pBg = new THREE.Mesh(
+        sharedPeerHpBgGeo || markSharedGeo(new THREE.PlaneGeometry(1.28, 0.14)),
+        getSharedBasicMat('#efe9dc', true, 0.94)
+      );
+      pBg.position.z = 0.008;
+      pBg.renderOrder = 23;
+      hpG.add(pBg);
+      const pHpFill = new THREE.Mesh(
+        sharedPeerHpFillGeo || markSharedGeo(new THREE.PlaneGeometry(1.24, 0.085)),
+        getSharedBasicMat('#2d8a68', true, 0.96)
+      );
+      pHpFill.position.set(0, 0.022, 0.015);
+      pHpFill.renderOrder = 24;
+      hpG.add(pHpFill);
+      const pShFill = new THREE.Mesh(
+        sharedPeerShFillGeo || markSharedGeo(new THREE.PlaneGeometry(1.24, 0.045)),
+        getSharedBasicMat('#e6c56e', true, 0.98)
+      );
+      pShFill.position.set(0, -0.048, 0.018);
+      pShFill.renderOrder = 25;
+      pShFill.visible = false;
+      hpG.add(pShFill);
+      rootG.add(hpG);
+
+      // 可复用半透明队友金色护盾光罩（默认隐藏，零每帧分配）
+      const domeG = new THREE.Group();
+      domeG.position.set(0, 1.15, 0);
+      const domeMesh = new THREE.Mesh(
+        sharedPeerShieldDomeGeo || markSharedGeo(new THREE.SphereGeometry(1.18, 12, 8)),
+        getSharedBasicMat('#e6c56e', true, 0.20)
+      );
+      domeMesh.renderOrder = 17;
+      domeG.add(domeMesh);
+      const domeRing = new THREE.Mesh(
+        sharedPeerShieldRingGeo || markSharedGeo(new THREE.TorusGeometry(1.18, 0.032, 6, 6)),
+        getSharedBasicMat('#f0d47a', true, 0.68)
+      );
+      domeRing.rotation.x = Math.PI * 0.5;
+      domeRing.renderOrder = 18;
+      domeG.add(domeRing);
+      domeG.visible = false;
+      rootG.add(domeG);
+
+      // 预烘焙角色技能浮标精灵（全局仅 4 张缓存纹理，零施法分配）
+      const skillTex = getPeerSkillCalloutTex(p.role);
+      if (skillTex) {
+        const skillMat = new THREE.SpriteMaterial({ map: skillTex, transparent: true, depthWrite: false, opacity: 0.98 });
+        const skillSpr = new THREE.Sprite(skillMat);
+        skillSpr.scale.set(2.45, 0.54, 1);
+        skillSpr.position.set(0, 3.22, 0);
+        skillSpr.visible = false;
+        skillSpr.renderOrder = 30;
+        rootG.add(skillSpr);
+        p.skillSprite = skillSpr;
+        p.skillMat = skillMat;
+      }
+
       const np = makePeerNameplateSprite(p.name, p.realm, p.color, p.isLive);
       if (np) {
         rootG.add(np.sprite);
@@ -4103,6 +4395,10 @@
       scene.add(rootG);
       p.root3d = rootG;
       p.model3d = man;
+      p.hpBarGroup = hpG;
+      p.hpFill = pHpFill;
+      p.shieldFill = pShFill;
+      p.shieldDomeMesh = domeG;
     }
 
     function syncPeers(peerList) {
@@ -4132,30 +4428,38 @@
         const id = String(raw.id || ('peer_' + i));
         nextIds.add(id);
         const existing = byId[id];
+        const roleSpec = resolvePeerRoleSpec(raw, i);
         const name = String(raw.name || '同道剑修').slice(0, 10);
         const realm = String(raw.realm || '金丹').slice(0, 8);
         const swordShape = String(raw.sword_shape || raw.swordShape || 'classic');
         const isYujian = raw.is_yujian !== undefined ? Boolean(raw.is_yujian) : (raw.isYujian !== undefined ? Boolean(raw.isYujian) : realmNameToStage(realm) >= 2);
-        const color = String(raw.color || '#2b6b5c');
+        const rawColor = String(raw.color || '');
+        const color = (!rawColor || rawColor === '#2f5b82' || rawColor === '#2e3432') ? roleSpec.color : rawColor;
+        const role = roleSpec.role;
+        const roleLabel = String(raw.roleLabel || roleSpec.roleLabel);
+        const skillName = String(raw.skillName || roleSpec.skillName);
         const isLive = Boolean(raw.is_live || raw.isLive);
         const rx = Number.isFinite(Number(raw.x)) ? Number(raw.x) : (heroPos.x + Math.cos(i * 1.65) * 9.5);
         const rz = Number.isFinite(Number(raw.z)) ? Number(raw.z) : (heroPos.z + Math.sin(i * 1.65) * 9.5);
         const rfacing = Number.isFinite(Number(raw.facing)) ? Number(raw.facing) : 0;
 
         if (existing) {
-          const visualChanged = existing.name !== name || existing.realm !== realm || existing.isYujian !== isYujian || existing.swordShape !== swordShape;
+          const visualChanged = existing.name !== name || existing.realm !== realm || existing.isYujian !== isYujian || existing.swordShape !== swordShape || existing.role !== role;
           existing.name = name;
           existing.realm = realm;
           existing.realmStage = realmNameToStage(realm);
           existing.swordShape = swordShape;
           existing.isYujian = isYujian;
           existing.color = color;
+          existing.role = role;
+          existing.roleLabel = roleLabel;
+          existing.skillName = skillName;
           existing.isLive = isLive;
           if (isLive) {
             existing.targetX = Math.max(-WORLD_RADIUS + 2, Math.min(WORLD_RADIUS - 2, rx));
             existing.targetZ = Math.max(-WORLD_RADIUS + 2, Math.min(WORLD_RADIUS - 2, rz));
             existing.targetFacing = rfacing;
-            if (raw.slashing && existing.slashTimer <= 0.02) {
+            if (raw.slashing && existing.slashTimer <= 0.02 && !isPointInSafeZone(existing.x, existing.z) && !isPeacefulTownMode()) {
               existing.slashTimer = 0.28;
               existing.slashSwing = 1.0;
               spawn3DSlash(existing.x, existing.y, existing.z, existing.facing, existing.color, '#1c1c1a', 0.86, 0.18, false);
@@ -4188,10 +4492,21 @@
             name,
             realm,
             realmStage: realmNameToStage(realm),
+            role,
+            roleLabel,
+            skillName,
             swordShape,
             isYujian,
             color,
             isLive,
+            hp: 100,
+            maxHp: 100,
+            shield: 0,
+            skillCd: 3.2 + i * 1.4,
+            lastSkill: '',
+            skillBannerTimer: 0,
+            shieldDomeTimer: 0,
+            healGlowTimer: 0,
             x: ix,
             y: terrainHeight(ix, iz),
             z: iz,
@@ -4215,6 +4530,12 @@
             nameSprite: null,
             nameTex: null,
             nameMat: null,
+            hpBarGroup: null,
+            hpFill: null,
+            shieldFill: null,
+            shieldDomeMesh: null,
+            skillSprite: null,
+            skillMat: null,
           };
           coopPeers.push(p);
           if (ready && !mode2D) ensurePeer3DMesh(p);
@@ -4233,6 +4554,22 @@
       if (!coopPeers.length) return;
       const ink = !mode2D ? getInkStage() : null;
       const hasArticulated = Boolean(ink && typeof ink.animate3DSwordsman === 'function');
+      const peacefulTown = isPeacefulTownMode();
+
+      // 集合御剑队列朝向基准（V 字御剑编队）
+      let rallyFwdX = Math.cos(heroFacing);
+      let rallyFwdZ = Math.sin(heroFacing);
+      if (rallyState.active) {
+        const rdx = rallyState.x - heroPos.x;
+        const rdz = rallyState.z - heroPos.z;
+        const rd = Math.hypot(rdx, rdz);
+        if (rd > 0.5) {
+          rallyFwdX = rdx / rd;
+          rallyFwdZ = rdz / rd;
+        }
+      }
+      const rallyRightX = -rallyFwdZ;
+      const rallyRightZ = rallyFwdX;
 
       for (let i = 0; i < coopPeers.length; i++) {
         const p = coopPeers[i];
@@ -4241,11 +4578,27 @@
         if (p.slashTimer > 0) p.slashTimer = Math.max(0, p.slashTimer - dt);
         if (p.slashSwing > 0) p.slashSwing = Math.max(0, p.slashSwing - 4.0 * dt);
         if (p.slashCd > 0) p.slashCd = Math.max(0, p.slashCd - dt);
+        if (p.skillCd > 0) p.skillCd = Math.max(0, p.skillCd - dt);
+        if (p.skillBannerTimer > 0) p.skillBannerTimer = Math.max(0, p.skillBannerTimer - dt);
+        if (p.shieldDomeTimer > 0) {
+          p.shieldDomeTimer = Math.max(0, p.shieldDomeTimer - dt);
+        } else if (p.shield > 0) {
+          p.shield = Math.max(0, p.shield - 14 * dt);
+          if (p.shield < 0.5) p.shield = 0;
+        }
+        if (p.healGlowTimer > 0) p.healGlowTimer = Math.max(0, p.healGlowTimer - dt);
+
+        const peerInTown = isPointInSafeZone(p.x, p.z);
+        if (peerInTown && p.hp < p.maxHp) {
+          p.hp = Math.min(p.maxHp, p.hp + 18 * dt);
+        }
 
         let wishX = 0;
         let wishZ = 0;
         let moveFactor = 0;
-        const speedMax = p.isYujian ? 7.6 : 6.4;
+        let speedMax = p.isYujian ? 7.6 : 6.4;
+        let bestMob = null;
+        const distHero = Math.hypot(p.x - heroPos.x, p.z - heroPos.z);
 
         if (p.isLive) {
           const dx = p.targetX - p.x;
@@ -4256,28 +4609,51 @@
             wishZ = dz / dist;
             moveFactor = Math.min(1.2, dist * 0.7);
           }
+        } else if (rallyState.active) {
+          // V 字御剑编队随主角一同飞出青云仙镇赶赴集合剑幡
+          const side = (i % 2 === 0) ? 1 : -1;
+          const rank = Math.floor(i / 2) + 1;
+          const backDist = (rallyState.squadRally ? 2.8 : 3.2) * rank;
+          const wingDist = (rallyState.squadRally ? 2.6 : 3.0) * rank * side;
+          const slotX = heroPos.x - rallyFwdX * backDist + rallyRightX * wingDist;
+          const slotZ = heroPos.z - rallyFwdZ * backDist + rallyRightZ * wingDist;
+          const dx = slotX - p.x;
+          const dz = slotZ - p.z;
+          const d = Math.hypot(dx, dz);
+          speedMax = rallyState.squadRally ? 15.8 : 14.8;
+          if (d > 0.55) {
+            wishX = dx / d;
+            wishZ = dz / d;
+            moveFactor = Math.min(1.18, 0.55 + d * 0.22);
+          } else {
+            wishX = rallyFwdX;
+            wishZ = rallyFwdZ;
+            moveFactor = 0.88;
+          }
         } else {
-          // 寻找附近 24 单位内且位于主角视野附近的妖物共同斩杀
-          let bestMob = null;
-          let bestDist = Infinity;
-          for (let j = 0; j < mobs.length; j++) {
-            const m = mobs[j];
-            const dm = Math.hypot(m.x - p.x, m.z - p.z);
-            const dh = Math.hypot(m.x - heroPos.x, m.z - heroPos.z);
-            const score = dm + (dh > 22 ? (dh - 22) * 1.6 : 0);
-            if (score < bestDist) {
-              bestDist = score;
-              bestMob = m;
+          // 仅在野外（非青云仙镇安全区）寻找附近妖物共同斩杀
+          if (!peacefulTown && !peerInTown) {
+            let bestDist = Infinity;
+            for (let j = 0; j < mobs.length; j++) {
+              const m = mobs[j];
+              if (isPointInSafeZone(m.x, m.z)) continue;
+              const dm = Math.hypot(m.x - p.x, m.z - p.z);
+              const dh = Math.hypot(m.x - heroPos.x, m.z - heroPos.z);
+              const score = dm + (dh > 22 ? (dh - 22) * 1.6 : 0);
+              if (score < bestDist) {
+                bestDist = score;
+                bestMob = m;
+              }
             }
           }
 
-          const distHero = Math.hypot(p.x - heroPos.x, p.z - heroPos.z);
           if (distHero > 25.0) {
             // 距主角过远时御剑归队至视野圈
             const angBack = Math.atan2(heroPos.z - p.z, heroPos.x - p.x) + (i - 1.5) * 0.28;
             wishX = Math.cos(angBack);
             wishZ = Math.sin(angBack);
             moveFactor = 1.05;
+            speedMax = Math.max(speedMax, 11.2);
           } else if (bestMob) {
             const dx = bestMob.x - p.x;
             const dz = bestMob.z - p.z;
@@ -4294,7 +4670,20 @@
               moveFactor = 0.45;
               p.facing = Math.atan2(dz, dx);
 
-              if (p.slashCd <= 0) {
+              // 野外轻度交锋消耗（优先扣队友护盾，保证可观感与治疗回血价值）
+              if (bestMob.species !== 'treasure' && Math.random() < 0.75 * dt) {
+                let chip = 6 + Math.random() * 5;
+                if (p.shield > 0) {
+                  const ab = Math.min(p.shield, chip);
+                  p.shield = Math.max(0, p.shield - ab);
+                  chip -= ab;
+                }
+                if (chip > 0) {
+                  p.hp = Math.max(32, p.hp - chip);
+                }
+              }
+
+              if (p.slashCd <= 0 && !peerInTown && !peacefulTown) {
                 p.slashCd = 1.35 + ((i * 0.31 + Math.random() * 0.55) % 0.85);
                 p.slashTimer = p.slashDuration;
                 p.slashSwing = 1.0;
@@ -4331,7 +4720,7 @@
           }
         }
 
-        const blend = 1 - Math.exp(-8.5 * dt);
+        const blend = 1 - Math.exp(-(rallyState.active ? 10.5 : 8.5) * dt);
         p.vx += (wishX * speedMax * moveFactor - p.vx) * blend;
         p.vz += (wishZ * speedMax * moveFactor - p.vz) * blend;
         p.x += p.vx * dt;
@@ -4344,6 +4733,156 @@
           p.z *= cs;
         }
         p.y = terrainHeight(p.x, p.z);
+
+        // 野外队友定位绝技施放（严格禁止在青云仙镇安全区内触发！）
+        const distHeroNow = Math.hypot(p.x - heroPos.x, p.z - heroPos.z);
+        if (!rallyState.active && !peacefulTown && !isPointInSafeZone(p.x, p.z) && heroDeadTimer <= 0 && distHeroNow <= 30.0 && p.skillCd <= 0) {
+          if (p.role === 'tank') {
+            p.skillCd = 6.8;
+            p.shieldDomeTimer = 4.5;
+            p.shield = 40;
+            p.lastSkill = '🛡 玄墨护盾';
+            p.skillBannerTimer = 1.6;
+            heroMaxShield = Math.max(1, Math.round(heroMaxHp * 0.35));
+            const shieldGrant = Math.round(heroMaxHp * 0.22);
+            heroShield = Math.min(heroMaxShield, heroShield + shieldGrant);
+            heroShieldTimer = 7.5;
+            for (let k = 0; k < coopPeers.length; k++) {
+              const other = coopPeers[k];
+              if (other !== p && Math.hypot(other.x - p.x, other.z - p.z) <= 28) {
+                other.shield = Math.max(other.shield, 24);
+                other.shieldDomeTimer = Math.max(other.shieldDomeTimer, 2.8);
+              }
+            }
+            spawn3DRing(p.x, p.y + 0.08, p.z, 3.8, '#d4a846', 1.9);
+            spawn3DRing(heroPos.x, heroPos.y + 0.10, heroPos.z, 4.0, '#e6c56e', 1.9);
+            spawnParticles(heroPos.x, heroPos.y + 1.05, heroPos.z, 7, '#e6c56e', '#2b6b5c', 0.85, false);
+            if (typeof cfgOnPeerSkill === 'function') {
+              try {
+                cfgOnPeerSkill({
+                  peerName: p.name,
+                  role: 'tank',
+                  skill: '玄墨护盾',
+                  effect: 'shield',
+                  amount: shieldGrant,
+                });
+              } catch (_) {}
+            }
+          } else if (p.role === 'healer') {
+            p.skillCd = 6.2;
+            p.healGlowTimer = 2.0;
+            p.lastSkill = '✚ 青莲回春';
+            p.skillBannerTimer = 1.6;
+            const healAmt = Math.round(heroMaxHp * 0.14);
+            heroHp = Math.min(heroMaxHp, heroHp + healAmt);
+            for (let k = 0; k < coopPeers.length; k++) {
+              const other = coopPeers[k];
+              if (Math.hypot(other.x - p.x, other.z - p.z) <= 30) {
+                other.hp = Math.min(other.maxHp, other.hp + 28);
+                other.healGlowTimer = Math.max(other.healGlowTimer, 1.5);
+              }
+            }
+            spawn3DRing(p.x, p.y + 0.08, p.z, 3.8, '#2d8a68', 1.8);
+            spawn3DRing(heroPos.x, heroPos.y + 0.08, heroPos.z, 3.9, '#4ec795', 1.8);
+            spawnParticles(p.x, p.y + 0.72, p.z, 6, '#4ec795', '#ccefe0', 0.72, true);
+            spawnParticles(heroPos.x, heroPos.y + 0.80, heroPos.z, 8, '#4ec795', '#e4f7ee', 0.78, true);
+            if (typeof cfgOnPeerSkill === 'function') {
+              try {
+                cfgOnPeerSkill({
+                  peerName: p.name,
+                  role: 'healer',
+                  skill: '青莲回春',
+                  effect: 'heal',
+                  amount: healAmt,
+                });
+              } catch (_) {}
+            }
+          } else if (p.role === 'aoe') {
+            p.skillCd = 5.4;
+            p.lastSkill = '⚔ 青莲剑雨';
+            p.skillBannerTimer = 1.5;
+            p.slashTimer = p.slashDuration;
+            p.slashSwing = 1.0;
+            const targets = [];
+            for (let j = 0; j < mobs.length; j++) {
+              const m = mobs[j];
+              if (isPointInSafeZone(m.x, m.z)) continue;
+              const d = Math.hypot(m.x - p.x, m.z - p.z);
+              if (d <= 34) targets.push({ m, d });
+            }
+            targets.sort((a, b) => a.d - b.d);
+            for (let k = 0; k < 4; k++) {
+              const tm = targets.length ? targets[k % targets.length].m : null;
+              const ox = tm
+                ? tm.x + (k >= targets.length ? (Math.random() - 0.5) * 3.0 : 0)
+                : (p.x + Math.cos(p.facing + (k - 1.5) * 0.45) * 6.5);
+              const oz = tm
+                ? tm.z + (k >= targets.length ? (Math.random() - 0.5) * 3.0 : 0)
+                : (p.z + Math.sin(p.facing + (k - 1.5) * 0.45) * 6.5);
+              const oy = terrainHeight(ox, oz);
+              spawnRainSword(ox, oy, oz, '#2b6b5c', k * 0.12, 0.86);
+              if (tm) {
+                tm.hitFlash = Math.max(tm.hitFlash, 0.8);
+              }
+            }
+            spawn3DRing(p.x, p.y + 0.08, p.z, 3.6, '#2b6b5c', 2.2);
+            if (targets.length) {
+              const t0 = targets[0].m;
+              spawn3DRing(t0.x, t0.y + 0.08, t0.z, 4.4, '#4ea88e', 2.0);
+            }
+            if (typeof cfgOnPeerSkill === 'function') {
+              try {
+                cfgOnPeerSkill({
+                  peerName: p.name,
+                  role: 'aoe',
+                  skill: '青莲剑雨',
+                  effect: 'aoe',
+                  amount: 0,
+                });
+              } catch (_) {}
+            }
+          } else if (p.role === 'burst') {
+            p.skillCd = 4.8;
+            p.lastSkill = '🔥 赤霄烈斩';
+            p.skillBannerTimer = 1.5;
+            p.slashTimer = p.slashDuration;
+            p.slashSwing = 1.0;
+            let nearest = bestMob;
+            if (!nearest) {
+              let minD = 34;
+              for (let j = 0; j < mobs.length; j++) {
+                const m = mobs[j];
+                if (isPointInSafeZone(m.x, m.z)) continue;
+                const d = Math.hypot(m.x - p.x, m.z - p.z);
+                if (d < minD) { minD = d; nearest = m; }
+              }
+            }
+            const aim = nearest ? Math.atan2(nearest.z - p.z, nearest.x - p.x) : p.facing;
+            p.facing = aim;
+            spawn3DSlash(p.x, p.y + 0.12, p.z, aim, '#a93629', '#e6b856', 1.48, 0.16, false);
+            const sx = nearest ? nearest.x : (p.x + Math.cos(aim) * 4.2);
+            const sz = nearest ? nearest.z : (p.z + Math.sin(aim) * 4.2);
+            const sy = nearest ? nearest.y : terrainHeight(sx, sz);
+            spawn3DRing(sx, sy + 0.08, sz, 3.8, '#a93629', 2.3);
+            spawnParticles(sx, sy + 0.9, sz, 8, '#a93629', '#e6b856', 1.05, false);
+            if (nearest) {
+              nearest.hitFlash = Math.max(nearest.hitFlash, 0.9);
+              nearest.vx += Math.cos(aim) * 4.0;
+              nearest.vz += Math.sin(aim) * 4.0;
+            }
+            if (typeof cfgOnPeerSkill === 'function') {
+              try {
+                cfgOnPeerSkill({
+                  peerName: p.name,
+                  role: 'burst',
+                  skill: '赤霄烈斩',
+                  effect: 'burst',
+                  amount: 0,
+                });
+              } catch (_) {}
+            }
+          }
+        }
 
         const spdNow = Math.hypot(p.vx, p.vz);
         if (spdNow > 0.35 && p.slashTimer <= 0.02) {
@@ -4360,8 +4899,11 @@
         }
         p.yaw = Math.atan2(Math.cos(p.facing), Math.sin(p.facing));
 
+        const rallyFlying = rallyState.active && spdNow > 0.6;
         if (p.slashTimer > 0) {
           p.actionMode = p.slashCombo === 1 ? 'slash2' : 'slash1';
+        } else if (rallyFlying) {
+          p.actionMode = 'yujian_ride';
         } else if (spdNow > 0.35) {
           p.actionMode = p.isYujian ? 'yujian_ride' : 'walk';
         } else {
@@ -4371,7 +4913,7 @@
         if (!mode2D && p.root3d) {
           const hover = hasArticulated
             ? 0
-            : (p.isYujian ? (0.34 + Math.sin(clockTime * 3.1 + p.phase) * 0.08) : (Math.abs(Math.sin(clockTime * 9.0 + p.phase)) * Math.min(1, spdNow / 6) * 0.08));
+            : ((p.isYujian || rallyFlying) ? (0.34 + Math.sin(clockTime * 3.1 + p.phase) * 0.08) : (Math.abs(Math.sin(clockTime * 9.0 + p.phase)) * Math.min(1, spdNow / 6) * 0.08));
           p.root3d.position.set(p.x, p.y + hover, p.z);
           p.root3d.rotation.y = p.yaw;
 
@@ -4387,12 +4929,55 @@
                 slashCombo: p.slashCombo,
                 castProgress: 0,
                 dashProgress: 0,
-                isYujian: p.isYujian,
+                isYujian: p.isYujian || rallyFlying,
               });
             } else {
               const sSin = Math.sin(p.slashSwing * Math.PI);
               p.model3d.rotation.x = Math.min(0.18, (spdNow / 14) * 0.18) + sSin * 0.22;
               p.model3d.rotation.y = sSin * (p.slashCombo === 1 ? -0.68 : 0.68);
+            }
+          }
+
+          // 60fps 轻量队友 3D 血条/护盾条朝向相机更新（零分配）
+          if (p.hpBarGroup && camera && _qInv) {
+            _qInv.copy(p.root3d.quaternion).invert().multiply(camera.quaternion);
+            p.hpBarGroup.quaternion.copy(_qInv);
+            const hpRatio = p.maxHp > 0 ? Math.max(0.001, Math.min(1, p.hp / p.maxHp)) : 1;
+            if (p.hpFill) {
+              p.hpFill.scale.x = hpRatio;
+              p.hpFill.position.x = -(1 - hpRatio) * 0.62;
+            }
+            if (p.shieldFill) {
+              const shRatio = p.maxHp > 0 ? Math.max(0, Math.min(1, p.shield / p.maxHp)) : 0;
+              p.shieldFill.visible = shRatio > 0.01;
+              if (p.shieldFill.visible) {
+                p.shieldFill.scale.x = shRatio;
+                p.shieldFill.position.x = -(1 - shRatio) * 0.62;
+              }
+            }
+          }
+
+          // 3D 护盾光罩显隐与微旋
+          if (p.shieldDomeMesh) {
+            const showDome = p.shieldDomeTimer > 0 || p.shield > 1;
+            p.shieldDomeMesh.visible = showDome;
+            if (showDome) {
+              p.shieldDomeMesh.rotation.y = clockTime * 1.6 + p.phase;
+              p.shieldDomeMesh.scale.setScalar(0.96 + Math.sin(clockTime * 5.2 + p.phase) * 0.04);
+            }
+          }
+
+          // 3D 预缓存技能浮标轻缓上浮（零纹理创建）
+          if (p.skillSprite) {
+            if (p.skillBannerTimer > 0) {
+              p.skillSprite.visible = true;
+              const prog = 1 - Math.max(0, Math.min(1, p.skillBannerTimer / 1.6));
+              p.skillSprite.position.y = 3.22 + prog * 0.56;
+              if (p.skillMat) {
+                p.skillMat.opacity = p.skillBannerTimer < 0.35 ? Math.max(0, p.skillBannerTimer / 0.35) : 0.98;
+              }
+            } else {
+              p.skillSprite.visible = false;
             }
           }
         }
@@ -4441,6 +5026,10 @@
       return Math.hypot(x, z) <= 17.5 || Math.hypot(x, z + 22) <= 5.5;
     }
 
+    function isPeacefulTownMode() {
+      return !cfgBossMode && !cfgTrialMode && isPointInSafeZone(heroPos.x, heroPos.z);
+    }
+
     function getMobDisplayName(m) {
       if (!m) return '山海妖兽';
       if (m.name) return m.name;
@@ -4475,9 +5064,12 @@
 
     function triggerHeroDeath(curLandmark, dangerLabel) {
       heroHp = 0;
+      heroShield = 0;
+      heroShieldTimer = 0;
       heroDeadTimer = 1.6;
       autoRoam = false;
       moveTarget = null;
+      if (rallyState.active) cancelRally();
       dashTimer = 0;
       heroVel.x = 0;
       heroVel.z = 0;
@@ -4581,6 +5173,7 @@
       heroVel.y = 0;
       heroVel.z = 0;
       moveTarget = null;
+      if (rallyState.active) cancelRally();
       dashTimer = 0;
       manualFlightTimer = 1.4;
       heroFacing = Math.PI * 0.5;
@@ -5065,6 +5658,7 @@
       }
       if (len > 0.05) {
         moveTarget = null;
+        if (rallyState.active) cancelRally();
         manualFlightTimer = 1.4;
       }
     }
@@ -5080,6 +5674,7 @@
         tx *= s;
         tz *= s;
       }
+      if (rallyState.active) cancelRally();
       moveTarget = { x: tx, z: tz };
       manualFlightTimer = 1.4;
       spawnDestinationMarker(tx, tz);
@@ -5146,10 +5741,11 @@
     function cleaveDirection(angleRad, dmg, crit, color1, color2) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
       const hitSpecials = [];
-      if (!ready || heroDeadTimer > 0) {
+      if (!ready || heroDeadTimer > 0 || isPeacefulTownMode()) {
         return {
           slain: 0, hitCount: 0, specialSlain, shieldBroken: false,
           hits: 0, kills: 0, specials: specialSlain, hitSpecials, cleaveCount: 0,
+          inSafeZone: isPeacefulTownMode(),
         };
       }
 
@@ -5278,10 +5874,11 @@
     function castFlyingSwordAt(clientX, clientY, optsOrDmg, critArg, color1Arg, color2Arg) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
       const hitSpecials = [];
-      if (!ready || heroDeadTimer > 0) {
+      if (!ready || heroDeadTimer > 0 || isPeacefulTownMode()) {
         return {
           slain: 0, hitCount: 0, specialSlain, shieldBroken: false,
           hits: 0, kills: 0, specials: specialSlain, hitSpecials, cleaveCount: 0,
+          inSafeZone: isPeacefulTownMode(),
         };
       }
 
@@ -5408,6 +6005,14 @@
     }
 
     function autoSlashNearest(dmg, crit) {
+      if (isPeacefulTownMode()) {
+        const specialSlain = { treasure: 0, shield: 0, split: 0 };
+        return {
+          slain: 0, hitCount: 0, specialSlain, shieldBroken: false,
+          hits: 0, kills: 0, specials: specialSlain, hitSpecials: [], cleaveCount: 0,
+          inSafeZone: true,
+        };
+      }
       let aim = heroFacing;
       let bestD2 = 169; // 13 单位内自动锁定最近妖物
       for (let i = 0; i < mobs.length; i++) {
@@ -5431,7 +6036,7 @@
 
     function triggerEmbryoAssist(dmg, color) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
-      if (!ready || !mobs.length) return { slain: 0, specialSlain };
+      if (!ready || !mobs.length || isPeacefulTownMode()) return { slain: 0, specialSlain };
       let target = null;
       let bestD2 = 100;
       for (let i = 0; i < mobs.length; i++) {
@@ -5451,7 +6056,7 @@
 
     function triggerDragonPierce(dmg, color) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
-      if (!ready || !mobs.length) return { slain: 0, specialSlain };
+      if (!ready || !mobs.length || isPeacefulTownMode()) return { slain: 0, specialSlain };
       let nearest = null;
       let bestD2 = 196;
       for (let i = 0; i < mobs.length; i++) {
@@ -5479,7 +6084,7 @@
 
     function tickSwordWheel(dmg, color) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
-      if (!ready) return { slain: 0, specialSlain };
+      if (!ready || isPeacefulTownMode()) return { slain: 0, specialSlain };
       const col = color || cfgPalette.vfx || '#2b6b5c';
       spawn3DRing(heroPos.x, heroPos.y + 0.15, heroPos.z, 5.2, col, 3.2);
       const hitList = [];
@@ -5495,7 +6100,7 @@
 
     function triggerPartyCoop(dmg) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
-      if (!ready || !Array.isArray(cfgPartyAllies) || !cfgPartyAllies.length || !mobs.length) {
+      if (!ready || !Array.isArray(cfgPartyAllies) || !cfgPartyAllies.length || !mobs.length || isPeacefulTownMode()) {
         return { slain: 0, label: '', specialSlain };
       }
       let target = null;
@@ -5523,7 +6128,7 @@
 
     function castUlt(color1) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
-      if (!ready) return { slain: 0, specialSlain };
+      if (!ready || isPeacefulTownMode()) return { slain: 0, specialSlain, inSafeZone: isPeacefulTownMode() };
       castTimer = castDuration;
       const col = color1 || cfgPalette.vfx || '#c84230';
       setFlashColor(col);
@@ -5569,7 +6174,7 @@
 
     function castSpiritSkill(form, color1, freezeSec = 0) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
-      if (!ready) return { slain: 0, specialSlain };
+      if (!ready || isPeacefulTownMode()) return { slain: 0, specialSlain, inSafeZone: isPeacefulTownMode() };
       castTimer = castDuration;
       const f = String(form || 'embryo');
       let slain = 0;
@@ -5734,6 +6339,7 @@
       heroVel.y = 0;
       heroVel.z = 0;
       moveTarget = null;
+      if (rallyState.active) cancelRally();
       manualFlightTimer = 1.4;
 
       if (!mode2D && camPos && camLook) {
@@ -5767,6 +6373,145 @@
       spawnParticles(tx, ty + 1.0, tz, 14, '#7ad4b8', '#f2e8cc', 1.15, true);
 
       return { id: lm.id, name: lm.name, x: heroPos.x, z: heroPos.z };
+    }
+
+    function completeRallyArrival() {
+      rallyState.active = false;
+      rallyState.arrived = true;
+      rallyState.dist = 0;
+      if (rallyBeacon3d) rallyBeacon3d.visible = false;
+
+      const ty = heroPos.y;
+      spawn3DRing(heroPos.x, ty, heroPos.z, 5.2, '#2b6b5c', 1.8);
+      spawn3DRing(heroPos.x, ty + 0.08, heroPos.z, 3.4, '#6cd4b0', 2.4);
+      spawnParticles(heroPos.x, ty + 1.0, heroPos.z, 16, '#2b6b5c', '#e6c56e', 1.2, true);
+
+      if (!rallyTargetIsTown) {
+        autoRoam = true;
+      }
+
+      const snap = {
+        active: false,
+        id: rallyState.id,
+        name: rallyState.name,
+        x: rallyState.x,
+        z: rallyState.z,
+        dist: 0,
+        arrived: true,
+        squadRally: Boolean(rallyState.squadRally),
+      };
+      if (typeof cfgOnRallyArrived === 'function') {
+        try { cfgOnRallyArrived(snap); } catch (_) {}
+      }
+      return snap;
+    }
+
+    function flyToRegionRally(landmarkId, opts = {}) {
+      if (!ready) return null;
+      const targetId = String(landmarkId || '').trim();
+      const lowerId = targetId.toLowerCase();
+      let lm = null;
+      for (let i = 0; i < LANDMARKS.length; i++) {
+        if (
+          LANDMARKS[i].id === targetId
+          || LANDMARKS[i].id === lowerId
+          || LANDMARKS[i].name === targetId
+        ) {
+          lm = LANDMARKS[i];
+          break;
+        }
+      }
+      if (!lm) return null;
+
+      const tx = lm.x;
+      const tz = lm.z + (lm.isTown ? 2.5 : 4.5);
+      const dist = Math.hypot(tx - heroPos.x, tz - heroPos.z);
+
+      rallyState.active = true;
+      rallyState.id = lm.id;
+      rallyState.name = (opts && opts.label) ? String(opts.label) : lm.name;
+      rallyState.x = tx;
+      rallyState.z = tz;
+      rallyState.dist = dist;
+      rallyState.arrived = false;
+      rallyState.squadRally = Boolean(opts && opts.squadRally);
+      rallyTargetIsTown = Boolean(lm.isTown);
+
+      moveTarget = null;
+      manualFlightTimer = 1.6;
+      heroFacing = Math.atan2(tz - heroPos.z, tx - heroPos.x);
+      heroYaw = Math.atan2(Math.cos(heroFacing), Math.sin(heroFacing));
+
+      if (!mode2D && rallyBeacon3d) {
+        rallyBeacon3d.position.set(tx, terrainHeight(tx, tz), tz);
+        rallyBeacon3d.visible = true;
+      }
+
+      spawn3DRing(heroPos.x, heroPos.y + 0.06, heroPos.z, 3.4, '#2b6b5c', 2.4);
+      spawnParticles(heroPos.x, heroPos.y + 0.85, heroPos.z, 10, '#2b6b5c', '#e6c56e', 1.0, false);
+
+      return {
+        active: true,
+        id: rallyState.id,
+        name: rallyState.name,
+        x: rallyState.x,
+        z: rallyState.z,
+        dist: Math.round(rallyState.dist),
+        arrived: false,
+        squadRally: rallyState.squadRally,
+      };
+    }
+
+    function cancelRally() {
+      rallyState.active = false;
+      rallyState.arrived = false;
+      rallyState.dist = 0;
+      if (rallyBeacon3d) rallyBeacon3d.visible = false;
+      return true;
+    }
+
+    function instantArriveRally() {
+      if (!ready || !rallyState.active || !rallyState.id) return null;
+      const tx = rallyState.x;
+      const tz = rallyState.z;
+      const ty = terrainHeight(tx, tz) + getAscensionStepHeight(tx, tz);
+      heroPos.x = tx;
+      heroPos.y = ty;
+      heroPos.z = tz;
+      heroVel.x = 0;
+      heroVel.y = 0;
+      heroVel.z = 0;
+      moveTarget = null;
+      manualFlightTimer = 1.4;
+
+      if (!mode2D && camPos && camLook) {
+        camPos.set(tx, ty + camDist * 0.78, tz + camDist * 0.62);
+        camLook.set(tx, ty + 0.55, tz);
+        if (camera) {
+          camera.position.copy(camPos);
+          camera.lookAt(camLook);
+        }
+        if (heroRoot) heroRoot.position.set(tx, ty, tz);
+      } else {
+        cam2dX = tx;
+        cam2dZ = tz;
+      }
+
+      // 瞬移直达时携全体道友列阵现身剑幡旁
+      for (let i = 0; i < coopPeers.length; i++) {
+        const p = coopPeers[i];
+        if (!p.isLive) {
+          const ang = i * 1.55 + 0.45;
+          p.x = tx + Math.cos(ang) * 5.2;
+          p.z = tz + Math.sin(ang) * 5.2;
+          p.y = terrainHeight(p.x, p.z);
+          p.vx = 0;
+          p.vz = 0;
+          if (!mode2D && p.root3d) p.root3d.position.set(p.x, p.y, p.z);
+        }
+      }
+
+      return completeRallyArrival();
     }
 
     function getNearestLandmark() {
@@ -5818,6 +6563,14 @@
           z: p.z,
           color: p.color,
           isLive: p.isLive,
+          role: p.role || 'aoe',
+          roleLabel: p.roleLabel || '群剑',
+          skillName: p.skillName || '',
+          lastSkill: p.lastSkill || '',
+          skillBannerTimer: Number((p.skillBannerTimer || 0).toFixed(2)),
+          hp: Math.max(0, Math.round(p.hp || 0)),
+          maxHp: Math.max(1, Math.round(p.maxHp || 100)),
+          shield: Math.max(0, Math.round(p.shield || 0)),
         });
       }
       const poiList = [];
@@ -5868,10 +6621,22 @@
         isManualFlight: isManualFlight(),
         hp: Math.max(0, Math.round(heroHp)),
         maxHp: Math.max(1, Math.round(heroMaxHp)),
+        shield: Math.max(0, Math.round(heroShield)),
+        maxShield: Math.max(1, Math.round(heroMaxShield)),
         dangerLv: dInfo.dangerLv,
         dangerLabel: dInfo.dangerLabel,
         inTown: dInfo.inTown,
         dead: heroDeadTimer > 0,
+      };
+      base.rallyState = {
+        active: Boolean(rallyState.active),
+        id: rallyState.id,
+        name: rallyState.name,
+        x: rallyState.x,
+        z: rallyState.z,
+        dist: Math.round(rallyState.dist || 0),
+        arrived: Boolean(rallyState.arrived),
+        squadRally: Boolean(rallyState.squadRally),
       };
       base.targetMob = resolveTargetMob();
       return base;
@@ -5889,7 +6654,9 @@
           heroHp = Math.min(nextMax, heroHp + (nextMax - heroMaxHp));
         }
         heroMaxHp = nextMax;
+        heroMaxShield = Math.max(1, Math.round(heroMaxHp * 0.35));
         if (heroHp > heroMaxHp) heroHp = heroMaxHp;
+        if (heroShield > heroMaxShield) heroShield = heroMaxShield;
       }
       if (opts.bossMode !== undefined) cfgBossMode = Boolean(opts.bossMode);
       if (opts.trialMode !== undefined) cfgTrialMode = Boolean(opts.trialMode);
@@ -5907,6 +6674,12 @@
       }
       if (opts.onHeroDeath !== undefined) {
         cfgOnHeroDeath = typeof opts.onHeroDeath === 'function' ? opts.onHeroDeath : null;
+      }
+      if (opts.onRallyArrived !== undefined) {
+        cfgOnRallyArrived = typeof opts.onRallyArrived === 'function' ? opts.onRallyArrived : null;
+      }
+      if (opts.onPeerSkill !== undefined) {
+        cfgOnPeerSkill = typeof opts.onPeerSkill === 'function' ? opts.onPeerSkill : null;
       }
       if (opts.palette) {
         cfgPalette = { ...cfgPalette, ...opts.palette };
@@ -6901,14 +7674,22 @@
         ctx.fill();
         ctx.stroke();
 
-        // 青玉墨韵安全区结界圆环 (r = 17.5)
+        // 青玉墨韵安全区结界圆环 (r = 17.5，清晰划定城内禁武区边界)
         const c0 = w2s2D(0, 0, 0, ppu);
         const safeR = 17.5 * ppu * c0.scale;
-        ctx.strokeStyle = 'rgba(43, 107, 92, 0.40)';
-        ctx.lineWidth = Math.max(2.2, 3.6 * c0.scale);
+        ctx.strokeStyle = 'rgba(37, 93, 79, 0.58)';
+        ctx.lineWidth = Math.max(2.6, 4.2 * c0.scale);
         ctx.beginPath();
         ctx.ellipse(c0.x, c0.y, safeR, safeR * Y_SQUASH_2D, 0, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.save();
+        ctx.setLineDash([7, 5]);
+        ctx.strokeStyle = 'rgba(196, 157, 76, 0.45)';
+        ctx.lineWidth = Math.max(1.2, 1.8 * c0.scale);
+        ctx.beginPath();
+        ctx.ellipse(c0.x, c0.y, safeR * 0.965, safeR * 0.965 * Y_SQUASH_2D, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
         ctx.strokeStyle = 'rgba(196, 157, 76, 0.28)';
         ctx.lineWidth = Math.max(1.0, 1.5 * c0.scale);
         ctx.beginPath();
@@ -9421,8 +10202,34 @@
 
       ctx.restore();
 
-      // 4. 主角水墨双框气血条（仅玩家本人且存活时显示，碧玉色低血转朱砂赤）
+      // 4. 主角金玉护盾光环 + 水墨双框气血/护盾条（仅玩家本人且存活时显示，碧玉色低血转朱砂赤）
       if (!isPeer && !customPos && heroDeadTimer <= 0) {
+        if (heroShield > 0.5) {
+          ctx.save();
+          const shPulse = 0.94 + Math.sin(tAnim * 5.2) * 0.06;
+          const shR = sc * 1.16 * shPulse;
+          ctx.translate(pos.x, bodyY - sc * 0.96);
+          ctx.fillStyle = 'rgba(230, 197, 110, 0.14)';
+          ctx.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = tAnim * 0.9 + (k * Math.PI) / 3;
+            const px = Math.cos(a) * shR;
+            const py = Math.sin(a) * shR * 1.08;
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(230, 197, 110, 0.82)';
+          ctx.lineWidth = Math.max(1.6, 2.2 * ps);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(94, 194, 160, 0.52)';
+          ctx.lineWidth = Math.max(1.0, 1.3 * ps);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, shR * 0.88, shR * 0.96, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
         if (heroHitFlash > 0.02) {
           ctx.save();
           ctx.strokeStyle = `rgba(158, 48, 38, ${(heroHitFlash * 1.8).toFixed(3)})`;
@@ -9433,13 +10240,14 @@
           ctx.restore();
         }
         const hRatio = heroMaxHp > 0 ? Math.max(0, Math.min(1, heroHp / heroMaxHp)) : 1;
+        const shRatio = heroMaxShield > 0 ? Math.max(0, Math.min(1, heroShield / heroMaxShield)) : 0;
         const bw = Math.max(46, sc * 1.72);
         const bh = Math.max(5.0, 6.2 * ps);
         const bx = pos.x - bw * 0.5;
         const by = bodyY - sc * 2.52 - bh;
         ctx.save();
         ctx.fillStyle = '#1c1c1a';
-        ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+        ctx.fillRect(bx - 2, by - 2, bw + 4, bh + (shRatio > 0.01 ? 7 : 4));
         ctx.fillStyle = '#efe9dc';
         ctx.fillRect(bx - 0.8, by - 0.8, bw + 1.6, bh + 1.6);
         ctx.strokeStyle = 'rgba(28, 28, 26, 0.32)';
@@ -9447,11 +10255,38 @@
         ctx.strokeRect(bx - 0.5, by - 0.5, bw + 1, bh + 1);
         ctx.fillStyle = hRatio < 0.35 ? '#9e3026' : '#255d4f';
         ctx.fillRect(bx, by, bw * hRatio, bh);
+        if (shRatio > 0.01) {
+          ctx.fillStyle = '#e6c56e';
+          ctx.fillRect(bx, by + bh + 1.2, bw * shRatio, 2.8);
+        }
         ctx.restore();
       }
 
-      // 4B. 同屏共战道友宣纸黑白浮标名牌（简洁不遮挡画面）
+      // 4B. 同屏共战道友：护盾光罩 / 回春光环 + 宣纸名牌 + 轻量血条/护盾条 + 施法技能浮标
       if (isPeer && peerOpts.name) {
+        if ((peerOpts.shieldDomeTimer || 0) > 0 || (peerOpts.shield || 0) > 1) {
+          ctx.save();
+          const domeR = sc * (1.06 + Math.sin(tAnim * 5.0) * 0.05);
+          ctx.fillStyle = 'rgba(230, 197, 110, 0.16)';
+          ctx.strokeStyle = 'rgba(230, 197, 110, 0.78)';
+          ctx.lineWidth = Math.max(1.4, 1.9 * ps);
+          ctx.beginPath();
+          ctx.ellipse(pos.x, bodyY - sc * 0.94, domeR, domeR * 1.06, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        if ((peerOpts.healGlowTimer || 0) > 0) {
+          ctx.save();
+          const hA = Math.min(1, peerOpts.healGlowTimer * 0.7);
+          ctx.strokeStyle = `rgba(78, 199, 149, ${(0.75 * hA).toFixed(3)})`;
+          ctx.lineWidth = Math.max(1.6, 2.2 * ps);
+          ctx.beginPath();
+          ctx.ellipse(pos.x, pos.y, sc * (1.02 + (1 - hA) * 0.45), sc * 0.62, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
         const lbl = peerOpts.realm ? `${peerOpts.name} · ${peerOpts.realm}` : peerOpts.name;
         ctx.save();
         ctx.font = '600 11px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
@@ -9459,7 +10294,7 @@
         const bw = tw + 18;
         const bh = 18;
         const bx = pos.x - bw * 0.5;
-        const by = bodyY - sc * 2.52 - bh;
+        const by = bodyY - sc * 2.66 - bh;
         ctx.fillStyle = 'rgba(244, 240, 232, 0.90)';
         ctx.strokeStyle = peerOpts.isLive ? 'rgba(37, 93, 79, 0.52)' : 'rgba(24, 24, 22, 0.24)';
         ctx.lineWidth = 1;
@@ -9477,6 +10312,48 @@
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText(lbl, bx + 13, by + bh * 0.5 + 0.5);
+
+        // 队友迷你水墨血条 + 金色护盾条
+        const pbw = Math.max(38, sc * 1.32);
+        const pbh = 4.0;
+        const pbx = pos.x - pbw * 0.5;
+        const pby = by + bh + 3;
+        const pHpRatio = (peerOpts.maxHp || 100) > 0 ? Math.max(0, Math.min(1, (peerOpts.hp !== undefined ? peerOpts.hp : 100) / (peerOpts.maxHp || 100))) : 1;
+        const pShRatio = (peerOpts.maxHp || 100) > 0 ? Math.max(0, Math.min(1, (peerOpts.shield || 0) / (peerOpts.maxHp || 100))) : 0;
+        ctx.fillStyle = '#1c1c1a';
+        ctx.fillRect(pbx - 1.2, pby - 1.2, pbw + 2.4, pbh + (pShRatio > 0.01 ? 4.4 : 2.4));
+        ctx.fillStyle = '#efe9dc';
+        ctx.fillRect(pbx, pby, pbw, pbh);
+        ctx.fillStyle = pHpRatio < 0.35 ? '#9e3026' : '#2d8a68';
+        ctx.fillRect(pbx, pby, pbw * pHpRatio, pbh);
+        if (pShRatio > 0.01) {
+          ctx.fillStyle = '#e6c56e';
+          ctx.fillRect(pbx, pby + pbh + 0.8, pbw * pShRatio, 2.2);
+        }
+
+        // 队友主动释放技能浮标（如 🛡 玄墨护盾 / ✚ 青莲回春 / ⚔ 青莲剑雨 / 🔥 赤霄烈斩）
+        if ((peerOpts.skillBannerTimer || 0) > 0 && peerOpts.lastSkill) {
+          const prog = 1 - Math.max(0, Math.min(1, peerOpts.skillBannerTimer / 1.6));
+          const fade = peerOpts.skillBannerTimer < 0.35 ? Math.max(0, peerOpts.skillBannerTimer / 0.35) : 1.0;
+          ctx.globalAlpha = alphaOverride * fade;
+          ctx.font = '700 11px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
+          const stw = ctx.measureText(peerOpts.lastSkill).width;
+          const sbw = stw + 16;
+          const sbh = 19;
+          const sbx = pos.x - sbw * 0.5;
+          const sby = by - sbh - 5 - prog * 16;
+          ctx.fillStyle = 'rgba(24, 24, 22, 0.90)';
+          ctx.strokeStyle = peerOpts.color || '#e6c56e';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(sbx, sby, sbw, sbh, 7) : ctx.rect(sbx, sby, sbw, sbh);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#f8f2e4';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(peerOpts.lastSkill, pos.x, sby + sbh * 0.5 + 0.5);
+        }
         ctx.restore();
       }
 
@@ -10628,6 +11505,116 @@
         }
       }
 
+      // 5A. 2D 集合剑幡自动御剑寻路虚线 + 脉冲光环 + 飘扬金边墨玉剑幡
+      if (rallyState.active) {
+        ctx.save();
+        // 从主角指向集合剑幡的墨青虚线导引路径
+        const segs = 10;
+        ctx.beginPath();
+        let started = false;
+        for (let k = 0; k <= segs; k++) {
+          const t = k / segs;
+          const px = heroPos.x + (rallyState.x - heroPos.x) * t;
+          const pz = heroPos.z + (rallyState.z - heroPos.z) * t;
+          const sp = w2s2D(px, pz, terrainHeight(px, pz) + 0.12, ppu);
+          if (sp.dz > 56) continue;
+          if (!started) { ctx.moveTo(sp.x, sp.y); started = true; }
+          else ctx.lineTo(sp.x, sp.y);
+        }
+        if (started) {
+          ctx.setLineDash([7, 6]);
+          ctx.lineDashOffset = -clockTime * 32;
+          ctx.strokeStyle = 'rgba(43, 107, 92, 0.72)';
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        const rBaseY = terrainHeight(rallyState.x, rallyState.z);
+        const bp = w2s2D(rallyState.x, rallyState.z, rBaseY, ppu);
+        if (bp.dz <= 58) {
+          const bsc = ppu * bp.scale;
+          const pulse = 0.90 + Math.sin(clockTime * 4.8) * 0.14;
+
+          // 地面脉冲金玉双环
+          ctx.save();
+          ctx.translate(bp.x, bp.y);
+          ctx.scale(1, Y_SQUASH_2D);
+          ctx.strokeStyle = '#e2be5a';
+          ctx.globalAlpha = 0.78;
+          ctx.lineWidth = Math.max(1.8, 2.6 * bp.scale);
+          ctx.beginPath();
+          ctx.arc(0, 0, bsc * 1.55 * pulse, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = '#3ca386';
+          ctx.globalAlpha = 0.58;
+          ctx.lineWidth = Math.max(1.2, 1.8 * bp.scale);
+          ctx.beginPath();
+          ctx.arc(0, 0, bsc * 0.92, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+
+          // 半透明通天光柱
+          const beamW = Math.max(10, bsc * 1.15);
+          const beamH = Math.max(96, bsc * 8.5);
+          ctx.fillStyle = `rgba(94, 194, 160, ${(0.14 + 0.05 * Math.sin(clockTime * 3.4)).toFixed(3)})`;
+          ctx.fillRect(bp.x - beamW * 0.5, bp.y - beamH, beamW, beamH);
+
+          // 墨玉剑幡杆与飘扬金边锦幡
+          const poleH = Math.max(36, bsc * 3.6);
+          const topY = bp.y - poleH;
+          ctx.strokeStyle = '#1e2e2a';
+          ctx.lineWidth = Math.max(2.2, 3.0 * bp.scale);
+          ctx.beginPath();
+          ctx.moveTo(bp.x, bp.y);
+          ctx.lineTo(bp.x, topY);
+          ctx.stroke();
+
+          ctx.fillStyle = '#e6c56e';
+          ctx.beginPath();
+          ctx.arc(bp.x, topY - 2, Math.max(2.8, 3.8 * bp.scale), 0, Math.PI * 2);
+          ctx.fill();
+
+          const flutter = Math.sin(clockTime * 5.6) * Math.max(3, bsc * 0.25);
+          const flagW = Math.max(24, bsc * 1.8);
+          const flagH = Math.max(12, bsc * 0.85);
+          ctx.fillStyle = '#255d4f';
+          ctx.strokeStyle = '#e2be5a';
+          ctx.lineWidth = Math.max(1.4, 1.8 * bp.scale);
+          ctx.beginPath();
+          ctx.moveTo(bp.x + 1, topY + 2);
+          ctx.quadraticCurveTo(bp.x + flagW * 0.55, topY + 2 + flutter, bp.x + flagW, topY + 5 - flutter * 0.6);
+          ctx.lineTo(bp.x + flagW * 0.86, topY + flagH * 0.52);
+          ctx.lineTo(bp.x + flagW, topY + flagH - flutter * 0.5);
+          ctx.quadraticCurveTo(bp.x + flagW * 0.5, topY + flagH + flutter * 0.5, bp.x + 1, topY + flagH);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // 集合剑幡宣纸名牌
+          const rLbl = `集合剑幡 · ${rallyState.name || '秘境'}`;
+          ctx.font = '700 11px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
+          const rtw = ctx.measureText(rLbl).width;
+          const rbw = rtw + 16;
+          const rbh = 19;
+          const rbx = bp.x - rbw * 0.5;
+          const rby = topY - rbh - 8;
+          ctx.fillStyle = 'rgba(24, 32, 30, 0.88)';
+          ctx.strokeStyle = '#e2be5a';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(rbx, rby, rbw, rbh, 6) : ctx.rect(rbx, rby, rbw, rbh);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#f8f2e4';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(rLbl, bp.x, rby + rbh * 0.5 + 0.5);
+        }
+        ctx.restore();
+      }
+
       // 5B. 剑灵地面级绝技（青莲/时停八卦/赤霄火阵/古胚震岳）
       for (let i = 0; i < spiritVfx2d.length; i++) {
         if (spiritVfx2d[i].kind !== 'primordial') {
@@ -10999,6 +11986,8 @@
           heroVel.y = 0;
           heroVel.z = 0;
           heroHp = heroMaxHp;
+          heroShield = 0;
+          heroShieldTimer = 0;
           heroHitFlash = 0;
           lockedTargetMob = null;
           if (!mode2D && heroRoot) {
@@ -11025,16 +12014,27 @@
         heroRegenAcc = 0;
       }
 
-      // 10.2 玩家直接御剑移动物理（WASD / 点击寻路 / 御风瞬步 / 自动巡山御剑）
+      // 护盾倒计时衰减（超过 7.5~8s 未刷新后平滑消散）
+      if (heroShieldTimer > 0) {
+        heroShieldTimer = Math.max(0, heroShieldTimer - dt);
+      } else if (heroShield > 0) {
+        heroShield = Math.max(0, heroShield - Math.max(12, heroMaxShield * 0.38) * dt);
+        if (heroShield < 0.5) heroShield = 0;
+      }
+
+      // 10.2 玩家直接御剑移动物理（WASD / 点击寻路 / 集合剑幡自动御剑 / 御风瞬步 / 自动巡山御剑）
       frameCounter = (frameCounter + 1) | 0;
       const manualLenNow = heroDeadTimer > 0 ? 0 : Math.hypot(inputVx, inputVz);
-      if (heroDeadTimer <= 0 && (manualLenNow > 0.04 || moveTarget || dashTimer > 0)) {
+      if (manualLenNow > 0.04 && rallyState.active) {
+        cancelRally();
+      }
+      if (heroDeadTimer <= 0 && (manualLenNow > 0.04 || moveTarget || rallyState.active || dashTimer > 0)) {
         manualFlightTimer = 1.4;
       } else if (manualFlightTimer > 0) {
         manualFlightTimer = Math.max(0, manualFlightTimer - dt);
       }
 
-      const baseMoveSpeed = isManualFlight() ? 11.4 : (cfgIsIncarnate ? 10.2 : 8.8);
+      const baseMoveSpeed = rallyState.active ? 13.8 : (isManualFlight() ? 11.4 : (cfgIsIncarnate ? 10.2 : 8.8));
       if (dashCooldown > 0) dashCooldown = Math.max(0, dashCooldown - dt);
 
       let wishX = 0;
@@ -11067,6 +12067,18 @@
           wishX = inputVx / Math.max(1, manualLenNow);
           wishZ = inputVz / Math.max(1, manualLenNow);
           moveFactor = Math.min(1.0, manualLenNow);
+        } else if (rallyState.active) {
+          const rdx = rallyState.x - heroPos.x;
+          const rdz = rallyState.z - heroPos.z;
+          const rdist = Math.hypot(rdx, rdz);
+          rallyState.dist = rdist;
+          if (rdist <= 7.5) {
+            completeRallyArrival();
+          } else {
+            wishX = rdx / rdist;
+            wishZ = rdz / rdist;
+            moveFactor = 1.0;
+          }
         } else if (moveTarget) {
           const dx = moveTarget.x - heroPos.x;
           const dz = moveTarget.z - heroPos.z;
@@ -11533,17 +12545,32 @@
             hitPct = Math.max(0.28, Math.min(0.36, hitPct * 7.5)); // 绝境: ~28~36%
           }
           if (m.elite) hitPct *= 1.12;
-          const dmgTaken = Math.max(1, Math.round(heroMaxHp * hitPct));
-          heroHp = Math.max(0, heroHp - dmgTaken);
-          heroHitFlash = 0.35;
-          spawnParticles(heroPos.x, heroPos.y + 1.05, heroPos.z, 7, '#a93629', '#1c1816', 0.95, false);
+          let dmgTaken = Math.max(1, Math.round(heroMaxHp * hitPct));
+          let shieldAbsorbed = 0;
+          if (heroShield > 0) {
+            shieldAbsorbed = Math.min(heroShield, dmgTaken);
+            heroShield = Math.max(0, heroShield - shieldAbsorbed);
+            dmgTaken = Math.max(0, dmgTaken - shieldAbsorbed);
+            spawnParticles(heroPos.x, heroPos.y + 1.15, heroPos.z, 6, '#e6c56e', '#fff0bc', 1.0, false);
+            spawn3DRing(heroPos.x, heroPos.y + 0.10, heroPos.z, 2.3, '#e6c56e', 3.4);
+          }
+          if (dmgTaken > 0) {
+            heroHp = Math.max(0, heroHp - dmgTaken);
+            heroHitFlash = 0.35;
+            spawnParticles(heroPos.x, heroPos.y + 1.05, heroPos.z, 7, '#a93629', '#1c1816', 0.95, false);
+          } else {
+            heroHitFlash = Math.max(heroHitFlash, 0.08);
+          }
           shakeAmt = Math.max(shakeAmt, effDangerLv >= 3 ? 0.28 : 0.14);
           if (typeof cfgOnHeroHit === 'function') {
             try {
               cfgOnHeroHit({
-                dmg: dmgTaken,
+                dmg: Math.round(dmgTaken),
+                absorbed: Math.round(shieldAbsorbed),
                 hp: Math.round(heroHp),
                 maxHp: Math.round(heroMaxHp),
+                shield: Math.round(heroShield),
+                maxShield: Math.round(heroMaxShield),
                 mobName: getMobDisplayName(m),
                 dangerLv: effDangerLv,
               });
@@ -11814,7 +12841,7 @@
       camLook.lerp(_v4, 1 - Math.exp(-10.5 * dt));
       camera.lookAt(camLook);
 
-      // 主角 3D 头顶水墨气血条精确面向相机 + 低血量变朱砂赤
+      // 主角 3D 头顶水墨气血/护盾条精确面向相机 + 金玉护盾结界 + 集合剑幡动画
       if (heroHpBarGroup && heroHpFillMesh && heroHpFillMat && heroRoot && _qInv) {
         heroHpBarGroup.visible = heroDeadTimer <= 0;
         if (heroHpBarGroup.visible) {
@@ -11824,6 +12851,44 @@
           heroHpFillMesh.scale.x = hRatio;
           heroHpFillMesh.position.x = -(1 - hRatio) * 0.79;
           heroHpFillMat.color.set(hRatio < 0.35 ? '#9e3026' : '#255d4f');
+          if (heroShieldFillMesh) {
+            const shRatio = heroMaxShield > 0 ? Math.max(0, Math.min(1, heroShield / heroMaxShield)) : 0;
+            heroShieldFillMesh.visible = shRatio > 0.01;
+            if (heroShieldFillMesh.visible) {
+              heroShieldFillMesh.scale.x = shRatio;
+              heroShieldFillMesh.position.x = -(1 - shRatio) * 0.79;
+            }
+          }
+        }
+      }
+      if (heroShieldMesh) {
+        const showHeroShield = heroShield > 0.5 && heroDeadTimer <= 0;
+        heroShieldMesh.visible = showHeroShield;
+        if (showHeroShield) {
+          heroShieldMesh.rotation.y = clockTime * 1.45;
+          heroShieldMesh.scale.setScalar(0.98 + Math.sin(clockTime * 5.0) * 0.04);
+          if (heroShieldMat) {
+            const shR = heroMaxShield > 0 ? Math.min(1, heroShield / heroMaxShield) : 0;
+            heroShieldMat.opacity = 0.14 + 0.14 * shR + Math.sin(clockTime * 5.6) * 0.03;
+          }
+        }
+      }
+      if (rallyBeacon3d) {
+        rallyBeacon3d.visible = Boolean(rallyState.active);
+        if (rallyBeacon3d.visible) {
+          rallyBeacon3d.position.set(rallyState.x, terrainHeight(rallyState.x, rallyState.z), rallyState.z);
+          if (rallyPennantPivot) {
+            rallyPennantPivot.rotation.y = Math.sin(clockTime * 5.2) * 0.28;
+            rallyPennantPivot.rotation.z = Math.cos(clockTime * 4.1) * 0.06;
+          }
+          if (rallyBeaconRing) {
+            const rp = 0.90 + Math.sin(clockTime * 4.6) * 0.16;
+            rallyBeaconRing.scale.setScalar(rp);
+            rallyBeaconRing.rotation.z = clockTime * 0.85;
+          }
+          if (rallyBeaconBeamMat) {
+            rallyBeaconBeamMat.opacity = 0.15 + Math.sin(clockTime * 3.2) * 0.04;
+          }
         }
       }
       if (heroModel && heroDeadTimer > 0) {
@@ -11857,6 +12922,9 @@
       interactAtScreenPoint,
       teleportToLandmark,
       teleportToAscensionTerrace,
+      flyToRegionRally,
+      cancelRally,
+      instantArriveRally,
       setWorldStorm,
       spawnSpiritBurst,
       triggerEmbryoAssist,

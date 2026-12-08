@@ -6206,3 +6206,419 @@ body.is-boss-key .web-offline-banner {
 .web-off-btn.is-primary:hover {
   background: var(--web-ink-hover);
 }
+
+/* ==========================================================================
+   v=sw35 · 御剑自动寻路道标浮条 / 护盾血条覆层 / 同道技能飘字 / 单刷&组队看板 / 六步领赏
+   ========================================================================== */
+.web-hp-row {
+  gap: 5px;
+}
+
+.web-hp-row .web-ink-bar-frame {
+  flex: 1;
+  min-width: 0;
+}
+
+.web-shield-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  height: 100%;
+  width: 0%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(196, 152, 54, 0.56) 0%,
+    rgba(116, 208, 196, 0.54) 58%,
+    rgba(244, 232, 184, 0.72) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(255, 250, 224, 0.65);
+  transition: width 0.2s ease, opacity 0.2s ease;
+}
+
+.web-hp-row.has-shield .web-shield-fill {
+  opacity: 1;
+}
+
+.web-shield-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 99px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  font-family: var(--web-mono);
+  font-variant-numeric: tabular-nums;
+  color: #7c5814;
+  background: #f6efe0;
+  border: 1px solid rgba(153, 105, 32, 0.52);
+  white-space: nowrap;
+}
+
+.web-shield-badge[hidden] {
+  display: none;
+}
+
+.float-num.is-peer-heal {
+  color: #1c7252;
+  font-size: 13px;
+  font-weight: 800;
+  text-shadow: 0 1px 0 rgba(244, 240, 232, 0.96), 0 0 5px rgba(244, 240, 232, 0.85);
+}
+
+.float-num.is-peer-shield {
+  color: #8c6014;
+  font-size: 13px;
+  font-weight: 800;
+  text-shadow: 0 1px 0 rgba(244, 240, 232, 0.96), 0 0 5px rgba(244, 240, 232, 0.85);
+}
+
+/* 顶部居中：御剑寻路 / 全队集结道标浮条 (#web-rally-pill) */
+.web-rally-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: min(460px, 100%);
+  padding: 5px 8px 5px 11px;
+  border-radius: 99px;
+  background: var(--web-paper-bg);
+  border: 1.5px solid var(--web-ink-solid);
+  box-shadow: var(--web-shadow-sm), inset 0 1px 0 rgba(255, 253, 248, 0.65);
+  color: var(--web-ink-text);
+}
+
+.web-rally-pill[hidden],
+body.is-drawer-open .web-rally-pill,
+body.is-hud-hidden .web-rally-pill,
+body.is-moyu-lite .web-rally-pill {
+  display: none;
+}
+
+.web-rally-ico {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--web-ink-solid);
+  color: var(--web-paper-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.web-rally-pill.is-squad .web-rally-ico {
+  background: var(--web-accent-jade);
+}
+
+.web-rally-txt {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.web-rally-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.web-rally-btn {
+  height: 22px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: var(--cursor-sword-pointer);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.12s ease, transform 0.1s ease;
+}
+
+.web-rally-btn:active {
+  transform: scale(0.96);
+}
+
+.web-rally-btn.is-instant {
+  padding: 0 9px;
+  border: 1px solid #141412;
+  background: var(--web-ink-solid);
+  color: var(--web-paper-text);
+}
+
+.web-rally-btn.is-instant:hover {
+  background: var(--web-ink-hover);
+}
+
+.web-rally-btn.is-cancel {
+  width: 22px;
+  padding: 0;
+  border: 1px solid var(--web-ink-line-strong);
+  background: var(--web-paper-slot);
+  color: var(--web-ink-muted);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.web-rally-btn.is-cancel:hover {
+  background: var(--web-paper-hover);
+  color: var(--web-ink-text);
+}
+
+/* 六步问道指引：领赏奖励徽标与高亮按钮 */
+.web-guide-reward {
+  font-family: var(--web-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: #8c6014;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: #f4ecda;
+  border: 1px solid rgba(153, 105, 32, 0.42);
+  white-space: nowrap;
+}
+
+.web-guide-reward[hidden] {
+  display: none;
+}
+
+.web-guide-go.is-claimable {
+  background: var(--web-accent-jade);
+  border-color: #1a473c;
+  color: #fbf8f1;
+}
+
+.web-guide-go.is-claimable:hover {
+  background: #1d4d41;
+}
+
+/* 4 历练：单刷历练 / 组队挂机 分段切换 + 组队看板 */
+.adv-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line-strong);
+}
+
+.adv-mode-btn {
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--web-ink-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: var(--cursor-sword-pointer);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.adv-mode-btn:hover {
+  color: var(--web-ink-text);
+}
+
+.adv-mode-btn.is-active {
+  background: var(--web-ink-solid);
+  border-color: #141412;
+  color: var(--web-paper-text);
+}
+
+.squad-board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.squad-room-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  flex-wrap: wrap;
+}
+
+.squad-room-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.squad-room-code {
+  font-family: var(--web-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  white-space: nowrap;
+}
+
+.squad-copy-btn {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: 1px solid var(--web-ink-line-strong);
+  background: var(--web-paper-solid);
+  color: var(--web-ink-text);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: var(--cursor-sword-pointer);
+  white-space: nowrap;
+}
+
+.squad-copy-btn:hover {
+  background: var(--web-paper-hover);
+  border-color: var(--web-ink-solid);
+}
+
+.squad-roster-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.squad-member-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 3px;
+  border-radius: 7px;
+  background: var(--web-paper-solid);
+  border: 1px solid var(--web-ink-line);
+  min-width: 0;
+  text-align: center;
+}
+
+.squad-member-chip.is-self {
+  background: #ece6d9;
+  border-color: var(--web-ink-solid);
+}
+
+.squad-member-name {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.squad-role-tag {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 99px;
+  line-height: 1.25;
+  white-space: nowrap;
+  border: 1px solid var(--web-ink-line);
+  background: var(--web-paper-slot);
+  color: var(--web-ink-text);
+}
+
+.squad-role-tag.is-role-self {
+  background: var(--web-ink-solid);
+  border-color: #141412;
+  color: var(--web-paper-text);
+}
+
+.squad-role-tag.is-role-tank {
+  color: #7c5814;
+  border-color: rgba(153, 105, 32, 0.45);
+  background: rgba(153, 105, 32, 0.08);
+}
+
+.squad-role-tag.is-role-heal {
+  color: var(--web-accent-jade);
+  border-color: rgba(37, 93, 79, 0.45);
+  background: rgba(37, 93, 79, 0.08);
+}
+
+.squad-role-tag.is-role-aoe {
+  color: #2f5b82;
+  border-color: rgba(47, 91, 130, 0.42);
+  background: rgba(47, 91, 130, 0.08);
+}
+
+.squad-role-tag.is-role-burst {
+  color: var(--web-accent-cinnabar);
+  border-color: rgba(158, 48, 38, 0.45);
+  background: rgba(158, 48, 38, 0.08);
+}
+
+.squad-area-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.squad-area-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--web-ink-line);
+  background: var(--web-paper-solid);
+  color: var(--web-ink-text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: var(--cursor-sword-pointer);
+  min-width: 0;
+  text-align: left;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.squad-area-chip:hover {
+  border-color: var(--web-ink-solid);
+  background: var(--web-paper-hover);
+}
+
+.squad-area-chip.is-selected {
+  border-color: var(--web-ink-solid);
+  background: #eae4d6;
+  box-shadow: inset 0 0 0 1px var(--web-ink-solid);
+}
+
+.squad-area-chip-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.squad-area-chip-exp {
+  flex-shrink: 0;
+  font-family: var(--web-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--web-accent-jade);
+}
+
+.squad-rally-cta {
+  width: 100%;
+  height: 34px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}

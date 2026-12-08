@@ -9664,3 +9664,220 @@ textarea {
 .sword-stage.is-webgl.is-ult-shake .foe-panel {
   animation: ultShake 0.36s ease-out;
 }
+
+/* ==========================================================================
+   v=sw35 · 六步问道领赏徽标 + 历练「单刷历练 / 组队挂机」分段看板
+   ========================================================================== */
+.guide-reward-pill {
+  flex-shrink: 0;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 99px;
+  color: #8a611c;
+  background: #f4ecda;
+  border: 1px solid rgba(153, 105, 32, 0.42);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.guide-reward-pill[hidden] {
+  display: none !important;
+}
+.guide-go-btn.is-claimable {
+  background: #255d4f;
+  border-color: #194439;
+  color: #fbf8f1;
+}
+.guide-go-btn.is-claimable:hover {
+  background: #1d4c40;
+}
+
+.adv-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 8px;
+  border-radius: 7px;
+  background: #ece7dc;
+  border: 1px solid rgba(24, 24, 22, 0.22);
+}
+.adv-mode-btn {
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.adv-mode-btn.is-active {
+  background: #1c1c1a;
+  border-color: #141412;
+  color: #f4f0e6;
+}
+
+.squad-board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.squad-room-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: #efeae0;
+  border: 1px solid rgba(24, 24, 22, 0.16);
+  flex-wrap: wrap;
+}
+.squad-room-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.squad-room-code {
+  font-size: 11px;
+  font-weight: 700;
+  color: #1c1c1a;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.squad-copy-btn {
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(24, 24, 22, 0.26);
+  background: #f9f6ef;
+  color: #1c1c1a;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.squad-copy-btn:active {
+  transform: scale(0.96);
+}
+
+.squad-roster-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.squad-member-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 2px;
+  border-radius: 6px;
+  background: #faf7f0;
+  border: 1px solid rgba(24, 24, 22, 0.16);
+  min-width: 0;
+  text-align: center;
+}
+.squad-member-chip.is-self {
+  background: #ebe4d5;
+  border-color: #1c1c1a;
+}
+.squad-member-name {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #1c1c1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.squad-role-tag {
+  font-size: 8.5px;
+  font-weight: 700;
+  padding: 1px 3px;
+  border-radius: 99px;
+  line-height: 1.25;
+  white-space: nowrap;
+  border: 1px solid rgba(24, 24, 22, 0.16);
+  background: #f0ebe0;
+  color: #1c1c1a;
+}
+.squad-role-tag.is-role-self {
+  background: #1c1c1a;
+  border-color: #141412;
+  color: #f4f0e6;
+}
+.squad-role-tag.is-role-tank {
+  color: #7c5814;
+  border-color: rgba(153, 105, 32, 0.42);
+  background: rgba(153, 105, 32, 0.08);
+}
+.squad-role-tag.is-role-heal {
+  color: #255d4f;
+  border-color: rgba(37, 93, 79, 0.42);
+  background: rgba(37, 93, 79, 0.08);
+}
+.squad-role-tag.is-role-aoe {
+  color: #2f5b82;
+  border-color: rgba(47, 91, 130, 0.40);
+  background: rgba(47, 91, 130, 0.08);
+}
+.squad-role-tag.is-role-burst {
+  color: #9e3026;
+  border-color: rgba(158, 48, 38, 0.42);
+  background: rgba(158, 48, 38, 0.08);
+}
+
+.squad-area-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.squad-area-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(24, 24, 22, 0.18);
+  background: #faf7f0;
+  color: #1c1c1a;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  min-width: 0;
+  text-align: left;
+}
+.squad-area-chip.is-selected {
+  border-color: #1c1c1a;
+  background: #e9e2d2;
+  box-shadow: inset 0 0 0 1px #1c1c1a;
+}
+.squad-area-chip-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.squad-area-chip-exp {
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 700;
+  color: #255d4f;
+  font-variant-numeric: tabular-nums;
+}
+.squad-rally-cta {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 800;
+}

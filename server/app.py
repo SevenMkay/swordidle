@@ -427,6 +427,9 @@ COOP_AI_PEERS = [
         "orbit_r": 7.5,
         "speed": 0.42,
         "phase": 0.4,
+        "role": "aoe",
+        "role_label": "群剑",
+        "skill_name": "青莲剑雨",
     },
     {
         "id": "npc_chixiao",
@@ -437,6 +440,9 @@ COOP_AI_PEERS = [
         "orbit_r": 9.2,
         "speed": 0.36,
         "phase": 2.0,
+        "role": "burst",
+        "role_label": "爆发",
+        "skill_name": "赤霄烈斩",
     },
     {
         "id": "npc_taixu",
@@ -447,6 +453,9 @@ COOP_AI_PEERS = [
         "orbit_r": 10.6,
         "speed": 0.31,
         "phase": 3.7,
+        "role": "healer",
+        "role_label": "治疗",
+        "skill_name": "青莲回春",
     },
     {
         "id": "npc_xuanmo",
@@ -457,6 +466,9 @@ COOP_AI_PEERS = [
         "orbit_r": 8.4,
         "speed": 0.48,
         "phase": 5.1,
+        "role": "tank",
+        "role_label": "护盾",
+        "skill_name": "玄墨护盾",
     },
 ]
 
@@ -1113,10 +1125,30 @@ class SwordWorldEngine:
                 "武器": _ensure_item_affixes({"id": "init-1", "name": "青竹剑", "slot": "武器", "aff_tier": 0, "aff_tier_name": "普通", "score": 14, "atk": 6, "hp": 10, "aff_summary": "基础剑锋 +6"}),
                 "道袍": _ensure_item_affixes({"id": "init-2", "name": "素麻道袍", "slot": "道袍", "aff_tier": 0, "aff_tier_name": "普通", "score": 12, "atk": 2, "hp": 35, "aff_summary": "护体气血 +35"}),
             },
-            "bag": [],
+            "bag": [
+                _ensure_item_affixes({
+                    "id": "starter-jade-1",
+                    "name": "青云灵玉佩",
+                    "slot": "玉佩",
+                    "tier": "灵品",
+                    "aff_tier": 1,
+                    "aff_tier_name": "精良",
+                    "score": 42,
+                    "atk": 6,
+                    "dc": 6,
+                    "hp": 28,
+                    "aff_summary": "暴击+3% · 历练+4%",
+                    "melt_spirit": 36,
+                    "melt_gold": 45,
+                    "count": 1,
+                }),
+            ],
             "junk_vault": self._default_junk_vault(),
             "guide_dismissed": False,
+            "guide_bag_done": False,
             "guide_dongfu_done": False,
+            "guide_claimed": [],
+            "squad_idle": self._default_squad_idle(),
             "pending_loot": [],
             "flying_sword": {
                 "name": "引仙剑",
@@ -1223,7 +1255,11 @@ class SwordWorldEngine:
                 self._ensure_dongfu(st)
                 self._ensure_junk_vault(st)
                 st.setdefault("guide_dismissed", False)
+                st.setdefault("guide_bag_done", False)
                 st.setdefault("guide_dongfu_done", False)
+                if not isinstance(st.get("guide_claimed"), list):
+                    st["guide_claimed"] = []
+                self._ensure_squad_idle(st)
                 for _item in (st.get("worn") or {}).values():
                     if isinstance(_item, dict):
                         _ensure_item_affixes(_item)
@@ -1946,22 +1982,91 @@ class SwordWorldEngine:
         jv["by_tier"][tier_label] = int(jv["by_tier"].get(tier_label, 0)) + 1
         return jv
 
+    def _default_room_code(self) -> str:
+        digest = hashlib.sha256(str(getattr(self, "account_id", "default")).encode("utf-8")).hexdigest()[:4].upper()
+        return f"青云-{digest}"
+
+    def _default_squad_idle(self, area: str = "0:稻草人") -> dict:
+        return {
+            "mode": "solo",
+            "room_code": self._default_room_code(),
+            "target_area": area if area in AREAS else "0:稻草人",
+            "rallied_once": False,
+            "synergy_exp_pct": 20,
+            "drop_scale": 0.65,
+        }
+
+    def _ensure_squad_idle(self, st: dict | None = None) -> dict:
+        target = st if st is not None else self.state
+        cur_area = str(target.get("area") or "0:稻草人")
+        if cur_area not in AREAS:
+            cur_area = "0:稻草人"
+        sq = target.get("squad_idle")
+        if not isinstance(sq, dict):
+            sq = self._default_squad_idle(cur_area)
+            target["squad_idle"] = sq
+        sq["mode"] = "squad" if sq.get("mode") == "squad" else "solo"
+        raw_rc = str(sq.get("room_code") or "").strip()[:12]
+        sq["room_code"] = raw_rc if raw_rc else self._default_room_code()
+        t_area = str(sq.get("target_area") or "").strip()
+        sq["target_area"] = t_area if t_area in AREAS else cur_area
+        sq["rallied_once"] = bool(sq.get("rallied_once", False))
+        sq["synergy_exp_pct"] = max(0, int(sq.get("synergy_exp_pct", 20)))
+        try:
+            ds = float(sq.get("drop_scale", 0.65))
+            if not math.isfinite(ds) or ds <= 0.0 or ds > 1.0:
+                ds = 0.65
+        except (TypeError, ValueError):
+            ds = 0.65
+        sq["drop_scale"] = round(ds, 2)
+        return sq
+
+    def _squad_idle_info(self) -> dict:
+        sq = self._ensure_squad_idle(self.state)
+        return {
+            "mode": sq["mode"],
+            "room_code": sq["room_code"],
+            "target_area": sq["target_area"] or self.state.get("area", "0:稻草人"),
+            "rallied_once": bool(sq.get("rallied_once", False)),
+            "synergy_exp_pct": int(sq.get("synergy_exp_pct", 20)),
+            "drop_scale": float(sq.get("drop_scale", 0.65)),
+        }
+
+    @staticmethod
+    def _live_peer_role(c_spec: dict | None) -> tuple[str, str, str]:
+        if not isinstance(c_spec, dict):
+            return ("aoe", "群剑", "青莲剑诀")
+        sid = str(c_spec.get("id") or "")
+        skill = str(c_spec.get("skill_name") or "青莲剑诀")
+        if sid == "war_tank":
+            return ("tank", "护盾", skill)
+        if sid == "priest_heal":
+            return ("healer", "治疗", skill)
+        if sid in ("war_dps", "priest_dps"):
+            return ("burst", "爆发", skill)
+        return ("aoe", "群剑", skill)
+
     def _guide_info(self) -> dict:
         st = self.state
         fs = st["flying_sword"]
         worn = st.get("worn") or {}
         df = self._ensure_dongfu(st)
+        sq = self._ensure_squad_idle(st)
+        claimed_raw = st.get("guide_claimed")
+        if not isinstance(claimed_raw, list):
+            claimed_raw = []
+            st["guide_claimed"] = claimed_raw
+        claimed_set = {str(x) for x in claimed_raw}
 
-        slash_done = int(st.get("kills", 0)) > 0
-        gear_done = (len(worn) >= 3) or any(
-            isinstance(it, dict) and not str(it.get("id", "")).startswith("init-")
-            for it in worn.values()
+        bag_done = (
+            bool(st.get("guide_bag_done", False))
+            or len(worn) >= 3
+            or any(
+                isinstance(it, dict) and not str(it.get("id", "")).startswith("init-")
+                for it in worn.values()
+            )
         )
-        cultivate_done = (
-            int(st.get("realm_stage", 0)) >= 1
-            or int(fs.get("forge_lv", 0)) >= 1
-            or int(fs.get("tier", 1)) >= 2
-        )
+        forge_done = int(fs.get("forge_lv", 0)) >= 1
         arrays = df.get("arrays") or []
         dongfu_done = (
             bool(st.get("guide_dongfu_done", False))
@@ -1972,48 +2077,91 @@ class SwordWorldEngine:
             or len(df.get("souls") or []) >= 3
             or int((df.get("exploration") or {}).get("total_scouts", 0)) > 0
         )
+        solo_done = int(st.get("kills", 0)) >= 5
+        party_count = 1 + len(st.get("party_allies") or [])
+        squad_done = bool(sq.get("rallied_once", False)) or party_count >= 2
+        ascend_done = int(st.get("realm_stage", 0)) >= 1
 
-        steps = [
+        raw_steps = [
             {
-                "id": "slash",
-                "title": "① 初试剑锋",
+                "id": "g1_bag",
                 "route": "法器路线",
-                "desc": "点击挥剑斩妖，获取首件高阶法器",
-                "done": slash_done,
-                "target": "dao",
-            },
-            {
-                "id": "gear",
-                "title": "② 法器武装",
-                "route": "法器路线",
-                "desc": "打开行囊一键换强装，激活攻击/暴击/爆伤词条",
-                "done": gear_done,
+                "title": "① 整理行囊 · 穿戴法器",
+                "desc": "打开【行囊】穿戴首件法器，查看攻击/暴击词条",
                 "target": "bag",
+                "done": bag_done,
+                "reward_gold": 180,
             },
             {
-                "id": "cultivate",
-                "title": "③ 境界破境",
+                "id": "g2_forge",
                 "route": "境界路线",
-                "desc": "打开修行淬剑破境，迈向御剑飞行",
-                "done": cultivate_done,
+                "title": "② 本命淬剑 · 强锋蕴灵",
+                "desc": "打开【修行】淬炼一次本命飞剑，提升基础剑威",
                 "target": "cultivate",
+                "done": forge_done,
+                "reward_gold": 260,
             },
             {
-                "id": "dongfu",
-                "title": "④ 开辟洞府",
-                "route": "双线加速",
-                "desc": "进入洞府布阵并委派剑灵分魂自动产资源",
-                "done": dongfu_done,
+                "id": "g3_dongfu",
+                "route": "洞府路线",
+                "title": "③ 开辟洞府 · 剑灵布阵",
+                "desc": "前往【洞府】布置灵阵并委派剑灵自动收获资源",
                 "target": "dongfu",
+                "done": dongfu_done,
+                "reward_gold": 360,
+            },
+            {
+                "id": "g4_solo",
+                "route": "历练路线",
+                "title": "④ 择地出城 · 初试单刷",
+                "desc": "打开【历练 → 单刷】选择地域御剑前往，斩妖 5 只",
+                "target": "adventure_solo",
+                "done": solo_done,
+                "reward_gold": 500,
+            },
+            {
+                "id": "g5_squad",
+                "route": "组队路线",
+                "title": "⑤ 结阵组队 · 共战妖潮",
+                "desc": "打开【历练 → 组队挂机】全队集结出城，体验护盾与回春协战",
+                "target": "adventure_squad",
+                "done": squad_done,
+                "reward_gold": 680,
+            },
+            {
+                "id": "g6_ascend",
+                "route": "境界路线",
+                "title": "⑥ 登升仙台 · 渡劫破境",
+                "desc": "修为满层后前往青云仙镇北门【升仙台】引雷破境",
+                "target": "ascend",
+                "done": ascend_done,
+                "reward_gold": 1000,
             },
         ]
+        steps = []
+        for s in raw_steps:
+            sid = s["id"]
+            claimed = sid in claimed_set
+            done = bool(s["done"])
+            rew_gold = int(s["reward_gold"])
+            steps.append({
+                **s,
+                "reward_text": f"灵金+{rew_gold}",
+                "claimed": claimed,
+                "can_claim": done and not claimed,
+            })
+
         completed_count = sum(1 for s in steps if s["done"])
+        claimable_count = sum(1 for s in steps if s["can_claim"])
         active_step = next((i for i, s in enumerate(steps) if not s["done"]), len(steps))
         return {
+            "title": "新手问道六步",
             "dismissed": bool(st.get("guide_dismissed", False)),
             "completed_count": completed_count,
             "total_steps": len(steps),
             "active_step": active_step,
+            "claimable_count": claimable_count,
+            "claimed_ids": [s["id"] for s in steps if s["claimed"]],
             "steps": steps,
         }
 
@@ -2043,6 +2191,9 @@ class SwordWorldEngine:
                     "facing": float(rec.get("facing", 0.0)),
                     "slashing": bool(rec.get("slashing", False)),
                     "color": str(rec.get("color") or "#2b6b5c"),
+                    "role": str(rec.get("role") or "aoe"),
+                    "role_label": str(rec.get("role_label") or "群剑"),
+                    "skill_name": str(rec.get("skill_name") or "青莲剑诀"),
                     "is_live": True,
                 })
                 if len(live_peers) >= 4:
@@ -2074,6 +2225,9 @@ class SwordWorldEngine:
                 "facing": facing,
                 "slashing": slashing,
                 "color": spec["color"],
+                "role": spec["role"],
+                "role_label": spec["role_label"],
+                "skill_name": spec["skill_name"],
                 "is_live": False,
             })
         return peers
@@ -3221,8 +3375,10 @@ class SwordWorldEngine:
 
         df = self._ensure_dongfu(st)
         df_gold_mult = 1.0 + int(self._dongfu_bonuses(df, st)["gold_pct"]) / 100.0
+        sq = self._ensure_squad_idle(st)
+        squad_exp_mult = (1.0 + int(sq.get("synergy_exp_pct", 20)) / 100.0) if sq.get("mode") == "squad" else 1.0
 
-        raw_exp = max(1, int(base_exp * time_factor * mult))
+        raw_exp = max(1, int(base_exp * time_factor * mult * squad_exp_mult))
         raw_gold = max(1, int(base_gold * time_factor * mult * df_gold_mult))
         raw_spirit = max(1, int(base_spirit * time_factor * mult))
         raw_sense = max(0, int(45 * time_factor * mult)) if r_stage >= 2 else 0
@@ -3235,7 +3391,7 @@ class SwordWorldEngine:
             "sense": raw_sense,
         }
 
-    def _deal_damage(self, dmg: int) -> dict:
+    def _deal_damage(self, dmg: int, passive_idle: bool = False) -> dict:
         st = self.state
         dmg = max(1, int(dmg))
         bb = st.get("boss_battle")
@@ -3256,12 +3412,17 @@ class SwordWorldEngine:
         if st["mob_hp"] <= 0:
             st["kills"] += 1
             self._unlock_codex("codex_mobs", st["area"])
-            self._grant_exp(area["exp"])
+            sq = self._ensure_squad_idle(st)
+            squad_exp_mult = (1.0 + int(sq.get("synergy_exp_pct", 20)) / 100.0) if sq.get("mode") == "squad" else 1.0
+            self._grant_exp(int(round(area["exp"] * squad_exp_mult)))
             df_gold_mult = 1.0 + int(self._dongfu_bonuses(self._ensure_dongfu(st), st)["gold_pct"]) / 100.0
             st["gold"] += max(1, int(round(area["gold"] * df_gold_mult)))
             st["flying_sword"]["spirit"] += 12 + (8 if area["elite"] else 0)
             self._sync_spirit_tier()
-            if random.random() < (0.72 if area["elite"] else 0.52):
+            drop_chance = 0.72 if area["elite"] else 0.52
+            if passive_idle and not area["elite"] and sq.get("mode") == "squad":
+                drop_chance *= float(sq.get("drop_scale", 0.65))
+            if random.random() < drop_chance:
                 self._spawn_loot(area["elite"])
             st["mob_hp"] = area["hp"]
             return {"dmg": dmg, "killed": True, "is_boss": False, "target_name": area["name"]}
@@ -3420,11 +3581,12 @@ class SwordWorldEngine:
         crit_chance = float(stats["crit_rate"]) / 100.0
         crit_mult = max(1.5, float(stats["crit_dmg"]) / 100.0)
         boss_ended = False
+        passive_idle_tick = (not force_hit) and (not st.get("boss_battle")) and (not st.get("endless_active"))
         for _ in range(min(rounds, 10)):
             dmg = random.randint(stats["dc_min"], stats["dc_max"])
             if random.random() < crit_chance:
                 dmg = int(dmg * crit_mult)
-            res = self._deal_damage(dmg)
+            res = self._deal_damage(dmg, passive_idle=passive_idle_tick)
             if st.get("endless_active"):
                 st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + 1
             if res.get("is_boss") and (res.get("killed") or res.get("timeout")):
@@ -3454,6 +3616,8 @@ class SwordWorldEngine:
             st["boss_battle"] = None
             st["area"] = area_id
             st["mob_hp"] = area_spec["hp"]
+            sq = self._ensure_squad_idle(st)
+            sq["target_area"] = area_id
             self._unlock_codex("codex_mobs", st["area"])
             issue = f"已御剑抵达 {area_spec['map']}·{area_spec['name']}"
         elif act == "zone_hunt":
@@ -3488,7 +3652,9 @@ class SwordWorldEngine:
                 wave_no = int(st.get("wave_no", 1))
                 elite_wave = (wave_no % 3 == 0)
                 scale = 0.65 if slain > 1 else 1.0
-                exp_gain = self._grant_exp(int(area["exp"] * slain * scale * (1.25 if elite_wave else 1.0)))
+                sq = self._ensure_squad_idle(st)
+                squad_exp_mult = (1.0 + int(sq.get("synergy_exp_pct", 20)) / 100.0) if sq.get("mode") == "squad" else 1.0
+                exp_gain = self._grant_exp(int(round(area["exp"] * slain * scale * (1.25 if elite_wave else 1.0) * squad_exp_mult)))
                 df_gold_mult = 1.0 + int(self._dongfu_bonuses(self._ensure_dongfu(st), st)["gold_pct"]) / 100.0
                 gold_gain = int(area["gold"] * slain * scale * (1.25 if elite_wave else 1.0) * df_gold_mult)
                 spirit_gain = int((8 + r_stage * 3 + (4 if elite_wave else 0)) * slain)
@@ -3595,6 +3761,8 @@ class SwordWorldEngine:
 
                 self._sync_spirit_tier()
                 base_drop = min(0.82, 0.22 + slain * 0.08 + (0.20 if elite_wave else 0.0))
+                if sq.get("mode") == "squad" and not area["elite"] and not elite_wave and sh_cnt == 0 and not body.get("manual"):
+                    base_drop *= float(sq.get("drop_scale", 0.65))
                 drop_chance = min(1.0, base_drop + sh_cnt * 0.35) if sh_cnt > 0 else base_drop
                 if random.random() < drop_chance:
                     self._spawn_loot(area["elite"] or elite_wave, min_tier=(1 if sh_cnt > 0 else 0))
@@ -4206,6 +4374,7 @@ class SwordWorldEngine:
                     st["gold"] += int(old.get("melt_gold", 20))
                     melted_old = True
             self._sync_spirit_tier()
+            st["guide_bag_done"] = True
             score_val = int(item.get("score", 0))
             issue = (
                 f"已佩戴「{item['name']}」(评分 {score_val})"
@@ -4231,6 +4400,7 @@ class SwordWorldEngine:
             )
             self._log(issue)
         elif act == "bag_equip_recommended":
+            st["guide_bag_done"] = True
             eq_cnt, eq_delta, eq_sp, eq_gd = self._do_equip_recommended()
             extra["equip_result"] = {
                 "count": eq_cnt,
@@ -4244,6 +4414,7 @@ class SwordWorldEngine:
             else:
                 issue = "当前已穿戴最优法宝，无需更换"
         elif act == "bag_melt_inferior":
+            st["guide_bag_done"] = True
             melt_cnt, m_sp, m_gd, m_sense = self._do_melt_inferior()
             extra["melt_result"] = {
                 "count": melt_cnt,
@@ -4260,6 +4431,7 @@ class SwordWorldEngine:
             else:
                 issue = "剑匣中暂无可融炼的旧装（已自动保护所有推荐新装）"
         elif act == "auto_equip_best":
+            st["guide_bag_done"] = True
             eq_cnt, eq_delta, eq_sp, eq_gd = self._do_equip_recommended()
             melt_cnt, m_sp, m_gd, m_sense = self._do_melt_inferior()
             if eq_cnt > 0 and melt_cnt > 0:
@@ -4286,6 +4458,7 @@ class SwordWorldEngine:
                 is_up = 1 if int(x.get("score", 0)) > cur_score else 0
                 return (-is_up, -int(x.get("aff_tier", 0)), -int(x.get("score", 0)))
             st["bag"].sort(key=_bag_sort_key)
+            st["guide_bag_done"] = True
             issue = "剑匣已整理完毕"
         elif act == "bag_reclaim_junk":
             jv = self._ensure_junk_vault(st)
@@ -4345,6 +4518,7 @@ class SwordWorldEngine:
             r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
             c_spec = self._class_spec()
             is_yujian = bool(r_stage >= 3 and st.get("combat_form_pref", "auto") != "mortal")
+            p_role, p_role_label, p_skill = self._live_peer_role(c_spec)
             with _LIVE_PEERS_LOCK:
                 _LIVE_PEERS[self.account_id] = {
                     "id": self.account_id,
@@ -4358,6 +4532,9 @@ class SwordWorldEngine:
                     "facing": facing,
                     "slashing": slashing,
                     "color": c_spec["color"] if c_spec else "#2b6b5c",
+                    "role": p_role,
+                    "role_label": p_role_label,
+                    "skill_name": p_skill,
                     "updated_at": now,
                 }
             peers = self._build_peers(now)
@@ -4366,6 +4543,105 @@ class SwordWorldEngine:
             dismissed = bool(body.get("dismissed", True))
             st["guide_dismissed"] = dismissed
             issue = "已收起问道指引，可随时重新展开" if dismissed else "已重新开启问道指引"
+        elif act == "guide_visit":
+            target = str(body.get("target") or body.get("step_id") or "").strip()
+            if target in ("bag", "g1_bag"):
+                st["guide_bag_done"] = True
+                issue = "已查阅行囊法器词条"
+            elif target in ("dongfu", "g3_dongfu"):
+                st["guide_dongfu_done"] = True
+                issue = "已踏入洞府查看灵阵"
+        elif act == "guide_claim_step":
+            step_id = str(body.get("step_id") or "").strip()
+            g_info = self._guide_info()
+            step = next((s for s in g_info["steps"] if s["id"] == step_id), None)
+            if not step:
+                raise ValueError("未找到对应的问道指引步骤")
+            if not step["done"]:
+                raise ValueError(f"尚未完成「{step['title']}」，完成后方可领取赏赐")
+            if step["claimed"]:
+                raise ValueError(f"「{step['title']}」赏赐已领取过")
+            claimed_list = st.setdefault("guide_claimed", [])
+            if not isinstance(claimed_list, list):
+                claimed_list = []
+                st["guide_claimed"] = claimed_list
+            claimed_list.append(step_id)
+            rew_gold = int(step["reward_gold"])
+            st["gold"] += rew_gold
+            extra["guide_claim"] = {
+                "step_id": step_id,
+                "title": step["title"],
+                "reward_gold": rew_gold,
+            }
+            issue = f"🎁 领取问道指引「{step['title']}」赏赐：灵金+{rew_gold}！"
+            self._log(issue)
+        elif act == "squad_set_mode":
+            sq = self._ensure_squad_idle(st)
+            if "mode" in body and body.get("mode") is not None:
+                mode_val = str(body.get("mode") or "").strip().lower()
+                if mode_val not in ("solo", "squad"):
+                    raise ValueError("无效的历练模式，仅支持 solo 或 squad")
+                sq["mode"] = mode_val
+            req_area = str(body.get("area") or "").strip()
+            if req_area:
+                if req_area not in AREAS:
+                    raise ValueError("未找到对应的山海历练区")
+                area_spec = AREAS[req_area]
+                req_stage = int(area_spec.get("req_stage", 0))
+                cur_stage = max(0, int(st.get("realm_stage", 0)))
+                if cur_stage < req_stage:
+                    raise ValueError(
+                        f"境界不足，前往「{area_spec['map']}·{area_spec['name']}」需先突破至【{REALMS[req_stage]['name']}】"
+                    )
+                sq["target_area"] = req_area
+                st["area"] = req_area
+                st["mob_hp"] = area_spec["hp"]
+                self._unlock_codex("codex_mobs", req_area)
+            raw_rc = body.get("room_code")
+            if raw_rc is not None:
+                clean_rc = re.sub(r"[^\w\u4e00-\u9fff\-]", "", str(raw_rc).strip())[:12]
+                if clean_rc:
+                    sq["room_code"] = clean_rc
+            sq_info = self._squad_idle_info()
+            extra["squad_idle"] = sq_info
+            mode_cn = "组队挂机（修为+20%）" if sq_info["mode"] == "squad" else "单人历练"
+            issue = f"已切换至{mode_cn} · 房号 {sq_info['room_code']}"
+        elif act == "squad_rally":
+            sq = self._ensure_squad_idle(st)
+            mode_val = str(body.get("mode") or "squad").strip().lower()
+            if mode_val not in ("solo", "squad"):
+                raise ValueError("无效的历练模式，仅支持 solo 或 squad")
+            sq["mode"] = mode_val
+            sq["rallied_once"] = True
+            req_area = str(body.get("area") or "").strip()
+            target_area = req_area or str(sq.get("target_area") or st.get("area") or "0:稻草人")
+            if target_area in AREAS:
+                area_spec = AREAS[target_area]
+                req_stage = int(area_spec.get("req_stage", 0))
+                cur_stage = max(0, int(st.get("realm_stage", 0)))
+                if cur_stage >= req_stage:
+                    st["area"] = target_area
+                    st["mob_hp"] = area_spec["hp"]
+                    sq["target_area"] = target_area
+                    self._unlock_codex("codex_mobs", target_area)
+                elif req_area:
+                    raise ValueError(
+                        f"境界不足，前往「{area_spec['map']}·{area_spec['name']}」需先突破至【{REALMS[req_stage]['name']}】"
+                    )
+            elif req_area:
+                raise ValueError("未找到对应的山海历练区")
+            st["boss_battle"] = None
+            st["hunting"] = True
+            st["last_tick"] = time.time()
+            sq_info = self._squad_idle_info()
+            extra["squad_idle"] = sq_info
+            extra["rallied"] = True
+            area_now = AREAS.get(st["area"], AREAS["0:稻草人"])
+            if mode_val == "squad":
+                issue = f"⚔️ 全队集结出城！前往「{area_now['map']}·{area_now['name']}」开启组队挂机（修为+{sq_info['synergy_exp_pct']}%）"
+            else:
+                issue = f"⚔️ 御剑出城！前往「{area_now['map']}·{area_now['name']}」开启单人历练"
+            self._log(issue)
         elif act == "mir_idle_config":
             if "auto_equip" in body:
                 st["auto_equip"] = str(body["auto_equip"])
@@ -4689,6 +4965,7 @@ class SwordWorldEngine:
                 if not soul:
                     raise ValueError("未找到对应的剑灵分魂")
                 soul["role"] = role
+                st["guide_dongfu_done"] = True
                 issue = f"已委派「{soul['name']}」前往{DONGFU_SOUL_ROLES[role]}执事！"
 
             elif act == "dongfu_deploy_array":
@@ -4962,6 +5239,7 @@ class SwordWorldEngine:
         junk_summary = self._junk_summary()
         peers_view = self._build_peers(now)
         guide_view = self._guide_info()
+        squad_idle_view = self._squad_idle_info()
         r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
         areas_view = [
             {
@@ -4985,7 +5263,12 @@ class SwordWorldEngine:
             hits_to_kill = max(1.0, area["hp"] / max(1.0, avg_hit))
             sec_per_kill = max(1.0, hits_to_kill / max(0.5, hits_per_sec))
             kills_per_hour = min(3600.0, 3600.0 / sec_per_kill)
-            exp_per_hour = max(1, int(area["exp"] * (1.0 + float(stats["exp_bonus"]) / 100.0) * kills_per_hour))
+            squad_exp_mult = (
+                1.0 + int(squad_idle_view.get("synergy_exp_pct", 20)) / 100.0
+                if squad_idle_view.get("mode") == "squad"
+                else 1.0
+            )
+            exp_per_hour = max(1, int(area["exp"] * (1.0 + float(stats["exp_bonus"]) / 100.0) * squad_exp_mult * kills_per_hour))
         else:
             exp_per_hour = 0
         idle_elapsed = max(900.0, min(28800.0, now - float(st.get("last_offline_claim_ts", now - 900.0))))
@@ -5065,6 +5348,7 @@ class SwordWorldEngine:
                 "equip_recommend": equip_recommend,
                 "peers": peers_view,
                 "guide": guide_view,
+                "squad_idle": squad_idle_view,
                 "pending_loot": st.get("pending_loot", []),
                 "combat_form": {
                     "mode": "incarnate" if (int(st.get("realm_stage", 0)) >= 3 and st.get("combat_form_pref", "auto") != "mortal") else "mortal",
@@ -5376,7 +5660,7 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 ENGINE.logged_out = False
                 return self._send_json(200, ENGINE.snapshot())
-            if parsed.path == "/api/independent/world/action":
+            if parsed.path in ("/api/independent/world/action", "/api/independent/action"):
                 try:
                     if MULTI_SESSION:
                         eng, new_sid = self._resolve_multi_engine()

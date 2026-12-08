@@ -1067,6 +1067,8 @@
     dongfuSeg: 'array',
     dongfuScoutReadyAt: 0,
     adventureSeg: 'tomb',
+    adventureMode: null, // 'solo' | 'squad'
+    squadTargetArea: '',
     selectedTombLayer: null,
     openAccordions: new Set(),
 
@@ -1081,7 +1083,9 @@
     offlineBannerDismissed: false,
     heroHp: 0,
     heroMaxHp: 0,
+    heroShield: 0,
     heroHurtTimer: null,
+    lastPeerFloatAt: 0,
     lastDangerKey: '',
     lastTargetKey: '',
     lastMouseX: Math.round((root.innerWidth || 1280) * 0.5),
@@ -1155,6 +1159,7 @@
     lastDrawerRenderKey: '',
     guideCacheKey: '',
     guideTarget: 'bag',
+    guideClaimStepId: null,
     artifactTooltipMap: Object.create(null),
     activeTooltipKey: null,
     lastMoveSentX: 0,
@@ -1757,17 +1762,23 @@
     state.hudCache = {};
     state.lastDrawerRenderKey = '';
     state.guideCacheKey = '';
+    state.guideClaimStepId = null;
+    state.adventureMode = null;
+    state.squadTargetArea = '';
     state.bossOutcomeBootstrapped = false;
     state.trialOutcomeBootstrapped = false;
     state.offlineBannerDismissed = false;
     state.heroHp = 0;
     state.heroMaxHp = 0;
+    state.heroShield = 0;
     state.lastDangerKey = '';
     state.lastTargetKey = '';
     const ob = $('#web-offline-banner');
     if (ob) ob.hidden = true;
     const tb = $('#web-target-bar');
     if (tb) tb.hidden = true;
+    const rp = $('#web-rally-pill');
+    if (rp) rp.hidden = true;
     const fl = $('#float-layer');
     if (fl) fl.innerHTML = '';
     const cb = $('#combo-badge');
@@ -1921,6 +1932,8 @@
       onHeroHit: handleHeroHit,
       onHeroDeath: handleHeroDeath,
       onSpecialSpawn: handleSpecialSpawnNotice,
+      onRallyArrived: handleRallyArrived,
+      onPeerSkill: handlePeerSkill,
       eliteWave: !!zone.elite_wave || tgt.elite || !!activeTrial,
       bossMode: !!activeBoss || !!tgt.boss,
       trialMode: !!activeTrial,
@@ -2267,15 +2280,83 @@
     updateAutoRoamButton();
   }
 
-  function updateHeroHpHud(hp, maxHp) {
+  function updateHeroHpHud(hp, maxHp, shield = state.heroShield) {
     const safeMax = Math.max(1, Number(maxHp || state.heroMaxHp || 100));
     const safeHp = Math.max(0, Math.min(safeMax, Number(hp ?? safeMax)));
+    const safeShield = Math.max(0, Number(shield || 0));
     const pct = Math.max(0, Math.min(100, (safeHp / safeMax) * 100));
+    const shieldPct = safeShield > 0 ? Math.max(6, Math.min(100, (safeShield / safeMax) * 100)) : 0;
     const fill = $('#hud-hp-fill');
+    const shieldFill = $('#hud-shield-fill');
+    const shieldBadge = $('#hud-shield-badge');
     const row = $('#web-hp-row');
     if (fill) fill.style.width = pct.toFixed(1) + '%';
-    if (row) row.classList.toggle('is-low-hp', pct < 35);
+    if (shieldFill) shieldFill.style.width = shieldPct.toFixed(1) + '%';
+    if (row) {
+      row.classList.toggle('is-low-hp', pct < 35);
+      row.classList.toggle('has-shield', safeShield > 0);
+    }
+    if (shieldBadge) {
+      shieldBadge.hidden = safeShield <= 0;
+      if (safeShield > 0) {
+        setTextIfChanged('hud-shield-badge', `🛡 +${fmtNum(Math.round(safeShield))}`);
+      }
+    }
     setTextIfChanged('hud-hp-txt', `气血 ${fmtNum(safeHp)}/${fmtNum(safeMax)}`);
+  }
+
+  function handleRallyArrived(info = {}) {
+    const locName = loreText(info?.name || info?.label || state.lastLandmarkName || '秘境');
+    state.lastLandmarkName = locName;
+    setTextIfChanged('web-landmark-txt', locName);
+    setTextIfChanged('minimap-loc', locName);
+    const pill = $('#web-rally-pill');
+    if (pill) pill.hidden = true;
+    setAutoRoam(true, false);
+    playSwordChime('victory');
+    toast(`已抵达【${locName}】集合道标 · 开启斩妖挂机！`);
+    spiritSay(`已抵达「${locName}」集合道标，飞剑出鞘斩妖！`);
+  }
+
+  function handlePeerSkill(info = {}) {
+    if (!info || state.moyuMode > 0 || state.drawerOpen || state.hudHidden || isAnyModalOpen()) return;
+    if (isHeroInTownPeaceZone()) return;
+    const now = Date.now();
+    if (now - state.lastPeerFloatAt < 900) return;
+    const effect = String(info.effect || info.type || '').toLowerCase();
+    const amount = Math.round(Number(info.amount ?? info.value ?? 0));
+    if (amount <= 0) return;
+    const peerName = String(info.peerName || info.name || '同道');
+    const skillName = String(info.skill || (effect === 'heal' ? '青莲回春' : '玄墨护盾'));
+    if (effect === 'heal') {
+      state.lastPeerFloatAt = now;
+      spawnFloat(`✚ ${peerName}·${skillName} +${fmtNum(amount)}`, 'is-peer-heal', 26);
+    } else if (effect === 'shield') {
+      state.lastPeerFloatAt = now;
+      spawnFloat(`🛡 ${peerName}·${skillName}`, 'is-peer-shield', -26);
+    }
+  }
+
+  async function copyInviteText(text) {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', 'readonly');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      return true;
+    } catch {}
+    return false;
   }
 
   function handleHeroHit(info = {}) {
@@ -2415,14 +2496,18 @@
   function updateCombatHudFromWorld(snap) {
     if (!snap || !state.world) return;
     const ab = readAbility();
+    const safeShield = Number.isFinite(snap.heroShield) ? Math.max(0, snap.heroShield) : 0;
+    state.heroShield = safeShield;
     if (Number.isFinite(snap.heroMaxHp) && snap.heroMaxHp > 0 && Number.isFinite(snap.heroHp)) {
       state.heroMaxHp = snap.heroMaxHp;
       state.heroHp = snap.heroHp;
-      updateHeroHpHud(snap.heroHp, snap.heroMaxHp);
+      updateHeroHpHud(snap.heroHp, snap.heroMaxHp, safeShield);
     } else if (!state.heroMaxHp) {
       state.heroMaxHp = ab.maxHp;
       state.heroHp = ab.maxHp;
-      updateHeroHpHud(state.heroHp, state.heroMaxHp);
+      updateHeroHpHud(state.heroHp, state.heroMaxHp, safeShield);
+    } else {
+      updateHeroHpHud(state.heroHp, state.heroMaxHp, safeShield);
     }
 
     const rStage = getCurrentRealmStage();
@@ -2444,10 +2529,33 @@
     }
     updateDangerPill(dangerInfo);
 
+    // 顶部居中：御剑自动寻路 / 集合道标浮条 (#web-rally-pill)
+    const rallyPill = $('#web-rally-pill');
+    const inBossOrTrial = Boolean(state.world.sword_tomb?.active_battle || state.world.endless_trial?.active);
+    if (rallyPill) {
+      const r = snap.rallyState || null;
+      const showRally = Boolean(
+        r
+        && r.active
+        && !inBossOrTrial
+        && !state.drawerOpen
+        && !state.hudHidden
+        && state.moyuMode === 0
+      );
+      if (!showRally) {
+        rallyPill.hidden = true;
+      } else {
+        const rName = loreText(r.name || r.label || '目标秘境');
+        const dist = Math.max(0, Math.round(Number(r.dist ?? r.distance ?? 0)));
+        rallyPill.classList.toggle('is-squad', Boolean(r.squadRally));
+        setTextIfChanged('web-rally-txt', `御剑寻路 → 【${rName}】 · 距 ${dist}丈`);
+        rallyPill.hidden = false;
+      }
+    }
+
     // 顶部居中野外目标妖物血条
     const bar = $('#web-target-bar');
     if (!bar) return;
-    const inBossOrTrial = Boolean(state.world.sword_tomb?.active_battle || state.world.endless_trial?.active);
     const inTown = Boolean(
       snap.heroInTown === true
       || (snap.heroInTown === null && (
@@ -2505,43 +2613,84 @@
 
     const total = Math.max(1, Number(g.total_steps || steps.length));
     const completed = Number(g.completed_count ?? steps.filter((s) => s && s.done).length);
-    const activeIdx = Math.max(0, Math.min(steps.length - 1, Number(g.active_step ?? steps.findIndex((s) => !s?.done))));
-    const curStep = steps.find((s) => s && !s.done) || steps[activeIdx] || steps[steps.length - 1];
-    const allDone = completed >= total;
-    const key = `${completed}/${total}|${activeIdx}|${curStep?.id || ''}|${curStep?.done ? 1 : 0}`;
+    const claimableIdx = steps.findIndex((s) => s && s.can_claim);
+    const firstUndoneIdx = steps.findIndex((s) => s && !s.done);
+    const activeIdx = claimableIdx >= 0
+      ? claimableIdx
+      : (firstUndoneIdx >= 0 ? firstUndoneIdx : Math.max(0, Math.min(steps.length - 1, Number(g.active_step ?? steps.length - 1))));
+    const curStep = steps[activeIdx] || steps[steps.length - 1];
+    const allDone = completed >= total && claimableIdx < 0;
+    const canClaim = Boolean(!allDone && curStep?.can_claim);
+    const rewardGold = Math.max(0, Number(curStep?.reward_gold || 0));
+    const stepNo = allDone ? total : Math.min(total, activeIdx + 1);
+    const key = `${stepNo}/${total}|${completed}|${curStep?.id || ''}|${curStep?.done ? 1 : 0}|${canClaim ? 1 : 0}|${rewardGold}`;
     strip.hidden = false;
     if (state.guideCacheKey === key) return;
     state.guideCacheKey = key;
 
+    const cardTitleEl = $('#guide-card-title');
+    if (cardTitleEl && g.title) cardTitleEl.textContent = String(g.title);
+
     const progEl = $('#guide-prog-txt');
-    if (progEl) progEl.textContent = `${Math.min(total, completed)}/${total}`;
+    if (progEl) progEl.textContent = `${stepNo}/${total}`;
+
+    const rewardEl = $('#guide-reward-pill');
+    if (rewardEl) {
+      if (!allDone && rewardGold > 0) {
+        rewardEl.hidden = false;
+        rewardEl.textContent = `+${fmtNum(rewardGold)}金`;
+      } else {
+        rewardEl.hidden = true;
+      }
+    }
 
     const titleEl = $('#guide-step-title');
     const descEl = $('#guide-step-desc');
     const goBtn = $('#btn-guide-go');
     if (allDone) {
-      if (titleEl) titleEl.textContent = '✦ 双线初成 · 御剑山海';
-      if (descEl) descEl.textContent = '已掌握法器词条与境界破境双线成长，可随时关闭本指引';
-      if (goBtn) goBtn.textContent = '收起';
+      if (titleEl) titleEl.textContent = '✦ 六步初成 · 剑指山海';
+      if (descEl) descEl.textContent = '已完成全部新手问道指引，可随时关闭本卡或于设置重看';
+      if (goBtn) {
+        goBtn.textContent = '收起';
+        goBtn.classList.remove('is-claimable');
+      }
       state.guideTarget = 'dismiss';
+      state.guideClaimStepId = null;
+    } else if (canClaim) {
+      if (titleEl) titleEl.textContent = curStep?.title || '问道目标已成';
+      if (descEl) descEl.textContent = curStep?.desc || '点击领赏获取灵金，解锁下一步指引';
+      if (goBtn) {
+        goBtn.textContent = rewardGold > 0 ? `领赏 +${fmtNum(rewardGold)}金` : '领赏';
+        goBtn.classList.add('is-claimable');
+      }
+      state.guideTarget = 'claim';
+      state.guideClaimStepId = curStep?.id || null;
     } else {
-      if (titleEl) titleEl.textContent = curStep?.title || '双线问道';
-      if (descEl) descEl.textContent = curStep?.desc || '获取高阶法器并淬剑破境';
-      if (goBtn) goBtn.textContent = '前往';
+      if (titleEl) titleEl.textContent = curStep?.title || '新手问道';
+      if (descEl) descEl.textContent = curStep?.desc || '循序渐进，法器与境界双线同行';
+      if (goBtn) {
+        goBtn.textContent = '前往';
+        goBtn.classList.remove('is-claimable');
+      }
       state.guideTarget = curStep?.target || 'bag';
+      state.guideClaimStepId = null;
     }
 
     const routeFocus = String(curStep?.route || '');
     $$('#guide-routes .web-guide-route').forEach((el) => {
       const r = el.dataset.guideRoute || '';
-      const active = !allDone && (routeFocus === r || routeFocus === '双线加速');
+      const active = !allDone && (
+        routeFocus === r
+        || routeFocus === '双线加速'
+        || (r === '境界路线' && /历练|组队|洞府|境界/.test(routeFocus))
+      );
       el.classList.toggle('is-focus', active);
     });
 
     const dotsEl = $('#guide-dots');
     if (dotsEl) {
       dotsEl.innerHTML = steps.map((s, idx) => {
-        const cls = s?.done ? 'is-done' : (idx === activeIdx && !allDone ? 'is-cur' : '');
+        const cls = (s?.done && !s?.can_claim) ? 'is-done' : (idx === activeIdx && !allDone ? 'is-cur' : '');
         return `<span class="web-guide-dot ${cls}"></span>`;
       }).join('');
     }
@@ -2760,8 +2909,39 @@
     }, durationMs);
   }
 
+  function isHeroInTownPeaceZone() {
+    const w = state.world;
+    if (w?.sword_tomb?.active_battle || w?.endless_trial?.active) return false;
+    const snapHero = BW()?.getWorldState?.()?.hero || null;
+    if (!snapHero) return false;
+    return Boolean(snapHero.inTown);
+  }
+
+  function warnTownPeaceZone() {
+    const now = Date.now();
+    if (now - (state.lastTownPeaceHintAt || 0) < 2200) return;
+    state.lastTownPeaceHintAt = now;
+    toast('青云仙镇乃禁武安全区（仅可移步）；出城或点「前往」至野外即可战斗！');
+  }
+
+  function mapAreaIdToRegionId(areaId = '', areaName = '') {
+    const raw = `${areaId || ''} ${areaName || ''}`;
+    if (/鸿蒙|青莲|妖龙|剑墟|6:/.test(raw)) return 'lotus';
+    if (/太虚|石魔|裂隙|5:/.test(raw)) return 'pillars';
+    if (/焚天|赤炎|古魔|落霞|黑风|4:|1:/.test(raw)) return 'crimson';
+    if (/寒渊|雪峰|阴煞|尸傀|3:/.test(raw)) return 'frost';
+    if (/古冢|剑骨|剑冢|2:/.test(raw)) return 'tomb';
+    if (/墨溪|寒潭|浅滩|蛤蟆|毒蜘蛛|寒烟/.test(raw)) return 'stream';
+    if (/幽篁|青竹|稻草人|多钩猫|钉耙猫|槐灵|0:/.test(raw)) return 'bamboo';
+    return 'bamboo';
+  }
+
   async function performManualSlash(screenX = state.lastMouseX, screenY = state.lastMouseY) {
     if (state.moyuMode > 0 || isAnyModalOpen()) return;
+    if (isHeroInTownPeaceZone()) {
+      warnTownPeaceZone();
+      return;
+    }
     const now = Date.now();
     if (now - state.slashCooldown < 155) return;
     state.slashCooldown = now;
@@ -2956,6 +3136,10 @@
   function teleportToRegion(regionIdOrObj, fallbackName = '') {
     if (state.moyuMode > 0) return;
     const target = resolveLandmarkTarget(regionIdOrObj, fallbackName);
+    const isTownTarget = target.id === 'sanctum' || target.id === 'town' || target.name === '青云仙镇';
+    if (isTownTarget && state.autoRoam) {
+      setAutoRoam(false, false);
+    }
     const bw = BW();
     if (bw && typeof bw.teleportToLandmark === 'function') {
       bw.teleportToLandmark(target.id);
@@ -3049,11 +3233,16 @@
   }
 
   function triggerUlt() {
+    if (isHeroInTownPeaceZone()) {
+      warnTownPeaceZone();
+      return;
+    }
     if (state.intentCharge >= 100) void triggerWanJianUlt();
     else toast('继续挥剑积蓄剑意，满 100% 即可释放万剑归宗 (E)');
   }
 
   async function triggerWanJianUlt() {
+    if (isHeroInTownPeaceZone()) return;
     if (state.intentCharge < 100) return;
     if (Date.now() - state.lastUltAt < 1400) return;
     state.lastUltAt = Date.now();
@@ -3090,6 +3279,10 @@
   }
 
   async function triggerSpiritAssistCast() {
+    if (isHeroInTownPeaceZone()) {
+      warnTownPeaceZone();
+      return;
+    }
     const ask = state.world?.spirit_bond?.active_skill || null;
     if (!ask) {
       toast('剑灵绝技尚未解锁');
@@ -3233,11 +3426,13 @@
       landmark: raw.landmark || null,
       heroHp: Number.isFinite(Number(hRaw.hp ?? raw.heroHp)) ? Number(hRaw.hp ?? raw.heroHp) : NaN,
       heroMaxHp: Number.isFinite(Number(hRaw.maxHp ?? raw.heroMaxHp)) ? Number(hRaw.maxHp ?? raw.heroMaxHp) : NaN,
+      heroShield: Number.isFinite(Number(hRaw.shield ?? raw.heroShield)) ? Number(hRaw.shield ?? raw.heroShield) : 0,
       heroInTown: hRaw.inTown !== undefined ? Boolean(hRaw.inTown) : null,
       heroDangerLv: Number.isFinite(Number(hRaw.dangerLv)) ? Number(hRaw.dangerLv) : null,
       heroDangerLabel: typeof hRaw.dangerLabel === 'string' ? hRaw.dangerLabel : '',
       targetMob: raw.targetMob || raw.lockedMob || null,
       regionDanger: raw.regionDanger || raw.danger || null,
+      rallyState: raw.rallyState || raw.rally || null,
     };
   }
 
@@ -3769,9 +3964,12 @@
       ].join('|');
     }
     if (tab === 'adventure') {
+      const sq = w.squad_idle || {};
       return [
-        'adventure', state.adventureSeg, state.selectedTombLayer || 0, accKey, ab.power,
-        w.zone?.area || '', w.sword_tomb?.cleared || 0, w.sword_tomb?.active_battle?.boss_id || '',
+        'adventure', state.adventureSeg, state.adventureMode || sq.mode || 'solo', state.squadTargetArea || sq.target_area || '',
+        state.selectedTombLayer || 0, accKey, ab.power,
+        w.zone?.area || '', sq.mode || 'solo', sq.room_code || '', sq.target_area || '', sq.synergy_exp_pct || 20,
+        w.sword_tomb?.cleared || 0, w.sword_tomb?.active_battle?.boss_id || '',
         w.endless_trial?.best_kills || 0, w.endless_trial?.active ? 1 : 0,
         w.adventures?.charges || 0, w.adventures?.active ? 1 : 0,
         w.codex?.unlocked_count || 0, (w.party?.allies || []).map((a) => a.id).join(','),
@@ -4966,16 +5164,73 @@
       `;
     }
 
-    body.innerHTML = `
-      <!-- 卡 1：山海挂机地标（2列视觉瓦片） -->
-      <section class="web-core-card">
-        <div class="v-card-head">
-          <div class="v-card-title">
-            ${uiIcoBox('map', 'jade')}
-            <span>山海挂机地标</span>
+    const squadIdle = w.squad_idle || {};
+    const advMode = state.adventureMode || (squadIdle.mode === 'squad' ? 'squad' : 'solo');
+    const unlockedAreas = areaList.filter((z) => z.unlocked !== false);
+    const defaultSquadArea = (
+      unlockedAreas.find((z) => String(z.id) === String(state.squadTargetArea || ''))?.id
+      || unlockedAreas.find((z) => String(z.id) === String(squadIdle.target_area || ''))?.id
+      || unlockedAreas.find((z) => String(z.id) === curArea)?.id
+      || unlockedAreas[0]?.id
+      || curArea
+    );
+    const selectedSquadAreaObj = unlockedAreas.find((z) => String(z.id) === String(defaultSquadArea)) || unlockedAreas[0] || areaList[0];
+    const selectedSquadAreaName = loreText(selectedSquadAreaObj?.name || String(defaultSquadArea).replace(/^\d+:/, '') || '幽篁竹海');
+    const roomCode = String(squadIdle.room_code || `青云-${String(state.session?.account_id || '8848').slice(-4).toUpperCase()}`);
+    const squadBonusPct = Number(squadIdle.synergy_exp_pct ?? 20);
+    const squadTeammates = [
+      { name: '玄墨剑客', badge: '🛡护盾', cls: 'is-role-tank' },
+      { name: '太虚道姑', badge: '✚治疗', cls: 'is-role-heal' },
+      { name: '青莲剑子', badge: '⚔群剑', cls: 'is-role-aoe' },
+      { name: '赤霄散人', badge: '🔥爆发', cls: 'is-role-burst' },
+    ];
+    const selfShortName = String(w.self?.name || '你').slice(0, 4);
+
+    const huntModeBodyHtml = advMode === 'squad'
+      ? `
+        <div class="squad-board">
+          <div class="squad-room-bar">
+            <div class="squad-room-left">
+              <span class="squad-room-code">剑队口令 #${esc(roomCode)}</span>
+              <button type="button" class="squad-copy-btn" data-copy-room="${esc(roomCode)}">复制约战</button>
+            </div>
+            <span class="v-pill is-jade">+${squadBonusPct}% 组队修为</span>
           </div>
-          <span class="v-pill is-jade">${activeBattle ? `剑冢第${activeBattle.layer}重` : esc(curAreaName)}</span>
+
+          <div class="squad-roster-strip" aria-label="五人剑队分工">
+            <div class="squad-member-chip is-self">
+              <span class="squad-member-name">你 · ${esc(selfShortName)}</span>
+              <span class="squad-role-tag is-role-self">主剑</span>
+            </div>
+            ${squadTeammates.map((m) => `
+              <div class="squad-member-chip">
+                <span class="squad-member-name">${esc(m.name)}</span>
+                <span class="squad-role-tag ${m.cls}">${esc(m.badge)}</span>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="squad-area-grid" role="radiogroup" aria-label="选择组队集结秘境">
+            ${unlockedAreas.map((z, idx) => {
+              const dispName = loreText(z.name || String(z.id || '').replace(/^\d+:/, ''));
+              const dispMap = loreText(z.map || dispName);
+              const expPerKill = Number(z.exp || z.exp_gain || 0);
+              const isSel = String(z.id) === String(defaultSquadArea);
+              return `
+                <button type="button" class="squad-area-chip ${isSel ? 'is-selected' : ''}" data-squad-area="${esc(z.id)}" data-squad-name="${esc(dispName)}" aria-pressed="${isSel ? 'true' : 'false'}">
+                  <span class="squad-area-chip-name">${esc(dispMap)}</span>
+                  <span class="squad-area-chip-exp">${expPerKill > 0 ? `+${fmtNum(Math.round(expPerKill * (1 + squadBonusPct / 100)))}修` : `阶${idx + 1}`}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <button type="button" class="btn-ink is-primary squad-rally-cta" data-squad-rally="1" data-rally-area="${esc(defaultSquadArea)}" data-rally-name="${esc(selectedSquadAreaName)}">
+            全队集结 · 御剑跑图开挂
+          </button>
         </div>
+      `
+      : `
         <div class="v-tile-grid">
           ${areaList.map((z, idx) => {
             const dispName = loreText(z.name || String(z.id || '').replace(/^\d+:/, ''));
@@ -4983,7 +5238,7 @@
             const expPerKill = Number(z.exp || z.exp_gain || 0);
             const recPower = Number(z.rec_power || z.recommended_power || ((idx + 1) * 180));
             const unlocked = z.unlocked !== false;
-            const active = !activeBattle && curArea === z.id;
+            const active = !activeBattle && curArea === z.id && squadIdle.mode !== 'squad';
             return `
               <div class="v-tile ${active ? 'is-active' : ''} ${unlocked ? '' : 'is-locked'}">
                 <div class="v-tile-top">
@@ -4993,13 +5248,30 @@
                 <span class="v-tile-stat ${active ? '' : 'is-muted'}" style="font-size:10.5px;">${esc(dispName)}</span>
                 <div class="v-tile-acts">
                   <button type="button" class="btn-ink ${active ? 'is-primary' : ''}" style="width:100%;" data-go-area="${esc(z.id)}" data-go-name="${esc(dispName)}" ${unlocked ? '' : 'disabled'}>
-                    ${!unlocked ? '未解锁' : active ? '挂机中' : '前往'}
+                    ${!unlocked ? '未解锁' : active ? '挂机中' : '前往寻路'}
                   </button>
                 </div>
               </div>
             `;
           }).join('')}
         </div>
+      `;
+
+    body.innerHTML = `
+      <!-- 卡 1：山海挂机地标（单刷历练 / 组队挂机 统一切换） -->
+      <section class="web-core-card">
+        <div class="v-card-head">
+          <div class="v-card-title">
+            ${uiIcoBox('map', 'jade')}
+            <span>${advMode === 'squad' ? '组队挂机看板' : '山海挂机地标'}</span>
+          </div>
+          <span class="v-pill is-jade">${activeBattle ? `剑冢第${activeBattle.layer}重` : (squadIdle.mode === 'squad' ? `组队·${esc(curAreaName)}` : esc(curAreaName))}</span>
+        </div>
+        <div class="adv-mode-switch" role="tablist" aria-label="历练挂机模式">
+          <button type="button" class="adv-mode-btn ${advMode === 'solo' ? 'is-active' : ''}" data-adv-mode="solo" role="tab" aria-selected="${advMode === 'solo' ? 'true' : 'false'}">单刷历练</button>
+          <button type="button" class="adv-mode-btn ${advMode === 'squad' ? 'is-active' : ''}" data-adv-mode="squad" role="tab" aria-selected="${advMode === 'squad' ? 'true' : 'false'}">组队挂机</button>
+        </div>
+        ${huntModeBodyHtml}
       </section>
 
       <!-- 卡 2：剑冢妖王（5重视觉步进条 + 战力对比进度条） -->
@@ -6053,12 +6325,14 @@
     canvas.addEventListener('pointermove', (e) => {
       state.lastMouseX = e.clientX;
       state.lastMouseY = e.clientY;
-      if (state.rightHolding && (e.buttons & 2) && state.moyuMode === 0 && !isAnyModalOpen()) {
-        const now = Date.now();
-        if (now - state.lastRightDragAt >= 45) {
-          state.lastRightDragAt = now;
-          if (state.autoRoam) setAutoRoam(false, false);
-          BW()?.moveToScreenPoint?.(e.clientX, e.clientY);
+      if ((state.rightHolding && (e.buttons & 2)) || (state.leftTownMoving && (e.buttons & 1))) {
+        if (state.moyuMode === 0 && !isAnyModalOpen()) {
+          const now = Date.now();
+          if (now - state.lastRightDragAt >= 45) {
+            state.lastRightDragAt = now;
+            if (state.autoRoam) setAutoRoam(false, false);
+            BW()?.moveToScreenPoint?.(e.clientX, e.clientY);
+          }
         }
       }
     });
@@ -6083,12 +6357,20 @@
           handleExploreInteract(hitPoi);
           return;
         }
+        // 青云仙镇禁武安全区内：左键点击/拖拽 = 平滑御剑移步（绝不释放剑气或误触攻击！）
+        if (isHeroInTownPeaceZone()) {
+          state.leftTownMoving = true;
+          state.lastRightDragAt = Date.now();
+          if (state.autoRoam) setAutoRoam(false, false);
+          BW()?.moveToScreenPoint?.(e.clientX, e.clientY);
+          return;
+        }
         stopLeftHoldSlash();
         state.leftHolding = true;
         document.body.classList.add('is-sword-slashing');
         void performManualSlash(e.clientX, e.clientY);
         state.leftHoldTimer = setInterval(() => {
-          if (!state.leftHolding || document.hidden || state.moyuMode > 0 || isAnyModalOpen()) {
+          if (!state.leftHolding || document.hidden || state.moyuMode > 0 || isAnyModalOpen() || isHeroInTownPeaceZone()) {
             stopLeftHoldSlash();
             return;
           }
@@ -6099,6 +6381,7 @@
 
     const endMouse = () => {
       state.rightHolding = false;
+      state.leftTownMoving = false;
       stopLeftHoldSlash();
     };
     root.addEventListener('pointerup', endMouse);
@@ -6326,20 +6609,74 @@
     $('#btn-ult')?.addEventListener('click', () => triggerUlt());
     $('#btn-auto-roam')?.addEventListener('click', () => setAutoRoam(!state.autoRoam, true));
 
-    // 双线成长新手引导卡交互
+    // 顶部御剑自动寻路道标浮条：瞬移 / 取消
+    $('#btn-rally-instant')?.addEventListener('click', () => {
+      BW()?.instantArriveRally?.();
+      triggerWarpFlash();
+      playSwordChime('dash');
+    });
+    $('#btn-rally-cancel')?.addEventListener('click', () => {
+      BW()?.cancelRally?.();
+      const pill = $('#web-rally-pill');
+      if (pill) pill.hidden = true;
+      toast('已取消御剑寻路');
+    });
+
+    // 六步渐进问道指引卡交互
     $('#btn-guide-dismiss')?.addEventListener('click', async () => {
       const res = await doAction('guide_dismiss', { dismissed: true });
-      if (res) toast('已收起引导，可在「5 设置 → 重看新手引导」随时开启');
+      if (res) toast('已收起引导，可在「5 设置 → 新手引导」随时开启');
     });
     $('#btn-guide-go')?.addEventListener('click', async () => {
       const tgt = state.guideTarget || 'bag';
+      if (tgt === 'claim' && state.guideClaimStepId) {
+        const res = await doAction('guide_claim_step', { step_id: state.guideClaimStepId });
+        if (res) {
+          playSwordChime('victory');
+          triggerSpiritBurstFx();
+          state.guideCacheKey = '';
+          renderGuideCard();
+          if (!res.issue && res.message) toast(res.message);
+        }
+        return;
+      }
       if (tgt === 'dismiss') {
         await doAction('guide_dismiss', { dismissed: true });
         return;
       }
+      if (tgt === 'adventure_solo') {
+        state.adventureMode = 'solo';
+        openDrawer('adventure');
+        renderDrawer(true);
+        return;
+      }
+      if (tgt === 'adventure_squad') {
+        state.adventureMode = 'squad';
+        openDrawer('adventure');
+        renderDrawer(true);
+        return;
+      }
+      if (tgt === 'ascend') {
+        closeDrawer();
+        dismissOfflineBanner(true);
+        flyToAscensionTerrace();
+        return;
+      }
       if (tgt === 'dao') {
         closeDrawer();
-        void performManualSlash(Math.round((root.innerWidth || 1280) * 0.5), Math.round((root.innerHeight || 720) * 0.5));
+        dismissOfflineBanner(true);
+        if (isHeroInTownPeaceZone()) {
+          const targetRegionId = resolveActiveWildRegionId();
+          const bw = BW();
+          if (bw && typeof bw.flyToRegionRally === 'function') {
+            bw.flyToRegionRally(targetRegionId, { label: '', squadRally: false });
+          } else {
+            teleportToRegion(targetRegionId);
+            setAutoRoam(true, false);
+          }
+        } else {
+          void performManualSlash(Math.round((root.innerWidth || 1280) * 0.5), Math.round((root.innerHeight || 720) * 0.5));
+        }
         return;
       }
       openDrawer(tgt);
@@ -6604,6 +6941,67 @@
         return;
       }
 
+      // 4 历练：单刷历练 / 组队挂机 分段切换
+      const advModeBtn = e.target.closest('[data-adv-mode]');
+      if (advModeBtn) {
+        const nextMode = advModeBtn.dataset.advMode === 'squad' ? 'squad' : 'solo';
+        if (state.adventureMode !== nextMode) {
+          state.adventureMode = nextMode;
+          playSwordChime('normal');
+          renderDrawer(true);
+        }
+        return;
+      }
+
+      // 组队挂机：复制约战口令
+      const copyRoomBtn = e.target.closest('[data-copy-room]');
+      if (copyRoomBtn) {
+        const code = copyRoomBtn.dataset.copyRoom || '';
+        await copyInviteText(`墨鱼修仙·剑队口令 #${code}`);
+        playSwordChime('normal');
+        toast('已复制组队口令，发到群里约同道挂机！');
+        return;
+      }
+
+      // 组队挂机：选择目标秘境
+      const squadAreaBtn = e.target.closest('[data-squad-area]');
+      if (squadAreaBtn) {
+        const nextArea = squadAreaBtn.dataset.squadArea || '';
+        if (nextArea && state.squadTargetArea !== nextArea) {
+          state.squadTargetArea = nextArea;
+          playSwordChime('normal');
+          renderDrawer(true);
+        }
+        return;
+      }
+
+      // 组队挂机：全队集结 · 御剑跑图开挂
+      const squadRallyBtn = e.target.closest('[data-squad-rally]');
+      if (squadRallyBtn && !squadRallyBtn.disabled) {
+        const area = squadRallyBtn.dataset.rallyArea || state.squadTargetArea || state.world?.zone?.area || '0:稻草人';
+        const name = squadRallyBtn.dataset.rallyName || loreText(String(area).replace(/^\d+:/, ''));
+        state.adventureMode = 'squad';
+        state.squadTargetArea = area;
+        const res = await doAction('squad_rally', { area, mode: 'squad' });
+        if (!res) return;
+        await doAction('zone_hunt', { skill_id: primarySkillId() }, true);
+        const regionId = mapAreaIdToRegionId(area, name);
+        dismissOfflineBanner(true);
+        closeDrawer();
+        const bw = BW();
+        if (bw && typeof bw.flyToRegionRally === 'function') {
+          bw.flyToRegionRally(regionId, { label: name, squadRally: true });
+          playSwordChime('dash');
+          toast(`全队集结 → 御剑寻路前往【${name}】！`);
+          spiritSay(`五人剑队已结阵出城，正飞往「${name}」集合道标！`);
+        } else {
+          teleportToRegion(regionId, name);
+          setAutoRoam(true, false);
+          toast(`全队已集结【${name}】· 开启组队斩妖挂机！`);
+        }
+        return;
+      }
+
       // 秘境挑战分段切换（剑冢首领 | 无尽妖潮）
       const segBtn = e.target.closest('[data-adv-seg]');
       if (segBtn) {
@@ -6823,12 +7221,28 @@
       if (goBtn && !goBtn.disabled) {
         const area = goBtn.dataset.goArea;
         const name = goBtn.dataset.goName || loreText(area.replace(/^\d+:/, ''));
+        if (state.adventureMode === 'solo' || state.world?.squad_idle?.mode === 'squad') {
+          await doAction('squad_set_mode', { mode: 'solo', area }, true);
+        }
         const resArea = await doAction('zone_area', { area });
         if (!resArea) return;
         await doAction('zone_hunt', { skill_id: primarySkillId() }, true);
-        toast('已御剑抵达 · ' + name);
-        spiritSay('前方乃是「' + name + '」，主人小心！');
+        const regionId = mapAreaIdToRegionId(area, name);
+        dismissOfflineBanner(true);
         closeDrawer();
+        const bw = BW();
+        const isSquadRally = state.world?.squad_idle?.mode === 'squad';
+        if (bw && typeof bw.flyToRegionRally === 'function') {
+          bw.flyToRegionRally(regionId, { label: name, squadRally: isSquadRally });
+          playSwordChime('dash');
+          toast(`御剑寻路 → 【${name}】集合道标，启程出城！`);
+          spiritSay(`已锁定「${name}」道标，御剑飞往中！`);
+        } else {
+          teleportToRegion(regionId, name);
+          setAutoRoam(true, false);
+          toast('已御剑飞抵【' + name + '】· 开始斩妖历练！');
+          spiritSay('已抵达「' + name + '」，前方妖气涌动，主人小心！');
+        }
         return;
       }
 
@@ -7164,9 +7578,10 @@
   }
 
   function startRuntimeLoops() {
-    // 1. 巡山挂机自动挥剑（非老板键模式下由 3D 引擎同步挥斩）
+    // 1. 巡山挂机自动挥剑（非老板键模式下由 3D 引擎同步挥斩；青云仙镇安全区内严禁自动挥剑或释放剑气！）
     state.autoSlashTimer = setInterval(() => {
       if (document.hidden || state.tribulating || state.moyuMode === 2 || !state.world) return;
+      if (isHeroInTownPeaceZone()) return;
       const active = !!(state.world.zone?.hunting || state.world.endless_trial?.active || state.autoRoam);
       if (!active) return;
 
@@ -7188,9 +7603,10 @@
       chargeIntent(10);
     }, 1250);
 
-    // 2. 剑胚助战 / 游龙穿刺 / 回旋剑轮 / 五人小队协同（仅当 WebGLBigWorld 提供相应钩子且非老板键）
+    // 2. 剑胚助战 / 游龙穿刺 / 回旋剑轮 / 五人小队协同（青云仙镇禁武安全区内严禁触发任何剑气技能特效）
     state.skillTickTimer = setInterval(() => {
       if (document.hidden || state.tribulating || state.moyuMode === 2 || !state.world) return;
+      if (isHeroInTownPeaceZone()) return;
       const bw = BW();
       if (!bw) return;
       const now = Date.now();

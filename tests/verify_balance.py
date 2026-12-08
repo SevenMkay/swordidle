@@ -928,19 +928,31 @@ def test_peers_and_guide(app_mod: types.ModuleType, tmp_dir: Path) -> None:
     eng_a = app_mod.SwordWorldEngine(account_id="peer_alpha", save_path=tmp_dir / "peer_a.json", display_name="清风剑主", fresh=True)
     eng_b = app_mod.SwordWorldEngine(account_id="peer_beta", save_path=tmp_dir / "peer_b.json", display_name="紫霞道友", fresh=True)
 
-    # 1. Solo snapshot has 4 roaming Xianxia NPC peers
+    # 1. Calm newcomer start + Solo snapshot has 4 roaming Xianxia NPC peers with MMO roles
     snap_a0 = eng_a.snapshot()
+    check_true(snap_a0["world"]["zone"]["hunting"] is False, "Fresh account must start calmly with zone.hunting == False")
     peers_solo = snap_a0["world"].get("peers")
     check_true(isinstance(peers_solo, list) and len(peers_solo) == 4, f"Expected 4 peers when solo, got {peers_solo}")
-    solo_names = {p["name"] for p in peers_solo}
-    for req_name in ("青莲剑子", "赤霄散人", "太虚道姑", "玄墨剑客"):
-        check_true(req_name in solo_names, f"Missing roaming cultivator {req_name} in solo peers")
+    expected_npc_roles = {
+        "青莲剑子": ("aoe", "群剑", "青莲剑雨"),
+        "赤霄散人": ("burst", "爆发", "赤霄烈斩"),
+        "太虚道姑": ("healer", "治疗", "青莲回春"),
+        "玄墨剑客": ("tank", "护盾", "玄墨护盾"),
+    }
+    solo_by_name = {p["name"]: p for p in peers_solo}
+    for req_name, (exp_role, exp_label, exp_skill) in expected_npc_roles.items():
+        check_true(req_name in solo_by_name, f"Missing roaming cultivator {req_name} in solo peers")
+        p = solo_by_name[req_name]
+        check_true(
+            p.get("role") == exp_role and p.get("role_label") == exp_label and p.get("skill_name") == exp_skill,
+            f"Unexpected MMO role for {req_name}: {p}",
+        )
     for p in peers_solo:
-        for k in ("id", "name", "realm", "realm_stage", "sword_shape", "is_yujian", "x", "z", "facing", "color", "is_live"):
+        for k in ("id", "name", "realm", "realm_stage", "sword_shape", "is_yujian", "x", "z", "facing", "color", "role", "role_label", "skill_name", "is_live"):
             check_true(k in p, f"Peer missing field {k}: {p}")
         check_true(p["is_live"] is False, f"Solo NPC peer should have is_live=False: {p}")
 
-    # 2. peer_beta sends world_move -> fast response & visible as is_live=True to peer_alpha
+    # 2. peer_beta sends world_move -> fast response & visible as is_live=True with MMO role fields
     mv_res, _, _ = eng_b.action({"action": "world_move", "x": 12.5, "z": -6.25, "facing": 1.2, "slashing": True})
     check_true(mv_res.get("ok") is True and isinstance(mv_res.get("peers"), list), f"world_move returned invalid payload: {mv_res}")
     snap_a1 = eng_a.snapshot()
@@ -948,44 +960,143 @@ def test_peers_and_guide(app_mod: types.ModuleType, tmp_dir: Path) -> None:
     check_true(len(peers_coop) == 4, f"Expected 4 peers in co-op view, got {len(peers_coop)}")
     live_found = [p for p in peers_coop if p.get("is_live") is True and p.get("id") == "peer_beta"]
     check_true(len(live_found) == 1, f"peer_beta not visible as live peer to peer_alpha: {peers_coop}")
-    check_true(live_found[0]["name"] == "紫霞道友" and live_found[0]["x"] == 12.5 and live_found[0]["z"] == -6.25, f"Live peer state mismatch: {live_found[0]}")
+    check_true(
+        live_found[0]["name"] == "紫霞道友" and live_found[0]["x"] == 12.5 and live_found[0]["z"] == -6.25,
+        f"Live peer state mismatch: {live_found[0]}",
+    )
+    check_true(
+        bool(live_found[0].get("role")) and bool(live_found[0].get("role_label")) and bool(live_found[0].get("skill_name")),
+        f"Live peer missing MMO role fields: {live_found[0]}",
+    )
 
     with app_mod._LIVE_PEERS_LOCK:
         app_mod._LIVE_PEERS.clear()
 
-    # 3. Guided onboarding state & guide_dismiss
+    # 3. 6-step progressive onboarding guide & guide_claim_step & guide_dismiss
     g0 = snap_a0["world"].get("guide")
     check_true(isinstance(g0, dict), "world.guide missing from snapshot")
-    check_true(g0["dismissed"] is False and g0["total_steps"] == 4 and g0["completed_count"] == 0 and g0["active_step"] == 0, f"Unexpected initial guide: {g0}")
+    check_true(
+        g0["dismissed"] is False and g0["total_steps"] == 6 and g0["completed_count"] == 0 and g0["active_step"] == 0,
+        f"Unexpected initial 6-step guide: {g0}",
+    )
+    expected_ids = ["g1_bag", "g2_forge", "g3_dongfu", "g4_solo", "g5_squad", "g6_ascend"]
     step_ids = [s["id"] for s in g0["steps"]]
-    check_true(step_ids == ["slash", "gear", "cultivate", "dongfu"], f"Unexpected guide step ids: {step_ids}")
+    check_true(step_ids == expected_ids, f"Unexpected guide step ids: {step_ids}")
+    for s in g0["steps"]:
+        for k in ("id", "route", "title", "desc", "target", "done", "reward_gold", "reward_text", "claimed", "can_claim"):
+            check_true(k in s, f"Guide step missing field {k}: {s}")
+        check_true(s["done"] is False and s["claimed"] is False and s["can_claim"] is False, f"Initial step should be incomplete/unclaimed: {s}")
 
-    # Step 1: slash
-    snap_g1, _, _ = eng_a.action({"action": "wave_sweep", "slain": 1, "combo": 1})
-    check_true(snap_g1["world"]["guide"]["steps"][0]["done"] is True, "Guide step 'slash' did not complete after kill")
+    # Claiming an incomplete step must raise ValueError
+    early_claim_rejected = False
+    try:
+        eng_a.action({"action": "guide_claim_step", "step_id": "g1_bag"})
+    except ValueError:
+        early_claim_rejected = True
+    check_true(early_claim_rejected, "guide_claim_step allowed claiming incomplete step g1_bag")
 
-    # Step 2: gear
-    eng_a.state["bag"].append(app_mod._ensure_item_affixes({
-        "id": "guide_loot_1", "name": "青霜古剑", "slot": "武器", "aff_tier": 1, "score": 88, "atk": 18, "hp": 40,
-    }))
-    snap_g2, _, _ = eng_a.action({"action": "bag_equip_recommended"})
-    check_true(snap_g2["world"]["guide"]["steps"][1]["done"] is True, "Guide step 'gear' did not complete after equipping")
+    # Step 1: g1_bag (equip starter artifact in bag) + claim reward
+    snap_g1, _, _ = eng_a.action({"action": "bag_equip_recommended"})
+    st1 = snap_g1["world"]["guide"]["steps"][0]
+    check_true(st1["done"] is True and st1["can_claim"] is True and st1["claimed"] is False, f"g1_bag did not complete: {st1}")
+    gold_pre = eng_a.state["gold"]
+    snap_c1, _, ex_c1 = eng_a.action({"action": "guide_claim_step", "step_id": "g1_bag"})
+    check_true(eng_a.state["gold"] == gold_pre + 180, f"g1_bag claim did not grant 180 gold: {gold_pre} -> {eng_a.state['gold']}")
+    check_true(snap_c1["world"]["guide"]["steps"][0]["claimed"] is True and snap_c1["world"]["guide"]["steps"][0]["can_claim"] is False, "g1_bag claimed flag not updated")
+    check_true((ex_c1.get("guide_claim") or {}).get("reward_gold") == 180, f"Unexpected guide_claim extra: {ex_c1}")
 
-    # Step 3: cultivate (forge sword)
-    snap_g3, _, _ = eng_a.action({"action": "sword_forge", "forge_grade": "normal"})
-    check_true(snap_g3["world"]["guide"]["steps"][2]["done"] is True, "Guide step 'cultivate' did not complete after sword_forge")
+    dup_claim_rejected = False
+    try:
+        eng_a.action({"action": "guide_claim_step", "step_id": "g1_bag"})
+    except ValueError:
+        dup_claim_rejected = True
+    check_true(dup_claim_rejected, "Duplicate guide_claim_step on g1_bag did not raise ValueError")
 
-    # Step 4: dongfu (harvest_all)
-    snap_g4, _, _ = eng_a.action({"action": "dongfu_harvest_all"})
-    g4 = snap_g4["world"]["guide"]
-    check_true(g4["steps"][3]["done"] is True and g4["completed_count"] == 4 and g4["active_step"] == 4, f"Guide step 'dongfu' did not complete: {g4}")
+    # Step 2: g2_forge (forge flying sword) + claim reward
+    snap_g2, _, _ = eng_a.action({"action": "sword_forge", "forge_grade": "normal"})
+    check_true(snap_g2["world"]["guide"]["steps"][1]["done"] is True, "g2_forge did not complete after sword_forge")
+    gold_pre = eng_a.state["gold"]
+    eng_a.action({"action": "guide_claim_step", "step_id": "g2_forge"})
+    check_true(eng_a.state["gold"] == gold_pre + 260, "g2_forge claim did not grant 260 gold")
+
+    # Step 3: g3_dongfu (harvest dongfu) + claim reward
+    snap_g3, _, _ = eng_a.action({"action": "dongfu_harvest_all"})
+    check_true(snap_g3["world"]["guide"]["steps"][2]["done"] is True, "g3_dongfu did not complete after dongfu_harvest_all")
+    gold_pre = eng_a.state["gold"]
+    eng_a.action({"action": "guide_claim_step", "step_id": "g3_dongfu"})
+    check_true(eng_a.state["gold"] == gold_pre + 360, "g3_dongfu claim did not grant 360 gold")
+
+    # Step 4: g4_solo (slay 5 monsters) + claim reward
+    snap_g4, _, _ = eng_a.action({"action": "wave_sweep", "slain": 5, "combo": 5})
+    check_true(snap_g4["world"]["guide"]["steps"][3]["done"] is True, "g4_solo did not complete after 5 kills")
+    gold_pre = eng_a.state["gold"]
+    eng_a.action({"action": "guide_claim_step", "step_id": "g4_solo"})
+    check_true(eng_a.state["gold"] == gold_pre + 500, "g4_solo claim did not grant 500 gold")
+
+    # 4. Squad Idle Co-Op (squad_set_mode, squad_rally, +20% EXP bonus) & Step 5 (g5_squad)
+    sq0 = snap_a0["world"].get("squad_idle")
+    check_true(isinstance(sq0, dict), "world.squad_idle missing from snapshot")
+    check_true(
+        sq0["mode"] == "solo"
+        and str(sq0["room_code"]).startswith("青云-")
+        and sq0["rallied_once"] is False
+        and sq0["synergy_exp_pct"] == 20
+        and abs(float(sq0["drop_scale"]) - 0.65) < 1e-6,
+        f"Unexpected initial squad_idle: {sq0}",
+    )
+    idle_solo = eng_a._calc_idle_rewards(1800.0)
+
+    # squad_set_mode: switch to squad, update target area, sanitize room_code to <= 12 chars
+    snap_sm, _, ex_sm = eng_a.action({
+        "action": "squad_set_mode",
+        "mode": "squad",
+        "area": "0:蛤蟆",
+        "room_code": "青云-99887766554433!!!",
+    })
+    sq_sm = snap_sm["world"]["squad_idle"]
+    check_true(sq_sm["mode"] == "squad" and sq_sm["target_area"] == "0:蛤蟆", f"squad_set_mode failed: {sq_sm}")
+    check_true(len(sq_sm["room_code"]) <= 12 and "!" not in sq_sm["room_code"], f"room_code not sanitized/truncated: {sq_sm['room_code']!r}")
+    check_true((ex_sm.get("squad_idle") or {}).get("mode") == "squad", f"squad_set_mode missing extra.squad_idle: {ex_sm}")
+
+    # Verify +20% squad synergy EXP bonus in idle combat
+    idle_squad = eng_a._calc_idle_rewards(1800.0)
+    check_true(
+        idle_squad["exp"] > idle_solo["exp"],
+        f"Squad mode did not boost idle EXP by +20%: solo={idle_solo['exp']} vs squad={idle_squad['exp']}",
+    )
+
+    # squad_rally: marks rallied_once, enables hunting, completes g5_squad
+    snap_rl, _, ex_rl = eng_a.action({"action": "squad_rally", "area": "0:多钩猫", "mode": "squad"})
+    check_true(ex_rl.get("rallied") is True and isinstance(ex_rl.get("squad_idle"), dict), f"squad_rally extra invalid: {ex_rl}")
+    check_true(
+        snap_rl["world"]["squad_idle"]["rallied_once"] is True
+        and snap_rl["world"]["zone"]["area"] == "0:多钩猫"
+        and snap_rl["world"]["zone"]["hunting"] is True,
+        f"squad_rally did not update zone/hunting/rallied_once: {snap_rl['world']['zone']} / {snap_rl['world']['squad_idle']}",
+    )
+    check_true(snap_rl["world"]["guide"]["steps"][4]["done"] is True, "g5_squad did not complete after squad_rally")
+    gold_pre = eng_a.state["gold"]
+    eng_a.action({"action": "guide_claim_step", "step_id": "g5_squad"})
+    check_true(eng_a.state["gold"] == gold_pre + 680, "g5_squad claim did not grant 680 gold")
+
+    # Step 6: g6_ascend (realm_stage >= 1) + claim reward
+    eng_a.state["realm_stage"] = 1
+    snap_g6 = eng_a.snapshot()
+    g6 = snap_g6["world"]["guide"]
+    check_true(
+        g6["steps"][5]["done"] is True and g6["completed_count"] == 6 and g6["active_step"] == 6,
+        f"g6_ascend did not complete all 6 steps: {g6}",
+    )
+    gold_pre = eng_a.state["gold"]
+    eng_a.action({"action": "guide_claim_step", "step_id": "g6_ascend"})
+    check_true(eng_a.state["gold"] == gold_pre + 1000, "g6_ascend claim did not grant 1000 gold")
 
     # Dismiss & replay guide
     snap_dis, _, _ = eng_a.action({"action": "guide_dismiss", "dismissed": True})
     check_true(snap_dis["world"]["guide"]["dismissed"] is True, "guide_dismiss(True) failed")
     snap_rep, _, _ = eng_a.action({"action": "guide_dismiss", "dismissed": False})
     check_true(snap_rep["world"]["guide"]["dismissed"] is False, "guide_dismiss(False) failed")
-    print("[PASS] Co-op peers (4 roaming + live world_move sync) & onboarding guide (4 steps + guide_dismiss)")
+    print("[PASS] Co-op peers (MMO roles + live sync), 6-step guide (+guide_claim_step), & squad_idle (set_mode/rally/+20% EXP)")
 
 
 def main() -> int:
