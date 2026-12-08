@@ -121,6 +121,7 @@
     uniform float uStealth;
     uniform vec3 uFogColor;
     uniform vec3 uHeroPos;
+    uniform vec2 uResolution;
 
     float hash21(vec2 p) {
       p = fract(p * vec2(127.1, 311.7));
@@ -158,15 +159,15 @@
       vec2 xz = vWorldPos.xz;
       float rOrigin = length(xz);
 
-      // 1. 生宣纸本基底 + 张大千泼墨青绿山水色系（宣白留白 / 赭石茶晕 / 石绿 / 石青 / 浓墨青黛）
-      vec3 paperBase    = mix(vec3(0.953, 0.925, 0.862), vec3(0.76, 0.66, 0.60), uDanger * 0.45);
-      vec3 ochreTea     = mix(vec3(0.848, 0.788, 0.686), vec3(0.58, 0.41, 0.36), uDanger * 0.48);
-      vec3 mineralJade  = mix(vec3(0.525, 0.715, 0.642), vec3(0.42, 0.30, 0.28), uDanger * 0.58);
-      vec3 mineralCyan  = mix(vec3(0.325, 0.548, 0.562), vec3(0.32, 0.22, 0.24), uDanger * 0.58);
-      vec3 splashIndigo = mix(vec3(0.205, 0.285, 0.295), vec3(0.20, 0.12, 0.13), uDanger * 0.58);
-      vec3 inkDark      = vec3(0.145, 0.138, 0.128);
+      // 1. 古绢陈宣基底 + 宋画淡雅青绿水墨色系（古绢留白 / 淡赭石 / 淡墨青 / 淡花青 / 焦墨青黛）
+      vec3 paperBase    = mix(vec3(0.842, 0.816, 0.762), vec3(0.67, 0.58, 0.53), uDanger * 0.45);
+      vec3 ochreTea     = mix(vec3(0.758, 0.716, 0.646), vec3(0.54, 0.41, 0.37), uDanger * 0.48);
+      vec3 mineralJade  = mix(vec3(0.578, 0.665, 0.625), vec3(0.43, 0.34, 0.32), uDanger * 0.55);
+      vec3 mineralCyan  = mix(vec3(0.445, 0.558, 0.562), vec3(0.36, 0.27, 0.28), uDanger * 0.55);
+      vec3 splashIndigo = mix(vec3(0.285, 0.335, 0.338), vec3(0.24, 0.17, 0.18), uDanger * 0.55);
+      vec3 inkDark      = vec3(0.185, 0.180, 0.172);
 
-      // 域扭曲泼墨场（Domain-Warped Splashed-Ink FBM，让全域包括(0,0)周边都充盈灵动墨韵）
+      // 域扭曲泼墨场（Domain-Warped Splashed-Ink FBM，令全域充盈淡雅水墨呼吸感）
       vec2 q = vec2(fbm(xz * 0.055), fbm(xz * 0.055 + vec2(5.2, 1.3)));
       float splash = fbm(xz * 0.085 + q * 2.2);
       float splashSub = fbm(xz * 0.145 - q * 1.45 + vec2(3.4, -2.9));
@@ -175,37 +176,37 @@
       float slope = clamp(1.0 - N.y, 0.0, 1.0);
       float ndl = dot(N, normalize(vec3(0.48, 0.86, 0.42))) * 0.5 + 0.5;
 
-      // 宣纸留白呼吸区 + 赭石淡茶底晕
-      vec3 col = mix(paperBase, ochreTea, smoothstep(0.34, 0.74, splashSub) * 0.46);
+      // 古绢留白呼吸区 + 淡赭石茶晕底色
+      vec3 col = mix(paperBase, ochreTea, smoothstep(0.34, 0.74, splashSub) * 0.40);
 
-      // 泼墨石绿 / 石青矿物颜料渗化（带水彩湿边水痕，强化张大千泼墨层次对比）
-      float jadePool = smoothstep(0.38, 0.72, splash);
-      float cyanPool = smoothstep(0.50, 0.82, splash + (nMacro - 0.5) * 0.28);
-      float inkPool  = smoothstep(0.60, 0.88, splash * 0.78 + slope * 0.52 + (splashSub - 0.5) * 0.24);
+      // 淡雅墨青 / 花青矿物颜料渗化（柔和湿边水痕，清雅不刺眼）
+      float jadePool = smoothstep(0.40, 0.75, splash);
+      float cyanPool = smoothstep(0.52, 0.84, splash + (nMacro - 0.5) * 0.28);
+      float inkPool  = smoothstep(0.62, 0.90, splash * 0.76 + slope * 0.42 + (splashSub - 0.5) * 0.22);
 
       // 水彩颜料边缘“水痕边”(wet-watercolor pigment rim)
-      float wetRimJade = smoothstep(0.34, 0.42, splash) * smoothstep(0.51, 0.42, splash);
-      float wetRimCyan = smoothstep(0.47, 0.54, splash) * smoothstep(0.63, 0.54, splash);
+      float wetRimJade = smoothstep(0.36, 0.43, splash) * smoothstep(0.52, 0.43, splash);
+      float wetRimCyan = smoothstep(0.48, 0.55, splash) * smoothstep(0.64, 0.55, splash);
 
-      // 起伏地貌融合泼墨青绿
+      // 起伏地貌融合淡墨青绿（清晰柔润的宋画青绿墨韵，克制饱和与明度）
       float elevTint = smoothstep(-0.08, 1.35, vElev + (q.x - 0.5) * 1.05);
-      col = mix(col, mineralJade, clamp(jadePool * 0.64 + elevTint * 0.28, 0.0, 0.78));
-      col = mix(col, mineralCyan, clamp(cyanPool * 0.62, 0.0, 0.72));
-      col = mix(col, splashIndigo, clamp(inkPool * 0.66 + wetRimCyan * 0.28, 0.0, 0.76));
-      col = mix(col, mineralCyan * 0.72, wetRimJade * 0.32);
+      col = mix(col, mineralJade, clamp(jadePool * 0.54 + elevTint * 0.22, 0.0, 0.66));
+      col = mix(col, mineralCyan, clamp(cyanPool * 0.52, 0.0, 0.60));
+      col = mix(col, splashIndigo, clamp(inkPool * 0.56 + wetRimCyan * 0.24, 0.0, 0.66));
+      col = mix(col, mineralCyan * 0.78, wetRimJade * 0.26);
 
-      // 局部明朗宣纸“留白”透出，令泼墨青绿与宣纸留白相映成趣
-      float liubaiPocket = smoothstep(0.40, 0.16, splash) * smoothstep(0.54, 0.24, splashSub);
-      col = mix(col, paperBase * 1.02, liubaiPocket * 0.56);
+      // 局部舒朗古绢“留白”透出（克制亮度，绝不刺白）
+      float liubaiPocket = smoothstep(0.42, 0.16, splash) * smoothstep(0.56, 0.24, splashSub);
+      col = mix(col, paperBase * 1.028, liubaiPocket * 0.58);
 
       // 斜向干笔飞白与披麻皴笔触（无生硬规整等高线）
       vec2 brushRot = vec2(xz.x * 0.82 + xz.y * 0.57, -xz.x * 0.57 + xz.y * 0.82);
       float feibaiStreak = noise2(vec2(brushRot.x * 0.36 + q.x * 1.6, brushRot.y * 2.15 + q.y * 2.8));
-      float dryBristle = smoothstep(0.56, 0.88, feibaiStreak) * (0.14 + slope * 0.45 + wetRimJade * 0.35);
-      col = mix(col, inkDark, clamp(dryBristle * 0.22, 0.0, 0.26));
+      float dryBristle = smoothstep(0.56, 0.88, feibaiStreak) * (0.12 + slope * 0.34 + wetRimJade * 0.28);
+      col = mix(col, inkDark, clamp(dryBristle * 0.18, 0.0, 0.22));
 
       // 2. 五大地标泼墨气韵（彻底摒弃僵硬几何圆线与放射直线）
-      // (a) 试剑台 (0, 0)：手绘破墨飞白禅意阵环（一笔破墨圆相 + 石青晕染 + 宣白留白心）
+      // (a) 试剑台 (0, 0)：手绘破墨飞白禅意阵环（一笔破墨圆相 + 淡花青晕染 + 古绢留白心）
       if (rOrigin < 12.5) {
         float ang = atan(xz.y, xz.x);
         float angNoise = fbm(vec2(cos(ang) * 2.1 + 1.3, sin(ang) * 2.1 - 0.7));
@@ -218,35 +219,35 @@
         float dryGap = smoothstep(0.24, 0.76, bristle);
         float zenRing = smoothstep(strokeWidth, strokeWidth * 0.12, abs(rWarp - 7.35)) * (0.35 + 0.65 * dryGap) * (0.18 + 0.82 * opening);
 
-        // 内层宣纸留白，柔和托出主角与剑阵
+        // 内层古绢留白，柔和托出主角与剑阵
         float centerPaper = smoothstep(7.4, 2.2, rWarp);
-        col = mix(col, mix(paperBase, vec3(0.925, 0.910, 0.865), 0.35), centerPaper * 0.52);
+        col = mix(col, paperBase * 1.022, centerPaper * 0.52);
 
-        // 破墨环外溢石青湿晕
+        // 破墨环外溢淡花青湿晕
         float ringBleed = smoothstep(2.6, 0.2, abs(rWarp - 7.35)) * (0.55 + 0.45 * angNoise);
-        col = mix(col, mineralCyan, ringBleed * 0.30);
-        col = mix(col, mix(splashIndigo, inkDark, 0.55), clamp(zenRing * 0.68, 0.0, 0.72));
+        col = mix(col, mineralCyan, ringBleed * 0.24);
+        col = mix(col, mix(splashIndigo, inkDark, 0.52), clamp(zenRing * 0.60, 0.0, 0.64));
       }
 
-      // (b) 古剑冢 (0, -28)：焦墨赤赭泼墨古丘
+      // (b) 古剑冢 (0, -28)：焦墨淡赭泼墨古丘
       float dTomb = length(xz - vec2(0.0, -28.0));
       if (dTomb < 15.5) {
         float tombWarp = dTomb + (splash - 0.5) * 4.2;
         float tombMask = smoothstep(14.0, 3.6, tombWarp);
-        vec3 tombCol = mix(vec3(0.26, 0.22, 0.22), vec3(0.58, 0.24, 0.19), splashSub * 0.72);
-        col = mix(col, tombCol, tombMask * 0.52);
+        vec3 tombCol = mix(vec3(0.30, 0.27, 0.26), vec3(0.52, 0.31, 0.27), splashSub * 0.64);
+        col = mix(col, tombCol, tombMask * 0.46);
       }
 
-      // (c) 幽篁竹海 (26, -6)：石绿青翠湿墨泼染
+      // (c) 幽篁竹海 (26, -6)：淡墨竹青湿墨泼染
       float dBamboo = length(xz - vec2(26.0, -6.0));
       if (dBamboo < 16.5) {
         float bmWarp = dBamboo + (splash - 0.5) * 4.5;
         float bmMask = smoothstep(15.5, 3.8, bmWarp);
-        vec3 bmCol = mix(vec3(0.54, 0.74, 0.64), vec3(0.26, 0.52, 0.44), splash);
-        col = mix(col, bmCol, bmMask * 0.50);
+        vec3 bmCol = mix(vec3(0.57, 0.66, 0.60), vec3(0.35, 0.49, 0.45), splash);
+        col = mix(col, bmCol, bmMask * 0.44);
       }
 
-      // (d) 太虚石阵 (4, 26)：玄紫黛墨破墨晕环（无死板几何圆线）
+      // (d) 太虚石阵 (4, 26)：淡烟紫黛墨破墨晕环
       float dPillars = length(xz - vec2(4.0, 26.0));
       if (dPillars < 14.5) {
         vec2 dp = xz - vec2(4.0, 26.0);
@@ -254,11 +255,11 @@
         float pWarp = dPillars + (fbm(vec2(cos(pAng) * 2.2, sin(pAng) * 2.2 + 4.1)) - 0.5) * 1.5;
         float pMask = smoothstep(13.2, 4.8, pWarp);
         float pBrush = smoothstep(0.45, 0.06, abs(pWarp - 6.8)) * smoothstep(0.28, 0.74, noise2(vec2(pAng * 10.0, pWarp * 2.2)));
-        col = mix(col, vec3(0.68, 0.66, 0.76), pMask * 0.38);
-        col = mix(col, vec3(0.36, 0.24, 0.48), pBrush * 0.46);
+        col = mix(col, vec3(0.64, 0.63, 0.68), pMask * 0.34);
+        col = mix(col, vec3(0.40, 0.33, 0.47), pBrush * 0.40);
       }
 
-      // 3. 蜿蜒流淌墨溪 + 墨溪寒潭 (-26, 4) 墨晕渗化与留白灵波
+      // 3. 蜿蜒流淌墨溪 + 墨溪寒潭 (-26, 4) 淡墨晕渗化与古绢留白灵波
       float dStream = abs(xz.x - streamCenter(xz.y));
       float dPond = length(xz - vec2(-26.0, 4.0));
       float bankFbm = (fbm(xz * 0.34 + q * 0.5) - 0.5) * 1.45;
@@ -269,54 +270,60 @@
 
       if (waterMask > 0.004) {
         float bankBleed = smoothstep(0.01, 0.36, waterMask) * smoothstep(0.76, 0.18, waterMask);
-        col = mix(col, splashIndigo * 0.92, bankBleed * 0.44);
+        col = mix(col, splashIndigo * 0.94, bankBleed * 0.38);
 
         vec2 flowUv = vec2(xz.x * 0.48 + q.x * 0.4, xz.y * 0.36 - uTime * 0.48);
         float rip1 = noise2(flowUv * 2.1);
         float rip2 = noise2(vec2(xz.x * 0.80 + uTime * 0.18, xz.y * 0.76 - uTime * 0.36));
         float ripple = smoothstep(0.54, 0.88, rip1 * 0.58 + rip2 * 0.42);
         float pondWave = sin(dPond * 2.6 - uTime * 1.7 + q.y * 2.4) * 0.5 + 0.5;
-        float pondSheen = smoothstep(0.68, 0.95, pondWave) * pondField * 0.40;
+        float pondSheen = smoothstep(0.68, 0.95, pondWave) * pondField * 0.36;
 
-        vec3 waterDeep = mix(vec3(0.185, 0.368, 0.412), vec3(0.26, 0.27, 0.31), uDanger * 0.52);
-        vec3 waterLite = mix(vec3(0.455, 0.648, 0.655), vec3(0.50, 0.51, 0.53), uDanger * 0.44);
-        vec3 liubaiCol = vec3(0.955, 0.948, 0.902);
+        vec3 waterDeep = mix(vec3(0.285, 0.405, 0.428), vec3(0.30, 0.30, 0.33), uDanger * 0.50);
+        vec3 waterLite = mix(vec3(0.525, 0.635, 0.638), vec3(0.52, 0.52, 0.54), uDanger * 0.44);
+        vec3 liubaiCol = paperBase * 1.03;
 
-        vec3 wCol = mix(waterDeep, waterLite, clamp(ripple * 0.68 + pondSheen, 0.0, 1.0));
+        vec3 wCol = mix(waterDeep, waterLite, clamp(ripple * 0.65 + pondSheen, 0.0, 1.0));
         float shoreLiubai = smoothstep(0.08, 0.30, waterMask) * smoothstep(0.54, 0.25, waterMask) * (0.45 + 0.55 * rip1);
-        wCol = mix(wCol, liubaiCol, clamp(shoreLiubai * 0.58 + ripple * 0.25, 0.0, 0.72));
-        col = mix(col, wCol, smoothstep(0.05, 0.55, waterMask) * 0.90);
+        wCol = mix(wCol, liubaiCol, clamp(shoreLiubai * 0.50 + ripple * 0.22, 0.0, 0.64));
+        col = mix(col, wCol, smoothstep(0.05, 0.55, waterMask) * 0.88);
       }
 
-      // 4. 流动山海云海雾带（域扭曲飘逸流云掠过大地，烘托仙侠飘逸感）
+      // 4. 流动山海云海雾带（柔静古绢雾岚）
       vec2 mistUv1 = xz * 0.048 + vec2(uTime * 0.024, -uTime * 0.015);
       vec2 mistWarp = vec2(fbm(mistUv1), fbm(mistUv1 + vec2(4.1, -2.3)));
       float cloudStream = fbm(xz * 0.068 + mistWarp * 1.85 + vec2(uTime * 0.016, 0.0));
       float lowPool = smoothstep(0.48, -0.45, vElev) * smoothstep(0.42, 0.76, cloudStream) * (1.0 - waterMask * 0.50);
-      float midVeil = smoothstep(0.56, 0.84, cloudStream) * smoothstep(3.5, 16.0, rOrigin) * 0.34;
-      vec3 mistCol = mix(uFogColor * 1.01 + vec3(0.015), vec3(0.96, 0.94, 0.89), 0.38);
-      col = mix(col, mistCol, clamp(lowPool * 0.54 + midVeil, 0.0, 0.62));
+      float midVeil = smoothstep(0.56, 0.84, cloudStream) * smoothstep(3.5, 16.0, rOrigin) * 0.32;
+      vec3 mistCol = mix(uFogColor * 1.01, paperBase * 1.03, 0.36);
+      col = mix(col, mistCol, clamp(lowPool * 0.50 + midVeil, 0.0, 0.58));
 
-      // 柔和日光微调 + 生宣纸双轴纸筋纤维肌理
-      col *= (0.93 + 0.11 * ndl);
-      float fiberA = (noise2(gl_FragCoord.xy * vec2(0.42, 0.12)) - 0.5) * 0.028;
-      float fiberB = (noise2(gl_FragCoord.xy * vec2(0.14, 0.44) + vec2(7.3, 2.1)) - 0.5) * 0.024;
-      float grain  = (noise2(gl_FragCoord.xy * 0.28) - 0.5) * 0.018;
+      // 平远古画柔光（极度克制 3D 地形明暗起伏，呈现平绢手卷质感）+ 古绢纸筋纤维
+      col *= (0.96 + 0.05 * ndl);
+      float fiberA = (noise2(gl_FragCoord.xy * vec2(0.42, 0.12)) - 0.5) * 0.024;
+      float fiberB = (noise2(gl_FragCoord.xy * vec2(0.14, 0.44) + vec2(7.3, 2.1)) - 0.5) * 0.020;
+      float grain  = (noise2(gl_FragCoord.xy * 0.28) - 0.5) * 0.016;
       col += fiberA + fiberB + grain;
 
       // 摸鱼低对比护眼滤镜
       if (uStealth > 0.01) {
         float luma = dot(col, vec3(0.299, 0.587, 0.114));
-        vec3 muted = mix(vec3(luma), vec3(0.90, 0.88, 0.83), 0.40);
+        vec3 muted = mix(vec3(luma), vec3(0.83, 0.81, 0.77), 0.40);
         col = mix(col, muted, uStealth * 0.68);
       }
 
-      // 远景径向云雾平滑消融至天际线
+      // 远景径向云雾平滑消融至天际线（适配长焦平远 camDist=28.5 视野）
       float distFromHero = length(vWorldPos.xz - uHeroPos.xz);
-      float radialFog = smoothstep(28.0, 58.0, distFromHero);
-      float worldEdgeFog = smoothstep(38.0, 56.0, rOrigin);
+      float radialFog = smoothstep(28.0, 68.0, distFromHero);
+      float worldEdgeFog = smoothstep(38.0, 58.0, rOrigin);
       float fogAmt = clamp(max(radialFog, worldEdgeFog), 0.0, 1.0);
       col = mix(col, uFogColor, fogAmt);
+
+      // 博物馆级古画卷边缘柔晕暗角（极淡暖茶包边，收束画面静谧感）
+      vec2 scrUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
+      vec2 vigP = (scrUv - 0.5) * vec2(1.08, 1.0);
+      float vig = smoothstep(0.38, 0.92, length(vigP));
+      col = mix(col, col * vec3(0.925, 0.912, 0.892), vig * 0.55);
 
       gl_FragColor = vec4(col, 1.0);
     }
@@ -340,6 +347,7 @@
     uniform float uFlash;
     uniform vec3 uFlashColor;
     uniform vec3 uFogColor;
+    uniform vec2 uResolution;
 
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p) {
@@ -360,60 +368,67 @@
 
     void main() {
       vec3 d = normalize(vDir);
-      float elev = clamp(d.y, -0.15, 1.0);
+      // 适配长焦平远视角的柔和天穹仰角映射，使淡墨云天与朱砂印日自然浮现于远山之上
+      float elev = clamp(d.y + 0.115, -0.15, 1.0);
       float az = atan(d.z, d.x);
 
-      // 生宣纸上暖下雾天穹
-      vec3 horPeace = vec3(0.950, 0.922, 0.860);
-      vec3 topPeace = vec3(0.862, 0.848, 0.785);
-      vec3 horDanger = vec3(0.66, 0.45, 0.38);
-      vec3 topDanger = vec3(0.22, 0.13, 0.14);
+      // 古绢淡雅云天（0.78..0.85 低明度温润丝绢，绝无刺目亮白）
+      vec3 horPeace = vec3(0.839, 0.816, 0.761);
+      vec3 topPeace = vec3(0.778, 0.772, 0.730);
+      vec3 horDanger = vec3(0.58, 0.42, 0.37);
+      vec3 topDanger = vec3(0.24, 0.16, 0.17);
 
       vec3 horC = mix(horPeace, horDanger, uDanger);
       vec3 topC = mix(topPeace, topDanger, uDanger);
-      vec3 col = mix(horC, topC, smoothstep(0.04, 0.54, elev));
+      vec3 col = mix(horC, topC, smoothstep(0.01, 0.34, elev));
 
-      // 泼墨云岚（域扭曲石青淡墨云气在陈宣纸上自然晕开）
-      vec2 skyUv = vec2(az * 2.2 + uTime * 0.010, elev * 6.2);
+      // 宋画淡花青与暖烟墨云岚
+      vec2 skyUv = vec2(az * 2.4 + uTime * 0.009, elev * 6.4);
       vec2 cw = vec2(fbm(skyUv), fbm(skyUv + vec2(3.8, -1.9)));
-      float cl = fbm(skyUv * 1.25 + cw * 1.65 - vec2(uTime * 0.008, 0.0));
-      float clBand = smoothstep(0.03, 0.22, elev) * smoothstep(0.68, 0.18, elev);
-      float clMask = smoothstep(0.42, 0.78, cl) * clBand;
-      float clRim = smoothstep(0.39, 0.47, cl) * smoothstep(0.55, 0.47, cl) * clBand;
-      vec3 clInk = mix(vec3(0.56, 0.67, 0.65), vec3(0.20, 0.11, 0.12), uDanger);
-      vec3 clWarm = mix(vec3(0.84, 0.80, 0.72), vec3(0.38, 0.22, 0.20), uDanger);
-      col = mix(col, mix(clWarm, clInk, smoothstep(0.48, 0.76, cl)), clMask * 0.34);
-      col = mix(col, clInk * 0.82, clRim * 0.16);
+      float cl = fbm(skyUv * 1.25 + cw * 1.60 - vec2(uTime * 0.007, 0.0));
+      float clBand = smoothstep(0.01, 0.12, elev) * smoothstep(0.55, 0.14, elev);
+      float clMask = smoothstep(0.44, 0.80, cl) * clBand;
+      float clRim = smoothstep(0.40, 0.48, cl) * smoothstep(0.56, 0.48, cl) * clBand;
+      vec3 clInk = mix(vec3(0.56, 0.62, 0.61), vec3(0.26, 0.17, 0.18), uDanger);
+      vec3 clWarm = mix(vec3(0.75, 0.72, 0.66), vec3(0.39, 0.26, 0.24), uDanger);
+      col = mix(col, mix(clWarm, clInk, smoothstep(0.48, 0.76, cl)), clMask * 0.26);
+      col = mix(col, clInk * 0.86, clRim * 0.12);
 
-      // 天际朱砂印日（湿润印泥微渗边缘 + 柔墨暖晕）
-      vec3 sunDir = normalize(vec3(0.42, 0.18, -0.89));
+      // 古矿朱砂印日（适配长焦 FOV=28 的精致小印泥朱日，悬于远山淡云之上，绝不裁切）
+      vec3 sunDir = normalize(vec3(0.20, -0.072, -0.977));
       float sunDot = max(dot(d, sunDir), 0.0);
-      float sunEdgeNoise = (noise(d.xy * 52.0) - 0.5) * 0.0014;
-      float sunHalo = pow(sunDot, 10.0) * 0.42;
-      float sunDisc = smoothstep(0.9926 + sunEdgeNoise, 0.9964 + sunEdgeNoise, sunDot);
-      float sunWetRim = smoothstep(0.9918 + sunEdgeNoise, 0.9938 + sunEdgeNoise, sunDot) * smoothstep(0.9968, 0.9938, sunDot);
-      float sealTex = 0.84 + 0.16 * noise(d.xy * 86.0);
-      vec3 sunCol = mix(vec3(0.82, 0.27, 0.19), vec3(0.92, 0.20, 0.15), uDanger);
-      vec3 haloCol = mix(vec3(0.95, 0.76, 0.58), vec3(0.82, 0.26, 0.18), uDanger);
-      col = mix(col, mix(col, haloCol, 0.48), sunHalo * (1.0 - uStealth * 0.7));
-      col = mix(col, sunCol * 0.82, sunWetRim * 0.32 * (1.0 - uStealth * 0.5));
-      col = mix(col, sunCol * sealTex, sunDisc * (0.80 - uStealth * 0.45));
+      float sunEdgeNoise = (noise(d.xy * 120.0) - 0.5) * 0.000045;
+      float sunHalo = pow(sunDot, 140.0) * 0.28;
+      float sunDisc = smoothstep(0.99966 + sunEdgeNoise, 0.99978 + sunEdgeNoise, sunDot);
+      float sunWetRim = smoothstep(0.99960 + sunEdgeNoise, 0.99970 + sunEdgeNoise, sunDot) * smoothstep(0.99982, 0.99970, sunDot);
+      float sealTex = 0.86 + 0.14 * noise(d.xy * 190.0);
+      vec3 sunCol = mix(vec3(0.71, 0.31, 0.24), vec3(0.78, 0.24, 0.20), uDanger);
+      vec3 haloCol = mix(vec3(0.83, 0.71, 0.59), vec3(0.72, 0.30, 0.23), uDanger);
+      col = mix(col, mix(col, haloCol, 0.44), sunHalo * (1.0 - uStealth * 0.7));
+      col = mix(col, sunCol * 0.86, sunWetRim * 0.28 * (1.0 - uStealth * 0.5));
+      col = mix(col, sunCol * sealTex, sunDisc * (0.72 - uStealth * 0.42));
 
-      // 宣纸细微纸筋纤维
-      float fiber = (noise(vec2(az * 98.0, elev * 34.0)) - 0.5) * 0.026
-                  + (noise(vec2(az * 32.0, elev * 110.0)) - 0.5) * 0.018;
+      // 古绢细微纸筋纤维
+      float fiber = (noise(vec2(az * 98.0, elev * 34.0)) - 0.5) * 0.020
+                  + (noise(vec2(az * 32.0, elev * 110.0)) - 0.5) * 0.014;
       col += fiber;
 
       if (uStealth > 0.01) {
         float luma = dot(col, vec3(0.299, 0.587, 0.114));
-        col = mix(col, mix(vec3(luma), vec3(0.90, 0.88, 0.84), 0.45), uStealth * 0.7);
+        col = mix(col, mix(vec3(luma), vec3(0.83, 0.81, 0.77), 0.45), uStealth * 0.7);
       }
 
-      // 天际低处与地面远雾 / 山腰断云无缝融合
-      float horizonFog = smoothstep(0.14, -0.02, elev);
+      // 天际低处与地面远雾 / 山腰断云完全无缝融合（消除 z=-60 边线对比）
+      float horizonFog = smoothstep(0.045, -0.002, elev);
       col = mix(col, uFogColor, horizonFog);
 
-      col = mix(col, uFlashColor, clamp(uFlash, 0.0, 0.52));
+      // 与地面完全一致的古卷边缘柔晕暗角
+      vec2 scrUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
+      vec2 vigP = (scrUv - 0.5) * vec2(1.08, 1.0);
+      float vig = smoothstep(0.38, 0.92, length(vigP));
+      col = mix(col, col * vec3(0.925, 0.912, 0.892), vig * 0.55);
+
+      col = mix(col, uFlashColor, clamp(uFlash, 0.0, 0.44));
       gl_FragColor = vec4(col, 1.0);
     }
   `;
@@ -478,25 +493,25 @@
       float dripFlow = fbm(vec2(vUv.x * 9.5 + sw.x * 1.4, vUv.y * 2.4 + depth * 1.8));
       float ridgeInk = smoothstep(0.22, 0.0, depth);
 
-      // 张大千青绿泼彩：山巅焦墨青黛 -> 山腹石青/石绿向下渗流 -> 山脚雾白
-      vec3 deepCrest = mix(uCrestColor * 0.62, vec3(0.24, 0.12, 0.12), uDanger * 0.60);
-      vec3 azurite   = mix(vec3(0.18, 0.44, 0.48), vec3(0.40, 0.20, 0.18), uDanger * 0.62);
-      vec3 malachite = mix(vec3(0.32, 0.58, 0.50), vec3(0.48, 0.28, 0.22), uDanger * 0.62);
-      vec3 body = mix(uCrestColor * 1.15, uMistColor, 0.34);
+      // 宋画淡墨青黛远山：山巅清墨 -> 山腹淡花青/淡墨青渗化 -> 山脚化入古绢云雾
+      vec3 deepCrest = mix(uCrestColor * 0.72, vec3(0.28, 0.17, 0.17), uDanger * 0.58);
+      vec3 azurite   = mix(vec3(0.34, 0.45, 0.47), vec3(0.42, 0.26, 0.24), uDanger * 0.58);
+      vec3 malachite = mix(vec3(0.43, 0.53, 0.50), vec3(0.48, 0.32, 0.27), uDanger * 0.58);
+      vec3 body = mix(uCrestColor * 1.12, uMistColor, 0.46);
 
-      vec3 col = mix(deepCrest, body, smoothstep(0.04, 0.48, depth));
-      // 石青石绿泼彩顺山势向下流淌
-      float mineralMask = smoothstep(0.36, 0.74, pigment) * smoothstep(0.02, 0.24, depth) * smoothstep(0.86, 0.30, depth);
-      col = mix(col, mix(azurite, malachite, smoothstep(0.38, 0.72, dripFlow)), mineralMask * 0.66);
-      // 山巅焦墨浓笔与湿边水痕
-      col = mix(col, deepCrest * 0.74, ridgeInk * 0.58);
+      vec3 col = mix(deepCrest, body, smoothstep(0.05, 0.50, depth));
+      // 淡雅花青与墨青顺山势柔润晕染
+      float mineralMask = smoothstep(0.38, 0.76, pigment) * smoothstep(0.02, 0.26, depth) * smoothstep(0.86, 0.30, depth);
+      col = mix(col, mix(azurite, malachite, smoothstep(0.38, 0.72, dripFlow)), mineralMask * 0.42);
+      // 山巅清雅墨脊与微润水痕
+      col = mix(col, deepCrest * 0.82, ridgeInk * 0.46);
       float wetEdge = smoothstep(0.32, 0.40, pigment) * smoothstep(0.50, 0.40, pigment);
-      col = mix(col, deepCrest, wetEdge * 0.24 * (1.0 - depth * 0.65));
+      col = mix(col, deepCrest, wetEdge * 0.18 * (1.0 - depth * 0.65));
 
-      // 披麻皴法干笔肌理 + 宣纸细纹
+      // 披麻皴法淡墨肌理 + 古绢细纹
       float cunfa = fbm(vec2(vUv.x * 16.0 + vUv.y * 5.2 + uSeed, vUv.y * 12.0));
-      col = mix(col, deepCrest * 0.80, smoothstep(0.38, 0.80, cunfa) * (1.0 - depth * 0.75) * 0.28);
-      col += (noise(gl_FragCoord.xy * 0.30) - 0.5) * 0.024;
+      col = mix(col, deepCrest * 0.86, smoothstep(0.40, 0.82, cunfa) * (1.0 - depth * 0.75) * 0.22);
+      col += (noise(gl_FragCoord.xy * 0.30) - 0.5) * 0.018;
 
       // 云海断山 + 游动卷云丝带
       float mistDrift = fbm(vec2(vUv.x * 3.8 + uTime * 0.026 + uSeed, vUv.y * 2.8 + sw.y * 0.6));
@@ -542,7 +557,7 @@
       float edgeX = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
       float a = smoothstep(0.30, 0.76, n) * edgeY * edgeX * uAlpha;
       if (a < 0.01) discard;
-      vec3 tint = mix(uColor, vec3(0.74, 0.82, 0.79), smoothstep(0.55, 0.85, w1) * 0.22);
+      vec3 tint = mix(uColor, vec3(0.75, 0.77, 0.74), smoothstep(0.55, 0.85, w1) * 0.15);
       gl_FragColor = vec4(tint, a);
     }
   `;
@@ -565,7 +580,7 @@
       float edge = smoothstep(1.0, 0.52, r) * smoothstep(0.06, 0.24, r);
       float alpha = ring * edge * (0.42 - uStealth * 0.20);
       if (alpha < 0.02) discard;
-      gl_FragColor = vec4(mix(uColor, vec3(0.94, 0.96, 0.92), ring * 0.52), alpha);
+      gl_FragColor = vec4(mix(uColor, vec3(0.84, 0.83, 0.78), ring * 0.46), alpha);
     }
   `;
 
@@ -647,9 +662,11 @@
       float inkMask = clamp(stroke1 * 0.88 + swirlWisp * 0.52 + drops * 0.75 + softWash, 0.0, 1.0);
       if (inkMask < 0.015) discard;
 
-      vec3 col = mix(uColor * 0.72, vec3(0.14, 0.15, 0.14), stroke1 * 0.52);
-      col = mix(col, uAccent, clamp(swirlWisp * 0.55 + uPulse * 0.58, 0.0, 0.88));
-      float alpha = clamp(inkMask * (0.54 + uPulse * 0.34), 0.0, 0.86);
+      vec3 mutedBase = mix(uColor * 0.78, vec3(0.18, 0.36, 0.32), 0.24);
+      vec3 mutedAcc  = mix(uAccent, vec3(0.66, 0.53, 0.27), 0.38);
+      vec3 col = mix(mutedBase, vec3(0.17, 0.19, 0.18), stroke1 * 0.56);
+      col = mix(col, mutedAcc, clamp(swirlWisp * 0.48 + uPulse * 0.52, 0.0, 0.80));
+      float alpha = clamp(inkMask * (0.46 + uPulse * 0.30), 0.0, 0.78);
       gl_FragColor = vec4(col, alpha);
     }
   `;
@@ -693,12 +710,14 @@
       float core = smoothstep(0.28, 0.02, centerDist) * taper;
 
       vec3 col = mix(uColor2, uColor1, smoothstep(0.16, 0.66, centerDist));
-      col = mix(col, vec3(0.11, 0.11, 0.12), smoothstep(0.55, 0.92, centerDist) * 0.48);
-      col = mix(col, vec3(0.99, 0.97, 0.92), core * 0.78);
+      float lumaS = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(col, mix(vec3(lumaS), vec3(0.18, 0.36, 0.32), 0.22), 0.24);
+      col = mix(col, vec3(0.17, 0.19, 0.18), smoothstep(0.55, 0.92, centerDist) * 0.52);
+      col = mix(col, vec3(0.88, 0.85, 0.78), core * 0.68);
       float fadeOut = 1.0 - smoothstep(0.56, 1.0, uProgress);
-      float alpha = along * clamp(bodyMask + speck * 0.72, 0.0, 1.0) * fadeOut;
+      float alpha = along * clamp(bodyMask + speck * 0.70, 0.0, 1.0) * fadeOut;
       if (alpha < 0.025) discard;
-      gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.96));
+      gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.90));
     }
   `;
 
@@ -742,7 +761,9 @@
       float mask = smoothstep(0.95, 0.18, edge - (bristle - 0.5) * 0.28) * taper;
       if (mask < 0.02) discard;
       vec3 col = mix(uColorA, uColorB, smoothstep(0.15, 0.82, vUv.x + (bristle - 0.5) * 0.25));
-      gl_FragColor = vec4(col, mask * uOpacity);
+      float lumaR = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(col, mix(vec3(lumaR), vec3(0.17, 0.19, 0.18), 0.35), 0.26);
+      gl_FragColor = vec4(col, mask * uOpacity * 0.86);
     }
   `;
 
@@ -792,8 +813,8 @@
       float r = length(p);
       if (r > 1.0) discard;
       float pulse = 0.86 + 0.14 * sin(uTime * 3.0 + uPhase);
-      float a = pow(1.0 - r, 2.2) * 0.52 * pulse;
-      vec3 col = mix(vec3(1.0, 0.84, 0.46), vec3(1.0, 0.96, 0.82), smoothstep(0.55, 0.0, r));
+      float a = pow(1.0 - r, 2.3) * 0.36 * pulse;
+      vec3 col = mix(vec3(0.84, 0.69, 0.42), vec3(0.90, 0.84, 0.68), smoothstep(0.55, 0.0, r));
       gl_FragColor = vec4(col, a);
     }
   `;
@@ -849,15 +870,16 @@
     const _groundPlane = THREE ? new THREE.Plane(new THREE.Vector3(0, 1, 0), 0) : null;
     const _rayHit = THREE ? new THREE.Vector3() : null;
     const _raycaster = THREE ? new THREE.Raycaster() : null;
-    const _fogPeace = THREE ? new THREE.Color('#efe8d9') : null;
-    const _fogDanger = THREE ? new THREE.Color('#734d42') : null;
-    const _fogStealth = THREE ? new THREE.Color('#e6e2d8') : null;
-    const _fogCol = THREE ? new THREE.Color('#efe8d9') : null;
-    const _flashColor = THREE ? new THREE.Color('#f2d084') : null;
+    const _fogPeace = THREE ? new THREE.Color('#d6d0c2') : null;
+    const _fogDanger = THREE ? new THREE.Color('#6e5047') : null;
+    const _fogStealth = THREE ? new THREE.Color('#d3cec2') : null;
+    const _fogCol = THREE ? new THREE.Color('#d6d0c2') : null;
+    const _flashColor = THREE ? new THREE.Color('#d4b46c') : null;
+    const _screenRes = THREE ? new THREE.Vector2(1280, 720) : null;
     const _petalPeaceCols = THREE ? [
-      new THREE.Color('#e8b2ac'),
-      new THREE.Color('#f4dcd6'),
-      new THREE.Color('#8ac4ad'),
+      new THREE.Color('#c7a49e'),
+      new THREE.Color('#d6c4bc'),
+      new THREE.Color('#7d9d90'),
     ] : [];
     const _petalDangerCols = THREE ? [
       new THREE.Color('#ff5530'),
@@ -871,21 +893,21 @@
       if (_flashColor) _flashColor.set(flashHex);
     }
 
-    // 玩家状态与相机状态
+    // 玩家状态与相机状态（长焦平远国画构图：camDist=28.5, y=0.43*camDist）
     const heroPos = THREE ? new THREE.Vector3(0, 0, 0) : { x: 0, y: 0, z: 0 };
     const heroVel = THREE ? new THREE.Vector3(0, 0, 0) : { x: 0, y: 0, z: 0 };
-    const camPos = THREE ? new THREE.Vector3(0, 6.4, 16.0) : { x: 0, y: 6.4, z: 16.0 };
-    const camLook = THREE ? new THREE.Vector3(0, 1.72, -1.4) : { x: 0, y: 1.72, z: -1.4 };
+    const camPos = THREE ? new THREE.Vector3(0, 28.5 * 0.43, 28.5) : { x: 0, y: 28.5 * 0.43, z: 28.5 };
+    const camLook = THREE ? new THREE.Vector3(0, 2.2, -3.2) : { x: 0, y: 2.2, z: -3.2 };
     let cam2dX = 0;
     let cam2dZ = 0;
     let shake2dX = 0;
     let shake2dY = 0;
     const Y_SQUASH_2D = 0.72;
-    const PERSP_K_2D = 0.017;
+    const PERSP_K_2D = 0.010;
     const HORIZON_Y_RATIO_2D = 0.55;
     let heroFacing = -Math.PI * 0.5; // 标准 XZ 极角 atan2(dz, dx)，默认朝北(-Z)
     let heroYaw = Math.PI;           // Three.js rotation.y = atan2(dx, dz)
-    let camDist = 16.0;
+    let camDist = 28.5;
     let inputVx = 0;
     let inputVz = 0;
     let moveTarget = null;           // { x, z } 点击寻路目标
@@ -949,6 +971,7 @@
     let cachedSkyGrad2d = null;
     let cachedHorizonMistGrad2d = null;
     let cachedDangerVigGrad2d = null;
+    let cachedScrollVigGrad2d = null;
     let cachedMtnGrads2d = [];
 
     // 3D 飘逸墨绸丝带与漂移云纱列表
@@ -1492,6 +1515,7 @@
           uFlash: { value: 0 },
           uFlashColor: { value: _flashColor },
           uFogColor: { value: _fogCol },
+          uResolution: { value: _screenRes },
         },
       });
       skyDome = new THREE.Mesh(new THREE.SphereGeometry(165, 28, 16), skyMat);
@@ -1518,27 +1542,28 @@
           uStealth: { value: 0 },
           uFogColor: { value: _fogCol },
           uHeroPos: { value: heroPos },
+          uResolution: { value: _screenRes },
         },
       });
       const groundMesh = new THREE.Mesh(groundGeo, groundMat);
       scene.add(groundMesh);
 
-      // 4.3 三层同心宋画远山水墨群峰环（外远淡黛 -> 中青绿 -> 近焦墨，显式 renderOrder 杜绝透明跳层）
+      // 4.3 三层同心宋画淡墨远山群峰环（适配长焦平远 FOV=28，舒缓浮现于云海之上 ~24%）
       const mtnRings = [
         {
-          count: 16, rMin: 88, rVar: 6, w: 54, h: 28, yBase: 11.2, yVar: 2.0,
-          renderOrder: 1, alpha: 0.62,
-          palette: ['#7e8f89', '#8b9b95', '#738580', '#83938d'],
+          count: 16, rMin: 86, rVar: 6, w: 54, h: 17.5, yBase: 4.8, yVar: 1.5,
+          renderOrder: 1, alpha: 0.52,
+          palette: ['#7c8783', '#858f8b', '#74807d', '#7f8a86'],
         },
         {
-          count: 14, rMin: 71, rVar: 6, w: 46, h: 24, yBase: 8.6, yVar: 1.8,
-          renderOrder: 2, alpha: 0.80,
-          palette: ['#4e665f', '#5b736c', '#455c56', '#536b64'],
+          count: 14, rMin: 68, rVar: 6, w: 46, h: 15.2, yBase: 3.4, yVar: 1.3,
+          renderOrder: 2, alpha: 0.68,
+          palette: ['#5b6a67', '#64736f', '#53625f', '#5f6e6a'],
         },
         {
-          count: 12, rMin: 57, rVar: 5, w: 38, h: 20, yBase: 5.8, yVar: 1.5,
-          renderOrder: 3, alpha: 0.90,
-          palette: ['#324a43', '#3e564f', '#2b423c', '#385049'],
+          count: 12, rMin: 53, rVar: 4, w: 38, h: 13.0, yBase: 2.0, yVar: 1.0,
+          renderOrder: 3, alpha: 0.78,
+          palette: ['#43524f', '#4c5b57', '#3c4b48', '#475652'],
         },
       ];
       for (let ri = 0; ri < mtnRings.length; ri++) {
@@ -1572,11 +1597,11 @@
         }
       }
 
-      // 4.4 外围与山腰飘动体积云海带 (12 道环绕云海 + 6 道低谷云雾)
-      const mistGeo = markSharedGeo(new THREE.PlaneGeometry(38, 10.5));
-      for (let i = 0; i < 12; i++) {
-        const ang = (Math.PI * 2 * i) / 12 + 0.18;
-        const rad = 48 + (i % 3) * 6.5;
+      // 4.4 外围与山腰飘动体积云海带 (14 道环绕云海紧贴山脚羽化地平线 + 6 道低谷云雾)
+      const mistGeo = markSharedGeo(new THREE.PlaneGeometry(42, 12.0));
+      for (let i = 0; i < 14; i++) {
+        const ang = (Math.PI * 2 * i) / 14 + 0.14;
+        const rad = 46 + (i % 3) * 4.5;
         const mMat = new THREE.ShaderMaterial({
           vertexShader: getShader('SKY_VERT', FALLBACK_SIMPLE_VERT),
           fragmentShader: WORLD_MIST_FRAG,
@@ -1587,13 +1612,13 @@
             uTime: { value: 0 },
             uSeed: { value: i * 1.93 },
             uColor: { value: _fogCol },
-            uAlpha: { value: i % 2 === 0 ? 0.42 : 0.34 },
+            uAlpha: { value: i % 2 === 0 ? 0.56 : 0.46 },
           },
         });
         mistMats.push(mMat);
         const mist = new THREE.Mesh(mistGeo, mMat);
         mist.renderOrder = 4;
-        mist.position.set(Math.cos(ang) * rad, 2.8 + (i % 3) * 1.15, Math.sin(ang) * rad);
+        mist.position.set(Math.cos(ang) * rad, 2.4 + (i % 3) * 0.75, Math.sin(ang) * rad);
         mist.lookAt(0, mist.position.y, 0);
         scene.add(mist);
       }
@@ -1731,7 +1756,7 @@
       heroShadowRing = new THREE.Mesh(sharedRingGeo, heroRingMat);
       heroShadowRing.rotation.x = -Math.PI * 0.5;
       heroShadowRing.position.set(0, 0.06, 0);
-      heroShadowRing.scale.setScalar(1.22);
+      heroShadowRing.scale.setScalar(1.04);
       heroRoot.add(heroShadowRing);
 
       rebuildHeroModel();
@@ -1749,8 +1774,8 @@
         side: THREE.DoubleSide,
         uniforms: {
           uTime: { value: 0 },
-          uColor: { value: new THREE.Color(cfgPalette.vfx || '#2b6b5c') },
-          uAccent: { value: new THREE.Color('#e6b85c') },
+          uColor: { value: new THREE.Color(cfgPalette.vfx || '#2e5c52') },
+          uAccent: { value: new THREE.Color('#a88746') },
           uPulse: { value: 0 },
         },
       });
@@ -1792,6 +1817,7 @@
         const ly = terrainHeight(lx, lz);
         const lantern = new THREE.Group();
         lantern.position.set(lx, ly, lz);
+        lantern.scale.setScalar(0.82);
 
         const plinth = makeOutlinedMeshSafe(
           plinthGeo,
@@ -1922,11 +1948,11 @@
         const monoGeo = markSharedGeo(createSculptedMonolithGeo(1.1 + i * 1.7));
         const mono = makeOutlinedMeshSafe(
           monoGeo,
-          { lit: '#6b6560', mid: '#323236', shadow: '#161618', rim: '#b84c3c', rimStrength: 0.42, cunfa: 0.88 },
+          { lit: '#77726b', mid: '#474649', shadow: '#262527', rim: '#a85a4c', rimStrength: 0.30, cunfa: 0.84 },
           0
         );
-        mono.position.set(mx, terrainHeight(mx, mz) + 1.35, mz);
-        mono.scale.set(0.95 + (i % 3) * 0.22, 0.88 + (i % 2) * 0.48, 0.78);
+        mono.position.set(mx, terrainHeight(mx, mz) + 1.15, mz);
+        mono.scale.set((0.95 + (i % 3) * 0.22) * 0.86, (0.88 + (i % 2) * 0.48) * 0.86, 0.78 * 0.86);
         mono.rotation.set((i % 2 === 0 ? 0.14 : -0.11), ang, (i % 3 - 1) * 0.16);
         scene.add(mono);
       }
@@ -1935,11 +1961,11 @@
       const guardGeo = markSharedGeo(createOrganicRockGeo(0.52, 4.2));
       const hiltGeo = markSharedGeo(createGnarledTrunkGeo(1.4, 0.08));
       const swordSpecs = [
-        { dx: 0.0,  dz: -0.4, sc: 1.35, rx: 0.14,  rz: 0.10,  ry: 0.25 },
-        { dx: -3.2, dz: 1.6,  sc: 1.02, rx: -0.22, rz: 0.32,  ry: 0.85 },
-        { dx: 3.4,  dz: 1.2,  sc: 1.08, rx: 0.18,  rz: -0.34, ry: -0.60 },
-        { dx: -2.4, dz: -3.2, sc: 0.92, rx: 0.28,  rz: 0.22,  ry: 1.45 },
-        { dx: 2.8,  dz: -2.9, sc: 0.96, rx: -0.24, rz: -0.26, ry: -1.15 },
+        { dx: 0.0,  dz: -0.4, sc: 1.16, rx: 0.14,  rz: 0.10,  ry: 0.25 },
+        { dx: -3.2, dz: 1.6,  sc: 0.88, rx: -0.22, rz: 0.32,  ry: 0.85 },
+        { dx: 3.4,  dz: 1.2,  sc: 0.92, rx: 0.18,  rz: -0.34, ry: -0.60 },
+        { dx: -2.4, dz: -3.2, sc: 0.80, rx: 0.28,  rz: 0.22,  ry: 1.45 },
+        { dx: 2.8,  dz: -2.9, sc: 0.82, rx: -0.24, rz: -0.26, ry: -1.15 },
       ];
 
       for (let i = 0; i < swordSpecs.length; i++) {
@@ -1955,7 +1981,7 @@
         const giantBladeGeo = markSharedGeo(createWeatheredSwordBladeGeo(5.8, 0.92, 0.26, 1.3 + i * 2.1));
         const blade = makeOutlinedMeshSafe(
           giantBladeGeo,
-          { lit: '#7c7b78', mid: '#3b3c40', shadow: '#18181b', rim: '#d44c38', rimStrength: 0.50, cunfa: 0.84 },
+          { lit: '#83817d', mid: '#4b4c4f', shadow: '#27272a', rim: '#b45a4a', rimStrength: 0.34, cunfa: 0.80 },
           0
         );
         blade.position.y = 2.6;
@@ -2236,10 +2262,11 @@
 
         const pg = new THREE.Group();
         pg.position.set(px, py, pz);
+        pg.scale.setScalar(0.88);
 
         const pillar = makeOutlinedMeshSafe(
           colGeo,
-          { lit: '#a49daa', mid: '#5c5466', shadow: '#26212e', rim: '#c496ff', rimStrength: 0.45, cunfa: 0.82 },
+          { lit: '#938e96', mid: '#56505d', shadow: '#26232c', rim: '#a593ba', rimStrength: 0.32, cunfa: 0.82 },
           0
         );
         pillar.position.y = 2.35;
@@ -2247,7 +2274,7 @@
 
         const cap = makeOutlinedMeshSafe(
           capGeo,
-          { lit: '#b5aebc', mid: '#686074', shadow: '#2d2736', rim: '#d9bfff', cunfa: 0.55 },
+          { lit: '#a19ca5', mid: '#615b6a', shadow: '#2d2934', rim: '#b8a9c9', cunfa: 0.55 },
           0
         );
         cap.position.y = 4.78;
@@ -2255,17 +2282,17 @@
 
         const band = makeOutlinedMeshSafe(
           bandGeo,
-          { lit: '#ffe6a3', mid: '#c49034', shadow: '#4a3310', rim: '#fff5cf' },
+          { lit: '#cbb37a', mid: '#98793d', shadow: '#443318', rim: '#dfd1a8' },
           0
         );
         band.rotation.x = Math.PI * 0.5;
         band.position.y = 3.55;
         pg.add(band);
 
-        // 悬浮金印光环
+        // 悬浮古金印环
         const seal = makeOutlinedMeshSafe(
           sealGeo,
-          { lit: '#fff0b8', mid: '#d49d38', shadow: '#523810', rim: '#ffffff', rimStrength: 0.85 },
+          { lit: '#d4bd82', mid: '#a88746', shadow: '#4a3818', rim: '#e4d6b0', rimStrength: 0.55 },
           0
         );
         seal.position.y = 5.55;
@@ -2285,12 +2312,12 @@
       ];
 
       const pines = [
-        { x: 13.5, z: -13.0, sc: 1.22, lean: 0.34 },
-        { x: -13.2, z: -14.5, sc: 1.10, lean: -0.30 },
-        { x: 15.8, z: 14.2, sc: 1.15, lean: 0.28 },
-        { x: -14.5, z: 18.0, sc: 1.04, lean: -0.26 },
-        { x: 22.0, z: -22.5, sc: 1.28, lean: 0.32 },
-        { x: -24.5, z: -19.5, sc: 1.18, lean: -0.34 },
+        { x: 13.5, z: -13.0, sc: 1.05, lean: 0.34 },
+        { x: -13.2, z: -14.5, sc: 0.95, lean: -0.30 },
+        { x: 15.8, z: 14.2, sc: 0.99, lean: 0.28 },
+        { x: -14.5, z: 18.0, sc: 0.90, lean: -0.26 },
+        { x: 22.0, z: -22.5, sc: 1.10, lean: 0.32 },
+        { x: -24.5, z: -19.5, sc: 1.01, lean: -0.34 },
       ];
 
       for (let i = 0; i < pines.length; i++) {
@@ -2330,9 +2357,9 @@
           { dx: tipX * 0.35 + 1.45, dy: 3.22, dz: 0.32,  sx: 1.18, sy: 0.96, sz: 1.05, shade: 2 },
         ];
         const shades = [
-          { lit: '#4e8070', mid: '#234a40', shadow: '#132621', rim: '#b4e0d2' },
-          { lit: '#689b88', mid: '#305e51', shadow: '#172e28', rim: '#c8ede0' },
-          { lit: '#3f695e', mid: '#1e3934', shadow: '#111e1d', rim: '#9ac9be' },
+          { lit: '#5b7a70', mid: '#36524a', shadow: '#22332e', rim: '#a6beb5' },
+          { lit: '#6b8b7e', mid: '#416156', shadow: '#273a34', rim: '#b5cbc1' },
+          { lit: '#506b63', mid: '#2f4742', shadow: '#1e2c2a', rim: '#98b0a8' },
         ];
         for (let k = 0; k < puffs.length; k++) {
           const pd = puffs[k];
@@ -2362,19 +2389,19 @@
     /* 构建主角飘逸水墨仙绸丝带 + Stage 3 (人剑合一) 剑灵墨影光华 */
     function buildHeroEtherealAura(pal, isIncarnate) {
       const aura = new THREE.Group();
-      const cA = new THREE.Color((pal && pal.vfx) || '#2b6b5c');
-      const cB = new THREE.Color(isIncarnate ? '#1b282c' : '#263432');
-      const ribbonGeo = markSharedGeo(createInkRibbonGeo(isIncarnate ? 4.8 : 3.2, isIncarnate ? 0.78 : 0.46, 20));
+      const cA = new THREE.Color((pal && pal.vfx) || '#2e5c52');
+      const cB = new THREE.Color(isIncarnate ? '#232c2b' : '#2c302e');
+      const ribbonGeo = markSharedGeo(createInkRibbonGeo(isIncarnate ? 3.8 : 2.6, isIncarnate ? 0.60 : 0.36, 20));
 
       const specs = isIncarnate
         ? [
-            { x: -0.52, y: 1.92, z: -0.20, rotZ: 0.34, phase: 0.0, op: 0.82 },
-            { x:  0.52, y: 1.76, z: -0.20, rotZ: -0.36, phase: 2.1, op: 0.78 },
-            { x:  0.0,  y: 2.30, z: -0.10, rotZ: 0.08, phase: 4.2, op: 0.68 },
+            { x: -0.44, y: 1.62, z: -0.18, rotZ: 0.32, phase: 0.0, op: 0.70 },
+            { x:  0.44, y: 1.48, z: -0.18, rotZ: -0.34, phase: 2.1, op: 0.66 },
+            { x:  0.0,  y: 1.94, z: -0.10, rotZ: 0.08, phase: 4.2, op: 0.56 },
           ]
         : [
-            { x: -0.32, y: 1.28, z: -0.22, rotZ: 0.22, phase: 0.0, op: 0.64 },
-            { x:  0.32, y: 1.20, z: -0.22, rotZ: -0.22, phase: 2.6, op: 0.58 },
+            { x: -0.26, y: 1.06, z: -0.18, rotZ: 0.22, phase: 0.0, op: 0.54 },
+            { x:  0.26, y: 1.00, z: -0.18, rotZ: -0.22, phase: 2.6, op: 0.48 },
           ];
 
       for (let i = 0; i < specs.length; i++) {
@@ -2412,17 +2439,17 @@
           uniforms: {
             uTime: { value: 0 },
             uColor: { value: cA.clone() },
-            uAccent: { value: new THREE.Color('#f0cf82') },
-            uPulse: { value: 0.45 },
+            uAccent: { value: new THREE.Color('#a88746') },
+            uPulse: { value: 0.38 },
           },
         });
         trackWorldShaderMat(spiritMat);
-        const halo = new THREE.Mesh(new THREE.PlaneGeometry(2.85, 2.85), spiritMat);
-        halo.position.set(0, 1.85, -0.22);
+        const halo = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 2.35), spiritMat);
+        halo.position.set(0, 1.55, -0.20);
         aura.add(halo);
         aura.userData.spiritHalo = halo;
 
-        const wispGeo = markSharedGeo(new THREE.PlaneGeometry(2.2, 2.2));
+        const wispGeo = markSharedGeo(new THREE.PlaneGeometry(1.85, 1.85));
         const wispMat = new THREE.ShaderMaterial({
           vertexShader: getShader('SKY_VERT', FALLBACK_SIMPLE_VERT),
           fragmentShader: WORLD_MIST_FRAG,
@@ -2432,8 +2459,8 @@
           uniforms: {
             uTime: { value: 0 },
             uSeed: { value: 8.8 },
-            uColor: { value: cA.clone().lerp(new THREE.Color('#f4efe2'), 0.55) },
-            uAlpha: { value: 0.46 },
+            uColor: { value: cA.clone().lerp(new THREE.Color('#d6d0c2'), 0.58) },
+            uAlpha: { value: 0.38 },
           },
         });
         trackWorldShaderMat(wispMat);
@@ -2470,12 +2497,12 @@
 
       if (cfgIsIncarnate) {
         heroModel = buildSwordSafe(cfgSwordShape, cfgPalette, { withAura: true });
-        heroModel.scale.setScalar(1.15);
-        heroModel.position.set(0, 1.85, 0);
+        heroModel.scale.setScalar(0.88);
+        heroModel.position.set(0, 1.55, 0);
         heroModel.rotation.set(0.18, 0, 0);
       } else {
         heroModel = buildSwordsmanSafe(cfgPalette, cfgRealmStage);
-        heroModel.scale.setScalar(1.06);
+        heroModel.scale.setScalar(0.86);
         heroModel.position.set(0, 0, 0);
       }
       heroRoot.add(heroModel);
@@ -2508,12 +2535,12 @@
       }
       allySwords.length = 0;
 
-      // V 字护翼槽位（以主角局部坐标：侧向 x、后方 z < 0、悬空高度 y）
+      // V 字护翼槽位（以主角局部坐标：更紧凑雅致的护翼剑阵）
       const slots = [
-        { side: -1.75, back: -1.35, h: 1.95 },
-        { side:  1.75, back: -1.35, h: 1.95 },
-        { side: -2.85, back: -2.45, h: 1.55 },
-        { side:  2.85, back: -2.45, h: 1.55 },
+        { side: -1.42, back: -1.08, h: 1.62 },
+        { side:  1.42, back: -1.08, h: 1.62 },
+        { side: -2.32, back: -1.96, h: 1.32 },
+        { side:  2.32, back: -1.96, h: 1.32 },
       ];
 
       if (mode2D) {
@@ -2548,12 +2575,12 @@
         const ally = list[i];
         const col = ally.color || '#2b6b5c';
         const sw = buildSwordSafe(ally.sword_shape || 'classic', {
-          blade: '#f2f7f4',
+          blade: '#e4ebe6',
           edge: col,
-          guard: '#b58732',
+          guard: '#a88746',
           vfx: col,
         }, { withAura: false });
-        sw.scale.setScalar(0.56);
+        sw.scale.setScalar(0.44);
         sw.position.set(heroPos.x + slots[i].side, heroPos.y + slots[i].h, heroPos.z + slots[i].back);
         scene.add(sw);
         allySwords.push({
@@ -3100,8 +3127,8 @@
        8. 屏幕射线投射（地面点击寻路 + 鼠标指向挥斩；自动适配 3D 与 2D 模式）
        ---------------------------------------------------------------------- */
     function getPxPerUnit2D() {
-      const t = Math.max(0, Math.min(1, (camDist - 11) / 13));
-      return 34 - t * 18; // 16 .. 34 px/unit
+      const t = Math.max(0, Math.min(1, (camDist - 20) / 18));
+      return 28.0 - t * 14.0; // 14 .. 28 px/unit（默认 28.5 -> ~21.4，清朗平远）
     }
 
     function raycastScreenToGround(clientX, clientY) {
@@ -3256,8 +3283,8 @@
 
     function zoomBy(delta) {
       const d = Number(delta) || 0;
-      const step = Math.abs(d) > 10 ? Math.sign(d) * 1.15 : d;
-      camDist = Math.max(11, Math.min(24, camDist + step));
+      const step = Math.abs(d) > 10 ? Math.sign(d) * 1.45 : d;
+      camDist = Math.max(20, Math.min(38, camDist + step));
     }
 
     function cleaveDirection(angleRad, dmg, crit, color1, color2) {
@@ -3716,6 +3743,10 @@
       }
       if (!renderer || !camera) return;
       renderer.setSize(width, height, false);
+      if (_screenRes) {
+        const pr = renderer.getPixelRatio ? renderer.getPixelRatio() : 1;
+        _screenRes.set(Math.max(1, width * pr), Math.max(1, height * pr));
+      }
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     }
@@ -4112,9 +4143,9 @@
         gctx.translate(px, py);
         gctx.scale(1, ry / Math.max(1, rx));
         const g = gctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
-        g.addColorStop(0, `rgba(250, 246, 236, ${p[4]})`);
-        g.addColorStop(0.55, `rgba(244, 238, 226, ${(p[4] * 0.52).toFixed(3)})`);
-        g.addColorStop(1, 'rgba(244, 238, 226, 0)');
+        g.addColorStop(0, `rgba(222, 216, 203, ${p[4]})`);
+        g.addColorStop(0.55, `rgba(214, 208, 194, ${(p[4] * 0.52).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(214, 208, 194, 0)');
         gctx.fillStyle = g;
         gctx.beginPath();
         gctx.arc(0, 0, rx, 0, Math.PI * 2);
@@ -4136,13 +4167,13 @@
       const cy = size * 0.5;
       const rMain = size * 0.375;
 
-      // 1. 外围石青湿墨晕染底气 + 宣纸中心留白
+      // 1. 外围淡花青湿墨晕染底气 + 古绢中心留白
       const outerWash = gctx.createRadialGradient(cx, cy, rMain * 0.38, cx, cy, rMain * 1.24);
-      outerWash.addColorStop(0, 'rgba(250, 246, 236, 0.54)');
-      outerWash.addColorStop(0.58, 'rgba(245, 240, 228, 0.38)');
-      outerWash.addColorStop(0.80, 'rgba(72, 128, 124, 0.16)');
-      outerWash.addColorStop(0.92, 'rgba(54, 92, 92, 0.08)');
-      outerWash.addColorStop(1, 'rgba(54, 92, 92, 0)');
+      outerWash.addColorStop(0, 'rgba(222, 216, 203, 0.48)');
+      outerWash.addColorStop(0.58, 'rgba(216, 210, 196, 0.32)');
+      outerWash.addColorStop(0.80, 'rgba(78, 114, 112, 0.14)');
+      outerWash.addColorStop(0.92, 'rgba(58, 84, 84, 0.07)');
+      outerWash.addColorStop(1, 'rgba(58, 84, 84, 0)');
       gctx.fillStyle = outerWash;
       gctx.beginPath();
       gctx.arc(cx, cy, rMain * 1.24, 0, Math.PI * 2);
@@ -4257,14 +4288,14 @@
     }
 
     function init2DAssets(targetCtx) {
-      // 1. 256x256 生宣纸纤维与温润茶晕肌理平铺图案（确定性伪随机，零每帧分配）
+      // 1. 256x256 古绢陈宣纸筋与温润茶晕肌理平铺图案（低明度淡雅古绢，零每帧分配）
       if (!paperPattern2d) {
         const tile = document.createElement('canvas');
         tile.width = 256;
         tile.height = 256;
         const pctx = tile.getContext('2d');
         if (pctx) {
-          pctx.fillStyle = '#f3ecdd';
+          pctx.fillStyle = '#d6d0c2';
           pctx.fillRect(0, 0, 256, 256);
 
           let s = 48271;
@@ -4273,28 +4304,28 @@
             return (s - 1) / 2147483646;
           };
 
-          // 生宣茶渍与宣白斑驳晕块
+          // 古绢茶渍与温润绢丝斑驳晕块
           for (let i = 0; i < 24; i++) {
             const x = rnd() * 256;
             const y = rnd() * 256;
             const rad = 20 + rnd() * 44;
             const gr = pctx.createRadialGradient(x, y, 2, x, y, rad);
-            gr.addColorStop(0, i % 3 === 0 ? 'rgba(188, 170, 138, 0.16)' : i % 3 === 1 ? 'rgba(146, 168, 158, 0.08)' : 'rgba(255, 252, 245, 0.22)');
-            gr.addColorStop(1, 'rgba(243, 236, 221, 0)');
+            gr.addColorStop(0, i % 3 === 0 ? 'rgba(166, 152, 126, 0.16)' : i % 3 === 1 ? 'rgba(138, 154, 148, 0.08)' : 'rgba(226, 220, 208, 0.20)');
+            gr.addColorStop(1, 'rgba(214, 208, 194, 0)');
             pctx.fillStyle = gr;
             pctx.beginPath();
             pctx.arc(x, y, rad, 0, Math.PI * 2);
             pctx.fill();
           }
 
-          // 生宣双轴纸筋长纤维（自然草木纸丝肌理）
+          // 古绢双轴纸筋长纤维（温润纸丝肌理）
           pctx.lineWidth = 0.72;
           for (let i = 0; i < 300; i++) {
             const x = rnd() * 256;
             const y = rnd() * 256;
             const len = 6 + rnd() * 16;
             const ang = (i % 4 === 0 ? Math.PI * 0.5 : 0) + (rnd() - 0.5) * 0.7;
-            pctx.strokeStyle = i % 3 === 0 ? 'rgba(116, 102, 78, 0.068)' : 'rgba(255, 252, 246, 0.095)';
+            pctx.strokeStyle = i % 3 === 0 ? 'rgba(104, 94, 74, 0.068)' : 'rgba(232, 226, 214, 0.085)';
             pctx.beginPath();
             pctx.moveTo(x, y);
             pctx.quadraticCurveTo(
@@ -4309,22 +4340,22 @@
         }
       }
 
-      // 2. 预烘焙张大千泼墨青绿印章、流云雾纱、一笔破墨圆相与古松云冠（render2D 内零每帧 gradient 创建）
+      // 2. 预烘焙宋画淡墨青绿印章、流云雾纱、一笔破墨圆相与古松云冠（低饱和淡雅水墨）
       if (!splashInkStamp2d) {
-        splashInkStamp2d = makeSplashedInkStamp2D(224, [42, 56, 58], [72, 92, 90], 1103, { alpha: 0.30, rimAlpha: 0.16, specks: 14 });
-        splashCyanStamp2d = makeSplashedInkStamp2D(224, [56, 122, 128], [86, 152, 146], 2417, { alpha: 0.30, rimAlpha: 0.17, specks: 12 });
-        splashJadeStamp2d = makeSplashedInkStamp2D(224, [78, 140, 118], [116, 168, 144], 3821, { alpha: 0.30, rimAlpha: 0.16, specks: 11 });
-        splashOchreStamp2d = makeSplashedInkStamp2D(208, [182, 148, 104], [156, 126, 92], 5197, { alpha: 0.25, rimAlpha: 0.13, specks: 8 });
+        splashInkStamp2d = makeSplashedInkStamp2D(224, [54, 66, 66], [82, 96, 94], 1103, { alpha: 0.24, rimAlpha: 0.13, specks: 12 });
+        splashCyanStamp2d = makeSplashedInkStamp2D(224, [78, 114, 118], [102, 136, 134], 2417, { alpha: 0.24, rimAlpha: 0.14, specks: 11 });
+        splashJadeStamp2d = makeSplashedInkStamp2D(224, [96, 128, 116], [122, 148, 136], 3821, { alpha: 0.24, rimAlpha: 0.13, specks: 10 });
+        splashOchreStamp2d = makeSplashedInkStamp2D(208, [164, 142, 110], [146, 126, 100], 5197, { alpha: 0.22, rimAlpha: 0.11, specks: 8 });
         cloudVeilStamp2d = makeCloudVeilStamp2D(256, 112);
 
-        pineCloudDark2d = makeSplashedInkStamp2D(160, [32, 62, 54], [20, 40, 36], 6203, { alpha: 0.56, rimAlpha: 0.26, specks: 10, elongateY: 0.62 });
-        pineCloudJade2d = makeSplashedInkStamp2D(160, [62, 112, 92], [38, 82, 68], 7321, { alpha: 0.54, rimAlpha: 0.24, specks: 9, elongateY: 0.64 });
-        willowCloudStamp2d = makeSplashedInkStamp2D(160, [88, 148, 114], [134, 184, 144], 7907, { alpha: 0.46, rimAlpha: 0.16, specks: 8, elongateY: 0.72 });
-        mobSmokeDark2d = makeSplashedInkStamp2D(128, [24, 28, 36], [48, 56, 68], 6619, { alpha: 0.54, rimAlpha: 0.22, specks: 8, elongateY: 0.92 });
+        pineCloudDark2d = makeSplashedInkStamp2D(160, [42, 66, 60], [28, 46, 42], 6203, { alpha: 0.52, rimAlpha: 0.22, specks: 10, elongateY: 0.62 });
+        pineCloudJade2d = makeSplashedInkStamp2D(160, [74, 106, 94], [52, 82, 72], 7321, { alpha: 0.48, rimAlpha: 0.20, specks: 9, elongateY: 0.64 });
+        willowCloudStamp2d = makeSplashedInkStamp2D(160, [96, 130, 112], [128, 156, 136], 7907, { alpha: 0.42, rimAlpha: 0.15, specks: 8, elongateY: 0.72 });
+        mobSmokeDark2d = makeSplashedInkStamp2D(128, [30, 34, 40], [54, 60, 70], 6619, { alpha: 0.50, rimAlpha: 0.20, specks: 8, elongateY: 0.92 });
         heroAuraStamp2d = makeRadialWashStamp2D(128, [
-          [0, 'rgba(250, 248, 236, 0.36)'],
-          [0.44, 'rgba(68, 146, 132, 0.20)'],
-          [1, 'rgba(68, 146, 132, 0)'],
+          [0, 'rgba(222, 217, 204, 0.32)'],
+          [0.44, 'rgba(68, 118, 110, 0.18)'],
+          [1, 'rgba(68, 118, 110, 0)'],
         ]);
 
         calligraphySanctumStamp2d = makeCalligraphySanctumStamp2D(384);
@@ -4333,39 +4364,39 @@
         washStampJade2d = splashJadeStamp2d;
         washStampInk2d = splashInkStamp2d;
         washStampMist2d = cloudVeilStamp2d;
-        washStampTomb2d = makeSplashedInkStamp2D(224, [66, 36, 36], [142, 48, 38], 8419, { alpha: 0.38, rimAlpha: 0.18, specks: 14 });
-        washStampPurple2d = makeSplashedInkStamp2D(208, [104, 72, 146], [76, 62, 112], 9157, { alpha: 0.28, rimAlpha: 0.15, specks: 10 });
+        washStampTomb2d = makeSplashedInkStamp2D(224, [72, 48, 46], [128, 62, 52], 8419, { alpha: 0.34, rimAlpha: 0.16, specks: 12 });
+        washStampPurple2d = makeSplashedInkStamp2D(208, [104, 84, 130], [82, 72, 108], 9157, { alpha: 0.24, rimAlpha: 0.13, specks: 9 });
         washStampGold2d = makeRadialWashStamp2D(96, [
-          [0, 'rgba(255, 226, 134, 0.44)'],
-          [0.58, 'rgba(242, 194, 78, 0.16)'],
-          [1, 'rgba(242, 194, 78, 0)'],
+          [0, 'rgba(218, 192, 126, 0.38)'],
+          [0.58, 'rgba(186, 152, 82, 0.14)'],
+          [1, 'rgba(186, 152, 82, 0)'],
         ]);
-        washStampRed2d = makeSplashedInkStamp2D(192, [212, 68, 44], [156, 36, 28], 9733, { alpha: 0.36, rimAlpha: 0.18, specks: 14 });
+        washStampRed2d = makeSplashedInkStamp2D(192, [182, 74, 56], [142, 48, 40], 9733, { alpha: 0.32, rimAlpha: 0.16, specks: 12 });
         orbStampGold2d = makeRadialWashStamp2D(32, [
-          [0, 'rgba(255, 253, 242, 0.98)'],
-          [0.42, 'rgba(236, 184, 72, 0.85)'],
-          [1, 'rgba(255, 224, 128, 0)'],
+          [0, 'rgba(238, 232, 212, 0.96)'],
+          [0.42, 'rgba(198, 158, 76, 0.82)'],
+          [1, 'rgba(208, 178, 108, 0)'],
         ]);
         orbStampJade2d = makeRadialWashStamp2D(32, [
-          [0, 'rgba(250, 255, 252, 0.98)'],
-          [0.42, 'rgba(74, 181, 150, 0.85)'],
-          [1, 'rgba(130, 224, 196, 0)'],
+          [0, 'rgba(232, 238, 232, 0.96)'],
+          [0.42, 'rgba(72, 146, 126, 0.82)'],
+          [1, 'rgba(116, 178, 160, 0)'],
         ]);
         lanternGlowStamp2d = makeRadialWashStamp2D(80, [
-          [0, 'rgba(255, 232, 150, 0.62)'],
-          [0.46, 'rgba(255, 206, 108, 0.26)'],
-          [1, 'rgba(255, 206, 108, 0)'],
+          [0, 'rgba(228, 196, 128, 0.46)'],
+          [0.46, 'rgba(214, 174, 102, 0.20)'],
+          [1, 'rgba(214, 174, 102, 0)'],
         ]);
         sunHaloStamp2d = makeRadialWashStamp2D(160, [
-          [0, 'rgba(222, 84, 58, 0.38)'],
-          [0.42, 'rgba(235, 162, 112, 0.18)'],
-          [1, 'rgba(235, 162, 112, 0)'],
+          [0, 'rgba(188, 86, 66, 0.30)'],
+          [0.42, 'rgba(204, 152, 114, 0.14)'],
+          [1, 'rgba(204, 152, 114, 0)'],
         ]);
-        pondWashStamp2d = makeSplashedInkStamp2D(224, [42, 92, 104], [78, 134, 138], 4481, { alpha: 0.56, rimAlpha: 0.26, specks: 10 });
+        pondWashStamp2d = makeSplashedInkStamp2D(224, [62, 98, 106], [92, 128, 130], 4481, { alpha: 0.48, rimAlpha: 0.22, specks: 10 });
         baguaWashStamp2d = makeRadialWashStamp2D(128, [
-          [0, 'rgba(236, 194, 102, 0.28)'],
-          [0.56, 'rgba(52, 122, 112, 0.16)'],
-          [1, 'rgba(52, 122, 112, 0)'],
+          [0, 'rgba(196, 166, 102, 0.24)'],
+          [0.56, 'rgba(60, 108, 100, 0.14)'],
+          [1, 'rgba(60, 108, 100, 0)'],
         ]);
       }
       cachedScreenGradKey2d = '';
@@ -4451,9 +4482,9 @@
             }
 
             scene = new THREE.Scene();
-            camera = new THREE.PerspectiveCamera(43, 16 / 9, 0.25, 280);
-            camPos.set(0, camDist * 0.40, camDist * 1.00);
-            camLook.set(0, 1.72, -1.4);
+            camera = new THREE.PerspectiveCamera(28, 16 / 9, 0.25, 320);
+            camPos.set(0, camDist * 0.43, camDist * 1.00);
+            camLook.set(0, 2.2, -3.2);
             camera.position.copy(camPos);
             camera.lookAt(camLook);
 
@@ -4527,49 +4558,57 @@
       cachedScreenGradKey2d = key;
       const dt = dBucket / 16;
 
-      // 顶部生宣云天渐层（平滑延伸至 ~36% 高度，与下方宣纸山海浑然一体，零硬边）
+      // 顶部古绢淡雅云天渐层（低明度温润丝绢，平滑过渡至 #d6d0c2）
       const sg = ctx.createLinearGradient(0, 0, 0, bandH * 1.38);
-      sg.addColorStop(0, lerpRgbStr(216, 224, 216, 118, 76, 72, dt, 0.94));
-      sg.addColorStop(0.48, lerpRgbStr(236, 231, 216, 174, 134, 122, dt, 0.68));
-      sg.addColorStop(0.82, lerpRgbStr(243, 236, 221, 210, 176, 160, dt, 0.24));
-      sg.addColorStop(1, 'rgba(243, 236, 221, 0)');
+      sg.addColorStop(0, lerpRgbStr(196, 198, 189, 116, 80, 76, dt, 0.94));
+      sg.addColorStop(0.48, lerpRgbStr(209, 204, 191, 164, 128, 118, dt, 0.68));
+      sg.addColorStop(0.82, lerpRgbStr(214, 208, 194, 190, 160, 148, dt, 0.24));
+      sg.addColorStop(1, 'rgba(214, 208, 194, 0)');
       cachedSkyGrad2d = sg;
 
-      // 山腰云海断山柔雾渐层（柔和羽化山脚，杜绝水平截断线）
+      // 山腰云海断山柔雾渐层（柔和羽化山脚，融入古绢底色）
       const mg = ctx.createLinearGradient(0, bandH * 0.42, 0, bandH * 1.24);
-      mg.addColorStop(0, 'rgba(243, 236, 221, 0)');
-      mg.addColorStop(0.46, lerpRgbStr(244, 238, 224, 206, 174, 158, dt, 0.72));
-      mg.addColorStop(0.74, lerpRgbStr(243, 236, 221, 206, 174, 158, dt, 0.42));
-      mg.addColorStop(1, 'rgba(243, 236, 221, 0)');
+      mg.addColorStop(0, 'rgba(214, 208, 194, 0)');
+      mg.addColorStop(0.46, lerpRgbStr(216, 210, 196, 188, 158, 146, dt, 0.72));
+      mg.addColorStop(0.74, lerpRgbStr(214, 208, 194, 188, 158, 146, dt, 0.42));
+      mg.addColorStop(1, 'rgba(214, 208, 194, 0)');
       cachedHorizonMistGrad2d = mg;
 
-      // 三层张大千泼墨青绿远山垂直渐变（更饱满雄浑：焦墨浓青 -> 石青石绿流淌 -> 山脚化入云海）
+      // 三层宋画淡墨青黛远山垂直渐变（清雅低对比：墨青 -> 淡花青 -> 山脚化入古绢云雾）
       const gFar = ctx.createLinearGradient(0, bandH * 0.08, 0, bandH * 0.96);
-      gFar.addColorStop(0, lerpRgbStr(44, 74, 78, 88, 48, 46, dt, 0.58));
-      gFar.addColorStop(0.42, lerpRgbStr(76, 124, 122, 120, 72, 66, dt, 0.38));
-      gFar.addColorStop(0.80, lerpRgbStr(166, 192, 180, 170, 132, 120, dt, 0.14));
-      gFar.addColorStop(1, 'rgba(243, 236, 221, 0)');
+      gFar.addColorStop(0, lerpRgbStr(74, 92, 92, 96, 62, 58, dt, 0.50));
+      gFar.addColorStop(0.42, lerpRgbStr(104, 126, 122, 124, 84, 78, dt, 0.34));
+      gFar.addColorStop(0.80, lerpRgbStr(166, 176, 168, 164, 134, 124, dt, 0.14));
+      gFar.addColorStop(1, 'rgba(214, 208, 194, 0)');
 
       const gMid = ctx.createLinearGradient(0, bandH * 0.20, 0, bandH * 1.02);
-      gMid.addColorStop(0, lerpRgbStr(24, 52, 58, 70, 34, 34, dt, 0.76));
-      gMid.addColorStop(0.36, lerpRgbStr(44, 98, 98, 102, 54, 48, dt, 0.56));
-      gMid.addColorStop(0.72, lerpRgbStr(106, 152, 136, 146, 102, 92, dt, 0.22));
-      gMid.addColorStop(1, 'rgba(243, 236, 221, 0)');
+      gMid.addColorStop(0, lerpRgbStr(52, 70, 72, 78, 46, 44, dt, 0.66));
+      gMid.addColorStop(0.36, lerpRgbStr(76, 104, 102, 106, 66, 60, dt, 0.48));
+      gMid.addColorStop(0.72, lerpRgbStr(128, 148, 138, 144, 108, 98, dt, 0.20));
+      gMid.addColorStop(1, 'rgba(214, 208, 194, 0)');
 
       const gNear = ctx.createLinearGradient(0, bandH * 0.34, 0, bandH * 1.06);
-      gNear.addColorStop(0, lerpRgbStr(18, 34, 40, 52, 24, 24, dt, 0.84));
-      gNear.addColorStop(0.32, lerpRgbStr(32, 78, 78, 82, 40, 38, dt, 0.62));
-      gNear.addColorStop(0.68, lerpRgbStr(86, 136, 118, 130, 88, 80, dt, 0.20));
-      gNear.addColorStop(1, 'rgba(243, 236, 221, 0)');
+      gNear.addColorStop(0, lerpRgbStr(38, 52, 54, 62, 36, 36, dt, 0.74));
+      gNear.addColorStop(0.32, lerpRgbStr(58, 86, 84, 88, 52, 48, dt, 0.54));
+      gNear.addColorStop(0.68, lerpRgbStr(110, 134, 122, 132, 96, 88, dt, 0.18));
+      gNear.addColorStop(1, 'rgba(214, 208, 194, 0)');
 
       cachedMtnGrads2d = [gFar, gMid, gNear];
+
+      const svg = ctx.createRadialGradient(
+        width * 0.5, height * 0.5, Math.min(width, height) * 0.32,
+        width * 0.5, height * 0.5, Math.max(width, height) * 0.74
+      );
+      svg.addColorStop(0, 'rgba(62, 52, 38, 0)');
+      svg.addColorStop(1, 'rgba(62, 52, 38, 0.11)');
+      cachedScrollVigGrad2d = svg;
 
       const vg = ctx.createRadialGradient(
         width * 0.5, height * 0.5, Math.min(width, height) * 0.30,
         width * 0.5, height * 0.5, Math.max(width, height) * 0.72
       );
       vg.addColorStop(0, 'rgba(130, 32, 24, 0)');
-      vg.addColorStop(1, 'rgba(116, 28, 22, 0.32)');
+      vg.addColorStop(1, 'rgba(116, 28, 22, 0.30)');
       cachedDangerVigGrad2d = vg;
     }
 
@@ -5095,7 +5134,7 @@
       const fade = getMistFade2D(pos.dz);
 
       if (p.kind === 'lantern') {
-        const sc = ppuS * 0.134;
+        const sc = ppuS * 0.114;
         ctx.save();
         ctx.globalAlpha = fade;
         ctx.translate(pos.x, pos.y);
@@ -7295,7 +7334,7 @@
       }
       ctx.save();
       ctx.translate(sunX, sunY);
-      ctx.fillStyle = lerpRgbStr(208, 68, 48, 224, 46, 36, dangerLerp, 0.76 * (1 - stealthLerp * 0.5));
+      ctx.fillStyle = lerpRgbStr(180, 78, 60, 198, 62, 48, dangerLerp, 0.68 * (1 - stealthLerp * 0.5));
       ctx.beginPath();
       for (let i = 0; i <= 18; i++) {
         const a = (Math.PI * 2 * i) / 18;
@@ -7525,13 +7564,13 @@
       ctx.save();
       ctx.setTransform(dpr2d, 0, 0, dpr2d, 0, 0);
 
-      // 1. 生宣纸古韵山海高原底色 + 预烘焙生宣纸筋肌理（零每帧分配）
-      const bgHex = lerpRgbStr(243, 236, 221, 206, 174, 158, dangerLerp * 0.72);
+      // 1. 古绢淡雅山海高原底色 + 预烘焙古绢纸筋肌理（与 3D 古绢 #d6d0c2 严格统一）
+      const bgHex = lerpRgbStr(214, 208, 194, 184, 156, 144, dangerLerp * 0.72);
       ctx.fillStyle = bgHex;
       ctx.fillRect(0, 0, width, height);
       if (paperPattern2d && dangerLerp < 0.65) {
         ctx.save();
-        ctx.globalAlpha = 0.44 * (1 - dangerLerp);
+        ctx.globalAlpha = 0.42 * (1 - dangerLerp);
         ctx.fillStyle = paperPattern2d;
         ctx.fillRect(0, 0, width, height);
         ctx.restore();
@@ -7772,13 +7811,13 @@
       drawHorizonMountains2D(ctx);
 
       // 13. 随行飘落墨瓣（妖王/试炼模式转为上升火星）
-      const petalPeace = ['#e5aba5', '#f2d8d2', '#82bea6'];
-      const petalDanger = ['#ff5530', '#f5a638', '#d42f1e'];
+      const petalPeace = ['#c7a49e', '#d6c4bc', '#7d9d90'];
+      const petalDanger = ['#e0583c', '#d89b44', '#bc3828'];
       const isHot = dangerLerp > 0.45;
       for (let i = 0; i < petals2d.length; i++) {
         const pm = petals2d[i];
         ctx.save();
-        ctx.globalAlpha = Math.max(0.12, (0.58 - stealthLerp * 0.28) + 0.14 * Math.sin(clockTime * 2.2 + pm.phase));
+        ctx.globalAlpha = Math.max(0.12, (0.52 - stealthLerp * 0.25) + 0.12 * Math.sin(clockTime * 2.2 + pm.phase));
         ctx.translate(pm.nx * width, pm.ny * height);
         ctx.rotate(pm.rot);
         ctx.fillStyle = isHot ? petalDanger[pm.colorIdx] : petalPeace[pm.colorIdx];
@@ -7788,7 +7827,12 @@
         ctx.restore();
       }
 
-      // 14. 妖王/试炼暮赤氛围暗角 + 绝技闪光 + 摸鱼淡雅护眼滤镜
+      // 14. 古绢边缘柔晕暗角 + 妖王/试炼暮赤氛围暗角 + 绝技闪光 + 摸鱼淡雅护眼滤镜
+      if (cachedScrollVigGrad2d) {
+        ctx.fillStyle = cachedScrollVigGrad2d;
+        ctx.fillRect(0, 0, width, height);
+      }
+
       if (dangerLerp > 0.02 && cachedDangerVigGrad2d) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, dangerLerp * 0.94);
@@ -8020,7 +8064,7 @@
         if (heroModel) {
           const leanFwd = Math.min(0.28, (moveSpeedNow / 14.0) * 0.24) + (dashTimer > 0 ? 0.22 : 0);
           if (cfgIsIncarnate) {
-            heroModel.position.y = 1.85 + Math.sin(clockTime * 3.2) * 0.14;
+            heroModel.position.y = 1.55 + Math.sin(clockTime * 3.2) * 0.12;
             heroModel.rotation.set(0.24 + leanFwd + swingSin * 0.85, swingSin * 1.4, -swingSin * 0.45);
             if (heroModel.userData.bladeAuraMat) {
               heroModel.userData.bladeAuraMat.uniforms.uPulse.value = Math.max(slashSwing, dashTimer > 0 ? 0.7 : 0);
@@ -8436,13 +8480,13 @@
 
       _v4.set(
         heroPos.x + heroVel.x * 0.14 + shakeX,
-        heroPos.y + camDist * 0.40 + shakeY,
+        heroPos.y + camDist * 0.43 + shakeY,
         heroPos.z + camDist * 1.00 + heroVel.z * 0.14
       );
       camPos.lerp(_v4, camLerp);
       camera.position.copy(camPos);
 
-      _v4.set(heroPos.x + heroVel.x * 0.12, heroPos.y + 1.72, heroPos.z - 1.4 + heroVel.z * 0.12);
+      _v4.set(heroPos.x + heroVel.x * 0.12, heroPos.y + 2.2, heroPos.z - 3.2 + heroVel.z * 0.12);
       camLook.lerp(_v4, 1 - Math.exp(-10.0 * dt));
       camera.lookAt(camLook);
 

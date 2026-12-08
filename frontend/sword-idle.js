@@ -1064,15 +1064,15 @@
        国风水墨 2D 舞台分层绘制函数（生宣泼墨云岚 / 张大千青绿山水 / 云端泼墨仙崖破墨环 / S弯书法修竹 / 孤鹤掠云）
        ------------------------------------------------------------------------ */
     function drawInkSky(d, t) {
-      // 1. 陈年生宣纸本天幕（温润暖宣渐变 + 茶渍微晕）
+      // 1. 古绢素宣纸本天幕（沉静淡雅暖绢渐变 + 茶渍微晕）
       const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-      skyGrad.addColorStop(0, lerpRgb([238, 229, 209], [58, 33, 32], d));
-      skyGrad.addColorStop(0.48, lerpRgb([247, 241, 228], [98, 50, 42], d));
-      skyGrad.addColorStop(1, lerpRgb([235, 227, 209], [148, 98, 80], d));
+      skyGrad.addColorStop(0, lerpRgb([206, 200, 186], [54, 32, 31], d));
+      skyGrad.addColorStop(0.48, lerpRgb([218, 212, 198], [90, 48, 40], d));
+      skyGrad.addColorStop(1, lerpRgb([204, 198, 184], [134, 90, 74], d));
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, w, h);
 
-      // 生宣茶渍斑驳微晕（柔和古纸肌理）
+      // 古绢茶渍斑驳微晕（柔和陈绢肌理）
       ctx.save();
       const teaSpots = [
         { x: w * 0.22, y: h * 0.18, r: w * 0.44, a: 0.14 },
@@ -1082,8 +1082,8 @@
       for (let i = 0; i < teaSpots.length; i++) {
         const sp = teaSpots[i];
         const tg = ctx.createRadialGradient(sp.x, sp.y, 4, sp.x, sp.y, sp.r);
-        tg.addColorStop(0, lerpRgba([214, 198, 168], [72, 36, 34], d, sp.a));
-        tg.addColorStop(1, lerpRgba([214, 198, 168], [72, 36, 34], d, 0));
+        tg.addColorStop(0, lerpRgba([186, 176, 156], [68, 36, 34], d, sp.a));
+        tg.addColorStop(1, lerpRgba([186, 176, 156], [68, 36, 34], d, 0));
         ctx.fillStyle = tg;
         ctx.beginPath();
         ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
@@ -1091,12 +1091,12 @@
       }
       ctx.restore();
 
-      // 2. 张大千式「泼墨云岚」：大面积湿墨青黛云气在天际缓慢流淌晕散
+      // 2. 宋画淡墨云岚：轻盈湿墨青灰云气在天际缓慢流淌晕散
       ctx.save();
       const washes = [
-        { x: w * 0.24 + Math.sin(t * 0.18) * 22, y: h * 0.16, rx: w * 0.42, ry: h * 0.15, rot: -0.14, rgb: [142, 164, 158], dRgb: [42, 22, 24], a: 0.24 },
-        { x: w * 0.14 + Math.cos(t * 0.14) * 18, y: h * 0.26, rx: w * 0.34, ry: h * 0.11, rot: 0.09,  rgb: [96, 126, 118],  dRgb: [28, 14, 16], a: 0.18 },
-        { x: w * 0.60 - Math.sin(t * 0.16) * 20, y: h * 0.14, rx: w * 0.36, ry: h * 0.12, rot: -0.08, rgb: [164, 182, 174], dRgb: [56, 26, 26], a: 0.17 },
+        { x: w * 0.24 + Math.sin(t * 0.18) * 20, y: h * 0.16, rx: w * 0.42, ry: h * 0.15, rot: -0.14, rgb: [148, 158, 152], dRgb: [42, 22, 24], a: 0.22 },
+        { x: w * 0.14 + Math.cos(t * 0.14) * 16, y: h * 0.26, rx: w * 0.34, ry: h * 0.11, rot: 0.09,  rgb: [108, 124, 118], dRgb: [28, 14, 16], a: 0.16 },
+        { x: w * 0.60 - Math.sin(t * 0.16) * 18, y: h * 0.14, rx: w * 0.36, ry: h * 0.12, rot: -0.08, rgb: [162, 170, 164], dRgb: [56, 26, 26], a: 0.15 },
       ];
       for (let i = 0; i < washes.length; i++) {
         const ws = washes[i];
@@ -1116,35 +1116,35 @@
       }
       ctx.restore();
 
-      // 3. 手绘生宣朱砂印日 / 剑冢赤月（有机湿墨晕边，无机械圆线框）
-      const sunX = w * 0.75;
+      // 3. 手绘古绢朱砂印日 / 剑冢赤月（温润矿物朱砂印泥，非刺眼高饱和圆）
+      const sunX = w * 0.74;
       const sunY = h * 0.21;
-      const sunR = Math.min(w, h) * 0.086;
-      const haloGrad = ctx.createRadialGradient(sunX, sunY, sunR * 0.25, sunX, sunY, sunR * 3.6);
-      haloGrad.addColorStop(0, lerpRgba([234, 142, 98], [228, 66, 46], d, 0.36));
-      haloGrad.addColorStop(0.48, lerpRgba([240, 200, 156], [186, 62, 42], d, 0.14));
-      haloGrad.addColorStop(1, 'rgba(240, 200, 156, 0)');
+      const sunR = Math.min(w, h) * 0.080;
+      const haloGrad = ctx.createRadialGradient(sunX, sunY, sunR * 0.25, sunX, sunY, sunR * 3.4);
+      haloGrad.addColorStop(0, lerpRgba([206, 152, 122], [208, 68, 48], d, 0.28));
+      haloGrad.addColorStop(0.48, lerpRgba([212, 186, 154], [168, 60, 42], d, 0.11));
+      haloGrad.addColorStop(1, 'rgba(212, 186, 154, 0)');
       ctx.fillStyle = haloGrad;
       ctx.beginPath();
-      ctx.arc(sunX, sunY, sunR * 3.6, 0, Math.PI * 2);
+      ctx.arc(sunX, sunY, sunR * 3.4, 0, Math.PI * 2);
       ctx.fill();
 
       // 湿印朱砂柔边晕染（多层微偏手绘朱印）
       ctx.save();
       const bleedGrad = ctx.createRadialGradient(sunX, sunY, sunR * 0.68, sunX, sunY, sunR * 1.24);
-      bleedGrad.addColorStop(0, lerpRgba([212, 74, 54], [238, 58, 42], d, 0.58));
-      bleedGrad.addColorStop(0.65, lerpRgba([216, 88, 64], [218, 48, 36], d, 0.22));
-      bleedGrad.addColorStop(1, 'rgba(216, 88, 64, 0)');
+      bleedGrad.addColorStop(0, lerpRgba([186, 82, 64], [218, 58, 42], d, 0.52));
+      bleedGrad.addColorStop(0.65, lerpRgba([190, 94, 74], [198, 48, 36], d, 0.20));
+      bleedGrad.addColorStop(1, 'rgba(190, 94, 74, 0)');
       ctx.fillStyle = bleedGrad;
       ctx.beginPath();
       ctx.arc(sunX, sunY, sunR * 1.24, 0, Math.PI * 2);
       ctx.fill();
 
       const discGrad = ctx.createRadialGradient(sunX - sunR * 0.22, sunY - sunR * 0.18, 2, sunX, sunY, sunR * 1.04);
-      discGrad.addColorStop(0, lerpRgb([224, 86, 64], [244, 68, 48], d));
-      discGrad.addColorStop(0.78, lerpRgb([196, 62, 46], [198, 38, 26], d));
-      discGrad.addColorStop(1, lerpRgba([196, 62, 46], [198, 38, 26], d, 0.18));
-      ctx.globalAlpha = 0.80;
+      discGrad.addColorStop(0, lerpRgb([196, 88, 68], [224, 66, 48], d));
+      discGrad.addColorStop(0.78, lerpRgb([172, 68, 52], [182, 40, 28], d));
+      discGrad.addColorStop(1, lerpRgba([172, 68, 52], [182, 40, 28], d, 0.18));
+      ctx.globalAlpha = 0.74;
       ctx.fillStyle = discGrad;
       ctx.beginPath();
       for (let i = 0; i <= 24; i++) {
@@ -1167,8 +1167,8 @@
         const cy = h * (0.14 + ci * 0.06) + Math.sin(t * 0.85 + ci * 2.1) * 5;
         const flap = Math.sin(t * 3.6 + ci * 1.9) * (4.2 - ci * 0.8);
         const s = 1 - ci * 0.26;
-        ctx.strokeStyle = lerpRgba([38, 46, 46], [220, 185, 165], d, 0.56 - ci * 0.14);
-        ctx.lineWidth = 1.45 * s;
+        ctx.strokeStyle = lerpRgba([46, 52, 52], [210, 178, 160], d, 0.52 - ci * 0.14);
+        ctx.lineWidth = 1.4 * s;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(cx - 10 * s, cy - flap);
@@ -1178,20 +1178,26 @@
       }
       ctx.restore();
 
-      // 5. 轻柔流淌的宣纸云岚带
+      // 5. 轻柔流淌的古绢云岚带 + 古卷四角温润暗晕
       ctx.save();
       for (let i = 0; i < 3; i++) {
         const drift = ((t * (4.5 + i * 2.2) + i * 125) % (w + 200)) - 100;
         const cy = h * (0.19 + i * 0.09);
         const cw = 96 + i * 28;
         const cg = ctx.createRadialGradient(drift, cy, 4, drift, cy, cw);
-        cg.addColorStop(0, lerpRgba([252, 248, 238], [58, 30, 30], d, 0.24));
-        cg.addColorStop(1, lerpRgba([252, 248, 238], [58, 30, 30], d, 0));
+        cg.addColorStop(0, lerpRgba([222, 216, 202], [58, 30, 30], d, 0.22));
+        cg.addColorStop(1, lerpRgba([222, 216, 202], [58, 30, 30], d, 0));
         ctx.fillStyle = cg;
         ctx.beginPath();
         ctx.ellipse(drift, cy, cw, 17 + i * 4, 0, 0, Math.PI * 2);
         ctx.fill();
       }
+      const vigR = Math.max(w, h) * 0.78;
+      const vigG = ctx.createRadialGradient(w * 0.5, h * 0.46, vigR * 0.38, w * 0.5, h * 0.5, vigR);
+      vigG.addColorStop(0, 'rgba(64, 54, 40, 0)');
+      vigG.addColorStop(1, lerpRgba([88, 76, 58], [26, 12, 12], d, 0.22));
+      ctx.fillStyle = vigG;
+      ctx.fillRect(0, 0, w, h);
       ctx.restore();
     }
 
@@ -1268,12 +1274,12 @@
 
     function drawCloudSea(yCenter, d, t, opacity) {
       ctx.save();
-      // 翻涌宣纸云海团簇（柔和圆润云霭，非死板波浪条）
-      const cloudRgb = [248, 243, 232];
-      const dangerCloud = [152, 100, 86];
+      // 翻涌古绢云海团簇（淡雅绢雾，非刺眼高亮白）
+      const cloudRgb = [217, 211, 197];
+      const dangerCloud = [142, 94, 82];
       const grad = ctx.createLinearGradient(0, yCenter - 28, 0, yCenter + 34);
       grad.addColorStop(0, lerpRgba(cloudRgb, dangerCloud, d, 0));
-      grad.addColorStop(0.46, lerpRgba(cloudRgb, dangerCloud, d, opacity * 0.78));
+      grad.addColorStop(0.46, lerpRgba(cloudRgb, dangerCloud, d, opacity * 0.74));
       grad.addColorStop(1, lerpRgba(cloudRgb, dangerCloud, d, 0));
       ctx.fillStyle = grad;
       ctx.fillRect(0, yCenter - 28, w, 62);
@@ -1284,8 +1290,8 @@
         const rx = 56 + (i % 3) * 22;
         const ry = 15 + (i % 2) * 6;
         const cg = ctx.createRadialGradient(px, py, 4, px, py, rx);
-        cg.addColorStop(0, lerpRgba([252, 248, 240], [166, 112, 96], d, opacity * 0.62));
-        cg.addColorStop(0.65, lerpRgba(cloudRgb, dangerCloud, d, opacity * 0.24));
+        cg.addColorStop(0, lerpRgba([222, 216, 203], [156, 106, 92], d, opacity * 0.56));
+        cg.addColorStop(0.65, lerpRgba(cloudRgb, dangerCloud, d, opacity * 0.22));
         cg.addColorStop(1, lerpRgba(cloudRgb, dangerCloud, d, 0));
         ctx.fillStyle = cg;
         ctx.beginPath();
@@ -1296,35 +1302,35 @@
     }
 
     function drawInkMountains(d, t) {
-      // 第 0 层：极远缥缈淡岚峰峦（宣纸远景留白感）
+      // 第 0 层：极远缥缈淡岚峰峦（古绢远景留白感）
       drawMountainLayer(
         h * 0.39, h * 0.11, 2.0, 4.1, 3.4,
-        [168, 184, 178], [148, 176, 170], [244, 238, 226], d,
-        [118, 72, 66], [148, 98, 84], 0.56
+        [152, 162, 156], [140, 156, 152], [216, 210, 196], d,
+        [114, 70, 64], [140, 92, 80], 0.50
       );
 
       // 第一层：远山淡墨青灰
       drawMountainLayer(
         h * 0.45, h * 0.12, 2.5, 5.1, 0.7,
-        [118, 142, 136], [88, 134, 126], [242, 236, 224], d,
-        [104, 62, 58], [140, 92, 78], 0.78
+        [112, 128, 124], [94, 122, 117], [215, 209, 195], d,
+        [100, 60, 56], [132, 88, 76], 0.70
       );
-      drawCloudSea(h * 0.50, d, t, 0.54);
+      drawCloudSea(h * 0.50, d, t, 0.50);
 
-      // 第二层：中景张大千泼墨青绿剑峰
+      // 第二层：中景宋画淡墨青岚剑峰
       drawMountainLayer(
         h * 0.54, h * 0.14, 3.2, 6.0, 2.1,
-        [56, 84, 78], [54, 116, 102], [238, 232, 218], d,
-        [68, 38, 38], [122, 74, 64], 0.90
+        [66, 84, 80], [64, 102, 94], [213, 207, 193], d,
+        [66, 38, 38], [116, 72, 62], 0.82
       );
-      drawCloudSea(h * 0.60, d, t * 1.15 + 1.4, 0.64);
+      drawCloudSea(h * 0.60, d, t * 1.15 + 1.4, 0.58);
 
-      // 第三层：近山泼墨两侧轻抱，山脚斜收融入云海（彻底消除垂直留白切缝）
+      // 第三层：近山淡墨两侧轻抱，山脚斜收融入云海
       ctx.save();
       const nearGrad = ctx.createLinearGradient(0, h * 0.54, 0, h * 0.84);
-      nearGrad.addColorStop(0, lerpRgba([34, 52, 48], [42, 22, 24], d, 0.80));
-      nearGrad.addColorStop(0.50, lerpRgba([46, 86, 76], [56, 28, 28], d, 0.42));
-      nearGrad.addColorStop(1, lerpRgba([238, 230, 214], [94, 52, 46], d, 0));
+      nearGrad.addColorStop(0, lerpRgba([46, 58, 56], [42, 22, 24], d, 0.74));
+      nearGrad.addColorStop(0.50, lerpRgba([58, 82, 76], [56, 28, 28], d, 0.38));
+      nearGrad.addColorStop(1, lerpRgba([214, 208, 194], [94, 52, 46], d, 0));
       ctx.fillStyle = nearGrad;
       // 左侧泼墨近峰（斜收入云，无垂直切线）
       ctx.beginPath();
@@ -1355,12 +1361,12 @@
       const peakRy = 32;
 
       ctx.save();
-      // 1. 云端泼墨仙崖（彻底摒弃死板暗黑梯形水泥板，改为柔和消融于云海的泼墨青绿浮峰）
+      // 1. 云端泼墨仙崖（柔和消融于古绢云海的宋画淡墨青岚浮峰）
       const inkWashG = ctx.createRadialGradient(peakCx, peakY + 12, peakRx * 0.12, peakCx, peakY + 20, peakRx * 1.12);
-      inkWashG.addColorStop(0, lerpRgba([46, 68, 63], [56, 30, 29], d, 0.78));
-      inkWashG.addColorStop(0.42, lerpRgba([66, 102, 92], [72, 38, 35], d, 0.56));
-      inkWashG.addColorStop(0.76, lerpRgba([146, 168, 158], [112, 68, 58], d, 0.22));
-      inkWashG.addColorStop(1, lerpRgba([244, 237, 224], [142, 92, 78], d, 0));
+      inkWashG.addColorStop(0, lerpRgba([54, 70, 66], [56, 30, 29], d, 0.74));
+      inkWashG.addColorStop(0.42, lerpRgba([74, 98, 92], [72, 38, 35], d, 0.52));
+      inkWashG.addColorStop(0.76, lerpRgba([144, 156, 148], [112, 68, 58], d, 0.22));
+      inkWashG.addColorStop(1, lerpRgba([217, 211, 197], [136, 90, 76], d, 0));
       ctx.fillStyle = inkWashG;
       ctx.beginPath();
       ctx.moveTo(peakCx - peakRx * 1.05, peakY + 42);
@@ -1370,11 +1376,11 @@
       ctx.closePath();
       ctx.fill();
 
-      // 崖脊青绿石彩泼染与飞白宣韵（零直硬棱线）
+      // 崖脊淡墨青岚与飞白古绢韵
       const crestSpots = [
-        { ox: -peakRx * 0.34, oy: 8, rx: peakRx * 0.42, ry: 18, rgb: [38, 58, 54], a: 0.46 },
-        { ox: peakRx * 0.28,  oy: 10, rx: peakRx * 0.40, ry: 17, rgb: [54, 96, 86], a: 0.42 },
-        { ox: 0,              oy: 4,  rx: peakRx * 0.56, ry: 16, rgb: [242, 236, 222], a: 0.34 },
+        { ox: -peakRx * 0.34, oy: 8, rx: peakRx * 0.42, ry: 18, rgb: [46, 62, 58], a: 0.42 },
+        { ox: peakRx * 0.28,  oy: 10, rx: peakRx * 0.40, ry: 17, rgb: [64, 92, 85], a: 0.38 },
+        { ox: 0,              oy: 4,  rx: peakRx * 0.56, ry: 16, rgb: [216, 210, 196], a: 0.32 },
       ];
       for (let i = 0; i < crestSpots.length; i++) {
         const cs = crestSpots[i];
@@ -1841,11 +1847,11 @@
       const halfTop = isHeavy ? 14.5 : isShield ? 11.5 : isThunder ? 7.8 : 9.0;
       const halfBot = isHeavy ? 12.5 : isShield ? 9.8 : isThunder ? 5.8 : 7.2;
 
-      // 矿物暗面色阶（彻底取代扁平黑线描边，用受光/暗面反差立出 3D 菱脊剑刃）
-      const litTopCol = isTalisman ? '#fff7e4' : isLotus ? '#f7fffb' : '#ffffff';
-      const litMidCol = isTalisman ? '#f5dfba' : isThunder ? '#ece4fa' : isLotus ? '#dff5ec' : bladeCol;
-      const shdTopCol = isHeavy ? '#79858c' : isThunder ? '#9575c4' : isBagua ? '#6f97b5' : isTalisman ? '#ba7252' : isLotus ? '#79b8a1' : '#7ba69a';
-      const shdBotCol = isHeavy ? '#313a3f' : isThunder ? '#422368' : isBagua ? '#274663' : isTalisman ? '#5c2119' : isLotus ? '#235244' : '#264840';
+      // 矿物水墨色阶（温润古银素宣受光 + 低饱和矿物玉青/淡靛暗面，避免刺眼 3D 强反光）
+      const litTopCol = isTalisman ? '#e6dbc4' : isLotus ? '#dde5dd' : '#e4e0d5';
+      const litMidCol = isTalisman ? '#dbcaa8' : isThunder ? '#d4cde0' : isLotus ? '#c8d9cf' : bladeCol;
+      const shdTopCol = isHeavy ? '#777e80' : isThunder ? '#8776a6' : isBagua ? '#6d8a9e' : isTalisman ? '#a8725b' : isLotus ? '#759e90' : '#76948a';
+      const shdBotCol = isHeavy ? '#383f42' : isThunder ? '#483461' : isBagua ? '#334b60' : isTalisman ? '#5c2c24' : isLotus ? '#2c4f44' : '#2d4740';
 
       // 3. 3D 菱脊剑刃四折面体积着色
       // 左上受光尖面（极亮宣白银辉）
@@ -2198,7 +2204,7 @@
       const bob = Math.sin(t * 2.3) * 2.2;
       const swingCurve = Math.sin(slashSwing * Math.PI);
       const bodyLean = swingCurve * (comboForm === 1 ? 0.13 : comboForm === 2 ? -0.15 : 0.09);
-      const scale = Math.max(0.90, Math.min(1.16, h / 310));
+      const scale = Math.max(0.78, Math.min(1.00, (h / 310) * 0.88));
       const baseX = hc.x;
       const baseY = hc.y + 30; // 双足稳踏云端试剑仙崖
 
@@ -2711,7 +2717,7 @@
       const tilt = swingCurve > 0
         ? (comboForm === 0 ? -0.55 + swingCurve * 1.15 : comboForm === 1 ? -0.75 + swingCurve * 1.35 : 0.65 - swingCurve * 1.25)
         : Math.sin(t * 1.3) * 0.08;
-      const scale = Math.max(0.98, Math.min(1.24, h / 282));
+      const scale = Math.max(0.84, Math.min(1.06, (h / 282) * 0.86));
 
       // 云崖表面轻盈剑气映辉
       ctx.save();
@@ -3032,8 +3038,8 @@
           const col = ally.color || '#2b6b5c';
           const isLeft = idx % 2 === 0;
           const allyTilt = (isLeft ? -0.20 : 0.20) + Math.sin(clockTime * 1.7 + idx) * 0.05 + (isLeft ? -lg : lg) * 0.36;
-          const allyPal = { blade: '#f2f7f4', edge: col, guard: '#c99638', vfx: col, vfx2: col };
-          drawStyledFlyingSword(ax, ay, 0.42, allyTilt, ally.sword_shape || 'classic', allyPal, clockTime + idx * 1.3, false);
+          const allyPal = { blade: '#e4e2d8', edge: col, guard: '#b58a38', vfx: col, vfx2: col };
+          drawStyledFlyingSword(ax, ay, 0.36, allyTilt, ally.sword_shape || 'classic', allyPal, clockTime + idx * 1.3, false);
 
           ctx.save();
           ctx.font = '600 9.5px "Microsoft YaHei UI", sans-serif';
