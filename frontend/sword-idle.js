@@ -105,29 +105,151 @@
     return './assets/pixel-atlas/mobs/scarecrow.png';
   }
 
-  function itemIconUrl(slot, name) {
-    const s = String(slot || '');
-    const n = String(name || '');
-    if (/头盔|剑冠|冠|帽/.test(s)) return './assets/pixel-atlas/items/helmet.png';
-    if (/腰带|剑带|带/.test(s)) return './assets/pixel-atlas/items/belt.png';
-    if (/剑履|靴子|履|靴/.test(s)) return './assets/pixel-atlas/items/boots.png';
-    if (/道袍|衣服|甲|袍/.test(s)) return './assets/pixel-atlas/items/armor.png';
-    if (/项链|玉佩|链|佩/.test(s)) return './assets/pixel-atlas/items/necklace.png';
-    if (/护腕|手镯|镯|腕/.test(s)) return './assets/pixel-atlas/items/bracelet.png';
-    if (/玉戒|戒指|戒/.test(s)) return './assets/pixel-atlas/items/ring.png';
-    if (/武器|飞剑|剑/.test(s)) {
-      return /[杖符铃幡]/.test(n) ? './assets/pixel-atlas/items/staff.png' : './assets/pixel-atlas/items/sword.png';
+  const TIER_NAMES = ['凡品', '良品', '珍品', '宝品', '仙品'];
+  const TIER_DOT_COLORS = ['#7c786e', '#255d4f', '#2e567a', '#64378c', '#8a611c'];
+
+  function resolveItemTier(itemOrTier) {
+    if (itemOrTier && typeof itemOrTier === 'object') {
+      const rawName = String(itemOrTier.tier || itemOrTier.aff_tier_name || '');
+      const nameIdx = TIER_NAMES.indexOf(rawName);
+      if (nameIdx >= 0) return { idx: nameIdx, name: TIER_NAMES[nameIdx] };
+      const numIdx = Number(itemOrTier.aff_tier ?? itemOrTier.quality ?? itemOrTier.tier ?? 0);
+      const idx = Math.max(0, Math.min(4, Number.isFinite(numIdx) ? numIdx : 0));
+      return { idx, name: TIER_NAMES[idx] };
     }
-    if (/[杖符铃幡]/.test(n)) return './assets/pixel-atlas/items/staff.png';
-    if (/冠|盔|帽/.test(n)) return './assets/pixel-atlas/items/helmet.png';
-    if (/带/.test(n)) return './assets/pixel-atlas/items/belt.png';
-    if (/履|靴/.test(n)) return './assets/pixel-atlas/items/boots.png';
-    if (/袍|衣|甲/.test(n)) return './assets/pixel-atlas/items/armor.png';
-    if (/佩|链/.test(n)) return './assets/pixel-atlas/items/necklace.png';
-    if (/腕|镯/.test(n)) return './assets/pixel-atlas/items/bracelet.png';
-    if (/戒/.test(n)) return './assets/pixel-atlas/items/ring.png';
-    if (/剑/.test(n)) return './assets/pixel-atlas/items/sword.png';
-    return './assets/pixel-atlas/items/orb.png';
+    if (typeof itemOrTier === 'string') {
+      const nameIdx = TIER_NAMES.indexOf(itemOrTier);
+      if (nameIdx >= 0) return { idx: nameIdx, name: TIER_NAMES[nameIdx] };
+    }
+    const idx = Math.max(0, Math.min(4, Number(itemOrTier || 0) || 0));
+    return { idx, name: TIER_NAMES[idx] };
+  }
+
+  function fallbackArtifactSvg(slot, tierName) {
+    const s = String(slot || '');
+    const tInfo = resolveItemTier(tierName);
+    const seal = TIER_DOT_COLORS[tInfo.idx] || '#7c786e';
+    let inner = '<path d="M24 7L29 14V34H19V14Z" fill="#e6e0d4" stroke="#1c1c1a" stroke-width="2" stroke-linejoin="round"/><path d="M16 34H32M24 34V41" stroke="#1c1c1a" stroke-width="2.1" stroke-linecap="round"/>';
+    if (/道袍|衣服|甲|袍/.test(s)) {
+      inner = '<path d="M16 11L24 16L32 11L39 18L35 24L32 22V39H16V22L13 24L9 18Z" fill="#e6e0d4" stroke="#1c1c1a" stroke-width="2" stroke-linejoin="round"/><path d="M18 25H30" stroke="#1c1c1a" stroke-width="1.8"/>';
+    } else if (/头盔|剑冠|冠|帽/.test(s)) {
+      inner = '<path d="M13 33C13 21 18 14 24 11C30 14 35 21 35 33Z" fill="#e6e0d4" stroke="#1c1c1a" stroke-width="2" stroke-linejoin="round"/><path d="M10 33H38M15 21L33 19" stroke="#1c1c1a" stroke-width="1.8" stroke-linecap="round"/>';
+    } else if (/项链|玉佩|链|佩/.test(s)) {
+      inner = '<path d="M14 11Q24 23 34 11" fill="none" stroke="#1c1c1a" stroke-width="1.8" stroke-linecap="round"/><circle cx="24" cy="27" r="9" fill="#e6e0d4" stroke="#1c1c1a" stroke-width="2"/><circle cx="24" cy="27" r="3" fill="#f5f2ea" stroke="#1c1c1a" stroke-width="1.5"/>';
+    } else if (/护腕|手镯|镯|腕/.test(s)) {
+      inner = '<ellipse cx="24" cy="25" rx="13" ry="9" fill="#e6e0d4" stroke="#1c1c1a" stroke-width="2"/><ellipse cx="24" cy="25" rx="7" ry="4.2" fill="#f5f2ea" stroke="#1c1c1a" stroke-width="1.5"/>';
+    } else if (/玉戒|戒指|戒/.test(s)) {
+      inner = '<circle cx="24" cy="27" r="10" fill="none" stroke="#1c1c1a" stroke-width="2.4"/><polygon points="24,11 29,16 24,20 19,16" fill="#e6e0d4" stroke="#1c1c1a" stroke-width="1.8" stroke-linejoin="round"/>';
+    } else if (/腰带|剑带|带/.test(s)) {
+      inner = '<rect x="8" y="19" width="32" height="10" rx="4" fill="#e6e0d4" stroke="#1c1c1a" stroke-width="2"/><rect x="19" y="17" width="10" height="14" rx="2" fill="#f5f2ea" stroke="#1c1c1a" stroke-width="1.8"/>';
+    } else if (/剑履|靴子|履|靴/.test(s)) {
+      inner = '<path d="M16 12H26V27L36 30V36H14V26Z" fill="#e6e0d4" stroke="#1c1c1a" stroke-width="2" stroke-linejoin="round"/><path d="M14 33H36" stroke="#1c1c1a" stroke-width="1.6"/>';
+    }
+    return `<svg class="ink-art-svg" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${inner}<circle cx="38" cy="10" r="3.4" fill="${seal}" stroke="#f5f2ea" stroke-width="1.2"/></svg>`;
+  }
+
+  function artifactSvgHtml(slot, tierOrItem, name) {
+    const tInfo = resolveItemTier(tierOrItem);
+    const slotKey = String(slot || (tierOrItem && typeof tierOrItem === 'object' ? (tierOrItem.slot || tierOrItem.slot_name) : '') || '武器');
+    const itemName = String(name || (tierOrItem && typeof tierOrItem === 'object' ? (tierOrItem.name || tierOrItem.item_name) : '') || '');
+    if (root.InkIcons && typeof root.InkIcons.artifactSvg === 'function') {
+      try {
+        const out = root.InkIcons.artifactSvg(slotKey, tInfo.name, itemName);
+        if (out) return out;
+      } catch {}
+    }
+    return fallbackArtifactSvg(slotKey, tInfo.name);
+  }
+
+  function itemIconUrl(slot, name, tier) {
+    const tInfo = resolveItemTier(tier);
+    if (root.InkIcons && typeof root.InkIcons.artifactDataUri === 'function') {
+      try {
+        const uri = root.InkIcons.artifactDataUri(slot || '武器', tInfo.name);
+        if (uri) return uri;
+      } catch {}
+    }
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(fallbackArtifactSvg(slot || '武器', tInfo.name));
+  }
+
+  function readBagItems(w = state.world, v = state.view) {
+    if (Array.isArray(w?.bag?.items)) return w.bag.items;
+    if (Array.isArray(v?.bag?.items)) return v.bag.items;
+    if (Array.isArray(v?.bag)) return v.bag;
+    if (Array.isArray(w?.bag)) return w.bag;
+    return [];
+  }
+
+  function readJunkSummary(w = state.world, v = state.view) {
+    const raw = w?.bag?.junk_summary || w?.junk_summary || v?.bag?.junk_summary || v?.junk_summary || null;
+    if (!raw || typeof raw !== 'object') {
+      return { count: 0, gold_value: 0, spirit_value: 0, by_tier: {}, auto_sort: true };
+    }
+    return {
+      count: Math.max(0, Number(raw.count || 0)),
+      gold_value: Math.max(0, Number(raw.gold_value || 0)),
+      spirit_value: Math.max(0, Number(raw.spirit_value || 0)),
+      by_tier: (raw.by_tier && typeof raw.by_tier === 'object') ? raw.by_tier : {},
+      auto_sort: raw.auto_sort !== false,
+    };
+  }
+
+  function extractItemAffixes(item) {
+    if (!item || typeof item !== 'object') return [];
+    if (Array.isArray(item.affix_list) && item.affix_list.length) {
+      return item.affix_list
+        .filter((a) => a && a.label && a.value !== undefined)
+        .map((a) => ({
+          key: String(a.key || a.label),
+          label: String(a.label),
+          value: String(a.value),
+          tone: String(a.tone || 'ink'),
+        }));
+    }
+    const list = [];
+    const af = (item.affixes && typeof item.affixes === 'object') ? item.affixes : {};
+    const atk = Number(af.atk ?? item.dc ?? item.atk ?? 0);
+    const hp = Number(af.hp ?? item.hp ?? 0);
+    const critRate = Number(af.crit_rate ?? item.crit_rate ?? 0);
+    const critDmg = Number(af.crit_dmg ?? item.crit_dmg ?? 0);
+    const atkSpeed = Number(af.atk_speed ?? item.atk_speed ?? 0);
+    const lifesteal = Number(af.lifesteal ?? item.lifesteal ?? 0);
+    const expBonus = Number(af.exp_bonus ?? item.exp_bonus ?? 0);
+    if (atk > 0) list.push({ key: 'atk', label: '攻击', value: `+${fmtNum(atk)}`, tone: 'gold' });
+    if (hp > 0) list.push({ key: 'hp', label: '气血', value: `+${fmtNum(hp)}`, tone: 'jade' });
+    if (critRate > 0) list.push({ key: 'crit_rate', label: '暴击率', value: `+${critRate.toFixed(1).replace(/\.0$/, '')}%`, tone: 'red' });
+    if (critDmg > 0) list.push({ key: 'crit_dmg', label: '爆伤', value: `+${Math.round(critDmg)}%`, tone: 'red' });
+    if (atkSpeed > 0) list.push({ key: 'atk_speed', label: '攻速', value: `+${Math.round(atkSpeed)}%`, tone: 'jade' });
+    if (lifesteal > 0) list.push({ key: 'lifesteal', label: '吸血', value: `+${lifesteal.toFixed(1).replace(/\.0$/, '')}%`, tone: 'red' });
+    if (expBonus > 0) list.push({ key: 'exp_bonus', label: '悟道', value: `+${expBonus.toFixed(1).replace(/\.0$/, '')}%`, tone: 'gold' });
+    if (!list.length && item.aff_summary) {
+      list.push({ key: 'summary', label: '词条', value: loreText(item.aff_summary), tone: 'gold' });
+    }
+    return list;
+  }
+
+  function readHeroAffixTotals(w = state.world, v = state.view, wornMap = {}) {
+    const ab = readAbility();
+    const ps = w?.player?.stats || w?.hero || w?.self || {};
+    const sa = v?.saved_ability || {};
+    let eqCritRate = 0, eqCritDmg = 0, eqAtkSpeed = 0;
+    for (const s of EQUIP_SLOTS_8) {
+      const it = findWornBySlot(wornMap, s);
+      if (!it?.affixes) continue;
+      eqCritRate += Number(it.affixes.crit_rate || 0);
+      eqCritDmg += Number(it.affixes.crit_dmg || 0);
+      eqAtkSpeed += Number(it.affixes.atk_speed || 0);
+    }
+    const critRate = Number(ps.crit_rate ?? sa.crit_rate ?? (5 + eqCritRate));
+    const critDmg = Number(ps.crit_dmg ?? sa.crit_dmg ?? (150 + eqCritDmg));
+    const atkSpeed = Number(ps.atk_speed ?? sa.atk_speed ?? (Number(w?.flying_sword?.speed_bonus || 0) + eqAtkSpeed));
+    return {
+      atk: Math.max(ab.dcMax, Number(ps.atk ?? ab.dcMax)),
+      maxHp: Math.max(ab.maxHp, Number(ps.max_hp ?? ab.maxHp)),
+      critRate: Number.isFinite(critRate) ? critRate : 5,
+      critDmg: Number.isFinite(critDmg) ? critDmg : 150,
+      atkSpeed: Number.isFinite(atkSpeed) ? atkSpeed : 0,
+    };
   }
 
   const GIFT_ICON_MAP = {
@@ -2560,8 +2682,8 @@
       }
     }
 
-    // 主角三渲二水墨仙侠剑客 · 背向玩家面向妖潮「背影临渊 · 执剑迎敌」
-    // 全阶段常驻背影 3/4 立姿：初期持剑右前斜指妖群；后期脚踏飞剑背影悬空、右剑指迎敌
+    // 主角三渲二水墨仙侠剑客 · 仙风道骨背影「背影临渊 · 执剑迎敌」
+    // 修长鹤氅长袍（宣白入墨青山水渐染）+ 广袖仙气披帛 + 青丝垂腰 + 青竹斗笠/白玉莲冠玉簪 + 持剑/踏剑御剑双态
     function drawInkSwordsman(hc, t) {
       const isYujian = isHeroYujian();
       const castNorm = castMaxTime > 0 ? Math.max(0, Math.min(1, castTimer / castMaxTime)) : 0;
@@ -2570,45 +2692,44 @@
         : 0;
       const swingCurve = slashSwing > 0 ? Math.sin(slashSwing * Math.PI) : 0;
       const swingEase = slashSwing > 0 ? (1 - slashSwing) : 0;
-      const breath = Math.sin(t * 2.4);
-      const scale = Math.max(0.78, Math.min(1.00, (h / 310) * 0.88));
+      const breath = Math.sin(t * 2.15);
+      const scale = Math.max(0.76, Math.min(0.98, (h / 318) * 0.87));
       const baseX = hc.x;
-      // 挥剑时向前方妖潮（画面上方 -Y）微步突进
-      const lungeUp = swingCurve * (isYujian ? 4.5 : 7.5) * scale;
-      const baseY = hc.y + 30 - lungeUp;
+      const lungeUp = swingCurve * (isYujian ? 4.2 : 7.0) * scale;
+      const baseY = hc.y + 33 - lungeUp;
 
       const jadeEdge = cfgPalette.edge || '#2b6b5c';
-      const vfxGlow = cfgPalette.vfx2 || '#6ad8ba';
+      const vfxGlow = cfgPalette.vfx2 || '#7dd4bc';
 
-      // 高度浮空与背影姿态倾角：初期稳踏云崖迎敌，后期脚踏飞剑凌空悬停，施法时轻盈升腾
+      // 仙姿浮空与姿态倾角：初期稳立青崖，后期踏剑凌虚，施法轻升
       const hoverY = isYujian
-        ? (-18 + Math.sin(t * 2.15) * 4.4 - castCurve * 11)
-        : (-castCurve * 11.5 - swingCurve * 2.0);
+        ? (-20 + Math.sin(t * 2.05) * 4.2 - castCurve * 11)
+        : (-castCurve * 11 - swingCurve * 1.8);
 
-      let bodyLean = Math.sin(t * 1.35) * 0.022;
+      let bodyLean = Math.sin(t * 1.25) * 0.018;
       if (slashSwing > 0) {
         if (isYujian) {
-          bodyLean = swingCurve * (comboForm === 2 ? -0.10 : 0.085);
+          bodyLean = swingCurve * (comboForm === 2 ? -0.085 : 0.075);
         } else if (comboForm === 0) {
-          bodyLean = 0.12 * swingCurve; // 横斩顺势右倾
+          bodyLean = 0.105 * swingCurve;
         } else if (comboForm === 1) {
-          bodyLean = -0.10 * swingCurve; // 反手斜撩
+          bodyLean = -0.09 * swingCurve;
         } else {
-          bodyLean = Math.sin(swingEase * Math.PI * 2) * 0.16; // 回风旋斩
+          bodyLean = Math.sin(swingEase * Math.PI * 2) * 0.14;
         }
       }
       bodyLean *= (1 - castCurve * 0.82);
 
-      // 0. 云崖地面投影 + 施法掐诀水墨符阵
+      // 0. 云崖清影 + 施法八卦符阵
       ctx.save();
-      const shadowScale = Math.max(0.62, 1 + hoverY * 0.011);
-      const footShd = ctx.createRadialGradient(baseX, baseY + 3, 2, baseX, baseY + 3, 30 * scale * shadowScale);
-      footShd.addColorStop(0, `rgba(18, 22, 22, ${isYujian ? 0.30 : 0.44})`);
-      footShd.addColorStop(0.65, `rgba(32, 44, 42, ${isYujian ? 0.14 : 0.20})`);
-      footShd.addColorStop(1, 'rgba(32, 44, 42, 0)');
+      const shadowScale = Math.max(0.58, 1 + hoverY * 0.011);
+      const footShd = ctx.createRadialGradient(baseX, baseY + 3, 2, baseX, baseY + 3, 29 * scale * shadowScale);
+      footShd.addColorStop(0, `rgba(22, 28, 28, ${isYujian ? 0.24 : 0.36})`);
+      footShd.addColorStop(0.65, `rgba(38, 56, 52, ${isYujian ? 0.10 : 0.16})`);
+      footShd.addColorStop(1, 'rgba(38, 56, 52, 0)');
       ctx.fillStyle = footShd;
       ctx.beginPath();
-      ctx.ellipse(baseX, baseY + 3, 30 * scale * shadowScale, 7.6 * scale * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(baseX, baseY + 3, 29 * scale * shadowScale, 7.0 * scale * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
@@ -2616,11 +2737,11 @@
         drawCastingCircle(baseX, baseY + 2, scale, castCurve, t, castColor || jadeEdge);
       }
 
-      // 1. 后期「御剑状态」：单柄水平本命灵剑（背影脚踏其上、剑锋斜指前方妖潮；挥斩时飞出弧斩）
+      // 1. 后期「御剑状态」：足下前指本命飞剑（背影脚踏其上；挥斩时剑影掠空）
       let yujianSwordInFront = false;
       let yujianSwX = baseX;
       let yujianSwY = baseY + (hoverY + 5) * scale;
-      let yujianSwRot = -0.16 + Math.sin(t * 1.9) * 0.03;
+      let yujianSwRot = -0.15 + Math.sin(t * 1.8) * 0.026;
       let yujianSlip = 1.0;
       let yujianSlashTrail = 0;
 
@@ -2632,7 +2753,7 @@
           const radiusX = (comboForm === 2 ? 64 : 58) * scale;
           const radiusY = (comboForm === 1 ? 46 : 34) * scale;
           const arcX = baseX + Math.cos(arcPhase) * radiusX * swingCurve;
-          const arcY = baseY + (hoverY - 56) * scale + Math.sin(arcPhase) * radiusY * swingCurve;
+          const arcY = baseY + (hoverY - 58) * scale + Math.sin(arcPhase) * radiusY * swingCurve;
           yujianSwX = yujianSwX + (arcX - yujianSwX) * swingCurve;
           yujianSwY = yujianSwY + (arcY - yujianSwY) * swingCurve;
           yujianSwRot = arcPhase + Math.PI * 0.5;
@@ -2640,604 +2761,631 @@
           yujianSlashTrail = swingCurve;
         } else if (castCurve > 0.05) {
           yujianSwY += 3 * castCurve * scale;
-          yujianSwRot = -0.14 + Math.sin(t * 4.2) * 0.03;
+          yujianSwRot = -0.13 + Math.sin(t * 4.0) * 0.025;
           yujianSlip = 1.15;
         }
 
         if (!yujianSwordInFront) {
-          drawYujianSpiritSword(yujianSwX, yujianSwY, scale * 1.04, yujianSwRot, t, cfgPalette, yujianSlip, 0);
+          drawYujianSpiritSword(yujianSwX, yujianSwY, scale * 1.06, yujianSwRot, t, cfgPalette, yujianSlip, 0);
         } else {
-          // 飞剑离足刹那，足下留青玉云篆托身
           ctx.save();
-          const sealG = ctx.createRadialGradient(baseX, baseY + (hoverY + 4) * scale, 2, baseX, baseY + (hoverY + 4) * scale, 26 * scale);
-          sealG.addColorStop(0, hexRgba('#fff7e0', 0.42 * swingCurve));
-          sealG.addColorStop(0.55, hexRgba(vfxGlow, 0.30 * swingCurve));
+          const sealG = ctx.createRadialGradient(baseX, baseY + (hoverY + 4) * scale, 2, baseX, baseY + (hoverY + 4) * scale, 25 * scale);
+          sealG.addColorStop(0, hexRgba('#fff9e6', 0.42 * swingCurve));
+          sealG.addColorStop(0.55, hexRgba(vfxGlow, 0.28 * swingCurve));
           sealG.addColorStop(1, 'rgba(43, 107, 92, 0)');
           ctx.fillStyle = sealG;
           ctx.beginPath();
-          ctx.ellipse(baseX, baseY + (hoverY + 4) * scale, 26 * scale, 6.5 * scale, 0, 0, Math.PI * 2);
+          ctx.ellipse(baseX, baseY + (hoverY + 4) * scale, 25 * scale, 6.2 * scale, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
       }
 
-      // 2. 主角水墨剑客背影本体（按远近层次：双臂持剑/剑指 -> 云靴背袍 -> 背后斜鞘与云肩 -> 墨青披风与双丝带 -> 斗笠/玉冠束发背影）
+      // 2. 修长仙风道骨剑客背影主体
       ctx.save();
       ctx.translate(baseX, baseY + hoverY * scale);
       ctx.scale(scale, scale);
       ctx.rotate(bodyLean);
 
-      const torsoBob = breath * 1.2 - castCurve * 1.8;
-      const wind = Math.sin(t * 2.9) * 6.5 + swingCurve * 15 + (isYujian ? 5.5 : 0);
-      const wind2 = Math.cos(t * 2.3) * 4.5 + swingCurve * 10 + (isYujian ? 3.5 : 0);
-      const liftUp = castCurve * 15;
+      const torsoBob = breath * 1.1 - castCurve * 1.8;
+      const wind = Math.sin(t * 2.65) * 6.8 + swingCurve * 14 + (isYujian ? 6.2 : 0);
+      const wind2 = Math.cos(t * 2.15) * 4.8 + swingCurve * 9.5 + (isYujian ? 4.0 : 0);
+      const liftUp = castCurve * 14;
 
-      // 2.1 右臂（远侧向右前方探出）：初期「右前持剑迎敌」vs 后期「高举右剑指御剑」
+      // 2.0 仙气披帛后弧光（绕肩而起的宣白淡青霓裳长帛，先绘肩后拱弧，后绘双垂仙带）
       ctx.save();
-      ctx.translate(14.0, -69 + torsoBob);
+      ctx.lineCap = 'round';
+      const arcLift = Math.sin(t * 2.0) * 2.4 + castCurve * 7.5 + (isYujian ? 2.5 : 0);
+      ctx.strokeStyle = 'rgba(210, 234, 226, 0.34)';
+      ctx.lineWidth = 8.4;
+      ctx.beginPath();
+      ctx.moveTo(-16 - wind * 0.14, -77 + torsoBob);
+      ctx.bezierCurveTo(-24 - wind * 0.22, -104 - arcLift + torsoBob, 24 - wind * 0.08, -104 - arcLift + torsoBob, 16 + wind2 * 0.12, -77 + torsoBob);
+      ctx.stroke();
+
+      const haloSilkG = ctx.createLinearGradient(-22, -102 + torsoBob, 22, -76 + torsoBob);
+      haloSilkG.addColorStop(0, 'rgba(220, 238, 232, 0.86)');
+      haloSilkG.addColorStop(0.5, 'rgba(254, 252, 246, 0.96)');
+      haloSilkG.addColorStop(1, 'rgba(212, 234, 226, 0.84)');
+      ctx.strokeStyle = haloSilkG;
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      ctx.moveTo(-16 - wind * 0.14, -77 + torsoBob);
+      ctx.bezierCurveTo(-24 - wind * 0.22, -104 - arcLift + torsoBob, 24 - wind * 0.08, -104 - arcLift + torsoBob, 16 + wind2 * 0.12, -77 + torsoBob);
+      ctx.stroke();
+      ctx.restore();
+
+      // 2.1 右广袖（远侧向右前方探出）：初期「持剑斜指妖潮」vs 后期「高举右剑指御剑」
+      ctx.save();
+      ctx.translate(11.8, -76 + torsoBob);
       let armRot;
       if (castCurve > 0.05) {
-        armRot = -1.32 * castCurve + Math.sin(t * 5.0) * 0.05;
+        armRot = -1.30 * castCurve + Math.sin(t * 4.8) * 0.045;
       } else if (isYujian) {
-        // 御剑状态：右手向上右前方高举「剑指」，指向前方妖潮
-        armRot = -0.68 + Math.sin(t * 2.0) * 0.05;
+        armRot = -0.74 + Math.sin(t * 1.9) * 0.045;
         if (slashSwing > 0) {
-          if (comboForm === 0) armRot = -1.30 + swingCurve * 1.85;
-          else if (comboForm === 1) armRot = 0.25 - swingCurve * 1.65;
-          else armRot = -1.45 + swingCurve * 2.20;
+          if (comboForm === 0) armRot = -1.32 + swingCurve * 1.82;
+          else if (comboForm === 1) armRot = 0.22 - swingCurve * 1.62;
+          else armRot = -1.45 + swingCurve * 2.15;
         }
       } else {
-        // 持剑状态：右手斜向右前探出，长剑直指前方妖群，挥斩时凌厉横扫/上挑
-        armRot = -0.18 + Math.sin(t * 1.9) * 0.05;
+        armRot = -0.16 + Math.sin(t * 1.8) * 0.045;
         if (slashSwing > 0) {
-          if (comboForm === 0) armRot = -1.45 + swingCurve * 2.45;
-          else if (comboForm === 1) armRot = 0.72 - swingCurve * 2.40;
-          else armRot = -1.70 + swingEase * 3.10;
+          if (comboForm === 0) armRot = -1.42 + swingCurve * 2.40;
+          else if (comboForm === 1) armRot = 0.70 - swingCurve * 2.35;
+          else armRot = -1.68 + swingEase * 3.05;
         }
       }
       ctx.rotate(armRot);
 
-      const sleeveRG = ctx.createLinearGradient(-2, -6, 18, 18);
-      sleeveRG.addColorStop(0, '#fcf8ee');
-      sleeveRG.addColorStop(0.45, '#dbeae3');
-      sleeveRG.addColorStop(0.85, '#5f897d');
-      sleeveRG.addColorStop(1, '#26403d');
+      // 宣白水墨广袖（上亮下淡青墨晕）
+      const sleeveRG = ctx.createLinearGradient(-2, -6, 18, 22);
+      sleeveRG.addColorStop(0, '#fdfbf4');
+      sleeveRG.addColorStop(0.45, '#e8f0eb');
+      sleeveRG.addColorStop(0.82, '#86aba0');
+      sleeveRG.addColorStop(1, '#36524d');
       ctx.fillStyle = sleeveRG;
       ctx.beginPath();
       ctx.moveTo(-2, -5);
-      ctx.bezierCurveTo(8, -4, 16, 0, 20, 4);
-      ctx.bezierCurveTo(16, 16, 6, 20, -2, 11);
+      ctx.bezierCurveTo(9, -4, 18, 0, 22, 4.5);
+      ctx.bezierCurveTo(18, 20 + wind * 0.14, 7, 25, -2, 14);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = 'rgba(42, 66, 60, 0.22)';
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
 
       if (isYujian) {
-        // 御剑状态：右手剑指指向前方妖群 + 指尖青玉/鎏金灵光
-        ctx.fillStyle = '#f4e1c8';
+        // 御剑态：右剑指朝前方妖潮凌空指点，指尖生青玉清光
+        ctx.fillStyle = '#f5e5cf';
         ctx.beginPath();
-        ctx.ellipse(20.5, 4.2, 3.0, 2.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(22.2, 4.4, 2.8, 2.0, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#f5e4cd';
-        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = '#f6e7d2';
+        ctx.lineWidth = 2.0;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(22.5, 4.0);
-        ctx.lineTo(30.0, 1.4);
+        ctx.moveTo(24.0, 4.2);
+        ctx.lineTo(31.8, 1.4);
         ctx.stroke();
 
-        const tipR = 4.6 + Math.sin(t * 6.0) * 1.1 + swingCurve * 3.5 + castCurve * 5.2;
-        const tipG = ctx.createRadialGradient(30.8, 1.2, 0.5, 30.8, 1.2, tipR * 2.4);
+        const tipR = 4.4 + Math.sin(t * 5.8) * 1.0 + swingCurve * 3.4 + castCurve * 5.0;
+        const tipG = ctx.createRadialGradient(32.5, 1.2, 0.5, 32.5, 1.2, tipR * 2.3);
         tipG.addColorStop(0, '#ffffff');
         tipG.addColorStop(0.36, castCurve > 0.2 ? '#f5d278' : vfxGlow);
-        tipG.addColorStop(0.72, hexRgba(jadeEdge, 0.36));
-        tipG.addColorStop(1, 'rgba(106, 216, 186, 0)');
+        tipG.addColorStop(0.72, hexRgba(jadeEdge, 0.34));
+        tipG.addColorStop(1, 'rgba(125, 212, 188, 0)');
         ctx.fillStyle = tipG;
         ctx.beginPath();
-        ctx.arc(30.8, 1.2, tipR * 2.4, 0, Math.PI * 2);
+        ctx.arc(32.5, 1.2, tipR * 2.3, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // 持剑状态：右手紧握单柄 3D 菱脊本命灵剑，剑锋斜指右前方妖潮
-        ctx.fillStyle = '#f2dfc4';
+        // 持剑态：右手执纤长三尺灵剑，剑锋斜指右前方妖群
+        ctx.fillStyle = '#f4e2ca';
         ctx.beginPath();
-        ctx.arc(20, 4.5, 3.0, 0, Math.PI * 2);
+        ctx.arc(21.5, 4.5, 2.8, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.save();
-        ctx.translate(20, 4.5);
-        ctx.rotate(castCurve > 0.1 ? 0.12 : 0.38);
+        ctx.translate(21.5, 4.5);
+        ctx.rotate(castCurve > 0.1 ? 0.10 : 0.36);
 
         const swGlowBoost = swingCurve * 0.38 + castCurve * 0.42;
-        const swAura = ctx.createRadialGradient(0, -34, 2, 0, -34, 28);
-        swAura.addColorStop(0, `rgba(255, 252, 240, ${0.22 + swGlowBoost})`);
-        swAura.addColorStop(0.6, hexRgba(castCurve > 0.2 ? '#f2cf72' : vfxGlow, 0.14 + swGlowBoost * 0.65));
+        const swAura = ctx.createRadialGradient(0, -36, 2, 0, -36, 28);
+        swAura.addColorStop(0, `rgba(255, 253, 244, ${0.24 + swGlowBoost})`);
+        swAura.addColorStop(0.6, hexRgba(castCurve > 0.2 ? '#f2cf72' : vfxGlow, 0.14 + swGlowBoost * 0.62));
         swAura.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = swAura;
         ctx.beginPath();
-        ctx.ellipse(0, -34, 14, 34, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, -36, 13, 36, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        const hLeftG = ctx.createLinearGradient(-4.5, -66, 0, -5);
+        const hLeftG = ctx.createLinearGradient(-4.2, -70, 0, -5);
         hLeftG.addColorStop(0, '#ffffff');
-        hLeftG.addColorStop(0.65, cfgPalette.blade || '#ebf4f0');
-        hLeftG.addColorStop(1, '#c9ded6');
+        hLeftG.addColorStop(0.65, cfgPalette.blade || '#eef5f1');
+        hLeftG.addColorStop(1, '#cde0d8');
         ctx.fillStyle = hLeftG;
         ctx.beginPath();
-        ctx.moveTo(0, -68); ctx.lineTo(-4.6, -51); ctx.lineTo(-3.4, -5); ctx.lineTo(0, -5);
+        ctx.moveTo(0, -72); ctx.lineTo(-4.2, -54); ctx.lineTo(-3.1, -5); ctx.lineTo(0, -5);
         ctx.closePath();
         ctx.fill();
 
-        const hRightG = ctx.createLinearGradient(0, -66, 4.5, -5);
+        const hRightG = ctx.createLinearGradient(0, -70, 4.2, -5);
         hRightG.addColorStop(0, '#9fc2b7');
         hRightG.addColorStop(0.6, jadeEdge);
         hRightG.addColorStop(1, '#1d3b35');
         ctx.fillStyle = hRightG;
         ctx.beginPath();
-        ctx.moveTo(0, -68); ctx.lineTo(4.6, -51); ctx.lineTo(3.4, -5); ctx.lineTo(0, -5);
+        ctx.moveTo(0, -72); ctx.lineTo(4.2, -54); ctx.lineTo(3.1, -5); ctx.lineTo(0, -5);
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = `rgba(255, 253, 242, ${0.68 + swingCurve * 0.32})`;
-        ctx.lineWidth = 1.2 + swingCurve * 1.4 + castCurve * 0.8;
+        ctx.strokeStyle = `rgba(255, 253, 245, ${0.72 + swingCurve * 0.28})`;
+        ctx.lineWidth = 1.15 + swingCurve * 1.3 + castCurve * 0.8;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(0, -66); ctx.lineTo(0, -6);
+        ctx.moveTo(0, -70); ctx.lineTo(0, -6);
         ctx.stroke();
 
         const hGuardG = ctx.createLinearGradient(-10, -7, 10, -1);
-        hGuardG.addColorStop(0, '#fae5a0');
-        hGuardG.addColorStop(0.5, cfgPalette.guard || '#b3822c');
-        hGuardG.addColorStop(1, '#4b3112');
+        hGuardG.addColorStop(0, '#f8e6a8');
+        hGuardG.addColorStop(0.5, cfgPalette.guard || '#a87d32');
+        hGuardG.addColorStop(1, '#4b3316');
         ctx.fillStyle = hGuardG;
         ctx.beginPath();
-        ctx.moveTo(-10.5, -5); ctx.quadraticCurveTo(0, -9, 10.5, -5);
-        ctx.lineTo(7.5, -1.5); ctx.quadraticCurveTo(0, -3.5, -7.5, -1.5);
+        ctx.moveTo(-10, -5); ctx.quadraticCurveTo(0, -9, 10, -5);
+        ctx.lineTo(7, -1.6); ctx.quadraticCurveTo(0, -3.5, -7, -1.6);
         ctx.closePath();
         ctx.fill();
 
-        const hHiltG = ctx.createLinearGradient(-2.6, -1.5, 2.6, -1.5);
-        hHiltG.addColorStop(0, '#1a1410');
-        hHiltG.addColorStop(0.45, '#594736');
-        hHiltG.addColorStop(1, '#15100d');
+        const hHiltG = ctx.createLinearGradient(-2.4, -1.6, 2.4, -1.6);
+        hHiltG.addColorStop(0, '#1e1915');
+        hHiltG.addColorStop(0.5, '#594a3c');
+        hHiltG.addColorStop(1, '#181411');
         ctx.fillStyle = hHiltG;
-        ctx.fillRect(-2.5, -1.5, 5.0, 12.5);
+        ctx.fillRect(-2.3, -1.6, 4.6, 12.2);
 
-        const hPomG = ctx.createRadialGradient(-0.8, 12.2, 0.3, 0, 13, 3.2);
-        hPomG.addColorStop(0, '#ffdfbd');
-        hPomG.addColorStop(0.45, '#c83e2e');
-        hPomG.addColorStop(1, '#3d1310');
+        const hPomG = ctx.createRadialGradient(-0.6, 12, 0.3, 0, 12.6, 3.0);
+        hPomG.addColorStop(0, '#eef7f3');
+        hPomG.addColorStop(0.55, '#5fa38f');
+        hPomG.addColorStop(1, '#204239');
         ctx.fillStyle = hPomG;
-        ctx.beginPath(); ctx.arc(0, 13, 3.0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 12.6, 2.8, 0, Math.PI * 2); ctx.fill();
 
-        const hs = Math.sin(t * 4.4) * 5.2 + swingCurve * 7;
-        ctx.strokeStyle = '#c83e2e';
-        ctx.lineWidth = 1.9;
+        const hs = Math.sin(t * 4.2) * 5.0 + swingCurve * 6.5;
+        ctx.strokeStyle = '#6db5a0';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(0, 15.5);
-        ctx.quadraticCurveTo(hs * 0.6, 22, hs * 1.25 - 2, 29);
+        ctx.moveTo(0, 15);
+        ctx.quadraticCurveTo(hs * 0.6, 22, hs * 1.2 - 2, 29);
         ctx.stroke();
         ctx.restore();
       }
       ctx.restore();
 
-      // 2.2 左臂广袖（非御剑态稳步蓄势 / 施法高举掐诀；御剑态稍后绘于背部负手）
+      // 2.2 左广袖（持剑态舒展蓄势 / 施法高举掐诀；御剑态绘于背腰负手）
       const leftHandBehindBack = isYujian && castCurve < 0.25;
       if (!leftHandBehindBack) {
         ctx.save();
-        ctx.translate(-14, -69 + torsoBob);
+        ctx.translate(-11.8, -76 + torsoBob);
         const leftArmRot = castCurve > 0.05
-          ? (0.95 * castCurve + Math.sin(t * 5.2) * 0.05)
-          : (-0.28 - swingCurve * 0.34 + breath * 0.03);
+          ? (0.94 * castCurve + Math.sin(t * 5.0) * 0.045)
+          : (-0.24 - swingCurve * 0.32 + breath * 0.025);
         ctx.rotate(leftArmRot);
-        const sleeveLG = ctx.createLinearGradient(-16, -4, 4, 24);
-        sleeveLG.addColorStop(0, '#fcf8ee');
-        sleeveLG.addColorStop(0.42, '#d9e8e1');
-        sleeveLG.addColorStop(0.82, '#648e82');
-        sleeveLG.addColorStop(1, 'rgba(38, 62, 58, 0.78)');
+        const sleeveLG = ctx.createLinearGradient(-18, -4, 4, 26);
+        sleeveLG.addColorStop(0, '#fdfbf4');
+        sleeveLG.addColorStop(0.45, '#e6efe9');
+        sleeveLG.addColorStop(0.82, '#83a89d');
+        sleeveLG.addColorStop(1, 'rgba(46, 72, 66, 0.82)');
         ctx.fillStyle = sleeveLG;
         ctx.beginPath();
         ctx.moveTo(2, -5);
-        ctx.bezierCurveTo(-8, -2, -16, 4, -19, 9);
-        ctx.bezierCurveTo(-15, 22, -6, 26 - wind * 0.25, 2, 16);
+        ctx.bezierCurveTo(-9, -2, -17, 4, -21, 9.5);
+        ctx.bezierCurveTo(-17, 25 - wind * 0.18, -7, 30 - wind * 0.22, 2, 18);
         ctx.lineTo(4, 4);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#f5e4cd';
+        ctx.strokeStyle = 'rgba(42, 66, 60, 0.22)';
+        ctx.lineWidth = 0.85;
+        ctx.stroke();
+
+        ctx.fillStyle = '#f5e5cf';
         ctx.beginPath();
-        ctx.ellipse(-18.8, 10.0, 3.6, 1.8, -0.35, 0, Math.PI * 2);
+        ctx.ellipse(-20.8, 10.2, 3.3, 1.7, -0.32, 0, Math.PI * 2);
         ctx.fill();
         if (castCurve > 0.05 || swingCurve > 0.1) {
-          const spR = 3.8 + Math.sin(t * 5.8) * 1.0 + swingCurve * 2.0 + castCurve * 4.2;
-          const sg = ctx.createRadialGradient(-20.5, 9.2, 0.5, -20.5, 9.2, spR * 2.2);
+          const spR = 3.6 + Math.sin(t * 5.5) * 0.9 + swingCurve * 1.9 + castCurve * 4.0;
+          const sg = ctx.createRadialGradient(-22.2, 9.4, 0.5, -22.2, 9.4, spR * 2.1);
           sg.addColorStop(0, '#ffffff');
           sg.addColorStop(0.4, castCurve > 0.2 ? '#f2cf72' : vfxGlow);
-          sg.addColorStop(1, 'rgba(84, 222, 192, 0)');
+          sg.addColorStop(1, 'rgba(125, 212, 188, 0)');
           ctx.fillStyle = sg;
           ctx.beginPath();
-          ctx.arc(-20.5, 9.2, spR * 2.2, 0, Math.PI * 2);
+          ctx.arc(-22.2, 9.4, spR * 2.1, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
       }
 
-      // 2.3 双足暗墨云靴（背影观鞋跟与迈步姿态）
-      const stepL = isYujian ? -2.2 : (slashSwing > 0 ? -3.5 * swingCurve : breath * 0.4);
-      const stepR = isYujian ? 2.6 : (slashSwing > 0 ? 5.2 * swingCurve : -breath * 0.4);
+      // 2.3 双足青墨云履（隐于修长鹤氅下摆）
+      const stepL = isYujian ? -2.0 : (slashSwing > 0 ? -3.0 * swingCurve : breath * 0.35);
+      const stepR = isYujian ? 2.4 : (slashSwing > 0 ? 4.4 * swingCurve : -breath * 0.35);
       const liftFootL = castCurve * 3.5;
-      const liftFootR = castCurve * 4.2;
-      const bootG = ctx.createLinearGradient(-14, -18, 14, 3);
-      bootG.addColorStop(0, '#3e4848');
-      bootG.addColorStop(0.55, '#1e2426');
-      bootG.addColorStop(1, '#101416');
-      ctx.fillStyle = bootG;
+      const liftFootR = castCurve * 4.0;
+      ctx.fillStyle = '#1f2829';
       ctx.beginPath();
-      ctx.moveTo(-10 + stepL * 0.5, -18);
-      ctx.lineTo(-12.5 + stepL, 0.5 - liftFootL);
-      ctx.quadraticCurveTo(-8 + stepL, 2.8 - liftFootL, -3.5 + stepL, 0.8 - liftFootL);
-      ctx.lineTo(-3 + stepL * 0.4, -18);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(3.5 + stepR * 0.4, -18);
-      ctx.lineTo(4.2 + stepR, 0.8 - liftFootR);
-      ctx.quadraticCurveTo(9.2 + stepR, 3.0 - liftFootR, 13.5 + stepR, 0.2 - liftFootR);
-      ctx.lineTo(10.5 + stepR * 0.5, -18);
-      ctx.closePath();
+      ctx.ellipse(-6.5 + stepL, 0.2 - liftFootL, 4.2, 2.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(7.2 + stepR, 0.4 - liftFootR, 4.4, 2.2, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 2.4 背部三阶受光仙侠道袍长摆（背影主廓形：青白宣素内袍 + 墨青开衩摆褶）
-      const hemFlare = swingCurve * 4.8 + castCurve * 7.5;
-      const hemL = -24 - hemFlare - wind * 0.22;
-      const hemR = 25 + hemFlare - wind * 0.10;
+      // 2.4 宣白鹤氅长袍（修长仙姿：肩素宣白 -> 腰淡青竹烟 -> 下摆水墨远山渐染）
+      const hemFlare = swingCurve * 5.0 + castCurve * 7.5;
+      const hemL = -24 - hemFlare - wind * 0.26;
+      const hemR = 24 + hemFlare - wind * 0.10;
       const hemLift = castCurve * 4.5;
-      const robeGrad = ctx.createLinearGradient(-20, -76 + torsoBob, 22, -4);
-      robeGrad.addColorStop(0, '#f4efe3');
-      robeGrad.addColorStop(0.35, '#d6e4dd');
-      robeGrad.addColorStop(0.72, '#64887d');
-      robeGrad.addColorStop(1, '#223432');
+      const robeGrad = ctx.createLinearGradient(0, -86 + torsoBob, 0, -2);
+      robeGrad.addColorStop(0, '#fdfbf5');
+      robeGrad.addColorStop(0.32, '#f2f3ec');
+      robeGrad.addColorStop(0.62, '#c8ddd5');
+      robeGrad.addColorStop(0.84, '#678d83');
+      robeGrad.addColorStop(1, '#263a38');
       ctx.fillStyle = robeGrad;
       ctx.beginPath();
-      ctx.moveTo(-13.5, -77 + torsoBob);
-      ctx.lineTo(13.5, -77 + torsoBob);
-      ctx.bezierCurveTo(16.5, -62 + torsoBob, 17, -48 + torsoBob, 17, -44 + torsoBob * 0.6);
-      ctx.bezierCurveTo(22 + castCurve * 3, -28, 25 + castCurve * 5, -14 - hemLift * 0.5, hemR, -6 - hemLift);
-      ctx.quadraticCurveTo(2, 1.5 - hemLift * 0.4, hemL, -7 - hemLift);
-      ctx.bezierCurveTo(-19 - castCurve * 3, -22, -17, -34, -15.5, -45 + torsoBob * 0.6);
-      ctx.bezierCurveTo(-15, -56 + torsoBob, -14, -68 + torsoBob, -13.5, -77 + torsoBob);
+      ctx.moveTo(-11.4, -85 + torsoBob);
+      ctx.lineTo(11.4, -85 + torsoBob);
+      ctx.bezierCurveTo(13.6, -70 + torsoBob, 13.0, -56 + torsoBob, 12.2, -50 + torsoBob * 0.65);
+      ctx.bezierCurveTo(19 + castCurve * 3, -32, 24 + castCurve * 5, -15 - hemLift * 0.5, hemR, -5 - hemLift);
+      ctx.quadraticCurveTo(2, 2.2 - hemLift * 0.4, hemL, -6 - hemLift);
+      ctx.bezierCurveTo(-20 - castCurve * 3, -22, -16, -36, -12.2, -50 + torsoBob * 0.65);
+      ctx.bezierCurveTo(-13.0, -60 + torsoBob, -13.2, -72 + torsoBob, -11.4, -85 + torsoBob);
       ctx.closePath();
       ctx.fill();
 
-      // 背袍后中缝轻墨折痕
-      ctx.strokeStyle = 'rgba(26, 40, 38, 0.26)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(0, -45 + torsoBob * 0.5);
-      ctx.quadraticCurveTo(-1 - wind * 0.08, -24, -2 - wind * 0.15, -4 - hemLift * 0.4);
-      ctx.stroke();
-
-      // 后腰玄青束带 + 左后腰青玉佩与朱砂垂绦
-      const sashY = torsoBob * 0.65;
-      const sashG = ctx.createLinearGradient(-16, -51 + sashY, 16, -44 + sashY);
-      sashG.addColorStop(0, '#36524e');
-      sashG.addColorStop(0.5, '#1d2d2c');
-      sashG.addColorStop(1, '#2c423f');
-      ctx.fillStyle = sashG;
-      ctx.beginPath();
-      ctx.moveTo(-15.5, -51.2 + sashY);
-      ctx.quadraticCurveTo(0, -49.5 + sashY, 15.5, -51.2 + sashY);
-      ctx.lineTo(16.0, -44.2 + sashY);
-      ctx.quadraticCurveTo(0, -42.6 + sashY, -16.0, -44.2 + sashY);
-      ctx.closePath();
-      ctx.fill();
-
-      // 腰带后垂双缎带
-      const tailSway = Math.sin(t * 3.1 + 0.6) * 4.8 + swingCurve * 7.5 + castCurve * 6;
-      const tailG = ctx.createLinearGradient(0, -44 + sashY, -8 - tailSway, -10);
-      tailG.addColorStop(0, jadeEdge);
-      tailG.addColorStop(0.7, '#22443c');
-      tailG.addColorStop(1, 'rgba(34, 68, 60, 0.16)');
-      ctx.fillStyle = tailG;
-      ctx.beginPath();
-      ctx.moveTo(-5, -44 + sashY);
-      ctx.lineTo(1, -44 + sashY);
-      ctx.quadraticCurveTo(-3 - tailSway * 0.6, -26 - castCurve * 6, -7 - tailSway, -9 - castCurve * 12);
-      ctx.quadraticCurveTo(-11 - tailSway * 0.7, -25 - castCurve * 5, -5, -44 + sashY);
-      ctx.closePath();
-      ctx.fill();
-
-      // 左腰青玉环与朱砂络子
-      ctx.strokeStyle = '#6ec8ad';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(-11.5, -43.5 + sashY, 2.8, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = '#b93b2d';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-11.5, -40.5 + sashY);
-      ctx.quadraticCurveTo(-13 - tailSway * 0.35, -33 + sashY, -14.5 - tailSway * 0.55, -26 + sashY);
-      ctx.stroke();
-
-      // 2.5 背后斜负玄漆金箍剑鞘（背影辨识度极高的侠客符号）
+      // 袍摆水墨远山渐染剪影（限定于鹤氅下摆）
       ctx.save();
-      ctx.translate(0, -56 + torsoBob * 0.8);
-      ctx.rotate(-0.66);
-      const sheathG = ctx.createLinearGradient(-3, -32, 3, 28);
-      sheathG.addColorStop(0, '#3a4244');
-      sheathG.addColorStop(0.5, '#1d2224');
-      sheathG.addColorStop(1, '#121517');
-      ctx.fillStyle = sheathG;
+      ctx.clip();
+      ctx.fillStyle = 'rgba(26, 44, 42, 0.34)';
       ctx.beginPath();
-      ctx.roundRect(-2.8, -32, 5.6, 58, 2);
+      ctx.moveTo(hemL - 4, 4);
+      ctx.lineTo(hemL - 4, -18);
+      ctx.quadraticCurveTo(-14 - wind * 0.15, -28, -4 - wind * 0.12, -20);
+      ctx.quadraticCurveTo(6 - wind * 0.08, -32, 16 - wind * 0.06, -19);
+      ctx.lineTo(hemR + 6, -24);
+      ctx.lineTo(hemR + 6, 4);
+      ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#d4a64a';
-      ctx.fillRect(-3.2, -26, 6.4, 2.6);
-      ctx.fillRect(-3.2, -4, 6.4, 2.6);
-      ctx.fillRect(-3.2, 16, 6.4, 2.6);
       ctx.restore();
 
-      // 2.6 宋式宽阔青黛云肩（从背面完整展现双肩云纹披肩与细金滚边）
-      const mantleG = ctx.createLinearGradient(-22, -79 + torsoBob, 22, -62 + torsoBob);
-      mantleG.addColorStop(0, '#46645c');
-      mantleG.addColorStop(0.45, '#253934');
-      mantleG.addColorStop(1, '#162320');
-      ctx.fillStyle = mantleG;
+      // 鹤氅外摆轻纱分片（随山风舒展的透明宣白仙氅）
+      const gauzeG = ctx.createLinearGradient(-22 - wind * 0.4, -68 + torsoBob, 22, -4);
+      gauzeG.addColorStop(0, 'rgba(254, 252, 246, 0.72)');
+      gauzeG.addColorStop(0.55, 'rgba(210, 230, 224, 0.42)');
+      gauzeG.addColorStop(1, 'rgba(72, 108, 98, 0.54)');
+      ctx.fillStyle = gauzeG;
       ctx.beginPath();
-      ctx.moveTo(-11, -79 + torsoBob);
-      ctx.quadraticCurveTo(0, -76 + torsoBob, 11, -79 + torsoBob);
-      ctx.bezierCurveTo(21, -76 + torsoBob, 24, -69 + torsoBob, 21, -63 + torsoBob);
-      ctx.quadraticCurveTo(10, -59 + torsoBob, 0, -57 + torsoBob);
-      ctx.quadraticCurveTo(-10, -59 + torsoBob, -21, -63 + torsoBob);
-      ctx.bezierCurveTo(-24, -69 + torsoBob, -21, -76 + torsoBob, -11, -79 + torsoBob);
+      ctx.moveTo(-12.5, -83 + torsoBob);
+      ctx.bezierCurveTo(-21 - wind * 0.45 - castCurve * 6, -56 - liftUp * 0.4, -30 - wind * 0.85 - castCurve * 10, -26 - liftUp * 0.7, -33 - wind * 1.0 - castCurve * 12, -6 - liftUp);
+      ctx.quadraticCurveTo(-14 - wind * 0.4, 1 - liftUp * 0.4, -2 - wind * 0.14, -7 - liftUp * 0.25);
+      ctx.quadraticCurveTo(10 + castCurve * 5, -1 - liftUp * 0.4, 22 + castCurve * 9 - wind * 0.15, -8 - liftUp * 0.65);
+      ctx.bezierCurveTo(19 + castCurve * 5, -34 - liftUp * 0.4, 15.5, -60 + torsoBob, 12.5, -83 + torsoBob);
+      ctx.quadraticCurveTo(0, -79 + torsoBob, -12.5, -83 + torsoBob);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = 'rgba(232, 198, 120, 0.62)';
+
+      // 鹤氅浅墨脊缝与下摆细边
+      ctx.strokeStyle = 'rgba(34, 54, 50, 0.20)';
       ctx.lineWidth = 1.0;
       ctx.beginPath();
-      ctx.moveTo(-19.5, -64 + torsoBob);
-      ctx.quadraticCurveTo(0, -57.5 + torsoBob, 19.5, -64 + torsoBob);
+      ctx.moveTo(0, -50 + torsoBob * 0.6);
+      ctx.quadraticCurveTo(-1.2 - wind * 0.08, -26, -2.5 - wind * 0.18, -4 - hemLift * 0.35);
       ctx.stroke();
 
-      // 2.7 背面主视觉：宽阔多层猎猎玄青泼墨披风（背影正对玩家，随风与斩势翻涌！）
-      const cloakG = ctx.createLinearGradient(-28 - wind * 0.7, -74 + torsoBob, 22, -4);
-      cloakG.addColorStop(0, '#445e5b');
-      cloakG.addColorStop(0.28, '#243235');
-      cloakG.addColorStop(0.72, '#151d20');
-      cloakG.addColorStop(1, 'rgba(18, 24, 28, 0.88)');
-      ctx.fillStyle = cloakG;
+      // 2.5 背后斜负古朴长剑鞘（先于长发与披帛绘制，层次清朗）
+      ctx.save();
+      ctx.translate(0.5, -63 + torsoBob * 0.8);
+      ctx.rotate(-0.64);
+      const sheathG = ctx.createLinearGradient(-2.6, -34, 2.6, 28);
+      sheathG.addColorStop(0, '#464e4d');
+      sheathG.addColorStop(0.5, '#252b2c');
+      sheathG.addColorStop(1, '#161a1b');
+      ctx.fillStyle = sheathG;
       ctx.beginPath();
-      ctx.moveTo(-15, -75 + torsoBob);
-      ctx.bezierCurveTo(-24 - wind * 0.55 - castCurve * 9, -52 - liftUp * 0.45, -34 - wind * 0.9 - castCurve * 13, -24 - liftUp * 0.75, -36 - wind * 1.1 - castCurve * 15, -5 - liftUp);
-      ctx.quadraticCurveTo(-16 - wind * 0.45, 2 - liftUp * 0.45, -2 - wind * 0.15, -5 - liftUp * 0.30);
-      ctx.quadraticCurveTo(12 + wind * 0.12 + castCurve * 7, 1 - liftUp * 0.45, 24 + castCurve * 12 - wind * 0.18, -8 - liftUp * 0.75);
-      ctx.bezierCurveTo(22 + castCurve * 7, -30 - liftUp * 0.45, 19, -56 + torsoBob, 15, -75 + torsoBob);
-      ctx.quadraticCurveTo(0, -70 + torsoBob, -15, -75 + torsoBob);
+      ctx.roundRect(-2.4, -34, 4.8, 60, 2);
+      ctx.fill();
+      ctx.fillStyle = '#c8a662';
+      ctx.fillRect(-2.7, -28, 5.4, 2.2);
+      ctx.fillRect(-2.7, -5, 5.4, 2.2);
+      ctx.fillRect(-2.7, 17, 5.4, 2.2);
+      ctx.restore();
+
+      // 2.6 束腰墨青绸带 + 垂落双绦 + 温润青玉佩与细朱穗
+      const sashY = torsoBob * 0.65;
+      const sashG = ctx.createLinearGradient(-13, -55 + sashY, 13, -49 + sashY);
+      sashG.addColorStop(0, '#3e625b');
+      sashG.addColorStop(0.5, '#213633');
+      sashG.addColorStop(1, '#365650');
+      ctx.fillStyle = sashG;
+      ctx.beginPath();
+      ctx.moveTo(-12.6, -55.2 + sashY);
+      ctx.quadraticCurveTo(0, -53.6 + sashY, 12.6, -55.2 + sashY);
+      ctx.lineTo(13.0, -49.2 + sashY);
+      ctx.quadraticCurveTo(0, -47.6 + sashY, -13.0, -49.2 + sashY);
       ctx.closePath();
       ctx.fill();
 
-      // 披风背脊迎风淡青褶皱受光
-      const cloakFoldG = ctx.createLinearGradient(-22 - wind * 0.6, -64, -4 - wind * 0.2, -10);
-      cloakFoldG.addColorStop(0, 'rgba(166, 206, 194, 0.32)');
-      cloakFoldG.addColorStop(1, 'rgba(166, 206, 194, 0)');
-      ctx.fillStyle = cloakFoldG;
+      const tailSway = Math.sin(t * 2.9 + 0.6) * 4.6 + swingCurve * 7.0 + castCurve * 6;
+      const tailG = ctx.createLinearGradient(0, -49 + sashY, -9 - tailSway, -10);
+      tailG.addColorStop(0, '#2e594f');
+      tailG.addColorStop(0.65, '#4c7c6f');
+      tailG.addColorStop(1, 'rgba(76, 124, 111, 0.14)');
+      ctx.fillStyle = tailG;
       ctx.beginPath();
-      ctx.moveTo(-10, -72 + torsoBob);
-      ctx.bezierCurveTo(-20 - wind * 0.5, -48 - liftUp * 0.4, -26 - wind * 0.78, -24 - liftUp * 0.7, -28 - wind * 0.92, -8 - liftUp * 0.85);
-      ctx.bezierCurveTo(-18 - wind * 0.5, -24 - liftUp * 0.5, -10 - wind * 0.25, -46, -2, -70 + torsoBob);
+      ctx.moveTo(-4, -49 + sashY);
+      ctx.lineTo(1.5, -49 + sashY);
+      ctx.quadraticCurveTo(-3 - tailSway * 0.55, -29 - castCurve * 5, -8 - tailSway, -11 - castCurve * 11);
+      ctx.quadraticCurveTo(-11 - tailSway * 0.65, -28 - castCurve * 4, -4, -49 + sashY);
       ctx.closePath();
       ctx.fill();
 
-      // 御剑态左手负于后腰（绘于披风之上，尽显御剑背影仙风）
+      // 玉佩 + 轻朱络子点缀
+      ctx.strokeStyle = '#7cd2b8';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(-9.8, -48.2 + sashY, 2.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#a83c30';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-9.8, -45.4 + sashY);
+      ctx.quadraticCurveTo(-11.2 - tailSway * 0.3, -37 + sashY, -12.6 - tailSway * 0.5, -30 + sashY);
+      ctx.stroke();
+
+      // 素雅青岚云肩（浅竹青描银，轻盈不压肩）
+      const mantleG = ctx.createLinearGradient(-16, -86 + torsoBob, 16, -71 + torsoBob);
+      mantleG.addColorStop(0, '#e9f2ee');
+      mantleG.addColorStop(0.55, '#bdd4cb');
+      mantleG.addColorStop(1, '#799d92');
+      ctx.fillStyle = mantleG;
+      ctx.beginPath();
+      ctx.moveTo(-9.5, -86 + torsoBob);
+      ctx.quadraticCurveTo(0, -83.5 + torsoBob, 9.5, -86 + torsoBob);
+      ctx.bezierCurveTo(17.5, -83 + torsoBob, 19.5, -76 + torsoBob, 16.5, -71 + torsoBob);
+      ctx.quadraticCurveTo(8, -68 + torsoBob, 0, -66.5 + torsoBob);
+      ctx.quadraticCurveTo(-8, -68 + torsoBob, -16.5, -71 + torsoBob);
+      ctx.bezierCurveTo(-19.5, -76 + torsoBob, -17.5, -83 + torsoBob, -9.5, -86 + torsoBob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(54, 86, 78, 0.34)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+
+      // 御剑态左手负于后腰（广袖优雅折于腰际）
       if (leftHandBehindBack) {
         ctx.save();
-        ctx.translate(-12, -52 + torsoBob * 0.7);
+        ctx.translate(-10.5, -57 + torsoBob * 0.7);
         const backSlG = ctx.createLinearGradient(-6, -12, 12, 8);
-        backSlG.addColorStop(0, '#eef4ef');
-        backSlG.addColorStop(0.55, '#8ab0a4');
-        backSlG.addColorStop(1, '#2c4440');
+        backSlG.addColorStop(0, '#fcfaf2');
+        backSlG.addColorStop(0.55, '#c6dcd4');
+        backSlG.addColorStop(1, '#5d8378');
         ctx.fillStyle = backSlG;
         ctx.beginPath();
-        ctx.moveTo(-5, -14);
+        ctx.moveTo(-4, -15);
         ctx.quadraticCurveTo(-8, -2, -2, 6);
-        ctx.quadraticCurveTo(6, 9, 13, 3);
-        ctx.quadraticCurveTo(8, -4, 1, -4);
+        ctx.quadraticCurveTo(5.5, 9, 12.2, 3.2);
+        ctx.quadraticCurveTo(7.5, -4, 1.5, -4);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#f2dfc4';
+        ctx.fillStyle = '#f5e4cd';
         ctx.beginPath();
-        ctx.ellipse(13.5, 3.2, 3.2, 2.0, -0.15, 0, Math.PI * 2);
+        ctx.ellipse(12.8, 3.4, 3.0, 1.8, -0.15, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
 
-      // 2.8 双条翻飞仙侠丝带（左朱砂丝带 + 右青玉游丝，从背肩两侧猎猎扬起）
+      // 2.7 飘逸仙气披帛双垂仙带（左/右两股素白淡青仙帛迎风舒卷）
       ctx.save();
       ctx.lineCap = 'round';
-      const rEndY1 = -66 + Math.sin(t * 4.2) * 6 - castCurve * 34;
-      const rMidY1 = -62 - castCurve * 24;
-      const rEndY2 = -52 + Math.cos(t * 3.9) * 5 - castCurve * 28;
-      // 朱砂丝带外晕
-      ctx.strokeStyle = 'rgba(186, 52, 38, 0.24)';
+      const silkLY = -36 + Math.sin(t * 3.4) * 7 - castCurve * 26;
+      const silkRY = -42 + Math.cos(t * 3.1) * 6 - castCurve * 22;
+      // 左侧长披帛柔晕 + 素白主带
+      ctx.strokeStyle = 'rgba(206, 232, 224, 0.32)';
+      ctx.lineWidth = 7.4;
+      ctx.beginPath();
+      ctx.moveTo(-15.5, -77 + torsoBob);
+      ctx.bezierCurveTo(-30 - wind * 0.55, -70 - castCurve * 12, -44 - wind * 0.95, -52 - castCurve * 18, -56 - wind * 1.15 + castCurve * 8, silkLY);
+      ctx.stroke();
+
+      const silkLG = ctx.createLinearGradient(-15, -77, -56 - wind, silkLY);
+      silkLG.addColorStop(0, 'rgba(254, 252, 246, 0.96)');
+      silkLG.addColorStop(0.55, 'rgba(218, 238, 231, 0.86)');
+      silkLG.addColorStop(1, 'rgba(146, 198, 184, 0.22)');
+      ctx.strokeStyle = silkLG;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-15.5, -77 + torsoBob);
+      ctx.bezierCurveTo(-30 - wind * 0.55, -70 - castCurve * 12, -44 - wind * 0.95, -52 - castCurve * 18, -56 - wind * 1.15 + castCurve * 8, silkLY);
+      ctx.stroke();
+
+      // 右侧长披帛柔晕 + 素白淡青主带
+      ctx.strokeStyle = 'rgba(206, 232, 224, 0.28)';
       ctx.lineWidth = 6.2;
       ctx.beginPath();
-      ctx.moveTo(-11, -76 + torsoBob);
-      ctx.bezierCurveTo(-28 - wind * 0.55, -82 - castCurve * 14, -42 - wind * 1.05, rMidY1, -58 - wind * 1.25 + castCurve * 10, rEndY1);
+      ctx.moveTo(15.5, -77 + torsoBob);
+      ctx.bezierCurveTo(28 + wind2 * 0.35, -72 - castCurve * 10, 38 + wind2 * 0.65, -56 - castCurve * 16, 48 + wind2 * 0.85, silkRY);
       ctx.stroke();
-      // 主朱砂丝带
-      const ribG1 = ctx.createLinearGradient(-11, -76, -58 - wind, rEndY1);
-      ribG1.addColorStop(0, '#9e2a20');
-      ribG1.addColorStop(0.5, '#cf4434');
-      ribG1.addColorStop(1, 'rgba(226, 98, 72, 0.45)');
-      ctx.strokeStyle = ribG1;
-      ctx.lineWidth = 3.1;
+
+      const silkRG = ctx.createLinearGradient(15, -77, 48 + wind2, silkRY);
+      silkRG.addColorStop(0, 'rgba(254, 252, 246, 0.94)');
+      silkRG.addColorStop(0.55, 'rgba(206, 232, 224, 0.82)');
+      silkRG.addColorStop(1, 'rgba(136, 192, 178, 0.18)');
+      ctx.strokeStyle = silkRG;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.moveTo(-11, -76 + torsoBob);
-      ctx.bezierCurveTo(-28 - wind * 0.55, -82 - castCurve * 14, -42 - wind * 1.05, rMidY1, -58 - wind * 1.25 + castCurve * 10, rEndY1);
-      ctx.stroke();
-      // 副朱砂游丝
-      const ribG2 = ctx.createLinearGradient(-9, -73, -46 - wind * 0.9, rEndY2);
-      ribG2.addColorStop(0, '#b83628');
-      ribG2.addColorStop(0.55, '#eb6b52');
-      ribG2.addColorStop(1, 'rgba(235, 107, 82, 0.28)');
-      ctx.strokeStyle = ribG2;
-      ctx.lineWidth = 1.9;
-      ctx.beginPath();
-      ctx.moveTo(-9, -73 + torsoBob);
-      ctx.bezierCurveTo(-24 - wind2 * 0.5, -68 - castCurve * 12, -36 - wind * 0.85, -52 - castCurve * 20, -48 - wind * 1.0 + castCurve * 8, rEndY2);
-      ctx.stroke();
-      // 右肩玉青飘带（背影双带呼应，风中轻曳）
-      const rRightY = -60 + Math.cos(t * 3.7) * 6 - castCurve * 28;
-      const ribRG = ctx.createLinearGradient(11, -75, 42 + wind2 * 0.7, rRightY);
-      ribRG.addColorStop(0, '#4f9480');
-      ribRG.addColorStop(0.55, '#8fd1be');
-      ribRG.addColorStop(1, 'rgba(143, 209, 190, 0.25)');
-      ctx.strokeStyle = ribRG;
-      ctx.lineWidth = 2.3;
-      ctx.beginPath();
-      ctx.moveTo(11, -75 + torsoBob);
-      ctx.bezierCurveTo(22, -78 - castCurve * 10, 32 + wind2 * 0.4, -68 - castCurve * 18, 44 + wind2 * 0.65, rRightY);
+      ctx.moveTo(15.5, -77 + torsoBob);
+      ctx.bezierCurveTo(28 + wind2 * 0.35, -72 - castCurve * 10, 38 + wind2 * 0.65, -56 - castCurve * 16, 48 + wind2 * 0.85, silkRY);
       ctx.stroke();
       ctx.restore();
 
-      // 2.9 背影头部（绝不绘制正面五官眼睛：展现后颈、满头风动墨发、斗笠背面或玉冠高马尾）
-      // 后颈与深色高领
-      ctx.fillStyle = '#253934';
+      // 2.8 背影头部与青丝垂腰（绝不绘制正面五官，修长颈领 + 倾泻过腰的浓墨长发）
+      ctx.fillStyle = '#e7efe9';
       ctx.beginPath();
-      ctx.roundRect(-5.2, -83.5 + torsoBob, 10.4, 6.2, 2.5);
+      ctx.roundRect(-4.6, -90.5 + torsoBob, 9.2, 6.2, 2.2);
       ctx.fill();
 
-      // 后脑浓墨发冠基座（纯背影）
-      const backHeadG = ctx.createRadialGradient(-2, -91 + torsoBob, 1.5, 0, -89 + torsoBob, 11.5);
-      backHeadG.addColorStop(0, '#3e444a');
-      backHeadG.addColorStop(0.5, '#1d2025');
-      backHeadG.addColorStop(1, '#101215');
+      // 后脑浓墨秀发基座
+      const backHeadG = ctx.createRadialGradient(-1.8, -97.5 + torsoBob, 1.4, 0, -95.5 + torsoBob, 10.6);
+      backHeadG.addColorStop(0, '#3a4046');
+      backHeadG.addColorStop(0.52, '#1a1d22');
+      backHeadG.addColorStop(1, '#0e1014');
       ctx.fillStyle = backHeadG;
       ctx.beginPath();
-      ctx.ellipse(0, -89 + torsoBob, 8.8, 9.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -95.5 + torsoBob, 8.2, 8.8, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 垂落披肩的三缕风动墨发
-      const hairBackG = ctx.createLinearGradient(-10, -88 + torsoBob, 8, -56 + torsoBob);
-      hairBackG.addColorStop(0, '#2a2f35');
-      hairBackG.addColorStop(0.55, '#17191d');
-      hairBackG.addColorStop(1, 'rgba(18, 20, 24, 0.75)');
+      // 青丝垂腰：多层如瀑墨发从后脑倾泻至腰际随风飘拂
+      const hairBackG = ctx.createLinearGradient(0, -93 + torsoBob, -8 - wind * 0.4, -40 + torsoBob);
+      hairBackG.addColorStop(0, '#23282e');
+      hairBackG.addColorStop(0.52, '#14171c');
+      hairBackG.addColorStop(1, 'rgba(16, 19, 24, 0.84)');
       ctx.fillStyle = hairBackG;
       ctx.beginPath();
-      ctx.moveTo(-7.5, -86 + torsoBob);
-      ctx.bezierCurveTo(-14 - wind * 0.4, -74 + torsoBob, -18 - wind * 0.65, -62 + torsoBob, -14 - wind * 0.75, -50 + torsoBob - castCurve * 10);
-      ctx.quadraticCurveTo(-5 - wind * 0.35, -58 + torsoBob, 0 - wind * 0.25, -52 + torsoBob - castCurve * 8);
-      ctx.quadraticCurveTo(6 - wind * 0.15, -58 + torsoBob, 10 - wind * 0.25, -54 + torsoBob - castCurve * 6);
-      ctx.bezierCurveTo(10, -68 + torsoBob, 8.5, -78 + torsoBob, 7.5, -86 + torsoBob);
+      ctx.moveTo(-7.2, -92 + torsoBob);
+      ctx.bezierCurveTo(-12.5 - wind * 0.32, -76 + torsoBob, -14.5 - wind * 0.56, -58 + torsoBob, -11.5 - wind * 0.72, -41 + torsoBob - castCurve * 12);
+      ctx.quadraticCurveTo(-4.5 - wind * 0.35, -49 + torsoBob, -1.2 - wind * 0.42, -37 + torsoBob - castCurve * 11);
+      ctx.quadraticCurveTo(4.2 - wind * 0.22, -48 + torsoBob, 9.2 - wind * 0.32, -43 + torsoBob - castCurve * 9);
+      ctx.bezierCurveTo(10.2 - wind * 0.14, -62 + torsoBob, 8.4, -78 + torsoBob, 7.2, -92 + torsoBob);
       ctx.closePath();
       ctx.fill();
 
+      // 发丝清冷高光缕
+      ctx.strokeStyle = 'rgba(194, 214, 210, 0.22)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-3.2, -90 + torsoBob);
+      ctx.bezierCurveTo(-6.5 - wind * 0.26, -72 + torsoBob, -7.5 - wind * 0.45, -56 + torsoBob, -5.0 - wind * 0.52, -44 + torsoBob);
+      ctx.moveTo(2.4, -90 + torsoBob);
+      ctx.bezierCurveTo(4.2 - wind * 0.14, -73 + torsoBob, 4.6 - wind * 0.26, -58 + torsoBob, 3.0 - wind * 0.30, -47 + torsoBob);
+      ctx.stroke();
+
       if (cfgRealmStage <= 1 && !isYujian) {
-        // 早期凡胎/炼体境：背影视角 3D 斜檐竹编斗笠（微向前倾望向妖潮）+ 轻纱微霭
+        // 阶段 0-1：宽檐青竹斗笠 + 素白轻纱系带垂落背肩
         ctx.save();
-        ctx.translate(0, -94.5 + torsoBob);
-        ctx.rotate(-0.06);
+        ctx.translate(0, -101 + torsoBob);
+        ctx.rotate(-0.055);
 
-        const veilSway = Math.sin(t * 3.1) * 4.2 + wind * 0.28;
-        const veilG = ctx.createLinearGradient(0, 2, -veilSway * 0.4, 22 - castCurve * 8);
-        veilG.addColorStop(0, 'rgba(244, 239, 226, 0.34)');
-        veilG.addColorStop(0.65, 'rgba(210, 224, 218, 0.14)');
-        veilG.addColorStop(1, 'rgba(210, 224, 218, 0)');
-        ctx.fillStyle = veilG;
+        const veilSway = Math.sin(t * 2.8) * 4.5 + wind * 0.30;
+        // 斗笠轻纱系带
+        ctx.strokeStyle = 'rgba(248, 246, 238, 0.78)';
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(-24, 3);
-        ctx.quadraticCurveTo(-22 - veilSway * 0.6, 15 - castCurve * 5, -16 - veilSway, 22 - castCurve * 9);
-        ctx.quadraticCurveTo(0 - veilSway * 0.4, 25 - castCurve * 8, 16 - veilSway * 0.6, 20 - castCurve * 7);
-        ctx.quadraticCurveTo(22 - veilSway * 0.3, 13 - castCurve * 4, 24, 3);
-        ctx.closePath();
-        ctx.fill();
-
-        const underG = ctx.createRadialGradient(0, 4.2, 3, 0, 4.2, 32);
-        underG.addColorStop(0, '#16120e');
-        underG.addColorStop(0.68, '#2b231b');
-        underG.addColorStop(1, '#4a3c2c');
-        ctx.fillStyle = underG;
-        ctx.beginPath();
-        ctx.ellipse(0, 4.2, 32.0, 6.8, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        const hatGrad = ctx.createLinearGradient(-32, -8, 30, 5);
-        hatGrad.addColorStop(0, '#e8d5a6');
-        hatGrad.addColorStop(0.28, '#c29c5c');
-        hatGrad.addColorStop(0.62, '#826234');
-        hatGrad.addColorStop(0.88, '#463420');
-        hatGrad.addColorStop(1, '#261d15');
-        ctx.fillStyle = hatGrad;
-        ctx.beginPath();
-        ctx.moveTo(-34.0, 3.0);
-        ctx.quadraticCurveTo(-14, -10.8, 0, -15.2);
-        ctx.quadraticCurveTo(14, -10.8, 34.0, 3.0);
-        ctx.quadraticCurveTo(0, 9.2, -34.0, 3.0);
-        ctx.closePath();
-        ctx.fill();
-
-        const hatLitG = ctx.createLinearGradient(-28, -4, 0, -14);
-        hatLitG.addColorStop(0, 'rgba(255, 248, 224, 0.42)');
-        hatLitG.addColorStop(1, 'rgba(255, 248, 224, 0)');
-        ctx.fillStyle = hatLitG;
-        ctx.beginPath();
-        ctx.moveTo(-31, 2.4);
-        ctx.quadraticCurveTo(-14, -10.2, 0, -14.6);
-        ctx.quadraticCurveTo(-6, -4, -14, 5.4);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.strokeStyle = 'rgba(72, 52, 26, 0.28)';
-        ctx.lineWidth = 0.85;
-        ctx.beginPath();
-        ctx.moveTo(-22, -1.6); ctx.quadraticCurveTo(0, 3.4, 22, -1.6);
-        ctx.moveTo(-12, -7.2); ctx.quadraticCurveTo(0, -3.8, 12, -7.2);
+        ctx.moveTo(-7, 5);
+        ctx.quadraticCurveTo(-13 - veilSway * 0.5, 19, -18 - veilSway * 0.9, 34 - castCurve * 8);
+        ctx.moveTo(7, 5);
+        ctx.quadraticCurveTo(10 - veilSway * 0.3, 18, 6 - veilSway * 0.55, 31 - castCurve * 7);
         ctx.stroke();
 
-        const knotG = ctx.createRadialGradient(-0.8, -15.4, 0.4, 0, -14.6, 3.4);
-        knotG.addColorStop(0, '#d8b672');
-        knotG.addColorStop(1, '#282018');
-        ctx.fillStyle = knotG;
+        // 斗笠微霭薄纱
+        const veilG = ctx.createLinearGradient(0, 2, -veilSway * 0.4, 22 - castCurve * 8);
+        veilG.addColorStop(0, 'rgba(248, 245, 236, 0.32)');
+        veilG.addColorStop(0.65, 'rgba(206, 224, 218, 0.14)');
+        veilG.addColorStop(1, 'rgba(206, 224, 218, 0)');
+        ctx.fillStyle = veilG;
         ctx.beginPath();
-        ctx.arc(0, -14.6, 3.0, 0, Math.PI * 2);
+        ctx.moveTo(-25, 3);
+        ctx.quadraticCurveTo(-22 - veilSway * 0.55, 15 - castCurve * 5, -16 - veilSway, 22 - castCurve * 9);
+        ctx.quadraticCurveTo(0 - veilSway * 0.35, 25 - castCurve * 8, 16 - veilSway * 0.55, 20 - castCurve * 7);
+        ctx.quadraticCurveTo(22 - veilSway * 0.25, 13 - castCurve * 4, 25, 3);
+        ctx.closePath();
+        ctx.fill();
+
+        // 笠底暗影
+        const underG = ctx.createRadialGradient(0, 4.2, 3, 0, 4.2, 33);
+        underG.addColorStop(0, '#181a18');
+        underG.addColorStop(0.68, '#2d332c');
+        underG.addColorStop(1, '#4d584b');
+        ctx.fillStyle = underG;
+        ctx.beginPath();
+        ctx.ellipse(0, 4.2, 33.0, 6.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 青竹斗笠主面（淡竹青与温润竹编色）
+        const hatGrad = ctx.createLinearGradient(-34, -8, 32, 5);
+        hatGrad.addColorStop(0, '#e5e3cf');
+        hatGrad.addColorStop(0.32, '#b8bfa0');
+        hatGrad.addColorStop(0.66, '#718069');
+        hatGrad.addColorStop(0.92, '#3d4a3f');
+        hatGrad.addColorStop(1, '#242e28');
+        ctx.fillStyle = hatGrad;
+        ctx.beginPath();
+        ctx.moveTo(-35.5, 3.0);
+        ctx.quadraticCurveTo(-15, -10.4, 0, -14.8);
+        ctx.quadraticCurveTo(15, -10.4, 35.5, 3.0);
+        ctx.quadraticCurveTo(0, 8.8, -35.5, 3.0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(42, 54, 44, 0.26)';
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(-23, -1.6); ctx.quadraticCurveTo(0, 3.2, 23, -1.6);
+        ctx.moveTo(-12.5, -7.0); ctx.quadraticCurveTo(0, -3.6, 12.5, -7.0);
+        ctx.stroke();
+
+        ctx.fillStyle = '#334036';
+        ctx.beginPath();
+        ctx.arc(0, -14.4, 2.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       } else {
-        // 炼气及以上 / 御剑态：背影高束发髻 + 鎏金玉冠 + 青玉横簪 + 飞扬墨发长马尾
-        // 朱砂抹额后结
-        ctx.strokeStyle = '#b83c2e';
-        ctx.lineWidth = 2.0;
+        // 阶段 2+ / 御剑：白玉莲冠 + 温润青玉横簪 + 高束墨发顶髻
+        // 高发髻
+        ctx.fillStyle = '#14171c';
         ctx.beginPath();
-        ctx.moveTo(-8.5, -90 + torsoBob);
-        ctx.quadraticCurveTo(0, -88 + torsoBob, 8.5, -90 + torsoBob);
-        ctx.stroke();
-
-        // 鎏金玉冠与青玉横簪
-        const crownG = ctx.createLinearGradient(-5, -106 + torsoBob, 5, -96 + torsoBob);
-        crownG.addColorStop(0, '#fff2bc');
-        crownG.addColorStop(0.45, '#d9a43c');
-        crownG.addColorStop(1, '#6b4714');
-        ctx.fillStyle = crownG;
-        ctx.beginPath();
-        ctx.moveTo(-5.4, -96.5 + torsoBob); ctx.lineTo(-3.6, -105.5 + torsoBob); ctx.lineTo(3.6, -105.5 + torsoBob); ctx.lineTo(5.4, -96.5 + torsoBob);
-        ctx.closePath();
+        ctx.ellipse(0, -106.5 + torsoBob, 4.2, 4.8, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#6fe0be';
-        ctx.lineWidth = 2.0;
+
+        // 白玉莲冠（三瓣温润羊脂白玉莲瓣托髻）
+        const lotusG = ctx.createLinearGradient(-6, -110 + torsoBob, 6, -101 + torsoBob);
+        lotusG.addColorStop(0, '#ffffff');
+        lotusG.addColorStop(0.55, '#eef5f0');
+        lotusG.addColorStop(1, '#bdd6cb');
+        ctx.fillStyle = lotusG;
+        ctx.strokeStyle = 'rgba(45, 76, 68, 0.42)';
+        ctx.lineWidth = 0.85;
+        // 左莲瓣
+        ctx.beginPath();
+        ctx.moveTo(-1.2, -101.5 + torsoBob);
+        ctx.quadraticCurveTo(-8.2, -105.0 + torsoBob, -5.6, -110.2 + torsoBob);
+        ctx.quadraticCurveTo(-1.8, -107.8 + torsoBob, -1.2, -101.5 + torsoBob);
+        ctx.fill(); ctx.stroke();
+        // 右莲瓣
+        ctx.beginPath();
+        ctx.moveTo(1.2, -101.5 + torsoBob);
+        ctx.quadraticCurveTo(8.2, -105.0 + torsoBob, 5.6, -110.2 + torsoBob);
+        ctx.quadraticCurveTo(1.8, -107.8 + torsoBob, 1.2, -101.5 + torsoBob);
+        ctx.fill(); ctx.stroke();
+        // 中央主玉莲瓣
+        ctx.beginPath();
+        ctx.moveTo(-3.4, -101.5 + torsoBob);
+        ctx.quadraticCurveTo(0, -112.4 + torsoBob, 3.4, -101.5 + torsoBob);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // 横贯白玉莲冠的纤长青玉簪 + 玉珠簪首
+        ctx.strokeStyle = '#7cd2b8';
+        ctx.lineWidth = 1.9;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(-12.5, -100.5 + torsoBob); ctx.lineTo(12.5, -102.5 + torsoBob);
+        ctx.moveTo(-13.5, -105.0 + torsoBob);
+        ctx.lineTo(13.5, -106.8 + torsoBob);
         ctx.stroke();
-
-        // 高束飞扬长马尾（从玉冠顶垂落并随风扫过背肩）
-        const ponyG = ctx.createLinearGradient(0, -104 + torsoBob, -24 - wind, -52 + torsoBob);
-        ponyG.addColorStop(0, '#3a424a');
-        ponyG.addColorStop(0.45, '#191c22');
-        ponyG.addColorStop(1, '#0e1014');
-        ctx.fillStyle = ponyG;
+        ctx.fillStyle = '#fdfbf4';
+        ctx.strokeStyle = '#2b6b5c';
+        ctx.lineWidth = 0.9;
         ctx.beginPath();
-        ctx.moveTo(-2.5, -102 + torsoBob);
-        ctx.bezierCurveTo(-16 - wind * 0.45, -94 + torsoBob - castCurve * 10, -28 - wind * 0.85, -76 + torsoBob - castCurve * 16, -26 - wind * 0.95, -56 + torsoBob - castCurve * 20);
-        ctx.bezierCurveTo(-15 - wind * 0.45, -68 + torsoBob - castCurve * 10, -8 - wind * 0.2, -82 + torsoBob, 2.5, -100 + torsoBob);
-        ctx.closePath();
-        ctx.fill();
+        ctx.arc(13.8, -106.8 + torsoBob, 2.2, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
       }
 
       ctx.restore();
@@ -3483,7 +3631,10 @@
 
     function loop(nowMs) {
       rafId = root.requestAnimationFrame(loop);
-      if (!ctx || document.hidden || (typeof state !== 'undefined' && state.tab !== 'dao')) return;
+      if (!ctx || document.hidden || (typeof state !== 'undefined' && state.tab !== 'dao')) {
+        lastFrameMs = 0;
+        return;
+      }
       const now = typeof nowMs === 'number' ? nowMs : performance.now();
       const dt = lastFrameMs ? Math.min(0.05, Math.max(0.008, (now - lastFrameMs) / 1000)) : 0.0167;
       lastFrameMs = now;
@@ -4508,6 +4659,10 @@
     openStoryId: null,
     selectedBagItemId: null,
     hudCache: {},
+    lastTabHtml: {},
+    guideLocalDismissed: null,
+    activeTipKey: null,
+    activeTipPinned: false,
     recPillSrc: '',
     openAccordions: new Set(),
     adventureSubTab: 'tomb',
@@ -4515,6 +4670,14 @@
     dongfuScoutReadyAt: 0,
     lastNonSettingsTab: 'dao',
   };
+
+  function setPaneHtmlIfChanged(key, pane, html) {
+    if (!pane) return false;
+    if (state.lastTabHtml[key] === html) return false;
+    state.lastTabHtml[key] = html;
+    pane.innerHTML = html;
+    return true;
+  }
 
   function normalizeTab(tab) {
     if (tab === 'sword' || tab === 'realm') return 'cultivate';
@@ -5591,6 +5754,12 @@
     state.spiritSkillReadyAt = 0;
     state.lastGiftQuote = '';
     state.hudCache = {};
+    state.lastTabHtml = {};
+    state.guideLocalDismissed = null;
+    state.activeTipKey = null;
+    state.activeTipPinned = false;
+    const tipEl = $('#artifact-tooltip');
+    if (tipEl) tipEl.hidden = true;
     state.bossOutcomeBootstrapped = false;
     state.trialOutcomeBootstrapped = false;
     state.logs = [];
@@ -6079,16 +6248,102 @@
         strip.classList.remove('is-ready');
       }
     }
+    renderMobileGuideStrip();
+  }
+
+  function readGuideState() {
+    const w = state.world || {};
+    const g = w.guide;
+    if (g && typeof g === 'object' && Array.isArray(g.steps) && g.steps.length) {
+      const dismissed = state.guideLocalDismissed !== null ? state.guideLocalDismissed : Boolean(g.dismissed);
+      const total = Number(g.total_steps || g.steps.length || 4);
+      const completed = Number(g.completed_count ?? g.steps.filter((s) => s && s.done).length);
+      let activeIdx = Number(g.active_step);
+      if (!Number.isFinite(activeIdx) || activeIdx < 0 || activeIdx >= g.steps.length) {
+        activeIdx = g.steps.findIndex((s) => !s?.done);
+      }
+      return { dismissed, completed, total, activeIdx, steps: g.steps };
+    }
+    // 客户端兜底四步双线引导（法器武装 × 境界突破）
+    const wornMap = normalizeWornMap(w.equipment || state.view?.equipment || w.worn || {});
+    const wornCnt = Object.keys(wornMap).length;
+    const kills = Number(w.zone?.kills || w.zone?.session_kills || state.localKills || 0);
+    const forgeLv = Number(w.flying_sword?.forge_lv || 0);
+    const rStage = Number(w.ascension?.stage || 0);
+    const dfArrays = (w.dongfu?.arrays?.slots || []).filter((s) => s && s.array_id).length;
+    const dfSouls = Number(w.dongfu?.souls?.count || 0);
+    const steps = [
+      { id: 'slash', title: '① 初试剑锋', route: '法器路线', desc: '点击挥剑斩妖，获取首件高阶法器', done: kills > 0, target: 'dao' },
+      { id: 'gear', title: '② 法器武装', route: '法器路线', desc: '打开行囊一键换强装，激活攻击/暴击/爆伤词条', done: wornCnt >= 2, target: 'bag' },
+      { id: 'cultivate', title: '③ 境界破境', route: '境界路线', desc: '打开修行淬剑破境，迈向御剑飞行', done: forgeLv >= 1 || rStage >= 1, target: 'cultivate' },
+      { id: 'dongfu', title: '④ 开辟洞府', route: '双线加速', desc: '进入洞府布阵并委派剑灵分魂自动产资源', done: dfArrays > 0 || dfSouls > 0, target: 'dongfu' },
+    ];
+    const completed = steps.filter((s) => s.done).length;
+    const activeIdx = steps.findIndex((s) => !s.done);
+    return {
+      dismissed: state.guideLocalDismissed === true,
+      completed,
+      total: steps.length,
+      activeIdx,
+      steps,
+    };
+  }
+
+  function renderMobileGuideStrip() {
+    const strip = $('#mobile-guide-strip');
+    if (!strip || !state.world) return;
+    const g = readGuideState();
+    if (g.dismissed) {
+      strip.hidden = true;
+      return;
+    }
+    strip.hidden = false;
+    const allDone = g.completed >= g.total || g.activeIdx < 0;
+    const step = allDone ? g.steps[g.steps.length - 1] : (g.steps[g.activeIdx] || g.steps[0]);
+    const stepNo = allDone ? g.total : Math.min(g.total, g.activeIdx + 1);
+    const routeTxt = allDone ? '双线已通' : (step?.route || '法器路线');
+    const titleTxt = allDone ? '✓ 双线成长已贯通' : (step?.title || '① 初试剑锋');
+    const progTxt = `${stepNo}/${g.total}`;
+    const descTxt = allDone
+      ? '法器武装(高阶+暴击/爆伤)与境界突破(淬剑御剑)已就绪，可随时收起'
+      : `双线：法器武装 · 境界突破 ｜ ${step?.desc || ''}`;
+
+    const routeEl = $('#guide-route-pill');
+    if (routeEl) {
+      if (state.hudCache.guideRoute !== routeTxt) {
+        state.hudCache.guideRoute = routeTxt;
+        routeEl.textContent = routeTxt;
+        routeEl.classList.toggle('is-realm', routeTxt.includes('境界'));
+        routeEl.classList.toggle('is-dual', routeTxt.includes('双线'));
+      }
+    }
+    setTextIfChanged('guide-step-title', titleTxt);
+    setTextIfChanged('guide-step-prog', progTxt);
+    setTextIfChanged('guide-step-desc', descTxt);
+
+    const goBtn = $('#btn-guide-go');
+    if (goBtn) {
+      goBtn.dataset.guideTarget = allDone ? 'dismiss' : String(step?.target || 'dao');
+      const goLbl = allDone ? '收起' : (step?.target === 'dao' ? '挥剑' : '前往');
+      if (state.hudCache.guideGoLbl !== goLbl) {
+        state.hudCache.guideGoLbl = goLbl;
+        goBtn.textContent = goLbl;
+      }
+    }
   }
 
   function renderMiniLog() {
     const box = $('#mini-log');
     if (!box) return;
     const rows = state.logs.slice(0, 2);
-    box.innerHTML = rows.map((item) => {
+    const html = rows.map((item) => {
       const obj = typeof item === 'string' ? { text: item, cls: '' } : item;
       return `<div class="${esc(obj.cls)}">${esc(obj.text)}</div>`;
     }).join('');
+    if (state.hudCache.miniLogHtml !== html) {
+      state.hudCache.miniLogHtml = html;
+      box.innerHTML = html;
+    }
   }
 
   function updateSpiritSkillButton() {
@@ -6276,7 +6531,7 @@
       return `<div class="dao-sheet-log-row ${esc(obj.cls)}">${esc(obj.text)}</div>`;
     }).join('');
 
-    box.innerHTML = `
+    const html = `
       <div class="dao-sheet-head">
         <span>战况总览 · ${esc(w.ascension?.realm_name || realmByLevel(ab.lv))}</span>
         <button type="button" class="btn-ink" style="padding:2px 8px;font-size:10.5px;" data-acc-toggle="dao-details">收起</button>
@@ -6292,6 +6547,10 @@
       <div style="font-size:11px;font-weight:700;color:var(--ink-2);margin-bottom:4px;">近期战报</div>
       <div class="dao-sheet-logs">${logs}</div>
     `;
+    if (state.hudCache.daoDetailsHtml !== html) {
+      state.hudCache.daoDetailsHtml = html;
+      box.innerHTML = html;
+    }
   }
 
   function renderDaoTab() {
@@ -6340,7 +6599,7 @@
       ? Math.max(5, (state.expSamples[state.expSamples.length - 1].t - state.expSamples[0].t) / 1000)
       : 10;
     const expPerHr = totalGain > 0 ? Math.round((totalGain / spanSec) * 3600) : Number(zone.exp_per_hour || 0);
-    $('#rate-pill').innerHTML = activeBoss
+    const rateHtml = activeBoss
       ? '⚔️ <b>首领限时战</b>'
       : activeTrial
         ? `🔥 <b>无尽割草 · ${party.count || 1}人阵</b>`
@@ -6349,12 +6608,21 @@
           : expPerHr > 0
             ? `修为 <b>${fmtNum(expPerHr)}/时</b>`
             : '点击挥剑开启历练';
+    if (state.hudCache.ratePillHtml !== rateHtml) {
+      state.hudCache.ratePillHtml = rateHtml;
+      const rp = $('#rate-pill');
+      if (rp) rp.innerHTML = rateHtml;
+    }
 
     const tgt = currentTarget();
     const foePanel = $('#foe-panel');
     if (foePanel) foePanel.classList.toggle('is-boss', !!tgt.boss);
     const mobSprite = mobSpriteUrl(tgt.name);
-    $('#foe-img').src = mobSprite;
+    if (state.hudCache.foeImgSrc !== mobSprite) {
+      state.hudCache.foeImgSrc = mobSprite;
+      const fi = $('#foe-img');
+      if (fi) fi.src = mobSprite;
+    }
 
     const evo = w.sword_evolution || {};
     const rStage = Number(evo.realm_stage ?? w.ascension?.stage ?? 0);
@@ -6487,7 +6755,11 @@
     } else {
       captionHtml = `${incarnate ? '人剑合一' : '人剑幻影'} <em>${esc(specSuffix)} · 铸+${fs.forge_lv || 0}</em>`;
     }
-    $('#sword-caption').innerHTML = captionHtml;
+    if (state.hudCache.swordCaptionHtml !== captionHtml) {
+      state.hudCache.swordCaptionHtml = captionHtml;
+      const capEl = $('#sword-caption');
+      if (capEl) capEl.innerHTML = captionHtml;
+    }
 
     // 修为条（真实大境界 × 1~10 小层级）
     const ab = readAbility();
@@ -6521,7 +6793,7 @@
 
   function readEquipRecommend() {
     const w = state.world || {};
-    const rawBag = Array.isArray(state.view?.bag) ? state.view.bag : (Array.isArray(w.bag) ? w.bag : []);
+    const rawBag = readBagItems(w, state.view);
     if (w.equip_recommend && typeof w.equip_recommend === 'object') {
       return {
         count: Number(w.equip_recommend.count || 0),
@@ -6532,7 +6804,7 @@
       };
     }
     // 客户端兜底计算（若后端暂未下发 equip_recommend）
-    const wornMap = normalizeWornMap(state.view?.equipment || w.worn || {});
+    const wornMap = normalizeWornMap(w.equipment || state.view?.equipment || w.worn || {});
     const bestBySlot = new Map();
     for (const item of rawBag) {
       if (!item || !item.slot) continue;
@@ -6574,11 +6846,13 @@
       const show = rec.count > 0 && !inCombat;
       pill.hidden = !show;
       if (show) {
-        const iconSrc = itemIconUrl(rec.best_item?.slot, rec.best_item?.name);
-        if (state.recPillSrc !== iconSrc) {
-          state.recPillSrc = iconSrc;
-          const img = pill.querySelector('img');
-          if (img) img.src = iconSrc;
+        const bestSlot = rec.best_item?.slot || '武器';
+        const bestTier = resolveItemTier(rec.best_item).name;
+        const svgKey = `${bestSlot}:${bestTier}`;
+        if (state.recPillSrc !== svgKey) {
+          state.recPillSrc = svgKey;
+          const svgBox = $('#rec-gear-svg');
+          if (svgBox) svgBox.innerHTML = artifactSvgHtml(bestSlot, bestTier, rec.best_item?.name || '');
         }
         setTextIfChanged('rec-gear-txt', `推荐新装 ×${rec.count} (+${fmtNum(rec.total_delta)})`);
       }
@@ -6886,7 +7160,7 @@
       </div>
     `;
 
-    pane.innerHTML = `
+    const html = `
       <!-- 顶部 3 数值紧凑水墨栏（彩色仅作数字强调） -->
       <div class="cult-kpi-strip">
         <div class="cult-kpi-item">
@@ -6902,6 +7176,9 @@
           <b class="num-jade">${fmtNum(spiritNow)}</b>
         </div>
       </div>
+
+      <!-- 修炼效率与破境预计耗时分析 -->
+      ${root.CultivationAnalytics ? root.CultivationAnalytics.renderCardHtml({ world: w, view: v }) : ''}
 
       <!-- 卡 1：境界破境 -->
       <div class="ink-card cult-realm-card">
@@ -7027,6 +7304,7 @@
         extraDetailsHtml
       )}
     `;
+    setPaneHtmlIfChanged('cultivate', pane, html);
   }
 
   function nextDongfuRole(cur) {
@@ -7254,7 +7532,7 @@
       `;
     }
 
-    pane.innerHTML = `
+    const html = `
       <!-- 洞府总览卡（唯一浓墨主按钮：剑灵总收） -->
       <div class="ink-card" id="dongfu-header-card">
         <div class="ink-card-head">
@@ -7313,6 +7591,95 @@
         ${segBodyHtml}
       </div>
     `;
+    setPaneHtmlIfChanged('dongfu', pane, html);
+  }
+
+  function hideArtifactTooltip(force = false) {
+    if (!force && state.activeTipPinned) return;
+    const tip = $('#artifact-tooltip');
+    if (tip) {
+      tip.hidden = true;
+      tip.classList.remove('is-hover-only');
+    }
+    state.activeTipKey = null;
+    state.activeTipPinned = false;
+    $$('.equip-slot-px.is-active-tip').forEach((el) => el.classList.remove('is-active-tip'));
+  }
+
+  function positionArtifactTooltip(tip, anchorEl, clientX, clientY) {
+    const shell = $('#app-shell');
+    if (!tip || !shell) return;
+    const sRect = shell.getBoundingClientRect();
+    const tRect = tip.getBoundingClientRect();
+    const pad = 8;
+    let left = pad;
+    let top = pad;
+    if (typeof clientX === 'number' && typeof clientY === 'number') {
+      left = (clientX - sRect.left) + 12;
+      top = (clientY - sRect.top) + 14;
+      if (left + tRect.width > sRect.width - pad) {
+        left = (clientX - sRect.left) - tRect.width - 12;
+      }
+      if (top + tRect.height > sRect.height - pad) {
+        top = (clientY - sRect.top) - tRect.height - 12;
+      }
+    } else if (anchorEl) {
+      const aRect = anchorEl.getBoundingClientRect();
+      left = (aRect.left - sRect.left) + (aRect.width - tRect.width) * 0.5;
+      top = (aRect.bottom - sRect.top) + 6;
+      if (top + tRect.height > sRect.height - pad) {
+        top = (aRect.top - sRect.top) - tRect.height - 6;
+      }
+    }
+    left = Math.max(pad, Math.min(sRect.width - tRect.width - pad, left));
+    top = Math.max(pad, Math.min(sRect.height - tRect.height - pad, top));
+    tip.style.left = Math.round(left) + 'px';
+    tip.style.top = Math.round(top) + 'px';
+  }
+
+  function showArtifactTooltip(item, wornCur, anchorEl, opts = {}) {
+    const tip = $('#artifact-tooltip');
+    if (!tip || !item) return;
+    const tInfo = resolveItemTier(item);
+    const nm = loreText(item.name || item.item_name || '法器');
+    const slotLbl = loreText(item.slot || item.slot_name || '法器');
+    const score = Number(item.score || 0);
+    const isWorn = Boolean(opts.isWorn);
+    const delta = isWorn
+      ? 0
+      : (item.score_delta !== undefined ? Number(item.score_delta) : (score - Number(wornCur?.score || 0)));
+    const affixes = extractItemAffixes(item);
+    const pinned = Boolean(opts.pinned);
+
+    tip.innerHTML = `
+      <div class="at-head">
+        <div class="at-ico">${artifactSvgHtml(item.slot || slotLbl, tInfo.name, nm)}</div>
+        <div class="at-title-box">
+          <div class="at-title-row">
+            <strong class="at-name tier-txt-${tInfo.idx}">${esc(nm)}</strong>
+            ${pinned ? `<button type="button" class="at-close-btn" id="btn-close-artifact-tip" aria-label="关闭详情">×</button>` : ''}
+          </div>
+          <div class="at-sub">
+            <span class="lc-badge t${tInfo.idx}">${esc(tInfo.name)}</span>
+            <span>${esc(slotLbl)}</span>
+            <span>评<b class="num-gold">${fmtNum(score)}</b></span>
+            ${!isWorn && delta !== 0
+              ? `<span class="at-delta ${delta > 0 ? 'up' : 'down'}">${delta > 0 ? `+${fmtNum(delta)}战力` : fmtNum(delta)}</span>`
+              : isWorn ? `<span class="num-jade">已佩戴</span>` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="at-affix-grid">
+        ${affixes.length
+          ? affixes.map((a) => `<div class="at-affix-row tone-${esc(a.tone)}"><span>${esc(a.label)}</span><b>${esc(a.value)}</b></div>`).join('')
+          : '<div class="at-affix-row" style="grid-column:1/-1;"><span>灵韵法器</span><b>基础加持</b></div>'}
+      </div>
+    `;
+    tip.classList.toggle('is-hover-only', !pinned);
+    tip.hidden = false;
+    state.activeTipKey = opts.tipKey || String(item.id || slotLbl);
+    state.activeTipPinned = pinned;
+    positionArtifactTooltip(tip, anchorEl, opts.clientX, opts.clientY);
   }
 
   function renderBagTab() {
@@ -7320,11 +7687,13 @@
     const w = state.world;
     if (!pane || !w) return;
     const v = state.view || {};
-    const wornMap = normalizeWornMap(v.equipment || w.worn || {});
-    const bag = Array.isArray(v.bag) ? v.bag : (Array.isArray(w.bag) ? w.bag : []);
+    const wornMap = normalizeWornMap(w.equipment || v.equipment || w.worn || {});
+    const bag = readBagItems(w, v);
+    const junk = readJunkSummary(w, v);
     const autoEqOn = w.mir_skills?.idle_config?.auto_equip !== 'off';
     const recycleOn = Boolean(w.flying_sword?.recycle_to_sword);
     const rec = readEquipRecommend();
+    const totals = readHeroAffixTotals(w, v, wornMap);
 
     // 保持选中项状态（若该法宝已不在背包则清空）
     if (state.selectedBagItemId !== null) {
@@ -7340,9 +7709,9 @@
 
     let inspectorHtml = '';
     if (selectedItem) {
-      const tier = Math.max(0, Math.min(4, Number(selectedItem.aff_tier || 0)));
+      const tInfo = resolveItemTier(selectedItem);
       const nm = loreText(selectedItem.name || selectedItem.item_name || '灵物');
-      const slotLbl = loreText(selectedItem.slot || '法宝');
+      const slotLbl = loreText(selectedItem.slot || '法器');
       const wornCur = findWornForItemSlot(wornMap, selectedItem.slot);
       const score = Number(selectedItem.score || 0);
       const delta = selectedItem.score_delta !== undefined
@@ -7350,26 +7719,25 @@
         : (score - Number(wornCur?.score || 0));
       const isUp = selectedItem.is_upgrade !== undefined ? !!selectedItem.is_upgrade : delta > 0;
       const ms = Number(selectedItem.melt_spirit || 24);
-      const statLine = loreText(
-        selectedItem.aff_summary
-        || [selectedItem.atk ? `攻+${selectedItem.atk}` : '', selectedItem.hp ? `血+${selectedItem.hp}` : ''].filter(Boolean).join(' · ')
-        || '灵韵法宝'
-      );
+      const affixes = extractItemAffixes(selectedItem);
 
       inspectorHtml = `
-        <div class="bag-inspector tier-${tier}">
+        <div class="bag-inspector tier-${tInfo.idx}">
           <div class="bag-insp-top">
-            <div class="bag-insp-ico tier-${tier}">
-              <img class="px-ico" src="${esc(itemIconUrl(selectedItem.slot, selectedItem.name))}" alt="${esc(nm)}">
+            <div class="bag-insp-ico tier-${tInfo.idx}">
+              ${artifactSvgHtml(selectedItem.slot, tInfo.name, nm)}
             </div>
             <div class="bag-insp-info">
               <div class="bag-insp-head">
-                <strong class="bag-insp-name tier-txt-${tier}">${esc(nm)}</strong>
+                <strong class="bag-insp-name tier-txt-${tInfo.idx}">${esc(nm)}</strong>
                 <span class="bag-insp-delta ${isUp ? 'up' : 'down'}">${isUp ? `+${fmtNum(delta)} 战力` : delta === 0 ? '持平' : `${fmtNum(delta)}`}</span>
               </div>
               <div class="bag-insp-stats">
-                <span class="lc-badge t${tier}">${esc(selectedItem.aff_tier_name || '凡品')}</span>
-                ${esc(slotLbl)} · 评<b class="num-gold">${fmtNum(score)}</b> · ${esc(statLine)}
+                <span class="lc-badge t${tInfo.idx}">${esc(tInfo.name)}</span>
+                ${esc(slotLbl)} · 评<b class="num-gold">${fmtNum(score)}</b>
+              </div>
+              <div class="bag-insp-affixes">
+                ${affixes.map((a) => `<span class="affix-chip tone-${esc(a.tone)}">${esc(a.label)} <b>${esc(a.value)}</b></span>`).join('')}
               </div>
             </div>
           </div>
@@ -7381,35 +7749,59 @@
       `;
     }
 
-    pane.innerHTML = `
-      <!-- 1. 4×2 已佩戴法宝（直出展示，品阶仅文字着色） -->
+    const tierBreakdown = Object.entries(junk.by_tier || {})
+      .filter(([, c]) => Number(c || 0) > 0)
+      .map(([k, c]) => `${k}${c}`)
+      .join('·');
+
+    const html = `
+      <!-- 1. 法器装备栏（4×2 水墨SVG法器槽 + 综合战斗词条汇总条） -->
       <div class="ink-card bag-worn-card">
         <div class="ink-card-head">
-          <h3>已佩戴法宝</h3>
+          <h3>法器装备栏</h3>
           <span>${wornCount}/8 · 总评分 <b class="num-gold">${fmtNum(wornScore)}</b></span>
         </div>
         <div class="equip-grid-px">
           ${EQUIP_SLOTS_8.map((s) => {
             const item = findWornBySlot(wornMap, s);
-            const tier = item ? Math.max(0, Math.min(4, Number(item.aff_tier || item.quality || 0))) : 0;
+            const tInfo = item ? resolveItemTier(item) : { idx: 0, name: '凡品' };
             const nm = item ? loreText(item.name || item.item_name) : '空缺';
-            const ico = itemIconUrl(item?.slot || s.key, item?.name || s.label);
+            const slotSvg = artifactSvgHtml(item?.slot || s.key, tInfo.name, nm);
             return `
-              <div class="equip-slot-px ${item ? 'tier-' + tier : 'is-empty'}" title="${esc(item ? `${nm} · 评分${item.score || 0} · ${loreText(item.aff_summary || '')}` : s.label + '空缺')}">
+              <div class="equip-slot-px ${item ? 'tier-' + tInfo.idx : 'is-empty'}" ${item ? `data-artifact-kind="worn" data-artifact-slot="${esc(s.key)}"` : ''} role="${item ? 'button' : 'presentation'}" ${item ? 'tabindex="0"' : ''}>
                 <small class="eq-slot-lbl">${esc(s.label)}</small>
-                <span class="px-frame"><img src="${esc(ico)}" alt="${esc(s.label)}"></span>
-                <strong class="eq-name ${item ? 'tier-txt-' + tier : ''}">${esc(nm.slice(0, 5))}</strong>
+                <span class="px-frame">${slotSvg}</span>
+                <strong class="eq-name ${item ? 'tier-txt-' + tInfo.idx : ''}">${esc(nm.slice(0, 5))}</strong>
                 <span class="eq-score">${item ? fmtNum(item.score || 0) : '待获'}</span>
               </div>
             `;
           }).join('')}
         </div>
+        <div class="bag-affix-summary" id="bag-affix-summary" aria-label="法器综合战斗词条">
+          <div class="bag-affix-stat"><small>攻击</small><b class="num-gold">${fmtNum(totals.atk)}</b></div>
+          <div class="bag-affix-stat"><small>气血</small><b class="num-jade">${fmtNum(totals.maxHp)}</b></div>
+          <div class="bag-affix-stat"><small>暴击率</small><b class="num-red">${totals.critRate.toFixed(1).replace(/\.0$/, '')}%</b></div>
+          <div class="bag-affix-stat"><small>爆伤</small><b class="num-red">${Math.round(totals.critDmg)}%</b></div>
+          <div class="bag-affix-stat"><small>攻速</small><b class="num-jade">+${Math.round(totals.atkSpeed)}%</b></div>
+        </div>
       </div>
 
-      <!-- 2. 一键操作行 + 紧凑内联自动熔炼条 + 行囊网格 -->
+      <!-- 2. 废宝自动分拣汇总（1行极简卡：一键熔炼废宝 + 自动分拣开关） -->
+      <div class="bag-junk-bin" id="bag-junk-bin">
+        <div class="bag-junk-info">
+          <div class="bag-junk-title">自动分拣废宝 <b class="num-gold">${fmtNum(junk.count)}</b> 件${tierBreakdown ? ` <small style="color:var(--ink-3);font-weight:500;">(${esc(tierBreakdown)})</small>` : ''}</div>
+          <div class="bag-junk-meta">可熔炼 <b class="num-gold">+${fmtNum(junk.gold_value)}灵金</b> · <b class="num-jade">+${fmtNum(junk.spirit_value)}剑灵</b></div>
+        </div>
+        <div class="bag-junk-acts">
+          <button type="button" class="bag-opt-pill ${junk.auto_sort ? 'is-active' : ''}" id="btn-bag-auto-sort" data-bag-act="bag_toggle_auto_sort">自动分拣: ${junk.auto_sort ? '开' : '关'}</button>
+          <button type="button" class="btn-ink btn-xs ${junk.count > 0 ? 'is-primary' : ''}" id="btn-bag-reclaim-junk" data-bag-act="bag_reclaim_junk" ${junk.count > 0 ? '' : 'disabled'}>熔炼废宝</button>
+        </div>
+      </div>
+
+      <!-- 3. 行囊法器（一键换强装 + 多词条检查器 + 水墨SVG背包格） -->
       <div class="ink-card">
         <div class="ink-card-head">
-          <h3>行囊法宝</h3>
+          <h3>行囊法器</h3>
           <span>${bag.length} / ${rec.bag_max || 36}</span>
         </div>
 
@@ -7422,7 +7814,7 @@
 
         <div class="bag-inline-opts">
           <button type="button" class="bag-opt-pill ${recycleOn ? 'is-active' : ''}" data-bag-act="toggle_auto_melt">
-            自动熔炼: ${recycleOn ? '低阶自动融剑' : '关闭'}
+            自动熔炼: ${recycleOn ? '开' : '关'}
           </button>
           <button type="button" class="bag-opt-pill ${autoEqOn ? 'is-active' : ''}" data-bag-act="toggle_auto_eq">
             自动换强装: ${autoEqOn ? '开' : '关'}
@@ -7435,7 +7827,7 @@
         <div class="bag-grid-px">
           ${bag.length ? bag.map((item) => {
             const nm = loreText(item.name || item.item_name || '灵物');
-            const tier = Math.max(0, Math.min(4, Number(item.aff_tier || 0)));
+            const tInfo = resolveItemTier(item);
             const score = Number(item.score || 0);
             const wornCur = findWornForItemSlot(wornMap, item.slot);
             const delta = item.score_delta !== undefined
@@ -7445,17 +7837,18 @@
             const sel = String(item.id) === String(state.selectedBagItemId);
             const cnt = Number(item.count || item.qty || 1);
             return `
-              <button type="button" class="bag-cell tier-${tier} ${sel ? 'is-selected' : ''} ${isUp ? 'is-upgrade' : ''}" data-select-bag-item="${esc(item.id)}" title="${esc(nm)}">
+              <button type="button" class="bag-cell tier-${tInfo.idx} ${sel ? 'is-selected' : ''} ${isUp ? 'is-upgrade' : ''}" data-select-bag-item="${esc(item.id)}" data-artifact-kind="bag">
                 ${isUp ? `<span class="bag-up-dot">+${fmtNum(Math.max(1, delta))}</span>` : ''}
-                <img src="${esc(itemIconUrl(item.slot, item.name))}" alt="${esc(nm)}">
-                <strong class="bag-name tier-txt-${tier}">${esc(nm.slice(0, 4))}</strong>
-                <small class="bag-score">${score > 0 ? fmtNum(score) : (cnt > 1 ? '×' + cnt : esc(item.aff_tier_name || '灵材'))}</small>
+                <span class="bag-cell-ico">${artifactSvgHtml(item.slot, tInfo.name, nm)}</span>
+                <strong class="bag-name tier-txt-${tInfo.idx}">${esc(nm.slice(0, 4))}</strong>
+                <small class="bag-score">${score > 0 ? fmtNum(score) : (cnt > 1 ? '×' + cnt : esc(tInfo.name))}</small>
               </button>
             `;
-          }).join('') : '<p style="font-size:12px;color:var(--ink-3);grid-column:1/-1;text-align:center;margin:12px 0;">行囊空空，挥剑斩妖即获法宝。</p>'}
+          }).join('') : '<p style="font-size:12px;color:var(--ink-3);grid-column:1/-1;text-align:center;margin:12px 0;">行囊空空，挥剑斩妖即获法器。</p>'}
         </div>
       </div>
     `;
+    setPaneHtmlIfChanged('bag', pane, html);
   }
 
   function renderAdventureTab() {
@@ -7610,7 +8003,7 @@
       </div>
     `;
 
-    pane.innerHTML = `
+    const html = `
       <!-- 卡 1：山海区域 -->
       <div class="ink-card adv-zones-card">
         <div class="ink-card-head">
@@ -7665,6 +8058,7 @@
         extraAdventureHtml
       )}
     `;
+    setPaneHtmlIfChanged('adventure', pane, html);
   }
 
   function renderSettingsTab() {
@@ -7680,7 +8074,7 @@
     const realm = w.ascension?.realm_name || realmByLevel(ab.lv);
     const accId = state.session?.account_id || state.session?.account || '';
 
-    pane.innerHTML = `
+    const html = `
       <div class="ink-card settings-card">
         <div class="ink-card-head">
           <h3>道号与存档</h3>
@@ -7727,12 +8121,16 @@
           <button type="button" class="btn-ink is-danger" data-set-act="fresh_reset">凡胎一层新号</button>
         </div>
         <div class="btn-row" style="margin-top:7px;">
+          <button type="button" class="btn-ink" id="btn-replay-guide" data-set-act="replay_guide">重看新手引导</button>
           <button type="button" class="btn-ink" data-set-act="replay_draw">重温古剑冢拔剑</button>
-          <button type="button" class="btn-ink is-primary" data-set-act="back_dao">返回主舞台</button>
+        </div>
+        <div class="btn-row" style="margin-top:7px;">
+          <button type="button" class="btn-ink is-primary" style="width:100%;" data-set-act="back_dao">返回主舞台</button>
         </div>
         <p class="settings-hint">「凡胎一层新号」将重置当前账号进度并开启古剑冢拔剑；「切换账号」可载入或新建其他存档。</p>
       </div>
     `;
+    setPaneHtmlIfChanged('settings', pane, html);
   }
 
   function renderAll() {
@@ -7772,6 +8170,7 @@
     }
     root.WebGLInkStage?.setPaused?.(document.hidden || next !== 'dao');
     if (next !== 'dao') SwipeTrail.clear();
+    hideArtifactTooltip(true);
     renderAll();
     if (next === 'dao') {
       setTimeout(() => {
@@ -8151,6 +8550,30 @@
       }
     });
 
+    // 双线新手引导条：一键前往对应系统 / 收起引导
+    $('#btn-guide-go')?.addEventListener('click', async () => {
+      const target = $('#btn-guide-go')?.dataset.guideTarget || 'dao';
+      playSwordChime('normal');
+      if (target === 'dismiss') {
+        state.guideLocalDismissed = true;
+        renderMobileGuideStrip();
+        await doAction('guide_dismiss', { dismissed: true }, true);
+        return;
+      }
+      const nextTab = normalizeTab(target);
+      switchTab(nextTab);
+      if (nextTab === 'dao') {
+        void handleManualSlash();
+      }
+    });
+
+    $('#btn-guide-dismiss')?.addEventListener('click', async () => {
+      state.guideLocalDismissed = true;
+      renderMobileGuideStrip();
+      await doAction('guide_dismiss', { dismissed: true }, true);
+      toast('已收起新手引导，可在「设置」中随时重看');
+    });
+
     $('#auth-overlay')?.addEventListener('click', async (e) => {
       const freshBtn = e.target.closest('#btn-auth-fresh');
       if (freshBtn) {
@@ -8323,6 +8746,18 @@
         }
         renderSettingsTab();
         toast(state.showFloatText ? '已开启战斗飘字' : '已关闭战斗飘字（纯粹水墨）');
+        return;
+      }
+
+      if (act === 'replay_guide') {
+        state.guideLocalDismissed = false;
+        const res = await doAction('guide_dismiss', { dismissed: false }, true);
+        if (res && state.world?.guide) state.world.guide.dismissed = false;
+        state.hudCache.guideRoute = '';
+        renderMobileGuideStrip();
+        playSwordChime('normal');
+        switchTab('dao');
+        toast('已重新开启双线新手引导');
         return;
       }
 
@@ -8631,14 +9066,106 @@
       }
     });
 
+    // 多词条法器详情浮窗：点击关闭或外部点击收起
+    $('#artifact-tooltip')?.addEventListener('click', (e) => {
+      if (e.target.closest('#btn-close-artifact-tip')) {
+        hideArtifactTooltip(true);
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (!state.activeTipPinned) return;
+      if (e.target.closest('#artifact-tooltip') || e.target.closest('[data-artifact-kind]')) return;
+      hideArtifactTooltip(true);
+    });
+
+    function lookupArtifactFromEl(el) {
+      if (!el || !state.world) return null;
+      const w = state.world;
+      const v = state.view || {};
+      const wornMap = normalizeWornMap(w.equipment || v.equipment || w.worn || {});
+      const kind = el.dataset.artifactKind;
+      if (kind === 'worn') {
+        const slotKey = el.dataset.artifactSlot || '';
+        const slotDef = EQUIP_SLOTS_8.find((s) => s.key === slotKey);
+        const item = slotDef ? findWornBySlot(wornMap, slotDef) : wornMap[slotKey];
+        if (!item) return null;
+        return { item, wornCur: item, isWorn: true, tipKey: 'worn:' + slotKey };
+      }
+      if (kind === 'bag') {
+        const id = el.dataset.selectBagItem;
+        const bag = readBagItems(w, v);
+        const item = bag.find((it) => String(it?.id) === String(id));
+        if (!item) return null;
+        const wornCur = findWornForItemSlot(wornMap, item.slot);
+        return { item, wornCur, isWorn: false, tipKey: 'bag:' + String(id) };
+      }
+      return null;
+    }
+
+    $('#pane-bag')?.addEventListener('pointerover', (e) => {
+      if (e.pointerType !== 'mouse' || state.activeTipPinned) return;
+      const el = e.target.closest('[data-artifact-kind]');
+      if (!el) return;
+      const found = lookupArtifactFromEl(el);
+      if (!found) return;
+      showArtifactTooltip(found.item, found.wornCur, el, {
+        isWorn: found.isWorn,
+        tipKey: found.tipKey,
+        pinned: false,
+        clientX: e.clientX,
+        clientY: e.clientY,
+      });
+    });
+
+    $('#pane-bag')?.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || state.activeTipPinned) return;
+      const tip = $('#artifact-tooltip');
+      if (!tip || tip.hidden) return;
+      const el = e.target.closest('[data-artifact-kind]');
+      if (!el) {
+        hideArtifactTooltip(false);
+        return;
+      }
+      positionArtifactTooltip(tip, el, e.clientX, e.clientY);
+    });
+
+    $('#pane-bag')?.addEventListener('pointerout', (e) => {
+      if (e.pointerType !== 'mouse' || state.activeTipPinned) return;
+      const fromEl = e.target.closest('[data-artifact-kind]');
+      const toEl = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('[data-artifact-kind]') : null;
+      if (fromEl && fromEl !== toEl) {
+        hideArtifactTooltip(false);
+      }
+    });
+
     $('#pane-bag')?.addEventListener('click', async (e) => {
       if (e.target.closest('[data-open-codex]')) {
         playSwordChime('normal');
         openCodexModal(state.codexTab || 'mobs');
         return;
       }
+      const wornSlotEl = e.target.closest('[data-artifact-kind="worn"]');
+      if (wornSlotEl) {
+        const found = lookupArtifactFromEl(wornSlotEl);
+        if (found) {
+          if (state.activeTipPinned && state.activeTipKey === found.tipKey) {
+            hideArtifactTooltip(true);
+          } else {
+            hideArtifactTooltip(true);
+            wornSlotEl.classList.add('is-active-tip');
+            showArtifactTooltip(found.item, found.wornCur, wornSlotEl, {
+              isWorn: true,
+              tipKey: found.tipKey,
+              pinned: true,
+            });
+            playSwordChime('normal');
+          }
+        }
+        return;
+      }
       const selItem = e.target.closest('[data-select-bag-item]')?.dataset.selectBagItem;
       if (selItem !== undefined) {
+        hideArtifactTooltip(true);
         state.selectedBagItemId = String(state.selectedBagItemId) === String(selItem) ? null : selItem;
         playSwordChime('normal');
         renderBagTab();
@@ -8646,6 +9173,7 @@
       }
       const equipId = e.target.closest('[data-equip-bag-item]')?.dataset.equipBagItem;
       if (equipId) {
+        hideArtifactTooltip(true);
         const res = await doAction('bag_equip_item', { item_id: equipId });
         if (res) {
           state.selectedBagItemId = null;
@@ -8657,6 +9185,7 @@
       }
       const meltId = e.target.closest('[data-melt-bag-item]')?.dataset.meltBagItem;
       if (meltId) {
+        hideArtifactTooltip(true);
         const res = await doAction('bag_melt_item', { item_id: meltId });
         if (res) {
           state.selectedBagItemId = null;
@@ -8668,7 +9197,22 @@
       }
       const act = e.target.closest('[data-bag-act]')?.dataset.bagAct;
       if (!act) return;
-      if (act === 'toggle_auto_melt') {
+      hideArtifactTooltip(true);
+      if (act === 'bag_toggle_auto_sort') {
+        const res = await doAction('bag_toggle_auto_sort', {});
+        if (res) {
+          playSwordChime('normal');
+          if (res.message) toast(res.message);
+        }
+      } else if (act === 'bag_reclaim_junk') {
+        const res = await doAction('bag_reclaim_junk', {});
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('victory');
+          if (res.message) toast(res.message);
+          spiritSay('废宝尽化灵金与剑灵，行囊清朗如新！');
+        }
+      } else if (act === 'toggle_auto_melt') {
         await doAction('sword_toggle_recycle', {});
       } else if (act === 'toggle_auto_eq') {
         const cfg = state.world?.mir_skills?.idle_config || {};

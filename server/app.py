@@ -16,6 +16,7 @@ import atexit
 import gzip
 import hashlib
 import json
+import math
 import mimetypes
 import os
 import random
@@ -43,10 +44,13 @@ SID_LOGGED_OUT = "__logged_out__"
 
 BAG_MAX = 36
 SAVE_THROTTLE_SEC = 1.5
-HIGH_FREQ_ACTIONS = frozenset({"wave_sweep", "zone_hunt", "zone_target"})
+HIGH_FREQ_ACTIONS = frozenset({"wave_sweep", "zone_hunt", "zone_target", "world_move"})
+PEER_TTL_SEC = 30.0
 
 _STATIC_CACHE: dict[str, tuple[float, bytes, bytes | None, str]] = {}
 _STATIC_CACHE_LOCK = threading.Lock()
+_LIVE_PEERS_LOCK = threading.Lock()
+_LIVE_PEERS: dict[str, dict] = {}
 
 
 def _is_compressible_mime(mime: str) -> bool:
@@ -378,7 +382,187 @@ AFFIX_POOL = [
     ("修为", "%", 3, 10),
 ]
 
-TIER_NAMES = ["普通", "精良", "稀有", "绝世", "传说"]
+TIER_NAMES = ["普通", "精良", "稀有", "绝世", "传说", "神品"]
+XIANXIA_TIER_NAMES = ["凡品", "良品", "珍品", "宝品", "仙品", "神品"]
+XIANXIA_TIER_INDEX = {nm: i for i, nm in enumerate(XIANXIA_TIER_NAMES)}
+LEGACY_TIER_TO_XIANXIA = {
+    "普通": 0,
+    "凡品": 0,
+    "精良": 1,
+    "良品": 1,
+    "稀有": 2,
+    "珍品": 2,
+    "绝世": 3,
+    "宝品": 3,
+    "传说": 4,
+    "仙品": 4,
+    "神品": 5,
+}
+SECONDARY_AFFIX_SPECS = {
+    "crit_rate": {"label": "暴击率", "min": 1.5, "max": 14.0, "tone": "red"},
+    "crit_dmg":  {"label": "爆伤",   "min": 8.0, "max": 55.0, "tone": "red"},
+    "atk_speed": {"label": "攻速",   "min": 3.0, "max": 22.0, "tone": "jade"},
+    "lifesteal": {"label": "吸血",   "min": 1.0, "max": 8.0,  "tone": "jade"},
+    "exp_bonus": {"label": "悟道修为", "min": 2.0, "max": 15.0, "tone": "jade"},
+}
+SECONDARY_AFFIX_ORDER = ("crit_rate", "crit_dmg", "atk_speed", "lifesteal", "exp_bonus")
+SLOT_AFFIX_PRIORITY = {
+    "武器": ("crit_rate", "crit_dmg", "atk_speed", "lifesteal", "exp_bonus"),
+    "玉戒": ("crit_dmg", "crit_rate", "lifesteal", "atk_speed", "exp_bonus"),
+    "护腕": ("atk_speed", "crit_rate", "lifesteal", "crit_dmg", "exp_bonus"),
+    "玉佩": ("exp_bonus", "crit_rate", "lifesteal", "crit_dmg", "atk_speed"),
+    "项链": ("exp_bonus", "crit_rate", "lifesteal", "crit_dmg", "atk_speed"),
+    "道袍": ("lifesteal", "exp_bonus", "crit_dmg", "atk_speed", "crit_rate"),
+    "剑冠": ("crit_rate", "exp_bonus", "crit_dmg", "atk_speed", "lifesteal"),
+    "腰带": ("lifesteal", "atk_speed", "exp_bonus", "crit_rate", "crit_dmg"),
+    "剑履": ("atk_speed", "exp_bonus", "crit_rate", "lifesteal", "crit_dmg"),
+}
+COOP_AI_PEERS = [
+    {
+        "id": "npc_qinglian",
+        "name": "青莲剑子",
+        "realm_offset": 0,
+        "sword_shape": "lotus",
+        "color": "#2b6b5c",
+        "orbit_r": 7.5,
+        "speed": 0.42,
+        "phase": 0.4,
+    },
+    {
+        "id": "npc_chixiao",
+        "name": "赤霄散人",
+        "realm_offset": 1,
+        "sword_shape": "heavy",
+        "color": "#a93629",
+        "orbit_r": 9.2,
+        "speed": 0.36,
+        "phase": 2.0,
+    },
+    {
+        "id": "npc_taixu",
+        "name": "太虚道姑",
+        "realm_offset": 1,
+        "sword_shape": "bagua",
+        "color": "#2f5b82",
+        "orbit_r": 10.6,
+        "speed": 0.31,
+        "phase": 3.7,
+    },
+    {
+        "id": "npc_xuanmo",
+        "name": "玄墨剑客",
+        "realm_offset": 0,
+        "sword_shape": "thunder",
+        "color": "#6b3b94",
+        "orbit_r": 8.4,
+        "speed": 0.48,
+        "phase": 5.1,
+    },
+]
+
+
+def _fmt_affix_pct(val: float) -> str:
+    if abs(val - round(val)) < 1e-6:
+        return f"+{int(round(val))}%"
+    return f"+{val:.1f}%"
+
+
+def _ensure_item_affixes(item: dict) -> dict:
+    """Ensure both new drops and legacy save items have deterministic structured affixes & affix_list."""
+    if not isinstance(item, dict):
+        return item
+
+    # Determine canonical tier index (0..5: 凡品..神品)
+    raw_tier = item.get("tier")
+    if isinstance(raw_tier, str) and raw_tier in LEGACY_TIER_TO_XIANXIA:
+        tier_idx = LEGACY_TIER_TO_XIANXIA[raw_tier]
+    else:
+        raw_name = str(item.get("aff_tier_name") or "")
+        if raw_name in LEGACY_TIER_TO_XIANXIA and "aff_tier" not in item:
+            tier_idx = LEGACY_TIER_TO_XIANXIA[raw_name]
+        else:
+            tier_idx = max(0, min(5, int(item.get("aff_tier", 0))))
+
+    tier_label = XIANXIA_TIER_NAMES[tier_idx]
+    item["tier"] = tier_label
+    item.setdefault("aff_tier", tier_idx)
+    item.setdefault("aff_tier_name", TIER_NAMES[min(len(TIER_NAMES) - 1, tier_idx)])
+
+    atk_val = max(0, int(item.get("atk", item.get("dc", 0))))
+    hp_val = max(0, int(item.get("hp", 0)))
+    item["atk"] = atk_val
+    item["dc"] = atk_val
+    item["hp"] = hp_val
+
+    existing_aff = item.get("affixes")
+    existing_list = item.get("affix_list")
+    required_keys = ("atk", "hp", "crit_rate", "crit_dmg", "atk_speed", "lifesteal", "exp_bonus")
+    if (
+        isinstance(existing_aff, dict)
+        and all(k in existing_aff for k in required_keys)
+        and isinstance(existing_list, list)
+        and len(existing_list) > 0
+    ):
+        existing_aff["atk"] = atk_val
+        existing_aff["hp"] = hp_val
+        return item
+
+    slot = str(item.get("slot") or "武器")
+    item_id = str(item.get("id") or item.get("name") or "artifact")
+    item_name = str(item.get("name") or "")
+    seed = f"{item_id}|{slot}|{tier_idx}|{item_name}".encode("utf-8")
+    digest = hashlib.sha256(seed).digest()
+
+    # Roll 1..5 secondary affixes scaling cleanly with tier (凡品->1, 良品->2, 珍品->3, 宝品->4, 仙品/神品->5)
+    sec_count = min(5, max(1, tier_idx + 1))
+    prio = list(SLOT_AFFIX_PRIORITY.get(slot, SECONDARY_AFFIX_ORDER))
+    # Keep first preferred slot affix for identity, deterministically order the remaining
+    first_key = prio[0]
+    rest_keys = prio[1:]
+    rest_keys.sort(key=lambda k: digest[(SECONDARY_AFFIX_ORDER.index(k) * 3 + 1) % len(digest)])
+    chosen_keys = [first_key] + rest_keys[: max(0, sec_count - 1)]
+
+    affixes: dict[str, int | float] = {
+        "atk": atk_val,
+        "hp": hp_val,
+        "crit_rate": 0.0,
+        "crit_dmg": 0.0,
+        "atk_speed": 0.0,
+        "lifesteal": 0.0,
+        "exp_bonus": 0.0,
+    }
+    frac_lo = tier_idx / 6.0
+    frac_hi = (tier_idx + 1) / 6.0
+    for idx, k in enumerate(chosen_keys):
+        spec = SECONDARY_AFFIX_SPECS[k]
+        u = digest[(idx * 5 + 7) % len(digest)] / 255.0
+        frac = frac_lo + u * (frac_hi - frac_lo)
+        val = round(spec["min"] + frac * (spec["max"] - spec["min"]), 1)
+        val = max(spec["min"], min(spec["max"], val))
+        affixes[k] = val
+
+    affix_list: list[dict] = []
+    if atk_val > 0:
+        affix_list.append({"key": "atk", "label": "攻击", "value": f"+{atk_val:,}", "tone": "gold"})
+    if hp_val > 0:
+        affix_list.append({"key": "hp", "label": "气血", "value": f"+{hp_val:,}", "tone": "jade"})
+    for k in SECONDARY_AFFIX_ORDER:
+        val = float(affixes[k])
+        if val > 0.0:
+            spec = SECONDARY_AFFIX_SPECS[k]
+            affix_list.append({
+                "key": k,
+                "label": spec["label"],
+                "value": _fmt_affix_pct(val),
+                "tone": spec["tone"],
+            })
+
+    item["affixes"] = affixes
+    item["affix_list"] = affix_list
+    if not item.get("aff_summary"):
+        parts = [f"{a['label']}{a['value']}" for a in affix_list if a["key"] not in ("atk", "hp")]
+        item["aff_summary"] = " · ".join(parts)
+    return item
 SPIRIT_TIERS = [
     {"tier": 1, "id": "embryo", "name": "蒙尘剑胚", "need_spirit": 0},
     {"tier": 2, "id": "lotus", "name": "青莲剑灵", "need_spirit": 180},
@@ -926,10 +1110,13 @@ class SwordWorldEngine:
             "codex_adventures": [],
             "codex_milestones_claimed": [],
             "worn": {
-                "武器": {"id": "init-1", "name": "青竹剑", "slot": "武器", "aff_tier": 0, "aff_tier_name": "普通", "score": 14, "atk": 6, "hp": 10, "aff_summary": "基础剑锋 +6"},
-                "道袍": {"id": "init-2", "name": "素麻道袍", "slot": "道袍", "aff_tier": 0, "aff_tier_name": "普通", "score": 12, "atk": 2, "hp": 35, "aff_summary": "护体气血 +35"},
+                "武器": _ensure_item_affixes({"id": "init-1", "name": "青竹剑", "slot": "武器", "aff_tier": 0, "aff_tier_name": "普通", "score": 14, "atk": 6, "hp": 10, "aff_summary": "基础剑锋 +6"}),
+                "道袍": _ensure_item_affixes({"id": "init-2", "name": "素麻道袍", "slot": "道袍", "aff_tier": 0, "aff_tier_name": "普通", "score": 12, "atk": 2, "hp": 35, "aff_summary": "护体气血 +35"}),
             },
             "bag": [],
+            "junk_vault": self._default_junk_vault(),
+            "guide_dismissed": False,
+            "guide_dongfu_done": False,
             "pending_loot": [],
             "flying_sword": {
                 "name": "引仙剑",
@@ -1034,6 +1221,15 @@ class SwordWorldEngine:
                 fs.setdefault("spirit_form", SPIRIT_TIERS[min(4, max(0, int(fs.get("tier", 1)) - 1))]["id"])
                 fs.setdefault("unlocked_forms", [SPIRIT_TIERS[i]["id"] for i in range(min(5, max(1, int(fs.get("tier", 1)))))])
                 self._ensure_dongfu(st)
+                self._ensure_junk_vault(st)
+                st.setdefault("guide_dismissed", False)
+                st.setdefault("guide_dongfu_done", False)
+                for _item in (st.get("worn") or {}).values():
+                    if isinstance(_item, dict):
+                        _ensure_item_affixes(_item)
+                for _item in (st.get("bag") or []):
+                    if isinstance(_item, dict):
+                        _ensure_item_affixes(_item)
                 return st
             except Exception:
                 pass
@@ -1700,38 +1896,226 @@ class SwordWorldEngine:
         )
         return outcome
 
+    @staticmethod
+    def _default_junk_vault() -> dict:
+        return {
+            "count": 0,
+            "gold_value": 0,
+            "spirit_value": 0,
+            "by_tier": {},
+            "auto_sort": True,
+        }
+
+    def _ensure_junk_vault(self, st: dict | None = None) -> dict:
+        target = st if st is not None else self.state
+        jv = target.get("junk_vault")
+        if not isinstance(jv, dict):
+            jv = self._default_junk_vault()
+            target["junk_vault"] = jv
+        jv["count"] = max(0, int(jv.get("count", 0)))
+        jv["gold_value"] = max(0, int(jv.get("gold_value", 0)))
+        jv["spirit_value"] = max(0, int(jv.get("spirit_value", 0)))
+        if not isinstance(jv.get("by_tier"), dict):
+            jv["by_tier"] = {}
+        else:
+            jv["by_tier"] = {
+                str(k): max(0, int(v))
+                for k, v in jv["by_tier"].items()
+                if int(v or 0) > 0
+            }
+        jv["auto_sort"] = bool(jv.get("auto_sort", True))
+        return jv
+
+    def _junk_summary(self) -> dict:
+        jv = self._ensure_junk_vault(self.state)
+        return {
+            "count": int(jv["count"]),
+            "gold_value": int(jv["gold_value"]),
+            "spirit_value": int(jv["spirit_value"]),
+            "by_tier": dict(jv["by_tier"]),
+            "auto_sort": bool(jv["auto_sort"]),
+        }
+
+    def _route_to_junk_vault(self, item: dict) -> dict:
+        _ensure_item_affixes(item)
+        jv = self._ensure_junk_vault(self.state)
+        jv["count"] += 1
+        jv["gold_value"] += max(1, int(item.get("melt_gold", 25)))
+        jv["spirit_value"] += max(1, int(item.get("melt_spirit", 24)))
+        tier_label = str(item.get("tier") or "凡品")
+        jv["by_tier"][tier_label] = int(jv["by_tier"].get(tier_label, 0)) + 1
+        return jv
+
+    def _guide_info(self) -> dict:
+        st = self.state
+        fs = st["flying_sword"]
+        worn = st.get("worn") or {}
+        df = self._ensure_dongfu(st)
+
+        slash_done = int(st.get("kills", 0)) > 0
+        gear_done = (len(worn) >= 3) or any(
+            isinstance(it, dict) and not str(it.get("id", "")).startswith("init-")
+            for it in worn.values()
+        )
+        cultivate_done = (
+            int(st.get("realm_stage", 0)) >= 1
+            or int(fs.get("forge_lv", 0)) >= 1
+            or int(fs.get("tier", 1)) >= 2
+        )
+        arrays = df.get("arrays") or []
+        dongfu_done = (
+            bool(st.get("guide_dongfu_done", False))
+            or sum(1 for a in arrays if a) >= 3
+            or any(isinstance(a, dict) and int(a.get("level", 1)) >= 2 for a in arrays)
+            or int((df.get("farm") or {}).get("level", 1)) >= 2
+            or int((df.get("alchemy") or {}).get("level", 1)) >= 2
+            or len(df.get("souls") or []) >= 3
+            or int((df.get("exploration") or {}).get("total_scouts", 0)) > 0
+        )
+
+        steps = [
+            {
+                "id": "slash",
+                "title": "① 初试剑锋",
+                "route": "法器路线",
+                "desc": "点击挥剑斩妖，获取首件高阶法器",
+                "done": slash_done,
+                "target": "dao",
+            },
+            {
+                "id": "gear",
+                "title": "② 法器武装",
+                "route": "法器路线",
+                "desc": "打开行囊一键换强装，激活攻击/暴击/爆伤词条",
+                "done": gear_done,
+                "target": "bag",
+            },
+            {
+                "id": "cultivate",
+                "title": "③ 境界破境",
+                "route": "境界路线",
+                "desc": "打开修行淬剑破境，迈向御剑飞行",
+                "done": cultivate_done,
+                "target": "cultivate",
+            },
+            {
+                "id": "dongfu",
+                "title": "④ 开辟洞府",
+                "route": "双线加速",
+                "desc": "进入洞府布阵并委派剑灵分魂自动产资源",
+                "done": dongfu_done,
+                "target": "dongfu",
+            },
+        ]
+        completed_count = sum(1 for s in steps if s["done"])
+        active_step = next((i for i, s in enumerate(steps) if not s["done"]), len(steps))
+        return {
+            "dismissed": bool(st.get("guide_dismissed", False)),
+            "completed_count": completed_count,
+            "total_steps": len(steps),
+            "active_step": active_step,
+            "steps": steps,
+        }
+
+    def _build_peers(self, now: float | None = None) -> list[dict]:
+        st = self.state
+        now_ts = time.time() if now is None else float(now)
+        cur_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+        cn = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
+
+        live_peers: list[dict] = []
+        with _LIVE_PEERS_LOCK:
+            expired = [pid for pid, rec in _LIVE_PEERS.items() if (now_ts - float(rec.get("updated_at", 0.0))) > PEER_TTL_SEC]
+            for pid in expired:
+                _LIVE_PEERS.pop(pid, None)
+            for pid, rec in _LIVE_PEERS.items():
+                if pid == self.account_id:
+                    continue
+                live_peers.append({
+                    "id": str(rec.get("id") or pid),
+                    "name": str(rec.get("name") or "道友"),
+                    "realm": str(rec.get("realm") or "凡胎境·一层"),
+                    "realm_stage": int(rec.get("realm_stage", 0)),
+                    "sword_shape": str(rec.get("sword_shape") or "lotus"),
+                    "is_yujian": bool(rec.get("is_yujian", False)),
+                    "x": float(rec.get("x", 0.0)),
+                    "z": float(rec.get("z", 0.0)),
+                    "facing": float(rec.get("facing", 0.0)),
+                    "slashing": bool(rec.get("slashing", False)),
+                    "color": str(rec.get("color") or "#2b6b5c"),
+                    "is_live": True,
+                })
+                if len(live_peers) >= 4:
+                    break
+
+        peers = list(live_peers)
+        need_npc = max(0, 4 - len(peers))
+        for idx in range(need_npc):
+            spec = COOP_AI_PEERS[idx]
+            p_stage = max(0, min(len(REALMS) - 1, cur_stage + int(spec["realm_offset"])))
+            sub_idx = (idx * 3 + int(st.get("sub_layer", 1)) - 1) % 10
+            ang = now_ts * float(spec["speed"]) + float(spec["phase"])
+            r = float(spec["orbit_r"])
+            x = round(math.cos(ang) * r, 2)
+            z = round(math.sin(ang * 0.85) * (r * 0.78), 2)
+            dx = -math.sin(ang) * r * float(spec["speed"])
+            dz = math.cos(ang * 0.85) * (r * 0.78) * float(spec["speed"]) * 0.85
+            facing = round(math.atan2(dx, dz), 3)
+            slashing = (int(now_ts * 2.0 + float(spec["phase"]) * 3.0) % 5) == 0
+            peers.append({
+                "id": spec["id"],
+                "name": spec["name"],
+                "realm": f"{REALMS[p_stage]['name']}·{cn[sub_idx]}层",
+                "realm_stage": p_stage,
+                "sword_shape": spec["sword_shape"],
+                "is_yujian": p_stage >= 3 or (spec["id"] == "npc_taixu" and p_stage >= 2),
+                "x": x,
+                "z": z,
+                "facing": facing,
+                "slashing": slashing,
+                "color": spec["color"],
+                "is_live": False,
+            })
+        return peers
+
     def _parse_worn_affixes(self, worn: dict) -> dict:
-        crit_pct = 0
+        crit_pct = 0.0
+        crit_dmg = 0.0
+        atk_speed = 0.0
         armor_pen = 0
         jianyi_pct = 0
         affix_hp = 0
-        lifesteal_pct = 0
-        exp_pct = 0
+        lifesteal_pct = 0.0
+        exp_pct = 0.0
         for item in (worn or {}).values():
             if not isinstance(item, dict):
                 continue
+            _ensure_item_affixes(item)
+            aff = item.get("affixes") or {}
+            crit_pct += float(aff.get("crit_rate", 0.0))
+            crit_dmg += float(aff.get("crit_dmg", 0.0))
+            atk_speed += float(aff.get("atk_speed", 0.0))
+            lifesteal_pct += float(aff.get("lifesteal", 0.0))
+            exp_pct += float(aff.get("exp_bonus", 0.0))
+            # Preserve legacy non-overlapping affixes (破甲, 剑意, 气血) from aff_summary
             summary = str(item.get("aff_summary") or "")
             for kind, val_s in _AFFIX_RE.findall(summary):
                 val = int(val_s)
-                if kind == "暴击":
-                    crit_pct += val
-                elif kind == "破甲":
+                if kind == "破甲":
                     armor_pen += val
                 elif kind == "剑意":
                     jianyi_pct += val
                 elif kind == "气血":
                     affix_hp += val
-                elif kind == "吸血":
-                    lifesteal_pct += val
-                elif kind == "修为":
-                    exp_pct += val
         return {
-            "crit_pct": min(45, crit_pct),
+            "crit_pct": round(min(70.0, crit_pct), 1),
+            "crit_dmg": round(min(260.0, crit_dmg), 1),
+            "atk_speed": round(min(120.0, atk_speed), 1),
             "armor_pen": armor_pen,
             "jianyi_pct": min(80, jianyi_pct),
             "affix_hp": affix_hp,
-            "lifesteal_pct": min(35, lifesteal_pct),
-            "exp_pct": min(80, exp_pct),
+            "lifesteal_pct": round(min(45.0, lifesteal_pct), 1),
+            "exp_pct": round(min(90.0, exp_pct), 1),
         }
 
     def _parse_sword_runes(self, fs: dict) -> dict:
@@ -2340,14 +2724,32 @@ class SwordWorldEngine:
         ac_max = max(ac_min, int(8 + lv * 2.4 + gear_score * 0.45 + realm_atk * 0.45))
         max_hp = max(1, int((120 + lv * 38 + gear_hp + affix_stats["affix_hp"] + gear_score * 2 + realm_hp + df_perm_hp) * hp_mult))
 
-        crit_chance_pct = min(75, 24 + (6 if fs.get("intent") == "slay" else 0) + affix_stats["crit_pct"] + rune_stats["crit_pct"])
-        exp_bonus_pct = min(140, (15 if fs.get("intent") == "dao" else 0) + affix_stats["exp_pct"] + rune_stats["exp_pct"] + df_exp_pct)
-        speed_bonus = int(fs["forge_lv"] * 3 + int(fs.get("tier", 1)) * 5 + rune_stats["speed_pct"])
+        crit_rate = round(
+            min(85.0, 12.0 + (6.0 if fs.get("intent") == "slay" else 0.0) + float(affix_stats["crit_pct"]) + float(rune_stats["crit_pct"])),
+            1,
+        )
+        crit_dmg = round(150.0 + float(affix_stats["crit_dmg"]), 1)
+        atk_speed = round(
+            min(150.0, float(fs["forge_lv"] * 2 + int(fs.get("tier", 1)) * 3 + rune_stats["speed_pct"]) + float(affix_stats["atk_speed"])),
+            1,
+        )
+        lifesteal = round(min(45.0, float(affix_stats["lifesteal_pct"])), 1)
+        exp_bonus = round(
+            min(160.0, (15.0 if fs.get("intent") == "dao" else 0.0) + float(affix_stats["exp_pct"]) + float(rune_stats["exp_pct"]) + float(df_exp_pct)),
+            1,
+        )
+
+        crit_chance_pct = int(round(crit_rate))
+        exp_bonus_pct = int(round(exp_bonus))
+        speed_bonus = int(round(atk_speed))
+
+        crit_power_mult = 1.0 + (crit_rate / 100.0) * max(0.0, (crit_dmg - 100.0) / 100.0) * 0.16
+        speed_power_mult = 1.0 + min(1.2, atk_speed / 100.0) * 0.10
 
         power = max(
             1,
             int(
-                dc_max * 10
+                dc_max * 10 * crit_power_mult * speed_power_mult
                 + ac_max * 5
                 + max_hp * 0.5
                 + fs["forge_lv"] * 45
@@ -2363,6 +2765,11 @@ class SwordWorldEngine:
             "ac_max": ac_max,
             "max_hp": max_hp,
             "power": power,
+            "crit_rate": crit_rate,
+            "crit_dmg": crit_dmg,
+            "atk_speed": atk_speed,
+            "lifesteal": lifesteal,
+            "exp_bonus": exp_bonus,
             "tomb_atk_pct": tomb_atk_pct,
             "aff_atk_pct": aff_atk_pct,
             "trial_bonus_pct": trial_bonus_pct,
@@ -2372,7 +2779,7 @@ class SwordWorldEngine:
             "total_atk_pct": total_atk_pct,
             "crit_chance_pct": crit_chance_pct,
             "armor_pen": affix_stats["armor_pen"],
-            "lifesteal_pct": affix_stats["lifesteal_pct"],
+            "lifesteal_pct": int(round(lifesteal)),
             "exp_bonus_pct": exp_bonus_pct,
             "team_dr_pct": syn["team_dr_pct"],
             "team_heal_pct": syn["team_heal_pct"],
@@ -2405,7 +2812,7 @@ class SwordWorldEngine:
         rune_stats = self._parse_sword_runes(fs)
         df = self._ensure_dongfu(st)
         df_exp_pct = int(self._dongfu_bonuses(df, st)["exp_pct"])
-        exp_bonus_pct = min(140, (15 if fs.get("intent") == "dao" else 0) + affix_stats["exp_pct"] + rune_stats["exp_pct"] + df_exp_pct)
+        exp_bonus_pct = min(160.0, (15.0 if fs.get("intent") == "dao" else 0.0) + float(affix_stats["exp_pct"]) + float(rune_stats["exp_pct"]) + float(df_exp_pct))
         mult = 1.0 + exp_bonus_pct / 100.0
         gain = max(1, int(amount * mult))
         st["exp"] += gain
@@ -2452,9 +2859,21 @@ class SwordWorldEngine:
         st = self.state
         slot, names = random.choice(LOOT_TABLE)
         fortune_bonus = 0.08 if st["flying_sword"].get("intent") == "fortune" else 0.0
+        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
         r = random.random() + (0.16 if elite else 0.0) + fortune_bonus
-        tier = 4 if r > 0.975 else 3 if r > 0.88 else 2 if r > 0.68 else 1 if r > 0.35 else 0
-        tier = max(min(4, int(min_tier)), tier)
+        if r > 1.04 or (elite and r_stage >= 3 and r > 0.99):
+            tier = 5
+        elif r > 0.965:
+            tier = 4
+        elif r > 0.86:
+            tier = 3
+        elif r > 0.66:
+            tier = 2
+        elif r > 0.34:
+            tier = 1
+        else:
+            tier = 0
+        tier = max(min(5, int(min_tier)), tier)
         lv = int(st["level"])
         atk = int((lv * 1.9 + random.randint(4, 11)) * (1 + tier * 0.52))
         hp = int((lv * 8 + random.randint(14, 38)) * (1 + tier * 0.45))
@@ -2464,20 +2883,23 @@ class SwordWorldEngine:
         for nm, unit, lo, hi in random.sample(AFFIX_POOL, aff_cnt):
             val = random.randint(lo, hi) + tier * max(1, lo // 2)
             affs.append(f"{nm}+{val}{unit}")
-        return {
+        item = {
             "id": secrets.token_hex(6),
             "name": names[min(len(names) - 1, tier)],
             "slot": slot,
+            "tier": XIANXIA_TIER_NAMES[min(len(XIANXIA_TIER_NAMES) - 1, tier)],
             "aff_tier": tier,
-            "aff_tier_name": TIER_NAMES[tier],
+            "aff_tier_name": TIER_NAMES[min(len(TIER_NAMES) - 1, tier)],
             "score": score,
             "atk": atk,
+            "dc": atk,
             "hp": hp,
             "aff_summary": " · ".join(affs),
             "melt_spirit": 24 + tier * 30 + lv * 2,
             "melt_gold": 25 + tier * 50 + lv * 10,
             "count": 1,
         }
+        return _ensure_item_affixes(item)
 
     def _spawn_loot(self, elite: bool = False, min_tier: int = 0, force_pending: bool = False) -> dict:
         st = self.state
@@ -2498,19 +2920,26 @@ class SwordWorldEngine:
                 fs["spirit"] += ms
                 st["gold"] += mg
                 self._sync_spirit_tier()
-                self._log(f"自动换上「{item['name']}」({item['aff_tier_name']})，旧装融剑 剑灵+{ms} · 灵金+{mg}。")
+                self._log(f"自动换上「{item['name']}」({item['tier']})，旧装融剑 剑灵+{ms} · 灵金+{mg}。")
             else:
-                self._log(f"自动佩戴「{item['name']}」({item['aff_tier_name']})！")
+                self._log(f"自动佩戴「{item['name']}」({item['tier']})！")
             return item
 
         # 2. 废装自动融剑（不优于当前穿戴时）
-        if fs.get("recycle_to_sword") and item_score <= cur_score:
+        if fs.get("recycle_to_sword") and cur is not None and item_score <= cur_score:
             ms = int(item.get("melt_spirit", 24))
             mg = int(item.get("melt_gold", 25))
             fs["spirit"] += ms
             st["gold"] += mg
             self._sync_spirit_tier()
             self._log(f"自动融剑「{item['name']}」，剑灵 +{ms}，灵金 +{mg}。")
+            return item
+
+        # 3. 废品法器自动归类至废品库（仅当该槽位已有穿戴且新掉落不优于当前穿戴时）
+        jv = self._ensure_junk_vault(st)
+        if jv["auto_sort"] and cur is not None and item_score <= cur_score:
+            self._route_to_junk_vault(item)
+            self._log(f"废品法器「{item['name']}」({item['tier']})已自动归类至废品库（累计 {jv['count']} 件）。")
             return item
 
         # 3. 直接收入剑匣背包（永不弹出 pending_loot 弹窗）
@@ -2574,6 +3003,9 @@ class SwordWorldEngine:
 
         best_by_slot: dict[str, dict] = {}
         for item in bag:
+            if not isinstance(item, dict):
+                continue
+            _ensure_item_affixes(item)
             slot = str(item.get("slot") or "法宝")
             cur = st["worn"].get(slot)
             cur_score = int(cur.get("score", 0)) if cur else 0
@@ -2625,6 +3057,9 @@ class SwordWorldEngine:
         sense_gain = 0
 
         for item in bag:
+            if not isinstance(item, dict):
+                continue
+            _ensure_item_affixes(item)
             slot = str(item.get("slot") or "法宝")
             cur = st["worn"].get(slot)
             cur_score = int(cur.get("score", 0)) if cur else 0
@@ -2654,6 +3089,9 @@ class SwordWorldEngine:
         best_by_slot: dict[str, dict] = {}
 
         for item in bag:
+            if not isinstance(item, dict):
+                continue
+            _ensure_item_affixes(item)
             slot = str(item.get("slot") or "法宝")
             cur = worn.get(slot)
             cur_score = int(cur.get("score", 0)) if cur else 0
@@ -2972,18 +3410,20 @@ class SwordWorldEngine:
         if int(st.get("realm_stage", 0)) >= 1:
             st["wield_seconds"] = float(st.get("wield_seconds", 0.0)) + max(0.5, dt)
 
-        interval = 1.0 if st.get("boss_battle") else 1.2
+        stats = self._stats()
+        base_interval = 1.0 if st.get("boss_battle") else 1.2
+        interval = base_interval / (1.0 + min(0.75, float(stats["atk_speed"]) / 160.0))
         rounds = max(1, int(dt / interval)) if dt >= interval else (1 if force_hit else 0)
         if rounds <= 0:
             return
 
-        stats = self._stats()
-        crit_chance = stats["crit_chance_pct"] / 100.0
+        crit_chance = float(stats["crit_rate"]) / 100.0
+        crit_mult = max(1.5, float(stats["crit_dmg"]) / 100.0)
         boss_ended = False
         for _ in range(min(rounds, 10)):
             dmg = random.randint(stats["dc_min"], stats["dc_max"])
             if random.random() < crit_chance:
-                dmg = int(dmg * 1.8)
+                dmg = int(dmg * crit_mult)
             res = self._deal_damage(dmg)
             if st.get("endless_active"):
                 st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + 1
@@ -3034,7 +3474,9 @@ class SwordWorldEngine:
                 st["max_combo"] = combo
             if st.get("boss_battle"):
                 stats = self._stats()
-                dmg = int(random.randint(stats["dc_min"], stats["dc_max"]) * (1.25 if random.random() < 0.35 else 1.0))
+                base_hit = random.randint(stats["dc_min"], stats["dc_max"])
+                crit_hit = random.random() < (float(stats["crit_rate"]) / 100.0)
+                dmg = int(base_hit * (max(1.5, float(stats["crit_dmg"]) / 100.0) if crit_hit else 1.0))
                 res = self._deal_damage(dmg)
                 if res.get("killed") or res.get("timeout"):
                     force_save = True
@@ -3845,6 +4287,85 @@ class SwordWorldEngine:
                 return (-is_up, -int(x.get("aff_tier", 0)), -int(x.get("score", 0)))
             st["bag"].sort(key=_bag_sort_key)
             issue = "剑匣已整理完毕"
+        elif act == "bag_reclaim_junk":
+            jv = self._ensure_junk_vault(st)
+            cnt = int(jv["count"])
+            gold_gain = int(jv["gold_value"])
+            spirit_gain = int(jv["spirit_value"])
+            if cnt > 0:
+                st["gold"] += gold_gain
+                fs["spirit"] = int(fs.get("spirit", 0)) + spirit_gain
+                sense_gain = self._add_spirit_sense(min(120, cnt * 4))
+                jv["count"] = 0
+                jv["gold_value"] = 0
+                jv["spirit_value"] = 0
+                jv["by_tier"] = {}
+                self._sync_spirit_tier()
+                extra["reclaim_result"] = {
+                    "count": cnt,
+                    "gold": gold_gain,
+                    "spirit": spirit_gain,
+                    "sense": sense_gain,
+                }
+                issue = (
+                    f"🔥 已一键熔炼 {cnt} 件废品法器：灵金+{gold_gain:,} · 剑灵+{spirit_gain:,}"
+                    + (f" · 灵识+{sense_gain}" if sense_gain else "")
+                )
+                self._log(issue)
+            else:
+                extra["reclaim_result"] = {"count": 0, "gold": 0, "spirit": 0, "sense": 0}
+                issue = "废品库当前为空，暂无可熔炼的废品法器"
+        elif act == "bag_toggle_auto_sort":
+            jv = self._ensure_junk_vault(st)
+            if "auto_sort" in body:
+                jv["auto_sort"] = bool(body["auto_sort"])
+            elif "enabled" in body:
+                jv["auto_sort"] = bool(body["enabled"])
+            else:
+                jv["auto_sort"] = not bool(jv.get("auto_sort", True))
+            issue = (
+                "已开启废品法器自动归类（劣于当前装备将自动收入废品库）"
+                if jv["auto_sort"]
+                else "已关闭废品法器自动归类（掉落将直接收入剑匣）"
+            )
+        elif act == "world_move":
+            now = time.time()
+            def _safe_coord(v: object, limit: float = 120.0) -> float:
+                try:
+                    f = float(v)
+                    if not math.isfinite(f):
+                        return 0.0
+                    return round(max(-limit, min(limit, f)), 2)
+                except (TypeError, ValueError):
+                    return 0.0
+            x = _safe_coord(body.get("x", 0.0), 120.0)
+            z = _safe_coord(body.get("z", 0.0), 120.0)
+            facing = _safe_coord(body.get("facing", 0.0), 6.29)
+            slashing = bool(body.get("slashing", False))
+            r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+            c_spec = self._class_spec()
+            is_yujian = bool(r_stage >= 3 and st.get("combat_form_pref", "auto") != "mortal")
+            with _LIVE_PEERS_LOCK:
+                _LIVE_PEERS[self.account_id] = {
+                    "id": self.account_id,
+                    "name": str(st.get("name") or self.account_id),
+                    "realm": self._realm_display_name(),
+                    "realm_stage": r_stage,
+                    "sword_shape": c_spec["sword_shape"] if c_spec else "lotus",
+                    "is_yujian": is_yujian,
+                    "x": x,
+                    "z": z,
+                    "facing": facing,
+                    "slashing": slashing,
+                    "color": c_spec["color"] if c_spec else "#2b6b5c",
+                    "updated_at": now,
+                }
+            peers = self._build_peers(now)
+            return {"ok": True, "peers": peers}, "", {"peers": peers}
+        elif act == "guide_dismiss":
+            dismissed = bool(body.get("dismissed", True))
+            st["guide_dismissed"] = dismissed
+            issue = "已收起问道指引，可随时重新展开" if dismissed else "已重新开启问道指引"
         elif act == "mir_idle_config":
             if "auto_equip" in body:
                 st["auto_equip"] = str(body["auto_equip"])
@@ -4116,6 +4637,7 @@ class SwordWorldEngine:
                     "pills_total": total_pills_harvested,
                     "offline_included": offline_included,
                 }
+                st["guide_dongfu_done"] = True
                 if h_gain or g_gain or e_gain or s_gain or total_pills_harvested:
                     parts = []
                     if h_gain:
@@ -4194,6 +4716,7 @@ class SwordWorldEngine:
                 st["gold"] -= cost_gd
                 fs["spirit"] -= cost_sp
                 df["arrays"][slot] = {"array_id": array_id, "level": 1}
+                st["guide_dongfu_done"] = True
                 issue = f"已在阵眼 #{slot + 1} 布设「{spec['name']}」Lv.1！"
                 self._log("⛰️ " + issue)
 
@@ -4431,7 +4954,14 @@ class SwordWorldEngine:
                 "kills": int(tomb_kills.get(b["id"], 0)),
             })
 
+        worn_view = {}
+        for slot_k, w_item in (st.get("worn") or {}).items():
+            if isinstance(w_item, dict):
+                worn_view[slot_k] = _ensure_item_affixes(w_item)
         annotated_bag, equip_recommend = self._build_bag_view_and_recommend()
+        junk_summary = self._junk_summary()
+        peers_view = self._build_peers(now)
+        guide_view = self._guide_info()
         r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
         areas_view = [
             {
@@ -4449,16 +4979,35 @@ class SwordWorldEngine:
             for aid, a in AREAS.items()
         ]
         if st["hunting"] and not bb:
-            avg_hit = (stats["dc_min"] + stats["dc_max"]) * 0.5 * (1.0 + 0.8 * (stats["crit_chance_pct"] / 100.0))
-            hits_per_sec = (1.0 / 1.2) * (1.0 + min(1.5, stats["speed_bonus"] / 100.0))
+            crit_mult_avg = max(0.5, (float(stats["crit_dmg"]) - 100.0) / 100.0)
+            avg_hit = (stats["dc_min"] + stats["dc_max"]) * 0.5 * (1.0 + crit_mult_avg * (float(stats["crit_rate"]) / 100.0))
+            hits_per_sec = (1.0 / 1.2) * (1.0 + min(1.5, float(stats["atk_speed"]) / 100.0))
             hits_to_kill = max(1.0, area["hp"] / max(1.0, avg_hit))
             sec_per_kill = max(1.0, hits_to_kill / max(0.5, hits_per_sec))
             kills_per_hour = min(3600.0, 3600.0 / sec_per_kill)
-            exp_per_hour = max(1, int(area["exp"] * (1.0 + stats["exp_bonus_pct"] / 100.0) * kills_per_hour))
+            exp_per_hour = max(1, int(area["exp"] * (1.0 + float(stats["exp_bonus"]) / 100.0) * kills_per_hour))
         else:
             exp_per_hour = 0
         idle_elapsed = max(900.0, min(28800.0, now - float(st.get("last_offline_claim_ts", now - 900.0))))
         idle_combat = self._calc_idle_rewards(idle_elapsed)
+
+        self_payload = {
+            "name": st["name"],
+            "level": st["level"],
+            "exp": st["exp"],
+            "max_exp": self._max_exp(st["level"]),
+            "max_hp": stats["max_hp"],
+            "power": stats["power"],
+            "dc_min": stats["dc_min"],
+            "dc_max": stats["dc_max"],
+            "ac_min": stats["ac_min"],
+            "ac_max": stats["ac_max"],
+            "crit_rate": stats["crit_rate"],
+            "crit_dmg": stats["crit_dmg"],
+            "atk_speed": stats["atk_speed"],
+            "lifesteal": stats["lifesteal"],
+            "exp_bonus": stats["exp_bonus"],
+        }
 
         return {
             "ok": True,
@@ -4476,28 +5025,46 @@ class SwordWorldEngine:
                     "exp": st["exp"],
                     "max_exp": self._max_exp(st["level"]),
                 },
-                "equipment": st["worn"],
+                "equipment": worn_view,
                 "bag": annotated_bag,
             },
             "world": {
                 "epoch": st["epoch"],
-                "self": {
+                "self": self_payload,
+                "hero": dict(self_payload),
+                "player": {
                     "name": st["name"],
                     "level": st["level"],
-                    "exp": st["exp"],
-                    "max_exp": self._max_exp(st["level"]),
-                    "max_hp": stats["max_hp"],
-                    "power": stats["power"],
-                    "dc_min": stats["dc_min"],
-                    "dc_max": stats["dc_max"],
-                    "ac_min": stats["ac_min"],
-                    "ac_max": stats["ac_max"],
+                    "stats": {
+                        "atk": stats["dc_max"],
+                        "hp": stats["max_hp"],
+                        "dc_min": stats["dc_min"],
+                        "dc_max": stats["dc_max"],
+                        "ac_min": stats["ac_min"],
+                        "ac_max": stats["ac_max"],
+                        "max_hp": stats["max_hp"],
+                        "power": stats["power"],
+                        "crit_rate": stats["crit_rate"],
+                        "crit_dmg": stats["crit_dmg"],
+                        "atk_speed": stats["atk_speed"],
+                        "lifesteal": stats["lifesteal"],
+                        "exp_bonus": stats["exp_bonus"],
+                    },
                 },
+                "equipment": worn_view,
                 "growth": {"gold": st["gold"], "lingfu": st["lingfu"]},
                 "skills": [{"id": "basic", "name": "青莲剑诀"}],
                 "mir_skills": {"idle_config": {"auto_equip": st.get("auto_equip", "off")}},
-                "bag": annotated_bag,
+                "bag": {
+                    "items": annotated_bag,
+                    "count": len(annotated_bag),
+                    "max": BAG_MAX,
+                    "junk_summary": junk_summary,
+                },
+                "junk_summary": junk_summary,
                 "equip_recommend": equip_recommend,
+                "peers": peers_view,
+                "guide": guide_view,
                 "pending_loot": st.get("pending_loot", []),
                 "combat_form": {
                     "mode": "incarnate" if (int(st.get("realm_stage", 0)) >= 3 and st.get("combat_form_pref", "auto") != "mortal") else "mortal",

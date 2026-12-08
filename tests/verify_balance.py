@@ -793,6 +793,201 @@ def test_dongfu_system(app_mod: types.ModuleType, tmp_dir: Path) -> None:
     print("[PASS] Dongfu system: hydration, harvest_all, passive tick, arrays, souls, farm, alchemy, pills, scout")
 
 
+def test_multi_affix_and_junk_vault(app_mod: types.ModuleType, tmp_dir: Path) -> None:
+    eng = make_engine(app_mod, tmp_dir / "affix_junk_test.json")
+    snap0 = eng.snapshot()
+
+    # 1. Verify starter worn items and legacy save items have deterministic affixes & affix_list
+    eq = snap0["world"].get("equipment")
+    check_true(isinstance(eq, dict) and "武器" in eq, "world.equipment missing from snapshot")
+    w0 = eq["武器"]
+    for key in ("atk", "hp", "crit_rate", "crit_dmg", "atk_speed", "lifesteal", "exp_bonus"):
+        check_true(key in (w0.get("affixes") or {}), f"Missing affix key {key} on starter weapon")
+    check_true(isinstance(w0.get("affix_list"), list) and len(w0["affix_list"]) >= 2, "Starter weapon affix_list invalid")
+    check_true(w0.get("tier") in app_mod.XIANXIA_TIER_NAMES, f"Invalid starter tier: {w0.get('tier')}")
+
+    # 2. Check tier scaling (凡品 1 secondary -> 仙品/神品 5 secondary) and value bounds
+    sec_bounds = {
+        "crit_rate": (1.5, 14.0),
+        "crit_dmg": (8.0, 55.0),
+        "atk_speed": (3.0, 22.0),
+        "lifesteal": (1.0, 8.0),
+        "exp_bonus": (2.0, 15.0),
+    }
+    for tier_idx in range(6):
+        probe = app_mod._ensure_item_affixes({
+            "id": f"probe_t{tier_idx}",
+            "name": f"测试法器{tier_idx}",
+            "slot": "武器",
+            "aff_tier": tier_idx,
+            "atk": 100 + tier_idx * 50,
+            "hp": 300 + tier_idx * 100,
+            "score": 500 + tier_idx * 250,
+        })
+        aff = probe["affixes"]
+        active_sec = [k for k in sec_bounds if float(aff[k]) > 0.0]
+        expected_sec = min(5, tier_idx + 1)
+        check_true(len(active_sec) == expected_sec, f"Tier {tier_idx} expected {expected_sec} secondary affixes, got {len(active_sec)}")
+        for k in active_sec:
+            lo, hi = sec_bounds[k]
+            check_true(lo <= float(aff[k]) <= hi, f"Affix {k}={aff[k]} out of [{lo}, {hi}]")
+        for row in probe["affix_list"]:
+            check_true(all(f in row for f in ("key", "label", "value", "tone")), f"Invalid affix_list row: {row}")
+            check_true(row["tone"] in ("gold", "jade", "red"), f"Invalid affix tone: {row['tone']}")
+
+    # 3. Verify aggregated affixes in stats (saved_ability, world.self, world.hero, world.player.stats)
+    cr0 = snap0["world"]["self"]["crit_rate"]
+    cd0 = snap0["world"]["self"]["crit_dmg"]
+    p0 = snap0["world"]["self"]["power"]
+    for loc_name, loc in (
+        ("saved_ability", snap0["view"]["saved_ability"]),
+        ("world.self", snap0["world"]["self"]),
+        ("world.hero", snap0["world"]["hero"]),
+        ("world.player.stats", snap0["world"]["player"]["stats"]),
+    ):
+        for stat_k in ("crit_rate", "crit_dmg", "atk_speed", "lifesteal", "exp_bonus"):
+            check_finite_nonneg(loc.get(stat_k), f"{loc_name}.{stat_k}")
+
+    # Equip a high-tier 仙品 weapon and verify crit_rate, crit_dmg, and power increase
+    eng.state["worn"]["武器"] = app_mod._ensure_item_affixes({
+        "id": "xian_sword_1",
+        "name": "太虚灵剑",
+        "slot": "武器",
+        "aff_tier": 4,
+        "tier": "仙品",
+        "score": 2680,
+        "atk": 420,
+        "hp": 1200,
+    })
+    snap1 = eng.snapshot()
+    check_true(snap1["world"]["self"]["crit_rate"] > cr0, "Equipping 仙品 weapon did not raise crit_rate")
+    check_true(snap1["world"]["self"]["crit_dmg"] > cd0, "Equipping 仙品 weapon did not raise crit_dmg")
+    check_true(snap1["world"]["self"]["power"] > p0, "Equipping 仙品 weapon did not raise power")
+
+    # 4. Verify legacy data/save.json items are hydrated with affixes & affix_list
+    save_copy = tmp_dir / "save_affix_compat.json"
+    shutil.copy2(DATA_SAVE, save_copy)
+    eng_leg = make_engine(app_mod, save_copy)
+    snap_leg = eng_leg.snapshot()
+    for slot_k, item in snap_leg["world"]["equipment"].items():
+        check_true(isinstance(item.get("affixes"), dict) and isinstance(item.get("affix_list"), list), f"Legacy worn[{slot_k}] missing affixes")
+    check_true(isinstance(snap_leg["world"]["bag"], dict) and isinstance(snap_leg["world"]["bag"].get("items"), list), "world.bag.items missing on legacy save")
+    check_true(isinstance(snap_leg["world"]["bag"].get("junk_summary"), dict), "world.bag.junk_summary missing on legacy save")
+
+    # 5. Auto-Sort Junk Artifact Vault + bag_reclaim_junk + bag_toggle_auto_sort
+    eng_j = make_engine(app_mod, tmp_dir / "junk_vault_test.json")
+    eng_j.state["bag"] = []
+    # Equip very high score items in all 8 slots so every fresh drop is strictly inferior
+    for slot in EXPECTED_8_SLOTS:
+        eng_j.state["worn"][slot] = app_mod._ensure_item_affixes({
+            "id": f"max_{slot}",
+            "name": f"神品{slot}",
+            "slot": slot,
+            "aff_tier": 5,
+            "tier": "神品",
+            "score": 999999,
+            "atk": 5000,
+            "hp": 15000,
+        })
+    snap_j0 = eng_j.snapshot()
+    js0 = snap_j0["world"]["bag"]["junk_summary"]
+    check_true(js0["auto_sort"] is True and js0["count"] == 0, f"Unexpected initial junk_summary: {js0}")
+
+    for _ in range(5):
+        eng_j._spawn_loot(elite=False, min_tier=0)
+    snap_j1 = eng_j.snapshot()
+    js1 = snap_j1["world"]["bag"]["junk_summary"]
+    check_true(js1["count"] == 5, f"Expected 5 items auto-sorted to junk_vault, got {js1}")
+    check_true(len(eng_j.state["bag"]) == 0, f"Inferior drops clogged bag while auto_sort=True: {len(eng_j.state['bag'])}")
+    check_true(js1["gold_value"] > 0 and js1["spirit_value"] > 0 and sum(js1["by_tier"].values()) == 5, f"Invalid junk_summary totals: {js1}")
+
+    gold_pre = eng_j.state["gold"]
+    sp_pre = eng_j.state["flying_sword"]["spirit"]
+    snap_rec, msg_rec, ex_rec = eng_j.action({"action": "bag_reclaim_junk"})
+    check_true(eng_j.state["gold"] == gold_pre + js1["gold_value"], "bag_reclaim_junk did not grant exact gold_value")
+    check_true(eng_j.state["flying_sword"]["spirit"] == sp_pre + js1["spirit_value"], "bag_reclaim_junk did not grant exact spirit_value")
+    js_after = snap_rec["world"]["bag"]["junk_summary"]
+    check_true(js_after["count"] == 0 and js_after["gold_value"] == 0 and js_after["spirit_value"] == 0 and js_after["by_tier"] == {}, f"Junk vault not cleared: {js_after}")
+    check_true(bool(msg_rec) and (ex_rec.get("reclaim_result") or {}).get("count") == 5, f"Unexpected reclaim_result: {ex_rec}")
+
+    # Toggle auto_sort OFF -> inferior drops go to bag instead of junk_vault
+    snap_off, _, _ = eng_j.action({"action": "bag_toggle_auto_sort"})
+    check_true(snap_off["world"]["bag"]["junk_summary"]["auto_sort"] is False, "bag_toggle_auto_sort did not disable auto_sort")
+    eng_j._spawn_loot(elite=False, min_tier=0)
+    check_true(len(eng_j.state["bag"]) == 1 and eng_j.state["junk_vault"]["count"] == 0, "Drop with auto_sort=False did not enter bag")
+    snap_on, _, _ = eng_j.action({"action": "bag_toggle_auto_sort"})
+    check_true(snap_on["world"]["bag"]["junk_summary"]["auto_sort"] is True, "bag_toggle_auto_sort did not re-enable auto_sort")
+    print("[PASS] Multi-affix artifacts (1->5 secondary affixes + stats) & junk vault auto-sort/reclaim/toggle")
+
+
+def test_peers_and_guide(app_mod: types.ModuleType, tmp_dir: Path) -> None:
+    # Clear any shared peer state in isolated module
+    with app_mod._LIVE_PEERS_LOCK:
+        app_mod._LIVE_PEERS.clear()
+
+    eng_a = app_mod.SwordWorldEngine(account_id="peer_alpha", save_path=tmp_dir / "peer_a.json", display_name="清风剑主", fresh=True)
+    eng_b = app_mod.SwordWorldEngine(account_id="peer_beta", save_path=tmp_dir / "peer_b.json", display_name="紫霞道友", fresh=True)
+
+    # 1. Solo snapshot has 4 roaming Xianxia NPC peers
+    snap_a0 = eng_a.snapshot()
+    peers_solo = snap_a0["world"].get("peers")
+    check_true(isinstance(peers_solo, list) and len(peers_solo) == 4, f"Expected 4 peers when solo, got {peers_solo}")
+    solo_names = {p["name"] for p in peers_solo}
+    for req_name in ("青莲剑子", "赤霄散人", "太虚道姑", "玄墨剑客"):
+        check_true(req_name in solo_names, f"Missing roaming cultivator {req_name} in solo peers")
+    for p in peers_solo:
+        for k in ("id", "name", "realm", "realm_stage", "sword_shape", "is_yujian", "x", "z", "facing", "color", "is_live"):
+            check_true(k in p, f"Peer missing field {k}: {p}")
+        check_true(p["is_live"] is False, f"Solo NPC peer should have is_live=False: {p}")
+
+    # 2. peer_beta sends world_move -> fast response & visible as is_live=True to peer_alpha
+    mv_res, _, _ = eng_b.action({"action": "world_move", "x": 12.5, "z": -6.25, "facing": 1.2, "slashing": True})
+    check_true(mv_res.get("ok") is True and isinstance(mv_res.get("peers"), list), f"world_move returned invalid payload: {mv_res}")
+    snap_a1 = eng_a.snapshot()
+    peers_coop = snap_a1["world"]["peers"]
+    check_true(len(peers_coop) == 4, f"Expected 4 peers in co-op view, got {len(peers_coop)}")
+    live_found = [p for p in peers_coop if p.get("is_live") is True and p.get("id") == "peer_beta"]
+    check_true(len(live_found) == 1, f"peer_beta not visible as live peer to peer_alpha: {peers_coop}")
+    check_true(live_found[0]["name"] == "紫霞道友" and live_found[0]["x"] == 12.5 and live_found[0]["z"] == -6.25, f"Live peer state mismatch: {live_found[0]}")
+
+    with app_mod._LIVE_PEERS_LOCK:
+        app_mod._LIVE_PEERS.clear()
+
+    # 3. Guided onboarding state & guide_dismiss
+    g0 = snap_a0["world"].get("guide")
+    check_true(isinstance(g0, dict), "world.guide missing from snapshot")
+    check_true(g0["dismissed"] is False and g0["total_steps"] == 4 and g0["completed_count"] == 0 and g0["active_step"] == 0, f"Unexpected initial guide: {g0}")
+    step_ids = [s["id"] for s in g0["steps"]]
+    check_true(step_ids == ["slash", "gear", "cultivate", "dongfu"], f"Unexpected guide step ids: {step_ids}")
+
+    # Step 1: slash
+    snap_g1, _, _ = eng_a.action({"action": "wave_sweep", "slain": 1, "combo": 1})
+    check_true(snap_g1["world"]["guide"]["steps"][0]["done"] is True, "Guide step 'slash' did not complete after kill")
+
+    # Step 2: gear
+    eng_a.state["bag"].append(app_mod._ensure_item_affixes({
+        "id": "guide_loot_1", "name": "青霜古剑", "slot": "武器", "aff_tier": 1, "score": 88, "atk": 18, "hp": 40,
+    }))
+    snap_g2, _, _ = eng_a.action({"action": "bag_equip_recommended"})
+    check_true(snap_g2["world"]["guide"]["steps"][1]["done"] is True, "Guide step 'gear' did not complete after equipping")
+
+    # Step 3: cultivate (forge sword)
+    snap_g3, _, _ = eng_a.action({"action": "sword_forge", "forge_grade": "normal"})
+    check_true(snap_g3["world"]["guide"]["steps"][2]["done"] is True, "Guide step 'cultivate' did not complete after sword_forge")
+
+    # Step 4: dongfu (harvest_all)
+    snap_g4, _, _ = eng_a.action({"action": "dongfu_harvest_all"})
+    g4 = snap_g4["world"]["guide"]
+    check_true(g4["steps"][3]["done"] is True and g4["completed_count"] == 4 and g4["active_step"] == 4, f"Guide step 'dongfu' did not complete: {g4}")
+
+    # Dismiss & replay guide
+    snap_dis, _, _ = eng_a.action({"action": "guide_dismiss", "dismissed": True})
+    check_true(snap_dis["world"]["guide"]["dismissed"] is True, "guide_dismiss(True) failed")
+    snap_rep, _, _ = eng_a.action({"action": "guide_dismiss", "dismissed": False})
+    check_true(snap_rep["world"]["guide"]["dismissed"] is False, "guide_dismiss(False) failed")
+    print("[PASS] Co-op peers (4 roaming + live world_move sync) & onboarding guide (4 steps + guide_dismiss)")
+
+
 def main() -> int:
     try:
         check_app_stdlib()
@@ -810,6 +1005,8 @@ def main() -> int:
             test_idle_combat_time_scaling(app_mod, tmp_dir)
             test_bag_endless_adventure(app_mod, tmp_dir)
             test_dongfu_system(app_mod, tmp_dir)
+            test_multi_affix_and_junk_vault(app_mod, tmp_dir)
+            test_peers_and_guide(app_mod, tmp_dir)
             test_full_progression_0_to_6(app_mod, tmp_dir)
     except VerificationFailure as exc:
         print(f"[FAIL] {exc}", file=sys.stderr)

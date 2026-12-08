@@ -18,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw28">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw29">
 </head>
 <body data-game-platform="original" data-world-host="static">
   <div id="app-shell">
@@ -45,6 +45,21 @@
         <span class="quest-tag" id="quest-tag">可领奖</span>
         <span class="quest-txt" id="quest-txt">挥剑斩妖积攒修为，淬炼本命引仙剑</span>
         <span class="quest-cta" id="quest-cta">领取 ›</span>
+      </div>
+      <!-- 双线成长新手引导条（法器武装 × 境界突破，可一键前往或收起） -->
+      <div class="mobile-guide-strip" id="mobile-guide-strip" hidden>
+        <div class="guide-strip-main">
+          <div class="guide-strip-top">
+            <span class="guide-route-pill" id="guide-route-pill">法器路线</span>
+            <strong class="guide-step-title" id="guide-step-title">① 初试剑锋</strong>
+            <span class="guide-step-prog" id="guide-step-prog">1/4</span>
+          </div>
+          <div class="guide-strip-desc" id="guide-step-desc">双线成长：法器武装(高阶+暴击/爆伤) · 境界突破(淬剑御剑)</div>
+        </div>
+        <div class="guide-strip-acts">
+          <button type="button" class="guide-go-btn" id="btn-guide-go">前往</button>
+          <button type="button" class="guide-dismiss-btn" id="btn-guide-dismiss" aria-label="收起新手引导" title="收起新手引导">×</button>
+        </div>
       </div>
     </header>
 
@@ -124,21 +139,6 @@
             <div class="spirit-bubble" id="spirit-bubble">剑胚初鸣，请主人挥剑蕴灵！</div>
           </div>
 
-          <!-- 舞台右下双印绝技组（剑灵绝技 + 万剑归宗） -->
-          <div class="stage-skill-cluster" id="stage-skill-cluster">
-            <button type="button" class="spirit-skill-btn" id="btn-spirit-skill" hidden aria-label="释放剑灵助战绝技">
-              <span class="sk-ico">❀</span>
-              <span class="sk-txt">
-                <strong id="spirit-skill-name">剑灵绝技</strong>
-                <small id="spirit-skill-cd">点击释放</small>
-              </span>
-            </button>
-            <button type="button" class="stage-ult-btn" id="btn-ult" aria-label="释放万剑归宗">
-              <span class="ult-prog" id="intent-fill"></span>
-              <span class="ult-lbl" id="ult-lbl">万剑 0%</span>
-            </button>
-          </div>
-
           <!-- 中央双形态主角舞台：前半段「人剑同行（小剑修+古剑）」→ 筑基后「以身化剑（本命飞剑）」 -->
           <div class="sword-center is-mortal" id="sword-center" role="button" tabindex="0" aria-label="点击挥剑割草斩妖">
             <div class="ink-halo" id="ink-halo" aria-hidden="true"></div>
@@ -210,7 +210,7 @@
 
           <!-- 轻量推荐新装浮标（有更强法宝时浮现，不遮挡画卷） -->
           <button type="button" class="rec-gear-pill" id="btn-recommend-gear" hidden aria-label="一键换上推荐新装">
-            <img class="px-ico-xs" src="./assets/pixel-atlas/items/sword.png" alt="">
+            <span class="rec-gear-svg" id="rec-gear-svg" aria-hidden="true"></span>
             <span id="rec-gear-txt">推荐新装</span>
           </button>
 
@@ -232,6 +232,21 @@
               <span id="cult-pct">0.0%</span>
             </div>
             <div class="cult-track"><div class="cult-fill" id="cult-fill"></div></div>
+          </div>
+
+          <!-- 独立战斗绝技横排（剑灵绝技 + 万剑归宗，脱离画卷右侧零遮挡） -->
+          <div class="stage-skill-cluster mobile-skill-bar" id="stage-skill-cluster" aria-label="战斗绝技">
+            <button type="button" class="spirit-skill-btn" id="btn-spirit-skill" hidden aria-label="释放剑灵助战绝技">
+              <span class="sk-ico">灵</span>
+              <span class="sk-txt">
+                <strong id="spirit-skill-name">剑灵绝技</strong>
+                <small id="spirit-skill-cd">就绪</small>
+              </span>
+            </button>
+            <button type="button" class="stage-ult-btn" id="btn-ult" aria-label="释放万剑归宗">
+              <span class="ult-prog" id="intent-fill"></span>
+              <span class="ult-lbl" id="ult-lbl">万剑 0%</span>
+            </button>
           </div>
 
           <div class="action-deck">
@@ -388,12 +403,17 @@
       </div>
     </div>
 
+    <!-- 法器多词条悬停/点触详情浮窗 -->
+    <div id="artifact-tooltip" class="artifact-tooltip" role="tooltip" hidden></div>
+
     <div id="ink-toast" role="status" aria-live="polite"></div>
   </div>
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw28"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw28"></script>
-  <script defer src="./sword-spirit-art.js?v=sw28"></script>
-  <script defer src="./sword-idle.js?v=sw28"></script>
+  <script defer src="./ink-icons.js?v=sw29"></script>
+  <script defer src="./cultivation-analytics.js?v=sw29"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw29"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw29"></script>
+  <script defer src="./sword-spirit-art.js?v=sw29"></script>
+  <script defer src="./sword-idle.js?v=sw29"></script>
 </body>
 </html>

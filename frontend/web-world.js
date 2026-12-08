@@ -139,26 +139,105 @@
   function itemIconUrl(slot, name) {
     const s = String(slot || '');
     const n = String(name || '');
-    if (/头盔|剑冠|冠|帽/.test(s)) return './assets/pixel-atlas/items/helmet.png';
-    if (/腰带|剑带|带/.test(s)) return './assets/pixel-atlas/items/belt.png';
-    if (/剑履|靴子|履|靴/.test(s)) return './assets/pixel-atlas/items/boots.png';
-    if (/道袍|衣服|甲|袍/.test(s)) return './assets/pixel-atlas/items/armor.png';
-    if (/项链|玉佩|链|佩/.test(s)) return './assets/pixel-atlas/items/necklace.png';
-    if (/护腕|手镯|镯|腕/.test(s)) return './assets/pixel-atlas/items/bracelet.png';
-    if (/玉戒|戒指|戒/.test(s)) return './assets/pixel-atlas/items/ring.png';
-    if (/武器|飞剑|剑/.test(s)) {
-      return /[杖符铃幡]/.test(n) ? './assets/pixel-atlas/items/staff.png' : './assets/pixel-atlas/items/sword.png';
+    if (root.InkIcons && typeof root.InkIcons.artifactDataUri === 'function') {
+      return root.InkIcons.artifactDataUri(s || n, '凡品');
     }
-    if (/[杖符铃幡]/.test(n)) return './assets/pixel-atlas/items/staff.png';
-    if (/冠|盔|帽/.test(n)) return './assets/pixel-atlas/items/helmet.png';
-    if (/带/.test(n)) return './assets/pixel-atlas/items/belt.png';
-    if (/履|靴/.test(n)) return './assets/pixel-atlas/items/boots.png';
-    if (/袍|衣|甲/.test(n)) return './assets/pixel-atlas/items/armor.png';
-    if (/佩|链/.test(n)) return './assets/pixel-atlas/items/necklace.png';
-    if (/腕|镯/.test(n)) return './assets/pixel-atlas/items/bracelet.png';
-    if (/戒/.test(n)) return './assets/pixel-atlas/items/ring.png';
-    if (/剑/.test(n)) return './assets/pixel-atlas/items/sword.png';
-    return './assets/pixel-atlas/items/orb.png';
+    return '';
+  }
+
+  function tierIndexToName(tierVal) {
+    if (typeof tierVal === 'string' && tierVal.trim()) return tierVal.trim();
+    const n = Number(tierVal || 0);
+    return ['凡品', '良品', '灵品', '仙品', '神品'][Math.max(0, Math.min(4, n))] || '凡品';
+  }
+
+  function tierToIndex(item) {
+    if (!item) return 0;
+    if (item.aff_tier !== undefined && Number.isFinite(Number(item.aff_tier))) {
+      return Math.max(0, Math.min(4, Number(item.aff_tier)));
+    }
+    if (item.quality !== undefined && Number.isFinite(Number(item.quality))) {
+      return Math.max(0, Math.min(4, Number(item.quality)));
+    }
+    const t = String(item.tier || item.aff_tier_name || '');
+    if (/神|传|圣/.test(t)) return 4;
+    if (/仙|绝|珍/.test(t)) return 3;
+    if (/灵|稀|玄/.test(t)) return 2;
+    if (/良|精/.test(t)) return 1;
+    return 0;
+  }
+
+  function artifactIconSvg(slot, tier, name) {
+    const s = String(slot || '');
+    const t = tierIndexToName(tier);
+    const n = String(name || '');
+    if (root.InkIcons && typeof root.InkIcons.artifactSvg === 'function') {
+      return root.InkIcons.artifactSvg(s, t, n);
+    }
+    // 兜底极简水墨 SVG（当 ink-icons.js 尚未就绪时亦绝不使用像素 PNG）
+    let inner = '<path d="M24 6 L28 16 L26 34 L22 34 L20 16 Z" fill="#ece6d8" stroke="#1d1d1b" stroke-width="2" stroke-linejoin="round"/><path d="M16 34 Q24 31 32 34" stroke="#1d1d1b" stroke-width="2.2" stroke-linecap="round"/><path d="M24 34 V42" stroke="#1d1d1b" stroke-width="2.4" stroke-linecap="round"/>';
+    if (/袍|衣|甲/.test(s)) inner = '<path d="M16 10 L10 18 L14 23 L16 20 V39 H32 V20 L34 23 L38 18 L32 10 L27 13 Q24 16 21 13 Z" fill="#ece6d8" stroke="#1d1d1b" stroke-width="2" stroke-linejoin="round"/><path d="M19 14 L26 24" stroke="#1d1d1b" stroke-width="1.6"/>';
+    else if (/冠|盔|帽/.test(s)) inner = '<path d="M12 31 Q13 17 24 14 Q35 17 36 31 Z" fill="#ece6d8" stroke="#1d1d1b" stroke-width="2"/><path d="M10 31 H38" stroke="#1d1d1b" stroke-width="2.2" stroke-linecap="round"/><path d="M24 14 V9" stroke="#1d1d1b" stroke-width="2" stroke-linecap="round"/>';
+    else if (/佩|链/.test(s)) inner = '<path d="M15 10 Q24 22 33 10" fill="none" stroke="#1d1d1b" stroke-width="1.8"/><circle cx="24" cy="28" r="9" fill="#ece6d8" stroke="#1d1d1b" stroke-width="2"/><circle cx="24" cy="28" r="3" fill="none" stroke="#1d1d1b" stroke-width="1.5"/>';
+    else if (/腕|镯/.test(s)) inner = '<ellipse cx="24" cy="24" rx="13" ry="11" fill="none" stroke="#1d1d1b" stroke-width="3.2"/><ellipse cx="24" cy="24" rx="8.5" ry="7" fill="none" stroke="#1d1d1b" stroke-width="1.2" stroke-dasharray="3 2"/>';
+    else if (/戒/.test(s)) inner = '<circle cx="24" cy="27" r="10" fill="none" stroke="#1d1d1b" stroke-width="2.6"/><polygon points="24,10 29,16 24,20 19,16" fill="#ece6d8" stroke="#1d1d1b" stroke-width="1.8"/>';
+    else if (/带/.test(s)) inner = '<rect x="8" y="19" width="32" height="10" rx="4" fill="#ece6d8" stroke="#1d1d1b" stroke-width="2"/><rect x="20" y="17" width="8" height="14" rx="2" fill="#f4f0e8" stroke="#1d1d1b" stroke-width="1.8"/>';
+    else if (/履|靴/.test(s)) inner = '<path d="M16 12 H26 V26 L37 30 Q39 36 34 37 H14 V12 Z" fill="#ece6d8" stroke="#1d1d1b" stroke-width="2" stroke-linejoin="round"/>';
+    const dotCol = /神|传|圣/.test(t) ? '#9e3026' : /仙|绝|珍/.test(t) ? '#8a611c' : /灵|稀|玄/.test(t) ? '#2f5b82' : /良|精/.test(t) ? '#255d4f' : '#7d7970';
+    return `<svg class="ink-art-svg" viewBox="0 0 48 48" aria-hidden="true">${inner}<circle cx="38" cy="10" r="3.2" fill="${dotCol}"/></svg>`;
+  }
+
+  function readBagItems(w = state.world, v = state.view) {
+    if (Array.isArray(w?.bag?.items)) return w.bag.items;
+    if (Array.isArray(v?.bag)) return v.bag;
+    if (Array.isArray(w?.bag)) return w.bag;
+    return [];
+  }
+
+  function readJunkSummary(w = state.world) {
+    const js = w?.bag?.junk_summary || w?.junk_summary || null;
+    if (js && typeof js === 'object') {
+      return {
+        count: Number(js.count || 0),
+        gold_value: Number(js.gold_value || 0),
+        spirit_value: Number(js.spirit_value || 0),
+        by_tier: (js.by_tier && typeof js.by_tier === 'object') ? js.by_tier : {},
+        auto_sort: js.auto_sort !== false,
+      };
+    }
+    return { count: 0, gold_value: 0, spirit_value: 0, by_tier: {}, auto_sort: true };
+  }
+
+  function extractAffixList(item) {
+    if (!item) return [];
+    if (Array.isArray(item.affix_list) && item.affix_list.length) {
+      return item.affix_list.map((a) => ({
+        key: String(a.key || ''),
+        label: String(a.label || ''),
+        value: String(a.value || ''),
+        tone: String(a.tone || 'ink'),
+      }));
+    }
+    const list = [];
+    const af = (item.affixes && typeof item.affixes === 'object') ? item.affixes : {};
+    const atk = Number(af.atk ?? item.dc ?? item.atk ?? 0);
+    const hp = Number(af.hp ?? item.hp ?? 0);
+    const critRate = Number(af.crit_rate ?? 0);
+    const critDmg = Number(af.crit_dmg ?? 0);
+    const atkSpeed = Number(af.atk_speed ?? 0);
+    const lifesteal = Number(af.lifesteal ?? 0);
+    const expBonus = Number(af.exp_bonus ?? 0);
+    if (atk > 0) list.push({ key: 'atk', label: '攻击', value: `+${fmtNum(atk)}`, tone: 'gold' });
+    if (hp > 0) list.push({ key: 'hp', label: '气血', value: `+${fmtNum(hp)}`, tone: 'jade' });
+    if (critRate > 0) list.push({ key: 'crit_rate', label: '暴击率', value: `+${critRate.toFixed(1)}%`, tone: 'red' });
+    if (critDmg > 0) list.push({ key: 'crit_dmg', label: '爆伤', value: `+${Math.round(critDmg)}%`, tone: 'red' });
+    if (atkSpeed > 0) list.push({ key: 'atk_speed', label: '攻速', value: `+${Math.round(atkSpeed)}%`, tone: 'jade' });
+    if (lifesteal > 0) list.push({ key: 'lifesteal', label: '吸血', value: `+${lifesteal.toFixed(1)}%`, tone: 'red' });
+    if (expBonus > 0) list.push({ key: 'exp_bonus', label: '悟道', value: `+${expBonus.toFixed(1)}%`, tone: 'gold' });
+    if (!list.length && item.aff_summary) {
+      list.push({ key: 'desc', label: '词条', value: loreText(item.aff_summary), tone: 'ink' });
+    }
+    return list;
   }
 
   const GIFT_ICON_MAP = {
@@ -636,12 +715,21 @@
     hudCache: {},
     recPillSrc: '',
     lastLandmarkName: '',
+    lastDrawerRenderKey: '',
+    guideCacheKey: '',
+    guideTarget: 'bag',
+    artifactTooltipMap: Object.create(null),
+    activeTooltipKey: null,
+    lastMoveSentX: 0,
+    lastMoveSentZ: 0,
+    lastMoveSentAt: 0,
 
     // 定时器
     autoSlashTimer: null,
     skillTickTimer: null,
     uiTickTimer: null,
     minimapTimer: null,
+    moveSyncTimer: null,
     lastAssistAt: 0,
     lastDragonAt: 0,
     lastWheelAt: 0,
@@ -902,7 +990,7 @@
 
   function readEquipRecommend() {
     const w = state.world || {};
-    const rawBag = Array.isArray(state.view?.bag) ? state.view.bag : (Array.isArray(w.bag) ? w.bag : []);
+    const rawBag = readBagItems(w, state.view);
     if (w.equip_recommend && typeof w.equip_recommend === 'object') {
       return {
         count: Number(w.equip_recommend.count || 0),
@@ -912,7 +1000,7 @@
         bag_max: Number(w.equip_recommend.bag_max || 36),
       };
     }
-    const wornMap = normalizeWornMap(state.view?.equipment || w.worn || {});
+    const wornMap = normalizeWornMap(w.equipment || state.view?.equipment || w.worn || {});
     const bestBySlot = new Map();
     for (const item of rawBag) {
       if (!item || !item.slot) continue;
@@ -999,7 +1087,7 @@
         const q = ['嗡……古剑胚微颤，随时可随主人巡山斩妖！', '按 R 可开关自动巡山，WASD 自由御剑！', '以凡铁剑胚斩妖，待炼体境褪去凡胎。'];
         text = q[Math.floor(Math.random() * q.length)];
       } else if (rStage === 1) {
-        const q = ['灵剑初成！持续运剑可领悟游龙穿刺与回旋剑轮！', '山海辽阔，按 Shift 瞬步闪掠妖潮！', '青霜弧斩已悟，妖潮一剑横扫！'];
+        const q = ['灵剑初成！持续运剑可领悟游龙穿刺与回旋剑轮！', '山海辽阔，WASD 与右键即可御剑巡游！', '青霜弧斩已悟，妖潮一剑横扫！'];
         text = q[Math.floor(Math.random() * q.length)];
       } else if (rStage === 2) {
         const sense = evo?.spirit_sense || {};
@@ -1212,6 +1300,8 @@
     state.dongfuScoutReadyAt = 0;
     state.lastGiftQuote = '';
     state.hudCache = {};
+    state.lastDrawerRenderKey = '';
+    state.guideCacheKey = '';
     state.bossOutcomeBootstrapped = false;
     state.trialOutcomeBootstrapped = false;
     const fl = $('#float-layer');
@@ -1375,6 +1465,9 @@
 
     if (typeof bw.syncConfig === 'function') bw.syncConfig(cfg);
     else if (typeof bw.syncHordeConfig === 'function') bw.syncHordeConfig(cfg);
+    if (typeof bw.syncPeers === 'function') {
+      bw.syncPeers(Array.isArray(w.peers) ? w.peers : []);
+    }
     if (typeof bw.syncHeroVisual === 'function') {
       bw.syncHeroVisual({
         realmStage: rStage,
@@ -1432,23 +1525,6 @@
     btn.title = `${ask.name || '剑灵绝技'} (Q)${ask.desc ? ' — ' + ask.desc : ''}`;
     btn.classList.remove('is-ready', 'is-cd', 'is-form-embryo', 'is-form-lotus', 'is-form-crimson', 'is-form-void', 'is-form-primordial');
     btn.classList.add(isReady ? 'is-ready' : 'is-cd', 'is-form-' + form);
-  }
-
-  function updateDashButton() {
-    const btn = $('#btn-web-dash');
-    if (!btn) return;
-    const remMs = Math.max(0, state.dashReadyAt - Date.now());
-    const cooling = remMs > 30;
-    btn.classList.toggle('is-cd', cooling);
-    btn.disabled = cooling;
-    const mainEl = btn.querySelector('.web-act-main');
-    if (mainEl) {
-      const nextTxt = cooling ? `瞬步 ${(remMs / 1000).toFixed(1)}s` : '瞬步';
-      if (state.hudCache.dashTxt !== nextTxt) {
-        state.hudCache.dashTxt = nextTxt;
-        mainEl.textContent = nextTxt;
-      }
-    }
   }
 
   function updateAutoRoamButton() {
@@ -1583,7 +1659,7 @@
       }
     }
 
-    // 4. 推荐新装提示（主热键栏 + 剑匣红点 + 一级摸鱼条一键换装）
+    // 4. 推荐新装提示（悬浮墨胶囊水墨 SVG 图标 + 行囊红点 + 一级摸鱼条一键换装）
     const rec = readEquipRecommend();
     const inBossOrTrial = Boolean(w.sword_tomb?.active_battle || w.endless_trial?.active);
 
@@ -1592,11 +1668,14 @@
       const show = rec.count > 0 && !inBossOrTrial;
       recBtn.hidden = !show;
       if (show) {
-        const iconSrc = itemIconUrl(rec.best_item?.slot, rec.best_item?.name);
-        if (state.recPillSrc !== iconSrc) {
-          state.recPillSrc = iconSrc;
-          const img = recBtn.querySelector('img');
-          if (img) img.src = iconSrc;
+        const bestSlot = rec.best_item?.slot || '武器';
+        const bestTier = rec.best_item?.tier || rec.best_item?.aff_tier_name || rec.best_item?.aff_tier || '灵品';
+        const bestName = rec.best_item?.name || '';
+        const iconKey = `${bestSlot}|${bestTier}|${bestName}`;
+        if (state.recPillSrc !== iconKey) {
+          state.recPillSrc = iconKey;
+          const icoHost = $('#rec-gear-ico');
+          if (icoHost) icoHost.innerHTML = artifactIconSvg(bestSlot, bestTier, bestName);
         }
         setTextIfChanged('rec-gear-txt', `新装 ×${rec.count} +${fmtNum(rec.total_delta)}`);
       }
@@ -1682,12 +1761,71 @@
       }
     }
 
-    // 7. 技能 / 倒计时 / 自动巡山 / 瞬步冷却
+    // 7. 双线新手成长引导卡
+    renderGuideCard();
+
+    // 8. 技能 / 倒计时 / 自动巡山
     updateBossCountdown();
     updateSpiritSkillButton();
     renderIntentBar();
     updateAutoRoamButton();
-    updateDashButton();
+  }
+
+  function renderGuideCard() {
+    const strip = $('#guide-strip');
+    if (!strip) return;
+    const g = state.world?.guide || null;
+    const steps = Array.isArray(g?.steps) ? g.steps : [];
+    const dismissed = Boolean(g?.dismissed);
+    const shouldShow = Boolean(g && !dismissed && steps.length && state.moyuMode === 0);
+    if (!shouldShow) {
+      strip.hidden = true;
+      state.guideCacheKey = 'hidden';
+      return;
+    }
+
+    const total = Math.max(1, Number(g.total_steps || steps.length));
+    const completed = Number(g.completed_count ?? steps.filter((s) => s && s.done).length);
+    const activeIdx = Math.max(0, Math.min(steps.length - 1, Number(g.active_step ?? steps.findIndex((s) => !s?.done))));
+    const curStep = steps.find((s) => s && !s.done) || steps[activeIdx] || steps[steps.length - 1];
+    const allDone = completed >= total;
+    const key = `${completed}/${total}|${activeIdx}|${curStep?.id || ''}|${curStep?.done ? 1 : 0}`;
+    strip.hidden = false;
+    if (state.guideCacheKey === key) return;
+    state.guideCacheKey = key;
+
+    const progEl = $('#guide-prog-txt');
+    if (progEl) progEl.textContent = `${Math.min(total, completed)}/${total}`;
+
+    const titleEl = $('#guide-step-title');
+    const descEl = $('#guide-step-desc');
+    const goBtn = $('#btn-guide-go');
+    if (allDone) {
+      if (titleEl) titleEl.textContent = '✦ 双线初成 · 御剑山海';
+      if (descEl) descEl.textContent = '已掌握法器词条与境界破境双线成长，可随时关闭本指引';
+      if (goBtn) goBtn.textContent = '收起';
+      state.guideTarget = 'dismiss';
+    } else {
+      if (titleEl) titleEl.textContent = curStep?.title || '双线问道';
+      if (descEl) descEl.textContent = curStep?.desc || '获取高阶法器并淬剑破境';
+      if (goBtn) goBtn.textContent = '前往';
+      state.guideTarget = curStep?.target || 'bag';
+    }
+
+    const routeFocus = String(curStep?.route || '');
+    $$('#guide-routes .web-guide-route').forEach((el) => {
+      const r = el.dataset.guideRoute || '';
+      const active = !allDone && (routeFocus === r || routeFocus === '双线加速');
+      el.classList.toggle('is-focus', active);
+    });
+
+    const dotsEl = $('#guide-dots');
+    if (dotsEl) {
+      dotsEl.innerHTML = steps.map((s, idx) => {
+        const cls = s?.done ? 'is-done' : (idx === activeIdx && !allDone ? 'is-cur' : '');
+        return `<span class="web-guide-dot ${cls}"></span>`;
+      }).join('');
+    }
   }
 
   /* ==========================================================================
@@ -1824,7 +1962,6 @@
     if (res === false) return;
     state.dashReadyAt = now + state.dashCdMs;
     playSwordChime('dash');
-    updateDashButton();
   }
 
   async function ensureAutoHuntingStarted() {
@@ -2053,6 +2190,7 @@
         landmarks: DEFAULT_LANDMARKS,
         mobs: [],
         allies: [],
+        peers: [],
         moveTarget: null,
         nearestLandmark: '试剑台',
       };
@@ -2072,6 +2210,7 @@
         : Array.isArray(raw.horde) ? raw.horde : [];
     const allies = Array.isArray(raw.allies) ? raw.allies
       : Array.isArray(raw.party) ? raw.party : [];
+    const peers = Array.isArray(raw.peers) ? raw.peers : [];
     const worldRadius = Math.max(20, Number(raw.worldRadius ?? raw.radius ?? raw.mapRadius ?? 48));
     const moveTarget = raw.moveTarget || raw.targetPos || null;
 
@@ -2089,7 +2228,7 @@
       }
     }
 
-    return { worldRadius, player, landmarks, mobs, allies, moveTarget, nearestLandmark: nearest || '试剑台' };
+    return { worldRadius, player, landmarks, mobs, allies, peers, moveTarget, nearestLandmark: nearest || '试剑台' };
   }
 
   function drawLandmarkMicroIcon(ctx, type, x, y) {
@@ -2273,13 +2412,23 @@
       ctx.stroke();
     }
 
-    // 4. 五人剑阵队友青点
+    // 4. 五人剑阵队友与同屏共战道友青墨点
     for (const ally of snap.allies) {
       const ap = toMap(Number(ally.x || 0), Number(ally.z || 0));
       ctx.fillStyle = '#266052';
       ctx.beginPath();
       ctx.arc(ap.x, ap.y, 2.2, 0, Math.PI * 2);
       ctx.fill();
+    }
+    for (const peer of snap.peers) {
+      const kp = toMap(Number(peer.x || 0), Number(peer.z || 0));
+      ctx.fillStyle = peer.color || '#255d4f';
+      ctx.strokeStyle = '#f5f1e8';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(kp.x, kp.y, peer.isLive ? 2.8 : 2.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     }
 
     // 5. 妖物与特殊异兽红/金/紫/蓝点
@@ -2392,11 +2541,15 @@
     $$('.web-drawer-tab').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.drawer === valid.id);
     });
-    renderDrawer();
+    state.lastDrawerRenderKey = '';
+    hideArtifactTooltip();
+    renderDrawer(true);
   }
 
   function closeDrawer() {
     state.drawerOpen = false;
+    state.lastDrawerRenderKey = '';
+    hideArtifactTooltip();
     document.body.classList.remove('is-drawer-open');
     const drawer = $('#web-drawer');
     if (drawer) {
@@ -2415,11 +2568,83 @@
     }
   }
 
-  function renderDrawer() {
+  function computeDrawerRenderKey(tab) {
+    const w = state.world || {};
+    const v = state.view || {};
+    const ab = readAbility();
+    const gold = v.currencies?.gold ?? w.growth?.gold ?? w.self?.gold ?? 0;
+    const lingfu = w.growth?.lingfu ?? v.currencies?.lingfu ?? w.self?.lingfu ?? 0;
+    const accKey = Array.from(state.openAccordions).sort().join(',');
+    if (tab === 'bag') {
+      const worn = w.equipment || v.equipment || w.worn || {};
+      const bagItems = readBagItems(w, v);
+      const js = readJunkSummary(w);
+      const st = w.player?.stats || w.hero || w.self || {};
+      return [
+        'bag', ab.power, ab.dcMin, ab.dcMax, ab.maxHp,
+        st.crit_rate || 0, st.crit_dmg || 0, st.atk_speed || 0,
+        state.selectedBagItemId || '',
+        w.mir_skills?.idle_config?.auto_equip || '',
+        w.flying_sword?.recycle_to_sword ? 1 : 0,
+        js.count, js.gold_value, js.spirit_value, js.auto_sort ? 1 : 0,
+        Object.keys(worn).map((k) => `${k}:${worn[k]?.id || worn[k]?.name || ''}:${worn[k]?.score || 0}`).join(';'),
+        bagItems.map((it) => `${it?.id || ''}:${it?.score || 0}`).join(';'),
+      ].join('|');
+    }
+    if (tab === 'cultivate') {
+      const fs = w.flying_sword || {};
+      const asc = w.ascension || {};
+      return [
+        'cultivate', accKey, ab.power, gold, lingfu,
+        w.self?.exp || 0, asc.stage || 0, asc.sub_layer || 0, asc.can_attempt ? 1 : 0,
+        fs.forge_lv || 0, fs.spirit || 0, fs.intent || '', fs.morph || '', fs.spirit_form || '',
+        w.class_talent?.current?.id || '', w.spirit_bond?.affinity || 0,
+        w.stage_task?.current || 0, w.stage_task?.ready ? 1 : 0,
+        state.previewForm || '', state.confirmReincarnate ? 1 : 0, state.lastGiftQuote || '',
+        w.dongfu?.pills?.jindan || 0,
+      ].join('|');
+    }
+    if (tab === 'dongfu') {
+      const df = w.dongfu || {};
+      return [
+        'dongfu', state.dongfuSeg, gold, w.flying_sword?.spirit || 0,
+        df.level || 1, df.herbs || 0, df.pending_herbs || 0, df.pending_gold || 0,
+        df.pending_exp || 0, df.pending_spirit || 0, df.pending_pills || 0,
+        df.souls?.count || 0, (df.souls?.list || []).map((s) => s.role).join(','),
+        (df.arrays?.slots || []).map((s) => `${s?.array_id || ''}:${s?.level || 0}`).join(','),
+        df.farm?.level || 0, df.alchemy?.level || 0, df.alchemy?.active_recipe || '',
+        df.alchemy?.auto_progress_pct || 0,
+        df.pills?.peiyuan || 0, df.pills?.juling || 0, df.pills?.jindan || 0,
+        df.exploration?.total_scouts || 0,
+      ].join('|');
+    }
+    if (tab === 'adventure') {
+      return [
+        'adventure', state.adventureSeg, accKey, ab.power,
+        w.zone?.area || '', w.sword_tomb?.cleared || 0, w.sword_tomb?.active_battle?.boss_id || '',
+        w.endless_trial?.best_kills || 0, w.endless_trial?.active ? 1 : 0,
+        w.adventures?.charges || 0, w.adventures?.active ? 1 : 0,
+        w.codex?.unlocked_count || 0, (w.party?.allies || []).map((a) => a.id).join(','),
+      ].join('|');
+    }
+    if (tab === 'settings') {
+      return [
+        'settings', ab.power, w.self?.name || '', w.ascension?.realm_name || '',
+        state.soundOn ? 1 : 0, state.showFloatText ? 1 : 0, w.guide?.dismissed ? 1 : 0,
+      ].join('|');
+    }
+    return tab + '|' + Date.now();
+  }
+
+  function renderDrawer(force = false) {
     if (!state.drawerOpen || !state.world) return;
     const body = $('#web-drawer-body');
     if (!body) return;
     const tab = resolveDrawerId(state.drawerTab);
+    const key = computeDrawerRenderKey(tab);
+    if (!force && state.lastDrawerRenderKey === key) return;
+    state.lastDrawerRenderKey = key;
+
     if (tab === 'cultivate') renderCultivateDrawer(body);
     else if (tab === 'dongfu') renderDongfuDrawer(body);
     else if (tab === 'bag') renderBagDrawer(body);
@@ -2716,6 +2941,9 @@
           <b class="web-num-jade">${fmtNum(spiritNow)}</b>
         </div>
       </div>
+
+      <!-- 修炼效率与破境预计耗时分析 -->
+      ${root.CultivationAnalytics ? root.CultivationAnalytics.renderCardHtml({ world: w, view: v }) : ''}
 
       <!-- 卡 1：境界破境 -->
       <section class="web-core-card">
@@ -3160,15 +3388,122 @@
     `;
   }
 
+  function hideArtifactTooltip() {
+    const tip = $('#artifact-tooltip');
+    if (tip) tip.hidden = true;
+    state.activeTooltipKey = null;
+  }
+
+  function positionArtifactTooltip(clientX, clientY, anchorEl) {
+    const tip = $('#artifact-tooltip');
+    if (!tip || tip.hidden) return;
+    const vw = root.innerWidth || 1280;
+    const vh = root.innerHeight || 800;
+    const tipW = tip.offsetWidth || 256;
+    const tipH = tip.offsetHeight || 160;
+
+    let x = 0;
+    let y = 0;
+    const drawer = $('#web-drawer');
+    if (drawer && !drawer.hidden) {
+      const dRect = drawer.getBoundingClientRect();
+      // 优先贴在右侧抽屉左外侧，绝不遮挡物品格也不溢出右边界
+      if (dRect.left - tipW - 14 >= 12) {
+        x = dRect.left - tipW - 12;
+        const baseY = Number.isFinite(clientY) ? clientY - 28 : (anchorEl ? anchorEl.getBoundingClientRect().top : 120);
+        y = baseY;
+      } else {
+        x = (Number.isFinite(clientX) ? clientX : dRect.left) - tipW - 14;
+        y = (Number.isFinite(clientY) ? clientY : 120) - 24;
+      }
+    } else if (Number.isFinite(clientX) && Number.isFinite(clientY)) {
+      x = clientX + 14;
+      y = clientY - 18;
+    } else if (anchorEl) {
+      const r = anchorEl.getBoundingClientRect();
+      x = r.left - tipW - 10;
+      y = r.top;
+    }
+
+    x = Math.max(12, Math.min(vw - tipW - 12, x));
+    y = Math.max(12, Math.min(vh - tipH - 12, y));
+    tip.style.left = Math.round(x) + 'px';
+    tip.style.top = Math.round(y) + 'px';
+  }
+
+  function showArtifactTooltip(tipKey, clientX, clientY, anchorEl) {
+    const entry = state.artifactTooltipMap[tipKey];
+    const tip = $('#artifact-tooltip');
+    if (!tip || !entry || !entry.item) {
+      hideArtifactTooltip();
+      return;
+    }
+    if (state.activeTooltipKey !== tipKey || tip.hidden) {
+      state.activeTooltipKey = tipKey;
+      const item = entry.item;
+      const nm = loreText(item.name || item.item_name || '法器');
+      const slotLbl = loreText(item.slot || entry.slotLabel || '法器');
+      const tIdx = tierToIndex(item);
+      const tName = item.tier || item.aff_tier_name || tierIndexToName(tIdx);
+      const score = Number(item.score || 0);
+      const wornCur = entry.wornCur || null;
+      const delta = entry.isWorn
+        ? null
+        : (item.score_delta !== undefined ? Number(item.score_delta) : (score - Number(wornCur?.score || 0)));
+      const deltaHtml = delta === null
+        ? '<span class="art-tip-delta eq">已佩戴</span>'
+        : delta > 0
+          ? `<span class="art-tip-delta up">+${fmtNum(delta)}</span>`
+          : delta < 0
+            ? `<span class="art-tip-delta down">${fmtNum(delta)}</span>`
+            : '<span class="art-tip-delta eq">持平</span>';
+      const affixes = extractAffixList(item);
+
+      tip.innerHTML = `
+        <div class="art-tip-head">
+          <div class="art-tip-ico">${artifactIconSvg(item.slot || entry.slotLabel, tName, nm)}</div>
+          <div class="art-tip-meta">
+            <div class="art-tip-name">${esc(nm)}</div>
+            <div class="art-tip-sub">
+              <span class="art-tip-tier t${tIdx}">${esc(tName)}</span>
+              <span>${esc(slotLbl)}</span>
+              <span>评<b class="web-num-gold">${fmtNum(score)}</b></span>
+              ${deltaHtml}
+            </div>
+          </div>
+        </div>
+        <div class="web-affix-grid">
+          ${affixes.length
+            ? affixes.map((a) => `<div class="web-affix-row"><span>${esc(a.label)}</span><b class="tone-${esc(a.tone)}">${esc(a.value)}</b></div>`).join('')
+            : '<div class="web-affix-row" style="grid-column:1/-1;"><span>灵韵</span><b>基础法器</b></div>'}
+        </div>
+        <div class="art-tip-foot">
+          <span>${entry.isWorn ? '当前护身法器' : (wornCur ? `对比：${esc(loreText(wornCur.name || ''))}` : '当前槽位空缺')}</span>
+          <span>${entry.isWorn ? '8槽共振' : '点选可穿戴/熔炼'}</span>
+        </div>
+      `;
+      tip.hidden = false;
+    }
+    positionArtifactTooltip(clientX, clientY, anchorEl);
+  }
+
   function renderBagDrawer(body) {
     const w = state.world;
     const v = state.view || {};
     const fs = w.flying_sword || {};
-    const wornMap = normalizeWornMap(v.equipment || w.worn || {});
-    const bag = Array.isArray(v.bag) ? v.bag : (Array.isArray(w.bag) ? w.bag : []);
+    const ab = readAbility();
+    const wornMap = normalizeWornMap(w.equipment || v.equipment || w.worn || {});
+    const bag = readBagItems(w, v);
+    const junk = readJunkSummary(w);
     const autoEqOn = w.mir_skills?.idle_config?.auto_equip !== 'off';
     const recycleOn = Boolean(fs.recycle_to_sword);
     const rec = readEquipRecommend();
+
+    // 聚合次级战斗属性（暴击率 / 爆伤 / 攻速）
+    const pStats = w.player?.stats || w.hero || w.self || {};
+    const critRate = Number(pStats.crit_rate ?? 8);
+    const critDmg = Number(pStats.crit_dmg ?? 150);
+    const atkSpeed = Number(pStats.atk_speed ?? fs.speed_bonus ?? 0);
 
     if (state.selectedBagItemId !== null) {
       const stillInBag = bag.some((it) => String(it?.id) === String(state.selectedBagItemId));
@@ -3181,11 +3516,15 @@
     const wornCount = EQUIP_SLOTS_8.reduce((acc, s) => acc + (findWornBySlot(wornMap, s) ? 1 : 0), 0);
     const wornScore = EQUIP_SLOTS_8.reduce((acc, s) => acc + Number(findWornBySlot(wornMap, s)?.score || 0), 0);
 
+    // 重建悬浮详情查找表
+    const tipMap = Object.create(null);
+
     let inspectorHtml = '';
     if (selectedItem) {
-      const tier = Math.max(0, Math.min(4, Number(selectedItem.aff_tier || 0)));
+      const tier = tierToIndex(selectedItem);
+      const tName = selectedItem.tier || selectedItem.aff_tier_name || tierIndexToName(tier);
       const nm = loreText(selectedItem.name || selectedItem.item_name || '灵物');
-      const slotLbl = loreText(selectedItem.slot || '法宝');
+      const slotLbl = loreText(selectedItem.slot || '法器');
       const wornCur = findWornForItemSlot(wornMap, selectedItem.slot);
       const score = Number(selectedItem.score || 0);
       const delta = selectedItem.score_delta !== undefined
@@ -3193,17 +3532,13 @@
         : (score - Number(wornCur?.score || 0));
       const isUp = selectedItem.is_upgrade !== undefined ? !!selectedItem.is_upgrade : delta > 0;
       const ms = Number(selectedItem.melt_spirit || 24);
-      const statLine = loreText(
-        selectedItem.aff_summary
-        || [selectedItem.atk ? `攻+${selectedItem.atk}` : '', selectedItem.hp ? `血+${selectedItem.hp}` : ''].filter(Boolean).join(' · ')
-        || '灵韵法宝'
-      );
+      const affixes = extractAffixList(selectedItem);
 
       inspectorHtml = `
         <div class="bag-inspector tier-${tier}" style="margin:8px 0;">
           <div class="bag-insp-top">
             <div class="bag-insp-ico tier-${tier}">
-              <img class="px-ico" src="${esc(itemIconUrl(selectedItem.slot, selectedItem.name))}" alt="${esc(nm)}">
+              <span class="web-art-svg-wrap">${artifactIconSvg(selectedItem.slot, tName, nm)}</span>
             </div>
             <div class="bag-insp-info">
               <div class="bag-insp-head">
@@ -3211,11 +3546,16 @@
                 <span class="bag-insp-delta ${isUp ? 'up' : 'down'}">${isUp ? `+${fmtNum(delta)} 战力` : delta === 0 ? '持平' : `${fmtNum(delta)}`}</span>
               </div>
               <div class="bag-insp-stats">
-                <span class="lc-badge t${tier}">${esc(selectedItem.aff_tier_name || '凡品')}</span>
-                ${esc(slotLbl)} · 评<b class="web-num-gold">${fmtNum(score)}</b> · ${esc(statLine)}
+                <span class="lc-badge t${tier}">${esc(tName)}</span>
+                ${esc(slotLbl)} · 评<b class="web-num-gold">${fmtNum(score)}</b>
               </div>
             </div>
           </div>
+          ${affixes.length ? `
+            <div class="web-affix-grid" style="margin-bottom:7px;">
+              ${affixes.map((a) => `<div class="web-affix-row"><span>${esc(a.label)}</span><b class="tone-${esc(a.tone)}">${esc(a.value)}</b></div>`).join('')}
+            </div>
+          ` : ''}
           <div class="bag-insp-actions">
             <button type="button" class="btn-ink ${isUp ? 'is-primary' : ''}" data-equip-bag-item="${esc(selectedItem.id)}">装备此物</button>
             <button type="button" class="btn-ink" data-melt-bag-item="${esc(selectedItem.id)}">融剑 (+${ms}灵)</button>
@@ -3224,35 +3564,49 @@
       `;
     }
 
+    const junkTierEntries = Object.entries(junk.by_tier || {}).filter(([, cnt]) => Number(cnt) > 0);
+
     body.innerHTML = `
-      <!-- 4×2 已佩戴装备栏 -->
+      <!-- 4×2 宣纸墨框法器装备栏 + 聚合次级战斗属性条 -->
       <section class="web-core-card">
         <div class="web-core-head">
-          <h3>已佩戴法宝</h3>
+          <h3>法器装备栏</h3>
           <span class="web-core-sub">${wornCount}/8 · 总评分 <b class="web-num-gold">${fmtNum(wornScore)}</b></span>
         </div>
         <div class="web-equip-grid">
           ${EQUIP_SLOTS_8.map((s) => {
             const item = findWornBySlot(wornMap, s);
-            const tier = item ? Math.max(0, Math.min(4, Number(item.aff_tier || item.quality || 0))) : 0;
+            const tier = item ? tierToIndex(item) : 0;
+            const tName = item ? (item.tier || item.aff_tier_name || tierIndexToName(tier)) : '凡品';
             const nm = item ? loreText(item.name || item.item_name) : '空缺';
-            const ico = itemIconUrl(item?.slot || s.key, item?.name || s.label);
+            const tipKey = 'worn:' + s.key;
+            if (item) {
+              tipMap[tipKey] = { item, wornCur: null, isWorn: true, slotLabel: s.label };
+            }
             return `
-              <div class="equip-slot-px ${item ? 'tier-' + tier : 'is-empty'}" title="${esc(item ? `${nm} · 评分${item.score || 0} · ${loreText(item.aff_summary || '')}` : s.label + '空缺')}">
+              <div class="equip-slot-px ${item ? 'tier-' + tier : 'is-empty'}" ${item ? `tabindex="0" data-art-tip="${esc(tipKey)}"` : ''}>
                 <small class="eq-slot-lbl">${esc(s.label)}</small>
-                <span class="px-frame"><img src="${esc(ico)}" alt="${esc(s.label)}"></span>
+                <span class="px-frame">${artifactIconSvg(item?.slot || s.key, tName, nm)}</span>
                 <strong class="eq-name">${esc(nm.slice(0, 5))}</strong>
                 <span class="eq-score">${item ? fmtNum(item.score || 0) : '待获'}</span>
               </div>
             `;
           }).join('')}
         </div>
+
+        <div class="web-equip-stats-strip" aria-label="法器聚合战斗属性">
+          <div class="web-eq-stat"><small>攻击</small><b class="is-gold">${fmtNum(ab.dcMax)}</b></div>
+          <div class="web-eq-stat"><small>气血</small><b class="is-jade">${fmtNum(ab.maxHp)}</b></div>
+          <div class="web-eq-stat"><small>暴击率</small><b class="is-red">${critRate.toFixed(1)}%</b></div>
+          <div class="web-eq-stat"><small>爆伤</small><b class="is-red">${Math.round(critDmg)}%</b></div>
+          <div class="web-eq-stat"><small>攻速</small><b class="is-jade">+${Math.round(atkSpeed)}%</b></div>
+        </div>
       </section>
 
-      <!-- 行囊一键操作 + 自动熔炼条 + 背包格 -->
+      <!-- 行囊一键操作 + 废宝自动分拣汇总 + 水墨 SVG 背包格 -->
       <section class="web-core-card">
         <div class="web-core-head">
-          <h3>行囊背包</h3>
+          <h3>行囊法器</h3>
           <span class="web-core-sub">${bag.length} / ${rec.bag_max || 36}</span>
         </div>
 
@@ -3263,7 +3617,25 @@
           <button type="button" class="btn-ink" data-bag-act="bag_melt_inferior">一键熔炼低阶</button>
         </div>
 
-        <div class="web-inline-strip" style="margin-bottom:8px;">
+        <!-- 废宝自动分拣汇总卡 -->
+        <div class="web-junk-bin" id="web-junk-bin">
+          <div class="web-junk-top">
+            <span class="web-junk-summary">
+              自动分拣废宝 <b class="web-num-ink">${fmtNum(junk.count)}</b> 件 · 可熔炼
+              <b class="web-num-gold">+${fmtNum(junk.gold_value)}灵金</b>
+              <b class="web-num-jade">+${fmtNum(junk.spirit_value)}剑灵</b>
+            </span>
+          </div>
+          <div class="web-junk-actions">
+            <div class="web-junk-tiers">
+              <button type="button" class="web-inline-chip ${junk.auto_sort ? 'is-active' : ''}" data-bag-act="bag_toggle_auto_sort">自动分拣:${junk.auto_sort ? '开' : '关'}</button>
+              ${junkTierEntries.map(([tLbl, cnt]) => `<span class="web-junk-tier-chip">${esc(tLbl)}×${fmtNum(cnt)}</span>`).join('')}
+            </div>
+            <button type="button" class="btn-ink web-junk-reclaim-btn" data-bag-act="bag_reclaim_junk" ${junk.count > 0 ? '' : 'disabled'}>熔炼废宝</button>
+          </div>
+        </div>
+
+        <div class="web-inline-strip" style="margin-top:0;padding-top:6px;margin-bottom:8px;">
           <span class="web-inline-lbl">自动</span>
           <button type="button" class="web-inline-chip ${autoEqOn ? 'is-active' : ''}" data-bag-act="toggle_auto_eq">换强装:${autoEqOn ? '开' : '关'}</button>
           <button type="button" class="web-inline-chip ${recycleOn ? 'is-active' : ''}" data-sw-act="sword_toggle_recycle">自动熔炼:${recycleOn ? '开' : '关'}</button>
@@ -3275,7 +3647,8 @@
         <div class="bag-grid-px">
           ${bag.length ? bag.map((item) => {
             const nm = loreText(item.name || item.item_name || '灵物');
-            const tier = Math.max(0, Math.min(4, Number(item.aff_tier || 0)));
+            const tier = tierToIndex(item);
+            const tName = item.tier || item.aff_tier_name || tierIndexToName(tier);
             const score = Number(item.score || 0);
             const wornCur = findWornForItemSlot(wornMap, item.slot);
             const delta = item.score_delta !== undefined
@@ -3284,18 +3657,22 @@
             const isUp = item.is_upgrade !== undefined ? !!item.is_upgrade : delta > 0;
             const sel = String(item.id) === String(state.selectedBagItemId);
             const cnt = Number(item.count || item.qty || 1);
+            const tipKey = 'bag:' + String(item.id);
+            tipMap[tipKey] = { item, wornCur, isWorn: false, slotLabel: loreText(item.slot || '法器') };
             return `
-              <button type="button" class="bag-cell tier-${tier} ${sel ? 'is-selected' : ''} ${isUp ? 'is-upgrade' : ''}" data-select-bag-item="${esc(item.id)}" title="${esc(nm)}" style="position:relative;">
+              <button type="button" class="bag-cell tier-${tier} ${sel ? 'is-selected' : ''} ${isUp ? 'is-upgrade' : ''}" data-select-bag-item="${esc(item.id)}" data-art-tip="${esc(tipKey)}" style="position:relative;">
                 ${isUp ? `<span class="web-bag-delta">+${fmtNum(delta)}</span>` : ''}
-                <img src="${esc(itemIconUrl(item.slot, item.name))}" alt="${esc(nm)}">
+                <span class="web-art-svg-wrap">${artifactIconSvg(item.slot, tName, nm)}</span>
                 <strong class="bag-name">${esc(nm.slice(0, 4))}</strong>
-                <small class="bag-score">${score > 0 ? fmtNum(score) : (cnt > 1 ? '×' + cnt : esc(item.aff_tier_name || '灵材'))}</small>
+                <small class="bag-score">${score > 0 ? fmtNum(score) : (cnt > 1 ? '×' + cnt : esc(tName))}</small>
               </button>
             `;
-          }).join('') : '<p style="font-size:12px;color:var(--ink-3);grid-column:1/-1;text-align:center;margin:12px 0;">行囊空空，挥剑斩妖即获法宝。</p>'}
+          }).join('') : '<p style="font-size:12px;color:var(--ink-3);grid-column:1/-1;text-align:center;margin:12px 0;">行囊清净，挥剑斩妖即获高阶法器（低阶已自动归入废宝分拣）。</p>'}
         </div>
       </section>
     `;
+
+    state.artifactTooltipMap = tipMap;
   }
 
   function renderAdventureDrawer(body) {
@@ -3552,7 +3929,7 @@
           <div class="settings-toggle-row">
             <div class="settings-toggle-info">
               <strong>剑鸣音效</strong>
-              <small>挥剑、瞬步、破境天雷与剑灵共鸣声效（摸鱼模式自动静音）</small>
+              <small>挥剑、破境天雷与剑灵共鸣声效（摸鱼模式自动静音）</small>
             </div>
             <button type="button" class="settings-switch ${state.soundOn ? 'is-on' : ''}" data-set-act="toggle_sound" aria-pressed="${state.soundOn ? 'true' : 'false'}">
               <span>${state.soundOn ? '已开启' : '已静音'}</span>
@@ -3569,6 +3946,7 @@
           </div>
         </div>
         <div class="btn-row" style="margin-top:8px;">
+          <button type="button" class="btn-ink" data-set-act="replay_guide">重看新手引导</button>
           <button type="button" class="btn-ink" data-set-act="replay_draw">重温古剑冢拔剑</button>
           <a class="btn-ink" href="./?mode=mobile" style="text-align:center;text-decoration:none;">切换竖屏手机版</a>
         </div>
@@ -3583,7 +3961,6 @@
           <div><b>WASD / 方向键</b>：自由御剑</div>
           <div><b>鼠标右键</b>：点击地面寻路</div>
           <div><b>鼠标左键 / Space</b>：定向挥剑</div>
-          <div><b>Shift</b>：剑气瞬步 (1.4s)</div>
           <div><b>Q / E</b>：剑灵绝技 / 万剑归宗</div>
           <div><b>R</b>：开关自动巡山挂机</div>
           <div><b>鼠标滚轮</b>：大世界镜头缩放</div>
@@ -4494,11 +4871,8 @@
         return;
       }
 
-      // Shift：瞬步
+      // Shift：已精简瞬步，保持按键无害静默（零报错）
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-        if (e.repeat) return;
-        e.preventDefault();
-        triggerDash();
         return;
       }
 
@@ -4577,14 +4951,32 @@
     // 地标胶囊 -> 打开历练抽屉
     $('#web-landmark-pill')?.addEventListener('click', () => openDrawer('adventure'));
 
-    // 底部战斗热键栏
+    // 底部独立战斗技能排
     $('#btn-web-slash')?.addEventListener('click', () => {
       void performManualSlash(state.lastMouseX, state.lastMouseY);
     });
-    $('#btn-web-dash')?.addEventListener('click', () => triggerDash());
     $('#btn-spirit-skill')?.addEventListener('click', () => void triggerSpiritAssistCast());
     $('#btn-ult')?.addEventListener('click', () => triggerUlt());
     $('#btn-auto-roam')?.addEventListener('click', () => setAutoRoam(!state.autoRoam, true));
+
+    // 双线成长新手引导卡交互
+    $('#btn-guide-dismiss')?.addEventListener('click', async () => {
+      const res = await doAction('guide_dismiss', { dismissed: true });
+      if (res) toast('已收起引导，可在「5 设置 → 重看新手引导」随时开启');
+    });
+    $('#btn-guide-go')?.addEventListener('click', async () => {
+      const tgt = state.guideTarget || 'bag';
+      if (tgt === 'dismiss') {
+        await doAction('guide_dismiss', { dismissed: true });
+        return;
+      }
+      if (tgt === 'dao') {
+        closeDrawer();
+        void performManualSlash(Math.round((root.innerWidth || 1280) * 0.5), Math.round((root.innerHeight || 720) * 0.5));
+        return;
+      }
+      openDrawer(tgt);
+    });
 
     $('#btn-recommend-gear')?.addEventListener('click', async () => {
       const res = await doAction('bag_equip_recommended', {});
@@ -4629,6 +5021,42 @@
       btn.addEventListener('click', () => toggleDrawer(btn.dataset.drawer));
     });
     $('#btn-close-drawer')?.addEventListener('click', () => closeDrawer());
+
+    // 右侧抽屉法器多词条悬浮浮窗事件委托（支持悬停 / 移动跟随 / 键盘聚焦，自动避让视口边缘）
+    const drawerEl = $('#web-drawer');
+    const drawerBodyEl = $('#web-drawer-body');
+    if (drawerEl) {
+      drawerEl.addEventListener('mouseover', (e) => {
+        const el = e.target.closest('[data-art-tip]');
+        if (!el) return;
+        showArtifactTooltip(el.dataset.artTip, e.clientX, e.clientY, el);
+      });
+      drawerEl.addEventListener('mousemove', (e) => {
+        if (!state.activeTooltipKey) return;
+        const el = e.target.closest('[data-art-tip]');
+        if (!el) {
+          hideArtifactTooltip();
+          return;
+        }
+        positionArtifactTooltip(e.clientX, e.clientY, el);
+      });
+      drawerEl.addEventListener('mouseout', (e) => {
+        const fromEl = e.target.closest('[data-art-tip]');
+        if (!fromEl) return;
+        const toEl = e.relatedTarget?.closest?.('[data-art-tip]') || null;
+        if (toEl !== fromEl) hideArtifactTooltip();
+      });
+      drawerEl.addEventListener('focusin', (e) => {
+        const el = e.target.closest('[data-art-tip]');
+        if (el) showArtifactTooltip(el.dataset.artTip, NaN, NaN, el);
+      });
+      drawerEl.addEventListener('focusout', (e) => {
+        if (e.target.closest('[data-art-tip]')) hideArtifactTooltip();
+      });
+    }
+    if (drawerBodyEl) {
+      drawerBodyEl.addEventListener('scroll', hideArtifactTooltip, { passive: true });
+    }
 
     // 抽屉内部统一事件委托（含手风琴折叠 + 5大聚合面板全部操作）
     $('#web-drawer')?.addEventListener('click', async (e) => {
@@ -4926,6 +5354,19 @@
         } else if (bagAct === 'bag_melt_inferior') {
           const res = await doAction('bag_melt_inferior', {});
           if (res) { state.selectedBagItemId = null; triggerSpiritBurstFx(); playSwordChime('crit'); }
+        } else if (bagAct === 'bag_reclaim_junk') {
+          const res = await doAction('bag_reclaim_junk', {});
+          if (res) {
+            triggerSpiritBurstFx();
+            playSwordChime('victory');
+            if (!res.issue && res.message) toast(res.message);
+          }
+        } else if (bagAct === 'bag_toggle_auto_sort') {
+          const res = await doAction('bag_toggle_auto_sort', {});
+          if (res) {
+            playSwordChime('normal');
+            if (!res.issue && res.message) toast(res.message);
+          }
         } else {
           await doAction(bagAct, {});
         }
@@ -5051,6 +5492,13 @@
           }
           renderDrawer();
           toast(state.showFloatText ? '已开启战斗飘字' : '已关闭战斗飘字');
+        } else if (act === 'replay_guide') {
+          const res = await doAction('guide_dismiss', { dismissed: false });
+          if (res) {
+            state.guideCacheKey = '';
+            renderGuideCard();
+            toast('已重新展开双线新手引导');
+          }
         } else if (act === 'replay_draw') {
           closeDrawer();
           openTombDraw();
@@ -5314,9 +5762,9 @@
     }
     const fast = Boolean(state.world?.sword_tomb?.active_battle || state.world?.endless_trial?.active);
     const delay = state.moyuMode === 2
-      ? 4200
+      ? 4500
       : fast
-        ? 1300
+        ? 2000
         : state.world?.zone?.hunting
           ? 2800
           : 4500;
@@ -5417,10 +5865,6 @@
       if (state.world?.spirit_bond?.active_skill) {
         updateSpiritSkillButton();
       }
-      if (state.dashReadyAt > 0) {
-        updateDashButton();
-        if (Date.now() >= state.dashReadyAt + 80) state.dashReadyAt = 0;
-      }
       if (state.dongfuScoutReadyAt > 0) {
         if (state.drawerOpen && state.drawerTab === 'dongfu' && state.dongfuSeg === 'explore') {
           updateDongfuScoutButton();
@@ -5429,8 +5873,36 @@
       }
     }, 150);
 
-    // 4. 实时 2D 水墨小地图刷新 (120ms，隐身/切页自动跳过)
-    state.minimapTimer = setInterval(renderMinimap, 120);
+    // 4. 实时 2D 水墨小地图刷新 (140ms，隐身/切页自动跳过)
+    state.minimapTimer = setInterval(renderMinimap, 140);
+
+    // 5. 同屏在线位置轻量同步（每 2.5s 仅在主角移动 >= 0.8 单位时上报 world_move）
+    state.moveSyncTimer = setInterval(async () => {
+      if (document.hidden || state.moyuMode === 2 || state.busy || !state.world?.epoch) return;
+      const bw = BW();
+      const hs = bw?.getHeroState?.();
+      if (!hs || !Number.isFinite(hs.x) || !Number.isFinite(hs.z)) return;
+      const moved = Math.hypot(hs.x - state.lastMoveSentX, hs.z - state.lastMoveSentZ);
+      if (moved < 0.8) return;
+      state.lastMoveSentX = hs.x;
+      state.lastMoveSentZ = hs.z;
+      state.lastMoveSentAt = Date.now();
+      try {
+        const res = await api('world/action', {
+          action: 'world_move',
+          epoch: state.world.epoch,
+          operation_id: makeUuid(),
+          x: Math.round(hs.x * 100) / 100,
+          z: Math.round(hs.z * 100) / 100,
+          facing: Math.round((hs.facing || 0) * 100) / 100,
+          slashing: Boolean(hs.slashing),
+        });
+        if (Array.isArray(res?.world?.peers)) {
+          state.world.peers = res.world.peers;
+          bw?.syncPeers?.(res.world.peers);
+        }
+      } catch {}
+    }, 2500);
   }
 
   /* ==========================================================================

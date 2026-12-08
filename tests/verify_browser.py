@@ -214,7 +214,7 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
     check_true(Path(edge_path).is_file(), f"Edge executable not found at: {edge_path}")
 
     cdp_port = find_free_port()
-    with tempfile.TemporaryDirectory(prefix="swordidle_edge_") as td:
+    with tempfile.TemporaryDirectory(prefix="swordidle_edge_", ignore_cleanup_errors=True) as td:
         profile_dir = Path(td) / "profile"
         profile_dir.mkdir(parents=True, exist_ok=True)
         edge_cmd = [

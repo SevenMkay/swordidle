@@ -74,14 +74,16 @@ PRESERVED_FILES = (
 )
 
 EXPECTED_WEB_HTML_ASSETS = (
-    "./sword-idle.css?v=sw28",
-    "./web-world.css?v=sw28",
+    "./sword-idle.css?v=sw29",
+    "./web-world.css?v=sw29",
     "./vendor/three.min.js?v=r147",
-    "./webgl-ink-stage.js?v=sw28",
-    "./webgl-ceremonies.js?v=sw28",
-    "./webgl-big-world.js?v=sw28",
-    "./sword-spirit-art.js?v=sw28",
-    "./web-world.js?v=sw28",
+    "./ink-icons.js?v=sw29",
+    "./cultivation-analytics.js?v=sw29",
+    "./webgl-ink-stage.js?v=sw29",
+    "./webgl-ceremonies.js?v=sw29",
+    "./webgl-big-world.js?v=sw29",
+    "./sword-spirit-art.js?v=sw29",
+    "./web-world.js?v=sw29",
 )
 
 VIEWPORT_W = 1280
@@ -177,7 +179,7 @@ def run_static_checks(check_mobile_clean: bool) -> None:
         f"frontend/web.html still references stale ?v=sw20 asset(s): {stale_sw20}",
     )
 
-    print("[PASS] Static PC checks: zero backdrop-filter, zero '🪷', zero KaiTi/楷体, ?v=sw28 cache-busting verified")
+    print("[PASS] Static PC checks: zero backdrop-filter, zero '🪷', zero KaiTi/楷体, ?v=sw29 cache-busting verified")
 
     if check_mobile_clean:
         res = subprocess.run(
@@ -398,7 +400,7 @@ async def verify_pc_launch(
     check_true(Path(edge_path).is_file(), f"Edge executable not found at: {edge_path}")
 
     cdp_port = find_free_port()
-    with tempfile.TemporaryDirectory(prefix=f"swordidle_{prefix}_") as td:
+    with tempfile.TemporaryDirectory(prefix=f"swordidle_{prefix}_", ignore_cleanup_errors=True) as td:
         profile_dir = Path(td) / "profile"
         profile_dir.mkdir(parents=True, exist_ok=True)
         edge_cmd = [
@@ -525,7 +527,7 @@ async def verify_pc_launch(
                     const typoSelectors = [
                         'body', '.web-hero-card', '.hero-name', '.realm-pill', '#hud-power',
                         '.web-landmark-pill', '.web-minimap-loc', '.web-util-btn',
-                        '#btn-web-slash', '#btn-web-dash', '#btn-spirit-skill', '#btn-ult',
+                        '#btn-web-slash', '#btn-spirit-skill', '#btn-ult',
                         '#btn-auto-roam', '.web-drawer-tab', '.web-controls-hint'
                     ];
                     const typo = [];
@@ -697,6 +699,13 @@ async def verify_pc_launch(
                             await Promise.race([
                                 Promise.all(anims.map(a => a.finished.catch(() => {}))),
                                 new Promise(r => setTimeout(r, 1200)),
+                            ]);
+                        }
+                        const imgs = [...document.querySelectorAll('#web-drawer-body img')].filter(im => !im.complete);
+                        if (imgs.length) {
+                            await Promise.race([
+                                Promise.all(imgs.map(im => new Promise(r => { im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true }); }))),
+                                new Promise(r => setTimeout(r, 1500)),
                             ]);
                         }
                         await new Promise(r => requestAnimationFrame(r));

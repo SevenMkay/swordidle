@@ -104,8 +104,8 @@ body.web-world-body .zone-row img {
 
 .web-combo-badge {
   position: fixed;
-  left: 22px;
-  top: 158px;
+  left: 332px;
+  top: 18px;
   right: auto;
   z-index: 15;
   pointer-events: none;
@@ -666,7 +666,7 @@ body.is-drawer-open .web-right-top {
 }
 
 body.is-drawer-open .web-spirit-companion {
-  bottom: 108px;
+  bottom: 128px;
 }
 
 .web-spirit-companion .spirit-orb {
@@ -1261,6 +1261,8 @@ body.is-hud-hidden .web-spirit-companion,
 body.is-hud-hidden .web-minimap-shell,
 body.is-hud-hidden .web-combo-badge,
 body.is-hud-hidden .web-loot-compare-card,
+body.is-hud-hidden #guide-strip,
+body.is-hud-hidden #artifact-tooltip,
 body.is-hud-hidden #web-drawer {
   display: none;
 }
@@ -1293,6 +1295,8 @@ body.is-moyu-lite .web-spirit-companion,
 body.is-moyu-lite .web-float-layer,
 body.is-moyu-lite .web-combo-badge,
 body.is-moyu-lite .web-loot-compare-card,
+body.is-moyu-lite #guide-strip,
+body.is-moyu-lite #artifact-tooltip,
 body.is-moyu-lite #web-drawer {
   display: none;
 }
@@ -2456,7 +2460,7 @@ body.web-world-body #ink-toast.is-err {
    ========================================================================== */
 @media (max-width: 1360px) {
   .web-spirit-companion {
-    bottom: 108px;
+    bottom: 128px;
   }
 }
 
@@ -3474,4 +3478,679 @@ body.web-world-body #ink-toast.is-err {
 .web-df-jump-bar > span {
   min-width: 0;
   line-height: 1.35;
+}
+
+/* ==========================================================================
+   v=sw29 · 双排极简操作台（独立战斗技能排 + 独立卷宗导航排）
+   - 彻底移除瞬步钮，Row 1 与 Row 2 以 5px 呼吸间距清晰分层
+   - 仅「挥剑」为单一浓墨实底锚点，巡山保留清晰 R 键帽
+   ========================================================================== */
+.web-bottom-dock {
+  bottom: 10px;
+  gap: 5px;
+}
+
+.web-rec-float-pill .rec-art-ico {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.web-rec-float-pill .rec-art-ico svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+/* Row 1: 战斗技能独立排 */
+.web-combat-row {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 44px;
+  padding: 3px 5px;
+  border-radius: 12px;
+  background: rgba(245, 241, 233, 0.96);
+  border: 1px solid rgba(24, 24, 22, 0.22);
+  box-shadow: 0 6px 20px rgba(20, 20, 18, 0.10), inset 0 1px 0 rgba(255, 253, 248, 0.55);
+}
+
+.web-combat-row .web-act-btn {
+  height: 36px;
+  min-width: 60px;
+  padding: 2px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #1d1d1b;
+  box-shadow: none;
+}
+
+.web-combat-row .web-act-btn:not(.is-slash):hover:not(:disabled) {
+  background: rgba(24, 24, 22, 0.065);
+  border-color: transparent;
+}
+
+.web-combat-row .web-act-btn + .web-act-btn::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 8px;
+  bottom: 8px;
+  width: 1px;
+  background: rgba(24, 24, 22, 0.10);
+  pointer-events: none;
+}
+
+.web-combat-row .web-act-btn.is-slash {
+  min-width: 74px;
+  margin-right: 3px;
+  background: #1c1c1a;
+  color: #f4f0e6;
+  border-color: #141412;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 230, 0.14);
+}
+
+.web-combat-row .web-act-btn.is-slash:hover {
+  background: #2e2d2a;
+  border-color: #141412;
+}
+
+.web-combat-row .web-act-btn.is-slash + .web-act-btn::before {
+  display: none;
+}
+
+.web-combat-row .web-act-btn.is-roam {
+  min-width: 72px;
+}
+
+.web-combat-row .web-act-btn.is-roam .web-keycap {
+  color: rgba(28, 28, 26, 0.56);
+}
+
+/* Row 2: 系统卷宗独立排（超薄纯黑白宣纸导航条） */
+.web-nav-row.web-drawer-tabs {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 2px 5px;
+  border-radius: 10px;
+  background: rgba(245, 241, 233, 0.90);
+  border: 1px solid rgba(24, 24, 22, 0.16);
+  box-shadow: 0 3px 12px rgba(20, 20, 18, 0.07);
+}
+
+.web-nav-row .web-drawer-tab {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: auto;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(28, 28, 26, 0.72);
+}
+
+.web-nav-row .web-drawer-tab + .web-drawer-tab::before {
+  top: 6px;
+  bottom: 6px;
+}
+
+.web-nav-row .web-drawer-tab .web-tab-lbl {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.web-nav-row .web-drawer-tab .web-tab-key {
+  position: static;
+  font-family: var(--web-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: rgba(28, 28, 26, 0.42);
+  margin-left: 1px;
+}
+
+.web-nav-row .web-drawer-tab.is-active {
+  background: rgba(24, 24, 22, 0.08);
+  color: #1c1c1a;
+}
+
+.web-nav-row .web-drawer-tab.is-active::after {
+  left: 10px;
+  right: 10px;
+  bottom: 1px;
+  height: 2px;
+}
+
+.web-nav-row .web-nav-badge {
+  position: static;
+  margin-left: 2px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 4px;
+  font-size: 9px;
+  line-height: 14px;
+}
+
+@media (max-width: 1120px) {
+  .web-combat-row {
+    height: 42px;
+    padding: 3px 4px;
+  }
+  .web-combat-row .web-act-btn {
+    height: 34px;
+    min-width: 54px;
+    padding: 2px 9px;
+  }
+  .web-nav-row .web-drawer-tab {
+    padding: 0 8px;
+  }
+}
+
+/* ==========================================================================
+   v=sw29 · 双线成长新手引导卡 (#guide-strip / .web-guide-card)
+   ========================================================================== */
+.web-guide-card {
+  pointer-events: auto;
+  width: 280px;
+  max-width: 100%;
+  padding: 8px 10px 7px;
+  border-radius: 11px;
+  background: var(--web-paper-bg);
+  border: 1px solid var(--web-ink-line-strong);
+  box-shadow: var(--web-shadow-sm), inset 0 1px 0 rgba(255, 253, 248, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.web-guide-card[hidden] {
+  display: none;
+}
+
+.web-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.web-guide-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.web-guide-seal {
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  background: var(--web-ink-solid);
+  color: var(--web-paper-text);
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.web-guide-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  letter-spacing: 0.2px;
+}
+
+.web-guide-prog {
+  font-family: var(--web-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--web-accent-jade);
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+}
+
+.web-guide-dismiss {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--web-ink-faint);
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.web-guide-dismiss:hover {
+  background: rgba(24, 24, 22, 0.08);
+  color: var(--web-ink-text);
+}
+
+.web-guide-routes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.web-guide-route {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.web-guide-route.is-focus {
+  background: var(--web-paper-solid);
+  border-color: var(--web-ink-solid);
+}
+
+.web-guide-route b {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  line-height: 1.2;
+}
+
+.web-guide-route small {
+  font-size: 9.5px;
+  color: var(--web-ink-muted);
+  line-height: 1.2;
+}
+
+.web-guide-step-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--web-ink-line);
+}
+
+.web-guide-step-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.web-guide-step-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  line-height: 1.25;
+}
+
+.web-guide-step-desc {
+  font-size: 10.5px;
+  color: var(--web-ink-muted);
+  line-height: 1.35;
+  margin-top: 1px;
+}
+
+.web-guide-go {
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid #141412;
+  background: var(--web-ink-solid);
+  color: var(--web-paper-text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, transform 0.1s ease;
+}
+
+.web-guide-go:hover {
+  background: var(--web-ink-hover);
+}
+
+.web-guide-go:active {
+  transform: scale(0.97);
+}
+
+.web-guide-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.web-guide-dot {
+  flex: 1;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(24, 24, 22, 0.12);
+}
+
+.web-guide-dot.is-done {
+  background: var(--web-accent-jade);
+}
+
+.web-guide-dot.is-cur {
+  background: var(--web-ink-solid);
+}
+
+/* ==========================================================================
+   v=sw29 · 水墨 SVG 法器装备栏、次级属性条、自动废宝分拣箱与多词条浮窗
+   ========================================================================== */
+.web-art-svg-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+.web-art-svg-wrap svg,
+.ink-art-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.web-equip-grid .equip-slot-px {
+  cursor: pointer;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.web-equip-grid .equip-slot-px:hover,
+.web-equip-grid .equip-slot-px:focus-visible {
+  background: var(--web-paper-solid);
+  border-color: var(--web-ink-solid);
+  outline: none;
+}
+
+.web-equip-grid .equip-slot-px .px-frame {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.web-equip-grid .equip-slot-px .px-frame svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
+.web-equip-grid .equip-slot-px.is-empty .px-frame {
+  opacity: 0.34;
+}
+
+.bag-grid-px .bag-cell .web-art-svg-wrap {
+  width: 28px;
+  height: 28px;
+  margin: 1px auto;
+}
+
+.bag-insp-ico .web-art-svg-wrap {
+  width: 36px;
+  height: 36px;
+}
+
+/* 装备栏下方聚合次级战斗属性条 */
+.web-equip-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--web-ink-line);
+}
+
+.web-eq-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 2px;
+  border-radius: 6px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.web-eq-stat small {
+  font-size: 9.5px;
+  color: var(--web-ink-faint);
+  line-height: 1.1;
+}
+
+.web-eq-stat b {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  line-height: 1.2;
+}
+
+.web-eq-stat b.is-gold { color: var(--web-accent-gold); }
+.web-eq-stat b.is-jade { color: var(--web-accent-jade); }
+.web-eq-stat b.is-red  { color: var(--web-accent-cinnabar); }
+
+/* 自动废宝分拣汇总卡（单排极简宣纸条） */
+.web-junk-bin {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 9px;
+  margin: 7px 0 8px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px dashed var(--web-ink-line-strong);
+}
+
+.web-junk-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--web-ink-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.web-junk-summary {
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.web-junk-tiers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.web-junk-tier-chip {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--web-ink-muted);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--web-paper-solid);
+  border: 1px solid var(--web-ink-line);
+}
+
+.web-junk-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.web-junk-reclaim-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+/* 词条徽章行（检查器与悬浮窗共用） */
+.web-affix-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+  margin-top: 6px;
+}
+
+.web-affix-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--web-paper-slot);
+  font-variant-numeric: tabular-nums;
+}
+
+.web-affix-row span {
+  color: var(--web-ink-muted);
+}
+
+.web-affix-row b {
+  font-weight: 700;
+  color: var(--web-ink-text);
+}
+
+.web-affix-row b.tone-gold { color: var(--web-accent-gold); }
+.web-affix-row b.tone-jade { color: var(--web-accent-jade); }
+.web-affix-row b.tone-red  { color: var(--web-accent-cinnabar); }
+
+/* 固定宣纸多词条悬浮窗 (#artifact-tooltip) */
+.artifact-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 150;
+  width: 256px;
+  max-width: calc(100vw - 24px);
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #f5f1e8;
+  border: 1px solid rgba(24, 24, 22, 0.34);
+  box-shadow: 0 10px 28px rgba(18, 18, 16, 0.16), inset 0 0 0 2px rgba(245, 241, 232, 0.80);
+  color: var(--web-ink-text);
+  pointer-events: none;
+  font-family: var(--sans);
+}
+
+.artifact-tooltip[hidden] {
+  display: none;
+}
+
+.art-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--web-ink-line);
+}
+
+.art-tip-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 3px;
+}
+
+.art-tip-ico svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.art-tip-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.art-tip-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.art-tip-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--web-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.art-tip-tier {
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+}
+
+.art-tip-tier.t0 { color: var(--web-ink-muted); }
+.art-tip-tier.t1 { color: var(--web-accent-jade); }
+.art-tip-tier.t2 { color: #2f5b82; }
+.art-tip-tier.t3 { color: var(--web-accent-gold); }
+.art-tip-tier.t4 { color: var(--web-accent-cinnabar); }
+
+.art-tip-delta {
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: auto;
+}
+
+.art-tip-delta.up { color: var(--web-accent-jade); }
+.art-tip-delta.down { color: var(--web-accent-cinnabar); }
+.art-tip-delta.eq { color: var(--web-ink-faint); }
+
+.art-tip-foot {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(24, 24, 22, 0.08);
+  font-size: 10px;
+  color: var(--web-ink-faint);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
