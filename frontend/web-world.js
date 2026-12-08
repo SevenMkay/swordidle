@@ -1200,8 +1200,9 @@
     lastLandmarkName: '',
     lastDrawerRenderKey: '',
     guideCacheKey: '',
-    guideTarget: 'bag',
+    guideTarget: 'adventure_solo',
     guideClaimStepId: null,
+    prevUnlocks: null,
     artifactTooltipMap: Object.create(null),
     activeTooltipKey: null,
     lastMoveSentX: 0,
@@ -1805,6 +1806,7 @@
     state.lastDrawerRenderKey = '';
     state.guideCacheKey = '';
     state.guideClaimStepId = null;
+    state.prevUnlocks = null;
     state.adventureMode = null;
     state.squadTargetArea = '';
     state.bossOutcomeBootstrapped = false;
@@ -1825,6 +1827,128 @@
     if (fl) fl.innerHTML = '';
     const cb = $('#combo-badge');
     if (cb) cb.hidden = true;
+  }
+
+  const UNLOCK_FALLBACK_HINTS = {
+    cultivate: '出城斩妖 3 只解锁【修行】',
+    dongfu: '淬炼本命剑解锁【洞府】',
+    squad: '出城斩妖 12 只解锁【组队挂机】',
+    advanced: '达到炼体境或淬剑解锁【剑冢妖王 · 无尽试炼】',
+  };
+  const UNLOCK_FALLBACK_TAGS = {
+    cultivate: '3斩解',
+    dongfu: '淬剑解',
+    squad: '12斩解',
+    advanced: '破境解',
+  };
+  const UNLOCK_CELEBRATE_TEXT = {
+    cultivate: '✨ 新玩法解锁：【修行】已开启，可淬炼本命飞剑与引雷破境！',
+    dongfu: '✨ 新玩法解锁：【洞府】已开启，可开垦九宫仙田与布设灵阵！',
+    squad: '✨ 新玩法解锁：【组队挂机】已开启，五人剑队集结享 +20% 组队修为！',
+    advanced: '✨ 新玩法解锁：【剑冢妖王 · 无尽试炼】已开启，可挑战高阶秘境！',
+  };
+
+  function readUnlocks() {
+    const raw = state.world?.unlocks;
+    if (!raw || typeof raw !== 'object') {
+      return {
+        adventure_solo: true,
+        bag: true,
+        settings: true,
+        cultivate: true,
+        dongfu: true,
+        squad: true,
+        advanced: true,
+        hints: {},
+        short_tags: {},
+        all_unlocked: true,
+      };
+    }
+    const hints = (raw.hints && typeof raw.hints === 'object') ? raw.hints : {};
+    const shortTags = (raw.short_tags && typeof raw.short_tags === 'object') ? raw.short_tags : {};
+    const cultivate = raw.cultivate !== false;
+    const dongfu = raw.dongfu !== false;
+    const squad = raw.squad !== false;
+    const advanced = raw.advanced !== false;
+    return {
+      adventure_solo: raw.adventure_solo !== false,
+      bag: raw.bag !== false,
+      settings: raw.settings !== false,
+      cultivate,
+      dongfu,
+      squad,
+      advanced,
+      hints,
+      short_tags: shortTags,
+      all_unlocked: raw.all_unlocked !== undefined
+        ? Boolean(raw.all_unlocked)
+        : (cultivate && dongfu && squad && advanced),
+    };
+  }
+
+  function isFeatureUnlocked(featKey) {
+    const u = readUnlocks();
+    if (u.all_unlocked) return true;
+    return u[featKey] !== false;
+  }
+
+  function getUnlockHint(featKey) {
+    const u = readUnlocks();
+    return String(u.hints?.[featKey] || UNLOCK_FALLBACK_HINTS[featKey] || '完成当前问道目标后解锁');
+  }
+
+  function getUnlockShortTag(featKey) {
+    const u = readUnlocks();
+    return String(u.short_tags?.[featKey] || UNLOCK_FALLBACK_TAGS[featKey] || '未解');
+  }
+
+  function detectNewUnlocks() {
+    if (!state.world) return;
+    const u = readUnlocks();
+    const cur = {
+      cultivate: Boolean(u.cultivate),
+      dongfu: Boolean(u.dongfu),
+      squad: Boolean(u.squad),
+      advanced: Boolean(u.advanced),
+    };
+    if (!state.prevUnlocks) {
+      state.prevUnlocks = cur;
+      return;
+    }
+    const newly = [];
+    for (const key of ['cultivate', 'dongfu', 'squad', 'advanced']) {
+      if (state.prevUnlocks[key] === false && cur[key] === true) {
+        newly.push(key);
+      }
+    }
+    state.prevUnlocks = cur;
+    if (newly.length) {
+      playSwordChime('victory');
+      triggerSpiritBurstFx();
+      const first = newly[0];
+      const msg = UNLOCK_CELEBRATE_TEXT[first] || '✨ 新玩法已开启！';
+      toast(msg);
+      spiritSay(msg.replace(/^✨\s*/, ''));
+    }
+  }
+
+  function syncFeatureUnlockNav() {
+    const u = readUnlocks();
+    const defaultTitles = { cultivate: '修行 (1)', dongfu: '洞府 (2)' };
+    for (const feat of ['cultivate', 'dongfu']) {
+      const btn = $(`.web-drawer-tab[data-drawer="${feat}"]`);
+      if (!btn) continue;
+      const locked = !u.all_unlocked && !u[feat];
+      btn.classList.toggle('is-feat-locked', locked);
+      btn.setAttribute('aria-disabled', locked ? 'true' : 'false');
+      if (locked) {
+        btn.dataset.lockTag = getUnlockShortTag(feat);
+        btn.title = getUnlockHint(feat);
+      } else {
+        delete btn.dataset.lockTag;
+        btn.title = defaultTitles[feat] || '';
+      }
+    }
   }
 
   function applySession(data) {
@@ -1927,6 +2051,9 @@
         const ov = $('#tomb-draw-overlay');
         if (ov && ov.hidden) openTombDraw();
       }
+
+      // 实时检测渐进功能解锁并播报水墨欢庆提示
+      detectNewUnlocks();
     }
 
     renderAuth();
@@ -2266,8 +2393,9 @@
         + (Number(df?.pending_spirit || 0) >= 1 ? 1 : 0)
         + (Number(df?.pending_pills || 0) >= 1 ? 1 : 0);
       const pendingCount = dfItemCnt > 0 ? dfItemCnt : dfFallbackCnt;
-      dfBadge.hidden = !df || pendingCount <= 0;
-      if (df && pendingCount > 0) {
+      const dfUnlocked = isFeatureUnlocked('dongfu');
+      dfBadge.hidden = !df || !dfUnlocked || pendingCount <= 0;
+      if (df && dfUnlocked && pendingCount > 0) {
         const badgeTxt = pendingCount > 99 ? '99+' : String(pendingCount);
         if (state.hudCache.dongfuNavBadge !== badgeTxt) {
           state.hudCache.dongfuNavBadge = badgeTxt;
@@ -2275,6 +2403,8 @@
         }
       }
     }
+
+    syncFeatureUnlockNav();
 
     // 5. 山海奇遇胶囊
     const advInfo = w.adventures || {};
@@ -2714,7 +2844,7 @@
         goBtn.textContent = '前往';
         goBtn.classList.remove('is-claimable');
       }
-      state.guideTarget = curStep?.target || 'bag';
+      state.guideTarget = curStep?.target || 'adventure_solo';
       state.guideClaimStepId = null;
     }
 
@@ -3102,7 +3232,7 @@
       }
       if (res?.issue) toast(res.issue);
     }
-    openDrawer('cultivate');
+    if (!openDrawer('cultivate')) return;
     playSwordChime('crit');
     toast('步入【升仙台】· 聚满修为即可引动九重天雷破境！');
   }
@@ -3229,7 +3359,7 @@
 
     if (drawer === 'cultivate' || drawer === 'dongfu' || drawer === 'bag' || drawer === 'adventure' || drawer === 'settings') {
       closeRegionPopover();
-      openDrawer(drawer);
+      if (!openDrawer(drawer)) return;
       playSwordChime('crit');
       toast(`步入【${poiName}】`);
       return;
@@ -3902,7 +4032,12 @@
   function openDrawer(tabId) {
     const resolved = resolveDrawerId(tabId);
     const valid = DRAWER_TABS.find((t) => t.id === resolved);
-    if (!valid) return;
+    if (!valid) return false;
+    if ((valid.id === 'cultivate' || valid.id === 'dongfu') && !isFeatureUnlocked(valid.id)) {
+      playSwordChime('normal');
+      toast(getUnlockHint(valid.id));
+      return false;
+    }
     dismissOfflineBanner(true);
     closeRegionPopover();
     if (state.moyuMode > 0) setMoyuMode(0);
@@ -3926,6 +4061,7 @@
     state.lastDrawerRenderKey = '';
     hideArtifactTooltip();
     renderDrawer(true);
+    return true;
   }
 
   function closeDrawer() {
@@ -4012,9 +4148,11 @@
     }
     if (tab === 'adventure') {
       const sq = w.squad_idle || {};
+      const ul = readUnlocks();
       return [
         'adventure', state.adventureSeg, state.adventureMode || sq.mode || 'solo', state.squadTargetArea || sq.target_area || '',
         state.selectedTombLayer || 0, accKey, ab.power,
+        ul.squad ? 1 : 0, ul.advanced ? 1 : 0, ul.short_tags?.squad || '', ul.hints?.advanced || '',
         w.zone?.area || '', sq.mode || 'solo', sq.room_code || '', sq.target_area || '', sq.synergy_exp_pct || 20,
         w.sword_tomb?.cleared || 0, w.sword_tomb?.active_battle?.boss_id || '',
         w.endless_trial?.best_kills || 0, w.endless_trial?.active ? 1 : 0,
@@ -5326,8 +5464,13 @@
       `;
     }
 
+    const unlocks = readUnlocks();
+    const squadUnlocked = unlocks.all_unlocked || unlocks.squad;
+    const advUnlocked = unlocks.all_unlocked || unlocks.advanced;
     const squadIdle = w.squad_idle || {};
-    const advMode = state.adventureMode || (squadIdle.mode === 'squad' ? 'squad' : 'solo');
+    const advMode = squadUnlocked
+      ? (state.adventureMode || (squadIdle.mode === 'squad' ? 'squad' : 'solo'))
+      : 'solo';
     const unlockedAreas = areaList.filter((z) => z.unlocked !== false);
     const defaultSquadArea = (
       unlockedAreas.find((z) => String(z.id) === String(state.squadTargetArea || ''))?.id
@@ -5431,11 +5574,12 @@
         </div>
         <div class="adv-mode-switch" role="tablist" aria-label="历练挂机模式">
           <button type="button" class="adv-mode-btn ${advMode === 'solo' ? 'is-active' : ''}" data-adv-mode="solo" role="tab" aria-selected="${advMode === 'solo' ? 'true' : 'false'}">单刷历练</button>
-          <button type="button" class="adv-mode-btn ${advMode === 'squad' ? 'is-active' : ''}" data-adv-mode="squad" role="tab" aria-selected="${advMode === 'squad' ? 'true' : 'false'}">组队挂机</button>
+          <button type="button" class="adv-mode-btn ${advMode === 'squad' ? 'is-active' : ''} ${squadUnlocked ? '' : 'is-feat-locked'}" data-adv-mode="squad" role="tab" aria-selected="${advMode === 'squad' ? 'true' : 'false'}" aria-disabled="${squadUnlocked ? 'false' : 'true'}">组队挂机${squadUnlocked ? '' : `<span class="feat-lock-tag">${esc(getUnlockShortTag('squad'))}</span>`}</button>
         </div>
         ${huntModeBodyHtml}
       </section>
 
+      ${advUnlocked ? `
       <!-- 卡 2：剑冢妖王（5重视觉步进条 + 战力对比进度条） -->
       <section class="web-core-card">
         <div class="v-card-head">
@@ -5502,6 +5646,12 @@
         extraMetaParts.join(' '),
         extraBodyHtml
       )}
+      ` : `
+      <div class="feat-locked-strip" role="button" tabindex="0" data-locked-feat="advanced">
+        <span class="feat-locked-ico" aria-hidden="true">🔒</span>
+        <span class="feat-locked-txt"><strong>剑冢妖王 · 无尽试炼</strong> — ${esc(getUnlockHint('advanced'))}</span>
+      </div>
+      `}
     `;
   }
 
@@ -6790,7 +6940,16 @@
       if (res) toast('已收起引导，可在「5 设置 → 新手引导」随时开启');
     });
     $('#btn-guide-go')?.addEventListener('click', async () => {
-      const tgt = state.guideTarget || 'bag';
+      const GUIDE_STEP_TARGET_MAP = {
+        g1_solo: 'adventure_solo',
+        g2_bag: 'bag',
+        g3_forge: 'cultivate',
+        g4_dongfu: 'dongfu',
+        g5_squad: 'adventure_squad',
+        g6_ascend: 'ascend',
+      };
+      const rawTgt = state.guideTarget || 'adventure_solo';
+      const tgt = GUIDE_STEP_TARGET_MAP[rawTgt] || rawTgt;
       if (tgt === 'claim' && state.guideClaimStepId) {
         const res = await doAction('guide_claim_step', { step_id: state.guideClaimStepId });
         if (res) {
@@ -6813,12 +6972,22 @@
         return;
       }
       if (tgt === 'adventure_squad') {
+        if (!isFeatureUnlocked('squad')) {
+          playSwordChime('normal');
+          toast(getUnlockHint('squad'));
+          return;
+        }
         state.adventureMode = 'squad';
         openDrawer('adventure');
         renderDrawer(true);
         return;
       }
       if (tgt === 'ascend') {
+        if (!isFeatureUnlocked('cultivate')) {
+          playSwordChime('normal');
+          toast(getUnlockHint('cultivate'));
+          return;
+        }
         closeDrawer();
         dismissOfflineBanner(true);
         flyToAscensionTerrace();
@@ -7178,10 +7347,24 @@
         return;
       }
 
+      // 未解锁高阶玩法预览条提示
+      const lockedFeatEl = e.target.closest('[data-locked-feat]');
+      if (lockedFeatEl) {
+        const fk = lockedFeatEl.dataset.lockedFeat || 'advanced';
+        playSwordChime('normal');
+        toast(getUnlockHint(fk));
+        return;
+      }
+
       // 4 历练：单刷历练 / 组队挂机 分段切换
       const advModeBtn = e.target.closest('[data-adv-mode]');
       if (advModeBtn) {
         const nextMode = advModeBtn.dataset.advMode === 'squad' ? 'squad' : 'solo';
+        if (nextMode === 'squad' && !isFeatureUnlocked('squad')) {
+          playSwordChime('normal');
+          toast(getUnlockHint('squad'));
+          return;
+        }
         if (state.adventureMode !== nextMode) {
           state.adventureMode = nextMode;
           playSwordChime('normal');

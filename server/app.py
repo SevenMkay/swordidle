@@ -2064,6 +2064,44 @@ class SwordWorldEngine:
             return ("burst", "爆发", skill)
         return ("aoe", "群剑", skill)
 
+    def _unlocks_info(self, st: dict, df: dict) -> dict:
+        kills = max(int(st.get("kills", 0)), int((st.get("zone") or {}).get("kills", 0)))
+        forge_lv = int((st.get("flying_sword") or {}).get("forge_lv", 0))
+        r_stage = int(st.get("realm_stage", 0))
+        sub_layer = int(st.get("sub_layer", 1))
+        tomb_cleared = max(int(st.get("tomb_cleared", 0)), int((st.get("sword_tomb") or {}).get("cleared", 0)))
+        dongfu_done = bool(st.get("guide_dongfu_done", False))
+        rallied_once = bool((st.get("squad_idle") or {}).get("rallied_once", False))
+        party_cnt = len(st.get("party_allies") or []) + 1
+
+        cultivate = bool(kills >= 3 or forge_lv >= 1 or r_stage >= 1)
+        dongfu = bool(kills >= 8 or forge_lv >= 1 or r_stage >= 1 or dongfu_done)
+        squad = bool(kills >= 12 or r_stage >= 1 or rallied_once or party_cnt >= 2 or dongfu_done)
+        advanced = bool(kills >= 20 or sub_layer >= 3 or r_stage >= 1 or tomb_cleared >= 1)
+
+        return {
+            "adventure_solo": True,
+            "bag": True,
+            "settings": True,
+            "cultivate": cultivate,
+            "dongfu": dongfu,
+            "squad": squad,
+            "advanced": advanced,
+            "all_unlocked": bool(cultivate and dongfu and squad and advanced),
+            "hints": {
+                "cultivate": f"出城斩妖 3 只解锁【修行】（当前 {min(kills, 3)}/3）",
+                "dongfu": f"淬剑 1 次或斩妖 8 只解锁【洞府】（当前 {min(kills, 8)}/8）",
+                "squad": f"斩妖 12 只或开辟洞府后解锁【组队挂机】（当前 {min(kills, 12)}/12）",
+                "advanced": "炼至 3 层或斩妖 20 只解锁【妖王与试炼】",
+            },
+            "short_tags": {
+                "cultivate": "3斩解",
+                "dongfu": "淬剑解",
+                "squad": "12斩解",
+                "advanced": "3层解",
+            },
+        }
+
     def _guide_info(self) -> dict:
         st = self.state
         fs = st["flying_sword"]
@@ -2076,6 +2114,9 @@ class SwordWorldEngine:
             st["guide_claimed"] = claimed_raw
         claimed_set = {str(x) for x in claimed_raw}
 
+        kills = max(int(st.get("kills", 0)), int((st.get("zone") or {}).get("kills", 0)))
+        forge_lv = int(fs.get("forge_lv", 0))
+        r_stage = int(st.get("realm_stage", 0))
         bag_done = (
             bool(st.get("guide_bag_done", False))
             or len(worn) >= 3
@@ -2084,7 +2125,6 @@ class SwordWorldEngine:
                 for it in worn.values()
             )
         )
-        forge_done = int(fs.get("forge_lv", 0)) >= 1
         arrays = df.get("arrays") or []
         dongfu_done = (
             bool(st.get("guide_dongfu_done", False))
@@ -2095,51 +2135,49 @@ class SwordWorldEngine:
             or len(df.get("souls") or []) >= 3
             or int((df.get("exploration") or {}).get("total_scouts", 0)) > 0
         )
-        solo_done = int(st.get("kills", 0)) >= 5
         party_count = 1 + len(st.get("party_allies") or [])
         squad_done = bool(sq.get("rallied_once", False)) or party_count >= 2
-        ascend_done = int(st.get("realm_stage", 0)) >= 1
 
         raw_steps = [
             {
-                "id": "g1_bag",
-                "route": "法器路线",
-                "title": "① 整理行囊 · 穿戴法器",
-                "desc": "打开【行囊】穿戴首件法器，查看攻击/暴击词条",
-                "target": "bag",
-                "done": bag_done,
+                "id": "g1_solo",
+                "route": "历练启程",
+                "title": "① 择地出城 · 斩妖掉装",
+                "desc": "打开【历练】点前往出城斩妖 3 只，收获首件法器并解锁修行",
+                "target": "adventure_solo",
+                "done": kills >= 3,
                 "reward_gold": 180,
             },
             {
-                "id": "g2_forge",
-                "route": "境界路线",
-                "title": "② 本命淬剑 · 强锋蕴灵",
-                "desc": "打开【修行】淬炼一次本命飞剑，提升基础剑威",
-                "target": "cultivate",
-                "done": forge_done,
+                "id": "g2_bag",
+                "route": "法器武装",
+                "title": "② 整理行囊 · 穿戴法器",
+                "desc": "打开【行囊】穿戴掉落法器，查看攻击/暴击词条",
+                "target": "bag",
+                "done": bag_done,
                 "reward_gold": 260,
             },
             {
-                "id": "g3_dongfu",
-                "route": "洞府路线",
-                "title": "③ 开辟洞府 · 剑灵布阵",
-                "desc": "前往【洞府】布置灵阵并委派剑灵自动收获资源",
-                "target": "dongfu",
-                "done": dongfu_done,
+                "id": "g3_forge",
+                "route": "修行淬剑",
+                "title": "③ 本命淬剑 · 开启洞府",
+                "desc": "打开【修行】淬炼一次本命飞剑，解锁洞府生活体系",
+                "target": "cultivate",
+                "done": forge_lv >= 1,
                 "reward_gold": 360,
             },
             {
-                "id": "g4_solo",
-                "route": "历练路线",
-                "title": "④ 择地出城 · 初试单刷",
-                "desc": "打开【历练 → 单刷】选择地域御剑前往，斩妖 5 只",
-                "target": "adventure_solo",
-                "done": solo_done,
+                "id": "g4_dongfu",
+                "route": "洞府生活",
+                "title": "④ 开辟洞府 · 仙田布阵",
+                "desc": "前往【洞府】种下灵药或布设灵阵，剑灵自动收获资源",
+                "target": "dongfu",
+                "done": dongfu_done,
                 "reward_gold": 500,
             },
             {
                 "id": "g5_squad",
-                "route": "组队路线",
+                "route": "组队共战",
                 "title": "⑤ 结阵组队 · 共战妖潮",
                 "desc": "打开【历练 → 组队挂机】全队集结出城，体验护盾与回春协战",
                 "target": "adventure_squad",
@@ -2148,11 +2186,11 @@ class SwordWorldEngine:
             },
             {
                 "id": "g6_ascend",
-                "route": "境界路线",
+                "route": "境界突破",
                 "title": "⑥ 登升仙台 · 渡劫破境",
                 "desc": "修为满层后前往青云仙镇北门【升仙台】引雷破境",
                 "target": "ascend",
-                "done": ascend_done,
+                "done": r_stage >= 1,
                 "reward_gold": 1000,
             },
         ]
@@ -4706,10 +4744,10 @@ class SwordWorldEngine:
             issue = "已收起问道指引，可随时重新展开" if dismissed else "已重新开启问道指引"
         elif act == "guide_visit":
             target = str(body.get("target") or body.get("step_id") or "").strip()
-            if target in ("bag", "g1_bag"):
+            if target in ("bag", "g1_bag", "g2_bag"):
                 st["guide_bag_done"] = True
                 issue = "已查阅行囊法器词条"
-            elif target in ("dongfu", "g3_dongfu"):
+            elif target in ("dongfu", "g3_dongfu", "g4_dongfu"):
                 st["guide_dongfu_done"] = True
                 issue = "已踏入洞府查看灵阵"
         elif act == "guide_claim_step":
@@ -5562,6 +5600,8 @@ class SwordWorldEngine:
         peers_view = self._build_peers(now)
         guide_view = self._guide_info()
         squad_idle_view = self._squad_idle_info()
+        df_raw = self._ensure_dongfu(st)
+        unlocks_view = self._unlocks_info(st, df_raw)
         r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
         areas_view = [
             {
@@ -5670,6 +5710,7 @@ class SwordWorldEngine:
                 "equip_recommend": equip_recommend,
                 "peers": peers_view,
                 "guide": guide_view,
+                "unlocks": unlocks_view,
                 "squad_idle": squad_idle_view,
                 "pending_loot": st.get("pending_loot", []),
                 "combat_form": {

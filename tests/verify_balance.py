@@ -365,6 +365,15 @@ def test_existing_save_compatibility(app_mod: types.ModuleType, tmp_dir: Path) -
     assert_snapshot_invariants(snap, "save.json initial")
 
     check_true("玉佩" in (eng.state.get("worn") or {}), "save.json missing worn['玉佩']")
+    u_save = snap["world"].get("unlocks") or {}
+    check_true(
+        u_save.get("all_unlocked") is True
+        and u_save.get("cultivate") is True
+        and u_save.get("dongfu") is True
+        and u_save.get("squad") is True
+        and u_save.get("advanced") is True,
+        f"data/save.json must have all progressive unlocks enabled, got {u_save}",
+    )
     asc = snap["world"]["ascension"]
     check_true(asc["stage"] == 5, f"Expected save.json stage == 5, got {asc['stage']}")
     check_true(asc["sub_layer"] == 10, f"Expected save.json sub_layer == 10, got {asc['sub_layer']}")
@@ -1046,14 +1055,62 @@ def test_peers_and_guide(app_mod: types.ModuleType, tmp_dir: Path) -> None:
     with app_mod._LIVE_PEERS_LOCK:
         app_mod._LIVE_PEERS.clear()
 
-    # 3. 6-step progressive onboarding guide & guide_claim_step & guide_dismiss
+    # 3. Progressive feature unlock ladder (world.unlocks) & 6-step guide & guide_claim_step & guide_dismiss
+    u0 = snap_a0["world"].get("unlocks")
+    check_true(isinstance(u0, dict), "world.unlocks missing from snapshot")
+    check_true(
+        u0.get("adventure_solo") is True
+        and u0.get("bag") is True
+        and u0.get("settings") is True
+        and u0.get("cultivate") is False
+        and u0.get("dongfu") is False
+        and u0.get("squad") is False
+        and u0.get("advanced") is False
+        and u0.get("all_unlocked") is False,
+        f"Unexpected initial progressive unlocks on fresh account: {u0}",
+    )
+    check_true(
+        isinstance(u0.get("hints"), dict)
+        and all(k in u0["hints"] for k in ("cultivate", "dongfu", "squad", "advanced"))
+        and isinstance(u0.get("short_tags"), dict)
+        and u0["short_tags"] == {"cultivate": "3斩解", "dongfu": "淬剑解", "squad": "12斩解", "advanced": "3层解"},
+        f"Unexpected unlocks hints/short_tags: {u0}",
+    )
+
+    # Independent fresh check for kills=12 unlocking squad directly (without dongfu_done)
+    eng_u = app_mod.SwordWorldEngine(account_id="unlock_probe", save_path=tmp_dir / "unlock_probe.json", display_name="测锁剑修", fresh=True)
+    eng_u.state["kills"] = 3
+    u_k3 = eng_u.snapshot()["world"]["unlocks"]
+    check_true(
+        u_k3["cultivate"] is True and u_k3["dongfu"] is False and u_k3["squad"] is False and u_k3["advanced"] is False,
+        f"kills=3 should unlock cultivate only: {u_k3}",
+    )
+    eng_u.state["flying_sword"]["forge_lv"] = 1
+    u_f1 = eng_u.snapshot()["world"]["unlocks"]
+    check_true(
+        u_f1["cultivate"] is True and u_f1["dongfu"] is True and u_f1["squad"] is False and u_f1["advanced"] is False,
+        f"forge_lv=1 should unlock dongfu: {u_f1}",
+    )
+    eng_u.state["kills"] = 12
+    u_k12 = eng_u.snapshot()["world"]["unlocks"]
+    check_true(
+        u_k12["squad"] is True and u_k12["advanced"] is False,
+        f"kills=12 should unlock squad (advanced still locked): {u_k12}",
+    )
+    eng_u.state["kills"] = 20
+    u_k20 = eng_u.snapshot()["world"]["unlocks"]
+    check_true(
+        u_k20["advanced"] is True and u_k20["all_unlocked"] is True,
+        f"kills=20 should unlock advanced & all_unlocked: {u_k20}",
+    )
+
     g0 = snap_a0["world"].get("guide")
     check_true(isinstance(g0, dict), "world.guide missing from snapshot")
     check_true(
         g0["dismissed"] is False and g0["total_steps"] == 6 and g0["completed_count"] == 0 and g0["active_step"] == 0,
         f"Unexpected initial 6-step guide: {g0}",
     )
-    expected_ids = ["g1_bag", "g2_forge", "g3_dongfu", "g4_solo", "g5_squad", "g6_ascend"]
+    expected_ids = ["g1_solo", "g2_bag", "g3_forge", "g4_dongfu", "g5_squad", "g6_ascend"]
     step_ids = [s["id"] for s in g0["steps"]]
     check_true(step_ids == expected_ids, f"Unexpected guide step ids: {step_ids}")
     for s in g0["steps"]:
@@ -1064,48 +1121,51 @@ def test_peers_and_guide(app_mod: types.ModuleType, tmp_dir: Path) -> None:
     # Claiming an incomplete step must raise ValueError
     early_claim_rejected = False
     try:
-        eng_a.action({"action": "guide_claim_step", "step_id": "g1_bag"})
+        eng_a.action({"action": "guide_claim_step", "step_id": "g1_solo"})
     except ValueError:
         early_claim_rejected = True
-    check_true(early_claim_rejected, "guide_claim_step allowed claiming incomplete step g1_bag")
+    check_true(early_claim_rejected, "guide_claim_step allowed claiming incomplete step g1_solo")
 
-    # Step 1: g1_bag (equip starter artifact in bag) + claim reward
-    snap_g1, _, _ = eng_a.action({"action": "bag_equip_recommended"})
+    # Step 1: g1_solo (slay 3 monsters -> unlocks cultivate) + claim reward
+    snap_g1, _, _ = eng_a.action({"action": "wave_sweep", "slain": 3, "combo": 3})
     st1 = snap_g1["world"]["guide"]["steps"][0]
-    check_true(st1["done"] is True and st1["can_claim"] is True and st1["claimed"] is False, f"g1_bag did not complete: {st1}")
+    check_true(st1["done"] is True and st1["can_claim"] is True and st1["claimed"] is False, f"g1_solo did not complete: {st1}")
+    check_true(snap_g1["world"]["unlocks"]["cultivate"] is True, "kills=3 did not unlock cultivate on eng_a")
     gold_pre = eng_a.state["gold"]
-    snap_c1, _, ex_c1 = eng_a.action({"action": "guide_claim_step", "step_id": "g1_bag"})
-    check_true(eng_a.state["gold"] == gold_pre + 180, f"g1_bag claim did not grant 180 gold: {gold_pre} -> {eng_a.state['gold']}")
-    check_true(snap_c1["world"]["guide"]["steps"][0]["claimed"] is True and snap_c1["world"]["guide"]["steps"][0]["can_claim"] is False, "g1_bag claimed flag not updated")
+    snap_c1, _, ex_c1 = eng_a.action({"action": "guide_claim_step", "step_id": "g1_solo"})
+    check_true(eng_a.state["gold"] == gold_pre + 180, f"g1_solo claim did not grant 180 gold: {gold_pre} -> {eng_a.state['gold']}")
+    check_true(snap_c1["world"]["guide"]["steps"][0]["claimed"] is True and snap_c1["world"]["guide"]["steps"][0]["can_claim"] is False, "g1_solo claimed flag not updated")
     check_true((ex_c1.get("guide_claim") or {}).get("reward_gold") == 180, f"Unexpected guide_claim extra: {ex_c1}")
 
     dup_claim_rejected = False
     try:
-        eng_a.action({"action": "guide_claim_step", "step_id": "g1_bag"})
+        eng_a.action({"action": "guide_claim_step", "step_id": "g1_solo"})
     except ValueError:
         dup_claim_rejected = True
-    check_true(dup_claim_rejected, "Duplicate guide_claim_step on g1_bag did not raise ValueError")
+    check_true(dup_claim_rejected, "Duplicate guide_claim_step on g1_solo did not raise ValueError")
 
-    # Step 2: g2_forge (forge flying sword) + claim reward
-    snap_g2, _, _ = eng_a.action({"action": "sword_forge", "forge_grade": "normal"})
-    check_true(snap_g2["world"]["guide"]["steps"][1]["done"] is True, "g2_forge did not complete after sword_forge")
+    # Step 2: g2_bag (equip starter/dropped artifact in bag) + claim reward
+    snap_g2, _, _ = eng_a.action({"action": "bag_equip_recommended"})
+    check_true(snap_g2["world"]["guide"]["steps"][1]["done"] is True, "g2_bag did not complete after bag_equip_recommended")
     gold_pre = eng_a.state["gold"]
-    eng_a.action({"action": "guide_claim_step", "step_id": "g2_forge"})
-    check_true(eng_a.state["gold"] == gold_pre + 260, "g2_forge claim did not grant 260 gold")
+    eng_a.action({"action": "guide_claim_step", "step_id": "g2_bag"})
+    check_true(eng_a.state["gold"] == gold_pre + 260, "g2_bag claim did not grant 260 gold")
 
-    # Step 3: g3_dongfu (harvest dongfu) + claim reward
-    snap_g3, _, _ = eng_a.action({"action": "dongfu_harvest_all"})
-    check_true(snap_g3["world"]["guide"]["steps"][2]["done"] is True, "g3_dongfu did not complete after dongfu_harvest_all")
+    # Step 3: g3_forge (forge flying sword -> unlocks dongfu) + claim reward
+    snap_g3, _, _ = eng_a.action({"action": "sword_forge", "forge_grade": "normal"})
+    check_true(snap_g3["world"]["guide"]["steps"][2]["done"] is True, "g3_forge did not complete after sword_forge")
+    check_true(snap_g3["world"]["unlocks"]["dongfu"] is True, "forge_lv=1 did not unlock dongfu on eng_a")
     gold_pre = eng_a.state["gold"]
-    eng_a.action({"action": "guide_claim_step", "step_id": "g3_dongfu"})
-    check_true(eng_a.state["gold"] == gold_pre + 360, "g3_dongfu claim did not grant 360 gold")
+    eng_a.action({"action": "guide_claim_step", "step_id": "g3_forge"})
+    check_true(eng_a.state["gold"] == gold_pre + 360, "g3_forge claim did not grant 360 gold")
 
-    # Step 4: g4_solo (slay 5 monsters) + claim reward
-    snap_g4, _, _ = eng_a.action({"action": "wave_sweep", "slain": 5, "combo": 5})
-    check_true(snap_g4["world"]["guide"]["steps"][3]["done"] is True, "g4_solo did not complete after 5 kills")
+    # Step 4: g4_dongfu (harvest dongfu -> unlocks squad) + claim reward
+    snap_g4, _, _ = eng_a.action({"action": "dongfu_harvest_all"})
+    check_true(snap_g4["world"]["guide"]["steps"][3]["done"] is True, "g4_dongfu did not complete after dongfu_harvest_all")
+    check_true(snap_g4["world"]["unlocks"]["squad"] is True, "dongfu_done did not unlock squad on eng_a")
     gold_pre = eng_a.state["gold"]
-    eng_a.action({"action": "guide_claim_step", "step_id": "g4_solo"})
-    check_true(eng_a.state["gold"] == gold_pre + 500, "g4_solo claim did not grant 500 gold")
+    eng_a.action({"action": "guide_claim_step", "step_id": "g4_dongfu"})
+    check_true(eng_a.state["gold"] == gold_pre + 500, "g4_dongfu claim did not grant 500 gold")
 
     # 4. Squad Idle Co-Op (squad_set_mode, squad_rally, +20% EXP bonus) & Step 5 (g5_squad)
     sq0 = snap_a0["world"].get("squad_idle")

@@ -10323,3 +10323,202 @@ textarea {
   .df-wing-grid { gap: 5px; }
   .df-wing-card { padding: 6px; }
 }
+
+/* ==========================================================================
+   v=sw37 · 渐进解锁印签 & 宋韵宣纸细腻水墨打磨（零模糊滤镜 / 60fps 轻量矢量）
+   ========================================================================== */
+:root {
+  --xuan-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%233d3426' stroke-linecap='round'%3E%3Cpath d='M0 15H120M0 45H120M0 75H120M0 105H120' stroke-width='0.5' opacity='0.036'/%3E%3Cpath d='M8 22Q28 19 46 24M68 12Q86 16 108 11M18 58Q42 54 62 60M76 52Q98 48 116 55M6 88Q30 92 54 86M64 94Q88 90 112 96' stroke-width='0.8' opacity='0.046'/%3E%3Cpath d='M26 6Q29 20 24 34M94 30Q90 46 95 62M42 74Q45 92 40 112' stroke-width='0.65' opacity='0.038'/%3E%3C/g%3E%3Cg fill='%234a3f2f'%3E%3Ccircle cx='19' cy='37' r='0.75' opacity='0.048'/%3E%3Ccircle cx='83' cy='24' r='0.65' opacity='0.042'/%3E%3Ccircle cx='57' cy='71' r='0.8' opacity='0.045'/%3E%3Ccircle cx='104' cy='83' r='0.7' opacity='0.04'/%3E%3Ccircle cx='33' cy='101' r='0.65' opacity='0.042'/%3E%3Ccircle cx='71' cy='109' r='0.75' opacity='0.038'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* 1. 手工宣纸纤维肌理 + 宋韵双细线墨边 + 温润顶棱 */
+.top-hud,
+.bottom-nav,
+.ink-card,
+.mobile-guide-strip,
+.mobile-prog-strip,
+.ink-modal-card {
+  background-color: rgba(244, 240, 232, 0.95);
+  background-image:
+    var(--xuan-fiber),
+    linear-gradient(180deg, rgba(251, 248, 241, 0.96) 0%, rgba(242, 237, 227, 0.94) 100%);
+  background-size: 120px 120px, 100% 100%;
+}
+
+.ink-card,
+.mobile-guide-strip,
+.ink-modal-card {
+  border-color: rgba(28, 26, 22, 0.16);
+  box-shadow:
+    0 8px 24px rgba(22, 20, 16, 0.08),
+    0 1px 3px rgba(22, 20, 16, 0.06),
+    inset 0 1px 0 rgba(255, 252, 245, 0.78),
+    inset 0 0 0 1px rgba(28, 26, 22, 0.045);
+}
+
+.top-hud {
+  border-bottom-color: rgba(28, 26, 22, 0.14);
+  box-shadow:
+    0 2px 10px rgba(22, 20, 16, 0.06),
+    inset 0 -1px 0 rgba(255, 252, 245, 0.55);
+}
+
+.bottom-nav {
+  border-top-color: rgba(28, 26, 22, 0.15);
+  box-shadow:
+    0 -4px 16px rgba(22, 20, 16, 0.07),
+    inset 0 1px 0 rgba(255, 252, 245, 0.78);
+}
+
+.mobile-prog-strip {
+  border-color: rgba(28, 26, 22, 0.15);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 245, 0.76);
+}
+
+/* 2. 卡片标题 · 淡墨晕染分隔线 */
+.ink-card .v-card-head,
+.ink-card .ink-card-head {
+  position: relative;
+  border-bottom-color: transparent;
+}
+
+.ink-card .v-card-head::after,
+.ink-card .ink-card-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(28, 28, 26, 0.28), rgba(28, 28, 26, 0.06) 80%, transparent);
+  pointer-events: none;
+}
+
+/* 3. 松烟徽墨主锚点按钮（细腻松烟梯度 + 牙白内高光） */
+.btn-ink.is-primary,
+.guide-go-btn:not(.is-claimable),
+.df-subtab.is-active,
+.adv-mode-btn.is-active,
+.slash-main-btn {
+  background: linear-gradient(180deg, #2b2926 0%, #181715 100%);
+  border-color: #141311;
+  color: #f6f2e8;
+  box-shadow:
+    0 2px 6px rgba(18, 17, 15, 0.18),
+    inset 0 1px 0 rgba(255, 250, 240, 0.14);
+}
+
+.btn-ink.is-primary:hover:not(:disabled),
+.guide-go-btn:not(.is-claimable):hover,
+.slash-main-btn:hover {
+  background: linear-gradient(180deg, #373430 0%, #22201d 100%);
+  border-color: #181715;
+}
+
+.btn-ink.is-primary:active:not(:disabled),
+.guide-go-btn:not(.is-claimable):active,
+.slash-main-btn:active {
+  background: linear-gradient(180deg, #1b1a18 0%, #121110 100%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+/* 4. 笔锋水墨光泽进度条 */
+.v-prog-fill,
+.ca-track .ca-fill,
+.mobile-prog-fill,
+.cult-fill {
+  background: linear-gradient(90deg, #35322d 0%, #1d1c19 72%, #2f2d28 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 245, 0.24);
+}
+
+.v-prog-fill.is-jade,
+.ca-track .ca-fill.is-jade {
+  background: linear-gradient(90deg, #327362 0%, #255d4f 75%, #2f6c5c 100%);
+}
+
+.v-prog-fill.is-gold,
+.ca-track .ca-fill.is-gold {
+  background: linear-gradient(90deg, #a6782a 0%, #8a611c 75%, #9d7023 100%);
+}
+
+.v-prog-fill.is-red,
+.ca-track .ca-fill.is-red,
+.mobile-prog-fill.is-ready {
+  background: linear-gradient(90deg, #b84236 0%, #9e3026 75%, #b03b30 100%);
+}
+
+/* 5. 渐进功能解锁状态（移动端底部导航 + 历练分段锁签 + 紧凑未解预览条） */
+.nav-item.is-feat-locked {
+  color: rgba(28, 28, 26, 0.38);
+}
+
+.nav-item.is-feat-locked .nav-ico {
+  opacity: 0.56;
+}
+
+.nav-item.is-feat-locked::after {
+  content: attr(data-lock-tag);
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  padding: 1.5px 3.5px;
+  border-radius: 3px;
+  background: #eae4d6;
+  border: 1px solid rgba(28, 26, 22, 0.20);
+  color: #524f48;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.adv-mode-btn.is-feat-locked {
+  color: rgba(28, 28, 26, 0.48);
+}
+
+.feat-lock-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(28, 26, 22, 0.08);
+  border: 1px solid rgba(28, 26, 22, 0.16);
+  color: #524f48;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.feat-locked-strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px dashed rgba(28, 26, 22, 0.22);
+  background: rgba(236, 230, 218, 0.78);
+  color: var(--ink-2);
+  font-size: 11px;
+  line-height: 1.38;
+  cursor: pointer;
+}
+
+.feat-locked-ico {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0.78;
+}
+
+.feat-locked-txt {
+  min-width: 0;
+  flex: 1;
+}
+
+.feat-locked-txt strong {
+  color: var(--ink);
+  font-weight: 700;
+}
