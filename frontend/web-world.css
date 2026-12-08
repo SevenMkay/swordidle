@@ -5,13 +5,13 @@
    ========================================================================== */
 
 :root {
-  --web-paper-bg: rgba(251, 247, 238, 0.93);
-  --web-paper-strong: rgba(251, 247, 238, 0.97);
-  --web-paper-soft: rgba(239, 230, 212, 0.90);
-  --web-ink-line: rgba(42, 34, 24, 0.15);
-  --web-ink-line-strong: rgba(42, 34, 24, 0.22);
-  --web-shadow: 0 8px 24px rgba(32, 24, 16, 0.08);
-  --web-shadow-sm: 0 3px 10px rgba(32, 24, 16, 0.07);
+  --web-paper-bg: rgba(252, 248, 240, 0.89);
+  --web-paper-strong: rgba(252, 248, 240, 0.94);
+  --web-paper-soft: rgba(242, 234, 218, 0.86);
+  --web-ink-line: rgba(42, 34, 24, 0.105);
+  --web-ink-line-strong: rgba(42, 34, 24, 0.155);
+  --web-shadow: 0 10px 28px rgba(32, 24, 16, 0.065), 0 2px 8px rgba(32, 24, 16, 0.04);
+  --web-shadow-sm: 0 5px 16px rgba(32, 24, 16, 0.055), 0 1px 4px rgba(32, 24, 16, 0.035);
   --web-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 }
 
@@ -104,10 +104,10 @@ body.web-world-body .zone-row img {
   width: 100%;
   min-width: 278px;
   padding: 9px 12px 8px;
-  border-radius: 11px;
-  background: linear-gradient(180deg, rgba(251, 247, 238, 0.95) 0%, rgba(245, 239, 226, 0.91) 100%);
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(252, 248, 240, 0.91) 0%, rgba(246, 240, 228, 0.87) 100%);
   border: 1px solid var(--web-ink-line);
-  box-shadow: var(--web-shadow-sm), inset 0 1px 0 rgba(255, 253, 248, 0.72);
+  box-shadow: var(--web-shadow-sm), inset 0 1px 0 rgba(255, 253, 248, 0.78);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -378,9 +378,9 @@ body.is-drawer-open .web-right-top {
   height: 138px;
   padding: 6px;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 42%, #fbf7ee 0%, #f2ead9 74%, #e8dec9 100%);
-  border: 1px solid rgba(42, 34, 24, 0.22);
-  box-shadow: var(--web-shadow), inset 0 0 0 1px rgba(153, 105, 32, 0.20), inset 0 0 0 4px rgba(245, 239, 226, 0.85);
+  background: radial-gradient(circle at 50% 42%, rgba(252, 248, 240, 0.94) 0%, rgba(244, 237, 223, 0.90) 74%, rgba(235, 226, 207, 0.88) 100%);
+  border: 1px solid rgba(42, 34, 24, 0.13);
+  box-shadow: var(--web-shadow), inset 0 0 0 1px rgba(153, 105, 32, 0.14), inset 0 0 0 4px rgba(247, 241, 230, 0.76);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -391,8 +391,8 @@ body.is-drawer-open .web-right-top {
   height: 124px;
   border-radius: 50%;
   display: block;
-  background: #f2ead8;
-  border: 1px solid rgba(42, 34, 24, 0.14);
+  background: #f3ecdc;
+  border: 1px solid rgba(42, 34, 24, 0.10);
 }
 
 .compass-dir {
@@ -625,10 +625,10 @@ body.is-drawer-open .web-bottom-dock {
   align-items: center;
   gap: 7px;
   padding: 6px 8px;
-  border-radius: 13px;
-  background: linear-gradient(180deg, rgba(251, 247, 238, 0.95) 0%, rgba(245, 239, 226, 0.93) 100%);
+  border-radius: 15px;
+  background: linear-gradient(180deg, rgba(252, 248, 240, 0.91) 0%, rgba(246, 240, 228, 0.88) 100%);
   border: 1px solid var(--web-ink-line-strong);
-  box-shadow: var(--web-shadow), inset 0 1px 0 rgba(255, 253, 248, 0.78);
+  box-shadow: var(--web-shadow), inset 0 1px 0 rgba(255, 253, 248, 0.82);
 }
 
 .web-combat-hotbar {
@@ -943,8 +943,8 @@ body.is-drawer-open .web-bottom-dock {
   pointer-events: none;
   padding: 2px 12px;
   border-radius: 99px;
-  background: rgba(251, 247, 238, 0.84);
-  border: 1px solid rgba(42, 34, 24, 0.11);
+  background: rgba(252, 248, 240, 0.78);
+  border: 1px solid rgba(42, 34, 24, 0.085);
   color: var(--ink-2);
   font-size: 11px;
   letter-spacing: 0.2px;

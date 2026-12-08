@@ -3743,6 +3743,8 @@ class Handler(BaseHTTPRequestHandler):
         )
         if parsed.path.startswith("/vendor/") or parsed.path.startswith("/assets/"):
             self.send_header("Cache-Control", "public, max-age=86400")
+        elif target.suffix == ".html":
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
         else:
             self.send_header("Cache-Control", "no-cache")
         if gz is not None:
