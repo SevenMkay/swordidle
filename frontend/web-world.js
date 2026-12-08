@@ -336,12 +336,22 @@
   ];
 
   const DEFAULT_LANDMARKS = [
-    { id: 'arena', name: '试剑台', short: '试剑台', x: 0, z: 0, type: 'arena' },
-    { id: 'tomb', name: '古剑冢', short: '古剑冢', x: -24, z: -22, type: 'tomb' },
-    { id: 'bamboo', name: '幽篁竹海', short: '竹海', x: 25, z: -18, type: 'bamboo' },
-    { id: 'stream', name: '墨溪浅滩', short: '墨溪', x: -22, z: 22, type: 'stream' },
-    { id: 'stones', name: '太虚石阵', short: '石阵', x: 24, z: 21, type: 'stones' },
+    { id: 'sanctum', name: '试剑台',   short: '试剑台', x: 0,   z: 0,   type: 'sanctum' },
+    { id: 'tomb',    name: '古剑冢',   short: '古剑冢', x: 0,   z: -28, type: 'tomb' },
+    { id: 'bamboo',  name: '幽篁竹海', short: '竹海',   x: 26,  z: -6,  type: 'bamboo' },
+    { id: 'stream',  name: '墨溪寒潭', short: '墨溪',   x: -26, z: 4,   type: 'stream' },
+    { id: 'pillars', name: '太虚石阵', short: '石阵',   x: 4,   z: 26,  type: 'pillars' },
   ];
+
+  const LANDMARK_SHORT_MAP = {
+    sanctum: '试剑台',
+    arena: '试剑台',
+    tomb: '古剑冢',
+    bamboo: '竹海',
+    stream: '墨溪',
+    pillars: '石阵',
+    stones: '石阵',
+  };
 
   const PAGE_TITLES = {
     0: '墨鱼修仙 · 山海大世界',
@@ -1926,8 +1936,20 @@
   }
 
   /* ==========================================================================
-     11. 实时 2D 水墨圆形小地图 (120ms 刷新，隐身/切页自动零开销跳过)
+     11. 实时 2D 水墨圆形小地图 (纨扇罗盘 · 120ms 刷新，隐身/切页自动零开销跳过)
      ========================================================================== */
+  const MINIMAP_STREAM_POINTS = (() => {
+    const pts = [];
+    for (let z = -48; z <= 48; z += 3) {
+      const x = -25.6 + Math.sin((z - 4) * 0.082) * 5.6 + Math.sin(z * 0.038) * 1.4;
+      pts.push({ x, z });
+    }
+    return pts;
+  })();
+
+  let minimapCacheSize = 0;
+  let minimapBgGrad = null;
+
   function readMinimapSnapshot() {
     const bw = BW();
     const raw = bw?.getMinimapData?.()
@@ -1938,7 +1960,7 @@
 
     if (!raw) {
       return {
-        worldRadius: 42,
+        worldRadius: 48,
         player: { x: 0, z: 0, yaw: 0 },
         landmarks: DEFAULT_LANDMARKS,
         mobs: [],
@@ -1952,7 +1974,7 @@
     const player = {
       x: Number(pRaw.x ?? raw.px ?? 0),
       z: Number(pRaw.z ?? raw.pz ?? 0),
-      yaw: Number(pRaw.yaw ?? pRaw.rotY ?? pRaw.angle ?? pRaw.heading ?? 0),
+      yaw: Number(pRaw.rot ?? pRaw.yaw ?? pRaw.rotY ?? pRaw.angle ?? pRaw.heading ?? 0),
     };
     const landmarks = (Array.isArray(raw.landmarks) && raw.landmarks.length)
       ? raw.landmarks
@@ -1962,7 +1984,7 @@
         : Array.isArray(raw.horde) ? raw.horde : [];
     const allies = Array.isArray(raw.allies) ? raw.allies
       : Array.isArray(raw.party) ? raw.party : [];
-    const worldRadius = Math.max(20, Number(raw.worldRadius ?? raw.radius ?? raw.mapRadius ?? 42));
+    const worldRadius = Math.max(20, Number(raw.worldRadius ?? raw.radius ?? raw.mapRadius ?? 48));
     const moveTarget = raw.moveTarget || raw.targetPos || null;
 
     let nearest = typeof raw.nearestLandmark === 'string'
@@ -1985,48 +2007,48 @@
   function drawLandmarkMicroIcon(ctx, type, x, y) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.strokeStyle = '#3b3329';
-    ctx.fillStyle = '#fdf9f0';
-    ctx.lineWidth = 1.15;
+    ctx.strokeStyle = 'rgba(42, 34, 24, 0.72)';
+    ctx.fillStyle = '#fbf7ee';
+    ctx.lineWidth = 1.05;
     if (type === 'tomb') {
       // 古剑冢残碑
       ctx.beginPath();
-      ctx.moveTo(-3.2, 3.2);
-      ctx.lineTo(-2.2, -3.5);
-      ctx.lineTo(2.2, -3.5);
-      ctx.lineTo(3.2, 3.2);
+      ctx.moveTo(-3.0, 3.1);
+      ctx.lineTo(-2.0, -3.4);
+      ctx.lineTo(2.0, -3.4);
+      ctx.lineTo(3.0, 3.1);
       ctx.closePath();
       ctx.fillStyle = '#4e463d';
       ctx.fill();
       ctx.stroke();
     } else if (type === 'bamboo') {
       // 幽篁竹海
-      ctx.strokeStyle = '#2b6b5c';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-2, 3.2); ctx.lineTo(-2, -3.2);
-      ctx.moveTo(2, 3.2); ctx.lineTo(2, -2.5);
-      ctx.stroke();
-    } else if (type === 'stream') {
-      // 墨溪浅滩
-      ctx.strokeStyle = '#356a8c';
+      ctx.strokeStyle = '#266052';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.moveTo(-4, -1); ctx.quadraticCurveTo(-1.5, -3, 0, -1); ctx.quadraticCurveTo(1.5, 1, 4, -1);
-      ctx.moveTo(-3.5, 2); ctx.quadraticCurveTo(-1, 0, 1, 2); ctx.quadraticCurveTo(2.5, 3.5, 4, 2);
+      ctx.moveTo(-2, 3.0); ctx.lineTo(-2, -3.1);
+      ctx.moveTo(2, 3.0); ctx.lineTo(2, -2.4);
       ctx.stroke();
-    } else if (type === 'stones') {
-      // 太虚石阵
-      ctx.fillStyle = '#6b3b94';
+    } else if (type === 'stream') {
+      // 墨溪寒潭
+      ctx.strokeStyle = '#3d6870';
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
-      ctx.moveTo(0, -3.8); ctx.lineTo(3.4, 0); ctx.lineTo(0, 3.8); ctx.lineTo(-3.4, 0);
+      ctx.moveTo(-3.8, -1); ctx.quadraticCurveTo(-1.4, -2.8, 0, -1); ctx.quadraticCurveTo(1.4, 0.8, 3.8, -1);
+      ctx.moveTo(-3.2, 1.8); ctx.quadraticCurveTo(-1, 0, 1, 1.8); ctx.quadraticCurveTo(2.4, 3.2, 3.8, 1.8);
+      ctx.stroke();
+    } else if (type === 'stones' || type === 'pillars') {
+      // 太虚石阵
+      ctx.fillStyle = '#64378c';
+      ctx.beginPath();
+      ctx.moveTo(0, -3.6); ctx.lineTo(3.2, 0); ctx.lineTo(0, 3.6); ctx.lineTo(-3.2, 0);
       ctx.closePath();
       ctx.fill();
     } else {
-      // 试剑台圆坛
-      ctx.fillStyle = '#c99535';
+      // 试剑台圆坛 ('sanctum' / 'arena')
+      ctx.fillStyle = '#b98b3c';
       ctx.beginPath();
-      ctx.arc(0, 0, 3.1, 0, Math.PI * 2);
+      ctx.arc(0, 0, 2.9, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
@@ -2071,32 +2093,36 @@
       return { x: mx, y: my };
     };
 
+    if (minimapCacheSize !== cssSize || !minimapBgGrad) {
+      minimapCacheSize = cssSize;
+      minimapBgGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, mapR);
+      minimapBgGrad.addColorStop(0, '#fbf7ee');
+      minimapBgGrad.addColorStop(0.72, '#f1e9d8');
+      minimapBgGrad.addColorStop(1, '#e5dac4');
+    }
+
     ctx.clearRect(0, 0, w, h);
 
-    // 1. 圆形宣纸水墨底盘
+    // 1. 宋画纨扇宣纸水墨底盘
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, mapR, 0, Math.PI * 2);
     ctx.clip();
 
-    const bg = ctx.createRadialGradient(cx, cy, 4, cx, cy, mapR);
-    bg.addColorStop(0, '#faf6ec');
-    bg.addColorStop(0.74, '#eee6d4');
-    bg.addColorStop(1, '#dfd4be');
-    ctx.fillStyle = bg;
+    ctx.fillStyle = minimapBgGrad;
     ctx.fillRect(0, 0, w, h);
 
     // 同心墨韵罗盘环 + 淡十字方位线
-    ctx.strokeStyle = 'rgba(43, 35, 27, 0.12)';
-    ctx.lineWidth = 0.85;
+    ctx.strokeStyle = 'rgba(42, 34, 24, 0.10)';
+    ctx.lineWidth = 0.8;
     ctx.beginPath();
-    ctx.arc(cx, cy, mapR * 0.35, 0, Math.PI * 2);
+    ctx.arc(cx, cy, mapR * 0.36, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(cx, cy, mapR * 0.68, 0, Math.PI * 2);
+    ctx.arc(cx, cy, mapR * 0.70, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(43, 35, 27, 0.08)';
+    ctx.strokeStyle = 'rgba(42, 34, 24, 0.07)';
     ctx.setLineDash([2.5, 3.5]);
     ctx.beginPath();
     ctx.moveTo(cx, cy - mapR + 4); ctx.lineTo(cx, cy + mapR - 4);
@@ -2104,32 +2130,65 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
+    // 1.5 蜿蜒墨溪水墨带 & (-26, 4) 寒潭柔晕
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < MINIMAP_STREAM_POINTS.length; i++) {
+      const sp = MINIMAP_STREAM_POINTS[i];
+      const sx = cx + sp.x * scale;
+      const sy = cy + sp.z * scale;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.strokeStyle = 'rgba(124, 163, 163, 0.24)';
+    ctx.lineWidth = 5.4;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(61, 104, 112, 0.40)';
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    const pondX = cx + (-26) * scale;
+    const pondY = cy + 4 * scale;
+    const pondR = Math.max(4.5, 6.2 * scale);
+    ctx.fillStyle = 'rgba(124, 163, 163, 0.26)';
+    ctx.beginPath();
+    ctx.arc(pondX, pondY, pondR * 1.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(54, 96, 106, 0.36)';
+    ctx.beginPath();
+    ctx.arc(pondX, pondY, pondR * 0.82, 0, Math.PI * 2);
+    ctx.fill();
+
     // 2. 五大地标微标与短名
-    ctx.font = '600 8.5px "Microsoft YaHei UI", "PingFang SC", sans-serif';
+    ctx.font = '600 8.5px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     for (const lm of snap.landmarks) {
       const pt = toMap(Number(lm.x || 0), Number(lm.z || 0));
       drawLandmarkMicroIcon(ctx, lm.type || lm.id, pt.x, pt.y);
-      const shortLbl = lm.short || String(lm.name || '').replace(/幽篁|浅滩|太虚/, '').slice(0, 3);
-      ctx.fillStyle = 'rgba(40, 32, 24, 0.78)';
+      const shortLbl = lm.short
+        || LANDMARK_SHORT_MAP[lm.id]
+        || LANDMARK_SHORT_MAP[lm.type]
+        || String(lm.name || '').replace(/幽篁|浅滩|寒潭|太虚/g, '').slice(0, 4);
+      ctx.fillStyle = 'rgba(42, 34, 24, 0.76)';
       ctx.fillText(shortLbl, pt.x, pt.y + 4.5);
     }
 
     // 3. 右键寻路落点
     if (snap.moveTarget && Number.isFinite(snap.moveTarget.x) && Number.isFinite(snap.moveTarget.z)) {
       const tp = toMap(snap.moveTarget.x, snap.moveTarget.z);
-      ctx.strokeStyle = '#2b6b5c';
-      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = '#266052';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(tp.x, tp.y, 4.2, 0, Math.PI * 2);
+      ctx.arc(tp.x, tp.y, 4.0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
     // 4. 五人剑阵队友青点
     for (const ally of snap.allies) {
       const ap = toMap(Number(ally.x || 0), Number(ally.z || 0));
-      ctx.fillStyle = '#2b6b5c';
+      ctx.fillStyle = '#266052';
       ctx.beginPath();
       ctx.arc(ap.x, ap.y, 2.2, 0, Math.PI * 2);
       ctx.fill();
@@ -2143,57 +2202,56 @@
       const isElite = !!(mob.elite || mob.isElite);
 
       if (kind === 'treasure') {
-        ctx.fillStyle = '#f2be35';
+        ctx.fillStyle = '#c99535';
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 3.6, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, 3.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#7c530c';
-        ctx.lineWidth = 0.9;
+        ctx.lineWidth = 0.85;
         ctx.stroke();
       } else if (kind === 'split') {
-        ctx.fillStyle = '#8b4ed1';
+        ctx.fillStyle = '#7342a8';
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 3.1, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, 2.9, 0, Math.PI * 2);
         ctx.fill();
       } else if (kind === 'shield') {
-        ctx.fillStyle = '#2d6d9e';
+        ctx.fillStyle = '#2e567a';
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 3.2, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, 3.0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#d9eefc';
+        ctx.strokeStyle = '#efe6d4';
         ctx.lineWidth = 0.8;
         ctx.stroke();
       } else if (isBoss) {
-        ctx.fillStyle = '#a93629';
+        ctx.fillStyle = '#a63225';
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 4.3, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, 4.1, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#f5d276';
-        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = '#e8c46e';
+        ctx.lineWidth = 1.0;
         ctx.stroke();
       } else {
-        ctx.fillStyle = isElite ? '#c83f2e' : 'rgba(182, 56, 42, 0.82)';
+        ctx.fillStyle = isElite ? '#a63225' : 'rgba(166, 50, 37, 0.72)';
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, isElite ? 2.8 : 2.1, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, isElite ? 2.6 : 1.9, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // 6. 玩家朱砂方向箭头
+    // 6. 玩家朱砂方向箭头（heroFacing 为 XZ 极角 atan2(dz, dx)，北向箭头旋转 rot + PI/2）
     const pp = toMap(snap.player.x, snap.player.z);
     ctx.save();
     ctx.translate(pp.x, pp.y);
-    // Three.js yaw=0 朝 +Z(南/下)，转换到 2D 画布（上方为 -Z）
-    const rot = Number.isFinite(snap.player.yaw) ? (-snap.player.yaw + Math.PI) : 0;
+    const rot = Number.isFinite(snap.player.yaw) ? (snap.player.yaw + Math.PI * 0.5) : 0;
     ctx.rotate(rot);
-    ctx.fillStyle = '#a93629';
-    ctx.strokeStyle = '#fffaf0';
-    ctx.lineWidth = 1.25;
+    ctx.fillStyle = '#a63225';
+    ctx.strokeStyle = '#fbf7ee';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(0, -6.2);
-    ctx.lineTo(4.4, 4.6);
-    ctx.lineTo(0, 2.2);
-    ctx.lineTo(-4.4, 4.6);
+    ctx.moveTo(0, -6.0);
+    ctx.lineTo(4.2, 4.4);
+    ctx.lineTo(0, 2.1);
+    ctx.lineTo(-4.2, 4.4);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -2201,11 +2259,16 @@
 
     ctx.restore();
 
-    // 外圈浓墨边框
-    ctx.strokeStyle = 'rgba(32, 26, 20, 0.34)';
-    ctx.lineWidth = 1.4;
+    // 纨扇罗盘双层细墨金框
+    ctx.strokeStyle = 'rgba(42, 34, 24, 0.24)';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.arc(cx, cy, mapR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(153, 105, 32, 0.20)';
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.arc(cx, cy, mapR - 2.2, 0, Math.PI * 2);
     ctx.stroke();
 
     // 更新地标胶囊与小地图地标文字
@@ -2225,6 +2288,7 @@
     if (state.moyuMode > 0) setMoyuMode(0);
     state.drawerTab = valid.id;
     state.drawerOpen = true;
+    document.body.classList.add('is-drawer-open');
 
     const drawer = $('#web-drawer');
     if (drawer) {
@@ -2244,6 +2308,7 @@
 
   function closeDrawer() {
     state.drawerOpen = false;
+    document.body.classList.remove('is-drawer-open');
     const drawer = $('#web-drawer');
     if (drawer) {
       drawer.classList.remove('is-open');
@@ -3858,7 +3923,7 @@
           return;
         }
         if (closeTopmostModal()) return;
-        if (state.drawerOpen) {
+        if (state.drawerOpen && !state.hudHidden && !document.body.classList.contains('is-hud-hidden')) {
           closeDrawer();
           return;
         }
@@ -3936,10 +4001,11 @@
         return;
       }
 
-      // 1-5：切换右侧宣纸抽屉
+      // 1-5：切换右侧宣纸抽屉（隐藏 HUD 模式下忽略抽屉热键）
       const drawerId = DRAWER_KEY_MAP[e.code];
       if (drawerId) {
         e.preventDefault();
+        if (state.hudHidden || document.body.classList.contains('is-hud-hidden')) return;
         toggleDrawer(drawerId);
       }
     });

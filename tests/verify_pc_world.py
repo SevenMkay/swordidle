@@ -1,0 +1,938 @@
+#!/usr/bin/env python3
+"""
+SwordIdle (一剑问道) — PC Open-World Headless Edge CDP Verification Suite.
+
+Covers SPEC.md §6:
+  1. Static forbidden-token & cache-busting checks (`backdrop-filter`, `🪷`,
+     `KaiTi`/`STKaiti`/`楷体` in PC files, `?v=sw21` in `frontend/web.html`,
+     optional `--check-mobile-clean`).
+  2. Launch 1: WebGL 3D Mode at 1280x800
+     (`--enable-webgl --ignore-gpu-blocklist --enable-unsafe-swiftshader`):
+     - WebGLBigWorld.isReady() === true && WebGLBigWorld.is2DFallback() === false
+     - HUD hydration, zero overflow, valid visible images, zero KaiTi computed font,
+       `#btn-auto-roam` displays `R` keycap
+     - All PC controls: WASD, Right-Click pathfinding (incl. near-horizon),
+       Shift dash, Left-Click & Space slash, Q, E, R, 1-5 drawers + close,
+       H hide/show HUD, M Moyu Level 1, Esc Boss Key
+     - >= 60 rAF frames during active play (positive deltas, max_dt < 500ms)
+     - Screenshot capture (world, drawer, Moyu Level-1) to --screenshot-dir
+     - Zero console.error, zero Runtime.exceptionThrown, zero HTTP >= 400
+  3. Launch 2: 2D Canvas Fallback Mode at 1280x800 (`--disable-webgl`):
+     - WebGLBigWorld.isReady() === true && WebGLBigWorld.is2DFallback() === true
+     - HUD hydration, zero overflow, valid visible images, zero KaiTi computed font
+     - All PC controls, >= 60 rAF frames, screenshot capture, zero errors
+
+Usage:
+  python tests/verify_pc_world.py --spawn-server
+  python tests/verify_pc_world.py --spawn-server --check-mobile-clean --screenshot-dir C:\\tmp\\shots
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import base64
+import hashlib
+import json
+import math
+import os
+import re
+import shutil
+import socket
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+import websockets
+
+ROOT = Path(__file__).resolve().parents[1]
+SERVER_APP = ROOT / "server" / "app.py"
+FRONTEND_DIR = ROOT / "frontend"
+SERVER_DIR = ROOT / "server"
+DATA_SAVE = ROOT / "data" / "save.json"
+DEFAULT_EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+
+PC_FILES = (
+    FRONTEND_DIR / "web.html",
+    FRONTEND_DIR / "web-world.css",
+    FRONTEND_DIR / "web-world.js",
+    FRONTEND_DIR / "webgl-big-world.js",
+)
+
+PRESERVED_FILES = (
+    "frontend/index.html",
+    "frontend/sword-idle.css",
+    "frontend/sword-idle.js",
+    "frontend/webgl-ink-stage.js",
+    "frontend/webgl-ceremonies.js",
+    "frontend/sword-spirit-art.js",
+    "server/app.py",
+    "data/save.json",
+)
+
+EXPECTED_WEB_HTML_ASSETS = (
+    "./sword-idle.css?v=sw21",
+    "./web-world.css?v=sw21",
+    "./vendor/three.min.js?v=r147",
+    "./webgl-ink-stage.js?v=sw21",
+    "./webgl-ceremonies.js?v=sw21",
+    "./webgl-big-world.js?v=sw21",
+    "./sword-spirit-art.js?v=sw21",
+    "./web-world.js?v=sw21",
+)
+
+VIEWPORT_W = 1280
+VIEWPORT_H = 800
+
+
+class PcWorldCheckFailure(AssertionError):
+    pass
+
+
+def check_true(cond: bool, msg: str) -> None:
+    if not cond:
+        raise PcWorldCheckFailure(msg)
+
+
+def find_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def sha256_file(path: Path) -> str | None:
+    if not path.exists():
+        return None
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# 1. Static Checks (SPEC.md §6.1)
+# ---------------------------------------------------------------------------
+
+def _strip_comments(text: str, suffix: str) -> str:
+    if suffix == ".css":
+        return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    if suffix == ".js":
+        text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+        return re.sub(r"(?m)//.*$", "", text)
+    if suffix == ".html":
+        return re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    if suffix == ".py":
+        return re.sub(r"(?m)#.*$", "", text)
+    return text
+
+
+def run_static_checks(check_mobile_clean: bool) -> None:
+    text_exts = {".py", ".html", ".css", ".js", ".svg", ".json", ".md"}
+    lotus_hits: list[str] = []
+    backdrop_hits: list[str] = []
+
+    for base in (FRONTEND_DIR, SERVER_DIR):
+        for p in base.rglob("*"):
+            if not p.is_file() or "__pycache__" in p.parts:
+                continue
+            if p.suffix.lower() not in text_exts or p.name == "three.min.js":
+                continue
+            raw = p.read_text(encoding="utf-8", errors="replace")
+            rel = str(p.relative_to(ROOT))
+            if "🪷" in raw:
+                lotus_hits.append(rel)
+            code_only = _strip_comments(raw, p.suffix.lower())
+            if "backdrop-filter" in code_only.lower():
+                backdrop_hits.append(rel)
+
+    check_true(not lotus_hits, f"Forbidden '🪷' found in: {', '.join(lotus_hits)}")
+    check_true(not backdrop_hits, f"Forbidden active 'backdrop-filter' found in: {', '.join(backdrop_hits)}")
+
+    # KaiTi / STKaiti / 楷体 check across all 4 PC files (CSS, HTML, JS, Canvas ctx.font)
+    kaiti_hits: list[str] = []
+    kaiti_re = re.compile(r"(kaiti|stkaiti|楷体)", re.IGNORECASE)
+    for p in PC_FILES:
+        check_true(p.is_file(), f"Missing PC file: {p}")
+        text = p.read_text(encoding="utf-8", errors="replace")
+        code_only = _strip_comments(text, p.suffix.lower())
+        for lineno, line in enumerate(code_only.splitlines(), 1):
+            if kaiti_re.search(line):
+                kaiti_hits.append(f"{p.relative_to(ROOT)}:{lineno}: {line.strip()[:80]}")
+    check_true(not kaiti_hits, "Forbidden KaiTi/STKaiti/楷体 found in PC files:\n  " + "\n  ".join(kaiti_hits))
+
+    # Cache busting check in frontend/web.html
+    web_html = (FRONTEND_DIR / "web.html").read_text(encoding="utf-8")
+    missing_assets = [asset for asset in EXPECTED_WEB_HTML_ASSETS if asset not in web_html]
+    check_true(
+        not missing_assets,
+        f"frontend/web.html missing expected cache-busted asset URL(s): {missing_assets}",
+    )
+    stale_sw20 = re.findall(r"""(?:href|src)=["']([^"']*\?v=sw20)["']""", web_html)
+    check_true(
+        not stale_sw20,
+        f"frontend/web.html still references stale ?v=sw20 asset(s): {stale_sw20}",
+    )
+
+    print("[PASS] Static PC checks: zero backdrop-filter, zero '🪷', zero KaiTi/楷体, ?v=sw21 cache-busting verified")
+
+    if check_mobile_clean:
+        res = subprocess.run(
+            ["git", "status", "--porcelain", "--", *PRESERVED_FILES],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        check_true(res.returncode == 0, f"git status failed: {res.stderr.strip()}")
+        dirty = [ln for ln in res.stdout.splitlines() if ln.strip()]
+        check_true(
+            not dirty,
+            "Preserved mobile/backend/save files were modified:\n  " + "\n  ".join(dirty),
+        )
+        print("[PASS] Mobile, backend, and data/save.json preserved clean (zero git changes)")
+
+
+# ---------------------------------------------------------------------------
+# 2. Isolated Server & CDP Client
+# ---------------------------------------------------------------------------
+
+class IsolatedServer:
+    def __init__(self, tmp_dir: Path) -> None:
+        self.tmp_dir = tmp_dir
+        self.port = find_free_port()
+        self.proc: subprocess.Popen | None = None
+        self.url = f"http://127.0.0.1:{self.port}"
+
+    def start(self, timeout: float = 15.0) -> None:
+        temp_save = self.tmp_dir / "isolated_save.json"
+        if DATA_SAVE.is_file():
+            shutil.copy2(DATA_SAVE, temp_save)
+
+        bootstrap = (
+            "import os, pathlib; "
+            "app_p = pathlib.Path(os.environ['SWORDIDLE_APP_PATH']); "
+            "src = app_p.read_text(encoding='utf-8'); "
+            "src = src.replace('SAVE_FILE = DATA_DIR / \"save.json\"', 'SAVE_FILE = Path(os.environ[\"SWORDIDLE_TEMP_SAVE\"])', 1); "
+            "ns = {'__name__': '__main__', '__file__': str(app_p)}; "
+            "exec(compile(src, str(app_p), 'exec'), ns)"
+        )
+        env = os.environ.copy()
+        env["PORT"] = str(self.port)
+        env["SWORDIDLE_APP_PATH"] = str(SERVER_APP)
+        env["SWORDIDLE_TEMP_SAVE"] = str(temp_save)
+        self.proc = subprocess.Popen(
+            [sys.executable, "-c", bootstrap],
+            cwd=str(ROOT),
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if self.proc.poll() is not None:
+                err = self.proc.stderr.read().decode("utf-8", errors="replace") if self.proc.stderr else ""
+                raise RuntimeError(f"Spawned server exited early ({self.proc.returncode}): {err}")
+            try:
+                with urllib.request.urlopen(f"{self.url}/api/independent/session", timeout=1.0) as resp:
+                    if resp.status == 200:
+                        return
+            except Exception:
+                time.sleep(0.15)
+        raise TimeoutError(f"Spawned server did not respond on {self.url} within {timeout}s")
+
+    def stop(self) -> None:
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait(timeout=3)
+
+
+class CDPClient:
+    def __init__(self, ws_url: str) -> None:
+        self.ws_url = ws_url
+        self.ws = None
+        self._id = 0
+        self._pending: dict[int, asyncio.Future] = {}
+        self._reader_task: asyncio.Task | None = None
+        self.console_errors: list[str] = []
+        self.page_errors: list[str] = []
+        self.http_errors: list[str] = []
+
+    async def connect(self) -> None:
+        self.ws = await websockets.connect(self.ws_url, max_size=16 * 1024 * 1024)
+        self._reader_task = asyncio.create_task(self._read_loop())
+
+    async def close(self) -> None:
+        if self._reader_task:
+            self._reader_task.cancel()
+            try:
+                await self._reader_task
+            except asyncio.CancelledError:
+                pass
+        if self.ws:
+            await self.ws.close()
+
+    async def _read_loop(self) -> None:
+        assert self.ws is not None
+        async for raw in self.ws:
+            msg = json.loads(raw)
+            if "id" in msg:
+                fut = self._pending.pop(msg["id"], None)
+                if fut and not fut.done():
+                    if "error" in msg:
+                        fut.set_exception(RuntimeError(f"CDP error: {msg['error']}"))
+                    else:
+                        fut.set_result(msg.get("result", {}))
+            else:
+                self._handle_event(msg.get("method", ""), msg.get("params", {}))
+
+    def _handle_event(self, method: str, params: dict) -> None:
+        if method == "Runtime.consoleAPICalled":
+            if params.get("type") == "error":
+                args = []
+                for a in params.get("args", []):
+                    if "value" in a:
+                        args.append(str(a["value"]))
+                    elif "description" in a:
+                        args.append(str(a["description"]))
+                    else:
+                        args.append(json.dumps(a, ensure_ascii=False))
+                self.console_errors.append(" ".join(args))
+        elif method == "Runtime.exceptionThrown":
+            details = params.get("exceptionDetails") or {}
+            exc = details.get("exception") or {}
+            text = exc.get("description") or details.get("text") or json.dumps(details, ensure_ascii=False)
+            self.page_errors.append(text)
+        elif method == "Log.entryAdded":
+            entry = params.get("entry") or {}
+            if entry.get("level") == "error":
+                url = entry.get("url", "")
+                if "favicon.ico" not in url:
+                    self.console_errors.append(f"[Log:{entry.get('source','')}] {entry.get('text','')} ({url})")
+        elif method == "Network.responseReceived":
+            resp = params.get("response") or {}
+            status = int(resp.get("status", 0))
+            url = str(resp.get("url", ""))
+            if status >= 400 and "favicon.ico" not in url:
+                self.http_errors.append(f"HTTP {status} {url}")
+
+    async def call(self, method: str, params: dict | None = None, timeout: float = 20.0) -> dict:
+        assert self.ws is not None
+        self._id += 1
+        cid = self._id
+        fut = asyncio.get_running_loop().create_future()
+        self._pending[cid] = fut
+        await self.ws.send(json.dumps({"id": cid, "method": method, "params": params or {}}))
+        return await asyncio.wait_for(fut, timeout=timeout)
+
+    async def eval_js(self, expression: str, await_promise: bool = True, timeout: float = 20.0):
+        res = await self.call(
+            "Runtime.evaluate",
+            {
+                "expression": expression,
+                "returnByValue": True,
+                "awaitPromise": await_promise,
+            },
+            timeout=timeout,
+        )
+        if "exceptionDetails" in res:
+            details = res["exceptionDetails"]
+            exc = (details.get("exception") or {}).get("description") or details.get("text")
+            raise RuntimeError(f"JS exception: {exc}")
+        return (res.get("result") or {}).get("value")
+
+    async def key_press(self, code: str, key: str, vk: int, hold_sec: float = 0.04) -> None:
+        await self.call(
+            "Input.dispatchKeyEvent",
+            {"type": "rawKeyDown", "code": code, "key": key, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk},
+        )
+        if hold_sec > 0:
+            await asyncio.sleep(hold_sec)
+        await self.call(
+            "Input.dispatchKeyEvent",
+            {"type": "keyUp", "code": code, "key": key, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk},
+        )
+
+    async def mouse_click(self, x: float, y: float, button: str = "left", hold_sec: float = 0.05) -> None:
+        btn_flag = 1 if button == "left" else 2
+        await self.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y, "button": "none"})
+        await self.call(
+            "Input.dispatchMouseEvent",
+            {"type": "mousePressed", "x": x, "y": y, "button": button, "buttons": btn_flag, "clickCount": 1},
+        )
+        if hold_sec > 0:
+            await asyncio.sleep(hold_sec)
+        await self.call(
+            "Input.dispatchMouseEvent",
+            {"type": "mouseReleased", "x": x, "y": y, "button": button, "buttons": 0, "clickCount": 1},
+        )
+
+    async def capture_screenshot(self, out_path: Path) -> None:
+        res = await self.call("Page.captureScreenshot", {"format": "png", "fromSurface": True})
+        data = res.get("data")
+        check_true(bool(data), f"Empty screenshot data for {out_path}")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(base64.b64decode(data))
+
+
+# ---------------------------------------------------------------------------
+# 3. PC Open-World Browser Verification (Launch 1: WebGL 3D, Launch 2: 2D Fallback)
+# ---------------------------------------------------------------------------
+
+async def verify_pc_launch(
+    base_url: str,
+    edge_path: str,
+    timeout: float,
+    expect_2d_fallback: bool,
+    screenshot_dir: Path | None,
+) -> None:
+    mode_tag = "Launch 2 (2D Fallback)" if expect_2d_fallback else "Launch 1 (WebGL 3D)"
+    prefix = "launch2_2d" if expect_2d_fallback else "launch1_webgl"
+    check_true(Path(edge_path).is_file(), f"Edge executable not found at: {edge_path}")
+
+    cdp_port = find_free_port()
+    with tempfile.TemporaryDirectory(prefix=f"swordidle_{prefix}_") as td:
+        profile_dir = Path(td) / "profile"
+        profile_dir.mkdir(parents=True, exist_ok=True)
+        edge_cmd = [
+            edge_path,
+            "--headless=new",
+            f"--remote-debugging-port={cdp_port}",
+            f"--user-data-dir={profile_dir}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-background-timer-throttling",
+            "--disable-renderer-backgrounding",
+            f"--window-size={VIEWPORT_W},{VIEWPORT_H}",
+        ]
+        if expect_2d_fallback:
+            edge_cmd.append("--disable-webgl")
+        else:
+            edge_cmd.extend(["--enable-webgl", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"])
+        edge_cmd.append("about:blank")
+
+        edge_proc = subprocess.Popen(edge_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        cdp: CDPClient | None = None
+        try:
+            ws_url = None
+            deadline = time.time() + 15.0
+            while time.time() < deadline:
+                if edge_proc.poll() is not None:
+                    err = edge_proc.stderr.read().decode("utf-8", errors="replace") if edge_proc.stderr else ""
+                    raise RuntimeError(f"[{mode_tag}] Edge exited early ({edge_proc.returncode}): {err}")
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{cdp_port}/json/list", timeout=1.0) as r:
+                        for t in json.loads(r.read()):
+                            if t.get("type") == "page" and t.get("webSocketDebuggerUrl"):
+                                ws_url = t["webSocketDebuggerUrl"]
+                                break
+                    if ws_url:
+                        break
+                except Exception:
+                    await asyncio.sleep(0.15)
+            check_true(bool(ws_url), f"[{mode_tag}] Could not connect to Edge CDP on port {cdp_port}")
+
+            cdp = CDPClient(ws_url)
+            await cdp.connect()
+            await cdp.call("Runtime.enable")
+            await cdp.call("Page.enable")
+            await cdp.call("Log.enable")
+            await cdp.call("Network.enable")
+            await cdp.call(
+                "Emulation.setDeviceMetricsOverride",
+                {
+                    "width": VIEWPORT_W,
+                    "height": VIEWPORT_H,
+                    "deviceScaleFactor": 1,
+                    "mobile": False,
+                },
+            )
+
+            target_url = f"{base_url}/web.html"
+            await cdp.call("Page.navigate", {"url": target_url})
+
+            # Wait for hydration + WebGLBigWorld.isReady()
+            ready_deadline = time.time() + timeout
+            ready_info = None
+            while time.time() < ready_deadline:
+                ready_info = await cdp.eval_js(
+                    """(() => {
+                        const shell = document.querySelector('#web-world-shell');
+                        const auth = document.querySelector('#auth-overlay');
+                        const pwr = document.querySelector('#hud-power');
+                        const cv = document.querySelector('#web-world-canvas');
+                        const bw = window.WebGLBigWorld;
+                        const ready = !!(bw && typeof bw.isReady === 'function' && bw.isReady());
+                        const is2d = !!(bw && typeof bw.is2DFallback === 'function' && bw.is2DFallback());
+                        return {
+                            hasShell: !!shell,
+                            authHidden: auth ? auth.hidden : true,
+                            powerText: pwr ? pwr.textContent.trim() : '',
+                            canvasW: cv ? cv.width : 0,
+                            canvasH: cv ? cv.height : 0,
+                            ready,
+                            is2d,
+                        };
+                    })()"""
+                )
+                if (
+                    ready_info
+                    and ready_info["hasShell"]
+                    and ready_info["authHidden"]
+                    and ready_info["powerText"]
+                    and ready_info["powerText"] != "0"
+                    and ready_info["ready"]
+                    and ready_info["canvasW"] >= VIEWPORT_W
+                ):
+                    break
+                await asyncio.sleep(0.2)
+
+            check_true(
+                bool(ready_info and ready_info["ready"]),
+                f"[{mode_tag}] App or WebGLBigWorld failed to become ready within {timeout}s: {ready_info}",
+            )
+            check_true(
+                ready_info["is2d"] is expect_2d_fallback,
+                f"[{mode_tag}] Expected WebGLBigWorld.is2DFallback() === {expect_2d_fallback}, got {ready_info['is2d']}",
+            )
+            await asyncio.sleep(0.4)
+            print(
+                f"[PASS] {mode_tag} hydrated at {VIEWPORT_W}x{VIEWPORT_H}: "
+                f"isReady=True, is2DFallback={ready_info['is2d']}, power={ready_info['powerText']}"
+            )
+
+            # Overflow, visible images, #btn-auto-roam keycap, typography
+            base_checks = await cdp.eval_js(
+                """(() => {
+                    const docSw = document.documentElement.scrollWidth;
+                    const docSh = document.documentElement.scrollHeight;
+                    const cvRect = document.querySelector('#web-world-canvas')?.getBoundingClientRect();
+                    const roamKbd = document.querySelector('#btn-auto-roam kbd')?.textContent?.trim() || '';
+                    const badImgs = Array.from(document.querySelectorAll('img'))
+                        .filter(im => {
+                            if (im.closest('[hidden]')) return false;
+                            const r = im.getBoundingClientRect();
+                            return r.width > 0 && r.height > 0 && !(im.complete && im.naturalWidth > 0);
+                        })
+                        .map(im => im.getAttribute('src'));
+                    const typoSelectors = [
+                        'body', '.web-hero-card', '.hero-name', '.realm-pill', '#hud-power',
+                        '.web-landmark-pill', '.web-minimap-loc', '.web-util-btn',
+                        '#btn-web-slash', '#btn-web-dash', '#btn-spirit-skill', '#btn-ult',
+                        '#btn-auto-roam', '.web-drawer-tab', '.web-controls-hint'
+                    ];
+                    const typo = [];
+                    for (const s of typoSelectors) {
+                        const el = document.querySelector(s);
+                        if (el) typo.push({ sel: s, ff: getComputedStyle(el).fontFamily });
+                    }
+                    const rectOf = (sel) => {
+                        const el = document.querySelector(sel);
+                        if (!el || el.closest('[hidden]')) return null;
+                        const r = el.getBoundingClientRect();
+                        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+                    };
+                    const rSpirit = rectOf('#spirit-companion');
+                    const rDock = rectOf('.web-bottom-dock');
+                    const rectsOverlap = (a, b) => !!(a && b && a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 &&
+                        a.left + 0.5 < b.right && a.right - 0.5 > b.left && a.top + 0.5 < b.bottom && a.bottom - 0.5 > b.top);
+                    return {
+                        docSw,
+                        docSh,
+                        cvW: cvRect ? cvRect.width : 0,
+                        cvH: cvRect ? cvRect.height : 0,
+                        roamKbd,
+                        badImgs,
+                        typo,
+                        spiritDockOverlap: rectsOverlap(rSpirit, rDock),
+                        rSpirit,
+                        rDock,
+                    };
+                })()"""
+            )
+            check_true(
+                base_checks["docSw"] <= VIEWPORT_W and base_checks["docSh"] <= VIEWPORT_H,
+                f"[{mode_tag}] Viewport overflow detected: scroll={base_checks['docSw']}x{base_checks['docSh']} > {VIEWPORT_W}x{VIEWPORT_H}",
+            )
+            check_true(
+                not base_checks["spiritDockOverlap"],
+                f"[{mode_tag}] #spirit-companion overlaps .web-bottom-dock (drawer closed): spirit={base_checks['rSpirit']}, dock={base_checks['rDock']}",
+            )
+            check_true(
+                base_checks["cvW"] >= VIEWPORT_W and base_checks["cvH"] >= VIEWPORT_H,
+                f"[{mode_tag}] Canvas size too small: {base_checks['cvW']}x{base_checks['cvH']}",
+            )
+            check_true(
+                base_checks["roamKbd"] == "R",
+                f"[{mode_tag}] Expected #btn-auto-roam keycap 'R', got {base_checks['roamKbd']!r}",
+            )
+            check_true(
+                not base_checks["badImgs"],
+                f"[{mode_tag}] Broken visible images: {base_checks['badImgs']}",
+            )
+            for item in base_checks["typo"]:
+                ff = item["ff"].lower()
+                check_true(
+                    not any(bad in ff for bad in ("kaiti", "stkaiti", "楷体")),
+                    f"[{mode_tag}] Forbidden KaiTi font computed on {item['sel']}: {item['ff']}",
+                )
+                check_true(
+                    any(good in ff for good in ("pingfang", "microsoft yahei", "noto sans", "system-ui", "sans-serif")),
+                    f"[{mode_tag}] Expected modern sans-serif on {item['sel']}, got: {item['ff']}",
+                )
+            print(f"[PASS] {mode_tag} layout & typography: zero overflow, R keycap, {len(base_checks['typo'])} elements sans-serif")
+
+            # Screenshot 1: default open-world view
+            if screenshot_dir is not None:
+                await cdp.capture_screenshot(screenshot_dir / f"{prefix}_world.png")
+
+            # Controls test 1: WASD movement changes hero (x, z)
+            pos_before = await cdp.eval_js("window.WebGLBigWorld.getMinimapData()?.hero")
+            check_true(
+                pos_before and math.isfinite(pos_before["x"]) and math.isfinite(pos_before["z"]),
+                f"[{mode_tag}] Invalid initial minimap hero coords: {pos_before}",
+            )
+            await cdp.call("Input.dispatchKeyEvent", {"type": "rawKeyDown", "code": "KeyW", "key": "w", "windowsVirtualKeyCode": 87})
+            await cdp.call("Input.dispatchKeyEvent", {"type": "rawKeyDown", "code": "KeyD", "key": "d", "windowsVirtualKeyCode": 68})
+            await asyncio.sleep(0.35)
+            await cdp.call("Input.dispatchKeyEvent", {"type": "keyUp", "code": "KeyW", "key": "w", "windowsVirtualKeyCode": 87})
+            await cdp.call("Input.dispatchKeyEvent", {"type": "keyUp", "code": "KeyD", "key": "d", "windowsVirtualKeyCode": 68})
+            await asyncio.sleep(0.08)
+            pos_after_wasd = await cdp.eval_js("window.WebGLBigWorld.getMinimapData()?.hero")
+            dist_wasd = math.hypot(pos_after_wasd["x"] - pos_before["x"], pos_after_wasd["z"] - pos_before["z"])
+            check_true(
+                dist_wasd > 0.25,
+                f"[{mode_tag}] WASD movement did not move hero meaningfully: before={pos_before}, after={pos_after_wasd}",
+            )
+
+            # Controls test 2: Right-Click pathfinding (mid-ground + upper horizon edge case)
+            await cdp.mouse_click(860, 420, button="right")
+            await asyncio.sleep(0.25)
+            horizon_aim = await cdp.eval_js("window.WebGLBigWorld.aimAngleFromScreen(640, 40)")
+            check_true(
+                isinstance(horizon_aim, (int, float)) and math.isfinite(horizon_aim),
+                f"[{mode_tag}] aimAngleFromScreen near horizon returned non-finite: {horizon_aim!r}",
+            )
+            await cdp.mouse_click(640, 40, button="right")
+            await asyncio.sleep(0.1)
+
+            # Controls test 3: Shift dash, Left-Click & Space slash, Q, E, R
+            await cdp.key_press("ShiftLeft", "Shift", 16)
+            await asyncio.sleep(0.12)
+            await cdp.mouse_click(760, 390, button="left")
+            await asyncio.sleep(0.1)
+            await cdp.key_press("Space", " ", 32)
+            await asyncio.sleep(0.1)
+            await cdp.key_press("KeyQ", "q", 81)
+            await asyncio.sleep(0.1)
+            await cdp.key_press("KeyE", "e", 69)
+            await asyncio.sleep(0.12)
+
+            roam0 = await cdp.eval_js("document.querySelector('#btn-auto-roam')?.getAttribute('aria-pressed')")
+            await cdp.key_press("KeyR", "r", 82)
+            await asyncio.sleep(0.1)
+            roam1 = await cdp.eval_js("document.querySelector('#btn-auto-roam')?.getAttribute('aria-pressed')")
+            check_true(
+                roam0 != roam1 and roam1 in ("true", "false"),
+                f"[{mode_tag}] KeyR did not toggle #btn-auto-roam aria-pressed: {roam0!r} -> {roam1!r}",
+            )
+            # Ensure autoRoam is active during rAF frame pacing check, then restore later
+            if roam1 != "true":
+                await cdp.key_press("KeyR", "r", 82)
+                await asyncio.sleep(0.08)
+
+            # Active play >= 60 rAF frames
+            await cdp.mouse_click(720, 410, button="left")
+            raf_timestamps = await cdp.eval_js(
+                """new Promise((resolve) => {
+                    const ts = [];
+                    function step(now) {
+                        ts.push(now);
+                        if (ts.length >= 65) resolve(ts);
+                        else requestAnimationFrame(step);
+                    }
+                    requestAnimationFrame(step);
+                })""",
+                await_promise=True,
+                timeout=15.0,
+            )
+            check_true(
+                isinstance(raf_timestamps, list) and len(raf_timestamps) >= 60,
+                f"[{mode_tag}] Expected >= 60 rAF frames, got {raf_timestamps}",
+            )
+            deltas = [raf_timestamps[i + 1] - raf_timestamps[i] for i in range(len(raf_timestamps) - 1)]
+            med_dt = statistics.median(deltas)
+            max_dt = max(deltas)
+            check_true(all(d > 0 for d in deltas), f"[{mode_tag}] Non-positive rAF delta: {deltas[:10]}")
+            check_true(max_dt < 500.0, f"[{mode_tag}] Severe compositor stall: max_dt={max_dt:.1f}ms")
+            print(f"[PASS] {mode_tag} controls + {len(raf_timestamps)} rAF frames (median={med_dt:.1f}ms, max={max_dt:.1f}ms)")
+
+            # Toggle R back off cleanly if needed
+            await cdp.key_press("KeyR", "r", 82)
+            await asyncio.sleep(0.08)
+
+            # Controls test 4: 1-5 drawer tabs + screenshot + close
+            expected_tabs = [
+                ("Digit1", "1", 49, "sword", "养剑"),
+                ("Digit2", "2", 50, "bag", "剑匣"),
+                ("Digit3", "3", 51, "realm", "破境"),
+                ("Digit4", "4", 52, "zones", "历练"),
+                ("Digit5", "5", 53, "settings", "设置"),
+            ]
+            for idx, (code, key, vk, tab_id, tab_title) in enumerate(expected_tabs):
+                await cdp.key_press(code, key, vk)
+                await cdp.eval_js(
+                    """(async () => {
+                        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                        const els = [...document.querySelectorAll('#web-drawer, .web-bottom-dock, #spirit-companion')];
+                        const anims = els.flatMap(el => (el.getAnimations ? el.getAnimations() : []));
+                        if (anims.length) {
+                            await Promise.race([
+                                Promise.all(anims.map(a => a.finished.catch(() => {}))),
+                                new Promise(r => setTimeout(r, 1200)),
+                            ]);
+                        }
+                        await new Promise(r => requestAnimationFrame(r));
+                    })()"""
+                )
+                d_info = await cdp.eval_js(
+                    f"""(() => {{
+                        const dr = document.querySelector('#web-drawer');
+                        const title = document.querySelector('#web-drawer-title')?.textContent?.trim();
+                        const body = document.querySelector('#web-drawer-body');
+                        const activeBtn = document.querySelector('.web-drawer-tab[data-drawer="{tab_id}"]');
+                        const badImgs = Array.from(body ? body.querySelectorAll('img') : [])
+                            .filter(im => {{
+                                if (im.closest('[hidden]')) return false;
+                                const r = im.getBoundingClientRect();
+                                return r.width > 0 && r.height > 0 && !(im.complete && im.naturalWidth > 0);
+                            }})
+                            .map(im => im.getAttribute('src'));
+                        const els = Array.from(body ? body.querySelectorAll('button, strong, span, div, h3, p, label') : []).slice(0, 20);
+                        const kaitiEls = els
+                            .filter(el => /(kaiti|stkaiti|楷体)/i.test(getComputedStyle(el).fontFamily || ''))
+                            .map(el => el.className || el.tagName);
+                        const rectOf = (sel) => {{
+                            const el = document.querySelector(sel);
+                            if (!el || el.closest('[hidden]')) return null;
+                            const r = el.getBoundingClientRect();
+                            return {{ left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }};
+                        }};
+                        const rectsOverlap = (a, b) => !!(a && b && a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 &&
+                            a.left + 0.5 < b.right && a.right - 0.5 > b.left && a.top + 0.5 < b.bottom && a.bottom - 0.5 > b.top);
+                        const rSpirit = rectOf('#spirit-companion');
+                        const rDock = rectOf('.web-bottom-dock');
+                        const rDrawer = rectOf('#web-drawer');
+                        const rRightTop = rectOf('.web-right-top');
+                        const rTopCenter = rectOf('.web-top-center');
+                        return {{
+                            hidden: dr ? dr.hidden : true,
+                            title,
+                            isActive: activeBtn ? activeBtn.classList.contains('is-active') : false,
+                            bodyLen: body ? body.innerHTML.length : 0,
+                            docSw: document.documentElement.scrollWidth,
+                            badImgs,
+                            kaitiEls,
+                            overlaps: {{
+                                spiritDock: rectsOverlap(rSpirit, rDock),
+                                drawerDock: rectsOverlap(rDrawer, rDock),
+                                drawerRightTop: rectsOverlap(rDrawer, rRightTop),
+                                drawerTopCenter: rectsOverlap(rDrawer, rTopCenter),
+                            }},
+                            rects: {{ rSpirit, rDock, rDrawer, rRightTop, rTopCenter }},
+                        }};
+                    }})()"""
+                )
+                check_true(
+                    d_info["hidden"] is False and d_info["isActive"] and d_info["title"] == tab_title and d_info["bodyLen"] > 50,
+                    f"[{mode_tag}] Drawer tab {tab_id} failed to open via {code}: {d_info}",
+                )
+                check_true(d_info["docSw"] <= VIEWPORT_W, f"[{mode_tag}] Overflow with drawer {tab_id}: {d_info['docSw']}")
+                check_true(not d_info["badImgs"], f"[{mode_tag}] Broken images in drawer {tab_id}: {d_info['badImgs']}")
+                check_true(not d_info["kaitiEls"], f"[{mode_tag}] KaiTi font in drawer {tab_id}: {d_info['kaitiEls']}")
+                ov = d_info["overlaps"]
+                check_true(
+                    not any(ov.values()),
+                    f"[{mode_tag}] HUD/Drawer/Dock overlap with drawer {tab_id} open: overlaps={ov}, rects={d_info['rects']}",
+                )
+                if idx == 0 and screenshot_dir is not None:
+                    await cdp.capture_screenshot(screenshot_dir / f"{prefix}_drawer.png")
+
+            # Close drawer via #btn-close-drawer
+            await cdp.eval_js("document.querySelector('#btn-close-drawer')?.click()")
+            await asyncio.sleep(0.12)
+            drawer_closed = await cdp.eval_js("document.querySelector('#web-drawer')?.hidden")
+            check_true(drawer_closed is True, f"[{mode_tag}] Drawer failed to close on #btn-close-drawer")
+            print(f"[PASS] {mode_tag} drawers 1-5 open/overflow/images/typography/close verified")
+
+            # Controls test 5: H hide/show HUD
+            await cdp.key_press("KeyH", "h", 72)
+            await asyncio.sleep(0.12)
+            hud_hidden_1 = await cdp.eval_js("document.body.classList.contains('is-hud-hidden')")
+            check_true(hud_hidden_1 is True, f"[{mode_tag}] KeyH did not enable body.is-hud-hidden")
+            await cdp.key_press("KeyH", "h", 72)
+            await asyncio.sleep(0.12)
+            hud_hidden_0 = await cdp.eval_js("document.body.classList.contains('is-hud-hidden')")
+            check_true(hud_hidden_0 is False, f"[{mode_tag}] Second KeyH did not restore HUD")
+
+            # Regression check: H (hide HUD) -> 1 -> Esc must cleanly enter body.is-boss-key (and Esc exits)
+            await cdp.key_press("KeyH", "h", 72)
+            await asyncio.sleep(0.1)
+            await cdp.key_press("Digit1", "1", 49)
+            await asyncio.sleep(0.1)
+            await cdp.key_press("Escape", "Escape", 27)
+            await asyncio.sleep(0.15)
+            h_boss_on = await cdp.eval_js(
+                "(() => ({ bossCls: document.body.classList.contains('is-boss-key'), ovHidden: document.querySelector('#boss-key-overlay')?.hidden }))()"
+            )
+            check_true(
+                h_boss_on["bossCls"] is True and h_boss_on["ovHidden"] is False,
+                f"[{mode_tag}] H -> 1 -> Esc regression failed to enter Boss Key: {h_boss_on}",
+            )
+            await cdp.key_press("Escape", "Escape", 27)
+            await asyncio.sleep(0.15)
+            h_boss_off = await cdp.eval_js(
+                "(() => ({ bossCls: document.body.classList.contains('is-boss-key'), ovHidden: document.querySelector('#boss-key-overlay')?.hidden, hudHidden: document.body.classList.contains('is-hud-hidden') }))()"
+            )
+            check_true(
+                h_boss_off["bossCls"] is False and h_boss_off["ovHidden"] is True,
+                f"[{mode_tag}] Esc after H -> 1 -> Esc failed to exit Boss Key cleanly: {h_boss_off}",
+            )
+            if h_boss_off["hudHidden"]:
+                await cdp.key_press("KeyH", "h", 72)
+                await asyncio.sleep(0.1)
+
+            # Controls test 6: M Moyu Level 1 + screenshot + exit
+            await cdp.key_press("KeyM", "m", 77)
+            await asyncio.sleep(0.22)
+            moyu_on = await cdp.eval_js(
+                "(() => ({ cls: document.body.classList.contains('is-moyu-lite'), barHidden: document.querySelector('#moyu-mini-bar')?.hidden }))()"
+            )
+            check_true(
+                moyu_on["cls"] is True and moyu_on["barHidden"] is False,
+                f"[{mode_tag}] KeyM failed to activate Moyu Level 1: {moyu_on}",
+            )
+            if screenshot_dir is not None and not expect_2d_fallback:
+                await cdp.capture_screenshot(screenshot_dir / f"{prefix}_moyu.png")
+            await cdp.key_press("KeyM", "m", 77)
+            await asyncio.sleep(0.18)
+            moyu_off = await cdp.eval_js(
+                "(() => ({ cls: document.body.classList.contains('is-moyu-lite'), barHidden: document.querySelector('#moyu-mini-bar')?.hidden }))()"
+            )
+            check_true(
+                moyu_off["cls"] is False and moyu_off["barHidden"] is True,
+                f"[{mode_tag}] Second KeyM failed to exit Moyu Level 1: {moyu_off}",
+            )
+
+            # Controls test 7: Esc Boss Key + exit
+            await cdp.key_press("Escape", "Escape", 27)
+            await asyncio.sleep(0.18)
+            boss_on = await cdp.eval_js(
+                "(() => ({ cls: document.body.classList.contains('is-boss-key'), ovHidden: document.querySelector('#boss-key-overlay')?.hidden }))()"
+            )
+            check_true(
+                boss_on["cls"] is True and boss_on["ovHidden"] is False,
+                f"[{mode_tag}] Esc failed to activate Boss Key Level 2: {boss_on}",
+            )
+            await cdp.key_press("Escape", "Escape", 27)
+            await asyncio.sleep(0.18)
+            boss_off = await cdp.eval_js(
+                "(() => ({ cls: document.body.classList.contains('is-boss-key'), ovHidden: document.querySelector('#boss-key-overlay')?.hidden }))()"
+            )
+            check_true(
+                boss_off["cls"] is False and boss_off["ovHidden"] is True,
+                f"[{mode_tag}] Second Esc failed to exit Boss Key Level 2: {boss_off}",
+            )
+            print(f"[PASS] {mode_tag} HUD hide (H), Moyu Level 1 (M), Boss Key (Esc) verified")
+
+            # Final error assertions
+            check_true(not cdp.console_errors, f"[{mode_tag}] Console errors:\n  " + "\n  ".join(cdp.console_errors))
+            check_true(not cdp.page_errors, f"[{mode_tag}] Uncaught exceptions:\n  " + "\n  ".join(cdp.page_errors))
+            check_true(not cdp.http_errors, f"[{mode_tag}] HTTP >= 400:\n  " + "\n  ".join(cdp.http_errors))
+            print(f"[PASS] {mode_tag} zero console.error, zero pageerror, zero HTTP >= 400")
+
+        finally:
+            if cdp:
+                await cdp.close()
+            if edge_proc.poll() is None:
+                edge_proc.terminate()
+                try:
+                    edge_proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    edge_proc.kill()
+                    edge_proc.wait(timeout=3)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="SwordIdle PC Open-World headless Edge CDP verification")
+    parser.add_argument("--url", default="http://127.0.0.1:8766", help="Target server URL")
+    parser.add_argument("--spawn-server", action="store_true", help="Spawn isolated server with temp save copy")
+    parser.add_argument("--edge-path", default=DEFAULT_EDGE, help="Path to msedge.exe")
+    parser.add_argument("--timeout", type=float, default=45.0, help="Readiness timeout in seconds")
+    parser.add_argument("--screenshot-dir", default=None, help="Directory to save PNG screenshots")
+    parser.add_argument("--skip-static", action="store_true", help="Skip static forbidden-token checks")
+    parser.add_argument("--check-mobile-clean", action="store_true", help="Assert preserved mobile/backend/save files have zero git diff")
+    args = parser.parse_args()
+
+    save_hash_before = sha256_file(DATA_SAVE)
+    screenshot_dir = Path(args.screenshot_dir) if args.screenshot_dir else None
+
+    server: IsolatedServer | None = None
+    try:
+        if not args.skip_static:
+            run_static_checks(check_mobile_clean=args.check_mobile_clean)
+
+        with tempfile.TemporaryDirectory(prefix="swordidle_pc_srv_") as td:
+            target_url = args.url.rstrip("/")
+            if args.spawn_server:
+                server = IsolatedServer(Path(td))
+                server.start()
+                target_url = server.url
+                print(f"[INFO] Spawned isolated server at {target_url}")
+
+            asyncio.run(
+                verify_pc_launch(
+                    base_url=target_url,
+                    edge_path=args.edge_path,
+                    timeout=args.timeout,
+                    expect_2d_fallback=False,
+                    screenshot_dir=screenshot_dir,
+                )
+            )
+            asyncio.run(
+                verify_pc_launch(
+                    base_url=target_url,
+                    edge_path=args.edge_path,
+                    timeout=args.timeout,
+                    expect_2d_fallback=True,
+                    screenshot_dir=screenshot_dir,
+                )
+            )
+    except PcWorldCheckFailure as exc:
+        print(f"[FAIL] {exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+    finally:
+        if server:
+            server.stop()
+
+    save_hash_after = sha256_file(DATA_SAVE)
+    if save_hash_before != save_hash_after:
+        print("[FAIL] data/save.json was modified during verification!", file=sys.stderr)
+        return 1
+
+    print("\nALL PC OPEN-WORLD ACCEPTANCE CHECKS PASSED.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
