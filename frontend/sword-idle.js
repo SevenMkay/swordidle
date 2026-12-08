@@ -4820,38 +4820,54 @@
     return SPIRIT_STAGES[Math.min(SPIRIT_STAGES.length - 1, tier - 1)];
   }
 
+  function getSwordDisplayName() {
+    const w = state.world || {};
+    const fs = w.flying_sword || {};
+    const eqWeapon = w.equipment?.['武器'] || null;
+    if (fs.name) return String(fs.name);
+    if (eqWeapon?.name) return String(eqWeapon.name);
+    const rStage = Number(w.sword_evolution?.realm_stage ?? w.ascension?.stage ?? 0);
+    return ['引仙古剑', '青霜灵剑', '太虚灵剑', '青莲仙剑', '金芒神剑', '赤霄古剑', '鸿蒙道剑'][Math.max(0, Math.min(6, rStage))] || '引仙古剑';
+  }
+
   function spiritSay(customText) {
     const bubble = $('#spirit-bubble');
     if (!bubble) return;
     let text = customText;
     if (!text) {
-      const evo = state.world?.sword_evolution || null;
-      const rStage = Number(evo?.realm_stage ?? 0);
-      if (rStage === 0) {
-        const q = ['嗡……古剑胚微颤，自动飞出护主！', '凡胎层数越高，剑胚出手助战越快！', '以凡铁剑胚斩妖，待炼体境褪去凡胎。'];
-        text = q[Math.floor(Math.random() * q.length)];
-      } else if (rStage === 1) {
-        const q = ['灵剑初成！持续运剑可领悟游龙穿刺与回旋剑轮！', '每一秒运剑都在锤炼剑技，切莫停手！', '青霜弧斩已悟，妖潮一剑横扫！'];
-        text = q[Math.floor(Math.random() * q.length)];
-      } else if (rStage === 2) {
-        const sense = evo?.spirit_sense || {};
-        const q = [
-          `主人……我的灵识正在苏醒（${sense.current || 0}/${sense.target || 300}）……`,
-          '斩妖、融剑、温养皆可滋养灵识，筑基之日便可化形相见！',
-          '我似乎听见了主人的心声……快带我冲破筑基吧！',
-        ];
-        text = q[Math.floor(Math.random() * q.length)];
-      } else {
-        const st = currentSpiritStage();
-        text = st.quotes[Math.floor(Math.random() * st.quotes.length)];
+      const w = state.world || {};
+      const fs = w.flying_sword || {};
+      const swordName = getSwordDisplayName();
+      const forgeLv = Number(fs.forge_lv || 0);
+      const swordTag = forgeLv > 0 ? `【${swordName} +${forgeLv}】` : `【${swordName}】`;
+      const ca = (root.CultivationAnalytics && typeof root.CultivationAnalytics.compute === 'function')
+        ? root.CultivationAnalytics.compute(w)
+        : null;
+      const ultPct = Math.round(Number(fs.ult_charge || 0));
+      const pool = [];
+      if (ca?.isAscensionReady) {
+        pool.push(`${swordTag}剑元十层圆满，快去【修行】引剑渡劫破境！`);
+      } else if (ca && ca.nextForgeEtaSec === 0) {
+        pool.push(`${swordTag}灵金充盈，随时可往【修行】淬炼剑锋升阶！`);
+      } else if (ca && ca.forgeRemainingGold > 0) {
+        pool.push(`${swordTag}再聚 ${fmtNum(ca.forgeRemainingGold)} 灵金可淬剑（${ca.nextForgeShortText}）！`);
       }
+      if (ultPct >= 100) {
+        pool.push(`${swordTag}万剑归宗已满，点击剑雨倾泻扫荡群妖！`);
+      } else {
+        pool.push(`${swordTag}剑意蓄势 ${ultPct}%，持续御剑斩妖可加速充能！`);
+      }
+      if (ca && ca.expPerMin > 0 && !ca.isAscensionReady && !ca.isMaxedRealm) {
+        pool.push(`${swordTag}当前效率 +${fmtNum(ca.expPerMin)}/分，下层${ca.nextLayerEtaText}！`);
+      }
+      text = pool[Math.floor(Math.random() * pool.length)] || `${swordTag}古剑出鞘，随君斩妖养剑意！`;
     }
     bubble.textContent = text;
     bubble.classList.remove('is-pop');
     void bubble.offsetWidth;
     bubble.classList.add('is-pop');
     clearTimeout(state.spiritSayTimer);
-    state.spiritSayTimer = setTimeout(() => bubble.classList.remove('is-pop'), 3200);
+    state.spiritSayTimer = setTimeout(() => bubble.classList.remove('is-pop'), 3600);
   }
 
   function toast(msg, isErr = false) {
@@ -6230,6 +6246,32 @@
     setTextIfChanged('hud-gold', fmtNum(gold));
     setTextIfChanged('hud-jade', fmtNum(lingfu));
 
+    // 顶部直显修为进度 + 实时效率与下层倒计时条
+    const caApi = root.CultivationAnalytics;
+    if (caApi && typeof caApi.compute === 'function') {
+      const m = caApi.compute(w);
+      const pct = m.isAscensionReady || m.isMaxedRealm ? 100 : Math.max(0, Math.min(100, m.expPct));
+      const expTxt = m.isAscensionReady
+        ? `修为 10/10层 · 已圆满`
+        : (m.isMaxedRealm ? `修为 已登鸿蒙巅峰` : `修为 ${fmtNum(m.exp)}/${fmtNum(m.expNeed)} (${pct.toFixed(0)}%)`);
+      setTextIfChanged('mobile-prog-exp', expTxt);
+      const fill = $('#mobile-prog-fill');
+      if (fill) {
+        fill.style.width = pct.toFixed(1) + '%';
+        fill.classList.toggle('is-ready', Boolean(m.isAscensionReady));
+      }
+      const etaHtml = m.isAscensionReady
+        ? `<b class="ca-cinnabar">可渡劫破境 ›</b>`
+        : (m.isMaxedRealm
+          ? `<b class="ca-jade">+${fmtNum(m.expPerMin)}/分</b> · 分析 ›`
+          : `<b class="ca-jade">+${fmtNum(m.expPerMin)}/分</b> · 下层 <b>${esc(m.nextLayerEtaText)}</b> ›`);
+      if (state.hudCache.mobileProgEta !== etaHtml) {
+        state.hudCache.mobileProgEta = etaHtml;
+        const etaEl = $('#mobile-prog-eta');
+        if (etaEl) etaEl.innerHTML = etaHtml;
+      }
+    }
+
     const st = w.stage_task || w.progression?.stage_task || null;
     const strip = $('#quest-strip');
     if (strip) {
@@ -6599,15 +6641,20 @@
       ? Math.max(5, (state.expSamples[state.expSamples.length - 1].t - state.expSamples[0].t) / 1000)
       : 10;
     const expPerHr = totalGain > 0 ? Math.round((totalGain / spanSec) * 3600) : Number(zone.exp_per_hour || 0);
+    const caInline = (root.CultivationAnalytics && typeof root.CultivationAnalytics.compute === 'function')
+      ? root.CultivationAnalytics.compute(w)
+      : null;
     const rateHtml = activeBoss
       ? '⚔️ <b>首领限时战</b>'
       : activeTrial
         ? `🔥 <b>无尽割草 · ${party.count || 1}人阵</b>`
         : party.count > 1
           ? `🤝 <b>${party.count}人${party.trinity ? '三才阵' : '剑阵'}</b>`
-          : expPerHr > 0
-            ? `修为 <b>${fmtNum(expPerHr)}/时</b>`
-            : '点击挥剑开启历练';
+          : (caInline && caInline.expPerMin > 0)
+            ? `<b>+${fmtNum(caInline.expPerMin)}/分</b> · ${caInline.isAscensionReady ? '可破境' : esc(caInline.nextLayerEtaText)}`
+            : (expPerHr > 0
+              ? `修为 <b>${fmtNum(expPerHr)}/时</b>`
+              : '点击挥剑开启历练');
     if (state.hudCache.ratePillHtml !== rateHtml) {
       state.hudCache.ratePillHtml = rateHtml;
       const rp = $('#rate-pill');
@@ -6679,28 +6726,26 @@
       $('#foe-kills').textContent = '已斩 ' + fmtNum(zone.kills || zone.session_kills || state.localKills || 0);
     }
 
-    // 伴身位演化：凡胎「胚」→ 炼体「剑」→ 炼气「识」→ 筑基起「剑灵正式出世立绘」
-    const sp = currentSpiritStage();
-    const formId = activeSpiritFormId();
-    const spiritAwakened = !!(evo.spirit_sense?.awakened ?? (rStage >= 3));
-    const orbKey = spiritAwakened ? ('art:' + formId) : ('stage:' + rStage);
+    // 左下本命飞剑水墨徽章（全境界展示水墨飞剑 SVG + 淬剑强化角标，替代旧文字“胚/剑/识”）
+    const forgeLv = Number(fs.forge_lv || 0);
+    const swordName = getSwordDisplayName();
+    const orbKey = `sword:${rStage}:${forgeLv}:${swordName}`;
     const orb = $('#spirit-orb');
     if (orb && state.lastOrbForm !== orbKey) {
       state.lastOrbForm = orbKey;
       orb.classList.remove('is-embryo', 'is-blade', 'is-sense');
-      if (spiritAwakened) {
-        const art = root.SwordSpiritArt?.get?.(formId);
-        if (art?.svg) orb.innerHTML = art.svg;
-        else orb.textContent = sp.sigil;
-      } else if (rStage === 0) {
-        orb.classList.add('is-embryo');
-        orb.textContent = '胚';
-      } else if (rStage === 1) {
-        orb.classList.add('is-blade');
-        orb.textContent = '剑';
+      const swordSvg = (root.InkIcons && typeof root.InkIcons.swordOrbSvg === 'function')
+        ? root.InkIcons.swordOrbSvg(rStage, forgeLv, swordName)
+        : '';
+      const lvBadge = forgeLv > 0 ? `<span class="spirit-orb-lv">+${forgeLv}</span>` : '';
+      if (swordSvg) {
+        orb.innerHTML = swordSvg + lvBadge;
       } else {
-        orb.classList.add('is-sense');
-        orb.textContent = '识';
+        orb.textContent = '剑';
+      }
+      if (!state.swordBubbleInit) {
+        state.swordBubbleInit = true;
+        spiritSay();
       }
     }
 
@@ -8346,7 +8391,12 @@
 
     $('#btn-ult')?.addEventListener('click', triggerUlt);
 
-    // 点击伴身剑灵对话 & 灵韵共鸣
+    // 顶部直显效率条 -> 直达「修行」页签查看完整修炼进度与效率分析
+    $('#mobile-prog-strip')?.addEventListener('click', () => {
+      switchTab('cultivate');
+    });
+
+    // 点击本命飞剑徽章 -> 播报飞剑剑意状态 & 剑气共鸣
     $('#spirit-companion')?.addEventListener('click', () => {
       InkVfx.spawnSpiritBurst();
       playSwordChime('crit');

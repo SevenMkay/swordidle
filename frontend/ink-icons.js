@@ -374,9 +374,57 @@
     return resolveTier(tier).accent;
   }
 
+  /* 伴身本命飞剑水墨徽章 SVG（按境界 0..6 阶演化：古剑出鞘 → 青霜灵剑 → 太虚凝剑 → 化形仙剑）
+     彻底替代纯文字“胚/剑/识”，以工笔写意飞剑 + 飞白剑弧 + 剑穗呈现剑道意境 */
+  function swordOrbSvg(realmStage = 0, forgeLv = 0, label = '') {
+    const st = Math.max(0, Math.min(6, Number(realmStage) || 0));
+    const palette = [
+      { accent: '#2b3331', wash: '#5c6460', gem: '#6f6a5e' }, // 0 凡胎 · 墨铁古剑
+      { accent: '#255d4f', wash: '#3f7f6f', gem: '#255d4f' }, // 1 炼体 · 青霜灵剑
+      { accent: '#2e5077', wash: '#4e749f', gem: '#2e5077' }, // 2 炼气 · 太虚灵剑
+      { accent: '#255d4f', wash: '#3f7f6f', gem: '#8a611c' }, // 3 筑基 · 青莲御剑
+      { accent: '#8a611c', wash: '#b2873a', gem: '#8a611c' }, // 4 凝丹 · 金芒仙剑
+      { accent: '#7a2f27', wash: '#b24b3e', gem: '#9e3026' }, // 5 元婴 · 赤霄神剑
+      { accent: '#1f1d1a', wash: '#8a611c', gem: '#9e3026' }, // 6 化神 · 鸿蒙道剑
+    ][st];
+    const aria = escapeAttr(label || (forgeLv > 0 ? `本命飞剑 +${forgeLv}` : '本命飞剑'));
+    const halo = st >= 2
+      ? `<circle cx="24" cy="24" r="18.2" stroke="${palette.accent}" stroke-width="0.9" stroke-dasharray="5 3.5" stroke-opacity="0.42"/>`
+      : '';
+    const extraAura = st >= 3
+      ? `<path d="M10.5 34.5C15.5 39.2 26.8 40.4 35.8 33.8" stroke="${palette.wash}" stroke-width="1.25" stroke-linecap="round" stroke-opacity="0.45"/>`
+      : '';
+    return [
+      `<svg class="ink-sword-orb-svg" viewBox="0 0 48 48" width="38" height="38" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${aria}">`,
+      // 淡墨飞白剑气弯弧
+      `<path d="M8.8 29.5C10.5 16.5 21.2 8.2 35.4 8.6C24.8 11.4 15.8 18.6 11.8 28.4C10.8 30.8 8.4 31.4 8.8 29.5Z" fill="${palette.wash}" fill-opacity="0.22"/>`,
+      `<path d="M11.2 26.2C14.8 16.6 22.8 11.2 33.2 10.2" stroke="${palette.accent}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.44"/>`,
+      halo,
+      extraAura,
+      // 菱脊水墨剑身（斜指向右上，凌厉出鞘势）
+      `<path d="M38.2 9.4L34.4 17.8L21.4 30.8L17.2 26.6L30.2 13.6L38.2 9.4Z" fill="${INK_DARK}" fill-opacity="0.92" stroke="${INK_DARK}" stroke-width="1.15" stroke-linejoin="round"/>`,
+      // 宣白留白剑脊与锋刃高光
+      `<path d="M36.0 11.6L20.0 27.6" stroke="${PAPER_LIT}" stroke-width="1.35" stroke-linecap="round" stroke-opacity="0.92"/>`,
+      `<path d="M35.2 13.8L29.6 19.4" stroke="${palette.accent}" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.72"/>`,
+      // 云纹剑格（护手）
+      `<path d="M14.4 23.6C16.2 24.4 18.4 26.4 20.4 28.4C22.2 30.2 23.6 31.8 24.4 33.6C22.4 33.4 20.6 32.0 18.6 30.0C16.6 28.0 15.0 26.0 14.4 23.6Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.35" stroke-linejoin="round"/>`,
+      // 剑格灵晶
+      `<circle cx="19.4" cy="28.6" r="2.0" fill="${palette.gem}" stroke="${INK_DARK}" stroke-width="0.8"/>`,
+      // 缠丝剑柄与圆首
+      `<path d="M17.2 30.8L11.6 36.4" stroke="${INK_DARK}" stroke-width="3.0" stroke-linecap="round"/>`,
+      `<path d="M16.6 31.4L12.2 35.8" stroke="${PAPER_LIT}" stroke-width="0.9" stroke-dasharray="1.6 1.8" stroke-linecap="round" stroke-opacity="0.85"/>`,
+      `<circle cx="10.8" cy="37.2" r="2.0" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.2"/>`,
+      // 飘逸墨韵剑穗
+      `<path d="M10.4 38.8C11.4 41.2 13.8 42.2 16.6 41.4" stroke="${palette.gem}" stroke-width="1.3" stroke-linecap="round" stroke-opacity="0.88"/>`,
+      `<path d="M9.6 39.2C8.8 41.6 9.8 43.2 12.2 43.4" stroke="${INK_MID}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.58"/>`,
+      `</svg>`,
+    ].join('');
+  }
+
   root.InkIcons = {
     artifactSvg,
     artifactDataUri,
+    swordOrbSvg,
     slotLabel,
     tierColor,
     normalizeSlot,

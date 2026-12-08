@@ -1075,32 +1075,50 @@
     if (el) el.textContent = str;
   }
 
+  function getSwordDisplayName() {
+    const w = state.world || {};
+    const fs = w.flying_sword || {};
+    const eqWeapon = w.equipment?.['武器'] || null;
+    if (fs.name) return String(fs.name);
+    if (eqWeapon?.name) return String(eqWeapon.name);
+    const rStage = Number(w.sword_evolution?.realm_stage ?? w.ascension?.stage ?? 0);
+    return ['引仙古剑', '青霜灵剑', '太虚灵剑', '青莲仙剑', '金芒神剑', '赤霄古剑', '鸿蒙道剑'][Math.max(0, Math.min(6, rStage))] || '引仙古剑';
+  }
+
   function spiritSay(customText) {
     if (state.moyuMode > 0) return;
     const bubble = $('#spirit-bubble');
     if (!bubble) return;
     let text = customText;
     if (!text) {
-      const evo = state.world?.sword_evolution || null;
-      const rStage = Number(evo?.realm_stage ?? 0);
-      if (rStage === 0) {
-        const q = ['嗡……古剑胚微颤，随时可随主人巡山斩妖！', '按 R 可开关自动巡山，WASD 自由御剑！', '以凡铁剑胚斩妖，待炼体境褪去凡胎。'];
-        text = q[Math.floor(Math.random() * q.length)];
-      } else if (rStage === 1) {
-        const q = ['灵剑初成！持续运剑可领悟游龙穿刺与回旋剑轮！', '山海辽阔，WASD 与右键即可御剑巡游！', '青霜弧斩已悟，妖潮一剑横扫！'];
-        text = q[Math.floor(Math.random() * q.length)];
-      } else if (rStage === 2) {
-        const sense = evo?.spirit_sense || {};
-        const q = [
-          `主人……我的灵识正在苏醒（${sense.current || 0}/${sense.target || 300}）……`,
-          '斩妖、融剑、温养皆可滋养灵识，筑基之日便可化形相见！',
-          '我似乎听见了主人的心声……快带我冲破筑基吧！',
-        ];
-        text = q[Math.floor(Math.random() * q.length)];
-      } else {
-        const st = currentSpiritStage();
-        text = st.quotes[Math.floor(Math.random() * st.quotes.length)];
+      const w = state.world || {};
+      const fs = w.flying_sword || {};
+      const swordName = getSwordDisplayName();
+      const forgeLv = Number(fs.forge_lv || 0);
+      const swordTag = forgeLv > 0 ? `【${swordName} +${forgeLv}】` : `【${swordName}】`;
+      const ca = (root.CultivationAnalytics && typeof root.CultivationAnalytics.compute === 'function')
+        ? root.CultivationAnalytics.compute(w)
+        : null;
+      const ultPct = Math.round(Number(fs.ult_charge || 0));
+      const pool = [];
+      if (ca?.isAscensionReady) {
+        pool.push(`${swordTag}剑元已十层圆满，引剑渡劫即可破境飞升！`);
+      } else if (ca && ca.nextForgeEtaSec === 0) {
+        pool.push(`${swordTag}灵金充盈，随时可往【修行】淬炼剑锋升阶！`);
+      } else if (ca && ca.forgeRemainingGold > 0) {
+        pool.push(`${swordTag}剑锋含芒，再聚 ${fmtNum(ca.forgeRemainingGold)} 灵金即可淬剑（${ca.nextForgeShortText}）！`);
       }
+      if (ultPct >= 100) {
+        pool.push(`${swordTag}万剑归宗蓄势已满，按 E 剑雨倾泻扫清群妖！`);
+      } else {
+        pool.push(`${swordTag}剑意蓄势 ${ultPct}%，按 R 巡山斩妖可稳步蕴养剑气。`);
+      }
+      if (ca && ca.expPerMin > 0 && !ca.isAscensionReady && !ca.isMaxedRealm) {
+        pool.push(`${swordTag}御剑斩妖效率 +${fmtNum(ca.expPerMin)} 修为/分，下层${ca.nextLayerEtaText}！`);
+      } else {
+        pool.push(`${swordTag}古剑出鞘共鸣山海，挥剑斩妖皆可淬炼剑心！`);
+      }
+      text = pool[Math.floor(Math.random() * pool.length)];
     }
     bubble.textContent = text;
     bubble.classList.remove('is-faded', 'is-hidden', 'is-pop');
@@ -1110,7 +1128,7 @@
     state.spiritSayTimer = setTimeout(() => {
       bubble.classList.remove('is-pop');
       bubble.classList.add('is-faded');
-    }, 3400);
+    }, 4200);
   }
 
   function spawnFloat(text, cls = '', offsetX = 0, screenX = null, screenY = null) {
@@ -1621,7 +1639,7 @@
     setTextIfChanged('hud-gold', goldTxt);
     setTextIfChanged('hud-jade', fmtNum(lingfu));
 
-    // 修为条
+    // 修为条 + 主屏直显修炼速率与破境预计时间
     const evo = w.sword_evolution || {};
     const exp = Number(self.exp ?? state.view?.saved_ability?.exp ?? 0);
     const maxExp = Math.max(1, Number(self.max_exp ?? state.view?.saved_ability?.max_exp ?? 100));
@@ -1629,7 +1647,19 @@
     const subLayer = Number(evo.sub_layer ?? w.ascension?.sub_layer ?? 1);
     const fillEl = $('#cult-fill');
     if (fillEl) fillEl.style.width = pct + '%';
-    setTextIfChanged('cult-pct', subLayer >= 10 && exp >= maxExp ? '圆满' : (pct.toFixed(1) + '%'));
+    const cultPctText = subLayer >= 10 && exp >= maxExp
+      ? '圆满'
+      : `${fmtNum(exp)}/${fmtNum(maxExp)} · ${pct.toFixed(0)}%`;
+    setTextIfChanged('cult-pct', cultPctText);
+
+    const rateTxtEl = $('#hud-rate-txt');
+    if (rateTxtEl && root.CultivationAnalytics && typeof root.CultivationAnalytics.renderCompactLine === 'function') {
+      const compactHtml = root.CultivationAnalytics.renderCompactLine(w);
+      if (state.hudCache.hudRateHtml !== compactHtml) {
+        state.hudCache.hudRateHtml = compactHtml;
+        rateTxtEl.innerHTML = compactHtml;
+      }
+    }
 
     // 2. 一级摸鱼极简条 & 二级老板键低调遥测
     setTextIfChanged('moyu-realm', realm);
@@ -1735,29 +1765,28 @@
       advCnt.textContent = advInfo.active ? '!' : String(advInfo.charges || 0);
     }
 
-    // 6. 伴身剑灵灵玉
-    const sp = currentSpiritStage();
-    const formId = activeSpiritFormId();
+    // 6. 左下本命飞剑水墨徽章（全境界展示水墨飞剑 SVG + 淬剑强化角标，替代旧文字“胚/剑/识”）
     const rStage = Number(evo.realm_stage ?? w.ascension?.stage ?? 0);
-    const spiritAwakened = !!(evo.spirit_sense?.awakened ?? (rStage >= 3));
-    const orbKey = spiritAwakened ? ('art:' + formId) : ('stage:' + rStage);
+    const forgeLv = Number(w.flying_sword?.forge_lv || 0);
+    const swordName = getSwordDisplayName();
+    const orbKey = `sword:${rStage}:${forgeLv}:${swordName}`;
     const orb = $('#spirit-orb');
     if (orb && state.lastOrbForm !== orbKey) {
       state.lastOrbForm = orbKey;
       orb.classList.remove('is-embryo', 'is-blade', 'is-sense');
-      if (spiritAwakened) {
-        const art = root.SwordSpiritArt?.get?.(formId);
-        if (art?.svg) orb.innerHTML = art.svg;
-        else orb.textContent = sp.sigil;
-      } else if (rStage === 0) {
-        orb.classList.add('is-embryo');
-        orb.textContent = '胚';
-      } else if (rStage === 1) {
-        orb.classList.add('is-blade');
-        orb.textContent = '剑';
+      const swordSvg = (root.InkIcons && typeof root.InkIcons.swordOrbSvg === 'function')
+        ? root.InkIcons.swordOrbSvg(rStage, forgeLv, swordName)
+        : '';
+      const lvBadge = forgeLv > 0 ? `<span class="spirit-orb-lv">+${forgeLv}</span>` : '';
+      if (swordSvg) {
+        orb.innerHTML = swordSvg + lvBadge;
       } else {
-        orb.classList.add('is-sense');
-        orb.textContent = '识';
+        orb.textContent = '剑';
+      }
+      // 首次加载时立刻播报本命飞剑当前淬炼/剑意状态
+      if (!state.swordBubbleInit) {
+        state.swordBubbleInit = true;
+        spiritSay();
       }
     }
 
@@ -4987,7 +5016,12 @@
       }
     });
 
-    // 伴身剑灵灵玉互动
+    // 左上直显效率条 -> 直达「修行」进度与效率分析面板
+    $('#btn-hud-analytics')?.addEventListener('click', () => {
+      openDrawer('cultivate');
+    });
+
+    // 本命飞剑徽章互动（播报剑意状态并触发剑气共鸣）
     $('#spirit-companion')?.addEventListener('click', () => {
       triggerSpiritBurstFx();
       playSwordChime('crit');

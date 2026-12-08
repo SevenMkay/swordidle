@@ -144,6 +144,26 @@
       ".ca-title{font-size:13px;font-weight:700;color:var(--ink,#1c1c1a);letter-spacing:0.02em;white-space:nowrap;}",
       ".ca-realm-tag{font-size:11px;font-weight:600;color:var(--ink-2,#4a4843);background:rgba(28,28,26,0.06);border:1px solid rgba(28,28,26,0.14);border-radius:4px;padding:1px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
       ".ca-meta{font-size:11px;color:var(--ink-3,#7c786e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:1;min-width:0;}",
+      ".ca-bars{display:flex;flex-direction:column;gap:6px;padding:7px 8px;margin-bottom:8px;background:rgba(28,28,26,0.03);border:1px solid var(--line,rgba(24,24,22,0.13));border-radius:7px;}",
+      ".ca-bar-item{display:flex;flex-direction:column;gap:3px;}",
+      ".ca-bar-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:11px;line-height:1.3;}",
+      ".ca-bar-lbl{font-weight:700;color:var(--ink,#1c1c1a);white-space:nowrap;}",
+      ".ca-bar-nums{font-size:10.5px;color:var(--ink-2,#4a4843);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      ".ca-bar-nums b{font-weight:700;}",
+      ".ca-track{width:100%;height:5px;border-radius:99px;background:rgba(28,28,26,0.10);overflow:hidden;}",
+      ".ca-fill{height:100%;border-radius:99px;background:#1c1c1a;transition:width 0.22s ease;}",
+      ".ca-fill.is-jade{background:#255d4f;}",
+      ".ca-fill.is-gold{background:#8a611c;}",
+      ".ca-fill.is-red{background:#9e3026;}",
+      ".ca-stack-bar{display:flex;width:100%;height:5px;border-radius:99px;overflow:hidden;background:rgba(28,28,26,0.10);margin-bottom:5px;}",
+      ".ca-seg-combat{background:#255d4f;height:100%;}",
+      ".ca-seg-dongfu{background:#8a611c;height:100%;}",
+      ".ca-seg-gear{background:#3a3833;height:100%;}",
+      ".ca-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px;vertical-align:1px;}",
+      ".ca-dot-combat{background:#255d4f;}",
+      ".ca-dot-dongfu{background:#8a611c;}",
+      ".ca-dot-gear{background:#3a3833;}",
+      ".ca-pct-tag{font-size:10px;color:var(--ink-3,#7c786e);margin-left:3px;font-weight:600;}",
       ".ca-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px;}",
       ".ca-kpi{min-width:0;overflow:hidden;background:rgba(28,28,26,0.03);border:1px solid var(--line,rgba(24,24,22,0.13));border-radius:7px;padding:7px 8px;display:flex;flex-direction:column;gap:2px;}",
       ".ca-kpi-label{font-size:11px;color:var(--ink-2,#4a4843);display:flex;align-items:center;justify-content:space-between;gap:4px;white-space:nowrap;overflow:hidden;}",
@@ -851,49 +871,97 @@
       powerItems.push('<span class="ca-power-item">阵法攻血 <span class="ca-power-num">+' + escapeHtml(pb.dongfuCombatPct) + "%</span></span>");
     }
 
+    // 直观三联进度条：本层修为 / 本境十层 / 本命淬剑灵金
+    var layerBarPct = m.isAscensionReady || m.isMaxedRealm ? 100 : clamp(m.expPct, 0, 100);
+    var layerFillCls = m.isAscensionReady ? "is-red" : "is-jade";
+    var layerRightHtml = m.isAscensionReady
+      ? '<b class="ca-cinnabar">已满 · 可渡劫破境</b>'
+      : (m.isMaxedRealm
+        ? '<b class="ca-gold">100% · 鸿蒙巅峰</b>'
+        : (escapeHtml(formatNum(m.exp)) + "/" + escapeHtml(formatNum(m.expNeed)) + ' · <b class="ca-jade">' + escapeHtml(layerBarPct.toFixed(1)) + "%</b> · " + escapeHtml(m.nextLayerEtaText)));
+
+    var realmProgressPct = m.isAscensionReady || m.isMaxedRealm
+      ? 100
+      : clamp(((Math.max(1, m.realmLayer) - 1 + (layerBarPct / 100)) / 10) * 100, 0, 100);
+    var realmFillCls = m.isAscensionReady ? "is-red" : "is-gold";
+    var realmRightHtml = (m.isAscensionReady || m.isMaxedRealm)
+      ? '<b class="' + (m.isAscensionReady ? "ca-cinnabar" : "ca-gold") + '">10/10层 · 已圆满</b>'
+      : (escapeHtml(m.realmLayer) + '/10层 · 圆满 <b class="ca-gold">' + escapeHtml(m.fullRealmEtaText) + "</b>");
+
+    var forgeBarPct = m.forgeCost > 0 ? clamp((m.gold / m.forgeCost) * 100, 0, 100) : 100;
+    var forgeFillCls = m.nextForgeEtaSec === 0 ? "is-gold" : "";
+    var forgeRightHtml = m.nextForgeEtaSec === 0
+      ? ('+' + escapeHtml(m.forgeLv) + '→+' + escapeHtml(m.forgeLv + 1) + ' · <b class="ca-gold">灵金充足 · 立即可淬</b>')
+      : ('+' + escapeHtml(m.forgeLv) + '→+' + escapeHtml(m.forgeLv + 1) + ' · ' + escapeHtml(formatNum(m.gold)) + '/' + escapeHtml(formatNum(m.forgeCost)) + '金 · <b class="ca-gold">' + escapeHtml(m.nextForgeShortText) + "</b>");
+
+    // 堆叠占比条（斩妖 / 洞府 / 法器悟道）
+    var sumSrc = Math.max(1, m.combatBaseExpPerMin + m.dongfuTotalExpPerMin + m.gearAndIntentExpPerMin);
+    var pctCombat = Math.round((m.combatBaseExpPerMin / sumSrc) * 100);
+    var pctDongfu = Math.round((m.dongfuTotalExpPerMin / sumSrc) * 100);
+    var pctGear = Math.max(0, 100 - pctCombat - pctDongfu);
+
     return [
       '<section class="ca-card" data-ca-stage="', m.realmStage, '" data-ca-layer="', m.realmLayer, '">',
       '  <div class="ca-head">',
       '    <div class="ca-head-left">',
-      '      <span class="ca-title">修炼效率分析</span>',
+      '      <span class="ca-title">修炼进度与效率分析</span>',
       '      <span class="ca-realm-tag">', escapeHtml(m.realmDisplay), "</span>",
       "    </div>",
       '    <span class="ca-meta">', escapeHtml(areaMeta), "</span>",
       "  </div>",
+      '  <div class="ca-bars">',
+      '    <div class="ca-bar-item">',
+      '      <div class="ca-bar-top"><span class="ca-bar-lbl">本层修为</span><span class="ca-bar-nums">', layerRightHtml, "</span></div>",
+      '      <div class="ca-track"><div class="ca-fill ', layerFillCls, '" style="width:', layerBarPct.toFixed(1), '%"></div></div>',
+      "    </div>",
+      '    <div class="ca-bar-item">',
+      '      <div class="ca-bar-top"><span class="ca-bar-lbl">本境圆满</span><span class="ca-bar-nums">', realmRightHtml, "</span></div>",
+      '      <div class="ca-track"><div class="ca-fill ', realmFillCls, '" style="width:', realmProgressPct.toFixed(1), '%"></div></div>',
+      "    </div>",
+      '    <div class="ca-bar-item">',
+      '      <div class="ca-bar-top"><span class="ca-bar-lbl">本命淬剑</span><span class="ca-bar-nums">', forgeRightHtml, "</span></div>",
+      '      <div class="ca-track"><div class="ca-fill ', forgeFillCls, '" style="width:', forgeBarPct.toFixed(1), '%"></div></div>',
+      "    </div>",
+      "  </div>",
       '  <div class="ca-grid">',
       '    <div class="ca-kpi">',
-      '      <div class="ca-kpi-label"><span class="ca-kpi-label-txt">当前修炼速率</span>', bonusPill, "</div>",
-      '      <div class="ca-kpi-val ca-jade">+', escapeHtml(formatNum(m.expPerMin)), '<span class="ca-kpi-unit">修为/分</span></div>',
-      '      <div class="ca-kpi-sub">总倍率 ', escapeHtml(m.totalExpMultPct), "% · 时产 ", escapeHtml(formatNum(m.expPerHour)), "</div>",
+      '      <div class="ca-kpi-label"><span class="ca-kpi-label-txt">修为效率</span>', bonusPill, "</div>",
+      '      <div class="ca-kpi-val ca-jade">+', escapeHtml(formatNum(m.expPerMin)), '<span class="ca-kpi-unit">/分</span></div>',
+      '      <div class="ca-kpi-sub">倍率 ', escapeHtml(m.totalExpMultPct), "% · 时产 ", escapeHtml(formatNum(m.expPerHour)), "</div>",
       "    </div>",
       '    <div class="ca-kpi">',
-      '      <div class="ca-kpi-label"><span class="ca-kpi-label-txt">下一层预计</span></div>',
+      '      <div class="ca-kpi-label"><span class="ca-kpi-label-txt">下层倒计时</span></div>',
       '      <div class="ca-kpi-val ', nextValClass, '">', escapeHtml(m.nextLayerEtaText), "</div>",
       '      <div class="ca-kpi-sub">', escapeHtml(nextSubText), "</div>",
       "    </div>",
       '    <div class="ca-kpi">',
-      '      <div class="ca-kpi-label"><span class="ca-kpi-label-txt">本境圆满预计</span></div>',
+      '      <div class="ca-kpi-label"><span class="ca-kpi-label-txt">圆满倒计时</span></div>',
       '      <div class="ca-kpi-val ', fullValClass, '">', escapeHtml(m.fullRealmEtaText), "</div>",
       '      <div class="ca-kpi-sub">', escapeHtml(fullSubText), "</div>",
       "    </div>",
       '    <div class="ca-kpi">',
-      '      <div class="ca-kpi-label"><span class="ca-kpi-label-txt">灵金产出 / 淬剑</span></div>',
+      '      <div class="ca-kpi-label"><span class="ca-kpi-label-txt">灵金 / 淬剑</span></div>',
       '      <div class="ca-kpi-val ca-gold">+', escapeHtml(formatNum(m.goldPerMin)), '<span class="ca-kpi-unit">金/分</span></div>',
       '      <div class="ca-kpi-sub">', escapeHtml(forgeSubText), "</div>",
       "    </div>",
       "  </div>",
       '  <div class="ca-breakdown">',
+      '    <div class="ca-stack-bar" title="修为来源占比">',
+      '      <div class="ca-seg-combat" style="width:', pctCombat, '%"></div>',
+      '      <div class="ca-seg-dongfu" style="width:', pctDongfu, '%"></div>',
+      '      <div class="ca-seg-gear" style="width:', pctGear, '%"></div>',
+      "    </div>",
       '    <div class="ca-row">',
-      '      <span class="ca-row-label">斩妖御剑</span>',
+      '      <span class="ca-row-label"><i class="ca-dot ca-dot-combat"></i>斩妖御剑<span class="ca-pct-tag">', pctCombat, "%</span></span>",
       '      <span class="ca-row-val"><strong class="ca-jade">+', escapeHtml(formatNum(m.combatBaseExpPerMin)), '/分</strong><span class="ca-row-detail">', escapeHtml(combatDetail), "</span></span>",
       "    </div>",
       '    <div class="ca-row">',
-      '      <span class="ca-row-label">洞府阵法</span>',
-      '      <span class="ca-row-val"><strong class="ca-jade">+', escapeHtml(formatNum(m.dongfuTotalExpPerMin)), '/分</strong><span class="ca-row-detail">', escapeHtml(dongfuDetail), "</span></span>",
+      '      <span class="ca-row-label"><i class="ca-dot ca-dot-dongfu"></i>洞府阵法<span class="ca-pct-tag">', pctDongfu, "%</span></span>",
+      '      <span class="ca-row-val"><strong class="ca-gold">+', escapeHtml(formatNum(m.dongfuTotalExpPerMin)), '/分</strong><span class="ca-row-detail">', escapeHtml(dongfuDetail), "</span></span>",
       "    </div>",
       '    <div class="ca-row">',
-      '      <span class="ca-row-label">法器悟道与流派</span>',
-      '      <span class="ca-row-val"><strong class="ca-jade">+', escapeHtml(formatNum(m.gearAndIntentExpPerMin)), '/分</strong><span class="ca-row-detail">', escapeHtml(gearDetail), "</span></span>",
+      '      <span class="ca-row-label"><i class="ca-dot ca-dot-gear"></i>法器悟道<span class="ca-pct-tag">', pctGear, "%</span></span>",
+      '      <span class="ca-row-val"><strong>+', escapeHtml(formatNum(m.gearAndIntentExpPerMin)), '/分</strong><span class="ca-row-detail">', escapeHtml(gearDetail), "</span></span>",
       "    </div>",
       "  </div>",
       '  <div class="ca-power-strip">', powerItems.join(""), "</div>",
@@ -908,17 +976,18 @@
   function renderCompactLine(world) {
     ensureStyles();
     var m = compute(world);
-    var rateHtml = '修为 <b class="ca-jade">' + escapeHtml(formatNum(m.expPerMin)) + "/分</b>";
+    var rateHtml = '<b class="ca-jade">+' + escapeHtml(formatNum(m.expPerMin)) + "/分</b>";
     if (m.isAscensionReady) {
-      return '<span class="ca-compact-line">' + rateHtml + ' · <b class="ca-cinnabar">已圆满 · 可渡劫破境</b></span>';
+      return '<span class="ca-compact-line">' + rateHtml + ' · <b class="ca-cinnabar">十层圆满 · 可破境</b></span>';
     }
     if (m.isMaxedRealm) {
-      return '<span class="ca-compact-line">' + rateHtml + ' · <b class="ca-gold">已达巅峰圆满</b></span>';
+      return '<span class="ca-compact-line">' + rateHtml + ' · <b class="ca-gold">已登鸿蒙巅峰</b></span>';
     }
     if (m.nextLayerEtaSec === null) {
       return '<span class="ca-compact-line">' + rateHtml + ' · <span class="ca-muted">挂机暂停</span></span>';
     }
-    return '<span class="ca-compact-line">' + rateHtml + ' · 下层 <b class="ca-jade">' + escapeHtml(m.nextLayerEtaText) + "</b></span>";
+    var forgeTag = m.nextForgeEtaSec === 0 ? ' · <b class="ca-gold">可淬剑</b>' : "";
+    return '<span class="ca-compact-line">' + rateHtml + ' · 下层 <b class="ca-jade">' + escapeHtml(m.nextLayerEtaText) + "</b>" + forgeTag + "</span>";
   }
 
   var api = {

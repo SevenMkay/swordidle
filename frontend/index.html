@@ -18,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw29">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw30">
 </head>
 <body data-game-platform="original" data-world-host="static">
   <div id="app-shell">
@@ -41,6 +41,14 @@
           <button type="button" class="icon-btn-sm top-settings-btn" id="btn-open-settings" aria-label="设置" title="设置">⚙</button>
         </div>
       </div>
+      <!-- 直显修为进度与速率条（点击直达完整修炼效率分析） -->
+      <button type="button" class="mobile-prog-strip" id="mobile-prog-strip" title="查看修炼进度与效率分析">
+        <div class="mobile-prog-top">
+          <span class="mobile-prog-exp" id="mobile-prog-exp">修为 0/100 (0%)</span>
+          <span class="mobile-prog-eta" id="mobile-prog-eta">测算中 · 分析 ›</span>
+        </div>
+        <div class="mobile-prog-track"><div class="mobile-prog-fill" id="mobile-prog-fill"></div></div>
+      </button>
       <div class="quest-strip" id="quest-strip" role="button" tabindex="0" hidden>
         <span class="quest-tag" id="quest-tag">可领奖</span>
         <span class="quest-txt" id="quest-txt">挥剑斩妖积攒修为，淬炼本命引仙剑</span>
@@ -133,10 +141,10 @@
             <span id="combo-lbl">连斩</span>
           </div>
 
-          <!-- 伴身剑灵与水墨语音泡 -->
-          <div class="spirit-companion" id="spirit-companion" role="button" tabindex="0" aria-label="点击与剑灵对话">
-            <div class="spirit-orb" id="spirit-orb">灵</div>
-            <div class="spirit-bubble" id="spirit-bubble">剑胚初鸣，请主人挥剑蕴灵！</div>
+          <!-- 伴身本命飞剑灵徽与水墨剑意泡 -->
+          <div class="spirit-companion" id="spirit-companion" role="button" tabindex="0" aria-label="点击查看本命飞剑剑意">
+            <div class="spirit-orb" id="spirit-orb">剑</div>
+            <div class="spirit-bubble" id="spirit-bubble">本命古剑已出鞘，随君斩妖养剑意！</div>
           </div>
 
           <!-- 中央双形态主角舞台：前半段「人剑同行（小剑修+古剑）」→ 筑基后「以身化剑（本命飞剑）」 -->
@@ -409,11 +417,11 @@
     <div id="ink-toast" role="status" aria-live="polite"></div>
   </div>
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw29"></script>
-  <script defer src="./cultivation-analytics.js?v=sw29"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw29"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw29"></script>
-  <script defer src="./sword-spirit-art.js?v=sw29"></script>
-  <script defer src="./sword-idle.js?v=sw29"></script>
+  <script defer src="./ink-icons.js?v=sw30"></script>
+  <script defer src="./cultivation-analytics.js?v=sw30"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw30"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw30"></script>
+  <script defer src="./sword-spirit-art.js?v=sw30"></script>
+  <script defer src="./sword-idle.js?v=sw30"></script>
 </body>
 </html>

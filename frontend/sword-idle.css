@@ -216,6 +216,64 @@ button, input, select, textarea {
 }
 .icon-btn-sm:active { transform: scale(0.94); }
 
+/* 顶部直显修为进度与效率条（点击直达完整修炼效率分析） */
+.mobile-prog-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 4px 8px 5px;
+  border-radius: 6px;
+  background: var(--paper-solid);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  text-align: left;
+}
+.mobile-prog-strip:active {
+  background: rgba(24, 24, 22, 0.04);
+}
+.mobile-prog-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  line-height: 1.25;
+}
+.mobile-prog-exp {
+  color: var(--ink-2);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mobile-prog-eta {
+  color: var(--ink-2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.mobile-prog-eta b { font-weight: 700; }
+.mobile-prog-track {
+  width: 100%;
+  height: 3.5px;
+  border-radius: 99px;
+  background: rgba(24, 24, 22, 0.11);
+  overflow: hidden;
+}
+.mobile-prog-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--ink);
+  transition: width 0.22s ease;
+}
+.mobile-prog-fill.is-ready {
+  background: #9e3026;
+}
+
 /* 顶部任务目标细条 */
 .quest-strip {
   display: flex;
@@ -381,18 +439,42 @@ button, input, select, textarea {
 }
 
 .spirit-orb {
+  position: relative;
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 42%, #fffdf8, #e6f0eb 68%, rgba(43, 107, 92, 0.25) 100%);
-  border: 1.5px solid rgba(43, 107, 92, 0.48);
-  box-shadow: 0 4px 14px rgba(43, 107, 92, 0.22);
+  background: var(--paper-solid, #f4f0e8);
+  border: 1.5px solid var(--ink, #1c1c1a);
+  box-shadow: 0 4px 12px rgba(18, 18, 16, 0.16), 0 0 0 2px rgba(244, 240, 232, 0.9);
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  overflow: visible;
   animation: spiritBob 3.2s ease-in-out infinite;
   flex-shrink: 0;
+}
+.spirit-orb svg.ink-sword-orb-svg {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+.spirit-orb-lv {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  padding: 0 4px;
+  min-width: 17px;
+  height: 14px;
+  line-height: 13px;
+  border-radius: 99px;
+  background: var(--ink, #1c1c1a);
+  color: var(--paper-solid, #f4f0e8);
+  font-family: var(--sans);
+  font-size: 9px;
+  font-weight: 700;
+  text-align: center;
+  border: 1px solid var(--paper-solid, #f4f0e8);
+  font-variant-numeric: tabular-nums;
 }
 .spirit-orb .sp-portrait-svg {
   width: 46px;
@@ -3720,9 +3802,9 @@ button, input, select, textarea {
 .sword-stage.is-webgl .spirit-orb {
   width: 44px;
   height: 44px;
-  background: radial-gradient(circle at 50% 40%, rgba(255, 253, 248, 0.94), rgba(218, 236, 228, 0.85));
-  border: 1.5px solid rgba(43, 107, 92, 0.62);
-  box-shadow: 0 4px 14px rgba(18, 34, 28, 0.28);
+  background: var(--paper-solid, #f4f0e8);
+  border: 1.5px solid var(--ink, #1c1c1a);
+  box-shadow: 0 4px 12px rgba(18, 18, 16, 0.20), 0 0 0 2px rgba(244, 240, 232, 0.86);
 }
 .sword-stage.is-webgl .spirit-bubble {
   opacity: 0;
