@@ -462,21 +462,50 @@
   }
 
   const DEFAULT_LANDMARKS = [
-    { id: 'sanctum', name: '试剑台',   short: '试剑台', x: 0,   z: 0,   type: 'sanctum' },
-    { id: 'tomb',    name: '古剑冢',   short: '古剑冢', x: 0,   z: -28, type: 'tomb' },
-    { id: 'bamboo',  name: '幽篁竹海', short: '竹海',   x: 26,  z: -6,  type: 'bamboo' },
-    { id: 'stream',  name: '墨溪寒潭', short: '墨溪',   x: -26, z: 4,   type: 'stream' },
-    { id: 'pillars', name: '太虚石阵', short: '石阵',   x: 4,   z: 26,  type: 'pillars' },
+    { id: 'sanctum', name: '青云仙镇', short: '仙镇', x: 0,   z: 0,   type: 'town' },
+    { id: 'bamboo',  name: '幽篁竹海', short: '竹海', x: 52,  z: -12, type: 'bamboo' },
+    { id: 'tomb',    name: '古剑冢',   short: '剑冢', x: 0,   z: -64, type: 'tomb' },
+    { id: 'stream',  name: '墨溪寒潭', short: '寒潭', x: -58, z: 10,  type: 'stream' },
+    { id: 'pillars', name: '太虚石阵', short: '石阵', x: 10,  z: 62,  type: 'pillars' },
+    { id: 'crimson', name: '落霞赤谷', short: '赤谷', x: 64,  z: -58, type: 'crimson' },
+    { id: 'frost',   name: '玄霜雪峰', short: '雪峰', x: -62, z: -56, type: 'frost' },
+    { id: 'lotus',   name: '青莲秘境', short: '秘境', x: -54, z: 60,  type: 'lotus' },
   ];
 
   const LANDMARK_SHORT_MAP = {
-    sanctum: '试剑台',
-    arena: '试剑台',
-    tomb: '古剑冢',
+    town: '仙镇',
+    qingyun: '仙镇',
+    sanctum: '仙镇',
+    arena: '仙镇',
+    tomb: '剑冢',
     bamboo: '竹海',
-    stream: '墨溪',
+    stream: '寒潭',
     pillars: '石阵',
     stones: '石阵',
+    canyon: '赤谷',
+    valley: '赤谷',
+    crimson: '赤谷',
+    chigu: '赤谷',
+    snow: '雪峰',
+    frost: '雪峰',
+    peak: '雪峰',
+    snowpeak: '雪峰',
+    lotus: '秘境',
+    secret: '秘境',
+    realm: '秘境',
+    qinglian: '秘境',
+  };
+
+  const LANDMARK_NAME_SHORT_MAP = {
+    '青云仙镇': '仙镇',
+    '试剑台': '仙镇',
+    '幽篁竹海': '竹海',
+    '古剑冢': '剑冢',
+    '墨溪寒潭': '寒潭',
+    '太虚石阵': '石阵',
+    '落霞赤谷': '赤谷',
+    '玄霜雪峰': '雪峰',
+    '青莲秘境': '秘境',
   };
 
   const PAGE_TITLES = {
@@ -658,6 +687,13 @@
     lastMouseY: Math.round((root.innerHeight || 720) * 0.5),
     leftHolding: false,
     leftHoldTimer: null,
+    rightHolding: false,
+    lastRightDragAt: 0,
+    slashClassTimer: null,
+    warpFlashTimer: null,
+    regionPopoverOpen: false,
+    lastExploreId: '',
+    lastExploreAt: 0,
     dashReadyAt: 0,
     dashCdMs: 1400,
 
@@ -1479,6 +1515,7 @@
       autoRoam: state.autoRoam,
       hunting: !!zone.hunting || !!activeTrial,
       stealthMode: state.moyuMode,
+      onExploreInteract: handleExploreInteract,
     };
 
     if (typeof bw.syncConfig === 'function') bw.syncConfig(cfg);
@@ -1862,6 +1899,7 @@
      ========================================================================== */
   function clearMovementInputs() {
     state.keys.clear();
+    state.rightHolding = false;
     stopLeftHoldSlash();
     BW()?.setMoveInput?.(0, 0);
   }
@@ -1924,6 +1962,7 @@
       document.title = PAGE_TITLES[0];
       requestAnimationFrame(() => BW()?.resize?.());
     } else if (lv === 1) {
+      closeRegionPopover();
       closeDrawer();
       clearMovementInputs();
       setAutoRoam(true, false);
@@ -1933,6 +1972,7 @@
       document.title = PAGE_TITLES[1];
     } else {
       // Level 2: Boss Key Full Disguise -> 0% GPU + 全局静音 + 静默挂机
+      closeRegionPopover();
       closeDrawer();
       stopForgeLoop();
       clearMovementInputs();
@@ -2049,11 +2089,27 @@
     return res;
   }
 
+  function flashSwordSlashing(durationMs = 220) {
+    document.body.classList.add('is-sword-slashing');
+    if (state.slashClassTimer) {
+      clearTimeout(state.slashClassTimer);
+      state.slashClassTimer = null;
+    }
+    state.slashClassTimer = setTimeout(() => {
+      state.slashClassTimer = null;
+      if (!state.leftHolding) {
+        document.body.classList.remove('is-sword-slashing');
+      }
+    }, durationMs);
+  }
+
   async function performManualSlash(screenX = state.lastMouseX, screenY = state.lastMouseY) {
     if (state.moyuMode > 0 || isAnyModalOpen()) return;
     const now = Date.now();
     if (now - state.slashCooldown < 155) return;
     state.slashCooldown = now;
+
+    flashSwordSlashing(220);
 
     const ab = readAbility();
     const crit = Math.random() < 0.32;
@@ -2062,8 +2118,12 @@
     const pal = MORPH_PALETTES[state.world?.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
 
     let cleave = null;
-    if (bw && typeof bw.cleaveAtScreenPoint === 'function') {
+    if (bw && typeof bw.castFlyingSwordAt === 'function') {
+      cleave = bw.castFlyingSwordAt(screenX, screenY, dmg, crit, pal.vfx, pal.vfx2);
+    } else if (bw && typeof bw.cleaveAtScreenPoint === 'function') {
       cleave = bw.cleaveAtScreenPoint(screenX, screenY, dmg, crit);
+    } else if (bw && typeof bw.slash === 'function') {
+      cleave = bw.slash(screenX, screenY, dmg, crit);
     } else if (bw && typeof bw.cleaveHorde === 'function') {
       cleave = bw.cleaveHorde(dmg, crit, isIncarnateMode(), pal.vfx, pal.vfx2);
     }
@@ -2087,6 +2147,191 @@
     if (state.leftHoldTimer) {
       clearInterval(state.leftHoldTimer);
       state.leftHoldTimer = null;
+    }
+    if (state.slashClassTimer) {
+      clearTimeout(state.slashClassTimer);
+      state.slashClassTimer = null;
+    }
+    document.body.classList.remove('is-sword-slashing');
+  }
+
+  function triggerWarpFlash() {
+    const el = $('#web-warp-flash');
+    if (!el || state.moyuMode > 0) return;
+    el.classList.remove('is-flashing');
+    void el.offsetWidth;
+    el.classList.add('is-flashing');
+    if (state.warpFlashTimer) clearTimeout(state.warpFlashTimer);
+    state.warpFlashTimer = setTimeout(() => {
+      el.classList.remove('is-flashing');
+      state.warpFlashTimer = null;
+    }, 440);
+  }
+
+  function syncRegionPopoverActive() {
+    const curName = state.lastLandmarkName || $('#web-landmark-txt')?.textContent?.trim() || '青云仙镇';
+    $$('#web-region-grid .web-region-btn').forEach((btn) => {
+      const rName = btn.dataset.regionName || '';
+      const isCur = rName === curName || (rName === '青云仙镇' && curName === '试剑台');
+      btn.classList.toggle('is-current', isCur);
+    });
+  }
+
+  function closeRegionPopover() {
+    const pop = $('#web-region-popover');
+    const pill = $('#web-landmark-pill');
+    state.regionPopoverOpen = false;
+    if (pop) pop.hidden = true;
+    if (pill) pill.setAttribute('aria-expanded', 'false');
+  }
+
+  function openRegionPopover() {
+    if (state.moyuMode > 0 || isAnyModalOpen()) return;
+    const pop = $('#web-region-popover');
+    const pill = $('#web-landmark-pill');
+    if (!pop) return;
+    syncRegionPopoverActive();
+    pop.hidden = false;
+    state.regionPopoverOpen = true;
+    if (pill) pill.setAttribute('aria-expanded', 'true');
+  }
+
+  function toggleRegionPopover() {
+    if (state.regionPopoverOpen) closeRegionPopover();
+    else openRegionPopover();
+  }
+
+  function resolveLandmarkTarget(regionIdOrObj, fallbackName = '') {
+    const snap = readMinimapSnapshot();
+    const liveList = Array.isArray(snap.landmarks) && snap.landmarks.length ? snap.landmarks : DEFAULT_LANDMARKS;
+
+    if (regionIdOrObj && typeof regionIdOrObj === 'object') {
+      return {
+        id: String(regionIdOrObj.id || 'town'),
+        name: String(regionIdOrObj.name || fallbackName || '青云仙镇'),
+        x: Number(regionIdOrObj.x || 0),
+        z: Number(regionIdOrObj.z || 0),
+      };
+    }
+
+    const reqId = String(regionIdOrObj || '').trim();
+    const reqName = String(fallbackName || '').trim();
+
+    let found = liveList.find((lm) => lm.id === reqId);
+    if (!found && reqName) {
+      found = liveList.find((lm) => lm.name === reqName);
+    }
+    if (!found && (reqId === 'town' || reqName === '青云仙镇')) {
+      found = liveList.find((lm) => lm.id === 'sanctum' || lm.id === 'qingyun' || lm.name === '试剑台' || (Math.hypot(Number(lm.x || 0), Number(lm.z || 0)) < 6));
+    }
+    if (!found && reqName) {
+      const shortKey = LANDMARK_NAME_SHORT_MAP[reqName];
+      if (shortKey) {
+        found = liveList.find((lm) =>
+          String(lm.name || '').includes(shortKey)
+          || LANDMARK_SHORT_MAP[lm.id] === shortKey
+          || LANDMARK_NAME_SHORT_MAP[lm.name] === shortKey
+        );
+      }
+    }
+    if (!found) {
+      found = DEFAULT_LANDMARKS.find((lm) => lm.id === reqId || lm.name === reqName) || DEFAULT_LANDMARKS[0];
+    }
+    return {
+      id: String(found.id || reqId || 'town'),
+      name: String(reqName || found.name || '青云仙镇'),
+      x: Number(found.x || 0),
+      z: Number(found.z || 0),
+    };
+  }
+
+  function teleportToRegion(regionIdOrObj, fallbackName = '') {
+    if (state.moyuMode > 0) return;
+    const target = resolveLandmarkTarget(regionIdOrObj, fallbackName);
+    const bw = BW();
+    if (bw && typeof bw.teleportToLandmark === 'function') {
+      bw.teleportToLandmark(target.id);
+    } else if (bw && typeof bw.moveToWorldPoint === 'function') {
+      if (state.autoRoam) setAutoRoam(false, false);
+      bw.moveToWorldPoint(target.x, target.z);
+    }
+    triggerWarpFlash();
+    playSwordChime('dash');
+    state.lastLandmarkName = target.name;
+    setTextIfChanged('web-landmark-txt', target.name);
+    setTextIfChanged('minimap-loc', target.name);
+    closeRegionPopover();
+    toast(`御剑瞬抵【${target.name}】`);
+    renderMinimap();
+  }
+
+  function handleExploreInteract(poi) {
+    if (!poi || typeof poi !== 'object') return;
+    if (state.moyuMode > 0 || isAnyModalOpen()) return;
+
+    const poiName = String(poi.name || poi.label || '山海奇境');
+    if (poi.flyingTo) {
+      if (state.autoRoam) setAutoRoam(false, false);
+      playSwordChime('dash');
+      toast(`御剑飞往【${poiName}】`);
+      return;
+    }
+
+    const poiKey = String(poi.id || poiName);
+    const now = Date.now();
+    if (poiKey && poiKey === state.lastExploreId && now - state.lastExploreAt < 350) {
+      return;
+    }
+    state.lastExploreId = poiKey;
+    state.lastExploreAt = now;
+
+    const drawer = String(poi.drawer || '');
+    const kind = String(poi.kind || poi.type || '');
+
+    if (drawer === 'cultivate' || drawer === 'dongfu' || drawer === 'bag' || drawer === 'adventure' || drawer === 'settings') {
+      closeRegionPopover();
+      openDrawer(drawer);
+      playSwordChime('crit');
+      toast(`步入【${poiName}】`);
+      return;
+    }
+
+    if (drawer === 'warp' || kind === 'warp' || kind === 'teleporter') {
+      playSwordChime('dash');
+      toggleRegionPopover();
+      return;
+    }
+
+    playSwordChime('victory');
+    triggerSpiritBurstFx();
+
+    const kindVerb = kind === 'spring'
+      ? '饮下灵泉'
+      : kind === 'stele'
+        ? '参悟古碑'
+        : '开启';
+    const rewardText = kind === 'spring'
+      ? '灵脉灌顶，修为与剑意大涨！'
+      : kind === 'stele'
+        ? '悟得古剑真意，修为暴涨！'
+        : '斩获大量修为与灵金！';
+
+    toast(`【秘境探索】${kindVerb}${poiName}！${rewardText}`);
+    spiritSay(`【秘境探索】${kindVerb}${poiName}！${rewardText}`);
+    spawnFloat(`秘境机缘 · ${poiName}!`, 'is-loot', 0);
+    chargeIntent(kind === 'stele' ? 35 : 22);
+
+    const specialKills = {
+      treasure: kind === 'chest' ? 1 : 0,
+      shield: kind === 'stele' ? 1 : 0,
+      split: kind === 'spring' ? 1 : 0,
+    };
+    if (state.world?.epoch && !state.world?.sword_tomb?.active_battle) {
+      void doAction('wave_sweep', {
+        slain: 4,
+        combo: Math.max(state.combo + 3, 5),
+        special_kills: specialKills,
+      }, true);
     }
   }
 
@@ -2194,8 +2439,8 @@
      ========================================================================== */
   const MINIMAP_STREAM_POINTS = (() => {
     const pts = [];
-    for (let z = -48; z <= 48; z += 3) {
-      const x = -25.6 + Math.sin((z - 4) * 0.082) * 5.6 + Math.sin(z * 0.038) * 1.4;
+    for (let z = -112; z <= 112; z += 6) {
+      const x = -57.6 + Math.sin((z - 10.0) * 0.055) * 6.4 + Math.sin(z * 0.025) * 1.8;
       pts.push({ x, z });
     }
     return pts;
@@ -2206,22 +2451,24 @@
 
   function readMinimapSnapshot() {
     const bw = BW();
-    const raw = bw?.getMinimapData?.()
+    const ws = bw?.getWorldState?.() || null;
+    const mm = bw?.getMinimapData?.()
       || bw?.getMinimapState?.()
-      || bw?.getWorldState?.()
       || bw?.getState?.()
       || null;
+    const raw = ws ? { ...(mm || {}), ...ws } : mm;
 
     if (!raw) {
       return {
-        worldRadius: 48,
+        worldRadius: 112,
         player: { x: 0, z: 0, yaw: 0 },
         landmarks: DEFAULT_LANDMARKS,
+        explorePois: [],
         mobs: [],
         allies: [],
         peers: [],
         moveTarget: null,
-        nearestLandmark: '试剑台',
+        nearestLandmark: '青云仙镇',
       };
     }
 
@@ -2234,13 +2481,15 @@
     const landmarks = (Array.isArray(raw.landmarks) && raw.landmarks.length)
       ? raw.landmarks
       : DEFAULT_LANDMARKS;
+    const explorePois = Array.isArray(raw.explorePois) ? raw.explorePois
+      : Array.isArray(raw.pois) ? raw.pois : [];
     const mobs = Array.isArray(raw.mobs) ? raw.mobs
       : Array.isArray(raw.enemies) ? raw.enemies
         : Array.isArray(raw.horde) ? raw.horde : [];
     const allies = Array.isArray(raw.allies) ? raw.allies
       : Array.isArray(raw.party) ? raw.party : [];
     const peers = Array.isArray(raw.peers) ? raw.peers : [];
-    const worldRadius = Math.max(20, Number(raw.worldRadius ?? raw.radius ?? raw.mapRadius ?? 48));
+    const worldRadius = Math.max(20, Number(raw.worldRadius ?? raw.radius ?? raw.mapRadius ?? 112));
     const moveTarget = raw.moveTarget || raw.targetPos || null;
 
     let nearest = typeof raw.nearestLandmark === 'string'
@@ -2257,56 +2506,109 @@
       }
     }
 
-    return { worldRadius, player, landmarks, mobs, allies, peers, moveTarget, nearestLandmark: nearest || '试剑台' };
+    return {
+      worldRadius,
+      player,
+      landmarks,
+      explorePois,
+      mobs,
+      allies,
+      peers,
+      moveTarget,
+      nearestLandmark: nearest || '青云仙镇',
+    };
   }
 
   function drawLandmarkMicroIcon(ctx, type, x, y) {
+    const key = String(type || '').toLowerCase();
     ctx.save();
     ctx.translate(x, y);
-    ctx.strokeStyle = 'rgba(42, 34, 24, 0.72)';
+    ctx.strokeStyle = 'rgba(28, 28, 26, 0.78)';
     ctx.fillStyle = '#fbf7ee';
     ctx.lineWidth = 1.05;
-    if (type === 'tomb') {
+    if (key === 'tomb') {
       // 古剑冢残碑
       ctx.beginPath();
-      ctx.moveTo(-3.0, 3.1);
-      ctx.lineTo(-2.0, -3.4);
-      ctx.lineTo(2.0, -3.4);
-      ctx.lineTo(3.0, 3.1);
+      ctx.moveTo(-2.8, 3.0);
+      ctx.lineTo(-1.8, -3.2);
+      ctx.lineTo(1.8, -3.2);
+      ctx.lineTo(2.8, 3.0);
       ctx.closePath();
       ctx.fillStyle = '#4e463d';
       ctx.fill();
       ctx.stroke();
-    } else if (type === 'bamboo') {
+    } else if (key === 'bamboo') {
       // 幽篁竹海
-      ctx.strokeStyle = '#266052';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = '#255d4f';
+      ctx.lineWidth = 1.35;
       ctx.beginPath();
-      ctx.moveTo(-2, 3.0); ctx.lineTo(-2, -3.1);
-      ctx.moveTo(2, 3.0); ctx.lineTo(2, -2.4);
+      ctx.moveTo(-1.8, 3.0); ctx.lineTo(-1.8, -3.0);
+      ctx.moveTo(1.8, 3.0); ctx.lineTo(1.8, -2.2);
       ctx.stroke();
-    } else if (type === 'stream') {
+    } else if (key === 'stream') {
       // 墨溪寒潭
-      ctx.strokeStyle = '#3d6870';
-      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = '#2f5b82';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(-3.8, -1); ctx.quadraticCurveTo(-1.4, -2.8, 0, -1); ctx.quadraticCurveTo(1.4, 0.8, 3.8, -1);
-      ctx.moveTo(-3.2, 1.8); ctx.quadraticCurveTo(-1, 0, 1, 1.8); ctx.quadraticCurveTo(2.4, 3.2, 3.8, 1.8);
+      ctx.moveTo(-3.5, -0.9); ctx.quadraticCurveTo(-1.2, -2.5, 0, -0.9); ctx.quadraticCurveTo(1.2, 0.7, 3.5, -0.9);
+      ctx.moveTo(-3.0, 1.7); ctx.quadraticCurveTo(-0.9, 0.1, 0.9, 1.7); ctx.quadraticCurveTo(2.2, 2.9, 3.5, 1.7);
       ctx.stroke();
-    } else if (type === 'stones' || type === 'pillars') {
+    } else if (key === 'stones' || key === 'pillars') {
       // 太虚石阵
-      ctx.fillStyle = '#64378c';
+      ctx.fillStyle = '#5c4b6e';
       ctx.beginPath();
-      ctx.moveTo(0, -3.6); ctx.lineTo(3.2, 0); ctx.lineTo(0, 3.6); ctx.lineTo(-3.2, 0);
+      ctx.moveTo(0, -3.4); ctx.lineTo(3.0, 0); ctx.lineTo(0, 3.4); ctx.lineTo(-3.0, 0);
       ctx.closePath();
       ctx.fill();
-    } else {
-      // 试剑台圆坛 ('sanctum' / 'arena')
-      ctx.fillStyle = '#b98b3c';
-      ctx.beginPath();
-      ctx.arc(0, 0, 2.9, 0, Math.PI * 2);
-      ctx.fill();
       ctx.stroke();
+    } else if (key === 'canyon' || key === 'valley' || key === 'crimson' || key === 'chigu') {
+      // 落霞赤谷（朱墨双崖）
+      ctx.fillStyle = '#9e3026';
+      ctx.beginPath();
+      ctx.moveTo(-3.6, 2.8); ctx.lineTo(-1.4, -2.8); ctx.lineTo(0.6, 0.8); ctx.lineTo(2.0, -2.0); ctx.lineTo(3.6, 2.8);
+      ctx.closePath();
+      ctx.fill();
+    } else if (key === 'snow' || key === 'frost' || key === 'peak' || key === 'snowpeak') {
+      // 玄霜雪峰（墨峰白顶）
+      ctx.fillStyle = '#5f7386';
+      ctx.beginPath();
+      ctx.moveTo(-3.6, 2.8); ctx.lineTo(0, -3.4); ctx.lineTo(3.6, 2.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fbf7ee';
+      ctx.beginPath();
+      ctx.moveTo(-1.4, -0.9); ctx.lineTo(0, -3.4); ctx.lineTo(1.4, -0.9);
+      ctx.closePath();
+      ctx.fill();
+    } else if (key === 'lotus' || key === 'secret' || key === 'realm' || key === 'qinglian') {
+      // 青莲秘境（青莲灵徽）
+      ctx.fillStyle = '#255d4f';
+      ctx.beginPath();
+      ctx.moveTo(0, -3.5); ctx.quadraticCurveTo(2.6, -0.8, 0, 2.8); ctx.quadraticCurveTo(-2.6, -0.8, 0, -3.5);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-3.5, 1.4); ctx.quadraticCurveTo(-1.4, -0.6, 0, 2.4); ctx.quadraticCurveTo(1.4, -0.6, 3.5, 1.4);
+      ctx.strokeStyle = '#255d4f';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.fillStyle = '#c99535';
+      ctx.beginPath();
+      ctx.arc(0, 0.2, 1.0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // 青云仙镇中心（水墨方院 + 翘角屋檐）
+      ctx.fillStyle = '#f6f1e6';
+      ctx.strokeStyle = '#1c1c1a';
+      ctx.lineWidth = 1.1;
+      ctx.fillRect(-3.6, -1.2, 7.2, 4.6);
+      ctx.strokeRect(-3.6, -1.2, 7.2, 4.6);
+      ctx.beginPath();
+      ctx.moveTo(-5.0, -1.0);
+      ctx.lineTo(0, -4.4);
+      ctx.lineTo(5.0, -1.0);
+      ctx.closePath();
+      ctx.fillStyle = '#1c1c1a';
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -2319,7 +2621,7 @@
     if (!ctx) return;
 
     const dpr = Math.min(2, root.devicePixelRatio || 1);
-    const cssSize = Math.round(canvas.clientWidth || 124);
+    const cssSize = Math.round(canvas.clientWidth || 138);
     const targetPx = Math.round(cssSize * dpr);
     if (canvas.width !== targetPx || canvas.height !== targetPx) {
       canvas.width = targetPx;
@@ -2334,14 +2636,14 @@
     const mapR = Math.min(cx, cy) - 3;
 
     const snap = readMinimapSnapshot();
-    const scale = (mapR - 8) / snap.worldRadius;
+    const scale = (mapR - 10) / snap.worldRadius;
     const toMap = (wx, wz) => {
       let mx = cx + wx * scale;
       let my = cy + wz * scale;
       const dx = mx - cx;
       const dy = my - cy;
       const dist = Math.hypot(dx, dy);
-      const maxD = mapR - 5;
+      const maxD = mapR - 6;
       if (dist > maxD) {
         mx = cx + (dx / dist) * maxD;
         my = cy + (dy / dist) * maxD;
@@ -2372,10 +2674,10 @@
     ctx.strokeStyle = 'rgba(42, 34, 24, 0.10)';
     ctx.lineWidth = 0.8;
     ctx.beginPath();
-    ctx.arc(cx, cy, mapR * 0.36, 0, Math.PI * 2);
+    ctx.arc(cx, cy, mapR * 0.34, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(cx, cy, mapR * 0.70, 0, Math.PI * 2);
+    ctx.arc(cx, cy, mapR * 0.68, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.strokeStyle = 'rgba(42, 34, 24, 0.07)';
@@ -2386,67 +2688,85 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 1.5 蜿蜒墨溪水墨带 & (-26, 4) 寒潭柔晕
+    // 1.5 蜿蜒墨溪水墨带（随世界半径自适应比例）
+    const streamRatio = snap.worldRadius / 112;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
     for (let i = 0; i < MINIMAP_STREAM_POINTS.length; i++) {
       const sp = MINIMAP_STREAM_POINTS[i];
-      const sx = cx + sp.x * scale;
-      const sy = cy + sp.z * scale;
+      const sx = cx + sp.x * streamRatio * scale;
+      const sy = cy + sp.z * streamRatio * scale;
       if (i === 0) ctx.moveTo(sx, sy);
       else ctx.lineTo(sx, sy);
     }
-    ctx.strokeStyle = 'rgba(124, 163, 163, 0.24)';
-    ctx.lineWidth = 5.4;
+    ctx.strokeStyle = 'rgba(124, 163, 163, 0.22)';
+    ctx.lineWidth = 4.6;
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(61, 104, 112, 0.40)';
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = 'rgba(61, 104, 112, 0.34)';
+    ctx.lineWidth = 2.0;
     ctx.stroke();
 
-    const pondX = cx + (-26) * scale;
-    const pondY = cy + 4 * scale;
-    const pondR = Math.max(4.5, 6.2 * scale);
-    ctx.fillStyle = 'rgba(124, 163, 163, 0.26)';
-    ctx.beginPath();
-    ctx.arc(pondX, pondY, pondR * 1.25, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(54, 96, 106, 0.36)';
-    ctx.beginPath();
-    ctx.arc(pondX, pondY, pondR * 0.82, 0, Math.PI * 2);
-    ctx.fill();
+    // 2. 野外探索机缘点（菱形微标：金=秘境宝箱，翠=灵泉/古剑碑）
+    for (const poi of snap.explorePois) {
+      if (poi.isTownBuilding || poi.ready === false || poi.collected || poi.claimed || poi.active === false) continue;
+      const pp = toMap(Number(poi.x || 0), Number(poi.z || 0));
+      const pKind = String(poi.kind || poi.type || '').toLowerCase();
+      const isChest = pKind === 'chest' || pKind === 'treasure';
+      const r = isChest ? 3.5 : 3.2;
+      ctx.save();
+      ctx.translate(pp.x, pp.y);
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r, 0);
+      ctx.lineTo(0, r);
+      ctx.lineTo(-r, 0);
+      ctx.closePath();
+      ctx.fillStyle = isChest ? '#c99535' : '#255d4f';
+      ctx.fill();
+      ctx.strokeStyle = isChest ? '#1c1c1a' : '#fbf7ee';
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+      ctx.restore();
+    }
 
-    // 2. 五大地标微标与短名
-    ctx.font = '600 8.5px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
+    // 3. 山海八域地标微标与短名（青云仙镇 + 七大外域）
+    ctx.font = '600 8px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     for (const lm of snap.landmarks) {
-      const pt = toMap(Number(lm.x || 0), Number(lm.z || 0));
-      drawLandmarkMicroIcon(ctx, lm.type || lm.id, pt.x, pt.y);
+      const lx = Number(lm.x || 0);
+      const lz = Number(lm.z || 0);
+      const pt = toMap(lx, lz);
+      const lmKey = lm.type || lm.id || '';
+      const isTown = Math.hypot(lx, lz) < 6 || lmKey === 'town' || lmKey === 'sanctum' || lmKey === 'qingyun';
+      drawLandmarkMicroIcon(ctx, isTown ? 'town' : lmKey, pt.x, pt.y);
       const shortLbl = lm.short
+        || LANDMARK_NAME_SHORT_MAP[lm.name]
         || LANDMARK_SHORT_MAP[lm.id]
         || LANDMARK_SHORT_MAP[lm.type]
-        || String(lm.name || '').replace(/幽篁|浅滩|寒潭|太虚/g, '').slice(0, 4);
-      ctx.fillStyle = 'rgba(42, 34, 24, 0.76)';
-      ctx.fillText(shortLbl, pt.x, pt.y + 4.5);
+        || String(lm.name || '').replace(/幽篁|墨溪|太虚|落霞|玄霜|青莲|青云/g, '').slice(0, 2);
+      ctx.fillStyle = isTown ? 'rgba(28, 28, 26, 0.88)' : 'rgba(42, 34, 24, 0.78)';
+      const lblY = pt.y + (pt.y > cy + mapR * 0.62 ? -12.5 : 4.2);
+      ctx.fillText(shortLbl, pt.x, lblY);
     }
 
-    // 3. 右键寻路落点
+    // 4. 右键/小地图御剑寻路落点
     if (snap.moveTarget && Number.isFinite(snap.moveTarget.x) && Number.isFinite(snap.moveTarget.z)) {
       const tp = toMap(snap.moveTarget.x, snap.moveTarget.z);
-      ctx.strokeStyle = '#266052';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#255d4f';
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.arc(tp.x, tp.y, 4.0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // 4. 五人剑阵队友与同屏共战道友青墨点
+    // 5. 五人剑阵队友与同屏共战道友青墨点
     for (const ally of snap.allies) {
       const ap = toMap(Number(ally.x || 0), Number(ally.z || 0));
-      ctx.fillStyle = '#266052';
+      ctx.fillStyle = '#255d4f';
       ctx.beginPath();
-      ctx.arc(ap.x, ap.y, 2.2, 0, Math.PI * 2);
+      ctx.arc(ap.x, ap.y, 2.1, 0, Math.PI * 2);
       ctx.fill();
     }
     for (const peer of snap.peers) {
@@ -2455,12 +2775,12 @@
       ctx.strokeStyle = '#f5f1e8';
       ctx.lineWidth = 0.9;
       ctx.beginPath();
-      ctx.arc(kp.x, kp.y, peer.isLive ? 2.8 : 2.3, 0, Math.PI * 2);
+      ctx.arc(kp.x, kp.y, peer.isLive ? 2.7 : 2.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
 
-    // 5. 妖物与特殊异兽红/金/紫/蓝点
+    // 6. 妖物与特殊异兽红/金/紫/蓝点
     for (const mob of snap.mobs) {
       const mp = toMap(Number(mob.x || 0), Number(mob.z || 0));
       const kind = String(mob.specialKind || mob.kind || mob.special || '');
@@ -2470,54 +2790,54 @@
       if (kind === 'treasure') {
         ctx.fillStyle = '#c99535';
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 3.4, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, 3.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#7c530c';
-        ctx.lineWidth = 0.85;
+        ctx.lineWidth = 0.8;
         ctx.stroke();
       } else if (kind === 'split') {
         ctx.fillStyle = '#7342a8';
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 2.9, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, 2.7, 0, Math.PI * 2);
         ctx.fill();
       } else if (kind === 'shield') {
         ctx.fillStyle = '#2e567a';
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 3.0, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, 2.8, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#efe6d4';
-        ctx.lineWidth = 0.8;
+        ctx.lineWidth = 0.75;
         ctx.stroke();
       } else if (isBoss) {
-        ctx.fillStyle = '#a63225';
+        ctx.fillStyle = '#9e3026';
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 4.1, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, 3.8, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#e8c46e';
-        ctx.lineWidth = 1.0;
+        ctx.lineWidth = 0.95;
         ctx.stroke();
       } else {
-        ctx.fillStyle = isElite ? '#a63225' : 'rgba(166, 50, 37, 0.72)';
+        ctx.fillStyle = isElite ? '#9e3026' : 'rgba(158, 48, 38, 0.72)';
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, isElite ? 2.6 : 1.9, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, isElite ? 2.4 : 1.7, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // 6. 玩家朱砂方向箭头（heroFacing 为 XZ 极角 atan2(dz, dx)，北向箭头旋转 rot + PI/2）
+    // 7. 玩家朱砂剑形方向箭头（heroFacing 为 XZ 极角 atan2(dz, dx)，北向箭头旋转 rot + PI/2）
     const pp = toMap(snap.player.x, snap.player.z);
     ctx.save();
     ctx.translate(pp.x, pp.y);
     const rot = Number.isFinite(snap.player.yaw) ? (snap.player.yaw + Math.PI * 0.5) : 0;
     ctx.rotate(rot);
-    ctx.fillStyle = '#a63225';
+    ctx.fillStyle = '#9e3026';
     ctx.strokeStyle = '#fbf7ee';
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.15;
     ctx.beginPath();
-    ctx.moveTo(0, -6.0);
-    ctx.lineTo(4.2, 4.4);
-    ctx.lineTo(0, 2.1);
-    ctx.lineTo(-4.2, 4.4);
+    ctx.moveTo(0, -6.2);
+    ctx.lineTo(3.8, 3.8);
+    ctx.lineTo(0, 1.8);
+    ctx.lineTo(-3.8, 3.8);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -2542,6 +2862,77 @@
       state.lastLandmarkName = snap.nearestLandmark;
       setTextIfChanged('web-landmark-txt', snap.nearestLandmark);
       setTextIfChanged('minimap-loc', snap.nearestLandmark);
+      if (state.regionPopoverOpen) syncRegionPopoverActive();
+    }
+  }
+
+  function handleMinimapClick(e) {
+    if (state.moyuMode > 0 || isAnyModalOpen()) return;
+    const canvas = $('#web-minimap-canvas');
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const cx = rect.width * 0.5;
+    const cy = rect.height * 0.5;
+    const mapR = Math.min(cx, cy) - 3;
+    if (Math.hypot(mx - cx, my - cy) > mapR + 2) return;
+
+    const snap = readMinimapSnapshot();
+    const scale = (mapR - 10) / snap.worldRadius;
+    const maxD = mapR - 6;
+
+    // 优先检测是否点中某地标图标（16px 吸附半径 -> 御剑瞬移传送）
+    let bestLm = null;
+    let bestDist = 16;
+    for (const lm of snap.landmarks) {
+      let lx = cx + Number(lm.x || 0) * scale;
+      let ly = cy + Number(lm.z || 0) * scale;
+      const d0 = Math.hypot(lx - cx, ly - cy);
+      if (d0 > maxD) {
+        lx = cx + ((lx - cx) / d0) * maxD;
+        ly = cy + ((ly - cy) / d0) * maxD;
+      }
+      const clickDist = Math.hypot(mx - lx, my - ly);
+      if (clickDist <= bestDist) {
+        bestDist = clickDist;
+        bestLm = lm;
+      }
+    }
+
+    if (bestLm) {
+      teleportToRegion(bestLm);
+      return;
+    }
+
+    // 否则御剑飞往小地图对应的世界坐标
+    let wx = (mx - cx) / scale;
+    let wz = (my - cy) / scale;
+    const wr = Math.hypot(wx, wz);
+    const maxW = snap.worldRadius * 0.95;
+    if (wr > maxW) {
+      wx = (wx / wr) * maxW;
+      wz = (wz / wr) * maxW;
+    }
+    if (state.autoRoam) setAutoRoam(false, false);
+    const bw = BW();
+    if (bw && typeof bw.moveToWorldPoint === 'function') {
+      bw.moveToWorldPoint(wx, wz);
+      playSwordChime('dash');
+      renderMinimap();
+    } else if (bw && typeof bw.moveToScreenPoint === 'function') {
+      const dx = wx - snap.player.x;
+      const dz = wz - snap.player.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const nx = dx / d;
+      const nz = dz / d;
+      const sx = (root.innerWidth || 1280) * 0.5 + nx * Math.min(340, d * 12);
+      const sy = (root.innerHeight || 800) * 0.5 + nz * Math.min(240, d * 10);
+      bw.moveToScreenPoint(sx, sy);
+      playSwordChime('dash');
+      renderMinimap();
     }
   }
 
@@ -2552,6 +2943,7 @@
     const resolved = resolveDrawerId(tabId);
     const valid = DRAWER_TABS.find((t) => t.id === resolved);
     if (!valid) return;
+    closeRegionPopover();
     if (state.moyuMode > 0) setMoyuMode(0);
     state.drawerTab = valid.id;
     state.drawerOpen = true;
@@ -4800,6 +5192,14 @@
     canvas.addEventListener('pointermove', (e) => {
       state.lastMouseX = e.clientX;
       state.lastMouseY = e.clientY;
+      if (state.rightHolding && (e.buttons & 2) && state.moyuMode === 0 && !isAnyModalOpen()) {
+        const now = Date.now();
+        if (now - state.lastRightDragAt >= 45) {
+          state.lastRightDragAt = now;
+          if (state.autoRoam) setAutoRoam(false, false);
+          BW()?.moveToScreenPoint?.(e.clientX, e.clientY);
+        }
+      }
     });
 
     canvas.addEventListener('pointerdown', (e) => {
@@ -4809,14 +5209,22 @@
 
       if (e.button === 2) {
         e.preventDefault();
+        state.rightHolding = true;
+        state.lastRightDragAt = Date.now();
         if (state.autoRoam) setAutoRoam(false, false);
         BW()?.moveToScreenPoint?.(e.clientX, e.clientY);
         return;
       }
 
       if (e.button === 0) {
+        const hitPoi = BW()?.interactAtScreenPoint?.(e.clientX, e.clientY);
+        if (hitPoi) {
+          handleExploreInteract(hitPoi);
+          return;
+        }
         stopLeftHoldSlash();
         state.leftHolding = true;
+        document.body.classList.add('is-sword-slashing');
         void performManualSlash(e.clientX, e.clientY);
         state.leftHoldTimer = setInterval(() => {
           if (!state.leftHolding || document.hidden || state.moyuMode > 0 || isAnyModalOpen()) {
@@ -4828,7 +5236,10 @@
       }
     });
 
-    const endMouse = () => stopLeftHoldSlash();
+    const endMouse = () => {
+      state.rightHolding = false;
+      stopLeftHoldSlash();
+    };
     root.addEventListener('pointerup', endMouse);
     root.addEventListener('pointercancel', endMouse);
 
@@ -4860,6 +5271,10 @@
           return;
         }
         if (closeTopmostModal()) return;
+        if (state.regionPopoverOpen) {
+          closeRegionPopover();
+          return;
+        }
         if (state.drawerOpen && !state.hudHidden && !document.body.classList.contains('is-hud-hidden')) {
           closeDrawer();
           return;
@@ -4977,8 +5392,31 @@
     // 二级老板键退出按钮
     $('#btn-exit-boss-key')?.addEventListener('click', () => setMoyuMode(0));
 
-    // 地标胶囊 -> 打开历练抽屉
-    $('#web-landmark-pill')?.addEventListener('click', () => openDrawer('adventure'));
+    // 地标胶囊 -> 展开/收起山海八域御剑传送浮窗
+    $('#web-landmark-pill')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleRegionPopover();
+    });
+
+    // 八域传送按钮点击 -> 御剑瞬抵
+    $('#web-region-grid')?.addEventListener('click', (e) => {
+      const btn = e.target?.closest?.('.web-region-btn');
+      if (!btn) return;
+      e.stopPropagation();
+      teleportToRegion(btn.dataset.regionId || '', btn.dataset.regionName || '');
+    });
+
+    // 点击浮窗外部自动收起八域传送浮窗
+    document.addEventListener('pointerdown', (e) => {
+      if (!state.regionPopoverOpen) return;
+      const pop = $('#web-region-popover');
+      const pill = $('#web-landmark-pill');
+      if (pop?.contains(e.target) || pill?.contains(e.target)) return;
+      closeRegionPopover();
+    });
+
+    // 点击右上圆形小地图 -> 点击地标瞬移传送，否则御剑飞往该点
+    $('#web-minimap-canvas')?.addEventListener('click', handleMinimapClick);
 
     // 底部独立战斗技能排
     $('#btn-web-slash')?.addEventListener('click', () => {
@@ -5955,6 +6393,8 @@
         state.worldReady = Boolean(bw.init(canvas));
         bw.setAutoRoam?.(state.autoRoam);
         bw.setStealthMode?.(0);
+        if (typeof bw.syncConfig === 'function') bw.syncConfig({ onExploreInteract: handleExploreInteract });
+        else if (typeof bw.syncHordeConfig === 'function') bw.syncHordeConfig({ onExploreInteract: handleExploreInteract });
       } catch (err) {
         console.warn('[WebWorld] WebGLBigWorld.init failed:', err);
       }

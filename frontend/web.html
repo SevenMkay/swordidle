@@ -6,13 +6,14 @@
   <meta name="theme-color" content="#d6d0c2">
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 山海大世界</title>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw30">
-  <link rel="stylesheet" href="./web-world.css?v=sw30">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw31">
+  <link rel="stylesheet" href="./web-world.css?v=sw31">
 </head>
 <body class="web-world-body" data-game-platform="web" data-world-host="static">
   <div id="web-world-shell">
     <!-- 全屏 3D 水墨山海大世界舞台 -->
     <canvas id="web-world-canvas" aria-label="山海大世界三维水墨画卷"></canvas>
+    <div id="web-warp-flash" class="web-warp-flash" aria-hidden="true"></div>
 
     <!-- 非遮挡伤害/机缘飘字层 -->
     <div class="float-layer web-float-layer" id="float-layer" aria-hidden="true"></div>
@@ -52,10 +53,44 @@
       </div>
 
       <div class="web-hero-pills">
-        <button type="button" class="web-landmark-pill" id="web-landmark-pill" title="当前所在山海地标">
+        <button type="button" class="web-landmark-pill" id="web-landmark-pill" aria-expanded="false" aria-controls="web-region-popover" title="点击展开山海八域御剑传送">
           <span class="web-landmark-dot" aria-hidden="true"></span>
-          <span id="web-landmark-txt">试剑台</span>
+          <span id="web-landmark-txt">青云仙镇</span>
+          <span class="web-landmark-warp-tag">· 传送 ▾</span>
         </button>
+
+        <div class="web-region-popover" id="web-region-popover" hidden role="dialog" aria-label="山海八域御剑传送">
+          <div class="web-region-pop-head">
+            <span class="web-region-pop-title">山海八域 · 御剑传送</span>
+            <span class="web-region-pop-hint">点击瞬抵</span>
+          </div>
+          <div class="web-region-grid" id="web-region-grid">
+            <button type="button" class="web-region-btn" data-region-id="sanctum" data-region-name="青云仙镇">
+              <strong>青云仙镇</strong><small>仙镇中心</small>
+            </button>
+            <button type="button" class="web-region-btn" data-region-id="bamboo" data-region-name="幽篁竹海">
+              <strong>幽篁竹海</strong><small>苍竹剑林</small>
+            </button>
+            <button type="button" class="web-region-btn" data-region-id="tomb" data-region-name="古剑冢">
+              <strong>古剑冢</strong><small>荒碑剑墟</small>
+            </button>
+            <button type="button" class="web-region-btn" data-region-id="stream" data-region-name="墨溪寒潭">
+              <strong>墨溪寒潭</strong><small>寒雾碧潭</small>
+            </button>
+            <button type="button" class="web-region-btn" data-region-id="pillars" data-region-name="太虚石阵">
+              <strong>太虚石阵</strong><small>太虚古阵</small>
+            </button>
+            <button type="button" class="web-region-btn" data-region-id="crimson" data-region-name="落霞赤谷">
+              <strong>落霞赤谷</strong><small>丹霞赤谷</small>
+            </button>
+            <button type="button" class="web-region-btn" data-region-id="frost" data-region-name="玄霜雪峰">
+              <strong>玄霜雪峰</strong><small>冰霜险峰</small>
+            </button>
+            <button type="button" class="web-region-btn" data-region-id="lotus" data-region-name="青莲秘境">
+              <strong>青莲秘境</strong><small>青莲灵域</small>
+            </button>
+          </div>
+        </div>
 
         <div class="quest-strip web-quest-pill" id="quest-strip" role="button" tabindex="0" hidden>
           <span class="quest-tag" id="quest-tag">可领奖</span>
@@ -120,9 +155,9 @@
           <span class="compass-dir is-e" aria-hidden="true">东</span>
           <span class="compass-dir is-s" aria-hidden="true">南</span>
           <span class="compass-dir is-w" aria-hidden="true">西</span>
-          <canvas id="web-minimap-canvas" width="124" height="124"></canvas>
+          <canvas id="web-minimap-canvas" width="138" height="138" title="点击地图御剑飞行，点击地标瞬移传送"></canvas>
         </div>
-        <div class="web-minimap-loc" id="minimap-loc">试剑台</div>
+        <div class="web-minimap-loc" id="minimap-loc">青云仙镇</div>
       </div>
 
       <div class="web-stealth-dock">
@@ -227,7 +262,7 @@
       </nav>
 
       <div class="web-controls-hint">
-        WASD/右键移动 · 左键/空格挥剑 · Q/E绝技 · R巡山 · 1–5卷宗 · M摸鱼 · Esc老板键
+        WASD/右键御剑飞行 · 左键飞剑斩妖 · Q/E绝技 · R巡山 · 1-5卷宗 · M摸鱼 · Esc老板键
       </div>
     </footer>
 
@@ -507,12 +542,12 @@
   </div>
 
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw30"></script>
-  <script defer src="./cultivation-analytics.js?v=sw30"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw30"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw30"></script>
-  <script defer src="./webgl-big-world.js?v=sw30"></script>
-  <script defer src="./sword-spirit-art.js?v=sw30"></script>
-  <script defer src="./web-world.js?v=sw30"></script>
+  <script defer src="./ink-icons.js?v=sw31"></script>
+  <script defer src="./cultivation-analytics.js?v=sw31"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw31"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw31"></script>
+  <script defer src="./webgl-big-world.js?v=sw31"></script>
+  <script defer src="./sword-spirit-art.js?v=sw31"></script>
+  <script defer src="./web-world.js?v=sw31"></script>
 </body>
 </html>
