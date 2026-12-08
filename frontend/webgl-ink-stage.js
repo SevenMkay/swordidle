@@ -4123,11 +4123,53 @@
       }
     }
 
+    function createResilientWebGLRenderer(targetCanvas) {
+      const attempts = [
+        () => new THREE.WebGLRenderer({
+          canvas: targetCanvas,
+          antialias: true,
+          alpha: false,
+          powerPreference: 'high-performance',
+          failIfMajorPerformanceCaveat: false,
+        }),
+        () => new THREE.WebGLRenderer({
+          canvas: targetCanvas,
+          antialias: false,
+          alpha: false,
+          powerPreference: 'default',
+          failIfMajorPerformanceCaveat: false,
+        }),
+        () => {
+          const gl =
+            targetCanvas.getContext('webgl2', { antialias: false, failIfMajorPerformanceCaveat: false }) ||
+            targetCanvas.getContext('webgl', { antialias: false, failIfMajorPerformanceCaveat: false }) ||
+            targetCanvas.getContext('experimental-webgl');
+          if (!gl) throw new Error('No WebGL context available');
+          return new THREE.WebGLRenderer({
+            canvas: targetCanvas,
+            context: gl,
+            antialias: false,
+            alpha: false,
+          });
+        },
+      ];
+      let lastErr = null;
+      for (let i = 0; i < attempts.length; i++) {
+        try {
+          const r = attempts[i]();
+          if (r && typeof r.getContext === 'function' && r.getContext()) return r;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error('WebGLRenderer creation failed');
+    }
+
     function init() {
       canvas = document.getElementById('ink-vfx-canvas');
       if (!canvas || !THREE) return false;
       try {
-        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+        renderer = createResilientWebGLRenderer(canvas);
         renderer.setPixelRatio(Math.min(1.35, root.devicePixelRatio || 1));
         renderer.outputEncoding = THREE.sRGBEncoding;
         scene = new THREE.Scene();
