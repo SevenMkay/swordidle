@@ -323,7 +323,7 @@
     const orbs = [];
     const petals = [];
     const skyCleaves = [];
-    const allyLunge = [0, 0, 0, 0];
+    const allyStrikes = [];
 
     let cfgSpriteUrl = './assets/pixel-atlas/mobs/scarecrow.png';
     let cfgEliteWave = false;
@@ -337,6 +337,8 @@
     let cfgIsIncarnate = false;
     let cfgSwordShape = 'classic';
     let cfgRealmStage = 0;
+    let cfgSwordStage = 0;
+    let hasExplicitSwordStage = false;
     let cfgPalette = { ...MORPH_PALETTES.qing };
     let cfgOnSpecialSpawn = null;
 
@@ -349,7 +351,11 @@
     let dangerLerp = 0;
     let arrayPulse = 0;
     let slashSwing = 0;
+    let slashTargetAngle = -0.35;
     let comboForm = 0;
+    let castTimer = 0;
+    let castMaxTime = 0.92;
+    let castColor = '#2b6b5c';
     let shakeAmt = 0;
     let embryoStrikeT = 0;
     let embryoTx = 0;
@@ -461,10 +467,20 @@
       });
     }
 
+    function isHeroYujian() {
+      if (cfgIsIncarnate) return true;
+      if (hasExplicitSwordStage) return cfgSwordStage >= 2;
+      return cfgRealmStage >= 3;
+    }
+
     function syncHeroVisual(opts = {}) {
       if (opts.isIncarnate !== undefined) cfgIsIncarnate = Boolean(opts.isIncarnate);
       if (opts.swordShape) cfgSwordShape = String(opts.swordShape);
       if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(6, Number(opts.realmStage) || 0));
+      if (opts.swordStage !== undefined || opts.sword_stage !== undefined) {
+        cfgSwordStage = Math.max(0, Number(opts.swordStage ?? opts.sword_stage) || 0);
+        hasExplicitSwordStage = true;
+      }
       if (opts.palette) cfgPalette = { ...cfgPalette, ...opts.palette };
     }
 
@@ -472,7 +488,8 @@
       const {
         spriteUrl, eliteWave, bossMode, trialMode, baseHp,
         arcUnlocked, wheelEnabled, bladeColor, partyAllies,
-        isIncarnate, swordShape, realmStage, palette, onSpecialSpawn,
+        isIncarnate, swordShape, realmStage, swordStage, sword_stage,
+        palette, onSpecialSpawn,
       } = opts || {};
       if (spriteUrl) cfgSpriteUrl = spriteUrl;
       if (eliteWave !== undefined) cfgEliteWave = !!eliteWave;
@@ -486,6 +503,10 @@
       if (isIncarnate !== undefined) cfgIsIncarnate = Boolean(isIncarnate);
       if (swordShape) cfgSwordShape = String(swordShape);
       if (realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(6, Number(realmStage) || 0));
+      if (swordStage !== undefined || sword_stage !== undefined) {
+        cfgSwordStage = Math.max(0, Number(swordStage ?? sword_stage) || 0);
+        hasExplicitSwordStage = true;
+      }
       if (palette) cfgPalette = { ...cfgPalette, ...palette };
       if (onSpecialSpawn !== undefined) {
         cfgOnSpecialSpawn = typeof onSpecialSpawn === 'function' ? onSpecialSpawn : null;
@@ -494,31 +515,42 @@
       while (horde.length < targetCnt) spawnHordeMob(true);
     }
 
-    function getAllySlotPos(hc, idx) {
-      // 背后 V 字形五剑大阵阵位
-      const slots = [
-        { dx: -82, dy: -22 },
-        { dx: 82, dy: -22 },
-        { dx: -52, dy: -54 },
-        { dx: 52, dy: -54 },
-      ];
-      const off = slots[idx % slots.length];
-      return { x: hc.x + off.dx, y: hc.y + off.dy };
+    // 道友助战瞬影：触发时掠过妖物的书法墨剑流光（取代常驻左右悬浮剑阵）
+    function spawnAllyStrike(targetX, targetY, color, specId = 'dps') {
+      const hc = heroCenter();
+      const tx = typeof targetX === 'number' ? targetX : hc.x + (Math.random() - 0.5) * 90;
+      const ty = typeof targetY === 'number' ? targetY : hc.y - 24;
+      const side = tx >= hc.x ? 1 : -1;
+      const sx = tx - side * (62 + Math.random() * 34);
+      const sy = ty - (46 + Math.random() * 32);
+      const ex = tx + side * (56 + Math.random() * 28);
+      const ey = ty + (24 + Math.random() * 22);
+      const cx = tx + side * 8;
+      const cy = ty - 28 - Math.random() * 14;
+      allyStrikes.push({
+        sx, sy, cx, cy, ex, ey,
+        tx, ty,
+        progress: 0,
+        life: 1.0,
+        c: color || '#2b6b5c',
+        specId: specId || 'dps',
+        width: specId === 'war_tank' ? 6.2 : specId === 'mage_ctrl' ? 5.2 : 4.6,
+      });
     }
 
-    // 五人剑阵小队协同出招（战坦护盾 / 法控定身 / 牧师灵泉 / 输出连斩）
+    // 五人剑阵小队协同出招（战坦护盾 / 法控定身 / 牧师灵泉 / 输出瞬影剑光）
     function triggerPartyCoop(dmgBase) {
       if (!cfgPartyAllies.length) return { slain: 0, label: '' };
       const hc = heroCenter();
       const idx = Math.floor(Math.random() * cfgPartyAllies.length);
       const ally = cfgPartyAllies[idx];
-      const pos = getAllySlotPos(hc, idx);
-      allyLunge[idx % 4] = 1.0;
       let slain = 0;
       const col = ally.color || '#2b6b5c';
 
       if (ally.spec_id === 'war_tank') {
         rings.push({ x: hc.x, y: hc.y - 4, r: 22, maxR: 112, life: 1.1, c: '#c99535' });
+        spawnAllyStrike(hc.x - 42, hc.y - 8, '#c99535', 'war_tank');
+        spawnAllyStrike(hc.x + 42, hc.y - 8, '#c99535', 'war_tank');
         for (const m of horde) {
           const ang = Math.atan2(m.y - hc.y, m.x - hc.x);
           m.knockVx += Math.cos(ang) * 5;
@@ -529,6 +561,9 @@
       if (ally.spec_id === 'mage_ctrl') {
         partyFreezeFrames = 95;
         rings.push({ x: hc.x, y: hc.y - 6, r: 16, maxR: 138, life: 1.2, c: '#2f5b82' });
+        for (let k = 0; k < Math.min(2, horde.length); k++) {
+          spawnAllyStrike(horde[k].x, horde[k].y, '#2f5b82', 'mage_ctrl');
+        }
         for (const m of horde) {
           m.hp -= dmgBase * 0.45;
           m.hitFlash = 0.9;
@@ -537,6 +572,7 @@
       }
       if (ally.spec_id === 'priest_heal') {
         rings.push({ x: hc.x, y: hc.y - 4, r: 14, maxR: 98, life: 1.15, c: '#2b6b5c' });
+        spawnAllyStrike(hc.x, hc.y - 26, '#49a087', 'priest_heal');
         for (let k = 0; k < 10; k++) {
           const a = (Math.PI * 2 * k) / 10;
           drops.push({ x: hc.x + Math.cos(a) * 32, y: hc.y + Math.sin(a) * 24, vx: 0, vy: -1.6, r: 2.6, life: 1, c: '#49a087' });
@@ -544,18 +580,15 @@
         return { slain: 0, label: `${ally.name} · 青莲灵泉护盾!` };
       }
       const victims = horde
-        .map((m) => ({ m, d: Math.hypot(m.x - pos.x, m.y - pos.y) }))
+        .map((m) => ({ m, d: Math.hypot(m.x - hc.x, m.y - hc.y) }))
         .sort((a, b) => a.d - b.d)
         .slice(0, ally.spec_id === 'mage_dps' ? 3 : 2)
         .map((x) => x.m);
-      let px = pos.x, py = pos.y;
       for (const m of victims) {
-        streaks.push({ x1: px, y1: py, x2: m.x, y2: m.y, life: 1.1, c: col });
+        spawnAllyStrike(m.x, m.y, col, ally.spec_id || 'dps');
         rings.push({ x: m.x, y: m.y, r: 5, maxR: 34, life: 1, c: col });
         m.hp -= dmgBase * 1.15;
         m.hitFlash = 1;
-        px = m.x;
-        py = m.y;
         if (m.hp <= 0) {
           slain += 1;
           spawnDeathBurst(m, col);
@@ -720,6 +753,7 @@
       const sweepAngle = (typeof swipeAngle === 'number' && Number.isFinite(swipeAngle))
         ? swipeAngle
         : (victims.length ? Math.atan2(victims[0].y - hc.y, victims[0].x - hc.x) : -0.7);
+      slashTargetAngle = sweepAngle;
       slashes.push({
         cx: hc.x, cy: hc.y - 10,
         angle: sweepAngle,
@@ -793,6 +827,9 @@
       const total = Math.max(10, victims.length);
       stageFlash = { alpha: 0.28, c: '#f2cf72' };
       arrayPulse = 1.0;
+      castMaxTime = 1.08;
+      castTimer = Math.max(castTimer, castMaxTime);
+      castColor = color1 || '#b83628';
       shakeAmt = Math.max(shakeAmt, 5.0);
       for (let i = 0; i < total; i++) {
         const mob = victims[i % Math.max(1, victims.length)];
@@ -852,10 +889,11 @@
       const hc = heroCenter();
       comboForm = (comboForm + 1) % 3;
       slashSwing = 1.0;
+      slashTargetAngle = -0.7 + (Math.random() - 0.5) * 0.9;
       arrayPulse = Math.max(arrayPulse, crit ? 0.9 : 0.5);
       slashes.push({
         cx: hc.x, cy: hc.y - 12,
-        angle: -0.7 + (Math.random() - 0.5) * 0.9,
+        angle: slashTargetAngle,
         r: crit ? 88 : 68,
         life: 1,
         decay: crit ? 0.048 : 0.062,
@@ -872,6 +910,9 @@
     function spawnSpiritBurst() {
       const hc = heroCenter();
       arrayPulse = 1.0;
+      castMaxTime = 0.88;
+      castTimer = Math.max(castTimer, castMaxTime);
+      castColor = cfgPalette.vfx || '#2b6b5c';
       rings.push({ x: hc.x, y: hc.y, r: 16, maxR: 96, life: 1, c: '#2b6b5c' });
       for (let i = 0; i < 16; i++) {
         const a = (Math.PI * 2 * i) / 16;
@@ -892,6 +933,9 @@
       let slain = 0;
       const f = String(form || 'embryo');
       arrayPulse = 1.0;
+      castMaxTime = 1.02;
+      castTimer = Math.max(castTimer, castMaxTime);
+      castColor = color1 || cfgPalette.vfx || '#2b6b5c';
       shakeAmt = Math.max(shakeAmt, 4.5);
 
       if (f === 'lotus') {
@@ -2199,50 +2243,433 @@
       ctx.restore();
     }
 
-    // 形态 A：三渲二水墨仙侠剑客（修长飘逸 3 阶体积明暗：宣白受光 + 青黛中调 + 泼墨折影 + 立体斗笠薄纱 + 广袖飘带 + 3D 菱脊灵剑）
+    // 施法掐诀足下水墨符阵（castTimer > 0 时于云崖表面徐徐展开旋转）
+    function drawCastingCircle(x, y, scale, castCurve, t, accentCol) {
+      if (castCurve <= 0.01) return;
+      const col = accentCol || cfgPalette.vfx || '#2b6b5c';
+      const gold = '#e4bc62';
+      const rOuter = (36 + castCurve * 26) * scale;
+      const rInner = (21 + castCurve * 15) * scale;
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      // 地面柔和灵晕
+      ctx.save();
+      ctx.scale(1, 0.36);
+      const auraG = ctx.createRadialGradient(0, 0, rInner * 0.2, 0, 0, rOuter * 1.32);
+      auraG.addColorStop(0, hexRgba('#fff7df', 0.42 * castCurve));
+      auraG.addColorStop(0.45, hexRgba(col, 0.30 * castCurve));
+      auraG.addColorStop(0.78, hexRgba(gold, 0.16 * castCurve));
+      auraG.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = auraG;
+      ctx.beginPath();
+      ctx.arc(0, 0, rOuter * 1.32, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 外圈旋转书法断笔灵环
+      ctx.save();
+      ctx.rotate(t * 1.45);
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        const a0 = (Math.PI * 2 * i) / 6 + 0.08;
+        const a1 = a0 + 0.68;
+        ctx.strokeStyle = hexRgba(col, 0.68 * castCurve);
+        ctx.lineWidth = (3.4 + (i % 2) * 1.2) * scale;
+        ctx.beginPath();
+        ctx.arc(0, 0, rOuter, a0, a1);
+        ctx.stroke();
+
+        ctx.strokeStyle = hexRgba('#fff6dc', 0.62 * castCurve);
+        ctx.lineWidth = 1.15 * scale;
+        ctx.beginPath();
+        ctx.arc(0, 0, rOuter - 2.2 * scale, a0 + 0.08, a1 - 0.1);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 内圈逆向八方符文星纹
+      ctx.save();
+      ctx.rotate(-t * 1.9);
+      ctx.strokeStyle = hexRgba(gold, 0.72 * castCurve);
+      ctx.lineWidth = 1.65 * scale;
+      ctx.beginPath();
+      ctx.arc(0, 0, rInner, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let k = 0; k < 2; k++) {
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeStyle = hexRgba(k === 0 ? col : gold, 0.52 * castCurve);
+        ctx.lineWidth = 1.35 * scale;
+        const sq = rInner * 0.76;
+        ctx.strokeRect(-sq, -sq, sq * 2, sq * 2);
+      }
+      ctx.restore();
+      ctx.restore();
+
+      // 升腾水墨青金灵气丝缕（烘托掐诀施法气场）
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        const phase = (t * 2.1 + i * 1.04) % 1;
+        const ang = i * 1.05 + t * 0.9;
+        const wx = Math.cos(ang) * (22 + (i % 2) * 12) * scale;
+        const wy = -phase * 74 * scale - 4 * scale;
+        const wAlpha = Math.sin(phase * Math.PI) * castCurve * 0.68;
+        ctx.strokeStyle = hexRgba(i % 2 === 0 ? col : gold, wAlpha);
+        ctx.lineWidth = (1.8 + (1 - phase) * 1.4) * scale;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy + 12 * scale);
+        ctx.quadraticCurveTo(wx + Math.sin(t * 4 + i) * 5 * scale, wy + 4 * scale, wx, wy - 6 * scale);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    // 御剑状态专属：脚踏水平 3D 菱脊灵剑（含剑底青玉水墨流光气浪 + 挥斩时离足御剑弧斩）
+    function drawYujianSpiritSword(x, y, scale, rot, t, pal, slipstreamStrength, slashArcT) {
+      const bladeCol = pal.blade || '#ebf4f0';
+      const edgeCol = pal.edge || '#2b6b5c';
+      const guardCol = pal.guard || '#b3822c';
+      const vfxGlow = pal.vfx2 || '#6ad8ba';
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.scale(scale, scale);
+
+      // 1. 飞剑底部青玉水墨气流滑尾（脚踏御空滑行光韵）
+      if (slipstreamStrength > 0.05) {
+        const slipG = ctx.createRadialGradient(-4, 6, 3, -4, 6, 48);
+        slipG.addColorStop(0, hexRgba('#fff7e2', 0.34 * slipstreamStrength));
+        slipG.addColorStop(0.45, hexRgba(vfxGlow, 0.30 * slipstreamStrength));
+        slipG.addColorStop(0.8, hexRgba(edgeCol, 0.14 * slipstreamStrength));
+        slipG.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = slipG;
+        ctx.beginPath();
+        ctx.ellipse(-4, 6, 52, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let s = 0; s < 3; s++) {
+          const sy = 5 + s * 3.8;
+          const wave = Math.sin(t * 5.2 + s * 1.9) * 3.2;
+          const len = 42 + s * 14;
+          const stG = ctx.createLinearGradient(28, sy, -len - 18, sy + wave);
+          stG.addColorStop(0, hexRgba('#fcf8ee', 0.52 * slipstreamStrength));
+          stG.addColorStop(0.45, hexRgba(vfxGlow, 0.38 * slipstreamStrength));
+          stG.addColorStop(1, 'rgba(43, 107, 92, 0)');
+          ctx.strokeStyle = stG;
+          ctx.lineWidth = (2.4 - s * 0.55) * slipstreamStrength;
+          ctx.beginPath();
+          ctx.moveTo(24 - s * 7, sy);
+          ctx.quadraticCurveTo(-8, sy + wave * 0.65, -len - 16, sy + wave);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 2. 离足斩击时的书法拖尾剑虹
+      if (slashArcT > 0.05) {
+        const tailG = ctx.createLinearGradient(44, 0, -58, 0);
+        tailG.addColorStop(0, hexRgba('#fff9ea', 0.78 * slashArcT));
+        tailG.addColorStop(0.45, hexRgba(vfxGlow, 0.52 * slashArcT));
+        tailG.addColorStop(1, hexRgba(edgeCol, 0));
+        ctx.fillStyle = tailG;
+        ctx.beginPath();
+        ctx.moveTo(46, 0);
+        ctx.quadraticCurveTo(4, -10 * slashArcT, -56, -3 * slashArcT);
+        ctx.quadraticCurveTo(4, 10 * slashArcT, 46, 0);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 3. 水平 3D 菱脊灵剑（剑尖朝右 +48，剑格于左 -22，剑柄剑穗在左后方）
+      // 上受光银宣刃面
+      const topG = ctx.createLinearGradient(-22, -6, 48, 0);
+      topG.addColorStop(0, '#d8e6df');
+      topG.addColorStop(0.55, bladeCol);
+      topG.addColorStop(1, '#ffffff');
+      ctx.fillStyle = topG;
+      ctx.beginPath();
+      ctx.moveTo(49, 0);
+      ctx.lineTo(35, -5.6);
+      ctx.lineTo(-22, -4.6);
+      ctx.lineTo(-22, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // 下暗部矿物青玉刃面
+      const botG = ctx.createLinearGradient(-22, 0, 48, 6);
+      botG.addColorStop(0, '#1f3b35');
+      botG.addColorStop(0.55, edgeCol);
+      botG.addColorStop(1, '#9fc4b8');
+      ctx.fillStyle = botG;
+      ctx.beginPath();
+      ctx.moveTo(49, 0);
+      ctx.lineTo(35, 5.6);
+      ctx.lineTo(-22, 4.6);
+      ctx.lineTo(-22, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // 发光剑脊寒芒
+      ctx.strokeStyle = `rgba(255, 253, 244, ${0.72 + slashArcT * 0.28})`;
+      ctx.lineWidth = 1.35 + slashArcT * 0.9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-20, 0);
+      ctx.lineTo(46, 0);
+      ctx.stroke();
+
+      // 立体鎏金双翼吞口剑格
+      const gG = ctx.createLinearGradient(-25, -11, -19, 11);
+      gG.addColorStop(0, '#fae7a6');
+      gG.addColorStop(0.5, guardCol);
+      gG.addColorStop(1, '#4b3112');
+      ctx.fillStyle = gG;
+      ctx.beginPath();
+      ctx.moveTo(-22, -11.5);
+      ctx.quadraticCurveTo(-17, 0, -22, 11.5);
+      ctx.lineTo(-26, 8.2);
+      ctx.quadraticCurveTo(-23, 0, -26, -8.2);
+      ctx.closePath();
+      ctx.fill();
+
+      // 剑格中央青金灵珠
+      const gemG = ctx.createRadialGradient(-22.8, -0.8, 0.3, -22.5, 0, 3.0);
+      gemG.addColorStop(0, '#ffffff');
+      gemG.addColorStop(0.5, vfxGlow);
+      gemG.addColorStop(1, '#1d322e');
+      ctx.fillStyle = gemG;
+      ctx.beginPath();
+      ctx.arc(-22.5, 0, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 缠绳剑柄 + 朱砂剑首 + 尾随飘动剑穗
+      const hiltG = ctx.createLinearGradient(-26, -3, -26, 3);
+      hiltG.addColorStop(0, '#1c1612');
+      hiltG.addColorStop(0.45, '#5c4938');
+      hiltG.addColorStop(1, '#15100d');
+      ctx.fillStyle = hiltG;
+      ctx.fillRect(-38, -2.5, 12.5, 5.0);
+
+      const pomG = ctx.createRadialGradient(-40.2, -0.8, 0.4, -39.5, 0, 3.4);
+      pomG.addColorStop(0, '#ffdfbd');
+      pomG.addColorStop(0.45, '#c83e2e');
+      pomG.addColorStop(1, '#3d1310');
+      ctx.fillStyle = pomG;
+      ctx.beginPath();
+      ctx.arc(-39.5, 0, 3.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      const tWave = Math.sin(t * 4.8) * 5.2;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(196, 57, 43, 0.88)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(-42.5, 0);
+      ctx.quadraticCurveTo(-51, tWave * 0.55, -60, tWave * 1.15);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // 道友瞬影书法剑光渲染（仅出招瞬间掠过妖物并淡出，绝不常驻悬浮主角两侧）
+    function drawAllyStrikes(dtNorm) {
+      for (let i = allyStrikes.length - 1; i >= 0; i--) {
+        const st = allyStrikes[i];
+        st.progress = Math.min(1, st.progress + 0.105 * dtNorm);
+        st.life -= 0.044 * dtNorm;
+        if (st.life <= 0) {
+          allyStrikes.splice(i, 1);
+          continue;
+        }
+        const alpha = Math.min(1, st.life * 1.25);
+        const segs = 12;
+        const headT = st.progress;
+        const tailT = Math.max(0, headT - 0.68);
+        if (headT <= tailT + 0.01) continue;
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let s = 0; s < segs; s++) {
+          const u0 = tailT + ((headT - tailT) * s) / segs;
+          const u1 = tailT + ((headT - tailT) * (s + 1.06)) / segs;
+          const p0x = (1 - u0) * (1 - u0) * st.sx + 2 * (1 - u0) * u0 * st.cx + u0 * u0 * st.ex;
+          const p0y = (1 - u0) * (1 - u0) * st.sy + 2 * (1 - u0) * u0 * st.cy + u0 * u0 * st.ey;
+          const p1x = (1 - u1) * (1 - u1) * st.sx + 2 * (1 - u1) * u1 * st.cx + u1 * u1 * st.ex;
+          const p1y = (1 - u1) * (1 - u1) * st.sy + 2 * (1 - u1) * u1 * st.cy + u1 * u1 * st.ey;
+          const frac = s / segs;
+          const taper = Math.sin(frac * Math.PI);
+
+          // 柔和湿墨底晕
+          ctx.globalAlpha = alpha * 0.34 * taper;
+          ctx.strokeStyle = 'rgba(26, 36, 36, 0.55)';
+          ctx.lineWidth = (st.width * 1.9 + 2.4) * taper * alpha;
+          ctx.beginPath();
+          ctx.moveTo(p0x, p0y);
+          ctx.lineTo(p1x, p1y);
+          ctx.stroke();
+
+          // 矿物色主书法剑光
+          ctx.globalAlpha = alpha * 0.88 * (0.28 + 0.72 * taper);
+          ctx.strokeStyle = st.c;
+          ctx.lineWidth = Math.max(1.0, st.width * 1.25 * taper * alpha);
+          ctx.beginPath();
+          ctx.moveTo(p0x, p0y);
+          ctx.lineTo(p1x, p1y);
+          ctx.stroke();
+
+          // 宣白剑脊锋芒
+          ctx.globalAlpha = alpha * 0.82 * taper;
+          ctx.strokeStyle = '#faf5e8';
+          ctx.lineWidth = Math.max(0.8, st.width * 0.36 * taper * alpha);
+          ctx.beginPath();
+          ctx.moveTo(p0x, p0y);
+          ctx.lineTo(p1x, p1y);
+          ctx.stroke();
+        }
+
+        // 飞掠锋尖流光（即将消散前隐去）
+        if (st.progress < 0.88) {
+          const u = headT;
+          const hx = (1 - u) * (1 - u) * st.sx + 2 * (1 - u) * u * st.cx + u * u * st.ex;
+          const hy = (1 - u) * (1 - u) * st.sy + 2 * (1 - u) * u * st.cy + u * u * st.ey;
+          const dx = 2 * (1 - u) * (st.cx - st.sx) + 2 * u * (st.ex - st.cx);
+          const dy = 2 * (1 - u) * (st.cy - st.sy) + 2 * u * (st.ey - st.cy);
+          const ang = Math.atan2(dy, dx);
+          ctx.save();
+          ctx.translate(hx, hy);
+          ctx.rotate(ang);
+          ctx.globalAlpha = alpha * 0.92;
+          ctx.fillStyle = '#fff9eb';
+          ctx.beginPath();
+          ctx.moveTo(11, 0);
+          ctx.lineTo(-4, -2.6);
+          ctx.lineTo(-8, 0);
+          ctx.lineTo(-4, 2.6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 主角三渲二水墨仙侠剑客（全阶段常驻可见：初期「持剑状态」/ 后期「御剑踏剑」+ 呼吸/挥斩/掐诀施法姿态）
     function drawInkSwordsman(hc, t) {
-      const bob = Math.sin(t * 2.3) * 2.2;
-      const swingCurve = Math.sin(slashSwing * Math.PI);
-      const bodyLean = swingCurve * (comboForm === 1 ? 0.13 : comboForm === 2 ? -0.15 : 0.09);
+      const isYujian = isHeroYujian();
+      const castNorm = castMaxTime > 0 ? Math.max(0, Math.min(1, castTimer / castMaxTime)) : 0;
+      const castCurve = castNorm > 0
+        ? Math.sin(Math.min(1, (1 - castNorm) * 3.8) * Math.PI * 0.5) * Math.min(1, castNorm * 2.6)
+        : 0;
+      const swingCurve = slashSwing > 0 ? Math.sin(slashSwing * Math.PI) : 0;
+      const swingEase = slashSwing > 0 ? (1 - slashSwing) : 0;
+      const breath = Math.sin(t * 2.4);
       const scale = Math.max(0.78, Math.min(1.00, (h / 310) * 0.88));
       const baseX = hc.x;
-      const baseY = hc.y + 30; // 双足稳踏云端试剑仙崖
+      const baseY = hc.y + 30; // 云端试剑仙崖基准面
 
       const jadeEdge = cfgPalette.edge || '#2b6b5c';
       const vfxGlow = cfgPalette.vfx2 || '#6ad8ba';
 
-      // 1. 悬空伴身剑胚 / 灵剑（位于剑客左后上方，受 triggerEmbryoAssist 驱动前刺）
-      let embX = baseX - 46 * scale;
-      let embY = baseY - 72 * scale + Math.sin(t * 3.0) * 4.5;
-      let embRot = -0.30 + Math.sin(t * 1.6) * 0.08;
-      if (embryoStrikeT > 0) {
-        const k = Math.sin(embryoStrikeT * Math.PI);
-        embX = embX + (embryoTx - embX) * k * 0.78;
-        embY = embY + (embryoTy - embY) * k * 0.78;
-        embRot = Math.atan2(embryoTy - embY, embryoTx - embX) + Math.PI * 0.5;
+      // 高度浮空与姿态倾角：初期稳踏云崖，后期脚踏飞剑凌空悬停，施法时轻盈升腾
+      const hoverY = isYujian
+        ? (-18 + Math.sin(t * 2.15) * 4.4 - castCurve * 11)
+        : (-castCurve * 11.5 - swingCurve * 2.2);
+
+      let bodyLean = Math.sin(t * 1.35) * 0.022;
+      if (slashSwing > 0) {
+        if (isYujian) {
+          bodyLean = swingCurve * (comboForm === 2 ? -0.10 : 0.085);
+        } else if (comboForm === 0) {
+          bodyLean = 0.13 * swingCurve; // 横斩前倾
+        } else if (comboForm === 1) {
+          bodyLean = -0.11 * swingCurve; // 上挑昂身
+        } else {
+          bodyLean = Math.sin(swingEase * Math.PI * 2) * 0.17; // 旋风斩回旋
+        }
       }
-      drawStyledFlyingSword(embX, embY, 0.44 * scale, embRot, 'classic', cfgPalette, t, cfgRealmStage >= 1);
+      bodyLean *= (1 - castCurve * 0.82);
 
+      // 0. 云崖地面投影 + 施法掐诀水墨符阵
       ctx.save();
-      ctx.translate(baseX, baseY + bob);
-      ctx.scale(scale, scale);
-
-      // 足下柔和泼墨云影（与云崖自然融合）
-      const footShd = ctx.createRadialGradient(0, 3, 2, 0, 3, 29);
-      footShd.addColorStop(0, 'rgba(18, 22, 22, 0.46)');
-      footShd.addColorStop(0.65, 'rgba(32, 44, 42, 0.22)');
+      const shadowScale = Math.max(0.62, 1 + hoverY * 0.011);
+      const footShd = ctx.createRadialGradient(baseX, baseY + 3, 2, baseX, baseY + 3, 30 * scale * shadowScale);
+      footShd.addColorStop(0, `rgba(18, 22, 22, ${isYujian ? 0.30 : 0.44})`);
+      footShd.addColorStop(0.65, `rgba(32, 44, 42, ${isYujian ? 0.14 : 0.20})`);
       footShd.addColorStop(1, 'rgba(32, 44, 42, 0)');
       ctx.fillStyle = footShd;
       ctx.beginPath();
-      ctx.ellipse(0, 3, 29, 7.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(baseX, baseY + 3, 30 * scale * shadowScale, 7.6 * scale * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
 
+      if (castCurve > 0.01) {
+        drawCastingCircle(baseX, baseY + 2, scale, castCurve, t, castColor || jadeEdge);
+      }
+
+      // 1. 后期「御剑状态」：单柄水平本命灵剑（常态脚踏其上；挥斩时随剑指弧形飞出斩妖）
+      let yujianSwordInFront = false;
+      let yujianSwX = baseX;
+      let yujianSwY = baseY + (hoverY + 5) * scale;
+      let yujianSwRot = -0.05 + Math.sin(t * 1.9) * 0.03;
+      let yujianSlip = 1.0;
+      let yujianSlashTrail = 0;
+
+      if (isYujian) {
+        if (slashSwing > 0.04) {
+          yujianSwordInFront = true;
+          const arcCenter = Math.max(-1.1, Math.min(1.1, slashTargetAngle * 0.45));
+          const arcPhase = arcCenter - 1.15 + swingEase * 2.35;
+          const radiusX = (comboForm === 2 ? 64 : 56) * scale;
+          const radiusY = (comboForm === 1 ? 42 : 28) * scale;
+          const arcX = baseX + Math.cos(arcPhase) * radiusX * swingCurve;
+          const arcY = baseY + (hoverY - 34) * scale + Math.sin(arcPhase) * radiusY * swingCurve;
+          yujianSwX = yujianSwX + (arcX - yujianSwX) * swingCurve;
+          yujianSwY = yujianSwY + (arcY - yujianSwY) * swingCurve;
+          yujianSwRot = arcPhase + Math.PI * 0.48;
+          yujianSlip = 0.25;
+          yujianSlashTrail = swingCurve;
+        } else if (castCurve > 0.05) {
+          yujianSwY += 3 * castCurve * scale;
+          yujianSwRot = -0.04 + Math.sin(t * 4.2) * 0.03;
+          yujianSlip = 1.15;
+        }
+
+        if (!yujianSwordInFront) {
+          drawYujianSpiritSword(yujianSwX, yujianSwY, scale * 1.04, yujianSwRot, t, cfgPalette, yujianSlip, 0);
+        } else {
+          // 飞剑离足刹那，足下留一缕青玉云篆托身
+          ctx.save();
+          const sealG = ctx.createRadialGradient(baseX, baseY + (hoverY + 4) * scale, 2, baseX, baseY + (hoverY + 4) * scale, 26 * scale);
+          sealG.addColorStop(0, hexRgba('#fff7e0', 0.42 * swingCurve));
+          sealG.addColorStop(0.55, hexRgba(vfxGlow, 0.30 * swingCurve));
+          sealG.addColorStop(1, 'rgba(43, 107, 92, 0)');
+          ctx.fillStyle = sealG;
+          ctx.beginPath();
+          ctx.ellipse(baseX, baseY + (hoverY + 4) * scale, 26 * scale, 6.5 * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // 2. 主角水墨剑客本体（全身关节层次）
+      ctx.save();
+      ctx.translate(baseX, baseY + hoverY * scale);
+      ctx.scale(scale, scale);
       ctx.rotate(bodyLean);
 
-      const wind = Math.sin(t * 2.9) * 6.5 + swingCurve * 15;
-      const wind2 = Math.cos(t * 2.3) * 4.5 + swingCurve * 10;
+      const torsoBob = breath * 1.25 - castCurve * 1.8;
+      const wind = Math.sin(t * 2.9) * 6.5 + swingCurve * 15 + (isYujian ? 5.5 : 0);
+      const wind2 = Math.cos(t * 2.3) * 4.5 + swingCurve * 10 + (isYujian ? 3.5 : 0);
+      const liftUp = castCurve * 16;
 
-      // 2. 背部多层随风扬起玄青泼墨披风（3 阶受光折皱，零硬黑线描）
+      // 2.1 背部多层随风扬起玄青泼墨披风（施法时鼓风上扬）
       const cloakG = ctx.createLinearGradient(-34 - wind, -76, 12, -2);
       cloakG.addColorStop(0, '#4f6865');
       cloakG.addColorStop(0.28, '#283639');
@@ -2250,11 +2677,11 @@
       cloakG.addColorStop(1, 'rgba(20, 26, 30, 0.82)');
       ctx.fillStyle = cloakG;
       ctx.beginPath();
-      ctx.moveTo(-11, -78);
-      ctx.bezierCurveTo(-28 - wind * 0.65, -52, -40 - wind * 0.95, -24, -44 - wind * 1.15, -4);
-      ctx.quadraticCurveTo(-22 - wind * 0.5, 2, -6 - wind * 0.15, -7);
-      ctx.quadraticCurveTo(6, -3, 15, -10);
-      ctx.lineTo(13, -76);
+      ctx.moveTo(-11, -78 + torsoBob);
+      ctx.bezierCurveTo(-28 - wind * 0.65 - castCurve * 10, -52 - liftUp * 0.5, -40 - wind * 0.95 - castCurve * 14, -24 - liftUp * 0.8, -44 - wind * 1.15 - castCurve * 16, -4 - liftUp);
+      ctx.quadraticCurveTo(-22 - wind * 0.5, 2 - liftUp * 0.45, -6 - wind * 0.15, -7 - liftUp * 0.25);
+      ctx.quadraticCurveTo(6 + castCurve * 8, -3 - liftUp * 0.4, 15 + castCurve * 12, -10 - liftUp * 0.75);
+      ctx.lineTo(13, -76 + torsoBob);
       ctx.closePath();
       ctx.fill();
 
@@ -2264,88 +2691,153 @@
       cloakFoldG.addColorStop(1, 'rgba(162, 198, 188, 0)');
       ctx.fillStyle = cloakFoldG;
       ctx.beginPath();
-      ctx.moveTo(-12, -74);
-      ctx.bezierCurveTo(-26 - wind * 0.6, -50, -34 - wind * 0.88, -26, -38 - wind, -8);
-      ctx.bezierCurveTo(-28 - wind * 0.65, -24, -18 - wind * 0.3, -46, -8, -72);
+      ctx.moveTo(-12, -74 + torsoBob);
+      ctx.bezierCurveTo(-26 - wind * 0.6 - castCurve * 8, -50 - liftUp * 0.4, -34 - wind * 0.88 - castCurve * 12, -26 - liftUp * 0.75, -38 - wind - castCurve * 14, -8 - liftUp * 0.9);
+      ctx.bezierCurveTo(-28 - wind * 0.65, -24 - liftUp * 0.5, -18 - wind * 0.3, -46, -8, -72 + torsoBob);
       ctx.closePath();
       ctx.fill();
 
-      // 3. 长卷朱砂墨绸飘带（随风与挥剑舒卷，高光红丝 + 半透墨晕）
+      // 2.2 长卷朱砂墨绸飘带（常态随风舒卷；施法掐诀时向上盘旋飞舞）
       ctx.save();
       ctx.lineCap = 'round';
+      const rEndY1 = -70 + Math.sin(t * 4.2) * 6 - castCurve * 34;
+      const rMidY1 = -66 - castCurve * 24;
+      const rEndY2 = -56 + Math.cos(t * 3.9) * 5 - castCurve * 28;
       // 飘带外晕
       ctx.strokeStyle = 'rgba(186, 52, 38, 0.24)';
       ctx.lineWidth = 6.2;
       ctx.beginPath();
-      ctx.moveTo(-5, -84);
-      ctx.bezierCurveTo(-26 - wind * 0.55, -88, -40 - wind * 1.05, -66, -58 - wind * 1.25, -70 + Math.sin(t * 4.2) * 6);
+      ctx.moveTo(-5, -84 + torsoBob);
+      ctx.bezierCurveTo(-26 - wind * 0.55, -88 - castCurve * 14, -40 - wind * 1.05, rMidY1, -58 - wind * 1.25 + castCurve * 10, rEndY1);
       ctx.stroke();
       // 主朱砂丝带
-      const ribG1 = ctx.createLinearGradient(-5, -84, -58 - wind, -70);
+      const ribG1 = ctx.createLinearGradient(-5, -84, -58 - wind, rEndY1);
       ribG1.addColorStop(0, '#9e2a20');
       ribG1.addColorStop(0.5, '#cf4434');
       ribG1.addColorStop(1, 'rgba(226, 98, 72, 0.45)');
       ctx.strokeStyle = ribG1;
       ctx.lineWidth = 3.1;
       ctx.beginPath();
-      ctx.moveTo(-5, -84);
-      ctx.bezierCurveTo(-26 - wind * 0.55, -88, -40 - wind * 1.05, -66, -58 - wind * 1.25, -70 + Math.sin(t * 4.2) * 6);
+      ctx.moveTo(-5, -84 + torsoBob);
+      ctx.bezierCurveTo(-26 - wind * 0.55, -88 - castCurve * 14, -40 - wind * 1.05, rMidY1, -58 - wind * 1.25 + castCurve * 10, rEndY1);
       ctx.stroke();
       // 副朱砂游丝
-      const ribG2 = ctx.createLinearGradient(-4, -81, -48 - wind * 0.9, -54);
+      const ribG2 = ctx.createLinearGradient(-4, -81, -48 - wind * 0.9, rEndY2);
       ribG2.addColorStop(0, '#b83628');
       ribG2.addColorStop(0.55, '#eb6b52');
       ribG2.addColorStop(1, 'rgba(235, 107, 82, 0.28)');
       ctx.strokeStyle = ribG2;
       ctx.lineWidth = 1.9;
       ctx.beginPath();
-      ctx.moveTo(-4, -81);
-      ctx.bezierCurveTo(-22 - wind2 * 0.5, -74, -34 - wind * 0.85, -56, -48 - wind * 1.0, -56 + Math.cos(t * 3.9) * 5);
+      ctx.moveTo(-4, -81 + torsoBob);
+      ctx.bezierCurveTo(-22 - wind2 * 0.5, -74 - castCurve * 12, -34 - wind * 0.85, -56 - castCurve * 20, -48 - wind * 1.0 + castCurve * 8, rEndY2);
       ctx.stroke();
+      // 施法时右侧再扬起一缕对称朱砂灵丝
+      if (castCurve > 0.05) {
+        ctx.strokeStyle = `rgba(214, 76, 56, ${0.72 * castCurve})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(6, -82 + torsoBob);
+        ctx.bezierCurveTo(22, -88 - castCurve * 10, 36 + wind2 * 0.4, -76 - castCurve * 22, 46 + wind2 * 0.6, -98 - castCurve * 16 + Math.sin(t * 5) * 5);
+        ctx.stroke();
+      }
       ctx.restore();
 
-      // 4. 修长水墨武侠云靴双足（隐现于下摆之间）
-      const bootG = ctx.createLinearGradient(-12, -16, 12, 2);
-      bootG.addColorStop(0, '#3a4242');
-      bootG.addColorStop(1, '#15181a');
-      ctx.fillStyle = bootG;
-      ctx.beginPath();
-      ctx.moveTo(-10, -16); ctx.lineTo(-13, 1); ctx.quadraticCurveTo(-8, 3, -4, 1); ctx.lineTo(-3, -16);
-      ctx.moveTo(4, -16); ctx.lineTo(5, 1); ctx.quadraticCurveTo(10, 3, 14, 1); ctx.lineTo(11, -16);
-      ctx.fill();
+      // 2.3 御剑常态：左手负手背后（绘制于躯干之后，勾勒出尘剑仙风仪）
+      const leftHandBehindBack = isYujian && castCurve < 0.25;
+      if (leftHandBehindBack) {
+        ctx.save();
+        ctx.translate(-12, -68 + torsoBob);
+        ctx.rotate(0.42 - swingCurve * 0.08);
+        const backSlG = ctx.createLinearGradient(-12, -4, 4, 24);
+        backSlG.addColorStop(0, '#e8efe9');
+        backSlG.addColorStop(0.5, '#7ba396');
+        backSlG.addColorStop(1, '#263b39');
+        ctx.fillStyle = backSlG;
+        ctx.beginPath();
+        ctx.moveTo(2, -4);
+        ctx.bezierCurveTo(-9, 2, -13, 14, -7, 25);
+        ctx.quadraticCurveTo(1, 22, 5, 11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
 
-      // 5. 三阶体积受光仙侠层叠剑袍（宣白高光 -> 青碧中调 -> 靛墨深褶，彻底告别扁平黑线）
-      const hemL = -24 - swingCurve * 4.5 - wind * 0.25;
-      const hemR = 25 + swingCurve * 4.5 - wind * 0.12;
-      const robeGrad = ctx.createLinearGradient(-18, -78, 22, -4);
+      // 2.4 关节动态水墨云靴双足（稳踏云崖 / 步法跨斩 / 踏剑御空 / 施法微悬）
+      const stepL = isYujian
+        ? -2.5
+        : (slashSwing > 0 ? (comboForm === 2 ? -5 * swingCurve : -3 * swingCurve) : breath * 0.5);
+      const stepR = isYujian
+        ? 3.0
+        : (slashSwing > 0 ? (comboForm === 0 ? 6.5 * swingCurve : comboForm === 1 ? 4.5 * swingCurve : 5.5 * swingCurve) : -breath * 0.4);
+      const liftFootL = castCurve * 3.5 + (slashSwing > 0 && !isYujian && comboForm === 1 ? 2.5 * swingCurve : 0);
+      const liftFootR = castCurve * 4.5 + (slashSwing > 0 && !isYujian && comboForm === 2 ? 2.0 * swingCurve : 0);
+
+      const bootG = ctx.createLinearGradient(-14, -18, 14, 3);
+      bootG.addColorStop(0, '#465252');
+      bootG.addColorStop(0.55, '#22292b');
+      bootG.addColorStop(1, '#121618');
+      ctx.fillStyle = bootG;
+      // 左云靴
+      ctx.beginPath();
+      ctx.moveTo(-10 + stepL * 0.5, -18);
+      ctx.lineTo(-13.5 + stepL, 0.5 - liftFootL);
+      ctx.quadraticCurveTo(-9 + stepL, 3.2 - liftFootL, -3.5 + stepL, 1.0 - liftFootL);
+      ctx.lineTo(-3 + stepL * 0.4, -18);
+      ctx.closePath();
+      ctx.fill();
+      // 右云靴（略带前踏翘头）
+      ctx.beginPath();
+      ctx.moveTo(3.5 + stepR * 0.4, -18);
+      ctx.lineTo(4.5 + stepR, 1.0 - liftFootR);
+      ctx.quadraticCurveTo(10.5 + stepR, 3.4 - liftFootR, 15.2 + stepR, 0.2 - liftFootR);
+      ctx.lineTo(11 + stepR * 0.5, -18);
+      ctx.closePath();
+      ctx.fill();
+      // 云靴淡金滚边点睛
+      ctx.strokeStyle = 'rgba(218, 186, 114, 0.45)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(-12.5 + stepL, -2 - liftFootL);
+      ctx.quadraticCurveTo(-8.5 + stepL, -0.4 - liftFootL, -4.5 + stepL, -2 - liftFootL);
+      ctx.moveTo(5.5 + stepR, -2 - liftFootR);
+      ctx.quadraticCurveTo(9.8 + stepR, -0.4 - liftFootR, 13.8 + stepR, -2 - liftFootR);
+      ctx.stroke();
+
+      // 2.5 三阶体积受光仙侠层叠剑袍（宣白高光 -> 青碧中调 -> 靛墨深褶，零扁平黑描边）
+      const hemFlare = swingCurve * 4.8 + castCurve * 7.5;
+      const hemL = -24 - hemFlare - wind * 0.25;
+      const hemR = 25 + hemFlare - wind * 0.12;
+      const hemLift = castCurve * 4.5;
+      const robeGrad = ctx.createLinearGradient(-18, -78 + torsoBob, 22, -4);
       robeGrad.addColorStop(0, '#fcf8ee');
       robeGrad.addColorStop(0.32, '#e3eee7');
       robeGrad.addColorStop(0.68, '#7ba396');
       robeGrad.addColorStop(1, '#263b39');
       ctx.fillStyle = robeGrad;
       ctx.beginPath();
-      ctx.moveTo(-12.5, -77);
-      ctx.lineTo(12.5, -77);
-      ctx.bezierCurveTo(15, -62, 16, -48, 16.5, -44);
-      ctx.bezierCurveTo(21, -28, 24, -15, hemR, -6);
-      ctx.quadraticCurveTo(2, 1, hemL, -7);
-      ctx.bezierCurveTo(-18, -22, -16, -34, -15, -45);
-      ctx.bezierCurveTo(-14.5, -56, -13.5, -68, -12.5, -77);
+      ctx.moveTo(-12.5, -77 + torsoBob);
+      ctx.lineTo(12.5, -77 + torsoBob);
+      ctx.bezierCurveTo(15, -62 + torsoBob, 16, -48 + torsoBob, 16.5, -44 + torsoBob * 0.6);
+      ctx.bezierCurveTo(21 + castCurve * 3, -28, 24 + castCurve * 5, -15 - hemLift * 0.5, hemR, -6 - hemLift);
+      ctx.quadraticCurveTo(2, 1 - hemLift * 0.4, hemL, -7 - hemLift);
+      ctx.bezierCurveTo(-18 - castCurve * 3, -22, -16, -34, -15, -45 + torsoBob * 0.6);
+      ctx.bezierCurveTo(-14.5, -56 + torsoBob, -13.5, -68 + torsoBob, -12.5, -77 + torsoBob);
       ctx.closePath();
       ctx.fill();
 
-      // 剑袍左下受光宣白衣摆层次（增强仙侠轻盈立体感）
+      // 剑袍左下受光宣白衣摆层次
       const innerPanelG = ctx.createLinearGradient(-16, -46, 4, -5);
       innerPanelG.addColorStop(0, 'rgba(255, 252, 244, 0.85)');
       innerPanelG.addColorStop(0.6, 'rgba(222, 236, 229, 0.45)');
       innerPanelG.addColorStop(1, 'rgba(130, 168, 156, 0.08)');
       ctx.fillStyle = innerPanelG;
       ctx.beginPath();
-      ctx.moveTo(-12, -46);
-      ctx.lineTo(-1, -46);
-      ctx.bezierCurveTo(1, -28, -2, -12, -5, -4);
-      ctx.quadraticCurveTo(-15, -4, hemL + 2, -8);
-      ctx.bezierCurveTo(-17, -22, -14, -36, -12, -46);
+      ctx.moveTo(-12, -46 + torsoBob * 0.5);
+      ctx.lineTo(-1, -46 + torsoBob * 0.5);
+      ctx.bezierCurveTo(1, -28, -2, -12, -5, -4 - hemLift * 0.5);
+      ctx.quadraticCurveTo(-15, -4 - hemLift * 0.7, hemL + 2, -8 - hemLift);
+      ctx.bezierCurveTo(-17, -22, -14, -36, -12, -46 + torsoBob * 0.5);
       ctx.closePath();
       ctx.fill();
 
@@ -2356,11 +2848,11 @@
       foldShdG.addColorStop(1, 'rgba(16, 26, 28, 0.62)');
       ctx.fillStyle = foldShdG;
       ctx.beginPath();
-      ctx.moveTo(2, -46);
-      ctx.lineTo(15, -45);
-      ctx.bezierCurveTo(19, -28, 22, -15, hemR, -6);
-      ctx.quadraticCurveTo(12, -2, 3, -3);
-      ctx.bezierCurveTo(6, -18, 4, -32, 2, -46);
+      ctx.moveTo(2, -46 + torsoBob * 0.5);
+      ctx.lineTo(15, -45 + torsoBob * 0.5);
+      ctx.bezierCurveTo(19, -28, 22, -15, hemR, -6 - hemLift);
+      ctx.quadraticCurveTo(12, -2 - hemLift * 0.5, 3, -3 - hemLift * 0.4);
+      ctx.bezierCurveTo(6, -18, 4, -32, 2, -46 + torsoBob * 0.5);
       ctx.closePath();
       ctx.fill();
 
@@ -2370,129 +2862,130 @@
       ctx.strokeStyle = jadeEdge;
       ctx.lineWidth = 3.4;
       ctx.beginPath();
-      ctx.moveTo(-9.5, -77); ctx.lineTo(4.2, -52);
-      ctx.moveTo(9.5, -77); ctx.lineTo(-2.2, -56);
+      ctx.moveTo(-9.5, -77 + torsoBob); ctx.lineTo(4.2, -52 + torsoBob * 0.7);
+      ctx.moveTo(9.5, -77 + torsoBob); ctx.lineTo(-2.2, -56 + torsoBob * 0.7);
       ctx.stroke();
       ctx.strokeStyle = 'rgba(242, 206, 122, 0.78)';
       ctx.lineWidth = 1.05;
       ctx.beginPath();
-      ctx.moveTo(-8.2, -76.5); ctx.lineTo(3.8, -53.5);
+      ctx.moveTo(-8.2, -76.5 + torsoBob); ctx.lineTo(3.8, -53.5 + torsoBob * 0.7);
       ctx.stroke();
       ctx.restore();
 
       // 3D 圆柱立体玄青腰带 + 鎏金玉扣 + 随风摇曳玉佩丝绦
-      const sashG = ctx.createLinearGradient(-15, -51, 15, -44);
+      const sashY = torsoBob * 0.65;
+      const sashG = ctx.createLinearGradient(-15, -51 + sashY, 15, -44 + sashY);
       sashG.addColorStop(0, '#3a5854');
       sashG.addColorStop(0.35, '#253937');
       sashG.addColorStop(0.8, '#172323');
       sashG.addColorStop(1, '#263836');
       ctx.fillStyle = sashG;
       ctx.beginPath();
-      ctx.moveTo(-15, -51.5);
-      ctx.quadraticCurveTo(0, -49.5, 15, -51.5);
-      ctx.lineTo(15.5, -44.2);
-      ctx.quadraticCurveTo(0, -42.2, -15.5, -44.2);
+      ctx.moveTo(-15, -51.5 + sashY);
+      ctx.quadraticCurveTo(0, -49.5 + sashY, 15, -51.5 + sashY);
+      ctx.lineTo(15.5, -44.2 + sashY);
+      ctx.quadraticCurveTo(0, -42.2 + sashY, -15.5, -44.2 + sashY);
       ctx.closePath();
       ctx.fill();
 
-      // 飘逸腰带垂绦
-      const tailSway = Math.sin(t * 3.1 + 0.6) * 4.5 + swingCurve * 7;
-      const tailG = ctx.createLinearGradient(0, -44, -8 - tailSway, -10);
+      const tailSway = Math.sin(t * 3.1 + 0.6) * 4.5 + swingCurve * 7 + castCurve * 6;
+      const tailG = ctx.createLinearGradient(0, -44 + sashY, -8 - tailSway, -10);
       tailG.addColorStop(0, jadeEdge);
       tailG.addColorStop(0.7, '#224840');
       tailG.addColorStop(1, 'rgba(34, 72, 64, 0.15)');
       ctx.fillStyle = tailG;
       ctx.beginPath();
-      ctx.moveTo(-4, -44);
-      ctx.lineTo(2, -44);
-      ctx.quadraticCurveTo(-2 - tailSway * 0.6, -26, -6 - tailSway, -9);
-      ctx.quadraticCurveTo(-10 - tailSway * 0.7, -25, -4, -44);
+      ctx.moveTo(-4, -44 + sashY);
+      ctx.lineTo(2, -44 + sashY);
+      ctx.quadraticCurveTo(-2 - tailSway * 0.6, -26 - castCurve * 6, -6 - tailSway, -9 - castCurve * 12);
+      ctx.quadraticCurveTo(-10 - tailSway * 0.7, -25 - castCurve * 5, -4, -44 + sashY);
       ctx.closePath();
       ctx.fill();
 
-      // 鎏金玉扣（立体高光球）
-      const buckleG = ctx.createRadialGradient(-1.0, -48.2, 0.5, 0, -47.2, 4.0);
+      const buckleG = ctx.createRadialGradient(-1.0, -48.2 + sashY, 0.5, 0, -47.2 + sashY, 4.0);
       buckleG.addColorStop(0, '#fff7dc');
       buckleG.addColorStop(0.45, '#e2b552');
       buckleG.addColorStop(1, '#6e4a14');
       ctx.fillStyle = buckleG;
       ctx.beginPath();
-      ctx.arc(0, -47.2, 3.6, 0, Math.PI * 2);
+      ctx.arc(0, -47.2 + sashY, 3.6, 0, Math.PI * 2);
       ctx.fill();
 
-      // 6. 左手飘逸广袖 + 剑诀青金灵芒
-      ctx.save();
-      ctx.translate(-14, -69);
-      ctx.rotate(-0.24 - swingCurve * 0.34);
-      const sleeveLG = ctx.createLinearGradient(-16, -4, 4, 24);
-      sleeveLG.addColorStop(0, '#fcf8ee');
-      sleeveLG.addColorStop(0.42, '#d9e8e1');
-      sleeveLG.addColorStop(0.82, '#648e82');
-      sleeveLG.addColorStop(1, 'rgba(38, 62, 58, 0.75)');
-      ctx.fillStyle = sleeveLG;
-      ctx.beginPath();
-      ctx.moveTo(2, -5);
-      ctx.bezierCurveTo(-8, -2, -16, 4, -19, 9);
-      ctx.bezierCurveTo(-15, 22, -6, 26 - wind * 0.25, 2, 16);
-      ctx.lineTo(4, 4);
-      ctx.closePath();
-      ctx.fill();
-      // 广袖内腔深影
-      ctx.fillStyle = 'rgba(26, 42, 40, 0.52)';
-      ctx.beginPath();
-      ctx.ellipse(-15.5, 11.5, 3.2, 5.2, 0.45, 0, Math.PI * 2);
-      ctx.fill();
-      // 剑诀指尖温润手影 + 璀璨青金剑气
-      ctx.fillStyle = '#f5e4cd';
-      ctx.beginPath();
-      ctx.ellipse(-18.5, 10.2, 3.4, 2.0, -0.35, 0, Math.PI * 2);
-      ctx.fill();
-      const spR = 4.6 + Math.sin(t * 5.8) * 1.2 + swingCurve * 2.5;
-      const sg = ctx.createRadialGradient(-20, 9.5, 0.5, -20, 9.5, spR * 2.5);
-      sg.addColorStop(0, '#ffffff');
-      sg.addColorStop(0.38, vfxGlow);
-      sg.addColorStop(0.72, hexRgba(jadeEdge, 0.35));
-      sg.addColorStop(1, 'rgba(84, 222, 192, 0)');
-      ctx.fillStyle = sg;
-      ctx.beginPath();
-      ctx.arc(-20, 9.5, spR * 2.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // 2.6 左手飘逸广袖（初期平衡剑诀 / 施法时双臂高举掐诀；御剑常态已绘于背后负手）
+      if (!leftHandBehindBack) {
+        ctx.save();
+        ctx.translate(-14, -69 + torsoBob);
+        const leftArmRot = castCurve > 0.05
+          ? (0.95 * castCurve + Math.sin(t * 5.2) * 0.05) // 顺时针旋转使左侧前臂向上高举掐诀
+          : (-0.22 - swingCurve * 0.36 + breath * 0.03);
+        ctx.rotate(leftArmRot);
+        const sleeveLG = ctx.createLinearGradient(-16, -4, 4, 24);
+        sleeveLG.addColorStop(0, '#fcf8ee');
+        sleeveLG.addColorStop(0.42, '#d9e8e1');
+        sleeveLG.addColorStop(0.82, '#648e82');
+        sleeveLG.addColorStop(1, 'rgba(38, 62, 58, 0.75)');
+        ctx.fillStyle = sleeveLG;
+        ctx.beginPath();
+        ctx.moveTo(2, -5);
+        ctx.bezierCurveTo(-8, -2, -16, 4, -19, 9);
+        ctx.bezierCurveTo(-15, 22, -6, 26 - wind * 0.25, 2, 16);
+        ctx.lineTo(4, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(26, 42, 40, 0.52)';
+        ctx.beginPath();
+        ctx.ellipse(-15.5, 11.5, 3.2, 5.2, 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        // 温润剑诀指尖 + 青金灵芒
+        ctx.fillStyle = '#f5e4cd';
+        ctx.beginPath();
+        ctx.ellipse(-18.8, 10.0, 3.8, 1.9, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        const spR = 4.2 + Math.sin(t * 5.8) * 1.1 + swingCurve * 2.2 + castCurve * 4.5;
+        const sg = ctx.createRadialGradient(-20.5, 9.2, 0.5, -20.5, 9.2, spR * 2.4);
+        sg.addColorStop(0, '#ffffff');
+        sg.addColorStop(0.38, castCurve > 0.2 ? '#f2cf72' : vfxGlow);
+        sg.addColorStop(0.72, hexRgba(jadeEdge, 0.35));
+        sg.addColorStop(1, 'rgba(84, 222, 192, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(-20.5, 9.2, spR * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
-      // 7. 颈部与立体受光面庞（温润宣肌渐变，零生硬黑圈）
+      // 2.7 颈部与立体受光面庞（温润宣肌渐变）
       ctx.fillStyle = '#dec4a4';
-      ctx.fillRect(-3.0, -82, 6.0, 7);
-      const faceG = ctx.createRadialGradient(-2.8, -89.5, 1.2, 0, -87.5, 10.5);
+      ctx.fillRect(-3.0, -82 + torsoBob, 6.0, 7);
+      const faceG = ctx.createRadialGradient(-2.8, -89.5 + torsoBob, 1.2, 0, -87.5 + torsoBob, 10.5);
       faceG.addColorStop(0, '#fff4e2');
       faceG.addColorStop(0.62, '#f0d8ba');
       faceG.addColorStop(1, '#b89878');
       ctx.fillStyle = faceG;
       ctx.beginPath();
-      ctx.ellipse(0, -87.5, 8.0, 9.0, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -87.5 + torsoBob, 8.0, 9.0, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      if (cfgRealmStage === 0) {
-        // 凡胎境：3D 立体斜檐竹编斗笠（受光暖竹面 + 暗部深影 + 凹面笠底影 + 轻纱微霭）
+      if (cfgRealmStage === 0 && !isYujian) {
+        // 凡胎境：3D 立体斜檐竹编斗笠 + 轻纱微霭
         ctx.save();
-        ctx.translate(0, -93.5);
+        ctx.translate(0, -93.5 + torsoBob);
         ctx.rotate(-0.085);
 
-        // 斗笠轻盈薄纱微垂（随山风轻拂）
         const veilSway = Math.sin(t * 3.1) * 4.2 + wind * 0.25;
-        const veilG = ctx.createLinearGradient(0, 2, -veilSway * 0.4, 22);
+        const veilG = ctx.createLinearGradient(0, 2, -veilSway * 0.4, 22 - castCurve * 8);
         veilG.addColorStop(0, 'rgba(244, 239, 226, 0.36)');
         veilG.addColorStop(0.65, 'rgba(210, 224, 218, 0.16)');
         veilG.addColorStop(1, 'rgba(210, 224, 218, 0)');
         ctx.fillStyle = veilG;
         ctx.beginPath();
         ctx.moveTo(-24, 3);
-        ctx.quadraticCurveTo(-22 - veilSway * 0.6, 15, -16 - veilSway, 22);
-        ctx.quadraticCurveTo(0 - veilSway * 0.4, 25, 16 - veilSway * 0.6, 20);
-        ctx.quadraticCurveTo(22 - veilSway * 0.3, 13, 24, 3);
+        ctx.quadraticCurveTo(-22 - veilSway * 0.6, 15 - castCurve * 5, -16 - veilSway, 22 - castCurve * 9);
+        ctx.quadraticCurveTo(0 - veilSway * 0.4, 25 - castCurve * 8, 16 - veilSway * 0.6, 20 - castCurve * 7);
+        ctx.quadraticCurveTo(22 - veilSway * 0.3, 13 - castCurve * 4, 24, 3);
         ctx.closePath();
         ctx.fill();
 
-        // 斗笠深邃暗影底面（遮映眉眼，写意武侠气质）
         const underG = ctx.createRadialGradient(0, 3.8, 3, 0, 3.8, 32);
         underG.addColorStop(0, '#181410');
         underG.addColorStop(0.68, '#2d251d');
@@ -2502,7 +2995,6 @@
         ctx.ellipse(0, 3.8, 31.5, 6.8, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // 斗笠左受光暖竹坡面 + 右暗部深影坡面（3 阶立体受光）
         const hatGrad = ctx.createLinearGradient(-32, -8, 30, 5);
         hatGrad.addColorStop(0, '#f2e2b8');
         hatGrad.addColorStop(0.28, '#cfa968');
@@ -2518,7 +3010,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // 斗笠左侧旭日暖光高光面与细竹编纹路
         const hatLitG = ctx.createLinearGradient(-28, -4, 0, -14);
         hatLitG.addColorStop(0, 'rgba(255, 248, 224, 0.48)');
         hatLitG.addColorStop(1, 'rgba(255, 248, 224, 0)');
@@ -2530,7 +3021,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // 细腻竹篾弧纹（低饱和暖棕微笔）
         ctx.strokeStyle = 'rgba(72, 52, 26, 0.24)';
         ctx.lineWidth = 0.85;
         ctx.beginPath();
@@ -2538,7 +3028,6 @@
         ctx.moveTo(-12, -7.2); ctx.quadraticCurveTo(0, -4.0, 12, -7.2);
         ctx.stroke();
 
-        // 斗笠鎏金墨顶结
         const knotG = ctx.createRadialGradient(-0.8, -15.2, 0.4, 0, -14.4, 3.4);
         knotG.addColorStop(0, '#c8a464');
         knotG.addColorStop(1, '#282018');
@@ -2548,62 +3037,72 @@
         ctx.fill();
         ctx.restore();
       } else {
-        // 炼体及以上：墨青高光束发 + 随风墨发长马尾 + 3D 鎏金玉冠
-        const hairG = ctx.createLinearGradient(-10, -98, 10, -82);
+        // 炼体及以上 / 御剑态：墨青高光束发 + 飞扬墨发长马尾 + 3D 鎏金玉冠
+        const hairG = ctx.createLinearGradient(-10, -98 + torsoBob, 10, -82 + torsoBob);
         hairG.addColorStop(0, '#3e4e54');
         hairG.addColorStop(0.45, '#1d2226');
         hairG.addColorStop(1, '#111417');
         ctx.fillStyle = hairG;
-        // 背后长发飞扬
         ctx.beginPath();
-        ctx.moveTo(-6, -92);
-        ctx.bezierCurveTo(-22 - wind * 0.55, -86, -30 - wind * 0.9, -68, -28 - wind * 0.85, -54);
-        ctx.bezierCurveTo(-18 - wind * 0.45, -66, -12 - wind * 0.2, -76, -6, -82);
+        ctx.moveTo(-6, -92 + torsoBob);
+        ctx.bezierCurveTo(-22 - wind * 0.55, -86 + torsoBob - castCurve * 10, -30 - wind * 0.9, -68 + torsoBob - castCurve * 16, -28 - wind * 0.85, -54 + torsoBob - castCurve * 20);
+        ctx.bezierCurveTo(-18 - wind * 0.45, -66 + torsoBob - castCurve * 10, -12 - wind * 0.2, -76 + torsoBob, -6, -82 + torsoBob);
         ctx.closePath();
         ctx.fill();
-        // 俊朗顶发与鬓角
         ctx.beginPath();
-        ctx.arc(0, -89.5, 9.2, Math.PI * 0.88, Math.PI * 2.12);
-        ctx.lineTo(8.2, -83.5);
-        ctx.quadraticCurveTo(0, -90, -8.5, -83.5);
+        ctx.arc(0, -89.5 + torsoBob, 9.2, Math.PI * 0.88, Math.PI * 2.12);
+        ctx.lineTo(8.2, -83.5 + torsoBob);
+        ctx.quadraticCurveTo(0, -90 + torsoBob, -8.5, -83.5 + torsoBob);
         ctx.closePath();
         ctx.fill();
 
-        // 3D 鎏金束发冠 + 玉簪
-        const crownG = ctx.createLinearGradient(-5, -106, 5, -96);
+        const crownG = ctx.createLinearGradient(-5, -106 + torsoBob, 5, -96 + torsoBob);
         crownG.addColorStop(0, '#fff2bc');
         crownG.addColorStop(0.45, '#d9a43c');
         crownG.addColorStop(1, '#6b4714');
         ctx.fillStyle = crownG;
         ctx.beginPath();
-        ctx.moveTo(-5.2, -97); ctx.lineTo(-3.4, -105); ctx.lineTo(3.4, -105); ctx.lineTo(5.2, -97);
+        ctx.moveTo(-5.2, -97 + torsoBob); ctx.lineTo(-3.4, -105 + torsoBob); ctx.lineTo(3.4, -105 + torsoBob); ctx.lineTo(5.2, -97 + torsoBob);
         ctx.closePath();
         ctx.fill();
         ctx.strokeStyle = '#f7d982';
         ctx.lineWidth = 1.8;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(-11.5, -100.5); ctx.lineTo(11.5, -102.5);
+        ctx.moveTo(-11.5, -100.5 + torsoBob); ctx.lineTo(11.5, -102.5 + torsoBob);
         ctx.stroke();
 
-        // 淡墨写意剑眉微目
         ctx.strokeStyle = 'rgba(28, 26, 24, 0.82)';
         ctx.lineWidth = 1.3;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(-5.0, -88.2); ctx.lineTo(-1.8, -87.6);
-        ctx.moveTo(1.8, -87.6); ctx.lineTo(5.0, -88.2);
+        ctx.moveTo(-5.0, -88.2 + torsoBob); ctx.lineTo(-1.8, -87.6 + torsoBob);
+        ctx.moveTo(1.8, -87.6 + torsoBob); ctx.lineTo(5.0, -88.2 + torsoBob);
         ctx.stroke();
       }
 
-      // 8. 右手广袖执剑 + 3D 菱脊灵剑（三段动态挥斩 + 寒光剑芒）
+      // 2.8 右手广袖：初期「持剑三段挥斩」vs 后期「御剑剑指掐诀」+ 施法高举引剑
       ctx.save();
-      ctx.translate(14.5, -69);
-      let armRot = 0.24 + Math.sin(t * 1.9) * 0.06;
-      if (slashSwing > 0) {
-        if (comboForm === 0) armRot = -1.35 + swingCurve * 2.55;
-        else if (comboForm === 1) armRot = -1.85 + swingCurve * 2.75;
-        else armRot = 1.15 - swingCurve * 2.45;
+      ctx.translate(14.5, -69 + torsoBob);
+      let armRot;
+      if (castCurve > 0.05) {
+        armRot = -1.28 * castCurve + Math.sin(t * 5.0) * 0.05;
+      } else if (isYujian) {
+        // 御剑状态：右手胸前剑指御剑，挥斩时凌空一划
+        armRot = -0.32 + Math.sin(t * 2.0) * 0.06;
+        if (slashSwing > 0) {
+          if (comboForm === 0) armRot = -1.15 + swingCurve * 1.95;
+          else if (comboForm === 1) armRot = 0.55 - swingCurve * 1.75;
+          else armRot = -1.35 + swingCurve * 2.25;
+        }
+      } else {
+        // 持剑状态：右手执剑，三段武侠连招（横斩 / 上挑 / 旋风斩）
+        armRot = 0.24 + Math.sin(t * 1.9) * 0.06;
+        if (slashSwing > 0) {
+          if (comboForm === 0) armRot = -1.35 + swingCurve * 2.55;
+          else if (comboForm === 1) armRot = 0.88 - swingCurve * 2.55;
+          else armRot = -1.65 + swingEase * 3.15;
+        }
       }
       ctx.rotate(armRot);
 
@@ -2620,127 +3119,133 @@
       ctx.bezierCurveTo(16, 16, 6, 20, -2, 11);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#f2dfc4';
-      ctx.beginPath();
-      ctx.arc(20, 4.5, 3.0, 0, Math.PI * 2);
-      ctx.fill();
 
-      // 手持 3D 菱脊本命灵剑（受光银白面 + 矿物青暗面 + 发光剑脊 + 朱砂剑穗）
-      ctx.save();
-      ctx.translate(20, 4.5);
-      ctx.rotate(0.44);
+      if (isYujian) {
+        // 御剑状态：右手空手掐「剑指」（并拢双指 + 青金指尖灵韵）
+        ctx.fillStyle = '#f4e1c8';
+        ctx.beginPath();
+        ctx.ellipse(20.5, 4.2, 3.0, 2.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // 修长并指剑诀
+        ctx.strokeStyle = '#f5e4cd';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(22.5, 4.0);
+        ctx.lineTo(29.5, 2.2);
+        ctx.stroke();
 
-      // 剑周微弱寒气柔辉
-      const swAura = ctx.createRadialGradient(0, -34, 2, 0, -34, 28);
-      swAura.addColorStop(0, `rgba(255, 252, 240, ${0.22 + swingCurve * 0.36})`);
-      swAura.addColorStop(0.6, hexRgba(vfxGlow, 0.14 + swingCurve * 0.24));
-      swAura.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = swAura;
-      ctx.beginPath();
-      ctx.ellipse(0, -34, 14, 34, 0, 0, Math.PI * 2);
-      ctx.fill();
+        // 剑指尖端青玉/鎏金灵光
+        const tipR = 4.6 + Math.sin(t * 6.0) * 1.1 + swingCurve * 3.5 + castCurve * 5.2;
+        const tipG = ctx.createRadialGradient(30.2, 2.0, 0.5, 30.2, 2.0, tipR * 2.4);
+        tipG.addColorStop(0, '#ffffff');
+        tipG.addColorStop(0.36, castCurve > 0.2 ? '#f5d278' : vfxGlow);
+        tipG.addColorStop(0.72, hexRgba(jadeEdge, 0.36));
+        tipG.addColorStop(1, 'rgba(106, 216, 186, 0)');
+        ctx.fillStyle = tipG;
+        ctx.beginPath();
+        ctx.arc(30.2, 2.0, tipR * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // 持剑状态：右手稳执单柄 3D 菱脊本命灵剑
+        ctx.fillStyle = '#f2dfc4';
+        ctx.beginPath();
+        ctx.arc(20, 4.5, 3.0, 0, Math.PI * 2);
+        ctx.fill();
 
-      // 左受光剑面
-      const hLeftG = ctx.createLinearGradient(-4.5, -64, 0, -5);
-      hLeftG.addColorStop(0, '#ffffff');
-      hLeftG.addColorStop(0.65, cfgPalette.blade || '#ebf4f0');
-      hLeftG.addColorStop(1, '#c9ded6');
-      ctx.fillStyle = hLeftG;
-      ctx.beginPath();
-      ctx.moveTo(0, -66); ctx.lineTo(-4.6, -50); ctx.lineTo(-3.4, -5); ctx.lineTo(0, -5);
-      ctx.closePath();
-      ctx.fill();
+        ctx.save();
+        ctx.translate(20, 4.5);
+        ctx.rotate(castCurve > 0.1 ? 0.15 : 0.44);
 
-      // 右暗部折面
-      const hRightG = ctx.createLinearGradient(0, -64, 4.5, -5);
-      hRightG.addColorStop(0, '#9fc2b7');
-      hRightG.addColorStop(0.6, jadeEdge);
-      hRightG.addColorStop(1, '#1d3b35');
-      ctx.fillStyle = hRightG;
-      ctx.beginPath();
-      ctx.moveTo(0, -66); ctx.lineTo(4.6, -50); ctx.lineTo(3.4, -5); ctx.lineTo(0, -5);
-      ctx.closePath();
-      ctx.fill();
+        // 剑周微弱寒气柔辉
+        const swGlowBoost = swingCurve * 0.36 + castCurve * 0.42;
+        const swAura = ctx.createRadialGradient(0, -34, 2, 0, -34, 28);
+        swAura.addColorStop(0, `rgba(255, 252, 240, ${0.22 + swGlowBoost})`);
+        swAura.addColorStop(0.6, hexRgba(castCurve > 0.2 ? '#f2cf72' : vfxGlow, 0.14 + swGlowBoost * 0.65));
+        swAura.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = swAura;
+        ctx.beginPath();
+        ctx.ellipse(0, -34, 14, 34, 0, 0, Math.PI * 2);
+        ctx.fill();
 
-      // 发光剑脊寒芒
-      ctx.strokeStyle = `rgba(255, 253, 242, ${0.65 + swingCurve * 0.35})`;
-      ctx.lineWidth = 1.2 + swingCurve * 1.4;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(0, -64); ctx.lineTo(0, -6);
-      ctx.stroke();
+        // 左受光剑面
+        const hLeftG = ctx.createLinearGradient(-4.5, -64, 0, -5);
+        hLeftG.addColorStop(0, '#ffffff');
+        hLeftG.addColorStop(0.65, cfgPalette.blade || '#ebf4f0');
+        hLeftG.addColorStop(1, '#c9ded6');
+        ctx.fillStyle = hLeftG;
+        ctx.beginPath();
+        ctx.moveTo(0, -66); ctx.lineTo(-4.6, -50); ctx.lineTo(-3.4, -5); ctx.lineTo(0, -5);
+        ctx.closePath();
+        ctx.fill();
 
-      // 立体鎏金吞口剑格 + 缠绳柄 + 朱砂剑穗
-      const hGuardG = ctx.createLinearGradient(-10, -7, 10, -1);
-      hGuardG.addColorStop(0, '#fae5a0');
-      hGuardG.addColorStop(0.5, cfgPalette.guard || '#b3822c');
-      hGuardG.addColorStop(1, '#4b3112');
-      ctx.fillStyle = hGuardG;
-      ctx.beginPath();
-      ctx.moveTo(-10.5, -5); ctx.quadraticCurveTo(0, -9, 10.5, -5);
-      ctx.lineTo(7.5, -1.5); ctx.quadraticCurveTo(0, -3.5, -7.5, -1.5);
-      ctx.closePath();
-      ctx.fill();
+        // 右暗部折面
+        const hRightG = ctx.createLinearGradient(0, -64, 4.5, -5);
+        hRightG.addColorStop(0, '#9fc2b7');
+        hRightG.addColorStop(0.6, jadeEdge);
+        hRightG.addColorStop(1, '#1d3b35');
+        ctx.fillStyle = hRightG;
+        ctx.beginPath();
+        ctx.moveTo(0, -66); ctx.lineTo(4.6, -50); ctx.lineTo(3.4, -5); ctx.lineTo(0, -5);
+        ctx.closePath();
+        ctx.fill();
 
-      const hHiltG = ctx.createLinearGradient(-2.6, -1.5, 2.6, -1.5);
-      hHiltG.addColorStop(0, '#1a1410');
-      hHiltG.addColorStop(0.45, '#594736');
-      hHiltG.addColorStop(1, '#15100d');
-      ctx.fillStyle = hHiltG;
-      ctx.fillRect(-2.5, -1.5, 5.0, 12.5);
+        // 发光剑脊寒芒
+        ctx.strokeStyle = `rgba(255, 253, 242, ${0.65 + swingCurve * 0.35})`;
+        ctx.lineWidth = 1.2 + swingCurve * 1.4 + castCurve * 0.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, -64); ctx.lineTo(0, -6);
+        ctx.stroke();
 
-      const hPomG = ctx.createRadialGradient(-0.8, 12.2, 0.3, 0, 13, 3.2);
-      hPomG.addColorStop(0, '#ffdfbd');
-      hPomG.addColorStop(0.45, '#c83e2e');
-      hPomG.addColorStop(1, '#3d1310');
-      ctx.fillStyle = hPomG;
-      ctx.beginPath(); ctx.arc(0, 13, 3.0, 0, Math.PI * 2); ctx.fill();
+        // 立体鎏金吞口剑格 + 缠绳柄 + 朱砂剑穗
+        const hGuardG = ctx.createLinearGradient(-10, -7, 10, -1);
+        hGuardG.addColorStop(0, '#fae5a0');
+        hGuardG.addColorStop(0.5, cfgPalette.guard || '#b3822c');
+        hGuardG.addColorStop(1, '#4b3112');
+        ctx.fillStyle = hGuardG;
+        ctx.beginPath();
+        ctx.moveTo(-10.5, -5); ctx.quadraticCurveTo(0, -9, 10.5, -5);
+        ctx.lineTo(7.5, -1.5); ctx.quadraticCurveTo(0, -3.5, -7.5, -1.5);
+        ctx.closePath();
+        ctx.fill();
 
-      // 飘动朱砂剑穗
-      const hs = Math.sin(t * 4.4) * 5.2 + swingCurve * 7;
-      ctx.strokeStyle = '#c83e2e';
-      ctx.lineWidth = 1.9;
-      ctx.beginPath();
-      ctx.moveTo(0, 15.5);
-      ctx.quadraticCurveTo(hs * 0.6, 22, hs * 1.25 - 2, 29);
-      ctx.stroke();
+        const hHiltG = ctx.createLinearGradient(-2.6, -1.5, 2.6, -1.5);
+        hHiltG.addColorStop(0, '#1a1410');
+        hHiltG.addColorStop(0.45, '#594736');
+        hHiltG.addColorStop(1, '#15100d');
+        ctx.fillStyle = hHiltG;
+        ctx.fillRect(-2.5, -1.5, 5.0, 12.5);
+
+        const hPomG = ctx.createRadialGradient(-0.8, 12.2, 0.3, 0, 13, 3.2);
+        hPomG.addColorStop(0, '#ffdfbd');
+        hPomG.addColorStop(0.45, '#c83e2e');
+        hPomG.addColorStop(1, '#3d1310');
+        ctx.fillStyle = hPomG;
+        ctx.beginPath(); ctx.arc(0, 13, 3.0, 0, Math.PI * 2); ctx.fill();
+
+        const hs = Math.sin(t * 4.4) * 5.2 + swingCurve * 7;
+        ctx.strokeStyle = '#c83e2e';
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.moveTo(0, 15.5);
+        ctx.quadraticCurveTo(hs * 0.6, 22, hs * 1.25 - 2, 29);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.restore();
       ctx.restore();
 
-      ctx.restore();
-      ctx.restore();
+      // 3. 若御剑态正处于挥斩离足期，在主角身前绘出掠空本命灵剑
+      if (isYujian && yujianSwordInFront) {
+        drawYujianSpiritSword(yujianSwX, yujianSwY, scale * 1.06, yujianSwRot, t, cfgPalette, yujianSlip, yujianSlashTrail);
+      }
     }
 
-    // 形态 B：人剑合一 · 大型 3D 菱脊本命神剑悬浮试剑仙崖（双书法墨绸灵气丝带环绕）
+    // 保留函数名兼容：人剑合一 / 御剑阶段同样常驻渲染剑客本体踏剑御空，绝不隐藏主角
     function drawIncarnateHeroSword(hc, t) {
-      const bob = Math.sin(t * 2.5) * 6;
-      const swingCurve = Math.sin(slashSwing * Math.PI);
-      const tilt = swingCurve > 0
-        ? (comboForm === 0 ? -0.55 + swingCurve * 1.15 : comboForm === 1 ? -0.75 + swingCurve * 1.35 : 0.65 - swingCurve * 1.25)
-        : Math.sin(t * 1.3) * 0.08;
-      const scale = Math.max(0.84, Math.min(1.06, (h / 282) * 0.86));
-
-      // 云崖表面轻盈剑气映辉
-      ctx.save();
-      const refl = ctx.createRadialGradient(hc.x, hc.y + 30, 4, hc.x, hc.y + 30, 48 * scale);
-      refl.addColorStop(0, hexRgba(cfgPalette.vfx2 || '#72c8ae', 0.30));
-      refl.addColorStop(0.55, hexRgba(cfgPalette.vfx || '#2b6b5c', 0.12));
-      refl.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = refl;
-      ctx.beginPath();
-      ctx.ellipse(hc.x, hc.y + 30, 48 * scale, 14 * scale, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      drawStyledFlyingSword(
-        hc.x,
-        hc.y - 12 + bob - swingCurve * 6,
-        scale,
-        tilt,
-        cfgSwordShape || 'classic',
-        cfgPalette,
-        t,
-        true
-      );
+      drawInkSwordsman(hc, t);
     }
 
     // 风格化多层泼墨妖魅剪影（烟雾墨韵 + 体积明暗 + 朱砂炽瞳，彻底消除扁平卡通描边）
@@ -2985,6 +3490,7 @@
       dangerLerp += (dangerTarget - dangerLerp) * Math.min(1, dt * 3.5);
       if (arrayPulse > 0) arrayPulse = Math.max(0, arrayPulse - 0.032 * dtNorm);
       if (slashSwing > 0) slashSwing = Math.max(0, slashSwing - 0.092 * dtNorm);
+      if (castTimer > 0) castTimer = Math.max(0, castTimer - dt);
       if (embryoStrikeT > 0) embryoStrikeT = Math.max(0, embryoStrikeT - 0.07 * dtNorm);
       if (shakeAmt > 0.05) shakeAmt *= Math.pow(0.82, dtNorm);
       else shakeAmt = 0;
@@ -3027,35 +3533,8 @@
         ctx.fill();
       }
 
-      // 2. 五人剑阵小队：背后 V 字弧形最多 4 柄 3D 菱脊道友飞剑伴战
-      if (cfgPartyAllies.length) {
-        cfgPartyAllies.forEach((ally, idx) => {
-          if (allyLunge[idx % 4] > 0) allyLunge[idx % 4] = Math.max(0, allyLunge[idx % 4] - 0.075 * dtNorm);
-          const lg = Math.sin(allyLunge[idx % 4] * Math.PI);
-          const slot = getAllySlotPos(hc, idx);
-          const ax = slot.x;
-          const ay = slot.y + Math.sin(clockTime * 2.6 + idx * 1.4) * 4.5 - lg * 18;
-          const col = ally.color || '#2b6b5c';
-          const isLeft = idx % 2 === 0;
-          const allyTilt = (isLeft ? -0.20 : 0.20) + Math.sin(clockTime * 1.7 + idx) * 0.05 + (isLeft ? -lg : lg) * 0.36;
-          const allyPal = { blade: '#e4e2d8', edge: col, guard: '#b58a38', vfx: col, vfx2: col };
-          drawStyledFlyingSword(ax, ay, 0.36, allyTilt, ally.sword_shape || 'classic', allyPal, clockTime + idx * 1.3, false);
-
-          ctx.save();
-          ctx.font = '600 9.5px "Microsoft YaHei UI", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillStyle = dangerLerp > 0.45 ? 'rgba(255, 240, 224, 0.88)' : 'rgba(34, 28, 22, 0.82)';
-          ctx.fillText(String(ally.name || '道友').slice(0, 4), ax, ay + 36);
-          ctx.restore();
-        });
-      }
-
-      // 3. 中央主角绘制（未化剑：水墨剑客 + 悬空剑；人剑合一：六大专精大型本命飞剑）
-      if (cfgIsIncarnate) {
-        drawIncarnateHeroSword(hc, clockTime);
-      } else {
-        drawInkSwordsman(hc, clockTime);
-      }
+      // 2. 中央主角始终可见（初期「持剑状态」/ 后期「御剑踏剑」，绝不在高阶隐藏剑客本体，亦无常驻左右悬浮道友剑）
+      drawInkSwordsman(hc, clockTime);
 
       // 4. 同屏风格化水墨妖潮实体（奔涌包抄 + 太虚定身/青莲减速 + 血条 + 受击闪白击退）
       if (partyFreezeFrames > 0) partyFreezeFrames = Math.max(0, partyFreezeFrames - dtNorm);
@@ -3129,7 +3608,8 @@
         ctx.restore();
       }
 
-      // 6. 以身化剑 · 穿刺剑虹流光
+      // 6. 以身化剑 · 穿刺剑虹流光 + 道友瞬影书法剑光
+      drawAllyStrikes(dtNorm);
       for (let i = streaks.length - 1; i >= 0; i--) {
         const st = streaks[i];
         st.life -= 0.085 * dtNorm;
@@ -3445,7 +3925,7 @@
     }
 
     return {
-      init, resize, spawnSlash, spawnWanJian, spawnSpiritBurst,
+      init, resize, spawnSlash, spawnWanJian, spawnSpiritBurst, spawnAllyStrike,
       syncHeroVisual, syncHordeConfig, cleaveHorde, clearHordeWithWanJian,
       triggerEmbryoAssist, triggerDragonPierce, tickSwordWheel, triggerPartyCoop,
       triggerSpiritUltimate,

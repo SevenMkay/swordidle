@@ -1878,598 +1878,1105 @@
     return geo;
   }
 
-  /* 构建形态 A：修长飘逸 3D 三渲二仙侠剑修（总高 ~2.35，3/4 飒爽侧身架势 + 劲装长靴 + 紧束玉带 + 四片分叉风动袍摆 + 飞翼肩甲 + 猎猎墨色披风 + 飘逸墨发/斜压斗笠或鎏金玉冠 + 左广袖剑指灵气 + 右护腕执剑） */
-  function build3DSwordsman(pal = {}, realmStage = 0) {
-    const rStage = Math.max(0, Math.min(2, Number(realmStage) || 0));
+  /* 构建全关节 3D 三渲二仙侠剑修（宋画淡墨青白雅韵、零生硬黑线框、总高 ~2.35）：
+     - 完整层次骨架：bodyPivot / torsoGroup / headGroup / leftLeg / rightLeg / leftArm / rightArm / cloakGroup / ribbonL / ribbonR / castRing
+     - 单本命主剑双态无缝切换：
+       * 早期持剑境 (!isYujian)：heldSwordAnchor 右手执单一主剑，双足踏地行走挥斩
+       * 后期御剑境 (isYujian)：rideSwordAnchor 脚踏单一本命飞剑悬空御风，施法/挥斩时以右剑诀手凌空引剑弧斩后归足
+     - 境界头饰演化：Stage 0/1 侠客竹笠 (斗笠)；Stage 2+ 玉冠束发与青玉发簪 */
+  function build3DSwordsman(pal = {}, realmStage = 0, opts = {}) {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    const swordShape = String(o.swordShape || 'classic');
+    const isYujian = Boolean(o.isYujian);
+    const rStage = Math.max(0, Math.min(6, Number(realmStage) || 0));
+    const accentHex = (pal && (pal.edge || pal.vfx)) || '#2b6b5c';
+    const inkLine = '#2a2622';
+
     const rootG = new THREE.Group();
     rootG.rotation.y = 0.42;
 
-    // 1. 修长玄墨劲装长裤与金边云履战靴（前开衩下摆间若隐若现，彻底告别矮胖锥裙）
-    for (const side of [-1, 1]) {
-      const legGroup = new THREE.Group();
-      legGroup.position.set(side * 0.145, 0, side === -1 ? 0.06 : -0.05);
-      legGroup.rotation.x = side === -1 ? -0.07 : 0.07;
+    // 0. 脚下水墨太极符纹施法阵（仅在 cast 施法时显现并旋转绽放）
+    const castRing = new THREE.Group();
+    castRing.position.set(0, 0.06, 0);
+    castRing.visible = false;
+    const castRingMat = trackShaderMat(new THREE.ShaderMaterial({
+      vertexShader: SKY_VERT,
+      fragmentShader: ARRAY_FRAG,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime:   { value: 0 },
+        uColor:  { value: new THREE.Color(accentHex) },
+        uAccent: { value: new THREE.Color('#e6c26e') },
+        uPulse:  { value: 0.75 },
+      },
+    }));
+    const castDisc = new THREE.Mesh(new THREE.PlaneGeometry(2.75, 2.75), castRingMat);
+    castDisc.rotation.x = -Math.PI * 0.5;
+    castRing.add(castDisc);
 
-      // 玄墨紧腿武裤（膝至胯）
+    const castOuterMat = new THREE.MeshBasicMaterial({
+      color: '#e8c978',
+      transparent: true,
+      opacity: 0.65,
+      depthWrite: false,
+    });
+    const castOuterRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.020, 6, 36), castOuterMat);
+    castOuterRing.rotation.x = Math.PI * 0.5;
+    castOuterRing.position.y = 0.04;
+    castRing.add(castOuterRing);
+
+    const castInnerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.72, 0.014, 6, 28),
+      new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.55, depthWrite: false })
+    );
+    castInnerRing.rotation.x = Math.PI * 0.5;
+    castInnerRing.position.y = 0.08;
+    castRing.add(castInnerRing);
+    rootG.add(castRing);
+
+    // 1. 整体重心/御剑悬浮枢轴 bodyPivot
+    const bodyPivot = new THREE.Group();
+    rootG.add(bodyPivot);
+
+    // 1b. 脚踏飞剑锚点 rideSwordAnchor（御剑境唯一本命灵剑，平悬足下、剑尖朝 +Z，附淡雅青玉御风流光）
+    const rideSwordAnchor = new THREE.Group();
+    rideSwordAnchor.position.set(0, -0.02, 0.08);
+    rideSwordAnchor.visible = isYujian;
+
+    const rideSword = build3DSword(swordShape, pal, { withAura: true });
+    rideSword.scale.setScalar(1.04);
+    rideSword.rotation.set(Math.PI * 0.5, 0, 0);
+    rideSword.position.set(0, -0.04, 0.06);
+    rideSwordAnchor.add(rideSword);
+
+    const rideSlipstream = new THREE.Group();
+    rideSlipstream.position.set(0, -0.06, -0.22);
+    const slipCoreMat = new THREE.MeshBasicMaterial({
+      color: '#9ee8d4',
+      transparent: true,
+      opacity: 0.34,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const slipRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 2.15), slipCoreMat);
+    slipRibbon.rotation.x = -Math.PI * 0.5;
+    slipRibbon.position.z = -0.78;
+    rideSlipstream.add(slipRibbon);
+
+    const slipHaloMat = new THREE.MeshBasicMaterial({
+      color: accentHex,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const slipHalo = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.62, 24), slipHaloMat);
+    slipHalo.rotation.x = -Math.PI * 0.5;
+    slipHalo.scale.set(0.82, 1.85, 1.0);
+    slipHalo.position.set(0, -0.01, 0.22);
+    rideSlipstream.add(slipHalo);
+    rideSwordAnchor.add(rideSlipstream);
+    bodyPivot.add(rideSwordAnchor);
+
+    // 2. 独立髋关节双腿（leftLeg / rightLeg，枢轴位于 y=0.94，行步/踏剑姿态清晰灵动）
+    function buildLeg(side) {
+      const leg = new THREE.Group();
+      leg.position.set(side * 0.135, 0.94, 0);
+
       const thigh = makeOutlinedMesh(
-        new THREE.CylinderGeometry(0.086, 0.064, 0.56, 8),
-        { lit: '#323c3a', mid: '#1a2020', shadow: '#0d1010', rim: '#6ba392', rimStrength: 0.42 },
-        0.016
+        new THREE.CylinderGeometry(0.082, 0.062, 0.48, 8),
+        { lit: '#3e4a48', mid: '#252e2e', shadow: '#161b1b', rim: '#7ab2a2', rimStrength: 0.32 },
+        0.009,
+        inkLine
       );
-      thigh.position.y = 0.68;
-      legGroup.add(thigh);
+      thigh.position.y = -0.24;
+      leg.add(thigh);
 
-      // 劲装长靴筒
       const boot = makeOutlinedMesh(
-        new THREE.CylinderGeometry(0.068, 0.054, 0.42, 8),
-        { lit: '#2c2f30', mid: '#141617', shadow: '#090a0b', rim: '#90c2b2', rimStrength: 0.45 },
-        0.016
+        new THREE.CylinderGeometry(0.064, 0.052, 0.42, 8),
+        { lit: '#363a3c', mid: '#202325', shadow: '#131516', rim: '#92bdb0', rimStrength: 0.34 },
+        0.009,
+        inkLine
       );
-      boot.position.y = 0.23;
-      legGroup.add(boot);
+      boot.position.y = -0.68;
+      leg.add(boot);
 
-      // 战靴鎏金护胫边环
       const bootTrim = makeOutlinedMesh(
-        new THREE.TorusGeometry(0.068, 0.012, 5, 10),
-        { lit: '#f7dfa0', mid: '#b8882e', shadow: '#422e0e' },
-        0.008
+        new THREE.TorusGeometry(0.064, 0.011, 5, 10),
+        { lit: '#f0daa0', mid: '#b58a38', shadow: '#4c3814' },
+        0
       );
       bootTrim.rotation.x = Math.PI * 0.5;
-      bootTrim.position.y = 0.41;
-      legGroup.add(bootTrim);
+      bootTrim.position.y = -0.49;
+      leg.add(bootTrim);
 
-      // 翘尖武靴足部
       const foot = makeOutlinedMesh(
-        new THREE.BoxGeometry(0.11, 0.095, 0.23),
-        { lit: '#2d3032', mid: '#151718', shadow: '#090a0b', rim: '#88b5a8' },
-        0.014
+        new THREE.BoxGeometry(0.105, 0.09, 0.22),
+        { lit: '#34383a', mid: '#1f2224', shadow: '#121415', rim: '#88b2a5', rimStrength: 0.28 },
+        0.008,
+        inkLine
       );
-      foot.position.set(0, 0.05, 0.045);
-      legGroup.add(foot);
+      foot.position.set(0, -0.895, 0.045);
+      leg.add(foot);
 
-      rootG.add(legGroup);
+      // 随步履微动的下摆开衩素绸衣片
+      const hemFlap = makeOutlinedMesh(
+        createSweptPanelGeo(0.14, 0.20, 0.46, 0.04, side * 0.04, 4),
+        { lit: '#f7f2e8', mid: '#d6e0da', shadow: '#546b64', rim: '#b4ddd0', rimStrength: 0.36, windAmp: 0.06, doubleSide: true },
+        0.007,
+        inkLine
+      );
+      hemFlap.position.set(side * 0.02, -0.02, 0.075);
+      leg.add(hemFlap);
+
+      return leg;
     }
 
-    // 2. 挺拔倒三角肩胸与极细束腰（总躯干 0.94 -> 1.72，束腰半径 0.18）
+    const leftLeg = buildLeg(-1);
+    const rightLeg = buildLeg(1);
+    bodyPivot.add(leftLeg);
+    bodyPivot.add(rightLeg);
+
+    // 3. 躯干枢轴 torsoGroup（枢轴位于腰胯 y=0.94：控制前倾、呼吸、挥斩拧腰与施法昂首）
+    const torsoGroup = new THREE.Group();
+    torsoGroup.position.set(0, 0.94, 0);
+    bodyPivot.add(torsoGroup);
+
     const hipTunic = makeOutlinedMesh(
-      new THREE.CylinderGeometry(0.178, 0.215, 0.24, 10),
-      { lit: '#fbf7ef', mid: '#d6e3dd', shadow: '#465e57', rim: '#c4ecde', rimStrength: 0.55 },
-      0.022
+      new THREE.CylinderGeometry(0.175, 0.21, 0.24, 10),
+      { lit: '#f7f2e8', mid: '#d6e1dc', shadow: '#526962', rim: '#bfe4d8', rimStrength: 0.42 },
+      0.011,
+      inkLine
     );
     hipTunic.scale.set(1.06, 1.0, 0.80);
-    hipTunic.position.y = 0.97;
-    rootG.add(hipTunic);
+    hipTunic.position.y = 0.03;
+    torsoGroup.add(hipTunic);
 
     const torso = makeOutlinedMesh(
-      new THREE.CylinderGeometry(0.275, 0.175, 0.66, 10, 3),
-      { lit: '#fdf9f2', mid: '#d5e3dd', shadow: '#425953', rim: '#c8f0e2', rimStrength: 0.64, cunfa: 0.18, ink: '#12100e' },
-      0.028,
-      '#12100e'
+      new THREE.CylinderGeometry(0.268, 0.174, 0.66, 10, 3),
+      { lit: '#f8f4eb', mid: '#d6e2dc', shadow: '#4f665f', rim: '#c4e8dc', rimStrength: 0.46, cunfa: 0.14, ink: inkLine },
+      0.012,
+      inkLine
     );
     torso.scale.set(1.12, 1.0, 0.78);
-    torso.position.y = 1.38;
-    rootG.add(torso);
+    torso.position.y = 0.44;
+    torsoGroup.add(torso);
 
-    // 胸前玄青鎏金「交领右衽」V 字剑修衣襟
+    // 青黛交领右衽与淡金滚边
     for (const side of [-1, 1]) {
       const lapel = makeOutlinedMesh(
-        new THREE.BoxGeometry(0.072, 0.52, 0.028),
-        { lit: '#3c5a52', mid: '#1c2d29', shadow: '#0d1514', rim: '#8cd4be', rimStrength: 0.6 },
-        0.010
+        new THREE.BoxGeometry(0.072, 0.50, 0.026),
+        { lit: '#43635b', mid: '#253b36', shadow: '#15221f', rim: '#92cfbc', rimStrength: 0.42 },
+        0.006,
+        inkLine
       );
-      lapel.position.set(side * 0.088, 1.41, 0.188 + (side === -1 ? 0.012 : 0));
+      lapel.position.set(side * 0.086, 0.46, 0.184 + (side === -1 ? 0.010 : 0));
       lapel.rotation.z = side * 0.32;
       lapel.rotation.y = -side * 0.22;
-      rootG.add(lapel);
+      torsoGroup.add(lapel);
 
       const goldPiping = makeOutlinedMesh(
-        new THREE.BoxGeometry(0.018, 0.50, 0.020),
-        { lit: '#fae4a4', mid: '#c49334', shadow: '#422e0d' },
-        0.005
+        new THREE.BoxGeometry(0.017, 0.48, 0.018),
+        { lit: '#f2dba0', mid: '#bd8f36', shadow: '#4b3614' },
+        0
       );
-      goldPiping.position.set(side * 0.056, 1.41, 0.198 + (side === -1 ? 0.012 : 0));
+      goldPiping.position.set(side * 0.055, 0.46, 0.194 + (side === -1 ? 0.010 : 0));
       goldPiping.rotation.z = side * 0.32;
       goldPiping.rotation.y = -side * 0.22;
-      rootG.add(goldPiping);
+      torsoGroup.add(goldPiping);
     }
 
     // 剑修高立领
     const standCollar = makeOutlinedMesh(
-      new THREE.CylinderGeometry(0.115, 0.135, 0.11, 10, 1, true),
-      { lit: '#334d47', mid: '#192623', shadow: '#0c1211', rim: '#8fd4be', doubleSide: true },
-      0.012
+      new THREE.CylinderGeometry(0.112, 0.132, 0.105, 10, 1, true),
+      { lit: '#3f5d55', mid: '#223430', shadow: '#131d1b', rim: '#90cdb9', doubleSide: true },
+      0.007,
+      inkLine
     );
-    standCollar.position.y = 1.72;
-    rootG.add(standCollar);
+    standCollar.position.y = 0.77;
+    torsoGroup.add(standCollar);
 
-    // 3. 紧束墨玉腰带（0.185 精干腰围）+ 鎏金玉带扣 + 左腰青玉佩与朱砂络子
+    // 绣金玉带 + 玉带扣 + 左腰青玉佩与朱砂络子
     const belt = makeOutlinedMesh(
-      new THREE.CylinderGeometry(0.185, 0.195, 0.15, 12),
-      { lit: '#2d4741', mid: '#14221f', shadow: '#09100e', rim: '#7ad4b8', rimStrength: 0.56 },
-      0.018
+      new THREE.CylinderGeometry(0.184, 0.194, 0.145, 12),
+      { lit: '#3a5952', mid: '#1f332f', shadow: '#111d1a', rim: '#84ccb6', rimStrength: 0.44 },
+      0.009,
+      inkLine
     );
     belt.scale.set(1.08, 1.0, 0.82);
-    belt.position.y = 1.06;
-    rootG.add(belt);
+    belt.position.y = 0.12;
+    torsoGroup.add(belt);
 
     const beltClasp = makeOutlinedMesh(
-      new THREE.BoxGeometry(0.105, 0.115, 0.044),
-      { lit: '#fff0bc', mid: '#cf9b36', shadow: '#47310e', rim: '#fff8db', rimStrength: 0.88 },
-      0.010
+      new THREE.BoxGeometry(0.102, 0.110, 0.040),
+      { lit: '#f6e4ae', mid: '#c49438', shadow: '#4c3614', rim: '#faf0d2', rimStrength: 0.65 },
+      0.005,
+      inkLine
     );
-    beltClasp.position.set(0, 1.06, 0.175);
-    rootG.add(beltClasp);
+    beltClasp.position.set(0, 0.12, 0.174);
+    torsoGroup.add(beltClasp);
 
     const claspJade = makeOutlinedMesh(
-      new THREE.OctahedronGeometry(0.036, 0),
-      { lit: '#ccfff0', mid: '#45b596', shadow: '#164538', rim: '#ffffff' },
-      0.006
+      new THREE.OctahedronGeometry(0.034, 0),
+      { lit: '#d0faec', mid: '#4eb294', shadow: '#1b4a3c', rim: '#ffffff' },
+      0
     );
-    claspJade.position.set(0, 1.06, 0.205);
-    rootG.add(claspJade);
+    claspJade.position.set(0, 0.12, 0.200);
+    torsoGroup.add(claspJade);
 
-    // 左腰青玉佩 + 朱砂络子
     const pendantGroup = new THREE.Group();
-    pendantGroup.position.set(-0.22, 0.96, 0.12);
+    pendantGroup.position.set(-0.21, 0.03, 0.11);
     const jadeDisc = makeOutlinedMesh(
-      new THREE.TorusGeometry(0.056, 0.018, 6, 12),
-      { lit: '#ccfcef', mid: '#4db093', shadow: '#18473a', rim: '#e8fff7', rimStrength: 0.9 },
-      0.009
+      new THREE.TorusGeometry(0.052, 0.016, 6, 12),
+      { lit: '#d0f8eb', mid: '#50ae92', shadow: '#1b483c', rim: '#e8fff7', rimStrength: 0.65 },
+      0
     );
     pendantGroup.add(jadeDisc);
     const jadeTassel = makeOutlinedMesh(
-      new THREE.ConeGeometry(0.025, 0.22, 5, 3),
-      { lit: '#f06854', mid: '#b53628', shadow: '#4f1610', windAmp: 0.18 },
-      0.007
+      new THREE.ConeGeometry(0.022, 0.21, 5, 3),
+      { lit: '#df6c5a', mid: '#a83c2e', shadow: '#4f1b14', windAmp: 0.16 },
+      0
     );
     jadeTassel.rotation.z = Math.PI;
-    jadeTassel.position.y = -0.17;
+    jadeTassel.position.y = -0.16;
     pendantGroup.add(jadeTassel);
-    rootG.add(pendantGroup);
+    torsoGroup.add(pendantGroup);
 
-    // 4. 前/后/侧 4 片分叉飘逸长袍下摆（露出前开衩修长武腿，随山风猎猎翻卷）
+    // 4. 分叉飘逸长袍下摆（前中垂带 + 左右飘逸侧摆）
     const coatSkirtGroup = new THREE.Group();
-    coatSkirtGroup.position.y = 1.00;
+    coatSkirtGroup.position.y = 0.06;
 
-    // 后片大幅玄青外摆（随风向后扬起）
-    const backPanel = makeOutlinedMesh(
-      createSweptPanelGeo(0.36, 0.64, 0.94, -0.34, -0.06, 6),
-      { lit: '#2f4540', mid: '#182422', shadow: '#0b1110', rim: '#7ac4ae', rimStrength: 0.58, windAmp: 0.14, cunfa: 0.28, doubleSide: true },
-      0.016
-    );
-    backPanel.position.set(0, 0, -0.15);
-    coatSkirtGroup.add(backPanel);
-
-    // 左右分叉飘逸侧摆（宣白素绸 + 青黛墨边）
     for (const side of [-1, 1]) {
       const sidePanel = makeOutlinedMesh(
-        createSweptPanelGeo(0.22, 0.36, 0.88, -0.22, side * 0.16, 6),
-        { lit: '#faf6ee', mid: '#cbdcd5', shadow: '#3d544d', rim: '#9be0ca', rimStrength: 0.56, windAmp: 0.14, doubleSide: true },
-        0.014
+        createSweptPanelGeo(0.20, 0.34, 0.84, -0.18, side * 0.14, 6),
+        { lit: '#f7f2e8', mid: '#d2dfd9', shadow: '#4c635c', rim: '#a8dccb', rimStrength: 0.42, windAmp: 0.12, doubleSide: true },
+        0.008,
+        inkLine
       );
       sidePanel.position.set(side * 0.20, 0, -0.02);
       sidePanel.rotation.y = side * 1.18;
       coatSkirtGroup.add(sidePanel);
 
       const trimStrip = makeOutlinedMesh(
-        createSweptPanelGeo(0.055, 0.085, 0.86, -0.24, side * 0.17, 6),
-        { lit: '#36524b', mid: '#1a2825', shadow: '#0c1211', rim: '#82cbb5', windAmp: 0.14, doubleSide: true },
-        0.008
+        createSweptPanelGeo(0.048, 0.075, 0.82, -0.20, side * 0.15, 6),
+        { lit: '#426058', mid: '#243733', shadow: '#131f1c', rim: '#8cc9b6', windAmp: 0.12, doubleSide: true },
+        0
       );
-      trimStrip.position.set(side * 0.215, 0, 0.04);
-      trimStrip.rotation.y = side * 1.05;
+      trimStrip.position.set(side * 0.21, 0, 0.04);
+      trimStrip.rotation.y = side * 1.06;
       coatSkirtGroup.add(trimStrip);
     }
 
-    // 前中纤窄垂带飘片（优雅垂落两腿间，不遮挡修长劲装线条）
     const frontStrip = makeOutlinedMesh(
-      createSweptPanelGeo(0.115, 0.155, 0.72, 0.06, -0.04, 5),
-      { lit: '#488c79', mid: '#214d42', shadow: '#0e241e', rim: '#9ae2cb', windAmp: 0.15, doubleSide: true },
-      0.010
+      createSweptPanelGeo(0.11, 0.145, 0.68, 0.05, 0.0, 5),
+      { lit: '#4e8a79', mid: '#2a564a', shadow: '#162f28', rim: '#a2decb', windAmp: 0.13, doubleSide: true },
+      0.006,
+      inkLine
     );
     frontStrip.position.set(0.0, 0.02, 0.165);
     coatSkirtGroup.add(frontStrip);
+    torsoGroup.add(coatSkirtGroup);
 
-    rootG.add(coatSkirtGroup);
+    // 5. 云肩（宋式宽阔青黛云纹披肩 + 鎏金镶边）
+    const mantle = makeOutlinedMesh(
+      new THREE.CylinderGeometry(0.15, 0.35, 0.15, 10, 1, true),
+      { lit: '#45645c', mid: '#243833', shadow: '#14201d', rim: '#9ad6c3', rimStrength: 0.50, doubleSide: true },
+      0.008,
+      inkLine
+    );
+    mantle.scale.set(1.12, 1.0, 0.86);
+    mantle.position.y = 0.70;
+    torsoGroup.add(mantle);
 
-    // 5. 宽阔飞翼云纹墨玉肩甲 + 左肩不对称猎猎长风墨色披风
     for (const side of [-1, 1]) {
       const pauldron = new THREE.Group();
-      pauldron.position.set(side * 0.33, 1.66, 0.01);
-      pauldron.rotation.z = -side * 0.28;
-
+      pauldron.position.set(side * 0.31, 0.71, 0.01);
+      pauldron.rotation.z = -side * 0.26;
       const plate = makeOutlinedMesh(
-        new THREE.ConeGeometry(0.145, 0.32, 5),
-        { lit: '#3c5750', mid: '#1b2926', shadow: '#0c1312', rim: '#8cd4be', rimStrength: 0.72, cunfa: 0.32 },
-        0.016
+        new THREE.ConeGeometry(0.132, 0.28, 5),
+        { lit: '#45635b', mid: '#243733', shadow: '#131e1c', rim: '#92d1bd', rimStrength: 0.52, cunfa: 0.22 },
+        0.008,
+        inkLine
       );
       plate.rotation.z = -side * 1.18;
-      plate.scale.set(0.85, 1.0, 0.62);
+      plate.scale.set(0.84, 1.0, 0.60);
       pauldron.add(plate);
 
       const trim = makeOutlinedMesh(
-        new THREE.TorusGeometry(0.11, 0.015, 5, 10, Math.PI * 1.25),
-        { lit: '#fae4a4', mid: '#c49234', shadow: '#422e0e' },
-        0.008
+        new THREE.TorusGeometry(0.10, 0.013, 5, 10, Math.PI * 1.2),
+        { lit: '#f2dba0', mid: '#bc8d35', shadow: '#4a3513' },
+        0
       );
-      trim.position.set(side * 0.02, -0.02, 0.05);
+      trim.position.set(side * 0.02, -0.02, 0.045);
       trim.rotation.z = side === -1 ? 0.3 : -1.2;
       pauldron.add(trim);
-      rootG.add(pauldron);
+      torsoGroup.add(pauldron);
     }
 
-    // 左肩不对称猎猎墨色披风（斜披向左后方狂风扬卷）
-    const capeGroup = new THREE.Group();
-    capeGroup.position.set(-0.24, 1.69, -0.12);
-    const capeMesh = makeOutlinedMesh(
-      createSweptPanelGeo(0.32, 0.84, 1.48, -0.58, -0.44, 7),
-      { lit: '#2c3938', mid: '#151c1c', shadow: '#090c0c', rim: '#80c4b0', rimStrength: 0.68, windAmp: 0.22, cunfa: 0.36, doubleSide: true, ink: '#0b0a0a' },
-      0.018,
-      '#0c0a0a'
-    );
-    capeMesh.rotation.y = 0.24;
-    capeGroup.add(capeMesh);
-    rootG.add(capeGroup);
-
-    // 6. 背后斜负玄漆金箍剑鞘
+    // 背后斜负素雅玄漆金箍剑鞘
     const sheathGroup = new THREE.Group();
-    sheathGroup.position.set(-0.04, 1.36, -0.23);
-    sheathGroup.rotation.set(0.08, 0.12, 0.54);
+    sheathGroup.position.set(-0.04, 0.42, -0.21);
+    sheathGroup.rotation.set(0.08, 0.10, 0.52);
     const sheathBody = makeOutlinedMesh(
-      new THREE.CylinderGeometry(0.054, 0.042, 1.62, 6),
-      { lit: '#363c3e', mid: '#171a1c', shadow: '#090b0c', rim: '#8faea6', rimStrength: 0.50, cunfa: 0.35 },
-      0.016
+      new THREE.CylinderGeometry(0.048, 0.038, 1.48, 6),
+      { lit: '#3f4749', mid: '#212628', shadow: '#121516', rim: '#8faea6', rimStrength: 0.38, cunfa: 0.24 },
+      0.008,
+      inkLine
     );
-    sheathBody.scale.set(1.35, 1.0, 0.68);
+    sheathBody.scale.set(1.30, 1.0, 0.66);
     sheathGroup.add(sheathBody);
-    for (const bandY of [-0.62, -0.05, 0.52, 0.76]) {
+    for (const bandY of [-0.56, -0.04, 0.48, 0.68]) {
       const band = makeOutlinedMesh(
-        new THREE.BoxGeometry(0.145, 0.052, 0.072),
-        { lit: '#fae4a2', mid: '#c49234', shadow: '#422e0e', rim: '#fff5cf' },
-        0.008
+        new THREE.BoxGeometry(0.132, 0.046, 0.064),
+        { lit: '#f2dba0', mid: '#bc8d35', shadow: '#4a3513' },
+        0
       );
       band.position.y = bandY;
       sheathGroup.add(band);
     }
-    rootG.add(sheathGroup);
+    torsoGroup.add(sheathGroup);
 
-    // 7. 俊朗头颅 + 飘逸长墨发（3 缕风动长发）+ 双条 1.25 飘扬朱砂抹额飘带 + 境界进化冠饰
-    const neck = makeOutlinedMesh(
-      new THREE.CylinderGeometry(0.068, 0.082, 0.14, 8),
-      { lit: '#fcf2e3', mid: '#e6d4bc', shadow: '#96836e' },
-      0.014
+    // 6. 飘逸双层墨青披风 cloakGroup（随速度/冲刺/施法动态鼓荡）
+    const cloakGroup = new THREE.Group();
+    cloakGroup.position.set(0, 0.72, -0.14);
+    const cloakMain = makeOutlinedMesh(
+      createSweptPanelGeo(0.36, 0.86, 1.44, -0.44, -0.12, 7),
+      { lit: '#384b49', mid: '#212e2e', shadow: '#131a1a', rim: '#88c6b3', rimStrength: 0.50, windAmp: 0.18, cunfa: 0.26, doubleSide: true, ink: inkLine },
+      0.009,
+      inkLine
     );
-    neck.position.y = 1.77;
-    rootG.add(neck);
+    cloakGroup.add(cloakMain);
+
+    const cloakLining = makeOutlinedMesh(
+      createSweptPanelGeo(0.26, 0.64, 1.24, -0.34, 0.08, 6),
+      { lit: '#e8eee9', mid: '#a7c4ba', shadow: '#456159', rim: '#cbece0', rimStrength: 0.36, windAmp: 0.16, doubleSide: true },
+      0
+    );
+    cloakLining.position.set(0.03, -0.04, 0.02);
+    cloakGroup.add(cloakLining);
+    torsoGroup.add(cloakGroup);
+
+    // 6b. 双条飘逸仙侠肩腰丝带 ribbonL / ribbonR（朱砂与玉青淡雅丝绸）
+    const ribbonL = new THREE.Group();
+    ribbonL.position.set(-0.22, 0.68, -0.10);
+    const ribbonLMesh = makeOutlinedMesh(
+      createSweptPanelGeo(0.064, 0.034, 1.22, -0.42, -0.32, 7),
+      { lit: '#e57664', mid: '#b04436', shadow: '#592018', rim: '#f5b0a2', windAmp: 0.26, doubleSide: true },
+      0
+    );
+    ribbonL.add(ribbonLMesh);
+    torsoGroup.add(ribbonL);
+
+    const ribbonR = new THREE.Group();
+    ribbonR.position.set(0.22, 0.68, -0.10);
+    const ribbonRMesh = makeOutlinedMesh(
+      createSweptPanelGeo(0.056, 0.030, 1.16, -0.40, 0.30, 7),
+      { lit: '#b8e8d8', mid: '#569c88', shadow: '#264d42', rim: '#e0faf0', windAmp: 0.26, doubleSide: true },
+      0
+    );
+    ribbonR.add(ribbonRMesh);
+    torsoGroup.add(ribbonR);
+
+    // 7. 头部枢轴 headGroup（Stage 0/1 侠客竹笠 斗笠；Stage 2+ 玉冠束发青玉簪）
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 0.78, 0);
+    torsoGroup.add(headGroup);
+
+    const neck = makeOutlinedMesh(
+      new THREE.CylinderGeometry(0.064, 0.078, 0.13, 8),
+      { lit: '#f8efe0', mid: '#e0cfba', shadow: '#9c8b76' },
+      0.007,
+      inkLine
+    );
+    neck.position.y = 0.05;
+    headGroup.add(neck);
 
     const head = makeOutlinedMesh(
-      new THREE.SphereGeometry(0.165, 12, 10),
-      { lit: '#fdf5e8', mid: '#e8d7be', shadow: '#998672', rim: '#fff8ec', rimStrength: 0.38 },
-      0.020
+      new THREE.SphereGeometry(0.162, 12, 10),
+      { lit: '#faf2e5', mid: '#e2d2ba', shadow: '#9c8a76', rim: '#fff8ec', rimStrength: 0.30 },
+      0.010,
+      inkLine
     );
-    head.scale.set(0.93, 1.08, 0.96);
-    head.position.y = 1.94;
-    rootG.add(head);
+    head.scale.set(0.93, 1.07, 0.96);
+    head.position.y = 0.20;
+    headGroup.add(head);
 
-    // 墨发发冠罩 + 鬓角碎发
     const hairCap = makeOutlinedMesh(
-      new THREE.SphereGeometry(0.172, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62),
-      { lit: '#2d2d32', mid: '#141418', shadow: '#08080a', rim: '#789894', rimStrength: 0.50 },
-      0.016
+      new THREE.SphereGeometry(0.169, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      { lit: '#36383e', mid: '#1e2024', shadow: '#111215', rim: '#7b9c96', rimStrength: 0.38 },
+      0.008,
+      inkLine
     );
     hairCap.scale.set(0.96, 1.06, 1.02);
-    hairCap.position.set(0, 1.96, -0.015);
+    hairCap.position.set(0, 0.22, -0.015);
     hairCap.rotation.x = -0.18;
-    rootG.add(hairCap);
+    headGroup.add(hairCap);
 
-    // 3 缕风动长墨发（向后左翻卷飘逸）
+    // 3 缕风动墨发
     const hairLockSpecs = [
-      { x: -0.04, y: 1.92, z: -0.14, topW: 0.15, botW: 0.045, len: 0.86, cz: -0.32, cx: -0.26, amp: 0.22 },
-      { x: -0.12, y: 1.89, z: -0.10, topW: 0.10, botW: 0.032, len: 0.72, cz: -0.24, cx: -0.32, amp: 0.26 },
-      { x:  0.07, y: 1.90, z: -0.13, topW: 0.11, botW: 0.036, len: 0.76, cz: -0.36, cx: -0.14, amp: 0.20 },
+      { x: -0.04, y: 0.18, z: -0.14, topW: 0.14, botW: 0.042, len: 0.80, cz: -0.28, cx: -0.18, amp: 0.20 },
+      { x: -0.11, y: 0.15, z: -0.10, topW: 0.09, botW: 0.030, len: 0.66, cz: -0.22, cx: -0.24, amp: 0.24 },
+      { x:  0.07, y: 0.16, z: -0.13, topW: 0.10, botW: 0.034, len: 0.70, cz: -0.32, cx:  0.10, amp: 0.18 },
     ];
     for (let i = 0; i < hairLockSpecs.length; i++) {
       const hl = hairLockSpecs[i];
       const lock = makeOutlinedMesh(
         createSweptPanelGeo(hl.topW, hl.botW, hl.len, hl.cz, hl.cx, 6),
-        { lit: '#2d2e34', mid: '#141418', shadow: '#070709', rim: '#7ba6a0', rimStrength: 0.55, windAmp: hl.amp, doubleSide: true },
-        0.012
+        { lit: '#363840', mid: '#1d1f24', shadow: '#101114', rim: '#7ca6a0', rimStrength: 0.40, windAmp: hl.amp, doubleSide: true },
+        0
       );
       lock.position.set(hl.x, hl.y, hl.z);
-      rootG.add(lock);
+      headGroup.add(lock);
     }
 
-    // 朱砂抹额 + 双条长 1.25 飘扬朱砂飘带
+    // 朱砂抹额
     const headband = makeOutlinedMesh(
-      new THREE.TorusGeometry(0.162, 0.018, 5, 16),
-      { lit: '#f06450', mid: '#b53426', shadow: '#4f150f', rim: '#ff9e8a' },
-      0.008
+      new THREE.TorusGeometry(0.158, 0.016, 5, 16),
+      { lit: '#e47260', mid: '#ad3e30', shadow: '#541c15', rim: '#f7aba0' },
+      0
     );
     headband.rotation.x = Math.PI * 0.5 + 0.12;
-    headband.position.set(0, 2.00, 0.0);
-    rootG.add(headband);
+    headband.position.set(0, 0.26, 0.0);
+    headGroup.add(headband);
 
-    const ribbon1 = makeOutlinedMesh(
-      createSweptPanelGeo(0.068, 0.038, 1.25, -0.52, -0.52, 7),
-      { lit: '#f2624e', mid: '#b53628', shadow: '#521710', rim: '#ffa894', windAmp: 0.30, doubleSide: true },
-      0.010
-    );
-    ribbon1.position.set(-0.12, 1.98, -0.14);
-    rootG.add(ribbon1);
-
-    const ribbon2 = makeOutlinedMesh(
-      createSweptPanelGeo(0.048, 0.024, 1.08, -0.44, -0.64, 7),
-      { lit: '#fa7c68', mid: '#cc4233', shadow: '#591a12', rim: '#ffb8a6', windAmp: 0.36, doubleSide: true },
-      0.008
-    );
-    ribbon2.position.set(-0.15, 1.96, -0.12);
-    rootG.add(ribbon2);
-
-    // 境界进化头饰：0=凡胎斜压玄竹侠客斗笠；>=1=脱笠露鎏金束发玉冠 + 冲天墨发高马尾！
-    if (rStage === 0) {
+    if (rStage <= 1) {
+      // Stage 0/1：宋韵竹编侠客斗笠（高俯视视角下轮廓极富辨识度）
       const hatGroup = new THREE.Group();
-      hatGroup.position.set(-0.02, 2.13, 0.03);
-      hatGroup.rotation.set(0.24, 0.10, -0.22);
+      hatGroup.position.set(0, 0.37, 0.02);
+      hatGroup.rotation.set(0.16, 0.04, -0.08);
 
-      const hatGeo = new THREE.ConeGeometry(0.58, 0.24, 18, 3);
+      const hatGeo = new THREE.ConeGeometry(0.56, 0.23, 18, 3);
       const hp = hatGeo.attributes.position;
       for (let i = 0; i < hp.count; i++) {
         const y = hp.getY(i), x = hp.getX(i), z = hp.getZ(i);
-        const t = (0.12 - y) / 0.24;
+        const t = (0.115 - y) / 0.23;
         const flare = 1.0 + t * t * 0.14;
         hp.setX(i, x * flare);
         hp.setZ(i, z * flare);
-        hp.setY(i, y + Math.sin(t * Math.PI) * 0.022);
+        hp.setY(i, y + Math.sin(t * Math.PI) * 0.020);
       }
       hatGeo.computeVertexNormals();
       const hat = makeOutlinedMesh(
         hatGeo,
-        { lit: '#615446', mid: '#2d261f', shadow: '#13100d', rim: '#d9c298', rimStrength: 0.65, cunfa: 0.56, ink: '#0e0c0a' },
-        0.026,
-        '#0e0c0a'
+        { lit: '#7a6c58', mid: '#483e32', shadow: '#262019', rim: '#d9c6a2', rimStrength: 0.46, cunfa: 0.44, ink: inkLine },
+        0.011,
+        inkLine
       );
       hatGroup.add(hat);
 
       const hatRimGold = makeOutlinedMesh(
-        new THREE.TorusGeometry(0.65, 0.014, 5, 22),
-        { lit: '#f5dc98', mid: '#b5842e', shadow: '#422e0e' },
-        0.006
+        new THREE.TorusGeometry(0.63, 0.013, 5, 22),
+        { lit: '#ecd59a', mid: '#b08535', shadow: '#4a3513' },
+        0
       );
       hatRimGold.rotation.x = Math.PI * 0.5;
-      hatRimGold.position.y = -0.115;
+      hatRimGold.position.y = -0.112;
       hatGroup.add(hatRimGold);
 
       const hatTop = makeOutlinedMesh(
-        new THREE.CylinderGeometry(0.065, 0.12, 0.055, 10),
-        { lit: '#f2d68e', mid: '#a87828', shadow: '#3a270d' },
-        0.012
+        new THREE.CylinderGeometry(0.062, 0.112, 0.052, 10),
+        { lit: '#ecd494', mid: '#a87d30', shadow: '#443012' },
+        0.006,
+        inkLine
       );
-      hatTop.position.y = 0.115;
+      hatTop.position.y = 0.112;
       hatGroup.add(hatTop);
-      rootG.add(hatGroup);
+      headGroup.add(hatGroup);
     } else {
-      // 炼体/炼气仙侠玉冠：高束发髻 + 鎏金雕花束发玉冠 + 青玉横簪 + 冲风墨发高马尾
+      // Stage 2+：玉冠束发 + 青玉横簪 + 高束墨发马尾
       const topknot = makeOutlinedMesh(
-        new THREE.CylinderGeometry(0.055, 0.072, 0.15, 8),
-        { lit: '#2d2e34', mid: '#141418', shadow: '#070709', rim: '#82aba4' },
-        0.014
+        new THREE.CylinderGeometry(0.054, 0.070, 0.145, 8),
+        { lit: '#363840', mid: '#1c1e22', shadow: '#101114', rim: '#82aba4' },
+        0.007,
+        inkLine
       );
-      topknot.position.set(0, 2.18, -0.02);
-      rootG.add(topknot);
+      topknot.position.set(0, 0.43, -0.02);
+      headGroup.add(topknot);
 
       const crown = makeOutlinedMesh(
-        new THREE.CylinderGeometry(0.088, 0.074, 0.12, 8, 1, true),
-        { lit: '#fff0bc', mid: '#cf9a34', shadow: '#47310d', rim: '#fff9de', rimStrength: 0.92, doubleSide: true },
-        0.012
+        new THREE.CylinderGeometry(0.086, 0.072, 0.115, 8, 1, true),
+        { lit: '#f6e4ae', mid: '#c69538', shadow: '#4b3512', rim: '#fff8dc', rimStrength: 0.72, doubleSide: true },
+        0.006,
+        inkLine
       );
-      crown.position.set(0, 2.16, -0.02);
-      rootG.add(crown);
+      crown.position.set(0, 0.41, -0.02);
+      headGroup.add(crown);
 
       const crownJewel = makeOutlinedMesh(
-        new THREE.OctahedronGeometry(0.042, 0),
-        { lit: '#d4fff2', mid: '#48c4a0', shadow: '#164d3e', rim: '#ffffff' },
-        0.008
+        new THREE.OctahedronGeometry(0.038, 0),
+        { lit: '#d4fff2', mid: '#4ec09e', shadow: '#194d3f', rim: '#ffffff' },
+        0
       );
-      crownJewel.position.set(0, 2.18, 0.062);
-      rootG.add(crownJewel);
+      crownJewel.position.set(0, 0.43, 0.060);
+      headGroup.add(crownJewel);
 
       const hairpin = makeOutlinedMesh(
-        new THREE.CylinderGeometry(0.012, 0.012, 0.34, 6),
-        { lit: '#c8ffed', mid: '#4ab898', shadow: '#184a3c', rim: '#ffffff' },
-        0.006
+        new THREE.CylinderGeometry(0.011, 0.011, 0.34, 6),
+        { lit: '#d0ffef', mid: '#4fb898', shadow: '#1c4d3e', rim: '#ffffff' },
+        0
       );
-      hairpin.rotation.z = Math.PI * 0.5 + 0.12;
-      hairpin.position.set(0, 2.18, -0.02);
-      rootG.add(hairpin);
+      hairpin.rotation.z = Math.PI * 0.5 + 0.10;
+      hairpin.position.set(0, 0.43, -0.02);
+      headGroup.add(hairpin);
 
       const highPonytail = makeOutlinedMesh(
-        createSweptPanelGeo(0.11, 0.032, 0.96, -0.46, -0.34, 7),
-        { lit: '#2f3138', mid: '#14151a', shadow: '#070709', rim: '#88bdb4', rimStrength: 0.62, windAmp: 0.30, doubleSide: true },
-        0.012
+        createSweptPanelGeo(0.105, 0.030, 0.94, -0.44, -0.22, 7),
+        { lit: '#373a42', mid: '#1c1e24', shadow: '#101114', rim: '#88bdb4', rimStrength: 0.46, windAmp: 0.26, doubleSide: true },
+        0
       );
-      highPonytail.position.set(0, 2.25, -0.06);
-      rootG.add(highPonytail);
+      highPonytail.position.set(0, 0.49, -0.06);
+      headGroup.add(highPonytail);
     }
 
-    // 8. 左广袖剑指臂（优雅舒展前探 + 广袖垂落 + 道门双指剑诀 + 脉动青金指尖剑气）
-    const leftArmPivot = new THREE.Group();
-    leftArmPivot.position.set(-0.34, 1.58, 0.04);
+    // 8. 左臂 leftArm（肩枢轴 (-0.31, 0.66, 0.02)，自然下垂朝 -Y，广袖 + 剑诀手，便于摆臂/负手/施法）
+    const leftArm = new THREE.Group();
+    leftArm.position.set(-0.31, 0.66, 0.02);
 
-    const leftUpperArm = makeOutlinedMesh(
-      new THREE.CylinderGeometry(0.072, 0.135, 0.46, 8, 3),
-      { lit: '#fcf8f0', mid: '#d1dfd9', shadow: '#425852', windAmp: 0.06 },
-      0.018
+    const leftUpperSleeve = makeOutlinedMesh(
+      new THREE.CylinderGeometry(0.070, 0.118, 0.34, 8, 2),
+      { lit: '#f8f4eb', mid: '#d3dfd9', shadow: '#4f655f', rim: '#bee4d7', rimStrength: 0.36, windAmp: 0.05 },
+      0.009,
+      inkLine
     );
-    leftUpperArm.position.set(-0.18, -0.04, 0.14);
-    leftUpperArm.rotation.set(0.55, 0.18, 0.88);
-    leftArmPivot.add(leftUpperArm);
+    leftUpperSleeve.position.set(-0.02, -0.17, 0.01);
+    leftArm.add(leftUpperSleeve);
+
+    const leftForearm = makeOutlinedMesh(
+      new THREE.CylinderGeometry(0.058, 0.052, 0.24, 8),
+      { lit: '#425d56', mid: '#233430', shadow: '#131d1b', rim: '#8ecdb9', rimStrength: 0.40 },
+      0.007,
+      inkLine
+    );
+    leftForearm.position.set(-0.02, -0.39, 0.03);
+    leftForearm.rotation.x = -0.18;
+    leftArm.add(leftForearm);
 
     const leftWideSleeve = makeOutlinedMesh(
-      createSweptPanelGeo(0.18, 0.34, 0.56, -0.08, -0.10, 5),
-      { lit: '#faf5ec', mid: '#cadad4', shadow: '#384d47', rim: '#9ae0ca', windAmp: 0.16, doubleSide: true },
-      0.014
+      createSweptPanelGeo(0.16, 0.30, 0.46, -0.10, -0.06, 5),
+      { lit: '#f7f2e8', mid: '#cedcd6', shadow: '#4a6059', rim: '#a8dccb', windAmp: 0.14, doubleSide: true },
+      0.007,
+      inkLine
     );
-    leftWideSleeve.position.set(-0.24, -0.06, 0.18);
-    leftWideSleeve.rotation.y = 0.48;
-    leftArmPivot.add(leftWideSleeve);
+    leftWideSleeve.position.set(-0.04, -0.20, -0.02);
+    leftWideSleeve.rotation.y = 0.35;
+    leftArm.add(leftWideSleeve);
 
     const leftHand = makeOutlinedMesh(
-      new THREE.SphereGeometry(0.052, 7, 6),
-      { lit: '#fdf4e6', mid: '#e6d4bc', shadow: '#96836e' },
-      0.010
+      new THREE.SphereGeometry(0.048, 7, 6),
+      { lit: '#faf1e3', mid: '#e2d1b9', shadow: '#9c8a76' },
+      0.006,
+      inkLine
     );
-    leftHand.position.set(-0.36, 0.02, 0.32);
-    leftArmPivot.add(leftHand);
+    leftHand.position.set(-0.02, -0.52, 0.05);
+    leftArm.add(leftHand);
 
-    // 双指并竖剑指（食指+中指斜指前方）
+    // 左手双指剑诀（剑诀手）
     const swordSealFingers = makeOutlinedMesh(
-      new THREE.BoxGeometry(0.030, 0.17, 0.020),
-      { lit: '#fdf4e6', mid: '#e6d4bc', shadow: '#96836e' },
-      0.008
+      new THREE.BoxGeometry(0.028, 0.145, 0.020),
+      { lit: '#faf1e3', mid: '#e2d1b9', shadow: '#9c8a76' },
+      0
     );
-    swordSealFingers.position.set(-0.38, 0.12, 0.37);
-    swordSealFingers.rotation.set(0.32, 0, 0.18);
-    leftArmPivot.add(swordSealFingers);
+    swordSealFingers.position.set(-0.02, -0.60, 0.07);
+    swordSealFingers.rotation.x = -0.22;
+    leftArm.add(swordSealFingers);
 
-    // 指尖青金剑气灵芒（在 loop 中脉动呼吸）
+    // 指尖温润青金剑气灵芒
     const fingerSpark = new THREE.Group();
-    fingerSpark.position.set(-0.40, 0.21, 0.42);
+    fingerSpark.position.set(-0.02, -0.68, 0.09);
     const sparkCore = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.052, 0),
-      new THREE.MeshBasicMaterial({ color: '#b4ffea', transparent: true, opacity: 0.92 })
+      new THREE.OctahedronGeometry(0.044, 0),
+      new THREE.MeshBasicMaterial({ color: '#b8f7e4', transparent: true, opacity: 0.82, depthWrite: false })
     );
     fingerSpark.add(sparkCore);
     const sparkRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.095, 0.012, 5, 14),
-      new THREE.MeshBasicMaterial({ color: '#f5d478', transparent: true, opacity: 0.80 })
+      new THREE.TorusGeometry(0.082, 0.010, 5, 14),
+      new THREE.MeshBasicMaterial({ color: '#efd080', transparent: true, opacity: 0.68, depthWrite: false })
     );
     sparkRing.rotation.set(0.7, 0.4, 0);
     fingerSpark.add(sparkRing);
-    leftArmPivot.add(fingerSpark);
-    rootG.add(leftArmPivot);
+    leftArm.add(fingerSpark);
+    torsoGroup.add(leftArm);
 
-    // 9. 右臂玄铁金纹护腕 + 执剑手 + 0.82 比例华丽神兵（斜举亮出完整剑身与剑格）
-    const armPivot = new THREE.Group();
-    armPivot.position.set(0.34, 1.58, 0.04);
+    // 9. 右臂 rightArm（肩枢轴 (+0.31, 0.66, 0.02)，自然下垂朝 -Y，持剑手 + heldSwordAnchor 唯一主剑）
+    const rightArm = new THREE.Group();
+    rightArm.position.set(0.31, 0.66, 0.02);
 
     const rightUpperSleeve = makeOutlinedMesh(
-      new THREE.CylinderGeometry(0.076, 0.115, 0.36, 8),
-      { lit: '#fbf7ef', mid: '#cfdcd7', shadow: '#405650' },
-      0.018
+      new THREE.CylinderGeometry(0.072, 0.114, 0.34, 8, 2),
+      { lit: '#f8f4eb', mid: '#d3dfd9', shadow: '#4f655f', rim: '#bee4d7', rimStrength: 0.36, windAmp: 0.05 },
+      0.009,
+      inkLine
     );
-    rightUpperSleeve.rotation.set(0.24, 0, -0.88);
-    rightUpperSleeve.position.set(0.14, -0.05, 0.08);
-    armPivot.add(rightUpperSleeve);
+    rightUpperSleeve.position.set(0.02, -0.17, 0.01);
+    rightArm.add(rightUpperSleeve);
+
+    const rightWideSleeve = makeOutlinedMesh(
+      createSweptPanelGeo(0.15, 0.27, 0.42, -0.10, 0.06, 5),
+      { lit: '#f7f2e8', mid: '#cedcd6', shadow: '#4a6059', rim: '#a8dccb', windAmp: 0.14, doubleSide: true },
+      0.007,
+      inkLine
+    );
+    rightWideSleeve.position.set(0.04, -0.20, -0.02);
+    rightWideSleeve.rotation.y = -0.35;
+    rightArm.add(rightWideSleeve);
 
     const bracer = makeOutlinedMesh(
-      new THREE.CylinderGeometry(0.062, 0.076, 0.30, 8),
-      { lit: '#425753', mid: '#1c2625', shadow: '#0b1010', rim: '#8ed4be', rimStrength: 0.65 },
-      0.014
+      new THREE.CylinderGeometry(0.058, 0.052, 0.25, 8),
+      { lit: '#445e58', mid: '#233430', shadow: '#131d1b', rim: '#8ed0bc', rimStrength: 0.44 },
+      0.007,
+      inkLine
     );
-    bracer.rotation.set(0.32, 0.14, -1.02);
-    bracer.position.set(0.34, -0.10, 0.18);
-    armPivot.add(bracer);
+    bracer.position.set(0.02, -0.39, 0.03);
+    bracer.rotation.x = -0.18;
+    rightArm.add(bracer);
 
     const bracerTrim = makeOutlinedMesh(
-      new THREE.TorusGeometry(0.066, 0.013, 5, 12),
-      { lit: '#fae4a2', mid: '#c49234', shadow: '#422e0e' },
-      0.008
+      new THREE.TorusGeometry(0.058, 0.011, 5, 12),
+      { lit: '#f2dba0', mid: '#bc8d35', shadow: '#4a3513' },
+      0
     );
-    bracerTrim.position.set(0.42, -0.12, 0.22);
-    bracerTrim.rotation.y = Math.PI * 0.45;
-    armPivot.add(bracerTrim);
+    bracerTrim.rotation.x = Math.PI * 0.5;
+    bracerTrim.position.set(0.02, -0.48, 0.04);
+    rightArm.add(bracerTrim);
 
     const rightFist = makeOutlinedMesh(
-      new THREE.SphereGeometry(0.058, 7, 6),
-      { lit: '#fdf4e6', mid: '#e6d4bc', shadow: '#96836e' },
-      0.010
+      new THREE.SphereGeometry(0.052, 7, 6),
+      { lit: '#faf1e3', mid: '#e2d1b9', shadow: '#9c8a76' },
+      0.006,
+      inkLine
     );
-    rightFist.position.set(0.47, -0.11, 0.26);
-    armPivot.add(rightFist);
+    rightFist.position.set(0.02, -0.52, 0.05);
+    rightArm.add(rightFist);
 
-    const handSword = build3DSword('classic', pal);
-    handSword.scale.setScalar(0.82);
-    handSword.position.set(0.935, 0.610, 0.404);
-    handSword.rotation.set(0.34, 0.22, -0.58);
-    armPivot.add(handSword);
-    rootG.add(armPivot);
+    // 御剑境右手剑诀指（御剑状态显现，替代握剑拳势）
+    const swordSealRight = makeOutlinedMesh(
+      new THREE.BoxGeometry(0.028, 0.15, 0.020),
+      { lit: '#faf1e3', mid: '#e2d1b9', shadow: '#9c8a76' },
+      0
+    );
+    swordSealRight.position.set(0.02, -0.60, 0.07);
+    swordSealRight.rotation.x = -0.24;
+    swordSealRight.visible = isYujian;
+    rightArm.add(swordSealRight);
 
-    // 10. 境界联动伴身灵剑 + 炼气境青金灵识莲珠
-    const embryoOrbit = new THREE.Group();
-    let companionPal = { blade: '#eef6f2', edge: '#6d5e48', guard: '#9e7538', vfx: '#d6a442' };
-    let companionShape = 'classic';
-    if (rStage === 1) {
-      companionPal = { blade: '#f2fcf7', edge: '#348c74', guard: '#cf9e3e', vfx: '#6ce2be' };
-    } else if (rStage >= 2) {
-      companionPal = { blade: '#f5fffb', edge: '#3ba38a', guard: '#e3b44c', vfx: '#82f2d2' };
-      companionShape = 'lotus';
-    }
-    const embryoSword = build3DSword(companionShape, companionPal);
-    embryoSword.scale.setScalar(rStage >= 1 ? 0.56 : 0.52);
-    embryoSword.position.set(-1.02, 1.84, -0.34);
-    embryoSword.rotation.set(0.10, 0.22, 0.28);
+    // 持剑锚点 heldSwordAnchor（枢轴精准对齐剑柄握持中心，仅在 !isYujian 持剑境显现）
+    const heldSwordAnchor = new THREE.Group();
+    heldSwordAnchor.position.set(0.02, -0.52, 0.05);
+    heldSwordAnchor.visible = !isYujian;
 
-    if (rStage >= 1) {
-      const qiHaloRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.62, 0.024, 6, 26),
-        new THREE.MeshBasicMaterial({ color: rStage >= 2 ? '#80efd0' : '#64d8b5', transparent: true, opacity: 0.78 })
-      );
-      qiHaloRing.position.set(0, 0.25, 0);
-      qiHaloRing.rotation.set(Math.PI * 0.42, 0.2, 0);
-      embryoSword.add(qiHaloRing);
-      rootG.userData.qiHaloRing = qiHaloRing;
-    }
-    embryoOrbit.add(embryoSword);
-    rootG.add(embryoOrbit);
+    const handSwordWrap = new THREE.Group();
+    handSwordWrap.rotation.set(Math.PI * 0.44, 0.06, -0.14);
+    const handSword = build3DSword(swordShape, pal, { withAura: false });
+    handSword.scale.setScalar(0.78);
+    handSword.position.set(0, 0.76, 0);
+    handSwordWrap.add(handSword);
+    heldSwordAnchor.add(handSwordWrap);
+    rightArm.add(heldSwordAnchor);
 
-    // 炼气境及以上：右肩畔环绕青金灵识莲珠（Spirit-Sense Lotus Orb）
-    if (rStage >= 2) {
-      const senseOrb = new THREE.Group();
-      senseOrb.position.set(0.88, 2.02, -0.20);
-      const orbCore = new THREE.Mesh(
-        new THREE.SphereGeometry(0.105, 10, 10),
-        new THREE.MeshBasicMaterial({ color: '#a8ffea', transparent: true, opacity: 0.94 })
-      );
-      senseOrb.add(orbCore);
-      const orbOuter = new THREE.Mesh(
-        new THREE.TorusGeometry(0.21, 0.018, 6, 20),
-        new THREE.MeshBasicMaterial({ color: '#f5ce6e', transparent: true, opacity: 0.88 })
-      );
-      orbOuter.rotation.set(0.9, 0.3, 0);
-      senseOrb.add(orbOuter);
-      const orbInner = new THREE.Mesh(
-        new THREE.TorusGeometry(0.155, 0.012, 5, 16),
-        new THREE.MeshBasicMaterial({ color: '#6ae6c8', transparent: true, opacity: 0.76 })
-      );
-      orbInner.rotation.set(-0.8, 0.6, 0.4);
-      senseOrb.add(orbInner);
+    torsoGroup.add(rightArm);
 
-      const miniLotusGeo = new THREE.ConeGeometry(0.042, 0.11, 4);
-      const miniLotusMat = new THREE.MeshBasicMaterial({ color: '#9cf7df', transparent: true, opacity: 0.85 });
-      for (let i = 0; i < 4; i++) {
-        const a = (Math.PI * 0.5) * i;
-        const lp = new THREE.Mesh(miniLotusGeo, miniLotusMat);
-        lp.position.set(Math.cos(a) * 0.14, -0.05, Math.sin(a) * 0.14);
-        lp.rotation.z = -Math.cos(a) * 0.85;
-        lp.rotation.x = Math.sin(a) * 0.85;
-        senseOrb.add(lp);
-      }
-
-      senseOrb.userData.orbOuter = orbOuter;
-      senseOrb.userData.orbInner = orbInner;
-      rootG.add(senseOrb);
-      rootG.userData.senseOrb = senseOrb;
-    }
-
-    rootG.userData.armPivot = armPivot;
-    rootG.userData.leftArmPivot = leftArmPivot;
+    // 统一将所有关节与状态引用挂载至 rootG.userData（供 Mobile 与 PC 共享 animate3DSwordsman 驱动）
+    rootG.userData.bodyPivot = bodyPivot;
+    rootG.userData.torsoGroup = torsoGroup;
+    rootG.userData.headGroup = headGroup;
+    rootG.userData.leftArm = leftArm;
+    rootG.userData.rightArm = rightArm;
+    rootG.userData.leftLeg = leftLeg;
+    rootG.userData.rightLeg = rightLeg;
+    rootG.userData.heldSwordAnchor = heldSwordAnchor;
+    rootG.userData.rideSwordAnchor = rideSwordAnchor;
+    rootG.userData.yujianCommandSword = rideSwordAnchor;
+    rootG.userData.swordMount = heldSwordAnchor;
+    rootG.userData.cloakGroup = cloakGroup;
+    rootG.userData.ribbonL = ribbonL;
+    rootG.userData.ribbonR = ribbonR;
+    rootG.userData.castRing = castRing;
+    rootG.userData.castRingMat = castRingMat;
+    rootG.userData.castOuterMat = castOuterMat;
+    rootG.userData.castOuterRing = castOuterRing;
     rootG.userData.coatSkirtGroup = coatSkirtGroup;
-    rootG.userData.capeGroup = capeGroup;
     rootG.userData.fingerSpark = fingerSpark;
-    rootG.userData.embryoSword = embryoSword;
+    rootG.userData.swordSealRight = swordSealRight;
     rootG.userData.handSword = handSword;
+    rootG.userData.rideSword = rideSword;
+    rootG.userData.rideSlipstream = rideSlipstream;
+    rootG.userData.slipCoreMat = slipCoreMat;
+    rootG.userData.slipHaloMat = slipHaloMat;
+    // 向后兼容旧字段名
+    rootG.userData.armPivot = rightArm;
+    rootG.userData.leftArmPivot = leftArm;
+    rootG.userData.capeGroup = cloakGroup;
+    rootG.userData.isYujian = isYujian;
+    rootG.userData.swordShape = swordShape;
     rootG.userData.realmStage = rStage;
+
+    // 初始归位至标准待机姿态
+    animate3DSwordsman(rootG, { mode: 'idle', time: 0, isYujian });
     return rootG;
+  }
+
+  /* 共享全关节仙侠剑修动作状态机（Mobile 3D 与 PC 等距大世界通用，零每帧内存分配）：
+     state = {
+       mode: 'idle'|'walk'|'dash'|'slash1'|'slash2'|'slash3'|'cast'|'yujian_ride',
+       time: 0, speed: 0, slashProgress: 0, slashCombo: 0,
+       castProgress: 0, dashProgress: 0, isYujian: false
+     } */
+  function animate3DSwordsman(rig, state = {}) {
+    if (!rig || !rig.userData) return;
+    const ud = rig.userData;
+    const bodyPivot = ud.bodyPivot;
+    const torsoGroup = ud.torsoGroup;
+    const headGroup = ud.headGroup;
+    const leftArm = ud.leftArm;
+    const rightArm = ud.rightArm;
+    const leftLeg = ud.leftLeg;
+    const rightLeg = ud.rightLeg;
+    const heldSwordAnchor = ud.heldSwordAnchor;
+    const rideSwordAnchor = ud.rideSwordAnchor;
+    const cloakGroup = ud.cloakGroup;
+    const ribbonL = ud.ribbonL;
+    const ribbonR = ud.ribbonR;
+    const castRing = ud.castRing;
+
+    const isYujian = state.isYujian !== undefined ? Boolean(state.isYujian) : Boolean(ud.isYujian);
+    ud.isYujian = isYujian;
+
+    if (heldSwordAnchor) heldSwordAnchor.visible = !isYujian;
+    if (rideSwordAnchor) rideSwordAnchor.visible = isYujian;
+    if (ud.swordSealRight) ud.swordSealRight.visible = isYujian;
+
+    let mode = state.mode || 'idle';
+    if (mode === 'slash') {
+      const c = ((Number(state.slashCombo) || 0) % 3 + 3) % 3;
+      mode = c === 0 ? 'slash1' : c === 1 ? 'slash2' : 'slash3';
+    }
+    if (mode === 'walk' && isYujian) mode = 'yujian_ride';
+
+    const t = Number(state.time) || 0;
+    const spd = Math.max(0, Math.min(2.2, Number(state.speed) || 0));
+    const sp = Math.max(0, Math.min(1, Number(state.slashProgress) || 0));
+    const cp = Math.max(0, Math.min(1, Number(state.castProgress) || 0));
+    const dp = Math.max(0, Math.min(1, Number(state.dashProgress) || 0));
+
+    const breath = Math.sin(t * 2.2);
+    const hoverY = isYujian ? (0.42 + Math.sin(t * 2.6) * 0.07) : 0;
+
+    // 默认归位（杜绝状态切换残影漂移）
+    if (bodyPivot) {
+      bodyPivot.position.set(0, hoverY, 0);
+      bodyPivot.rotation.set(0, 0, 0);
+    }
+    if (torsoGroup) {
+      torsoGroup.position.set(0, 0.94, 0);
+      torsoGroup.rotation.set(0, 0, 0);
+    }
+    if (headGroup) headGroup.rotation.set(0, 0, 0);
+    if (heldSwordAnchor) heldSwordAnchor.rotation.set(0, 0, 0);
+    if (rideSwordAnchor) {
+      rideSwordAnchor.position.set(0, -0.02, 0.08);
+      rideSwordAnchor.rotation.set(0, 0, 0);
+    }
+    if (ud.coatSkirtGroup) ud.coatSkirtGroup.scale.set(1, 1, 1);
+
+    let bladeFlare = 0;
+    let auraPulse = isYujian ? 0.32 : 0;
+    let slipLen = isYujian ? 0.85 : 0.6;
+    let slipAlpha = isYujian ? 0.28 : 0;
+
+    if (mode === 'walk') {
+      // 持剑步履：利落交替迈步 + 对称摆臂 + 轻微上下颠簸 + 披风后扬
+      const phase = t * 11.0;
+      const s = Math.sin(phase);
+      const c = Math.cos(phase);
+      const strideAmp = 0.58 * Math.max(0.55, Math.min(1.18, spd || 0.92));
+
+      if (bodyPivot) {
+        bodyPivot.position.set(0, Math.abs(s) * 0.075, 0);
+        bodyPivot.rotation.set(0, s * 0.045, -s * 0.028);
+      }
+      if (leftLeg) leftLeg.rotation.set(-s * strideAmp, 0, -0.03);
+      if (rightLeg) rightLeg.rotation.set(s * strideAmp, 0, 0.03);
+      if (torsoGroup) {
+        torsoGroup.position.set(0, 0.94 + Math.abs(c) * 0.015, 0);
+        torsoGroup.rotation.set(0.16 + Math.abs(c) * 0.03, -s * 0.14, s * 0.03);
+      }
+      if (headGroup) headGroup.rotation.set(-0.10, s * 0.09, 0);
+      if (leftArm) leftArm.rotation.set(s * strideAmp * 0.80 - 0.08, 0.10, 0.20);
+      if (rightArm) rightArm.rotation.set(-s * strideAmp * 0.48 - 0.16, 0.12, -0.30);
+
+      const wind = 0.34 + Math.min(0.36, spd * 0.24);
+      if (cloakGroup) cloakGroup.rotation.set(wind + Math.sin(phase) * 0.08, 0, Math.cos(phase * 0.5) * 0.05);
+      if (ribbonL) ribbonL.rotation.set(wind * 1.42 + Math.sin(t * 8.2) * 0.14, 0, 0.26 + Math.cos(t * 7.2) * 0.10);
+      if (ribbonR) ribbonR.rotation.set(wind * 1.42 + Math.cos(t * 8.4) * 0.14, 0, -0.26 - Math.sin(t * 7.0) * 0.10);
+      if (ud.coatSkirtGroup) ud.coatSkirtGroup.scale.set(1.04, 1.0, 1.10);
+    } else if (mode === 'yujian_ride') {
+      // 御剑凌空：脚踏飞剑踏浪姿势，微倾入风、左手负背、右手剑指前引、丝带猎猎
+      const fInt = Math.max(0.65, Math.min(1.25, spd || 1.0));
+      if (bodyPivot) {
+        bodyPivot.position.set(0, 0.46 + Math.sin(t * 3.4) * 0.06, 0);
+        bodyPivot.rotation.set(0.08 * fInt, 0, Math.sin(t * 2.2) * 0.04);
+      }
+      if (rideSwordAnchor) {
+        rideSwordAnchor.position.set(0, -0.02, 0.10);
+        rideSwordAnchor.rotation.set(0.07 * fInt, 0, Math.sin(t * 2.4) * 0.04);
+      }
+      if (leftLeg) leftLeg.rotation.set(-0.22, 0.20, -0.10);
+      if (rightLeg) rightLeg.rotation.set(0.22, -0.20, 0.10);
+      if (torsoGroup) {
+        torsoGroup.position.set(0, 0.93, 0);
+        torsoGroup.rotation.set(0.20 * fInt, -0.18, 0);
+      }
+      if (headGroup) headGroup.rotation.set(-0.15 * fInt, 0.18, 0);
+      if (leftArm) leftArm.rotation.set(0.66, -0.40, 0.26);
+      if (rightArm) rightArm.rotation.set(-1.10, -0.18, -0.14 + Math.sin(t * 3.0) * 0.04);
+      if (cloakGroup) cloakGroup.rotation.set(0.62 + Math.sin(t * 9.5) * 0.09, 0, Math.cos(t * 7.0) * 0.06);
+      if (ribbonL) ribbonL.rotation.set(0.92 + Math.sin(t * 11.0) * 0.16, 0, 0.30 + Math.cos(t * 9.2) * 0.10);
+      if (ribbonR) ribbonR.rotation.set(0.92 + Math.cos(t * 11.2) * 0.16, 0, -0.30 - Math.sin(t * 9.0) * 0.10);
+      if (ud.coatSkirtGroup) ud.coatSkirtGroup.scale.set(1.06, 1.0, 1.14);
+      auraPulse = 0.72 + Math.sin(t * 5.0) * 0.18;
+      slipLen = 1.25 + fInt * 0.35;
+      slipAlpha = 0.48;
+    } else if (mode === 'dash') {
+      // 疾风突进：低伏前扑（torso.x = 0.42）、双臂与披风大幅后掠
+      const dAmp = dp > 0.001 ? Math.max(0.45, Math.sin(dp * Math.PI)) : 1.0;
+      if (bodyPivot) {
+        bodyPivot.position.set(0, isYujian ? 0.44 : 0.08 * dAmp, 0.18 * dAmp);
+        bodyPivot.rotation.set(0, 0, 0);
+      }
+      if (torsoGroup) {
+        torsoGroup.position.set(0, 0.90, 0);
+        torsoGroup.rotation.set(0.42 * dAmp, 0, 0);
+      }
+      if (headGroup) headGroup.rotation.set(-0.30 * dAmp, 0, 0);
+      if (leftLeg) leftLeg.rotation.set(-0.54 * dAmp, 0, -0.05);
+      if (rightLeg) rightLeg.rotation.set(0.64 * dAmp, 0, 0.05);
+      if (leftArm) leftArm.rotation.set(0.88 * dAmp, -0.18, 0.34);
+      if (rightArm) rightArm.rotation.set(isYujian ? -0.95 * dAmp : 0.82 * dAmp, 0.12, -0.38);
+      if (rideSwordAnchor && isYujian) {
+        rideSwordAnchor.rotation.set(0.14 * dAmp, 0, 0);
+      }
+      if (cloakGroup) cloakGroup.rotation.set(0.86 * dAmp + Math.sin(t * 16.0) * 0.12, 0, 0);
+      if (ribbonL) ribbonL.rotation.set(1.12 * dAmp + Math.sin(t * 18.0) * 0.18, 0, 0.36);
+      if (ribbonR) ribbonR.rotation.set(1.12 * dAmp + Math.cos(t * 18.0) * 0.18, 0, -0.36);
+      if (ud.coatSkirtGroup) ud.coatSkirtGroup.scale.set(1.10, 1.0, 1.18);
+      auraPulse = 0.95;
+      slipLen = 1.65;
+      slipAlpha = 0.62;
+    } else if (mode === 'slash1' || mode === 'slash2' || mode === 'slash3') {
+      const env = Math.sin(sp * Math.PI);
+      bladeFlare = env;
+      auraPulse = Math.max(auraPulse, 0.95 * env);
+
+      if (!isYujian) {
+        // 持剑境 3 段实打实近身剑招
+        if (mode === 'slash1') {
+          // 第一式：横扫阔斩（右向蓄力 -> 凌厉横掠左前）
+          const sweep = sp < 0.24 ? -0.88 * (sp / 0.24) : -0.88 + 2.38 * Math.min(1, (sp - 0.24) / 0.50);
+          if (bodyPivot) {
+            bodyPivot.position.set(0, env * 0.07, env * 0.34);
+            bodyPivot.rotation.set(0.08 * env, sweep * 0.42 * env, 0);
+          }
+          if (torsoGroup) torsoGroup.rotation.set(0.16 * env, sweep * 0.65 * env, -0.08 * env);
+          if (headGroup) headGroup.rotation.set(-0.08 * env, -sweep * 0.38 * env, 0);
+          if (leftLeg) leftLeg.rotation.set(-0.38 * env, 0, -0.07);
+          if (rightLeg) rightLeg.rotation.set(0.32 * env, 0, 0.07);
+          if (rightArm) rightArm.rotation.set(-1.34 * env - 0.18, sweep * 0.92, -0.78 * env);
+          if (heldSwordAnchor) heldSwordAnchor.rotation.set(0.28 * env, 0, -0.34 * env);
+          if (leftArm) leftArm.rotation.set(0.24 * env, -sweep * 0.42, 0.40 * env);
+          if (cloakGroup) cloakGroup.rotation.set(0.48 * env, 0, -0.24 * env);
+        } else if (mode === 'slash2') {
+          // 第二式：反手斜撩上挑（蓄势下沉 -> 破空上挑斜斩）
+          const rise = sp < 0.34 ? Math.sin((sp / 0.34) * Math.PI * 0.5) : Math.cos(((sp - 0.34) / 0.66) * Math.PI * 0.5);
+          const sweepUp = sp < 0.34 ? -0.45 * rise : (-0.45 + 2.15 * Math.min(1, (sp - 0.34) / 0.46));
+          if (bodyPivot) {
+            bodyPivot.position.set(0, Math.max(0, env) * 0.24, env * 0.28);
+            bodyPivot.rotation.set(0, (-0.36 + sp * 0.78) * env, 0);
+          }
+          if (torsoGroup) torsoGroup.rotation.set(sp < 0.34 ? 0.20 * rise : -0.16 * env, (sp - 0.45) * 0.95 * env, 0.10 * env);
+          if (headGroup) headGroup.rotation.set(-0.06, -(sp - 0.45) * 0.42 * env, 0);
+          if (leftLeg) leftLeg.rotation.set(0.24 * env, 0, -0.07);
+          if (rightLeg) rightLeg.rotation.set(-0.38 * env, 0, 0.07);
+          if (rightArm) rightArm.rotation.set(-0.42 - sweepUp * 1.05, (-0.45 + sp * 1.10) * env, -0.34 - 0.32 * env);
+          if (heldSwordAnchor) heldSwordAnchor.rotation.set(0.32 * env, 0, 0.24 * env);
+          if (leftArm) leftArm.rotation.set(-0.48 * env, 0.46 * env, 0.44 * env);
+          if (cloakGroup) cloakGroup.rotation.set(0.56 * env, 0, 0.18 * env);
+        } else {
+          // 第三式：360° 回风旋斩
+          if (bodyPivot) {
+            bodyPivot.position.set(0, env * 0.26, env * 0.26);
+            bodyPivot.rotation.set(0.10 * env, sp * Math.PI * 2.0, 0);
+          }
+          if (torsoGroup) torsoGroup.rotation.set(0.18 * env, 0.24 * env, 0);
+          if (headGroup) headGroup.rotation.set(-0.10 * env, 0, 0);
+          if (leftLeg) leftLeg.rotation.set(-0.28 * env, 0, -0.14 * env);
+          if (rightLeg) rightLeg.rotation.set(0.28 * env, 0, 0.14 * env);
+          if (rightArm) rightArm.rotation.set(-1.42 * env, -0.35 * env, -1.16 * env);
+          if (heldSwordAnchor) heldSwordAnchor.rotation.set(0.42 * env, 0, -0.22 * env);
+          if (leftArm) leftArm.rotation.set(-0.52 * env, 0.42 * env, 0.90 * env);
+          if (cloakGroup) cloakGroup.rotation.set(0.52 * env, 0, -0.44 * env);
+        }
+        if (ribbonL) ribbonL.rotation.set(0.55 * env + 0.16, 0, 0.45 * env + 0.18);
+        if (ribbonR) ribbonR.rotation.set(0.55 * env + 0.16, 0, -0.45 * env - 0.18);
+        if (ud.coatSkirtGroup) ud.coatSkirtGroup.scale.set(1.0 + env * 0.16, 1.0, 1.0 + env * 0.18);
+      } else {
+        // 御剑境 3 式：身姿从容悬空，右手剑诀凌空挥引，足下唯一本命灵剑疾掠弧斩后平滑归足
+        if (bodyPivot) {
+          bodyPivot.position.set(0, 0.45 + env * 0.16, env * 0.12);
+          bodyPivot.rotation.set(0.06 * env, mode === 'slash3' ? sp * Math.PI * 2.0 : (0.42 - sp * 0.88) * env, 0);
+        }
+        if (torsoGroup) torsoGroup.rotation.set(0.12 * env, (0.40 - sp * 0.86) * env, 0);
+        if (headGroup) headGroup.rotation.set(-0.06 * env, -(0.28 - sp * 0.58) * env, 0);
+        if (leftLeg) leftLeg.rotation.set(-0.18, 0.14, -0.08);
+        if (rightLeg) rightLeg.rotation.set(0.18, -0.14, 0.08);
+        if (leftArm) leftArm.rotation.set(0.52 - 0.34 * env, -0.32, 0.28);
+
+        if (mode === 'slash1') {
+          if (rightArm) rightArm.rotation.set(-1.32 * env - 0.24, (0.92 - sp * 1.88) * env, -0.44 * env);
+          if (rideSwordAnchor) {
+            rideSwordAnchor.position.set(
+              Math.sin((sp - 0.5) * Math.PI) * 1.22 * env,
+              -0.02 + env * 0.94,
+              0.08 + env * 1.54
+            );
+            rideSwordAnchor.rotation.set(0.18 * env, (0.85 - sp * 1.82) * env, -0.52 * env);
+          }
+        } else if (mode === 'slash2') {
+          if (rightArm) rightArm.rotation.set(-0.68 - sp * 1.22 * env, (-0.52 + sp * 1.12) * env, -0.32 * env);
+          if (rideSwordAnchor) {
+            rideSwordAnchor.position.set(
+              -Math.sin((sp - 0.5) * Math.PI) * 0.96 * env,
+              -0.02 + env * (0.58 + sp * 0.92),
+              0.08 + env * 1.48
+            );
+            rideSwordAnchor.rotation.set(-0.42 * env, (-0.65 + sp * 1.42) * env, 0.44 * env);
+          }
+        } else {
+          const ang = sp * Math.PI * 2.0;
+          if (rightArm) rightArm.rotation.set(-1.36 * env - 0.20, Math.cos(ang) * 0.64, -0.62 * env);
+          if (rideSwordAnchor) {
+            rideSwordAnchor.position.set(
+              Math.sin(ang) * 1.32 * env,
+              -0.02 + env * 0.92,
+              0.08 + Math.cos(ang) * 1.32 * env
+            );
+            rideSwordAnchor.rotation.set(0.10 * env, ang + Math.PI * 0.5, -0.34 * env);
+          }
+        }
+        if (cloakGroup) cloakGroup.rotation.set(0.46 * env + 0.12, 0, -0.22 * env);
+        if (ribbonL) ribbonL.rotation.set(0.68 * env + 0.18, 0, 0.46 * env + 0.18);
+        if (ribbonR) ribbonR.rotation.set(0.68 * env + 0.18, 0, -0.46 * env - 0.18);
+        if (ud.coatSkirtGroup) ud.coatSkirtGroup.scale.set(1.0 + env * 0.14, 1.0, 1.0 + env * 0.16);
+        slipLen = 1.35;
+        slipAlpha = 0.56;
+      }
+    } else if (mode === 'cast') {
+      // 掐诀引剑施法：微浮升空、双臂高举结剑诀、衣袂丝带向上鼓荡、脚下墨纹法阵绽放
+      const cEnv = cp > 0.001 ? Math.sin(cp * Math.PI) : 1.0;
+      const lift = (isYujian ? 0.28 : 0.34) * cEnv + Math.sin(t * 5.2) * 0.04 * cEnv;
+      if (bodyPivot) {
+        bodyPivot.position.set(0, hoverY + lift, 0);
+        bodyPivot.rotation.set(-0.07 * cEnv, Math.sin(t * 2.6) * 0.08 * cEnv, 0);
+      }
+      if (torsoGroup) {
+        torsoGroup.position.set(0, 0.94, 0);
+        torsoGroup.rotation.set(-0.14 * cEnv, 0, 0);
+      }
+      if (headGroup) headGroup.rotation.set(-0.18 * cEnv, 0, 0);
+      if (leftLeg) leftLeg.rotation.set(0.14 * cEnv, 0, -0.08);
+      if (rightLeg) rightLeg.rotation.set(0.24 * cEnv, 0, 0.08);
+      if (leftArm) leftArm.rotation.set(-2.22 * cEnv, 0.24 * cEnv, 0.46 * cEnv);
+      if (rightArm) rightArm.rotation.set(-2.34 * cEnv, -0.20 * cEnv, -0.40 * cEnv);
+      if (heldSwordAnchor && !isYujian) heldSwordAnchor.rotation.set(-0.82 * cEnv, 0, 0);
+      if (rideSwordAnchor && isYujian) {
+        rideSwordAnchor.position.set(
+          Math.sin(t * 5.0) * 0.44 * cEnv,
+          0.14 * cEnv,
+          0.12 + Math.cos(t * 5.0) * 0.44 * cEnv
+        );
+        rideSwordAnchor.rotation.set(-0.26 * cEnv, t * 4.4 * cEnv, 0.20 * cEnv);
+      }
+      if (cloakGroup) cloakGroup.rotation.set(0.60 * cEnv + Math.sin(t * 11.0) * 0.10, 0, 0);
+      if (ribbonL) ribbonL.rotation.set(0.86 * cEnv, 0, 0.68 * cEnv + Math.sin(t * 10.0) * 0.14);
+      if (ribbonR) ribbonR.rotation.set(0.86 * cEnv, 0, -0.68 * cEnv - Math.cos(t * 10.0) * 0.14);
+      if (ud.coatSkirtGroup) ud.coatSkirtGroup.scale.set(1.0 + cEnv * 0.22, 1.0, 1.0 + cEnv * 0.22);
+      bladeFlare = cEnv * 0.95;
+      auraPulse = 1.15 * cEnv;
+      slipLen = 1.4;
+      slipAlpha = 0.58 * cEnv;
+    } else {
+      // idle 待机：从容吐纳呼吸、衣带轻拂；持剑境右手斜持长剑，御剑境负手剑指悬立飞剑之上
+      if (bodyPivot) {
+        bodyPivot.position.set(0, hoverY + (!isYujian ? breath * 0.015 : 0), 0);
+      }
+      if (torsoGroup) {
+        torsoGroup.position.set(0, 0.94 + breath * 0.016, 0);
+        torsoGroup.rotation.set(0.03 + breath * 0.014, isYujian ? -0.10 : 0.08, 0);
+      }
+      if (headGroup) headGroup.rotation.set(-0.02 - breath * 0.014, isYujian ? 0.10 : -0.06, Math.sin(t * 1.1) * 0.022);
+      if (isYujian) {
+        if (leftLeg) leftLeg.rotation.set(-0.16, 0.14, -0.08);
+        if (rightLeg) rightLeg.rotation.set(0.16, -0.14, 0.08);
+        if (leftArm) leftArm.rotation.set(0.58 + breath * 0.02, -0.35, 0.24);
+        if (rightArm) rightArm.rotation.set(-0.78 + breath * 0.04, -0.22, -0.18 + Math.sin(t * 1.9) * 0.03);
+      } else {
+        if (leftLeg) leftLeg.rotation.set(-0.08, 0, -0.04);
+        if (rightLeg) rightLeg.rotation.set(0.08, 0, 0.04);
+        if (leftArm) leftArm.rotation.set(-0.46 + breath * 0.04, 0.24, 0.26 + Math.sin(t * 1.6) * 0.03);
+        if (rightArm) rightArm.rotation.set(-0.28 + breath * 0.04, 0.14, -0.22 - Math.cos(t * 1.7) * 0.03);
+      }
+      if (cloakGroup) cloakGroup.rotation.set(0.08 + Math.sin(t * 2.1) * 0.05, 0, Math.cos(t * 1.6) * 0.04);
+      if (ribbonL) ribbonL.rotation.set(0.16 + Math.sin(t * 2.5) * 0.10, 0, 0.18 + Math.cos(t * 2.1) * 0.08);
+      if (ribbonR) ribbonR.rotation.set(0.16 + Math.cos(t * 2.4) * 0.10, 0, -0.18 - Math.sin(t * 2.0) * 0.08);
+    }
+
+    // 脚下施法符环显隐与律动（仅在 cast 施法状态显现）
+    if (castRing) {
+      const castActive = mode === 'cast';
+      castRing.visible = castActive;
+      if (castActive) {
+        const cEnv = cp > 0.001 ? Math.sin(cp * Math.PI) : 1.0;
+        const sc = 0.52 + cEnv * 0.82;
+        castRing.scale.setScalar(sc);
+        castRing.rotation.y = t * 1.85;
+        if (ud.castRingMat && ud.castRingMat.uniforms) {
+          ud.castRingMat.uniforms.uTime.value = t;
+          ud.castRingMat.uniforms.uPulse.value = 0.45 + cEnv * 0.95;
+        }
+        if (ud.castOuterMat) ud.castOuterMat.opacity = 0.25 + cEnv * 0.62;
+      }
+    }
+
+    // 指尖剑气脉动
+    if (ud.fingerSpark) {
+      const spPulse = 0.80 + Math.sin(t * 5.2) * 0.20 + bladeFlare * 0.42;
+      ud.fingerSpark.scale.setScalar(spPulse);
+      ud.fingerSpark.rotation.y = t * 3.1;
+      ud.fingerSpark.rotation.z = t * 2.0;
+    }
+
+    // 持剑 / 御剑主剑寒芒与专精剑格灵器动画
+    const activeSword = isYujian ? ud.rideSword : ud.handSword;
+    if (activeSword && activeSword.userData) {
+      const sUd = activeSword.userData;
+      if (sUd.bladeMat && sUd.bladeMat.uniforms && sUd.bladeMat.uniforms.uSlashFlare) {
+        sUd.bladeMat.uniforms.uSlashFlare.value = bladeFlare;
+      }
+      if (sUd.bladeAuraMat && sUd.bladeAuraMat.uniforms && sUd.bladeAuraMat.uniforms.uPulse) {
+        sUd.bladeAuraMat.uniforms.uPulse.value = auraPulse;
+      }
+      if (sUd.animated) {
+        for (let i = 0; i < sUd.animated.length; i++) sUd.animated[i](t);
+      }
+    }
+
+    // 御剑滑流灵光缩放与亮度
+    if (ud.rideSlipstream && isYujian) {
+      ud.rideSlipstream.scale.set(1.0, 1.0, slipLen);
+      if (ud.slipCoreMat) ud.slipCoreMat.opacity = slipAlpha;
+      if (ud.slipHaloMat) ud.slipHaloMat.opacity = slipAlpha * 0.82;
+    }
   }
 
   /* ==========================================================================
@@ -3336,6 +3843,7 @@
     let cfgPartyAllies = [];
     let cfgPartySig = '';
     let cfgIsIncarnate = false;
+    let cfgSwordStage = 0;
     let cfgSwordShape = 'classic';
     let cfgPalette = { blade: '#eef5f1', edge: '#2b6b5c', guard: '#b58732', vfx: '#2b6b5c' };
     let cfgHeroSig = '';
@@ -3345,10 +3853,26 @@
     let cfgOnSpecialSpawn = null;
     let activeSpecialNotice = null;
 
-    // 3 段武侠连招状态 + 顿帧打击感
+    // 3 段武侠连招状态 + 施法状态 + 顿帧打击感
     let comboSwingIdx = 0;
     let activeComboForm = 0;
     let hitstopSec = 0;
+    const CAST_DURATION = 0.85;
+    let castTimer = 0;
+    const _heroAnimState = {
+      mode: 'idle',
+      time: 0,
+      speed: 0,
+      slashProgress: 0,
+      slashCombo: 0,
+      castProgress: 0,
+      dashProgress: 0,
+      isYujian: false,
+    };
+
+    function isHeroYujianMode() {
+      return Boolean(cfgIsIncarnate || cfgSwordStage >= 2 || cfgRealmStage >= 3);
+    }
 
     // 动态战斗对象池
     const horde = [];         // 3D 水墨妖潮
@@ -4206,8 +4730,9 @@
 
     function rebuildHeroModel() {
       if (!heroAnchor) return;
-      const visualStage = cfgIsIncarnate ? 'fly' : `mortal_${Math.min(2, Math.max(0, cfgRealmStage | 0))}`;
-      const sig = `${visualStage}|${cfgSwordShape}|${cfgPalette.edge || ''}|${cfgPalette.blade || ''}`;
+      const yujian = isHeroYujianMode();
+      const headTier = cfgRealmStage <= 1 ? 'hat' : 'crown';
+      const sig = `${yujian ? 'yujian' : 'hold'}|${headTier}|${cfgSwordShape}|${cfgPalette.edge || ''}|${cfgPalette.blade || ''}`;
       if (sig === cfgHeroSig) return;
       cfgHeroSig = sig;
 
@@ -4221,84 +4746,28 @@
       incarnateSilkGroup = null;
       incarnateSilkMats = [];
 
-      if (cfgIsIncarnate) {
-        flyingSwordGroup = build3DSword(cfgSwordShape, cfgPalette, { withAura: true });
-        flyingSwordGroup.scale.setScalar(0.90);
-        flyingSwordGroup.position.set(0, 1.72, 0.08);
-        flyingSwordGroup.rotation.set(0.16, 0.36, -0.14);
-        heroAnchor.add(flyingSwordGroup);
-
-        // 人剑合一飘逸水墨仙绸双流带（环绕神剑流转的半透书法墨韵绸纱，灵动不呆板）
-        incarnateSilkGroup = new THREE.Group();
-        incarnateSilkGroup.position.set(0, 1.38, -0.02);
-        incarnateSilkGroup.scale.setScalar(0.84);
-        const inkTone = cfgPalette.edge || '#2b6b5c';
-        const accTone = cfgPalette.vfx || '#84e8cb';
-        const silkConfigs = [
-          { turns: 1.30, radius: 0.78, height: 2.45, width: 0.26, phase: 0.2, speed: 1.45, ink: '#1e2c2a', acc: accTone },
-          { turns: -1.15, radius: 0.96, height: 2.25, width: 0.20, phase: 2.4, speed: 1.15, ink: inkTone, acc: '#f0d794' },
-        ];
-        for (let si = 0; si < silkConfigs.length; si++) {
-          const sc = silkConfigs[si];
-          const sGeo = createSilkRibbonGeo(sc.turns, sc.radius, sc.height, sc.width, sc.phase, 34);
-          const sMat = new THREE.ShaderMaterial({
-            vertexShader: SKY_VERT,
-            fragmentShader: SILK_TRAIL_FRAG,
-            transparent: true,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-            uniforms: {
-              uTime:        { value: clockTime },
-              uSpeed:       { value: sc.speed },
-              uPulse:       { value: 0 },
-              uInkColor:    { value: new THREE.Color(sc.ink) },
-              uAccentColor: { value: new THREE.Color(sc.acc) },
-            },
-          });
-          const sMesh = new THREE.Mesh(sGeo, sMat);
-          incarnateSilkGroup.add(sMesh);
-          incarnateSilkMats.push(sMat);
-        }
-        heroAnchor.add(incarnateSilkGroup);
-      } else {
-        swordsmanGroup = build3DSwordsman(cfgPalette, cfgRealmStage);
-        swordsmanGroup.scale.setScalar(0.88);
-        heroAnchor.add(swordsmanGroup);
-      }
+      // 主角剑修全阶段常驻显现（早期持剑境：单手主剑；后期御剑境：脚踏唯一本命飞剑）
+      swordsmanGroup = build3DSwordsman(cfgPalette, cfgRealmStage, {
+        swordShape: cfgSwordShape,
+        isYujian: yujian,
+      });
+      swordsmanGroup.scale.setScalar(0.88);
+      swordsmanGroup.rotation.y = 0.42;
+      heroAnchor.add(swordsmanGroup);
     }
 
     function rebuildPartySwords() {
       if (!partyGroup) return;
       const sig = cfgPartyAllies.map((a) => `${a.id}:${a.sword_shape || a.spec_id}:${a.color || ''}`).join('|');
-      if (sig === cfgPartySig) return;
+      if (sig === cfgPartySig && partyGroup.children.length === 0) return;
       cfgPartySig = sig;
 
+      // 移除常驻左右悬浮助战副剑，保持主角水墨剪影纯粹克制；队友助战仅在出手时以流光剑影瞬发显现
       while (partyGroup.children.length) {
         const old = partyGroup.children[0];
         partyGroup.remove(old);
         disposeGroupResources(old);
       }
-      // 和谐 V 型月牙五剑阵站位（内双高悬护翼、外双展锋前倾）
-      const slots = [
-        { x: -1.62, y: 1.18, z: -1.05, rz: 0.24 },
-        { x:  1.62, y: 1.18, z: -1.05, rz: -0.24 },
-        { x: -2.38, y: 0.42, z: -0.32, rz: 0.38 },
-        { x:  2.38, y: 0.42, z: -0.32, rz: -0.38 },
-      ];
-      cfgPartyAllies.slice(0, 4).forEach((ally, idx) => {
-        const slot = slots[idx % slots.length];
-        const col = ally.color || '#2b6b5c';
-        const sw = build3DSword(ally.sword_shape || 'classic', {
-          blade: '#f2f7f4', edge: col, guard: '#b58732', vfx: col,
-        }, { withAura: false });
-        sw.scale.setScalar(0.42);
-        sw.position.set(slot.x, slot.y, slot.z);
-        sw.rotation.set(0.14, idx % 2 === 0 ? 0.22 : -0.22, slot.rz);
-        sw.userData.basePos = sw.position.clone();
-        sw.userData.phase = idx * 1.45;
-        sw.userData.lunge = 0;
-        partyGroup.add(sw);
-      });
     }
 
     const SPECIAL_LABELS = {
@@ -4800,6 +5269,9 @@
 
     function syncHeroVisual(opts = {}) {
       if (opts.isIncarnate !== undefined) cfgIsIncarnate = Boolean(opts.isIncarnate);
+      if (opts.stage !== undefined) cfgSwordStage = Math.max(0, Number(opts.stage) || 0);
+      if (opts.swordStage !== undefined) cfgSwordStage = Math.max(0, Number(opts.swordStage) || 0);
+      if (opts.sword_stage !== undefined) cfgSwordStage = Math.max(0, Number(opts.sword_stage) || 0);
       if (opts.swordShape) cfgSwordShape = String(opts.swordShape);
       if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(6, Number(opts.realmStage) || 0));
       if (opts.palette) cfgPalette = { ...cfgPalette, ...opts.palette };
@@ -4818,6 +5290,9 @@
       if (opts.bladeColor) cfgBladeColor = opts.bladeColor;
       if (Array.isArray(opts.partyAllies)) cfgPartyAllies = opts.partyAllies.slice(0, 4);
       if (opts.isIncarnate !== undefined) cfgIsIncarnate = Boolean(opts.isIncarnate);
+      if (opts.stage !== undefined) cfgSwordStage = Math.max(0, Number(opts.stage) || 0);
+      if (opts.swordStage !== undefined) cfgSwordStage = Math.max(0, Number(opts.swordStage) || 0);
+      if (opts.sword_stage !== undefined) cfgSwordStage = Math.max(0, Number(opts.sword_stage) || 0);
       if (opts.swordShape) cfgSwordShape = String(opts.swordShape);
       if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(6, Number(opts.realmStage) || 0));
       if (opts.areaId !== undefined) cfgAreaId = String(opts.areaId || '');
@@ -4921,6 +5396,7 @@
 
     function clearHordeWithWanJian(color1) {
       if (!ready) return 0;
+      castTimer = CAST_DURATION;
       const victims = horde.slice();
       const total = Math.max(14, victims.length + 6);
       shakeAmt = Math.max(shakeAmt, 0.42);
@@ -4943,6 +5419,7 @@
 
     function spawnSpiritBurst() {
       if (!ready) return;
+      castTimer = CAST_DURATION;
       arrayPulse = 1.1;
       spawn3DRing(0, -1.35, 0.2, 3.0, cfgPalette.vfx || '#2b6b5c');
       spawn3DRing(0, -1.35, 0.2, 2.1, '#d8a43e');
@@ -5022,12 +5499,11 @@
       if (!ready || !cfgPartyAllies.length || !horde.length) return { slain: 0, label: '' };
       const idx = Math.floor(Math.random() * cfgPartyAllies.length);
       const ally = cfgPartyAllies[idx];
-      const sw = partyGroup && partyGroup.children[idx];
-      if (sw) sw.userData.lunge = 1.0;
       const col = ally.color || '#2b6b5c';
 
       if (ally.spec_id === 'war_tank') {
         spawn3DRing(0, -1.35, 0.2, 3.4, '#d49e38');
+        spawn3DSlash('#d49e38', '#2a241e', 0.96, 0.12);
         for (const m of horde) {
           const ang = Math.atan2(m.z, m.x);
           m.vx += Math.cos(ang) * 0.22;
@@ -5038,6 +5514,7 @@
       if (ally.spec_id === 'mage_ctrl') {
         partyFreezeFrames = 95;
         spawn3DRing(0, -1.35, 0.2, 4.2, '#3a6e9c');
+        spawn3DSlash('#3a6e9c', '#cfe6f7', 1.02, -0.35);
         for (const m of horde) {
           m.hp -= dmgBase * 0.45;
           m.hitFlash = 0.85;
@@ -5050,8 +5527,10 @@
         return { slain: 0, label: `${ally.name} · 青莲灵泉护盾!` };
       }
 
-      if (sw) sw.getWorldPosition(_v4);
-      else _v4.set(0, 0.4, 0);
+      // 瞬发剑影流光突袭（不常驻左右悬浮副剑，出手瞬间掠出书法剑弧与剑虹）
+      const strikeSide = idx % 2 === 0 ? -1 : 1;
+      _v4.set(strikeSide * 1.45, 0.65, -0.25);
+      spawn3DSlash(col, '#1c1a17', 0.92, strikeSide * 0.48);
       const victims = horde
         .map((m) => ({ m, d: Math.hypot(m.x - _v4.x, m.z - _v4.z) }))
         .sort((a, b) => a.d - b.d)
@@ -5074,6 +5553,7 @@
 
     function triggerSpiritUltimate(form, color1, freezeSec = 0) {
       if (!ready) return 0;
+      castTimer = CAST_DURATION;
       let slain = 0;
       const f = String(form || 'embryo');
       shakeAmt = Math.max(shakeAmt, 0.36);
@@ -5224,7 +5704,7 @@
 
       // 3D 环绕剑气灵带光环流转动画
       if (qiHaloGroup) {
-        const targetHaloY = cfgIsIncarnate ? 0.56 : -0.02;
+        const targetHaloY = isHeroYujianMode() ? 0.56 : -0.02;
         qiHaloGroup.position.y += (targetHaloY - qiHaloGroup.position.y) * (1 - Math.pow(1 - 0.08, dtNorm));
         qiHaloGroup.rotation.y = clockTime * 0.42;
         for (let idx = 0; idx < qiRibbons.length; idx++) {
@@ -5265,170 +5745,32 @@
         if (u.uFogColor) u.uFogColor.value.copy(_fogCol);
       }
 
-      // 主角/飞剑动态呼吸与挥斩姿态
+      // 主角剑修动作状态机驱动（待机 / 三段挥斩 / 掐诀施法 / 御剑悬立）
       if (slashSwing > 0) slashSwing = Math.max(0, slashSwing - 0.085 * dtNorm);
-      const swingCurve = Math.sin(slashSwing * Math.PI);
+      if (castTimer > 0) castTimer = Math.max(0, castTimer - dt);
 
-      if (flyingSwordGroup) {
-        flyingSwordGroup.position.y = 1.72 + Math.sin(clockTime * 2.4) * 0.12 + swingCurve * 0.22;
-        flyingSwordGroup.rotation.x = 0.16 + Math.sin(clockTime * 1.4) * 0.04 + swingCurve * 0.18;
-        flyingSwordGroup.rotation.y = 0.36 + Math.sin(clockTime * 0.9) * 0.28 + swingCurve * 1.52;
-        flyingSwordGroup.rotation.z = -0.14 - swingCurve * 0.58;
-        const fUd = flyingSwordGroup.userData;
-        if (fUd.bladeMat && fUd.bladeMat.uniforms && fUd.bladeMat.uniforms.uSlashFlare) {
-          fUd.bladeMat.uniforms.uSlashFlare.value = swingCurve;
+      if (swordsmanGroup) {
+        const yujian = isHeroYujianMode();
+        let mode = 'idle';
+        let sp = 0;
+        let cp = 0;
+        if (castTimer > 0.001) {
+          mode = 'cast';
+          cp = 1.0 - (castTimer / CAST_DURATION);
+        } else if (slashSwing > 0.001) {
+          mode = activeComboForm === 0 ? 'slash1' : activeComboForm === 1 ? 'slash2' : 'slash3';
+          sp = 1.0 - slashSwing;
         }
-        if (fUd.bladeAuraMat && fUd.bladeAuraMat.uniforms && fUd.bladeAuraMat.uniforms.uPulse) {
-          fUd.bladeAuraMat.uniforms.uPulse.value = Math.min(1.4, swingCurve * 1.18 + arrayPulse * 0.42);
-        }
-        const anims = fUd.animated;
-        if (anims) {
-          for (let i = 0; i < anims.length; i++) anims[i](clockTime);
-        }
-        if (incarnateSilkGroup) {
-          incarnateSilkGroup.position.y = 1.38 + Math.sin(clockTime * 2.0) * 0.10;
-          incarnateSilkGroup.rotation.y = clockTime * 0.52 + swingCurve * 0.85;
-          incarnateSilkGroup.rotation.z = Math.sin(clockTime * 1.1) * 0.10;
-          const silkPulse = Math.min(1.2, swingCurve * 0.95 + arrayPulse * 0.45);
-          for (let i = 0; i < incarnateSilkMats.length; i++) {
-            incarnateSilkMats[i].uniforms.uTime.value = clockTime;
-            incarnateSilkMats[i].uniforms.uPulse.value = silkPulse;
-          }
-        }
-      } else if (swordsmanGroup) {
-        const ud = swordsmanGroup.userData;
-        const arm = ud.armPivot;
-        const leftArm = ud.leftArmPivot;
-        const coatSkirt = ud.coatSkirtGroup;
-        const cape = ud.capeGroup;
-        const baseYaw = 0.42;
-        const idleBob = Math.sin(clockTime * 2.2) * 0.045;
-
-        // 3 段仙侠踏罡步法连招（0=踏罡横斩, 1=御风跃劈, 2=回风旋斩）
-        if (slashSwing > 0.001) {
-          const p = 1.0 - slashSwing; // 0 -> 1
-          if (activeComboForm === 0) {
-            // 第一式：踏罡横斩（疾步前踏突进 + 拧腰阔斩 + 墨披风猎猎飞卷）
-            swordsmanGroup.position.y = idleBob + swingCurve * 0.08;
-            swordsmanGroup.position.z = -swingCurve * 0.55;
-            swordsmanGroup.rotation.x = swingCurve * 0.16;
-            swordsmanGroup.rotation.y = baseYaw + (0.68 - p * 1.52) * swingCurve;
-            if (arm) {
-              arm.rotation.x = -0.28 - swingCurve * 0.78;
-              arm.rotation.y = (0.56 - p) * 1.75 * swingCurve;
-              arm.rotation.z = -swingCurve * 0.46;
-            }
-            if (leftArm) {
-              leftArm.rotation.y = -swingCurve * 0.72;
-              leftArm.rotation.x = -swingCurve * 0.28;
-            }
-            if (coatSkirt) coatSkirt.scale.set(1.0 + swingCurve * 0.12, 1.0, 1.0 + swingCurve * 0.14);
-            if (cape) {
-              cape.rotation.x = swingCurve * 0.46;
-              cape.rotation.z = -swingCurve * 0.24;
-            }
-          } else if (activeComboForm === 1) {
-            // 第二式：御风跃劈（凌空拔升 +0.38y 高举神兵，势若开天裂岳）
-            const rise = p < 0.36 ? Math.sin((p / 0.36) * Math.PI * 0.5) : Math.cos(((p - 0.36) / 0.64) * Math.PI * 0.5);
-            const chop = p < 0.36 ? -rise * 1.28 : Math.sin(((p - 0.36) / 0.64) * Math.PI) * 1.72;
-            swordsmanGroup.position.y = idleBob + Math.max(0, rise) * 0.38;
-            swordsmanGroup.position.z = -swingCurve * 0.42;
-            swordsmanGroup.rotation.x = p < 0.36 ? -rise * 0.20 : Math.max(0, chop) * 0.18;
-            swordsmanGroup.rotation.y = baseYaw + swingCurve * 0.22;
-            if (arm) {
-              arm.rotation.x = -chop;
-              arm.rotation.y = swingCurve * 0.32;
-              arm.rotation.z = p < 0.36 ? 0.36 * rise : -0.26 * swingCurve;
-            }
-            if (leftArm) {
-              leftArm.rotation.y = swingCurve * 0.52;
-              leftArm.rotation.x = p < 0.36 ? -0.45 * rise : 0.28 * swingCurve;
-            }
-            if (coatSkirt) coatSkirt.scale.set(1.0 + swingCurve * 0.08, 1.0, 1.0 + swingCurve * 0.14);
-            if (cape) {
-              cape.rotation.x = p < 0.36 ? 0.22 * rise : 0.58 * swingCurve;
-              cape.rotation.z = 0.12 * swingCurve;
-            }
-          } else {
-            // 第三式：回风旋斩（360° 凌空旋身剑气龙卷，宽袖披风全面鼓荡）
-            swordsmanGroup.position.y = idleBob + swingCurve * 0.26;
-            swordsmanGroup.position.z = -swingCurve * 0.36;
-            swordsmanGroup.rotation.x = swingCurve * 0.14;
-            swordsmanGroup.rotation.y = baseYaw + p * Math.PI * 2.0;
-            if (arm) {
-              arm.rotation.x = -0.42 * swingCurve;
-              arm.rotation.y = -0.84 * swingCurve;
-              arm.rotation.z = -0.82 * swingCurve;
-            }
-            if (leftArm) {
-              leftArm.rotation.y = 0.72 * swingCurve;
-              leftArm.rotation.z = 0.38 * swingCurve;
-            }
-            if (coatSkirt) coatSkirt.scale.set(1.0 + swingCurve * 0.22, 1.0, 1.0 + swingCurve * 0.22);
-            if (cape) {
-              cape.rotation.x = 0.42 * swingCurve;
-              cape.rotation.z = -0.48 * swingCurve;
-            }
-          }
-        } else {
-          swordsmanGroup.position.y = idleBob;
-          swordsmanGroup.position.z = 0;
-          swordsmanGroup.rotation.x = 0;
-          swordsmanGroup.rotation.y = baseYaw + Math.sin(clockTime * 0.75) * 0.06;
-          if (arm) {
-            arm.rotation.set(Math.sin(clockTime * 1.9) * 0.04, 0, Math.cos(clockTime * 1.7) * 0.03);
-          }
-          if (leftArm) {
-            leftArm.rotation.set(Math.sin(clockTime * 2.1 + 1.0) * 0.05, Math.sin(clockTime * 1.3) * 0.06, 0);
-          }
-          if (coatSkirt) coatSkirt.scale.set(1.0, 1.0, 1.0);
-          if (cape) {
-            cape.rotation.x = 0.05 + Math.sin(clockTime * 2.3) * 0.05;
-            cape.rotation.z = Math.cos(clockTime * 1.9) * 0.04;
-          }
-        }
-
-        // 执剑寒芒挥斩增幅 + 左指尖青金剑气脉动
-        if (ud.handSword && ud.handSword.userData.bladeMat) {
-          ud.handSword.userData.bladeMat.uniforms.uSlashFlare.value = swingCurve;
-        }
-        if (ud.fingerSpark) {
-          const spPulse = 0.85 + Math.sin(clockTime * 5.6) * 0.22 + swingCurve * 0.45;
-          ud.fingerSpark.scale.setScalar(spPulse);
-          ud.fingerSpark.rotation.y = clockTime * 3.4;
-          ud.fingerSpark.rotation.z = clockTime * 2.1;
-        }
-
-        // 背后灵伴剑胚/灵剑 + 剑气环 + 炼气灵识莲珠动画
-        const emb = ud.embryoSword;
-        if (emb) {
-          if (embryoStrikeT > 0) {
-            embryoStrikeT = Math.max(0, embryoStrikeT - 0.07 * dtNorm);
-            const k = Math.sin(embryoStrikeT * Math.PI);
-            emb.position.lerpVectors(_embryoRestPos, embryoTargetPos, k * 0.72);
-            emb.rotation.x = k * 1.4;
-          } else {
-            emb.position.set(-1.02, 1.84 + Math.sin(clockTime * 3.1) * 0.12, -0.34);
-            emb.rotation.set(0.10, clockTime * 0.5, 0.28);
-          }
-          const embAnims = emb.userData.animated;
-          if (embAnims) {
-            for (let i = 0; i < embAnims.length; i++) embAnims[i](clockTime);
-          }
-          if (ud.qiHaloRing) {
-            ud.qiHaloRing.rotation.z = clockTime * 2.1;
-          }
-        }
-        if (ud.senseOrb) {
-          const orbAng = clockTime * 1.35;
-          ud.senseOrb.position.set(
-            0.88 + Math.cos(orbAng) * 0.20,
-            2.02 + Math.sin(clockTime * 2.8) * 0.10,
-            -0.20 + Math.sin(orbAng) * 0.22
-          );
-          if (ud.senseOrb.userData.orbOuter) ud.senseOrb.userData.orbOuter.rotation.z = clockTime * 2.4;
-          if (ud.senseOrb.userData.orbInner) ud.senseOrb.userData.orbInner.rotation.y = -clockTime * 3.1;
-        }
+        _heroAnimState.mode = mode;
+        _heroAnimState.time = clockTime;
+        _heroAnimState.speed = 0;
+        _heroAnimState.slashProgress = sp;
+        _heroAnimState.slashCombo = activeComboForm;
+        _heroAnimState.castProgress = cp;
+        _heroAnimState.dashProgress = 0;
+        _heroAnimState.isYujian = yujian;
+        animate3DSwordsman(swordsmanGroup, _heroAnimState);
+        swordsmanGroup.rotation.y = 0.42 + Math.sin(clockTime * 0.75) * 0.05;
       }
 
       // 五人剑阵副剑呼吸与突刺
@@ -5731,15 +6073,17 @@
       getActiveSpecialNotice,
       cleaveHorde,
       clearHordeWithWanJian,
+      spawnWanJian: clearHordeWithWanJian,
       spawnSpiritBurst,
       triggerEmbryoAssist,
       triggerDragonPierce,
       tickSwordWheel,
       triggerPartyCoop,
       triggerSpiritUltimate,
-      // 供仪式引擎与网页端大世界复用的三渲二水墨建模工具
+      // 供仪式引擎与网页端大世界复用的三渲二水墨建模与角色动作工具
       build3DSword,
       build3DSwordsman,
+      animate3DSwordsman,
       build3DInkDemon,
       createBeveledBladeGeo,
       createSlashRibbonGeo,
@@ -5747,6 +6091,12 @@
       makeBladeMat,
       makeOutlineMat,
       makeOutlinedMesh,
+      assets: {
+        build3DSword,
+        build3DSwordsman,
+        animate3DSwordsman,
+        build3DInkDemon,
+      },
       shaders: {
         INK_NPR_VERT,
         SKY_VERT,
