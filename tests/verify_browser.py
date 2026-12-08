@@ -336,8 +336,8 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
             check_true(max_dt < 500.0, f"Severe compositor stall detected in rAF: max_dt={max_dt:.1f}ms")
             print(f"[PASS] Active combat + {len(raf_timestamps)} rAF frames (median={med_dt:.1f}ms, max={max_dt:.1f}ms)")
 
-            # 2. Check all 5 tabs: overflow, visible images, accordions, re-render persistence
-            tabs = ["dao", "sword", "bag", "realm", "zones"]
+            # 2. Check all 4 consolidated monochrome tabs (+ settings button): overflow, visible images, accordions, re-render persistence
+            tabs = ["dao", "cultivate", "bag", "adventure"]
             for tab in tabs:
                 await cdp.eval_js(f"document.querySelector('.nav-item[data-tab=\"{tab}\"]')?.click()")
                 await asyncio.sleep(0.18)
@@ -383,10 +383,11 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
                     not layout["badImgs"],
                     f"Tab '{tab}' broken visible images: {layout['badImgs']}",
                 )
-                check_true(
-                    len(layout["accs"]) >= 1,
-                    f"Tab '{tab}' has zero [data-accordion] secondary panels",
-                )
+                if tab in ("dao", "cultivate", "adventure"):
+                    check_true(
+                        len(layout["accs"]) >= 1,
+                        f"Tab '{tab}' has zero [data-accordion] secondary panels",
+                    )
                 for acc in layout["accs"]:
                     check_true(
                         acc["hasToggle"] and acc["hasBody"],

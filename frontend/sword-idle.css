@@ -4,35 +4,35 @@
    ========================================================================== */
 
 :root {
-  --paper: #e8e2d4;
-  --paper-deep: #dcd4c2;
-  --paper-card: rgba(240, 234, 222, 0.93);
-  --paper-solid: #ece6d8;
-  --paper-slot: #e2dbc9;
-  --paper-hover: #d7cfbc;
+  --paper: #f2eee5;
+  --paper-deep: #e6e0d4;
+  --paper-card: rgba(244, 240, 232, 0.94);
+  --paper-solid: #f5f2ea;
+  --paper-slot: #e6e0d4;
+  --paper-hover: #eae4d8;
 
-  --ink: #201b16;
-  --ink-2: #50463a;
-  --ink-3: #837665;
+  --ink: #1c1c1a;
+  --ink-2: #4a4843;
+  --ink-3: #7c786e;
 
-  --red: #a63225;
-  --red-deep: #7f2117;
-  --red-soft: rgba(166, 50, 37, 0.10);
+  --red: #9e3026;
+  --red-deep: #85261e;
+  --red-soft: rgba(158, 48, 38, 0.08);
 
-  --jade: #266052;
-  --jade-deep: #1a463c;
-  --jade-soft: rgba(38, 96, 82, 0.11);
+  --jade: #255d4f;
+  --jade-deep: #1e4b40;
+  --jade-soft: rgba(37, 93, 79, 0.09);
 
-  --gold: #996920;
-  --gold-soft: rgba(153, 105, 32, 0.12);
+  --gold: #8a611c;
+  --gold-soft: rgba(138, 97, 28, 0.10);
 
   --indigo: #2e567a;
   --purple: #64378c;
 
-  --line: rgba(42, 34, 24, 0.16);
-  --line-strong: rgba(42, 34, 24, 0.30);
-  --shadow: 0 10px 26px rgba(32, 24, 16, 0.10);
-  --shadow-sm: 0 2px 8px rgba(32, 24, 16, 0.06);
+  --line: rgba(24, 24, 22, 0.16);
+  --line-strong: rgba(24, 24, 22, 0.30);
+  --shadow: 0 8px 22px rgba(18, 18, 16, 0.09);
+  --shadow-sm: 0 2px 8px rgba(18, 18, 16, 0.06);
 
   --serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
   --sans: "PingFang SC", "Microsoft YaHei", "Microsoft YaHei UI", "Noto Sans SC", system-ui, -apple-system, sans-serif;
@@ -6215,6 +6215,934 @@ html, body {
   80% { opacity: 1; transform: translate(-50%, -6px) scale(1); }
   100% { opacity: 0; transform: translate(-50%, -18px) scale(0.96); }
 }
+
+/* ==========================================================================
+   v=sw26 水墨黑白主调重构 + 4栏极简导航 + 玩法聚合组件样式
+   原则：宣纸白 (#f2eee5 / #f5f2ea) + 徽墨黑 (#1c1c1a)；
+         所有按钮纯黑白水墨风；彩色仅作数值、正负增幅、品阶文字与微标提示
+   ========================================================================== */
+
+/* 1. 宣纸底色与壳层 */
+html, body {
+  background: #e2dcd0;
+  color: var(--ink);
+}
+
+#app-shell {
+  background-color: #f2eee5;
+  background-image:
+    radial-gradient(ellipse at 50% 18%, rgba(250, 247, 240, 0.92) 0%, rgba(242, 238, 229, 0) 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 420' preserveAspectRatio='none'%3E%3Cpath fill='%23d4cec2' fill-opacity='0.48' d='M0,250 Q140,145 310,220 T640,185 T900,210 L900,420 L0,420 Z'/%3E%3Cpath fill='%23c5bfb3' fill-opacity='0.36' d='M0,315 Q200,245 430,305 T900,280 L900,420 L0,420 Z'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #f4f0e8 0%, #ece7dc 62%, #e4ded1 100%);
+}
+
+/* 2. 数值/强调文字微色（仅文字与数值，绝不用于大色块） */
+.num-gold {
+  color: #8a611c;
+  font-variant-numeric: tabular-nums;
+}
+.num-jade {
+  color: #255d4f;
+  font-variant-numeric: tabular-nums;
+}
+.num-red {
+  color: #9e3026;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3. 顶部极简水墨 HUD + 右上角 ⚙ 设置入口 */
+.top-hud {
+  background: rgba(244, 240, 232, 0.95);
+  border-bottom: 1px solid rgba(24, 24, 22, 0.16);
+}
+
+#hud-seal,
+.seal-avatar,
+.auth-seal,
+.realm-seal-lg,
+.auth-acc-seal {
+  background: #1c1c1a;
+  color: #f4f0e6;
+  border: 1px solid #141412;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 230, 0.20), 0 2px 6px rgba(18, 18, 16, 0.14);
+}
+
+.realm-pill {
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.24);
+  color: #255d4f;
+}
+
+.hero-power b,
+.settings-hero-sub b {
+  color: #8a611c;
+}
+
+.cur-chip {
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.22);
+  color: #1c1c1a;
+}
+.cur-chip.is-gold b { color: #8a611c; }
+.cur-chip.is-jade b { color: #255d4f; }
+
+.top-settings-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.28);
+  color: #1d1d1b;
+  font-size: 14px;
+  line-height: 1;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.top-settings-btn:hover {
+  background: #eae4d8;
+}
+.top-settings-btn.is-active {
+  background: #1c1c1a;
+  color: #f4f0e6;
+  border-color: #141412;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 230, 0.16);
+}
+
+.quest-strip,
+.quest-strip.is-ready {
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.24);
+}
+.quest-tag,
+.quest-strip.is-ready .quest-tag {
+  background: #1c1c1a;
+  color: #f4f0e6;
+}
+.quest-cta {
+  color: #255d4f;
+}
+.quest-strip.is-ready .quest-cta {
+  color: #9e3026;
+}
+
+/* 4. 全局纯黑白水墨按钮体系（零红/绿/蓝/紫实心大色块） */
+.btn-ink,
+.bag-toolbar .btn-ink,
+.bag-insp-actions .btn-ink {
+  background: #f5f2ea;
+  color: #1d1d1b;
+  border: 1px solid rgba(24, 24, 22, 0.28);
+  box-shadow: 0 1px 4px rgba(18, 18, 16, 0.06);
+  text-shadow: none;
+  font-weight: 700;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+.btn-ink:hover:not(:disabled),
+.bag-toolbar .btn-ink:hover:not(:disabled),
+.bag-insp-actions .btn-ink:hover:not(:disabled) {
+  background: #eae4d8;
+  border-color: rgba(24, 24, 22, 0.42);
+}
+.btn-ink:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* 主按钮统一纯徽墨黑底 + 宣纸白字 */
+.btn-ink.is-primary,
+.btn-ink.is-red,
+.btn-ink.is-jade,
+.btn-ink.is-gold,
+.bag-toolbar .btn-ink.is-red,
+.bag-toolbar .btn-ink.is-jade,
+.bag-toolbar .btn-ink.is-gold {
+  background: #1c1c1a;
+  color: #f4f0e6;
+  border: 1px solid #141412;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 230, 0.16), 0 2px 8px rgba(18, 18, 16, 0.16);
+}
+.btn-ink.is-primary:hover:not(:disabled),
+.btn-ink.is-red:hover:not(:disabled),
+.btn-ink.is-jade:hover:not(:disabled),
+.btn-ink.is-gold:hover:not(:disabled) {
+  background: #2f2e2b;
+  border-color: #141412;
+}
+.btn-ink.is-primary:active:not(:disabled),
+.btn-ink.is-red:active:not(:disabled),
+.btn-ink.is-jade:active:not(:disabled),
+.btn-ink.is-gold:active:not(:disabled) {
+  background: #0f0f0e;
+}
+
+/* 危险/重置/撤出按钮：宣纸底 + 墨框 + 暗朱砂文字（仅文字着色） */
+.btn-ink.is-danger,
+.auth-fresh-btn,
+.boss-retreat-btn,
+.util-link-btn.is-danger {
+  background: #f5f2ea;
+  color: #9a2f26;
+  border: 1px solid rgba(24, 24, 22, 0.28);
+  box-shadow: 0 1px 4px rgba(18, 18, 16, 0.06);
+}
+.btn-ink.is-danger:hover:not(:disabled),
+.auth-fresh-btn:hover:not(:disabled),
+.boss-retreat-btn:hover:not(:disabled),
+.util-link-btn.is-danger:hover:not(:disabled) {
+  background: #ede6dc;
+  color: #85261e;
+  border-color: rgba(24, 24, 22, 0.40);
+}
+
+.btn-ink:disabled,
+.btn-ink.is-primary:disabled,
+.btn-ink.is-red:disabled,
+.btn-ink.is-jade:disabled,
+.btn-ink.is-gold:disabled,
+.btn-ink.is-danger:disabled {
+  background: #e8e3d9;
+  color: rgba(28, 28, 26, 0.38);
+  border-color: rgba(24, 24, 22, 0.14);
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.btn-xs {
+  padding: 5px 10px;
+  font-size: 11px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+/* 5. 主舞台「挥剑」主印 + 左右辅键 + 舞台绝技/奇遇浮钮（纯黑白水墨） */
+#btn-slash-main,
+.slash-main-btn {
+  background: #1c1c1a;
+  color: #f4f0e6;
+  border: 1.5px solid #141412;
+  box-shadow:
+    inset 0 0 0 2px rgba(244, 240, 230, 0.18),
+    0 4px 14px rgba(18, 18, 16, 0.24);
+}
+#btn-slash-main:hover,
+.slash-main-btn:hover {
+  background: #2f2e2b;
+}
+#btn-slash-main:active,
+.slash-main-btn:active {
+  background: #0f0f0e;
+  transform: scale(0.95);
+}
+#btn-slash-main strong,
+.slash-main-btn strong {
+  color: #f4f0e6;
+  text-shadow: none;
+}
+#btn-slash-main span,
+.slash-main-btn span {
+  color: rgba(244, 240, 230, 0.78);
+}
+#btn-slash-main.is-holding,
+.slash-main-btn.is-holding {
+  animation: holdInkPulse 0.26s ease-in-out infinite alternate;
+  border-color: #141412;
+}
+@keyframes holdInkPulse {
+  0% {
+    transform: scale(0.93);
+    box-shadow:
+      inset 0 0 0 2px rgba(244, 240, 230, 0.24),
+      0 0 0 3px rgba(28, 28, 26, 0.26),
+      0 4px 14px rgba(18, 18, 16, 0.28);
+  }
+  100% {
+    transform: scale(0.97);
+    box-shadow:
+      inset 0 0 0 2px rgba(244, 240, 230, 0.36),
+      0 0 0 6px rgba(28, 28, 26, 0.14),
+      0 6px 18px rgba(18, 18, 16, 0.34);
+  }
+}
+
+.side-act-btn {
+  background: #f5f2ea;
+  color: #1d1d1b;
+  border: 1px solid rgba(24, 24, 22, 0.28);
+  box-shadow: 0 1px 5px rgba(18, 18, 16, 0.06);
+}
+.side-act-btn:hover {
+  background: #eae4d8;
+}
+.side-act-btn small {
+  color: var(--ink-3);
+}
+.side-act-btn.is-on {
+  background: #1c1c1a;
+  color: #f4f0e6;
+  border-color: #141412;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 230, 0.16), 0 2px 8px rgba(18, 18, 16, 0.18);
+}
+.side-act-btn.is-on small {
+  color: rgba(244, 240, 230, 0.72);
+}
+.side-act-btn.has-upgrade {
+  background: #f5f2ea;
+  border-color: #1c1c1a;
+  color: #1c1c1a;
+  box-shadow: inset 0 0 0 1px rgba(28, 28, 26, 0.10), 0 2px 8px rgba(18, 18, 16, 0.10);
+}
+.side-act-btn.has-upgrade small {
+  color: #255d4f;
+  font-weight: 700;
+}
+
+/* 舞台右下绝技按钮（万剑归宗 & 剑灵绝技）：就绪=徽墨黑，蓄力=宣纸白+水墨进度 */
+.stage-ult-btn,
+.spirit-skill-btn,
+.sword-stage.is-webgl .spirit-skill-btn,
+.stage-skill-cluster .spirit-skill-btn {
+  background: #f2eee5;
+  color: #1d1d1b;
+  border: 1px solid rgba(24, 24, 22, 0.30);
+  box-shadow: 0 2px 8px rgba(18, 18, 16, 0.12);
+}
+.stage-ult-btn .ult-prog {
+  background: rgba(28, 28, 26, 0.24);
+  height: 100%;
+}
+.stage-ult-btn .ult-lbl {
+  color: #1d1d1b;
+}
+.stage-ult-btn.is-ready,
+.spirit-skill-btn.is-ready,
+.spirit-skill-btn.is-form-lotus.is-ready,
+.spirit-skill-btn.is-form-void.is-ready,
+.spirit-skill-btn.is-form-primordial.is-ready,
+.sword-stage.is-webgl .spirit-skill-btn.is-ready {
+  background: #1c1c1a;
+  color: #f4f0e6;
+  border: 1px solid #141412;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 230, 0.18), 0 3px 10px rgba(18, 18, 16, 0.24);
+  animation: none;
+}
+.stage-ult-btn.is-ready .ult-prog {
+  background: rgba(244, 240, 230, 0.14);
+}
+.stage-ult-btn.is-ready .ult-lbl,
+.spirit-skill-btn.is-ready strong,
+.sword-stage.is-webgl .spirit-skill-btn.is-ready strong {
+  color: #f4f0e6;
+}
+.spirit-skill-btn.is-ready small,
+.sword-stage.is-webgl .spirit-skill-btn.is-ready small {
+  color: rgba(244, 240, 230, 0.78);
+}
+.spirit-skill-btn .sk-ico,
+.spirit-skill-btn.is-ready .sk-ico,
+.spirit-skill-btn.is-form-lotus.is-ready .sk-ico,
+.spirit-skill-btn.is-form-void.is-ready .sk-ico,
+.spirit-skill-btn.is-form-primordial.is-ready .sk-ico {
+  background: rgba(24, 24, 22, 0.10);
+  color: #1d1d1b;
+  border-color: rgba(24, 24, 22, 0.22);
+}
+.spirit-skill-btn.is-ready .sk-ico,
+.spirit-skill-btn.is-form-lotus.is-ready .sk-ico,
+.spirit-skill-btn.is-form-void.is-ready .sk-ico,
+.spirit-skill-btn.is-form-primordial.is-ready .sk-ico {
+  background: rgba(244, 240, 230, 0.14);
+  color: #f4f0e6;
+  border-color: rgba(244, 240, 230, 0.28);
+}
+.spirit-skill-btn strong,
+.sword-stage.is-webgl .spirit-skill-btn strong {
+  color: #1d1d1b;
+}
+.spirit-skill-btn small,
+.sword-stage.is-webgl .spirit-skill-btn small,
+.spirit-skill-btn.is-cd small {
+  color: var(--ink-3);
+}
+.spirit-skill-btn.is-cd,
+.spirit-skill-btn:disabled {
+  background: #ece7dc;
+  color: rgba(28, 28, 26, 0.56);
+  border-color: rgba(24, 24, 22, 0.20);
+  box-shadow: none;
+  opacity: 1;
+}
+
+/* 舞台奇遇浮钮：宣纸墨框 + 暗朱砂角标数字 */
+.adventure-float-btn,
+.sword-stage.is-webgl .adventure-float-btn {
+  background: #f5f2ea;
+  color: #1d1d1b;
+  border: 1px solid rgba(24, 24, 22, 0.30);
+  box-shadow: 0 2px 8px rgba(18, 18, 16, 0.12);
+}
+.adventure-float-btn span,
+.sword-stage.is-webgl .adventure-float-btn span {
+  color: #1d1d1b;
+}
+.adventure-float-btn b,
+.sword-stage.is-webgl .adventure-float-btn b {
+  background: #1c1c1a;
+  color: #f4f0e6;
+}
+
+/* 6. 所有进度条统一徽墨渐变 */
+.cult-track,
+.hp-track,
+.task-prog-track,
+.boss-time-track {
+  background: rgba(24, 24, 22, 0.12);
+}
+.cult-fill,
+.hp-fill,
+.hp-fill.is-red,
+.sense-fill,
+.affinity-fill,
+.task-prog-fill,
+.codex-prog-fill,
+.boss-time-fill {
+  background: linear-gradient(90deg, #3a3a37, #1c1c1a);
+}
+
+/* 7. 底部 4 格水墨极简导航栏 */
+.bottom-nav {
+  grid-template-columns: repeat(4, 1fr);
+  background: #f2eee5;
+  border-top: 1px solid rgba(24, 24, 22, 0.16);
+  padding: 5px 8px calc(7px + var(--safe-bottom));
+  gap: 4px;
+  box-shadow: 0 -2px 10px rgba(18, 18, 16, 0.05);
+}
+.nav-item {
+  position: relative;
+  padding: 5px 4px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #7c786e;
+  letter-spacing: 0.4px;
+  background: transparent;
+}
+.nav-item .nav-ico {
+  width: 20px;
+  height: 20px;
+}
+.nav-item .nav-ico svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+}
+.nav-item.is-active {
+  color: #1c1c1a;
+  font-weight: 700;
+  background: transparent;
+}
+.nav-item.is-active::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 30px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #1c1c1a;
+  box-shadow: none;
+}
+.nav-item.is-active .nav-ico svg {
+  stroke: #1c1c1a;
+  stroke-width: 1.9;
+}
+.nav-badge {
+  background: #f5f2ea;
+  border: 1px solid #1c1c1a;
+  color: #9e3026;
+  font-weight: 800;
+  box-shadow: none;
+}
+
+/* 8. 卡片、折叠面板与基础容器纯宣纸水墨风 */
+.ink-card,
+.altar-card,
+.ink-accordion,
+.ink-modal-card {
+  background: rgba(244, 240, 232, 0.94);
+  border: 1px solid rgba(24, 24, 22, 0.16);
+  box-shadow: 0 2px 8px rgba(18, 18, 16, 0.05);
+}
+.ink-acc-head {
+  background: #f5f2ea;
+  color: #1d1d1b;
+  border-bottom: 1px solid transparent;
+}
+.ink-acc-head:hover {
+  background: #eae4d8;
+}
+.ink-acc-head[aria-expanded="true"] {
+  border-bottom-color: rgba(24, 24, 22, 0.14);
+}
+.acc-ready-pill {
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.24);
+  color: #9e3026;
+}
+
+/* 9. TAB 2「修行」聚合组件样式 */
+.cult-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.cult-kpi-item {
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.16);
+  border-radius: 7px;
+  padding: 7px 8px;
+  text-align: center;
+  min-width: 0;
+}
+.cult-kpi-item small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--ink-3);
+  margin-bottom: 2px;
+}
+.cult-kpi-item b {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cult-stats-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.cult-stat-box {
+  background: #ece7dc;
+  border: 1px solid rgba(24, 24, 22, 0.12);
+  border-radius: 6px;
+  padding: 6px 6px;
+  text-align: center;
+  min-width: 0;
+}
+.cult-stat-box small {
+  display: block;
+  font-size: 10px;
+  color: var(--ink-3);
+  margin-bottom: 2px;
+}
+.cult-stat-box b {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.req-chip {
+  background: #ece7dc;
+  border: 1px solid rgba(24, 24, 22, 0.14);
+}
+.req-chip.is-ok {
+  background: #f5f2ea;
+  border-color: rgba(24, 24, 22, 0.28);
+}
+.req-chip.is-ok b {
+  color: #255d4f;
+}
+
+.sword-state-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: #e6e0d4;
+  border: 1px solid rgba(24, 24, 22, 0.20);
+  color: #1c1c1a;
+  font-size: 10px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.cult-forge-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.intent-inline-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.intent-pill {
+  padding: 5px 4px;
+  border-radius: 5px;
+  border: 1px solid rgba(24, 24, 22, 0.26);
+  background: #f5f2ea;
+  color: #1d1d1b;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.intent-pill:hover {
+  background: #eae4d8;
+}
+.intent-pill.is-active {
+  background: #1c1c1a;
+  color: #f4f0e6;
+  border-color: #141412;
+  font-weight: 700;
+}
+
+.spirit-skill-summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #ece7dc;
+  border: 1px solid rgba(24, 24, 22, 0.14);
+  font-size: 11px;
+  color: var(--ink-2);
+}
+.sk-sum-badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.22);
+  color: #1c1c1a;
+  font-size: 10px;
+  font-weight: 700;
+}
+.sk-sum-txt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sk-sum-txt b {
+  color: #255d4f;
+}
+
+.cult-extra-block {
+  padding: 8px 0;
+  border-bottom: 1px dashed rgba(24, 24, 22, 0.16);
+}
+.cult-extra-block:first-child {
+  padding-top: 2px;
+}
+.cult-extra-block:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+.cult-extra-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.cult-spec-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.morph-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+.morph-strip .btn-xs {
+  padding: 4px 2px;
+  font-size: 10.5px;
+}
+
+.evo-step-box {
+  background: #ece7dc;
+  border-color: rgba(24, 24, 22, 0.16);
+}
+.evo-step-box.is-cur {
+  background: #1c1c1a;
+  border-color: #141412;
+  color: #f4f0e6;
+}
+.evo-step-box.is-cur strong,
+.evo-step-box.is-cur small {
+  color: #f4f0e6;
+}
+.evo-step-box.is-done {
+  background: #f5f2ea;
+  border-color: rgba(24, 24, 22, 0.28);
+}
+.evo-step-box.is-done strong {
+  color: #255d4f;
+}
+
+.realm-step {
+  background: #ece7dc;
+  border-color: rgba(24, 24, 22, 0.14);
+  color: var(--ink-3);
+}
+.realm-step.is-cur {
+  background: #1c1c1a;
+  border-color: #141412;
+  color: #f4f0e6;
+}
+.realm-step.is-done {
+  background: #f5f2ea;
+  border-color: rgba(24, 24, 22, 0.26);
+  color: #255d4f;
+}
+
+.gift-btn {
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.24);
+  color: #1d1d1b;
+}
+.gift-btn:hover {
+  background: #eae4d8;
+}
+.gift-cost-pill {
+  background: #ece7dc;
+  color: #8a611c;
+}
+
+/* 10. TAB 3「行囊」精简布局 + 纯黑白装备格（仅品阶文字与 +战力 数值着色） */
+.bag-worn-card {
+  margin-bottom: 10px;
+}
+.bag-primary-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-bottom: 7px;
+}
+.bag-inline-opts {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+.bag-opt-pill {
+  padding: 4px 8px;
+  border-radius: 99px;
+  border: 1px solid rgba(24, 24, 22, 0.24);
+  background: #f5f2ea;
+  color: #1d1d1b;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bag-opt-pill:hover {
+  background: #eae4d8;
+}
+.bag-opt-pill.is-active {
+  background: #1c1c1a;
+  color: #f4f0e6;
+  border-color: #141412;
+}
+
+/* 装备槽与背包格去除彩虹底色，统一宣纸单色底 + 墨线边框 */
+.equip-slot-px,
+.equip-slot-px.tier-0,
+.equip-slot-px.tier-1,
+.equip-slot-px.tier-2,
+.equip-slot-px.tier-3,
+.equip-slot-px.tier-4,
+.bag-cell,
+.bag-cell.tier-0,
+.bag-cell.tier-1,
+.bag-cell.tier-2,
+.bag-cell.tier-3,
+.bag-cell.tier-4,
+.bag-inspector,
+.bag-inspector.tier-0,
+.bag-inspector.tier-1,
+.bag-inspector.tier-2,
+.bag-inspector.tier-3,
+.bag-inspector.tier-4 {
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.20);
+  box-shadow: none;
+}
+.equip-slot-px.is-empty {
+  background: #ece7dc;
+  border-style: dashed;
+  border-color: rgba(24, 24, 22, 0.18);
+}
+.bag-cell.is-selected {
+  border-color: #1c1c1a;
+  box-shadow: inset 0 0 0 1px #1c1c1a;
+  background: #ece7dc;
+}
+.bag-cell.is-upgrade {
+  border-color: rgba(24, 24, 22, 0.34);
+}
+.bag-up-dot {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: #f5f2ea;
+  color: #255d4f;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.bag-insp-delta.up {
+  color: #255d4f;
+  background: transparent;
+}
+.bag-insp-delta.down {
+  color: #9e3026;
+  background: transparent;
+}
+
+/* 品阶仅文字着色 */
+.tier-txt-0, .lc-badge.t0 { color: #66625a; background: #ece7dc; }
+.tier-txt-1, .lc-badge.t1 { color: #255d4f; background: #ece7dc; }
+.tier-txt-2, .lc-badge.t2 { color: #2e567a; background: #ece7dc; }
+.tier-txt-3, .lc-badge.t3 { color: #64378c; background: #ece7dc; }
+.tier-txt-4, .lc-badge.t4 { color: #8a611c; background: #ece7dc; }
+.eq-name.tier-txt-0, .bag-name.tier-txt-0, .bag-insp-name.tier-txt-0 { background: transparent; color: #4a4843; }
+.eq-name.tier-txt-1, .bag-name.tier-txt-1, .bag-insp-name.tier-txt-1 { background: transparent; color: #255d4f; }
+.eq-name.tier-txt-2, .bag-name.tier-txt-2, .bag-insp-name.tier-txt-2 { background: transparent; color: #2e567a; }
+.eq-name.tier-txt-3, .bag-name.tier-txt-3, .bag-insp-name.tier-txt-3 { background: transparent; color: #64378c; }
+.eq-name.tier-txt-4, .bag-name.tier-txt-4, .bag-insp-name.tier-txt-4 { background: transparent; color: #8a611c; }
+
+/* 11. TAB 4「历练」黑白分段切换组件 + 精简秘境卡 */
+.seg-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 7px;
+  background: #e6e0d4;
+  border: 1px solid rgba(24, 24, 22, 0.16);
+  margin-bottom: 9px;
+}
+.seg-btn {
+  padding: 6px 8px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #4a4843;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.seg-btn.is-active {
+  background: #1c1c1a;
+  color: #f4f0e6;
+  border-color: #141412;
+  box-shadow: inset 0 0 0 1px rgba(244, 240, 230, 0.16);
+}
+
+.zone-row,
+.tomb-card,
+.trial-stat-box,
+.party-slot,
+.roster-row {
+  background: #f5f2ea;
+  border-color: rgba(24, 24, 22, 0.18);
+}
+.zone-row.is-current,
+.tomb-card.is-next {
+  background: #ece7dc;
+  border-color: rgba(24, 24, 22, 0.34);
+}
+.tomb-status-pill {
+  background: #ece7dc;
+  color: #255d4f;
+  border: 1px solid rgba(24, 24, 22, 0.18);
+}
+.tomb-status-pill.is-boss {
+  background: #f5f2ea;
+  color: #9e3026;
+  border-color: rgba(24, 24, 22, 0.26);
+}
+.tomb-chip {
+  background: #ece7dc;
+  color: var(--ink-2);
+}
+.tomb-chip.is-gold {
+  background: #ece7dc;
+  color: #8a611c;
+}
+.tomb-chip.is-red {
+  background: #ece7dc;
+  color: #9e3026;
+}
+
+/* 12. 设置开关与弹卷按钮统一黑白水墨 */
+.settings-toggle-row,
+.settings-hero-row {
+  background: #f5f2ea;
+  border: 1px solid rgba(24, 24, 22, 0.16);
+}
+.settings-switch {
+  background: #f5f2ea;
+  color: #4a4843;
+  border: 1px solid rgba(24, 24, 22, 0.28);
+}
+.settings-switch.is-on {
+  background: #1c1c1a;
+  color: #f4f0e6;
+  border-color: #141412;
+}
+
+.codex-tab-btn,
+.adv-choice-btn,
+.auth-acc-chip,
+.util-link-btn {
+  background: #f5f2ea;
+  color: #1d1d1b;
+  border: 1px solid rgba(24, 24, 22, 0.26);
+}
+.codex-tab-btn.is-active,
+.codex-ms-btn {
+  background: #1c1c1a;
+  color: #f4f0e6;
+  border: 1px solid #141412;
+}
+.auth-acc-go {
+  color: #255d4f;
+}
+
+/* 零水平溢出保障（460px / 360px 移动视口） */
+.tab-pane,
+.ink-card,
+.cult-kpi-strip,
+.cult-stats-3,
+.bag-primary-row,
+.seg-switch {
+  max-width: 100%;
+}
+
 
 
 

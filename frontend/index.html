@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#e8e2d4">
+  <meta name="theme-color" content="#f2eee5">
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 一剑问道</title>
   <script>
@@ -18,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw25">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw26">
 </head>
 <body data-game-platform="original" data-world-host="static">
   <div id="app-shell">
@@ -38,6 +38,7 @@
         <div class="currency-bar">
           <span class="cur-chip is-gold">金 <b id="hud-gold">0</b></span>
           <span class="cur-chip is-jade">灵 <b id="hud-jade">0</b></span>
+          <button type="button" class="icon-btn-sm top-settings-btn" id="btn-open-settings" aria-label="设置" title="设置">⚙</button>
         </div>
       </div>
       <div class="quest-strip" id="quest-strip" role="button" tabindex="0" hidden>
@@ -239,35 +240,30 @@
               <strong>挥剑</strong>
               <span>斩妖蕴灵</span>
             </button>
-            <button type="button" class="side-act-btn" id="btn-quick-equip">剑匣<small>0 件</small></button>
+            <button type="button" class="side-act-btn" id="btn-quick-equip">行囊<small>0 件</small></button>
           </div>
         </div>
       </section>
 
-      <!-- TAB 2: 🗡️ 养剑 -->
-      <section class="tab-pane" id="pane-sword" aria-label="养剑"></section>
+      <!-- TAB 2: 修行（合并 破境 + 本命飞剑） -->
+      <section class="tab-pane" id="pane-cultivate" aria-label="修行"></section>
 
-      <!-- TAB 3: 🎒 剑匣 -->
-      <section class="tab-pane" id="pane-bag" aria-label="剑匣"></section>
+      <!-- TAB 3: 行囊（精简 装备 + 背包 + 一键操作） -->
+      <section class="tab-pane" id="pane-bag" aria-label="行囊"></section>
 
-      <!-- TAB 4: ⛰️ 破境 -->
-      <section class="tab-pane" id="pane-realm" aria-label="破境"></section>
+      <!-- TAB 4: 历练（合并 山海区域 + 秘境挑战 + 奇遇图鉴） -->
+      <section class="tab-pane" id="pane-adventure" aria-label="历练"></section>
 
-      <!-- TAB 5: 🗺️ 历练 -->
-      <section class="tab-pane" id="pane-zones" aria-label="历练"></section>
-
-      <!-- TAB 6: 设置（账号、重修测试与画面音效） -->
+      <!-- 独立设置页（由右上角 ⚙ 按钮打开） -->
       <section class="tab-pane" id="pane-settings" aria-label="设置"></section>
     </main>
 
-    <!-- 底部 6 格水墨导航 -->
-    <nav class="bottom-nav" aria-label="主导航">
+    <!-- 底部 4 格水墨极简导航 -->
+    <nav class="bottom-nav" id="bottom-nav" aria-label="主导航">
       <button type="button" class="nav-item is-active" data-tab="dao"><span class="nav-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.3 8.5A8 8 0 1 1 15.5 4.7"/><path d="M9.6 12.8L17.5 4.8L20 4L19.2 6.5L11.2 14.4Z"/><path d="M7.6 11.4L12.6 16.4"/><path d="M9.5 14.5L6.2 17.8"/><circle cx="5.2" cy="18.8" r="1.2"/></svg></span>问道</button>
-      <button type="button" class="nav-item" data-tab="sword"><span class="nav-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5L14.2 6.2V14.2H9.8V6.2L12 2.5Z"/><path d="M12 5.8V14.2"/><path d="M7.8 14.4Q12 12.8 16.2 14.4"/><path d="M12 14.2V18.2"/><path d="M12 21C9.2 21 6.8 19.3 6.2 16.8C8.3 17.2 10 18.2 11 19.8"/><path d="M12 21C14.8 21 17.2 19.3 17.8 16.8C15.7 17.2 14 18.2 13 19.8"/><path d="M4.5 19.6C6.4 19.6 8.2 20.5 9.6 21.4"/><path d="M19.5 19.6C17.6 19.6 15.8 20.5 14.4 21.4"/></svg></span>养剑</button>
-      <button type="button" class="nav-item" data-tab="bag"><span class="nav-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.5V5.2A3 3 0 0 1 15 5.2V6.5"/><rect x="3.5" y="6.5" width="17" height="13" rx="2.2"/><path d="M3.5 11.2H9.8M14.2 11.2H20.5"/><rect x="9.8" y="9.4" width="4.4" height="3.8" rx="0.9"/><path d="M7.2 6.5V19.5M16.8 6.5V19.5"/></svg></span>剑匣<span class="nav-badge" id="bag-nav-badge" hidden>0</span></button>
-      <button type="button" class="nav-item" data-tab="realm"><span class="nav-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8.8A7.2 7.2 0 0 1 18 8.8"/><path d="M12.8 2.4L10.8 6.2H13.4L11.4 9.8"/><path d="M3 19.8L9.6 10.6L15.4 19.8Z"/><path d="M12.8 16.2L16.5 11.4L21 19.8H14.5"/><path d="M7.6 13.8L9.6 15.2L11.4 13.6"/></svg></span>破境</button>
-      <button type="button" class="nav-item" data-tab="zones"><span class="nav-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="4.5" width="2.8" height="15" rx="1.4"/><rect x="18.4" y="4.5" width="2.8" height="15" rx="1.4"/><path d="M5.6 6H18.4M5.6 18H18.4"/><path d="M7.4 14.2L10.3 9.8L12.6 12.6L14.5 10.6L16.6 14.2"/><path d="M7.4 15.9Q9.7 14.9 12 15.9T16.6 15.9"/><path d="M15.4 7.4V9.4M14.4 8.4H16.4"/></svg></span>历练</button>
-      <button type="button" class="nav-item" data-tab="settings"><span class="nav-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span>设置</button>
+      <button type="button" class="nav-item" data-tab="cultivate"><span class="nav-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5L14.2 6.2V14.2H9.8V6.2L12 2.5Z"/><path d="M12 5.8V14.2"/><path d="M7.8 14.4Q12 12.8 16.2 14.4"/><path d="M12 14.2V18.2"/><path d="M12 21C9.2 21 6.8 19.3 6.2 16.8C8.3 17.2 10 18.2 11 19.8"/><path d="M12 21C14.8 21 17.2 19.3 17.8 16.8C15.7 17.2 14 18.2 13 19.8"/></svg></span>修行</button>
+      <button type="button" class="nav-item" data-tab="bag"><span class="nav-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.5V5.2A3 3 0 0 1 15 5.2V6.5"/><rect x="3.5" y="6.5" width="17" height="13" rx="2.2"/><path d="M3.5 11.2H9.8M14.2 11.2H20.5"/><rect x="9.8" y="9.4" width="4.4" height="3.8" rx="0.9"/><path d="M7.2 6.5V19.5M16.8 6.5V19.5"/></svg></span>行囊<span class="nav-badge" id="bag-nav-badge" hidden>0</span></button>
+      <button type="button" class="nav-item" data-tab="adventure"><span class="nav-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="4.5" width="2.8" height="15" rx="1.4"/><rect x="18.4" y="4.5" width="2.8" height="15" rx="1.4"/><path d="M5.6 6H18.4M5.6 18H18.4"/><path d="M7.4 14.2L10.3 9.8L12.6 12.6L14.5 10.6L16.6 14.2"/><path d="M7.4 15.9Q9.7 14.9 12 15.9T16.6 15.9"/></svg></span>历练</button>
     </nav>
 
     <!-- 水墨登录 / 切换存档 / 从头测试覆层 -->
@@ -279,9 +275,9 @@
         <div id="auth-accounts-list" class="auth-accounts-list"></div>
         <form class="auth-form" id="ink-login-form">
           <input id="auth-username" name="username" placeholder="输入道号（新建或载入存档）" maxlength="12" autocomplete="username">
-          <button class="btn-ink is-jade" type="submit" id="btn-auth-login">踏入仙途</button>
+          <button class="btn-ink is-primary" type="submit" id="btn-auth-login">踏入仙途</button>
         </form>
-        <button type="button" class="btn-ink is-red auth-fresh-btn" id="btn-auth-fresh">🆕 从头开始测试（凡胎一层新号）</button>
+        <button type="button" class="btn-ink is-danger auth-fresh-btn" id="btn-auth-fresh">从头开始测试（凡胎一层新号）</button>
         <button type="button" class="btn-ink auth-resume-btn" id="btn-auth-resume" hidden>返回当前存档</button>
         <div id="auth-body"></div>
       </div>
@@ -343,10 +339,10 @@
           </svg>
         </div>
         <div class="draw-meter-box">
-          <div class="cult-track" style="height:10px;background:rgba(255,250,240,0.16);"><div class="cult-fill" id="draw-pct-fill" style="width:0%;background:linear-gradient(90deg,#c99535,#e85a48);"></div></div>
+          <div class="cult-track" style="height:10px;background:rgba(244,240,230,0.18);"><div class="cult-fill" id="draw-pct-fill" style="width:0%;background:linear-gradient(90deg,#d8d1c2,#f4f0e6);"></div></div>
           <div class="draw-pct-txt" id="draw-pct-txt">剑意共鸣 0%（连点下方按钮拔出古剑）</div>
         </div>
-        <button type="button" class="btn-ink is-red draw-pull-btn" id="btn-pull-sword">✊ 聚气拔剑</button>
+        <button type="button" class="btn-ink is-primary draw-pull-btn" id="btn-pull-sword">聚气拔剑</button>
       </div>
     </div>
 
@@ -391,9 +387,9 @@
     <div id="ink-toast" role="status" aria-live="polite"></div>
   </div>
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw25"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw25"></script>
-  <script defer src="./sword-spirit-art.js?v=sw25"></script>
-  <script defer src="./sword-idle.js?v=sw25"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw26"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw26"></script>
+  <script defer src="./sword-spirit-art.js?v=sw26"></script>
+  <script defer src="./sword-idle.js?v=sw26"></script>
 </body>
 </html>
