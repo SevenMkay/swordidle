@@ -4669,6 +4669,19 @@
     }
 
     function createResilientWebGLRenderer(targetCanvas) {
+      const probe = document.createElement('canvas');
+      const glProbe =
+        probe.getContext('webgl2', { failIfMajorPerformanceCaveat: false }) ||
+        probe.getContext('webgl', { failIfMajorPerformanceCaveat: false }) ||
+        probe.getContext('experimental-webgl');
+      if (!glProbe || (typeof glProbe.isContextLost === 'function' && glProbe.isContextLost())) {
+        return null;
+      }
+      try {
+        const loseExt = glProbe.getExtension('WEBGL_lose_context');
+        if (loseExt) loseExt.loseContext();
+      } catch (_) {}
+
       const attempts = [
         () => new THREE.WebGLRenderer({
           canvas: targetCanvas,
@@ -4715,6 +4728,10 @@
       if (!canvas || !THREE) return false;
       try {
         renderer = createResilientWebGLRenderer(canvas);
+        if (!renderer) {
+          ready = false;
+          return false;
+        }
         renderer.setPixelRatio(Math.min(1.35, root.devicePixelRatio || 1));
         renderer.outputEncoding = THREE.sRGBEncoding;
         scene = new THREE.Scene();

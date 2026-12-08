@@ -719,7 +719,29 @@
     }
   }
 
+  function probeWebGLSupport() {
+    if (typeof document === 'undefined') return false;
+    try {
+      const probe = document.createElement('canvas');
+      const glProbe =
+        probe.getContext('webgl2', { failIfMajorPerformanceCaveat: false }) ||
+        probe.getContext('webgl', { failIfMajorPerformanceCaveat: false }) ||
+        probe.getContext('experimental-webgl');
+      if (!glProbe || (typeof glProbe.isContextLost === 'function' && glProbe.isContextLost())) {
+        return false;
+      }
+      try {
+        const loseExt = glProbe.getExtension('WEBGL_lose_context');
+        if (loseExt) loseExt.loseContext();
+      } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function initTombScene(canvasEl) {
+    if (!probeWebGLSupport()) return null;
     const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(1.35, root.devicePixelRatio || 1));
     renderer.outputEncoding = THREE.sRGBEncoding;
@@ -1095,6 +1117,7 @@
           tomb = null;
         }
         tomb = initTombScene(canvasEl);
+        if (!tomb) return false;
       }
       syncCanvasSize(tomb);
       tomb.lastMs = 0;
@@ -1164,6 +1187,7 @@
   }
 
   function initTribulationScene(canvasEl) {
+    if (!probeWebGLSupport()) return null;
     const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(1.35, root.devicePixelRatio || 1));
     renderer.outputEncoding = THREE.sRGBEncoding;
@@ -1662,6 +1686,7 @@
           trib = null;
         }
         trib = initTribulationScene(canvasEl);
+        if (!trib) return false;
       }
       trib.state = 'active';
       trib.ascendLerp = 0;
