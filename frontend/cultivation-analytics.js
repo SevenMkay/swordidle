@@ -139,23 +139,23 @@
     style.textContent = [
       ".ca-card{box-sizing:border-box;flex:0 0 auto;flex-shrink:0;width:100%;max-width:100%;margin-bottom:8px;overflow:hidden;background:var(--paper-solid,#f4f0e8);color:var(--ink,#1c1c1a);border:1px solid var(--line-strong,rgba(24,24,22,0.24));border-radius:10px;padding:10px 11px;font-family:\"PingFang SC\",\"Microsoft YaHei\",\"Microsoft YaHei UI\",\"Noto Sans SC\",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;line-height:1.4;box-shadow:0 2px 8px rgba(18,18,16,0.06);}",
       ".ca-card *,.ca-card *::before,.ca-card *::after{box-sizing:border-box;}",
-      ".ca-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:7px;margin-bottom:8px;border-bottom:1px solid var(--line,rgba(24,24,22,0.14));}",
+      ".ca-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;padding-bottom:7px;margin-bottom:8px;border-bottom:1px solid var(--line,rgba(24,24,22,0.14));}",
       ".ca-head-left{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;}",
       ".ca-title{font-size:13px;font-weight:700;color:var(--ink,#1c1c1a);letter-spacing:0.02em;white-space:nowrap;}",
       ".ca-realm-tag{font-size:11px;font-weight:600;color:var(--ink-2,#4a4843);background:rgba(28,28,26,0.06);border:1px solid rgba(28,28,26,0.14);border-radius:4px;padding:1px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
       ".ca-meta{font-size:11px;color:var(--ink-3,#7c786e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:1;min-width:0;}",
-      ".ca-bars{display:flex;flex-direction:column;gap:6px;padding:7px 8px;margin-bottom:8px;background:rgba(28,28,26,0.03);border:1px solid var(--line,rgba(24,24,22,0.13));border-radius:7px;}",
-      ".ca-bar-item{display:flex;flex-direction:column;gap:3px;}",
+      ".ca-bars{display:flex;flex-direction:column;gap:6px;flex-shrink:0;padding:7px 8px;margin-bottom:8px;background:rgba(28,28,26,0.03);border:1px solid var(--line,rgba(24,24,22,0.13));border-radius:7px;}",
+      ".ca-bar-item{display:flex;flex-direction:column;gap:3px;flex-shrink:0;}",
       ".ca-bar-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:11px;line-height:1.3;}",
-      ".ca-bar-lbl{font-weight:700;color:var(--ink,#1c1c1a);white-space:nowrap;}",
+      ".ca-bar-lbl{font-weight:700;color:var(--ink,#1c1c1a);white-space:nowrap;flex-shrink:0;}",
       ".ca-bar-nums{font-size:10.5px;color:var(--ink-2,#4a4843);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
       ".ca-bar-nums b{font-weight:700;}",
-      ".ca-track{width:100%;height:5px;border-radius:99px;background:rgba(28,28,26,0.10);overflow:hidden;}",
+      ".ca-track{width:100%;height:5px;border-radius:99px;background:rgba(28,28,26,0.10);overflow:hidden;flex-shrink:0;}",
       ".ca-fill{height:100%;border-radius:99px;background:#1c1c1a;transition:width 0.22s ease;}",
       ".ca-fill.is-jade{background:#255d4f;}",
       ".ca-fill.is-gold{background:#8a611c;}",
       ".ca-fill.is-red{background:#9e3026;}",
-      ".ca-stack-bar{display:flex;width:100%;height:5px;border-radius:99px;overflow:hidden;background:rgba(28,28,26,0.10);margin-bottom:5px;}",
+      ".ca-stack-bar{display:flex;width:100%;height:5px;flex-shrink:0;border-radius:99px;overflow:hidden;background:rgba(28,28,26,0.10);margin-bottom:5px;}",
       ".ca-seg-combat{background:#255d4f;height:100%;}",
       ".ca-seg-dongfu{background:#8a611c;height:100%;}",
       ".ca-seg-gear{background:#3a3833;height:100%;}",
@@ -164,8 +164,8 @@
       ".ca-dot-dongfu{background:#8a611c;}",
       ".ca-dot-gear{background:#3a3833;}",
       ".ca-pct-tag{font-size:10px;color:var(--ink-3,#7c786e);margin-left:3px;font-weight:600;}",
-      ".ca-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px;}",
-      ".ca-kpi{min-width:0;overflow:hidden;background:rgba(28,28,26,0.03);border:1px solid var(--line,rgba(24,24,22,0.13));border-radius:7px;padding:7px 8px;display:flex;flex-direction:column;gap:2px;}",
+      ".ca-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;flex-shrink:0;margin-bottom:8px;}",
+      ".ca-kpi{min-width:0;flex-shrink:0;overflow:hidden;background:rgba(28,28,26,0.03);border:1px solid var(--line,rgba(24,24,22,0.13));border-radius:7px;padding:7px 8px;display:flex;flex-direction:column;gap:2px;}",
       ".ca-kpi-label{font-size:11px;color:var(--ink-2,#4a4843);display:flex;align-items:center;justify-content:space-between;gap:4px;white-space:nowrap;overflow:hidden;}",
       ".ca-kpi-label-txt{overflow:hidden;text-overflow:ellipsis;}",
       ".ca-pill{font-size:10px;font-weight:600;color:#255d4f;background:rgba(37,93,79,0.09);border:1px solid rgba(37,93,79,0.22);border-radius:3px;padding:0 4px;line-height:1.45;flex-shrink:0;}",
@@ -176,17 +176,17 @@
       ".ca-gold{color:#8a611c !important;}",
       ".ca-cinnabar{color:#9e3026 !important;}",
       ".ca-muted{color:var(--ink-3,#7c786e);}",
-      ".ca-breakdown{display:flex;flex-direction:column;gap:4px;padding:6px 8px;margin-bottom:7px;background:rgba(28,28,26,0.025);border:1px solid var(--line,rgba(24,24,22,0.11));border-radius:7px;}",
+      ".ca-breakdown{display:flex;flex-direction:column;gap:4px;flex-shrink:0;padding:6px 8px;margin-bottom:7px;background:rgba(28,28,26,0.025);border:1px solid var(--line,rgba(24,24,22,0.11));border-radius:7px;}",
       ".ca-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0;font-size:11.5px;line-height:1.4;}",
       ".ca-row-label{color:var(--ink-2,#4a4843);font-weight:600;white-space:nowrap;flex-shrink:0;}",
       ".ca-row-val{min-width:0;text-align:right;color:var(--ink,#1c1c1a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
       ".ca-row-detail{font-size:10.5px;color:var(--ink-3,#7c786e);margin-left:4px;}",
-      ".ca-power-strip{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:0 2px 7px;font-size:11px;color:var(--ink-2,#4a4843);}",
+      ".ca-power-strip{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex-shrink:0;padding:0 2px 7px;font-size:11px;color:var(--ink-2,#4a4843);}",
       ".ca-power-item{white-space:nowrap;}",
       ".ca-power-num{font-weight:600;color:#8a611c;}",
-      ".ca-tip{display:flex;align-items:flex-start;gap:5px;padding:6px 8px;border:1px dashed rgba(28,28,26,0.28);border-radius:6px;background:rgba(244,240,232,0.75);font-size:11.5px;line-height:1.45;color:var(--ink,#1c1c1a);word-break:break-word;}",
+      ".ca-tip{display:flex;align-items:center;gap:5px;flex-shrink:0;padding:6px 8px;border:1px dashed rgba(28,28,26,0.28);border-radius:6px;background:rgba(244,240,232,0.75);font-size:11.5px;line-height:1.4;color:var(--ink,#1c1c1a);word-break:break-word;}",
       ".ca-tip-alert{border-color:rgba(158,48,38,0.42);}",
-      ".ca-tip-tag{flex-shrink:0;font-size:10.5px;font-weight:700;padding:0 4px;border-radius:3px;border:1px solid rgba(28,28,26,0.25);color:var(--ink,#1c1c1a);line-height:1.5;margin-top:1px;}",
+      ".ca-tip-tag{flex-shrink:0;font-size:10.5px;font-weight:700;padding:0 4px;border-radius:3px;border:1px solid rgba(28,28,26,0.25);color:var(--ink,#1c1c1a);line-height:1.5;}",
       ".ca-tip-alert .ca-tip-tag{color:#9e3026;border-color:rgba(158,48,38,0.38);}",
       ".ca-tip-text{min-width:0;flex:1;}",
       ".ca-compact-line{display:inline-flex;align-items:center;flex-wrap:wrap;gap:3px;max-width:100%;font-size:11.5px;line-height:1.35;color:var(--ink-2,#4a4843);font-variant-numeric:tabular-nums;}",
@@ -686,7 +686,7 @@
     // Next sword forge ETA
     var forgeRemainingGold = Math.max(0, Math.ceil(forgeCost - gold));
     var nextForgeEtaSec = null;
-    var nextForgeEtaText = "开启挂机后计算淬剑时间";
+    var nextForgeEtaText = "开启挂机后计算";
     var nextForgeShortText = "待开启挂机";
     if (forgeRemainingGold <= 0) {
       nextForgeEtaSec = 0;
@@ -722,39 +722,42 @@
       ],
     };
 
-    // Smart Tip (strict dynamic priority)
+    // Smart Tip (strict dynamic priority, concise <= 22 Chinese chars)
     var equipRec = analyzeEquipRecommend(w);
     var smartTip = "";
     var smartTipTag = "建议";
     var smartTipAlert = false;
 
     if (isAscensionReady) {
-      smartTip = "修为已圆满，建议前往【修行】渡劫破境（可在洞府炼制护体金丹保 100%）";
+      smartTip = "修为已圆满 · 立即渡劫破境";
       smartTipTag = "破境";
       smartTipAlert = true;
-    } else if (equipRec.count > 0) {
-      var deltaStr = equipRec.delta > 0 ? ("（+" + formatNum(equipRec.delta) + " 战力）") : "";
-      smartTip = "行囊有更强法器可换" + deltaStr + "，换装可立提清怪与修炼效率";
-      smartTipTag = "换装";
-      smartTipAlert = true;
     } else if (dfStats.emptySlots > 0) {
-      smartTip = "洞府尚有 " + dfStats.emptySlots + " 处空阵眼，布下【聚灵阵】可再提修为速率";
+      smartTip = "洞府有 " + dfStats.emptySlots + " 个空阵位 · 速布【聚灵阵】";
       smartTipTag = "布阵";
       smartTipAlert = true;
+    } else if (equipRec.count > 0) {
+      smartTip = "有 " + equipRec.count + " 件高阶新装 · 一键换装提速";
+      smartTipTag = "换装";
+      smartTipAlert = true;
+    } else if (forgeRemainingGold <= 0) {
+      smartTip = "灵金已满 · 立即淬剑 +" + (forgeLv + 1);
+      smartTipTag = "淬剑";
+      smartTipAlert = true;
     } else if (dfStats.peiyuanPills > 0) {
-      smartTip = "洞府存有 " + dfStats.peiyuanPills + " 枚培元丹，服用可立增修为与永久攻血";
+      smartTip = "存有 " + dfStats.peiyuanPills + " 枚培元丹 · 服用增修为";
       smartTipTag = "服丹";
       smartTipAlert = false;
     } else if (!isHunting) {
-      smartTip = "当前挂机斩妖已暂停，开启自动斩妖可立即恢复全速修为与灵金产出";
+      smartTip = "挂机已暂停 · 点击开启自动斩妖";
       smartTipTag = "挂机";
       smartTipAlert = true;
     } else if (isMaxedRealm) {
-      smartTip = "已达当前境界圆满，可持续淬剑升阶、挑战剑冢妖王并升级洞府阵法";
+      smartTip = "已登巅峰 · 淬剑升阶并挑战剑冢";
       smartTipTag = "圆满";
       smartTipAlert = false;
     } else {
-      smartTip = "持续挂机斩妖并升级【聚灵阵】与高阶悟道法器，稳步冲刺下一境界";
+      smartTip = "升级【聚灵阵】或换高悟道法器提速";
       smartTipTag = "修行";
       smartTipAlert = false;
     }
@@ -875,7 +878,7 @@
     var layerBarPct = m.isAscensionReady || m.isMaxedRealm ? 100 : clamp(m.expPct, 0, 100);
     var layerFillCls = m.isAscensionReady ? "is-red" : "is-jade";
     var layerRightHtml = m.isAscensionReady
-      ? '<b class="ca-cinnabar">已满 · 可渡劫破境</b>'
+      ? '<b class="ca-cinnabar">已满 · 立即破境</b>'
       : (m.isMaxedRealm
         ? '<b class="ca-gold">100% · 鸿蒙巅峰</b>'
         : (escapeHtml(formatNum(m.exp)) + "/" + escapeHtml(formatNum(m.expNeed)) + ' · <b class="ca-jade">' + escapeHtml(layerBarPct.toFixed(1)) + "%</b> · " + escapeHtml(m.nextLayerEtaText)));
@@ -891,7 +894,7 @@
     var forgeBarPct = m.forgeCost > 0 ? clamp((m.gold / m.forgeCost) * 100, 0, 100) : 100;
     var forgeFillCls = m.nextForgeEtaSec === 0 ? "is-gold" : "";
     var forgeRightHtml = m.nextForgeEtaSec === 0
-      ? ('+' + escapeHtml(m.forgeLv) + '→+' + escapeHtml(m.forgeLv + 1) + ' · <b class="ca-gold">灵金充足 · 立即可淬</b>')
+      ? ('+' + escapeHtml(m.forgeLv) + '→+' + escapeHtml(m.forgeLv + 1) + ' · <b class="ca-gold">立即可淬</b>')
       : ('+' + escapeHtml(m.forgeLv) + '→+' + escapeHtml(m.forgeLv + 1) + ' · ' + escapeHtml(formatNum(m.gold)) + '/' + escapeHtml(formatNum(m.forgeCost)) + '金 · <b class="ca-gold">' + escapeHtml(m.nextForgeShortText) + "</b>");
 
     // 堆叠占比条（斩妖 / 洞府 / 法器悟道）
@@ -904,7 +907,7 @@
       '<section class="ca-card" data-ca-stage="', m.realmStage, '" data-ca-layer="', m.realmLayer, '">',
       '  <div class="ca-head">',
       '    <div class="ca-head-left">',
-      '      <span class="ca-title">修炼进度与效率分析</span>',
+      '      <span class="ca-title">修炼效率总览</span>',
       '      <span class="ca-realm-tag">', escapeHtml(m.realmDisplay), "</span>",
       "    </div>",
       '    <span class="ca-meta">', escapeHtml(areaMeta), "</span>",

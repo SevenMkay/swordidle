@@ -421,12 +421,301 @@
     ].join('');
   }
 
+  /* ==========================================================================
+     极简水墨 UI 图标库 uiSvg(kind, tone = 'ink')
+     28×28 视图、默认 20×20 渲染：浓墨书法骨线 + 矿色淡彩微点/晕染，按 kind|tone 缓存
+     ========================================================================== */
+  const UI_TONES = {
+    ink: '#1f1d1a',
+    jade: '#255d4f',
+    gold: '#8a611c',
+    red: '#9e3026',
+    blue: '#2e5077',
+    muted: '#6f6b63',
+  };
+
+  const UI_DRAWERS = {
+    // 1. 境界/渡劫：三重飞檐宝塔 + 天劫电弧与莲座印
+    realm(ink, c) {
+      return [
+        `<path d="M9.0 12.0C9.0 8.6 11.2 6.2 14.0 6.2C16.8 6.2 19.0 8.6 19.0 12.0Z" fill="${c}" fill-opacity="0.16"/>`,
+        `<path d="M14.0 3.6V6.4M9.2 10.8C11.4 9.8 12.8 8.4 14.0 6.6C15.2 8.4 16.6 9.8 18.8 10.8" stroke="${ink}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<path d="M7.2 15.8C9.8 14.8 11.8 13.4 14.0 12.2C16.2 13.4 18.2 14.8 20.8 15.8" stroke="${ink}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<path d="M5.2 20.8C8.2 19.6 11.2 18.4 14.0 17.4C16.8 18.4 19.8 19.6 22.8 20.8" stroke="${ink}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<path d="M10.6 11.0V13.8M17.4 11.0V13.8M9.2 16.0V18.8M18.8 16.0V18.8M7.6 23.6C10.6 22.2 17.4 22.2 20.4 23.6" stroke="${ink}" stroke-width="1.5" stroke-linecap="round"/>`,
+        `<path d="M21.4 4.8L19.4 7.6H21.4L19.8 10.4" stroke="${c}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<circle cx="14.0" cy="21.2" r="1.45" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 2. 淬剑/锻造：重锤铁砧 + 淬火灵焰与火星
+    forge(ink, c) {
+      return [
+        `<path d="M17.8 4.2C20.2 6.8 20.4 9.8 18.4 12.0C17.2 13.2 15.6 12.6 15.8 10.8C14.2 11.8 13.8 9.2 15.4 7.2C16.2 6.2 17.0 5.2 17.8 4.2Z" fill="${c}" fill-opacity="0.22" stroke="${c}" stroke-width="1.35" stroke-linejoin="round"/>`,
+        `<path d="M5.6 9.8L9.6 5.8L13.0 9.2L9.0 13.2Z" fill="${ink}"/>`,
+        `<path d="M10.8 11.2L14.2 14.6" stroke="${ink}" stroke-width="1.9" stroke-linecap="round"/>`,
+        `<path d="M4.2 17.2H23.2L20.4 20.4H18.4L20.2 23.8H8.6L10.4 20.4H7.6C5.6 20.4 4.2 19.0 4.2 17.2Z" fill="${PAPER_LIT}" stroke="${ink}" stroke-width="1.7" stroke-linejoin="round"/>`,
+        `<path d="M14.2 17.2H18.4" stroke="${c}" stroke-width="1.35" stroke-linecap="round"/>`,
+        `<circle cx="22.4" cy="11.2" r="1.25" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 3. 剑意：飞白斩月剑气弧
+    intent(ink, c) {
+      return [
+        `<path d="M5.2 21.8C6.6 12.8 13.6 6.4 23.4 5.4C17.2 8.2 11.6 13.6 8.4 21.6C7.6 23.2 5.0 23.2 5.2 21.8Z" fill="${c}" fill-opacity="0.24"/>`,
+        `<path d="M5.2 22.2C7.4 13.0 14.4 6.6 23.6 5.4C18.6 9.6 14.0 15.4 10.8 22.8C9.0 22.0 6.8 22.0 5.2 22.2Z" fill="${ink}"/>`,
+        `<path d="M8.6 18.6C11.4 13.0 15.6 9.2 20.8 7.2" stroke="${PAPER_LIT}" stroke-width="1.2" stroke-linecap="round"/>`,
+        `<path d="M14.4 22.8C17.4 18.8 20.4 16.0 24.0 14.4" stroke="${c}" stroke-width="1.5" stroke-linecap="round"/>`,
+        `<circle cx="21.6" cy="20.4" r="1.6" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 4. 剑篆/符箓：古道灵符简 + 雷纹朱印
+    rune(ink, c) {
+      return [
+        `<path d="M9.6 3.6H18.4L20.0 5.4V24.4H8.0V5.4Z" fill="${PAPER_LIT}" stroke="${ink}" stroke-width="1.7" stroke-linejoin="round"/>`,
+        `<rect x="9.6" y="5.6" width="8.8" height="3.2" rx="0.8" fill="${c}" fill-opacity="0.22"/>`,
+        `<path d="M11.2 7.2H16.8M14.0 9.4V11.2L11.2 13.2L16.6 15.2L11.6 17.6L16.2 19.2" stroke="${ink}" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<rect x="11.8" y="20.2" width="4.4" height="2.8" rx="0.6" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 5. 飞剑化形/进化：展翼飞剑破云直上
+    evolution(ink, c) {
+      return [
+        `<path d="M12.2 14.8C8.4 13.8 5.2 11.4 3.6 8.2C7.0 8.8 10.0 10.4 12.4 12.6M15.8 14.8C19.6 13.8 22.8 11.4 24.4 8.2C21.0 8.8 18.0 10.4 15.6 12.6" fill="${c}" fill-opacity="0.20" stroke="${ink}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<path d="M14.0 3.2L16.2 7.6V17.4H11.8V7.6Z" fill="${ink}"/>`,
+        `<path d="M14.0 5.8V16.2" stroke="${PAPER_LIT}" stroke-width="1.05" stroke-linecap="round"/>`,
+        `<path d="M9.6 17.6H18.4M14.0 17.6V23.2" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>`,
+        `<path d="M5.4 23.2C7.2 21.4 9.6 21.4 11.0 22.8M17.0 22.8C18.4 21.4 20.8 21.4 22.6 23.2" stroke="${c}" stroke-width="1.45" stroke-linecap="round"/>`,
+        `<circle cx="14.0" cy="17.6" r="1.5" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 6. 聚灵阵：八角八卦阵框 + 向心聚灵涡
+    array_juling(ink, c) {
+      return [
+        `<polygon points="10.2,4.0 17.8,4.0 24.0,10.2 24.0,17.8 17.8,24.0 10.2,24.0 4.0,17.8 4.0,10.2" fill="${c}" fill-opacity="0.12" stroke="${ink}" stroke-width="1.65" stroke-linejoin="round"/>`,
+        `<path d="M12.2 6.8H15.8M12.2 21.2H15.8M6.8 12.2V15.8M21.2 12.2V15.8" stroke="${ink}" stroke-width="1.35" stroke-linecap="round"/>`,
+        `<path d="M14.0 9.6C16.8 9.6 18.6 11.8 18.2 14.4C17.8 16.8 15.6 18.2 13.2 17.8C11.2 17.4 10.0 15.6 10.6 13.8C11.0 12.4 12.4 11.8 13.6 12.2" stroke="${c}" stroke-width="1.5" stroke-linecap="round"/>`,
+        `<circle cx="14.0" cy="14.0" r="1.65" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 7. 生金阵：外圆内方古金泉 + 四极阵枢
+    array_shengjin(ink, c) {
+      return [
+        `<path fill-rule="evenodd" d="M14.0 5.2A8.8 8.8 0 1 0 14.0 22.8A8.8 8.8 0 1 0 14.0 5.2ZM10.8 10.8H17.2V17.2H10.8Z" fill="${c}" fill-opacity="0.22"/>`,
+        `<circle cx="14.0" cy="14.0" r="8.8" stroke="${ink}" stroke-width="1.75"/>`,
+        `<rect x="10.8" y="10.8" width="6.4" height="6.4" stroke="${ink}" stroke-width="1.65" stroke-linejoin="round"/>`,
+        `<path d="M14.0 2.8V5.2M14.0 22.8V25.2M2.8 14.0H5.2M22.8 14.0H25.2" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/>`,
+        `<circle cx="14.0" cy="14.0" r="1.2" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 8. 剑意阵：环光双墨剑交锋
+    array_jianyi(ink, c) {
+      return [
+        `<path d="M7.2 6.8C10.8 4.0 17.2 4.0 20.8 6.8M20.8 21.2C17.2 24.0 10.8 24.0 7.2 21.2" stroke="${c}" stroke-width="1.45" stroke-linecap="round" stroke-opacity="0.76"/>`,
+        `<path d="M6.8 6.8L20.4 20.4M21.2 6.8L7.6 20.4" stroke="${ink}" stroke-width="1.95" stroke-linecap="round"/>`,
+        `<path d="M17.2 20.8L20.8 17.2M7.2 17.2L10.8 20.8" stroke="${ink}" stroke-width="1.65" stroke-linecap="round"/>`,
+        `<path d="M6.8 6.8L10.2 7.8M21.2 6.8L17.8 7.8" stroke="${ink}" stroke-width="1.35" stroke-linecap="round"/>`,
+        `<circle cx="14.0" cy="13.6" r="2.1" fill="${PAPER_LIT}" stroke="${c}" stroke-width="1.5"/>`,
+        `<circle cx="14.0" cy="13.6" r="0.9" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 9. 采灵阵：阵环之内青叶灵草吐露
+    array_cailing(ink, c) {
+      return [
+        `<path d="M5.4 18.8C3.8 14.6 5.0 9.4 8.8 6.6M22.6 18.8C24.2 14.6 23.0 9.4 19.2 6.6" stroke="${ink}" stroke-width="1.5" stroke-linecap="round" stroke-opacity="0.72"/>`,
+        `<path d="M7.8 22.4C11.2 21.0 16.8 21.0 20.2 22.4M14.0 21.4V10.6" stroke="${ink}" stroke-width="1.7" stroke-linecap="round"/>`,
+        `<path d="M14.0 17.6C10.4 17.2 8.2 14.8 8.4 11.6C11.4 11.8 13.6 14.2 14.0 17.6Z" fill="${c}" fill-opacity="0.28" stroke="${ink}" stroke-width="1.55" stroke-linejoin="round"/>`,
+        `<path d="M14.0 16.0C17.6 15.6 19.8 13.2 19.6 10.0C16.6 10.2 14.4 12.6 14.0 16.0Z" fill="${c}" fill-opacity="0.28" stroke="${ink}" stroke-width="1.55" stroke-linejoin="round"/>`,
+        `<circle cx="14.0" cy="7.6" r="2.0" fill="${c}"/>`,
+        `<circle cx="13.5" cy="7.1" r="0.6" fill="${PAPER_LIT}"/>`,
+      ].join('');
+    },
+
+    // 10. 护法阵：六棱玄墨护盾 + 镇印菱符
+    array_hufa(ink, c) {
+      return [
+        `<path d="M14.0 3.6L22.2 7.4V15.4C22.2 19.8 18.6 22.8 14.0 24.6C9.4 22.8 5.8 19.8 5.8 15.4V7.4Z" fill="${c}" fill-opacity="0.16" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>`,
+        `<path d="M14.0 6.8V20.6M9.6 11.4L14.0 9.2L18.4 11.4M10.2 15.8L14.0 18.0L17.8 15.8" stroke="${ink}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<polygon points="14.0,11.0 16.4,13.4 14.0,15.8 11.6,13.4" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 11. 剑灵：灵气浮影环绕悬空小灵剑
+    soul(ink, c) {
+      return [
+        `<path d="M7.2 22.6C5.6 18.8 7.0 14.4 10.4 12.2C7.8 15.6 8.2 19.4 11.2 21.4C14.8 23.6 20.6 22.0 22.2 17.6C23.0 15.2 22.2 12.6 20.6 10.8" fill="${c}" fill-opacity="0.16" stroke="${c}" stroke-width="1.45" stroke-linecap="round"/>`,
+        `<path d="M19.8 5.4L17.6 10.8L12.0 16.4L9.6 14.0L15.2 8.4Z" fill="${ink}"/>`,
+        `<path d="M18.2 7.0L11.4 13.8" stroke="${PAPER_LIT}" stroke-width="1.05" stroke-linecap="round"/>`,
+        `<path d="M8.6 13.0L13.0 17.4M10.4 15.6L7.6 18.4" stroke="${ink}" stroke-width="1.7" stroke-linecap="round"/>`,
+        `<circle cx="20.4" cy="16.4" r="1.7" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 12. 灵田：层叠梯田垄纹 + 双株灵芽
+    farm(ink, c) {
+      return [
+        `<path d="M5.0 18.6C10.0 17.0 18.0 17.0 23.0 18.6L21.4 23.6C16.8 22.4 11.2 22.4 6.6 23.6Z" fill="${c}" fill-opacity="0.15"/>`,
+        `<path d="M4.2 18.2C9.2 16.4 18.8 16.4 23.8 18.2M4.8 21.2C9.8 19.6 18.2 19.6 23.2 21.2M6.8 24.0C11.0 22.8 17.0 22.8 21.2 24.0" stroke="${ink}" stroke-width="1.65" stroke-linecap="round"/>`,
+        `<path d="M10.2 16.8V10.6M10.2 13.2C8.0 12.8 6.8 11.2 7.2 9.4C9.0 9.6 10.0 11.2 10.2 13.2Z" stroke="${ink}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<path d="M17.8 16.8V9.2M17.8 12.4C20.0 12.0 21.2 10.4 20.8 8.6C19.0 8.8 18.0 10.4 17.8 12.4Z" stroke="${ink}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<circle cx="10.2" cy="8.4" r="1.65" fill="${c}"/>`,
+        `<circle cx="17.8" cy="7.0" r="1.8" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 13. 炼丹：三足古鼎丹炉 + 袅袅丹雾
+    alchemy(ink, c) {
+      return [
+        `<path d="M11.6 8.4C10.6 6.8 12.6 5.6 11.8 3.8M16.4 8.2C15.6 6.6 17.4 5.4 16.6 3.6" stroke="${c}" stroke-width="1.4" stroke-linecap="round"/>`,
+        `<path d="M7.6 11.6C5.6 11.6 5.4 14.4 7.4 14.8M20.4 11.6C22.4 11.6 22.6 14.4 20.6 14.8" stroke="${ink}" stroke-width="1.55" stroke-linecap="round"/>`,
+        `<path d="M8.4 11.2H19.6C20.6 15.8 18.4 19.8 14.0 19.8C9.6 19.8 7.4 15.8 8.4 11.2Z" fill="${c}" fill-opacity="0.18" stroke="${ink}" stroke-width="1.75" stroke-linejoin="round"/>`,
+        `<path d="M7.4 11.2H20.6M10.2 19.4L8.6 24.0M14.0 19.8V24.2M17.8 19.4L19.4 24.0" stroke="${ink}" stroke-width="1.75" stroke-linecap="round"/>`,
+        `<circle cx="14.0" cy="15.4" r="1.85" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 14. 金丹：浑圆仙丹 + 灵晕环轨与月牙光
+    pill(ink, c) {
+      return [
+        `<path d="M5.4 18.4C4.2 15.4 6.8 11.4 11.4 9.0M22.6 9.6C23.8 12.6 21.2 16.6 16.6 19.0" stroke="${c}" stroke-width="1.35" stroke-linecap="round" stroke-opacity="0.78"/>`,
+        `<circle cx="14.0" cy="14.0" r="7.4" fill="${c}" fill-opacity="0.24" stroke="${ink}" stroke-width="1.8"/>`,
+        `<circle cx="14.6" cy="14.6" r="3.4" fill="${c}" fill-opacity="0.42"/>`,
+        `<path d="M9.8 12.2C10.4 10.2 12.0 9.0 14.0 8.8" stroke="${PAPER_LIT}" stroke-width="1.7" stroke-linecap="round"/>`,
+        `<circle cx="19.8" cy="7.2" r="1.2" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 15. 锁印：古风宫殿横锁 + 中央封印
+    lock(ink, c) {
+      return [
+        `<path d="M9.6 12.2V8.8C9.6 6.2 11.6 4.4 14.0 4.4C16.4 4.4 18.4 6.2 18.4 8.8V12.2" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>`,
+        `<path d="M5.8 12.2H22.2V22.0C22.2 22.8 21.6 23.4 20.8 23.4H7.2C6.4 23.4 5.8 22.8 5.8 22.0Z" fill="${c}" fill-opacity="0.16" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>`,
+        `<path d="M8.6 12.2V23.4M19.4 12.2V23.4M14.0 17.6V20.4" stroke="${ink}" stroke-width="1.45" stroke-linecap="round"/>`,
+        `<circle cx="14.0" cy="16.4" r="1.75" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 16. 剑冢：荒古石冢斜插残巨剑
+    tomb(ink, c) {
+      return [
+        `<path d="M6.6 23.6C7.0 18.2 9.4 14.8 13.6 14.6C17.8 14.8 20.4 18.2 21.0 23.6Z" fill="${c}" fill-opacity="0.15" stroke="${ink}" stroke-width="1.75" stroke-linejoin="round"/>`,
+        `<path d="M4.2 23.6H23.8" stroke="${ink}" stroke-width="1.75" stroke-linecap="round"/>`,
+        `<path d="M19.8 4.4L17.4 10.2L12.6 18.4L10.4 16.8L15.4 8.6Z" fill="${ink}"/>`,
+        `<path d="M18.2 6.8L12.4 16.2" stroke="${PAPER_LIT}" stroke-width="1.0" stroke-linecap="round"/>`,
+        `<path d="M15.8 6.4L21.4 9.8M18.6 8.1L21.0 4.2" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>`,
+        `<circle cx="18.6" cy="8.1" r="1.45" fill="${c}"/>`,
+        `<path d="M5.4 19.6C7.0 18.6 8.6 18.6 10.0 19.4" stroke="${c}" stroke-width="1.25" stroke-linecap="round"/>`,
+      ].join('');
+    },
+
+    // 17. 试炼/剑雨：三道斜落飞剑骤雨
+    trial(ink, c) {
+      return [
+        `<path d="M19.2 4.2L11.0 18.6" stroke="${ink}" stroke-width="2.1" stroke-linecap="round"/>`,
+        `<path d="M16.2 5.4L20.4 7.8" stroke="${ink}" stroke-width="1.5" stroke-linecap="round"/>`,
+        `<path d="M11.6 4.8L5.6 15.2M23.4 9.6L16.6 21.2" stroke="${ink}" stroke-width="1.7" stroke-linecap="round"/>`,
+        `<path d="M9.4 5.8L12.4 7.4M21.0 10.4L24.0 12.2M5.8 22.8C9.8 21.0 16.8 21.0 21.4 23.0" stroke="${c}" stroke-width="1.45" stroke-linecap="round"/>`,
+        `<circle cx="10.4" cy="19.6" r="1.45" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 18. 奇遇：展卷山海手卷 + 朱印
+    adventure(ink, c) {
+      return [
+        `<rect x="6.4" y="6.8" width="15.2" height="14.4" fill="${PAPER_LIT}" stroke="${ink}" stroke-width="1.65" stroke-linejoin="round"/>`,
+        `<rect x="3.8" y="5.0" width="3.0" height="18.0" rx="1.4" fill="${ink}"/>`,
+        `<rect x="21.2" y="5.0" width="3.0" height="18.0" rx="1.4" fill="${ink}"/>`,
+        `<path d="M7.6 17.2L10.8 12.6L13.6 15.6L16.6 11.8L20.2 17.2Z" fill="${c}" fill-opacity="0.22"/>`,
+        `<path d="M7.8 17.2L10.8 12.6L13.6 15.6L16.6 11.8L20.0 17.2" stroke="${ink}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<rect x="17.0" y="8.4" width="2.8" height="2.8" rx="0.5" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 19. 地图/行旅：三折山水堪舆图
+    map(ink, c) {
+      return [
+        `<path d="M4.2 7.2L10.6 5.0L17.4 7.4L23.8 5.2V20.8L17.4 23.0L10.6 20.6L4.2 22.8Z" fill="${PAPER_LIT}" stroke="${ink}" stroke-width="1.7" stroke-linejoin="round"/>`,
+        `<path d="M10.6 5.0L17.4 7.4V23.0L10.6 20.6Z" fill="${c}" fill-opacity="0.14"/>`,
+        `<path d="M10.6 5.4V20.4M17.4 7.6V22.6" stroke="${ink}" stroke-width="1.2" stroke-opacity="0.55"/>`,
+        `<path d="M6.4 17.4C8.4 14.6 12.0 15.8 14.0 13.6C15.8 11.6 18.6 13.4 21.4 11.2" stroke="${c}" stroke-width="1.45" stroke-linecap="round"/>`,
+        `<circle cx="19.8" cy="11.8" r="1.6" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 20. 熔炼/分解：宽口熔炉漏斗 + 滴落灵液
+    junk(ink, c) {
+      return [
+        `<path d="M5.2 6.8H22.8L16.6 15.0V19.6L11.4 17.8V15.0Z" fill="${c}" fill-opacity="0.18" stroke="${ink}" stroke-width="1.75" stroke-linejoin="round"/>`,
+        `<path d="M4.6 6.8H23.4" stroke="${ink}" stroke-width="1.9" stroke-linecap="round"/>`,
+        `<path d="M10.2 10.6H17.8" stroke="${ink}" stroke-width="1.3" stroke-linecap="round" stroke-opacity="0.65"/>`,
+        `<path d="M14.0 20.4C15.2 22.0 15.6 23.4 14.0 24.4C12.4 23.4 12.8 22.0 14.0 20.4Z" fill="${c}"/>`,
+        `<path d="M7.6 21.8C8.8 23.2 10.6 23.8 12.0 23.8M20.4 21.8C19.2 23.2 17.4 23.8 16.0 23.8" stroke="${c}" stroke-width="1.4" stroke-linecap="round"/>`,
+      ].join('');
+    },
+
+    // 21. 闪电/瞬发：锐利狂草天雷电
+    bolt(ink, c) {
+      return [
+        `<path d="M16.8 4.4L8.8 15.4H14.6L12.6 24.2L20.6 13.2H14.8Z" fill="${c}" fill-opacity="0.22"/>`,
+        `<path d="M16.0 3.6L7.6 14.8H13.6L11.6 24.4L20.4 12.8H14.4Z" fill="${ink}" stroke="${ink}" stroke-width="1.2" stroke-linejoin="round"/>`,
+        `<path d="M14.8 7.0L10.6 13.4H14.8L13.4 20.4" stroke="${c}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>`,
+      ].join('');
+    },
+
+    // 22. 勾选/达成：顿挫毛笔朱墨勾
+    check(ink, c) {
+      return [
+        `<path d="M7.2 20.8C11.6 22.2 17.2 21.6 21.6 18.8" stroke="${c}" stroke-width="1.5" stroke-linecap="round" stroke-opacity="0.45"/>`,
+        `<path d="M5.4 14.8L11.2 20.4L22.6 7.8" stroke="${ink}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<path d="M11.2 20.4L22.6 7.8" stroke="${c}" stroke-width="1.15" stroke-linecap="round" stroke-opacity="0.72"/>`,
+        `<circle cx="22.8" cy="7.6" r="1.4" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 23. 设置：极简六齿墨轮
+    settings(ink, c) {
+      return [
+        `<path d="M14.0 4.4V7.2M14.0 20.8V23.6M22.3 9.2L19.9 10.6M8.1 17.4L5.7 18.8M22.3 18.8L19.9 17.4M8.1 10.6L5.7 9.2" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>`,
+        `<circle cx="14.0" cy="14.0" r="6.4" fill="${c}" fill-opacity="0.14" stroke="${ink}" stroke-width="1.8"/>`,
+        `<circle cx="14.0" cy="14.0" r="2.8" fill="${PAPER_LIT}" stroke="${ink}" stroke-width="1.45"/>`,
+        `<circle cx="14.0" cy="14.0" r="1.25" fill="${c}"/>`,
+      ].join('');
+    },
+  };
+
+  const uiSvgCache = Object.create(null);
+
+  function uiSvg(kind, tone = 'ink') {
+    const k = String(kind || '').trim();
+    const t = Object.prototype.hasOwnProperty.call(UI_TONES, tone) ? tone : 'ink';
+    const drawer = UI_DRAWERS[k] || UI_DRAWERS.intent;
+    const cacheKey = `${UI_DRAWERS[k] ? k : 'intent'}|${t}`;
+    if (!uiSvgCache[cacheKey]) {
+      const accent = UI_TONES[t];
+      const ink = t === 'muted' ? '#4f4b44' : INK_DARK;
+      uiSvgCache[cacheKey] = `<svg class="ink-ui-svg" viewBox="0 0 28 28" width="20" height="20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${drawer(ink, accent)}</svg>`;
+    }
+    return uiSvgCache[cacheKey];
+  }
+
   root.InkIcons = {
     artifactSvg,
     artifactDataUri,
     swordOrbSvg,
+    uiSvg,
     slotLabel,
     tierColor,
     normalizeSlot,
   };
-})(window);
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = root.InkIcons;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

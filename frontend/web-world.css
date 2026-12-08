@@ -55,9 +55,30 @@ body.web-world-body {
   margin: 0;
   padding: 0;
   overflow: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   background: #d6d0c2;
   color: var(--ink);
   font-family: var(--sans);
+}
+
+body.web-world-body input,
+body.web-world-body textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#web-drawer-body,
+.modal-body,
+.web-region-popover,
+.ink-modal-card {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
 }
 
 body.web-world-body button,
@@ -93,6 +114,9 @@ body.web-world-body .zone-row img {
   height: 100vh;
   display: block;
   z-index: 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   cursor: var(--cursor-sword-default);
   transition: filter 0.24s ease, opacity 0.24s ease;
 }
@@ -4396,4 +4420,738 @@ body.web-world-body #ink-toast.is-err {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+/* ==========================================================================
+   v=sw32 · 极简水墨视觉优先抽屉组件体系 (Visual-First Monochrome Sumi-e)
+   - 彻底零长段解释文案：SVG 徽标 + 粗体数值胶囊 + 进度条 + 里程碑步进条 + 图标瓦片
+   ========================================================================== */
+.v-ico {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.v-ico:empty {
+  display: none;
+}
+
+.v-ico svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.v-ico.is-sm {
+  width: 13px;
+  height: 13px;
+}
+
+.v-ico.is-lg {
+  width: 20px;
+  height: 20px;
+}
+
+/* 卡片视觉头部：图标 + 粗体标题 + 右侧纯数值/状态胶囊 */
+.v-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.v-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  letter-spacing: 0.2px;
+  line-height: 1.2;
+}
+
+.v-card-title > span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  color: var(--web-ink-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.v-pill.is-jade { color: var(--web-accent-jade); border-color: rgba(37, 93, 79, 0.34); }
+.v-pill.is-gold { color: var(--web-accent-gold); border-color: rgba(138, 97, 28, 0.34); }
+.v-pill.is-red  { color: var(--web-accent-cinnabar); border-color: rgba(158, 48, 38, 0.34); }
+.v-pill.is-ink  { background: var(--web-ink-solid); color: var(--web-paper-text); border-color: var(--web-ink-solid); }
+
+/* 紧凑数值资源胶囊排 */
+.v-stat-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.v-stat-pills.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.v-stat-pills.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.v-stat-pills.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+.v-stat-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 4px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+.v-stat-pill-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--web-ink-faint);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.v-stat-pill b {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.v-stat-pill b.is-jade { color: var(--web-accent-jade); }
+.v-stat-pill b.is-gold { color: var(--web-accent-gold); }
+.v-stat-pill b.is-red  { color: var(--web-accent-cinnabar); }
+.v-stat-pill b.is-blue { color: #2f5b82; }
+
+.v-stat-pill small.v-sub-add {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--web-accent-jade);
+  line-height: 1;
+}
+
+/* 水平视觉里程碑步进条（3阶剑道演化 / 5重剑冢封印） */
+.v-stepper {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0;
+  margin: 6px 0 9px;
+  padding: 7px 6px 6px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+}
+
+.v-step {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 0 2px;
+  background: transparent;
+  border: none;
+  color: var(--web-ink-muted);
+  font-family: var(--sans);
+}
+
+button.v-step {
+  cursor: pointer;
+}
+
+.v-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: calc(50% + 12px);
+  right: calc(-50% + 12px);
+  height: 2px;
+  background: rgba(24, 24, 22, 0.16);
+  pointer-events: none;
+}
+
+.v-step.is-done:not(:last-child)::after {
+  background: var(--web-accent-jade);
+}
+
+.v-step-node {
+  position: relative;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--web-paper-solid);
+  border: 1.5px solid var(--web-ink-line-strong);
+  color: var(--web-ink-faint);
+  transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.v-step.is-done .v-step-node {
+  background: var(--web-accent-jade);
+  border-color: var(--web-accent-jade);
+  color: var(--web-paper-text);
+}
+
+.v-step.is-cur .v-step-node {
+  background: var(--web-ink-solid);
+  border-color: var(--web-ink-solid);
+  color: var(--web-paper-text);
+  box-shadow: 0 0 0 2px rgba(28, 28, 26, 0.16);
+}
+
+.v-step.is-selected .v-step-node {
+  border-color: var(--web-accent-cinnabar);
+  box-shadow: 0 0 0 2px rgba(158, 48, 38, 0.22);
+  transform: scale(1.06);
+}
+
+.v-step-lbl {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--web-ink-muted);
+  white-space: nowrap;
+  line-height: 1.15;
+}
+
+.v-step.is-done .v-step-lbl { color: var(--web-accent-jade); }
+.v-step.is-cur .v-step-lbl  { color: var(--web-ink-text); font-weight: 700; }
+.v-step.is-selected .v-step-lbl { color: var(--web-accent-cinnabar); font-weight: 700; }
+
+/* 3/4列破境就绪校验条 */
+.v-check-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: 7px 0 8px;
+}
+
+.v-check-row.cols-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.v-check-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 4px;
+  border-radius: 7px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.v-check-chip.is-ok {
+  background: rgba(37, 93, 79, 0.08);
+  border-color: rgba(37, 93, 79, 0.34);
+}
+
+.v-check-chip-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--web-ink-muted);
+}
+
+.v-check-chip.is-ok .v-check-chip-top {
+  color: var(--web-accent-jade);
+}
+
+.v-check-chip b {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  white-space: nowrap;
+}
+
+.v-check-chip.is-ok b {
+  color: var(--web-accent-jade);
+}
+
+/* 统一 5px 视觉进度条 */
+.v-prog-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.v-prog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--web-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.v-prog-head-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--web-ink-text);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v-prog-head-r {
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.v-prog-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(24, 24, 22, 0.12);
+  overflow: hidden;
+}
+
+.v-prog-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--web-ink-solid);
+  transition: width 0.2s ease;
+}
+
+.v-prog-fill.is-jade { background: var(--web-accent-jade); }
+.v-prog-fill.is-gold { background: var(--web-accent-gold); }
+.v-prog-fill.is-red  { background: var(--web-accent-cinnabar); }
+.v-prog-fill.is-blue { background: #2f5b82; }
+
+/* 2列 / 3列 视觉图标瓦片网格 */
+.v-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.v-tile-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.v-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  color: var(--web-ink-text);
+  text-align: left;
+  min-width: 0;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+button.v-tile {
+  cursor: pointer;
+  font-family: var(--sans);
+}
+
+button.v-tile:hover:not(:disabled),
+.v-tile.is-active {
+  background: var(--web-paper-solid);
+  border-color: var(--web-ink-solid);
+}
+
+.v-tile.is-active {
+  box-shadow: inset 2px 0 0 var(--web-ink-solid);
+}
+
+.v-tile.is-locked {
+  opacity: 0.62;
+  border-style: dashed;
+}
+
+.v-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.v-tile-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v-tile-stat {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--web-accent-jade);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v-tile-stat.is-gold { color: var(--web-accent-gold); }
+.v-tile-stat.is-red  { color: var(--web-accent-cinnabar); }
+.v-tile-stat.is-blue { color: #2f5b82; }
+.v-tile-stat.is-muted { color: var(--web-ink-faint); font-weight: 600; }
+
+.v-tile-acts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+}
+
+.v-tile-acts .btn-ink {
+  padding: 4px 6px;
+  font-size: 10.5px;
+  line-height: 1.2;
+}
+
+/* 洞府空阵眼快捷图标布阵网格 */
+.v-deploy-mini {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.v-deploy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--web-ink-line-strong);
+  background: var(--web-paper-solid);
+  color: var(--web-ink-text);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.v-deploy-btn:hover:not(:disabled) {
+  border-color: var(--web-ink-solid);
+  background: var(--web-paper-hover);
+}
+
+.v-deploy-btn:disabled {
+  opacity: 0.44;
+  cursor: not-allowed;
+}
+
+/* 剑灵分魂直选 3 岗条 */
+.v-soul-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.v-soul-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+}
+
+.v-soul-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+}
+
+.v-soul-bonus {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--web-accent-jade);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(37, 93, 79, 0.10);
+  font-variant-numeric: tabular-nums;
+}
+
+.v-role-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--web-paper-solid);
+  border: 1px solid var(--web-ink-line);
+  flex-shrink: 0;
+}
+
+.v-role-btn {
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--web-ink-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.v-role-btn:hover {
+  background: var(--web-paper-hover);
+  color: var(--web-ink-text);
+}
+
+.v-role-btn.is-active {
+  background: var(--web-ink-solid);
+  color: var(--web-paper-text);
+}
+
+/* 剑冢当前选中妖王卡 */
+.v-boss-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line-strong);
+}
+
+.v-boss-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.v-boss-portrait {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--web-paper-solid);
+  border: 1px solid var(--web-ink-line-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.v-boss-portrait img {
+  width: 34px;
+  height: 34px;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.v-boss-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.v-boss-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.v-boss-name-row strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 设置 / 紧凑列表行与快捷键网格 */
+.v-row-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v-row-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+}
+
+.v-row-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  min-width: 0;
+}
+
+.v-key-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.v-key-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  font-size: 11px;
+  color: var(--web-ink-muted);
+}
+
+.v-key-item kbd {
+  font-family: var(--web-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--web-paper-solid);
+  border: 1px solid var(--web-ink-line-strong);
+  color: var(--web-ink-text);
+  white-space: nowrap;
+}
+
+.v-key-item.is-accent {
+  border-color: rgba(158, 48, 38, 0.34);
+  color: var(--web-accent-cinnabar);
+  font-weight: 700;
+}
+
+.v-key-item.is-accent kbd {
+  background: var(--web-ink-solid);
+  color: var(--web-paper-text);
+  border-color: var(--web-ink-solid);
+}
+
+/* 铭文短标签条 */
+.v-rune-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--web-ink-line);
+}
+
+.v-rune-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--web-ink-muted);
+}
+
+.v-rune-chip.is-on {
+  color: var(--web-accent-gold);
+  border-color: rgba(138, 97, 28, 0.34);
+  background: var(--web-paper-solid);
+}
+
+/* 丹炉配方单行紧凑卡 */
+.v-pill-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+}
+
+.v-pill-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.v-pill-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.v-pill-btns .btn-ink {
+  flex: 1;
+  padding: 4px 8px;
+  font-size: 11px;
 }
