@@ -25,6 +25,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -36,6 +37,9 @@ SAVE_FILE = DATA_DIR / "save.json"
 SAVES_DIR = DATA_DIR / "saves"
 UPSTREAM = os.environ.get("SWORDIDLE_UPSTREAM", "").rstrip("/")
 PORT = int(os.environ.get("PORT", "8766"))
+MULTI_SESSION = os.environ.get("SWORDIDLE_MULTI_SESSION", "0") == "1"
+SID_COOKIE_NAME = "swordidle_sid"
+SID_LOGGED_OUT = "__logged_out__"
 
 BAG_MAX = 36
 SAVE_THROTTLE_SEC = 1.5
@@ -738,15 +742,30 @@ CODEX_MILESTONES = [
 
 
 class SwordWorldEngine:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        account_id: str = "default",
+        save_path: Path | None = None,
+        display_name: str = "",
+        fresh: bool = False,
+    ) -> None:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         self._save_lock = threading.Lock()
         self._last_save_ts: float = 0.0
         self._dirty: bool = False
-        self.account_id: str = "default"
-        self.save_path: Path = SAVE_FILE
+        self.account_id: str = account_id or "default"
+        self.save_path: Path = save_path or (SAVE_FILE if self.account_id == "default" else SAVES_DIR / f"{self.account_id}.json")
         self.logged_out: bool = False
-        self.state = self._load()
+        if fresh:
+            st = self._default_state()
+            clean_name = display_name.strip()[:12]
+            if clean_name:
+                st["name"] = clean_name
+            st["sword_drawn"] = False
+            self.state = st
+            self._save(st, force=True)
+        else:
+            self.state = self._load()
 
     def _default_state(self) -> dict:
         return {
@@ -3569,14 +3588,76 @@ class SwordWorldEngine:
 
 
 ENGINE = SwordWorldEngine()
-atexit.register(ENGINE.flush_save)
+_SESSION_LOCK = threading.Lock()
+_SESSION_ENGINES: dict[str, SwordWorldEngine] = {"default": ENGINE}
+
+
+def _flush_all_engines() -> None:
+    with _SESSION_LOCK:
+        engines = list(_SESSION_ENGINES.values())
+    for eng in engines:
+        eng.flush_save()
+
+
+atexit.register(_flush_all_engines)
+
+
+def _get_or_create_session_engine(account_id: str, display_name: str = "", fresh: bool = False) -> SwordWorldEngine:
+    aid = SwordWorldEngine._sanitize_account_id(account_id)
+    if not aid or aid == SID_LOGGED_OUT:
+        aid = f"p_{secrets.token_hex(4)}"
+        fresh = True
+    save_path = SAVE_FILE if aid == "default" else SAVES_DIR / f"{aid}.json"
+    with _SESSION_LOCK:
+        existing = _SESSION_ENGINES.get(aid)
+        if existing is not None and not fresh:
+            existing.logged_out = False
+            return existing
+        if existing is not None and fresh:
+            existing.flush_save()
+        eng = SwordWorldEngine(account_id=aid, save_path=save_path, display_name=display_name, fresh=fresh)
+        _SESSION_ENGINES[aid] = eng
+        return eng
 
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args) -> None:
         return
 
-    def _send_json(self, code: int, obj: dict) -> None:
+    def _read_sid_cookie(self) -> str:
+        raw_cookie = self.headers.get("Cookie") or ""
+        if not raw_cookie:
+            return ""
+        jar = SimpleCookie()
+        try:
+            jar.load(raw_cookie)
+        except Exception:
+            return ""
+        morsel = jar.get(SID_COOKIE_NAME)
+        return str(morsel.value).strip() if morsel else ""
+
+    @staticmethod
+    def _cookie_header(sid: str) -> str:
+        return f"{SID_COOKIE_NAME}={sid}; Path=/; Max-Age=2592000; SameSite=Lax; HttpOnly"
+
+    def _resolve_multi_engine(self) -> tuple[SwordWorldEngine | None, str | None]:
+        """Returns (engine_or_None_if_logged_out, new_cookie_sid_or_None)."""
+        sid = self._read_sid_cookie()
+        if sid == SID_LOGGED_OUT:
+            return None, None
+        if not sid:
+            new_sid = f"p_{secrets.token_hex(4)}"
+            eng = _get_or_create_session_engine(new_sid, fresh=True)
+            return eng, new_sid
+        clean = SwordWorldEngine._sanitize_account_id(sid)
+        if not clean:
+            new_sid = f"p_{secrets.token_hex(4)}"
+            eng = _get_or_create_session_engine(new_sid, fresh=True)
+            return eng, new_sid
+        eng = _get_or_create_session_engine(clean, fresh=False)
+        return eng, (clean if clean != sid else None)
+
+    def _send_json(self, code: int, obj: dict, set_sid: str | None = None) -> None:
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         accept_enc = (self.headers.get("Accept-Encoding") or "").lower()
         use_gzip = ("gzip" in accept_enc) and (len(raw) > 1024)
@@ -3584,6 +3665,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        if set_sid is not None:
+            self.send_header("Set-Cookie", self._cookie_header(set_sid))
         if use_gzip:
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
@@ -3624,6 +3707,15 @@ class Handler(BaseHTTPRequestHandler):
             if UPSTREAM:
                 return self._proxy("GET")
             if parsed.path == "/api/independent/session":
+                if MULTI_SESSION:
+                    eng, new_sid = self._resolve_multi_engine()
+                    if eng is None:
+                        return self._send_json(200, {
+                            "ok": True,
+                            "authenticated": False,
+                            "accounts": ENGINE.list_accounts(),
+                        })
+                    return self._send_json(200, eng.snapshot(), set_sid=new_sid)
                 if ENGINE.logged_out:
                     return self._send_json(200, {
                         "ok": True,
@@ -3675,8 +3767,34 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(body, dict):
                 body = {}
             if parsed.path == "/api/independent/logout":
+                if MULTI_SESSION:
+                    sid = self._read_sid_cookie()
+                    with _SESSION_LOCK:
+                        cur_eng = _SESSION_ENGINES.get(sid)
+                    if cur_eng:
+                        cur_eng.flush_save()
+                    return self._send_json(
+                        200,
+                        {"ok": True, "authenticated": False, "accounts": ENGINE.list_accounts()},
+                        set_sid=SID_LOGGED_OUT,
+                    )
                 return self._send_json(200, ENGINE.logout())
             if parsed.path == "/api/independent/login":
+                if MULTI_SESSION:
+                    req_aid = SwordWorldEngine._sanitize_account_id(str(body.get("account_id") or ""))
+                    req_name = str(body.get("username") or body.get("name") or "").strip()[:12]
+                    is_fresh = bool(body.get("fresh", False))
+                    if req_aid:
+                        target_aid = req_aid
+                    elif req_name:
+                        target_aid = SwordWorldEngine._slug_from_name(req_name)
+                    else:
+                        target_aid = f"p_{secrets.token_hex(4)}"
+                        is_fresh = True
+                    eng = _get_or_create_session_engine(target_aid, display_name=req_name, fresh=is_fresh)
+                    if req_name and not eng.state.get("name"):
+                        eng.state["name"] = req_name
+                    return self._send_json(200, eng.snapshot(), set_sid=eng.account_id)
                 return self._send_json(
                     200,
                     ENGINE.switch_account(
@@ -3686,6 +3804,19 @@ class Handler(BaseHTTPRequestHandler):
                     ),
                 )
             if parsed.path == "/api/independent/guest":
+                if MULTI_SESSION:
+                    is_fresh = bool(body.get("fresh", False))
+                    sid = self._read_sid_cookie()
+                    if is_fresh or not sid or sid == SID_LOGGED_OUT:
+                        target_aid = f"p_{secrets.token_hex(4)}"
+                        eng = _get_or_create_session_engine(
+                            target_aid,
+                            display_name=str(body.get("username") or body.get("name") or ""),
+                            fresh=True,
+                        )
+                    else:
+                        eng = _get_or_create_session_engine(sid, fresh=False)
+                    return self._send_json(200, eng.snapshot(), set_sid=eng.account_id)
                 if bool(body.get("fresh", False)):
                     return self._send_json(
                         200,
@@ -3698,6 +3829,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(200, ENGINE.snapshot())
             if parsed.path == "/api/independent/world/action":
                 try:
+                    if MULTI_SESSION:
+                        eng, new_sid = self._resolve_multi_engine()
+                        if eng is None:
+                            return self._send_json(401, {"ok": False, "error": "请先登录道号再进行修仙操作"})
+                        snap, issue, extra = eng.action(body)
+                        if issue:
+                            snap["issue"] = issue
+                        if extra:
+                            snap.update(extra)
+                        return self._send_json(200, snap, set_sid=new_sid)
                     snap, issue, extra = ENGINE.action(body)
                     if issue:
                         snap["issue"] = issue
@@ -3711,14 +3852,18 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
-    mode = f"代理模式 -> {UPSTREAM}" if UPSTREAM else "独立模式（本地存档）"
+    mode = (
+        f"代理模式 -> {UPSTREAM}"
+        if UPSTREAM
+        else ("公网多人独立存档模式" if MULTI_SESSION else "独立模式（本地存档）")
+    )
     print(f"[SwordIdle] 一剑问道已启动：http://127.0.0.1:{PORT}/ ({mode})")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
-        ENGINE.flush_save()
+        _flush_all_engines()
         srv.server_close()
 
 
