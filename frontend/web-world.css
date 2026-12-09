@@ -599,14 +599,95 @@ body.web-world-body .web-quest-pill.is-ready .quest-cta {
 
 body.web-world-body .web-boss-banner {
   pointer-events: auto;
-  width: 380px;
+  width: 440px;
   max-width: 100%;
   margin: 0;
+  padding: 8px 11px 7px;
   border-radius: 11px;
   background: var(--web-paper-bg);
-  border: 1px solid var(--web-ink-line-strong);
+  border: 1.5px solid var(--web-ink-solid);
   box-shadow: var(--web-shadow);
   color: var(--web-ink-text);
+  gap: 6px;
+}
+
+body.web-world-body .web-boss-banner .boss-banner-title {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+
+body.web-world-body .web-boss-banner .boss-realm-pill {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line-strong);
+  color: var(--web-ink-text);
+  white-space: nowrap;
+}
+
+body.web-world-body .web-boss-banner .boss-realm-pill[hidden],
+body.web-world-body .web-boss-banner .boss-suppress-tag[hidden],
+body.web-world-body .web-boss-banner .boss-hp-row[hidden] {
+  display: none;
+}
+
+body.web-world-body .web-boss-banner .boss-suppress-tag {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--web-ink-solid);
+  background: var(--web-ink-solid);
+  color: var(--web-paper-text);
+  white-space: nowrap;
+}
+
+body.web-world-body .web-boss-banner .boss-suppress-tag.is-equal {
+  background: #232220;
+  border-color: #232220;
+  color: #f6f2e8;
+}
+
+body.web-world-body .web-boss-banner .boss-suppress-tag.is-under {
+  background: #9e3026;
+  border-color: #7d1e15;
+  color: #fff8f0;
+}
+
+body.web-world-body .web-boss-banner .boss-suppress-tag.is-over {
+  background: #255d4f;
+  border-color: #1c473c;
+  color: #f3fbf7;
+}
+
+body.web-world-body .web-boss-banner .boss-suppress-tag.is-crush {
+  background: linear-gradient(135deg, #255d4f 0%, #8a611c 100%);
+  border-color: #6d4b12;
+  color: #fff9ec;
+}
+
+body.web-world-body .web-boss-banner .boss-hp-row {
+  width: 100%;
+}
+
+body.web-world-body .web-ink-bar-frame.is-boss-hp {
+  height: 16px;
+}
+
+body.web-world-body .boss-hp-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #741912 0%, #9e3026 58%, #c44336 100%);
+  transition: width 0.16s ease-out;
+}
+
+body.web-world-body .boss-hp-txt {
+  font-size: 10.5px;
+  font-weight: 700;
 }
 
 body.web-world-body .web-boss-banner .boss-badge,
@@ -5889,7 +5970,7 @@ button.v-tile:hover:not(:disabled),
 /* 顶部居中：野外目标妖物水墨血条 */
 .web-target-bar {
   pointer-events: none;
-  width: 300px;
+  width: 344px;
   max-width: 100%;
   padding: 6px 10px 7px;
   border-radius: 10px;
@@ -5910,8 +5991,16 @@ body.is-drawer-open .web-target-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
+}
+
+.web-target-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
 }
 
 .web-target-name {
@@ -5921,6 +6010,24 @@ body.is-drawer-open .web-target-bar {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.web-target-realm {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: #232220;
+  border: 1px solid #232220;
+  color: #f6f2e8;
+  white-space: nowrap;
+  line-height: 1.35;
+}
+
+.web-target-realm[hidden] {
+  display: none;
 }
 
 .web-target-tier {
@@ -6573,9 +6680,9 @@ body.is-moyu-lite .web-rally-pill {
 
 .squad-area-chip {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
   padding: 6px 8px;
   border-radius: 7px;
   border: 1px solid var(--web-ink-line);
@@ -6587,6 +6694,24 @@ body.is-moyu-lite .web-rally-pill {
   min-width: 0;
   text-align: left;
   transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.squad-area-chip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.squad-area-chip-mob {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--web-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .squad-area-chip:hover {
@@ -8495,4 +8620,128 @@ body.web-world-body .codex-prog-fill,
   padding: 6px 14px;
   font-size: 12px;
   flex-shrink: 0;
+}
+
+/* ==========================================================================
+   sw42 · 妖物境界名录 · 剑冢妖王境差压制 · 境界碾压飘字 (PC Sumi-e)
+   ========================================================================== */
+.v-tile-mob-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--web-ink-text);
+}
+
+.v-tile-mob-line.is-muted {
+  color: var(--web-ink-muted);
+}
+
+.v-tile-mob-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.mob-realm-pill {
+  flex-shrink: 0;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line-strong);
+  color: var(--web-ink-text);
+  white-space: nowrap;
+}
+
+.v-boss-realm-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.boss-realm-chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #232220;
+  border: 1px solid #232220;
+  color: #f6f2e8;
+  white-space: nowrap;
+}
+
+.boss-cmp-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--web-ink-line-strong);
+  background: var(--web-paper-solid);
+  color: var(--web-ink-text);
+  white-space: nowrap;
+}
+
+.boss-cmp-pill.is-under {
+  background: rgba(158, 48, 38, 0.12);
+  border-color: rgba(158, 48, 38, 0.56);
+  color: #9e3026;
+}
+
+.boss-cmp-pill.is-equal {
+  background: rgba(28, 28, 26, 0.08);
+  border-color: rgba(28, 28, 26, 0.42);
+  color: #1c1c1a;
+}
+
+.boss-cmp-pill.is-over {
+  background: rgba(37, 93, 79, 0.12);
+  border-color: rgba(37, 93, 79, 0.48);
+  color: #255d4f;
+}
+
+.boss-cmp-pill.is-crush {
+  background: linear-gradient(135deg, rgba(37, 93, 79, 0.16), rgba(138, 97, 28, 0.20));
+  border-color: rgba(138, 97, 28, 0.58);
+  color: #6b4910;
+}
+
+.sr-boss-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 1px;
+}
+
+.sr-boss-realm {
+  display: inline-flex;
+  align-items: center;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line-strong);
+  color: var(--web-ink-text);
+  white-space: nowrap;
+}
+
+.float-special.is-realm-crush {
+  background: linear-gradient(135deg, #9e3026 0%, #b5651d 60%, #8a611c 100%);
+  border: 1.5px solid #f0d084;
+  color: #fff9eb;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  box-shadow: 0 6px 18px rgba(158, 48, 38, 0.34);
 }

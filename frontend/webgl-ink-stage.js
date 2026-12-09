@@ -4456,6 +4456,8 @@
     let cfgHeroDmgRef = 25;
     let cfgEliteWave = false;
     let cfgBossMode = false;
+    let cfgBossRealmStage = 2;
+    let cfgBossRealmName = '易筋境·圆满';
     let cfgTrialMode = false;
     let cfgArcUnlocked = false;
     let cfgWheelEnabled = false;
@@ -5526,12 +5528,19 @@
       else if (species === 'shield') { hitCountTarget = 10.6 + Math.random() * 1.6; spd = baseSpeed * 0.85; elite = true; }
       else if (species === 'split') { hitCountTarget = 5.8 + Math.random() * 1.0; spd = baseSpeed * 1.06; }
 
-      const baseHpFloor = Math.round(cfgBaseHp * (elite ? 1.85 : species === 'treasure' ? 1.35 : 1.0));
-      const hp = Math.max(96, baseHpFloor, Math.round(refHit * hitCountTarget));
+      if (cfgBossMode) {
+        hitCountTarget = Math.max(hitCountTarget, 42);
+      }
+
+      const baseHpFloor = Math.round(cfgBaseHp * (cfgBossMode ? 4.5 : elite ? 1.85 : species === 'treasure' ? 1.35 : 1.0));
+      const hp = Math.max(cfgBossMode ? 800 : 96, baseHpFloor, Math.round(refHit * hitCountTarget));
       horde.push({
         mesh,
         species,
         specialKind,
+        isBoss: Boolean(cfgBossMode),
+        realmStage: cfgBossMode ? cfgBossRealmStage : Math.max(0, cfgRealmStage),
+        realmName: cfgBossMode ? cfgBossRealmName : '',
         isMiniSplit: false,
         shieldHits: species === 'shield' ? 2 : 0,
         shieldFlash: 0,
@@ -5681,19 +5690,45 @@
       }
     }
 
-    /* 统一伤害结算：处理单剑伤害上限（普攻~26%上限、精英16%、大招62%）、玄甲魔将双层护盾碎裂与裂魂墨影分裂 */
+    /* 统一伤害结算：处理 Boss 境界韧性/高境碾压、常规单剑伤害上限、玄甲魔将护盾碎裂与裂魂墨影分裂 */
     function applyDamageToMob(m, rawDmg, color1, specialSlain, flags, ignoreShield = false, isUlt = false) {
       if (!m) return false;
       const numericRaw = Math.max(1, Number(rawDmg) || 1);
       if (!isUlt && numericRaw > cfgHeroDmgRef) {
         cfgHeroDmgRef = Math.round(cfgHeroDmgRef * 0.7 + numericRaw * 0.3);
       }
-      const isEliteMob = Boolean(m.elite || m.species === 'shield');
-      const capRatio = isUlt
-        ? 0.62
-        : (isEliteMob ? 0.16 : (m.species === 'treasure' ? 0.20 : 0.26));
-      const maxAllowedDmg = Math.max(1, Math.ceil(Math.max(1, m.maxHp) * capRatio));
-      const cappedDmg = Math.min(numericRaw, maxAllowedDmg);
+
+      let cappedDmg;
+      if (m.isBoss || cfgBossMode) {
+        const bossStage = (m.isBoss && Number.isFinite(m.realmStage)) ? m.realmStage : cfgBossRealmStage;
+        const bossRealmDiff = cfgRealmStage - bossStage;
+        let bossDmgMult = 1.0;
+        let bossCapRatio = 0; // 0 => 移除单击上限，实现高境碾压秒杀
+        if (bossRealmDiff <= -1) {
+          bossDmgMult = 0.65;
+          bossCapRatio = isUlt ? 0.05 : 0.02;
+        } else if (bossRealmDiff === 0) {
+          bossDmgMult = 1.0;
+          bossCapRatio = isUlt ? 0.062 : 0.026;
+        } else if (bossRealmDiff === 1) {
+          bossDmgMult = 1.65;
+          bossCapRatio = isUlt ? 0.14 : 0.06;
+        } else {
+          bossDmgMult = bossRealmDiff >= 3 ? 12.0 : 4.8;
+          bossCapRatio = 0;
+        }
+        const scaledBossDmg = Math.max(1, numericRaw * bossDmgMult);
+        cappedDmg = bossCapRatio > 0
+          ? Math.min(scaledBossDmg, Math.max(1, Math.floor(Math.max(1, m.maxHp) * bossCapRatio)))
+          : scaledBossDmg;
+      } else {
+        const isEliteMob = Boolean(m.elite || m.species === 'shield');
+        const capRatio = isUlt
+          ? 0.62
+          : (isEliteMob ? 0.16 : (m.species === 'treasure' ? 0.20 : 0.26));
+        const maxAllowedDmg = Math.max(1, Math.ceil(Math.max(1, m.maxHp) * capRatio));
+        cappedDmg = Math.min(numericRaw, maxAllowedDmg);
+      }
 
       if (!ignoreShield && m.shieldHits > 0) {
         m.hp -= Math.max(1, cappedDmg * 0.30);
@@ -5958,7 +5993,7 @@
       if (opts.swordStage !== undefined) cfgSwordStage = Math.max(0, Number(opts.swordStage) || 0);
       if (opts.sword_stage !== undefined) cfgSwordStage = Math.max(0, Number(opts.sword_stage) || 0);
       if (opts.swordShape) cfgSwordShape = String(opts.swordShape);
-      if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(6, Number(opts.realmStage) || 0));
+      if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(9, Number(opts.realmStage) || 0));
       if (opts.palette) cfgPalette = { ...cfgPalette, ...opts.palette };
       syncQiRibbonColors();
       if (ready) rebuildHeroModel();
@@ -5976,7 +6011,7 @@
         opts.heroPower !== undefined || opts.power !== undefined
         || opts.realmStage !== undefined || opts.swordStage !== undefined || opts.stage !== undefined
       ) {
-        const stg = Math.max(0, Math.min(6, Number(opts.realmStage ?? opts.swordStage ?? opts.stage ?? cfgRealmStage) || 0));
+        const stg = Math.max(0, Math.min(9, Number(opts.realmStage ?? opts.swordStage ?? opts.stage ?? cfgRealmStage) || 0));
         const powerFallback = Math.round(Math.pow(Math.max(100, cfgHeroPower), 0.72));
         const stageFallback = Math.round(25 * Math.pow(1.42, stg));
         cfgHeroDmgRef = Math.max(cfgHeroDmgRef, 20, powerFallback, stageFallback);
@@ -5984,6 +6019,12 @@
       if (opts.elite !== undefined) cfgEliteWave = Boolean(opts.elite);
       if (opts.eliteWave !== undefined) cfgEliteWave = Boolean(opts.eliteWave);
       if (opts.bossMode !== undefined) cfgBossMode = Boolean(opts.bossMode);
+      if (opts.bossRealmStage !== undefined) {
+        cfgBossRealmStage = Math.max(0, Math.min(9, Math.round(Number(opts.bossRealmStage) || 0)));
+      }
+      if (opts.bossRealmName !== undefined && String(opts.bossRealmName).trim()) {
+        cfgBossRealmName = String(opts.bossRealmName).trim();
+      }
       if (opts.trialMode !== undefined) cfgTrialMode = Boolean(opts.trialMode);
       if (opts.arcUnlocked !== undefined) cfgArcUnlocked = Boolean(opts.arcUnlocked);
       if (opts.wheelEnabled !== undefined) cfgWheelEnabled = Boolean(opts.wheelEnabled);
@@ -5994,7 +6035,7 @@
       if (opts.swordStage !== undefined) cfgSwordStage = Math.max(0, Number(opts.swordStage) || 0);
       if (opts.sword_stage !== undefined) cfgSwordStage = Math.max(0, Number(opts.sword_stage) || 0);
       if (opts.swordShape) cfgSwordShape = String(opts.swordShape);
-      if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(6, Number(opts.realmStage) || 0));
+      if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(9, Number(opts.realmStage) || 0));
       if (opts.areaId !== undefined) cfgAreaId = String(opts.areaId || '');
       if (opts.areaName !== undefined) cfgAreaName = String(opts.areaName || '');
       if (opts.onSpecialSpawn !== undefined) {

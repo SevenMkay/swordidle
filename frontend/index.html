@@ -18,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw41">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw42">
 </head>
 <body data-game-platform="original" data-world-host="static">
   <div id="app-shell">
@@ -99,9 +99,10 @@
             <div class="boss-banner-title">
               <span class="boss-badge" id="boss-badge">剑冢妖王</span>
               <strong id="boss-banner-name">千年枯槐妖王</strong>
+              <span class="boss-suppress-tag" id="boss-suppress-tag" hidden>同境死斗</span>
             </div>
             <div class="boss-banner-right">
-              <span class="boss-timer" id="boss-timer-txt">25.0s</span>
+              <span class="boss-timer" id="boss-timer-txt">90.0s</span>
               <button type="button" class="boss-retreat-btn" id="btn-boss-retreat">撤出</button>
             </div>
           </div>
@@ -120,7 +121,10 @@
             </div>
             <div class="foe-info">
               <div class="foe-head">
-                <span class="foe-name" id="foe-name">枯木剑傀</span>
+                <div class="foe-title-group">
+                  <span class="foe-name" id="foe-name">枯木剑傀</span>
+                  <span class="foe-realm-badge" id="foe-realm" hidden>淬皮境·一层</span>
+                </div>
                 <span class="foe-tag" id="foe-tag">妖傀</span>
               </div>
               <div class="hp-track"><div class="hp-fill" id="foe-hp-fill"></div></div>
@@ -429,11 +433,11 @@
     <div id="ink-toast" role="status" aria-live="polite"></div>
   </div>
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw41"></script>
-  <script defer src="./cultivation-analytics.js?v=sw41"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw41"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw41"></script>
-  <script defer src="./sword-spirit-art.js?v=sw41"></script>
-  <script defer src="./sword-idle.js?v=sw41"></script>
+  <script defer src="./ink-icons.js?v=sw42"></script>
+  <script defer src="./cultivation-analytics.js?v=sw42"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw42"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw42"></script>
+  <script defer src="./sword-spirit-art.js?v=sw42"></script>
+  <script defer src="./sword-idle.js?v=sw42"></script>
 </body>
 </html>

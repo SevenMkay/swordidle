@@ -670,26 +670,53 @@ button, input, select, textarea {
 }
 .foe-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
   margin-bottom: 4px;
+  min-width: 0;
+}
+.foe-title-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
 }
 .foe-name {
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+}
+.foe-realm-badge {
+  flex-shrink: 0;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #232220;
+  color: #f6f2e8;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+.foe-realm-badge[hidden] { display: none; }
+.foe-realm-badge.is-boss {
+  background: #9e3026;
+  color: #fffaf0;
 }
 .foe-tag {
+  flex-shrink: 0;
   font-size: 10px;
   padding: 0 5px;
   border-radius: 3px;
   background: var(--paper-slot);
   color: var(--ink-2);
+  white-space: nowrap;
 }
 .foe-tag.is-elite { background: rgba(107, 59, 148, 0.12); color: var(--purple); font-weight: 600; }
 .foe-tag.is-boss { background: var(--red-soft); color: var(--red); font-weight: 700; }
@@ -5661,15 +5688,20 @@ html, body {
   border: none;
   box-shadow: none;
   padding: 2px 8px;
-  max-width: 240px;
+  max-width: min(310px, calc(100% - 20px));
   border-radius: 0;
 }
 .sword-stage.is-webgl .foe-head {
   justify-content: center;
   align-items: center;
   flex-wrap: wrap;
-  gap: 3px 6px;
+  gap: 3px 5px;
   margin-bottom: 4px;
+}
+.sword-stage.is-webgl .foe-title-group {
+  flex: 0 1 auto;
+  justify-content: center;
+  max-width: 100%;
 }
 .sword-stage.is-webgl .foe-name {
   font-size: 12.5px;
@@ -5677,6 +5709,17 @@ html, body {
   letter-spacing: 0.3px;
   color: #1f1a15;
   text-shadow: 0 1px 4px rgba(252, 248, 238, 0.96), 0 0 10px rgba(252, 248, 238, 0.92);
+}
+.sword-stage.is-webgl .foe-realm-badge {
+  font-size: 9px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: rgba(28, 26, 23, 0.86);
+  color: #f6f2e8;
+}
+.sword-stage.is-webgl .foe-realm-badge.is-boss {
+  background: rgba(158, 48, 38, 0.94);
+  color: #fffaf0;
 }
 .sword-stage.is-webgl .foe-tag {
   font-size: 9.5px;
@@ -9843,9 +9886,9 @@ textarea {
 }
 .squad-area-chip {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
   padding: 6px 7px;
   border-radius: 6px;
   border: 1px solid rgba(24, 24, 22, 0.18);
@@ -9856,6 +9899,22 @@ textarea {
   cursor: pointer;
   min-width: 0;
   text-align: left;
+}
+.squad-area-chip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+.squad-area-chip-mob {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 .squad-area-chip.is-selected {
   border-color: #1c1c1a;
@@ -12438,4 +12497,130 @@ body:not(.web-world-body) .ink-card .v-card-head {
 .sr-go-btn {
   padding: 4px 12px;
   font-size: 11px;
+}
+
+/* ==========================================================================
+   sw42 · 妖物境界名录 · 剑冢妖王境差压制 · 境界碾压飘字 (Mobile 460px Sumi-e)
+   ========================================================================== */
+.boss-banner .boss-suppress-tag {
+  flex-shrink: 0;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: #232220;
+  color: #f6f2e8;
+  white-space: nowrap;
+}
+.boss-banner .boss-suppress-tag[hidden] { display: none; }
+.boss-banner .boss-suppress-tag.is-under {
+  background: #9e3026;
+  color: #fff8f0;
+}
+.boss-banner .boss-suppress-tag.is-over {
+  background: #255d4f;
+  color: #f3fbf7;
+}
+.boss-banner .boss-suppress-tag.is-crush {
+  background: linear-gradient(135deg, #255d4f 0%, #8a611c 100%);
+  color: #fff9ec;
+}
+
+.v-tile-mob-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.mob-realm-pill {
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--paper-slot);
+  border: 1px solid rgba(28, 28, 26, 0.24);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.v-boss-realm-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.boss-realm-chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #232220;
+  color: #f6f2e8;
+  white-space: nowrap;
+}
+.boss-cmp-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(28, 28, 26, 0.28);
+  background: #faf7f0;
+  color: #1c1c1a;
+  white-space: nowrap;
+}
+.boss-cmp-pill.is-under {
+  background: rgba(158, 48, 38, 0.12);
+  border-color: rgba(158, 48, 38, 0.56);
+  color: #9e3026;
+}
+.boss-cmp-pill.is-equal {
+  background: rgba(28, 28, 26, 0.08);
+  border-color: rgba(28, 28, 26, 0.42);
+  color: #1c1c1a;
+}
+.boss-cmp-pill.is-over {
+  background: rgba(37, 93, 79, 0.12);
+  border-color: rgba(37, 93, 79, 0.48);
+  color: #255d4f;
+}
+.boss-cmp-pill.is-crush {
+  background: linear-gradient(135deg, rgba(37, 93, 79, 0.16), rgba(138, 97, 28, 0.20));
+  border-color: rgba(138, 97, 28, 0.58);
+  color: #6b4910;
+}
+
+.sr-boss-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 1px;
+}
+.sr-boss-realm {
+  display: inline-flex;
+  align-items: center;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--paper-slot);
+  border: 1px solid rgba(28, 28, 26, 0.22);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.float-special.is-realm-crush {
+  background: linear-gradient(135deg, #9e3026 0%, #b5651d 60%, #8a611c 100%);
+  border: 1.5px solid #f0d084;
+  color: #fff9eb;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  box-shadow: 0 6px 18px rgba(158, 48, 38, 0.34);
 }

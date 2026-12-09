@@ -84,6 +84,45 @@
     'ink_toad', 'frost_wraith', 'lotus_demon',
   ];
 
+  const REALM_STAGE_NAMES = [
+    '淬皮', '锻骨', '易筋', '洗髓', '炼气',
+    '筑基', '凝丹', '元婴', '化神', '合道',
+  ];
+
+  const BIOME_REALM_PRESETS = {
+    sanctum: { stage: 0, normal: '淬皮三层', elite: '淬皮圆满', mini: '淬皮二层' },
+    bamboo:  { stage: 0, normal: '淬皮三层', elite: '淬皮圆满', mini: '淬皮二层' },
+    stream:  { stage: 1, normal: '锻骨四层', elite: '锻骨圆满', mini: '锻骨三层' },
+    tomb:    { stage: 2, normal: '易筋六层', elite: '易筋圆满', mini: '易筋四层' },
+    pillars: { stage: 3, normal: '洗髓七层', elite: '洗髓圆满', mini: '洗髓五层' },
+    crimson: { stage: 4, normal: '炼气六层', elite: '炼气圆满', mini: '炼气四层' },
+    frost:   { stage: 5, normal: '筑基七层', elite: '筑基圆满', mini: '筑基五层' },
+    lotus:   { stage: 6, normal: '凝丹八层', elite: '凝丹圆满', mini: '凝丹六层' },
+  };
+
+  function formatMobRealmLabel(stage, isEliteOrBoss) {
+    const idx = Math.max(0, Math.min(REALM_STAGE_NAMES.length - 1, Math.round(Number(stage) || 0)));
+    const base = REALM_STAGE_NAMES[idx] || '淬皮';
+    if (isEliteOrBoss) return `${base}圆满`;
+    const sub = idx === 0 ? '三层' : idx === 1 ? '四层' : idx === 2 ? '六层' : idx === 3 ? '七层' : idx === 4 ? '六层' : idx === 5 ? '七层' : '八层';
+    return `${base}${sub}`;
+  }
+
+  function resolveMobRealmInfo(lm, opts = {}) {
+    if (opts.isBoss) {
+      const st = Math.max(0, Math.min(9, Math.round(Number(opts.bossRealmStage) || 0)));
+      const nm = (opts.bossRealmName && String(opts.bossRealmName).trim()) || formatMobRealmLabel(st, true);
+      return { realmStage: st, realmName: nm };
+    }
+    const preset = (lm && lm.id && BIOME_REALM_PRESETS[lm.id]) || BIOME_REALM_PRESETS.bamboo;
+    const isEliteOrSpec = Boolean(opts.elite || opts.specialKind);
+    const isMini = Boolean(opts.isMiniSplit);
+    return {
+      realmStage: preset.stage,
+      realmName: isMini ? preset.mini : (isEliteOrSpec ? preset.elite : preset.normal),
+    };
+  }
+
   function createInitialExplorePois() {
     return [
       { id: 'town_forge',        kind: 'town_forge',  name: '炼剑坊',     x: -11, z: -10, color: '#9e3026', ready: true, cooldown: 0, drawer: 'cultivate', isTownBuilding: true,  biome: 'sanctum' },
@@ -1525,6 +1564,9 @@
     let cfgHeroPower = 120;
     let cfgHeroDmgRef = 30;
     let cfgBossMode = false;
+    let cfgBossRealmStage = 2;
+    let cfgBossRealmName = '易筋境·圆满';
+    let cfgBossName = '';
     let cfgTrialMode = false;
     let cfgEliteWave = false;
     let cfgBladeColor = '#2b6b5c';
@@ -1612,6 +1654,9 @@
     const coopPeers = [];        // 同屏共战道友（AI剑修 + 实时在线道友）
     let coopPeersInitialized = false;
     const _peerSkillTexCache = Object.create(null);
+    const _mobNameplateCanvasCache = Object.create(null);
+    const _mobNameplateTexCache = Object.create(null);
+    const _mobNameplateMatCache = Object.create(null);
     let sharedPeerHpFrameGeo = null;
     let sharedPeerHpBgGeo = null;
     let sharedPeerHpFillGeo = null;
@@ -1805,17 +1850,155 @@
         mobHpFrameGeo: markSharedGeo(new THREE.PlaneGeometry(1.48, 0.22)),
         mobHpBgGeo: markSharedGeo(new THREE.PlaneGeometry(1.38, 0.14)),
         mobHpFillGeo: markSharedGeo(new THREE.PlaneGeometry(1.34, 0.10)),
+        mobNameplateGeo: markSharedGeo(new THREE.PlaneGeometry(2.85, 0.48)),
       };
       mobSharedGeos.shadow.rotateX(-Math.PI * 0.5);
       mobSharedGeos.hitRing.rotateX(-Math.PI * 0.5);
       return mobSharedGeos;
     }
 
+    function getMobNameplateCanvas(name, realmName, isSpecialOrBoss) {
+      if (typeof document === 'undefined') return null;
+      const safeName = String(name || '山海妖兽').trim() || '山海妖兽';
+      const safeRealm = String(realmName || '').trim();
+      const specFlag = isSpecialOrBoss ? 1 : 0;
+      const key = `${safeName}|${safeRealm}|${specFlag}`;
+      if (_mobNameplateCanvasCache[key]) return _mobNameplateCanvasCache[key];
+
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 44;
+      const ctx = c.getContext('2d');
+      if (!ctx) return null;
+
+      ctx.clearRect(0, 0, 256, 44);
+      const sepText = safeRealm ? ' · ' : '';
+      let nameFontPx = 17;
+      let realmFontPx = 14;
+      const fontFamily = '"Microsoft YaHei", "PingFang SC", sans-serif';
+
+      ctx.font = `700 ${nameFontPx}px ${fontFamily}`;
+      let nameW = ctx.measureText(safeName).width;
+      ctx.font = `600 ${realmFontPx}px ${fontFamily}`;
+      let sepW = sepText ? ctx.measureText(sepText).width : 0;
+      let realmW = safeRealm ? ctx.measureText(safeRealm).width : 0;
+      let totalW = nameW + sepW + realmW;
+
+      if (totalW > 224) {
+        const shrink = Math.max(0.68, 224 / totalW);
+        nameFontPx = Math.max(12, Math.floor(nameFontPx * shrink));
+        realmFontPx = Math.max(11, Math.floor(realmFontPx * shrink));
+        ctx.font = `700 ${nameFontPx}px ${fontFamily}`;
+        nameW = ctx.measureText(safeName).width;
+        ctx.font = `600 ${realmFontPx}px ${fontFamily}`;
+        sepW = sepText ? ctx.measureText(sepText).width : 0;
+        realmW = safeRealm ? ctx.measureText(safeRealm).width : 0;
+        totalW = nameW + sepW + realmW;
+      }
+
+      const padX = 12;
+      const boxW = Math.min(250, Math.max(76, Math.ceil(totalW) + padX * 2));
+      const boxH = 30;
+      const bx = Math.round((256 - boxW) * 0.5);
+      const by = 7;
+      const r = 7;
+
+      // 宣纸微暖底 + 细墨描边（Boss/精英带淡朱砂边韵）
+      ctx.fillStyle = specFlag ? 'rgba(248, 243, 233, 0.94)' : 'rgba(246, 241, 232, 0.91)';
+      ctx.beginPath();
+      ctx.moveTo(bx + r, by);
+      ctx.lineTo(bx + boxW - r, by);
+      ctx.quadraticCurveTo(bx + boxW, by, bx + boxW, by + r);
+      ctx.lineTo(bx + boxW, by + boxH - r);
+      ctx.quadraticCurveTo(bx + boxW, by + boxH, bx + boxW - r, by + boxH);
+      ctx.lineTo(bx + r, by + boxH);
+      ctx.quadraticCurveTo(bx, by + boxH, bx, by + boxH - r);
+      ctx.lineTo(bx, by + r);
+      ctx.quadraticCurveTo(bx, by, bx + r, by);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = specFlag ? 'rgba(168, 50, 31, 0.52)' : 'rgba(20, 19, 17, 0.28)';
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+
+      const textStartX = 128 - totalW * 0.5;
+      const midY = by + boxH * 0.5 + 0.5;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+
+      ctx.font = `700 ${nameFontPx}px ${fontFamily}`;
+      ctx.fillStyle = '#141311';
+      ctx.fillText(safeName, textStartX, midY);
+
+      if (safeRealm) {
+        ctx.font = `600 ${realmFontPx}px ${fontFamily}`;
+        ctx.fillStyle = '#756f64';
+        ctx.fillText(sepText, textStartX + nameW, midY);
+        ctx.fillStyle = specFlag ? INK_CINNABAR : '#4a463f';
+        ctx.fillText(safeRealm, textStartX + nameW + sepW, midY);
+      }
+
+      _mobNameplateCanvasCache[key] = c;
+      return c;
+    }
+
+    function getMobNameplateTex(name, realmName, isSpecialOrBoss) {
+      if (!THREE || typeof document === 'undefined') return null;
+      const safeName = String(name || '山海妖兽').trim() || '山海妖兽';
+      const safeRealm = String(realmName || '').trim();
+      const specFlag = isSpecialOrBoss ? 1 : 0;
+      const key = `${safeName}|${safeRealm}|${specFlag}`;
+      if (_mobNameplateTexCache[key]) return _mobNameplateTexCache[key];
+
+      const c = getMobNameplateCanvas(safeName, safeRealm, Boolean(specFlag));
+      if (!c) return null;
+      const tex = new THREE.CanvasTexture(c);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      _mobNameplateTexCache[key] = tex;
+      return tex;
+    }
+
+    function getMobNameplateMat(name, realmName, isSpecialOrBoss) {
+      if (!THREE || typeof document === 'undefined') return null;
+      const safeName = String(name || '山海妖兽').trim() || '山海妖兽';
+      const safeRealm = String(realmName || '').trim();
+      const specFlag = isSpecialOrBoss ? 1 : 0;
+      const key = `${safeName}|${safeRealm}|${specFlag}`;
+      if (_mobNameplateMatCache[key]) return _mobNameplateMatCache[key];
+
+      const tex = getMobNameplateTex(safeName, safeRealm, Boolean(specFlag));
+      if (!tex) return null;
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      mat.userData = { _sharedMat: true };
+      _mobNameplateMatCache[key] = mat;
+      return mat;
+    }
+
+    function applyMobNameplate3D(mesh, name, realmName, isSpecialOrBoss) {
+      if (!mesh || !mesh.userData || !mesh.userData.nameplateMesh) return;
+      const npMesh = mesh.userData.nameplateMesh;
+      const mat = getMobNameplateMat(name, realmName, isSpecialOrBoss);
+      if (mat) {
+        npMesh.material = mat;
+        npMesh.visible = true;
+      } else {
+        npMesh.visible = false;
+      }
+    }
+
     /* 高性能 60fps 8 大特色妖物轻量建模器：100% 共享几何体 + 缓存 MeshBasicMaterial，每怪 5~8 个网格、零 ShaderMaterial */
-    function buildDemonSafe(species, elite) {
+    function buildDemonSafe(species, elite, isBoss = false) {
       const geo = ensureMobSharedGeos();
       const g = new THREE.Group();
-      const sc = elite ? 1.24 : (species === 'mini' ? 0.68 : 1.0);
+      const sc = isBoss ? 1.48 : (elite ? 1.24 : (species === 'mini' ? 0.68 : 1.0));
       g.scale.setScalar(sc);
       const ud = g.userData;
       ud.inkMats = [];
@@ -2046,12 +2229,12 @@
         g.add(eye);
       }
 
-      // 60fps 零纹理分配水墨框血条（共享 PlaneGeometry + 缓存 MeshBasicMaterial）
-      const isHeavyOrElite = Boolean(elite || species === 'golem' || species === 'shield' || species === 'lotus_demon');
-      const isSpecialFill = Boolean(elite || species === 'treasure' || species === 'shield' || species === 'split' || species === 'lotus_demon');
+      // 60fps 零纹理分配水墨框血条 + 缓存宣纸水墨名牌（共享 PlaneGeometry + 缓存 MeshBasicMaterial）
+      const isHeavyOrElite = Boolean(isBoss || elite || species === 'golem' || species === 'shield' || species === 'lotus_demon');
+      const isSpecialFill = Boolean(!isBoss && (elite || species === 'treasure' || species === 'shield' || species === 'split' || species === 'lotus_demon'));
       const hpBarGroup = new THREE.Group();
-      hpBarGroup.position.set(0, isHeavyOrElite ? 2.65 : 2.15, 0);
-      hpBarGroup.scale.setScalar((elite ? 1.10 : 1.0) / sc);
+      hpBarGroup.position.set(0, isBoss ? 2.88 : (isHeavyOrElite ? 2.65 : 2.15), 0);
+      hpBarGroup.scale.setScalar((isBoss ? 1.26 : (elite ? 1.10 : 1.0)) / sc);
 
       const hpFrame = new THREE.Mesh(geo.mobHpFrameGeo, getSharedBasicMat('#1c1c1a', true, 0.92));
       hpFrame.renderOrder = 20;
@@ -2067,9 +2250,16 @@
       hpFill.renderOrder = 22;
       hpBarGroup.add(hpFill);
 
+      const nameplateMesh = new THREE.Mesh(geo.mobNameplateGeo, getSharedBasicMat('#f6f1e8', true, 0.0));
+      nameplateMesh.position.set(0, 0.36, 0.02);
+      nameplateMesh.renderOrder = 23;
+      nameplateMesh.visible = false;
+      hpBarGroup.add(nameplateMesh);
+
       g.add(hpBarGroup);
       ud.hpBarGroup = hpBarGroup;
       ud.hpFillMesh = hpFill;
+      ud.nameplateMesh = nameplateMesh;
 
       return g;
     }
@@ -4547,20 +4737,20 @@
     /* ----------------------------------------------------------------------
        6. 无双割草漫游妖群系统（MAX_MOBS = 28 + 8 大特色妖种 + 视野群聚补怪 + 对象池零 GC）
        ---------------------------------------------------------------------- */
-    function acquireDemonMesh(species, elite) {
-      const key = `${species}_${elite ? 1 : 0}`;
+    function acquireDemonMesh(species, elite, isBoss = false) {
+      const key = `${species}_${isBoss ? 2 : (elite ? 1 : 0)}`;
       const bucket = demonPool[key];
       let mesh;
       if (bucket && bucket.length > 0) {
         mesh = bucket.pop();
         mesh.visible = true;
       } else {
-        mesh = buildDemonSafe(species, elite);
+        mesh = buildDemonSafe(species, elite, isBoss);
         mesh.userData._poolKey = key;
       }
       const ud = mesh.userData;
-      if (ud.shieldGroup) ud.shieldGroup.visible = (species === 'shield');
-      if (ud.shieldLayer2) ud.shieldLayer2.visible = (species === 'shield');
+      if (ud.shieldGroup) ud.shieldGroup.visible = (!isBoss && species === 'shield');
+      if (ud.shieldLayer2) ud.shieldLayer2.visible = (!isBoss && species === 'shield');
       if (ud.hitFlashMesh) ud.hitFlashMesh.visible = false;
       if (ud.telegraphRing) ud.telegraphRing.visible = false;
       if (ud.hpBarGroup) ud.hpBarGroup.visible = true;
@@ -4568,6 +4758,7 @@
         ud.hpFillMesh.scale.x = 1;
         ud.hpFillMesh.position.x = 0;
       }
+      if (ud.nameplateMesh) ud.nameplateMesh.visible = false;
       if (ud.inkMats) {
         for (let i = 0; i < ud.inkMats.length; i++) {
           if (ud.inkMats[i].uniforms && ud.inkMats[i].uniforms.uHitFlash) {
@@ -4646,8 +4837,111 @@
       return pos;
     }
 
+    function findActiveBossMob() {
+      for (let i = 0; i < mobs.length; i++) {
+        if (mobs[i].isBoss && mobs[i].hp > 0) return mobs[i];
+      }
+      return null;
+    }
+
+    function spawnBossMob(customPos = null) {
+      if (!scene && !mode2D) return null;
+      const existing = findActiveBossMob();
+      if (existing) {
+        existing.realmStage = cfgBossRealmStage;
+        existing.realmName = cfgBossRealmName || formatMobRealmLabel(cfgBossRealmStage, true);
+        existing.tierTag = existing.realmName;
+        if (cfgBossName) existing.name = cfgBossName;
+        applyMobNameplate3D(existing.mesh, existing.name, existing.realmName, true);
+        return existing;
+      }
+
+      let x, z;
+      if (customPos && Number.isFinite(customPos.x) && Number.isFinite(customPos.z)) {
+        x = customPos.x;
+        z = customPos.z;
+      } else {
+        const ang = Number.isFinite(heroFacing) ? heroFacing : 0;
+        x = heroPos.x + Math.cos(ang) * 4.6;
+        z = heroPos.z + Math.sin(ang) * 4.6;
+      }
+      const rFinal = Math.hypot(x, z);
+      if (rFinal > WORLD_RADIUS - 3.0) {
+        const scR = (WORLD_RADIUS - 3.0) / rFinal;
+        x *= scR;
+        z *= scR;
+      }
+
+      const y = terrainHeight(x, z);
+      const species = 'lotus_demon';
+      const bossName = cfgBossName || '镇域妖王';
+      const realmInfo = resolveMobRealmInfo(null, {
+        isBoss: true,
+        bossRealmStage: cfgBossRealmStage,
+        bossRealmName: cfgBossRealmName,
+      });
+
+      let mesh = null;
+      if (!mode2D && scene) {
+        mesh = acquireDemonMesh(species, true, true);
+        mesh.position.set(x, y, z);
+        applyMobNameplate3D(mesh, bossName, realmInfo.realmName, true);
+        scene.add(mesh);
+      }
+
+      // Boss 拥有巨量气血（同境约 ~42x 参考单次伤害，配合 <=2.6% 单击上限确保 >=32-50s 硬核交锋）
+      const refHit = Math.max(
+        25,
+        cfgHeroDmgRef || 0,
+        Math.round(Math.pow(Math.max(100, cfgHeroPower), 0.72)),
+        Math.round(cfgBaseHp * 0.22)
+      );
+      const hp = Math.max(800, Math.round(cfgBaseHp * 4.5), Math.round(refHit * 42));
+      const bossMob = {
+        mesh,
+        species,
+        specialKind: null,
+        name: bossName,
+        isBoss: true,
+        realmStage: realmInfo.realmStage,
+        realmName: realmInfo.realmName,
+        reqStage: realmInfo.realmStage,
+        tierTag: realmInfo.realmName,
+        isMiniSplit: false,
+        shieldHits: 0,
+        shieldFlash: 0,
+        x, y, z,
+        vx: 0, vz: 0,
+        facing: Math.atan2(heroPos.z - z, heroPos.x - x),
+        bob: 0,
+        homeX: x,
+        homeZ: z,
+        patrolAng: Math.random() * Math.PI * 2,
+        patrolRad: 6.0,
+        patrolDir: 1,
+        hp, maxHp: hp,
+        elite: true,
+        hitFlash: 0,
+        recoilTimer: 0,
+        atkCd: 1.6,
+        atkWindup: 0,
+        atkLunge: 0,
+        phase: Math.random() * Math.PI * 2,
+        speed: 2.85,
+      };
+      mobs.push(bossMob);
+      lockedTargetMob = bossMob;
+      lockedTargetTimer = 10.0;
+      spawn3DRing(x, y + 0.08, z, 4.6, INK_CINNABAR, 1.9);
+      return bossMob;
+    }
+
     function spawnWorldMob(landmarkIdx, forcedSpecial = null, initial = false, customPos = null) {
       if (!scene && !mode2D) return;
+      if (forcedSpecial === 'boss') {
+        spawnBossMob(customPos);
+        return;
+      }
       const lm = LANDMARKS[landmarkIdx % LANDMARKS.length];
       let species = pickSpeciesForLandmark(lm.id);
       let specialKind = null;
@@ -4687,12 +4981,6 @@
       z = clamped.z;
 
       const y = terrainHeight(x, z);
-      let mesh = null;
-      if (!mode2D && scene) {
-        mesh = acquireDemonMesh(species, elite);
-        mesh.position.set(x, y, z);
-        scene.add(mesh);
-      }
 
       // 依据主角参考单次伤害动态换算妖物耐久：普通怪 ~5-7 剑、聚宝/稀有 ~8-10 剑、精英/魔将 ~12-15 剑
       const refHit = Math.max(
@@ -4716,11 +5004,30 @@
       const baseHpFloor = Math.round(cfgBaseHp * (elite ? 2.2 : species === 'treasure' ? 1.5 : 1.0));
       const hp = Math.max(120, baseHpFloor, Math.round(refHit * hitCountTarget));
       const mobLm = getLandmarkForPoint(x, z);
+      const mobName = SPECIES_NAMES[species] || SPECIAL_LABELS[specialKind] || '山海妖兽';
+      const realmInfo = resolveMobRealmInfo(mobLm, {
+        elite,
+        specialKind,
+        isBoss: false,
+        isMiniSplit: false,
+      });
+
+      let mesh = null;
+      if (!mode2D && scene) {
+        mesh = acquireDemonMesh(species, elite, false);
+        mesh.position.set(x, y, z);
+        applyMobNameplate3D(mesh, mobName, realmInfo.realmName, Boolean(elite || specialKind));
+        scene.add(mesh);
+      }
+
       mobs.push({
         mesh,
         species,
         specialKind,
-        name: SPECIES_NAMES[species] || SPECIAL_LABELS[specialKind] || '山海妖兽',
+        name: mobName,
+        isBoss: false,
+        realmStage: realmInfo.realmStage,
+        realmName: realmInfo.realmName,
         reqStage: mobLm && !mobLm.isTown ? (mobLm.reqStage || 0) : 0,
         tierTag: (mobLm && !mobLm.isTown ? mobLm.tierTag : '一阶 · 凡胎') || '一阶 · 凡胎',
         isMiniSplit: false,
@@ -4782,10 +5089,19 @@
       const x = splitPos.x;
       const z = splitPos.z;
       const y = terrainHeight(x, z);
+      const splitLm = getLandmarkForPoint(x, z);
+      const splitName = SPECIES_NAMES.mini || '墨影分魂';
+      const realmInfo = resolveMobRealmInfo(splitLm, {
+        elite: false,
+        specialKind: null,
+        isBoss: false,
+        isMiniSplit: true,
+      });
       let mesh = null;
       if (!mode2D && scene) {
-        mesh = acquireDemonMesh('mini', false);
+        mesh = acquireDemonMesh('mini', false, false);
         mesh.position.set(x, y, z);
+        applyMobNameplate3D(mesh, splitName, realmInfo.realmName, false);
         scene.add(mesh);
       }
       const refHit = Math.max(
@@ -4795,12 +5111,14 @@
         Math.round(cfgBaseHp * 0.22)
       );
       const hp = Math.max(70, Math.round(cfgBaseHp * 0.55), Math.round(refHit * 3.2));
-      const splitLm = getLandmarkForPoint(x, z);
       mobs.push({
         mesh,
         species: 'mini',
         specialKind: null,
-        name: SPECIES_NAMES.mini || '墨影分魂',
+        name: splitName,
+        isBoss: false,
+        realmStage: realmInfo.realmStage,
+        realmName: realmInfo.realmName,
         reqStage: splitLm && !splitLm.isTown ? (splitLm.reqStage || 0) : 0,
         tierTag: (splitLm && !splitLm.isTown ? splitLm.tierTag : '一阶 · 凡胎') || '一阶 · 凡胎',
         isMiniSplit: true,
@@ -5977,9 +6295,14 @@
       let target = null;
       if (lockedTargetMob && lockedTargetTimer > 0 && lockedTargetMob.hp > 0) {
         const dLock = Math.hypot(lockedTargetMob.x - heroPos.x, lockedTargetMob.z - heroPos.z);
-        if (dLock <= 18.0 && mobs.indexOf(lockedTargetMob) >= 0) {
+        const lockRange = lockedTargetMob.isBoss ? 38.0 : 18.0;
+        if (dLock <= lockRange && mobs.indexOf(lockedTargetMob) >= 0) {
           target = lockedTargetMob;
         }
+      }
+      if (!target && cfgBossMode) {
+        const activeBoss = findActiveBossMob();
+        if (activeBoss) target = activeBoss;
       }
       if (!target) {
         let bestD = 15.0;
@@ -5994,12 +6317,17 @@
         }
       }
       if (!target) return null;
+      const rStage = Number.isFinite(target.realmStage) ? target.realmStage : (target.reqStage || 0);
+      const rName = target.realmName || formatMobRealmLabel(rStage, Boolean(target.elite || target.isBoss));
       return {
         name: getMobDisplayName(target),
         species: target.species,
         hp: Math.max(0, Math.round(target.hp)),
         maxHp: Math.max(1, Math.round(target.maxHp)),
         elite: Boolean(target.elite),
+        isBoss: Boolean(target.isBoss),
+        realmStage: rStage,
+        realmName: rName,
         tierTag: target.tierTag || '一阶 · 凡胎',
       };
     }
@@ -6296,20 +6624,46 @@
         cfgHeroDmgRef = Math.round(cfgHeroDmgRef * 0.7 + numericRaw * 0.3);
       }
 
-      // 跨境界压制：高阶秘境妖物减伤（高1阶承伤0.55x，高2阶及以上承伤0.25x）
-      const mobStage = m.reqStage !== undefined ? m.reqStage : 0;
-      const regionStage = (!curInTown && curDangerLv >= 2) ? (cfgRealmStage + (curDangerLv - 1)) : 0;
-      const tierDiff = Math.max(mobStage, regionStage) - cfgRealmStage;
-      const tierDmgMult = tierDiff >= 2 ? 0.25 : tierDiff === 1 ? 0.55 : 1.0;
-      const scaledDmg = Math.max(1, numericRaw * tierDmgMult);
+      let cappedDmg;
+      if (m.isBoss || cfgBossMode) {
+        // Boss 同境 >=30s 硬核韧性 vs 高境碾压秒杀体系
+        const bossStage = (m.isBoss && Number.isFinite(m.realmStage)) ? m.realmStage : cfgBossRealmStage;
+        const bossRealmDiff = cfgRealmStage - bossStage;
+        let bossDmgMult = 1.0;
+        let bossCapRatio = 0; // 0 => 移除单击上限，实现高境界碾压秒杀感
+        if (bossRealmDiff <= -1) {
+          bossDmgMult = 0.65;
+          bossCapRatio = isUlt ? 0.05 : 0.02;
+        } else if (bossRealmDiff === 0) {
+          bossDmgMult = 1.0;
+          bossCapRatio = isUlt ? 0.062 : 0.026;
+        } else if (bossRealmDiff === 1) {
+          bossDmgMult = 1.65;
+          bossCapRatio = isUlt ? 0.14 : 0.06;
+        } else {
+          bossDmgMult = bossRealmDiff >= 3 ? 12.0 : 4.8;
+          bossCapRatio = 0;
+        }
+        const scaledBossDmg = Math.max(1, numericRaw * bossDmgMult);
+        cappedDmg = bossCapRatio > 0
+          ? Math.min(scaledBossDmg, Math.max(1, Math.floor(Math.max(1, m.maxHp) * bossCapRatio)))
+          : scaledBossDmg;
+      } else {
+        // 跨境界压制：高阶秘境妖物减伤（高1阶承伤0.55x，高2阶及以上承伤0.25x）
+        const mobStage = m.reqStage !== undefined ? m.reqStage : 0;
+        const regionStage = (!curInTown && curDangerLv >= 2) ? (cfgRealmStage + (curDangerLv - 1)) : 0;
+        const tierDiff = Math.max(mobStage, regionStage) - cfgRealmStage;
+        const tierDmgMult = tierDiff >= 2 ? 0.25 : tierDiff === 1 ? 0.55 : 1.0;
+        const scaledDmg = Math.max(1, numericRaw * tierDmgMult);
 
-      // 单次伤害上限：保证每只妖物都有清晰多回合交锋过程（普攻普通怪<=30%、精英<=16%、聚宝<=20%，大招<=62%）
-      const isEliteMob = Boolean(m.elite || m.species === 'shield' || m.species === 'lotus_demon');
-      const capRatio = isUlt
-        ? 0.62
-        : (isEliteMob ? 0.16 : (m.species === 'treasure' ? 0.20 : 0.30));
-      const maxAllowedDmg = Math.max(1, Math.ceil(Math.max(1, m.maxHp) * capRatio));
-      const cappedDmg = Math.min(scaledDmg, maxAllowedDmg);
+        // 单次伤害上限：保证每只妖物都有清晰多回合交锋过程（普攻普通怪<=30%、精英<=16%、聚宝<=20%，大招<=62%）
+        const isEliteMob = Boolean(m.elite || m.species === 'shield' || m.species === 'lotus_demon');
+        const capRatio = isUlt
+          ? 0.62
+          : (isEliteMob ? 0.16 : (m.species === 'treasure' ? 0.20 : 0.30));
+        const maxAllowedDmg = Math.max(1, Math.ceil(Math.max(1, m.maxHp) * capRatio));
+        cappedDmg = Math.min(scaledDmg, maxAllowedDmg);
+      }
 
       lockedTargetMob = m;
       lockedTargetTimer = 4.5;
@@ -6645,7 +6999,7 @@
         const dx = m.x - heroPos.x;
         const dz = m.z - heroPos.z;
         const dist = Math.hypot(dx, dz) || 1;
-        const kb = crit ? 9.5 : 6.4;
+        const kb = m.isBoss ? (crit ? 2.2 : 1.2) : (crit ? 9.5 : 6.4);
         m.vx += (dx / dist) * kb;
         m.vz += (dz / dist) * kb;
         if (m.specialKind) hitSpecials.push(m.specialKind);
@@ -7400,9 +7754,15 @@
         mobList.push({
           x: m.x,
           z: m.z,
+          name: getMobDisplayName(m),
           species: m.species,
           specialKind: m.specialKind,
-          elite: m.elite,
+          elite: Boolean(m.elite),
+          isBoss: Boolean(m.isBoss),
+          realmStage: Number.isFinite(m.realmStage) ? m.realmStage : 0,
+          realmName: m.realmName || formatMobRealmLabel(m.realmStage || 0, Boolean(m.elite || m.isBoss)),
+          hp: Math.max(0, Math.round(m.hp)),
+          maxHp: Math.max(1, Math.round(m.maxHp)),
           hpRatio: m.maxHp > 0 ? Math.max(0, Math.min(1, m.hp / m.maxHp)) : 1,
         });
       }
@@ -7506,10 +7866,11 @@
     }
 
     function syncConfig(opts = {}) {
+      const prevBossMode = cfgBossMode;
       if (opts.isIncarnate !== undefined) cfgIsIncarnate = Boolean(opts.isIncarnate);
       if (opts.swordShape) cfgSwordShape = String(opts.swordShape);
-      if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(6, Number(opts.realmStage) || 0));
-      else if (opts.swordStage !== undefined) cfgRealmStage = Math.max(0, Math.min(6, Number(opts.swordStage) || 0));
+      if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(9, Number(opts.realmStage) || 0));
+      else if (opts.swordStage !== undefined) cfgRealmStage = Math.max(0, Math.min(9, Number(opts.swordStage) || 0));
       if (opts.baseHp) cfgBaseHp = Math.max(20, Number(opts.baseHp));
       if (opts.heroPower !== undefined || opts.power !== undefined) {
         cfgHeroPower = Math.max(50, Number(opts.heroPower !== undefined ? opts.heroPower : opts.power) || cfgHeroPower);
@@ -7536,6 +7897,17 @@
         if (heroShield > heroMaxShield) heroShield = heroMaxShield;
       }
       if (opts.bossMode !== undefined) cfgBossMode = Boolean(opts.bossMode);
+      if (opts.bossRealmStage !== undefined) {
+        cfgBossRealmStage = Math.max(0, Math.min(9, Math.round(Number(opts.bossRealmStage) || 0)));
+      }
+      if (opts.bossRealmName !== undefined && String(opts.bossRealmName).trim()) {
+        cfgBossRealmName = String(opts.bossRealmName).trim();
+      }
+      if (opts.bossName !== undefined && String(opts.bossName).trim()) {
+        cfgBossName = String(opts.bossName).trim();
+      } else if (cfgBossMode && opts.areaName !== undefined && String(opts.areaName).trim()) {
+        cfgBossName = String(opts.areaName).trim();
+      }
       if (opts.trialMode !== undefined) cfgTrialMode = Boolean(opts.trialMode);
       if (opts.eliteWave !== undefined) cfgEliteWave = Boolean(opts.eliteWave);
       if (opts.bladeColor) cfgBladeColor = String(opts.bladeColor);
@@ -7601,6 +7973,24 @@
         rebuildHeroModel();
         applyHeroCustomSwordScale();
         rebuildPartySwords();
+        if (cfgBossMode) {
+          if (!prevBossMode || !findActiveBossMob()) {
+            spawnBossMob();
+          } else {
+            const activeBoss = findActiveBossMob();
+            if (activeBoss) {
+              activeBoss.realmStage = cfgBossRealmStage;
+              activeBoss.realmName = cfgBossRealmName || formatMobRealmLabel(cfgBossRealmStage, true);
+              activeBoss.tierTag = activeBoss.realmName;
+              if (cfgBossName) activeBoss.name = cfgBossName;
+              applyMobNameplate3D(activeBoss.mesh, activeBoss.name, activeBoss.realmName, true);
+            }
+          }
+        } else if (prevBossMode) {
+          for (let i = mobs.length - 1; i >= 0; i--) {
+            if (mobs[i].isBoss) removeMobAt(i);
+          }
+        }
       }
     }
 
@@ -11479,7 +11869,7 @@
       const sp = m.species || 'wraith';
       const ps = pos.scale;
       const ppuS = ppu * ps;
-      const sc = ppuS * (m.elite ? 1.48 : sp === 'mini' ? 0.84 : 1.24);
+      const sc = ppuS * (m.isBoss ? 1.82 : m.elite ? 1.48 : sp === 'mini' ? 0.84 : 1.24);
       const bobPx = (m.bob || 0) * ppuS * 0.62;
       const faceDir = Math.cos(m.facing || 0) >= 0 ? 1 : -1;
       const flash = m.hitFlash > 0.12;
@@ -11495,7 +11885,9 @@
       ctx.save();
       ctx.translate(pos.x, pos.y);
       ctx.scale(1, Y_SQUASH_2D);
-      const groundStamp = sp === 'treasure'
+      const groundStamp = m.isBoss
+        ? washStampRed2d
+        : sp === 'treasure'
         ? washStampGold2d
         : sp === 'split' || sp === 'mini'
         ? washStampPurple2d
@@ -11503,20 +11895,22 @@
         ? washStampTomb2d
         : splashInkStamp2d;
       if (groundStamp) {
-        ctx.globalAlpha = (sp === 'treasure' ? 0.65 : 0.44) * fade;
+        ctx.globalAlpha = (m.isBoss ? 0.72 : sp === 'treasure' ? 0.65 : 0.44) * fade;
         ctx.drawImage(groundStamp, -sc * 1.45, -sc * 1.15, sc * 2.9, sc * 2.3);
       }
       ctx.fillStyle = sp === 'treasure' ? 'rgba(164, 118, 28, 0.24)' : 'rgba(20, 22, 28, 0.28)';
       ctx.beginPath();
       ctx.ellipse(0, 0, sc * 0.72, sc * 0.46, 0, 0, Math.PI * 2);
       ctx.fill();
-      // 妖物蓄势反击朱砂前摇脉动环（0.38s 清晰预警）
+      // 妖物蓄势反击朱砂前摇脉动环（Boss 0.56s 重击大环 / 常规 0.38s 清晰预警）
       if (m.atkWindup > 0) {
-        const wProg = 1 - Math.max(0, Math.min(1, m.atkWindup / 0.38));
-        ctx.strokeStyle = `rgba(200, 59, 43, ${(0.48 + wProg * 0.44).toFixed(3)})`;
-        ctx.lineWidth = Math.max(1.8, (2.2 + wProg * 1.4) * ps);
+        const windupDur = m.isBoss ? 0.56 : 0.38;
+        const wProg = 1 - Math.max(0, Math.min(1, m.atkWindup / windupDur));
+        ctx.strokeStyle = `rgba(168, 50, 31, ${(0.52 + wProg * 0.44).toFixed(3)})`;
+        ctx.lineWidth = Math.max(2.0, (m.isBoss ? 3.2 : 2.2 + wProg * 1.4) * ps);
+        const ringMul = m.isBoss ? (1.22 + wProg * 0.92) : (0.82 + wProg * 0.52);
         ctx.beginPath();
-        ctx.ellipse(0, 0, sc * (0.82 + wProg * 0.52), sc * (0.52 + wProg * 0.34), 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, sc * ringMul, sc * ringMul * 0.64, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.restore();
@@ -12112,18 +12506,34 @@
         ctx.stroke();
       }
 
-      // 水墨双框妖物气血条（所有视野内妖物皆显示：外浓墨框 + 宣纸底槽 + 朱砂/古铜金血条）
+      // 水墨双框妖物气血条 + 头顶宣纸水墨名牌「名称 · 境界」（缓存位图零每帧分配）
       const hpRatio = m.maxHp > 0 ? Math.max(0, Math.min(1, m.hp / m.maxHp)) : 1;
-      const isSpecialFill = Boolean(m.elite || m.specialKind || sp === 'treasure' || sp === 'shield' || sp === 'split' || sp === 'lotus_demon');
-      const bw = Math.max(34, sc * 1.44);
-      const bh = Math.max(4.0, 4.8 * ps);
-      const by = -sc * (sp === 'shield' || sp === 'golem' || m.elite ? 2.28 : 1.94);
+      const isSpecialOrBoss = Boolean(m.isBoss || m.elite || m.specialKind || sp === 'treasure' || sp === 'shield' || sp === 'split' || sp === 'lotus_demon');
+      const bw = Math.max(m.isBoss ? 52 : 34, sc * (m.isBoss ? 1.62 : 1.44));
+      const bh = Math.max(m.isBoss ? 5.2 : 4.0, (m.isBoss ? 5.8 : 4.8) * ps);
+      const by = -sc * (m.isBoss ? 2.42 : (sp === 'shield' || sp === 'golem' || m.elite ? 2.28 : 1.94));
       ctx.fillStyle = '#1c1c1a';
       ctx.fillRect(-bw * 0.5 - 1.8, by - 1.8, bw + 3.6, bh + 3.6);
       ctx.fillStyle = '#efe9dc';
       ctx.fillRect(-bw * 0.5 - 0.6, by - 0.6, bw + 1.2, bh + 1.2);
-      ctx.fillStyle = isSpecialFill ? '#b27d28' : '#a93629';
+      ctx.fillStyle = m.isBoss ? INK_CINNABAR : (isSpecialOrBoss ? '#8e7444' : INK_CINNABAR);
       ctx.fillRect(-bw * 0.5, by, bw * hpRatio, bh);
+
+      const npName = getMobDisplayName(m);
+      const npRealm = m.realmName || formatMobRealmLabel(m.realmStage || 0, Boolean(m.elite || m.isBoss));
+      const npCanvas = getMobNameplateCanvas(npName, npRealm, isSpecialOrBoss);
+      if (npCanvas) {
+        const npH = Math.max(18, Math.min(28, (m.isBoss ? 25 : 21) * ps));
+        const npW = npH * (256 / 44);
+        ctx.drawImage(npCanvas, -npW * 0.5, by - npH - 3.5, npW, npH);
+      } else {
+        const label = npRealm ? `${npName} · ${npRealm}` : npName;
+        ctx.font = '600 12px "Microsoft YaHei", "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillStyle = '#141311';
+        ctx.fillText(label, 0, by - 5);
+      }
       ctx.restore();
     }
 
@@ -13642,9 +14052,9 @@
             if (((frameCounter + i) & 15) === 0) {
               spawnParticles(m.x, m.y + 0.55, m.z, 1, '#ffe47a', '#d9a12b', 0.45, false);
             }
-          } else if (distH < 19.0 && sp !== 'treasure' && !dangerState.inTown && heroDeadTimer <= 0) {
-            // 19 单位内按 8 大妖种独特生态追击
-            if (distH > 2.3) {
+          } else if (distH < (m.isBoss ? 32.0 : 19.0) && sp !== 'treasure' && (m.isBoss || !dangerState.inTown) && heroDeadTimer <= 0) {
+            // 19 单位内按 8 大妖种独特生态追击（Boss 32 单位内持续压迫追击）
+            if (distH > (m.isBoss ? 3.2 : 2.3)) {
               const baseAng = Math.atan2(dzH, dxH);
               let moveAng = baseAng;
               let spdMult = 1.0;
@@ -13690,27 +14100,51 @@
           }
         }
 
-        // 妖物近身反击主角（0.38s 清晰蓄势前摇 + 朱砂脉冲预警 + 2.1~2.8s 攻击间隔；跨境界凶险2.8x、绝境7.5x暴伤）
+        // 妖物近身反击主角（Boss 每 2.3s 朱砂重击前摇 + 高额重创；常规妖物 0.38s 前摇 + 2.1~2.8s 间隔）
         if (m.atkCd > 0) m.atkCd = Math.max(0, m.atkCd - dt);
-        if (frozen || dangerState.inTown || heroDeadTimer > 0 || sp === 'treasure') {
+        const allowAttackNow = !frozen && heroDeadTimer <= 0 && sp !== 'treasure' && (m.isBoss || !dangerState.inTown);
+        const windupDur = m.isBoss ? 0.56 : 0.38;
+        if (!allowAttackNow) {
           m.atkWindup = 0;
         } else if (m.atkWindup > 0) {
           m.atkWindup = Math.max(0, m.atkWindup - dt);
           if (m.atkWindup <= 0) {
-            m.atkCd = 2.1 + Math.random() * 0.7;
-            m.atkLunge = 0.24;
-            if (distH < 3.85) {
-              m.vx += (dxH / distH) * 4.4;
-              m.vz += (dzH / distH) * 4.4;
-              const mobTierDiff = Math.max(dangerState.dangerDiff, (m.reqStage || 0) - cfgRealmStage);
-              const effDangerLv = mobTierDiff >= 2 ? 3 : mobTierDiff === 1 ? 2 : 1;
-              let hitPct = 0.03 + Math.random() * 0.02; // 适宜: 3~5%
-              if (effDangerLv === 2) {
-                hitPct = hitPct * 2.8; // 凶险: ~8.4~14% (均值 ~11.2%)
-              } else if (effDangerLv >= 3) {
-                hitPct = Math.max(0.28, Math.min(0.36, hitPct * 7.5)); // 绝境: ~28~36%
+            m.atkCd = m.isBoss ? 2.3 : (2.1 + Math.random() * 0.7);
+            m.atkLunge = m.isBoss ? 0.32 : 0.24;
+            const hitReach = m.isBoss ? 5.6 : 3.85;
+            if (distH < hitReach) {
+              m.vx += (dxH / distH) * (m.isBoss ? 3.2 : 4.4);
+              m.vz += (dzH / distH) * (m.isBoss ? 3.2 : 4.4);
+              let effDangerLv = 1;
+              let hitPct = 0.03 + Math.random() * 0.02;
+              if (m.isBoss) {
+                const bStage = Number.isFinite(m.realmStage) ? m.realmStage : cfgBossRealmStage;
+                const bDiff = cfgRealmStage - bStage;
+                if (bDiff <= -1) {
+                  effDangerLv = 3;
+                  hitPct = 0.18 + Math.random() * 0.06; // 越境挑战 Boss 重压震击
+                } else if (bDiff === 0) {
+                  effDangerLv = 2;
+                  hitPct = 0.09 + Math.random() * 0.04; // 同境 Boss 朱砂重击
+                } else if (bDiff === 1) {
+                  effDangerLv = 1;
+                  hitPct = 0.05 + Math.random() * 0.02;
+                } else {
+                  effDangerLv = 1;
+                  hitPct = 0.015 + Math.random() * 0.01; // 高境威压减伤
+                }
+                spawn3DRing(m.x, m.y + 0.10, m.z, 5.0, INK_CINNABAR, 2.3);
+                spawnParticles(m.x, m.y + 0.65, m.z, 10, INK_CINNABAR, '#1a1715', 1.25, false);
+              } else {
+                const mobTierDiff = Math.max(dangerState.dangerDiff, (m.reqStage || 0) - cfgRealmStage);
+                effDangerLv = mobTierDiff >= 2 ? 3 : mobTierDiff === 1 ? 2 : 1;
+                if (effDangerLv === 2) {
+                  hitPct = hitPct * 2.8; // 凶险: ~8.4~14% (均值 ~11.2%)
+                } else if (effDangerLv >= 3) {
+                  hitPct = Math.max(0.28, Math.min(0.36, hitPct * 7.5)); // 绝境: ~28~36%
+                }
+                if (m.elite) hitPct *= 1.12;
               }
-              if (m.elite) hitPct *= 1.12;
               let dmgTaken = Math.max(1, Math.round(heroMaxHp * hitPct));
               let shieldAbsorbed = 0;
               if (heroShield > 0) {
@@ -13722,12 +14156,12 @@
               }
               if (dmgTaken > 0) {
                 heroHp = Math.max(0, heroHp - dmgTaken);
-                heroHitFlash = 0.35;
-                spawnParticles(heroPos.x, heroPos.y + 1.05, heroPos.z, 7, '#a93629', '#1c1816', 0.95, false);
+                heroHitFlash = m.isBoss ? 0.45 : 0.35;
+                spawnParticles(heroPos.x, heroPos.y + 1.05, heroPos.z, m.isBoss ? 11 : 7, '#a93629', '#1c1816', m.isBoss ? 1.15 : 0.95, false);
               } else {
                 heroHitFlash = Math.max(heroHitFlash, 0.08);
               }
-              shakeAmt = Math.max(shakeAmt, effDangerLv >= 3 ? 0.28 : 0.14);
+              shakeAmt = Math.max(shakeAmt, m.isBoss ? 0.32 : (effDangerLv >= 3 ? 0.28 : 0.14));
               if (typeof cfgOnHeroHit === 'function') {
                 try {
                   cfgOnHeroHit({
@@ -13747,9 +14181,14 @@
               }
             }
           }
-        } else if (distH < 3.2 && m.atkCd <= 0 && m.recoilTimer <= 0) {
-          m.atkWindup = 0.38;
-          spawn3DRing(m.x, m.y + 0.08, m.z, 2.15, '#c83b2b', 3.2);
+        } else if (distH < (m.isBoss ? 5.0 : 3.2) && m.atkCd <= 0 && m.recoilTimer <= 0) {
+          m.atkWindup = windupDur;
+          if (m.isBoss) {
+            spawn3DRing(m.x, m.y + 0.08, m.z, 4.4, INK_CINNABAR, 2.0);
+            spawn3DRing(m.x, m.y + 0.12, m.z, 2.8, '#d6452e', 2.6);
+          } else {
+            spawn3DRing(m.x, m.y + 0.08, m.z, 2.15, '#c83b2b', 3.2);
+          }
         }
 
         // 击退惯性衰减 + 青云仙镇守护结界 (r >= 24.5) + 升仙台守护结界 (d >= 9.0) + 开放世界边界限制
@@ -13758,7 +14197,16 @@
         m.vx *= kbDamp;
         m.vz *= kbDamp;
 
-        clampMobOutsideTown(m);
+        if (m.isBoss) {
+          const rBoss = Math.hypot(m.x, m.z);
+          if (rBoss > WORLD_RADIUS - 2.5) {
+            const scB = (WORLD_RADIUS - 2.5) / rBoss;
+            m.x *= scB;
+            m.z *= scB;
+          }
+        } else {
+          clampMobOutsideTown(m);
+        }
         m.y = terrainHeight(m.x, m.z);
         m.facing = Math.atan2(lookZ - m.z, lookX - m.x);
 
@@ -13778,15 +14226,15 @@
         if (m.shieldFlash > 0) m.shieldFlash = Math.max(0, m.shieldFlash - 4.8 * dt);
 
         if (!mode2D && m.mesh) {
-          const windupLift = m.atkWindup > 0 ? Math.sin((1 - m.atkWindup / 0.38) * Math.PI) * 0.14 : 0;
+          const windupLift = m.atkWindup > 0 ? Math.sin((1 - m.atkWindup / windupDur) * Math.PI) * (m.isBoss ? 0.24 : 0.14) : 0;
           m.mesh.position.set(m.x, m.y + bob + windupLift, m.z);
           m.mesh.lookAt(lookX, m.y + bob + windupLift, lookZ);
           if (m.recoilTimer > 0) {
             m.mesh.rotation.x -= (m.recoilTimer / 0.24) * 0.24;
           } else if (m.atkWindup > 0) {
-            m.mesh.rotation.x -= Math.sin((1 - m.atkWindup / 0.38) * Math.PI) * 0.20;
+            m.mesh.rotation.x -= Math.sin((1 - m.atkWindup / windupDur) * Math.PI) * 0.20;
           } else if (m.atkLunge > 0) {
-            m.mesh.rotation.x += (m.atkLunge / 0.24) * 0.26;
+            m.mesh.rotation.x += (m.atkLunge / (m.isBoss ? 0.32 : 0.24)) * 0.26;
           }
 
           const ud = m.mesh.userData;
@@ -13800,8 +14248,8 @@
             const showTel = m.atkWindup > 0;
             ud.telegraphRing.visible = showTel;
             if (showTel) {
-              const wProg = 1 - Math.max(0, Math.min(1, m.atkWindup / 0.38));
-              ud.telegraphRing.scale.setScalar(0.85 + wProg * 0.68);
+              const wProg = 1 - Math.max(0, Math.min(1, m.atkWindup / windupDur));
+              ud.telegraphRing.scale.setScalar(m.isBoss ? (1.35 + wProg * 1.45) : (0.85 + wProg * 0.68));
             }
           }
           if (ud.tailPivot && !frozen) ud.tailPivot.rotation.y = Math.sin(clockTime * 8.2 + m.phase) * 0.52;

@@ -688,19 +688,36 @@ def test_full_progression_0_to_9(app_mod: types.ModuleType, tmp_dir: Path) -> No
 
     eng = make_engine(app_mod, tmp_dir / "prog_0_to_9.json")
 
-    # Verify 10x-50x slower EXP curve vs legacy formula 95 * (2.15**s) * (1.22**(sub-1))
-    def _legacy_max_exp(s: int, sub: int) -> int:
-        return int(95 * (2.15 ** s) * (1.22 ** (sub - 1)))
+    # Verify sw42 13x-19x slower EXP curve vs sw41 (1150 * 2.25**s * 1.30**(sub-1))
+    def _sw41_max_exp(s: int, sub: int) -> int:
+        return int(round(1150.0 * (2.25 ** s) * (1.30 ** (sub - 1))))
 
     eng.state["realm_stage"] = 0
     eng.state["sub_layer"] = 1
-    s0_ratio = eng._max_exp() / _legacy_max_exp(0, 1)
-    check_true(s0_ratio >= 10.0, f"Expected S0 L1 max_exp >= 10x slower, got {s0_ratio:.2f}x ({eng._max_exp()})")
-    for hi_s in (4, 6, 8):
-        eng.state["realm_stage"] = hi_s
-        eng.state["sub_layer"] = 10
-        hi_ratio = eng._max_exp() / _legacy_max_exp(hi_s, 10)
-        check_true(hi_ratio >= 25.0, f"Expected S{hi_s} L10 max_exp >= 25x slower, got {hi_ratio:.2f}x ({eng._max_exp()})")
+    s0_l1 = eng._max_exp()
+    s0_ratio = s0_l1 / _sw41_max_exp(0, 1)
+    check_true(s0_l1 == 16000, f"Expected S0 L1 max_exp == 16000, got {s0_l1}")
+    check_true(s0_ratio >= 13.0, f"Expected S0 L1 max_exp >= 13x slower than sw41, got {s0_ratio:.2f}x ({s0_l1})")
+
+    eng.state["realm_stage"] = 0
+    eng.state["sub_layer"] = 10
+    s0_l10 = eng._max_exp()
+    check_true(s0_l10 == 194664, f"Expected S0 L10 max_exp == 194664, got {s0_l10}")
+
+    eng.state["realm_stage"] = 4
+    eng.state["sub_layer"] = 10
+    s4_l10 = eng._max_exp()
+    check_true(s4_l10 == 5447493, f"Expected S4 L10 max_exp == 5447493, got {s4_l10}")
+
+    eng.state["realm_stage"] = 8
+    eng.state["sub_layer"] = 10
+    s8_l10 = eng._max_exp()
+    check_true(s8_l10 == 152443198, f"Expected S8 L10 max_exp == 152443198, got {s8_l10}")
+    check_true(
+        s8_l10 / _sw41_max_exp(8, 10) >= 18.0,
+        f"Expected S8 L10 max_exp >= 18x slower than sw41, got {s8_l10 / _sw41_max_exp(8, 10):.2f}x",
+    )
+
     eng.state["realm_stage"] = 0
     eng.state["sub_layer"] = 1
 
@@ -1669,6 +1686,170 @@ def test_sw41_five_pillars(app_mod: types.ModuleType, tmp_dir: Path) -> None:
     print("[PASS] sw41 5 pillars: loot_pacing, combat_pills/strategy, squad_formations, dongfu_life queues & spirit_realms")
 
 
+def test_sw42_boss_pacing_and_mob_realms(app_mod: types.ModuleType, tmp_dir: Path) -> None:
+    # 1. Every area in AREAS, every boss in SWORD_TOMB_BOSSES, and every dungeon in SPIRIT_REALMS
+    #    must carry explicit non-empty realm name & realm stage.
+    for aid, area in app_mod.AREAS.items():
+        check_true(
+            isinstance(area.get("mob_realm"), str) and bool(area["mob_realm"].strip()),
+            f"AREAS[{aid!r}] missing non-empty mob_realm: {area}",
+        )
+        m_stage = area.get("mob_realm_stage")
+        check_true(
+            isinstance(m_stage, int) and 0 <= m_stage <= 9,
+            f"AREAS[{aid!r}] invalid mob_realm_stage: {m_stage!r}",
+        )
+
+    for b in app_mod.SWORD_TOMB_BOSSES:
+        check_true(
+            isinstance(b.get("realm_name"), str) and bool(b["realm_name"].strip()),
+            f"SWORD_TOMB_BOSSES[{b['id']!r}] missing non-empty realm_name: {b}",
+        )
+        check_true(
+            isinstance(b.get("realm_stage"), int) and 0 <= b["realm_stage"] <= 9,
+            f"SWORD_TOMB_BOSSES[{b['id']!r}] invalid realm_stage: {b}",
+        )
+        check_true(
+            90 <= int(b.get("time_limit", 0)) <= 120,
+            f"SWORD_TOMB_BOSSES[{b['id']!r}] time_limit={b.get('time_limit')} outside [90, 120]",
+        )
+
+    for r in app_mod.SPIRIT_REALMS:
+        check_true(
+            isinstance(r.get("boss_realm_name"), str) and bool(r["boss_realm_name"].strip()),
+            f"SPIRIT_REALMS[{r['id']!r}] missing non-empty boss_realm_name: {r}",
+        )
+        check_true(
+            isinstance(r.get("boss_realm_stage"), int) and 0 <= r["boss_realm_stage"] <= 9,
+            f"SPIRIT_REALMS[{r['id']!r}] invalid boss_realm_stage: {r}",
+        )
+
+    eng = make_engine(app_mod, tmp_dir / "sw42_boss_pacing.json")
+    snap0 = eng.snapshot()
+    tgt0 = snap0["world"].get("target")
+    check_true(
+        isinstance(tgt0, dict)
+        and bool(tgt0.get("name"))
+        and bool(tgt0.get("realm_name"))
+        and isinstance(tgt0.get("realm_stage"), int),
+        f"world.target missing name/realm_name/realm_stage during normal hunt: {tgt0}",
+    )
+    for a_view in snap0["world"]["zone"]["areas"]:
+        check_true(
+            bool(a_view.get("mob_realm")) and isinstance(a_view.get("mob_realm_stage"), int),
+            f"zone.areas entry missing mob_realm/mob_realm_stage: {a_view}",
+        )
+    for sr_view in snap0["world"]["spirit_realms"]:
+        check_true(
+            bool(sr_view.get("boss_realm_name")) and isinstance(sr_view.get("boss_realm_stage"), int),
+            f"world.spirit_realms entry missing boss_realm_name/boss_realm_stage: {sr_view}",
+        )
+    for b_view in snap0["world"]["sword_tomb"]["bosses"]:
+        for k in ("realm_stage", "realm_name", "realm_diff", "suppress_label", "realm_crush"):
+            check_true(k in b_view, f"sword_tomb.bosses entry missing {k}: {b_view}")
+
+    # 2. Same-realm (realm_diff == 0) boss battle durability check:
+    #    tomb_1 has realm_stage=2, hp=96000. Even with huge ATK at stage 2, normal hits
+    #    are capped at <= 2.6% maxHp and ult at <= 6.2% maxHp -> cannot die in < 25 normal hits!
+    eng.state["realm_stage"] = 2
+    eng.state["sub_layer"] = 10
+    eng.state["level"] = 30
+    eng.state["flying_sword"]["forge_lv"] = 60  # high ATK to test toughness cap strictly
+    snap_b, _, _ = eng.action({"action": "boss_challenge", "boss_id": "tomb_1"})
+    ab = snap_b["world"]["sword_tomb"].get("active_battle")
+    tgt_b = snap_b["world"].get("target")
+    check_true(
+        isinstance(ab, dict)
+        and ab["realm_stage"] == 2
+        and ab["realm_name"] == "易筋境·圆满"
+        and ab["realm_diff"] == 0
+        and ab["suppress_label"] == "同境死斗"
+        and ab["realm_crush"] is False,
+        f"Same-realm active_battle metadata mismatch: {ab}",
+    )
+    check_true(
+        isinstance(tgt_b, dict)
+        and tgt_b["boss"] is True
+        and tgt_b["realm_name"] == "易筋境·圆满"
+        and tgt_b["realm_diff"] == 0
+        and tgt_b["suppress_label"] == "同境死斗"
+        and tgt_b["realm_crush"] is False,
+        f"Same-realm world.target metadata mismatch: {tgt_b}",
+    )
+
+    max_hp = int(ab["max_hp"])
+    normal_cap = max(1, int(max_hp * 0.026))
+    ult_cap = max(1, int(max_hp * 0.062))
+
+    for hit_idx in range(25):
+        hp_before = int(eng.state["boss_battle"]["hp"])
+        _, _, ex_sw = eng.action({"action": "wave_sweep", "slain": 1, "combo": hit_idx + 1})
+        sw_res = ex_sw.get("sweep_result") or {}
+        check_true(
+            int(sw_res.get("dmg", 0)) <= normal_cap,
+            f"Same-realm normal strike #{hit_idx+1} exceeded 2.6% cap: {sw_res.get('dmg')} > {normal_cap}",
+        )
+        check_true(
+            eng.state.get("boss_battle") is not None and int(eng.state["boss_battle"]["hp"]) > 0,
+            f"Same-realm tomb_1 died too fast on hit #{hit_idx+1} (must survive >= 25 normal hits)!",
+        )
+        hp_after = int(eng.state["boss_battle"]["hp"])
+        check_true(hp_before - hp_after <= normal_cap, f"Actual HP drop exceeded 2.6% cap: {hp_before - hp_after} > {normal_cap}")
+
+    # Verify ult cap at same realm (<= 6.2% maxHp)
+    eng.state["last_ult_ts"] = 0.0
+    hp_pre_ult = int(eng.state["boss_battle"]["hp"])
+    _, _, ex_u = eng.action({"action": "sword_ult"})
+    ult_dmg_actual = int((ex_u.get("ult_result") or {}).get("dmg", 0))
+    check_true(
+        ult_dmg_actual <= ult_cap and (hp_pre_ult - int(eng.state["boss_battle"]["hp"])) <= ult_cap,
+        f"Same-realm ult exceeded 6.2% cap: {ult_dmg_actual} > {ult_cap}",
+    )
+    eng.action({"action": "boss_retreat"})
+
+    # 3. High-realm crush (realm_diff >= 3): Stage 6 cultivator (with Stage 6 gear) vs tomb_1 (Stage 2)
+    #    realm_diff == 4 -> 14x damage, NO per-hit cap -> crushes tomb_1 in <= 4 hits!
+    eng.state["realm_stage"] = 6
+    eng.state["sub_layer"] = 1
+    eng.state["level"] = 61
+    eng.state["flying_sword"]["forge_lv"] = 45
+    for slot_k in EXPECTED_8_SLOTS:
+        eng.state["worn"][slot_k] = app_mod._ensure_item_affixes({
+            "id": f"s6_{slot_k}",
+            "name": f"凝丹{slot_k}",
+            "slot": slot_k,
+            "aff_tier": 4,
+            "tier": "仙品",
+            "score": 1800,
+            "atk": 320 if slot_k in ("武器", "玉戒", "护腕") else 140,
+            "hp": 900,
+        })
+    snap_c, _, _ = eng.action({"action": "boss_challenge", "boss_id": "tomb_1"})
+    ab_c = snap_c["world"]["sword_tomb"].get("active_battle")
+    check_true(
+        isinstance(ab_c, dict)
+        and ab_c["realm_diff"] >= 3
+        and ab_c["suppress_label"] == "境界秒杀"
+        and ab_c["realm_crush"] is True,
+        f"High-realm crush active_battle metadata mismatch: {ab_c}",
+    )
+    crush_hits = 0
+    for i in range(4):
+        if not eng.state.get("boss_battle"):
+            break
+        eng.action({"action": "wave_sweep", "slain": 1, "combo": i + 1})
+        crush_hits += 1
+    check_true(
+        eng.state.get("boss_battle") is None
+        and bool((eng.state.get("last_boss_outcome") or {}).get("victory")),
+        f"High-realm (realm_diff >= 3) failed to crush tomb_1 within 4 hits (remaining={eng.state.get('boss_battle')})",
+    )
+    print(
+        f"[PASS] sw42 boss pacing & mob realms: 15 AREAS + 5 bosses + 3 realms tagged; "
+        f"same-realm survived 25 hits (<=2.6%/hit, ult<=6.2%); high-realm crushed tomb_1 in {crush_hits} hit(s)"
+    )
+
+
 def main() -> int:
     try:
         check_app_stdlib()
@@ -1690,6 +1871,7 @@ def main() -> int:
             test_peers_and_guide(app_mod, tmp_dir)
             test_custom_sword_shaping(app_mod, tmp_dir)
             test_sw41_five_pillars(app_mod, tmp_dir)
+            test_sw42_boss_pacing_and_mob_realms(app_mod, tmp_dir)
             test_full_progression_0_to_9(app_mod, tmp_dir)
     except VerificationFailure as exc:
         print(f"[FAIL] {exc}", file=sys.stderr)

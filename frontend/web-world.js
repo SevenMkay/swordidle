@@ -107,12 +107,12 @@
   }
 
   const XIANXIA_AREAS = [
-    { id: '0:稻草人', name: '枯木剑傀', map: '青竹山径', lv: '炼体初阶', desc: '竹林灵气凝成的试剑木傀，适合初试剑锋' },
-    { id: '0:稻草人(精英)', name: '百年槐灵(精英)', map: '青竹山径', lv: '炼体中阶', desc: '吞吐百年晨露的古槐精怪，掉落灵韵法宝' },
-    { id: '0:蛤蟆', name: '碧潭吞雾蟾', map: '墨溪浅滩', lv: '炼体高阶', desc: '潜伏水墨碧潭的寒雾灵蟾，修为与灵金均衡' },
-    { id: '0:多钩猫', name: '幽影灵狸', map: '幽篁竹海', lv: '炼气初阶', desc: '穿梭竹海的迅捷妖狸，淬炼剑意效率极高' },
-    { id: '0:钉耙猫(精英)', name: '赤爪山魈(精英)', map: '幽篁深处', lv: '炼气中阶', desc: '盘踞古竹洞府的山林大妖，掉落稀有法宝' },
-    { id: '0:毒蜘蛛', name: '蚀骨玄蛛', map: '寒烟古谷', lv: '筑基前夕', desc: '织就墨丝寒网的幽谷妖蛛，丰厚修为助破境' },
+    { id: '0:稻草人', name: '枯木剑傀', map: '青竹山径', lv: '炼体初阶', mob_realm: '淬皮境一层', desc: '竹林灵气凝成的试剑木傀，适合初试剑锋' },
+    { id: '0:稻草人(精英)', name: '百年槐灵(精英)', map: '青竹山径', lv: '炼体中阶', mob_realm: '淬皮境五层', desc: '吞吐百年晨露的古槐精怪，掉落灵韵法宝' },
+    { id: '0:蛤蟆', name: '碧潭吞雾蟾', map: '墨溪浅滩', lv: '炼体高阶', mob_realm: '淬皮境八层', desc: '潜伏水墨碧潭的寒雾灵蟾，修为与灵金均衡' },
+    { id: '0:多钩猫', name: '幽影灵狸', map: '幽篁竹海', lv: '炼气初阶', mob_realm: '易筋境二层', desc: '穿梭竹海的迅捷妖狸，淬炼剑意效率极高' },
+    { id: '0:钉耙猫(精英)', name: '赤爪山魈(精英)', map: '幽篁深处', lv: '炼气中阶', mob_realm: '易筋境六层', desc: '盘踞古竹洞府的山林大妖，掉落稀有法宝' },
+    { id: '0:毒蜘蛛', name: '蚀骨玄蛛', map: '寒烟古谷', lv: '筑基前夕', mob_realm: '锻骨境一层', desc: '织就墨丝寒网的幽谷妖蛛，丰厚修为助破境' },
   ];
 
   const MOB_SPRITES = [
@@ -619,6 +619,7 @@
       name: '青竹灵境',
       rec_realm: '炼气境',
       boss_name: '青竹剑灵傀',
+      boss_realm_name: '炼气境·圆满',
       rec_power: 8000,
       min_power: 2000,
       drop_preview: '两仪微尘阵图 / 三才剑阵图 / 碧叶青莲种',
@@ -628,6 +629,7 @@
       name: '寒渊灵境',
       rec_realm: '筑基境',
       boss_name: '玄霜阵魔',
+      boss_realm_name: '筑基境·圆满',
       rec_power: 65000,
       min_power: 18000,
       drop_preview: '四象护天阵图 / 五行聚灵阵图 / 寒髓冰花种',
@@ -637,6 +639,7 @@
       name: '太虚灵境',
       rec_realm: '凝丹境',
       boss_name: '太虚阵尊',
+      boss_realm_name: '金丹境·圆满',
       rec_power: 220000,
       min_power: 75000,
       drop_preview: '北斗七星阵图 / 极品重铸石 / 稀缺传世装',
@@ -1557,12 +1560,102 @@
     return SPIRIT_STAGES[Math.min(SPIRIT_STAGES.length - 1, tier - 1)];
   }
 
+  const REALM_STAGE_NAMES_FALLBACK = [
+    '凡胎境', '淬皮境', '易筋境', '锻骨境', '洗髓境',
+    '炼气境', '筑基境', '金丹境', '元婴境', '化神境',
+  ];
+
+  function inferBossRealmStage(boss) {
+    if (!boss) return 2;
+    if (boss.realm_stage !== undefined && boss.realm_stage !== null) {
+      return Number(boss.realm_stage);
+    }
+    const layer = Math.max(1, Number(boss.layer || 1));
+    const fallbackMap = { 1: 2, 2: 4, 3: 6, 4: 7, 5: 8 };
+    return fallbackMap[layer] ?? Math.min(9, layer + 1);
+  }
+
+  function getBossRealmName(boss) {
+    if (!boss) return '';
+    if (boss.realm_name) return String(boss.realm_name);
+    const st = inferBossRealmStage(boss);
+    const base = REALM_STAGE_NAMES_FALLBACK[Math.max(0, Math.min(REALM_STAGE_NAMES_FALLBACK.length - 1, st))] || '高阶妖王';
+    return `${base}·圆满`;
+  }
+
+  function getBossRealmCompare(boss, playerStage, isBanner = false) {
+    const bStage = inferBossRealmStage(boss);
+    const diff = Number(playerStage || 0) - bStage;
+    const isCrush = Boolean(boss?.realm_crush) || diff >= 2;
+    if (isCrush) {
+      return {
+        diff,
+        cls: 'is-crush',
+        label: isBanner ? '境界碾压' : '高境碾压 · 可秒杀',
+      };
+    }
+    if (diff === 1) {
+      return {
+        diff,
+        cls: 'is-over',
+        label: isBanner ? '高境压制' : '高境压制',
+      };
+    }
+    if (diff === 0) {
+      return {
+        diff,
+        cls: 'is-equal',
+        label: isBanner ? '同境死斗' : '同境死斗 · 30s+',
+      };
+    }
+    return {
+      diff,
+      cls: 'is-under',
+      label: isBanner ? '越境苦战' : '越境苦战 · 极险',
+    };
+  }
+
+  function resolveAreaMobRealm(z, idx = 0) {
+    if (!z) return '';
+    if (z.mob_realm) return String(z.mob_realm);
+    if (z.realm_name) return String(z.realm_name);
+    if (typeof z.lv === 'string' && z.lv.trim()) return z.lv.trim();
+    const st = Number(z.req_stage ?? Math.min(9, Math.floor(idx / 2)));
+    return REALM_STAGE_NAMES_FALLBACK[Math.max(0, Math.min(REALM_STAGE_NAMES_FALLBACK.length - 1, st))] || '凡胎境';
+  }
+
+  function maybeSpawnRealmCrushFloat(res = null, force = false) {
+    const activeBoss = state.world?.sword_tomb?.active_battle || null;
+    const isCrush = Boolean(
+      activeBoss?.realm_crush
+      || res?.boss_result?.realm_crush
+      || res?.ult_result?.realm_crush
+    );
+    if (!isCrush || state.moyuMode > 0) return false;
+    const now = Date.now();
+    if (!force && now - (state.lastRealmCrushFloatAt || 0) < 950) return false;
+    state.lastRealmCrushFloatAt = now;
+    spawnSpecialFloat('境界碾压!', 'is-realm-crush');
+    return true;
+  }
+
   function currentTarget() {
-    const zone = state.world?.zone || {};
+    const w = state.world || {};
+    const zone = w.zone || {};
     const field = Array.isArray(zone.field) ? zone.field : [];
     const alive = field.find((m) => Number(m.hp ?? 1) > 0) || field[0];
+    const targetObj = w.target || null;
+    const areas = Array.isArray(zone.areas) ? zone.areas : XIANXIA_AREAS;
+    const curAreaObj = areas.find((a) => String(a.id) === String(zone.area || '')) || null;
     if (alive) {
       const dispName = loreText(alive.name || alive.label || '稻草人');
+      const realmName = String(
+        alive.realm_name
+        || targetObj?.realm_name
+        || (alive.boss ? getBossRealmName(w.sword_tomb?.active_battle) : '')
+        || curAreaObj?.mob_realm
+        || ''
+      );
       return {
         name: dispName,
         hp: Number(alive.hp ?? alive.max_hp ?? 100),
@@ -1570,11 +1663,23 @@
         boss: !!alive.boss,
         elite: !!alive.elite || /精英/.test(dispName),
         id: alive.id,
+        realmName,
+        realmStage: alive.realm_stage ?? targetObj?.realm_stage ?? null,
       };
     }
     const rawArea = String(zone.area_name || zone.area || '稻草人').replace(/^\d+:/, '');
     const dispName = loreText(rawArea || '稻草人');
-    return { name: dispName, hp: 100, maxHp: 100, boss: false, elite: /精英/.test(dispName), id: null };
+    const realmName = String(targetObj?.realm_name || curAreaObj?.mob_realm || '');
+    return {
+      name: dispName,
+      hp: 100,
+      maxHp: 100,
+      boss: false,
+      elite: /精英/.test(dispName),
+      id: null,
+      realmName,
+      realmStage: targetObj?.realm_stage ?? null,
+    };
   }
 
   function readEquipRecommend() {
@@ -1907,6 +2012,9 @@
       const payload = { ...args, action, epoch: state.world.epoch, operation_id: makeUuid() };
       const res = await api('world/action', payload);
       applySession(res);
+      if (res?.boss_result?.realm_crush || res?.ult_result?.realm_crush) {
+        maybeSpawnRealmCrushFloat(res, action === 'sword_ult');
+      }
       if (!silent && res.issue) toast(res.issue);
       return res;
     } catch (err) {
@@ -2152,7 +2260,7 @@
       const tomb = state.world.sword_tomb || null;
       if (tomb?.active_battle) {
         state.bossLocalDeadline = Date.now() + Number(tomb.active_battle.remain_sec || 0) * 1000;
-        state.bossTotalSec = Math.max(1, Number(tomb.active_battle.time_limit || 25));
+        state.bossTotalSec = Math.max(1, Number(tomb.active_battle.time_limit || 90));
       } else {
         state.bossLocalDeadline = 0;
       }
@@ -2236,6 +2344,14 @@
     const party = w.party || { count: 1, max: 5, allies: [] };
     const tgt = currentTarget();
     const activeBoss = w.sword_tomb?.active_battle || null;
+    const tombBosses = Array.isArray(w.sword_tomb?.bosses) ? w.sword_tomb.bosses : [];
+    const matchedBoss = activeBoss ? (tombBosses.find((b) => b.id === activeBoss.boss_id) || null) : null;
+    const bossRealmStage = activeBoss
+      ? Number(activeBoss.realm_stage ?? matchedBoss?.realm_stage ?? inferBossRealmStage(activeBoss))
+      : 2;
+    const bossRealmName = activeBoss
+      ? String(activeBoss.realm_name || matchedBoss?.realm_name || getBossRealmName(activeBoss))
+      : '';
     const activeTrial = !activeBoss ? (w.endless_trial?.active || null) : null;
     const rStage = Number(evo.realm_stage ?? w.ascension?.stage ?? 0);
     const unlockedSkills = Array.isArray(evo.unlocked_skill_ids) ? evo.unlocked_skill_ids : [];
@@ -2268,6 +2384,8 @@
       onPeerSkill: handlePeerSkill,
       eliteWave: !!zone.elite_wave || tgt.elite || !!activeTrial,
       bossMode: !!activeBoss || !!tgt.boss,
+      bossRealmStage,
+      bossRealmName,
       trialMode: !!activeTrial,
       baseHp: tgt.boss ? Math.max(40, Math.round(tgt.maxHp * 0.16)) : tgt.maxHp,
       arcUnlocked: unlockedSkills.includes('arc'),
@@ -2390,6 +2508,11 @@
 
     const badgeEl = $('#boss-badge');
     const nameEl = $('#boss-banner-name');
+    const realmEl = $('#boss-banner-realm');
+    const suppressEl = $('#boss-suppress-tag');
+    const hpRow = $('#boss-hp-row');
+    const hpFill = $('#boss-hp-fill');
+    const hpTxt = $('#boss-hp-txt');
     const timerTxt = $('#boss-timer-txt');
     const timeFill = $('#boss-time-fill');
     const retreatBtn = $('#btn-boss-retreat');
@@ -2399,10 +2522,38 @@
       banner.classList.remove('is-trial');
       if (badgeEl) badgeEl.textContent = '剑冢妖王';
       if (nameEl) nameEl.textContent = `${activeBattle.name} · 第${activeBattle.layer}重`;
+      const bosses = Array.isArray(state.world?.sword_tomb?.bosses) ? state.world.sword_tomb.bosses : [];
+      const matched = bosses.find((b) => b.id === activeBattle.boss_id) || null;
+      const bRealm = String(activeBattle.realm_name || matched?.realm_name || getBossRealmName(activeBattle));
+      if (realmEl) {
+        if (bRealm) {
+          realmEl.textContent = bRealm;
+          realmEl.hidden = false;
+        } else {
+          realmEl.hidden = true;
+        }
+      }
+      if (suppressEl) {
+        const cmp = getBossRealmCompare(
+          { ...matched, ...activeBattle },
+          getCurrentRealmStage(),
+          true
+        );
+        suppressEl.textContent = cmp.label;
+        suppressEl.className = `boss-suppress-tag ${cmp.cls}`;
+        suppressEl.hidden = false;
+      }
+      const tgt = currentTarget();
+      const bMaxHp = Math.max(1, Number(activeBattle.max_hp ?? state.world?.target?.max_hp ?? tgt.maxHp ?? activeBattle.hp ?? 1));
+      const bHp = Math.max(0, Math.min(bMaxHp, Number(activeBattle.hp ?? state.world?.target?.hp ?? tgt.hp ?? bMaxHp)));
+      const hpPct = Math.max(0, Math.min(100, (bHp / bMaxHp) * 100));
+      if (hpRow) hpRow.hidden = false;
+      if (hpFill) hpFill.style.width = hpPct.toFixed(1) + '%';
+      if (hpTxt) hpTxt.textContent = `${fmtNum(bHp)} / ${fmtNum(bMaxHp)}`;
       if (retreatBtn) retreatBtn.textContent = '撤出';
       const remMs = Math.max(0, state.bossLocalDeadline - Date.now());
       const remSec = remMs / 1000;
-      const total = Math.max(1, state.bossTotalSec || activeBattle.time_limit || 25);
+      const total = Math.max(1, state.bossTotalSec || activeBattle.time_limit || 90);
       const pct = Math.max(0, Math.min(100, (remSec / total) * 100));
       if (timerTxt) timerTxt.textContent = remSec.toFixed(1) + 's';
       if (timeFill) timeFill.style.width = pct + '%';
@@ -2416,6 +2567,9 @@
       const kills = Number(activeTrial.kills || 0);
       const best = Math.max(kills, Number(trial?.best_kills || 0));
       if (nameEl) nameEl.textContent = `已斩 ${fmtNum(kills)} 只 · 纪录 ${fmtNum(best)}`;
+      if (realmEl) realmEl.hidden = true;
+      if (suppressEl) suppressEl.hidden = true;
+      if (hpRow) hpRow.hidden = true;
       if (retreatBtn) retreatBtn.textContent = '提前结算';
       const remMs = Math.max(0, state.trialLocalDeadline - Date.now());
       const remSec = remMs / 1000;
@@ -2431,6 +2585,9 @@
 
     banner.hidden = true;
     banner.classList.remove('is-trial');
+    if (realmEl) realmEl.hidden = true;
+    if (suppressEl) suppressEl.hidden = true;
+    if (hpRow) hpRow.hidden = true;
   }
 
   function renderHud() {
@@ -3034,9 +3191,26 @@
     const mMax = Math.max(1, Number(tm.maxHp || tm.hp || 100));
     const mHp = Math.max(0, Math.min(mMax, Number(tm.hp ?? mMax)));
     const mPct = Math.max(0, Math.min(100, (mHp / mMax) * 100));
-    const mName = loreText(tm.name || tm.label || currentTarget().name || '山海妖物');
+    const curTgt = currentTarget();
+    const mName = loreText(tm.name || tm.label || curTgt.name || '山海妖物');
+    const mRealm = String(
+      tm.realmName
+      || tm.realm_name
+      || state.world?.target?.realm_name
+      || curTgt.realmName
+      || ''
+    ).trim();
     const tierTag = tm.tierTag || dangerInfo.tierTag || snap.nearestLandmark || '山海野外';
     setTextIfChanged('target-mob-name', mName);
+    const realmEl = $('#target-mob-realm');
+    if (realmEl) {
+      if (mRealm) {
+        setTextIfChanged('target-mob-realm', mRealm);
+        realmEl.hidden = false;
+      } else {
+        realmEl.hidden = true;
+      }
+    }
     setTextIfChanged('target-mob-tier', tierTag);
     setTextIfChanged('target-hp-txt', `${fmtNum(mHp)} / ${fmtNum(mMax)}`);
     const tierEl = $('#target-mob-tier');
@@ -3786,6 +3960,9 @@
     const res = processCleaveResult(cleave, dmg, crit, true, screenX, screenY);
 
     if (!state.world) return;
+    if (state.world.sword_tomb?.active_battle) {
+      maybeSpawnRealmCrushFloat(null, false);
+    }
     const zone = state.world.zone || {};
     if (!zone.hunting) {
       await ensureAutoHuntingStarted();
@@ -4089,15 +4266,25 @@
       }
     }
     playSwordChime('ult');
+    const activeBossBefore = state.world?.sword_tomb?.active_battle || null;
     const res = await doAction('sword_ult', {}, true);
     if (isHeroInTownPeaceZone()) return;
+    const isBossCrush = Boolean(
+      activeBossBefore?.realm_crush
+      || state.world?.sword_tomb?.active_battle?.realm_crush
+      || res?.boss_result?.realm_crush
+      || res?.ult_result?.realm_crush
+    );
+    if (isBossCrush) {
+      maybeSpawnRealmCrushFloat(res || { boss_result: { realm_crush: true } }, true);
+    }
     const ab = readAbility();
     const realDmg = Number(res?.ult_result?.dmg || Math.round(ab.dcMax * (3.6 + Math.random() * 0.8)));
     spawnFloat('万剑归宗 · -' + fmtNum(realDmg) + '!', 'is-crit', 0);
     setTimeout(() => {
       if (isHeroInTownPeaceZone()) return;
       spawnFloat(
-        res?.ult_result?.is_boss ? '重创妖王!' : clearedCnt > 1 ? `清屏割草 ×${clearedCnt}!` : '剑意共鸣!',
+        isBossCrush ? '境界碾压!' : res?.ult_result?.is_boss ? '重创妖王!' : clearedCnt > 1 ? `清屏割草 ×${clearedCnt}!` : '剑意共鸣!',
         'is-loot',
         -20
       );
@@ -4922,7 +5109,7 @@
       const ul = readUnlocks();
       return [
         'adventure', state.adventureSeg, state.adventureMode || sq.mode || 'solo', state.squadTargetArea || sq.target_area || '',
-        state.selectedTombLayer || 0, accKey, ab.power,
+        state.selectedTombLayer || 0, accKey, ab.power, getCurrentRealmStage(),
         ul.squad ? 1 : 0, ul.advanced ? 1 : 0, ul.short_tags?.squad || '', ul.hints?.advanced || '',
         w.zone?.area || '', sq.mode || 'solo', sq.room_code || '', sq.target_area || '', sq.synergy_exp_pct || 20,
         sf.selected_id || '', sf.activated ? 1 : 0,
@@ -6250,6 +6437,7 @@
     `;
 
     // 剑冢当前选中妖王卡 HTML
+    const playerStage = getCurrentRealmStage();
     let bossHeroHtml = '';
     if (selBoss) {
       const isFighting = activeBattle && activeBattle.boss_id === selBoss.id;
@@ -6259,6 +6447,8 @@
       const recPwr = Math.max(1, Number(selBoss.rec_power || 100));
       const pwrRatio = Math.max(0, Math.min(100, Math.round((ab.power / recPwr) * 100)));
       const pwrReady = ab.power >= recPwr;
+      const bossRealmTxt = getBossRealmName(selBoss);
+      const bossCmp = getBossRealmCompare(selBoss, playerStage, false);
       bossHeroHtml = `
         <div class="v-boss-hero">
           <div class="v-boss-top">
@@ -6272,9 +6462,13 @@
                   ${selBoss.cleared ? `已破×${selBoss.kills || 1}` : !selBoss.unlocked ? '未解' : '首通'}
                 </span>
               </div>
+              <div class="v-boss-realm-row">
+                ${bossRealmTxt ? `<span class="boss-realm-chip">${esc(bossRealmTxt)}</span>` : ''}
+                <span class="boss-cmp-pill ${bossCmp.cls}">${esc(bossCmp.label)}</span>
+              </div>
               <div style="display:flex;flex-wrap:wrap;gap:4px;">
                 <span class="tomb-chip">血 ${fmtNum(selBoss.hp)}</span>
-                <span class="tomb-chip">${selBoss.time_limit}s</span>
+                <span class="tomb-chip">${selBoss.time_limit || 90}s</span>
                 <span class="tomb-chip is-rarity-${lootTierIdx}">${lootTierTxt}+</span>
               </div>
             </div>
@@ -6435,6 +6629,7 @@
         name: String(r.name || def.name || id),
         rec_realm: String(r.rec_realm || def.rec_realm || ''),
         boss_name: String(r.boss_name || def.boss_name || '灵境妖王'),
+        boss_realm_name: String(r.boss_realm_name || def.boss_realm_name || r.rec_realm || def.rec_realm || ''),
         rec_power: recPower,
         min_power: minPower,
         drops,
@@ -6466,7 +6661,7 @@
                     <span class="sr-item-ico" aria-hidden="true">${spiritRealmIco}</span>
                     <div>
                       <strong>${esc(sr.name)}${sr.rec_realm ? ` · ${esc(sr.rec_realm)}` : ''}</strong>
-                      <small>镇守：${esc(sr.boss_name)}</small>
+                      <small class="sr-boss-line">镇守：${esc(sr.boss_name)}${sr.boss_realm_name ? ` <span class="sr-boss-realm">${esc(sr.boss_realm_name)}</span>` : ''}</small>
                     </div>
                   </div>
                   <span class="v-pill ${sr.recommended_met ? 'is-jade' : 'is-red'}">荐战 ${fmtNum(sr.rec_power)}</span>
@@ -6517,12 +6712,16 @@
             ${unlockedAreas.map((z, idx) => {
               const dispName = loreText(z.name || String(z.id || '').replace(/^\d+:/, ''));
               const dispMap = loreText(z.map || dispName);
+              const mobRealm = resolveAreaMobRealm(z, idx);
               const expPerKill = Number(z.exp || z.exp_gain || 0);
               const isSel = String(z.id) === String(defaultSquadArea);
               return `
                 <button type="button" class="squad-area-chip ${isSel ? 'is-selected' : ''}" data-squad-area="${esc(z.id)}" data-squad-name="${esc(dispName)}" aria-pressed="${isSel ? 'true' : 'false'}">
-                  <span class="squad-area-chip-name">${esc(dispMap)}</span>
-                  <span class="squad-area-chip-exp">${expPerKill > 0 ? `+${fmtNum(Math.round(expPerKill * (1 + squadBonusPct / 100)))}修` : `阶${idx + 1}`}</span>
+                  <div class="squad-area-chip-top">
+                    <span class="squad-area-chip-name">${esc(dispMap)}</span>
+                    <span class="squad-area-chip-exp">${expPerKill > 0 ? `+${fmtNum(Math.round(expPerKill * (1 + squadBonusPct / 100)))}修` : `阶${idx + 1}`}</span>
+                  </div>
+                  <div class="squad-area-chip-mob">${esc(dispName)}${mobRealm ? ` · ${esc(mobRealm)}` : ''}</div>
                 </button>
               `;
             }).join('')}
@@ -6538,6 +6737,7 @@
           ${areaList.map((z, idx) => {
             const dispName = loreText(z.name || String(z.id || '').replace(/^\d+:/, ''));
             const dispMap = loreText(z.map || '山海秘境');
+            const mobRealm = resolveAreaMobRealm(z, idx);
             const expPerKill = Number(z.exp || z.exp_gain || 0);
             const recPower = Number(z.rec_power || z.recommended_power || ((idx + 1) * 180));
             const unlocked = z.unlocked !== false;
@@ -6548,7 +6748,10 @@
                   <span class="v-tile-name">${uiIcoBox('map', active ? 'jade' : 'muted', 'is-sm')}${esc(dispMap)}</span>
                   <span class="v-pill ${active ? 'is-jade' : ''}">${expPerKill > 0 ? `${fmtNum(expPerKill)}修` : `荐${fmtNum(recPower)}`}</span>
                 </div>
-                <span class="v-tile-stat ${active ? '' : 'is-muted'}" style="font-size:10.5px;">${esc(dispName)}</span>
+                <div class="v-tile-mob-line ${active ? '' : 'is-muted'}">
+                  <span class="v-tile-mob-name">${esc(dispName)}</span>
+                  ${mobRealm ? `<span class="mob-realm-pill">${esc(mobRealm)}</span>` : ''}
+                </div>
                 <div class="v-tile-acts">
                   <button type="button" class="btn-ink ${active ? 'is-primary' : ''}" style="width:100%;" data-go-area="${esc(z.id)}" data-go-name="${esc(dispName)}" ${unlocked ? '' : 'disabled'}>
                     ${!unlocked ? '未解锁' : active ? '挂机中' : '前往寻路'}
@@ -6598,7 +6801,7 @@
               const isSel = selBoss && Number(selBoss.layer) === Number(b.layer);
               const cls = `${b.cleared ? 'is-done' : isCur ? 'is-cur' : ''} ${isSel ? 'is-selected' : ''}`;
               return `
-                <button type="button" class="v-step ${cls}" data-select-tomb-layer="${b.layer}" title="第${b.layer}重 · ${esc(b.name)}">
+                <button type="button" class="v-step ${cls}" data-select-tomb-layer="${b.layer}" title="第${b.layer}重 · ${esc(b.name)} · ${esc(getBossRealmName(b))}">
                   <span class="v-step-node">${b.cleared ? '✓' : b.unlocked ? '⚔' : b.layer}</span>
                   <span class="v-step-lbl">${b.layer}重</span>
                 </button>

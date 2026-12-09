@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#d6d0c2">
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 山海大世界</title>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw41">
-  <link rel="stylesheet" href="./web-world.css?v=sw41">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw42">
+  <link rel="stylesheet" href="./web-world.css?v=sw42">
 </head>
 <body class="web-world-body" data-game-platform="web" data-world-host="static">
   <div id="web-world-shell">
@@ -151,10 +151,18 @@
           <div class="boss-banner-title">
             <span class="boss-badge" id="boss-badge">剑冢妖王</span>
             <strong id="boss-banner-name">千年枯槐妖王</strong>
+            <span class="boss-realm-pill" id="boss-banner-realm" hidden>易筋境·圆满</span>
+            <span class="boss-suppress-tag" id="boss-suppress-tag" hidden>同境死斗</span>
           </div>
           <div class="boss-banner-right">
-            <span class="boss-timer" id="boss-timer-txt">25.0s</span>
+            <span class="boss-timer" id="boss-timer-txt">90.0s</span>
             <button type="button" class="boss-retreat-btn" id="btn-boss-retreat">撤出</button>
+          </div>
+        </div>
+        <div class="boss-hp-row" id="boss-hp-row" hidden>
+          <div class="web-ink-bar-frame is-boss-hp">
+            <div class="boss-hp-fill" id="boss-hp-fill" style="width:100%"></div>
+            <span class="web-hp-txt boss-hp-txt" id="boss-hp-txt">0 / 0</span>
           </div>
         </div>
         <div class="boss-time-track"><div class="boss-time-fill" id="boss-time-fill"></div></div>
@@ -163,7 +171,10 @@
       <!-- 野外目标妖物水墨血条（非安全区交战时浮现，首领战/安全区隐藏） -->
       <div class="web-target-bar" id="web-target-bar" hidden aria-label="目标妖物气血">
         <div class="web-target-head">
-          <strong class="web-target-name" id="target-mob-name">枯木剑傀</strong>
+          <div class="web-target-title-wrap">
+            <strong class="web-target-name" id="target-mob-name">枯木剑傀</strong>
+            <span class="web-target-realm" id="target-mob-realm" hidden>淬皮境·三层</span>
+          </div>
           <span class="web-target-tier" id="target-mob-tier">一阶·幽篁竹海</span>
         </div>
         <div class="web-ink-bar-frame is-target-hp">
@@ -632,12 +643,12 @@
   </div>
 
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw41"></script>
-  <script defer src="./cultivation-analytics.js?v=sw41"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw41"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw41"></script>
-  <script defer src="./webgl-big-world.js?v=sw41"></script>
-  <script defer src="./sword-spirit-art.js?v=sw41"></script>
-  <script defer src="./web-world.js?v=sw41"></script>
+  <script defer src="./ink-icons.js?v=sw42"></script>
+  <script defer src="./cultivation-analytics.js?v=sw42"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw42"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw42"></script>
+  <script defer src="./webgl-big-world.js?v=sw42"></script>
+  <script defer src="./sword-spirit-art.js?v=sw42"></script>
+  <script defer src="./web-world.js?v=sw42"></script>
 </body>
 </html>
