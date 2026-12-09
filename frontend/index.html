@@ -18,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw45">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw46">
 </head>
 <body data-game-platform="original" data-world-host="static">
   <div id="app-shell">
@@ -221,6 +221,16 @@
             </svg>
             <div class="sword-caption" id="sword-caption">人剑同行 <em>引仙剑 · 铸+0</em></div>
           </div>
+
+          <!-- 地面首领宝箱开启浮钮（首领伏诛掉落宝箱时浮现） -->
+          <button type="button" class="mob-boss-chest-btn" id="btn-mob-open-chest" hidden aria-label="开启地面首领宝箱">
+            <span class="mob-chest-seal" aria-hidden="true">宝</span>
+            <span class="mob-chest-txt">
+              <strong>开启首领宝箱</strong>
+              <small id="mob-chest-sub">点击启箱夺宝</small>
+            </span>
+            <span class="mob-chest-cnt" id="mob-chest-cnt" hidden>1</span>
+          </button>
 
           <!-- 轻量推荐新装浮标（有更强法宝时浮现，不遮挡画卷） -->
           <button type="button" class="rec-gear-pill" id="btn-recommend-gear" hidden aria-label="一键换上推荐新装">
@@ -430,14 +440,17 @@
     <!-- 法器多词条悬停/点触详情浮窗 -->
     <div id="artifact-tooltip" class="artifact-tooltip" role="tooltip" hidden></div>
 
+    <!-- 稀世奇珍 / 仙品 / 阵图降世 · 宋版水墨御敕横幅（非遮挡） -->
+    <div class="rare-drop-banner is-mobile" id="mob-rare-drop-banner" hidden role="status" aria-live="polite"></div>
+
     <div id="ink-toast" role="status" aria-live="polite"></div>
   </div>
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw45"></script>
-  <script defer src="./cultivation-analytics.js?v=sw45"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw45"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw45"></script>
-  <script defer src="./sword-spirit-art.js?v=sw45"></script>
-  <script defer src="./sword-idle.js?v=sw45"></script>
+  <script defer src="./ink-icons.js?v=sw46"></script>
+  <script defer src="./cultivation-analytics.js?v=sw46"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw46"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw46"></script>
+  <script defer src="./sword-spirit-art.js?v=sw46"></script>
+  <script defer src="./sword-idle.js?v=sw46"></script>
 </body>
 </html>

@@ -13020,3 +13020,323 @@ body:not(.web-world-body) .ca-stack-bar .ca-seg-gear {
   background-image: var(--sw44-brush-feibai), linear-gradient(90deg, #1a1917 0%, #38342e 65%, #565047 100%);
   background-size: 100% 100%;
 }
+
+/* ==========================================================================
+   sw46 · 手机端稀世奇珍御敕横幅 + 地面首领宝箱浮钮 + 隐杂物开关
+   (宋韵宣纸木刻边框 · 60fps transform/opacity 动效 · 零滤镜模糊)
+   ========================================================================== */
+.rare-drop-banner.is-mobile {
+  position: fixed;
+  top: 108px;
+  left: 50%;
+  transform: translate3d(-50%, -10px, 0) scale(0.97);
+  opacity: 0;
+  z-index: 64;
+  pointer-events: none;
+  width: min(360px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  padding: 9px 11px 9px 10px;
+  border-radius: 3px;
+  border: 2px solid #241d16;
+  background-color: #f6efe0;
+  background-image: linear-gradient(180deg, #faf5e7 0%, #efe5cd 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(250, 245, 232, 0.88),
+    inset 0 0 0 3px rgba(154, 108, 36, 0.44),
+    0 10px 24px rgba(18, 15, 11, 0.24);
+  color: #1a1714;
+  font-family: var(--sans);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  transition: transform 0.26s cubic-bezier(0.2, 0.88, 0.3, 1), opacity 0.24s ease;
+}
+
+.rare-drop-banner.is-mobile[hidden] {
+  display: none !important;
+}
+
+.rare-drop-banner.is-mobile.is-showing {
+  transform: translate3d(-50%, 0, 0) scale(1);
+  opacity: 1;
+}
+
+.rare-drop-banner.is-mobile.is-tier-rare {
+  border-color: #26483e;
+}
+
+.rare-drop-banner.is-mobile.is-tier-epic {
+  border-color: #5c4319;
+}
+
+.rare-drop-banner.is-mobile.is-tier-legend,
+.rare-drop-banner.is-mobile.is-tier-immortal,
+.rare-drop-banner.is-mobile.is-scroll {
+  border-color: #7c2218;
+  box-shadow:
+    inset 0 0 0 2px rgba(252, 246, 232, 0.90),
+    inset 0 0 0 3px rgba(182, 130, 38, 0.62),
+    0 12px 26px rgba(56, 18, 12, 0.28);
+}
+
+.rare-drop-banner.is-mobile .rdb-shimmer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.rare-drop-banner.is-mobile .rdb-shimmer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(168, 118, 34, 0) 0%, rgba(196, 146, 52, 0.72) 50%, rgba(168, 118, 34, 0) 100%);
+}
+
+.rare-drop-banner.is-mobile .rdb-shimmer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(
+    105deg,
+    rgba(218, 174, 78, 0) 0%,
+    rgba(218, 174, 78, 0.26) 46%,
+    rgba(255, 244, 210, 0.42) 52%,
+    rgba(218, 174, 78, 0) 100%
+  );
+  transform: translate3d(-130%, 0, 0);
+  opacity: 0;
+  animation: mobRdbGoldSweep 2.2s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+}
+
+@keyframes mobRdbGoldSweep {
+  0% {
+    transform: translate3d(-130%, 0, 0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.92;
+  }
+  58% {
+    transform: translate3d(300%, 0, 0);
+    opacity: 0.15;
+  }
+  100% {
+    transform: translate3d(300%, 0, 0);
+    opacity: 0;
+  }
+}
+
+.rare-drop-banner.is-mobile .rdb-seal {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 3px;
+  border: 1.5px solid #962b1f;
+  background-color: #9e2d20;
+  background-image: linear-gradient(150deg, #b53a2a 0%, #832217 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(246, 224, 174, 0.52);
+  color: #faf3e1;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rare-drop-banner.is-mobile.is-tier-rare .rdb-seal {
+  border-color: #24574a;
+  background-color: #275e50;
+  background-image: linear-gradient(150deg, #327462 0%, #1d4a3f 100%);
+}
+
+.rare-drop-banner.is-mobile.is-tier-epic .rdb-seal {
+  border-color: #7c5616;
+  background-color: #8c621c;
+  background-image: linear-gradient(150deg, #a67626 0%, #6d4b14 100%);
+}
+
+.rare-drop-banner.is-mobile .rdb-body {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rare-drop-banner.is-mobile .rdb-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #1c1712;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rare-drop-banner.is-mobile .rdb-prefix {
+  color: #9a2c20;
+  margin-right: 2px;
+}
+
+.rare-drop-banner.is-mobile.is-tier-rare .rdb-prefix {
+  color: #215749;
+}
+
+.rare-drop-banner.is-mobile.is-tier-epic .rdb-prefix {
+  color: #855a14;
+}
+
+.rare-drop-banner.is-mobile .rdb-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: #544b40;
+  line-height: 1.28;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rare-drop-banner.is-mobile .rdb-tag {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  border-radius: 2px;
+  border: 1px solid rgba(154, 108, 36, 0.45);
+  background: rgba(168, 118, 34, 0.11);
+  color: #7a5212;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 手机端舞台悬浮：[开启首领宝箱] 宋版木刻金墨按钮 */
+.mob-boss-chest-btn {
+  position: absolute;
+  bottom: 50px;
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  z-index: 18;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 7px 13px 7px 9px;
+  border-radius: 3px;
+  border: 2px solid #7d251a;
+  background-color: #f8f1df;
+  background-image: linear-gradient(180deg, #fcf7ea 0%, #efe2c4 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(252, 247, 234, 0.85),
+    inset 0 0 0 3px rgba(176, 126, 36, 0.56),
+    0 8px 20px rgba(42, 18, 12, 0.28);
+  color: #1c1712;
+  font-family: var(--sans);
+  cursor: pointer;
+  animation: mobChestFloat 1.8s ease-in-out infinite;
+}
+
+.mob-boss-chest-btn[hidden] {
+  display: none !important;
+}
+
+.mob-boss-chest-btn:active {
+  transform: translate3d(-50%, 1px, 0) scale(0.97);
+}
+
+@keyframes mobChestFloat {
+  0%, 100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  50% {
+    transform: translate3d(-50%, -4px, 0);
+  }
+}
+
+.mob-chest-seal {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  border-radius: 2px;
+  border: 1px solid #962b1f;
+  background: #9e2d20;
+  color: #faf3e1;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mob-chest-txt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.mob-chest-txt strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #842318;
+  white-space: nowrap;
+}
+
+.mob-chest-txt small {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #5b4e3e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+
+.mob-chest-cnt {
+  flex: 0 0 auto;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: #1c1a17;
+  color: #f6efe0;
+  font-size: 10.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mob-chest-cnt[hidden] {
+  display: none !important;
+}
+
+/* 手机端行囊头部右侧：隐杂物开关 + 容量角标 */
+.bag-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.bag-junk-drop-toggle.is-active {
+  background: #1c1b18;
+  border-color: #141311;
+  color: #f6f1e4;
+}

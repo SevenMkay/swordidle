@@ -1850,6 +1850,195 @@ def test_sw42_boss_pacing_and_mob_realms(app_mod: types.ModuleType, tmp_dir: Pat
     )
 
 
+def test_sw46_ground_drops_and_boss_chest(app_mod: types.ModuleType, tmp_dir: Path) -> None:
+    eng = make_engine(app_mod, tmp_dir / "sw46_ground_drops.json")
+    snap0 = eng.snapshot()
+
+    # 1. hide_junk_drops defaults to True & loot_filter_set toggles False <-> True
+    lp0 = snap0["world"].get("loot_pacing") or {}
+    check_true(
+        lp0.get("hide_junk_drops") is True,
+        f"loot_pacing.hide_junk_drops must default to True, got {lp0!r}",
+    )
+    check_true(
+        isinstance(snap0["world"].get("recent_drops"), list),
+        f"world.recent_drops must be a list, got {type(snap0['world'].get('recent_drops'))}",
+    )
+    check_true(
+        snap0["world"].get("pending_boss_chests") == [],
+        f"world.pending_boss_chests must default to [], got {snap0['world'].get('pending_boss_chests')!r}",
+    )
+
+    snap_f, _, ex_f = eng.action({"action": "loot_filter_set", "hide_junk_drops": False})
+    check_true(
+        snap_f["world"]["loot_pacing"]["hide_junk_drops"] is False
+        and (ex_f.get("loot_pacing") or {}).get("hide_junk_drops") is False,
+        f"loot_filter_set(False) failed: snap={snap_f['world']['loot_pacing']} extra={ex_f}",
+    )
+    snap_t, _, ex_t = eng.action({"action": "loot_filter_set", "hide_junk_drops": True})
+    check_true(
+        snap_t["world"]["loot_pacing"]["hide_junk_drops"] is True
+        and (ex_t.get("loot_pacing") or {}).get("hide_junk_drops") is True,
+        f"loot_filter_set(True) failed: snap={snap_t['world']['loot_pacing']} extra={ex_t}",
+    )
+
+    # Legacy hydration check: strip new keys from saved JSON and reload
+    eng.flush_save()
+    raw_save = app_mod.json.loads(eng.save_path.read_text(encoding="utf-8"))
+    raw_save.pop("hide_junk_drops", None)
+    raw_save.pop("recent_drops", None)
+    raw_save.pop("pending_boss_chests", None)
+    eng.save_path.write_text(app_mod.json.dumps(raw_save, ensure_ascii=False), encoding="utf-8")
+    eng_reloaded = make_engine(app_mod, eng.save_path)
+    snap_leg = eng_reloaded.snapshot()
+    check_true(
+        snap_leg["world"]["loot_pacing"]["hide_junk_drops"] is True
+        and snap_leg["world"]["recent_drops"] == []
+        and snap_leg["world"]["pending_boss_chests"] == [],
+        "Legacy save hydration for hide_junk_drops/recent_drops/pending_boss_chests failed",
+    )
+
+    # 2. _spawn_loot records structured recent_drops with accurate is_junk/is_rare & cap at 10
+    eng._spawn_loot(elite=False, min_tier=0, max_tier=1)
+    drops1 = eng.snapshot()["world"]["recent_drops"]
+    check_true(len(drops1) == 1, f"Expected 1 recent drop after _spawn_loot, got {len(drops1)}")
+    d_junk = drops1[-1]
+    check_true(
+        d_junk["kind"] == "equip"
+        and int(d_junk["tier"]) <= 1
+        and d_junk["is_junk"] is True
+        and d_junk["is_rare"] is False
+        and bool(d_junk["drop_id"])
+        and bool(d_junk["tier_label"])
+        and bool(d_junk["slot"]),
+        f"Low-tier ground drop metadata invalid: {d_junk}",
+    )
+
+    eng._spawn_loot(elite=True, min_tier=3, max_tier=5)
+    drops2 = eng.snapshot()["world"]["recent_drops"]
+    d_rare = drops2[-1]
+    check_true(
+        d_rare["kind"] == "equip"
+        and int(d_rare["tier"]) >= 3
+        and d_rare["is_junk"] is False
+        and d_rare["is_rare"] is True,
+        f"Rare ground drop metadata invalid: {d_rare}",
+    )
+
+    for _ in range(14):
+        eng._spawn_loot(elite=False, min_tier=0, max_tier=2)
+    drops_cap = eng.snapshot()["world"]["recent_drops"]
+    check_true(
+        len(drops_cap) == 10,
+        f"recent_drops ring buffer must cap at 10, got {len(drops_cap)}",
+    )
+
+    # 3. Sword Tomb Boss victory spawns pending_boss_chests + extra['boss_chest'], and boss_chest_open clears & rewards
+    eng.state["realm_stage"] = 6
+    eng.state["sub_layer"] = 1
+    eng.state["level"] = 61
+    eng.state["flying_sword"]["forge_lv"] = 45
+    for slot_k in EXPECTED_8_SLOTS:
+        eng.state["worn"][slot_k] = app_mod._ensure_item_affixes({
+            "id": f"sw46_s6_{slot_k}",
+            "name": f"仙阶{slot_k}",
+            "slot": slot_k,
+            "aff_tier": 4,
+            "tier": "仙品",
+            "score": 1800,
+            "atk": 320 if slot_k in ("武器", "玉戒", "护腕") else 140,
+            "hp": 900,
+        })
+    eng.action({"action": "boss_challenge", "boss_id": "tomb_1"})
+    boss_chest_from_extra = None
+    for i in range(6):
+        if not eng.state.get("boss_battle"):
+            break
+        _, _, ex_sw = eng.action({"action": "wave_sweep", "slain": 1, "combo": i + 1})
+        if ex_sw.get("boss_chest"):
+            boss_chest_from_extra = ex_sw["boss_chest"]
+
+    snap_post_boss = eng.snapshot()
+    pending_chests = snap_post_boss["world"]["pending_boss_chests"]
+    check_true(
+        isinstance(boss_chest_from_extra, dict)
+        and boss_chest_from_extra.get("source") == "sword_tomb"
+        and int(boss_chest_from_extra.get("rarity_tier", 0)) >= 3
+        and bool(boss_chest_from_extra.get("boss_name"))
+        and len(boss_chest_from_extra.get("items") or []) >= 1,
+        f"Sword Tomb victory missing structured extra['boss_chest']: {boss_chest_from_extra}",
+    )
+    check_true(
+        len(pending_chests) == 1 and pending_chests[0]["id"] == boss_chest_from_extra["id"],
+        f"pending_boss_chests did not expose Sword Tomb chest: {pending_chests}",
+    )
+    # Verify scroll ground drop was recorded
+    scroll_drops = [d for d in snap_post_boss["world"]["recent_drops"] if d.get("kind") == "scroll"]
+    check_true(
+        len(scroll_drops) >= 1 and scroll_drops[-1]["is_rare"] is True and int(scroll_drops[-1]["tier"]) >= 4,
+        f"Expected boss formation scroll in recent_drops: {snap_post_boss['world']['recent_drops']}",
+    )
+
+    gold_before = int(eng.state["gold"])
+    spirit_before = int(eng.state["flying_sword"]["spirit"])
+    craft_before = sum(int(v) for v in eng.state["dongfu_life"]["craft_bag"].values())
+    pills_before = sum(int(v) for v in eng.state["combat_pill_bag"].values())
+
+    chest_id = boss_chest_from_extra["id"]
+    snap_open, _, ex_open = eng.action({"action": "boss_chest_open", "chest_id": chest_id})
+    opened = ex_open.get("chest_opened") or {}
+    check_true(
+        opened.get("already_opened") is False
+        and opened.get("chest_id") == chest_id
+        and int(opened.get("bonus_gold", 0)) > 0
+        and int(opened.get("bonus_spirit", 0)) > 0
+        and bool(opened.get("bonus_mat_name")),
+        f"boss_chest_open payload invalid: {opened}",
+    )
+    check_true(
+        snap_open["world"]["pending_boss_chests"] == [],
+        f"Opened chest was not removed from pending_boss_chests: {snap_open['world']['pending_boss_chests']}",
+    )
+    check_true(
+        int(eng.state["gold"]) >= gold_before + int(opened["bonus_gold"])
+        and int(eng.state["flying_sword"]["spirit"]) >= spirit_before + int(opened["bonus_spirit"])
+        and sum(int(v) for v in eng.state["dongfu_life"]["craft_bag"].values()) == craft_before + 1
+        and sum(int(v) for v in eng.state["combat_pill_bag"].values()) == pills_before + 1,
+        "boss_chest_open did not grant expected bonus gold/spirit/craft mat/combat pill",
+    )
+
+    # Re-opening same chest must return graceful already_opened=True without crashing
+    _, _, ex_reopen = eng.action({"action": "boss_chest_open", "chest_id": chest_id})
+    check_true(
+        (ex_reopen.get("chest_opened") or {}).get("already_opened") is True,
+        f"Re-opening chest should gracefully return already_opened=True, got {ex_reopen}",
+    )
+
+    # 4. Spirit Realm Boss victory also spawns pending_boss_chests + extra['boss_chest'], and omitted chest_id opens oldest
+    snap_sr, _, ex_sr = eng.action({"action": "spirit_realm_challenge", "realm_id": "bamboo_realm"})
+    sr_chest = ex_sr.get("boss_chest")
+    check_true(
+        isinstance(sr_chest, dict)
+        and sr_chest.get("source") == "spirit_realm"
+        and int(sr_chest.get("rarity_tier", 0)) >= 3
+        and bool(sr_chest.get("scroll_name"))
+        and len(snap_sr["world"]["pending_boss_chests"]) == 1,
+        f"Spirit Realm victory missing boss_chest: extra={sr_chest}, pending={snap_sr['world']['pending_boss_chests']}",
+    )
+    snap_sr_open, _, ex_sr_open = eng.action({"action": "boss_chest_open"})
+    check_true(
+        (ex_sr_open.get("chest_opened") or {}).get("chest_id") == sr_chest["id"]
+        and snap_sr_open["world"]["pending_boss_chests"] == [],
+        f"boss_chest_open (default oldest) failed for Spirit Realm chest: {ex_sr_open}",
+    )
+
+    print(
+        f"[PASS] sw46 ground drops, junk filter & boss chests: hide_junk_drops default/toggle/hydrate ok; "
+        f"recent_drops ring buffer (cap=10, is_junk/is_rare/scroll) ok; "
+        f"sword_tomb & spirit_realm chests spawn/open/idempotent ok"
+    )
+
+
 def main() -> int:
     try:
         check_app_stdlib()
@@ -1872,6 +2061,7 @@ def main() -> int:
             test_custom_sword_shaping(app_mod, tmp_dir)
             test_sw41_five_pillars(app_mod, tmp_dir)
             test_sw42_boss_pacing_and_mob_realms(app_mod, tmp_dir)
+            test_sw46_ground_drops_and_boss_chest(app_mod, tmp_dir)
             test_full_progression_0_to_9(app_mod, tmp_dir)
     except VerificationFailure as exc:
         print(f"[FAIL] {exc}", file=sys.stderr)

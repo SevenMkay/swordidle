@@ -4176,13 +4176,23 @@
       triggerEmbryoAssist(...a) { return impl().triggerEmbryoAssist(...a); },
       triggerDragonPierce(...a) { return impl().triggerDragonPierce(...a); },
       tickSwordWheel(...a) { return impl().tickSwordWheel(...a); },
-      triggerPartyCoop(...a) { return impl().triggerPartyCoop(...a); },
+      triggerPartyCoop(...a) { return impl().triggerPartyCoop ? impl().triggerPartyCoop(...a) : undefined; },
       triggerSpiritUltimate(...a) { return impl().triggerSpiritUltimate(...a); },
+      setHideJunkDrops(...a) { return impl().setHideJunkDrops ? impl().setHideJunkDrops(...a) : undefined; },
+      spawnGroundDrop(...a) { return impl().spawnGroundDrop ? impl().spawnGroundDrop(...a) : undefined; },
+      spawnBossChest(...a) { return impl().spawnBossChest ? impl().spawnBossChest(...a) : undefined; },
+      openNearestBossChest(...a) { return impl().openNearestBossChest ? impl().openNearestBossChest(...a) : undefined; },
+      openBossChest(...a) {
+        const target = impl();
+        if (target.openBossChest) return target.openBossChest(...a);
+        if (target.openNearestBossChest) return target.openNearestBossChest(...a);
+        return undefined;
+      },
     };
   })();
 
   const SwipeTrail = (() => {
-    const STAGE_INTERACTIVE_SEL = 'button, a, input, select, textarea, .spirit-companion, .spirit-skill-btn, .intent-ult-btn, .stage-ult-btn, .adventure-float-btn, .boss-retreat-btn, .loot-compare-card, .rec-gear-pill';
+    const STAGE_INTERACTIVE_SEL = 'button, a, input, select, textarea, .spirit-companion, .spirit-skill-btn, .intent-ult-btn, .stage-ult-btn, .adventure-float-btn, .boss-retreat-btn, .loot-compare-card, .rec-gear-pill, .mob-boss-chest-btn';
     let canvas = null;
     let ctx = null;
     let w = 0;
@@ -4939,6 +4949,17 @@
     dongfuSelectedHerb: 'lingcao',
     dongfuScoutReadyAt: 0,
     lastNonSettingsTab: 'dao',
+    hideJunkDrops: true,
+    seenDropIds: new Set(),
+    dropsBootstrapped: false,
+    spawnedChestIds: new Set(),
+    chestsBootstrapped: false,
+    openingChestIds: new Set(),
+    announcedRareDropIds: new Set(),
+    rareDropQueue: [],
+    rareDropTimer: null,
+    rareDropHideTimer: null,
+    rareDropActive: false,
   };
 
   function setPaneHtmlIfChanged(key, pane, html) {
@@ -5251,6 +5272,88 @@
         });
         return;
       }
+      if (mode === 'rare') {
+        // 稀世珍宝降世：古琴泛音 + 编钟五声三和弦清越长鸣
+        const notes = [
+          { t: 0.00, f: 587.33, dur: 0.56, vol: 0.052 },
+          { t: 0.065, f: 880.00, dur: 0.58, vol: 0.048 },
+          { t: 0.130, f: 987.77, dur: 0.60, vol: 0.044 },
+          { t: 0.195, f: 1174.66, dur: 0.72, vol: 0.056 },
+          { t: 0.270, f: 1479.98, dur: 0.78, vol: 0.042 },
+        ];
+        notes.forEach(({ t, f, dur, vol }) => {
+          const t0 = now + t;
+          const o1 = ctx.createOscillator();
+          const g1 = ctx.createGain();
+          o1.type = 'sine';
+          o1.frequency.setValueAtTime(f, t0);
+          g1.gain.setValueAtTime(0.001, t0);
+          g1.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+          g1.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+          o1.connect(g1);
+          g1.connect(ctx.destination);
+          o1.start(t0);
+          o1.stop(t0 + dur + 0.02);
+
+          const o2 = ctx.createOscillator();
+          const g2 = ctx.createGain();
+          o2.type = 'triangle';
+          o2.frequency.setValueAtTime(f * 2, t0);
+          g2.gain.setValueAtTime(0.001, t0);
+          g2.gain.linearRampToValueAtTime(vol * 0.36, t0 + 0.008);
+          g2.gain.exponentialRampToValueAtTime(0.001, t0 + dur * 0.65);
+          o2.connect(g2);
+          g2.connect(ctx.destination);
+          o2.start(t0);
+          o2.stop(t0 + dur * 0.68);
+        });
+        return;
+      }
+      if (mode === 'chest') {
+        // 首领宝箱开启：古铜开箱锣声 + 拾级鎏金编钟瀑布
+        const gong = ctx.createOscillator();
+        const gongGain = ctx.createGain();
+        gong.type = 'triangle';
+        gong.frequency.setValueAtTime(142, now);
+        gong.frequency.exponentialRampToValueAtTime(112, now + 0.62);
+        gongGain.gain.setValueAtTime(0.001, now);
+        gongGain.gain.linearRampToValueAtTime(0.095, now + 0.014);
+        gongGain.gain.exponentialRampToValueAtTime(0.001, now + 0.66);
+        gong.connect(gongGain);
+        gongGain.connect(ctx.destination);
+        gong.start(now);
+        gong.stop(now + 0.68);
+
+        const gongBody = ctx.createOscillator();
+        const bodyGain = ctx.createGain();
+        gongBody.type = 'sine';
+        gongBody.frequency.setValueAtTime(284, now);
+        gongBody.frequency.exponentialRampToValueAtTime(246, now + 0.48);
+        bodyGain.gain.setValueAtTime(0.001, now);
+        bodyGain.gain.linearRampToValueAtTime(0.05, now + 0.012);
+        bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+        gongBody.connect(bodyGain);
+        bodyGain.connect(ctx.destination);
+        gongBody.start(now);
+        gongBody.stop(now + 0.54);
+
+        const bells = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+        bells.forEach((f, idx) => {
+          const t0 = now + 0.08 + idx * 0.055;
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = idx % 2 === 0 ? 'sine' : 'triangle';
+          o.frequency.setValueAtTime(f, t0);
+          g.gain.setValueAtTime(0.001, t0);
+          g.gain.linearRampToValueAtTime(0.048, t0 + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.48);
+          o.connect(g);
+          g.connect(ctx.destination);
+          o.start(t0);
+          o.stop(t0 + 0.50);
+        });
+        return;
+      }
       if (mode === 'thunder') {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -5286,6 +5389,325 @@
         osc.stop(now + idx * 0.055 + 0.23);
       });
     } catch {}
+  }
+
+  function readHideJunkDrops(w = state.world) {
+    const v = w?.loot_pacing?.hide_junk_drops;
+    if (typeof v === 'boolean') return v;
+    return state.hideJunkDrops !== false;
+  }
+
+  async function toggleHideJunkDrops() {
+    const next = !readHideJunkDrops();
+    state.hideJunkDrops = next;
+    if (state.world?.loot_pacing) state.world.loot_pacing.hide_junk_drops = next;
+    InkVfx.setHideJunkDrops?.(next);
+    playSwordChime('normal');
+    toast(next ? '已开启「隐杂物」：地面仅展示稀世珍品与首领宝箱' : '已切换「显杂物」：地面展示全部掉落');
+    state.lastTabHtml.bag = '';
+    if (state.tab === 'bag') renderBagTab();
+    await doAction('loot_filter_set', { hide_junk_drops: next }, true);
+  }
+
+  function isDropRare(drop) {
+    if (!drop || typeof drop !== 'object') return false;
+    if (drop.is_rare === true || drop.is_scroll === true) return true;
+    const kind = String(drop.kind || drop.type || '').toLowerCase();
+    if (kind === 'formation_scroll' || kind === 'scroll' || kind === 'rare' || kind === 'boss_loot') return true;
+    const tIdx = Number(drop.tier_idx ?? (typeof drop.tier === 'number' ? drop.tier : drop.rarity ?? -1));
+    if (Number.isFinite(tIdx) && tIdx >= 3) return true;
+    const tName = String(drop.tier_label || (typeof drop.tier === 'string' ? drop.tier : '') || drop.tier_name || drop.aff_tier_name || '');
+    if (/稀有|珍品|宝品|绝世|传说|仙品|神品|阵图/.test(tName)) return true;
+    return false;
+  }
+
+  function formatDropAffixSummary(drop) {
+    if (!drop || typeof drop !== 'object') return '稀世机缘 · 已收纳入囊';
+    const parts = [];
+    const direct = String(drop.affix_summary || drop.summary || drop.desc || '').trim();
+    if (direct) parts.push(loreText(direct));
+    if (!parts.length && Array.isArray(drop.affixes) && drop.affixes.length) {
+      const affStr = drop.affixes.slice(0, 3).map((a) => {
+        if (typeof a === 'string') return loreText(a);
+        if (a && typeof a === 'object') {
+          const lbl = a.label || a.name || a.key || '';
+          const val = a.value ?? a.val ?? '';
+          return `${loreText(lbl)}${val !== '' ? ' ' + val : ''}`.trim();
+        }
+        return '';
+      }).filter(Boolean).join(' · ');
+      if (affStr) parts.push(affStr);
+    }
+    if (!parts.length) {
+      const slot = drop.slot ? loreText(drop.slot) : '';
+      const score = Number(drop.score || 0);
+      if (slot && score > 0) parts.push(`${slot} · 评分 ${fmtNum(score)}`);
+      else if (score > 0) parts.push(`评分 ${fmtNum(score)}`);
+    }
+    const src = String(drop.source || drop.from || '').trim();
+    if (src) parts.push(`出自 ${loreText(src)}`);
+    return parts.length ? parts.join(' · ') : '稀世机缘 · 已收纳入囊';
+  }
+
+  function flushRareDropBanner() {
+    const el = $('#mob-rare-drop-banner');
+    if (!el) {
+      state.rareDropQueue = [];
+      state.rareDropActive = false;
+      return;
+    }
+    if (state.rareDropActive) return;
+    if (!state.rareDropQueue.length) {
+      el.classList.remove('is-showing');
+      el.hidden = true;
+      return;
+    }
+
+    const drop = state.rareDropQueue.shift();
+    state.rareDropActive = true;
+
+    const nm = loreText(drop.name || drop.item_name || drop.title || '稀世珍宝');
+    const tierNum = Number(drop.tier_idx ?? (typeof drop.tier === 'number' ? drop.tier : drop.rarity ?? -1));
+    const tierName = String(
+      drop.tier_label
+      || (typeof drop.tier === 'string' ? drop.tier : '')
+      || drop.tier_name
+      || drop.aff_tier_name
+      || ''
+    ).trim();
+    const kind = String(drop.kind || drop.type || '').toLowerCase();
+    const isScroll = Boolean(drop.is_scroll || kind === 'formation_scroll' || kind === 'scroll' || /阵图|秘卷/.test(nm + tierName));
+    const isImmortal = /仙品|神品|太虚|混沌/.test(tierName) || (Number.isFinite(tierNum) && tierNum >= 4);
+    const isLegend = /传说|绝世|宝品/.test(tierName) || (Number.isFinite(tierNum) && tierNum === 3);
+    const isEpic = /珍品|极品/.test(tierName);
+
+    let seal = '珍';
+    let prefix = '【奇珍降世】';
+    let tierCls = 'is-tier-rare';
+    let tagTxt = tierName || '稀有';
+    if (isScroll) {
+      seal = '阵';
+      prefix = '【稀世阵图】';
+      tierCls = 'is-scroll';
+      tagTxt = tierName || '阵图';
+    } else if (isImmortal) {
+      seal = '仙';
+      prefix = '【仙品降世】';
+      tierCls = 'is-tier-immortal';
+      tagTxt = tierName || '仙品';
+    } else if (isLegend) {
+      seal = '传';
+      prefix = '【传世珍宝】';
+      tierCls = 'is-tier-legend';
+      tagTxt = tierName || '传说';
+    } else if (isEpic) {
+      seal = '珍';
+      prefix = '【珍品现世】';
+      tierCls = 'is-tier-epic';
+      tagTxt = tierName || '珍品';
+    }
+
+    const sub = formatDropAffixSummary(drop);
+    el.className = `rare-drop-banner is-mobile ${tierCls}`;
+    el.innerHTML = `
+      <span class="rdb-shimmer" aria-hidden="true"></span>
+      <span class="rdb-seal" aria-hidden="true">${esc(seal)}</span>
+      <div class="rdb-body">
+        <div class="rdb-title"><span class="rdb-prefix">${esc(prefix)}</span>${esc(nm)}</div>
+        <div class="rdb-sub">${esc(sub)}</div>
+      </div>
+      <span class="rdb-tag">${esc(tagTxt)}</span>
+    `;
+    el.hidden = false;
+    void el.offsetWidth;
+    el.classList.add('is-showing');
+
+    clearTimeout(state.rareDropTimer);
+    clearTimeout(state.rareDropHideTimer);
+    state.rareDropTimer = setTimeout(() => {
+      el.classList.remove('is-showing');
+      state.rareDropHideTimer = setTimeout(() => {
+        el.hidden = true;
+        state.rareDropActive = false;
+        if (state.rareDropQueue.length) flushRareDropBanner();
+      }, 240);
+    }, 3800);
+  }
+
+  function showRareDropBanner(drop) {
+    if (!drop || typeof drop !== 'object') return;
+    const did = String(drop.drop_id || drop.id || '');
+    if (did) {
+      if (state.announcedRareDropIds.has(did)) return;
+      state.announcedRareDropIds.add(did);
+      if (state.announcedRareDropIds.size > 300) {
+        state.announcedRareDropIds = new Set(Array.from(state.announcedRareDropIds).slice(-150));
+      }
+    }
+    if (state.rareDropQueue.length >= 6) state.rareDropQueue.shift();
+    state.rareDropQueue.push(drop);
+    flushRareDropBanner();
+  }
+
+  function updateMobileBossChestButton() {
+    const btn = $('#btn-mob-open-chest');
+    if (!btn) return;
+    const list = Array.isArray(state.world?.pending_boss_chests)
+      ? state.world.pending_boss_chests.filter((c) => {
+          const cid = String(c?.id || c?.chest_id || '');
+          return cid && !c.opened && !state.openingChestIds.has(cid);
+        })
+      : [];
+    if (!list.length) {
+      btn.hidden = true;
+      delete btn.dataset.chestId;
+      return;
+    }
+    const first = list[0];
+    const cid = String(first.id || first.chest_id || '');
+    btn.dataset.chestId = cid;
+    const subEl = $('#mob-chest-sub');
+    if (subEl) {
+      const bName = first.boss_name ? loreText(first.boss_name) : '首领';
+      subEl.textContent = `${bName}秘宝 · 点击启箱`;
+    }
+    const cntEl = $('#mob-chest-cnt');
+    if (cntEl) {
+      cntEl.hidden = list.length <= 1;
+      cntEl.textContent = String(list.length);
+    }
+    btn.hidden = false;
+  }
+
+  async function openMobileBossChest(chestId) {
+    const cid = String(chestId || $('#btn-mob-open-chest')?.dataset.chestId || '');
+    if (!cid || state.openingChestIds.has(cid)) return;
+    state.openingChestIds.add(cid);
+    updateMobileBossChestButton();
+    playSwordChime('chest');
+    InkVfx.openBossChest?.(cid);
+    InkVfx.spawnSpiritBurst?.();
+    try {
+      const res = await doAction('boss_chest_open', { chest_id: cid }, true);
+      if (!res) return;
+      const opened = res.chest_opened || res.opened_chest || res.chest || res.boss_chest || {};
+      if (opened?.already_opened) {
+        if (res.issue) toast(res.issue);
+        return;
+      }
+      const lootItems = Array.isArray(opened?.drops) ? opened.drops
+        : Array.isArray(opened?.items) ? opened.items
+        : Array.isArray(res.drops) ? res.drops
+        : (opened?.loot ? [opened.loot] : (res.loot ? [res.loot] : []));
+      const parts = [];
+      const goldVal = Number(opened?.bonus_gold ?? opened?.gold ?? res.gold ?? 0);
+      const spiritVal = Number(opened?.bonus_spirit ?? opened?.spirit ?? res.spirit ?? 0);
+      const lingfuVal = Number(opened?.lingfu ?? res.lingfu ?? 0);
+      if (goldVal > 0) parts.push(`灵金+${fmtNum(goldVal)}`);
+      if (spiritVal > 0) parts.push(`剑灵+${fmtNum(spiritVal)}`);
+      if (lingfuVal > 0) parts.push(`灵元+${fmtNum(lingfuVal)}`);
+      if (opened?.bonus_mat_name) parts.push(`${loreText(opened.bonus_mat_name)}×1`);
+      if (opened?.bonus_pill_name) parts.push(`${loreText(opened.bonus_pill_name)}×1`);
+      if (opened?.scroll_name) parts.push(loreText(opened.scroll_name));
+      for (const it of lootItems) {
+        const nm = loreText(it?.name || it?.item_name || '');
+        if (nm && !parts.includes(nm)) parts.push(nm);
+      }
+      if (!parts.length && (opened?.summary || res.message || res.issue)) {
+        parts.push(loreText(opened?.summary || res.message || res.issue));
+      }
+      const summaryTxt = parts.length ? parts.join(' · ') : '高阶秘宝已入囊';
+      toast(`首领宝箱已启 · 获 ${summaryTxt}`);
+      spiritSay(`首领宝箱大开！斩获 ${summaryTxt}`);
+      const rareItem = lootItems.find((it) => isDropRare(it)) || lootItems[0];
+      if (opened?.scroll_name) {
+        showRareDropBanner({
+          name: opened.scroll_name,
+          kind: 'scroll',
+          tier: 5,
+          tier_label: '阵图',
+          is_rare: true,
+          affix_summary: summaryTxt,
+          source: opened?.boss_name ? `${loreText(opened.boss_name)}首领宝箱` : '首领宝箱',
+        });
+      } else if (rareItem) {
+        showRareDropBanner({
+          ...rareItem,
+          is_rare: true,
+          affix_summary: rareItem.affix_summary || summaryTxt,
+          source: opened?.boss_name ? `${loreText(opened.boss_name)}首领宝箱` : '首领宝箱',
+        });
+      } else {
+        showRareDropBanner({
+          name: opened?.boss_name ? `${loreText(opened.boss_name)}秘宝` : '首领宝箱秘藏',
+          tier: Number(opened?.rarity_tier || 4),
+          tier_label: Number(opened?.rarity_tier || 4) >= 4 ? '仙品' : '珍品',
+          is_rare: true,
+          affix_summary: summaryTxt,
+          source: '首领宝箱',
+        });
+      }
+    } finally {
+      state.openingChestIds.delete(cid);
+      updateMobileBossChestButton();
+    }
+  }
+
+  function syncMobileDropsAndChests(w, res) {
+    if (!w) return;
+    if (typeof w.loot_pacing?.hide_junk_drops === 'boolean') {
+      state.hideJunkDrops = w.loot_pacing.hide_junk_drops;
+    }
+    InkVfx.setHideJunkDrops?.(state.hideJunkDrops);
+
+    // 1. 地面掉落去重与播报
+    const drops = Array.isArray(w.recent_drops) ? w.recent_drops : [];
+    if (!state.dropsBootstrapped) {
+      state.dropsBootstrapped = true;
+      for (const d of drops) {
+        const did = String(d?.drop_id || d?.id || '');
+        if (did) state.seenDropIds.add(did);
+      }
+    } else {
+      const incoming = drops.slice();
+      if (res?.ground_drop && typeof res.ground_drop === 'object') incoming.push(res.ground_drop);
+      for (const d of incoming) {
+        const did = String(d?.drop_id || d?.id || '');
+        if (!did || state.seenDropIds.has(did)) continue;
+        state.seenDropIds.add(did);
+        InkVfx.spawnGroundDrop?.(d);
+        if (isDropRare(d)) {
+          showRareDropBanner(d);
+          playSwordChime('rare');
+        }
+      }
+      if (state.seenDropIds.size > 400) {
+        state.seenDropIds = new Set(Array.from(state.seenDropIds).slice(-200));
+      }
+    }
+
+    // 2. 首领地面宝箱去重与舞台浮钮
+    const chestList = [];
+    if (Array.isArray(w.pending_boss_chests)) chestList.push(...w.pending_boss_chests);
+    if (res?.boss_chest && typeof res.boss_chest === 'object') chestList.push(res.boss_chest);
+    if (res?.boss_result?.boss_chest && typeof res.boss_result.boss_chest === 'object') {
+      chestList.push(res.boss_result.boss_chest);
+    }
+    let newlySpawned = false;
+    for (const ch of chestList) {
+      const cid = String(ch?.id || ch?.chest_id || '');
+      if (!cid || ch?.opened || state.spawnedChestIds.has(cid)) continue;
+      state.spawnedChestIds.add(cid);
+      InkVfx.spawnBossChest?.(ch);
+      if (state.chestsBootstrapped) newlySpawned = true;
+    }
+    if (!state.chestsBootstrapped) {
+      state.chestsBootstrapped = true;
+    } else if (newlySpawned) {
+      playSwordChime('victory');
+      toast('首领伏诛！地面已降落「首领宝箱」，点击开启！');
+    }
+    updateMobileBossChestButton();
   }
 
   async function api(path, body) {
@@ -6442,6 +6864,23 @@
     if (tipEl) tipEl.hidden = true;
     state.bossOutcomeBootstrapped = false;
     state.trialOutcomeBootstrapped = false;
+    state.seenDropIds = new Set();
+    state.dropsBootstrapped = false;
+    state.spawnedChestIds = new Set();
+    state.chestsBootstrapped = false;
+    state.openingChestIds = new Set();
+    state.announcedRareDropIds = new Set();
+    state.rareDropQueue = [];
+    state.rareDropActive = false;
+    clearTimeout(state.rareDropTimer);
+    clearTimeout(state.rareDropHideTimer);
+    const rdb = $('#mob-rare-drop-banner');
+    if (rdb) {
+      rdb.classList.remove('is-showing');
+      rdb.hidden = true;
+    }
+    const chBtn = $('#btn-mob-open-chest');
+    if (chBtn) chBtn.hidden = true;
     state.introStoryScene = 0;
     state.introStoryDismissed = false;
     state.introFreshBubbleShown = false;
@@ -6700,6 +7139,9 @@
 
       // 实时检测渐进功能解锁并播报水墨欢庆提示
       detectNewUnlocks();
+
+      // 同步地面掉落、隐杂物过滤与首领宝箱
+      syncMobileDropsAndChests(state.world, data);
     }
     renderAll();
   }
@@ -7718,7 +8160,9 @@
       swordShape: swordShapeFor3D,
       customSword: fs.custom_sword || null,
       palette: { ...pal, edge: curSpecFor3D?.color || pal.edge, vfx: curSpecFor3D?.color || pal.vfx },
+      hideJunkDrops: readHideJunkDrops(w),
     });
+    updateMobileBossChestButton();
 
     const tagEl = $('#foe-tag');
     const foeRealmEl = $('#foe-realm');
@@ -9267,7 +9711,10 @@
       <div class="ink-card bag-inv-card">
         <div class="v-card-head">
           <span class="v-card-title">${uiIco('bolt', 'ink')}<span>行囊法器</span></span>
-          <span class="v-pill">${bag.length}/${rec.bag_max || 36}</span>
+          <div class="bag-head-right">
+            <button type="button" class="bag-opt-pill bag-junk-drop-toggle ${readHideJunkDrops(w) ? 'is-active' : ''}" id="btn-mob-toggle-junk-drops" data-bag-act="toggle_hide_junk_drops" aria-pressed="${readHideJunkDrops(w) ? 'true' : 'false'}" title="切换是否隐藏地面杂物掉落">${readHideJunkDrops(w) ? '隐杂物' : '显杂物'}</button>
+            <span class="v-pill">${bag.length}/${rec.bag_max || 36}</span>
+          </div>
         </div>
 
         <div class="bag-toolbar">
@@ -9947,6 +10394,13 @@
         e.preventDefault();
         void handleManualSlash();
       }
+    });
+
+    // 手机端地面首领宝箱开启浮钮
+    $('#btn-mob-open-chest')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const cid = e.currentTarget?.dataset?.chestId || '';
+      void openMobileBossChest(cid);
     });
 
     // 长按「挥剑」连斩（260ms 起连斩，每 240ms 一剑，松手即止）
@@ -11231,7 +11685,9 @@
       const act = e.target.closest('[data-bag-act]')?.dataset.bagAct;
       if (!act) return;
       hideArtifactTooltip(true);
-      if (act === 'bag_toggle_auto_sort') {
+      if (act === 'toggle_hide_junk_drops') {
+        await toggleHideJunkDrops();
+      } else if (act === 'bag_toggle_auto_sort') {
         const res = await doAction('bag_toggle_auto_sort', {});
         if (res) {
           playSwordChime('normal');

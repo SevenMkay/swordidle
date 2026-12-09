@@ -74,16 +74,16 @@ PRESERVED_FILES = (
 )
 
 EXPECTED_WEB_HTML_ASSETS = (
-    "./sword-idle.css?v=sw45",
-    "./web-world.css?v=sw45",
+    "./sword-idle.css?v=sw46",
+    "./web-world.css?v=sw46",
     "./vendor/three.min.js?v=r147",
-    "./ink-icons.js?v=sw45",
-    "./cultivation-analytics.js?v=sw45",
-    "./webgl-ink-stage.js?v=sw45",
-    "./webgl-ceremonies.js?v=sw45",
-    "./webgl-big-world.js?v=sw45",
-    "./sword-spirit-art.js?v=sw45",
-    "./web-world.js?v=sw45",
+    "./ink-icons.js?v=sw46",
+    "./cultivation-analytics.js?v=sw46",
+    "./webgl-ink-stage.js?v=sw46",
+    "./webgl-ceremonies.js?v=sw46",
+    "./webgl-big-world.js?v=sw46",
+    "./sword-spirit-art.js?v=sw46",
+    "./web-world.js?v=sw46",
 )
 
 VIEWPORT_W = 1280
@@ -179,7 +179,7 @@ def run_static_checks(check_mobile_clean: bool) -> None:
         f"frontend/web.html still references stale ?v=sw20 asset(s): {stale_sw20}",
     )
 
-    print("[PASS] Static PC checks: zero backdrop-filter, zero '🪷', zero KaiTi/楷体, ?v=sw45 cache-busting verified")
+    print("[PASS] Static PC checks: zero backdrop-filter, zero '🪷', zero KaiTi/楷体, ?v=sw46 cache-busting verified")
 
     if check_mobile_clean:
         res = subprocess.run(

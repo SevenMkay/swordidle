@@ -1649,6 +1649,9 @@ class SwordWorldEngine:
             "loot_next_regular_ts": time.time() + random.uniform(LOOT_REGULAR_MIN_SEC, LOOT_REGULAR_MAX_SEC),
             "loot_next_rare_ts": time.time() + random.uniform(LOOT_RARE_MIN_SEC, LOOT_RARE_MAX_SEC),
             "loot_starter_dropped": False,
+            "hide_junk_drops": True,
+            "recent_drops": [],
+            "pending_boss_chests": [],
             "combat_pill_bag": {"hp_small": 3, "hp_mid": 1, "mp_spirit": 2, "buff_atk": 1, "buff_def": 1, "buff_exp": 1},
             "pill_strategy": {
                 "auto_hp_enabled": True,
@@ -1769,6 +1772,8 @@ class SwordWorldEngine:
                 st.setdefault("next_mob_ts", 0.0)
                 self._ensure_squad_idle(st)
                 self._ensure_loot_pacing(st)
+                self._ensure_recent_drops(st)
+                self._ensure_pending_boss_chests(st)
                 self._ensure_combat_pills(st)
                 self._ensure_formations(st)
                 self._ensure_life_queues(st)
@@ -1793,7 +1798,14 @@ class SwordWorldEngine:
         tmp = target.with_suffix(".json.tmp")
         payload = json.dumps(data, ensure_ascii=False, indent=2)
         tmp.write_text(payload, encoding="utf-8")
-        os.replace(tmp, target)
+        for attempt in range(5):
+            try:
+                os.replace(tmp, target)
+                return
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.02 * (attempt + 1))
 
     def _save(self, st: dict | None = None, force: bool = False) -> None:
         data = st if st is not None else self.state
@@ -3596,10 +3608,15 @@ class SwordWorldEngine:
             target["loot_starter_dropped"] = bool(int(target.get("kills", 0)) > 3)
         else:
             target["loot_starter_dropped"] = bool(target.get("loot_starter_dropped", False))
+        if "hide_junk_drops" not in target:
+            target["hide_junk_drops"] = True
+        else:
+            target["hide_junk_drops"] = bool(target.get("hide_junk_drops", True))
         return {
             "loot_next_regular_ts": float(target["loot_next_regular_ts"]),
             "loot_next_rare_ts": float(target["loot_next_rare_ts"]),
             "loot_starter_dropped": bool(target["loot_starter_dropped"]),
+            "hide_junk_drops": bool(target["hide_junk_drops"]),
         }
 
     def _loot_pacing_info(self, now: float | None = None) -> dict:
@@ -3613,6 +3630,7 @@ class SwordWorldEngine:
             "rare_interval_label": LOOT_RARE_INTERVAL_LABEL,
             "next_regular_sec": next_reg,
             "next_rare_sec": next_rare,
+            "hide_junk_drops": bool(st.get("hide_junk_drops", True)),
         }
 
     def _try_paced_idle_drop(self, elite: bool = False, min_tier: int = 0, now: float | None = None) -> dict | None:
@@ -3642,6 +3660,102 @@ class SwordWorldEngine:
             return self._spawn_loot(elite=elite, min_tier=min_tier, max_tier=max(1, min_tier))
 
         return None
+
+    # -----------------------------------------------------------------------
+    # sw46: Ground-Drop Event Ring Buffer & Ground Boss Treasure Chests
+    # -----------------------------------------------------------------------
+    def _ensure_recent_drops(self, st: dict | None = None) -> list:
+        target = st if st is not None else self.state
+        raw = target.get("recent_drops")
+        if not isinstance(raw, list):
+            raw = []
+        cleaned = [d for d in raw if isinstance(d, dict)]
+        if len(cleaned) > 10:
+            cleaned = cleaned[-10:]
+        target["recent_drops"] = cleaned
+        return cleaned
+
+    def _record_ground_drop(
+        self,
+        name: str,
+        tier: int = 0,
+        kind: str = "equip",
+        slot: str = "",
+        affix_summary: str = "",
+    ) -> dict:
+        drops = self._ensure_recent_drops(self.state)
+        t_val = max(0, min(5, int(tier)))
+        tier_label = XIANXIA_TIER_NAMES[t_val] if 0 <= t_val < len(XIANXIA_TIER_NAMES) else "凡品"
+        kind_s = str(kind or "equip")
+        entry = {
+            "drop_id": secrets.token_hex(5),
+            "name": str(name),
+            "kind": kind_s,
+            "slot": str(slot),
+            "tier": t_val,
+            "tier_label": tier_label,
+            "is_junk": bool(kind_s == "equip" and t_val <= 1),
+            "is_rare": bool(t_val >= 3 or kind_s == "scroll"),
+            "affix_summary": str(affix_summary),
+            "at": time.time(),
+        }
+        drops.append(entry)
+        if len(drops) > 10:
+            del drops[:-10]
+        return entry
+
+    def _ensure_pending_boss_chests(self, st: dict | None = None) -> list:
+        target = st if st is not None else self.state
+        raw = target.get("pending_boss_chests")
+        if not isinstance(raw, list):
+            raw = []
+        cleaned = [c for c in raw if isinstance(c, dict) and not c.get("opened", False)]
+        if len(cleaned) > 6:
+            cleaned = cleaned[-6:]
+        target["pending_boss_chests"] = cleaned
+        return cleaned
+
+    def _spawn_boss_chest(
+        self,
+        spec: dict,
+        source: str,
+        gold_gain: int,
+        spirit_gain: int,
+        dropped_scroll_name: str = "",
+        items: list[dict] | None = None,
+    ) -> dict:
+        chests = self._ensure_pending_boss_chests(self.state)
+        base_tier = int(spec.get("guaranteed_tier", spec.get("min_gear_tier", 3)))
+        rarity_tier = max(3, min(5, base_tier + 1))
+        boss_name = str(spec.get("boss_name") or spec.get("name") or "妖王")
+        boss_realm = str(spec.get("realm_name") or spec.get("boss_realm_name") or "")
+        item_list = list(items) if items else []
+        if not any(int(it.get("tier", 0)) >= 3 or it.get("kind") == "scroll" for it in item_list):
+            item_list.append({
+                "name": "妖王珍宝秘匣",
+                "kind": "mat",
+                "slot": "宝箱",
+                "tier": rarity_tier,
+                "tier_label": XIANXIA_TIER_NAMES[min(5, rarity_tier)],
+                "affix_summary": "开启必得珍稀铸材与丹药",
+            })
+        chest = {
+            "id": "chest_" + secrets.token_hex(5),
+            "boss_name": boss_name,
+            "boss_realm": boss_realm,
+            "source": str(source),
+            "rarity_tier": rarity_tier,
+            "gold": int(gold_gain),
+            "spirit": int(spirit_gain),
+            "scroll_name": str(dropped_scroll_name or ""),
+            "items": item_list,
+            "opened": False,
+            "created_at": time.time(),
+        }
+        chests.append(chest)
+        if len(chests) > 6:
+            del chests[:-6]
+        return chest
 
     # -----------------------------------------------------------------------
     # sw41 Pillar 2: Combat-Only Pills + Auto-Use Pill Strategy helpers
@@ -4591,6 +4705,13 @@ class SwordWorldEngine:
         st = self.state
         fs = st["flying_sword"]
         item = self._make_loot_item(elite, min_tier=min_tier, max_tier=max_tier)
+        self._record_ground_drop(
+            name=item["name"],
+            tier=int(item.get("aff_tier", 0)),
+            kind="equip",
+            slot=str(item.get("slot", "")),
+            affix_summary=str(item.get("aff_summary", "")),
+        )
         slot = item["slot"]
         cur = st["worn"].get(slot)
         cur_score = int(cur.get("score", 0)) if cur else 0
@@ -4893,6 +5014,52 @@ class SwordWorldEngine:
                 scrolls[scroll_fid] = int(scrolls.get(scroll_fid, 0)) + 1
                 f_spec = SQUAD_FORMATION_MAP[scroll_fid]
                 dropped_scroll = {"id": scroll_fid, "name": f_spec["name"], "scroll_name": f"{f_spec['name']}图"}
+                self._record_ground_drop(
+                    name=dropped_scroll["scroll_name"],
+                    tier=5 if layer >= 4 else 4,
+                    kind="scroll",
+                    slot="阵图",
+                    affix_summary=f"剑阵卷轴 · {f_spec['name']}",
+                )
+
+        # sw46: Spawn Ground Boss Treasure Chest
+        chest_items: list[dict] = []
+        if loot:
+            l_tier = max(0, min(5, int(loot.get("aff_tier", 2))))
+            chest_items.append({
+                "name": str(loot["name"]),
+                "kind": "equip",
+                "slot": str(loot.get("slot", "")),
+                "tier": l_tier,
+                "tier_label": str(loot.get("tier") or XIANXIA_TIER_NAMES[l_tier]),
+                "affix_summary": str(loot.get("aff_summary", "")),
+            })
+        if dropped_scroll:
+            s_tier = 5 if layer >= 4 else 4
+            chest_items.append({
+                "name": str(dropped_scroll["scroll_name"]),
+                "kind": "scroll",
+                "slot": "阵图",
+                "tier": s_tier,
+                "tier_label": XIANXIA_TIER_NAMES[s_tier],
+                "affix_summary": f"剑阵卷轴 · {dropped_scroll['name']}",
+            })
+        chest_items.append({
+            "name": f"剑灵灵礼·{gift_name}",
+            "kind": "mat",
+            "slot": "灵礼",
+            "tier": 3,
+            "tier_label": XIANXIA_TIER_NAMES[3],
+            "affix_summary": "赠予剑灵提升羁绊好感",
+        })
+        boss_chest = self._spawn_boss_chest(
+            spec=spec,
+            source="sword_tomb",
+            gold_gain=gold_gain,
+            spirit_gain=spirit_gain,
+            dropped_scroll_name=dropped_scroll["scroll_name"] if dropped_scroll else "",
+            items=chest_items,
+        )
 
         outcome = {
             "id": secrets.token_hex(4),
@@ -4909,6 +5076,7 @@ class SwordWorldEngine:
             "loot_tier": loot["aff_tier_name"],
             "gift_drop": gift_name,
             "dropped_scroll": dropped_scroll,
+            "boss_chest": boss_chest,
             "at": time.time(),
         }
         st["boss_battle"] = None
@@ -5329,14 +5497,20 @@ class SwordWorldEngine:
             self._unlock_codex("codex_mobs", st["area"])
             issue = f"已御剑抵达 {area_spec['map']}·{area_spec['name']}"
         elif act == "zone_hunt":
+            had_bb = bool(st.get("boss_battle"))
             st["hunting"] = True
             self.tick(force_hit=True)
+            if had_bb and not st.get("boss_battle") and (st.get("last_boss_outcome") or {}).get("boss_chest"):
+                extra["boss_chest"] = st["last_boss_outcome"]["boss_chest"]
             issue = "已开启自动御剑斩妖"
         elif act == "zone_stop":
             st["hunting"] = False
             issue = "已收剑静修"
         elif act == "zone_target":
+            had_bb = bool(st.get("boss_battle"))
             self.tick(force_hit=True)
+            if had_bb and not st.get("boss_battle") and (st.get("last_boss_outcome") or {}).get("boss_chest"):
+                extra["boss_chest"] = st["last_boss_outcome"]["boss_chest"]
         elif act == "wave_sweep":
             # 水墨妖潮割草群体结算：一剑横扫多只妖物并推进波次
             now = time.time()
@@ -5355,6 +5529,8 @@ class SwordWorldEngine:
                     force_save = True
                 if res.get("boss_outcome") and res["boss_outcome"].get("dropped_scroll"):
                     extra["dropped_scroll"] = res["boss_outcome"]["dropped_scroll"]
+                if res.get("boss_outcome") and res["boss_outcome"].get("boss_chest"):
+                    extra["boss_chest"] = res["boss_outcome"]["boss_chest"]
                 extra["sweep_result"] = {
                     "slain": 1 if res.get("killed") else 0,
                     "is_boss": True,
@@ -5519,6 +5695,8 @@ class SwordWorldEngine:
             extra["ult_result"] = res
             if res.get("boss_outcome") and res["boss_outcome"].get("dropped_scroll"):
                 extra["dropped_scroll"] = res["boss_outcome"]["dropped_scroll"]
+            if res.get("boss_outcome") and res["boss_outcome"].get("boss_chest"):
+                extra["boss_chest"] = res["boss_outcome"]["boss_chest"]
             if res.get("is_boss") and res.get("killed"):
                 issue = f"万剑归宗斩出 {actual_ult_dmg} 伤害，一剑诛灭妖王！"
             elif res.get("is_boss"):
@@ -5811,6 +5989,8 @@ class SwordWorldEngine:
                 killed = bool(res.get("killed", False))
                 if res.get("boss_outcome") and res["boss_outcome"].get("dropped_scroll"):
                     extra["dropped_scroll"] = res["boss_outcome"]["dropped_scroll"]
+                if res.get("boss_outcome") and res["boss_outcome"].get("boss_chest"):
+                    extra["boss_chest"] = res["boss_outcome"]["boss_chest"]
                 cleared = 0
                 if res.get("timeout"):
                     issue = f"剑灵施展「{skill['name']}」，但剑冢时限已至，未能斩杀妖王（好感+6）"
@@ -7401,6 +7581,14 @@ class SwordWorldEngine:
                     "name": f_spec["name"],
                     "scroll_name": f"{f_spec['name']}图",
                 }
+                sr_scroll_tier = 5 if realm_id == "taixu_realm" else 4
+                self._record_ground_drop(
+                    name=dropped_scroll["scroll_name"],
+                    tier=sr_scroll_tier,
+                    kind="scroll",
+                    slot="阵图",
+                    affix_summary=f"山海灵境阵图 · {f_spec['name']}",
+                )
 
                 # Drop herbs & craft materials into dongfu_life bags
                 dl = self._ensure_life_queues(st)
@@ -7417,11 +7605,54 @@ class SwordWorldEngine:
 
                 # Scarce rare gear drop chance (guaranteed on first clear)
                 gear_drop = None
+                gear_item = None
                 if first_clear or random.random() < float(spec.get("rare_gear_chance", 0.4)):
-                    item = self._spawn_loot(elite=True, min_tier=int(spec.get("min_gear_tier", 2)))
-                    gear_drop = {"id": item["id"], "name": item["name"], "tier": item["tier"], "score": item["score"]}
+                    gear_item = self._spawn_loot(elite=True, min_tier=int(spec.get("min_gear_tier", 2)))
+                    gear_drop = {"id": gear_item["id"], "name": gear_item["name"], "tier": gear_item["tier"], "score": gear_item["score"]}
+
+                # sw46: Spawn Ground Boss Treasure Chest for Spirit Realm victory
+                sr_chest_items: list[dict] = [
+                    {
+                        "name": dropped_scroll["scroll_name"],
+                        "kind": "scroll",
+                        "slot": "阵图",
+                        "tier": sr_scroll_tier,
+                        "tier_label": XIANXIA_TIER_NAMES[sr_scroll_tier],
+                        "affix_summary": f"山海灵境阵图 · {f_spec['name']}",
+                    }
+                ]
+                if gear_item:
+                    g_tier = max(0, min(5, int(gear_item.get("aff_tier", 2))))
+                    sr_chest_items.append({
+                        "name": str(gear_item["name"]),
+                        "kind": "equip",
+                        "slot": str(gear_item.get("slot", "")),
+                        "tier": g_tier,
+                        "tier_label": str(gear_item.get("tier") or XIANXIA_TIER_NAMES[g_tier]),
+                        "affix_summary": str(gear_item.get("aff_summary", "")),
+                    })
+                for ck, cv in craft_gains.items():
+                    c_spec = CRAFT_MAP.get(ck)
+                    if c_spec and cv > 0:
+                        sr_chest_items.append({
+                            "name": f"{c_spec['name']}×{cv}",
+                            "kind": "mat",
+                            "slot": "仙材",
+                            "tier": 3,
+                            "tier_label": XIANXIA_TIER_NAMES[3],
+                            "affix_summary": str(c_spec.get("use_desc", "")),
+                        })
+                boss_chest = self._spawn_boss_chest(
+                    spec=spec,
+                    source="spirit_realm",
+                    gold_gain=gold_gain,
+                    spirit_gain=spirit_gain,
+                    dropped_scroll_name=dropped_scroll["scroll_name"],
+                    items=sr_chest_items,
+                )
 
                 extra["dropped_scroll"] = dropped_scroll
+                extra["boss_chest"] = boss_chest
                 extra["spirit_realm_result"] = {
                     "realm_id": realm_id,
                     "realm_name": spec["name"],
@@ -7439,6 +7670,7 @@ class SwordWorldEngine:
                     "herb_drops": herb_gains,
                     "craft_drops": craft_gains,
                     "gear_drop": gear_drop,
+                    "boss_chest": boss_chest,
                 }
                 gear_txt = f" · 稀缺法宝「{gear_drop['name']}」({gear_drop['tier']})" if gear_drop else ""
                 issue = (
@@ -7460,6 +7692,89 @@ class SwordWorldEngine:
                     "spirit": cons_sp,
                 }
                 issue = f"⚔️ 未能击破「{spec['boss_name']}」，暂退调息（剑灵+{cons_sp}，建议组队或提战至 {rec_p:,} 再战）"
+                self._log(issue)
+        elif act == "loot_filter_set":
+            self._ensure_loot_pacing(st)
+            raw_hide = body.get("hide_junk_drops")
+            if raw_hide is None:
+                hide_val = not bool(st.get("hide_junk_drops", True))
+            elif isinstance(raw_hide, str):
+                hide_val = raw_hide.strip().lower() not in ("0", "false", "no", "off", "")
+            else:
+                hide_val = bool(raw_hide)
+            st["hide_junk_drops"] = hide_val
+            extra["loot_pacing"] = self._loot_pacing_info()
+            issue = (
+                "已开启「屏蔽凡品杂物掉落」：地面仅展示良品以上光柱与珍宝"
+                if hide_val
+                else "已关闭杂物过滤：地面将显示全部品质装备掉落"
+            )
+            self._log(issue)
+        elif act == "boss_chest_open":
+            req_id = str(body.get("chest_id") or "").strip()
+            chests = self._ensure_pending_boss_chests(st)
+            target_idx = -1
+            if req_id:
+                for idx, ch in enumerate(chests):
+                    if str(ch.get("id") or "") == req_id and not ch.get("opened", False):
+                        target_idx = idx
+                        break
+            elif chests:
+                target_idx = 0
+
+            if target_idx < 0:
+                extra["chest_opened"] = {
+                    "already_opened": True,
+                    "chest_id": req_id,
+                }
+                issue = "该妖王宝箱已被开启或暂无待启宝箱"
+            else:
+                chest = chests.pop(target_idx)
+                chest["opened"] = True
+                rarity = max(3, min(5, int(chest.get("rarity_tier", 3))))
+                bonus_gold = max(180, int(round(max(200, int(chest.get("gold", 300))) * 0.25)))
+                bonus_spirit = max(60, int(round(max(120, int(chest.get("spirit", 120))) * 0.25)))
+                st["gold"] += bonus_gold
+                fs["spirit"] = int(fs.get("spirit", 0)) + bonus_spirit
+                self._sync_spirit_tier()
+
+                dl = self._ensure_life_queues(st)
+                mat_id = "recast_stone" if rarity >= 4 else "xuantie"
+                dl["craft_bag"][mat_id] = int(dl["craft_bag"].get(mat_id, 0)) + 1
+                bonus_mat_name = CRAFT_MAP[mat_id]["name"]
+
+                pill_bag, _, _ = self._ensure_combat_pills(st)
+                pill_id = "buff_atk" if rarity >= 4 else "hp_mid"
+                pill_bag[pill_id] = int(pill_bag.get(pill_id, 0)) + 1
+                bonus_pill_name = COMBAT_PILL_MAP[pill_id]["name"]
+
+                self._record_ground_drop(
+                    name=f"{bonus_mat_name}×1",
+                    tier=rarity,
+                    kind="mat",
+                    slot="宝箱珍材",
+                    affix_summary=f"启箱额外赠礼 · {bonus_pill_name}×1 · 灵金+{bonus_gold}",
+                )
+                extra["chest_opened"] = {
+                    "already_opened": False,
+                    "chest_id": chest["id"],
+                    "boss_name": chest["boss_name"],
+                    "boss_realm": chest.get("boss_realm", ""),
+                    "source": chest.get("source", "sword_tomb"),
+                    "rarity_tier": rarity,
+                    "bonus_gold": bonus_gold,
+                    "bonus_spirit": bonus_spirit,
+                    "bonus_mat_id": mat_id,
+                    "bonus_mat_name": bonus_mat_name,
+                    "bonus_pill_id": pill_id,
+                    "bonus_pill_name": bonus_pill_name,
+                    "items": list(chest.get("items") or []),
+                    "scroll_name": str(chest.get("scroll_name") or ""),
+                }
+                issue = (
+                    f"🎁 开启「{chest['boss_name']}」珍宝箱：额外获得 灵金+{bonus_gold:,} · "
+                    f"剑灵+{bonus_spirit} · {bonus_mat_name}×1 · {bonus_pill_name}×1！"
+                )
                 self._log(issue)
 
         self._save(force=force_save)
@@ -7700,6 +8015,10 @@ class SwordWorldEngine:
                 "unlocks": unlocks_view,
                 "squad_idle": squad_idle_view,
                 "loot_pacing": self._loot_pacing_info(now),
+                "recent_drops": list(self._ensure_recent_drops(st)),
+                "pending_boss_chests": [
+                    dict(c) for c in self._ensure_pending_boss_chests(st) if not c.get("opened", False)
+                ],
                 "combat_pills": self._combat_pills_info(now),
                 "squad_formation": self._squad_formation_info(peers=peers_view, unlocks=unlocks_view),
                 "dongfu_life": self._dongfu_life_info(now),

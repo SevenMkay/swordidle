@@ -9846,3 +9846,286 @@ body.web-world-body .boss-hp-fill,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ==========================================================================
+   sw46 · 稀世奇珍宋版御敕横幅 (.rare-drop-banner) + 隐杂物开关
+   (宋韵宣纸木刻墨框 · 朱金印章 · 60fps 纯 transform/opacity 金墨扫光 · 零滤镜模糊)
+   ========================================================================== */
+#web-rare-drop-banner.rare-drop-banner {
+  position: fixed;
+  top: 86px;
+  left: 50%;
+  transform: translate3d(-50%, -12px, 0) scale(0.97);
+  opacity: 0;
+  z-index: 36;
+  pointer-events: none;
+  width: min(432px, calc(100vw - 560px));
+  min-width: 280px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px 10px 12px;
+  border-radius: 3px;
+  border: 2px solid #241d16;
+  background-color: #f6efe0;
+  background-image: linear-gradient(180deg, #faf5e7 0%, #efe5cd 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(250, 245, 232, 0.88),
+    inset 0 0 0 3px rgba(154, 108, 36, 0.44),
+    0 12px 28px rgba(18, 15, 11, 0.24),
+    0 2px 6px rgba(18, 15, 11, 0.14);
+  color: #1a1714;
+  font-family: var(--web-sans);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  transition: transform 0.28s cubic-bezier(0.2, 0.88, 0.3, 1), opacity 0.26s ease;
+}
+
+#web-rare-drop-banner.rare-drop-banner[hidden],
+body.is-boss-key #web-rare-drop-banner.rare-drop-banner,
+body.is-hud-hidden #web-rare-drop-banner.rare-drop-banner {
+  display: none !important;
+}
+
+#web-rare-drop-banner.rare-drop-banner.is-showing {
+  transform: translate3d(-50%, 0, 0) scale(1);
+  opacity: 1;
+}
+
+.rare-drop-banner.is-tier-rare {
+  border-color: #26483e;
+  box-shadow:
+    inset 0 0 0 2px rgba(250, 245, 232, 0.88),
+    inset 0 0 0 3px rgba(42, 102, 86, 0.42),
+    0 12px 26px rgba(18, 28, 24, 0.22);
+}
+
+.rare-drop-banner.is-tier-epic {
+  border-color: #5c4319;
+  box-shadow:
+    inset 0 0 0 2px rgba(250, 245, 232, 0.88),
+    inset 0 0 0 3px rgba(168, 118, 34, 0.52),
+    0 12px 28px rgba(34, 24, 10, 0.24);
+}
+
+.rare-drop-banner.is-tier-legend,
+.rare-drop-banner.is-tier-immortal,
+.rare-drop-banner.is-scroll {
+  border-color: #7c2218;
+  box-shadow:
+    inset 0 0 0 2px rgba(252, 246, 232, 0.90),
+    inset 0 0 0 3px rgba(182, 130, 38, 0.62),
+    0 14px 32px rgba(56, 18, 12, 0.28);
+}
+
+.rdb-shimmer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.rdb-shimmer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(168, 118, 34, 0) 0%, rgba(196, 146, 52, 0.72) 50%, rgba(168, 118, 34, 0) 100%);
+}
+
+.rdb-shimmer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 38%;
+  background: linear-gradient(
+    105deg,
+    rgba(218, 174, 78, 0) 0%,
+    rgba(218, 174, 78, 0.26) 46%,
+    rgba(255, 244, 210, 0.42) 52%,
+    rgba(218, 174, 78, 0) 100%
+  );
+  transform: translate3d(-130%, 0, 0);
+  opacity: 0;
+  animation: rdbGoldSweep 2.2s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+}
+
+@keyframes rdbGoldSweep {
+  0% {
+    transform: translate3d(-130%, 0, 0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.92;
+  }
+  58% {
+    transform: translate3d(300%, 0, 0);
+    opacity: 0.15;
+  }
+  100% {
+    transform: translate3d(300%, 0, 0);
+    opacity: 0;
+  }
+}
+
+.rdb-seal {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 3px;
+  border: 1.5px solid #962b1f;
+  background-color: #9e2d20;
+  background-image: linear-gradient(150deg, #b53a2a 0%, #832217 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(246, 224, 174, 0.52);
+  color: #faf3e1;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0;
+}
+
+.rare-drop-banner.is-tier-rare .rdb-seal {
+  border-color: #24574a;
+  background-color: #275e50;
+  background-image: linear-gradient(150deg, #327462 0%, #1d4a3f 100%);
+}
+
+.rare-drop-banner.is-tier-epic .rdb-seal {
+  border-color: #7c5616;
+  background-color: #8c621c;
+  background-image: linear-gradient(150deg, #a67626 0%, #6d4b14 100%);
+}
+
+.rare-drop-banner.is-scroll .rdb-seal {
+  border-color: #8a2a1e;
+  background-color: #8f2d21;
+  background-image: linear-gradient(150deg, #a83a29 0%, #6e2017 100%);
+}
+
+.rdb-body {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rdb-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #1c1712;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.02em;
+}
+
+.rdb-prefix {
+  color: #9a2c20;
+  margin-right: 2px;
+}
+
+.rare-drop-banner.is-tier-rare .rdb-prefix {
+  color: #215749;
+}
+
+.rare-drop-banner.is-tier-epic .rdb-prefix {
+  color: #855a14;
+}
+
+.rdb-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #544b40;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rdb-tag {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(154, 108, 36, 0.45);
+  background: rgba(168, 118, 34, 0.11);
+  color: #7a5212;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 隐杂物工具条按钮（暗墨激活 / 宣纸未激活） */
+#btn-toggle-junk-drops.web-util-btn {
+  padding: 3px 7px;
+  border-radius: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #464038;
+  background: transparent;
+}
+
+#btn-toggle-junk-drops.web-util-btn.is-active {
+  background: #1b1a18;
+  color: #f5f0e3;
+  box-shadow: inset 0 0 0 1px rgba(245, 240, 227, 0.18);
+}
+
+#btn-toggle-junk-drops.web-util-btn.is-active:hover {
+  background: #2b2925;
+  color: #faf6eb;
+}
+
+#btn-toggle-junk-drops.web-util-btn.is-active::before {
+  opacity: 0;
+}
+
+/* PC 行囊头部右侧：隐杂物开关 + 容量角标 */
+.bag-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.bag-junk-drop-toggle {
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 2px;
+  border: 1px solid rgba(23, 22, 20, 0.24);
+  background: var(--web-paper-slot);
+  color: var(--web-ink-muted);
+  font-family: var(--web-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.bag-junk-drop-toggle:hover {
+  border-color: var(--web-ink-solid);
+  color: var(--web-ink-text);
+}
+
+.bag-junk-drop-toggle.is-active {
+  background: #1c1b18;
+  border-color: #141311;
+  color: #f6f1e4;
+}

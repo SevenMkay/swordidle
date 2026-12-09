@@ -1464,6 +1464,10 @@
     let sunHaloStamp2d = null;
     let pondWashStamp2d = null;
     let baguaWashStamp2d = null;
+    let pillarStampJade2d = null;
+    let pillarStampGold2d = null;
+    let pillarStampCinnabar2d = null;
+    let pillarStampChest2d = null;
     let cachedScreenGradKey2d = '';
     let cachedSkyGrad2d = null;
     let cachedHorizonMistGrad2d = null;
@@ -1578,6 +1582,9 @@
     let cfgOnHeroDeath = null;
     let cfgOnRallyArrived = null;
     let cfgOnPeerSkill = null;
+    let cfgOnPickupDrop = null;
+    let cfgOnBossChestOpen = null;
+    let hideJunkDrops = true;
     let cfgHeroSig = '';
     let cfgPartySig = '';
     let cfgActiveFormation = null;
@@ -1713,6 +1720,15 @@
     const rainSwordPool = Object.create(null);
     const particles = [];
     const orbs = [];
+    const groundDrops = [];
+    const bossChests = [];
+    let _dropSeq = 0;
+    let _chestSeq = 0;
+    const _dropLabelTexCache = Object.create(null);
+    const _dropLabelMatCache = Object.create(null);
+    let _dropLabelCacheCount = 0;
+    const _lootPillarMatCache = Object.create(null);
+    const _sharedLootTimeUniform = { value: 0 };
     const sharedBasicMats = Object.create(null);
 
     // 共享几何体
@@ -1722,6 +1738,20 @@
     let sharedDropGeo = null;
     let sharedPetalGeo = null;
     let sharedOrbGeo = null;
+    let sharedDropPouchGeo = null;
+    let sharedDropJadeGeo = null;
+    let sharedDropScrollGeo = null;
+    let sharedRarePillarGeo = null;
+    let sharedRareInnerPillarGeo = null;
+    let sharedRareRingGeo = null;
+    let sharedDropHaloGeo = null;
+    let sharedChestBaseGeo = null;
+    let sharedChestLidGeo = null;
+    let sharedChestTrimBandGeo = null;
+    let sharedChestRimGeo = null;
+    let sharedChestLockGeo = null;
+    let sharedChestGlowCoreGeo = null;
+    let sharedChestLidTrimGeo = null;
 
     /* ----------------------------------------------------------------------
        辅助工具：安全复用 WebGLInkStage 建模器与着色器（附内置降级回退）
@@ -3446,6 +3476,42 @@
       sharedPeerShFillGeo = markSharedGeo(new THREE.PlaneGeometry(1.24, 0.038));
       sharedPeerShieldDomeGeo = markSharedGeo(new THREE.SphereGeometry(1.18, 12, 8));
       sharedPeerShieldRingGeo = markSharedGeo(new THREE.TorusGeometry(1.18, 0.032, 6, 6));
+
+      // 60fps 物理地面掉落与稀有冲天光柱共享几何体（零每帧分配）
+      sharedDropPouchGeo = markSharedGeo(new THREE.DodecahedronGeometry(0.28, 0));
+      sharedDropJadeGeo = markSharedGeo(new THREE.OctahedronGeometry(0.32, 0));
+      const scrGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.68, 10);
+      scrGeo.rotateZ(Math.PI * 0.5);
+      sharedDropScrollGeo = markSharedGeo(scrGeo);
+
+      const pilGeo = new THREE.CylinderGeometry(0.18, 0.52, 16.5, 12, 1, true);
+      pilGeo.translate(0, 8.25, 0);
+      sharedRarePillarGeo = markSharedGeo(pilGeo);
+
+      const inPilGeo = new THREE.CylinderGeometry(0.08, 0.22, 14.2, 10, 1, true);
+      inPilGeo.translate(0, 7.1, 0);
+      sharedRareInnerPillarGeo = markSharedGeo(inPilGeo);
+
+      const rRingGeo = new THREE.RingGeometry(0.68, 0.92, 24);
+      rRingGeo.rotateX(-Math.PI * 0.5);
+      sharedRareRingGeo = markSharedGeo(rRingGeo);
+
+      const haloGeo = new THREE.CircleGeometry(0.64, 18);
+      haloGeo.rotateX(-Math.PI * 0.5);
+      sharedDropHaloGeo = markSharedGeo(haloGeo);
+
+      // 60fps 首领漆金宝箱共享几何体（零每帧分配）
+      sharedChestBaseGeo = markSharedGeo(new THREE.BoxGeometry(1.48, 0.76, 1.02));
+      const cLidGeo = new THREE.CylinderGeometry(0.51, 0.51, 1.48, 12, 1, false, 0, Math.PI);
+      cLidGeo.rotateZ(Math.PI * 0.5);
+      sharedChestLidGeo = markSharedGeo(cLidGeo);
+      sharedChestTrimBandGeo = markSharedGeo(new THREE.BoxGeometry(0.12, 0.80, 1.08));
+      sharedChestRimGeo = markSharedGeo(new THREE.BoxGeometry(1.56, 0.11, 1.08));
+      sharedChestLockGeo = markSharedGeo(new THREE.BoxGeometry(0.28, 0.34, 0.10));
+      sharedChestGlowCoreGeo = markSharedGeo(new THREE.SphereGeometry(0.46, 12, 10));
+      const lidTrimGeo = new THREE.TorusGeometry(0.525, 0.044, 6, 14, Math.PI);
+      lidTrimGeo.rotateY(Math.PI * 0.5);
+      sharedChestLidTrimGeo = markSharedGeo(lidTrimGeo);
     }
 
     /* ----------------------------------------------------------------------
@@ -8723,6 +8789,1017 @@
       }
     }
 
+    /* ----------------------------------------------------------------------
+       7B. 物理地面掉落、冲天稀有光柱与首领漆金宝箱引擎（60fps 零每帧分配）
+       ---------------------------------------------------------------------- */
+    const LOOT_PILLAR_VERT = `
+      precision highp float;
+      varying vec2 vUv;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vNormalV = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `;
+
+    const LOOT_PILLAR_FRAG = `
+      precision highp float;
+      uniform vec3 uColorA;
+      uniform vec3 uColorB;
+      uniform float uOpacity;
+      uniform float uTime;
+      varying vec2 vUv;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      void main() {
+        float edge = pow(abs(dot(normalize(vNormalV), normalize(vViewDir))), 0.65);
+        float vFade = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.45) * smoothstep(0.0, 0.06, vUv.y);
+        float rib = 0.84 + 0.16 * sin(vUv.x * 18.84955 + uTime * 1.9 + vUv.y * 5.0);
+        float rise = 0.88 + 0.12 * sin(vUv.y * 16.0 - uTime * 4.4);
+        vec3 col = mix(uColorB, uColorA, smoothstep(0.0, 0.65, vUv.y));
+        float alpha = uOpacity * vFade * edge * rib * rise;
+        if (alpha < 0.004) discard;
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
+      }
+    `;
+
+    function getLootPillarMat(colorA, colorB, opacity) {
+      if (!THREE) return null;
+      const key = `${colorA}|${colorB}|${opacity.toFixed(2)}`;
+      if (!_lootPillarMatCache[key]) {
+        const mat = new THREE.ShaderMaterial({
+          vertexShader: LOOT_PILLAR_VERT,
+          fragmentShader: LOOT_PILLAR_FRAG,
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          uniforms: {
+            uColorA: { value: new THREE.Color(colorA || '#c9962c') },
+            uColorB: { value: new THREE.Color(colorB || '#f5d682') },
+            uOpacity: { value: opacity },
+            uTime: _sharedLootTimeUniform,
+          },
+        });
+        mat.userData = { _sharedMat: true };
+        _lootPillarMatCache[key] = mat;
+      }
+      return _lootPillarMatCache[key];
+    }
+
+    function getDropTierStyle(tier, kind) {
+      const t = Math.max(0, Math.min(5, Number(tier) || 0));
+      const isScroll = kind === 'scroll';
+      if (t >= 5 || isScroll) {
+        return {
+          tier: isScroll ? Math.max(4, t) : t,
+          primary: '#c43a24',
+          secondary: '#e8b84b',
+          textCol: '#b32816',
+          haloCol: 'rgba(248, 224, 166, 0.96)',
+          pillarOpacity: 0.44,
+          pillarScaleY: 1.12,
+          ringScale: 1.24,
+          isRare: true,
+          tierTag: isScroll ? '稀世阵图' : '传世',
+          stampKind: 'cinnabar',
+        };
+      }
+      if (t === 4) {
+        return {
+          tier: 4,
+          primary: '#c9962c',
+          secondary: '#f2d37c',
+          textCol: '#8f5b10',
+          haloCol: 'rgba(248, 236, 198, 0.96)',
+          pillarOpacity: 0.38,
+          pillarScaleY: 1.0,
+          ringScale: 1.10,
+          isRare: true,
+          tierTag: '仙品',
+          stampKind: 'gold',
+        };
+      }
+      if (t === 3) {
+        return {
+          tier: 3,
+          primary: '#2e7a68',
+          secondary: '#6ad1b5',
+          textCol: '#1b5d4d',
+          haloCol: 'rgba(236, 245, 240, 0.96)',
+          pillarOpacity: 0.32,
+          pillarScaleY: 0.86,
+          ringScale: 0.96,
+          isRare: true,
+          tierTag: '珍品',
+          stampKind: 'jade',
+        };
+      }
+      if (t === 2) {
+        return {
+          tier: 2,
+          primary: '#2d6b5c',
+          secondary: '#7cb5a6',
+          textCol: '#29574b',
+          haloCol: 'rgba(243, 239, 228, 0.94)',
+          pillarOpacity: 0,
+          pillarScaleY: 0,
+          ringScale: 0.72,
+          isRare: false,
+          tierTag: '良品',
+          stampKind: 'none',
+        };
+      }
+      return {
+        tier: t,
+        primary: '#6d685e',
+        secondary: '#9c9689',
+        textCol: '#4c4943',
+        haloCol: 'rgba(243, 239, 228, 0.92)',
+        pillarOpacity: 0,
+        pillarScaleY: 0,
+        ringScale: 0.56,
+        isRare: false,
+        tierTag: t === 1 ? '凡品' : '杂物',
+        stampKind: 'none',
+      };
+    }
+
+    function getDropLabelSpriteMat(tier, label, textCol, haloCol) {
+      if (!THREE || typeof document === 'undefined') return null;
+      const safeLabel = String(label || '').trim();
+      if (!safeLabel) return null;
+      const cacheKey = `${tier}|${safeLabel}`;
+      if (_dropLabelMatCache[cacheKey]) return _dropLabelMatCache[cacheKey];
+
+      if (_dropLabelCacheCount >= 96) {
+        const oldestKey = Object.keys(_dropLabelMatCache)[0];
+        if (oldestKey) {
+          try {
+            if (_dropLabelMatCache[oldestKey]) _dropLabelMatCache[oldestKey].dispose();
+            if (_dropLabelTexCache[oldestKey]) _dropLabelTexCache[oldestKey].dispose();
+          } catch (_) {}
+          delete _dropLabelMatCache[oldestKey];
+          delete _dropLabelTexCache[oldestKey];
+          _dropLabelCacheCount = Math.max(0, _dropLabelCacheCount - 1);
+        }
+      }
+
+      const c = document.createElement('canvas');
+      c.width = 384;
+      c.height = 68;
+      const ctx = c.getContext('2d');
+      if (!ctx) return null;
+
+      const fontFamily = '"STSong", "Songti SC", "Noto Serif SC", "PingFang SC", "Microsoft YaHei", serif';
+      let px = tier >= 4 ? 24 : tier >= 3 ? 22 : 19;
+      ctx.font = `700 ${px}px ${fontFamily}`;
+      const measured = ctx.measureText(safeLabel).width;
+      if (measured > 348) {
+        px = Math.max(13, Math.floor(px * (348 / measured)));
+        ctx.font = `700 ${px}px ${fontFamily}`;
+      }
+
+      ctx.clearRect(0, 0, 384, 68);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = haloCol || 'rgba(244, 239, 228, 0.96)';
+      ctx.shadowBlur = tier >= 3 ? 10 : 7;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+
+      // 宣纸无框题款双遍落墨，清晰雅致无白底硬框
+      ctx.fillStyle = textCol || '#2b2824';
+      ctx.fillText(safeLabel, 192, 34);
+      ctx.fillText(safeLabel, 192, 34);
+      if (tier >= 4) {
+        ctx.shadowBlur = 4;
+        ctx.lineWidth = 0.8;
+        ctx.strokeStyle = tier >= 5 ? 'rgba(232, 184, 75, 0.72)' : 'rgba(245, 220, 146, 0.65)';
+        ctx.strokeText(safeLabel, 192, 34);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+      mat.userData = { _sharedMat: true };
+      _dropLabelTexCache[cacheKey] = tex;
+      _dropLabelMatCache[cacheKey] = mat;
+      _dropLabelCacheCount += 1;
+      return mat;
+    }
+
+    function setHideJunkDrops(flag) {
+      hideJunkDrops = Boolean(flag);
+      for (let i = 0; i < groundDrops.length; i++) {
+        const d = groundDrops[i];
+        if (!d.isJunk) continue;
+        d.hidden = hideJunkDrops;
+        if (d.group) d.group.visible = !d.hidden;
+      }
+      return hideJunkDrops;
+    }
+
+    function buildDropPayload(d) {
+      return {
+        drop_id: d.drop_id,
+        name: d.name,
+        display_label: d.displayLabel,
+        tier: d.tier,
+        tier_label: d.tier_label,
+        kind: d.kind,
+        is_junk: d.isJunk,
+        is_rare: d.isRare,
+        affix_summary: d.affix_summary,
+        x: d.x,
+        z: d.z,
+      };
+    }
+
+    function buildChestPayload(c) {
+      return {
+        id: c.id,
+        boss_name: c.boss_name,
+        realm_name: c.realm_name,
+        x: c.x,
+        z: c.z,
+        state: c.state,
+        items: c.items.slice(),
+        scroll_name: c.scroll_name,
+        gold: c.gold,
+        spirit_stones: c.spirit_stones,
+        drops_spawned: c.dropsSpawned || 0,
+      };
+    }
+
+    function build3DGroundDrop(d) {
+      if (!THREE || !scene || mode2D) return null;
+      if (!sharedDropPouchGeo) initSharedGeos();
+
+      const g = new THREE.Group();
+      const style = d.style;
+
+      // 1. 地面掉落实体（阵图卷轴 / 珍宝玉髓 / 灵囊）
+      let itemMesh;
+      if (d.kind === 'scroll') {
+        itemMesh = new THREE.Mesh(sharedDropScrollGeo, getSharedBasicMat(style.secondary, false, 0.96));
+        const band = new THREE.Mesh(sharedDropPouchGeo, getSharedBasicMat(style.primary, false, 0.96));
+        band.scale.set(0.46, 0.46, 0.46);
+        itemMesh.add(band);
+      } else if (d.isRare || d.kind === 'equip') {
+        itemMesh = new THREE.Mesh(sharedDropJadeGeo, getSharedBasicMat(style.primary, false, 0.96));
+        itemMesh.scale.set(1.0, 1.28, 1.0);
+      } else {
+        itemMesh = new THREE.Mesh(sharedDropPouchGeo, getSharedBasicMat(style.primary, false, 0.95));
+        itemMesh.scale.set(1.0, 0.80, 1.0);
+      }
+      itemMesh.position.y = 0.34;
+      g.add(itemMesh);
+
+      // 2. 地面灵韵柔晕（良品以上即显柔和玉光，稀有更亮）
+      let haloMesh = null;
+      if (d.tier >= 2 || d.isRare) {
+        haloMesh = new THREE.Mesh(
+          sharedDropHaloGeo,
+          getSharedBasicMat(style.secondary, true, d.isRare ? 0.36 : 0.22)
+        );
+        haloMesh.position.y = 0.05;
+        haloMesh.scale.setScalar(d.isRare ? style.ringScale * 1.15 : 0.78);
+        g.add(haloMesh);
+      }
+
+      // 3. 稀有冲天光柱 + 旋转符文地面阵环 + 凌空无框题款
+      let pillarMesh = null;
+      let innerPillarMesh = null;
+      let ringMesh = null;
+      let labelSprite = null;
+
+      if (d.isRare) {
+        const pMat = getLootPillarMat(style.primary, style.secondary, style.pillarOpacity);
+        if (pMat) {
+          pillarMesh = new THREE.Mesh(sharedRarePillarGeo, pMat);
+          pillarMesh.position.y = 0.04;
+          pillarMesh.scale.set(1.0, style.pillarScaleY, 1.0);
+          pillarMesh.renderOrder = 4;
+          g.add(pillarMesh);
+        }
+        if (d.tier >= 4 || d.kind === 'scroll') {
+          const inMat = getLootPillarMat(style.secondary, '#fff7dc', style.pillarOpacity * 0.85);
+          if (inMat) {
+            innerPillarMesh = new THREE.Mesh(sharedRareInnerPillarGeo, inMat);
+            innerPillarMesh.position.y = 0.04;
+            innerPillarMesh.scale.set(1.0, style.pillarScaleY, 1.0);
+            innerPillarMesh.renderOrder = 5;
+            g.add(innerPillarMesh);
+          }
+        }
+        ringMesh = new THREE.Mesh(sharedRareRingGeo, getSharedBasicMat(style.primary, true, 0.72));
+        ringMesh.position.y = 0.07;
+        ringMesh.scale.setScalar(style.ringScale);
+        g.add(ringMesh);
+      }
+
+      if (d.isRare || d.tier >= 2) {
+        const lMat = getDropLabelSpriteMat(d.tier, d.displayLabel, style.textCol, style.haloCol);
+        if (lMat) {
+          labelSprite = new THREE.Sprite(lMat);
+          labelSprite.scale.set(d.isRare ? 3.55 : 2.55, d.isRare ? 0.64 : 0.46, 1);
+          labelSprite.position.set(0, d.isRare ? 1.72 : 1.18, 0);
+          labelSprite.renderOrder = 6;
+          g.add(labelSprite);
+        }
+      }
+
+      g.position.set(d.x, d.y, d.z);
+      g.visible = !d.hidden;
+      scene.add(g);
+
+      d.group = g;
+      d.itemMesh = itemMesh;
+      d.haloMesh = haloMesh;
+      d.pillarMesh = pillarMesh;
+      d.innerPillarMesh = innerPillarMesh;
+      d.ringMesh = ringMesh;
+      d.labelSprite = labelSprite;
+      return g;
+    }
+
+    function disposeGroundDropAt(idx) {
+      if (idx < 0 || idx >= groundDrops.length) return;
+      const d = groundDrops[idx];
+      if (d.group && scene) {
+        scene.remove(d.group);
+        disposeGroupSafe(d.group);
+      }
+      groundDrops.splice(idx, 1);
+    }
+
+    function spawnGroundDrop(spec = {}) {
+      const s = (spec && typeof spec === 'object') ? spec : {};
+      const tier = Math.max(0, Math.min(5, Number(s.tier !== undefined ? s.tier : 1) || 0));
+      const kind = String(s.kind || 'equip');
+      const isJunk = s.is_junk !== undefined ? Boolean(s.is_junk) : (tier <= 1 && kind !== 'scroll');
+      const style = getDropTierStyle(tier, kind);
+      const isRare = s.is_rare !== undefined ? Boolean(s.is_rare) : style.isRare;
+
+      let sx = Number(s.x);
+      let sz = Number(s.z);
+      if (!Number.isFinite(sx) || !Number.isFinite(sz)) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 2.0 + Math.random() * 3.0;
+        sx = heroPos.x + Math.cos(ang) * rad;
+        sz = heroPos.z + Math.sin(ang) * rad;
+      }
+      const rWorld = Math.hypot(sx, sz);
+      if (rWorld > WORLD_RADIUS - 2.2) {
+        const sc = (WORLD_RADIUS - 2.2) / rWorld;
+        sx *= sc;
+        sz *= sc;
+      }
+
+      // 杂物过滤：开启隐藏杂物时，不生成杂乱地面模型，仅飘散一粒轻柔墨尘
+      if (hideJunkDrops && isJunk) {
+        if (scene || mode2D) {
+          spawnParticles(sx, terrainHeight(sx, sz) + 0.45, sz, 1, '#6f6a60', '#9c9689', 0.45, false);
+        }
+        return null;
+      }
+
+      // 上限 28 件地面掉落：超出时优先清理最老的非稀有/已落稳掉落
+      while (groundDrops.length >= 28) {
+        let evictIdx = -1;
+        for (let i = 0; i < groundDrops.length; i++) {
+          if (!groundDrops[i].isRare) { evictIdx = i; break; }
+        }
+        if (evictIdx < 0) evictIdx = 0;
+        disposeGroundDropAt(evictIdx);
+      }
+
+      const rawName = String(
+        s.name || (kind === 'gold' ? '灵石袋' : kind === 'scroll' ? '太虚阵图' : kind === 'mat' ? '灵髓玉' : '青锋古剑')
+      ).trim();
+      const tierLabel = String(s.tier_label || style.tierTag || '').trim();
+      const displayLabel = tierLabel && !rawName.startsWith('【') ? `【${tierLabel}】${rawName}` : rawName;
+
+      const launchAng = Math.random() * Math.PI * 2;
+      const launchSpd = s.fromChest ? (3.4 + Math.random() * 2.8) : (2.1 + Math.random() * 2.3);
+      const vx = Number.isFinite(Number(s.vx)) ? Number(s.vx) : Math.cos(launchAng) * launchSpd;
+      const vz = Number.isFinite(Number(s.vz)) ? Number(s.vz) : Math.sin(launchAng) * launchSpd;
+      const vy = Number.isFinite(Number(s.vy)) ? Number(s.vy) : (5.5 + Math.random() * 2.5);
+      const groundY = terrainHeight(sx, sz);
+      const startY = groundY + (Number.isFinite(Number(s.yOff)) ? Number(s.yOff) : 0.85);
+
+      const drop = {
+        drop_id: String(s.drop_id || s.id || `drop_${++_dropSeq}`),
+        name: rawName,
+        displayLabel,
+        tier,
+        tier_label: tierLabel,
+        kind,
+        isJunk,
+        isRare,
+        affix_summary: String(s.affix_summary || ''),
+        style,
+        x: sx,
+        y: startY,
+        z: sz,
+        groundY,
+        vx,
+        vy,
+        vz,
+        bounced: false,
+        settled: false,
+        settledAt: 0,
+        age: 0,
+        sparkAcc: Math.random() * 0.35,
+        state: 'air', // 'air' | 'settled' | 'collecting'
+        collectAge: 0,
+        hidden: Boolean(hideJunkDrops && isJunk),
+        phase: Math.random() * Math.PI * 2,
+        group: null,
+        itemMesh: null,
+        haloMesh: null,
+        pillarMesh: null,
+        innerPillarMesh: null,
+        ringMesh: null,
+        labelSprite: null,
+      };
+
+      if (!mode2D && scene) {
+        build3DGroundDrop(drop);
+      }
+      groundDrops.push(drop);
+      return buildDropPayload(drop);
+    }
+
+    function beginPickupGroundDrop(d, immediateClick = false) {
+      if (!d || d.state === 'collecting') return false;
+      d.state = 'collecting';
+      d.collectAge = 0;
+      if (immediateClick && d.isRare && (scene || mode2D)) {
+        spawn3DRing(d.x, d.groundY + 0.06, d.z, 2.2, d.style.primary, 3.2);
+      }
+      return true;
+    }
+
+    function finishPickupGroundDropAt(idx) {
+      const d = groundDrops[idx];
+      if (!d) return;
+      const payload = buildDropPayload(d);
+      if (scene || mode2D) {
+        spawnParticles(
+          heroPos.x, heroPos.y + 1.05, heroPos.z,
+          d.isRare ? 10 : 4,
+          d.style.primary,
+          d.style.secondary,
+          d.isRare ? 1.05 : 0.72,
+          false
+        );
+        if (d.isRare) {
+          spawn3DRing(heroPos.x, heroPos.y + 0.08, heroPos.z, 2.6, d.style.primary, 3.0);
+        }
+      }
+      disposeGroundDropAt(idx);
+      if (typeof cfgOnPickupDrop === 'function') {
+        try { cfgOnPickupDrop(payload); } catch (_) {}
+      }
+    }
+
+    function updateGroundDrops(dt) {
+      if (!groundDrops.length) return;
+      const collectLerp = 1 - Math.exp(-13.5 * dt);
+      const tx = heroPos.x;
+      const ty = heroPos.y + 1.15;
+      const tz = heroPos.z;
+
+      for (let i = groundDrops.length - 1; i >= 0; i--) {
+        const d = groundDrops[i];
+        d.age += dt;
+
+        if (d.state === 'collecting') {
+          d.collectAge += dt;
+          d.x += (tx - d.x) * collectLerp;
+          d.y += (ty - d.y) * collectLerp;
+          d.z += (tz - d.z) * collectLerp;
+          const dist2 = (d.x - tx) * (d.x - tx) + (d.y - ty) * (d.y - ty) + (d.z - tz) * (d.z - tz);
+          if (d.group) {
+            d.group.position.set(d.x, d.y, d.z);
+            const shrink = Math.max(0.18, 1.0 - d.collectAge * 2.4);
+            d.group.scale.setScalar(shrink);
+            if (d.pillarMesh) d.pillarMesh.visible = false;
+            if (d.innerPillarMesh) d.innerPillarMesh.visible = false;
+            if (d.ringMesh) d.ringMesh.visible = false;
+            if (d.labelSprite) d.labelSprite.visible = false;
+          }
+          if (dist2 < 0.42 || d.collectAge > 0.42) {
+            finishPickupGroundDropAt(i);
+          }
+          continue;
+        }
+
+        if (!d.settled) {
+          d.x += d.vx * dt;
+          d.z += d.vz * dt;
+          const rw = Math.hypot(d.x, d.z);
+          if (rw > WORLD_RADIUS - 2.0) {
+            const sc = (WORLD_RADIUS - 2.0) / rw;
+            d.x *= sc;
+            d.z *= sc;
+            d.vx *= -0.4;
+            d.vz *= -0.4;
+          }
+          d.vy -= 18.0 * dt;
+          d.y += d.vy * dt;
+          d.groundY = terrainHeight(d.x, d.z);
+          if (d.y <= d.groundY) {
+            d.y = d.groundY;
+            if (!d.bounced) {
+              d.bounced = true;
+              d.vy = Math.max(2.1, Math.min(3.4, Math.abs(d.vy) * 0.36));
+              d.vx *= 0.42;
+              d.vz *= 0.42;
+              if (!d.hidden && (scene || mode2D)) {
+                spawn3DRing(d.x, d.groundY + 0.04, d.z, d.isRare ? 2.65 : 1.45, d.style.primary, 2.7);
+                if (d.isRare) {
+                  spawn3DRing(d.x, d.groundY + 0.07, d.z, 1.75, d.style.secondary, 3.2);
+                  spawnParticles(d.x, d.groundY + 0.35, d.z, 6, d.style.secondary, d.style.primary, 0.85, false);
+                }
+              }
+            } else {
+              d.settled = true;
+              d.state = 'settled';
+              d.settledAt = d.age;
+              d.vx = 0;
+              d.vy = 0;
+              d.vz = 0;
+            }
+          }
+        } else {
+          const settledDur = d.age - d.settledAt;
+          if (!d.hidden) {
+            // 稀有光柱周期性飘升鎏金/朱砂微粒
+            if (d.isRare && (scene || mode2D)) {
+              d.sparkAcc += dt;
+              if (d.sparkAcc >= 0.46) {
+                d.sparkAcc = 0;
+                spawnParticles(
+                  d.x + (Math.random() - 0.5) * 0.55,
+                  d.groundY + 0.35,
+                  d.z + (Math.random() - 0.5) * 0.55,
+                  1,
+                  d.style.secondary,
+                  d.style.primary,
+                  0.58,
+                  true
+                );
+              }
+            }
+            const distH = Math.hypot(d.x - heroPos.x, d.z - heroPos.z);
+            if ((settledDur > 0.75 && distH < 3.2) || d.age > 16.0) {
+              beginPickupGroundDrop(d, false);
+              continue;
+            }
+          } else if (d.age > 16.0) {
+            disposeGroundDropAt(i);
+            continue;
+          }
+        }
+
+        if (d.group) {
+          d.group.position.set(d.x, d.y, d.z);
+          if (d.itemMesh) {
+            const bob = d.settled ? (Math.sin(clockTime * 3.8 + d.phase) * 0.12 + 0.10) : 0;
+            d.itemMesh.position.y = 0.34 + bob;
+            d.itemMesh.rotation.y = clockTime * (d.isRare ? 2.4 : 1.5) + d.phase;
+          }
+          if (d.ringMesh) {
+            d.ringMesh.rotation.y = clockTime * 1.6 + d.phase;
+            const pulse = d.style.ringScale * (0.94 + Math.sin(clockTime * 4.2 + d.phase) * 0.08);
+            d.ringMesh.scale.setScalar(pulse);
+          }
+          if (d.pillarMesh) {
+            const pBreath = d.settled ? (0.92 + Math.sin(clockTime * 3.2 + d.phase) * 0.10) : 0.45;
+            d.pillarMesh.scale.set(0.95 + Math.sin(clockTime * 2.5 + d.phase) * 0.08, d.style.pillarScaleY * pBreath, 0.95 + Math.sin(clockTime * 2.5 + d.phase) * 0.08);
+          }
+          if (d.innerPillarMesh) {
+            const pBreath = d.settled ? (0.94 + Math.sin(clockTime * 4.1 + d.phase) * 0.09) : 0.45;
+            d.innerPillarMesh.scale.set(1.0, d.style.pillarScaleY * pBreath, 1.0);
+          }
+          if (d.labelSprite) {
+            d.labelSprite.position.y = (d.isRare ? 1.72 : 1.18) + Math.sin(clockTime * 2.8 + d.phase) * 0.08;
+          }
+        }
+      }
+    }
+
+    function spawnMobNaturalDrops(m, deathX, deathZ) {
+      if (!m || m.isBoss) return;
+      const sp = m.species || '';
+      const roll = Math.random();
+      if (sp === 'treasure') {
+        spawnGroundDrop({
+          x: deathX, z: deathZ, name: '聚宝古玉', tier: roll < 0.35 ? 4 : 3,
+          tier_label: roll < 0.35 ? '仙品' : '珍品', kind: 'equip', is_rare: true,
+        });
+        spawnGroundDrop({
+          x: deathX, z: deathZ, name: '鎏金灵石', tier: 2,
+          tier_label: '良品', kind: 'gold', is_junk: false,
+        });
+        return;
+      }
+      if (sp === 'shield') {
+        spawnGroundDrop({
+          x: deathX, z: deathZ, name: '玄甲寒铁剑胚', tier: 3,
+          tier_label: '珍品', kind: 'equip', is_rare: true,
+        });
+        return;
+      }
+      if (sp === 'split' && !m.isMiniSplit) {
+        spawnGroundDrop({
+          x: deathX, z: deathZ, name: '裂魂玄晶', tier: roll < 0.5 ? 3 : 2,
+          tier_label: roll < 0.5 ? '珍品' : '良品', kind: 'mat',
+        });
+        return;
+      }
+      if (m.elite) {
+        if (roll < 0.65) {
+          const isHigh = roll < 0.24;
+          spawnGroundDrop({
+            x: deathX, z: deathZ,
+            name: isHigh ? '紫府玄锋' : '青纹剑穗',
+            tier: isHigh ? 3 : 2,
+            tier_label: isHigh ? '珍品' : '良品',
+            kind: isHigh ? 'equip' : 'mat',
+          });
+        }
+        return;
+      }
+      if (roll < 0.025) {
+        spawnGroundDrop({ x: deathX, z: deathZ, name: '残霞灵玉', tier: 3, tier_label: '珍品', kind: 'equip' });
+      } else if (roll < 0.09) {
+        spawnGroundDrop({ x: deathX, z: deathZ, name: '青铜剑鞘', tier: 2, tier_label: '良品', kind: 'mat' });
+      } else if (roll < 0.28) {
+        spawnGroundDrop({ x: deathX, z: deathZ, name: '碎裂妖甲', tier: 1, tier_label: '凡品', kind: 'mat', is_junk: true });
+      }
+    }
+
+    function build3DBossChest(c) {
+      if (!THREE || !scene || mode2D) return null;
+      if (!sharedChestBaseGeo) initSharedGeos();
+
+      const g = new THREE.Group();
+      const bodyGroup = new THREE.Group();
+
+      const lacquerMat = getSharedBasicMat('#1d1815', false, 0.98);
+      const bronzeMat = getSharedBasicMat('#b88b3a', false, 0.98);
+      const sealMat = getSharedBasicMat('#a8321f', false, 0.98);
+      const glowMat = getSharedBasicMat('#f7d572', false, 0.88);
+
+      // 漆木箱体底座
+      const baseMesh = new THREE.Mesh(sharedChestBaseGeo, lacquerMat);
+      baseMesh.position.y = 0.38;
+      bodyGroup.add(baseMesh);
+
+      // 青铜鎏金包边与腰带
+      const bandL = new THREE.Mesh(sharedChestTrimBandGeo, bronzeMat);
+      bandL.position.set(-0.62, 0.40, 0);
+      bodyGroup.add(bandL);
+      const bandR = new THREE.Mesh(sharedChestTrimBandGeo, bronzeMat);
+      bandR.position.set(0.62, 0.40, 0);
+      bodyGroup.add(bandR);
+      const rimBelt = new THREE.Mesh(sharedChestRimGeo, bronzeMat);
+      rimBelt.position.set(0, 0.72, 0);
+      bodyGroup.add(rimBelt);
+
+      // 朱砂帝印锁扣
+      const lockSeal = new THREE.Mesh(sharedChestLockGeo, sealMat);
+      lockSeal.position.set(0, 0.62, 0.53);
+      bodyGroup.add(lockSeal);
+
+      // 箱内暖金灵光核心（开箱时绽放）
+      const glowCore = new THREE.Mesh(sharedChestGlowCoreGeo, glowMat);
+      glowCore.position.set(0, 0.66, 0);
+      glowCore.scale.set(1.15, 0.55, 0.80);
+      glowCore.visible = false;
+      bodyGroup.add(glowCore);
+
+      // 铰链拱形箱盖（绕后沿 (0, 0.76, -0.51) 向后掀开 0 -> -1.85 rad）
+      const lidPivot = new THREE.Group();
+      lidPivot.position.set(0, 0.76, -0.51);
+      const lidMesh = new THREE.Mesh(sharedChestLidGeo, lacquerMat);
+      lidMesh.position.set(0, 0, 0.51);
+      lidPivot.add(lidMesh);
+
+      const lidArchL = new THREE.Mesh(sharedChestLidTrimGeo, bronzeMat);
+      lidArchL.position.set(-0.62, 0, 0.51);
+      lidPivot.add(lidArchL);
+      const lidArchR = new THREE.Mesh(sharedChestLidTrimGeo, bronzeMat);
+      lidArchR.position.set(0.62, 0, 0.51);
+      lidPivot.add(lidArchR);
+      const lidArchM = new THREE.Mesh(sharedChestLidTrimGeo, sealMat);
+      lidArchM.position.set(0, 0, 0.51);
+      lidArchM.scale.setScalar(1.02);
+      lidPivot.add(lidArchM);
+      bodyGroup.add(lidPivot);
+
+      g.add(bodyGroup);
+
+      // 冲天鎏金朱砂天柱光束 + 旋转符文地面阵环
+      const pillarMat = getLootPillarMat('#c43a24', '#f2cf6d', 0.34);
+      let pillarMesh = null;
+      if (pillarMat) {
+        pillarMesh = new THREE.Mesh(sharedRarePillarGeo, pillarMat);
+        pillarMesh.position.y = 0.04;
+        pillarMesh.scale.set(1.38, 1.24, 1.38);
+        pillarMesh.renderOrder = 4;
+        g.add(pillarMesh);
+      }
+
+      const ringMesh = new THREE.Mesh(sharedRareRingGeo, getSharedBasicMat('#d49e35', true, 0.78));
+      ringMesh.position.y = 0.07;
+      ringMesh.scale.setScalar(1.85);
+      g.add(ringMesh);
+
+      // 凌空无框题款：首领宝箱 · 点击开启
+      let labelSprite = null;
+      const lblMat = getDropLabelSpriteMat(5, '首领宝箱 · 点击开启', '#9e2314', 'rgba(250, 232, 180, 0.98)');
+      if (lblMat) {
+        labelSprite = new THREE.Sprite(lblMat);
+        labelSprite.scale.set(4.1, 0.72, 1);
+        labelSprite.position.set(0, 2.35, 0);
+        labelSprite.renderOrder = 6;
+        g.add(labelSprite);
+      }
+
+      g.position.set(c.x, c.y, c.z);
+      bodyGroup.position.y = c.dropHeight;
+      scene.add(g);
+
+      c.group = g;
+      c.bodyGroup = bodyGroup;
+      c.lidPivot = lidPivot;
+      c.glowCore = glowCore;
+      c.pillarMesh = pillarMesh;
+      c.ringMesh = ringMesh;
+      c.labelSprite = labelSprite;
+      return g;
+    }
+
+    function disposeBossChestAt(idx) {
+      if (idx < 0 || idx >= bossChests.length) return;
+      const c = bossChests[idx];
+      if (c.group && scene) {
+        scene.remove(c.group);
+        disposeGroupSafe(c.group);
+      }
+      bossChests.splice(idx, 1);
+    }
+
+    function spawnBossChest(spec = {}) {
+      const s = (spec && typeof spec === 'object') ? spec : {};
+      while (bossChests.length >= 6) {
+        disposeBossChestAt(0);
+      }
+
+      let cx = Number(s.x);
+      let cz = Number(s.z);
+      if (!Number.isFinite(cx) || !Number.isFinite(cz)) {
+        cx = heroPos.x + Math.cos(heroFacing) * 3.5;
+        cz = heroPos.z + Math.sin(heroFacing) * 3.5;
+      }
+      const rWorld = Math.hypot(cx, cz);
+      if (rWorld > WORLD_RADIUS - 3.0) {
+        const sc = (WORLD_RADIUS - 3.0) / rWorld;
+        cx *= sc;
+        cz *= sc;
+      }
+      const cy = terrainHeight(cx, cz);
+
+      const chest = {
+        id: String(s.id || `boss_chest_${++_chestSeq}`),
+        boss_name: String(s.boss_name || cfgBossName || '秘境妖王'),
+        realm_name: String(s.realm_name || cfgBossRealmName || ''),
+        items: Array.isArray(s.items) ? s.items.slice(0, 8) : [],
+        scroll_name: String(s.scroll_name || '').trim(),
+        gold: Number(s.gold) || 0,
+        spirit_stones: Number(s.spirit_stones) || 0,
+        x: cx,
+        y: cy,
+        z: cz,
+        dropHeight: 6.0,
+        dropVy: 0,
+        landed: false,
+        state: 'closed', // 'closed' | 'opening' | 'open'
+        age: 0,
+        openProgress: 0,
+        openAge: 0,
+        mistAcc: 0,
+        dropsSpawned: 0,
+        phase: Math.random() * Math.PI * 2,
+        group: null,
+        bodyGroup: null,
+        lidPivot: null,
+        glowCore: null,
+        pillarMesh: null,
+        ringMesh: null,
+        labelSprite: null,
+      };
+
+      if (!mode2D && scene) {
+        build3DBossChest(chest);
+      }
+      bossChests.push(chest);
+      return buildChestPayload(chest);
+    }
+
+    function openBossChest(chest) {
+      if (!chest || chest.state !== 'closed') return null;
+      chest.state = 'opening';
+      chest.openProgress = 0;
+      chest.openAge = 0;
+      chest.dropHeight = 0;
+      chest.landed = true;
+      if (chest.bodyGroup) chest.bodyGroup.position.y = 0;
+      if (chest.labelSprite) chest.labelSprite.visible = false;
+      if (chest.glowCore) chest.glowCore.visible = true;
+
+      if (scene || mode2D) {
+        spawn3DRing(chest.x, chest.y + 0.06, chest.z, 5.4, '#e6b84c', 1.6);
+        spawn3DRing(chest.x, chest.y + 0.11, chest.z, 3.8, '#c43a24', 2.1);
+        spawnParticles(chest.x, chest.y + 0.95, chest.z, 24, '#f5d278', '#c43a24', 1.45, false);
+        flashVal = Math.max(flashVal, 0.28);
+        setFlashColor('#f5d278');
+        shakeAmt = Math.max(shakeAmt, 0.30);
+      }
+
+      // 组装 4~7 件首领宝箱喷泉掉落（优先展示首领真实产出 + 稀有冲天光柱）
+      const fountainSpecs = [];
+      for (let i = 0; i < chest.items.length; i++) {
+        const it = chest.items[i];
+        if (!it || typeof it !== 'object') continue;
+        const t = Math.max(2, Math.min(5, Number(it.tier !== undefined ? it.tier : 4) || 4));
+        fountainSpecs.push({
+          drop_id: it.drop_id || it.id || undefined,
+          name: String(it.name || '太虚神兵'),
+          tier: t,
+          tier_label: it.tier_label || getDropTierStyle(t, it.kind || 'equip').tierTag,
+          kind: String(it.kind || 'equip'),
+          is_junk: false,
+          is_rare: t >= 3 || it.kind === 'scroll',
+          affix_summary: String(it.affix_summary || ''),
+        });
+      }
+      if (chest.scroll_name) {
+        fountainSpecs.push({
+          name: chest.scroll_name,
+          tier: 5,
+          tier_label: '稀世阵图',
+          kind: 'scroll',
+          is_junk: false,
+          is_rare: true,
+        });
+      }
+      const bonusPool = [
+        { name: '太虚仙髓', tier: 4, tier_label: '仙品', kind: 'equip', is_rare: true },
+        { name: '九霄剑魄', tier: 3, tier_label: '珍品', kind: 'mat', is_rare: true },
+        { name: '鎏金灵石匣', tier: 3, tier_label: '珍品', kind: 'gold', is_rare: true },
+        { name: '古墨剑符', tier: 2, tier_label: '良品', kind: 'mat', is_rare: false },
+        { name: '赤霄灵玉', tier: 4, tier_label: '仙品', kind: 'equip', is_rare: true },
+      ];
+      const targetMin = Math.max(4, Math.min(7, fountainSpecs.length + 3));
+      let bIdx = 0;
+      while (fountainSpecs.length < targetMin && fountainSpecs.length < 7) {
+        fountainSpecs.push({ ...bonusPool[bIdx % bonusPool.length], is_junk: false });
+        bIdx++;
+      }
+
+      let spawnedCount = 0;
+      const total = fountainSpecs.length;
+      for (let i = 0; i < total; i++) {
+        const ang = (Math.PI * 2 * i) / Math.max(1, total) + (Math.random() - 0.5) * 0.35;
+        const spd = 3.2 + Math.random() * 2.6;
+        const res = spawnGroundDrop({
+          ...fountainSpecs[i],
+          x: chest.x + Math.cos(ang) * 0.45,
+          z: chest.z + Math.sin(ang) * 0.45,
+          yOff: 1.05,
+          vx: Math.cos(ang) * spd,
+          vz: Math.sin(ang) * spd,
+          vy: 6.6 + Math.random() * 2.6,
+          fromChest: true,
+        });
+        if (res) spawnedCount++;
+      }
+      chest.dropsSpawned = spawnedCount;
+
+      const payload = buildChestPayload(chest);
+      if (typeof cfgOnBossChestOpen === 'function') {
+        try { cfgOnBossChestOpen(payload); } catch (_) {}
+      }
+      return { type: 'chest', data: payload, opened: true, dropsSpawned: spawnedCount };
+    }
+
+    function openNearestBossChest() {
+      let best = null;
+      let bestDist = Infinity;
+      for (let i = 0; i < bossChests.length; i++) {
+        const c = bossChests[i];
+        if (c.state !== 'closed') continue;
+        const d = Math.hypot(c.x - heroPos.x, c.z - heroPos.z);
+        if (d < bestDist) {
+          bestDist = d;
+          best = c;
+        }
+      }
+      if (!best) return null;
+      return openBossChest(best);
+    }
+
+    function updateBossChests(dt) {
+      if (!bossChests.length) return;
+      for (let i = bossChests.length - 1; i >= 0; i--) {
+        const c = bossChests[i];
+        c.age += dt;
+
+        if (!c.landed) {
+          c.dropVy -= 28.0 * dt;
+          c.dropHeight += c.dropVy * dt;
+          if (c.dropHeight <= 0) {
+            c.dropHeight = 0;
+            c.dropVy = 0;
+            c.landed = true;
+            if (scene || mode2D) {
+              spawn3DRing(c.x, c.y + 0.05, c.z, 4.4, '#d8a33a', 2.0);
+              spawn3DRing(c.x, c.y + 0.09, c.z, 2.9, '#b83222', 2.5);
+              spawnParticles(c.x, c.y + 0.35, c.z, 14, '#e6b84c', '#1d1815', 1.15, false);
+              shakeAmt = Math.max(shakeAmt, 0.36);
+            }
+          }
+          if (c.bodyGroup) c.bodyGroup.position.y = c.dropHeight;
+        }
+
+        if (c.state === 'closed') {
+          const distH = Math.hypot(c.x - heroPos.x, c.z - heroPos.z);
+          if ((c.landed && c.age > 1.2 && distH < 2.5) || (autoRoam && c.age > 14.0)) {
+            openBossChest(c);
+          }
+        } else if (c.state === 'opening') {
+          c.openProgress = Math.min(1.0, c.openProgress + dt / 0.42);
+          const ease = 1 - Math.pow(1 - c.openProgress, 3);
+          if (c.lidPivot) c.lidPivot.rotation.x = -1.85 * ease;
+          if (c.glowCore) {
+            c.glowCore.scale.set(1.15 + ease * 0.45, 0.55 + ease * 0.55, 0.80 + ease * 0.35);
+          }
+          if (c.openProgress >= 1.0) {
+            c.state = 'open';
+            c.openAge = 0;
+          }
+        } else if (c.state === 'open') {
+          c.openAge += dt;
+          c.mistAcc += dt;
+          if (c.openAge < 4.5 && c.mistAcc >= 0.30 && (scene || mode2D)) {
+            c.mistAcc = 0;
+            spawnParticles(
+              c.x + (Math.random() - 0.5) * 0.8,
+              c.y + 0.72,
+              c.z + (Math.random() - 0.5) * 0.5,
+              1,
+              '#f7d572',
+              '#e6b84c',
+              0.55,
+              true
+            );
+          }
+          if (c.openAge >= 4.5 && c.group) {
+            const fade = Math.max(0.01, 1.0 - (c.openAge - 4.5) / 1.0);
+            c.group.scale.setScalar(fade);
+          }
+          if (c.openAge >= 5.5) {
+            disposeBossChestAt(i);
+            continue;
+          }
+        }
+
+        if (c.ringMesh) {
+          c.ringMesh.rotation.y = clockTime * 1.35 + c.phase;
+          const rScale = 1.85 * (0.95 + Math.sin(clockTime * 3.4 + c.phase) * 0.06);
+          c.ringMesh.scale.setScalar(rScale);
+        }
+        if (c.pillarMesh) {
+          const pAlphaScale = c.state === 'open' ? Math.max(0.05, 1.0 - c.openAge / 4.8) : 1.0;
+          c.pillarMesh.scale.set(1.38, 1.24 * pAlphaScale, 1.38);
+        }
+        if (c.labelSprite && c.labelSprite.visible) {
+          c.labelSprite.position.y = 2.35 + c.dropHeight + Math.sin(clockTime * 3.2 + c.phase) * 0.10;
+        }
+      }
+    }
+
     function applyDamageToMob(m, rawDmg, color1, specialSlain, flags, ignoreShield = false, isUlt = false) {
       if (!m) return false;
       const numericRaw = Math.max(1, Number(rawDmg) || 1);
@@ -8807,6 +9884,17 @@
           specialSlain[m.specialKind] += 1;
         }
         spawnDeathBurst(m, color1);
+        if (m.isBoss) {
+          spawnBossChest({
+            id: `boss_chest_${++_chestSeq}`,
+            x: deathX,
+            z: deathZ,
+            boss_name: m.name || cfgBossName || '秘境妖王',
+            realm_name: m.realmName || cfgBossRealmName || '',
+          });
+        } else {
+          spawnMobNaturalDrops(m, deathX, deathZ);
+        }
         const idx = mobs.indexOf(m);
         if (idx >= 0) removeMobAt(idx);
         if (shouldSplit) {
@@ -9630,6 +10718,48 @@
       return { ...best, flyingTo: true };
     }
 
+    function pickLootOrChestAtScreen(clientX, clientY) {
+      const hit = raycastScreenToGround(clientX, clientY);
+      if (!hit) return null;
+
+      // 优先拾取/开启半径 3.4 内的未开启首领宝箱
+      let bestChest = null;
+      let bestChestDist = 3.4;
+      for (let i = 0; i < bossChests.length; i++) {
+        const c = bossChests[i];
+        if (c.state !== 'closed') continue;
+        const d = Math.hypot(hit.x - c.x, hit.z - c.z);
+        if (d <= bestChestDist) {
+          bestChestDist = d;
+          bestChest = c;
+        }
+      }
+      if (bestChest) {
+        const res = openBossChest(bestChest);
+        return res ? { type: 'chest', data: res.data } : null;
+      }
+
+      // 其次拾取半径 2.4 内的可见地面掉落
+      let bestDrop = null;
+      let bestDropDist = 2.4;
+      for (let i = 0; i < groundDrops.length; i++) {
+        const dr = groundDrops[i];
+        if (dr.hidden || dr.state === 'collecting') continue;
+        const d = Math.hypot(hit.x - dr.x, hit.z - dr.z);
+        if (d <= bestDropDist) {
+          bestDropDist = d;
+          bestDrop = dr;
+        }
+      }
+      if (bestDrop) {
+        const payload = buildDropPayload(bestDrop);
+        beginPickupGroundDrop(bestDrop, true);
+        return { type: 'drop', data: payload };
+      }
+
+      return null;
+    }
+
     function teleportToLandmark(landmarkId) {
       if (!ready) return null;
       const targetId = String(landmarkId || '').trim();
@@ -9968,6 +11098,13 @@
         color: squadFormationState.color,
         opacity: squadFormationState.opacity,
       };
+      let visDropCount = 0;
+      for (let i = 0; i < groundDrops.length; i++) {
+        if (!groundDrops[i].hidden) visDropCount++;
+      }
+      base.groundDropCount = visDropCount;
+      base.bossChestCount = bossChests.length;
+      base.hideJunkDrops = hideJunkDrops;
       return base;
     }
 
@@ -10035,6 +11172,15 @@
       }
       if (opts.onPeerSkill !== undefined) {
         cfgOnPeerSkill = typeof opts.onPeerSkill === 'function' ? opts.onPeerSkill : null;
+      }
+      if (opts.onPickupDrop !== undefined) {
+        cfgOnPickupDrop = typeof opts.onPickupDrop === 'function' ? opts.onPickupDrop : null;
+      }
+      if (opts.onBossChestOpen !== undefined) {
+        cfgOnBossChestOpen = typeof opts.onBossChestOpen === 'function' ? opts.onBossChestOpen : null;
+      }
+      if (opts.hideJunkDrops !== undefined) {
+        setHideJunkDrops(Boolean(opts.hideJunkDrops));
       }
       if (opts.palette) {
         cfgBasePalette = { ...cfgBasePalette, ...opts.palette };
@@ -11037,6 +12183,36 @@
           [0.56, 'rgba(60, 108, 100, 0.14)'],
           [1, 'rgba(60, 108, 100, 0)'],
         ]);
+
+        // 预烘焙 4 种稀有冲天光柱纵渐变印章（零每帧 gradient 分配，锁定 60fps）
+        const makeSkyPillarStamp = (coreRgba, midRgba, topRgba) => {
+          const pc = document.createElement('canvas');
+          pc.width = 48;
+          pc.height = 192;
+          const pctx = pc.getContext('2d');
+          if (!pctx) return pc;
+          const vGrad = pctx.createLinearGradient(0, 192, 0, 0);
+          vGrad.addColorStop(0.0, coreRgba);
+          vGrad.addColorStop(0.32, midRgba);
+          vGrad.addColorStop(0.75, topRgba);
+          vGrad.addColorStop(1.0, 'rgba(255,255,255,0)');
+          pctx.fillStyle = vGrad;
+          pctx.fillRect(10, 0, 28, 192);
+          pctx.globalCompositeOperation = 'destination-in';
+          const hGrad = pctx.createLinearGradient(0, 0, 48, 0);
+          hGrad.addColorStop(0.0, 'rgba(0,0,0,0)');
+          hGrad.addColorStop(0.28, 'rgba(0,0,0,0.68)');
+          hGrad.addColorStop(0.50, 'rgba(0,0,0,1)');
+          hGrad.addColorStop(0.72, 'rgba(0,0,0,0.68)');
+          hGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+          pctx.fillStyle = hGrad;
+          pctx.fillRect(0, 0, 48, 192);
+          return pc;
+        };
+        pillarStampJade2d = makeSkyPillarStamp('rgba(106, 209, 181, 0.72)', 'rgba(46, 122, 104, 0.42)', 'rgba(46, 122, 104, 0.10)');
+        pillarStampGold2d = makeSkyPillarStamp('rgba(247, 224, 148, 0.80)', 'rgba(201, 150, 44, 0.48)', 'rgba(201, 150, 44, 0.12)');
+        pillarStampCinnabar2d = makeSkyPillarStamp('rgba(246, 206, 114, 0.86)', 'rgba(196, 58, 36, 0.56)', 'rgba(196, 58, 36, 0.14)');
+        pillarStampChest2d = makeSkyPillarStamp('rgba(250, 226, 146, 0.84)', 'rgba(196, 58, 36, 0.48)', 'rgba(201, 150, 44, 0.12)');
       }
       cachedScreenGradKey2d = '';
     }
@@ -15605,6 +16781,223 @@
       ctx.restore();
     }
 
+    function drawGroundDrop2D(ctx, d, ppu) {
+      if (!d || d.hidden) return;
+      const gp = w2s2D(d.x, d.z, d.groundY, ppu);
+      if (gp.dz > 52) return;
+      const ip = w2s2D(d.x, d.z, d.y + (d.settled ? (Math.sin(clockTime * 3.8 + d.phase) * 0.12 + 0.14) : 0.12), ppu);
+      const sc = ppu * gp.scale;
+      const style = d.style;
+
+      ctx.save();
+      // 1. 地面柔墨落影
+      drawSoftInkShadow2D(ctx, gp.x, gp.y + sc * 0.08, sc * 0.95, sc * 0.56, d.settled ? 0.52 : 0.30);
+
+      // 2. 良品/稀有地面符文阵环 + 稀有冲天光柱（预烘焙渐变印章，零每帧分配）
+      if (d.state !== 'collecting') {
+        if (d.isRare || d.tier >= 2) {
+          const rRad = sc * (d.isRare ? style.ringScale * 0.85 : 0.55);
+          ctx.save();
+          ctx.translate(gp.x, gp.y);
+          ctx.scale(1, Y_SQUASH_2D);
+          ctx.strokeStyle = style.primary;
+          ctx.globalAlpha = d.isRare ? 0.68 : 0.34;
+          ctx.lineWidth = Math.max(1.2, 2.2 * gp.scale);
+          ctx.beginPath();
+          ctx.arc(0, 0, rRad, clockTime * 1.6 + d.phase, clockTime * 1.6 + d.phase + Math.PI * 1.55);
+          ctx.stroke();
+          if (d.isRare) {
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = style.secondary;
+            ctx.globalAlpha = 0.56;
+            ctx.beginPath();
+            ctx.arc(0, 0, rRad * 0.74, -clockTime * 1.2 + d.phase, -clockTime * 1.2 + d.phase + Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        if (d.isRare) {
+          const pStamp = style.stampKind === 'cinnabar'
+            ? pillarStampCinnabar2d
+            : style.stampKind === 'gold'
+            ? pillarStampGold2d
+            : pillarStampJade2d;
+          if (pStamp) {
+            const pw = sc * (d.tier >= 5 ? 1.55 : d.tier >= 4 ? 1.32 : 1.12);
+            const ph = sc * (d.settled ? 13.8 * style.pillarScaleY : 5.8);
+            ctx.save();
+            ctx.globalAlpha = 0.85 + Math.sin(clockTime * 3.4 + d.phase) * 0.12;
+            ctx.drawImage(pStamp, gp.x - pw * 0.5, gp.y - ph, pw, ph);
+            ctx.restore();
+          }
+        }
+      }
+
+      // 3. 物理掉落物本体（阵图卷轴 / 菱形玉髓 / 灵囊）
+      const sz = Math.max(4.5, sc * (d.isRare ? 0.42 : 0.30));
+      ctx.save();
+      ctx.translate(ip.x, ip.y);
+      if (d.kind === 'scroll') {
+        ctx.fillStyle = style.secondary;
+        ctx.fillRect(-sz * 1.1, -sz * 0.42, sz * 2.2, sz * 0.84);
+        ctx.fillStyle = style.primary;
+        ctx.fillRect(-sz * 0.24, -sz * 0.48, sz * 0.48, sz * 0.96);
+      } else if (d.isRare || d.kind === 'equip') {
+        ctx.fillStyle = style.primary;
+        ctx.beginPath();
+        ctx.moveTo(0, -sz * 1.18);
+        ctx.lineTo(sz * 0.82, 0);
+        ctx.lineTo(0, sz * 1.18);
+        ctx.lineTo(-sz * 0.82, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = style.secondary;
+        ctx.lineWidth = Math.max(1.0, 1.6 * gp.scale);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = style.primary;
+        ctx.beginPath();
+        ctx.arc(0, 0, sz * 0.82, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 4. 宣纸无框宋体题款
+      if ((d.isRare || d.tier >= 2) && d.state !== 'collecting') {
+        const fontPx = Math.max(11, Math.round((d.isRare ? 14 : 12) * Math.min(1.25, Math.max(0.82, gp.scale))));
+        ctx.save();
+        ctx.font = `700 ${fontPx}px "STSong", "Songti SC", "Noto Serif SC", "PingFang SC", "Microsoft YaHei", serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.shadowColor = style.haloCol || 'rgba(244, 239, 228, 0.96)';
+        ctx.shadowBlur = 7;
+        ctx.fillStyle = style.textCol;
+        const lblY = ip.y - sz * 1.45;
+        ctx.fillText(d.displayLabel, ip.x, lblY);
+        ctx.fillText(d.displayLabel, ip.x, lblY);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawBossChest2D(ctx, c, ppu) {
+      if (!c) return;
+      const gp = w2s2D(c.x, c.z, c.y, ppu);
+      if (gp.dz > 56) return;
+      const bp = w2s2D(c.x, c.z, c.y + c.dropHeight, ppu);
+      const sc = ppu * gp.scale;
+      const fadeOut = (c.state === 'open' && c.openAge >= 4.5) ? Math.max(0.02, 1.0 - (c.openAge - 4.5) / 1.0) : 1.0;
+
+      ctx.save();
+      ctx.globalAlpha = fadeOut;
+
+      // 1. 旋转地面金印阵环 + 冲天鎏金朱砂天柱
+      const rRad = sc * 1.75;
+      ctx.save();
+      ctx.translate(gp.x, gp.y);
+      ctx.scale(1, Y_SQUASH_2D);
+      ctx.strokeStyle = '#d49e35';
+      ctx.globalAlpha = fadeOut * 0.78;
+      ctx.lineWidth = Math.max(1.5, 2.8 * gp.scale);
+      ctx.beginPath();
+      ctx.arc(0, 0, rRad, clockTime * 1.35 + c.phase, clockTime * 1.35 + c.phase + Math.PI * 1.72);
+      ctx.stroke();
+      ctx.strokeStyle = '#c43a24';
+      ctx.globalAlpha = fadeOut * 0.56;
+      ctx.beginPath();
+      ctx.arc(0, 0, rRad * 0.78, -clockTime * 1.1 + c.phase, -clockTime * 1.1 + c.phase + Math.PI * 1.45);
+      ctx.stroke();
+      ctx.restore();
+
+      if (pillarStampChest2d) {
+        const pScale = c.state === 'open' ? Math.max(0.1, 1.0 - c.openAge / 4.8) : 1.0;
+        const pw = sc * 2.15;
+        const ph = sc * 16.0 * pScale;
+        ctx.save();
+        ctx.globalAlpha = fadeOut * 0.82 * pScale;
+        ctx.drawImage(pillarStampChest2d, gp.x - pw * 0.5, gp.y - ph, pw, ph);
+        ctx.restore();
+      }
+
+      // 2. 落地柔影
+      const shScale = Math.max(0.42, 1.0 - c.dropHeight * 0.08);
+      drawSoftInkShadow2D(ctx, gp.x, gp.y + sc * 0.14, sc * 2.35 * shScale, sc * 1.25 * shScale, 0.62 * fadeOut);
+
+      // 3. 漆金首领宝箱主体（暗漆木 #1d1815 + 青铜包边 #b88b3a + 朱砂封印 #a8321f + 可掀开拱盖）
+      const cw = sc * 1.56;
+      const ch = sc * 0.92;
+      ctx.save();
+      ctx.translate(bp.x, bp.y);
+
+      // 箱体底座
+      ctx.fillStyle = '#1d1815';
+      ctx.fillRect(-cw * 0.5, -ch, cw, ch);
+      ctx.strokeStyle = '#b88b3a';
+      ctx.lineWidth = Math.max(1.4, 2.2 * gp.scale);
+      ctx.strokeRect(-cw * 0.5, -ch, cw, ch);
+      // 两侧鎏金束带
+      ctx.fillStyle = '#b88b3a';
+      ctx.fillRect(-cw * 0.36, -ch, cw * 0.09, ch);
+      ctx.fillRect(cw * 0.27, -ch, cw * 0.09, ch);
+      ctx.fillRect(-cw * 0.52, -ch * 0.92, cw * 1.04, ch * 0.12);
+
+      // 箱内暖金灵光（开箱时绽放）
+      const openEase = c.state === 'open' ? 1.0 : (c.state === 'opening' ? (1 - Math.pow(1 - c.openProgress, 3)) : 0);
+      if (openEase > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = fadeOut * Math.min(0.95, 0.45 + openEase * 0.55);
+        ctx.fillStyle = '#f7d572';
+        ctx.beginPath();
+        ctx.ellipse(0, -ch * 0.98, cw * (0.42 + openEase * 0.14), ch * (0.28 + openEase * 0.24), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 拱形箱盖（随 openEase 向后上方掀开）
+      ctx.save();
+      ctx.translate(0, -ch);
+      ctx.scale(1, Math.max(0.22, 1.0 - openEase * 0.72));
+      ctx.translate(0, -openEase * ch * 0.46);
+      ctx.fillStyle = '#241d19';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, cw * 0.51, ch * 0.52, 0, Math.PI, Math.PI * 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#b88b3a';
+      ctx.lineWidth = Math.max(1.4, 2.2 * gp.scale);
+      ctx.stroke();
+      ctx.restore();
+
+      // 朱砂帝印锁扣
+      ctx.fillStyle = '#a8321f';
+      ctx.fillRect(-cw * 0.10, -ch * 0.88, cw * 0.20, ch * 0.34);
+      ctx.strokeStyle = '#e8b84b';
+      ctx.lineWidth = Math.max(1.0, 1.4 * gp.scale);
+      ctx.strokeRect(-cw * 0.10, -ch * 0.88, cw * 0.20, ch * 0.34);
+      ctx.restore();
+
+      // 4. 未开启宋体题款：首领宝箱 · 点击开启
+      if (c.state === 'closed') {
+        const fontPx = Math.max(12, Math.round(15 * Math.min(1.25, Math.max(0.85, gp.scale))));
+        const bobY = Math.sin(clockTime * 3.2 + c.phase) * 3.5;
+        ctx.save();
+        ctx.font = `700 ${fontPx}px "STSong", "Songti SC", "Noto Serif SC", "PingFang SC", "Microsoft YaHei", serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.shadowColor = 'rgba(250, 232, 180, 0.98)';
+        ctx.shadowBlur = 9;
+        ctx.fillStyle = '#9e2314';
+        const ty = bp.y - ch * 1.72 + bobY;
+        ctx.fillText('首领宝箱 · 点击开启', bp.x, ty);
+        ctx.fillText('首领宝箱 · 点击开启', bp.x, ty);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
     function update2DEffects(dt) {
       // 主角飘逸水墨仙绸轨迹采样（零 GC 复用）
       heroTrailAcc2d += dt;
@@ -16071,6 +17464,17 @@
       for (let i = 0; i < coopPeers.length; i++) {
         drawList2d.push({ type: 'peer', sortZ: coopPeers[i].z, ref: coopPeers[i] });
       }
+      for (let i = 0; i < groundDrops.length; i++) {
+        const dr = groundDrops[i];
+        if (dr.hidden) continue;
+        if (Math.abs(dr.x - cam2dX) > 60 || Math.abs(dr.z - cam2dZ) > 54) continue;
+        drawList2d.push({ type: 'drop', sortZ: dr.z, ref: dr });
+      }
+      for (let i = 0; i < bossChests.length; i++) {
+        const ch = bossChests[i];
+        if (Math.abs(ch.x - cam2dX) > 64 || Math.abs(ch.z - cam2dZ) > 58) continue;
+        drawList2d.push({ type: 'chest', sortZ: ch.z, ref: ch });
+      }
       drawList2d.push({ type: 'hero', sortZ: heroPos.z, ref: null });
       drawList2d.sort((a, b) => a.sortZ - b.sortZ);
 
@@ -16080,6 +17484,8 @@
         else if (item.type === 'poi') drawExplorePoi2D(ctx, item.ref, ppu);
         else if (item.type === 'mob') drawMob2D(ctx, item.ref, ppu);
         else if (item.type === 'peer') drawHero2D(ctx, ppu, 1.0, null, null, null, item.ref);
+        else if (item.type === 'drop') drawGroundDrop2D(ctx, item.ref, ppu);
+        else if (item.type === 'chest') drawBossChest2D(ctx, item.ref, ppu);
         else drawHero2D(ctx, ppu, 1.0, null, null, null, null);
       }
 
@@ -17207,6 +18613,11 @@
       // 10.6C 小队阵法脚下淡墨虚影质心实时跟随更新（3D 与 2D 共享，60fps 零每帧分配）
       updateSquadFormationAura(dt);
 
+      // 10.6D 物理地面掉落抛物弹跳、冲天稀有光柱与首领漆金宝箱更新（3D 与 2D 共享）
+      _sharedLootTimeUniform.value = clockTime;
+      updateGroundDrops(dt);
+      updateBossChests(dt);
+
       // 2D 水墨回退引擎渲染分支
       if (mode2D) {
         update2DEffects(dt);
@@ -17463,6 +18874,11 @@
       cleaveDirection,
       autoSlashNearest,
       interactAtScreenPoint,
+      pickLootOrChestAtScreen,
+      setHideJunkDrops,
+      spawnGroundDrop,
+      spawnBossChest,
+      openNearestBossChest,
       teleportToLandmark,
       teleportToAscensionTerrace,
       flyToRegionRally,
