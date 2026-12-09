@@ -573,45 +573,81 @@
   };
 
   const DONGFU_COMBAT_PILLS_DEFAULT = [
-    { id: 'hp_small',  name: '止血散', type: 'hp',   desc: '战中即刻回复 35% 最大气血',       herbs: { lingcao: 2 },              craft_sec: 45 },
-    { id: 'hp_mid',    name: '回春丹', type: 'hp',   desc: '战中即刻回复 65% 最大气血',       herbs: { qinglian: 2, lingzhi: 1 }, craft_sec: 75 },
-    { id: 'mp_spirit', name: '聚气散', type: 'mp',   desc: '战中即刻回复 50% 灵力与剑意充能', herbs: { ninglu: 2 },               craft_sec: 55 },
-    { id: 'buff_atk',  name: '破甲丹', type: 'buff', desc: '15 分钟内攻击 +15%（限时增益）',   herbs: { chiyan: 2, lingcao: 2 },   craft_sec: 90 },
-    { id: 'buff_def',  name: '金刚丹', type: 'buff', desc: '15 分钟内最大气血 +18%（限时增益）', herbs: { lingzhi: 2, xuanbing: 1 }, craft_sec: 90 },
-    { id: 'buff_exp',  name: '聚灵丹', type: 'buff', desc: '20 分钟内斩妖修为 +20%（限时增益）', herbs: { qinglian: 2, ninglu: 2 },  craft_sec: 105 },
+    { id: 'hp_small',  name: '止血散', type: 'hp',   desc: '回血 35%',      herbs: { lingcao: 2 },              craft_sec: 45 },
+    { id: 'hp_mid',    name: '回春丹', type: 'hp',   desc: '回血 65%',      herbs: { qinglian: 2, lingzhi: 1 }, craft_sec: 75 },
+    { id: 'mp_spirit', name: '聚气散', type: 'mp',   desc: '剑意 +50%',     herbs: { ninglu: 2 },               craft_sec: 55 },
+    { id: 'buff_atk',  name: '破甲丹', type: 'buff', desc: '攻+15% · 15分', herbs: { chiyan: 2, lingcao: 2 },   craft_sec: 90 },
+    { id: 'buff_def',  name: '金刚丹', type: 'buff', desc: '血+18% · 15分', herbs: { lingzhi: 2, xuanbing: 1 }, craft_sec: 90 },
+    { id: 'buff_exp',  name: '聚灵丹', type: 'buff', desc: '修+20% · 20分', herbs: { qinglian: 2, ninglu: 2 },  craft_sec: 105 },
   ];
+
+  const COMBAT_PILL_SHORT_DESC = {
+    hp_small: '回血 35%',
+    hp_mid: '回血 65%',
+    mp_spirit: '剑意 +50%',
+    buff_atk: '攻+15% · 15分',
+    buff_def: '血+18% · 15分',
+    buff_exp: '修+20% · 20分',
+  };
 
   const DONGFU_CRAFT_RECIPES_DEFAULT = [
-    { id: 'xuantie',       name: '淬剑玄铁',   use_desc: '免费锻锋 +3 锤 · 剑灵 +45', cycle_sec: 60 },
-    { id: 'recast_stone',  name: '装备重铸石', use_desc: '灵金 +420 起 · 剑灵 +120 起', cycle_sec: 120 },
-    { id: 'ward_talisman', name: '护身灵符',   use_desc: '灵元 +18 · 激活护体渡劫符',   cycle_sec: 90 },
-    { id: 'array_jade',    name: '阵盘灵玉',   use_desc: '剑灵 +160 起 · 灵识 +45',     cycle_sec: 150 },
+    { id: 'xuantie',       name: '淬剑玄铁',   use_desc: '锻锋+3 · 剑灵+45',  cycle_sec: 60 },
+    { id: 'recast_stone',  name: '装备重铸石', use_desc: '灵金+420 · 剑灵+120', cycle_sec: 120 },
+    { id: 'ward_talisman', name: '护身灵符',   use_desc: '灵元+18 · 渡劫护符', cycle_sec: 90 },
+    { id: 'array_jade',    name: '阵盘灵玉',   use_desc: '剑灵+160 · 灵识+45', cycle_sec: 150 },
   ];
 
+  const CRAFT_SHORT_EFFECT = {
+    xuantie: '锻锋+3 · 剑灵+45',
+    recast_stone: '灵金+420 · 剑灵+120',
+    ward_talisman: '灵元+18 · 渡劫护符',
+    array_jade: '剑灵+160 · 灵识+45',
+  };
+
   const DONGFU_SCRIPTURES_DEFAULT = [
-    { id: 'basic_sword',   name: '基础剑理',   title: '《基础剑理》',   stat: 'atk_pct',        per_lv: 2.0, max_lv: 10, desc: '每级永久提升全局攻击 +2%' },
-    { id: 'slayer_art',    name: '斩妖诀',     title: '《斩妖诀》',     stat: 'atk_pct',        per_lv: 3.0, max_lv: 10, desc: '每级永久提升全局攻击 +3%' },
-    { id: 'turtle_breath', name: '龟息长生功', title: '《龟息长生功》', stat: 'hp_pct',         per_lv: 4.0, max_lv: 10, desc: '每级永久提升最大气血 +4%' },
-    { id: 'spirit_gather', name: '聚灵心法',   title: '《聚灵心法》',   stat: 'exp_pct',        per_lv: 3.0, max_lv: 10, desc: '每级永久提升斩妖与历练修为 +3%' },
-    { id: 'armor_break',   name: '破甲剑经',   title: '《破甲剑经》',   stat: 'crit_pct',       per_lv: 1.5, max_lv: 10, desc: '每级永久提升暴击率 +1.5%' },
-    { id: 'herb_manual',   name: '百草丹经',   title: '《百草丹经》',   stat: 'life_speed_pct', per_lv: 5.0, max_lv: 10, desc: '每级永久提升生活速度 +5%' },
+    { id: 'basic_sword',   name: '基础剑理',   title: '《基础剑理》',   stat: 'atk_pct',        per_lv: 2.0, max_lv: 10, desc: '伤+2%/级' },
+    { id: 'slayer_art',    name: '斩妖诀',     title: '《斩妖诀》',     stat: 'atk_pct',        per_lv: 3.0, max_lv: 10, desc: '伤+3%/级' },
+    { id: 'turtle_breath', name: '龟息长生功', title: '《龟息长生功》', stat: 'hp_pct',         per_lv: 4.0, max_lv: 10, desc: '血+4%/级' },
+    { id: 'spirit_gather', name: '聚灵心法',   title: '《聚灵心法》',   stat: 'exp_pct',        per_lv: 3.0, max_lv: 10, desc: '修+3%/级' },
+    { id: 'armor_break',   name: '破甲剑经',   title: '《破甲剑经》',   stat: 'crit_pct',       per_lv: 1.5, max_lv: 10, desc: '暴+1.5%/级' },
+    { id: 'herb_manual',   name: '百草丹经',   title: '《百草丹经》',   stat: 'life_speed_pct', per_lv: 5.0, max_lv: 10, desc: '速+5%/级' },
   ];
 
   const SCRIPTURE_STAT_LABELS = {
-    atk_pct: '%伤',
-    hp_pct: '%血',
-    exp_pct: '%修',
-    crit_pct: '%暴',
-    life_speed_pct: '%生活速',
+    atk_pct: '伤',
+    hp_pct: '血',
+    exp_pct: '修',
+    crit_pct: '暴',
+    life_speed_pct: '速',
   };
 
   const SQUAD_FORMATIONS_DEFAULT = [
-    { id: 'liangyi', name: '两仪微尘阵', req_members: 2, bonus_text: '全队攻击 +10%' },
-    { id: 'sancai',  name: '三才剑阵',   req_members: 3, bonus_text: '全队攻击 +16% · 暴击 +5%' },
-    { id: 'sixiang', name: '四象护天阵', req_members: 4, bonus_text: '全队气血 +22% · 减伤 +12%' },
-    { id: 'wuxing',  name: '五行聚灵阵', req_members: 4, bonus_text: '全队修为 +22% · 攻击 +14%' },
-    { id: 'beidou',  name: '北斗七星阵', req_members: 5, bonus_text: '全队攻击 +25% · 气血 +20% · 修为 +18%' },
+    { id: 'liangyi', name: '两仪微尘阵', req_members: 2, bonus_text: '全队攻+10%' },
+    { id: 'sancai',  name: '三才剑阵',   req_members: 3, bonus_text: '全队攻+16% 暴+5%' },
+    { id: 'sixiang', name: '四象护天阵', req_members: 4, bonus_text: '全队血+22% 减伤+12%' },
+    { id: 'wuxing',  name: '五行聚灵阵', req_members: 4, bonus_text: '全队修+22% 攻+14%' },
+    { id: 'beidou',  name: '北斗七星阵', req_members: 5, bonus_text: '全队攻+25% 血+20% 修+18%' },
   ];
+
+  function shortFormationBonus(text) {
+    return String(text || '')
+      .replace(/攻击\s*\+/g, '攻+')
+      .replace(/气血\s*\+/g, '血+')
+      .replace(/暴击\s*\+/g, '暴+')
+      .replace(/修为\s*\+/g, '修+')
+      .replace(/减伤\s*\+/g, '减伤+')
+      .replace(/\s*·\s*/g, ' ')
+      .trim();
+  }
+
+  const GUIDE_CONCISE_OBJECTIVES = {
+    g1_solo: '① 出城斩妖 3 只',
+    g2_bag: '② 行囊穿戴法器',
+    g3_forge: '③ 修行淬炼剑锋',
+    g4_dongfu: '④ 洞府灵田炼丹',
+    g5_squad: '⑤ 历练结阵组队',
+    g6_ascend: '⑥ 登升仙台破境',
+  };
 
   const SPIRIT_REALMS_DEFAULT = [
     {
@@ -1809,35 +1845,34 @@
     if (!text) {
       const w = state.world || {};
       if (isFreshAccount(w)) {
-        text = '初临青云仙镇，先按指引出城试剑，淬体塑锋吧！';
+        text = '初临青云，拔剑问道。';
       } else {
-        const fs = w.flying_sword || {};
-        const swordName = getSwordDisplayName();
-        const forgeLv = Number(fs.forge_lv || 0);
-        const swordTag = forgeLv > 0 ? `【${swordName} +${forgeLv}】` : `【${swordName}】`;
         const ca = (root.CultivationAnalytics && typeof root.CultivationAnalytics.compute === 'function')
           ? root.CultivationAnalytics.compute(w)
           : null;
-        const ultPct = Math.round(Number(fs.ult_charge || 0));
+        const snap = readMinimapSnapshot();
+        const inTown = Boolean(
+          snap.heroInTown === true
+          || (snap.heroInTown === null && (
+            snap.landmark?.isTown
+            || snap.nearestLandmark === '青云仙镇'
+            || snap.nearestLandmark === '升仙台'
+          ))
+        );
         const pool = [];
         if (ca?.isAscensionReady) {
-          pool.push(`${swordTag}剑元已十层圆满，引剑渡劫即可破境飞升！`);
-        } else if (ca && ca.nextForgeEtaSec === 0) {
-          pool.push(`${swordTag}灵金充盈，随时可往【修行】淬炼剑锋升阶！`);
-        } else if (ca && ca.forgeRemainingGold > 0) {
-          pool.push(`${swordTag}剑锋含芒，再聚 ${fmtNum(ca.forgeRemainingGold)} 灵金即可淬剑（${ca.nextForgeShortText}）！`);
+          pool.push('灵机圆满，当登升仙台。');
         }
-        if (ultPct >= 100) {
-          pool.push(`${swordTag}万剑归宗蓄势已满，按 E 剑雨倾泻扫清群妖！`);
+        if (ca && ca.nextForgeEtaSec === 0) {
+          pool.push('剑胚微鸣，正宜淬火。');
+        }
+        if (inTown) {
+          pool.push('松风入镇，且整行囊。', '清茶一盏，静听剑鸣。', '镇外妖雾起，可出城试锋。');
         } else {
-          pool.push(`${swordTag}剑意蓄势 ${ultPct}%，按 R 巡山斩妖可稳步蕴养剑气。`);
+          pool.push('竹影摇曳，剑气随身。', '山风凛冽，步步为营。', '古剑饮霜，锋芒渐露。');
         }
-        if (ca && ca.expPerMin > 0 && !ca.isAscensionReady && !ca.isMaxedRealm) {
-          pool.push(`${swordTag}御剑斩妖效率 +${fmtNum(ca.expPerMin)} 修为/分，下层${ca.nextLayerEtaText}！`);
-        } else {
-          pool.push(`${swordTag}古剑出鞘共鸣山海，挥剑斩妖皆可淬炼剑心！`);
-        }
-        text = pool[Math.floor(Math.random() * pool.length)];
+        state.spiritWhisperIdx = ((state.spiritWhisperIdx || 0) + 1) % pool.length;
+        text = pool[state.spiritWhisperIdx];
       }
     }
     bubble.textContent = text;
@@ -2316,7 +2351,7 @@
         state.introFreshBubbleShown = true;
         const initBubble = $('#spirit-bubble');
         if (initBubble) {
-          initBubble.textContent = '初临青云仙镇，先按指引出城试剑，淬体塑锋吧！';
+          initBubble.textContent = '初临青云，拔剑问道。';
           initBubble.classList.remove('is-faded', 'is-hidden');
         }
       }
@@ -2822,7 +2857,7 @@
         id,
         name: String(r.name || def.name || id),
         kind: String(r.type || r.kind || def.type || 'buff'),
-        effect: String(r.desc || r.effect || def.desc || ''),
+        effect: String(COMBAT_PILL_SHORT_DESC[id] || def.desc || r.desc || r.effect || ''),
         herb_cost_text: formatHerbsCostText(herbsMap, herbNameMap),
         cycle_sec: Math.max(1, Number(r.craft_sec || r.cycle_sec || def.craft_sec || 60)),
         stock: Math.max(0, Number(bag[id] ?? r.stock ?? 0)),
@@ -3224,15 +3259,15 @@
   }
 
   const NEXT_REALM_UNLOCK_NOTES = {
-    1: '灵剑出世·三大剑技',
-    2: '疾电连斩·剑意绵长',
-    3: '无垢剑体·洞府进阶',
-    4: '引气御剑·蕴养灵识',
-    5: '人剑合一·剑灵出世',
-    6: '无垢剑丹·威压妖王',
-    7: '神念万剑·千里诛妖',
-    8: '太虚灵脉·剑域成形',
-    9: '鸿蒙开天·万古独尊',
+    1: '灵剑出世',
+    2: '疾电连斩',
+    3: '无垢剑体',
+    4: '引气御剑',
+    5: '人剑合一',
+    6: '结丹凝煞',
+    7: '神念万剑',
+    8: '剑域成形',
+    9: '鸿蒙合道',
   };
 
   function warpToAscensionTerrace() {
@@ -3326,12 +3361,13 @@
       ?? (nxt?.bonus_atk ? Math.max(15, Math.round((Number(nxt.bonus_atk) / Math.max(18, ab.dcMax)) * 100)) : 32)
     );
     const nextStageNum = Number(prev?.next_stage ?? nxt?.stage ?? (Number(asc.stage ?? 0) + 1));
-    const unlockNote = String(
-      prev?.next_unlock_note
+    const rawUnlockNote = String(
+      NEXT_REALM_UNLOCK_NOTES[nextStageNum]
+      || prev?.next_unlock_note
       || prev?.unlock_note
-      || NEXT_REALM_UNLOCK_NOTES[nextStageNum]
-      || '剑元威能跃升'
+      || '剑元跃升'
     );
+    const unlockNote = rawUnlockNote.split(/[·，。]/)[0] || rawUnlockNote;
 
     const layerOk = isMaxed || Boolean(prev?.layer_ok ?? (subLayer >= reqSub));
     const powerOk = isMaxed || Boolean(prev?.power_ok ?? (powerNow >= reqPower));
@@ -3347,28 +3383,28 @@
     state.hudCache.nextRealmKey = cacheKey;
 
     const statusPillHtml = isMaxed
-      ? '<span class="wnr-status is-maxed">合道圆满</span>'
+      ? '<span class="wnr-status is-maxed">圆满</span>'
       : canBreak
         ? '<span class="wnr-status is-ready">可破境</span>'
-        : `<span class="wnr-status">成率 ${successRate}%</span>`;
+        : `<span class="wnr-status">${expPct}%</span>`;
 
     const thirdPillHtml = reqTomb > 0
       ? `
         <div class="wnr-req-pill ${thirdOk ? 'is-ok' : 'is-need'}">
-          <span class="wnr-req-top">${thirdOk ? '✓' : '○'} 剑冢</span>
-          <span class="wnr-req-val">${tombCleared}/${reqTomb}重</span>
+          <span class="wnr-req-top">${thirdOk ? '✓' : '○'} 冢</span>
+          <span class="wnr-req-val">${tombCleared}/${reqTomb}</span>
         </div>
       `
       : `
         <div class="wnr-req-pill ${thirdOk ? 'is-ok' : 'is-need'}">
-          <span class="wnr-req-top">${thirdOk ? '✓' : '○'} 淬剑</span>
-          <span class="wnr-req-val">剑胚 +${forgeLv}</span>
+          <span class="wnr-req-top">${thirdOk ? '✓' : '○'} 剑</span>
+          <span class="wnr-req-val">+${forgeLv}</span>
         </div>
       `;
 
     const benefitLineHtml = isMaxed
-      ? '破境益：<b>合道圆满</b> · 淬剑问道、剑冢争锋'
-      : `破境益：气血<b>+${hpGainPct}%</b> · 攻<b>+${atkGainPct}%</b> · ${esc(unlockNote)}`;
+      ? '合道圆满 · 问鼎山海'
+      : `血<b>+${hpGainPct}%</b> · 攻<b>+${atkGainPct}%</b> · ${esc(unlockNote)}`;
 
     card.innerHTML = `
       <div class="wnr-head">
@@ -3376,39 +3412,31 @@
         ${statusPillHtml}
       </div>
       <div class="wnr-exp-block">
-        <div class="wnr-exp-head">
-          <span>本层 ${expPct}%</span>
-          <span>大境 ${subLayer}/${reqSub}层</span>
-        </div>
         <div class="wnr-bar-track"><div class="wnr-bar-fill ${canBreak ? 'is-ready' : ''}" style="width:${expPct}%"></div></div>
         <div class="wnr-meta-row">
-          <span class="wnr-meta-left"><b>+${fmtNum(expPerMin)}/分</b> · 下层${esc(nextLayerEta)}</span>
+          <span class="wnr-meta-left"><b>+${fmtNum(expPerMin)}/分</b> · ${esc(nextLayerEta)}</span>
           ${forgeReady ? '<span class="wnr-forge-tag">可淬剑</span>' : ''}
         </div>
       </div>
       <div class="wnr-req-sec">
-        <div class="wnr-req-lbl">
-          <span>破境所需</span>
-          <span>${canBreak ? '诸缘已备' : isMaxed ? '已臻至境' : '稳步修行'}</span>
-        </div>
         <div class="wnr-req-grid">
           <div class="wnr-req-pill ${layerOk ? 'is-ok' : 'is-need'}">
-            <span class="wnr-req-top">${layerOk ? '✓' : '○'} 层数</span>
-            <span class="wnr-req-val">${subLayer}/${reqSub}层</span>
+            <span class="wnr-req-top">${layerOk ? '✓' : '○'} 层</span>
+            <span class="wnr-req-val">${subLayer}/${reqSub}</span>
           </div>
           <div class="wnr-req-pill ${powerOk ? 'is-ok' : 'is-need'}">
-            <span class="wnr-req-top">${powerOk ? '✓' : '○'} 战力</span>
+            <span class="wnr-req-top">${powerOk ? '✓' : '○'} 战</span>
             <span class="wnr-req-val">${fmtNum(powerNow)}/${fmtNum(reqPower)}</span>
           </div>
           ${thirdPillHtml}
         </div>
       </div>
-      <div class="wnr-benefit" title="${esc(isMaxed ? '已登合道巅峰' : `气血+${hpGainPct}% · 攻+${atkGainPct}% · ${unlockNote}`)}">${benefitLineHtml}</div>
+      <div class="wnr-benefit" title="${esc(isMaxed ? '合道圆满' : `血+${hpGainPct}% · 攻+${atkGainPct}% · ${unlockNote}`)}">${benefitLineHtml}</div>
       <div class="wnr-actions">
         ${canBreak
-          ? '<button type="button" class="wnr-btn is-ascend" data-wnr-act="ascend">登升仙台 · 渡劫</button>'
-          : '<button type="button" class="wnr-btn is-primary" data-wnr-act="cultivate">修行 · 淬剑</button>'}
-        <button type="button" class="wnr-btn" data-wnr-act="analytics">效率分析</button>
+          ? '<button type="button" class="wnr-btn is-ascend" data-wnr-act="ascend">登台渡劫</button>'
+          : '<button type="button" class="wnr-btn is-primary" data-wnr-act="cultivate">修行淬剑</button>'}
+        <button type="button" class="wnr-btn" data-wnr-act="analytics">效率</button>
       </div>
     `;
   }
@@ -3581,7 +3609,7 @@
       const ov = $('#tomb-draw-overlay');
       if (ov && ov.hidden) openTombDraw();
     } else if (isFreshAccount(state.world)) {
-      spiritSay('初临青云仙镇，先按指引出城试剑，淬体塑锋吧！');
+      spiritSay('初临青云，拔剑问道。');
     }
   }
 
@@ -3616,7 +3644,7 @@
     state.guideCacheKey = key;
 
     const cardTitleEl = $('#guide-card-title');
-    if (cardTitleEl && g.title) cardTitleEl.textContent = String(g.title);
+    if (cardTitleEl) cardTitleEl.textContent = '问道指引';
 
     const progEl = $('#guide-prog-txt');
     if (progEl) progEl.textContent = `${stepNo}/${total}`;
@@ -3631,12 +3659,16 @@
       }
     }
 
+    const routesEl = $('#guide-routes');
+    if (routesEl) routesEl.hidden = true;
+
     const titleEl = $('#guide-step-title');
     const descEl = $('#guide-step-desc');
     const goBtn = $('#btn-guide-go');
+    const shortObj = GUIDE_CONCISE_OBJECTIVES[curStep?.id] || String(curStep?.title || '出城试剑').split('·')[0].trim();
+    if (descEl) descEl.hidden = true;
     if (allDone) {
       if (titleEl) titleEl.textContent = '✦ 六步初成 · 剑指山海';
-      if (descEl) descEl.textContent = '已完成全部新手问道指引，可随时关闭本卡或于设置重看';
       if (goBtn) {
         goBtn.textContent = '收起';
         goBtn.classList.remove('is-claimable');
@@ -3644,17 +3676,15 @@
       state.guideTarget = 'dismiss';
       state.guideClaimStepId = null;
     } else if (canClaim) {
-      if (titleEl) titleEl.textContent = curStep?.title || '问道目标已成';
-      if (descEl) descEl.textContent = curStep?.desc || '点击领赏获取灵金，解锁下一步指引';
+      if (titleEl) titleEl.textContent = shortObj;
       if (goBtn) {
-        goBtn.textContent = rewardGold > 0 ? `领赏 +${fmtNum(rewardGold)}金` : '领赏';
+        goBtn.textContent = '领赏';
         goBtn.classList.add('is-claimable');
       }
       state.guideTarget = 'claim';
       state.guideClaimStepId = curStep?.id || null;
     } else {
-      if (titleEl) titleEl.textContent = curStep?.title || '新手问道';
-      if (descEl) descEl.textContent = curStep?.desc || '循序渐进，法器与境界双线同行';
+      if (titleEl) titleEl.textContent = shortObj;
       if (goBtn) {
         goBtn.textContent = '前往';
         goBtn.classList.remove('is-claimable');
@@ -4955,8 +4985,8 @@
         <div class="wm-title-wrap">
           <span class="wm-seal" aria-hidden="true">图</span>
           <div>
-            <h2 class="wm-title">山海九州总览图</h2>
-            <div class="wm-sub">当前所在：<b>${esc(snap.nearestLandmark || '青云仙镇')}</b> · ${squadActive ? `五人剑队结阵中（${peers.length + 1}人）` : '单人独行'} · 坐标 (${Math.round(snap.player?.x || 0)}, ${Math.round(snap.player?.z || 0)})</div>
+            <h2 class="wm-title">山海九州图</h2>
+            <div class="wm-sub"><b>${esc(snap.nearestLandmark || '青云仙镇')}</b> · ${squadActive ? `剑队(${peers.length + 1})` : '独行'} · (${Math.round(snap.player?.x || 0)}, ${Math.round(snap.player?.z || 0)})</div>
           </div>
         </div>
         <button type="button" class="wm-close-btn" data-wm-close="1" aria-label="关闭山海九州总览图">×</button>
@@ -4977,8 +5007,8 @@
       </div>
 
       <div class="wm-foot">
-        <p class="wm-foot-note">本图仅供观览九州疆域与道友分布 · 出城挂机与组队集结请前往【历练】</p>
-        <button type="button" class="btn-ink is-primary wm-go-adv-btn" data-world-map-go="adventure">前往历练</button>
+        <p class="wm-foot-note">九州舆图 · 寻路往【历练】</p>
+        <button type="button" class="btn-ink is-primary wm-go-adv-btn" data-world-map-go="adventure">历练</button>
       </div>
     `;
   }
@@ -5535,7 +5565,7 @@
       return {
         id,
         name: String(c.name || def.name || id),
-        effect: String(c.use_desc || c.desc || def.use_desc || ''),
+        effect: String(CRAFT_SHORT_EFFECT[id] || def.use_desc || c.use_desc || c.desc || ''),
         cycle_sec: Math.max(1, Number(c.cycle_sec || def.cycle_sec || 60)),
         stock: Math.max(0, Number(craftBag[id] ?? 0)),
       };
@@ -5548,7 +5578,7 @@
       const maxLv = Math.max(1, Number(s.max_lv || def.max_lv || 10));
       const perLv = Number(s.per_lv ?? def.per_lv ?? 2);
       const statKey = String(s.stat || def.stat || 'atk_pct');
-      const unit = SCRIPTURE_STAT_LABELS[statKey] || '%';
+      const label = SCRIPTURE_STAT_LABELS[statKey] || '益';
       const totalVal = Number((lv * perLv).toFixed(1));
       const isStudying = Boolean(sq.running && sq.target_id === id);
       const progPct = lv >= maxLv ? 100 : (sq.target_id === id ? Math.max(0, Math.min(100, Math.round(Number(sq.progress_pct || 0)))) : 0);
@@ -5558,8 +5588,8 @@
         title: String(s.title || def.title || `《${s.name || id}》`),
         level: lv,
         max_lv: maxLv,
-        per_lv_text: `+${perLv}${unit}/级`,
-        total_bonus_text: lv > 0 ? `累计 +${totalVal}${unit}` : '尚未研读',
+        per_lv_text: `${label}+${perLv}%/级`,
+        total_bonus_text: lv > 0 ? `${label}+${totalVal}%` : '未研',
         progress_pct: progPct,
         is_studying: isStudying,
       };
@@ -5650,8 +5680,8 @@
     };
 
     const activeQueuePill = life.active_count > 0
-      ? `运转中 · ${life.active_count}/4 队列`
-      : '静置待命';
+      ? `${life.active_count}/4 运转`
+      : '静置';
 
     let segPanelHtml = '';
     if (seg === 'herbs') {
@@ -5662,13 +5692,13 @@
       const isSelectedRunning = isHerbsRunning && hq.target_id === selectedHerb;
 
       segPanelHtml = `
-        ${renderSceneBanner('farm', {}, `青云药圃 · 药囊灵草 ×${fmtNum(herbsTotal)}`)}
+        ${renderSceneBanner('farm', {}, `青云药圃 · 存${fmtNum(herbsTotal)}`)}
         <div class="life-queue-bar ${isHerbsRunning ? 'is-running' : ''}">
           <div class="life-queue-top">
             <span class="life-queue-status">
               ${isHerbsRunning
-                ? `正在持续培育：<b>${esc(activeHerbName)}</b> · 每轮 ${activeHerbCycle}s · 已产 <b>${fmtNum(hq.total_produced || 0)}</b> 株`
-                : `待培育灵草：<b>${esc(selHerbObj?.name || '灵叶草')}</b> · 每轮 ${selHerbObj?.cycle_sec || 45}s · 手动择种不自动切换`}
+                ? `培育中 · <b>${esc(activeHerbName)}</b> ${activeHerbCycle}s`
+                : `<b>${esc(selHerbObj?.name || '灵叶草')}</b> · ${selHerbObj?.cycle_sec || 45}s/轮`}
             </span>
           </div>
           ${isHerbsRunning ? `
@@ -5678,7 +5708,7 @@
             ${isSelectedRunning
               ? `<button type="button" class="btn-ink is-danger" data-life-queue-stop="herbs">暂停</button>`
               : `<button type="button" class="btn-ink is-primary" data-life-queue-set="herbs" data-life-target="${esc(selectedHerb)}" data-life-name="${esc(selHerbObj?.name || '')}">
-                  ${isHerbsRunning ? `改种【${esc(selHerbObj?.name || '')}】` : `开始持续种药 · ${esc(selHerbObj?.name || '')}`}
+                  ${isHerbsRunning ? `改育 · ${esc(selHerbObj?.name || '')}` : `培育 · ${esc(selHerbObj?.name || '')}`}
                 </button>`}
             ${isHerbsRunning && !isSelectedRunning
               ? `<button type="button" class="btn-ink" data-life-queue-stop="herbs">暂停</button>`
@@ -5686,7 +5716,7 @@
           </div>
         </div>
 
-        <div class="df-seed-strip" role="radiogroup" aria-label="手动择种灵草（六种）">
+        <div class="df-seed-strip" role="radiogroup" aria-label="择种灵草">
           ${life.herb_catalog.map((h) => {
             const isSelected = selectedHerb === h.id;
             const isActiveGrowing = isHerbsRunning && hq.target_id === h.id;
@@ -5698,11 +5728,11 @@
                 data-df-herb-name="${esc(h.name)}"
                 aria-checked="${isSelected ? 'true' : 'false'}"
                 role="radio"
-                title="${esc(h.name)} · 每轮 ${h.cycle_sec}s · 产${h.yield_qty}株 · 存${h.stock}">
+                title="${esc(h.name)} · ${h.cycle_sec}s · 产${h.yield_qty} · 存${h.stock}">
                 <span class="df-seed-ico">${herbIcon}</span>
                 <span class="df-seed-meta">
-                  <strong class="df-seed-name">${esc(h.name)}${isActiveGrowing ? ' · 培育中' : ''}</strong>
-                  <span class="df-seed-tag is-jade">${h.cycle_sec}s · ${esc(h.bonus_tag)} · 存${fmtNum(h.stock)}</span>
+                  <strong class="df-seed-name">${esc(h.name)}${isActiveGrowing ? ' · 育' : ''}</strong>
+                  <span class="df-seed-tag is-jade">${h.cycle_sec}s · 存${fmtNum(h.stock)}</span>
                 </span>
               </button>
             `;
@@ -5716,12 +5746,12 @@
       const strat = cp.strategy;
 
       segPanelHtml = `
-        ${renderSceneBanner('alchemy', {}, `三昧丹炉 · 战斗消耗丹库 ×${fmtNum(totalCombatPills)}`)}
+        ${renderSceneBanner('alchemy', {}, `三昧丹炉 · 存${fmtNum(totalCombatPills)}`)}
         ${isAlchRunning ? `
           <div class="life-queue-bar is-running">
             <div class="life-queue-top">
               <span class="life-queue-status">
-                正在持续炼制：<b>${esc(activePillObj?.name || aq.target_name || aq.target_id)}</b> · 每轮 ${Math.round(Number(aq.eff_cycle_sec || aq.cycle_sec || 60))}s · 已产 <b>${fmtNum(aq.total_produced || 0)}</b> 颗
+                炼制中 · <b>${esc(activePillObj?.name || aq.target_name || aq.target_id)}</b> ${Math.round(Number(aq.eff_cycle_sec || aq.cycle_sec || 60))}s
               </span>
               <button type="button" class="btn-ink btn-xs" data-life-queue-stop="alchemy">暂停</button>
             </div>
@@ -5740,7 +5770,7 @@
                   <span class="v-tile-name">${uiIcoBox('pill', p.kind === 'hp' ? 'red' : p.kind === 'mp' ? 'jade' : 'gold', 'is-sm')}<strong>${esc(p.name)}</strong></span>
                   <div class="life-recipe-pills">
                     <span class="v-pill ${kindTone}">${esc(kindLabel)}</span>
-                    <span class="v-pill ${p.stock > 0 ? 'is-gold' : ''}">存 ×${fmtNum(p.stock)}</span>
+                    <span class="v-pill ${p.stock > 0 ? 'is-gold' : ''}">存${fmtNum(p.stock)}</span>
                   </div>
                 </div>
                 <div class="life-recipe-meta">
@@ -5750,8 +5780,8 @@
                 <div class="life-recipe-acts">
                   ${isThisRunning
                     ? `<button type="button" class="btn-ink is-danger" data-life-queue-stop="alchemy">暂停</button>`
-                    : `<button type="button" class="btn-ink is-primary" data-life-queue-set="alchemy" data-life-target="${esc(p.id)}" data-life-name="${esc(p.name)}">持续炼制</button>`}
-                  <button type="button" class="btn-ink" data-pill-consume="${esc(p.id)}" data-pill-name="${esc(p.name)}" ${p.stock > 0 ? '' : 'disabled'}>试服一颗</button>
+                    : `<button type="button" class="btn-ink is-primary" data-life-queue-set="alchemy" data-life-target="${esc(p.id)}" data-life-name="${esc(p.name)}">炼制</button>`}
+                  <button type="button" class="btn-ink" data-pill-consume="${esc(p.id)}" data-pill-name="${esc(p.name)}" ${p.stock > 0 ? '' : 'disabled'}>服用</button>
                 </div>
               </div>
             `;
@@ -5762,28 +5792,28 @@
         <div class="pill-strategy-card" id="pill-strategy-card">
           <div class="pill-strategy-head">
             <strong>挂机吃药策略</strong>
-            <span class="v-pill is-jade">战斗自动触发</span>
+            <span class="v-pill is-jade">自动</span>
           </div>
 
           ${cp.active_buffs.length ? `
-            <div class="pill-active-buffs" aria-label="当前生效定时丹药">
+            <div class="pill-active-buffs" aria-label="当前生效丹药">
               ${cp.active_buffs.map((b) => `
                 <span class="pill-buff-tag">
-                  <b>${esc(b.name)}</b> ${esc(b.effect)} · 剩 ${b.remaining_min} 分
+                  <b>${esc(b.name)}</b> ${esc(b.effect)} · ${b.remaining_min}分
                 </span>
               `).join('')}
             </div>
-          ` : `<div class="pill-buff-empty">当前无生效定时增益丹药</div>`}
+          ` : ''}
 
           <div class="pill-strat-row">
             <label class="pill-strat-chk">
               <input type="checkbox" data-pill-strategy="auto_hp_enabled" ${strat.auto_hp_enabled ? 'checked' : ''}>
-              <span>气血 &lt;</span>
+              <span>血 &lt;</span>
             </label>
             <select class="pill-strat-sel" data-pill-strategy="hp_threshold_pct" aria-label="气血自动吃药阈值">
               ${[30, 40, 50, 60, 70].map((vPct) => `<option value="${vPct}" ${Number(strat.hp_threshold_pct) === vPct ? 'selected' : ''}>${vPct}%</option>`).join('')}
             </select>
-            <span class="pill-strat-txt">自动服</span>
+            <span class="pill-strat-txt">服</span>
             <select class="pill-strat-sel" data-pill-strategy="hp_pill_id" aria-label="自动服用回血丹">
               <option value="hp_small" ${strat.hp_pill_id === 'hp_small' ? 'selected' : ''}>止血散</option>
               <option value="hp_mid" ${strat.hp_pill_id === 'hp_mid' ? 'selected' : ''}>回春丹</option>
@@ -5793,30 +5823,29 @@
           <div class="pill-strat-row">
             <label class="pill-strat-chk">
               <input type="checkbox" data-pill-strategy="auto_mp_enabled" ${strat.auto_mp_enabled ? 'checked' : ''}>
-              <span>剑意 &lt;</span>
+              <span>意 &lt;</span>
             </label>
             <select class="pill-strat-sel" data-pill-strategy="mp_threshold_pct" aria-label="剑意自动吃药阈值">
               ${[20, 30, 40, 50, 70].map((vPct) => `<option value="${vPct}" ${Number(strat.mp_threshold_pct) === vPct ? 'selected' : ''}>${vPct}%</option>`).join('')}
             </select>
-            <span class="pill-strat-txt">自动服</span>
+            <span class="pill-strat-txt">服</span>
             <select class="pill-strat-sel" data-pill-strategy="mp_pill_id" aria-label="自动服用聚气丹">
               <option value="mp_spirit" ${strat.mp_pill_id === 'mp_spirit' ? 'selected' : ''}>聚气散</option>
             </select>
           </div>
 
           <div class="pill-strat-buffs" aria-label="自动续服增益丹">
-            <span class="pill-strat-buff-lbl">自动续服增益：</span>
             <label class="pill-buff-chk">
               <input type="checkbox" data-pill-strategy="auto_buff_atk" ${strat.auto_buff_atk ? 'checked' : ''}>
-              <span>破甲丹 +15%攻</span>
+              <span>破甲+15%</span>
             </label>
             <label class="pill-buff-chk">
               <input type="checkbox" data-pill-strategy="auto_buff_def" ${strat.auto_buff_def ? 'checked' : ''}>
-              <span>金刚丹 +18%防</span>
+              <span>金刚+18%</span>
             </label>
             <label class="pill-buff-chk">
               <input type="checkbox" data-pill-strategy="auto_buff_exp" ${strat.auto_buff_exp ? 'checked' : ''}>
-              <span>聚灵丹 +20%修</span>
+              <span>聚灵+20%</span>
             </label>
           </div>
         </div>
@@ -5831,8 +5860,7 @@
         <div class="life-pillar-banner">
           <span class="life-pillar-emblem" aria-hidden="true">${craftEmblem}</span>
           <div class="life-pillar-meta">
-            <strong>炼器制作坊</strong>
-            <small>手动择方持续锻造淬剑玄铁、装备重铸石、护身灵符与阵盘灵玉</small>
+            <strong>炼器工坊</strong>
           </div>
         </div>
 
@@ -5840,7 +5868,7 @@
           <div class="life-queue-bar is-running">
             <div class="life-queue-top">
               <span class="life-queue-status">
-                正在持续制作：<b>${esc(activeCraftObj?.name || cq.target_name || cq.target_id)}</b> · 每轮 ${Math.round(Number(cq.eff_cycle_sec || cq.cycle_sec || 60))}s · 已产 <b>${fmtNum(cq.total_produced || 0)}</b> 件
+                锻造中 · <b>${esc(activeCraftObj?.name || cq.target_name || cq.target_id)}</b> ${Math.round(Number(cq.eff_cycle_sec || cq.cycle_sec || 60))}s
               </span>
               <button type="button" class="btn-ink btn-xs" data-life-queue-stop="craft">暂停</button>
             </div>
@@ -5856,8 +5884,8 @@
                 <div class="life-recipe-head">
                   <span class="v-tile-name">${uiIcoBox('craft', 'ink', 'is-sm')}<strong>${esc(r.name)}</strong></span>
                   <div class="life-recipe-pills">
-                    <span class="v-pill">每轮 ${r.cycle_sec}s</span>
-                    <span class="v-pill ${r.stock > 0 ? 'is-gold' : ''}">存 ×${fmtNum(r.stock)}</span>
+                    <span class="v-pill">${r.cycle_sec}s</span>
+                    <span class="v-pill ${r.stock > 0 ? 'is-gold' : ''}">存${fmtNum(r.stock)}</span>
                   </div>
                 </div>
                 <div class="life-recipe-meta">
@@ -5866,7 +5894,7 @@
                 <div class="life-recipe-acts">
                   ${isThisRunning
                     ? `<button type="button" class="btn-ink is-danger" data-life-queue-stop="craft">暂停</button>`
-                    : `<button type="button" class="btn-ink is-primary" data-life-queue-set="craft" data-life-target="${esc(r.id)}" data-life-name="${esc(r.name)}">持续制作</button>`}
+                    : `<button type="button" class="btn-ink is-primary" data-life-queue-set="craft" data-life-target="${esc(r.id)}" data-life-name="${esc(r.name)}">锻造</button>`}
                   <button type="button" class="btn-ink" data-craft-use="${esc(r.id)}" data-craft-name="${esc(r.name)}" ${r.stock > 0 ? '' : 'disabled'}>使用</button>
                 </div>
               </div>
@@ -5884,8 +5912,7 @@
         <div class="life-pillar-banner">
           <span class="life-pillar-emblem" aria-hidden="true">${scriptureEmblem}</span>
           <div class="life-pillar-meta">
-            <strong>洞府藏经阁</strong>
-            <small>静心研读六部古卷，永久累加伤害、气血、修为、暴击与生活速率</small>
+            <strong>藏经阁</strong>
           </div>
         </div>
 
@@ -5893,7 +5920,7 @@
           <div class="life-queue-bar is-running">
             <div class="life-queue-top">
               <span class="life-queue-status">
-                正在静心研读：<b>${esc(activeScriptObj?.title || sq.target_name || sq.target_id)}</b> · Lv.${Number(sq.level || 0)} · 悟道 ${Math.round(Number(sq.progress_pct || 0))}%
+                研读中 · <b>${esc(activeScriptObj?.title || sq.target_name || sq.target_id)}</b> Lv.${Number(sq.level || 0)} · ${Math.round(Number(sq.progress_pct || 0))}%
               </span>
               <button type="button" class="btn-ink btn-xs" data-life-queue-stop="scripture">暂停</button>
             </div>
@@ -5920,10 +5947,10 @@
                 <div class="v-prog-bar"><div class="v-prog-fill ${s.is_studying ? 'is-jade' : 'is-gold'}" style="width:${s.progress_pct}%"></div></div>
                 <div class="life-recipe-acts" style="margin-top:6px;">
                   ${isMax
-                    ? `<button type="button" class="btn-ink" style="width:100%;" disabled>已研读圆满</button>`
+                    ? `<button type="button" class="btn-ink" style="width:100%;" disabled>已圆满</button>`
                     : s.is_studying
                       ? `<button type="button" class="btn-ink is-danger" style="width:100%;" data-life-queue-stop="scripture">暂停</button>`
-                      : `<button type="button" class="btn-ink is-primary" style="width:100%;" data-life-queue-set="scripture" data-life-target="${esc(s.id)}" data-life-name="${esc(s.title)}">静心研读</button>`}
+                      : `<button type="button" class="btn-ink is-primary" style="width:100%;" data-life-queue-set="scripture" data-life-target="${esc(s.id)}" data-life-name="${esc(s.title)}">研读</button>`}
                 </div>
               </div>
             `;
@@ -5996,7 +6023,7 @@
         ` : ''}
 
         <div style="margin-top:7px;">
-          ${renderAccordion('acc-df-souls', '剑灵分魂调遣', `${soulCount}/${soulMax}魂 · 生活速 ×${life.life_speed_mult.toFixed(2)}`, soulsCompactBody)}
+          ${renderAccordion('acc-df-souls', '剑灵分魂', `${soulCount}/${soulMax} · ×${life.life_speed_mult.toFixed(2)}`, soulsCompactBody)}
         </div>
       </section>
 
@@ -6281,7 +6308,6 @@
           </div>
           <span class="v-pill">${bag.length}/${rec.bag_max || 36}</span>
         </div>
-        <div class="loot-pacing-hint">${LOOT_PACING_HINT}</div>
 
         <div class="bag-action-bar">
           <button type="button" class="btn-ink is-primary bag-act-primary" data-bag-act="bag_equip_recommended" ${rec.count > 0 ? '' : 'disabled'}>
@@ -6548,14 +6574,14 @@
     const selFormObj = sfCatalog.find((f) => f.id === selFormId) || null;
     const missingMembers = Array.isArray(sfRaw.missing_members) ? sfRaw.missing_members.map(String).filter(Boolean) : [];
     const formActivated = Boolean(sfRaw.activated) && Boolean(selFormId) && missingMembers.length === 0;
-    const activeBonusSummary = selFormObj?.bonus_text || '';
+    const activeBonusSummary = shortFormationBonus(selFormObj?.bonus_text || '');
 
     const squadFormationHtml = `
       <div class="sq-form-card" id="squad-formation-card">
         <div class="sq-form-head">
           <strong class="sq-form-title">${uiIcoBox('array_juling', 'jade', 'is-sm')}<span>团队阵法</span></strong>
           <span class="v-pill ${formActivated ? 'is-jade' : (selFormId ? 'is-red' : '')}">
-            ${formActivated ? '阵法已激活' : (selFormId ? '阵法未激活' : '未结阵')}
+            ${formActivated ? '已启' : (selFormId ? '未启' : '未结阵')}
           </span>
         </div>
 
@@ -6565,9 +6591,9 @@
               <div class="sq-scroll-row">
                 <div class="sq-scroll-meta">
                   <strong>${esc(sc.name)} ×${sc.count}</strong>
-                  ${sc.bonus_text ? `<small>${esc(sc.bonus_text)}</small>` : ''}
+                  ${sc.bonus_text ? `<small>${esc(shortFormationBonus(sc.bonus_text))}</small>` : ''}
                 </div>
-                <button type="button" class="btn-ink is-primary btn-xs" data-learn-formation="${esc(sc.id)}">研习阵图</button>
+                <button type="button" class="btn-ink is-primary btn-xs" data-learn-formation="${esc(sc.id)}">研习</button>
               </div>
             `).join('')}
           </div>
@@ -6584,7 +6610,7 @@
                 data-formation-learned="${f.learned ? '1' : '0'}"
                 data-formation-name="${esc(f.name)}"
                 aria-pressed="${isSel ? 'true' : 'false'}"
-                title="${esc(f.name)} · ${esc(f.bonus_text)}${f.learned ? '' : `（${esc(f.drop_source)}掉落阵图）`}">
+                title="${esc(f.name)} · ${esc(shortFormationBonus(f.bonus_text))}${f.learned ? '' : `（${esc(f.drop_source)}）`}">
                 <span>${esc(f.name)}</span>
                 ${f.learned ? '' : '<small>未习</small>'}
               </button>
@@ -6594,21 +6620,9 @@
 
         ${selFormId ? (
           formActivated
-            ? `
-              <div class="sq-form-alert is-active" role="status">
-                <strong>✓ 阵法已激活 · 脚下阵法虚影跟随生效</strong>
-                ${activeBonusSummary ? `<small>${esc(activeBonusSummary)}</small>` : ''}
-              </div>
-            `
-            : `
-              <div class="sq-form-alert is-missing" role="alert">
-                <strong>⚠ 阵法未激活${missingMembers.length ? ` · 尚未习得：[${esc(missingMembers.join('、'))}]` : ' · 阵员条件未齐'}</strong>
-                <small>当前无阵法加成刷怪</small>
-              </div>
-            `
-        ) : `
-          <div class="sq-form-hint">择定已习得阵法且全队成员习得后，野外挂机脚下将浮现随行水墨阵图！</div>
-        `}
+            ? `<div class="sq-form-alert is-active" role="status"><strong>已启 · ${esc(activeBonusSummary || '全队生效')}</strong></div>`
+            : `<div class="sq-form-alert is-missing" role="alert"><strong>未启 · ${missingMembers.length ? `缺：${esc(missingMembers.join('、'))}` : '阵员未齐'}</strong></div>`
+        ) : ''}
       </div>
     `;
 
@@ -6647,9 +6661,9 @@
         <div class="v-card-head">
           <div class="v-card-title">
             <span class="v-ico" aria-hidden="true">${spiritRealmIco}</span>
-            <span>山海灵境 · 秘境寻图</span>
+            <span>山海灵境</span>
           </div>
-          <span class="v-pill is-jade">掉阵法图 / 珍稀药种</span>
+          <span class="v-pill is-jade">阵图 · 药种</span>
         </div>
         <div class="sr-list">
           ${spiritRealms.map((sr) => {
@@ -6672,7 +6686,7 @@
                 <div class="sr-item-foot">
                   <span class="sr-stat-txt">${sr.cleared > 0 ? `已破 ${sr.cleared} 次` : `最低战力 ${fmtNum(sr.min_power)}`}</span>
                   <button type="button" class="btn-ink ${disabled ? '' : 'is-primary'} sr-go-btn" data-spirit-realm-id="${esc(sr.id)}" data-spirit-realm-name="${esc(sr.name)}" ${disabled ? 'disabled' : ''}>
-                    ${sr.cooldown_sec > 0 ? `调息 ${sr.cooldown_sec}s` : !sr.can_challenge ? `需战 ${fmtNum(sr.min_power)}` : '挑战灵境'}
+                    ${sr.cooldown_sec > 0 ? `调息 ${sr.cooldown_sec}s` : !sr.can_challenge ? `需战 ${fmtNum(sr.min_power)}` : '挑战'}
                   </button>
                 </div>
               </div>
@@ -6728,7 +6742,7 @@
           </div>
 
           <button type="button" class="btn-ink is-primary squad-rally-cta" data-squad-rally="1" data-rally-area="${esc(defaultSquadArea)}" data-rally-name="${esc(selectedSquadAreaName)}">
-            全队集结 · 御剑跑图开挂
+            全队集结出征
           </button>
         </div>
       `
@@ -6754,7 +6768,7 @@
                 </div>
                 <div class="v-tile-acts">
                   <button type="button" class="btn-ink ${active ? 'is-primary' : ''}" style="width:100%;" data-go-area="${esc(z.id)}" data-go-name="${esc(dispName)}" ${unlocked ? '' : 'disabled'}>
-                    ${!unlocked ? '未解锁' : active ? '挂机中' : '前往寻路'}
+                    ${!unlocked ? '未解锁' : active ? '挂机中' : '前往'}
                   </button>
                 </div>
               </div>
@@ -6769,11 +6783,10 @@
         <div class="v-card-head">
           <div class="v-card-title">
             ${uiIcoBox('map', 'jade')}
-            <span>${advMode === 'squad' ? '组队挂机看板' : '山海挂机地标'}</span>
+            <span>${advMode === 'squad' ? '剑队挂机' : '山海历练'}</span>
           </div>
           <span class="v-pill is-jade">${activeBattle ? `剑冢第${activeBattle.layer}重` : (squadActive ? `组队·${esc(curAreaName)}` : esc(curAreaName))}</span>
         </div>
-        <div class="loot-pacing-hint">${LOOT_PACING_HINT}</div>
         <div class="adv-mode-switch" role="tablist" aria-label="历练挂机模式">
           <button type="button" class="adv-mode-btn ${advMode === 'solo' ? 'is-active' : ''}" data-adv-mode="solo" role="tab" aria-selected="${advMode === 'solo' ? 'true' : 'false'}">单刷历练</button>
           <button type="button" class="adv-mode-btn ${advMode === 'squad' ? 'is-active' : ''} ${squadUnlocked ? '' : 'is-feat-locked'}" data-adv-mode="squad" role="tab" aria-selected="${advMode === 'squad' ? 'true' : 'false'}" aria-disabled="${squadUnlocked ? 'false' : 'true'}">组队挂机${squadUnlocked ? '' : `<span class="feat-lock-tag">${esc(getUnlockShortTag('squad'))}</span>`}</button>

@@ -12624,3 +12624,199 @@ body:not(.web-world-body) .ink-card .v-card-head {
   letter-spacing: 1.2px;
   box-shadow: 0 6px 18px rgba(158, 48, 38, 0.34);
 }
+
+/* ==========================================================================
+   sw43 · 宋版国画去塑料感精修 (Mobile · body:not(.web-world-body))
+   - 2px–3px 宋版木刻书卷折角 + 主画卷四角 7px 书角纹
+   - 消除内嵌「框中套框」冗余硬边，改用 0.5px 墨线与浅纸晕
+   - 剑灵语录改为诗笺竖墨线式；主次按钮统一松烟墨与宣纸工艺
+   ========================================================================== */
+
+/* 1. 宋版线装微角（2px–3px），保留灵珠、妖兽圆徽与法阵正圆 */
+body:not(.web-world-body) .ink-card,
+body:not(.web-world-body) .ink-modal-card,
+body:not(.web-world-body) .foe-panel,
+body:not(.web-world-body) .sword-stage.is-webgl .foe-panel,
+body:not(.web-world-body) .mobile-guide-strip,
+body:not(.web-world-body) .ca-card,
+body:not(.web-world-body) .spirit-hero-card,
+body:not(.web-world-body) .boss-banner {
+  border-radius: 3px;
+}
+
+body:not(.web-world-body) .intent-row,
+body:not(.web-world-body) .mobile-prog-strip,
+body:not(.web-world-body) .quest-strip,
+body:not(.web-world-body) .area-pill,
+body:not(.web-world-body) .rate-pill,
+body:not(.web-world-body) .cur-chip,
+body:not(.web-world-body) .seal-avatar,
+body:not(.web-world-body) .icon-btn-sm,
+body:not(.web-world-body) .intent-ult-btn,
+body:not(.web-world-body) .v-tile,
+body:not(.web-world-body) .wnr-req-pill,
+body:not(.web-world-body) .df-seed-card,
+body:not(.web-world-body) .df-seed-chip,
+body:not(.web-world-body) .df-life-row,
+body:not(.web-world-body) .ca-kpi,
+body:not(.web-world-body) .cult-stat-box,
+body:not(.web-world-body) .trial-stat-box,
+body:not(.web-world-body) .life-queue-bar,
+body:not(.web-world-body) .life-pillar-banner,
+body:not(.web-world-body) .life-pillar-emblem,
+body:not(.web-world-body) .life-recipe-card,
+body:not(.web-world-body) .scripture-card,
+body:not(.web-world-body) .pill-strategy-card,
+body:not(.web-world-body) .sq-form-card,
+body:not(.web-world-body) .sq-scroll-row,
+body:not(.web-world-body) .sq-form-pill,
+body:not(.web-world-body) .sq-form-alert,
+body:not(.web-world-body) .sr-item,
+body:not(.web-world-body) .sr-item-ico,
+body:not(.web-world-body) .btn-ink {
+  border-radius: 2px;
+}
+
+body:not(.web-world-body) .spirit-orb,
+body:not(.web-world-body) .foe-avatar,
+body:not(.web-world-body) .spirit-avatar-lg,
+body:not(.web-world-body) .ink-halo,
+body:not(.web-world-body) .area-pill .dot {
+  border-radius: 50%;
+}
+
+/* 2. 主宣纸画卷与弹卷：宋版 3px 栏线内双框 + 四角 7px 书角纹 */
+body:not(.web-world-body) .ink-card,
+body:not(.web-world-body) .ink-modal-card {
+  background-color: rgba(245, 241, 232, 0.94);
+  background-image:
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    var(--xuan-grain),
+    linear-gradient(180deg, rgba(248, 245, 238, 0.94) 0%, rgba(240, 235, 224, 0.92) 100%);
+  background-repeat:
+    no-repeat, no-repeat, no-repeat, no-repeat,
+    no-repeat, no-repeat, no-repeat, no-repeat,
+    repeat, no-repeat;
+  background-position:
+    left 4px top 4px, left 4px top 4px,
+    right 4px top 4px, right 4px top 4px,
+    left 4px bottom 4px, left 4px bottom 4px,
+    right 4px bottom 4px, right 4px bottom 4px,
+    0 0, 0 0;
+  background-size:
+    7px 1px, 1px 7px,
+    7px 1px, 1px 7px,
+    7px 1px, 1px 7px,
+    7px 1px, 1px 7px,
+    180px 180px, 100% 100%;
+  border: 1px solid rgba(20, 19, 17, 0.28);
+  box-shadow:
+    inset 0 0 0 3px rgba(245, 241, 232, 0.58),
+    inset 0 0 0 3.5px rgba(20, 19, 17, 0.11),
+    0 6px 18px rgba(14, 13, 12, 0.07);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+body:not(.web-world-body) .sword-stage.is-webgl .foe-panel,
+body:not(.web-world-body) .foe-panel,
+body:not(.web-world-body) .intent-row,
+body:not(.web-world-body) .mobile-guide-strip {
+  background-color: rgba(245, 241, 232, 0.86);
+  border: 1px solid rgba(20, 19, 17, 0.26);
+  box-shadow:
+    inset 0 0 0 2.5px rgba(245, 241, 232, 0.52),
+    inset 0 0 0 3px rgba(20, 19, 17, 0.10),
+    0 5px 16px rgba(14, 13, 12, 0.07);
+}
+
+/* 3. 消除卡内嵌套「框中套框」：统一 0.5px 淡墨界线与暖纸晕 */
+body:not(.web-world-body) .v-tile,
+body:not(.web-world-body) .wnr-req-pill,
+body:not(.web-world-body) .df-seed-card,
+body:not(.web-world-body) .df-seed-chip,
+body:not(.web-world-body) .df-life-row,
+body:not(.web-world-body) .ca-kpi,
+body:not(.web-world-body) .ink-card .cult-stat-box,
+body:not(.web-world-body) .ink-card .trial-stat-box,
+body:not(.web-world-body) .life-queue-bar,
+body:not(.web-world-body) .life-pillar-banner,
+body:not(.web-world-body) .life-recipe-card,
+body:not(.web-world-body) .scripture-card,
+body:not(.web-world-body) .pill-strategy-card,
+body:not(.web-world-body) .sq-form-card,
+body:not(.web-world-body) .sq-scroll-row,
+body:not(.web-world-body) .sr-item {
+  background: rgba(20, 19, 17, 0.025);
+  border: 0.5px solid rgba(20, 19, 17, 0.12);
+  box-shadow: none;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+body:not(.web-world-body) .v-tile.is-active,
+body:not(.web-world-body) .df-seed-chip.is-selected,
+body:not(.web-world-body) .df-seed-chip.is-running-chip,
+body:not(.web-world-body) .life-queue-bar.is-running,
+body:not(.web-world-body) .life-recipe-card.is-running,
+body:not(.web-world-body) .scripture-card.is-running {
+  background: rgba(45, 83, 73, 0.055);
+  border-color: rgba(45, 83, 73, 0.24);
+  box-shadow: inset 2px 0 0 #2d5349;
+}
+
+/* 4. 移动端剑灵气泡：诗笺左墨线风格 */
+body:not(.web-world-body) .spirit-bubble,
+body:not(.web-world-body) .sword-stage.is-webgl .spirit-bubble {
+  border-radius: 2px;
+  background-color: rgba(245, 241, 232, 0.88);
+  background-image: linear-gradient(90deg, rgba(248, 245, 238, 0.94) 0%, rgba(244, 240, 230, 0.76) 100%);
+  border: 1px solid rgba(20, 19, 17, 0.22);
+  border-left: 2px solid #171614;
+  box-shadow: 0 4px 12px rgba(14, 13, 12, 0.07);
+}
+
+/* 5. 宋版木刻按钮与极细滚动条 */
+body:not(.web-world-body) .btn-ink.is-primary,
+body:not(.web-world-body) .btn-ink.is-red,
+body:not(.web-world-body) .btn-ink.is-jade,
+body:not(.web-world-body) .btn-ink.is-gold {
+  background: linear-gradient(180deg, #21201d 0%, #171614 100%);
+  border: 1px solid #0e0d0c;
+  color: #f5f1e8;
+  box-shadow:
+    inset 0 0 0 1px rgba(245, 241, 232, 0.16),
+    0 2px 6px rgba(14, 13, 12, 0.14);
+}
+
+body:not(.web-world-body) .btn-ink:not(.is-primary):not(.is-red):not(.is-jade):not(.is-gold):not(.is-danger) {
+  background: rgba(246, 242, 234, 0.90);
+  border: 1px solid rgba(20, 19, 17, 0.26);
+  color: #1a1917;
+  box-shadow: none;
+}
+
+body:not(.web-world-body) .btn-ink:not(.is-primary):not(.is-red):not(.is-jade):not(.is-gold):not(.is-danger):active:not(:disabled) {
+  background: rgba(20, 19, 17, 0.08);
+  border-color: rgba(20, 19, 17, 0.45);
+}
+
+body:not(.web-world-body) .tab-pane::-webkit-scrollbar {
+  width: 3px;
+}
+
+body:not(.web-world-body) .tab-pane::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+body:not(.web-world-body) .tab-pane::-webkit-scrollbar-thumb {
+  background: rgba(20, 19, 17, 0.22);
+  border-radius: 2px;
+}

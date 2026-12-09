@@ -8745,3 +8745,424 @@ body.web-world-body .codex-prog-fill,
   letter-spacing: 1.2px;
   box-shadow: 0 6px 18px rgba(158, 48, 38, 0.34);
 }
+
+/* ==========================================================================
+   sw43 · 宋版国画去塑料感精修 (Song-Dynasty Woodblock & Album-Leaf Framing)
+   - 摒弃圆角卡片塑料感 → 2px–3px 宋版线装书卷折角 + 四角 7px 书角纹
+   - 世界悬浮 HUD 改用透气半透生宣底（严格零模糊滤镜）与 3px 栏线内双框
+   - 消除「框中套框」冗余边框，内嵌项统一改用 0.5px 淡墨界线与轻宣纸晕
+   ========================================================================== */
+
+/* 1. 宋版书卷方润微角（2px–3px），保留罗盘与灵珠正圆 */
+.web-hero-card,
+.web-guide-card,
+.web-next-realm-card,
+.web-offline-banner,
+.web-target-bar,
+.web-boss-banner,
+.web-region-popover,
+.web-drawer,
+.web-loot-compare-card,
+.world-map-card,
+body.web-world-body .ink-modal-card,
+.web-dock,
+.web-bottom-dock .web-combat-row,
+.web-bottom-dock .web-nav-row.web-drawer-tabs,
+.web-stealth-dock {
+  border-radius: 3px;
+}
+
+.web-core-card,
+body.web-world-body .ink-card,
+.v-tile,
+.wnr-req-pill,
+.wnr-benefit,
+.web-off-stat,
+.web-region-btn,
+.web-terrace-warp-btn,
+.web-hud-rate-row,
+.web-guide-route,
+.life-queue-bar,
+.life-pillar-banner,
+.life-recipe-card,
+.scripture-card,
+.pill-strategy-card,
+.sq-form-card,
+.sq-scroll-row,
+.sq-form-pill,
+.sq-form-alert,
+.sr-item,
+.df-seed-chip,
+.df-seed-card,
+.df-life-row,
+.ca-kpi,
+.wm-canvas-wrap,
+.wm-legend-item,
+.web-landmark-pill,
+.web-quest-pill,
+.web-adventure-pill,
+.web-rally-pill,
+.web-pill-buff-chip,
+.web-combo-badge,
+.web-rec-float-pill,
+.web-seal-avatar,
+body.web-world-body .seal-avatar,
+.web-drawer-seal,
+.web-guide-seal,
+.web-off-seal,
+.wm-seal,
+.web-terrace-seal,
+.web-act-btn,
+.web-drawer-tab,
+.web-util-btn,
+body.web-world-body .btn-ink,
+.web-off-btn,
+.wnr-btn,
+.web-guide-go,
+.web-guide-intro-btn,
+.web-guide-dismiss,
+.web-drawer-close,
+.analytics-modal-close,
+.wm-close-btn,
+.boss-retreat-btn {
+  border-radius: 2px;
+}
+
+.web-minimap-ring,
+#web-minimap-canvas,
+.web-spirit-companion .spirit-orb,
+#spirit-orb,
+.web-landmark-dot,
+.web-pill-buff-dot,
+.moyu-pulse-dot {
+  border-radius: 50%;
+}
+
+/* 2. 世界悬浮 HUD：透气半透生宣 + 细墨外框 + 3px 宋版栏线内双框（零滤镜模糊） */
+.web-hero-card,
+.web-guide-card,
+.web-next-realm-card,
+.web-offline-banner,
+.web-target-bar,
+body.web-world-body .web-boss-banner,
+.web-dock,
+.web-bottom-dock .web-combat-row,
+.web-bottom-dock .web-nav-row.web-drawer-tabs,
+.web-stealth-dock,
+.web-region-popover,
+.web-loot-compare-card {
+  background-color: rgba(245, 241, 232, 0.86);
+  background-image:
+    var(--sw40-grain),
+    linear-gradient(180deg, rgba(248, 245, 238, 0.88) 0%, rgba(241, 236, 225, 0.84) 100%);
+  background-repeat: repeat, no-repeat;
+  background-position: 0 0, 0 0;
+  background-size: 180px 180px, 100% 100%;
+  border: 1px solid rgba(20, 19, 17, 0.28);
+  box-shadow:
+    inset 0 0 0 3px rgba(245, 241, 232, 0.55),
+    inset 0 0 0 3.5px rgba(20, 19, 17, 0.11),
+    0 8px 24px rgba(14, 13, 12, 0.08);
+}
+
+/* 顶栏紧凑浮标也保持轻透宣纸质感 */
+.web-landmark-pill,
+body.web-world-body .web-quest-pill,
+.web-adventure-pill,
+.web-pill-buff-chip,
+.web-combo-badge {
+  background-color: rgba(245, 241, 232, 0.86);
+  border: 1px solid rgba(20, 19, 17, 0.26);
+  box-shadow:
+    inset 0 0 0 2px rgba(245, 241, 232, 0.48),
+    0 4px 14px rgba(14, 13, 12, 0.07);
+}
+
+.web-stealth-dock {
+  padding: 3px 5px;
+  box-shadow:
+    inset 0 0 0 2px rgba(245, 241, 232, 0.50),
+    inset 0 0 0 2.5px rgba(20, 19, 17, 0.10),
+    0 6px 18px rgba(14, 13, 12, 0.07);
+}
+
+/* 3. 主画卷面板四角「书角纹」(7px 1px / 1px 7px 纯 CSS 线刻角标) */
+.web-hero-card,
+.web-next-realm-card {
+  background-image:
+    linear-gradient(rgba(20, 19, 17, 0.44), rgba(20, 19, 17, 0.44)),
+    linear-gradient(rgba(20, 19, 17, 0.44), rgba(20, 19, 17, 0.44)),
+    linear-gradient(rgba(20, 19, 17, 0.44), rgba(20, 19, 17, 0.44)),
+    linear-gradient(rgba(20, 19, 17, 0.44), rgba(20, 19, 17, 0.44)),
+    linear-gradient(rgba(20, 19, 17, 0.44), rgba(20, 19, 17, 0.44)),
+    linear-gradient(rgba(20, 19, 17, 0.44), rgba(20, 19, 17, 0.44)),
+    linear-gradient(rgba(20, 19, 17, 0.44), rgba(20, 19, 17, 0.44)),
+    linear-gradient(rgba(20, 19, 17, 0.44), rgba(20, 19, 17, 0.44)),
+    var(--sw40-grain),
+    linear-gradient(180deg, rgba(248, 245, 238, 0.88) 0%, rgba(241, 236, 225, 0.84) 100%);
+  background-repeat:
+    no-repeat, no-repeat, no-repeat, no-repeat,
+    no-repeat, no-repeat, no-repeat, no-repeat,
+    repeat, no-repeat;
+  background-position:
+    left 4px top 4px, left 4px top 4px,
+    right 4px top 4px, right 4px top 4px,
+    left 4px bottom 4px, left 4px bottom 4px,
+    right 4px bottom 4px, right 4px bottom 4px,
+    0 0, 0 0;
+  background-size:
+    7px 1px, 1px 7px,
+    7px 1px, 1px 7px,
+    7px 1px, 1px 7px,
+    7px 1px, 1px 7px,
+    180px 180px, 100% 100%;
+}
+
+.web-drawer,
+body.web-world-body .ink-modal-card,
+.world-map-card {
+  background-color: #f4f0e6;
+  background-image:
+    linear-gradient(rgba(20, 19, 17, 0.46), rgba(20, 19, 17, 0.46)),
+    linear-gradient(rgba(20, 19, 17, 0.46), rgba(20, 19, 17, 0.46)),
+    linear-gradient(rgba(20, 19, 17, 0.46), rgba(20, 19, 17, 0.46)),
+    linear-gradient(rgba(20, 19, 17, 0.46), rgba(20, 19, 17, 0.46)),
+    linear-gradient(rgba(20, 19, 17, 0.46), rgba(20, 19, 17, 0.46)),
+    linear-gradient(rgba(20, 19, 17, 0.46), rgba(20, 19, 17, 0.46)),
+    linear-gradient(rgba(20, 19, 17, 0.46), rgba(20, 19, 17, 0.46)),
+    linear-gradient(rgba(20, 19, 17, 0.46), rgba(20, 19, 17, 0.46)),
+    var(--sw40-blot-tr),
+    var(--sw40-grain),
+    linear-gradient(180deg, #f7f4ec 0%, #efeae0 100%);
+  background-repeat:
+    no-repeat, no-repeat, no-repeat, no-repeat,
+    no-repeat, no-repeat, no-repeat, no-repeat,
+    no-repeat, repeat, no-repeat;
+  background-position:
+    left 5px top 5px, left 5px top 5px,
+    right 5px top 5px, right 5px top 5px,
+    left 5px bottom 5px, left 5px bottom 5px,
+    right 5px bottom 5px, right 5px bottom 5px,
+    right top, 0 0, 0 0;
+  background-size:
+    7px 1px, 1px 7px,
+    7px 1px, 1px 7px,
+    7px 1px, 1px 7px,
+    7px 1px, 1px 7px,
+    210px auto, 180px 180px, 100% 100%;
+  border: 1px solid rgba(20, 19, 17, 0.32);
+  box-shadow:
+    inset 0 0 0 3px rgba(247, 244, 236, 0.72),
+    inset 0 0 0 3.5px rgba(20, 19, 17, 0.12),
+    0 12px 32px rgba(14, 13, 12, 0.12);
+}
+
+.web-drawer::before {
+  display: none;
+}
+
+/* 4. 消除「框中套框」冗余硬边框：内嵌格改用 0.5px 细墨线 + 极浅宣纸晕 */
+.web-core-card,
+body.web-world-body .ink-card {
+  background-color: rgba(248, 245, 238, 0.76);
+  background-image: var(--sw40-grain);
+  background-repeat: repeat;
+  background-size: 180px 180px;
+  border: 1px solid rgba(20, 19, 17, 0.18);
+  box-shadow: none;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.wnr-req-pill,
+.wnr-benefit,
+.v-tile,
+.df-seed-card,
+.df-seed-chip,
+.df-life-row,
+.ca-kpi,
+.web-off-stat,
+.web-hud-rate-row,
+.web-region-btn,
+.life-queue-bar,
+.life-pillar-banner,
+.life-recipe-card,
+.scripture-card,
+.pill-strategy-card,
+.sq-form-card,
+.sq-scroll-row,
+.sr-item,
+.wm-legend-item,
+body.web-world-body .ink-card .cult-stat-box,
+body.web-world-body .ink-card .trial-stat-box {
+  background: rgba(20, 19, 17, 0.025);
+  border: 0.5px solid rgba(20, 19, 17, 0.12);
+  box-shadow: none;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.wnr-req-pill.is-ok,
+.v-tile.is-active,
+.df-seed-chip.is-selected,
+.df-seed-chip.is-running-chip,
+.life-queue-bar.is-running,
+.life-recipe-card.is-running,
+.scripture-card.is-running,
+.web-region-btn.is-current {
+  background: rgba(45, 83, 73, 0.055);
+  border-color: rgba(45, 83, 73, 0.24);
+  box-shadow: inset 2px 0 0 #2d5349;
+}
+
+button.v-tile:hover:not(:disabled),
+.web-region-btn:hover,
+.web-hud-rate-row:hover {
+  background: rgba(20, 19, 17, 0.055);
+  border-color: rgba(20, 19, 17, 0.28);
+}
+
+/* 5. 紧凑指引条 + 轻语底栏热键提示 + 诗笺竖墨线剑灵语录 */
+.web-guide-card {
+  padding: 8px 11px;
+  gap: 5px;
+}
+
+.web-guide-head {
+  padding-bottom: 4px;
+}
+
+.web-guide-route {
+  background: rgba(20, 19, 17, 0.025);
+  border: none;
+  border-top: 0.5px solid rgba(20, 19, 17, 0.12);
+  border-bottom: 0.5px solid rgba(20, 19, 17, 0.10);
+  padding: 4px 6px;
+}
+
+.web-guide-route.is-focus {
+  background: rgba(20, 19, 17, 0.05);
+  border-color: rgba(20, 19, 17, 0.22);
+  box-shadow: inset 2px 0 0 #171614;
+}
+
+.web-controls-hint {
+  opacity: 0.52;
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  color: #1f1d1a;
+  pointer-events: auto;
+  transition: opacity 0.18s ease;
+}
+
+.web-controls-hint:hover {
+  opacity: 0.9;
+}
+
+/* 诗笺式剑灵气泡：左侧 2px 墨笔竖线 + 2px 折角 + 轻淡宣纸渐隐 */
+.web-spirit-companion .spirit-bubble,
+.web-spirit-bubble {
+  border-radius: 2px;
+  background-color: rgba(245, 241, 232, 0.86);
+  background-image:
+    linear-gradient(90deg, rgba(248, 245, 238, 0.92) 0%, rgba(244, 240, 230, 0.78) 76%, rgba(244, 240, 230, 0.64) 100%);
+  border: 1px solid rgba(20, 19, 17, 0.22);
+  border-left: 2px solid #171614;
+  padding: 6px 11px 6px 10px;
+  letter-spacing: 0.25px;
+  box-shadow:
+    inset 0 0 0 2px rgba(245, 241, 232, 0.45),
+    0 6px 18px rgba(14, 13, 12, 0.08);
+}
+
+/* 6. 宋版木刻按钮工艺与极细墨线滚动条 */
+body.web-world-body .btn-ink.is-primary,
+.web-combat-row .web-act-btn.is-slash,
+.web-guide-go:not(.is-claimable),
+.web-off-btn.is-primary,
+.df-subtab.is-active,
+.adv-mode-btn.is-active,
+.wnr-btn.is-primary,
+.web-terrace-warp-btn {
+  background: linear-gradient(180deg, #21201d 0%, #171614 100%);
+  border: 1px solid #0e0d0c;
+  border-radius: 2px;
+  color: #f5f1e8;
+  box-shadow:
+    inset 0 0 0 1px rgba(245, 241, 232, 0.16),
+    0 2px 6px rgba(14, 13, 12, 0.14);
+  transition: background 0.16s ease, box-shadow 0.18s ease, border-color 0.16s ease;
+}
+
+body.web-world-body .btn-ink.is-primary:hover:not(:disabled),
+.web-combat-row .web-act-btn.is-slash:hover,
+.web-guide-go:not(.is-claimable):hover,
+.web-off-btn.is-primary:hover,
+.wnr-btn.is-primary:hover,
+.web-terrace-warp-btn:hover {
+  background: linear-gradient(180deg, #171614 0%, #0d0c0b 100%);
+  border-color: #090808;
+  box-shadow:
+    inset 0 0 0 1px rgba(245, 241, 232, 0.24),
+    0 3px 10px rgba(14, 13, 12, 0.20);
+}
+
+body.web-world-body .btn-ink:not(.is-primary):not(.is-danger):not(.is-ascend),
+.web-off-btn:not(.is-primary),
+.wnr-btn:not(.is-primary):not(.is-ascend),
+.web-guide-intro-btn,
+.web-drawer-close,
+.analytics-modal-close,
+.wm-close-btn {
+  background-color: rgba(246, 242, 234, 0.88);
+  border: 1px solid rgba(20, 19, 17, 0.26);
+  border-radius: 2px;
+  color: #1a1917;
+  box-shadow: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+body.web-world-body .btn-ink:not(.is-primary):not(.is-danger):not(.is-ascend):hover:not(:disabled),
+.web-off-btn:not(.is-primary):hover,
+.wnr-btn:not(.is-primary):not(.is-ascend):hover,
+.web-guide-intro-btn:hover,
+.web-drawer-close:hover,
+.analytics-modal-close:hover,
+.wm-close-btn:hover {
+  background-color: rgba(20, 19, 17, 0.075);
+  border-color: rgba(20, 19, 17, 0.48);
+  box-shadow: none;
+}
+
+.web-guide-go.is-claimable,
+.wnr-btn.is-ascend,
+body.web-world-body .btn-ink.is-ascend {
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(245, 241, 232, 0.18);
+}
+
+.web-drawer-body::-webkit-scrollbar,
+.world-map-card::-webkit-scrollbar,
+body.web-world-body .ink-modal-card::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.web-drawer-body::-webkit-scrollbar-track,
+.world-map-card::-webkit-scrollbar-track,
+body.web-world-body .ink-modal-card::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.web-drawer-body::-webkit-scrollbar-thumb,
+.world-map-card::-webkit-scrollbar-thumb,
+body.web-world-body .ink-modal-card::-webkit-scrollbar-thumb {
+  background: rgba(20, 19, 17, 0.22);
+  border-radius: 2px;
+}
+
+.web-drawer-body::-webkit-scrollbar-thumb:hover,
+.world-map-card::-webkit-scrollbar-thumb:hover,
+body.web-world-body .ink-modal-card::-webkit-scrollbar-thumb:hover {
+  background: rgba(20, 19, 17, 0.42);
+}

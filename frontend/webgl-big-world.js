@@ -462,8 +462,8 @@
       vec3 ochreTea     = mix(vec3(0.742, 0.698, 0.628), vec3(0.54, 0.41, 0.37), uDanger * 0.48);
       vec3 mineralJade  = mix(vec3(0.545, 0.638, 0.596), vec3(0.42, 0.33, 0.31), uDanger * 0.55);
       vec3 mineralCyan  = mix(vec3(0.392, 0.510, 0.518), vec3(0.34, 0.25, 0.26), uDanger * 0.55);
-      vec3 splashIndigo = mix(vec3(0.195, 0.245, 0.252), vec3(0.20, 0.14, 0.15), uDanger * 0.55);
-      vec3 inkDark      = vec3(0.115, 0.126, 0.125);
+      vec3 splashIndigo = mix(vec3(0.178, 0.226, 0.232), vec3(0.18, 0.13, 0.14), uDanger * 0.55);
+      vec3 inkDark      = vec3(0.096, 0.106, 0.106);
 
       // 域扭曲泼墨场（2-octave 轻量 FBM，零额外采样，强化宋画泼墨浓淡层次与宣纸留白对比）
       vec2 q = vec2(fbm(xz * 0.055), fbm(xz * 0.055 + vec2(5.2, 1.3)));
@@ -510,12 +510,12 @@
       // sw40 泼墨大团 + 墨晕边 + 墨团内飞白（全部复用 splash / nMacro / splashSub / feibaiStreak，零新增 FBM）
       float townCalm = mix(0.42, 1.0, smoothstep(13.0, 26.0, rOrigin));
       float blotField = splash * 0.60 + nMacro * 0.40 + (splashSub - 0.5) * 0.16;
-      float poMo = smoothstep(0.585, 0.70, blotField);
-      float poMoCore = smoothstep(0.70, 0.86, blotField);
-      float moYun = smoothstep(0.565, 0.600, blotField) * smoothstep(0.650, 0.600, blotField) * (0.55 + 0.45 * splashSub);
-      vec3 poMoInk = mix(splashIndigo, inkDark, 0.40 + 0.35 * poMoCore);
-      col = mix(col, poMoInk, clamp(poMo * (0.20 + poMoCore * 0.14) * townCalm, 0.0, 0.36));
-      col = mix(col, inkDark, clamp(moYun * 0.34 * townCalm, 0.0, 0.34));
+      float poMo = smoothstep(0.575, 0.695, blotField);
+      float poMoCore = smoothstep(0.695, 0.855, blotField);
+      float moYun = smoothstep(0.555, 0.595, blotField) * smoothstep(0.648, 0.595, blotField) * (0.55 + 0.45 * splashSub);
+      vec3 poMoInk = mix(splashIndigo, inkDark, 0.44 + 0.36 * poMoCore);
+      col = mix(col, poMoInk, clamp(poMo * (0.24 + poMoCore * 0.16) * townCalm, 0.0, 0.42));
+      col = mix(col, inkDark, clamp(moYun * 0.38 * townCalm, 0.0, 0.38));
       float feibaiWhite = smoothstep(0.74, 0.93, feibaiStreak) * poMo;
       col = mix(col, paperBase * 1.02, feibaiWhite * 0.42);
 
@@ -941,10 +941,10 @@
       // 披麻皴法淡墨肌理（同时调制山脊焦墨勾勒飞白）
       float cunfa = fbm(vec2(vUv.x * 16.0 + vUv.y * 5.2 + uSeed, vUv.y * 12.0));
       // 山脊焦墨勾勒（郭熙/夏圭笔意：近峰笔锋凝练，远峰清淡缥缈）
-      float ridgeBrush = smoothstep(0.085, 0.008, depth) * (0.56 + 0.44 * smoothstep(0.26, 0.78, cunfa));
-      vec3 charInk = mix(vec3(0.165, 0.205, 0.212), vec3(0.24, 0.14, 0.14), uDanger * 0.55);
-      col = mix(col, deepCrest * 0.80, ridgeInk * 0.42);
-      col = mix(col, charInk, ridgeBrush * (0.42 * uRingAlpha + 0.10));
+      float ridgeBrush = smoothstep(0.090, 0.008, depth) * (0.58 + 0.42 * smoothstep(0.24, 0.78, cunfa));
+      vec3 charInk = mix(vec3(0.125, 0.158, 0.162), vec3(0.22, 0.12, 0.12), uDanger * 0.55);
+      col = mix(col, deepCrest * 0.76, ridgeInk * 0.46);
+      col = mix(col, charInk, ridgeBrush * (0.50 * uRingAlpha + 0.08));
       float wetEdge = smoothstep(0.32, 0.40, pigment) * smoothstep(0.50, 0.40, pigment);
       col = mix(col, deepCrest, wetEdge * 0.18 * (1.0 - depth * 0.65));
 
@@ -1657,6 +1657,12 @@
     const _mobNameplateCanvasCache = Object.create(null);
     const _mobNameplateTexCache = Object.create(null);
     const _mobNameplateMatCache = Object.create(null);
+    const watercolorMistPlanes3d = [];
+    let _bambooLeafSprigMat = null;
+    let _inkShadowBlotMat = null;
+    let _lanternCandleHaloMat = null;
+    let _watercolorMistCanvas = null;
+    let _watercolorMistTex = null;
     let sharedPeerHpFrameGeo = null;
     let sharedPeerHpBgGeo = null;
     let sharedPeerHpFillGeo = null;
@@ -1827,10 +1833,223 @@
 
     let mobSharedGeos = null;
 
+    /* 预烘焙 64x64 地面宣纸水墨晕染足影贴图（全局共享一次生成，零每帧分配） */
+    function getInkShadowBlotMat() {
+      if (_inkShadowBlotMat) return _inkShadowBlotMat;
+      if (!THREE || typeof document === 'undefined') return getSharedBasicMat('#181a1c', false, 0.24);
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      if (!ctx) return getSharedBasicMat('#181a1c', false, 0.24);
+      ctx.clearRect(0, 0, 64, 64);
+
+      // 多层偏心软墨渗化圈，模拟松烟墨渗入生宣纸的柔和接触影
+      const blobs = [
+        { x: 32, y: 32, r: 28, a0: 0.44, a1: 0.18 },
+        { x: 29, y: 33, r: 23, a0: 0.26, a1: 0.08 },
+        { x: 35, y: 31, r: 21, a0: 0.22, a1: 0.06 },
+        { x: 32, y: 32, r: 15, a0: 0.34, a1: 0.10 },
+      ];
+      for (let i = 0; i < blobs.length; i++) {
+        const b = blobs[i];
+        const g = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, b.r);
+        g.addColorStop(0, `rgba(18, 20, 19, ${b.a0})`);
+        g.addColorStop(0.55, `rgba(26, 29, 28, ${b.a1})`);
+        g.addColorStop(1, 'rgba(26, 29, 28, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.92,
+      });
+      mat.userData = { _sharedMat: true };
+      _inkShadowBlotMat = mat;
+      return mat;
+    }
+
+    /* 预烘焙 128x128 郑板桥/宋画水墨竹叶簇贴图（全局初始化一次生成，零每帧分配） */
+    function getBambooLeafSprigMat() {
+      if (_bambooLeafSprigMat) return _bambooLeafSprigMat;
+      if (!THREE || typeof document === 'undefined') return getSharedBasicMat('#2b3832', true, 0.92);
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      if (!ctx) return getSharedBasicMat('#2b3832', true, 0.92);
+      ctx.clearRect(0, 0, 128, 128);
+
+      // 细劲墨竹枝梗
+      ctx.strokeStyle = 'rgba(24, 32, 28, 0.86)';
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(64, 118);
+      ctx.quadraticCurveTo(60, 86, 56, 54);
+      ctx.moveTo(61, 88);
+      ctx.quadraticCurveTo(74, 74, 86, 58);
+      ctx.moveTo(58, 72);
+      ctx.quadraticCurveTo(44, 62, 34, 52);
+      ctx.stroke();
+
+      // 书法「个/介」字披针形墨竹叶（二次贝塞尔运笔，起笔藏锋、中腹丰润、出锋尖逸）
+      const drawInkLeaf = (ox, oy, ang, len, wid, color, alpha) => {
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.rotate(ang);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(len * 0.28, -wid, len, wid * 0.18);
+        ctx.quadraticCurveTo(len * 0.34, wid * 0.72, 0, 0);
+        ctx.closePath();
+        ctx.fill();
+        // 极淡叶脉留白笔意
+        ctx.strokeStyle = 'rgba(220, 224, 214, 0.14)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(len * 0.08, 0);
+        ctx.quadraticCurveTo(len * 0.45, -wid * 0.15, len * 0.84, wid * 0.10);
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      // 远层淡墨衬叶（虚）
+      drawInkLeaf(56, 58, -2.55, 42, 6.2, '#47574f', 0.56);
+      drawInkLeaf(82, 62, -0.58, 40, 5.8, '#47574f', 0.54);
+      // 中层青黛墨叶（润）
+      drawInkLeaf(38, 55, -2.15, 46, 6.8, '#34423b', 0.82);
+      drawInkLeaf(57, 56, -1.62, 50, 7.0, '#34423b', 0.84);
+      drawInkLeaf(84, 60, -0.22, 46, 6.6, '#34423b', 0.80);
+      // 前层松烟焦墨主叶（实，经典「介」字撇捺下垂气韵）
+      drawInkLeaf(55, 64, -2.72, 52, 7.6, '#1d2420', 0.94);
+      drawInkLeaf(58, 60, -1.08, 54, 7.8, '#1d2420', 0.96);
+      drawInkLeaf(78, 66,  0.22, 48, 7.2, '#1d2420', 0.92);
+      drawInkLeaf(44, 68,  2.78, 44, 6.5, '#1d2420', 0.88);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        alphaTest: 0.08,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      mat.userData = { _sharedMat: true };
+      _bambooLeafSprigMat = mat;
+      return mat;
+    }
+
+    /* 预烘焙 64x64 石灯笼暖琥珀烛心柔晕贴图（全局共享一次生成） */
+    function getLanternCandleHaloMat() {
+      if (_lanternCandleHaloMat) return _lanternCandleHaloMat;
+      if (!THREE || typeof document === 'undefined') return getSharedBasicMat('#d8a252', true, 0.34);
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      if (!ctx) return getSharedBasicMat('#d8a252', true, 0.34);
+      ctx.clearRect(0, 0, 64, 64);
+      const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 30);
+      g.addColorStop(0, 'rgba(244, 212, 146, 0.82)');
+      g.addColorStop(0.28, 'rgba(216, 162, 82, 0.42)');
+      g.addColorStop(0.65, 'rgba(196, 138, 64, 0.12)');
+      g.addColorStop(1, 'rgba(196, 138, 64, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      mat.userData = { _sharedMat: true };
+      _lanternCandleHaloMat = mat;
+      return mat;
+    }
+
+    /* 预烘焙 256x256 水彩渲染远山烟云贴图（3D 与 2D 共享一次生成，零每帧分配） */
+    function getWatercolorMistCanvas() {
+      if (_watercolorMistCanvas) return _watercolorMistCanvas;
+      if (typeof document === 'undefined') return null;
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      if (!ctx) return null;
+      ctx.clearRect(0, 0, 256, 256);
+
+      // 16 团层次柔和的水彩烟云晕染（长卷横云，四边平滑消融至 0，无矩形接缝）
+      const puffs = [
+        { x: 128, y: 128, rx: 102, ry: 52, col: '238, 233, 222', a: 0.30 },
+        { x: 86,  y: 124, rx: 72,  ry: 42, col: '242, 237, 227', a: 0.26 },
+        { x: 172, y: 132, rx: 74,  ry: 44, col: '236, 231, 220', a: 0.24 },
+        { x: 64,  y: 136, rx: 52,  ry: 32, col: '220, 222, 215', a: 0.20 },
+        { x: 194, y: 122, rx: 54,  ry: 32, col: '222, 224, 217', a: 0.20 },
+        { x: 112, y: 106, rx: 64,  ry: 34, col: '244, 240, 231', a: 0.24 },
+        { x: 148, y: 148, rx: 66,  ry: 34, col: '214, 217, 210', a: 0.18 },
+        { x: 96,  y: 146, rx: 56,  ry: 28, col: '216, 218, 212', a: 0.16 },
+        { x: 158, y: 110, rx: 58,  ry: 30, col: '242, 238, 229', a: 0.22 },
+        { x: 128, y: 120, rx: 52,  ry: 26, col: '248, 244, 236', a: 0.24 },
+        { x: 78,  y: 116, rx: 40,  ry: 24, col: '244, 240, 232', a: 0.18 },
+        { x: 180, y: 140, rx: 42,  ry: 24, col: '218, 220, 214', a: 0.16 },
+        { x: 134, y: 94,  rx: 46,  ry: 22, col: '240, 236, 226', a: 0.15 },
+        { x: 118, y: 162, rx: 48,  ry: 22, col: '212, 215, 208', a: 0.14 },
+      ];
+      for (let i = 0; i < puffs.length; i++) {
+        const pf = puffs[i];
+        ctx.save();
+        ctx.translate(pf.x, pf.y);
+        ctx.scale(1, pf.ry / pf.rx);
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, pf.rx);
+        g.addColorStop(0, `rgba(${pf.col}, ${pf.a})`);
+        g.addColorStop(0.55, `rgba(${pf.col}, ${(pf.a * 0.42).toFixed(3)})`);
+        g.addColorStop(1, `rgba(${pf.col}, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, pf.rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      _watercolorMistCanvas = c;
+      return c;
+    }
+
+    function getWatercolorMistTex() {
+      if (_watercolorMistTex) return _watercolorMistTex;
+      if (!THREE) return null;
+      const c = getWatercolorMistCanvas();
+      if (!c) return null;
+      const tex = new THREE.CanvasTexture(c);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      _watercolorMistTex = tex;
+      return tex;
+    }
+
     function ensureMobSharedGeos() {
       if (mobSharedGeos || !THREE) return mobSharedGeos;
       mobSharedGeos = {
-        shadow: markSharedGeo(new THREE.CircleGeometry(0.68, 12)),
+        shadow: markSharedGeo(new THREE.CircleGeometry(0.95, 16)),
         hitRing: markSharedGeo(new THREE.RingGeometry(0.55, 0.85, 16)),
         cylBody: markSharedGeo(new THREE.CylinderGeometry(0.26, 0.38, 1.15, 7)),
         coneHat: markSharedGeo(new THREE.ConeGeometry(0.74, 0.28, 9)),
@@ -1847,10 +2066,10 @@
         torusRing: markSharedGeo(new THREE.TorusGeometry(0.88, 0.055, 5, 16)),
         torusHex: markSharedGeo(new THREE.TorusGeometry(1.12, 0.05, 5, 6)),
         crownPetal: markSharedGeo(new THREE.ConeGeometry(0.22, 0.56, 5)),
-        mobHpFrameGeo: markSharedGeo(new THREE.PlaneGeometry(1.48, 0.22)),
-        mobHpBgGeo: markSharedGeo(new THREE.PlaneGeometry(1.38, 0.14)),
-        mobHpFillGeo: markSharedGeo(new THREE.PlaneGeometry(1.34, 0.10)),
-        mobNameplateGeo: markSharedGeo(new THREE.PlaneGeometry(2.85, 0.48)),
+        mobHpFrameGeo: markSharedGeo(new THREE.PlaneGeometry(1.39, 0.125)),
+        mobHpBgGeo: markSharedGeo(new THREE.PlaneGeometry(1.35, 0.088)),
+        mobHpFillGeo: markSharedGeo(new THREE.PlaneGeometry(1.34, 0.075)),
+        mobNameplateGeo: markSharedGeo(new THREE.PlaneGeometry(3.05, 0.52)),
       };
       mobSharedGeos.shadow.rotateX(-Math.PI * 0.5);
       mobSharedGeos.hitRing.rotateX(-Math.PI * 0.5);
@@ -1873,9 +2092,9 @@
 
       ctx.clearRect(0, 0, 256, 44);
       const sepText = safeRealm ? ' · ' : '';
-      let nameFontPx = 17;
+      let nameFontPx = 18;
       let realmFontPx = 14;
-      const fontFamily = '"Microsoft YaHei", "PingFang SC", sans-serif';
+      const fontFamily = '"STSong", "Songti SC", "Noto Serif SC", "PingFang SC", "Microsoft YaHei", serif';
 
       ctx.font = `700 ${nameFontPx}px ${fontFamily}`;
       let nameW = ctx.measureText(safeName).width;
@@ -1884,8 +2103,8 @@
       let realmW = safeRealm ? ctx.measureText(safeRealm).width : 0;
       let totalW = nameW + sepW + realmW;
 
-      if (totalW > 224) {
-        const shrink = Math.max(0.68, 224 / totalW);
+      if (totalW > 228) {
+        const shrink = Math.max(0.68, 228 / totalW);
         nameFontPx = Math.max(12, Math.floor(nameFontPx * shrink));
         realmFontPx = Math.max(11, Math.floor(realmFontPx * shrink));
         ctx.font = `700 ${nameFontPx}px ${fontFamily}`;
@@ -1896,47 +2115,28 @@
         totalW = nameW + sepW + realmW;
       }
 
-      const padX = 12;
-      const boxW = Math.min(250, Math.max(76, Math.ceil(totalW) + padX * 2));
-      const boxH = 30;
-      const bx = Math.round((256 - boxW) * 0.5);
-      const by = 7;
-      const r = 7;
-
-      // 宣纸微暖底 + 细墨描边（Boss/精英带淡朱砂边韵）
-      ctx.fillStyle = specFlag ? 'rgba(248, 243, 233, 0.94)' : 'rgba(246, 241, 232, 0.91)';
-      ctx.beginPath();
-      ctx.moveTo(bx + r, by);
-      ctx.lineTo(bx + boxW - r, by);
-      ctx.quadraticCurveTo(bx + boxW, by, bx + boxW, by + r);
-      ctx.lineTo(bx + boxW, by + boxH - r);
-      ctx.quadraticCurveTo(bx + boxW, by + boxH, bx + boxW - r, by + boxH);
-      ctx.lineTo(bx + r, by + boxH);
-      ctx.quadraticCurveTo(bx, by + boxH, bx, by + boxH - r);
-      ctx.lineTo(bx, by + r);
-      ctx.quadraticCurveTo(bx, by, bx + r, by);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = specFlag ? 'rgba(168, 50, 31, 0.52)' : 'rgba(20, 19, 17, 0.28)';
-      ctx.lineWidth = 1.25;
-      ctx.stroke();
-
+      // 纯墨题款（无白底圆角方框、无厚边框），双遍暖宣光晕确保在深墨与宣纸上皆清晰锐利
       const textStartX = 128 - totalW * 0.5;
-      const midY = by + boxH * 0.5 + 0.5;
+      const midY = 23;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(243, 238, 228, 0.96)';
+      ctx.shadowBlur = 7;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
 
-      ctx.font = `700 ${nameFontPx}px ${fontFamily}`;
-      ctx.fillStyle = '#141311';
-      ctx.fillText(safeName, textStartX, midY);
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.font = `700 ${nameFontPx}px ${fontFamily}`;
+        ctx.fillStyle = '#141311';
+        ctx.fillText(safeName, textStartX, midY);
 
-      if (safeRealm) {
-        ctx.font = `600 ${realmFontPx}px ${fontFamily}`;
-        ctx.fillStyle = '#756f64';
-        ctx.fillText(sepText, textStartX + nameW, midY);
-        ctx.fillStyle = specFlag ? INK_CINNABAR : '#4a463f';
-        ctx.fillText(safeRealm, textStartX + nameW + sepW, midY);
+        if (safeRealm) {
+          ctx.font = `600 ${realmFontPx}px ${fontFamily}`;
+          ctx.fillStyle = '#6e685e';
+          ctx.fillText(sepText, textStartX + nameW, midY);
+          ctx.fillStyle = specFlag ? '#9e2e1d' : '#4c4740';
+          ctx.fillText(safeRealm, textStartX + nameW + sepW, midY);
+        }
       }
 
       _mobNameplateCanvasCache[key] = c;
@@ -2003,9 +2203,10 @@
       const ud = g.userData;
       ud.inkMats = [];
 
-      // 通用地面接触影 + 受击瞬闪环（共享材质，零额外内存）
-      const sh = new THREE.Mesh(geo.shadow, getSharedBasicMat('#181a1c', false, 0.28));
+      // 通用宣纸渗化墨影足斑 + 受击瞬闪环（全局共享贴图材质，零额外内存）
+      const sh = new THREE.Mesh(geo.shadow, getInkShadowBlotMat());
       sh.position.y = 0.04;
+      sh.renderOrder = 2;
       g.add(sh);
 
       const hitFlashMesh = new THREE.Mesh(geo.hitRing, getSharedBasicMat('#f6f1e4', true, 0.88));
@@ -2022,72 +2223,72 @@
       ud.telegraphRing = telegraphRing;
 
       if (species === 'bamboo_puppet') {
-        // 1. 竹林剑傀：斗笠木偶剑客（翠竹斗笠 + 沉墨木躯 + 寒青短剑）
-        const torso = new THREE.Mesh(geo.cylBody, getSharedBasicMat('#4a3c2f', false, 1.0));
+        // 1. 竹林剑傀：焦墨枯木躯 + 幽篁墨斗笠 + 寒霜铁剑（杜绝塑料嫩绿）
+        const torso = new THREE.Mesh(geo.cylBody, getSharedBasicMat('#23201d', false, 1.0));
         torso.position.y = 0.68;
         g.add(torso);
-        const sash = new THREE.Mesh(geo.torusRing, getSharedBasicMat('#2d6e58', false, 1.0));
+        const sash = new THREE.Mesh(geo.torusRing, getSharedBasicMat('#2c3b34', false, 1.0));
         sash.rotation.x = Math.PI * 0.5;
         sash.scale.setScalar(0.42);
         sash.position.y = 0.62;
         g.add(sash);
-        const head = new THREE.Mesh(geo.sphereHead, getSharedBasicMat('#c7b89c', false, 1.0));
+        const head = new THREE.Mesh(geo.sphereHead, getSharedBasicMat('#8c8475', false, 1.0));
         head.position.y = 1.38;
         g.add(head);
-        const hat = new THREE.Mesh(geo.coneHat, getSharedBasicMat('#3b6e56', true, 1.0));
+        const hat = new THREE.Mesh(geo.coneHat, getSharedBasicMat('#26332d', true, 1.0));
         hat.position.y = 1.62;
         g.add(hat);
-        const blade = new THREE.Mesh(geo.boxBlade, getSharedBasicMat('#d8f0e4', false, 1.0));
+        const blade = new THREE.Mesh(geo.boxBlade, getSharedBasicMat('#c8cdc6', false, 1.0));
         blade.position.set(0.46, 0.96, 0.28);
         blade.rotation.set(0.65, 0, -0.35);
         g.add(blade);
         ud.phantomBlade = blade;
       } else if (species === 'flame_fox') {
-        // 2. 赤炎妖狐：矫健朱墨双尾妖狐
-        const body = new THREE.Mesh(geo.sphereToad, getSharedBasicMat('#8f2d22', false, 1.0));
+        // 2. 赤炎妖狐：松烟炭墨躯 + 熏朱砂赭尾尖（零荧光橙）
+        const body = new THREE.Mesh(geo.sphereToad, getSharedBasicMat('#1e1b1a', false, 1.0));
         body.scale.set(0.74, 0.62, 1.24);
         body.position.y = 0.48;
         g.add(body);
-        const head = new THREE.Mesh(geo.sphereHead, getSharedBasicMat('#b53d2a', false, 1.0));
+        const head = new THREE.Mesh(geo.sphereHead, getSharedBasicMat('#2a2321', false, 1.0));
         head.position.set(0, 0.72, 0.52);
         g.add(head);
-        const earL = new THREE.Mesh(geo.crownPetal, getSharedBasicMat('#2a1816', false, 1.0));
+        const earL = new THREE.Mesh(geo.crownPetal, getSharedBasicMat('#161414', false, 1.0));
         earL.position.set(-0.14, 0.98, 0.48);
         earL.scale.setScalar(0.55);
         g.add(earL);
-        const earR = new THREE.Mesh(geo.crownPetal, getSharedBasicMat('#2a1816', false, 1.0));
+        const earR = new THREE.Mesh(geo.crownPetal, getSharedBasicMat('#161414', false, 1.0));
         earR.position.set(0.14, 0.98, 0.48);
         earR.scale.setScalar(0.55);
         g.add(earR);
         const tailPivot = new THREE.Group();
         tailPivot.position.set(0, 0.56, -0.58);
-        const tail1 = new THREE.Mesh(geo.coneTail, getSharedBasicMat('#d95736', false, 1.0));
+        const tail1 = new THREE.Mesh(geo.coneTail, getSharedBasicMat('#8f3224', false, 1.0));
         tail1.rotation.set(-0.78, 0, 0.28);
         tail1.position.set(-0.18, 0.24, -0.26);
         tailPivot.add(tail1);
-        const tail2 = new THREE.Mesh(geo.coneTail, getSharedBasicMat('#f29c4b', false, 1.0));
+        const tail2 = new THREE.Mesh(geo.coneTail, getSharedBasicMat('#7a3d2a', false, 1.0));
         tail2.rotation.set(-0.72, 0, -0.28);
         tail2.position.set(0.18, 0.26, -0.26);
         tailPivot.add(tail2);
         g.add(tailPivot);
         ud.tailPivot = tailPivot;
       } else if (species === 'golem') {
-        // 3. 玄甲石傀：巍峨墨石巨傀 + 悬浮石拳 + 熔金符核
-        const torso = new THREE.Mesh(geo.boxHeavy, getSharedBasicMat('#3a4242', false, 1.0));
+        // 3. 玄甲石傀：焦木玄石躯 + 风化古石首 + 古赭符核
+        const torso = new THREE.Mesh(geo.boxHeavy, getSharedBasicMat('#23201d', false, 1.0));
         torso.position.y = 0.92;
         g.add(torso);
-        const head = new THREE.Mesh(geo.octaCore, getSharedBasicMat('#535e5e', false, 1.0));
+        const head = new THREE.Mesh(geo.octaCore, getSharedBasicMat('#6f6a60', false, 1.0));
         head.position.y = 1.72;
         g.add(head);
-        const core = new THREE.Mesh(geo.octaCore, getSharedBasicMat('#f2c04c', false, 1.0));
+        const core = new THREE.Mesh(geo.octaCore, getSharedBasicMat('#9e7e46', false, 1.0));
         core.scale.setScalar(0.75);
         core.position.set(0, 0.96, 0.36);
         g.add(core);
         ud.runeCore = core;
-        const fistL = new THREE.Mesh(geo.boxFist, getSharedBasicMat('#262c2d', false, 1.0));
+        const fistL = new THREE.Mesh(geo.boxFist, getSharedBasicMat('#34322e', false, 1.0));
         fistL.position.set(-0.76, 0.84, 0.14);
         g.add(fistL);
-        const fistR = new THREE.Mesh(geo.boxFist, getSharedBasicMat('#262c2d', false, 1.0));
+        const fistR = new THREE.Mesh(geo.boxFist, getSharedBasicMat('#34322e', false, 1.0));
         fistR.position.set(0.76, 0.84, 0.14);
         g.add(fistR);
         ud.hoverFists = [
@@ -2095,54 +2296,54 @@
           { mesh: fistR, baseY: 0.84, baseZ: 0.14 },
         ];
       } else if (species === 'sword_ghost') {
-        // 4. 剑冢白骨：残袍浮空剑骨 + 苍白骷首 + 赤霄幻剑
-        const robe = new THREE.Mesh(geo.coneRobe, getSharedBasicMat('#252630', false, 1.0));
+        // 4. 剑冢白骨：沉墨残袍 + 陈宣骨首 + 熏朱铁剑
+        const robe = new THREE.Mesh(geo.coneRobe, getSharedBasicMat('#1d1f22', false, 1.0));
         robe.position.y = 0.78;
         g.add(robe);
-        const skull = new THREE.Mesh(geo.sphereHead, getSharedBasicMat('#e2dbd0', false, 1.0));
+        const skull = new THREE.Mesh(geo.sphereHead, getSharedBasicMat('#cfc7b8', false, 1.0));
         skull.position.y = 1.48;
         g.add(skull);
-        const eyeL = new THREE.Mesh(geo.eyeDot, getSharedBasicMat('#e6442e', false, 1.0));
+        const eyeL = new THREE.Mesh(geo.eyeDot, getSharedBasicMat('#9e2e1d', false, 1.0));
         eyeL.position.set(-0.09, 1.50, 0.22);
         g.add(eyeL);
-        const eyeR = new THREE.Mesh(geo.eyeDot, getSharedBasicMat('#e6442e', false, 1.0));
+        const eyeR = new THREE.Mesh(geo.eyeDot, getSharedBasicMat('#9e2e1d', false, 1.0));
         eyeR.position.set(0.09, 1.50, 0.22);
         g.add(eyeR);
-        const blade = new THREE.Mesh(geo.boxBlade, getSharedBasicMat('#c83e2b', false, 1.0));
+        const blade = new THREE.Mesh(geo.boxBlade, getSharedBasicMat('#8f3224', false, 1.0));
         blade.scale.set(1.3, 1.2, 1.2);
         blade.position.set(0.56, 0.96, 0.22);
         blade.rotation.set(0.35, 0, -0.35);
         g.add(blade);
         ud.phantomBlade = blade;
       } else if (species === 'ink_toad') {
-        // 5. 墨潭毒蟾：圆润墨青大蟾 + 碧毒囊 + 鎏金妖目
-        const body = new THREE.Mesh(geo.sphereToad, getSharedBasicMat('#2c524c', false, 1.0));
+        // 5. 墨潭毒蟾：幽苔深墨背 + 苍灰腹 + 古赭毒囊
+        const body = new THREE.Mesh(geo.sphereToad, getSharedBasicMat('#212b26', false, 1.0));
         body.scale.set(1.12, 0.78, 1.14);
         body.position.y = 0.44;
         g.add(body);
-        const belly = new THREE.Mesh(geo.sphereHead, getSharedBasicMat('#7aa894', false, 1.0));
+        const belly = new THREE.Mesh(geo.sphereHead, getSharedBasicMat('#6b756b', false, 1.0));
         belly.scale.set(1.5, 0.9, 1.2);
         belly.position.set(0, 0.34, 0.34);
         g.add(belly);
-        const sac = new THREE.Mesh(geo.octaCore, getSharedBasicMat('#4ab88e', false, 1.0));
+        const sac = new THREE.Mesh(geo.octaCore, getSharedBasicMat('#7d6b4e', false, 1.0));
         sac.scale.setScalar(0.92);
         sac.position.set(0, 0.86, -0.14);
         g.add(sac);
-        const eyeL = new THREE.Mesh(geo.eyeDot, getSharedBasicMat('#f2c852', false, 1.0));
+        const eyeL = new THREE.Mesh(geo.eyeDot, getSharedBasicMat('#b08d46', false, 1.0));
         eyeL.scale.setScalar(1.35);
         eyeL.position.set(-0.26, 0.78, 0.40);
         g.add(eyeL);
-        const eyeR = new THREE.Mesh(geo.eyeDot, getSharedBasicMat('#f2c852', false, 1.0));
+        const eyeR = new THREE.Mesh(geo.eyeDot, getSharedBasicMat('#b08d46', false, 1.0));
         eyeR.scale.setScalar(1.35);
         eyeR.position.set(0.26, 0.78, 0.40);
         g.add(eyeR);
       } else if (species === 'frost_wraith') {
-        // 6. 玄霜冰灵：霜蓝晶体浮灵 + 环绕冰棱
-        const body = new THREE.Mesh(geo.octaBody, getSharedBasicMat('#7da6c7', false, 0.94));
+        // 6. 玄霜冰灵：半透靛炭墨体 + 素宣雾芯 + 霜灰冰棱
+        const body = new THREE.Mesh(geo.octaBody, getSharedBasicMat('#1c2329', false, 0.86));
         body.scale.set(0.82, 1.38, 0.82);
         body.position.y = 1.05;
         g.add(body);
-        const core = new THREE.Mesh(geo.octaCore, getSharedBasicMat('#e6f4ff', false, 1.0));
+        const core = new THREE.Mesh(geo.octaCore, getSharedBasicMat('#d8d4c8', false, 1.0));
         core.position.y = 1.08;
         g.add(core);
         ud.runeCore = core;
@@ -2150,7 +2351,7 @@
         orbit.position.y = 1.05;
         for (let k = 0; k < 3; k++) {
           const a = (Math.PI * 2 * k) / 3;
-          const shard = new THREE.Mesh(geo.crownPetal, getSharedBasicMat('#b4d8f2', false, 0.92));
+          const shard = new THREE.Mesh(geo.crownPetal, getSharedBasicMat('#7f8f98', false, 0.82));
           shard.scale.setScalar(0.62);
           shard.position.set(Math.cos(a) * 0.72, 0, Math.sin(a) * 0.72);
           orbit.add(shard);
@@ -2158,40 +2359,43 @@
         g.add(orbit);
         ud.talismanOrbit = orbit;
       } else if (species === 'treasure') {
-        // 7. 聚宝金蝉：流光金玉宝灵 + 旋转古钱金环
-        const body = new THREE.Mesh(geo.sphereToad, getSharedBasicMat('#d9a12b', false, 1.0));
+        // 7. 聚宝金蝉：古铜鎏金宝灵 + 淡金铜钱环
+        const body = new THREE.Mesh(geo.sphereToad, getSharedBasicMat('#8f7238', false, 1.0));
         body.scale.set(1.06, 0.76, 1.08);
         body.position.y = 0.52;
         g.add(body);
-        const crest = new THREE.Mesh(geo.octaCore, getSharedBasicMat('#ffea8a', false, 1.0));
+        const crest = new THREE.Mesh(geo.octaCore, getSharedBasicMat('#cbb478', false, 1.0));
         crest.position.y = 0.98;
         g.add(crest);
-        const eyeL = new THREE.Mesh(geo.eyeDot, getSharedBasicMat('#d93224', false, 1.0));
+        const eyeL = new THREE.Mesh(geo.eyeDot, getSharedBasicMat('#9e2e1d', false, 1.0));
         eyeL.scale.setScalar(1.3);
         eyeL.position.set(-0.22, 0.74, 0.44);
         g.add(eyeL);
-        const eyeR = new THREE.Mesh(geo.eyeDot, getSharedBasicMat('#d93224', false, 1.0));
+        const eyeR = new THREE.Mesh(geo.eyeDot, getSharedBasicMat('#9e2e1d', false, 1.0));
         eyeR.scale.setScalar(1.3);
         eyeR.position.set(0.22, 0.74, 0.44);
         g.add(eyeR);
-        const coinRing = new THREE.Mesh(geo.torusRing, getSharedBasicMat('#fae070', false, 0.95));
+        const coinRing = new THREE.Mesh(geo.torusRing, getSharedBasicMat('#b89b56', false, 0.90));
         coinRing.rotation.x = Math.PI * 0.5;
         coinRing.position.y = 0.62;
         g.add(coinRing);
         ud.coinRing = coinRing;
       } else if (species === 'shield' || species === 'split' || species === 'lotus_demon') {
-        // 8. 区域精英魔将：玄甲魔将 / 裂魂墨影 / 妖莲魔将（冠冕 + 护盾/赤莲光环）
+        // 8. 区域精英魔将：玄甲魔将 / 裂魂墨影（靛炭+素雾，零荧光紫）/ 妖莲魔将（苔墨+古赭）
         const isSplit = species === 'split';
         const isLotus = species === 'lotus_demon';
-        const bodyCol = isSplit ? '#3b2459' : isLotus ? '#6e2230' : '#3a1d22';
-        const accCol = isSplit ? '#b57ae8' : isLotus ? '#e3564c' : '#e68c3c';
-        const torso = new THREE.Mesh(isSplit ? geo.coneRobe : geo.boxHeavy, getSharedBasicMat(bodyCol, false, 1.0));
+        const bodyCol = isSplit ? '#1c2329' : isLotus ? '#212b26' : '#23201d';
+        const accCol = isSplit ? '#d8d4c8' : isLotus ? '#7d6b4e' : '#8f3224';
+        const torso = new THREE.Mesh(
+          isSplit ? geo.coneRobe : geo.boxHeavy,
+          getSharedBasicMat(bodyCol, false, isSplit ? 0.88 : 1.0)
+        );
         torso.position.y = 0.92;
         g.add(torso);
-        const head = new THREE.Mesh(geo.sphereHead, getSharedBasicMat('#23181e', false, 1.0));
+        const head = new THREE.Mesh(geo.sphereHead, getSharedBasicMat(isSplit ? '#2c353d' : '#1b1a19', false, 1.0));
         head.position.y = 1.62;
         g.add(head);
-        const crown = new THREE.Mesh(geo.torusHex, getSharedBasicMat(accCol, false, 0.95));
+        const crown = new THREE.Mesh(geo.torusHex, getSharedBasicMat(accCol, false, 0.90));
         crown.rotation.x = Math.PI * 0.5;
         crown.scale.setScalar(0.36);
         crown.position.y = 1.88;
@@ -2201,10 +2405,10 @@
         if (species === 'shield') {
           const shieldGroup = new THREE.Group();
           shieldGroup.position.y = 0.94;
-          const layer1 = new THREE.Mesh(geo.torusRing, getSharedBasicMat('#e65c3a', false, 0.88));
+          const layer1 = new THREE.Mesh(geo.torusRing, getSharedBasicMat('#8f3224', false, 0.82));
           layer1.scale.setScalar(1.15);
           shieldGroup.add(layer1);
-          const layer2 = new THREE.Mesh(geo.torusHex, getSharedBasicMat('#f2c858', false, 0.86));
+          const layer2 = new THREE.Mesh(geo.torusHex, getSharedBasicMat('#9e8048', false, 0.80));
           layer2.scale.setScalar(1.10);
           shieldGroup.add(layer2);
           g.add(shieldGroup);
@@ -2212,7 +2416,7 @@
           ud.shieldLayer1 = layer1;
           ud.shieldLayer2 = layer2;
         } else {
-          const aura = new THREE.Mesh(geo.torusRing, getSharedBasicMat(accCol, false, 0.78));
+          const aura = new THREE.Mesh(geo.torusRing, getSharedBasicMat(isSplit ? '#5e6b73' : '#7d6b4e', false, 0.68));
           aura.rotation.x = Math.PI * 0.5;
           aura.scale.setScalar(1.08);
           aura.position.y = 0.32;
@@ -2220,38 +2424,38 @@
           ud.talismanOrbit = aura;
         }
       } else {
-        // mini / 兜底幽墨灵怪
-        const body = new THREE.Mesh(geo.octaBody, getSharedBasicMat('#2b2936', false, 1.0));
+        // mini / 兜底幽墨灵怪：半透靛炭墨体 + 素雾眸
+        const body = new THREE.Mesh(geo.octaBody, getSharedBasicMat('#1c2329', false, 0.86));
         body.position.y = 0.65;
         g.add(body);
-        const eye = new THREE.Mesh(geo.eyeDot, getSharedBasicMat('#96f2d8', false, 1.0));
+        const eye = new THREE.Mesh(geo.eyeDot, getSharedBasicMat('#d8d4c8', false, 1.0));
         eye.position.set(0, 0.76, 0.42);
         g.add(eye);
       }
 
-      // 60fps 零纹理分配水墨框血条 + 缓存宣纸水墨名牌（共享 PlaneGeometry + 缓存 MeshBasicMaterial）
+      // 60fps 零纹理分配细墨画卷血条 + 悬浮书法题款（共享 PlaneGeometry + 缓存材质）
       const isHeavyOrElite = Boolean(isBoss || elite || species === 'golem' || species === 'shield' || species === 'lotus_demon');
       const isSpecialFill = Boolean(!isBoss && (elite || species === 'treasure' || species === 'shield' || species === 'split' || species === 'lotus_demon'));
       const hpBarGroup = new THREE.Group();
-      hpBarGroup.position.set(0, isBoss ? 2.88 : (isHeavyOrElite ? 2.65 : 2.15), 0);
-      hpBarGroup.scale.setScalar((isBoss ? 1.26 : (elite ? 1.10 : 1.0)) / sc);
+      hpBarGroup.position.set(0, isBoss ? 2.86 : (isHeavyOrElite ? 2.62 : 2.12), 0);
+      hpBarGroup.scale.setScalar((isBoss ? 1.24 : (elite ? 1.08 : 1.0)) / sc);
 
-      const hpFrame = new THREE.Mesh(geo.mobHpFrameGeo, getSharedBasicMat('#1c1c1a', true, 0.92));
+      const hpFrame = new THREE.Mesh(geo.mobHpFrameGeo, getSharedBasicMat('#181715', true, 0.78));
       hpFrame.renderOrder = 20;
       hpBarGroup.add(hpFrame);
 
-      const hpBg = new THREE.Mesh(geo.mobHpBgGeo, getSharedBasicMat('#efe9dc', true, 0.95));
+      const hpBg = new THREE.Mesh(geo.mobHpBgGeo, getSharedBasicMat('#ebe4d5', true, 0.88));
       hpBg.position.z = 0.008;
       hpBg.renderOrder = 21;
       hpBarGroup.add(hpBg);
 
-      const hpFill = new THREE.Mesh(geo.mobHpFillGeo, getSharedBasicMat(isSpecialFill ? '#8e7444' : INK_CINNABAR, true, 0.98));
+      const hpFill = new THREE.Mesh(geo.mobHpFillGeo, getSharedBasicMat(isSpecialFill ? '#8a6f42' : '#9e2e1d', true, 0.96));
       hpFill.position.z = 0.016;
       hpFill.renderOrder = 22;
       hpBarGroup.add(hpFill);
 
       const nameplateMesh = new THREE.Mesh(geo.mobNameplateGeo, getSharedBasicMat('#f6f1e8', true, 0.0));
-      nameplateMesh.position.set(0, 0.36, 0.02);
+      nameplateMesh.position.set(0, 0.28, 0.02);
       nameplateMesh.renderOrder = 23;
       nameplateMesh.visible = false;
       hpBarGroup.add(nameplateMesh);
@@ -2379,11 +2583,11 @@
       pGeo.computeVertexNormals();
       sharedPetalGeo = markSharedGeo(pGeo);
 
-      // 60fps 共享队友血条、护盾条与护盾光罩几何体（零每帧分配）
-      sharedPeerHpFrameGeo = markSharedGeo(new THREE.PlaneGeometry(1.36, 0.22));
-      sharedPeerHpBgGeo = markSharedGeo(new THREE.PlaneGeometry(1.28, 0.14));
-      sharedPeerHpFillGeo = markSharedGeo(new THREE.PlaneGeometry(1.24, 0.085));
-      sharedPeerShFillGeo = markSharedGeo(new THREE.PlaneGeometry(1.24, 0.045));
+      // 60fps 共享队友细墨血条、护盾条与护盾光罩几何体（零每帧分配）
+      sharedPeerHpFrameGeo = markSharedGeo(new THREE.PlaneGeometry(1.29, 0.125));
+      sharedPeerHpBgGeo = markSharedGeo(new THREE.PlaneGeometry(1.25, 0.088));
+      sharedPeerHpFillGeo = markSharedGeo(new THREE.PlaneGeometry(1.24, 0.075));
+      sharedPeerShFillGeo = markSharedGeo(new THREE.PlaneGeometry(1.24, 0.038));
       sharedPeerShieldDomeGeo = markSharedGeo(new THREE.SphereGeometry(1.18, 12, 8));
       sharedPeerShieldRingGeo = markSharedGeo(new THREE.TorusGeometry(1.18, 0.032, 6, 6));
     }
@@ -2501,12 +2705,12 @@
     }
 
     function createCurvedBambooStalkGeo() {
-      const geo = new THREE.CylinderGeometry(0.088, 0.138, 1.0, 7, 6);
+      const geo = new THREE.CylinderGeometry(0.056, 0.104, 1.0, 7, 6);
       geo.translate(0, 0.5, 0);
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const y = pos.getY(i);
-        const arc = Math.sin(y * Math.PI * 0.85) * 0.065;
+        const arc = Math.sin(y * Math.PI * 0.85) * 0.085;
         pos.setX(i, pos.getX(i) + arc);
       }
       geo.computeVertexNormals();
@@ -2625,12 +2829,12 @@
         let y = pos.getY(i);
         let z = pos.getZ(i);
         const t = Math.max(0, Math.min(1, (0.775 - y) / 1.55));
-        const flare = 1.0 + t * t * 0.28;
+        const flare = 1.0 + t * t * 0.34;
         x *= flare;
         z *= flare;
-        // 飞檐翘角
+        // 宋画飞檐翘角（舒展上挑）
         const corner = Math.min(1, Math.hypot(x, z) / 3.4);
-        if (t > 0.55) y += Math.pow(corner, 2.2) * 0.42 * t;
+        if (t > 0.50) y += Math.pow(corner, 2.0) * 0.54 * t;
         pos.setXYZ(i, x, y, z);
       }
       g.computeVertexNormals();
@@ -2746,22 +2950,22 @@
       const groundMesh = new THREE.Mesh(groundGeo, groundMat);
       scene.add(groundMesh);
 
-      // 4.3 三层同心宋画淡墨远山群峰环（环绕 WORLD_RADIUS=112 外缘，远清近凝三远法，绝不穿插外围秘境）
+      // 4.3 三层同心宋画淡墨远山群峰环（环绕 WORLD_RADIUS=112 外缘，近浓、中淡、远如烟，绝不穿插外围秘境）
       const mtnRings = [
         {
           count: 18, rMin: 174, rVar: 10, w: 96, h: 30.0, yBase: 8.2, yVar: 2.2,
-          renderOrder: 1, alpha: 0.46,
-          palette: ['#86918c', '#8f9994', '#7e8985', '#8a9490'],
+          renderOrder: 1, alpha: 0.38,
+          palette: ['#98a19c', '#a1a9a4', '#909994', '#9ba39e'],
         },
         {
           count: 16, rMin: 144, rVar: 8, w: 82, h: 25.0, yBase: 5.8, yVar: 1.8,
-          renderOrder: 2, alpha: 0.62,
-          palette: ['#5d6c68', '#667571', '#556461', '#61706c'],
+          renderOrder: 2, alpha: 0.60,
+          palette: ['#556460', '#5e6d68', '#4d5c58', '#596863'],
         },
         {
           count: 14, rMin: 121, rVar: 6, w: 68, h: 20.5, yBase: 3.6, yVar: 1.4,
-          renderOrder: 3, alpha: 0.76,
-          palette: ['#3f4f4c', '#485854', '#394845', '#445450'],
+          renderOrder: 3, alpha: 0.82,
+          palette: ['#293533', '#313e3b', '#242f2d', '#2d3a37'],
         },
       ];
       for (let ri = 0; ri < mtnRings.length; ri++) {
@@ -2895,6 +3099,50 @@
         });
       }
 
+      // 4.4C 远山烟云：8 道预烘焙 256x256 水彩云雾低空平流带（零着色器开销、0.6~1.4 u/s 轻缓横移）
+      watercolorMistPlanes3d.length = 0;
+      const wcMistTex = getWatercolorMistTex();
+      if (wcMistTex) {
+        const wcMistGeo = markSharedGeo(new THREE.PlaneGeometry(46, 20));
+        const wcMistSpecs = [
+          { x:  52, z: -18, yOff: 2.4, opacity: 0.18, speed:  0.85, span: 44, phase: 0.12, rotY:  0.14 }, // 幽篁竹海
+          { x:   4, z: -68, yOff: 2.8, opacity: 0.21, speed: -0.95, span: 48, phase: 0.37, rotY: -0.08 }, // 古剑冢
+          { x: -60, z:  12, yOff: 2.1, opacity: 0.20, speed:  0.72, span: 42, phase: 0.61, rotY:  0.22 }, // 墨溪寒潭
+          { x:  14, z:  66, yOff: 2.3, opacity: 0.16, speed: -0.68, span: 46, phase: 0.84, rotY: -0.15 }, // 太虚石阵
+          { x:  68, z: -62, yOff: 2.9, opacity: 0.17, speed:  1.15, span: 50, phase: 0.24, rotY: -0.24 }, // 落霞赤谷
+          { x: -66, z: -60, yOff: 3.1, opacity: 0.22, speed:  1.32, span: 52, phase: 0.51, rotY:  0.18 }, // 玄霜雪峰
+          { x: -56, z:  62, yOff: 2.4, opacity: 0.19, speed: -0.82, span: 44, phase: 0.73, rotY: -0.12 }, // 青莲秘境
+          { x:   0, z: -96, yOff: 4.2, opacity: 0.15, speed:  1.05, span: 64, phase: 0.92, rotY:  0.04 }, // 远山山麓云带
+        ];
+        for (let i = 0; i < wcMistSpecs.length; i++) {
+          const ms = wcMistSpecs[i];
+          const wcMat = new THREE.MeshBasicMaterial({
+            map: wcMistTex,
+            transparent: true,
+            opacity: ms.opacity,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+          const wcMesh = new THREE.Mesh(wcMistGeo, wcMat);
+          const baseY = terrainHeight(ms.x, ms.z) + ms.yOff;
+          wcMesh.position.set(ms.x, baseY, ms.z);
+          wcMesh.rotation.set(-Math.PI * 0.42, ms.rotY, 0);
+          wcMesh.renderOrder = 5;
+          scene.add(wcMesh);
+          watercolorMistPlanes3d.push({
+            mesh: wcMesh,
+            mat: wcMat,
+            baseX: ms.x,
+            baseY,
+            baseZ: ms.z,
+            speed: ms.speed,
+            span: ms.span,
+            phase: ms.phase,
+            baseOpacity: ms.opacity,
+          });
+        }
+      }
+
       // 4.5 八大开放世界地标（青云仙镇 + 七大野外秘境）+ 奇遇探索点 + 宋画古松与界碑
       buildLandmarkSanctum();
       buildLandmarkTomb();
@@ -3024,6 +3272,14 @@
       heroShadowRing.scale.setScalar(1.08);
       heroRoot.add(heroShadowRing);
 
+      // 主角脚底宣纸水墨晕染足影（共享贴图材质，自然融入宣纸大地）
+      const heroInkBlotGeo = (ensureMobSharedGeos() && mobSharedGeos.shadow) || markSharedGeo(new THREE.CircleGeometry(0.95, 16));
+      const heroInkBlot = new THREE.Mesh(heroInkBlotGeo, getInkShadowBlotMat());
+      heroInkBlot.position.set(0, 0.04, 0);
+      heroInkBlot.scale.setScalar(1.02);
+      heroInkBlot.renderOrder = 2;
+      heroRoot.add(heroInkBlot);
+
       // 掐诀施法专属扩散水墨灵阵（Q/E 施法时在主角脚底展开旋转，平时隐藏）
       heroCastCircleMat = new THREE.ShaderMaterial({
         vertexShader: getShader('SKY_VERT', FALLBACK_SIMPLE_VERT),
@@ -3044,26 +3300,26 @@
       heroCastCircleMesh.visible = false;
       heroRoot.add(heroCastCircleMesh);
 
-      // 主角头顶水墨框气血条（1.72 x 0.24，墨框宣纸槽，碧玉色低血量转朱砂赤）
+      // 主角头顶细墨画卷气血条（1.63 x 0.145，细墨 hairline 框 + 宣纸槽）
       heroHpBarGroup = new THREE.Group();
       heroHpBarGroup.position.set(0, 2.95, 0);
-      const hFrame = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(1.72, 0.24)), getSharedBasicMat('#1c1c1a', true, 0.94));
+      const hFrame = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(1.63, 0.145)), getSharedBasicMat('#181715', true, 0.80));
       hFrame.renderOrder = 25;
       heroHpBarGroup.add(hFrame);
-      const hBg = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(1.62, 0.16)), getSharedBasicMat('#efe9dc', true, 0.96));
+      const hBg = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(1.59, 0.105)), getSharedBasicMat('#ebe4d5', true, 0.90));
       hBg.position.z = 0.008;
       hBg.renderOrder = 26;
       heroHpBarGroup.add(hBg);
       heroHpFillMat = new THREE.MeshBasicMaterial({ color: '#3a4f49', side: THREE.DoubleSide, transparent: true, opacity: 0.98 });
-      heroHpFillMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(1.58, 0.12)), heroHpFillMat);
+      heroHpFillMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(1.58, 0.09)), heroHpFillMat);
       heroHpFillMesh.position.z = 0.016;
       heroHpFillMesh.renderOrder = 27;
       heroHpBarGroup.add(heroHpFillMesh);
       heroShieldFillMesh = new THREE.Mesh(
-        markSharedGeo(new THREE.PlaneGeometry(1.58, 0.055)),
-        getSharedBasicMat('#e6c56e', true, 0.98)
+        markSharedGeo(new THREE.PlaneGeometry(1.58, 0.045)),
+        getSharedBasicMat('#c8a85c', true, 0.96)
       );
-      heroShieldFillMesh.position.set(0, -0.095, 0.020);
+      heroShieldFillMesh.position.set(0, -0.072, 0.020);
       heroShieldFillMesh.renderOrder = 28;
       heroShieldFillMesh.visible = false;
       heroHpBarGroup.add(heroShieldFillMesh);
@@ -3418,28 +3674,31 @@
       baguaMesh.position.set(0, baseY + 0.05, 0);
       scene.add(baguaMesh);
 
-      // 1. 广场四角古石灯笼（中心 (0,0) 宽敞留白，畅快御剑起飞）
-      const plinthGeo = markSharedGeo(new THREE.CylinderGeometry(0.30, 0.42, 0.34, 7));
+      // 1. 广场四角古石灯笼（风化青墨石柱 + 雕刻焦炭飞檐帽 #232524 + 暖琥珀烛芯 #d8a252 柔晕）
+      const plinthGeo = markSharedGeo(new THREE.CylinderGeometry(0.28, 0.42, 0.34, 6));
       const postGeo = markSharedGeo(createGnarledTrunkGeo(1.32, 0.04));
-      const sillGeo = markSharedGeo(new THREE.CylinderGeometry(0.40, 0.28, 0.16, 7));
-      const chamberGeo = markSharedGeo(new THREE.CylinderGeometry(0.24, 0.24, 0.46, 7));
+      const sillGeo = markSharedGeo(new THREE.CylinderGeometry(0.42, 0.26, 0.16, 6));
+      const chamberGeo = markSharedGeo(new THREE.CylinderGeometry(0.22, 0.22, 0.44, 6));
       const lanternRoofGeo = markSharedGeo((() => {
-        const g = new THREE.ConeGeometry(0.74, 0.44, 7, 3);
+        const g = new THREE.ConeGeometry(0.76, 0.46, 6, 3);
         const rp = g.attributes.position;
         for (let i = 0; i < rp.count; i++) {
           const y = rp.getY(i);
-          const t = (0.22 - y) / 0.44;
-          const flare = 1.0 + t * t * 0.26;
+          const t = (0.23 - y) / 0.46;
+          const flare = 1.0 + t * t * 0.34;
           rp.setX(i, rp.getX(i) * flare);
           rp.setZ(i, rp.getZ(i) * flare);
-          if (y < -0.14) rp.setY(i, y + Math.pow(t, 2.2) * 0.11);
+          if (y < -0.12) rp.setY(i, y + Math.pow(t, 2.0) * 0.16);
         }
         g.computeVertexNormals();
         return g;
       })());
-      const finialGeo = markSharedGeo(new THREE.OctahedronGeometry(0.10, 0));
-      const coreGeo = markSharedGeo(new THREE.OctahedronGeometry(0.16, 0));
-      const coreMat = getSharedBasicMat('#ffe49e', false, 0.94);
+      const finialGeo = markSharedGeo(new THREE.OctahedronGeometry(0.09, 0));
+      const coreGeo = markSharedGeo(new THREE.OctahedronGeometry(0.115, 0));
+      const coreMat = new THREE.MeshBasicMaterial({ color: '#d8a252' });
+      coreMat.userData = { _sharedMat: true };
+      const haloPlaneGeo = markSharedGeo(new THREE.PlaneGeometry(0.86, 0.86));
+      const haloMat = getLanternCandleHaloMat();
 
       const corners = [
         [-6.2, -6.2], [6.2, -6.2], [-6.2, 6.2], [6.2, 6.2],
@@ -3454,28 +3713,40 @@
         lantern.position.set(lx, ly, lz);
         lantern.scale.setScalar(i < 4 ? 0.84 : 0.72);
 
-        const plinth = new THREE.Mesh(plinthGeo, getSharedBasicMat('#9a9285', false, 1.0));
+        const plinth = new THREE.Mesh(plinthGeo, getSharedBasicMat('#5c5850', false, 1.0));
         plinth.position.y = 0.16;
         lantern.add(plinth);
-        const post = new THREE.Mesh(postGeo, getSharedBasicMat('#b0a89a', false, 1.0));
+        const post = new THREE.Mesh(postGeo, getSharedBasicMat('#6f6a60', false, 1.0));
         post.position.y = 0.28;
         lantern.add(post);
-        const sill = new THREE.Mesh(sillGeo, getSharedBasicMat('#8f877b', false, 1.0));
+        const sill = new THREE.Mesh(sillGeo, getSharedBasicMat('#474540', false, 1.0));
         sill.position.y = 1.58;
         lantern.add(sill);
-        const chamber = new THREE.Mesh(chamberGeo, getSharedBasicMat('#ebd8ab', false, 0.92));
+        const chamber = new THREE.Mesh(chamberGeo, getSharedBasicMat('#302c27', false, 0.62));
         chamber.position.y = 1.84;
         lantern.add(chamber);
-        const roof = new THREE.Mesh(lanternRoofGeo, getSharedBasicMat('#212c2a', false, 1.0));
-        roof.position.y = 2.24;
+        const roof = new THREE.Mesh(lanternRoofGeo, getSharedBasicMat('#232524', true, 1.0));
+        roof.position.y = 2.25;
         lantern.add(roof);
+        const finial = new THREE.Mesh(finialGeo, getSharedBasicMat('#1b1d1c', false, 1.0));
+        finial.position.y = 2.52;
+        lantern.add(finial);
         const core = new THREE.Mesh(coreGeo, coreMat);
         core.position.y = 1.84;
         lantern.add(core);
+        const halo1 = new THREE.Mesh(haloPlaneGeo, haloMat);
+        halo1.position.y = 1.84;
+        halo1.renderOrder = 6;
+        lantern.add(halo1);
+        const halo2 = new THREE.Mesh(haloPlaneGeo, haloMat);
+        halo2.position.y = 1.84;
+        halo2.rotation.y = Math.PI * 0.5;
+        halo2.renderOrder = 6;
+        lantern.add(halo2);
         scene.add(lantern);
       }
 
-      // 2. 四座飞檐青黛道家亭阁（共享几何体 + 缓存 MeshBasicMaterial，60fps 零负担）
+      // 2. 四座宋画飞檐焦墨道家亭阁（共享几何体 + 缓存材质，60fps 零负担）
       const pavBaseGeo = markSharedGeo(new THREE.BoxGeometry(5.6, 0.56, 5.0));
       const pavPillarGeo = markSharedGeo(new THREE.CylinderGeometry(0.15, 0.18, 2.8, 7));
       const pavWallGeo = markSharedGeo(new THREE.BoxGeometry(3.7, 2.35, 3.2));
@@ -3483,14 +3754,14 @@
       const pavTopRoofGeo = markSharedGeo(createPavilionRoofGeo());
       const pavEaveTrimGeo = markSharedGeo(new THREE.BoxGeometry(6.8, 0.14, 6.2));
       const pavRidgeDiagGeo = markSharedGeo(new THREE.BoxGeometry(8.1, 0.16, 0.18));
-      const pavLanternGeo = markSharedGeo(new THREE.SphereGeometry(0.24, 7, 6));
-      const pavFinialGeo = markSharedGeo(new THREE.OctahedronGeometry(0.26, 0));
+      const pavLanternGeo = markSharedGeo(new THREE.SphereGeometry(0.20, 7, 6));
+      const pavFinialGeo = markSharedGeo(new THREE.OctahedronGeometry(0.24, 0));
 
       const pavilions = [
-        { x: -11, z: -10, name: '炼剑坊',     sub: '淬剑 · 升阶', accent: '#c83b2b', pillar: '#4a1f1a', roof: '#1c2321', isWarp: false },
-        { x:  11, z: -10, name: '丹药阁',     sub: '洞府 · 炼丹', accent: '#2d7a64', pillar: '#223a33', roof: '#1d2926', isWarp: false },
-        { x: -11, z:  10, name: '藏宝楼',     sub: '百宝 · 灵囊', accent: '#c6922e', pillar: '#4a3519', roof: '#212826', isWarp: false },
-        { x:  11, z:  10, name: '山海传送阵', sub: '御剑 · 跨界', accent: '#35688f', pillar: '#213344', roof: '#1a252c', isWarp: true  },
+        { x: -11, z: -10, name: '炼剑坊',     sub: '淬剑 · 升阶', accent: '#9e2e1d', pillar: '#3a201c', roof: '#181b1a', isWarp: false },
+        { x:  11, z: -10, name: '丹药阁',     sub: '洞府 · 炼丹', accent: '#2b594b', pillar: '#1f2e29', roof: '#181b1a', isWarp: false },
+        { x: -11, z:  10, name: '藏宝楼',     sub: '百宝 · 灵囊', accent: '#9a7838', pillar: '#382c1b', roof: '#181b1a', isWarp: false },
+        { x:  11, z:  10, name: '山海传送阵', sub: '御剑 · 跨界', accent: '#2d4e66', pillar: '#1d2a35', roof: '#181b1a', isWarp: true  },
       ];
 
       for (let i = 0; i < pavilions.length; i++) {
@@ -3500,21 +3771,21 @@
         pg.position.set(pv.x, py, pv.z);
         pg.scale.setScalar(0.76);
 
-        // 石基台
-        const base = new THREE.Mesh(pavBaseGeo, getSharedBasicMat('#aba395', false, 1.0));
+        // 风化青石基台
+        const base = new THREE.Mesh(pavBaseGeo, getSharedBasicMat('#787267', false, 1.0));
         base.position.y = 0.28;
         pg.add(base);
 
         // 宣纸雕花内堂（传送阵台保留开放阵眼）
         if (!pv.isWarp) {
-          const wall = new THREE.Mesh(pavWallGeo, getSharedBasicMat('#eae3d5', false, 1.0));
+          const wall = new THREE.Mesh(pavWallGeo, getSharedBasicMat('#dfd7c7', false, 1.0));
           wall.position.y = 1.72;
           pg.add(wall);
         } else {
           // 传送阵台青蓝悬浮符纹环
           const warpRing = new THREE.Mesh(
             markSharedGeo(new THREE.TorusGeometry(1.75, 0.08, 6, 24)),
-            getSharedBasicMat('#56a2d4', false, 0.92)
+            getSharedBasicMat('#4a7c9b', false, 0.88)
           );
           warpRing.rotation.x = Math.PI * 0.5;
           warpRing.position.y = 0.72;
@@ -3531,8 +3802,8 @@
           pg.add(pl);
         }
 
-        // 重檐青黛飞檐屋顶 + 十字飞脊（高俯视清晰呈现中式歇山瓦脊轮廓）
-        const eaveTrim = new THREE.Mesh(pavEaveTrimGeo, getSharedBasicMat('#dad2c3', false, 1.0));
+        // 重檐宋画焦墨飞檐屋顶 (#181b1a) + 十字飞脊
+        const eaveTrim = new THREE.Mesh(pavEaveTrimGeo, getSharedBasicMat('#c8c0b1', false, 1.0));
         eaveTrim.position.y = 3.22;
         pg.add(eaveTrim);
 
@@ -3540,7 +3811,7 @@
         roof1.position.y = 3.85;
         pg.add(roof1);
 
-        const ridgeMat = getSharedBasicMat('#111615', false, 1.0);
+        const ridgeMat = getSharedBasicMat('#111413', false, 1.0);
         const rDiag1 = new THREE.Mesh(pavRidgeDiagGeo, ridgeMat);
         rDiag1.position.y = 4.02;
         rDiag1.rotation.y = Math.PI * 0.25;
@@ -3550,7 +3821,7 @@
         rDiag2.rotation.y = -Math.PI * 0.25;
         pg.add(rDiag2);
 
-        const roof2 = new THREE.Mesh(pavTopRoofGeo, getSharedBasicMat('#141b1a', true, 1.0));
+        const roof2 = new THREE.Mesh(pavTopRoofGeo, getSharedBasicMat('#131615', true, 1.0));
         roof2.scale.setScalar(0.58);
         roof2.position.y = 4.92;
         pg.add(roof2);
@@ -3559,12 +3830,11 @@
         finial.position.y = 5.65;
         pg.add(finial);
 
-        // 檐下双盏主题色暖灯
-        const lMat = getSharedBasicMat(pv.accent, false, 0.96);
-        const l1 = new THREE.Mesh(pavLanternGeo, lMat);
+        // 檐下双盏暖琥珀烛灯
+        const l1 = new THREE.Mesh(pavLanternGeo, coreMat);
         l1.position.set(-1.6, 2.95, 2.25);
         pg.add(l1);
-        const l2 = new THREE.Mesh(pavLanternGeo, lMat);
+        const l2 = new THREE.Mesh(pavLanternGeo, coreMat);
         l2.position.set(1.6, 2.95, 2.25);
         pg.add(l2);
 
@@ -3608,7 +3878,7 @@
         const lintel = new THREE.Mesh(gateLintGeo, getSharedBasicMat('#78736b', false, 1.0));
         lintel.position.set(0, 3.45, 0);
         gg.add(lintel);
-        const cap = new THREE.Mesh(gateRoofGeo, getSharedBasicMat('#1e2a27', false, 1.0));
+        const cap = new THREE.Mesh(gateRoofGeo, getSharedBasicMat('#181b1a', false, 1.0));
         cap.position.set(0, 3.76, 0);
         gg.add(cap);
         scene.add(gg);
@@ -3673,10 +3943,10 @@
         const wRoom = new THREE.Mesh(wtRoomGeo, getSharedBasicMat('#e5ddd0', false, 1.0));
         wRoom.position.y = 2.62;
         wt.add(wRoom);
-        const wEave = new THREE.Mesh(wtEaveGeo, getSharedBasicMat('#1f2a28', false, 1.0));
+        const wEave = new THREE.Mesh(wtEaveGeo, getSharedBasicMat('#181b1a', false, 1.0));
         wEave.position.y = 3.38;
         wt.add(wEave);
-        const wRoof = new THREE.Mesh(pavRoofGeo, getSharedBasicMat('#192321', true, 1.0));
+        const wRoof = new THREE.Mesh(pavRoofGeo, getSharedBasicMat('#181b1a', true, 1.0));
         wRoof.scale.setScalar(0.47);
         wRoof.position.y = 3.74;
         wt.add(wRoof);
@@ -3904,14 +4174,15 @@
       }
     }
 
-    /* 地标 3：幽篁竹海 (52, -12) —— 18 根弧曲水墨修竹 + 「个/介」字披针形竹叶簇 */
+    /* 地标 3：幽篁竹海 (52, -12) —— 18 根郑板桥/宋画水墨修竹 + 预烘焙书法墨竹叶簇（零每帧分配） */
     function buildLandmarkBamboo() {
       const cx = 52, cz = -12;
       const grp = registerBiomeGroup3D('bamboo', cx, cz, 72);
       const stalkGeo = markSharedGeo(createCurvedBambooStalkGeo());
-      const nodeGeo = markSharedGeo(new THREE.TorusGeometry(0.125, 0.022, 5, 10));
+      const nodeGeo = markSharedGeo(new THREE.TorusGeometry(0.092, 0.017, 5, 10));
       nodeGeo.rotateX(Math.PI * 0.5);
-      const bambooLeafGeo = markSharedGeo(createBambooLeafGeo());
+      const sprigGeo = markSharedGeo(new THREE.PlaneGeometry(2.35, 2.35));
+      const sprigMat = getBambooLeafSprigMat();
 
       for (let i = 0; i < 18; i++) {
         const ang = (Math.PI * 2 * i) / 18 + (i % 3) * 0.22;
@@ -3927,33 +4198,36 @@
         const baseLeanZ = (((i + 1) % 3) - 1) * 0.045;
         pivot.rotation.set(baseLeanX, ang, baseLeanZ);
 
-        const stalk = new THREE.Mesh(stalkGeo, getSharedBasicMat(i % 2 === 0 ? '#3a7c63' : '#2f6a54', false, 1.0));
+        // 沉稳松烟墨竹竿（#2b3832 / #1e2824，彻底告别塑料嫩绿管子）
+        const stalk = new THREE.Mesh(stalkGeo, getSharedBasicMat(i % 2 === 0 ? '#2b3832' : '#1e2824', false, 1.0));
         stalk.scale.set(1.0, h, 1.0);
         pivot.add(stalk);
 
         for (let n = 1; n <= 3; n++) {
           const t = n / 4.0;
-          const ring = new THREE.Mesh(nodeGeo, getSharedBasicMat('#234f3f', false, 1.0));
-          ring.position.set(Math.sin(t * Math.PI * 0.85) * 0.065, h * t, 0);
+          const ring = new THREE.Mesh(nodeGeo, getSharedBasicMat('#161e1b', false, 1.0));
+          ring.position.set(Math.sin(t * Math.PI * 0.85) * 0.085, h * t, 0);
           pivot.add(ring);
         }
 
-        for (let c = 0; c < 3; c++) {
-          const t = 0.58 + c * 0.16;
+        // 顶部双层十字交叉水墨书法竹叶簇（共享 PlaneGeometry + 预烘焙 128x128 墨竹贴图）
+        const crownTiers = [
+          { t: 0.72, sc: 0.92, rotOff: i * 0.85 },
+          { t: 0.93, sc: 1.08, rotOff: i * 0.85 + 0.78 },
+        ];
+        for (let c = 0; c < crownTiers.length; c++) {
+          const tier = crownTiers[c];
           const tuft = new THREE.Group();
-          tuft.position.set(Math.sin(t * Math.PI * 0.85) * 0.065, h * t, 0);
-          const clusterBaseAng = c * 2.1 + i * 0.7;
-          for (let lf = 0; lf < 3; lf++) {
-            const isDark = (c + lf) % 2 === 1;
-            const leaf = new THREE.Mesh(
-              bambooLeafGeo,
-              getSharedBasicMat(isDark ? '#2d624f' : '#4d8e73', true, 0.96)
-            );
-            const lAng = clusterBaseAng + (lf - 1) * 0.58;
-            leaf.rotation.set(0.55 + lf * 0.18, lAng, 0.82 + lf * 0.16);
-            leaf.scale.setScalar(1.05 + (lf % 2) * 0.25);
-            tuft.add(leaf);
-          }
+          tuft.position.set(Math.sin(tier.t * Math.PI * 0.85) * 0.085, h * tier.t, 0);
+          tuft.scale.setScalar(tier.sc);
+          const pA = new THREE.Mesh(sprigGeo, sprigMat);
+          pA.rotation.set(0.14, tier.rotOff, 0.06 * ((i % 2) ? 1 : -1));
+          pA.renderOrder = 6;
+          tuft.add(pA);
+          const pB = new THREE.Mesh(sprigGeo, sprigMat);
+          pB.rotation.set(-0.12, tier.rotOff + Math.PI * 0.5, -0.06 * ((i % 2) ? 1 : -1));
+          pB.renderOrder = 6;
+          tuft.add(pB);
           pivot.add(tuft);
         }
 
@@ -5179,59 +5453,68 @@
       if (!THREE || typeof document === 'undefined') return null;
       const c = document.createElement('canvas');
       c.width = 256;
-      c.height = 56;
-      const ctx = inkify2D(c.getContext('2d'));
+      c.height = 48;
+      const ctx = c.getContext('2d');
       if (!ctx) return null;
 
-      const label = realm ? `${name} · ${realm}` : String(name || '同道剑修');
-      ctx.clearRect(0, 0, 256, 56);
-      ctx.font = '600 18px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
-      const tw = Math.min(220, Math.ceil(ctx.measureText(label).width));
-      const padX = 16;
-      const boxW = Math.min(248, tw + padX * 2 + 12);
-      const boxH = 34;
-      const bx = Math.round((256 - boxW) * 0.5);
-      const by = 11;
-      const r = 10;
+      const safeName = String(name || '同道剑修').trim() || '同道剑修';
+      const safeRealm = String(realm || '').trim();
+      const sepText = safeRealm ? ' · ' : '';
+      const fontFamily = '"STSong", "Songti SC", "Noto Serif SC", "PingFang SC", "Microsoft YaHei", serif';
+      ctx.clearRect(0, 0, 256, 48);
 
-      // 宣纸微润底 + 淡墨边
-      ctx.fillStyle = 'rgba(244, 240, 232, 0.92)';
-      ctx.beginPath();
-      ctx.moveTo(bx + r, by);
-      ctx.lineTo(bx + boxW - r, by);
-      ctx.quadraticCurveTo(bx + boxW, by, bx + boxW, by + r);
-      ctx.lineTo(bx + boxW, by + boxH - r);
-      ctx.quadraticCurveTo(bx + boxW, by + boxH, bx + boxW - r, by + boxH);
-      ctx.lineTo(bx + r, by + boxH);
-      ctx.quadraticCurveTo(bx, by + boxH, bx, by + boxH - r);
-      ctx.lineTo(bx, by + r);
-      ctx.quadraticCurveTo(bx, by, bx + r, by);
-      ctx.closePath();
-      ctx.fill();
+      let namePx = 18;
+      let realmPx = 14;
+      ctx.font = `700 ${namePx}px ${fontFamily}`;
+      let nameW = ctx.measureText(safeName).width;
+      ctx.font = `600 ${realmPx}px ${fontFamily}`;
+      let sepW = sepText ? ctx.measureText(sepText).width : 0;
+      let realmW = safeRealm ? ctx.measureText(safeRealm).width : 0;
+      let totalW = nameW + sepW + realmW;
 
-      ctx.strokeStyle = isLive ? 'rgba(37, 93, 79, 0.55)' : 'rgba(24, 24, 22, 0.28)';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
+      if (totalW > 224) {
+        const shrink = Math.max(0.68, 224 / totalW);
+        namePx = Math.max(12, Math.floor(namePx * shrink));
+        realmPx = Math.max(11, Math.floor(realmPx * shrink));
+        ctx.font = `700 ${namePx}px ${fontFamily}`;
+        nameW = ctx.measureText(safeName).width;
+        ctx.font = `600 ${realmPx}px ${fontFamily}`;
+        sepW = sepText ? ctx.measureText(sepText).width : 0;
+        realmW = safeRealm ? ctx.measureText(safeRealm).width : 0;
+        totalW = nameW + sepW + realmW;
+      }
 
-      // 左侧微型剑脉圆点
-      ctx.fillStyle = accentColor || '#2b6b5c';
-      ctx.beginPath();
-      ctx.arc(bx + 13, by + boxH * 0.5, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 徽墨清雅文字
-      ctx.fillStyle = '#1d1d1b';
+      // 纯墨凌空题款（移除白底圆角框与边框，双遍暖宣光晕确保清晰雅致）
+      const midY = 25;
+      const startX = 128 - totalW * 0.5;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, bx + 23, by + boxH * 0.5 + 0.5, boxW - 30);
+      ctx.shadowColor = 'rgba(243, 238, 228, 0.96)';
+      ctx.shadowBlur = 7;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.font = `700 ${namePx}px ${fontFamily}`;
+        ctx.fillStyle = '#141311';
+        ctx.fillText(safeName, startX, midY);
+        if (safeRealm) {
+          ctx.font = `600 ${realmPx}px ${fontFamily}`;
+          ctx.fillStyle = '#6e685e';
+          ctx.fillText(sepText, startX + nameW, midY);
+          ctx.fillStyle = isLive ? '#265446' : '#4c4740';
+          ctx.fillText(safeRealm, startX + nameW + sepW, midY);
+        }
+      }
 
       const tex = new THREE.CanvasTexture(c);
       tex.minFilter = THREE.LinearFilter;
       tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
       const spr = new THREE.Sprite(mat);
-      spr.scale.set(2.55, 0.56, 1);
-      spr.position.set(0, 2.75, 0);
+      spr.scale.set(2.75, 0.52, 1);
+      spr.position.set(0, 2.72, 0);
       return { sprite: spr, tex, mat };
     }
 
@@ -5332,44 +5615,42 @@
       man.scale.setScalar(0.96);
       rootG.add(man);
 
-      // 淡墨足下接触影
-      const shadowM = new THREE.Mesh(
-        sharedRingGeo || new THREE.CircleGeometry(0.62, 16),
-        getSharedBasicMat('#1c2020', false, 0.22)
-      );
-      shadowM.rotation.x = -Math.PI * 0.5;
-      shadowM.scale.setScalar(0.58);
-      shadowM.position.y = 0.05;
+      // 宣纸水墨渗化足影（共享贴图材质，自然融入宣纸大地）
+      const peerShadowGeo = (ensureMobSharedGeos() && mobSharedGeos.shadow) || markSharedGeo(new THREE.CircleGeometry(0.95, 16));
+      const shadowM = new THREE.Mesh(peerShadowGeo, getInkShadowBlotMat());
+      shadowM.scale.setScalar(0.92);
+      shadowM.position.y = 0.04;
+      shadowM.renderOrder = 2;
       rootG.add(shadowM);
 
-      // 60fps 轻量水墨队友血条 + 金色护盾细条（共享几何体与材质，零每帧分配）
+      // 60fps 轻量细墨画卷队友血条 + 金色护盾细条（共享几何体与材质，零每帧分配）
       const hpG = new THREE.Group();
       hpG.position.set(0, 2.38, 0);
       const pFrame = new THREE.Mesh(
-        sharedPeerHpFrameGeo || markSharedGeo(new THREE.PlaneGeometry(1.36, 0.22)),
-        getSharedBasicMat('#1c1c1a', true, 0.90)
+        sharedPeerHpFrameGeo || markSharedGeo(new THREE.PlaneGeometry(1.29, 0.125)),
+        getSharedBasicMat('#181715', true, 0.78)
       );
       pFrame.renderOrder = 22;
       hpG.add(pFrame);
       const pBg = new THREE.Mesh(
-        sharedPeerHpBgGeo || markSharedGeo(new THREE.PlaneGeometry(1.28, 0.14)),
-        getSharedBasicMat('#efe9dc', true, 0.94)
+        sharedPeerHpBgGeo || markSharedGeo(new THREE.PlaneGeometry(1.25, 0.088)),
+        getSharedBasicMat('#ebe4d5', true, 0.88)
       );
       pBg.position.z = 0.008;
       pBg.renderOrder = 23;
       hpG.add(pBg);
       const pHpFill = new THREE.Mesh(
-        sharedPeerHpFillGeo || markSharedGeo(new THREE.PlaneGeometry(1.24, 0.085)),
-        getSharedBasicMat('#2d8a68', true, 0.96)
+        sharedPeerHpFillGeo || markSharedGeo(new THREE.PlaneGeometry(1.24, 0.075)),
+        getSharedBasicMat('#2d6b56', true, 0.96)
       );
-      pHpFill.position.set(0, 0.022, 0.015);
+      pHpFill.position.set(0, 0.004, 0.015);
       pHpFill.renderOrder = 24;
       hpG.add(pHpFill);
       const pShFill = new THREE.Mesh(
-        sharedPeerShFillGeo || markSharedGeo(new THREE.PlaneGeometry(1.24, 0.045)),
-        getSharedBasicMat('#e6c56e', true, 0.98)
+        sharedPeerShFillGeo || markSharedGeo(new THREE.PlaneGeometry(1.24, 0.038)),
+        getSharedBasicMat('#c8a85c', true, 0.96)
       );
-      pShFill.position.set(0, -0.048, 0.018);
+      pShFill.position.set(0, -0.056, 0.018);
       pShFill.renderOrder = 25;
       pShFill.visible = false;
       hpG.add(pShFill);
@@ -10131,16 +10412,16 @@
           const tm = (t0 + t1) * 0.5;
           const mx = 2 * (1 - tm) * tm * bend1 + tm * tm * bend2;
           const my = -h * tm;
-          const lw = Math.max(1.1, ppuS * (0.19 - t1 * 0.095));
-          ctx.strokeStyle = s % 2 === 0 ? 'rgba(38, 96, 74, 0.84)' : 'rgba(28, 78, 60, 0.88)';
+          const lw = Math.max(1.0, ppuS * (0.16 - t1 * 0.08));
+          ctx.strokeStyle = s % 2 === 0 ? 'rgba(43, 56, 50, 0.88)' : 'rgba(30, 40, 36, 0.92)';
           ctx.lineWidth = lw;
           ctx.beginPath();
           ctx.moveTo(px, py);
           ctx.quadraticCurveTo(mx, my, x1, y1);
           ctx.stroke();
 
-          // 柔和受光竹青亮丝
-          ctx.strokeStyle = 'rgba(138, 194, 158, 0.34)';
+          // 柔和受光淡墨竹青亮丝
+          ctx.strokeStyle = 'rgba(116, 134, 124, 0.28)';
           ctx.lineWidth = Math.max(0.6, lw * 0.34);
           ctx.beginPath();
           ctx.moveTo(px - lw * 0.22, py);
@@ -10149,7 +10430,7 @@
 
           // 柔和竹节弧点
           if (s < segs) {
-            ctx.strokeStyle = 'rgba(20, 48, 38, 0.60)';
+            ctx.strokeStyle = 'rgba(20, 28, 25, 0.72)';
             ctx.lineWidth = Math.max(0.9, lw * 0.52);
             ctx.beginPath();
             ctx.moveTo(x1 - lw * 0.85, y1 + 0.5);
@@ -10157,10 +10438,10 @@
             ctx.stroke();
           }
 
-          // 「个/介」字飘逸书法撇捺竹叶簇
+          // 「个/介」字郑板桥水墨竹叶簇
           if (s >= 2) {
             const side = s % 2 === 0 ? 1 : -1;
-            const leafCols = ['rgba(30, 86, 66, 0.84)', 'rgba(54, 120, 92, 0.76)', 'rgba(84, 148, 116, 0.66)'];
+            const leafCols = ['rgba(29, 36, 32, 0.90)', 'rgba(52, 66, 59, 0.82)', 'rgba(75, 92, 83, 0.64)'];
             for (let lf = 0; lf < 3; lf++) {
               const la = side * (0.34 + lf * 0.36) + sway * 2.1;
               const ll = ppuS * (0.96 + lf * 0.22) * (1.12 - t1 * 0.28);
@@ -10585,8 +10866,8 @@
         ctx.fillStyle = p.accent || '#4a2c24';
         ctx.fillRect(-sc * 2.05, -sc * 2.75, sc * 0.28, sc * 2.32);
         ctx.fillRect(sc * 1.77, -sc * 2.75, sc * 0.28, sc * 2.32);
-        // 飞檐松烟黛瓦主屋顶
-        ctx.fillStyle = p.roof || '#1c2321';
+        // 飞檐宋画焦墨主屋顶 (#181b1a)
+        ctx.fillStyle = '#181b1a';
         ctx.beginPath();
         ctx.moveTo(-sc * 3.15, -sc * 2.55);
         ctx.quadraticCurveTo(-sc * 1.5, -sc * 3.25, 0, -sc * 4.35);
@@ -10595,7 +10876,7 @@
         ctx.closePath();
         ctx.fill();
         // 二层重檐焦墨尖顶与主题宝顶
-        ctx.fillStyle = '#141b1a';
+        ctx.fillStyle = '#131615';
         ctx.beginPath();
         ctx.moveTo(-sc * 1.85, -sc * 3.95);
         ctx.quadraticCurveTo(0, -sc * 4.95, sc * 1.85, -sc * 3.95);
@@ -11700,48 +11981,59 @@
           ctx.restore();
         }
 
-        const lbl = peerOpts.realm ? `${peerOpts.name} · ${peerOpts.realm}` : peerOpts.name;
+        // 纯墨凌空书法题款（无白底圆角方框、无边框，双遍暖宣光晕确保清晰雅致）
+        const pName = String(peerOpts.name || '同道剑修').trim();
+        const pRealm = String(peerOpts.realm || '').trim();
+        const pSep = pRealm ? ' · ' : '';
+        const peerFont = '"STSong", "Songti SC", "Noto Serif SC", "PingFang SC", "Microsoft YaHei", serif';
         ctx.save();
-        ctx.font = '600 11px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
-        const tw = ctx.measureText(lbl).width;
-        const bw = tw + 18;
-        const bh = 18;
-        const bx = pos.x - bw * 0.5;
+        ctx.font = `700 12px ${peerFont}`;
+        const nw = ctx.measureText(pName).width;
+        ctx.font = `600 10.5px ${peerFont}`;
+        const sw = pSep ? ctx.measureText(pSep).width : 0;
+        const rw = pRealm ? ctx.measureText(pRealm).width : 0;
+        const totalTw = nw + sw + rw;
+        const textX = pos.x - totalTw * 0.5;
+        const bh = 16;
         const by = bodyY - sc * 2.66 - bh;
-        ctx.fillStyle = 'rgba(244, 240, 232, 0.90)';
-        ctx.strokeStyle = peerOpts.isLive ? 'rgba(37, 93, 79, 0.52)' : 'rgba(24, 24, 22, 0.24)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 6) : ctx.rect(bx, by, bw, bh);
-        ctx.fill();
-        ctx.stroke();
+        const midY = by + bh * 0.5;
 
-        ctx.fillStyle = peerOpts.color || '#2b6b5c';
-        ctx.beginPath();
-        ctx.arc(bx + 7, by + bh * 0.5, 2.6, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#1d1d1b';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(lbl, bx + 13, by + bh * 0.5 + 0.5);
+        ctx.shadowColor = 'rgba(243, 238, 228, 0.96)';
+        ctx.shadowBlur = 7;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+        for (let pass = 0; pass < 2; pass++) {
+          ctx.font = `700 12px ${peerFont}`;
+          ctx.fillStyle = '#141311';
+          ctx.fillText(pName, textX, midY);
+          if (pRealm) {
+            ctx.font = `600 10.5px ${peerFont}`;
+            ctx.fillStyle = '#6e685e';
+            ctx.fillText(pSep, textX + nw, midY);
+            ctx.fillStyle = peerOpts.isLive ? '#265446' : '#4c4740';
+            ctx.fillText(pRealm, textX + nw + sw, midY);
+          }
+        }
+        ctx.shadowBlur = 0;
 
-        // 队友迷你水墨血条 + 金色护盾条
-        const pbw = Math.max(38, sc * 1.32);
-        const pbh = 4.0;
+        // 队友细墨画卷血条 + 金色护盾条
+        const pbw = Math.max(36, sc * 1.28);
+        const pbh = 3.0;
         const pbx = pos.x - pbw * 0.5;
-        const pby = by + bh + 3;
+        const pby = by + bh + 2;
         const pHpRatio = (peerOpts.maxHp || 100) > 0 ? Math.max(0, Math.min(1, (peerOpts.hp !== undefined ? peerOpts.hp : 100) / (peerOpts.maxHp || 100))) : 1;
         const pShRatio = (peerOpts.maxHp || 100) > 0 ? Math.max(0, Math.min(1, (peerOpts.shield || 0) / (peerOpts.maxHp || 100))) : 0;
-        ctx.fillStyle = '#1c1c1a';
-        ctx.fillRect(pbx - 1.2, pby - 1.2, pbw + 2.4, pbh + (pShRatio > 0.01 ? 4.4 : 2.4));
-        ctx.fillStyle = '#efe9dc';
+        ctx.fillStyle = 'rgba(24, 23, 21, 0.80)';
+        ctx.fillRect(pbx - 0.9, pby - 0.9, pbw + 1.8, pbh + (pShRatio > 0.01 ? 3.8 : 1.8));
+        ctx.fillStyle = '#ebe4d5';
         ctx.fillRect(pbx, pby, pbw, pbh);
-        ctx.fillStyle = pHpRatio < 0.35 ? '#9e3026' : '#2d8a68';
+        ctx.fillStyle = pHpRatio < 0.35 ? '#9e2e1d' : '#2d6b56';
         ctx.fillRect(pbx, pby, pbw * pHpRatio, pbh);
         if (pShRatio > 0.01) {
-          ctx.fillStyle = '#e6c56e';
-          ctx.fillRect(pbx, pby + pbh + 0.8, pbw * pShRatio, 2.2);
+          ctx.fillStyle = '#c8a85c';
+          ctx.fillRect(pbx, pby + pbh + 0.6, pbw * pShRatio, 1.8);
         }
 
         // 队友主动释放技能浮标（如 🛡 玄墨护盾 / ✚ 青莲回春 / ⚔ 青莲剑雨 / 🔥 赤霄烈斩）
@@ -12099,17 +12391,17 @@
           ctx.restore();
         }
       } else if (sp === 'split' || sp === 'mini') {
-        // 特殊妖物 3：裂魂墨影（重影双魂玄紫烟魅 + 飞扬紫焰魔角）
+        // 特殊妖物 3：裂魂墨影（半透靛炭墨影 + 素宣雾芯，零荧光紫）
         const ghostShift = Math.sin(clockTime * 4.8 + m.phase) * sc * 0.28;
-        if (washStampPurple2d) {
+        if (mobSmokeDark2d) {
           ctx.save();
-          ctx.globalAlpha = 0.45 * fade;
-          ctx.drawImage(washStampPurple2d, -sc * 1.25, -sc * 1.85, sc * 2.5, sc * 2.1);
+          ctx.globalAlpha = 0.42 * fade;
+          ctx.drawImage(mobSmokeDark2d, -sc * 1.25, -sc * 1.85, sc * 2.5, sc * 2.1);
           ctx.restore();
         }
         // 裂魂重影分身
         if (sp === 'split') {
-          ctx.fillStyle = 'rgba(138, 78, 198, 0.30)';
+          ctx.fillStyle = 'rgba(40, 52, 60, 0.30)';
           ctx.beginPath();
           ctx.moveTo(ghostShift, -sc * 1.56);
           ctx.bezierCurveTo(ghostShift + sc * 0.64, -sc * 1.05, ghostShift + sc * 0.56, -sc * 0.32, ghostShift + sc * 0.34, -sc * 0.08);
@@ -12119,8 +12411,8 @@
           ctx.fill();
         }
 
-        // 主体流烟紫墨魔躯
-        ctx.fillStyle = flash ? '#f4e8ff' : '#2d1c44';
+        // 主体流烟靛炭墨躯
+        ctx.fillStyle = flash ? '#eae6dc' : '#1c2329';
         ctx.beginPath();
         ctx.moveTo(0, -sc * 1.54);
         ctx.bezierCurveTo(sc * 0.66, -sc * 1.12, sc * 0.58 + sway, -sc * 0.46, sc * 0.44 + sway, -sc * 0.08);
@@ -12130,8 +12422,8 @@
         ctx.closePath();
         ctx.fill();
 
-        // 受光幽紫烟脊高光
-        ctx.fillStyle = 'rgba(164, 112, 224, 0.46)';
+        // 受光淡雾烟脊高光
+        ctx.fillStyle = 'rgba(196, 198, 190, 0.34)';
         ctx.beginPath();
         ctx.moveTo(-sc * 0.04, -sc * 1.48);
         ctx.bezierCurveTo(-sc * 0.48, -sc * 1.10, -sc * 0.48, -sc * 0.55, -sc * 0.32, -sc * 0.24);
@@ -12139,8 +12431,8 @@
         ctx.closePath();
         ctx.fill();
 
-        // 幽紫双角与发光紫眸
-        ctx.fillStyle = '#9c62d8';
+        // 墨角与素宣雾瞳
+        ctx.fillStyle = '#3a464f';
         ctx.beginPath();
         ctx.moveTo(-sc * 0.20, -sc * 1.32);
         ctx.quadraticCurveTo(-sc * 0.54, -sc * 1.58, -sc * 0.48, -sc * 1.88);
@@ -12150,85 +12442,85 @@
         ctx.quadraticCurveTo(sc * 0.22, -sc * 1.56, sc * 0.04, -sc * 1.42);
         ctx.fill();
 
-        ctx.fillStyle = 'rgba(222, 168, 255, 0.42)';
+        ctx.fillStyle = 'rgba(216, 212, 200, 0.36)';
         ctx.beginPath();
-        ctx.arc(-sc * 0.14, -sc * 0.98, sc * 0.16, 0, Math.PI * 2);
-        ctx.arc(sc * 0.14, -sc * 0.98, sc * 0.16, 0, Math.PI * 2);
+        ctx.arc(-sc * 0.14, -sc * 0.98, sc * 0.15, 0, Math.PI * 2);
+        ctx.arc(sc * 0.14, -sc * 0.98, sc * 0.15, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#f2dcff';
+        ctx.fillStyle = '#d8d4c8';
         ctx.beginPath();
-        ctx.arc(-sc * 0.14, -sc * 0.98, sc * 0.08, 0, Math.PI * 2);
-        ctx.arc(sc * 0.14, -sc * 0.98, sc * 0.08, 0, Math.PI * 2);
+        ctx.arc(-sc * 0.14, -sc * 0.98, sc * 0.075, 0, Math.PI * 2);
+        ctx.arc(sc * 0.14, -sc * 0.98, sc * 0.075, 0, Math.PI * 2);
         ctx.fill();
       } else if (sp === 'bamboo_puppet') {
-        // 1. 竹林剑傀：斗笠木偶剑客（翠竹斗笠 + 沉墨木躯 + 寒青短剑）
-        ctx.fillStyle = flash ? '#f5efe2' : '#4a3c2f';
+        // 1. 竹林剑傀：焦墨木躯 + 幽篁墨斗笠 + 寒霜铁剑
+        ctx.fillStyle = flash ? '#f5efe2' : '#23201d';
         ctx.fillRect(-sc * 0.32, -sc * 1.18, sc * 0.64, sc * 1.16);
-        ctx.fillStyle = '#2d6e58';
+        ctx.fillStyle = '#2c3b34';
         ctx.fillRect(-sc * 0.34, -sc * 0.66, sc * 0.68, sc * 0.16);
         // 斗笠
-        ctx.fillStyle = '#3b6e56';
+        ctx.fillStyle = '#26332d';
         ctx.beginPath();
         ctx.moveTo(-sc * 0.78, -sc * 1.38);
         ctx.quadraticCurveTo(0, -sc * 1.92, sc * 0.78, -sc * 1.38);
         ctx.closePath();
         ctx.fill();
         // 寒青木偶剑
-        ctx.strokeStyle = '#d8f0e4';
+        ctx.strokeStyle = '#c8cdc6';
         ctx.lineWidth = Math.max(2.2, sc * 0.14);
         ctx.beginPath();
         ctx.moveTo(faceDir * sc * 0.28, -sc * 0.85);
         ctx.lineTo(faceDir * sc * 1.18, -sc * 1.25 + sway * 0.4);
         ctx.stroke();
       } else if (sp === 'flame_fox') {
-        // 2. 赤炎妖狐：双尾朱墨妖狐
+        // 2. 赤炎妖狐：松烟炭墨躯 + 熏朱砂赭尾尖（零荧光橙）
         const tailWag = Math.sin(clockTime * 8.4 + m.phase) * sc * 0.28;
-        ctx.strokeStyle = '#d95736';
+        ctx.strokeStyle = '#8f3224';
         ctx.lineWidth = Math.max(3.0, sc * 0.24);
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(-faceDir * sc * 0.45, -sc * 0.48);
         ctx.quadraticCurveTo(-faceDir * sc * 1.15, -sc * 1.05 + tailWag, -faceDir * sc * 1.32, -sc * 0.56 + tailWag);
         ctx.stroke();
-        ctx.strokeStyle = '#f29c4b';
+        ctx.strokeStyle = '#7a3d2a';
         ctx.beginPath();
         ctx.moveTo(-faceDir * sc * 0.42, -sc * 0.52);
         ctx.quadraticCurveTo(-faceDir * sc * 1.05, -sc * 1.25 - tailWag * 0.7, -faceDir * sc * 1.18, -sc * 0.82 - tailWag * 0.7);
         ctx.stroke();
-        ctx.fillStyle = flash ? '#ffece6' : '#9c3224';
+        ctx.fillStyle = flash ? '#f0e7dc' : '#1e1b1a';
         ctx.beginPath();
         ctx.ellipse(0, -sc * 0.50, sc * 0.74, sc * 0.42, -faceDir * 0.14, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#b83d2a';
+        ctx.fillStyle = '#2a2321';
         ctx.beginPath();
         ctx.ellipse(faceDir * sc * 0.52, -sc * 0.76, sc * 0.30, sc * 0.24, faceDir * 0.15, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#ffe082';
+        ctx.fillStyle = '#c49248';
         ctx.beginPath();
         ctx.arc(faceDir * sc * 0.64, -sc * 0.78, sc * 0.08, 0, Math.PI * 2);
         ctx.fill();
       } else if (sp === 'ink_toad') {
-        // 5. 墨潭毒蟾：圆润青墨跳跃大蟾
-        ctx.fillStyle = flash ? '#eef8f4' : '#2c524c';
+        // 5. 墨潭毒蟾：幽苔深墨背 + 苍灰腹 + 古赭毒囊
+        ctx.fillStyle = flash ? '#ebe8df' : '#212b26';
         ctx.beginPath();
         ctx.ellipse(0, -sc * 0.46, sc * 0.82, sc * 0.54, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#7aa894';
+        ctx.fillStyle = '#6b756b';
         ctx.beginPath();
         ctx.ellipse(faceDir * sc * 0.16, -sc * 0.34, sc * 0.44, sc * 0.24, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#4ab88e';
+        ctx.fillStyle = '#7d6b4e';
         ctx.beginPath();
         ctx.arc(-faceDir * sc * 0.12, -sc * 0.84, sc * 0.22, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#f2c852';
+        ctx.fillStyle = '#b08d46';
         ctx.beginPath();
         ctx.arc(faceDir * sc * 0.34, -sc * 0.76, sc * 0.12, 0, Math.PI * 2);
         ctx.arc(faceDir * sc * 0.08, -sc * 0.80, sc * 0.11, 0, Math.PI * 2);
         ctx.fill();
       } else if (sp === 'frost_wraith') {
-        // 6. 玄霜冰灵：霜蓝晶体浮灵 + 旋转冰棱
-        ctx.fillStyle = flash ? '#ffffff' : 'rgba(125, 166, 199, 0.90)';
+        // 6. 玄霜冰灵：半透靛炭墨体 + 素宣雾芯
+        ctx.fillStyle = flash ? '#f4f0e8' : 'rgba(28, 35, 41, 0.86)';
         ctx.beginPath();
         ctx.moveTo(0, -sc * 1.66);
         ctx.lineTo(sc * 0.48, -sc * 0.96);
@@ -12236,7 +12528,7 @@
         ctx.lineTo(-sc * 0.48, -sc * 0.96);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#e6f4ff';
+        ctx.fillStyle = '#d8d4c8';
         ctx.beginPath();
         ctx.arc(0, -sc * 0.98, sc * 0.18, 0, Math.PI * 2);
         ctx.fill();
@@ -12244,26 +12536,26 @@
           const a = clockTime * 2.8 + m.phase + (Math.PI * 2 * k) / 3;
           const sx = Math.cos(a) * sc * 0.82;
           const sy = -sc * 0.96 + Math.sin(a) * sc * 0.32;
-          ctx.fillStyle = '#b4d8f2';
+          ctx.fillStyle = '#7f8f98';
           ctx.beginPath();
           ctx.arc(sx, sy, sc * 0.13, 0, Math.PI * 2);
           ctx.fill();
         }
       } else if (sp === 'lotus_demon') {
-        // 8. 妖莲魔将：赤莲光环与魔冠菁英
-        ctx.strokeStyle = 'rgba(227, 86, 76, 0.72)';
+        // 8. 妖莲魔将：幽苔深墨 + 古赭光环与熏朱冠
+        ctx.strokeStyle = 'rgba(125, 107, 78, 0.72)';
         ctx.lineWidth = Math.max(1.8, 2.4 * ps);
         ctx.beginPath();
         ctx.ellipse(0, -sc * 0.28, sc * 1.05, sc * 0.48, 0, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = flash ? '#ffe8e8' : '#6e2230';
+        ctx.fillStyle = flash ? '#efe8df' : '#212b26';
         ctx.beginPath();
         ctx.moveTo(-sc * 0.56, -sc * 0.04);
         ctx.quadraticCurveTo(-sc * 0.74, -sc * 0.92, 0, -sc * 1.64);
         ctx.quadraticCurveTo(sc * 0.74, -sc * 0.92, sc * 0.56, -sc * 0.04);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#f2cc68';
+        ctx.fillStyle = '#8f3224';
         ctx.beginPath();
         ctx.arc(0, -sc * 1.72, sc * 0.20, 0, Math.PI * 2);
         ctx.fill();
@@ -12506,17 +12798,17 @@
         ctx.stroke();
       }
 
-      // 水墨双框妖物气血条 + 头顶宣纸水墨名牌「名称 · 境界」（缓存位图零每帧分配）
+      // 细墨画卷妖物气血条 + 悬浮书法题款「名称 · 境界」（缓存位图零每帧分配）
       const hpRatio = m.maxHp > 0 ? Math.max(0, Math.min(1, m.hp / m.maxHp)) : 1;
       const isSpecialOrBoss = Boolean(m.isBoss || m.elite || m.specialKind || sp === 'treasure' || sp === 'shield' || sp === 'split' || sp === 'lotus_demon');
-      const bw = Math.max(m.isBoss ? 52 : 34, sc * (m.isBoss ? 1.62 : 1.44));
-      const bh = Math.max(m.isBoss ? 5.2 : 4.0, (m.isBoss ? 5.8 : 4.8) * ps);
-      const by = -sc * (m.isBoss ? 2.42 : (sp === 'shield' || sp === 'golem' || m.elite ? 2.28 : 1.94));
-      ctx.fillStyle = '#1c1c1a';
-      ctx.fillRect(-bw * 0.5 - 1.8, by - 1.8, bw + 3.6, bh + 3.6);
-      ctx.fillStyle = '#efe9dc';
-      ctx.fillRect(-bw * 0.5 - 0.6, by - 0.6, bw + 1.2, bh + 1.2);
-      ctx.fillStyle = m.isBoss ? INK_CINNABAR : (isSpecialOrBoss ? '#8e7444' : INK_CINNABAR);
+      const bw = Math.max(m.isBoss ? 50 : 32, sc * (m.isBoss ? 1.56 : 1.38));
+      const bh = Math.max(m.isBoss ? 3.8 : 2.8, (m.isBoss ? 4.2 : 3.2) * ps);
+      const by = -sc * (m.isBoss ? 2.40 : (sp === 'shield' || sp === 'golem' || m.elite ? 2.24 : 1.90));
+      ctx.fillStyle = 'rgba(24, 23, 21, 0.78)';
+      ctx.fillRect(-bw * 0.5 - 0.9, by - 0.9, bw + 1.8, bh + 1.8);
+      ctx.fillStyle = '#ebe4d5';
+      ctx.fillRect(-bw * 0.5, by, bw, bh);
+      ctx.fillStyle = m.isBoss ? '#9e2e1d' : (isSpecialOrBoss ? '#8a6f42' : '#9e2e1d');
       ctx.fillRect(-bw * 0.5, by, bw * hpRatio, bh);
 
       const npName = getMobDisplayName(m);
@@ -12525,14 +12817,14 @@
       if (npCanvas) {
         const npH = Math.max(18, Math.min(28, (m.isBoss ? 25 : 21) * ps));
         const npW = npH * (256 / 44);
-        ctx.drawImage(npCanvas, -npW * 0.5, by - npH - 3.5, npW, npH);
+        ctx.drawImage(npCanvas, -npW * 0.5, by - npH - 1.5, npW, npH);
       } else {
         const label = npRealm ? `${npName} · ${npRealm}` : npName;
-        ctx.font = '600 12px "Microsoft YaHei", "PingFang SC", sans-serif';
+        ctx.font = '600 12px "STSong", "Songti SC", "Noto Serif SC", "PingFang SC", "Microsoft YaHei", serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
         ctx.fillStyle = '#141311';
-        ctx.fillText(label, 0, by - 5);
+        ctx.fillText(label, 0, by - 4);
       }
       ctx.restore();
     }
@@ -12898,8 +13190,9 @@
         ctx.restore();
       }
 
-      // 2B. 缓缓流淌于山海大地的飘逸流云雾纱带（9 道流动宣白流云，透视缩放）
-      if (cloudVeilStamp2d) {
+      // 2B. 缓缓流淌于山海大地的飘逸流云雾纱带 + 预烘焙 256x256 远山烟云水彩缕（零每帧分配）
+      const wcMist2d = getWatercolorMistCanvas();
+      if (cloudVeilStamp2d || wcMist2d) {
         for (let i = 0; i < cloudVeils2d.length; i++) {
           const cv = cloudVeils2d[i];
           const driftX = Math.sin(clockTime * cv.speed * 0.38 + cv.phase) * 5.2;
@@ -12912,8 +13205,9 @@
           ctx.save();
           ctx.translate(cp.x, cp.y);
           ctx.rotate(cv.tilt);
+          const stamp2d = (wcMist2d && (i & 1) === 1) ? wcMist2d : (cloudVeilStamp2d || wcMist2d);
           ctx.globalAlpha = cv.alpha * (0.85 + 0.15 * Math.sin(clockTime * 0.7 + cv.phase));
-          ctx.drawImage(cloudVeilStamp2d, -cw * 0.5, -ch * 0.5, cw, ch);
+          ctx.drawImage(stamp2d, -cw * 0.5, -ch * 0.5, cw, ch);
           ctx.restore();
         }
       }
@@ -13967,6 +14261,16 @@
           const dv = driftingVeils3d[i];
           dv.mesh.position.x = dv.baseX + Math.sin(clockTime * dv.speed + dv.phase) * dv.driftAmp;
           dv.mesh.position.y = dv.baseY + Math.cos(clockTime * dv.speed * 0.7 + dv.phase) * 0.28;
+        }
+        // 远山烟云 256x256 水彩低空雾带平流（0.6~1.4 u/s 柔和横移 + 两端淡隐，零每帧分配）
+        for (let i = 0; i < watercolorMistPlanes3d.length; i++) {
+          const wm = watercolorMistPlanes3d[i];
+          const u = ((clockTime * Math.abs(wm.speed) / wm.span) + wm.phase) % 1.0;
+          const dir = wm.speed >= 0 ? 1 : -1;
+          wm.mesh.position.x = wm.baseX + (u - 0.5) * wm.span * dir;
+          wm.mesh.position.y = wm.baseY + Math.sin(clockTime * 0.45 + wm.phase * 6.283) * 0.22;
+          const edgeEnv = Math.sin(u * Math.PI);
+          wm.mat.opacity = wm.baseOpacity * (0.28 + 0.72 * edgeEnv) * (1.0 - stealthLerp * 0.35);
         }
         // 主角水墨仙绸丝带与人剑合一剑灵光环随风/移速律动
         const ribbonSpd = Math.min(2.2, moveSpeedNow * 0.18 + (dashTimer > 0 ? 1.4 : 0));

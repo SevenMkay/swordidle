@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#d6d0c2">
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 山海大世界</title>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw42">
-  <link rel="stylesheet" href="./web-world.css?v=sw42">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw43">
+  <link rel="stylesheet" href="./web-world.css?v=sw43">
 </head>
 <body class="web-world-body" data-game-platform="web" data-world-host="static">
   <div id="web-world-shell">
@@ -120,7 +120,7 @@
         <div class="web-guide-head">
           <div class="web-guide-title-row">
             <span class="web-guide-seal" aria-hidden="true">引</span>
-            <strong class="web-guide-title" id="guide-card-title">新手问道六步</strong>
+            <strong class="web-guide-title" id="guide-card-title">问道指引</strong>
             <span class="web-guide-prog" id="guide-prog-txt">1/6</span>
             <span class="web-guide-reward" id="guide-reward-pill" hidden>+180金</span>
           </div>
@@ -129,14 +129,14 @@
             <button type="button" class="web-guide-dismiss" id="btn-guide-dismiss" title="关闭新手引导" aria-label="关闭新手引导">×</button>
           </div>
         </div>
-        <div class="web-guide-routes" id="guide-routes">
-          <span class="web-guide-route" data-guide-route="法器路线"><b>一 · 法器武装</b><small>行囊穿戴词条</small></span>
-          <span class="web-guide-route" data-guide-route="境界路线"><b>二 · 境界历练</b><small>淬剑出城破境</small></span>
+        <div class="web-guide-routes" id="guide-routes" hidden>
+          <span class="web-guide-route" data-guide-route="法器路线"><b>法器</b></span>
+          <span class="web-guide-route" data-guide-route="境界路线"><b>境界</b></span>
         </div>
         <div class="web-guide-step-row">
           <div class="web-guide-step-info">
-            <div class="web-guide-step-title" id="guide-step-title">① 整理行囊 · 穿戴法器</div>
-            <div class="web-guide-step-desc" id="guide-step-desc">打开【行囊】穿戴首件法器，查看攻击/暴击词条</div>
+            <div class="web-guide-step-title" id="guide-step-title">① 出城斩妖 3 只</div>
+            <div class="web-guide-step-desc" id="guide-step-desc" hidden></div>
           </div>
           <button type="button" class="web-guide-go" id="btn-guide-go">前往</button>
         </div>
@@ -208,8 +208,8 @@
         <div class="web-off-title-wrap">
           <span class="web-off-seal" aria-hidden="true">息</span>
           <div class="web-off-title-meta">
-            <strong class="web-off-title">青云仙镇 · 离线挂机结算</strong>
-            <span class="web-off-sub" id="off-sub-txt">当前挂机：青竹山径 · 挂机产出中</span>
+            <strong class="web-off-title">青云仙镇 · 挂机结算</strong>
+            <span class="web-off-sub" id="off-sub-txt">青竹山径 · 挂机中</span>
           </div>
         </div>
         <button type="button" class="web-off-close" id="btn-off-close" title="收起挂机结算" aria-label="收起挂机结算">×</button>
@@ -233,9 +233,9 @@
           <span class="compass-dir is-e" aria-hidden="true">东</span>
           <span class="compass-dir is-s" aria-hidden="true">南</span>
           <span class="compass-dir is-w" aria-hidden="true">西</span>
-          <canvas id="web-minimap-canvas" width="138" height="138" title="点击展开山海九州总览图（只读观览，跑图请走历练）"></canvas>
+          <canvas id="web-minimap-canvas" width="138" height="138" title="山海九州舆图"></canvas>
         </div>
-        <div class="web-minimap-loc" id="minimap-loc" role="button" tabindex="0" title="点击展开山海九州总览图（只读观览，跑图请走历练）">青云仙镇</div>
+        <div class="web-minimap-loc" id="minimap-loc" role="button" tabindex="0" title="山海九州舆图">青云仙镇</div>
       </div>
 
       <div class="web-stealth-dock">
@@ -255,7 +255,7 @@
     <!-- 左下：本命飞剑剑韵灵徽与剑意播报 -->
     <div class="spirit-companion web-spirit-companion" id="spirit-companion" role="button" tabindex="0" aria-label="点击查看本命飞剑剑意">
       <div class="spirit-orb" id="spirit-orb">剑</div>
-      <div class="spirit-bubble" id="spirit-bubble">本命古剑已出鞘，随君巡山斩妖！</div>
+      <div class="spirit-bubble" id="spirit-bubble">初临青云，拔剑问道。</div>
     </div>
 
     <!-- 掉落法宝二选一对比卡（按需浮现） -->
@@ -343,7 +343,7 @@
       </nav>
 
       <div class="web-controls-hint">
-        单点/WASD移动 · 野外双击/空格攻击 · Q/E绝技 · R巡山 · 1-5卷宗 · Esc老板键
+        移步 WASD/单击 · 攻 双击/Space · 技 Q/E · 巡 R · 隐 H/M/Esc
       </div>
     </footer>
 
@@ -643,12 +643,12 @@
   </div>
 
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw42"></script>
-  <script defer src="./cultivation-analytics.js?v=sw42"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw42"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw42"></script>
-  <script defer src="./webgl-big-world.js?v=sw42"></script>
-  <script defer src="./sword-spirit-art.js?v=sw42"></script>
-  <script defer src="./web-world.js?v=sw42"></script>
+  <script defer src="./ink-icons.js?v=sw43"></script>
+  <script defer src="./cultivation-analytics.js?v=sw43"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw43"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw43"></script>
+  <script defer src="./webgl-big-world.js?v=sw43"></script>
+  <script defer src="./sword-spirit-art.js?v=sw43"></script>
+  <script defer src="./web-world.js?v=sw43"></script>
 </body>
 </html>
