@@ -554,6 +554,7 @@ COOP_AI_PEERS = [
         "role": "aoe",
         "role_label": "群剑",
         "skill_name": "青莲剑雨",
+        "learned_formations": ["liangyi", "sancai"],
     },
     {
         "id": "npc_chixiao",
@@ -567,6 +568,7 @@ COOP_AI_PEERS = [
         "role": "burst",
         "role_label": "爆发",
         "skill_name": "赤霄烈斩",
+        "learned_formations": ["liangyi", "sancai"],
     },
     {
         "id": "npc_taixu",
@@ -580,6 +582,7 @@ COOP_AI_PEERS = [
         "role": "healer",
         "role_label": "治疗",
         "skill_name": "青莲回春",
+        "learned_formations": ["liangyi", "sancai", "sixiang", "wuxing"],
     },
     {
         "id": "npc_xuanmo",
@@ -593,6 +596,7 @@ COOP_AI_PEERS = [
         "role": "tank",
         "role_label": "护盾",
         "skill_name": "玄墨护盾",
+        "learned_formations": ["liangyi", "sancai", "sixiang"],
     },
 ]
 
@@ -1184,6 +1188,315 @@ DONGFU_WINGS_DEFAULT = [
     },
 ]
 
+# ---------------------------------------------------------------------------
+# sw41 Pillar 1: Tiered Slow Equipment Drop Pacing
+# ---------------------------------------------------------------------------
+LOOT_REGULAR_MIN_SEC = 180.0
+LOOT_REGULAR_MAX_SEC = 360.0
+LOOT_RARE_MIN_SEC = 1800.0
+LOOT_RARE_MAX_SEC = 3600.0
+LOOT_REGULAR_INTERVAL_LABEL = "3–6分钟/件"
+LOOT_RARE_INTERVAL_LABEL = "30–60分钟/件"
+
+# ---------------------------------------------------------------------------
+# sw41 Pillar 2: Combat-Only Pills + Auto-Use Strategy (NO permanent stats)
+# ---------------------------------------------------------------------------
+COMBAT_PILL_CATALOG = [
+    {
+        "id": "hp_small",
+        "name": "止血散",
+        "type": "hp",
+        "restore_pct": 35,
+        "desc": "战中即刻回复 35% 最大气血",
+        "herbs": {"lingcao": 2},
+        "craft_sec": 45,
+    },
+    {
+        "id": "hp_mid",
+        "name": "回春丹",
+        "type": "hp",
+        "restore_pct": 65,
+        "desc": "战中即刻回复 65% 最大气血",
+        "herbs": {"qinglian": 2, "lingzhi": 1},
+        "craft_sec": 75,
+    },
+    {
+        "id": "mp_spirit",
+        "name": "聚气散",
+        "type": "mp",
+        "restore_pct": 50,
+        "desc": "战中即刻回复 50% 灵力与剑意充能",
+        "herbs": {"ninglu": 2},
+        "craft_sec": 55,
+    },
+    {
+        "id": "buff_atk",
+        "name": "破甲丹",
+        "type": "buff",
+        "stat": "atk_pct",
+        "val": 15,
+        "duration_sec": 900,
+        "desc": "15 分钟内攻击 +15%（限时增益）",
+        "herbs": {"chiyan": 2, "lingcao": 2},
+        "craft_sec": 90,
+    },
+    {
+        "id": "buff_def",
+        "name": "金刚丹",
+        "type": "buff",
+        "stat": "hp_pct",
+        "val": 18,
+        "duration_sec": 900,
+        "desc": "15 分钟内最大气血 +18%（限时增益）",
+        "herbs": {"lingzhi": 2, "xuanbing": 1},
+        "craft_sec": 90,
+    },
+    {
+        "id": "buff_exp",
+        "name": "聚灵丹",
+        "type": "buff",
+        "stat": "exp_pct",
+        "val": 20,
+        "duration_sec": 1200,
+        "desc": "20 分钟内斩妖修为 +20%（限时增益）",
+        "herbs": {"qinglian": 2, "ninglu": 2},
+        "craft_sec": 105,
+    },
+]
+COMBAT_PILL_MAP = {p["id"]: p for p in COMBAT_PILL_CATALOG}
+COMBAT_PILL_BUFF_IDS = ("buff_atk", "buff_def", "buff_exp")
+
+# ---------------------------------------------------------------------------
+# sw41 Pillar 3: Boss-Dropped Squad Formation Scrolls
+# ---------------------------------------------------------------------------
+SQUAD_FORMATION_CATALOG = [
+    {
+        "id": "liangyi",
+        "name": "两仪微尘阵",
+        "req_members": 2,
+        "bonuses": {"atk_pct": 10},
+        "bonus_text": "全队攻击 +10%",
+        "aura_style": "liangyi",
+        "aura_color": "#2b4c45",
+        "drop_source": "剑冢1重 / 青竹灵境",
+    },
+    {
+        "id": "sancai",
+        "name": "三才剑阵",
+        "req_members": 3,
+        "bonuses": {"atk_pct": 16, "crit_pct": 5},
+        "bonus_text": "全队攻击 +16% · 暴击 +5%",
+        "aura_style": "sancai",
+        "aura_color": "#3d5266",
+        "drop_source": "剑冢2重 / 青竹灵境",
+    },
+    {
+        "id": "sixiang",
+        "name": "四象护天阵",
+        "req_members": 4,
+        "bonuses": {"hp_pct": 22, "dmg_reduce_pct": 12},
+        "bonus_text": "全队气血 +22% · 减伤 +12%",
+        "aura_style": "sixiang",
+        "aura_color": "#4a4236",
+        "drop_source": "剑冢3重 / 寒渊灵境",
+    },
+    {
+        "id": "wuxing",
+        "name": "五行聚灵阵",
+        "req_members": 4,
+        "bonuses": {"exp_pct": 22, "atk_pct": 14},
+        "bonus_text": "全队修为 +22% · 攻击 +14%",
+        "aura_style": "wuxing",
+        "aura_color": "#2d5948",
+        "drop_source": "剑冢4重 / 寒渊灵境",
+    },
+    {
+        "id": "beidou",
+        "name": "北斗七星阵",
+        "req_members": 5,
+        "bonuses": {"atk_pct": 25, "hp_pct": 20, "exp_pct": 18},
+        "bonus_text": "全队攻击 +25% · 气血 +20% · 修为 +18%",
+        "aura_style": "beidou",
+        "aura_color": "#7a3222",
+        "drop_source": "剑冢5重 / 太虚灵境",
+    },
+]
+SQUAD_FORMATION_MAP = {f["id"]: f for f in SQUAD_FORMATION_CATALOG}
+TOMB_LAYER_SCROLL_MAP = {
+    1: "liangyi",
+    2: "sancai",
+    3: "sixiang",
+    4: "wuxing",
+    5: "beidou",
+}
+
+# ---------------------------------------------------------------------------
+# sw41 Pillar 4: Dongfu 4-Pillar Continuous Production Queues
+# ---------------------------------------------------------------------------
+LIFE_HERB_CATALOG = [
+    {"id": "lingcao",  "name": "灵叶草",   "cycle_sec": 45,  "yield_qty": 2, "desc": "青云山麓常见灵草，止血散与破甲丹主材"},
+    {"id": "qinglian", "name": "碧叶青莲", "cycle_sec": 65,  "yield_qty": 2, "desc": "灵泉畔生长的青莲，回春丹与聚灵丹主材"},
+    {"id": "ninglu",   "name": "凝露草",   "cycle_sec": 55,  "yield_qty": 2, "desc": "晨露凝华灵草，聚气散与聚灵丹主材"},
+    {"id": "chiyan",   "name": "赤炎花",   "cycle_sec": 85,  "yield_qty": 2, "desc": "火脉灵花，破甲丹核心烈性灵材"},
+    {"id": "lingzhi",  "name": "紫霄灵芝", "cycle_sec": 110, "yield_qty": 1, "desc": "百年灵芝，回春丹与金刚丹珍稀主药"},
+    {"id": "xuanbing", "name": "寒髓冰花", "cycle_sec": 150, "yield_qty": 1, "desc": "寒渊绝壁冰花，金刚丹极寒灵材"},
+]
+LIFE_HERB_MAP = {h["id"]: h for h in LIFE_HERB_CATALOG}
+
+CRAFT_CATALOG = [
+    {
+        "id": "xuantie",
+        "name": "淬剑玄铁",
+        "cycle_sec": 60,
+        "desc": "千锤百炼的玄铁精胚，使用可免费淬炼锻锋 +3 锤并增剑灵",
+        "use_desc": "免费锻锋 +3 锤 · 剑灵 +45",
+    },
+    {
+        "id": "recast_stone",
+        "name": "装备重铸石",
+        "cycle_sec": 120,
+        "desc": "蕴含先天器纹的重铸灵石，可化为丰厚灵金与剑灵修为",
+        "use_desc": "灵金 +420 起 · 剑灵 +120 起",
+    },
+    {
+        "id": "ward_talisman",
+        "name": "护身灵符",
+        "cycle_sec": 90,
+        "desc": "道门护法灵符，使用获灵元并护持下次破境渡劫",
+        "use_desc": "灵元 +18 · 激活护体渡劫符",
+    },
+    {
+        "id": "array_jade",
+        "name": "阵盘灵玉",
+        "cycle_sec": 150,
+        "desc": "雕琢剑阵阵眼的上品灵玉，使用大涨剑灵与灵识",
+        "use_desc": "剑灵 +160 起 · 灵识 +45",
+    },
+]
+CRAFT_MAP = {c["id"]: c for c in CRAFT_CATALOG}
+
+SCRIPTURE_CATALOG = [
+    {
+        "id": "basic_sword",
+        "name": "基础剑理",
+        "title": "《基础剑理》",
+        "stat": "atk_pct",
+        "per_lv": 2.0,
+        "max_lv": 10,
+        "base_cycle_sec": 900,
+        "desc": "每级永久提升全局攻击 +2%",
+    },
+    {
+        "id": "slayer_art",
+        "name": "斩妖诀",
+        "title": "《斩妖诀》",
+        "stat": "atk_pct",
+        "per_lv": 3.0,
+        "max_lv": 10,
+        "base_cycle_sec": 1500,
+        "desc": "每级永久提升全局攻击 +3%",
+    },
+    {
+        "id": "turtle_breath",
+        "name": "龟息长生功",
+        "title": "《龟息长生功》",
+        "stat": "hp_pct",
+        "per_lv": 4.0,
+        "max_lv": 10,
+        "base_cycle_sec": 1200,
+        "desc": "每级永久提升最大气血 +4%",
+    },
+    {
+        "id": "spirit_gather",
+        "name": "聚灵心法",
+        "title": "《聚灵心法》",
+        "stat": "exp_pct",
+        "per_lv": 3.0,
+        "max_lv": 10,
+        "base_cycle_sec": 1500,
+        "desc": "每级永久提升斩妖与历练修为 +3%",
+    },
+    {
+        "id": "armor_break",
+        "name": "破甲剑经",
+        "title": "《破甲剑经》",
+        "stat": "crit_pct",
+        "per_lv": 1.5,
+        "max_lv": 10,
+        "base_cycle_sec": 1800,
+        "desc": "每级永久提升暴击率 +1.5%",
+    },
+    {
+        "id": "herb_manual",
+        "name": "百草丹经",
+        "title": "《百草丹经》",
+        "stat": "life_speed_pct",
+        "per_lv": 5.0,
+        "max_lv": 10,
+        "base_cycle_sec": 2400,
+        "desc": "每级永久提升洞府种药/炼丹/制作/研读速度 +5%",
+    },
+]
+SCRIPTURE_MAP = {s["id"]: s for s in SCRIPTURE_CATALOG}
+
+# ---------------------------------------------------------------------------
+# sw41 Pillar 5: Scheme A —「山海灵境」Secret Realm Dungeons
+# ---------------------------------------------------------------------------
+SPIRIT_REALMS = [
+    {
+        "id": "bamboo_realm",
+        "name": "青竹灵境",
+        "rec_realm": "炼气境",
+        "rec_power": 8000,
+        "min_power": 2000,
+        "boss_name": "青竹剑灵傀",
+        "desc": "青竹深谷中的上古阵眼秘境，镇守着两仪微尘阵、三才剑阵残图与碧叶青莲。",
+        "cooldown_sec": 45,
+        "scroll_pool": ["liangyi", "sancai"],
+        "herb_drops": {"qinglian": 3, "lingcao": 4},
+        "craft_drops": {"xuantie": 1},
+        "drop_preview": "两仪微尘阵图 / 三才剑阵图 / 碧叶青莲种",
+        "rare_gear_chance": 0.40,
+        "min_gear_tier": 2,
+        "rewards": {"gold": 900, "spirit": 220, "exp": 1200},
+    },
+    {
+        "id": "frost_realm",
+        "name": "寒渊灵境",
+        "rec_realm": "筑基境",
+        "rec_power": 65000,
+        "min_power": 18000,
+        "boss_name": "玄霜阵魔",
+        "desc": "玄冰深渊下的古剑阵遗迹，产出四象护天阵、五行聚灵阵图录与寒髓冰花。",
+        "cooldown_sec": 60,
+        "scroll_pool": ["sixiang", "wuxing"],
+        "herb_drops": {"xuanbing": 3, "lingzhi": 3},
+        "craft_drops": {"ward_talisman": 1, "recast_stone": 1},
+        "drop_preview": "四象护天阵图 / 五行聚灵阵图 / 寒髓冰花种",
+        "rare_gear_chance": 0.50,
+        "min_gear_tier": 3,
+        "rewards": {"gold": 5200, "spirit": 980, "exp": 6800},
+    },
+    {
+        "id": "taixu_realm",
+        "name": "太虚灵境",
+        "rec_realm": "凝丹境",
+        "rec_power": 220000,
+        "min_power": 75000,
+        "boss_name": "太虚阵尊",
+        "desc": "九霄太虚裂隙中的绝世阵殿，镇压北斗七星阵图、极品重铸石与稀缺传世仙宝。",
+        "cooldown_sec": 90,
+        "scroll_pool": ["beidou"],
+        "herb_drops": {"xuanbing": 4, "lingzhi": 4, "chiyan": 4},
+        "craft_drops": {"recast_stone": 2, "array_jade": 1},
+        "drop_preview": "北斗七星阵图 / 极品重铸石 / 稀缺传世装",
+        "rare_gear_chance": 0.65,
+        "min_gear_tier": 4,
+        "rewards": {"gold": 24000, "spirit": 3200, "exp": 26000},
+    },
+]
+SPIRIT_REALM_MAP = {r["id"]: r for r in SPIRIT_REALMS}
+
 
 class SwordWorldEngine:
     def __init__(
@@ -1317,6 +1630,30 @@ class SwordWorldEngine:
             "events": ["欢迎踏入一剑问道！点击「挥剑」斩妖寻宝，或进入剑冢挑战妖王。"],
             "dongfu_jindan_buff": False,
             "dongfu": self._default_dongfu(),
+            "loot_next_regular_ts": time.time() + random.uniform(LOOT_REGULAR_MIN_SEC, LOOT_REGULAR_MAX_SEC),
+            "loot_next_rare_ts": time.time() + random.uniform(LOOT_RARE_MIN_SEC, LOOT_RARE_MAX_SEC),
+            "loot_starter_dropped": False,
+            "combat_pill_bag": {"hp_small": 3, "hp_mid": 1, "mp_spirit": 2, "buff_atk": 1, "buff_def": 1, "buff_exp": 1},
+            "pill_strategy": {
+                "auto_hp_enabled": True,
+                "hp_threshold_pct": 50,
+                "hp_pill_id": "hp_small",
+                "auto_mp_enabled": False,
+                "mp_threshold_pct": 30,
+                "mp_pill_id": "mp_spirit",
+                "auto_buff_atk": False,
+                "auto_buff_def": False,
+                "auto_buff_exp": False,
+            },
+            "active_pill_buffs": {"buff_atk": 0.0, "buff_def": 0.0, "buff_exp": 0.0},
+            "formation_scrolls": {fid: 0 for fid in SQUAD_FORMATION_MAP},
+            "learned_formations": [],
+            "selected_formation_id": "",
+            "dongfu_life": self._default_life_queues(),
+            "spirit_realm_state": {
+                "clears": {r["id"]: 0 for r in SPIRIT_REALMS},
+                "last_run_at": {r["id"]: 0.0 for r in SPIRIT_REALMS},
+            },
         }
 
     def _load(self) -> dict:
@@ -1415,6 +1752,12 @@ class SwordWorldEngine:
                     st["intro_story_seen"] = bool(st.get("intro_story_seen", False))
                 st.setdefault("next_mob_ts", 0.0)
                 self._ensure_squad_idle(st)
+                self._ensure_loot_pacing(st)
+                self._ensure_combat_pills(st)
+                self._ensure_formations(st)
+                self._ensure_life_queues(st)
+                self._ensure_spirit_realms(st)
+                self._tick_life_queues(st=st)
                 for _item in (st.get("worn") or {}).values():
                     if isinstance(_item, dict):
                         _ensure_item_affixes(_item)
@@ -2457,6 +2800,7 @@ class SwordWorldEngine:
                     "role": str(rec.get("role") or "aoe"),
                     "role_label": str(rec.get("role_label") or "群剑"),
                     "skill_name": str(rec.get("skill_name") or "青莲剑诀"),
+                    "learned_formations": list(rec.get("learned_formations") or ["liangyi", "sancai"]),
                     "is_live": True,
                 })
                 if len(live_peers) >= 4:
@@ -2491,6 +2835,7 @@ class SwordWorldEngine:
                 "role": spec["role"],
                 "role_label": spec["role_label"],
                 "skill_name": spec["skill_name"],
+                "learned_formations": list(spec.get("learned_formations") or []),
                 "is_live": False,
             })
         return peers
@@ -3215,6 +3560,695 @@ class SwordWorldEngine:
             },
         }
 
+    # -----------------------------------------------------------------------
+    # sw41 Pillar 1: Tiered Slow Equipment Drop Pacing helpers
+    # -----------------------------------------------------------------------
+    def _ensure_loot_pacing(self, st: dict | None = None) -> dict:
+        target = st if st is not None else self.state
+        now = time.time()
+        if not isinstance(target.get("loot_next_regular_ts"), (int, float)) or float(target.get("loot_next_regular_ts", 0.0)) <= 0.0:
+            target["loot_next_regular_ts"] = now + random.uniform(LOOT_REGULAR_MIN_SEC, LOOT_REGULAR_MAX_SEC)
+        if not isinstance(target.get("loot_next_rare_ts"), (int, float)) or float(target.get("loot_next_rare_ts", 0.0)) <= 0.0:
+            target["loot_next_rare_ts"] = now + random.uniform(LOOT_RARE_MIN_SEC, LOOT_RARE_MAX_SEC)
+        if "loot_starter_dropped" not in target:
+            target["loot_starter_dropped"] = bool(int(target.get("kills", 0)) > 3)
+        else:
+            target["loot_starter_dropped"] = bool(target.get("loot_starter_dropped", False))
+        return {
+            "loot_next_regular_ts": float(target["loot_next_regular_ts"]),
+            "loot_next_rare_ts": float(target["loot_next_rare_ts"]),
+            "loot_starter_dropped": bool(target["loot_starter_dropped"]),
+        }
+
+    def _loot_pacing_info(self, now: float | None = None) -> dict:
+        st = self.state
+        self._ensure_loot_pacing(st)
+        now_ts = time.time() if now is None else float(now)
+        next_reg = max(0, int(round(float(st.get("loot_next_regular_ts", now_ts)) - now_ts)))
+        next_rare = max(0, int(round(float(st.get("loot_next_rare_ts", now_ts)) - now_ts)))
+        return {
+            "regular_interval_label": LOOT_REGULAR_INTERVAL_LABEL,
+            "rare_interval_label": LOOT_RARE_INTERVAL_LABEL,
+            "next_regular_sec": next_reg,
+            "next_rare_sec": next_rare,
+        }
+
+    def _try_paced_idle_drop(self, elite: bool = False, min_tier: int = 0, now: float | None = None) -> dict | None:
+        st = self.state
+        self._ensure_loot_pacing(st)
+        now_ts = time.time() if now is None else float(now)
+        total_kills = int(st.get("kills", 0))
+
+        # Allow 1 onboarding starter drop within the first 1-3 kills for g2_bag
+        if not st.get("loot_starter_dropped", False) and total_kills <= 3:
+            st["loot_starter_dropped"] = True
+            st["loot_next_regular_ts"] = now_ts + random.uniform(LOOT_REGULAR_MIN_SEC, LOOT_REGULAR_MAX_SEC)
+            return self._spawn_loot(elite=elite, min_tier=max(0, min_tier), max_tier=max(1, min_tier))
+
+        # Scarce rare/purple/gold/legendary tier drop (30-60 min)
+        if now_ts >= float(st.get("loot_next_rare_ts", 0.0)):
+            st["loot_next_rare_ts"] = now_ts + random.uniform(LOOT_RARE_MIN_SEC, LOOT_RARE_MAX_SEC)
+            st["loot_next_regular_ts"] = max(
+                float(st.get("loot_next_regular_ts", 0.0)),
+                now_ts + random.uniform(LOOT_REGULAR_MIN_SEC, LOOT_REGULAR_MAX_SEC),
+            )
+            return self._spawn_loot(elite=True, min_tier=max(2, min_tier), max_tier=5)
+
+        # Normal/effective drop (3-6 min)
+        if now_ts >= float(st.get("loot_next_regular_ts", 0.0)):
+            st["loot_next_regular_ts"] = now_ts + random.uniform(LOOT_REGULAR_MIN_SEC, LOOT_REGULAR_MAX_SEC)
+            return self._spawn_loot(elite=elite, min_tier=min_tier, max_tier=max(1, min_tier))
+
+        return None
+
+    # -----------------------------------------------------------------------
+    # sw41 Pillar 2: Combat-Only Pills + Auto-Use Pill Strategy helpers
+    # -----------------------------------------------------------------------
+    def _ensure_combat_pills(self, st: dict | None = None) -> tuple[dict, dict, dict]:
+        target = st if st is not None else self.state
+        bag = target.get("combat_pill_bag")
+        if not isinstance(bag, dict):
+            bag = {"hp_small": 3, "hp_mid": 1, "mp_spirit": 2, "buff_atk": 1, "buff_def": 1, "buff_exp": 1}
+            target["combat_pill_bag"] = bag
+        for pid in COMBAT_PILL_MAP:
+            bag[pid] = max(0, int(bag.get(pid, 0)))
+
+        strat = target.get("pill_strategy")
+        if not isinstance(strat, dict):
+            strat = {}
+            target["pill_strategy"] = strat
+        strat["auto_hp_enabled"] = bool(strat.get("auto_hp_enabled", True))
+        try:
+            hp_th = int(strat.get("hp_threshold_pct", 50))
+        except (TypeError, ValueError):
+            hp_th = 50
+        strat["hp_threshold_pct"] = max(15, min(85, hp_th))
+        hp_pid = str(strat.get("hp_pill_id") or "hp_small")
+        if hp_pid not in COMBAT_PILL_MAP or COMBAT_PILL_MAP[hp_pid]["type"] != "hp":
+            hp_pid = "hp_small"
+        strat["hp_pill_id"] = hp_pid
+
+        strat["auto_mp_enabled"] = bool(strat.get("auto_mp_enabled", False))
+        try:
+            mp_th = int(strat.get("mp_threshold_pct", 30))
+        except (TypeError, ValueError):
+            mp_th = 30
+        strat["mp_threshold_pct"] = max(10, min(80, mp_th))
+        mp_pid = str(strat.get("mp_pill_id") or "mp_spirit")
+        if mp_pid not in COMBAT_PILL_MAP or COMBAT_PILL_MAP[mp_pid]["type"] != "mp":
+            mp_pid = "mp_spirit"
+        strat["mp_pill_id"] = mp_pid
+
+        strat["auto_buff_atk"] = bool(strat.get("auto_buff_atk", False))
+        strat["auto_buff_def"] = bool(strat.get("auto_buff_def", False))
+        strat["auto_buff_exp"] = bool(strat.get("auto_buff_exp", False))
+
+        active = target.get("active_pill_buffs")
+        if not isinstance(active, dict):
+            active = {bid: 0.0 for bid in COMBAT_PILL_BUFF_IDS}
+            target["active_pill_buffs"] = active
+        for bid in COMBAT_PILL_BUFF_IDS:
+            try:
+                val = float(active.get(bid, 0.0))
+                if not math.isfinite(val) or val < 0.0:
+                    val = 0.0
+            except (TypeError, ValueError):
+                val = 0.0
+            active[bid] = val
+        return bag, strat, active
+
+    def _active_pill_buff_bonuses(self, now: float | None = None, st: dict | None = None) -> dict:
+        target = st if st is not None else self.state
+        _, _, active = self._ensure_combat_pills(target)
+        now_ts = time.time() if now is None else float(now)
+        out = {"atk_pct": 0, "hp_pct": 0, "exp_pct": 0}
+        for bid in COMBAT_PILL_BUFF_IDS:
+            if float(active.get(bid, 0.0)) > now_ts:
+                spec = COMBAT_PILL_MAP[bid]
+                stat_k = spec["stat"]
+                out[stat_k] = int(out.get(stat_k, 0)) + int(spec["val"])
+        return out
+
+    def _tick_combat_pills(self, now: float | None = None, st: dict | None = None) -> list[str]:
+        target = st if st is not None else self.state
+        bag, strat, active = self._ensure_combat_pills(target)
+        now_ts = time.time() if now is None else float(now)
+        consumed: list[str] = []
+        mapping = (
+            ("auto_buff_atk", "buff_atk"),
+            ("auto_buff_def", "buff_def"),
+            ("auto_buff_exp", "buff_exp"),
+        )
+        for flag_k, bid in mapping:
+            if not strat.get(flag_k, False):
+                continue
+            if float(active.get(bid, 0.0)) <= now_ts and int(bag.get(bid, 0)) > 0:
+                bag[bid] = int(bag[bid]) - 1
+                spec = COMBAT_PILL_MAP[bid]
+                active[bid] = now_ts + float(spec["duration_sec"])
+                consumed.append(bid)
+                if target is self.state:
+                    self._log(f"💊 自动服丹：「{spec['name']}」已自动补服（{spec['desc']}）")
+        return consumed
+
+    def _combat_pills_info(self, now: float | None = None) -> dict:
+        st = self.state
+        bag, strat, active = self._ensure_combat_pills(st)
+        now_ts = time.time() if now is None else float(now)
+        active_view: dict[str, dict] = {}
+        for bid in COMBAT_PILL_BUFF_IDS:
+            spec = COMBAT_PILL_MAP[bid]
+            exp_ts = float(active.get(bid, 0.0))
+            rem = max(0.0, exp_ts - now_ts)
+            active_view[bid] = {
+                "id": bid,
+                "name": spec["name"],
+                "stat": spec["stat"],
+                "val": int(spec["val"]),
+                "active": rem > 0.0,
+                "remain_sec": int(math.ceil(rem)) if rem > 0.0 else 0,
+                "expire_ts": round(exp_ts, 2),
+            }
+        return {
+            "catalog": [dict(p) for p in COMBAT_PILL_CATALOG],
+            "bag": {pid: int(bag.get(pid, 0)) for pid in COMBAT_PILL_MAP},
+            "strategy": dict(strat),
+            "active_buffs": active_view,
+        }
+
+    # -----------------------------------------------------------------------
+    # sw41 Pillar 3: Boss-Dropped Squad Formation Scrolls helpers
+    # -----------------------------------------------------------------------
+    def _ensure_formations(self, st: dict | None = None) -> tuple[dict, list[str], str]:
+        target = st if st is not None else self.state
+        legacy_migrate = "learned_formations" not in target
+
+        scrolls = target.get("formation_scrolls")
+        if not isinstance(scrolls, dict):
+            scrolls = {}
+            target["formation_scrolls"] = scrolls
+        for fid in SQUAD_FORMATION_MAP:
+            scrolls[fid] = max(0, int(scrolls.get(fid, 0)))
+
+        raw_learned = target.get("learned_formations")
+        if not isinstance(raw_learned, list):
+            raw_learned = []
+        learned: list[str] = []
+        for fid in raw_learned:
+            sfid = str(fid)
+            if sfid in SQUAD_FORMATION_MAP and sfid not in learned:
+                learned.append(sfid)
+
+        if legacy_migrate and int(target.get("tomb_cleared", 0)) >= 1:
+            for starter_fid in ("liangyi", "sancai"):
+                if starter_fid not in learned:
+                    learned.append(starter_fid)
+            scrolls["sixiang"] = max(1, int(scrolls.get("sixiang", 0)))
+
+        target["learned_formations"] = learned
+
+        sel = str(target.get("selected_formation_id") or "").strip()
+        if sel and sel not in SQUAD_FORMATION_MAP:
+            sel = ""
+        target["selected_formation_id"] = sel
+        return scrolls, learned, sel
+
+    def _squad_formation_info(
+        self,
+        peers: list[dict] | None = None,
+        unlocks: dict | None = None,
+        st: dict | None = None,
+    ) -> dict:
+        target = st if st is not None else self.state
+        scrolls, learned, sel_id = self._ensure_formations(target)
+        learned_set = set(learned)
+        if peers is None:
+            peers = self._build_peers()
+        if unlocks is None:
+            df = self._ensure_dongfu(target)
+            unlocks = self._unlocks_info(target, df)
+        sq = self._ensure_squad_idle(target)
+        squad_active = bool(unlocks.get("squad", False) and sq.get("mode") == "squad")
+
+        member_states: list[dict] = [
+            {
+                "name": str(target.get("name") or "剑修"),
+                "is_self": True,
+                "learned": bool(sel_id and sel_id in learned_set),
+            }
+        ]
+        for p in peers:
+            p_learned = set(p.get("learned_formations") or [])
+            member_states.append({
+                "name": str(p.get("name") or "道友"),
+                "is_self": False,
+                "learned": bool(sel_id and sel_id in p_learned),
+            })
+
+        if not sel_id or sel_id not in SQUAD_FORMATION_MAP:
+            return {
+                "catalog": [dict(f) for f in SQUAD_FORMATION_CATALOG],
+                "scrolls": {fid: int(scrolls.get(fid, 0)) for fid in SQUAD_FORMATION_MAP},
+                "learned": list(learned),
+                "selected_id": "",
+                "selected_name": "",
+                "activated": False,
+                "active_in_combat": False,
+                "req_members": 0,
+                "learned_count": 0,
+                "missing_members": [],
+                "member_states": member_states,
+                "bonuses": {},
+                "aura_style": "",
+                "aura_color": "",
+            }
+
+        spec = SQUAD_FORMATION_MAP[sel_id]
+        req_members = int(spec["req_members"])
+        player_learned = sel_id in learned_set
+        learned_count = sum(1 for m in member_states if m["learned"])
+        missing_members = [m["name"] for m in member_states if not m["learned"]]
+        activated = bool(player_learned and learned_count >= req_members)
+
+        return {
+            "catalog": [dict(f) for f in SQUAD_FORMATION_CATALOG],
+            "scrolls": {fid: int(scrolls.get(fid, 0)) for fid in SQUAD_FORMATION_MAP},
+            "learned": list(learned),
+            "selected_id": sel_id,
+            "selected_name": spec["name"],
+            "activated": activated,
+            "active_in_combat": bool(squad_active and activated),
+            "req_members": req_members,
+            "learned_count": learned_count,
+            "missing_members": missing_members,
+            "member_states": member_states,
+            "bonuses": dict(spec["bonuses"]),
+            "aura_style": spec["aura_style"],
+            "aura_color": spec["aura_color"],
+        }
+
+    def _active_formation_bonuses(self, st: dict | None = None) -> dict:
+        target = st if st is not None else self.state
+        df = self._ensure_dongfu(target)
+        unlocks = self._unlocks_info(target, df)
+        sq = self._ensure_squad_idle(target)
+        if not (unlocks.get("squad", False) and sq.get("mode") == "squad"):
+            return {"atk_pct": 0, "hp_pct": 0, "crit_pct": 0.0, "exp_pct": 0, "dmg_reduce_pct": 0}
+        f_info = self._squad_formation_info(unlocks=unlocks, st=target)
+        if not f_info.get("activated"):
+            return {"atk_pct": 0, "hp_pct": 0, "crit_pct": 0.0, "exp_pct": 0, "dmg_reduce_pct": 0}
+        b = f_info.get("bonuses") or {}
+        return {
+            "atk_pct": int(b.get("atk_pct", 0)),
+            "hp_pct": int(b.get("hp_pct", 0)),
+            "crit_pct": float(b.get("crit_pct", 0.0)),
+            "exp_pct": int(b.get("exp_pct", 0)),
+            "dmg_reduce_pct": int(b.get("dmg_reduce_pct", 0)),
+        }
+
+    # -----------------------------------------------------------------------
+    # sw41 Pillar 4: Dongfu 4-Pillar Continuous Production Queues helpers
+    # -----------------------------------------------------------------------
+    @staticmethod
+    def _default_life_queues() -> dict:
+        now = time.time()
+        return {
+            "herbs_queue": {"target_id": "lingcao", "running": False, "progress_sec": 0.0, "total_produced": 0, "status": "idle"},
+            "alchemy_queue": {"target_id": "hp_small", "running": False, "progress_sec": 0.0, "total_produced": 0, "status": "idle"},
+            "craft_queue": {"target_id": "xuantie", "running": False, "progress_sec": 0.0, "total_produced": 0, "status": "idle"},
+            "scripture_queue": {"target_id": "basic_sword", "running": False, "progress_sec": 0.0, "total_produced": 0, "status": "idle"},
+            "herb_bag": {"lingcao": 6, "qinglian": 4, "ninglu": 4, "chiyan": 2, "lingzhi": 2, "xuanbing": 1},
+            "craft_bag": {"xuantie": 1, "recast_stone": 0, "ward_talisman": 0, "array_jade": 0},
+            "scripture_levels": {sid: 0 for sid in SCRIPTURE_MAP},
+            "last_tick_ts": now,
+        }
+
+    def _ensure_life_queues(self, st: dict | None = None) -> dict:
+        target = st if st is not None else self.state
+        dl = target.get("dongfu_life")
+        if not isinstance(dl, dict):
+            dl = self._default_life_queues()
+            target["dongfu_life"] = dl
+
+        def _norm_q(key: str, default_id: str, valid_map: dict) -> dict:
+            q = dl.get(key)
+            if not isinstance(q, dict):
+                q = {"target_id": default_id, "running": False, "progress_sec": 0.0, "total_produced": 0, "status": "idle"}
+                dl[key] = q
+            tid = str(q.get("target_id") or default_id)
+            if tid not in valid_map:
+                tid = default_id
+            q["target_id"] = tid
+            q["running"] = bool(q.get("running", False))
+            try:
+                psec = float(q.get("progress_sec", 0.0))
+                if not math.isfinite(psec) or psec < 0.0:
+                    psec = 0.0
+            except (TypeError, ValueError):
+                psec = 0.0
+            q["progress_sec"] = psec
+            q["total_produced"] = max(0, int(q.get("total_produced", 0)))
+            q["status"] = str(q.get("status") or ("running" if q["running"] else "idle"))
+            return q
+
+        _norm_q("herbs_queue", "lingcao", LIFE_HERB_MAP)
+        _norm_q("alchemy_queue", "hp_small", COMBAT_PILL_MAP)
+        _norm_q("craft_queue", "xuantie", CRAFT_MAP)
+        _norm_q("scripture_queue", "basic_sword", SCRIPTURE_MAP)
+
+        hbag = dl.get("herb_bag")
+        if not isinstance(hbag, dict):
+            hbag = {"lingcao": 6, "qinglian": 4, "ninglu": 4, "chiyan": 2, "lingzhi": 2, "xuanbing": 1}
+            dl["herb_bag"] = hbag
+        for hid in LIFE_HERB_MAP:
+            hbag[hid] = max(0, int(hbag.get(hid, 0)))
+
+        cbag = dl.get("craft_bag")
+        if not isinstance(cbag, dict):
+            cbag = {"xuantie": 1, "recast_stone": 0, "ward_talisman": 0, "array_jade": 0}
+            dl["craft_bag"] = cbag
+        for cid in CRAFT_MAP:
+            cbag[cid] = max(0, int(cbag.get(cid, 0)))
+
+        slvs = dl.get("scripture_levels")
+        if not isinstance(slvs, dict):
+            slvs = {sid: 0 for sid in SCRIPTURE_MAP}
+            dl["scripture_levels"] = slvs
+        for sid, spec in SCRIPTURE_MAP.items():
+            slvs[sid] = max(0, min(int(spec["max_lv"]), int(slvs.get(sid, 0))))
+
+        if not isinstance(dl.get("last_tick_ts"), (int, float)):
+            dl["last_tick_ts"] = time.time()
+        return dl
+
+    @staticmethod
+    def _scripture_cycle_sec(scripture_id: str, cur_lv: int) -> int:
+        spec = SCRIPTURE_MAP[scripture_id]
+        base = int(spec["base_cycle_sec"])
+        return int(round(base * (1.0 + 0.15 * max(0, int(cur_lv)))))
+
+    def _scripture_bonuses(self, st: dict | None = None) -> dict:
+        target = st if st is not None else self.state
+        dl = self._ensure_life_queues(target)
+        slvs = dl["scripture_levels"]
+        atk_pct = 0.0
+        hp_pct = 0.0
+        exp_pct = 0.0
+        crit_pct = 0.0
+        life_speed_pct = 0.0
+        for sid, spec in SCRIPTURE_MAP.items():
+            lv = int(slvs.get(sid, 0))
+            if lv <= 0:
+                continue
+            val = lv * float(spec["per_lv"])
+            stat_k = spec["stat"]
+            if stat_k == "atk_pct":
+                atk_pct += val
+            elif stat_k == "hp_pct":
+                hp_pct += val
+            elif stat_k == "exp_pct":
+                exp_pct += val
+            elif stat_k == "crit_pct":
+                crit_pct += val
+            elif stat_k == "life_speed_pct":
+                life_speed_pct += val
+        return {
+            "atk_pct": round(atk_pct, 1),
+            "hp_pct": round(hp_pct, 1),
+            "exp_pct": round(exp_pct, 1),
+            "crit_pct": round(crit_pct, 1),
+            "life_speed_pct": round(life_speed_pct, 1),
+        }
+
+    def _tick_life_queues(self, elapsed_sec: float | None = None, st: dict | None = None, now: float | None = None) -> dict:
+        target = st if st is not None else self.state
+        dl = self._ensure_life_queues(target)
+        pill_bag, _, _ = self._ensure_combat_pills(target)
+        now_ts = time.time() if now is None else float(now)
+        if elapsed_sec is None:
+            last_ts = float(dl.get("last_tick_ts", now_ts))
+            dt = max(0.0, min(DONGFU_MAX_TICK_SEC, now_ts - last_ts))
+        else:
+            dt = max(0.0, min(DONGFU_MAX_TICK_SEC, float(elapsed_sec)))
+        dl["last_tick_ts"] = now_ts
+        if dt <= 0.01:
+            return dl
+
+        s_bon = self._scripture_bonuses(target)
+        speed_mult = 1.0 + float(s_bon["life_speed_pct"]) / 100.0
+        eff_dt = dt * speed_mult
+
+        # 1) Herbs continuous queue (never auto-switches player choice)
+        hq = dl["herbs_queue"]
+        if hq["running"]:
+            h_spec = LIFE_HERB_MAP[hq["target_id"]]
+            cycle = float(h_spec["cycle_sec"])
+            prog = float(hq["progress_sec"]) + eff_dt
+            cycles = min(5000, int(prog // cycle))
+            if cycles > 0:
+                prog -= cycles * cycle
+                qty = cycles * int(h_spec.get("yield_qty", 1))
+                dl["herb_bag"][hq["target_id"]] = int(dl["herb_bag"].get(hq["target_id"], 0)) + qty
+                hq["total_produced"] = int(hq["total_produced"]) + qty
+            hq["progress_sec"] = round(max(0.0, prog), 2)
+            hq["status"] = "running"
+
+        # 2) Alchemy continuous queue (consumes herbs -> combat_pill_bag)
+        aq = dl["alchemy_queue"]
+        if aq["running"]:
+            p_spec = COMBAT_PILL_MAP[aq["target_id"]]
+            cycle = float(p_spec["craft_sec"])
+            req_herbs = p_spec["herbs"]
+            hbag = dl["herb_bag"]
+            can_afford = all(int(hbag.get(hk, 0)) >= int(hv) for hk, hv in req_herbs.items())
+            if not can_afford:
+                aq["status"] = "insufficient_herbs"
+            else:
+                prog = float(aq["progress_sec"]) + eff_dt
+                produced = 0
+                while prog >= cycle and produced < 5000:
+                    if not all(int(hbag.get(hk, 0)) >= int(hv) for hk, hv in req_herbs.items()):
+                        break
+                    for hk, hv in req_herbs.items():
+                        hbag[hk] = int(hbag[hk]) - int(hv)
+                    pill_bag[aq["target_id"]] = int(pill_bag.get(aq["target_id"], 0)) + 1
+                    prog -= cycle
+                    produced += 1
+                aq["total_produced"] = int(aq["total_produced"]) + produced
+                if prog >= cycle and not all(int(hbag.get(hk, 0)) >= int(hv) for hk, hv in req_herbs.items()):
+                    aq["progress_sec"] = round(max(0.0, cycle - 0.1), 2)
+                    aq["status"] = "insufficient_herbs"
+                else:
+                    aq["progress_sec"] = round(max(0.0, prog), 2)
+                    aq["status"] = "running"
+
+        # 3) Craft workshop continuous queue
+        cq = dl["craft_queue"]
+        if cq["running"]:
+            c_spec = CRAFT_MAP[cq["target_id"]]
+            cycle = float(c_spec["cycle_sec"])
+            prog = float(cq["progress_sec"]) + eff_dt
+            cycles = min(5000, int(prog // cycle))
+            if cycles > 0:
+                prog -= cycles * cycle
+                dl["craft_bag"][cq["target_id"]] = int(dl["craft_bag"].get(cq["target_id"], 0)) + cycles
+                cq["total_produced"] = int(cq["total_produced"]) + cycles
+            cq["progress_sec"] = round(max(0.0, prog), 2)
+            cq["status"] = "running"
+
+        # 4) Scripture library long-horizon study queue
+        sq_q = dl["scripture_queue"]
+        if sq_q["running"]:
+            s_spec = SCRIPTURE_MAP[sq_q["target_id"]]
+            slvs = dl["scripture_levels"]
+            cur_lv = int(slvs.get(sq_q["target_id"], 0))
+            max_lv = int(s_spec["max_lv"])
+            if cur_lv >= max_lv:
+                sq_q["running"] = False
+                sq_q["progress_sec"] = 0.0
+                sq_q["status"] = "maxed"
+            else:
+                prog = float(sq_q["progress_sec"]) + eff_dt
+                gained = 0
+                while cur_lv < max_lv:
+                    cycle = float(self._scripture_cycle_sec(sq_q["target_id"], cur_lv))
+                    if prog < cycle:
+                        break
+                    prog -= cycle
+                    cur_lv += 1
+                    slvs[sq_q["target_id"]] = cur_lv
+                    gained += 1
+                    if target is self.state:
+                        self._log(f"📖 藏经阁研读精进！{s_spec['title']}突破至 Lv.{cur_lv}（{s_spec['desc']}）")
+                sq_q["total_produced"] = int(sq_q["total_produced"]) + gained
+                if cur_lv >= max_lv:
+                    sq_q["running"] = False
+                    sq_q["progress_sec"] = 0.0
+                    sq_q["status"] = "maxed"
+                else:
+                    sq_q["progress_sec"] = round(max(0.0, prog), 2)
+                    sq_q["status"] = "running"
+        return dl
+
+    def _dongfu_life_info(self, now: float | None = None) -> dict:
+        st = self.state
+        now_ts = time.time() if now is None else float(now)
+        dl = self._tick_life_queues(st=st, now=now_ts)
+        s_bon = self._scripture_bonuses(st)
+        speed_mult = 1.0 + float(s_bon["life_speed_pct"]) / 100.0
+
+        hq = dl["herbs_queue"]
+        h_spec = LIFE_HERB_MAP[hq["target_id"]]
+        h_cycle = float(h_spec["cycle_sec"])
+        herbs_view = {
+            **hq,
+            "herb_id": hq["target_id"],
+            "target_name": h_spec["name"],
+            "cycle_sec": int(h_spec["cycle_sec"]),
+            "eff_cycle_sec": round(h_cycle / speed_mult, 1),
+            "yield_qty": int(h_spec["yield_qty"]),
+            "progress_pct": min(100, int(round((float(hq["progress_sec"]) / max(1.0, h_cycle)) * 100.0))),
+        }
+
+        aq = dl["alchemy_queue"]
+        p_spec = COMBAT_PILL_MAP[aq["target_id"]]
+        a_cycle = float(p_spec["craft_sec"])
+        alchemy_view = {
+            **aq,
+            "pill_id": aq["target_id"],
+            "target_name": p_spec["name"],
+            "cycle_sec": int(p_spec["craft_sec"]),
+            "eff_cycle_sec": round(a_cycle / speed_mult, 1),
+            "req_herbs": dict(p_spec["herbs"]),
+            "progress_pct": min(100, int(round((float(aq["progress_sec"]) / max(1.0, a_cycle)) * 100.0))),
+        }
+
+        cq = dl["craft_queue"]
+        c_spec = CRAFT_MAP[cq["target_id"]]
+        c_cycle = float(c_spec["cycle_sec"])
+        craft_view = {
+            **cq,
+            "item_id": cq["target_id"],
+            "target_name": c_spec["name"],
+            "cycle_sec": int(c_spec["cycle_sec"]),
+            "eff_cycle_sec": round(c_cycle / speed_mult, 1),
+            "progress_pct": min(100, int(round((float(cq["progress_sec"]) / max(1.0, c_cycle)) * 100.0))),
+        }
+
+        sq_q = dl["scripture_queue"]
+        s_spec = SCRIPTURE_MAP[sq_q["target_id"]]
+        cur_slv = int(dl["scripture_levels"].get(sq_q["target_id"], 0))
+        s_cycle = float(self._scripture_cycle_sec(sq_q["target_id"], min(cur_slv, int(s_spec["max_lv"]) - 1)))
+        scripture_view = {
+            **sq_q,
+            "scripture_id": sq_q["target_id"],
+            "target_name": s_spec["title"],
+            "level": cur_slv,
+            "max_lv": int(s_spec["max_lv"]),
+            "cycle_sec": int(s_cycle),
+            "eff_cycle_sec": round(s_cycle / speed_mult, 1),
+            "progress_pct": 100 if cur_slv >= int(s_spec["max_lv"]) else min(100, int(round((float(sq_q["progress_sec"]) / max(1.0, s_cycle)) * 100.0))),
+        }
+
+        scripture_cat_view = [
+            {
+                **s,
+                "level": int(dl["scripture_levels"].get(s["id"], 0)),
+                "next_cycle_sec": self._scripture_cycle_sec(s["id"], min(int(dl["scripture_levels"].get(s["id"], 0)), int(s["max_lv"]) - 1)),
+            }
+            for s in SCRIPTURE_CATALOG
+        ]
+
+        return {
+            "herbs_queue": herbs_view,
+            "alchemy_queue": alchemy_view,
+            "craft_queue": craft_view,
+            "scripture_queue": scripture_view,
+            "herb_catalog": [dict(h) for h in LIFE_HERB_CATALOG],
+            "herb_bag": {hid: int(dl["herb_bag"].get(hid, 0)) for hid in LIFE_HERB_MAP},
+            "craft_catalog": [dict(c) for c in CRAFT_CATALOG],
+            "craft_bag": {cid: int(dl["craft_bag"].get(cid, 0)) for cid in CRAFT_MAP},
+            "scripture_catalog": scripture_cat_view,
+            "scripture_levels": {sid: int(dl["scripture_levels"].get(sid, 0)) for sid in SCRIPTURE_MAP},
+            "scripture_bonuses": s_bon,
+            "life_speed_mult": round(speed_mult, 2),
+        }
+
+    # -----------------------------------------------------------------------
+    # sw41 Pillar 5:「山海灵境」Secret Realm Dungeons helpers
+    # -----------------------------------------------------------------------
+    def _ensure_spirit_realms(self, st: dict | None = None) -> dict:
+        target = st if st is not None else self.state
+        sr = target.get("spirit_realm_state")
+        if not isinstance(sr, dict):
+            sr = {
+                "clears": {r["id"]: 0 for r in SPIRIT_REALMS},
+                "last_run_at": {r["id"]: 0.0 for r in SPIRIT_REALMS},
+            }
+            target["spirit_realm_state"] = sr
+        clears = sr.get("clears")
+        if not isinstance(clears, dict):
+            clears = {}
+            sr["clears"] = clears
+        last_run = sr.get("last_run_at")
+        if not isinstance(last_run, dict):
+            last_run = {}
+            sr["last_run_at"] = last_run
+        for r in SPIRIT_REALMS:
+            rid = r["id"]
+            clears[rid] = max(0, int(clears.get(rid, 0)))
+            try:
+                ts = float(last_run.get(rid, 0.0))
+                if not math.isfinite(ts) or ts < 0.0:
+                    ts = 0.0
+            except (TypeError, ValueError):
+                ts = 0.0
+            last_run[rid] = ts
+        return sr
+
+    def _spirit_realm_effective_power(self, stats: dict) -> int:
+        st = self.state
+        base_p = int(stats["power"])
+        df = self._ensure_dongfu(st)
+        unlocks = self._unlocks_info(st, df)
+        sq = self._ensure_squad_idle(st)
+        syn = self._party_synergy()
+        mult = 1.0
+        if unlocks.get("squad", False) and sq.get("mode") == "squad":
+            mult += 0.25
+        mult += float(syn.get("team_atk_pct", 0)) * 0.004
+        return max(1, int(round(base_p * mult)))
+
+    def _spirit_realms_info(self, stats: dict, now: float | None = None) -> list[dict]:
+        st = self.state
+        sr = self._ensure_spirit_realms(st)
+        now_ts = time.time() if now is None else float(now)
+        eff_power = self._spirit_realm_effective_power(stats)
+        out: list[dict] = []
+        for r in SPIRIT_REALMS:
+            rid = r["id"]
+            cd_sec = int(r["cooldown_sec"])
+            elapsed = max(0.0, now_ts - float(sr["last_run_at"].get(rid, 0.0)))
+            cd_rem = max(0, int(math.ceil(cd_sec - elapsed))) if elapsed < cd_sec else 0
+            out.append({
+                "id": rid,
+                "name": r["name"],
+                "rec_realm": r["rec_realm"],
+                "rec_power": int(r["rec_power"]),
+                "min_power": int(r["min_power"]),
+                "boss_name": r["boss_name"],
+                "desc": r["desc"],
+                "drop_preview": r["drop_preview"],
+                "scroll_pool": list(r["scroll_pool"]),
+                "cleared_count": int(sr["clears"].get(rid, 0)),
+                "cooldown_sec": cd_sec,
+                "cooldown_remain_sec": cd_rem,
+                "effective_power": eff_power,
+                "can_challenge": cd_rem <= 0 and eff_power >= int(r["min_power"]),
+                "recommended_met": eff_power >= int(r["rec_power"]),
+            })
+        return out
+
     def _stats(self) -> dict:
         st = self.state
         lv = int(st["level"])
@@ -3261,8 +4295,12 @@ class SwordWorldEngine:
         )
         codex_bonus_pct = min(40, codex_unlocked)
 
+        pill_buffs = self._active_pill_buff_bonuses(st=st)
+        form_bon = self._active_formation_bonuses(st=st)
+        scrip_bon = self._scripture_bonuses(st=st)
+
         total_atk_pct = min(
-            365,
+            460,
             tomb_atk_pct
             + intent_atk_pct
             + spec_atk_pct
@@ -3273,12 +4311,25 @@ class SwordWorldEngine:
             + rune_stats["atk_pct"]
             + affix_stats["jianyi_pct"]
             + df_combat_pct
-            + temper_atk_pct,
+            + temper_atk_pct
+            + float(pill_buffs["atk_pct"])
+            + float(form_bon["atk_pct"])
+            + float(scrip_bon["atk_pct"]),
         )
         atk_mult = 1.0 + total_atk_pct / 100.0
 
         synergy_hp_pct = int(syn["team_dr_pct"] * 0.4 + syn["team_heal_pct"] * 0.3)
-        total_hp_pct = min(190, intent_hp_pct + spec_hp_pct + codex_bonus_pct + synergy_hp_pct + df_combat_pct)
+        total_hp_pct = min(
+            280,
+            intent_hp_pct
+            + spec_hp_pct
+            + codex_bonus_pct
+            + synergy_hp_pct
+            + df_combat_pct
+            + float(pill_buffs["hp_pct"])
+            + float(form_bon["hp_pct"])
+            + float(scrip_bon["hp_pct"]),
+        )
         hp_mult = 1.0 + total_hp_pct / 100.0
 
         base_dc_min = 6 + lv * 2.4 + fs["forge_lv"] * 4.5 + gear_atk * 0.72 + tier_bonus * 0.5 + realm_atk * 0.65 + df_perm_atk * 0.75 + temper_bonus_atk * 0.65
@@ -3290,7 +4341,15 @@ class SwordWorldEngine:
         max_hp = max(1, int((120 + lv * 38 + gear_hp + affix_stats["affix_hp"] + gear_score * 2 + realm_hp + df_perm_hp) * hp_mult))
 
         crit_rate = round(
-            min(85.0, 12.0 + (6.0 if fs.get("intent") == "slay" else 0.0) + float(affix_stats["crit_pct"]) + float(rune_stats["crit_pct"])),
+            min(
+                90.0,
+                12.0
+                + (6.0 if fs.get("intent") == "slay" else 0.0)
+                + float(affix_stats["crit_pct"])
+                + float(rune_stats["crit_pct"])
+                + float(form_bon["crit_pct"])
+                + float(scrip_bon["crit_pct"]),
+            ),
             1,
         )
         crit_dmg = round(150.0 + float(affix_stats["crit_dmg"]), 1)
@@ -3300,7 +4359,16 @@ class SwordWorldEngine:
         )
         lifesteal = round(min(45.0, float(affix_stats["lifesteal_pct"])), 1)
         exp_bonus = round(
-            min(160.0, (15.0 if fs.get("intent") == "dao" else 0.0) + float(affix_stats["exp_pct"]) + float(rune_stats["exp_pct"]) + float(df_exp_pct)),
+            min(
+                240.0,
+                (15.0 if fs.get("intent") == "dao" else 0.0)
+                + float(affix_stats["exp_pct"])
+                + float(rune_stats["exp_pct"])
+                + float(df_exp_pct)
+                + float(pill_buffs["exp_pct"])
+                + float(form_bon["exp_pct"])
+                + float(scrip_bon["exp_pct"]),
+            ),
             1,
         )
 
@@ -3346,11 +4414,18 @@ class SwordWorldEngine:
             "armor_pen": affix_stats["armor_pen"],
             "lifesteal_pct": int(round(lifesteal)),
             "exp_bonus_pct": exp_bonus_pct,
-            "team_dr_pct": syn["team_dr_pct"],
+            "team_dr_pct": min(75, syn["team_dr_pct"] + int(form_bon["dmg_reduce_pct"])),
             "team_heal_pct": syn["team_heal_pct"],
             "speed_bonus": speed_bonus,
             "realm_atk": realm_atk,
             "realm_hp": realm_hp,
+            "pill_atk_pct": int(pill_buffs["atk_pct"]),
+            "pill_hp_pct": int(pill_buffs["hp_pct"]),
+            "pill_exp_pct": int(pill_buffs["exp_pct"]),
+            "formation_atk_pct": int(form_bon["atk_pct"]),
+            "formation_hp_pct": int(form_bon["hp_pct"]),
+            "scripture_atk_pct": float(scrip_bon["atk_pct"]),
+            "scripture_hp_pct": float(scrip_bon["hp_pct"]),
         }
 
     def _log(self, text: str) -> None:
@@ -3377,7 +4452,19 @@ class SwordWorldEngine:
         rune_stats = self._parse_sword_runes(fs)
         df = self._ensure_dongfu(st)
         df_exp_pct = int(self._dongfu_bonuses(df, st)["exp_pct"])
-        exp_bonus_pct = min(160.0, (15.0 if fs.get("intent") == "dao" else 0.0) + float(affix_stats["exp_pct"]) + float(rune_stats["exp_pct"]) + float(df_exp_pct))
+        pill_exp_pct = int(self._active_pill_buff_bonuses(st=st)["exp_pct"])
+        form_exp_pct = int(self._active_formation_bonuses(st=st)["exp_pct"])
+        scrip_exp_pct = float(self._scripture_bonuses(st=st)["exp_pct"])
+        exp_bonus_pct = min(
+            240.0,
+            (15.0 if fs.get("intent") == "dao" else 0.0)
+            + float(affix_stats["exp_pct"])
+            + float(rune_stats["exp_pct"])
+            + float(df_exp_pct)
+            + float(pill_exp_pct)
+            + float(form_exp_pct)
+            + float(scrip_exp_pct),
+        )
         mult = 1.0 + exp_bonus_pct / 100.0
         gain = max(1, int(amount * mult))
         st["exp"] += gain
@@ -3420,7 +4507,7 @@ class SwordWorldEngine:
         fs["tier"] = best_tier
         fs["unlocked_forms"] = unlocked
 
-    def _make_loot_item(self, elite: bool, min_tier: int = 0) -> dict:
+    def _make_loot_item(self, elite: bool, min_tier: int = 0, max_tier: int = 5) -> dict:
         st = self.state
         slot, names = random.choice(LOOT_TABLE)
         fortune_bonus = 0.08 if st["flying_sword"].get("intent") == "fortune" else 0.0
@@ -3438,7 +4525,9 @@ class SwordWorldEngine:
             tier = 1
         else:
             tier = 0
-        tier = max(min(5, int(min_tier)), tier)
+        lo_t = max(0, min(5, int(min_tier)))
+        hi_t = max(lo_t, min(5, int(max_tier)))
+        tier = max(lo_t, min(hi_t, tier))
         lv = int(st["level"])
         atk = int((lv * 1.9 + random.randint(4, 11)) * (1 + tier * 0.52))
         hp = int((lv * 8 + random.randint(14, 38)) * (1 + tier * 0.45))
@@ -3466,10 +4555,10 @@ class SwordWorldEngine:
         }
         return _ensure_item_affixes(item)
 
-    def _spawn_loot(self, elite: bool = False, min_tier: int = 0, force_pending: bool = False) -> dict:
+    def _spawn_loot(self, elite: bool = False, min_tier: int = 0, force_pending: bool = False, max_tier: int = 5) -> dict:
         st = self.state
         fs = st["flying_sword"]
-        item = self._make_loot_item(elite, min_tier=min_tier)
+        item = self._make_loot_item(elite, min_tier=min_tier, max_tier=max_tier)
         slot = item["slot"]
         cur = st["worn"].get(slot)
         cur_score = int(cur.get("score", 0)) if cur else 0
@@ -3724,6 +4813,17 @@ class SwordWorldEngine:
         inv[gift_id] = int(inv.get(gift_id, 0)) + 1
         gift_name = SPIRIT_GIFTS[gift_id]["name"]
 
+        # Pillar 3: Boss-dropped rare Squad Formation Scroll
+        scrolls, learned, _ = self._ensure_formations(st)
+        dropped_scroll = None
+        scroll_fid = TOMB_LAYER_SCROLL_MAP.get(layer)
+        if scroll_fid and scroll_fid in SQUAD_FORMATION_MAP:
+            need_scroll = (scroll_fid not in learned) and int(scrolls.get(scroll_fid, 0)) == 0
+            if first_clear or need_scroll or random.random() < 0.45:
+                scrolls[scroll_fid] = int(scrolls.get(scroll_fid, 0)) + 1
+                f_spec = SQUAD_FORMATION_MAP[scroll_fid]
+                dropped_scroll = {"id": scroll_fid, "name": f_spec["name"], "scroll_name": f"{f_spec['name']}图"}
+
         outcome = {
             "id": secrets.token_hex(4),
             "victory": True,
@@ -3738,12 +4838,14 @@ class SwordWorldEngine:
             "loot_name": loot["name"],
             "loot_tier": loot["aff_tier_name"],
             "gift_drop": gift_name,
+            "dropped_scroll": dropped_scroll,
             "at": time.time(),
         }
         st["boss_battle"] = None
         st["last_boss_outcome"] = outcome
         tag = "首通封碑！" if first_clear else "再次镇压！"
-        self._log(f"⚔️ {tag}斩杀剑冢妖王「{spec['name']}」！灵金+{gold_gain} · 剑灵+{spirit_gain} · 灵元+{lingfu_gain} · 必掉「{loot['name']}」· 灵礼「{gift_name}」×1！")
+        scroll_tail = f" · 阵图「{dropped_scroll['scroll_name']}」×1" if dropped_scroll else ""
+        self._log(f"⚔️ {tag}斩杀剑冢妖王「{spec['name']}」！灵金+{gold_gain} · 剑灵+{spirit_gain} · 灵元+{lingfu_gain} · 必掉「{loot['name']}」· 灵礼「{gift_name}」×1{scroll_tail}！")
         return outcome
 
     def _check_boss_timeout(self) -> bool:
@@ -3788,8 +4890,12 @@ class SwordWorldEngine:
         df_gold_mult = 1.0 + int(self._dongfu_bonuses(df, st)["gold_pct"]) / 100.0
         sq = self._ensure_squad_idle(st)
         squad_exp_mult = (1.0 + int(sq.get("synergy_exp_pct", 20)) / 100.0) if sq.get("mode") == "squad" else 1.0
+        form_exp_pct = int(self._active_formation_bonuses(st=st)["exp_pct"])
+        pill_exp_pct = int(self._active_pill_buff_bonuses(st=st)["exp_pct"])
+        scrip_exp_pct = float(self._scripture_bonuses(st=st)["exp_pct"])
+        extra_exp_mult = 1.0 + (form_exp_pct + pill_exp_pct + scrip_exp_pct) / 100.0
 
-        raw_exp = max(1, int(base_exp * time_factor * mult * squad_exp_mult))
+        raw_exp = max(1, int(base_exp * time_factor * mult * squad_exp_mult * extra_exp_mult))
         raw_gold = max(1, int(base_gold * time_factor * mult * df_gold_mult))
         raw_spirit = max(1, int(base_spirit * time_factor * mult))
         raw_sense = max(0, int(45 * time_factor * mult)) if r_stage >= 4 else 0
@@ -3830,11 +4936,7 @@ class SwordWorldEngine:
             st["gold"] += max(1, int(round(area["gold"] * df_gold_mult)))
             st["flying_sword"]["spirit"] += 12 + (8 if area["elite"] else 0)
             self._sync_spirit_tier()
-            drop_chance = 0.72 if area["elite"] else 0.52
-            if passive_idle and not area["elite"] and sq.get("mode") == "squad":
-                drop_chance *= float(sq.get("drop_scale", 0.65))
-            if random.random() < drop_chance:
-                self._spawn_loot(area["elite"])
+            self._try_paced_idle_drop(elite=bool(area["elite"]))
             st["mob_hp"] = area["hp"]
             return {"dmg": dmg, "killed": True, "is_boss": False, "target_name": area["name"]}
         return {"dmg": dmg, "killed": False, "is_boss": False, "target_name": area["name"]}
@@ -4042,6 +5144,10 @@ class SwordWorldEngine:
         dt = max(0.0, min(60.0, now - float(st.get("last_tick", now))))
         st["last_tick"] = now
 
+        # sw41: 自动补服限时增益丹 & 推进洞府四系生活持续队列
+        self._tick_combat_pills(now=now)
+        self._tick_life_queues(now=now)
+
         # 检查剑冢妖王是否超时
         if st.get("boss_battle"):
             self._check_boss_timeout()
@@ -4139,6 +5245,8 @@ class SwordWorldEngine:
                 res = self._deal_damage(dmg)
                 if res.get("killed") or res.get("timeout"):
                     force_save = True
+                if res.get("boss_outcome") and res["boss_outcome"].get("dropped_scroll"):
+                    extra["dropped_scroll"] = res["boss_outcome"]["dropped_scroll"]
                 extra["sweep_result"] = {"slain": 1 if res.get("killed") else 0, "is_boss": True, "dmg": dmg}
             else:
                 area = AREAS.get(st["area"], AREAS["0:稻草人"])
@@ -4255,12 +5363,10 @@ class SwordWorldEngine:
                     self._log(f"{sp_icon} 击破{'、'.join(sp_names)}：{' · '.join(sp_parts)}")
 
                 self._sync_spirit_tier()
-                base_drop = min(0.82, 0.22 + slain * 0.08 + (0.20 if elite_wave else 0.0))
-                if sq.get("mode") == "squad" and not area["elite"] and not elite_wave and sh_cnt == 0 and not body.get("manual"):
-                    base_drop *= float(sq.get("drop_scale", 0.65))
-                drop_chance = min(1.0, base_drop + sh_cnt * 0.35) if sh_cnt > 0 else base_drop
-                if random.random() < drop_chance:
-                    self._spawn_loot(area["elite"] or elite_wave, min_tier=(1 if sh_cnt > 0 else 0))
+                if sh_cnt > 0:
+                    self._spawn_loot(area["elite"] or elite_wave, min_tier=1)
+                else:
+                    self._try_paced_idle_drop(elite=bool(area["elite"] or elite_wave), now=now)
                 st["last_sweep_ts"] = now
                 extra["sweep_result"] = {
                     "slain": slain,
@@ -4295,6 +5401,8 @@ class SwordWorldEngine:
                 else:
                     st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + 5
             extra["ult_result"] = res
+            if res.get("boss_outcome") and res["boss_outcome"].get("dropped_scroll"):
+                extra["dropped_scroll"] = res["boss_outcome"]["dropped_scroll"]
             if res.get("is_boss") and res.get("killed"):
                 issue = f"万剑归宗斩出 {ult_dmg} 伤害，一剑诛灭妖王！"
             elif res.get("is_boss"):
@@ -4577,6 +5685,8 @@ class SwordWorldEngine:
                 res = self._deal_damage(dmg)
                 is_boss = True
                 killed = bool(res.get("killed", False))
+                if res.get("boss_outcome") and res["boss_outcome"].get("dropped_scroll"):
+                    extra["dropped_scroll"] = res["boss_outcome"]["dropped_scroll"]
                 cleared = 0
                 if res.get("timeout"):
                     issue = f"剑灵施展「{skill['name']}」，但剑冢时限已至，未能斩杀妖王（好感+6）"
@@ -4622,8 +5732,7 @@ class SwordWorldEngine:
                         inv[g_id] = int(inv.get(g_id, 0)) + 1
                         self._log(f"🎁 妖潮遗落剑灵灵礼「{SPIRIT_GIFTS[g_id]['name']}」×1，可前往剑灵羁绊赠礼！")
                 self._sync_spirit_tier()
-                if random.random() < 0.55:
-                    self._spawn_loot(area["elite"] or elite_wave)
+                self._try_paced_idle_drop(elite=bool(area["elite"] or elite_wave), now=now)
                 issue = (
                     f"剑灵施展「{skill['name']}」横扫妖潮！斩妖 {cleared} 只 · 伤害 {dmg} · "
                     f"修为+{exp_gain} · 灵金+{gold_gain} · 剑灵+{spirit_gain}（好感+6）"
@@ -5061,6 +6170,7 @@ class SwordWorldEngine:
             c_spec = self._class_spec()
             is_yujian = bool(r_stage >= 5 and st.get("combat_form_pref", "auto") != "mortal")
             p_role, p_role_label, p_skill = self._live_peer_role(c_spec)
+            _, my_learned, _ = self._ensure_formations(st)
             with _LIVE_PEERS_LOCK:
                 _LIVE_PEERS[self.account_id] = {
                     "id": self.account_id,
@@ -5077,6 +6187,7 @@ class SwordWorldEngine:
                     "role": p_role,
                     "role_label": p_role_label,
                     "skill_name": p_skill,
+                    "learned_formations": list(my_learned),
                     "updated_at": now,
                 }
             peers = self._build_peers(now)
@@ -5883,6 +6994,347 @@ class SwordWorldEngine:
                 self._log("🧭 " + issue)
             else:
                 raise ValueError(f"未知的洞府操作：{act}")
+        elif act == "pill_strategy_set":
+            bag, strat, _ = self._ensure_combat_pills(st)
+            if "auto_hp_enabled" in body and body["auto_hp_enabled"] is not None:
+                strat["auto_hp_enabled"] = bool(body["auto_hp_enabled"])
+            if "hp_threshold_pct" in body and body["hp_threshold_pct"] is not None:
+                try:
+                    v = int(body["hp_threshold_pct"])
+                except (TypeError, ValueError):
+                    raise ValueError("气血吃药阈值无效")
+                strat["hp_threshold_pct"] = max(15, min(85, v))
+            if "hp_pill_id" in body and body["hp_pill_id"] is not None:
+                hp_pid = str(body["hp_pill_id"]).strip()
+                if hp_pid not in COMBAT_PILL_MAP or COMBAT_PILL_MAP[hp_pid]["type"] != "hp":
+                    raise ValueError(f"无效的回血丹药：{hp_pid}")
+                strat["hp_pill_id"] = hp_pid
+            if "auto_mp_enabled" in body and body["auto_mp_enabled"] is not None:
+                strat["auto_mp_enabled"] = bool(body["auto_mp_enabled"])
+            if "mp_threshold_pct" in body and body["mp_threshold_pct"] is not None:
+                try:
+                    v = int(body["mp_threshold_pct"])
+                except (TypeError, ValueError):
+                    raise ValueError("灵力吃药阈值无效")
+                strat["mp_threshold_pct"] = max(10, min(80, v))
+            if "mp_pill_id" in body and body["mp_pill_id"] is not None:
+                mp_pid = str(body["mp_pill_id"]).strip()
+                if mp_pid not in COMBAT_PILL_MAP or COMBAT_PILL_MAP[mp_pid]["type"] != "mp":
+                    raise ValueError(f"无效的回灵丹药：{mp_pid}")
+                strat["mp_pill_id"] = mp_pid
+            for flag_k in ("auto_buff_atk", "auto_buff_def", "auto_buff_exp"):
+                if flag_k in body and body[flag_k] is not None:
+                    strat[flag_k] = bool(body[flag_k])
+            self._tick_combat_pills()
+            extra["pill_strategy"] = dict(strat)
+            issue = f"挂机吃药策略已更新（血<{strat['hp_threshold_pct']}%用{COMBAT_PILL_MAP[strat['hp_pill_id']]['name']}）"
+        elif act == "pill_consume":
+            pill_id = str(body.get("pill_id") or "").strip()
+            spec = COMBAT_PILL_MAP.get(pill_id)
+            if not spec:
+                raise ValueError(f"未知的战斗丹药：{pill_id}")
+            bag, _, active = self._ensure_combat_pills(st)
+            if int(bag.get(pill_id, 0)) < 1:
+                raise ValueError(f"丹囊中「{spec['name']}」不足，请前往洞府炼丹队列补充")
+            bag[pill_id] = int(bag[pill_id]) - 1
+            now = time.time()
+            if spec["type"] == "hp":
+                stats_now = self._stats()
+                heal_amount = max(1, int(round(stats_now["max_hp"] * (int(spec["restore_pct"]) / 100.0))))
+                extra["pill_effect"] = {
+                    "pill_id": pill_id,
+                    "name": spec["name"],
+                    "type": "hp",
+                    "restore_pct": int(spec["restore_pct"]),
+                    "heal_amount": heal_amount,
+                    "remaining": int(bag[pill_id]),
+                }
+                issue = f"服下「{spec['name']}」，即刻回复气血 +{heal_amount:,}（{spec['restore_pct']}%）！"
+            elif spec["type"] == "mp":
+                mp_pct = int(spec["restore_pct"])
+                spirit_restore = max(1, mp_pct)
+                extra["pill_effect"] = {
+                    "pill_id": pill_id,
+                    "name": spec["name"],
+                    "type": "mp",
+                    "restore_pct": mp_pct,
+                    "mp_restore_pct": mp_pct,
+                    "spirit_restore": spirit_restore,
+                    "remaining": int(bag[pill_id]),
+                }
+                issue = f"服下「{spec['name']}」，灵力与剑意即刻回复 +{mp_pct}%！"
+            else:
+                dur = int(spec["duration_sec"])
+                expire_ts = now + dur
+                active[pill_id] = expire_ts
+                extra["pill_effect"] = {
+                    "pill_id": pill_id,
+                    "name": spec["name"],
+                    "type": "buff",
+                    "stat": spec["stat"],
+                    "val": int(spec["val"]),
+                    "duration_sec": dur,
+                    "expire_ts": round(expire_ts, 2),
+                    "remaining": int(bag[pill_id]),
+                }
+                issue = f"服下「{spec['name']}」！{spec['desc']}"
+            self._log("💊 " + issue)
+        elif act == "formation_learn":
+            fid = str(body.get("formation_id") or "").strip()
+            spec = SQUAD_FORMATION_MAP.get(fid)
+            if not spec:
+                raise ValueError(f"未知的剑阵图录：{fid}")
+            scrolls, learned, _ = self._ensure_formations(st)
+            if fid in learned:
+                raise ValueError(f"你已参悟「{spec['name']}」，无需重复研习阵图")
+            if int(scrolls.get(fid, 0)) < 1:
+                raise ValueError(f"行囊中尚无「{spec['name']}图」，可讨伐 {spec['drop_source']} 获取")
+            scrolls[fid] = int(scrolls[fid]) - 1
+            learned.append(fid)
+            extra["formation_learned"] = {"id": fid, "name": spec["name"], "bonuses": dict(spec["bonuses"])}
+            issue = f"📜 参悟阵图成功！已习得「{spec['name']}」（{spec['bonus_text']}）！"
+            self._log(issue)
+        elif act == "squad_set_formation":
+            fid = str(body.get("formation_id") or "").strip()
+            scrolls, learned, _ = self._ensure_formations(st)
+            if fid:
+                spec = SQUAD_FORMATION_MAP.get(fid)
+                if not spec:
+                    raise ValueError(f"未知的剑阵：{fid}")
+                st["selected_formation_id"] = fid
+                f_info = self._squad_formation_info()
+                extra["squad_formation"] = f_info
+                if f_info["activated"]:
+                    issue = f"☯️ 剑阵已启：「{spec['name']}」全员共鸣生效（{spec['bonus_text']}）！"
+                else:
+                    miss_str = "、".join(f_info["missing_members"]) if f_info["missing_members"] else "人手不足"
+                    issue = f"已选定「{spec['name']}」，尚待以下道友参悟阵图：{miss_str}"
+            else:
+                st["selected_formation_id"] = ""
+                extra["squad_formation"] = self._squad_formation_info()
+                issue = "已收起小队剑阵"
+        elif act == "life_queue_set":
+            skill = str(body.get("skill") or "").strip().lower()
+            target_id = str(body.get("target_id") or "").strip()
+            running = bool(body.get("running", True))
+            dl = self._tick_life_queues(st=st)
+            if skill == "herbs":
+                if target_id not in LIFE_HERB_MAP:
+                    raise ValueError(f"未知的种药品种：{target_id}")
+                q = dl["herbs_queue"]
+                if q["target_id"] != target_id:
+                    q["target_id"] = target_id
+                    q["progress_sec"] = 0.0
+                q["running"] = running
+                q["status"] = "running" if running else "paused"
+                t_name = LIFE_HERB_MAP[target_id]["name"]
+                issue = f"🌱 种药持续队列已{'启动' if running else '暂停'}：「{t_name}」（绝不自动切草）"
+            elif skill == "alchemy":
+                if target_id not in COMBAT_PILL_MAP:
+                    raise ValueError(f"未知的炼丹配方：{target_id}")
+                q = dl["alchemy_queue"]
+                if q["target_id"] != target_id:
+                    q["target_id"] = target_id
+                    q["progress_sec"] = 0.0
+                q["running"] = running
+                q["status"] = "running" if running else "paused"
+                t_name = COMBAT_PILL_MAP[target_id]["name"]
+                issue = f"⚗️ 炼丹持续队列已{'启动' if running else '暂停'}：「{t_name}」"
+            elif skill == "craft":
+                if target_id not in CRAFT_MAP:
+                    raise ValueError(f"未知的制作图纸：{target_id}")
+                q = dl["craft_queue"]
+                if q["target_id"] != target_id:
+                    q["target_id"] = target_id
+                    q["progress_sec"] = 0.0
+                q["running"] = running
+                q["status"] = "running" if running else "paused"
+                t_name = CRAFT_MAP[target_id]["name"]
+                issue = f"⚒️ 制作工坊队列已{'启动' if running else '暂停'}：「{t_name}」"
+            elif skill == "scripture":
+                if target_id not in SCRIPTURE_MAP:
+                    raise ValueError(f"未知的藏经阁典籍：{target_id}")
+                s_spec = SCRIPTURE_MAP[target_id]
+                cur_lv = int(dl["scripture_levels"].get(target_id, 0))
+                if running and cur_lv >= int(s_spec["max_lv"]):
+                    raise ValueError(f"{s_spec['title']}已研读至圆满 Lv.{s_spec['max_lv']}")
+                q = dl["scripture_queue"]
+                if q["target_id"] != target_id:
+                    q["target_id"] = target_id
+                    q["progress_sec"] = 0.0
+                q["running"] = running
+                q["status"] = "running" if running else "paused"
+                issue = f"📖 藏经阁研读队列已{'启动' if running else '暂停'}：{s_spec['title']}（当前 Lv.{cur_lv}）"
+            else:
+                raise ValueError(f"未知的洞府生活队列：{skill}")
+            st["guide_dongfu_done"] = True
+            extra["life_queue"] = {"skill": skill, "target_id": target_id, "running": running}
+        elif act == "life_queue_stop":
+            skill = str(body.get("skill") or "").strip().lower()
+            dl = self._tick_life_queues(st=st)
+            q_key_map = {
+                "herbs": ("herbs_queue", "种药"),
+                "alchemy": ("alchemy_queue", "炼丹"),
+                "craft": ("craft_queue", "制作工坊"),
+                "scripture": ("scripture_queue", "藏经阁研读"),
+            }
+            if skill not in q_key_map:
+                raise ValueError(f"未知的洞府生活队列：{skill}")
+            q_key, label = q_key_map[skill]
+            dl[q_key]["running"] = False
+            dl[q_key]["status"] = "paused"
+            extra["life_queue"] = {"skill": skill, "running": False}
+            issue = f"已暂停洞府【{label}】持续队列"
+        elif act == "craft_use_item":
+            item_id = str(body.get("item_id") or "").strip()
+            spec = CRAFT_MAP.get(item_id)
+            if not spec:
+                raise ValueError(f"未知的工坊制物：{item_id}")
+            dl = self._ensure_life_queues(st)
+            cbag = dl["craft_bag"]
+            if int(cbag.get(item_id, 0)) < 1:
+                raise ValueError(f"工坊行囊中「{spec['name']}」不足")
+            cbag[item_id] = int(cbag[item_id]) - 1
+            r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+            if item_id == "xuantie":
+                cs = self._ensure_custom_sword(fs)
+                cs["temper_hits"] = int(cs.get("temper_hits", 0)) + 3
+                sp_gain = 45 + r_stage * 15
+                fs["spirit"] = int(fs.get("spirit", 0)) + sp_gain
+                self._sync_spirit_tier()
+                extra["craft_use_result"] = {"item_id": item_id, "temper_hits_add": 3, "spirit": sp_gain}
+                issue = f"🔨 使用「淬剑玄铁」免费锻打本命剑 +3 锤，剑灵 +{sp_gain}！"
+            elif item_id == "recast_stone":
+                gd_gain = 420 + r_stage * 180
+                sp_gain = 120 + r_stage * 45
+                st["gold"] += gd_gain
+                fs["spirit"] = int(fs.get("spirit", 0)) + sp_gain
+                self._sync_spirit_tier()
+                extra["craft_use_result"] = {"item_id": item_id, "gold": gd_gain, "spirit": sp_gain}
+                issue = f"✨ 炼化「装备重铸石」：灵金 +{gd_gain:,} · 剑灵 +{sp_gain}！"
+            elif item_id == "ward_talisman":
+                lf_gain = 18
+                st["lingfu"] += lf_gain
+                st["dongfu_jindan_buff"] = True
+                df = self._ensure_dongfu(st)
+                df["jindan_buff"] = True
+                extra["craft_use_result"] = {"item_id": item_id, "lingfu": lf_gain, "jindan_buff": True}
+                issue = f"🛡️ 催动「护身灵符」：灵元 +{lf_gain}，并激活渡劫护体金光（下次渡劫必成）！"
+            else:
+                sp_gain = 160 + r_stage * 50
+                fs["spirit"] = int(fs.get("spirit", 0)) + sp_gain
+                sense_gain = self._add_spirit_sense(45)
+                if sense_gain <= 0:
+                    fs["spirit"] += 60
+                    sp_gain += 60
+                self._sync_spirit_tier()
+                extra["craft_use_result"] = {"item_id": item_id, "spirit": sp_gain, "sense": sense_gain}
+                issue = f"☯️ 吸收「阵盘灵玉」：剑灵 +{sp_gain}" + (f" · 灵识 +{sense_gain}" if sense_gain else "") + "！"
+            self._log(issue)
+        elif act == "spirit_realm_challenge":
+            realm_id = str(body.get("realm_id") or "").strip()
+            spec = SPIRIT_REALM_MAP.get(realm_id)
+            if not spec:
+                raise ValueError(f"未知的山海灵境：{realm_id}")
+            now = time.time()
+            sr = self._ensure_spirit_realms(st)
+            cd_sec = int(spec["cooldown_sec"])
+            elapsed = max(0.0, now - float(sr["last_run_at"].get(realm_id, 0.0)))
+            if elapsed < cd_sec:
+                rem = max(1, int(math.ceil(cd_sec - elapsed)))
+                raise ValueError(f"「{spec['name']}」灵脉恢复中，请 {rem} 秒后再闯")
+            stats_now = self._stats()
+            eff_power = self._spirit_realm_effective_power(stats_now)
+            min_p = int(spec["min_power"])
+            rec_p = int(spec["rec_power"])
+            if eff_power < min_p:
+                raise ValueError(
+                    f"当前综合战力 {eff_power:,} 不足以抗衡「{spec['boss_name']}」（最低战力 {min_p:,}，推荐 {rec_p:,}）"
+                )
+            win_rate = 100 if eff_power >= int(rec_p * 0.80) else max(55, int(round(55 + 45 * (eff_power / max(1, rec_p)))))
+            victory = (win_rate >= 100) or (random.randint(1, 100) <= win_rate)
+            if victory:
+                sr["clears"][realm_id] = int(sr["clears"].get(realm_id, 0)) + 1
+                sr["last_run_at"][realm_id] = now
+                first_clear = sr["clears"][realm_id] == 1
+                rew = spec["rewards"]
+                gold_gain = int(rew["gold"] * (1.3 if first_clear else 1.0))
+                spirit_gain = int(rew["spirit"] * (1.3 if first_clear else 1.0))
+                exp_gain = self._grant_exp(int(rew["exp"] * (1.3 if first_clear else 1.0)))
+                st["gold"] += gold_gain
+                fs["spirit"] = int(fs.get("spirit", 0)) + spirit_gain
+                self._sync_spirit_tier()
+
+                # Drop Formation Scroll (prioritize unlearned scroll from pool)
+                scrolls, learned, _ = self._ensure_formations(st)
+                pool = list(spec["scroll_pool"])
+                unlearned_pool = [fid for fid in pool if fid not in learned]
+                picked_fid = random.choice(unlearned_pool) if unlearned_pool else random.choice(pool)
+                scrolls[picked_fid] = int(scrolls.get(picked_fid, 0)) + 1
+                f_spec = SQUAD_FORMATION_MAP[picked_fid]
+                dropped_scroll = {
+                    "id": picked_fid,
+                    "name": f_spec["name"],
+                    "scroll_name": f"{f_spec['name']}图",
+                }
+
+                # Drop herbs & craft materials into dongfu_life bags
+                dl = self._ensure_life_queues(st)
+                herb_gains: dict[str, int] = {}
+                for hk, hv in (spec.get("herb_drops") or {}).items():
+                    if hk in dl["herb_bag"]:
+                        dl["herb_bag"][hk] = int(dl["herb_bag"][hk]) + int(hv)
+                        herb_gains[hk] = int(hv)
+                craft_gains: dict[str, int] = {}
+                for ck, cv in (spec.get("craft_drops") or {}).items():
+                    if ck in dl["craft_bag"]:
+                        dl["craft_bag"][ck] = int(dl["craft_bag"][ck]) + int(cv)
+                        craft_gains[ck] = int(cv)
+
+                # Scarce rare gear drop chance (guaranteed on first clear)
+                gear_drop = None
+                if first_clear or random.random() < float(spec.get("rare_gear_chance", 0.4)):
+                    item = self._spawn_loot(elite=True, min_tier=int(spec.get("min_gear_tier", 2)))
+                    gear_drop = {"id": item["id"], "name": item["name"], "tier": item["tier"], "score": item["score"]}
+
+                extra["dropped_scroll"] = dropped_scroll
+                extra["spirit_realm_result"] = {
+                    "realm_id": realm_id,
+                    "realm_name": spec["name"],
+                    "boss_name": spec["boss_name"],
+                    "victory": True,
+                    "first_clear": first_clear,
+                    "cleared_count": sr["clears"][realm_id],
+                    "effective_power": eff_power,
+                    "gold": gold_gain,
+                    "spirit": spirit_gain,
+                    "exp": exp_gain,
+                    "dropped_scroll": dropped_scroll,
+                    "herb_drops": herb_gains,
+                    "craft_drops": craft_gains,
+                    "gear_drop": gear_drop,
+                }
+                gear_txt = f" · 稀缺法宝「{gear_drop['name']}」({gear_drop['tier']})" if gear_drop else ""
+                issue = (
+                    f"🏔️ 攻破「{spec['name']}」斩杀{spec['boss_name']}！"
+                    f"掉落阵图「{dropped_scroll['scroll_name']}」×1 · 灵金+{gold_gain:,} · 剑灵+{spirit_gain}{gear_txt}"
+                )
+                self._log(issue)
+            else:
+                sr["last_run_at"][realm_id] = max(0.0, now - max(0, cd_sec - 10))
+                cons_sp = max(25, int(spec["rewards"]["spirit"] * 0.15))
+                fs["spirit"] = int(fs.get("spirit", 0)) + cons_sp
+                extra["spirit_realm_result"] = {
+                    "realm_id": realm_id,
+                    "realm_name": spec["name"],
+                    "boss_name": spec["boss_name"],
+                    "victory": False,
+                    "effective_power": eff_power,
+                    "rec_power": rec_p,
+                    "spirit": cons_sp,
+                }
+                issue = f"⚔️ 未能击破「{spec['boss_name']}」，暂退调息（剑灵+{cons_sp}，建议组队或提战至 {rec_p:,} 再战）"
+                self._log(issue)
 
         self._save(force=force_save)
         return self.snapshot(), issue, extra
@@ -6072,6 +7524,11 @@ class SwordWorldEngine:
                 },
                 "unlocks": unlocks_view,
                 "squad_idle": squad_idle_view,
+                "loot_pacing": self._loot_pacing_info(now),
+                "combat_pills": self._combat_pills_info(now),
+                "squad_formation": self._squad_formation_info(peers=peers_view, unlocks=unlocks_view),
+                "dongfu_life": self._dongfu_life_info(now),
+                "spirit_realms": self._spirit_realms_info(stats, now=now),
                 "pending_loot": st.get("pending_loot", []),
                 "combat_form": {
                     "mode": "incarnate" if (int(st.get("realm_stage", 0)) >= 5 and st.get("combat_form_pref", "auto") != "mortal") else "mortal",

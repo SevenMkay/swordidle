@@ -11922,3 +11922,520 @@ body:not(.web-world-body) .ink-card .v-card-head {
   padding-bottom: 8px;
   margin-bottom: 10px;
 }
+
+/* ==========================================================================
+   sw41 · 洞府四大生活技艺 + 战斗吃药策略 + 团队阵法 + 山海灵境（纯黑白水墨工笔留白）
+   ========================================================================== */
+.loot-pacing-hint {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--ink-3);
+  padding: 3px 8px;
+  margin: -2px 0 8px;
+  border-left: 2px solid rgba(28, 28, 26, 0.24);
+  background: rgba(28, 28, 26, 0.035);
+  border-radius: 0 4px 4px 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.life-queue-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(244, 240, 232, 0.82);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.life-queue-bar.is-running {
+  border-color: rgba(37, 93, 79, 0.42);
+  background: rgba(37, 93, 79, 0.055);
+}
+
+.life-queue-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.life-queue-status {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  min-width: 0;
+  flex: 1;
+}
+
+.life-queue-status b {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.life-queue-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.life-queue-acts .btn-ink {
+  flex: 1;
+  min-width: 0;
+}
+
+.df-seed-chip.is-running-chip {
+  border-color: rgba(37, 93, 79, 0.56);
+  box-shadow: inset 0 0 0 1px rgba(37, 93, 79, 0.22);
+}
+
+.life-pillar-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: linear-gradient(135deg, rgba(247, 243, 235, 0.94), rgba(235, 229, 217, 0.88));
+}
+
+.life-pillar-emblem {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  border: 1px solid rgba(28, 28, 26, 0.18);
+  background: rgba(250, 247, 240, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.life-pillar-emblem svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.life-pillar-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.life-pillar-meta strong {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.life-pillar-meta small {
+  font-size: 10.5px;
+  color: var(--ink-3);
+  line-height: 1.35;
+}
+
+.life-recipe-list,
+.scripture-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.life-recipe-card,
+.scripture-card {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(248, 245, 238, 0.88);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.life-recipe-card.is-running,
+.scripture-card.is-running {
+  border-color: rgba(37, 93, 79, 0.48);
+  background: rgba(37, 93, 79, 0.055);
+}
+
+.life-recipe-head,
+.scripture-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.life-recipe-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.life-recipe-meta,
+.scripture-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--ink-2);
+  margin-bottom: 6px;
+}
+
+.life-recipe-eff,
+.scripture-total {
+  color: var(--jade);
+  font-weight: 600;
+}
+
+.life-recipe-cost,
+.scripture-pct {
+  color: var(--ink-3);
+  font-size: 10.5px;
+}
+
+.life-recipe-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.life-recipe-acts .btn-ink {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 挂机吃药策略卡 */
+.pill-strategy-card {
+  margin-top: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: rgba(244, 240, 232, 0.92);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.pill-strategy-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.pill-strategy-head strong {
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.pill-active-buffs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.pill-buff-tag {
+  font-size: 10.5px;
+  color: var(--jade);
+  background: rgba(37, 93, 79, 0.08);
+  border: 1px solid rgba(37, 93, 79, 0.28);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.pill-buff-empty {
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+.pill-strat-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--ink);
+}
+
+.pill-strat-chk,
+.pill-buff-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.pill-strat-sel {
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: #f8f5ee;
+  color: var(--ink);
+  font-size: 11px;
+  padding: 2px 6px;
+  max-width: 100%;
+}
+
+.pill-strat-txt {
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+.pill-strat-buffs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--line);
+}
+
+.pill-strat-buff-lbl {
+  font-size: 11px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+/* 团队阵法卡（PC & Mobile 共享） */
+.sq-form-card {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(248, 244, 236, 0.90);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.sq-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sq-form-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.sq-scrolls-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sq-scroll-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid rgba(138, 97, 28, 0.34);
+  border-radius: 6px;
+  background: rgba(138, 97, 28, 0.06);
+}
+
+.sq-scroll-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sq-scroll-meta strong {
+  font-size: 11.5px;
+  color: var(--gold);
+}
+
+.sq-scroll-meta small {
+  font-size: 10px;
+  color: var(--ink-3);
+}
+
+.sq-form-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.sq-form-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #f6f2e9;
+  color: var(--ink);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.sq-form-pill.is-selected {
+  background: #1c1c1a;
+  color: #f4f0e6;
+  border-color: #1c1c1a;
+}
+
+.sq-form-pill.is-unlearned {
+  opacity: 0.66;
+  border-style: dashed;
+}
+
+.sq-form-pill small {
+  font-size: 9.5px;
+  opacity: 0.78;
+}
+
+.sq-form-alert {
+  padding: 6px 9px;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.sq-form-alert.is-missing {
+  border: 1px solid rgba(168, 50, 31, 0.45);
+  background: rgba(168, 50, 31, 0.08);
+  color: #9e3026;
+}
+
+.sq-form-alert.is-active {
+  border: 1px solid rgba(37, 93, 79, 0.44);
+  background: rgba(37, 93, 79, 0.08);
+  color: #255d4f;
+}
+
+.sq-form-hint {
+  font-size: 10.5px;
+  color: var(--ink-3);
+  line-height: 1.4;
+}
+
+/* 山海灵境 · 秘境寻图卡 */
+.sr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sr-item {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(248, 245, 238, 0.90);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.sr-item.is-locked {
+  opacity: 0.68;
+}
+
+.sr-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sr-item-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.sr-item-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid rgba(37, 93, 79, 0.28);
+  background: rgba(37, 93, 79, 0.07);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sr-item-ico svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.sr-item-title strong {
+  display: block;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.sr-item-title small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+.sr-drop-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sr-drop-tag {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(28, 28, 26, 0.16);
+  background: rgba(28, 28, 26, 0.04);
+  color: var(--ink-2);
+}
+
+.sr-item-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sr-stat-txt {
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+.sr-go-btn {
+  padding: 4px 12px;
+  font-size: 11px;
+}

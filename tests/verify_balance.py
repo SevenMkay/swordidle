@@ -1441,6 +1441,234 @@ def test_peers_and_guide(app_mod: types.ModuleType, tmp_dir: Path) -> None:
     print("[PASS] Co-op peers (MMO roles + live sync), 6-step guide (+guide_claim_step), & squad_idle (set_mode/rally/+20% EXP)")
 
 
+def test_sw41_five_pillars(app_mod: types.ModuleType, tmp_dir: Path) -> None:
+    # ------------------------------------------------------------------
+    # 1. Pillar 1: Tiered Slow Equipment Drop Pacing (loot_pacing)
+    # ------------------------------------------------------------------
+    eng_l = make_engine(app_mod, tmp_dir / "sw41_loot_pacing.json")
+    eng_l.state["bag"] = []
+    eng_l.state["junk_vault"]["auto_sort"] = False
+    snap_l0 = eng_l.snapshot()
+    lp0 = snap_l0["world"].get("loot_pacing")
+    check_true(
+        isinstance(lp0, dict)
+        and lp0.get("regular_interval_label") == "3–6分钟/件"
+        and lp0.get("rare_interval_label") == "30–60分钟/件"
+        and isinstance(lp0.get("next_rare_sec"), int)
+        and lp0["next_rare_sec"] >= 0,
+        f"world.loot_pacing invalid: {lp0}",
+    )
+    # Onboarding starter drop allowed within kills <= 3
+    eng_l.action({"action": "wave_sweep", "slain": 2, "combo": 2})
+    check_true(len(eng_l.state["bag"]) == 1, f"Expected 1 onboarding drop at kills=2, got {len(eng_l.state['bag'])}")
+    # Further kills while timer is active must NOT drop equipment
+    eng_l.action({"action": "wave_sweep", "slain": 5, "combo": 7})
+    check_true(len(eng_l.state["bag"]) == 1, f"Idle drop fired during 3-6m cooldown: {len(eng_l.state['bag'])}")
+    # Advance regular timer -> drops 1 normal item (tier <= 1)
+    eng_l.state["loot_next_regular_ts"] = time.time() - 5.0
+    eng_l.action({"action": "wave_sweep", "slain": 1, "combo": 8})
+    check_true(len(eng_l.state["bag"]) == 2, f"Expected regular drop after timer elapsed, got {len(eng_l.state['bag'])}")
+    check_true(int(eng_l.state["bag"][-1]["aff_tier"]) <= 1, f"Regular drop exceeded normal tier cap: {eng_l.state['bag'][-1]}")
+    # Advance rare timer -> drops 1 rare+ item (tier >= 2)
+    eng_l.state["loot_next_rare_ts"] = time.time() - 5.0
+    eng_l.action({"action": "wave_sweep", "slain": 1, "combo": 9})
+    check_true(len(eng_l.state["bag"]) == 3, f"Expected rare drop after rare timer elapsed, got {len(eng_l.state['bag'])}")
+    check_true(int(eng_l.state["bag"][-1]["aff_tier"]) >= 2, f"Rare timer drop was below tier 2: {eng_l.state['bag'][-1]}")
+
+    # ------------------------------------------------------------------
+    # 2. Pillar 2: Combat-Only Pills + Auto-Use Pill Strategy
+    # ------------------------------------------------------------------
+    eng_p = make_engine(app_mod, tmp_dir / "sw41_combat_pills.json")
+    snap_p0 = eng_p.snapshot()
+    cp0 = snap_p0["world"].get("combat_pills")
+    check_true(
+        isinstance(cp0, dict)
+        and len(cp0.get("catalog") or []) == 6
+        and cp0["bag"]["hp_small"] >= 3
+        and cp0["bag"]["buff_atk"] >= 1,
+        f"combat_pills initial state invalid: {cp0}",
+    )
+    # Strategy clamping & validation
+    snap_st, _, _ = eng_p.action({
+        "action": "pill_strategy_set",
+        "auto_hp_enabled": True,
+        "hp_threshold_pct": 999,
+        "hp_pill_id": "hp_mid",
+        "auto_mp_enabled": True,
+        "mp_threshold_pct": 2,
+        "mp_pill_id": "mp_spirit",
+        "auto_buff_atk": False,
+    })
+    strat1 = snap_st["world"]["combat_pills"]["strategy"]
+    check_true(
+        strat1["hp_threshold_pct"] == 85
+        and strat1["hp_pill_id"] == "hp_mid"
+        and strat1["mp_threshold_pct"] == 10
+        and strat1["auto_mp_enabled"] is True,
+        f"pill_strategy_set clamping failed: {strat1}",
+    )
+    bad_pill_rejected = False
+    try:
+        eng_p.action({"action": "pill_strategy_set", "hp_pill_id": "buff_atk"})
+    except ValueError:
+        bad_pill_rejected = True
+    check_true(bad_pill_rejected, "pill_strategy_set accepted non-HP pill for hp_pill_id")
+
+    # HP/MP pill consume returns pill_effect with NO permanent stat inflation
+    base_dc = snap_st["world"]["self"]["dc_max"]
+    base_hp = snap_st["world"]["self"]["max_hp"]
+    base_exp_bonus = snap_st["world"]["self"]["exp_bonus"]
+    _, _, ex_hp = eng_p.action({"action": "pill_consume", "pill_id": "hp_small"})
+    check_true((ex_hp.get("pill_effect") or {}).get("heal_amount", 0) > 0, f"hp_small missing heal_amount: {ex_hp}")
+    _, _, ex_mp = eng_p.action({"action": "pill_consume", "pill_id": "mp_spirit"})
+    check_true((ex_mp.get("pill_effect") or {}).get("mp_restore_pct") == 50, f"mp_spirit missing mp_restore_pct: {ex_mp}")
+
+    # Buff pill activates timed bonus and reverts completely on expiry (NO permanent inflation)
+    snap_ba, _, ex_ba = eng_p.action({"action": "pill_consume", "pill_id": "buff_atk"})
+    check_true(snap_ba["world"]["combat_pills"]["active_buffs"]["buff_atk"]["active"] is True, "buff_atk not active")
+    check_true(snap_ba["world"]["self"]["dc_max"] > base_dc, "buff_atk did not boost dc_max while active")
+    check_true(eng_p.state["dongfu"]["perm_atk"] == 0, "combat pill mutated perm_atk!")
+    # Expire buff_atk -> dc_max returns exactly to base_dc
+    eng_p.state["active_pill_buffs"]["buff_atk"] = time.time() - 10.0
+    snap_exp = eng_p.snapshot()
+    check_true(snap_exp["world"]["combat_pills"]["active_buffs"]["buff_atk"]["active"] is False, "buff_atk stayed active after expiry")
+    check_true(snap_exp["world"]["self"]["dc_max"] == base_dc, f"dc_max did not revert after buff expiry: {base_dc} vs {snap_exp['world']['self']['dc_max']}")
+
+    # Auto-buff refreshes expired buff automatically on tick
+    eng_p.state["combat_pill_bag"]["buff_exp"] = 2
+    snap_ab, _, _ = eng_p.action({"action": "pill_strategy_set", "auto_buff_exp": True})
+    check_true(snap_ab["world"]["combat_pills"]["active_buffs"]["buff_exp"]["active"] is True, "auto_buff_exp did not auto-consume")
+    check_true(snap_ab["world"]["combat_pills"]["bag"]["buff_exp"] == 1, "auto_buff_exp did not decrement bag count")
+    check_true(snap_ab["world"]["self"]["exp_bonus"] > base_exp_bonus, "buff_exp did not increase exp_bonus")
+
+    # ------------------------------------------------------------------
+    # 3. Pillar 3: Boss-Dropped Squad Formation Scrolls & Missing Check
+    # ------------------------------------------------------------------
+    with app_mod._LIVE_PEERS_LOCK:
+        app_mod._LIVE_PEERS.clear()
+    eng_f = make_engine(app_mod, tmp_dir / "sw41_formations.json")
+    eng_f.state["kills"] = 20  # unlock squad
+    eng_f.state["formation_scrolls"]["sancai"] = 1
+    eng_f.state["formation_scrolls"]["sixiang"] = 1
+    eng_f.action({"action": "formation_learn", "formation_id": "sancai"})
+    eng_f.action({"action": "formation_learn", "formation_id": "sixiang"})
+    check_true(
+        "sancai" in eng_f.state["learned_formations"]
+        and "sixiang" in eng_f.state["learned_formations"]
+        and eng_f.state["formation_scrolls"]["sancai"] == 0,
+        f"formation_learn did not consume scroll or record learned: {eng_f.state['learned_formations']}",
+    )
+
+    # Selecting sixiang -> missing 青莲剑子 & 赤霄散人 -> activated=False
+    snap_sx, _, _ = eng_f.action({"action": "squad_set_formation", "formation_id": "sixiang"})
+    sf_sx = snap_sx["world"]["squad_formation"]
+    check_true(
+        sf_sx["activated"] is False
+        and "青莲剑子" in sf_sx["missing_members"]
+        and "赤霄散人" in sf_sx["missing_members"]
+        and sf_sx["learned_count"] == 3
+        and sf_sx["req_members"] == 4,
+        f"sixiang missing-member check failed: {sf_sx}",
+    )
+
+    # Selecting sancai in solo mode -> activated=True, but bonuses NOT applied until squad_active=True
+    dc_solo_sc = eng_f.action({"action": "squad_set_formation", "formation_id": "sancai"})[0]["world"]["self"]["dc_max"]
+    sf_sc_solo = eng_f.snapshot()["world"]["squad_formation"]
+    check_true(
+        sf_sc_solo["activated"] is True
+        and sf_sc_solo["missing_members"] == []
+        and sf_sc_solo["active_in_combat"] is False,
+        f"sancai solo state mismatch: {sf_sc_solo}",
+    )
+    # Switch to squad mode -> bonuses NOW apply!
+    snap_sq_sc, _, _ = eng_f.action({"action": "squad_set_mode", "mode": "squad"})
+    check_true(snap_sq_sc["world"]["squad_formation"]["active_in_combat"] is True, "sancai active_in_combat not True in squad mode")
+    check_true(snap_sq_sc["world"]["self"]["dc_max"] > dc_solo_sc, "sancai formation bonus did not raise dc_max in squad mode")
+
+    # Verify legacy data/save.json hydrates learned_formations & sixiang scroll
+    save_copy = tmp_dir / "save_form_compat.json"
+    shutil.copy2(DATA_SAVE, save_copy)
+    eng_leg = make_engine(app_mod, save_copy)
+    sf_leg = eng_leg.snapshot()["world"]["squad_formation"]
+    check_true(
+        "liangyi" in sf_leg["learned"] and "sancai" in sf_leg["learned"] and sf_leg["scrolls"]["sixiang"] >= 1,
+        f"Legacy save formation hydration failed: {sf_leg}",
+    )
+
+    # ------------------------------------------------------------------
+    # 4. Pillar 4: Dongfu 4-Pillar Continuous Production Queues
+    # ------------------------------------------------------------------
+    eng_q = make_engine(app_mod, tmp_dir / "sw41_life_queues.json")
+    snap_q0 = eng_q.snapshot()
+    dc_pre_sc = snap_q0["world"]["self"]["dc_max"]
+    dl0 = snap_q0["world"].get("dongfu_life")
+    check_true(
+        isinstance(dl0, dict)
+        and all(k in dl0 for k in ("herbs_queue", "alchemy_queue", "craft_queue", "scripture_queue", "craft_catalog", "craft_bag", "scripture_catalog", "scripture_levels", "scripture_bonuses")),
+        f"world.dongfu_life missing required keys: {dl0}",
+    )
+    eng_q.action({"action": "life_queue_set", "skill": "herbs", "target_id": "lingcao", "running": True})
+    eng_q.action({"action": "life_queue_set", "skill": "alchemy", "target_id": "hp_small", "running": True})
+    eng_q.action({"action": "life_queue_set", "skill": "craft", "target_id": "xuantie", "running": True})
+    eng_q.action({"action": "life_queue_set", "skill": "scripture", "target_id": "basic_sword", "running": True})
+
+    hp_pills_pre = eng_q.state["combat_pill_bag"]["hp_small"]
+    xuantie_pre = eng_q.state["dongfu_life"]["craft_bag"]["xuantie"]
+    eng_q._tick_life_queues(elapsed_sec=1000.0)
+    snap_q1 = eng_q.snapshot()
+    dl1 = snap_q1["world"]["dongfu_life"]
+    check_true(dl1["herbs_queue"]["target_id"] == "lingcao" and dl1["herbs_queue"]["total_produced"] >= 20, f"herbs_queue failed: {dl1['herbs_queue']}")
+    check_true(snap_q1["world"]["combat_pills"]["bag"]["hp_small"] > hp_pills_pre, "alchemy_queue did not produce hp_small into combat_pill_bag")
+    check_true(dl1["craft_bag"]["xuantie"] > xuantie_pre, "craft_queue did not produce xuantie")
+    check_true(dl1["scripture_levels"]["basic_sword"] >= 1, f"scripture_queue did not level up basic_sword: {dl1['scripture_levels']}")
+    check_true(dl1["scripture_bonuses"]["atk_pct"] >= 2.0, f"scripture_bonuses atk_pct missing: {dl1['scripture_bonuses']}")
+    check_true(snap_q1["world"]["self"]["dc_max"] > dc_pre_sc, "Learned scripture did not boost hero dc_max")
+
+    # Test life_queue_stop & craft_use_item
+    eng_q.action({"action": "life_queue_stop", "skill": "craft"})
+    check_true(eng_q.snapshot()["world"]["dongfu_life"]["craft_queue"]["running"] is False, "life_queue_stop failed")
+    hits_pre = eng_q.state["flying_sword"]["custom_sword"]["temper_hits"]
+    _, _, ex_cu = eng_q.action({"action": "craft_use_item", "item_id": "xuantie"})
+    check_true(
+        eng_q.state["flying_sword"]["custom_sword"]["temper_hits"] == hits_pre + 3
+        and (ex_cu.get("craft_use_result") or {}).get("temper_hits_add") == 3,
+        f"craft_use_item(xuantie) failed: {ex_cu}",
+    )
+
+    # ------------------------------------------------------------------
+    # 5. Pillar 5:「山海灵境」Secret Realm Dungeons
+    # ------------------------------------------------------------------
+    eng_r = make_engine(app_mod, tmp_dir / "sw41_spirit_realms.json")
+    eng_r.state["level"] = 35
+    eng_r.state["realm_stage"] = 4
+    eng_r.state["flying_sword"]["forge_lv"] = 12
+    snap_r0 = eng_r.snapshot()
+    sr_list = snap_r0["world"].get("spirit_realms")
+    check_true(
+        isinstance(sr_list, list) and [r["id"] for r in sr_list] == ["bamboo_realm", "frost_realm", "taixu_realm"],
+        f"world.spirit_realms invalid: {sr_list}",
+    )
+    snap_r1, _, ex_r1 = eng_r.action({"action": "spirit_realm_challenge", "realm_id": "bamboo_realm"})
+    res_r1 = ex_r1.get("spirit_realm_result") or {}
+    dsc_r1 = ex_r1.get("dropped_scroll") or {}
+    check_true(
+        res_r1.get("victory") is True
+        and res_r1.get("cleared_count") == 1
+        and dsc_r1.get("id") in ("liangyi", "sancai")
+        and eng_r.state["formation_scrolls"][dsc_r1["id"]] >= 1,
+        f"spirit_realm_challenge(bamboo_realm) failed: {ex_r1}",
+    )
+    # Cooldown must reject immediate repeat challenge
+    cd_err = False
+    try:
+        eng_r.action({"action": "spirit_realm_challenge", "realm_id": "bamboo_realm"})
+    except ValueError:
+        cd_err = True
+    check_true(cd_err, "spirit_realm_challenge did not enforce cooldown")
+    assert_snapshot_invariants(snap_r1, "sw41 spirit_realm final")
+    print("[PASS] sw41 5 pillars: loot_pacing, combat_pills/strategy, squad_formations, dongfu_life queues & spirit_realms")
+
+
 def main() -> int:
     try:
         check_app_stdlib()
@@ -1461,6 +1689,7 @@ def main() -> int:
             test_multi_affix_and_junk_vault(app_mod, tmp_dir)
             test_peers_and_guide(app_mod, tmp_dir)
             test_custom_sword_shaping(app_mod, tmp_dir)
+            test_sw41_five_pillars(app_mod, tmp_dir)
             test_full_progression_0_to_9(app_mod, tmp_dir)
     except VerificationFailure as exc:
         print(f"[FAIL] {exc}", file=sys.stderr)

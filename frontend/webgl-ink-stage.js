@@ -3391,19 +3391,26 @@
           if (leftArm) leftArm.rotation.set(-0.48 * env, 0.46 * env, 0.44 * env);
           if (cloakGroup) cloakGroup.rotation.set(0.56 * env, 0, 0.18 * env);
         } else {
-          // 第三式：360° 回风旋斩
+          // 第三式：重剑劈岳（双手蓄势举剑过顶 -> 沉腰斜劈斩落，稳立面敌不转陀螺）
+          const windup = sp < 0.30 ? (sp / 0.30) : 1.0;
+          const cleaveT = sp < 0.30 ? 0 : Math.min(1, (sp - 0.30) / 0.44);
+          const cleaveEase = cleaveT * cleaveT * (3 - 2 * cleaveT);
+          const bodyYaw = (-0.45 + cleaveEase * 0.97) * env;
           if (bodyPivot) {
-            bodyPivot.position.set(0, env * 0.26, env * 0.26);
-            bodyPivot.rotation.set(0.10 * env, sp * Math.PI * 2.0, 0);
+            bodyPivot.position.set(0, (0.14 * windup - 0.08 * cleaveEase) * env, (0.08 + 0.32 * cleaveEase) * env);
+            bodyPivot.rotation.set((-0.10 * windup + 0.28 * cleaveEase) * env, bodyYaw, 0);
           }
-          if (torsoGroup) torsoGroup.rotation.set(0.18 * env, 0.24 * env, 0);
-          if (headGroup) headGroup.rotation.set(-0.10 * env, 0, 0);
-          if (leftLeg) leftLeg.rotation.set(-0.28 * env, 0, -0.14 * env);
-          if (rightLeg) rightLeg.rotation.set(0.28 * env, 0, 0.14 * env);
-          if (rightArm) rightArm.rotation.set(-1.42 * env, -0.35 * env, -1.16 * env);
-          if (heldSwordAnchor) heldSwordAnchor.rotation.set(0.42 * env, 0, -0.22 * env);
-          if (leftArm) leftArm.rotation.set(-0.52 * env, 0.42 * env, 0.90 * env);
-          if (cloakGroup) cloakGroup.rotation.set(0.52 * env, 0, -0.44 * env);
+          if (torsoGroup) {
+            torsoGroup.rotation.set((-0.18 * windup + 0.42 * cleaveEase) * env, (-0.36 + 0.84 * cleaveEase) * env, (-0.10 + 0.22 * cleaveEase) * env);
+          }
+          if (headGroup) headGroup.rotation.set((-0.06 + 0.10 * cleaveEase) * env, -bodyYaw * 0.48, 0);
+          if (leftLeg) leftLeg.rotation.set((-0.24 - 0.22 * cleaveEase) * env, 0, -0.10);
+          if (rightLeg) rightLeg.rotation.set((0.18 + 0.24 * cleaveEase) * env, 0, 0.10);
+          const armRaise = -2.45 * windup + 2.75 * cleaveEase;
+          if (rightArm) rightArm.rotation.set(armRaise * env - 0.20 * env, (-0.42 + 1.02 * cleaveEase) * env, (-0.28 - 0.42 * cleaveEase) * env);
+          if (heldSwordAnchor) heldSwordAnchor.rotation.set((0.15 + 0.45 * cleaveEase) * env, 0, (-0.18 + 0.38 * cleaveEase) * env);
+          if (leftArm) leftArm.rotation.set((armRaise * 0.88 - 0.12) * env, (0.52 - 0.26 * cleaveEase) * env, (0.36 - 0.18 * cleaveEase) * env);
+          if (cloakGroup) cloakGroup.rotation.set((0.36 + 0.32 * cleaveEase) * env, 0, (-0.14 + 0.28 * cleaveEase) * env);
         }
         if (ribbonL) ribbonL.rotation.set(0.55 * env + 0.16, 0, 0.45 * env + 0.18);
         if (ribbonR) ribbonR.rotation.set(0.55 * env + 0.16, 0, -0.45 * env - 0.18);
@@ -3413,9 +3420,12 @@
         if (ud.coatSkirtGroup) ud.coatSkirtGroup.scale.set(1.0 + env * 0.16, 1.0, 1.0 + env * 0.18);
       } else {
         // 御剑境 3 式：身姿从容悬空，右手剑诀凌空挥引，足下唯一本命灵剑疾掠弧斩后平滑归足
+        const yujianYaw = mode === 'slash3'
+          ? ((-0.45 + sp * 0.97) * env)
+          : ((0.42 - sp * 0.88) * env);
         if (bodyPivot) {
           bodyPivot.position.set(0, 0.45 + env * 0.16, env * 0.12);
-          bodyPivot.rotation.set(0.06 * env, mode === 'slash3' ? sp * Math.PI * 2.0 : (0.42 - sp * 0.88) * env, 0);
+          bodyPivot.rotation.set(0.06 * env, yujianYaw, 0);
         }
         if (torsoGroup) torsoGroup.rotation.set(0.12 * env, (0.40 - sp * 0.86) * env, 0);
         if (headGroup) headGroup.rotation.set(-0.06 * env, -(0.28 - sp * 0.58) * env, 0);
@@ -3444,15 +3454,17 @@
             rideSwordAnchor.rotation.set(-0.42 * env, (-0.65 + sp * 1.42) * env, 0.44 * env);
           }
         } else {
-          const ang = sp * Math.PI * 2.0;
-          if (rightArm) rightArm.rotation.set(-1.36 * env - 0.20, Math.cos(ang) * 0.64, -0.62 * env);
+          // 第三式御剑劈斩：剑修沉身定立，灵剑自头顶凌空斜劈前方
+          const cleaveT = sp < 0.28 ? 0 : Math.min(1, (sp - 0.28) / 0.46);
+          const cleaveEase = cleaveT * cleaveT * (3 - 2 * cleaveT);
+          if (rightArm) rightArm.rotation.set((-2.15 + cleaveEase * 2.10) * env - 0.16, (-0.42 + cleaveEase * 0.96) * env, -0.48 * env);
           if (rideSwordAnchor) {
             rideSwordAnchor.position.set(
-              Math.sin(ang) * 1.32 * env,
-              -0.02 + env * 0.92,
-              0.08 + Math.cos(ang) * 1.32 * env
+              (-0.55 + cleaveEase * 1.15) * env,
+              -0.02 + env * (1.58 - cleaveEase * 1.05),
+              0.08 + env * (0.62 + cleaveEase * 1.18)
             );
-            rideSwordAnchor.rotation.set(0.10 * env, ang + Math.PI * 0.5, -0.34 * env);
+            rideSwordAnchor.rotation.set((-0.78 + cleaveEase * 1.42) * env, (-0.45 + cleaveEase * 0.95) * env, (-0.28 + cleaveEase * 0.62) * env);
           }
         }
         if (cloakGroup) cloakGroup.rotation.set(0.46 * env + 0.12, 0, -0.22 * env);

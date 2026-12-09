@@ -1318,6 +1318,91 @@
         `<circle cx="14.0" cy="14.0" r="1.25" fill="${c}"/>`,
       ].join('');
     },
+
+    // 24. 工坊：古石铁砧与悬落重锤水墨图
+    craft(ink, c) {
+      return [
+        drySwipe(4.2, 23.6, 23.8, 22.8, 2.2, ink, 0.16),
+        // 挥锤弧影与锻锤
+        `<path d="M13.6 5.2C17.2 5.4 20.2 7.4 21.6 10.4" stroke="${c}" stroke-width="1.15" stroke-linecap="round" stroke-dasharray="2.2 2.0" stroke-opacity="0.62"/>`,
+        `<path d="M5.4 8.8L9.8 4.6L13.4 8.2L9.0 12.4Z" fill="${ink}" stroke="${ink}" stroke-width="1.05" stroke-linejoin="round"/>`,
+        `<path d="M7.2 8.6L9.8 6.1" stroke="${PAPER_LIT}" stroke-width="0.9" stroke-linecap="round" stroke-opacity="0.82"/>`,
+        `<path d="M11.2 10.4L15.4 14.6" stroke="${ink}" stroke-width="2.1" stroke-linecap="round"/>`,
+        // 稳重铁砧本体
+        `<path d="M4.2 16.8H23.6L20.4 20.0H18.4L20.4 23.6H8.6L10.6 20.0H7.8C5.6 20.0 4.2 18.6 4.2 16.8Z" fill="${PAPER_LIT}" stroke="${ink}" stroke-width="1.7" stroke-linejoin="round"/>`,
+        `<path d="M10.6 20.0H18.4L19.8 23.2H9.2Z" fill="${c}" fill-opacity="0.22"/>`,
+        `<path d="M13.4 16.8H19.4" stroke="${c}" stroke-width="1.4" stroke-linecap="round"/>`,
+        `<circle cx="19.6" cy="12.6" r="1.15" fill="${c}"/>`,
+        `<circle cx="22.4" cy="14.2" r="0.8" fill="${ink}" fill-opacity="0.65"/>`,
+      ].join('');
+    },
+
+    // 25. 藏经阁：古卷竹简水墨图
+    scripture(ink, c) {
+      return [
+        // 展开竹简底影与四片竖简
+        `<rect x="5.2" y="5.0" width="17.6" height="18.0" rx="1.2" fill="${c}" fill-opacity="0.10"/>`,
+        `<rect x="5.4" y="4.8" width="3.8" height="18.4" rx="0.9" fill="${PAPER_LIT}" stroke="${ink}" stroke-width="1.45"/>`,
+        `<rect x="10.0" y="4.8" width="3.8" height="18.4" rx="0.9" fill="${PAPER_LIT}" stroke="${ink}" stroke-width="1.45"/>`,
+        `<rect x="14.6" y="4.8" width="3.8" height="18.4" rx="0.9" fill="${PAPER_LIT}" stroke="${ink}" stroke-width="1.45"/>`,
+        `<rect x="19.2" y="4.8" width="3.6" height="18.4" rx="0.9" fill="${PAPER_LIT}" stroke="${ink}" stroke-width="1.45"/>`,
+        // 上下双道编简丝绳
+        `<path d="M4.2 8.8H23.8M4.2 19.2H23.8" stroke="${ink}" stroke-width="1.35" stroke-linecap="round"/>`,
+        // 简上纵行墨迹笔意
+        `<path d="M7.3 11.2V16.8M11.9 10.8V16.2M16.5 11.4V17.0M21.0 11.0V14.8" stroke="${ink}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.72"/>`,
+        // 卷尾微印
+        `<rect x="19.6" y="15.8" width="2.8" height="2.8" rx="0.5" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 26. 阵法：八卦阵法图水墨徽
+    formation(ink, c) {
+      return [
+        // 外环八卦八边形阵框
+        `<polygon points="10.0,3.6 18.0,3.6 24.4,10.0 24.4,18.0 18.0,24.4 10.0,24.4 3.6,18.0 3.6,10.0" fill="${c}" fill-opacity="0.10" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>`,
+        // 四正四隅卦爻短刻
+        `<path d="M12.2 6.0H15.8M12.2 22.0H15.8M6.0 12.2V15.8M22.0 12.2V15.8M7.6 8.6L9.2 7.0M20.4 8.6L18.8 7.0M7.6 19.4L9.2 21.0M20.4 19.4L18.8 21.0" stroke="${ink}" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.78"/>`,
+        // 内圈太极阴阳墨徽
+        `<circle cx="14.0" cy="14.0" r="5.4" fill="${PAPER_LIT}" stroke="${ink}" stroke-width="1.5"/>`,
+        `<path d="M14.0 8.6A5.4 5.4 0 0 1 14.0 19.4A2.7 2.7 0 0 1 14.0 14.0A2.7 2.7 0 0 0 14.0 8.6Z" fill="${ink}"/>`,
+        `<circle cx="14.0" cy="11.3" r="0.95" fill="${PAPER_LIT}"/>`,
+        `<circle cx="14.0" cy="16.7" r="0.95" fill="${c}"/>`,
+      ].join('');
+    },
+
+    // 27. 山海灵境：云崖秘境门水墨图
+    spirit_realm(ink, c) {
+      return [
+        // 远山云崖双峰轮廓
+        `<path d="M3.6 22.2L8.4 9.6L11.6 13.6L14.0 7.2L16.4 13.6L19.6 9.6L24.4 22.2Z" fill="${c}" fill-opacity="0.14"/>`,
+        `<path d="M3.8 21.6L8.4 9.8L11.2 13.4M24.2 21.6L19.6 9.8L16.8 13.4" stroke="${ink}" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>`,
+        // 居中秘境石拱门
+        `<path d="M9.6 22.4V14.2C9.6 11.4 11.5 9.4 14.0 9.4C16.5 9.4 18.4 11.4 18.4 14.2V22.4" fill="${PAPER_LIT}" fill-opacity="0.88" stroke="${ink}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<path d="M11.6 21.8V14.6C11.6 12.8 12.6 11.6 14.0 11.6C15.4 11.6 16.4 12.8 16.4 14.6V21.8" stroke="${c}" stroke-width="1.05" stroke-opacity="0.68"/>`,
+        // 门内灵枢与崖畔流云
+        `<circle cx="14.0" cy="15.8" r="1.55" fill="${c}"/>`,
+        `<path d="M4.2 22.8C7.6 21.6 10.6 21.8 13.6 22.8C16.6 21.6 20.2 21.6 23.8 22.8" stroke="${ink}" stroke-width="1.5" stroke-linecap="round"/>`,
+        `<path d="M11.8 5.2C13.2 4.2 14.8 4.2 16.2 5.2" stroke="${c}" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.72"/>`,
+      ].join('');
+    },
+
+    // 28. 丹策/药囊：葫芦丹瓶水墨徽
+    pill_strategy(ink, c) {
+      return [
+        // 葫芦口袅袅药气
+        `<path d="M14.2 6.0C13.0 4.6 15.2 3.8 14.4 2.6" stroke="${c}" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.75"/>`,
+        // 葫芦塞与双腹轮廓
+        `<path d="M12.2 6.4H15.8" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>`,
+        `<path d="M14.0 6.8C16.6 6.8 18.0 8.8 17.2 11.2C16.6 12.6 15.8 13.2 16.8 14.4C19.6 16.2 20.2 20.4 17.8 22.8C16.2 24.4 11.8 24.4 10.2 22.8C7.8 20.4 8.4 16.2 11.2 14.4C12.2 13.2 11.4 12.6 10.8 11.2C10.0 8.8 11.4 6.8 14.0 6.8Z" fill="${PAPER_LIT}" stroke="${ink}" stroke-width="1.7" stroke-linejoin="round"/>`,
+        // 下腹淡墨晕染与宣白高光
+        `<path d="M10.4 19.6C12.4 21.0 15.6 21.0 17.6 19.6C18.0 21.0 17.4 22.4 16.2 23.2C14.8 24.0 13.2 24.0 11.8 23.2C10.6 22.4 10.0 21.0 10.4 19.6Z" fill="${c}" fill-opacity="0.24"/>`,
+        `<path d="M10.6 17.6C11.0 16.2 11.8 15.4 12.8 15.0" stroke="${ink}" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.42"/>`,
+        // 束腰丝绦与飘结
+        `<path d="M11.2 13.6H16.8" stroke="${c}" stroke-width="1.65" stroke-linecap="round"/>`,
+        `<path d="M16.4 13.6C18.6 14.4 19.8 15.8 20.6 17.4M16.2 14.0C17.4 15.6 17.8 17.2 17.6 18.6" stroke="${c}" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.85"/>`,
+        `<circle cx="14.0" cy="18.6" r="1.4" fill="${c}"/>`,
+      ].join('');
+    },
   };
 
   const uiSvgCache = Object.create(null);

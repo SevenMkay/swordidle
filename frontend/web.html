@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#d6d0c2">
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 山海大世界</title>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw40">
-  <link rel="stylesheet" href="./web-world.css?v=sw40">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw41">
+  <link rel="stylesheet" href="./web-world.css?v=sw41">
 </head>
 <body class="web-world-body" data-game-platform="web" data-world-host="static">
   <div id="web-world-shell">
@@ -111,6 +111,8 @@
           <span class="quest-txt" id="quest-txt">挥剑斩妖积攒修为</span>
           <span class="quest-cta" id="quest-cta">领取 ›</span>
         </div>
+
+        <div class="web-pill-buffs-bar" id="web-pill-buffs-bar" hidden aria-label="当前丹药增益"></div>
       </div>
 
       <!-- 六步渐进问道指引卡（可随时折叠关闭，设置中可重看） -->
@@ -220,9 +222,9 @@
           <span class="compass-dir is-e" aria-hidden="true">东</span>
           <span class="compass-dir is-s" aria-hidden="true">南</span>
           <span class="compass-dir is-w" aria-hidden="true">西</span>
-          <canvas id="web-minimap-canvas" width="138" height="138" title="点击地图御剑飞行，点击地标瞬移传送"></canvas>
+          <canvas id="web-minimap-canvas" width="138" height="138" title="点击展开山海九州总览图（只读观览，跑图请走历练）"></canvas>
         </div>
-        <div class="web-minimap-loc" id="minimap-loc">青云仙镇</div>
+        <div class="web-minimap-loc" id="minimap-loc" role="button" tabindex="0" title="点击展开山海九州总览图（只读观览，跑图请走历练）">青云仙镇</div>
       </div>
 
       <div class="web-stealth-dock">
@@ -550,6 +552,11 @@
       <div class="ink-modal-card analytics-modal-card" id="analytics-modal-body" role="dialog" aria-modal="true" aria-label="修炼效率分析"></div>
     </div>
 
+    <!-- 山海九州总览图（只读观览，跑图请走历练） -->
+    <div class="ink-modal-backdrop" id="world-map-modal" hidden>
+      <div class="ink-modal-card world-map-card" id="world-map-card" role="dialog" aria-modal="true" aria-label="山海九州总览图"></div>
+    </div>
+
     <!-- 开篇 · 古剑冢拔剑仪式全屏覆层 -->
     <div id="tomb-draw-overlay" hidden>
       <div class="draw-stage" id="draw-stage">
@@ -625,12 +632,12 @@
   </div>
 
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw40"></script>
-  <script defer src="./cultivation-analytics.js?v=sw40"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw40"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw40"></script>
-  <script defer src="./webgl-big-world.js?v=sw40"></script>
-  <script defer src="./sword-spirit-art.js?v=sw40"></script>
-  <script defer src="./web-world.js?v=sw40"></script>
+  <script defer src="./ink-icons.js?v=sw41"></script>
+  <script defer src="./cultivation-analytics.js?v=sw41"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw41"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw41"></script>
+  <script defer src="./webgl-big-world.js?v=sw41"></script>
+  <script defer src="./sword-spirit-art.js?v=sw41"></script>
+  <script defer src="./web-world.js?v=sw41"></script>
 </body>
 </html>

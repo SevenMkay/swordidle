@@ -1537,6 +1537,29 @@
     let cfgOnPeerSkill = null;
     let cfgHeroSig = '';
     let cfgPartySig = '';
+    let cfgActiveFormation = null;
+
+    // 阵法脚下虚影跟随状态（60fps 零每帧分配，3D 与 2D 回退共享）
+    const squadFormationState = {
+      active: false,
+      initialized: false,
+      cx: 0,
+      cz: 0,
+      outerAngle: 0,
+      innerAngle: 0,
+      opacity: 0.22,
+      color: '#3d5266',
+    };
+    let squadFormationGroup = null;
+    let squadFormOuterRing = null;
+    let squadFormInnerBagua = null;
+    let squadFormTicksGroup = null;
+    let squadFormRuneDisc = null;
+    let squadFormOuterMat = null;
+    let squadFormInnerMat = null;
+    let squadFormTickMat = null;
+    let squadFormDiscMat = null;
+    let squadFormLastColor = '';
 
     // 场景关键节点与扁平化动画列表（零 scene.traverse）
     let heroRoot = null;
@@ -2953,8 +2976,235 @@
       rallyBeacon3d.add(rallyBeam);
       scene.add(rallyBeacon3d);
 
+      // 4.9 可复用轻量 3D 阵法地面虚影（刷怪时实时跟随小队质心，60fps 零每帧分配）
+      buildSquadFormation3D();
+
       rebuildHeroModel();
       rebuildPartySwords();
+    }
+
+    function buildSquadFormationTexture() {
+      if (typeof document === 'undefined' || !document.createElement) return null;
+      const cvs = document.createElement('canvas');
+      cvs.width = 256;
+      cvs.height = 256;
+      const c2 = cvs.getContext && cvs.getContext('2d');
+      if (!c2) return null;
+      const half = 128;
+      // 淡墨宣晕环形雾底
+      const rg = c2.createRadialGradient(half, half, 18, half, half, 124);
+      rg.addColorStop(0.0, 'rgba(28, 34, 38, 0.00)');
+      rg.addColorStop(0.36, 'rgba(42, 56, 66, 0.14)');
+      rg.addColorStop(0.68, 'rgba(32, 42, 48, 0.26)');
+      rg.addColorStop(0.88, 'rgba(32, 42, 48, 0.12)');
+      rg.addColorStop(1.0, 'rgba(28, 34, 38, 0.00)');
+      c2.fillStyle = rg;
+      c2.fillRect(0, 0, 256, 256);
+
+      // 淡墨细线双圆与八卦爻纹
+      c2.save();
+      c2.translate(half, half);
+      c2.strokeStyle = 'rgba(246, 241, 230, 0.42)';
+      c2.lineWidth = 1.6;
+      c2.beginPath();
+      c2.arc(0, 0, 108, 0, Math.PI * 2);
+      c2.stroke();
+      c2.strokeStyle = 'rgba(246, 241, 230, 0.28)';
+      c2.lineWidth = 1.2;
+      c2.beginPath();
+      c2.arc(0, 0, 74, 0, Math.PI * 2);
+      c2.stroke();
+
+      // 八方卦爻短刻与微弱朱砂/松烟印点
+      for (let k = 0; k < 8; k++) {
+        c2.save();
+        c2.rotate((k * Math.PI) / 4);
+        c2.strokeStyle = 'rgba(246, 241, 230, 0.46)';
+        c2.lineWidth = 2.0;
+        c2.lineCap = 'round';
+        // 三爻简刻
+        c2.beginPath();
+        c2.moveTo(-10, -88);
+        c2.lineTo(10, -88);
+        c2.moveTo(-10, -94);
+        if (k % 2 === 0) {
+          c2.lineTo(-2, -94);
+          c2.moveTo(2, -94);
+          c2.lineTo(10, -94);
+        } else {
+          c2.lineTo(10, -94);
+        }
+        c2.moveTo(-8, -100);
+        c2.lineTo(8, -100);
+        c2.stroke();
+
+        // 四正方位克制朱砂/玉点
+        c2.fillStyle = (k % 2 === 0) ? 'rgba(168, 50, 31, 0.58)' : 'rgba(62, 134, 118, 0.52)';
+        c2.beginPath();
+        c2.arc(0, -114, 2.6, 0, Math.PI * 2);
+        c2.fill();
+        c2.restore();
+      }
+      c2.restore();
+
+      const tex = new THREE.CanvasTexture(cvs);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function buildSquadFormation3D() {
+      if (!scene || squadFormationGroup) return;
+      squadFormationGroup = new THREE.Group();
+      squadFormationGroup.visible = false;
+      squadFormationGroup.renderOrder = 4;
+
+      const initCol = (cfgActiveFormation && cfgActiveFormation.aura_color) || '#3d5266';
+      squadFormLastColor = initCol;
+
+      // 1. 外圈细水墨环 RingGeometry(5.6, 5.85, 48)
+      squadFormOuterMat = new THREE.MeshBasicMaterial({
+        color: initCol,
+        transparent: true,
+        opacity: 0.24,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      squadFormOuterRing = new THREE.Mesh(
+        markSharedGeo(new THREE.RingGeometry(5.6, 5.85, 48)),
+        squadFormOuterMat
+      );
+      squadFormOuterRing.rotation.x = -Math.PI * 0.5;
+      squadFormOuterRing.position.y = 0.01;
+      squadFormOuterRing.renderOrder = 5;
+      squadFormationGroup.add(squadFormOuterRing);
+
+      // 2. 内圈八角八卦环 RingGeometry(3.4, 3.58, 8)
+      squadFormInnerMat = new THREE.MeshBasicMaterial({
+        color: initCol,
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      squadFormInnerBagua = new THREE.Mesh(
+        markSharedGeo(new THREE.RingGeometry(3.4, 3.58, 8)),
+        squadFormInnerMat
+      );
+      squadFormInnerBagua.rotation.x = -Math.PI * 0.5;
+      squadFormInnerBagua.position.y = 0.015;
+      squadFormInnerBagua.renderOrder = 5;
+      squadFormationGroup.add(squadFormInnerBagua);
+
+      // 3. 八道放射水墨剑针刻度线（共享几何与材质，零每帧分配）
+      squadFormTickMat = new THREE.MeshBasicMaterial({
+        color: initCol,
+        transparent: true,
+        opacity: 0.20,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const tickGeo = markSharedGeo(new THREE.PlaneGeometry(0.11, 1.85));
+      squadFormTicksGroup = new THREE.Group();
+      squadFormTicksGroup.position.y = 0.012;
+      for (let k = 0; k < 8; k++) {
+        const ang = (k * Math.PI) / 4;
+        const tick = new THREE.Mesh(tickGeo, squadFormTickMat);
+        tick.rotation.x = -Math.PI * 0.5;
+        tick.rotation.z = -ang;
+        tick.position.set(Math.sin(ang) * 4.58, 0, Math.cos(ang) * 4.58);
+        tick.renderOrder = 5;
+        squadFormTicksGroup.add(tick);
+      }
+      squadFormationGroup.add(squadFormTicksGroup);
+
+      // 4. 一次性程序化 CanvasTexture 淡墨阵纹盘
+      const discTex = buildSquadFormationTexture();
+      squadFormDiscMat = new THREE.MeshBasicMaterial({
+        map: discTex || null,
+        color: initCol,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.24,
+        side: THREE.DoubleSide,
+      });
+      squadFormRuneDisc = new THREE.Mesh(
+        markSharedGeo(new THREE.PlaneGeometry(11.8, 11.8)),
+        squadFormDiscMat
+      );
+      squadFormRuneDisc.rotation.x = -Math.PI * 0.5;
+      squadFormRuneDisc.position.y = 0.002;
+      squadFormRuneDisc.renderOrder = 4;
+      squadFormationGroup.add(squadFormRuneDisc);
+
+      scene.add(squadFormationGroup);
+    }
+
+    function updateSquadFormationAura(dt) {
+      const isActive = Boolean(
+        cfgActiveFormation
+        && cfgActiveFormation.activated
+        && coopPeers.length > 0
+        && !isPeacefulTownMode()
+      );
+      squadFormationState.active = isActive;
+      if (!isActive) {
+        squadFormationState.initialized = false;
+        if (squadFormationGroup) squadFormationGroup.visible = false;
+        return;
+      }
+
+      // 主角 + 所有活跃队友平滑质心
+      let sumX = heroPos.x;
+      let sumZ = heroPos.z;
+      let cnt = 1;
+      for (let i = 0; i < coopPeers.length; i++) {
+        const p = coopPeers[i];
+        if (!p) continue;
+        sumX += p.x;
+        sumZ += p.z;
+        cnt += 1;
+      }
+      const targetCx = sumX / cnt;
+      const targetCz = sumZ / cnt;
+      if (!squadFormationState.initialized) {
+        squadFormationState.cx = targetCx;
+        squadFormationState.cz = targetCz;
+        squadFormationState.initialized = true;
+      } else {
+        const k = 1 - Math.exp(-5.0 * dt);
+        squadFormationState.cx += (targetCx - squadFormationState.cx) * k;
+        squadFormationState.cz += (targetCz - squadFormationState.cz) * k;
+      }
+
+      squadFormationState.outerAngle += 0.18 * dt;
+      squadFormationState.innerAngle -= 0.26 * dt;
+      // 若隐若现呼吸透明度 0.18 .. 0.28
+      const breathe = 0.23 + Math.sin(clockTime * 1.65) * 0.05;
+      squadFormationState.opacity = breathe;
+      const tintColor = (cfgActiveFormation && cfgActiveFormation.aura_color) ? cfgActiveFormation.aura_color : '#3d5266';
+      squadFormationState.color = tintColor;
+
+      if (!mode2D && squadFormationGroup) {
+        squadFormationGroup.visible = true;
+        const gy = terrainHeight(squadFormationState.cx, squadFormationState.cz) + 0.08;
+        squadFormationGroup.position.set(squadFormationState.cx, gy, squadFormationState.cz);
+        if (squadFormOuterRing) squadFormOuterRing.rotation.z = squadFormationState.outerAngle;
+        if (squadFormTicksGroup) squadFormTicksGroup.rotation.y = squadFormationState.outerAngle;
+        if (squadFormInnerBagua) squadFormInnerBagua.rotation.z = squadFormationState.innerAngle;
+        if (squadFormRuneDisc) squadFormRuneDisc.rotation.z = squadFormationState.outerAngle * 0.55;
+
+        if (squadFormLastColor !== tintColor) {
+          squadFormLastColor = tintColor;
+          if (squadFormOuterMat) squadFormOuterMat.color.set(tintColor);
+          if (squadFormInnerMat) squadFormInnerMat.color.set(tintColor);
+          if (squadFormTickMat) squadFormTickMat.color.set(tintColor);
+          if (squadFormDiscMat) squadFormDiscMat.color.set(tintColor);
+        }
+        if (squadFormOuterMat) squadFormOuterMat.opacity = breathe;
+        if (squadFormInnerMat) squadFormInnerMat.opacity = breathe * 0.92;
+        if (squadFormTickMat) squadFormTickMat.opacity = breathe * 0.84;
+        if (squadFormDiscMat) squadFormDiscMat.opacity = breathe;
+      }
     }
 
     /* 地标 1：青云仙镇 (0, 0) —— 试剑广场 + 四方道家飞檐亭阁（炼剑坊/丹药阁/藏宝楼/山海传送阵）+ 四向山门牌坊 */
@@ -5081,6 +5331,8 @@
         let moveFactor = 0;
         let speedMax = p.isYujian ? 7.6 : 6.4;
         let bestMob = null;
+        let peerCombatTarget = null;
+        let peerAnchorDist = Infinity;
         const distHero = Math.hypot(p.x - heroPos.x, p.z - heroPos.z);
 
         if (p.isLive) {
@@ -5138,23 +5390,54 @@
             moveFactor = 1.05;
             speedMax = Math.max(speedMax, 11.2);
           } else if (bestMob) {
-            const dx = bestMob.x - p.x;
-            const dz = bestMob.z - p.z;
-            const dist = Math.hypot(dx, dz) || 1;
-            if (dist > 3.2) {
-              wishX = dx / dist;
-              wishZ = dz / dist;
-              moveFactor = 0.86;
-            } else {
-              // 贴近妖物时绕步游斗并挥剑斩击
-              const tang = Math.atan2(dz, dx) + Math.PI * 0.48 * (i % 2 === 0 ? 1 : -1);
-              wishX = Math.cos(tang);
-              wishZ = Math.sin(tang);
-              moveFactor = 0.45;
-              p.facing = Math.atan2(dz, dx);
+            // MMO 职业战术站位：稳立定势面敌，彻底取消绕圈打转
+            const baseAng = Math.atan2(bestMob.z - heroPos.z, bestMob.x - heroPos.x);
+            let idealR = 3.5;
+            let angOff = (i % 2 === 0 ? 0.95 : -0.95);
+            if (p.role === 'tank') {
+              idealR = 2.1;
+              angOff = 0;
+            } else if (p.role === 'burst') {
+              idealR = 3.5;
+              angOff = 0.95;
+            } else if (p.role === 'aoe') {
+              idealR = 4.0;
+              angOff = -0.95;
+            } else if (p.role === 'healer') {
+              idealR = 5.6;
+              angOff = Math.PI;
+            }
+            // 同定位道友微调站位角，避免重叠
+            let sameRoleRank = 0;
+            for (let k = 0; k < i; k++) {
+              if (coopPeers[k].role === p.role) sameRoleRank++;
+            }
+            if (sameRoleRank > 0) {
+              angOff += (sameRoleRank % 2 === 1 ? 1 : -1) * 0.36 * Math.ceil(sameRoleRank * 0.5);
+            }
+            const anchorAng = baseAng + angOff;
+            const anchorX = bestMob.x + Math.cos(anchorAng) * idealR;
+            const anchorZ = bestMob.z + Math.sin(anchorAng) * idealR;
+            const adx = anchorX - p.x;
+            const adz = anchorZ - p.z;
+            peerAnchorDist = Math.hypot(adx, adz);
+            peerCombatTarget = bestMob;
 
-              // 野外轻度交锋消耗（优先扣队友护盾，保证可观感与治疗回血价值）
-              if (bestMob.species !== 'treasure' && Math.random() < 0.75 * dt) {
+            if (peerAnchorDist > 1.0) {
+              wishX = adx / peerAnchorDist;
+              wishZ = adz / peerAnchorDist;
+              moveFactor = Math.min(0.92, 0.48 + peerAnchorDist * 0.14);
+            } else {
+              // 抵达战位后稳立不动，面向妖物出剑
+              wishX = 0;
+              wishZ = 0;
+              moveFactor = 0;
+            }
+
+            const distToMob = Math.hypot(bestMob.x - p.x, bestMob.z - p.z) || 1;
+            if (peerAnchorDist <= 1.25 || distToMob <= idealR + 1.2) {
+              // 野外轻度交锋消耗（前排优先扣护盾，保证治疗回血价值）
+              if (p.role !== 'healer' && bestMob.species !== 'treasure' && distToMob <= 4.8 && Math.random() < 0.75 * dt) {
                 let chip = 6 + Math.random() * 5;
                 if (p.shield > 0) {
                   const ab = Math.min(p.shield, chip);
@@ -5166,14 +5449,16 @@
                 }
               }
 
-              if (p.slashCd <= 0 && !peerInTown && !peacefulTown) {
+              if (p.role !== 'healer' && p.slashCd <= 0 && !peerInTown && !peacefulTown) {
                 p.slashCd = 1.35 + ((i * 0.31 + Math.random() * 0.55) % 0.85);
                 p.slashTimer = p.slashDuration;
                 p.slashSwing = 1.0;
                 p.slashCombo = (p.slashCombo + 1) % 3;
+                const aimMob = Math.atan2(bestMob.z - p.z, bestMob.x - p.x);
+                p.facing = aimMob;
                 spawn3DSlash(
                   p.x, p.y, p.z,
-                  p.facing,
+                  aimMob,
                   p.color || '#2b6b5c',
                   '#1c1c1a',
                   0.84,
@@ -5181,8 +5466,8 @@
                   false
                 );
                 bestMob.hitFlash = Math.max(bestMob.hitFlash, 0.72);
-                bestMob.vx += Math.cos(p.facing) * 2.2;
-                bestMob.vz += Math.sin(p.facing) * 2.2;
+                bestMob.vx += Math.cos(aimMob) * 2.2;
+                bestMob.vz += Math.sin(aimMob) * 2.2;
                 if (Math.random() < 0.45) {
                   spawnParticles(bestMob.x, bestMob.y + 0.7, bestMob.z, 2, p.color || '#2b6b5c', '#1c1c1a', 0.65, false);
                 }
@@ -5368,7 +5653,13 @@
         }
 
         const spdNow = Math.hypot(p.vx, p.vz);
-        if (spdNow > 0.35 && p.slashTimer <= 0.02) {
+        if (peerCombatTarget && (peerAnchorDist <= 1.25 || p.slashTimer > 0.02)) {
+          const desired = Math.atan2(peerCombatTarget.z - p.z, peerCombatTarget.x - p.x);
+          let diff = desired - p.facing;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          p.facing += diff * (1 - Math.exp(-12 * dt));
+        } else if (spdNow > 0.35 && p.slashTimer <= 0.02) {
           const desired = Math.atan2(p.vz, p.vx);
           let diff = desired - p.facing;
           while (diff > Math.PI) diff -= Math.PI * 2;
@@ -7202,6 +7493,15 @@
         squadRally: Boolean(rallyState.squadRally),
       };
       base.targetMob = resolveTargetMob();
+      base.formationAura = {
+        active: Boolean(squadFormationState.active),
+        id: cfgActiveFormation ? cfgActiveFormation.id : '',
+        name: cfgActiveFormation ? cfgActiveFormation.name : '',
+        cx: squadFormationState.cx,
+        cz: squadFormationState.cz,
+        color: squadFormationState.color,
+        opacity: squadFormationState.opacity,
+      };
       return base;
     }
 
@@ -7265,6 +7565,33 @@
         cfgCustomSword = (opts.customSword && typeof opts.customSword === 'object')
           ? { ...opts.customSword }
           : null;
+      }
+      if (opts.activeFormation !== undefined) {
+        if (opts.activeFormation && typeof opts.activeFormation === 'object') {
+          cfgActiveFormation = {
+            id: String(opts.activeFormation.id || ''),
+            name: String(opts.activeFormation.name || ''),
+            activated: Boolean(opts.activeFormation.activated),
+            aura_style: String(opts.activeFormation.aura_style || 'bagua'),
+            aura_color: String(opts.activeFormation.aura_color || '#3d5266'),
+          };
+        } else {
+          cfgActiveFormation = null;
+        }
+        const activeNow = Boolean(
+          cfgActiveFormation
+          && cfgActiveFormation.activated
+          && coopPeers.length > 0
+          && !isPeacefulTownMode()
+        );
+        squadFormationState.active = activeNow;
+        if (cfgActiveFormation && cfgActiveFormation.aura_color) {
+          squadFormationState.color = cfgActiveFormation.aura_color;
+        }
+        if (!activeNow) {
+          squadFormationState.initialized = false;
+          if (squadFormationGroup) squadFormationGroup.visible = false;
+        }
       }
       if (opts.palette || opts.customSword !== undefined) {
         recomputeEffectivePalette();
@@ -12357,6 +12684,75 @@
         }
       }
 
+      // 5C. 阵法脚下淡墨虚影（2D 回退同步渲染于角色脚下）
+      if (squadFormationState.active) {
+        const fp = w2s2D(
+          squadFormationState.cx,
+          squadFormationState.cz,
+          terrainHeight(squadFormationState.cx, squadFormationState.cz),
+          ppu
+        );
+        if (fp.dz <= 48) {
+          const rOuter = 5.72 * ppu * fp.scale;
+          const rInner = 3.48 * ppu * fp.scale;
+          const op = squadFormationState.opacity;
+          const col = squadFormationState.color || '#3d5266';
+          ctx.save();
+          ctx.translate(fp.x, fp.y);
+          ctx.scale(1, 0.52);
+
+          // 淡墨柔晕阵底
+          ctx.fillStyle = col;
+          ctx.globalAlpha = op * 0.28;
+          ctx.beginPath();
+          ctx.arc(0, 0, rOuter, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 外圈细墨环与八道剑针刻度
+          ctx.save();
+          ctx.rotate(squadFormationState.outerAngle);
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = op;
+          ctx.lineWidth = Math.max(1.2, 2.0 * fp.scale);
+          ctx.beginPath();
+          ctx.arc(0, 0, rOuter, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.globalAlpha = op * 0.85;
+          ctx.lineWidth = Math.max(1.0, 1.4 * fp.scale);
+          for (let k = 0; k < 8; k++) {
+            const a = (k * Math.PI) / 4;
+            const ca = Math.cos(a);
+            const sa = Math.sin(a);
+            ctx.beginPath();
+            ctx.moveTo(ca * (rInner * 1.08), sa * (rInner * 1.08));
+            ctx.lineTo(ca * (rOuter * 0.96), sa * (rOuter * 0.96));
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // 内圈反向慢转八角八卦环
+          ctx.save();
+          ctx.rotate(squadFormationState.innerAngle);
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = op * 0.92;
+          ctx.lineWidth = Math.max(1.1, 1.8 * fp.scale);
+          ctx.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const a = (k * Math.PI) / 4;
+            const px = Math.cos(a) * rInner;
+            const py = Math.sin(a) * rInner;
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.restore();
+        }
+      }
+
       // 6. 瞬步墨影残像
       for (let i = 0; i < dashGhosts2d.length; i++) {
         const g = dashGhosts2d[i];
@@ -12781,6 +13177,10 @@
       let wishX = 0;
       let wishZ = 0;
       let moveFactor = 0;
+      let hasCombatFaceTarget = false;
+      let combatFaceX = 0;
+      let combatFaceZ = 0;
+      const isManualMoveNow = manualLenNow > 0.04 || rallyState.active || Boolean(moveTarget) || dashTimer > 0;
 
       if (heroDeadTimer > 0) {
         wishX = 0;
@@ -12832,7 +13232,7 @@
             moveFactor = Math.min(1.0, dist * 0.65);
           }
         } else if (autoRoam && mobs.length > 0) {
-          // 自动巡山御剑：优先追击 38 单位内聚宝金蝉，否则锁定最近妖群
+          // 自动巡山御剑：优先追击 38 单位内聚宝金蝉，否则锁定最近妖群；对敌稳立定势，彻底取消绕圈打转
           let targetMob = null;
           let bestScore = Infinity;
           for (let i = 0; i < mobs.length; i++) {
@@ -12848,16 +13248,24 @@
             const dx = targetMob.x - heroPos.x;
             const dz = targetMob.z - heroPos.z;
             const dist = Math.hypot(dx, dz) || 1;
-            if (dist > 3.6) {
+            if (dist <= 5.2) {
+              hasCombatFaceTarget = true;
+              combatFaceX = targetMob.x;
+              combatFaceZ = targetMob.z;
+            }
+            if (dist > 3.9) {
               wishX = dx / dist;
               wishZ = dz / dist;
-              moveFactor = 0.92;
+              moveFactor = 0.90;
+            } else if (dist < 1.8) {
+              wishX = -dx / dist;
+              wishZ = -dz / dist;
+              moveFactor = 0.28;
             } else {
-              const tang = Math.atan2(dz, dx) + Math.PI * 0.46;
-              wishX = Math.cos(tang);
-              wishZ = Math.sin(tang);
-              moveFactor = 0.56;
-              heroFacing = Math.atan2(dz, dx);
+              // 1.8 <= dist <= 3.9：稳立对峙（STAND FIRM）
+              wishX = 0;
+              wishZ = 0;
+              moveFactor = 0;
             }
           }
         }
@@ -12882,7 +13290,23 @@
       heroPos.y = terrainHeight(heroPos.x, heroPos.z) + getAscensionStepHeight(heroPos.x, heroPos.z);
 
       const moveSpeedNow = Math.hypot(heroVel.x, heroVel.z);
-      if (moveSpeedNow > 0.35 && slashSwing < 0.35) {
+      if (isManualMoveNow) {
+        // 手动走位 / 瞬步 / 集结：保留干脆流畅的朝向跟随
+        if (moveSpeedNow > 0.35 && slashTimer <= 0 && slashSwing < 0.35) {
+          const desiredFacing = Math.atan2(heroVel.z, heroVel.x);
+          let diff = desiredFacing - heroFacing;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          heroFacing += diff * (1 - Math.exp(-13 * dt));
+        }
+      } else if (hasCombatFaceTarget && (autoRoam || slashTimer > 0)) {
+        // 战斗站定 / 退步微调 / 挥剑期间：稳锁定朝向目标妖物，绝不被残余速度拽偏
+        const desiredFacing = Math.atan2(combatFaceZ - heroPos.z, combatFaceX - heroPos.x);
+        let diff = desiredFacing - heroFacing;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        heroFacing += diff * (1 - Math.exp(-14 * dt));
+      } else if (moveSpeedNow > 0.35 && slashTimer <= 0 && slashSwing < 0.35) {
         const desiredFacing = Math.atan2(heroVel.z, heroVel.x);
         let diff = desiredFacing - heroFacing;
         while (diff > Math.PI) diff -= Math.PI * 2;
@@ -13013,7 +13437,7 @@
               : Math.min(0.24, (moveSpeedNow / 14.0) * 0.22);
             heroModel.rotation.x = leanFwd + (heroActionMode === 'slash2' ? -swingSin * 0.22 : swingSin * 0.24);
             heroModel.rotation.y = heroActionMode === 'slash3'
-              ? (slashProgress * Math.PI * 2.0)
+              ? ((-0.45 + slashProgress * 0.97) * swingSin)
               : (swingSin * (heroActionMode === 'slash2' ? -0.75 : 0.75));
             heroModel.rotation.z = heroActionMode === 'walk' ? Math.sin(clockTime * 9.8) * 0.06 : 0;
             const ud = heroModel.userData;
@@ -13431,6 +13855,9 @@
 
       // 10.6B 同屏共战道友游走、对敌挥斩与动画更新（3D 与 2D 共享）
       updateCoopPeers(dt);
+
+      // 10.6C 小队阵法脚下淡墨虚影质心实时跟随更新（3D 与 2D 共享，60fps 零每帧分配）
+      updateSquadFormationAura(dt);
 
       // 2D 水墨回退引擎渲染分支
       if (mode2D) {
