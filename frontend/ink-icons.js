@@ -12,6 +12,96 @@
   const INK_MID = '#3c3a36';
   const INK_WASH = '#2b3331';
   const PAPER_LIT = '#f6f1e6';
+  const INK_CINNABAR = '#a8321f';
+
+  /* --------------------------------------------------------------------------
+     sw40 泼墨辅助：墨阶去饱和 / 不规则泼墨团 / 飞白散墨点 / 枯笔扫锋（全部确定性、仅构建时调用、结果随 SVG 缓存）
+     -------------------------------------------------------------------------- */
+  function inkMixHex(hex, k) {
+    const s = String(hex || '').replace('#', '').trim();
+    if (s.length !== 6) return hex;
+    const r = parseInt(s.slice(0, 2), 16), g = parseInt(s.slice(2, 4), 16), b = parseInt(s.slice(4, 6), 16);
+    if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return hex;
+    const kk = Math.max(0, Math.min(1, Number(k) || 0));
+    const L = 0.299 * r + 0.587 * g + 0.114 * b;
+    const to = [L * 1.018, L, L * 0.952];
+    const out = [r, g, b].map((v, i) => Math.max(0, Math.min(255, Math.round(v + (to[i] - v) * kk))));
+    return '#' + out.map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  function inkSeed(str) {
+    const t = String(str || '');
+    let h = 2166136261;
+    for (let i = 0; i < t.length; i++) {
+      h ^= t.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return (h % 1000) / 97 + 0.37;
+  }
+
+  function f2(v) {
+    const n = Number(v);
+    return Number.isFinite(n) ? (Math.round(n * 100) / 100).toString() : '0';
+  }
+
+  /* 不规则泼墨团：极坐标多频扰动 + 中点二次贝塞尔平滑闭合 */
+  function inkBlotPath(cx, cy, r, seed, squash = 1.0) {
+    const sd = Number.isFinite(Number(seed)) ? Number(seed) : 1.3;
+    const n = 14;
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n;
+      const rr = r * (1.0 + 0.15 * Math.sin(a * 3.0 + sd) + 0.08 * Math.sin(a * 5.0 - sd * 1.7) + 0.05 * Math.cos(a * 8.0 + sd * 2.3));
+      pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * squash]);
+    }
+    const mid = (p, q) => [(p[0] + q[0]) * 0.5, (p[1] + q[1]) * 0.5];
+    const m0 = mid(pts[n - 1], pts[0]);
+    let d = `M${f2(m0[0])} ${f2(m0[1])}`;
+    for (let i = 0; i < n; i++) {
+      const p = pts[i];
+      const m = mid(p, pts[(i + 1) % n]);
+      d += `Q${f2(p[0])} ${f2(p[1])} ${f2(m[0])} ${f2(m[1])}`;
+    }
+    return d + 'Z';
+  }
+
+  /* 泼墨团背景：淡墨团身 + 湿墨晕边（墨晕边）+ 边缘飞溅墨点 */
+  function inkBlotBackdrop(cx, cy, r, seed, color, opacity, opts = {}) {
+    const col = color || INK_WASH;
+    const op = Math.max(0, Math.min(1, Number(opacity) || 0.1));
+    const squash = opts.squash || 1.0;
+    const d = inkBlotPath(cx, cy, r, seed, squash);
+    const parts = [
+      `<path d="${d}" fill="${col}" fill-opacity="${f2(op)}"/>`,
+      `<path d="${d}" stroke="${col}" stroke-width="${f2(Math.max(0.5, r * 0.045))}" stroke-opacity="${f2(Math.min(0.5, op * 1.25))}" stroke-linejoin="round"/>`,
+    ];
+    const specks = opts.specks === undefined ? 4 : opts.specks;
+    for (let k = 0; k < specks; k++) {
+      const a = seed * 1.9 + k * 2.399;
+      const dist = r * (1.12 + 0.16 * Math.sin(seed + k * 1.7));
+      const sr = Math.max(0.35, r * (0.035 + 0.025 * Math.abs(Math.sin(seed * 0.7 + k))));
+      parts.push(`<circle cx="${f2(cx + Math.cos(a) * dist)}" cy="${f2(cy + Math.sin(a) * dist * squash)}" r="${f2(sr)}" fill="${col}" fill-opacity="${f2(Math.min(0.6, op * 2.4))}"/>`);
+    }
+    return parts.join('');
+  }
+
+  /* 枯笔扫锋：两端尖细、中段饱满的填充笔触 + 两缕断续飞白丝 */
+  function drySwipe(x0, y0, x1, y1, w, color, opacity) {
+    const dx = x1 - x0, dy = y1 - y0;
+    const len = Math.max(0.001, Math.hypot(dx, dy));
+    const nx = -dy / len, ny = dx / len;
+    const P = (t, off) => [x0 + dx * t + nx * off, y0 + dy * t + ny * off];
+    const a = P(0, 0), b1 = P(0.30, w * 0.62), c1 = P(0.72, w * 0.42), e = P(1, w * 0.04);
+    const c2 = P(0.70, -w * 0.38), b2 = P(0.26, -w * 0.46);
+    const col = color || INK_DARK;
+    const op = Math.max(0, Math.min(1, Number(opacity) || 0.3));
+    const s1a = P(0.18, w * 0.18), s1b = P(0.94, w * 0.10);
+    const s2a = P(0.30, -w * 0.20), s2b = P(0.86, -w * 0.12);
+    return [
+      `<path d="M${f2(a[0])} ${f2(a[1])}C${f2(b1[0])} ${f2(b1[1])} ${f2(c1[0])} ${f2(c1[1])} ${f2(e[0])} ${f2(e[1])}C${f2(c2[0])} ${f2(c2[1])} ${f2(b2[0])} ${f2(b2[1])} ${f2(a[0])} ${f2(a[1])}Z" fill="${col}" fill-opacity="${f2(op)}"/>`,
+      `<path d="M${f2(s1a[0])} ${f2(s1a[1])}L${f2(s1b[0])} ${f2(s1b[1])}M${f2(s2a[0])} ${f2(s2a[1])}L${f2(s2b[0])} ${f2(s2b[1])}" stroke="${PAPER_LIT}" stroke-width="${f2(Math.max(0.3, w * 0.12))}" stroke-linecap="round" stroke-dasharray="${f2(len * 0.16)} ${f2(len * 0.07)} ${f2(len * 0.05)} ${f2(len * 0.09)}" stroke-opacity="0.7"/>`,
+    ].join('');
+  }
 
   const TIER_PALETTE = {
     '凡品': { accent: '#5c5852', wash: '#78736a', seal: '凡', sealOpacity: 0.58 },
@@ -838,6 +928,9 @@
       const s = Math.min(36.2 / spanX, 24.0 / spanY);
       return [
         `<svg class="ink-sword-orb-svg ink-custom-sword-orb" viewBox="0 0 48 48" width="38" height="38" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${aria}">`,
+        // sw40 泼墨团底 + 枯笔扫锋
+        inkBlotBackdrop(25.0, 24.6, 15.2, inkSeed(cfg.ink_finish + cfg.blade_style), INK_WASH, 0.075, { specks: 4 }),
+        drySwipe(9.6, 38.6, 38.4, 33.6, 3.2, INK_DARK, 0.18),
         // 书法飞白剑气弯弧
         `<path d="M8.4 29.8C10.2 16.4 21.0 8.0 35.6 8.4C24.8 11.4 15.6 18.8 11.6 28.6C10.6 31.0 8.0 31.6 8.4 29.8Z" fill="${fin.wash}" fill-opacity="0.24"/>`,
         `<path d="M11.0 26.4C14.6 16.6 22.8 11.0 33.6 10.0" stroke="${fin.accent}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="0.52"/>`,
@@ -895,7 +988,7 @@
       // 右下角金石落款印章
       `<rect x="211" y="69" width="17" height="17" rx="2.2" fill="${fin.accent}" fill-opacity="0.12" stroke="${fin.accent}" stroke-width="1.25" stroke-opacity="0.88"/>`,
       `<rect x="213.2" y="71.2" width="12.6" height="12.6" rx="1.2" stroke="${fin.accent}" stroke-width="0.55" stroke-opacity="0.55"/>`,
-      `<text x="219.5" y="81.2" text-anchor="middle" font-size="10.2" font-weight="700" fill="${fin.accent}" fill-opacity="0.92" font-family="KaiTi, STKaiti, Songti SC, serif">${sealChar}</text>`,
+      `<text x="219.5" y="81.2" text-anchor="middle" font-size="10.2" font-weight="700" fill="${fin.accent}" fill-opacity="0.92" font-family="Songti SC, STSong, SimSun, serif">${sealChar}</text>`,
       `</svg>`,
     ].join('');
   }
@@ -908,8 +1001,8 @@
       const aria = label || (forgeLv > 0 ? `本命飞剑 +${forgeLv}` : '本命飞剑');
       return customSwordSvg(customSword, { mode: 'orb', label: aria });
     }
-    const st = Math.max(0, Math.min(6, Number(realmStage) || 0));
-    const palette = [
+    const st = Math.max(0, Math.min(6, Math.floor(Number(realmStage) || 0)));
+    const paletteRaw = [
       { accent: '#2b3331', wash: '#5c6460', gem: '#6f6a5e' }, // 0 凡胎 · 墨铁古剑
       { accent: '#255d4f', wash: '#3f7f6f', gem: '#255d4f' }, // 1 炼体 · 青霜灵剑
       { accent: '#2e5077', wash: '#4e749f', gem: '#2e5077' }, // 2 炼气 · 太虚灵剑
@@ -918,6 +1011,8 @@
       { accent: '#7a2f27', wash: '#b24b3e', gem: '#9e3026' }, // 5 元婴 · 赤霄神剑
       { accent: '#1f1d1a', wash: '#8a611c', gem: '#9e3026' }, // 6 化神 · 鸿蒙道剑
     ][st];
+    // sw40 墨分五色：法器矿色向松烟墨收 30%，保留境界辨识
+    const palette = { accent: inkMixHex(paletteRaw.accent, 0.3), wash: inkMixHex(paletteRaw.wash, 0.3), gem: inkMixHex(paletteRaw.gem, 0.22) };
     const aria = escapeAttr(label || (forgeLv > 0 ? `本命飞剑 +${forgeLv}` : '本命飞剑'));
     const halo = st >= 2
       ? `<circle cx="24" cy="24" r="18.2" stroke="${palette.accent}" stroke-width="0.9" stroke-dasharray="5 3.5" stroke-opacity="0.42"/>`
@@ -927,6 +1022,9 @@
       : '';
     return [
       `<svg class="ink-sword-orb-svg" viewBox="0 0 48 48" width="38" height="38" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${aria}">`,
+      // sw40 泼墨团底 + 枯笔扫锋
+      inkBlotBackdrop(25.0, 24.6, 15.2, 2.1 + st * 0.73, INK_WASH, 0.075, { specks: 4 }),
+      drySwipe(9.6, 38.6, 38.4, 33.6, 3.2, INK_DARK, 0.20),
       // 淡墨飞白剑气弯弧
       `<path d="M8.8 29.5C10.5 16.5 21.2 8.2 35.4 8.6C24.8 11.4 15.8 18.6 11.8 28.4C10.8 30.8 8.4 31.4 8.8 29.5Z" fill="${palette.wash}" fill-opacity="0.22"/>`,
       `<path d="M11.2 26.2C14.8 16.6 22.8 11.2 33.2 10.2" stroke="${palette.accent}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.44"/>`,
@@ -956,12 +1054,13 @@
      极简水墨 UI 图标库 uiSvg(kind, tone = 'ink')
      28×28 视图、默认 20×20 渲染：浓墨书法骨线 + 矿色淡彩微点/晕染，按 kind|tone 缓存
      ========================================================================== */
+  // sw40：功能矿色整体降饱和 ~25%，朱砂仅留给 red（印章 / 警示）
   const UI_TONES = {
     ink: '#1f1d1a',
-    jade: '#255d4f',
-    gold: '#8a611c',
-    red: '#9e3026',
-    blue: '#2e5077',
+    jade: inkMixHex('#255d4f', 0.25),
+    gold: inkMixHex('#8a611c', 0.25),
+    red: INK_CINNABAR,
+    blue: inkMixHex('#2e5077', 0.25),
     muted: '#6f6b63',
   };
 
@@ -1231,7 +1330,9 @@
     if (!uiSvgCache[cacheKey]) {
       const accent = UI_TONES[t];
       const ink = t === 'muted' ? '#4f4b44' : INK_DARK;
-      uiSvgCache[cacheKey] = `<svg class="ink-ui-svg" viewBox="0 0 28 28" width="20" height="20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${drawer(ink, accent)}</svg>`;
+      const kindKey = UI_DRAWERS[k] ? k : 'intent';
+      const blot = inkBlotBackdrop(14.2, 14.6, 10.4, inkSeed(kindKey), t === 'ink' || t === 'muted' ? INK_WASH : accent, 0.06, { specks: 2 });
+      uiSvgCache[cacheKey] = `<svg class="ink-ui-svg" viewBox="0 0 28 28" width="20" height="20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${blot}${drawer(ink, accent)}</svg>`;
     }
     return uiSvgCache[cacheKey];
   }
@@ -1251,7 +1352,13 @@
     { name: '凝丹', accent: '#8a611c', wash: '#b2873a', gem: '#8a611c', haloOp: 0.24, hat: false },
     { name: '元婴', accent: '#9e3026', wash: '#c05044', gem: '#9e3026', haloOp: 0.26, hat: false },
     { name: '化神', accent: '#9e3026', wash: '#8a611c', gem: '#9e3026', haloOp: 0.28, hat: false },
-  ];
+  ].map((p) => ({
+    // sw40 墨分五色：法相矿色向松烟墨收 30%（宝石点睛仅收 18%）
+    ...p,
+    accent: inkMixHex(p.accent, 0.3),
+    wash: inkMixHex(p.wash, 0.3),
+    gem: inkMixHex(p.gem, 0.18),
+  }));
 
   const cultivatorInnerCache = Object.create(null);
   const cultivatorFullCache = Object.create(null);
@@ -1423,7 +1530,10 @@
     const st = Math.max(0, Math.min(6, Math.floor(Number(realmStage) || 0)));
     const sw = String(swordName || '').trim();
     if (!cultivatorInnerCache[st]) {
-      cultivatorInnerCache[st] = buildCultivatorInner(st);
+      // sw40 法相背后泼墨团 + 足下枯笔扫地
+      cultivatorInnerCache[st] = inkBlotBackdrop(60, 92, 44, 1.7 + st * 0.61, INK_WASH, 0.05, { specks: 5, squash: 1.18 })
+        + drySwipe(20, 186, 102, 180, 6.4, INK_DARK, 0.16)
+        + buildCultivatorInner(st);
     }
     if (!sw) {
       if (!cultivatorFullCache[st]) {
@@ -2301,7 +2411,7 @@
 
     // 4. 寒渊/霜尸冰灵：玄冰棘冠 + 寒雾幽影 + 冰青冷瞳
     frost() {
-      const ice = '#2e5077';
+      const ice = inkMixHex('#2e5077', 0.3);
       return [
         `<circle cx="24" cy="24" r="18.2" fill="${ice}" fill-opacity="0.11"/>`,
         // 冰棘棱冠与浮空霜刃
@@ -2363,8 +2473,18 @@
     const key = `${kind}|${sz}|${labelText}`;
     if (!monsterSvgCache[key]) {
       const aria = escapeAttr(labelText);
-      const inner = (MONSTER_DRAWERS[kind] || MONSTER_DRAWERS.beast)();
-      monsterSvgCache[key] = `<svg class="ink-monster-svg ink-monster-${kind}" viewBox="0 0 48 48" width="${sz}" height="${sz}" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${aria}">${inner}</svg>`;
+      // sw40：圆形淡墨底晕替换为不规则泼墨团（墨晕边 + 飞溅墨点），足下加枯笔扫锋；妖瞳统一朱砂点睛
+      const rawInner = (MONSTER_DRAWERS[kind] || MONSTER_DRAWERS.beast)();
+      const seed = inkSeed(kind);
+      let replaced = false;
+      const inner = drySwipe(7.5, 42.6, 41.0, 40.2, 3.0, INK_DARK, 0.16) + rawInner
+        .replace(/<circle cx="24" cy="24" r="(1[0-9](?:\.[0-9]+)?)" fill="([^"]+)" fill-opacity="([0-9.]+)"\/>/, (m, r, col, op) => {
+          replaced = true;
+          return inkBlotBackdrop(24, 24.4, Number(r) * 0.92, seed, col, Math.min(0.2, Number(op) * 1.25), { specks: 5 });
+        })
+        .replace(/#9e3026/g, INK_CINNABAR);
+      const innerFinal = replaced ? inner : inkBlotBackdrop(24, 24.4, 16.5, seed, INK_WASH, 0.12, { specks: 5 }) + inner;
+      monsterSvgCache[key] = `<svg class="ink-monster-svg ink-monster-${kind}" viewBox="0 0 48 48" width="${sz}" height="${sz}" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${aria}">${innerFinal}</svg>`;
     }
     return monsterSvgCache[key];
   }

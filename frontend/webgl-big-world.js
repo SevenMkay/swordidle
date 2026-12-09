@@ -107,6 +107,149 @@
     return t * t * (3 - 2 * t);
   }
 
+  /* --------------------------------------------------------------------------
+     sw40 墨分五色调色：所有场景彩色向松烟暖墨灰收敛（≈42% 去饱和），
+     仅高纯度朱砂红（血条 / 危险前摇 / 暴击）保留点睛；结果全部缓存，零每帧开销
+     -------------------------------------------------------------------------- */
+  const INK_CINNABAR = '#a8321f';
+  const INK_TONE_AMT = 0.5;
+  const _inkHexCache = new Map();
+  const _inkCssCache = new Map();
+  const _inkRgbOut = [0, 0, 0];
+
+  function inkToneRgb(r, g, b, k) {
+    const mx = Math.max(r, g, b);
+    const mn = Math.min(r, g, b);
+    const sat = mx > 0 ? (mx - mn) / mx : 0;
+    let kk = k;
+    // 朱砂点睛：高纯度朱红保留（仅轻收），其余彩色一律向墨灰靠拢
+    if (sat > 0.5 && r > 110 && r > g * 2.0 && r > b * 2.0) {
+      // 高纯朱红收敛为统一朱砂 #a8321f 色相（保留明度层次）
+      const lr = (0.299 * r + 0.587 * g + 0.114 * b) / 83.1;
+      r = r + (168 * lr - r) * 0.35;
+      g = g + (50 * lr - g) * 0.35;
+      b = b + (31 * lr - b) * 0.35;
+      kk = k * 0.18;
+    }
+    const L = 0.299 * r + 0.587 * g + 0.114 * b;
+    const gr = L * 1.018, gg = L, gb = L * 0.952; // 松烟暖墨灰（带宣纸暖调）
+    _inkRgbOut[0] = Math.max(0, Math.min(255, Math.round(r + (gr - r) * kk)));
+    _inkRgbOut[1] = Math.max(0, Math.min(255, Math.round(g + (gg - g) * kk)));
+    _inkRgbOut[2] = Math.max(0, Math.min(255, Math.round(b + (gb - b) * kk)));
+    return _inkRgbOut;
+  }
+
+  function _hex2(v) {
+    return (v < 16 ? '0' : '') + v.toString(16);
+  }
+
+  function _parseHexInto(s) {
+    // s 不含 '#'
+    if (s.length === 3 || s.length === 4) {
+      const r = parseInt(s[0] + s[0], 16), g = parseInt(s[1] + s[1], 16), b = parseInt(s[2] + s[2], 16);
+      return (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) ? [r, g, b] : null;
+    }
+    if (s.length === 6 || s.length === 8) {
+      const r = parseInt(s.slice(0, 2), 16), g = parseInt(s.slice(2, 4), 16), b = parseInt(s.slice(4, 6), 16);
+      return (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) ? [r, g, b] : null;
+    }
+    return null;
+  }
+
+  function inkHex(hex, amt) {
+    if (typeof hex !== 'string' || hex.charCodeAt(0) !== 35) return hex;
+    const k = amt === undefined ? INK_TONE_AMT : amt;
+    const key = k === INK_TONE_AMT ? hex : hex + '|' + k;
+    const hit = _inkHexCache.get(key);
+    if (hit) return hit;
+    const rgb = _parseHexInto(hex.slice(1).trim());
+    if (!rgb) return hex;
+    const o = inkToneRgb(rgb[0], rgb[1], rgb[2], k);
+    const out = '#' + _hex2(o[0]) + _hex2(o[1]) + _hex2(o[2]);
+    if (_inkHexCache.size > 2048) _inkHexCache.clear();
+    _inkHexCache.set(key, out);
+    return out;
+  }
+
+  /* CSS 颜色字符串（#hex / rgb() / rgba()）墨阶化，其它（渐变名/关键字）原样返回 */
+  function inkCss(str) {
+    if (typeof str !== 'string') return str;
+    const hit = _inkCssCache.get(str);
+    if (hit !== undefined) return hit;
+    let out = str;
+    const c0 = str.charCodeAt(0);
+    if (c0 === 35) {
+      const s = str.slice(1).trim();
+      const rgb = _parseHexInto(s);
+      if (rgb) {
+        const o = inkToneRgb(rgb[0], rgb[1], rgb[2], INK_TONE_AMT);
+        if (s.length === 8) {
+          out = `rgba(${o[0]},${o[1]},${o[2]},${(parseInt(s.slice(6, 8), 16) / 255).toFixed(3)})`;
+        } else if (s.length === 4) {
+          out = `rgba(${o[0]},${o[1]},${o[2]},${(parseInt(s[3] + s[3], 16) / 255).toFixed(3)})`;
+        } else {
+          out = '#' + _hex2(o[0]) + _hex2(o[1]) + _hex2(o[2]);
+        }
+      }
+    } else if (c0 === 114 && (str.startsWith('rgb(') || str.startsWith('rgba('))) {
+      const open = str.indexOf('(');
+      const close = str.lastIndexOf(')');
+      if (open > 0 && close > open) {
+        const parts = str.slice(open + 1, close).split(',');
+        if (parts.length >= 3) {
+          const r = parseFloat(parts[0]), g = parseFloat(parts[1]), b = parseFloat(parts[2]);
+          if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+            const o = inkToneRgb(r, g, b, INK_TONE_AMT);
+            out = parts.length >= 4
+              ? `rgba(${o[0]},${o[1]},${o[2]},${parts[3].trim()})`
+              : `rgb(${o[0]},${o[1]},${o[2]})`;
+          }
+        }
+      }
+    }
+    if (_inkCssCache.size > 6000) _inkCssCache.clear();
+    _inkCssCache.set(str, out);
+    return out;
+  }
+
+  /* 为 Canvas2D 上下文实例安装墨阶调色拦截（fillStyle / strokeStyle / shadowColor / 渐变色标），仅初始化时一次 */
+  function inkify2D(c) {
+    if (!c || c.__inkified) return c;
+    try {
+      const proto = Object.getPrototypeOf(c);
+      const wrapProp = (name) => {
+        const d = Object.getOwnPropertyDescriptor(proto, name);
+        if (!d || !d.set || !d.get) return;
+        Object.defineProperty(c, name, {
+          configurable: true,
+          enumerable: true,
+          get() { return d.get.call(this); },
+          set(v) { d.set.call(this, typeof v === 'string' ? inkCss(v) : v); },
+        });
+      };
+      wrapProp('fillStyle');
+      wrapProp('strokeStyle');
+      wrapProp('shadowColor');
+      const wrapGrad = (g) => {
+        if (g && typeof g.addColorStop === 'function') {
+          const add = g.addColorStop;
+          g.addColorStop = function (o, col) { add.call(this, o, inkCss(col)); };
+        }
+        return g;
+      };
+      const crg = c.createRadialGradient;
+      const clg = c.createLinearGradient;
+      if (typeof crg === 'function') {
+        c.createRadialGradient = function (x0, y0, r0, x1, y1, r1) { return wrapGrad(crg.call(this, x0, y0, r0, x1, y1, r1)); };
+      }
+      if (typeof clg === 'function') {
+        c.createLinearGradient = function (x0, y0, x1, y1) { return wrapGrad(clg.call(this, x0, y0, x1, y1)); };
+      }
+      c.__inkified = true;
+    } catch (e) { /* 拦截失败时保持原生上下文 */ }
+    return c;
+  }
+
   /* 与 GLSL 完全一致的蜿蜒墨溪中心线（自北向南穿过西谷并汇入 (-58, 10) 寒潭） */
   function streamCenterX(z) {
     return -57.6 + Math.sin((z - 10.0) * 0.055) * 6.4 + Math.sin(z * 0.025) * 1.8;
@@ -325,6 +468,18 @@
       float mossDapple = smoothstep(0.64, 0.86, noise2(xz * 1.35 + q * 1.8));
       col = mix(col, mineralJade * 0.76, mossDapple * 0.20);
 
+      // sw40 泼墨大团 + 墨晕边 + 墨团内飞白（全部复用 splash / nMacro / splashSub / feibaiStreak，零新增 FBM）
+      float townCalm = mix(0.42, 1.0, smoothstep(13.0, 26.0, rOrigin));
+      float blotField = splash * 0.60 + nMacro * 0.40 + (splashSub - 0.5) * 0.16;
+      float poMo = smoothstep(0.585, 0.70, blotField);
+      float poMoCore = smoothstep(0.70, 0.86, blotField);
+      float moYun = smoothstep(0.565, 0.600, blotField) * smoothstep(0.650, 0.600, blotField) * (0.55 + 0.45 * splashSub);
+      vec3 poMoInk = mix(splashIndigo, inkDark, 0.40 + 0.35 * poMoCore);
+      col = mix(col, poMoInk, clamp(poMo * (0.20 + poMoCore * 0.14) * townCalm, 0.0, 0.36));
+      col = mix(col, inkDark, clamp(moYun * 0.34 * townCalm, 0.0, 0.34));
+      float feibaiWhite = smoothstep(0.74, 0.93, feibaiStreak) * poMo;
+      col = mix(col, paperBase * 1.02, feibaiWhite * 0.42);
+
       // 宋画焦墨等高渗化晕边（零额外 FBM：沿缓坡与秘境台地自然勾勒写意山石等高墨韵）
       float contourWave = fract((vElev + (q.x - 0.5) * 0.44 + (splashSub - 0.5) * 0.22) * 1.55);
       float contourStroke = smoothstep(0.05, 0.13, contourWave) * smoothstep(0.27, 0.13, contourWave);
@@ -500,6 +655,11 @@
         col = mix(col, wCol, smoothstep(0.07, 0.55, waterMask) * 0.90);
       }
 
+      // sw40 墨分五色：生态色相向松烟暖墨灰收敛，以墨阶浓淡而非色相区分地貌（妖王期间略留赭红警示）
+      float inkLuma = dot(col, vec3(0.299, 0.587, 0.114));
+      vec3 inkGray = vec3(inkLuma * 1.018, inkLuma, inkLuma * 0.952);
+      col = mix(col, inkGray, 0.48 * (1.0 - uDanger * 0.45));
+
       // 4. 流动山海云海雾带（轻量合并采样，保留柔静古绢雾岚）
       vec2 mistUv1 = xz * 0.052 + vec2(uTime * 0.022, -uTime * 0.014);
       float mistW = noise2(mistUv1);
@@ -538,8 +698,10 @@
       // 博物馆级古画卷边缘柔晕暗角（极淡暖茶包边，收束画面静谧感）
       vec2 scrUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
       vec2 vigP = (scrUv - 0.5) * vec2(1.08, 1.0);
-      float vig = smoothstep(0.38, 0.92, length(vigP));
-      col = mix(col, col * vec3(0.925, 0.912, 0.892), vig * 0.55);
+      float vig = smoothstep(0.36, 0.95, length(vigP));
+      // sw40 宣纸卷边淡墨暗角：外圈以淡墨晕收边（随泼墨场轻微起伏，似墨渗纸边）
+      float vigInk = vig * (0.80 + 0.20 * splashSub);
+      col = mix(col, col * vec3(0.880, 0.872, 0.858), vigInk * 0.62);
 
       gl_FragColor = vec4(col, 1.0);
     }
@@ -641,6 +803,9 @@
       float fiber = (noise(vec2(az * 98.0, elev * 34.0)) - 0.5) * 0.020
                   + (noise(vec2(az * 32.0, elev * 110.0)) - 0.5) * 0.014;
       col += fiber;
+      // sw40 天穹墨分五色（朱砂印日已在前绘制，此处仅轻收云岚花青）
+      float skyLuma = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(col, vec3(skyLuma * 1.018, skyLuma, skyLuma * 0.952), 0.30 * (1.0 - sunDisc) * (1.0 - uDanger * 0.5));
 
       if (uStealth > 0.01) {
         float luma = dot(col, vec3(0.299, 0.587, 0.114));
@@ -654,8 +819,9 @@
       // 与地面完全一致的古卷边缘柔晕暗角
       vec2 scrUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
       vec2 vigP = (scrUv - 0.5) * vec2(1.08, 1.0);
-      float vig = smoothstep(0.38, 0.92, length(vigP));
-      col = mix(col, col * vec3(0.925, 0.912, 0.892), vig * 0.55);
+      float vig = smoothstep(0.36, 0.95, length(vigP));
+      // sw40 宣纸卷边淡墨暗角：外圈以淡墨晕收边（随泼墨场轻微起伏，似墨渗纸边）
+      col = mix(col, col * vec3(0.880, 0.872, 0.858), vig * 0.58);
 
       col = mix(col, uFlashColor, clamp(uFlash, 0.0, 0.44));
       gl_FragColor = vec4(col, 1.0);
@@ -746,6 +912,9 @@
       // 皴法淡墨肌理 + 古绢细纹
       col = mix(col, deepCrest * 0.86, smoothstep(0.40, 0.82, cunfa) * (1.0 - depth * 0.75) * 0.22);
       col += (noise(gl_FragCoord.xy * 0.30) - 0.5) * 0.018;
+      // sw40 远山墨分五色：石青石绿收为清墨 / 淡墨（空气透视由纸色雾承接）
+      float mtnLuma = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(col, vec3(mtnLuma * 1.018, mtnLuma, mtnLuma * 0.952), 0.48 * (1.0 - uDanger * 0.45));
 
       // 山脚云霭淡化 + 游动卷云丝带（使群峰如郭熙早春图般氤氲消融于宣纸云雾）
       float mistDrift = fbm(vec2(vUv.x * 3.8 + uTime * 0.026 + uSeed, vUv.y * 2.8 + sw.y * 0.6));
@@ -1109,7 +1278,7 @@
     const _rayHit = THREE ? new THREE.Vector3() : null;
     const _raycaster = THREE ? new THREE.Raycaster() : null;
     const _fogPeace = THREE ? new THREE.Color('#d5cfc1') : null;
-    const _fogDanger = THREE ? new THREE.Color('#6e5047') : null;
+    const _fogDanger = THREE ? new THREE.Color('#5f524c') : null;
     const _fogStealth = THREE ? new THREE.Color('#d3cec2') : null;
     const _fogStorm = THREE ? new THREE.Color('#272e38') : null;
     const _fogCol = THREE ? new THREE.Color('#d5cfc1') : null;
@@ -1117,14 +1286,14 @@
     const _screenRes = THREE ? new THREE.Vector2(1280, 720) : null;
     const _qInv = THREE ? new THREE.Quaternion() : null;
     const _petalPeaceCols = THREE ? [
-      new THREE.Color('#c7a49e'),
-      new THREE.Color('#d6c4bc'),
-      new THREE.Color('#7d9d90'),
+      new THREE.Color(inkHex('#c7a49e')),
+      new THREE.Color(inkHex('#d6c4bc')),
+      new THREE.Color(inkHex('#7d9d90')),
     ] : [];
     const _petalDangerCols = THREE ? [
-      new THREE.Color('#ff5530'),
-      new THREE.Color('#f5a638'),
-      new THREE.Color('#d42f1e'),
+      new THREE.Color(inkHex('#ff5530')),
+      new THREE.Color(inkHex('#f5a638')),
+      new THREE.Color(inkHex('#d42f1e')),
     ] : [];
     const _tmpColor = THREE ? new THREE.Color() : null;
 
@@ -1489,7 +1658,19 @@
       return geo;
     }
 
+    function inkToneOpts(opts) {
+      if (!opts || typeof opts !== 'object' || opts._inkToned) return opts;
+      const o = { ...opts, _inkToned: true };
+      const keys = Object.keys(o);
+      for (let i = 0; i < keys.length; i++) {
+        const v = o[keys[i]];
+        if (typeof v === 'string' && v.charCodeAt(0) === 35) o[keys[i]] = inkHex(v);
+      }
+      return o;
+    }
+
     function makeInkMatSafe(opts = {}) {
+      opts = inkToneOpts(opts);
       const ink = getInkStage();
       if (ink && typeof ink.makeInkMat === 'function') {
         const m = ink.makeInkMat(opts);
@@ -1515,6 +1696,7 @@
     }
 
     function makeOutlinedMeshSafe(geo, inkOpts = {}, outlineWidth = 0, outlineColor = '#2e2a24') {
+      inkOpts = inkToneOpts(inkOpts);
       const ink = getInkStage();
       // 地形地标与古松竹石默认使用零硬黑描边，依托 INK_NPR_FRAG 菲涅尔淡墨晕染呈现写意水墨轮廓
       if (outlineWidth > 0.0005 && ink && typeof ink.makeOutlinedMesh === 'function') {
@@ -1620,14 +1802,14 @@
       sh.position.y = 0.04;
       g.add(sh);
 
-      const hitFlashMesh = new THREE.Mesh(geo.hitRing, getSharedBasicMat('#fff2c4', true, 0.88));
+      const hitFlashMesh = new THREE.Mesh(geo.hitRing, getSharedBasicMat('#f6f1e4', true, 0.88));
       hitFlashMesh.position.y = 0.72;
       hitFlashMesh.visible = false;
       g.add(hitFlashMesh);
       ud.hitFlashMesh = hitFlashMesh;
 
       // 妖物蓄势反击朱砂前摇警戒环（共享几何体与材质，零每帧分配）
-      const telegraphRing = new THREE.Mesh(geo.hitRing, getSharedBasicMat('#c83b2b', true, 0.76));
+      const telegraphRing = new THREE.Mesh(geo.hitRing, getSharedBasicMat(INK_CINNABAR, true, 0.76));
       telegraphRing.position.y = 0.12;
       telegraphRing.visible = false;
       g.add(telegraphRing);
@@ -1857,7 +2039,7 @@
       hpBg.renderOrder = 21;
       hpBarGroup.add(hpBg);
 
-      const hpFill = new THREE.Mesh(geo.mobHpFillGeo, getSharedBasicMat(isSpecialFill ? '#b27d28' : '#a93629', true, 0.98));
+      const hpFill = new THREE.Mesh(geo.mobHpFillGeo, getSharedBasicMat(isSpecialFill ? '#8e7444' : INK_CINNABAR, true, 0.98));
       hpFill.position.z = 0.016;
       hpFill.renderOrder = 22;
       hpBarGroup.add(hpFill);
@@ -1957,7 +2139,7 @@
       if (!sharedBasicMats[key]) {
         const isOpaque = opacity >= 0.99;
         const m = new THREE.MeshBasicMaterial({
-          color,
+          color: inkHex(color),
           transparent: !isOpaque,
           opacity,
           depthWrite: isOpaque,
@@ -2247,7 +2429,7 @@
       const c = document.createElement('canvas');
       c.width = 256;
       c.height = 76;
-      const ctx = c.getContext('2d');
+      const ctx = inkify2D(c.getContext('2d'));
       if (!ctx) return null;
 
       ctx.clearRect(0, 0, 256, 76);
@@ -2639,7 +2821,7 @@
         uniforms: {
           uTime: { value: 0 },
           uColor: { value: new THREE.Color(cfgPalette.vfx || '#2b6b5c') },
-          uAccent: { value: new THREE.Color('#c89c42') },
+          uAccent: { value: new THREE.Color(inkHex('#c89c42')) },
           uPulse: { value: 0.9 },
         },
       });
@@ -2659,7 +2841,7 @@
       hBg.position.z = 0.008;
       hBg.renderOrder = 26;
       heroHpBarGroup.add(hBg);
-      heroHpFillMat = new THREE.MeshBasicMaterial({ color: '#255d4f', side: THREE.DoubleSide, transparent: true, opacity: 0.98 });
+      heroHpFillMat = new THREE.MeshBasicMaterial({ color: '#3a4f49', side: THREE.DoubleSide, transparent: true, opacity: 0.98 });
       heroHpFillMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(1.58, 0.12)), heroHpFillMat);
       heroHpFillMesh.position.z = 0.016;
       heroHpFillMesh.renderOrder = 27;
@@ -2787,7 +2969,7 @@
         uniforms: {
           uTime: { value: 0 },
           uColor: { value: new THREE.Color(cfgPalette.vfx || '#2e5c52') },
-          uAccent: { value: new THREE.Color('#a88746') },
+          uAccent: { value: new THREE.Color(inkHex('#a88746')) },
           uPulse: { value: 0 },
         },
       });
@@ -3073,13 +3255,13 @@
       safeRingGroup.position.set(0, baseY + 0.08, 0);
       const safeOuter = new THREE.Mesh(
         markSharedGeo(new THREE.RingGeometry(18.52, 19.10, 72)),
-        new THREE.MeshBasicMaterial({ color: '#255d4f', transparent: true, opacity: 0.58, side: THREE.DoubleSide, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: inkHex('#255d4f'), transparent: true, opacity: 0.58, side: THREE.DoubleSide, depthWrite: false })
       );
       safeOuter.rotation.x = -Math.PI * 0.5;
       safeRingGroup.add(safeOuter);
       const safeInner = new THREE.Mesh(
         markSharedGeo(new THREE.RingGeometry(18.14, 18.32, 72)),
-        new THREE.MeshBasicMaterial({ color: '#c49d4c', transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: inkHex('#c49d4c'), transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
       );
       safeInner.rotation.x = -Math.PI * 0.5;
       safeRingGroup.add(safeInner);
@@ -3169,7 +3351,7 @@
         side: THREE.DoubleSide,
         uniforms: {
           uTime: { value: 0 },
-          uColor: { value: new THREE.Color('#c89c3c') },
+          uColor: { value: new THREE.Color(inkHex('#c89c3c')) },
           uAccent: { value: new THREE.Color('#9e3026') },
           uPulse: { value: 0.45 },
         },
@@ -3361,7 +3543,7 @@
         side: THREE.DoubleSide,
         uniforms: {
           uTime: { value: 0 },
-          uColor: { value: new THREE.Color('#4ca8b0') },
+          uColor: { value: new THREE.Color(inkHex('#4ca8b0')) },
           uStealth: { value: 0 },
         },
       });
@@ -4430,7 +4612,7 @@
       const c = document.createElement('canvas');
       c.width = 256;
       c.height = 56;
-      const ctx = c.getContext('2d');
+      const ctx = inkify2D(c.getContext('2d'));
       if (!ctx) return null;
 
       const label = realm ? `${name} · ${realm}` : String(name || '同道剑修');
@@ -4494,7 +4676,7 @@
       const c = document.createElement('canvas');
       c.width = 256;
       c.height = 56;
-      const ctx = c.getContext('2d');
+      const ctx = inkify2D(c.getContext('2d'));
       if (!ctx) return null;
       ctx.clearRect(0, 0, 256, 56);
 
@@ -7530,7 +7712,7 @@
       const c = document.createElement('canvas');
       c.width = size;
       c.height = size;
-      const gctx = c.getContext('2d');
+      const gctx = inkify2D(c.getContext('2d'));
       if (!gctx) return c;
       const r = size * 0.5;
       const g = gctx.createRadialGradient(r, r, r * 0.04, r, r, r);
@@ -7549,7 +7731,7 @@
       const c = document.createElement('canvas');
       c.width = size;
       c.height = size;
-      const gctx = c.getContext('2d');
+      const gctx = inkify2D(c.getContext('2d'));
       if (!gctx) return c;
 
       let s = (seedVal | 0) || 12347;
@@ -7626,7 +7808,7 @@
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;
-      const gctx = c.getContext('2d');
+      const gctx = inkify2D(c.getContext('2d'));
       if (!gctx) return c;
       const puffs = [
         [0.24, 0.56, 0.24, 0.42, 0.36],
@@ -7660,7 +7842,7 @@
       const c = document.createElement('canvas');
       c.width = size;
       c.height = size;
-      const gctx = c.getContext('2d');
+      const gctx = inkify2D(c.getContext('2d'));
       if (!gctx) return c;
 
       const cx = size * 0.5;
@@ -7762,7 +7944,7 @@
       const c = document.createElement('canvas');
       c.width = size;
       c.height = size;
-      const gctx = c.getContext('2d');
+      const gctx = inkify2D(c.getContext('2d'));
       if (!gctx) return c;
       const cx = size * 0.5, cy = size * 0.5, rMain = size * 0.36;
       const wash = makeSplashedInkStamp2D(size, [118, 86, 156], [84, 72, 128], 7133, { alpha: 0.26, rimAlpha: 0.14, specks: 10 });
@@ -7793,7 +7975,7 @@
         const tile = document.createElement('canvas');
         tile.width = 256;
         tile.height = 256;
-        const pctx = tile.getContext('2d');
+        const pctx = inkify2D(tile.getContext('2d'));
         if (pctx) {
           pctx.fillStyle = '#d5cfc1';
           pctx.fillRect(0, 0, 256, 256);
@@ -7845,7 +8027,7 @@
         const ftile = document.createElement('canvas');
         ftile.width = 128;
         ftile.height = 128;
-        const fctx = ftile.getContext('2d');
+        const fctx = inkify2D(ftile.getContext('2d'));
         if (fctx) {
           let fs = 91873;
           const frnd = () => {
@@ -7971,7 +8153,7 @@
       if (!targetCanvas) return false;
       let ctx = null;
       try {
-        ctx = targetCanvas.getContext('2d');
+        ctx = inkify2D(targetCanvas.getContext('2d'));
       } catch (_) {
         ctx = null;
       }
@@ -8330,10 +8512,10 @@
         width * 0.5, height * 0.5, Math.min(width, height) * 0.28,
         width * 0.5, height * 0.5, Math.max(width, height) * 0.73
       );
-      svg.addColorStop(0, 'rgba(64, 54, 40, 0)');
-      svg.addColorStop(0.56, 'rgba(64, 54, 40, 0.03)');
-      svg.addColorStop(0.84, 'rgba(56, 46, 34, 0.11)');
-      svg.addColorStop(1, 'rgba(46, 38, 28, 0.20)');
+      svg.addColorStop(0, 'rgba(30, 28, 25, 0)');
+      svg.addColorStop(0.56, 'rgba(30, 28, 25, 0.035)');
+      svg.addColorStop(0.84, 'rgba(26, 24, 21, 0.13)');
+      svg.addColorStop(1, 'rgba(20, 18, 16, 0.24)');
       cachedScrollVigGrad2d = svg;
 
       const vg = ctx.createRadialGradient(
@@ -13434,7 +13616,7 @@
           const hRatio = heroMaxHp > 0 ? Math.max(0.001, Math.min(1, heroHp / heroMaxHp)) : 1;
           heroHpFillMesh.scale.x = hRatio;
           heroHpFillMesh.position.x = -(1 - hRatio) * 0.79;
-          heroHpFillMat.color.set(hRatio < 0.35 ? '#9e3026' : '#255d4f');
+          heroHpFillMat.color.set(hRatio < 0.35 ? INK_CINNABAR : '#3a4f49');
           if (heroShieldFillMesh) {
             const shRatio = heroMaxShield > 0 ? Math.max(0, Math.min(1, heroShield / heroMaxShield)) : 0;
             heroShieldFillMesh.visible = shRatio > 0.01;
