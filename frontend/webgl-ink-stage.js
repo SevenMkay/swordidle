@@ -124,41 +124,41 @@
         col = mix(col, uInkColor, clamp(dryBrush * 0.44, 0.0, 0.56));
       }
 
-      // 温和降饱和 ~28%，收敛至宋代古绢素宣淡墨雅韵
+      // 适度收敛饱和，保留松烟焦墨与青绿矿物对比（避免前景在宣纸底上显得灰虚）
       vec3 luma = vec3(dot(col, vec3(0.299, 0.587, 0.114)));
-      col = mix(col, mix(luma, vec3(0.82, 0.79, 0.73), 0.14), 0.28);
-      col = mix(col, min(col, vec3(0.87, 0.85, 0.80)), 0.36);
+      col = mix(col, mix(luma, vec3(0.84, 0.80, 0.73), 0.10), 0.15);
+      col = mix(col, min(col, vec3(0.90, 0.87, 0.81)), 0.18);
 
       // 屏幕空间细微古绢宣纸经纬纤维肌理，令 3D 模型融入 2D 纸本画卷
-      float silkH = (noise2(gl_FragCoord.xy * vec2(0.42, 0.18)) - 0.5) * 0.028;
-      float silkV = (noise2(gl_FragCoord.xy * vec2(0.18, 0.42)) - 0.5) * 0.022;
+      float silkH = (noise2(gl_FragCoord.xy * vec2(0.42, 0.18)) - 0.5) * 0.024;
+      float silkV = (noise2(gl_FragCoord.xy * vec2(0.18, 0.42)) - 0.5) * 0.018;
       col += silkH + silkV;
 
       // 视向菲涅尔：柔润墨晕边缘 + 淡雅水墨灵韵（收敛 3D 光泽感轮廓光）
       float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.35);
-      float inkEdge = smoothstep(0.48, 0.84, fresnel);
-      vec3 softInkTint = mix(uInkColor, vec3(0.20, 0.24, 0.23), 0.32);
-      col = mix(col, softInkTint, inkEdge * 0.36);
+      float inkEdge = smoothstep(0.46, 0.82, fresnel);
+      vec3 softInkTint = mix(uInkColor, vec3(0.10, 0.13, 0.15), 0.42);
+      col = mix(col, softInkTint, inkEdge * 0.44);
 
-      vec3 calmRim = mix(uRimColor, mix(vec3(dot(uRimColor, vec3(0.299, 0.587, 0.114))), vec3(0.82, 0.79, 0.73), 0.16), 0.28);
-      float qiRim = smoothstep(0.50, 0.90, fresnel) * smoothstep(0.22, 0.86, ndl) * (uRimStrength * 0.58);
-      col = mix(col, calmRim, clamp(qiRim, 0.0, 0.56));
+      vec3 calmRim = mix(uRimColor, mix(vec3(dot(uRimColor, vec3(0.299, 0.587, 0.114))), vec3(0.84, 0.80, 0.73), 0.14), 0.24);
+      float qiRim = smoothstep(0.50, 0.90, fresnel) * smoothstep(0.22, 0.86, ndl) * (uRimStrength * 0.56);
+      col = mix(col, calmRim, clamp(qiRim, 0.0, 0.54));
 
       // 受击朱砂/暖宣闪回
       if (uHitFlash > 0.01) {
         col = mix(col, vec3(0.92, 0.87, 0.78), uHitFlash * 0.72);
       }
 
-      // 轻柔画卷雾气统一色温，使前景模型亦与古绢背景水乳交融
-      col = mix(col, uFogColor, 0.08);
+      // 极轻画卷色温融合，杜绝前景白雾发虚
+      col = mix(col, uFogColor, 0.025);
 
-      // 远近山水空气透视（淡墨云雾留白）
+      // 远近山水空气透视（仅作用于中远景，保持战斗前景墨色浓实）
       if (uFogDepth > 0.001) {
         float dist = length(vViewPos);
-        float fogAmt = smoothstep(7.0, uFogDepth, dist);
-        // 山脚额外云雾淡化，营造“山腰断云”国画构图
-        float lowMist = smoothstep(1.8, -2.8, vWorldPos.y) * 0.42;
-        col = mix(col, uFogColor, clamp(fogAmt + lowMist, 0.0, 0.92));
+        float fogAmt = smoothstep(9.5, uFogDepth, dist);
+        // 山脚额外云雾淡化，营造“山脚断雾”国画构图
+        float lowMist = smoothstep(1.2, -2.8, vWorldPos.y) * 0.28;
+        col = mix(col, uFogColor, clamp(fogAmt + lowMist, 0.0, 0.88));
       }
 
       gl_FragColor = vec4(col, uOpacity);
@@ -273,14 +273,14 @@
 
     void main() {
       vec2 uv = vUv;
-      // 1. 古绢素宣纸本基底（沉静温润陈绢色阶，告别刺眼高亮白）
-      vec3 topPeace = vec3(0.785, 0.762, 0.706);
-      vec3 midPeace = vec3(0.848, 0.824, 0.770);
-      vec3 botPeace = vec3(0.805, 0.785, 0.735);
+      // 1. 陈年熟宣纸本基底（温润明朗古宣留白，与松烟浓墨山脊和立体墨兽拉开笔墨对比）
+      vec3 topPeace = vec3(0.818, 0.792, 0.732);
+      vec3 midPeace = vec3(0.888, 0.860, 0.800);
+      vec3 botPeace = vec3(0.854, 0.828, 0.770);
 
-      vec3 topDanger = vec3(0.22, 0.13, 0.14);
-      vec3 midDanger = vec3(0.44, 0.24, 0.21);
-      vec3 botDanger = vec3(0.66, 0.51, 0.43);
+      vec3 topDanger = vec3(0.20, 0.11, 0.12);
+      vec3 midDanger = vec3(0.42, 0.22, 0.19);
+      vec3 botDanger = vec3(0.64, 0.48, 0.40);
 
       vec3 topC = mix(topPeace, topDanger, uDanger);
       vec3 midC = mix(midPeace, midDanger, uDanger);
@@ -291,10 +291,10 @@
 
       // 陈宣茶渍微晕（低频温润古绢斑驳感）
       float teaMottle = fbm(uv * vec2(3.2, 2.4) + vec2(1.7, 4.1));
-      vec3 teaCol = mix(vec3(0.735, 0.705, 0.638), vec3(0.28, 0.16, 0.15), uDanger);
-      col = mix(col, teaCol, smoothstep(0.36, 0.82, teaMottle) * 0.18);
+      vec3 teaCol = mix(vec3(0.768, 0.732, 0.658), vec3(0.26, 0.14, 0.14), uDanger);
+      col = mix(col, teaCol, smoothstep(0.38, 0.82, teaMottle) * 0.16);
 
-      // 2. 宋画淡墨云岚：域扭曲湿墨在天际自然晕散流淌
+      // 2. 宋画泼墨青岚云气：域扭曲湿墨在天际自然晕散，带墨晕水痕
       vec2 washCoord = vec2(uv.x * 2.35 + uTime * 0.011, uv.y * 2.85);
       vec2 warp = vec2(
         fbm(washCoord + vec2(0.0, 2.1)),
@@ -303,17 +303,17 @@
       float splashA = fbm(washCoord + 1.55 * warp);
       float splashB = fbm(washCoord * 1.45 - 1.15 * warp + vec2(2.3, 6.1));
 
-      // 上天与左天淡墨青灰云岚（右下留白呼吸感）
-      float skyZone = smoothstep(0.24, 0.92, uv.y) * (0.62 + 0.38 * smoothstep(0.95, 0.15, uv.x));
+      // 上天与左天泼墨青黛云岚（右下留白呼吸感）
+      float skyZone = smoothstep(0.26, 0.92, uv.y) * (0.62 + 0.38 * smoothstep(0.95, 0.15, uv.x));
       float cloudInk = smoothstep(0.40, 0.78, splashA * 0.68 + splashB * 0.32) * skyZone;
-      float waterRim = smoothstep(0.36, 0.48, splashA) * smoothstep(0.62, 0.46, splashA) * skyZone;
+      float waterRim = smoothstep(0.36, 0.47, splashA) * smoothstep(0.60, 0.47, splashA) * skyZone;
 
-      vec3 cyanMistWash = mix(vec3(0.61, 0.65, 0.62), vec3(0.16, 0.09, 0.11), uDanger);
-      vec3 deepInkWash  = mix(vec3(0.43, 0.48, 0.47), vec3(0.09, 0.05, 0.06), uDanger);
-      col = mix(col, cyanMistWash, cloudInk * mix(0.26, 0.50, uDanger));
-      col = mix(col, deepInkWash, smoothstep(0.58, 0.86, splashA) * skyZone * mix(0.18, 0.42, uDanger));
+      vec3 cyanMistWash = mix(vec3(0.55, 0.62, 0.61), vec3(0.15, 0.08, 0.10), uDanger);
+      vec3 deepInkWash  = mix(vec3(0.30, 0.38, 0.41), vec3(0.08, 0.04, 0.05), uDanger);
+      col = mix(col, cyanMistWash, cloudInk * mix(0.30, 0.52, uDanger));
+      col = mix(col, deepInkWash, smoothstep(0.58, 0.86, splashA) * skyZone * mix(0.22, 0.44, uDanger));
       // 湿墨渗纸外晕水痕
-      col = mix(col, mix(vec3(0.54, 0.60, 0.57), vec3(0.32, 0.15, 0.14), uDanger), waterRim * 0.14);
+      col = mix(col, mix(vec3(0.40, 0.49, 0.50), vec3(0.30, 0.13, 0.12), uDanger), waterRim * 0.22);
 
       // 3. 手绘古绢朱砂印日 / 剑冢赤月（温雅矿物朱砂印泥感，非刺眼高饱和圆）
       vec2 sunPos = vec2(0.68, 0.74);
@@ -432,36 +432,53 @@
       vec3 body    = mix(uBodyColor, uDangerTint * 1.32, uDanger * 0.46);
       vec3 mineral = mix(uMineralColor, vec3(0.58, 0.25, 0.20), uDanger * 0.65);
       vec3 mist    = mix(uMistColor, vec3(0.58, 0.36, 0.30), uDanger * 0.68);
-      vec3 deepPool = mix(vec3(0.13, 0.16, 0.16), vec3(0.15, 0.07, 0.08), uDanger);
+      vec3 deepPool = mix(vec3(0.058, 0.072, 0.092), vec3(0.12, 0.05, 0.06), uDanger);
+      float solidFactor = 1.0 - uGossamer * 0.72;
 
-      // 基底青黛到山体淡墨过渡（低反差宋画水墨层次）
-      vec3 col = mix(crest, body, smoothstep(0.04, 0.58, depthFromCrest));
+      // 基底浓墨山脊向山体青绿水墨过渡
+      vec3 col = mix(crest, body, smoothstep(0.04, 0.62, depthFromCrest));
 
-      // 泼墨淡染（沿着山脊与山坳温润积墨）
-      float crestPool = smoothstep(0.28, 0.0, depthFromCrest) * (0.42 + 0.58 * splashField);
-      col = mix(col, deepPool, clamp((crestPool * 0.44 + ravineInk * 0.24) * (1.0 - uGossamer * 0.72), 0.0, 0.58));
+      // 泼墨浓染（沿山脊棱线与幽谷重笔积松烟碳墨，告别灰淡发虚）
+      float crestPool = smoothstep(0.34, 0.0, depthFromCrest) * (0.52 + 0.48 * splashField);
+      float ridgeLine = smoothstep(0.14, 0.0, depthFromCrest) * solidFactor;
+      col = mix(col, deepPool, clamp((crestPool * 0.62 + ravineInk * 0.34 + ridgeLine * 0.32) * solidFactor, 0.0, 0.82));
 
-      // 淡雅石青 / 淡黛矿物颜料顺着湿墨边缘自然流淌晕染
-      float mineralWash = smoothstep(0.36, 0.76, splashField) * smoothstep(0.02, 0.34, depthFromCrest) * smoothstep(0.92, 0.30, depthFromCrest);
-      col = mix(col, mineral, mineralWash * mix(0.42, 0.16, uGossamer));
+      // 石青 / 石绿矿物泼彩沿湿墨边沿渗化流淌 + 墨晕水痕收边
+      float mineralWash = smoothstep(0.34, 0.74, splashField) * smoothstep(0.03, 0.34, depthFromCrest) * smoothstep(0.90, 0.28, depthFromCrest);
+      float pigmentEdge = smoothstep(0.32, 0.42, splashField) * smoothstep(0.52, 0.42, splashField) * solidFactor;
+      col = mix(col, mineral, mineralWash * mix(0.54, 0.22, uGossamer));
+      col = mix(col, deepPool, pigmentEdge * 0.32);
 
-      // 干笔飞白拉丝（斜向苍劲皴擦，露出若隐若现古绢留白）
-      float feibaiN = noise(vec2(vUv.x * 24.0 + vUv.y * 11.0 + uSeed, vUv.y * 42.0 - vUv.x * 8.0));
-      float feibaiStreak = smoothstep(0.68, 0.93, feibaiN) * smoothstep(0.06, 0.42, depthFromCrest) * (1.0 - uGossamer * 0.75);
-      col = mix(col, mist, feibaiStreak * 0.24);
+      // 干笔飞白拉丝（斜向苍劲皴擦，露出宣纸呼吸感）
+      float feibaiN = noise(vec2(vUv.x * 26.0 + vUv.y * 12.0 + uSeed, vUv.y * 44.0 - vUv.x * 9.0));
+      float feibaiStreak = smoothstep(0.68, 0.93, feibaiN) * smoothstep(0.06, 0.44, depthFromCrest) * (1.0 - uGossamer * 0.75);
+      col = mix(col, mist, feibaiStreak * 0.28);
+
+      // 近中景山脊焦墨苔点（米氏/张大千式聚簇松烟点苔，厚重有骨力）
+      if (uGossamer < 0.55) {
+        vec2 dotGrid = vec2(vUv.x * 38.0 + uSeed * 3.1, vUv.y * 22.0);
+        vec2 dCell = floor(dotGrid);
+        vec2 dLoc = fract(dotGrid) - 0.5;
+        float dRand = hash(dCell);
+        float clusterMask = smoothstep(0.46, 0.72, noise(dCell * 0.28 + uSeed));
+        float dotZone = smoothstep(0.02, 0.16, depthFromCrest) * smoothstep(0.42, 0.16, depthFromCrest);
+        float dotSpot = step(0.62, dRand) * clusterMask * dotZone
+                      * smoothstep(0.28, 0.08, length(dLoc * vec2(1.0, 1.35)));
+        col = mix(col, deepPool * 0.78, dotSpot * (1.0 - uGossamer) * 0.62);
+      }
 
       // 古绢纤维微粒
-      col += (noise(gl_FragCoord.xy * 0.32) - 0.5) * 0.024;
+      col += (noise(gl_FragCoord.xy * 0.32) - 0.5) * 0.020;
 
-      // 3. 山腰断云留白（轻柔云岚从山腰缓漫截断，飘逸空灵）
+      // 3. 山脚断雾留白（干净暖宣云岚仅在山脚截断，上方六成峰峦浓墨挺立）
       vec2 mistP = vec2(vUv.x * 4.4 + uTime * 0.024 + uSeed, vUv.y * 3.4);
       float driftMist = fbm(mistP + 0.75 * vec2(noise(mistP * 1.5), noise(mistP * 1.5 + 3.7)));
-      float waistBand = smoothstep(0.62, 0.12, vUv.y + (driftMist - 0.5) * 0.30);
-      col = mix(col, mist, waistBand * 0.90);
+      float waistBand = smoothstep(0.46, 0.07, vUv.y + (driftMist - 0.5) * 0.24);
+      col = mix(col, mist, waistBand * 0.94);
 
-      // 顶部晕边略微淡透进古绢，山脚柔和消散进云海
-      float softTopFade = smoothstep(0.01, 0.48, silAlpha);
-      float finalAlpha = softTopFade * smoothstep(0.0, 0.28, vUv.y) * mix(0.88, 0.48, uGossamer);
+      // 顶部晕边柔和渗宣，山脚干净溶入宣纸云海
+      float softTopFade = smoothstep(0.01, 0.42, silAlpha);
+      float finalAlpha = softTopFade * smoothstep(0.0, 0.24, vUv.y) * mix(0.96, 0.58, uGossamer);
       gl_FragColor = vec4(col, finalAlpha);
     }
   `;
@@ -553,41 +570,78 @@
 
     void main() {
       vec3 N = normalize(vNormalW);
-      float topMask = smoothstep(0.32, 0.78, N.y);
+      float topMask = smoothstep(0.30, 0.76, N.y);
       float radial = length(vLocalPos.xz);
 
-      // 域扭曲泼墨岩石肌理（浓墨/青黛/石绿/宣白飞白）
-      vec2 rockP = vWorldPos.xz * 0.68 + vec2(vWorldPos.y * 0.45, -vWorldPos.y * 0.35);
+      // 域扭曲泼墨积染肌理（中央陈宣战台 + 外圈松烟/花青/石绿重笔泼墨 + 墨晕水痕 + 飞白 + 焦墨苔点）
+      vec2 rockP = vWorldPos.xz * 0.64 + vec2(vWorldPos.y * 0.42, -vWorldPos.y * 0.32);
       vec2 warp = vec2(fbm(rockP + vec2(2.1, 1.3)), fbm(rockP + vec2(-3.4, 4.2)));
-      float splash = fbm(rockP + 1.45 * warp);
-      float feibai = noise(vec2(vWorldPos.x * 4.8 + vWorldPos.y * 2.2, vWorldPos.y * 9.5 + vWorldPos.z * 3.1));
+      float splash = fbm(rockP + 1.55 * warp);
+      float splashDetail = fbm(rockP * 1.85 - 0.95 * warp + vec2(4.2, -1.7));
+      float feibai = noise(vec2(vWorldPos.x * 5.4 + vWorldPos.y * 2.4, vWorldPos.y * 10.5 + vWorldPos.z * 3.4));
+      float topFeibai = noise(vec2(vWorldPos.x * 8.5 + vWorldPos.z * 3.2, vWorldPos.z * 2.1 - vWorldPos.x * 1.8));
 
-      vec3 deepInk   = mix(vec3(0.18, 0.21, 0.21), vec3(0.18, 0.09, 0.09), uDanger);
-      vec3 indigoInk = mix(vec3(0.32, 0.39, 0.38), vec3(0.32, 0.17, 0.16), uDanger);
-      vec3 malachite = mix(vec3(0.42, 0.52, 0.48), vec3(0.50, 0.26, 0.21), uDanger);
-      vec3 paperMist = mix(vec3(0.845, 0.822, 0.770), vec3(0.56, 0.36, 0.30), uDanger);
+      vec3 pineSoot  = mix(vec3(0.068, 0.082, 0.098), vec3(0.12, 0.055, 0.06), uDanger);
+      vec3 indigoInk = mix(vec3(0.135, 0.225, 0.285), vec3(0.28, 0.12, 0.12), uDanger);
+      vec3 jadeWash  = mix(vec3(0.185, 0.385, 0.335), vec3(0.46, 0.20, 0.16), uDanger);
+      vec3 agedPaper = mix(vec3(0.882, 0.848, 0.776), vec3(0.62, 0.42, 0.34), uDanger);
+      vec3 warmTea   = mix(vec3(0.795, 0.752, 0.672), vec3(0.48, 0.28, 0.23), uDanger);
+      vec3 paperMist = mix(vec3(0.868, 0.842, 0.780), vec3(0.54, 0.34, 0.28), uDanger);
 
-      // 崖顶轻盈青绿宣纸晕染，崖侧浓墨与石绿交错流淌
-      vec3 rockCol = mix(deepInk, indigoInk, smoothstep(0.26, 0.72, splash));
-      rockCol = mix(rockCol, malachite, smoothstep(0.48, 0.84, splash) * (0.45 + 0.45 * topMask));
-      // 崖顶受光处揉入温润宣白与飞白
-      float topPaperWash = topMask * (0.42 + 0.32 * smoothstep(0.2, 0.85, fbm(vWorldPos.xz * 0.9 + 1.5)));
-      rockCol = mix(rockCol, paperMist * 0.94, topPaperWash * 0.68);
-      rockCol = mix(rockCol, paperMist, smoothstep(0.68, 0.94, feibai) * (1.0 - topMask * 0.4) * 0.32);
+      // 1. 泼墨崖体基底（松烟浓墨 -> 花青 -> 石绿积染 + 墨晕水痕收边）
+      vec3 rockCol = mix(pineSoot, indigoInk, smoothstep(0.24, 0.68, splash));
+      rockCol = mix(rockCol, jadeWash, smoothstep(0.46, 0.82, splash) * (0.48 + 0.42 * topMask));
+      float cliffPigmentRing = smoothstep(0.34, 0.45, splash) * smoothstep(0.56, 0.45, splash);
+      rockCol = mix(rockCol, pineSoot * 0.82, cliffPigmentRing * 0.48);
 
-      // 流动云雾自崖脚与外缘漫涌，将崖石无缝溶入宣纸云海
+      // 2. 崖顶中央陈年宣纸战斗主坪（由内向外以泼墨与墨晕水痕自然围框）
+      float rimNoise = (splash - 0.5) * 1.15 + (splashDetail - 0.5) * 0.42;
+      float rWarped = radial + rimNoise;
+      float paperArena = topMask * smoothstep(2.68, 1.42, rWarped);
+      float inkFrameBand = topMask * smoothstep(1.38, 2.55, rWarped);
+      float watercolorRing = topMask * smoothstep(1.52, 2.08, rWarped) * smoothstep(2.64, 2.08, rWarped);
+
+      // 中央宣纸微含茶渍纸韵与宣纸纤维，托举黑墨妖兽与湿墨脚影
+      float teaWash = fbm(vWorldPos.xz * 0.82 + vec2(1.9, -2.4));
+      vec3 arenaPaper = mix(agedPaper, warmTea, smoothstep(0.32, 0.82, teaWash) * 0.34);
+      vec3 col = mix(rockCol, arenaPaper, paperArena * 0.94);
+
+      // 外圈泼墨围合（松烟浓墨 + 花青石绿积染，增强画卷实体感）
+      vec3 frameTint = mix(indigoInk, jadeWash, smoothstep(0.38, 0.78, splashDetail));
+      frameTint = mix(frameTint, pineSoot, smoothstep(0.54, 0.86, splash) * 0.62);
+      col = mix(col, frameTint, inkFrameBand * 0.64);
+      // 湿墨渗宣水痕环（墨晕水痕）
+      col = mix(col, mix(pineSoot, indigoInk, 0.45), watercolorRing * (0.34 + 0.24 * splashDetail));
+
+      // 3. 干笔飞白拉丝（崖壁纵皴 + 墨框斜飞白）
+      float wallFeibai = smoothstep(0.68, 0.94, feibai) * (1.0 - topMask * 0.55);
+      float rimFeibai = smoothstep(0.72, 0.95, topFeibai) * inkFrameBand;
+      col = mix(col, agedPaper, clamp(wallFeibai * 0.36 + rimFeibai * 0.28, 0.0, 0.46));
+
+      // 4. 焦墨苔点（聚簇点苔于墨框与崖肩石隙，锚定厚重山水根基）
+      vec2 mossUv = vWorldPos.xz * 3.8;
+      vec2 mCell = floor(mossUv);
+      vec2 mLoc = fract(mossUv) - 0.5;
+      float mRand = hash(mCell);
+      float mCluster = smoothstep(0.45, 0.74, noise(mCell * 0.32 + vec2(3.1, 7.4)));
+      float mZone = smoothstep(1.35, 2.05, rWarped) * smoothstep(3.85, 2.75, radial) * smoothstep(0.15, 0.65, N.y);
+      float mossDot = step(0.60, mRand) * mCluster * mZone
+                    * smoothstep(0.28, 0.08, length(mLoc * vec2(1.0, 1.25)));
+      col = mix(col, pineSoot * 0.72, mossDot * 0.78);
+
+      // 5. 崖脚与极外缘轻雾收敛（不侵入中央战斗区）
       float mistDrift = fbm(vec2(vWorldPos.x * 0.55 + uTime * 0.08, vWorldPos.y * 0.85 + vWorldPos.z * 0.45));
-      float bottomFade = smoothstep(-2.95, -1.55, vWorldPos.y + (mistDrift - 0.5) * 0.85);
-      float rimMist = smoothstep(1.95, 3.45, radial + (mistDrift - 0.5) * 0.95);
-      float mistCover = clamp((1.0 - bottomFade) * 0.92 + rimMist * 0.78, 0.0, 1.0);
+      float bottomFade = smoothstep(-3.05, -2.05, vWorldPos.y + (mistDrift - 0.5) * 0.65);
+      float rimMist = smoothstep(3.15, 4.35, radial + (mistDrift - 0.5) * 0.75);
+      float mistCover = clamp((1.0 - bottomFade) * 0.88 + rimMist * 0.62, 0.0, 0.96);
 
-      vec3 finalCol = mix(rockCol, paperMist, mistCover);
-      finalCol += (noise(gl_FragCoord.xy * 0.32) - 0.5) * 0.025;
+      vec3 finalCol = mix(col, paperMist, mistCover);
+      finalCol += (noise(gl_FragCoord.xy * 0.34) - 0.5) * 0.022;
 
-      // 边缘与底部完全羽化透明，彻底消除多边形硬轮廓
-      float radialAlpha = smoothstep(3.65, 2.35, radial + (mistDrift - 0.5) * 0.85);
-      float heightAlpha = smoothstep(-3.05, -1.78, vWorldPos.y + (mistDrift - 0.5) * 0.65);
-      float alpha = clamp(radialAlpha * heightAlpha * (0.86 + 0.14 * splash), 0.0, 0.90);
+      // 战斗主台坚实不虚，仅外缘与崖底自然羽化溶入宣纸云海
+      float radialAlpha = smoothstep(4.45, 3.35, radial + (mistDrift - 0.5) * 0.70);
+      float heightAlpha = smoothstep(-3.15, -2.18, vWorldPos.y + (mistDrift - 0.5) * 0.55);
+      float alpha = clamp(radialAlpha * heightAlpha * (0.94 + 0.06 * splash), 0.0, 0.98);
       if (alpha < 0.01) discard;
       gl_FragColor = vec4(finalCol, alpha);
     }
@@ -915,11 +969,11 @@
         col = mix(col, mix(uRuneColor, vec3(0.89, 0.86, 0.79), 0.55), clamp(uSlashFlare * 0.24, 0.0, 0.36));
       }
 
-      col = mix(col, uFogColor, 0.07);
+      col = mix(col, uFogColor, 0.02);
 
       if (uFogDepth > 0.001) {
         float dist = length(vViewPos);
-        float fogAmt = smoothstep(7.5, uFogDepth, dist);
+        float fogAmt = smoothstep(9.5, uFogDepth, dist);
         col = mix(col, uFogColor, clamp(fogAmt, 0.0, 0.85));
       }
 
@@ -1104,7 +1158,7 @@
      -------------------------------------------------------------------------- */
   const LIGHT_DIR = new THREE.Vector3(0.55, 0.85, 0.62).normalize();
   const INK_DARK = new THREE.Color('#1a1815');
-  const FOG_PEACE = new THREE.Color('#d8d2c3');
+  const FOG_PEACE = new THREE.Color('#ded7c7');
   const FOG_DANGER = new THREE.Color('#5a3931');
 
   // 预分配模块级复写向量/颜色，彻底消除主循环 GC 分配
@@ -4493,6 +4547,7 @@
   const _paintedInkMobTexCache = Object.create(null);
   const _paintedInkAuraCanvasCache = Object.create(null);
   const _paintedInkAuraMatCache = Object.create(null);
+  const _mobContactShadowMatCache = Object.create(null);
   let _paintedMobSharedGeos = null;
 
   function normalizeSumiSpecies(species) {
@@ -4535,6 +4590,9 @@
   function paintSumiMobCanvas(species, elite = false, isBoss = false) {
     if (typeof document === 'undefined') return null;
     const sp = normalizeSumiSpecies(species);
+    if (root.InkBestiary) {
+      return root.InkBestiary.frame(isBoss ? 'boss' : sp, 'idle', 0, elite && !isBoss).canvas;
+    }
     const bossFlag = Boolean(isBoss || sp === 'boss');
     const eliteFlag = Boolean(elite && !bossFlag);
     const S = bossFlag ? 320 : 256;
@@ -5240,6 +5298,9 @@
   function getPaintedInkMobTex(species, elite = false, isBoss = false) {
     if (!THREE) return null;
     const sp = normalizeSumiSpecies(species);
+    if (root.InkBestiary) {
+      return root.InkBestiary.texture(root.InkBestiary.frame(isBoss ? 'boss' : sp, 'idle', 0, elite && !isBoss));
+    }
     const bossFlag = Boolean(isBoss || sp === 'boss');
     const eliteFlag = Boolean(elite && !bossFlag);
     const key = `${sp}|${eliteFlag ? 1 : 0}|${bossFlag ? 1 : 0}`;
@@ -5322,21 +5383,98 @@
     return mat;
   }
 
+  function getMobContactShadowMat(variant = 'normal', forVolume = true) {
+    const key = `${variant || 'normal'}|${forVolume ? 1 : 0}`;
+    if (_mobContactShadowMatCache[key]) return _mobContactShadowMatCache[key];
+    if (typeof document === 'undefined' || !THREE) {
+      return getDemonBasicMat(`sh_fb_${key}`, '#15181c', forVolume ? 0.68 : 0.48, true);
+    }
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    if (!ctx) return getDemonBasicMat(`sh_fb_${key}`, '#15181c', forVolume ? 0.68 : 0.48, true);
+    ctx.clearRect(0, 0, 128, 128);
+    const isBoss = variant === 'boss';
+    const isElite = variant === 'elite';
+    const isGold = variant === 'treasure';
+    const coreCol = isBoss
+      ? 'rgba(22, 12, 14, 0.86)'
+      : isElite
+      ? 'rgba(24, 15, 18, 0.82)'
+      : isGold
+      ? 'rgba(34, 28, 16, 0.78)'
+      : 'rgba(16, 20, 24, 0.80)';
+    const midCol = isBoss
+      ? 'rgba(64, 22, 20, 0.48)'
+      : isElite
+      ? 'rgba(54, 26, 26, 0.44)'
+      : isGold
+      ? 'rgba(126, 94, 30, 0.36)'
+      : 'rgba(26, 34, 38, 0.44)';
+    const rimCol = isBoss
+      ? 'rgba(128, 38, 26, 0.22)'
+      : isGold
+      ? 'rgba(196, 156, 58, 0.20)'
+      : 'rgba(34, 44, 48, 0.16)';
+
+    // 有机湿墨晕染接触脚影（主松烟墨核 + 偏心渗宣墨瓣 + 极淡墨晕水痕收边）
+    const blobs = [
+      [64, 64, 46, 36, 1.0],
+      [52, 61, 30, 24, 0.78],
+      [77, 67, 28, 22, 0.74],
+      [63, 55, 26, 19, 0.62],
+      [66, 73, 25, 18, 0.58],
+    ];
+    for (let i = 0; i < blobs.length; i++) {
+      const b = blobs[i];
+      ctx.save();
+      ctx.translate(b[0], b[1]);
+      ctx.scale(b[2], b[3]);
+      ctx.globalAlpha = b[4];
+      const g = ctx.createRadialGradient(0, 0, 0.06, 0, 0, 1.0);
+      g.addColorStop(0.0, coreCol);
+      g.addColorStop(0.52, midCol);
+      g.addColorStop(0.82, rimCol);
+      g.addColorStop(1.0, 'rgba(16, 20, 24, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    const mat = markSharedMat(new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      opacity: forVolume ? (isBoss ? 0.96 : 0.92) : 0.76,
+    }));
+    _mobContactShadowMatCache[key] = mat;
+    return mat;
+  }
+
   function getPaintedMobSharedGeos() {
     if (_paintedMobSharedGeos) return _paintedMobSharedGeos;
     const shieldRing1 = new THREE.TorusGeometry(0.96, 0.036, 8, 28);
     shieldRing1.rotateX(Math.PI * 0.5);
     const shieldRing2 = new THREE.TorusGeometry(0.84, 0.028, 8, 24);
+    const shadowPlane = new THREE.PlaneGeometry(1.92, 1.62);
+    shadowPlane.rotateX(-Math.PI * 0.5);
     _paintedMobSharedGeos = {
       mainPlane: markSharedGeo(new THREE.PlaneGeometry(2.4, 2.4)),
       auraPlane: markSharedGeo(new THREE.PlaneGeometry(2.6, 2.6)),
+      shadowPlane: markSharedGeo(shadowPlane),
       shieldRing1: markSharedGeo(shieldRing1),
       shieldRing2: markSharedGeo(shieldRing2),
     };
     return _paintedMobSharedGeos;
   }
 
-  /* 构建全系 3 层流动水墨画卷山海妖兽（手绘宣纸渗化泼墨广告牌 + 视差墨雾背晕 + 流墨双烟，零几何球柱玩具感） */
+  /* 构建全系山海妖兽（优先 InkMob3D 立体墨兽 + 湿墨接触脚影；无 3D 时回退宣纸手绘广告牌 + 视差墨雾） */
   function build3DInkDemon(kind = 'wraith', eliteFlag = false, bossFlag = false) {
     let species = kind;
     let isElite = Boolean(eliteFlag);
@@ -5347,6 +5485,7 @@
     const normSp = normalizeSumiSpecies(species);
 
     const g = new THREE.Group();
+    g.rotation.order = 'YXZ';
     const pGeos = getPaintedMobSharedGeos();
     const sc = isBoss ? 2.08 : (isElite ? 1.46 : (species === 'mini' ? 0.85 : 1.18));
     const footScale = isBoss ? 1.45 : (isElite ? 1.18 : (species === 'mini' ? 0.78 : 1.04));
@@ -5363,39 +5502,59 @@
       ? 'jade'
       : 'normal';
 
-    // 1. 地面熏朱砂妖气环（与剑修仙白碧玉清辉一眼区隔）
-    attachDemonFootRing(g, footScale, footVariant);
+    const useVolume3D = Boolean(root.InkMob3D);
 
-    // 2. 背层视差淡墨雾晕平面（柔和漂移，与主水墨画卷拉开景深层次）
+    // 1. 有机湿墨接触脚影（sh）：深润松烟墨晕牢牢锚定 3D 墨兽于宣纸地面，杜绝发飘
+    const sh = new THREE.Mesh(pGeos.shadowPlane, getMobContactShadowMat(footVariant, useVolume3D));
+    sh.position.set(0, 0.022, 0);
+    const shBaseScale = footScale * (useVolume3D ? 1.08 : 0.96);
+    sh.scale.setScalar(shBaseScale);
+    sh.renderOrder = 1;
+    g.add(sh);
+    g.userData.sh = sh;
+    g.userData.shBaseScale = shBaseScale;
+
+    // 2. 传统广告牌妖气环与背层墨雾（立体 InkMob3D 启用时自动隐藏，避免同心硬环与飘带遮挡精雕关节）
+    if (!useVolume3D) {
+      attachDemonFootRing(g, footScale, footVariant);
+    }
+
     const backAura = new THREE.Mesh(pGeos.auraPlane, getPaintedInkAuraMat(auraVariant));
     backAura.position.set(0, 1.06, -0.14);
     backAura.renderOrder = 5;
     g.add(backAura);
     g.userData.inkBackAura = backAura;
 
-    // 3. 主手绘宣纸渗化水墨妖兽广告牌平面（256x256 / 320x320 缓存 CanvasTexture + 有机边缘水波微颤）
-    const mobTex = getPaintedInkMobTex(normSp, isElite, isBoss);
-    const mobMat = trackShaderMat(new THREE.ShaderMaterial({
-      vertexShader: PAINTED_MOB_VERT,
-      fragmentShader: PAINTED_MOB_FRAG,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      uniforms: {
-        uMap:      { value: mobTex },
-        uTime:     { value: 0 },
-        uPhase:    { value: Math.random() * 6.283 },
-        uHitFlash: { value: 0 },
-        uFlipX:    { value: 1.0 },
-        uOpacity:  { value: 1.0 },
-      },
-    }));
-    const mainPlane = new THREE.Mesh(pGeos.mainPlane, mobMat);
-    mainPlane.position.set(0, 1.12, 0.0);
-    mainPlane.renderOrder = 7;
-    g.add(mainPlane);
-    g.userData.inkBillboard = mainPlane;
-    g.userData.inkBillboardMat = mobMat;
+    if (useVolume3D) {
+      const volume = g.userData.volume = root.InkMob3D.create(normSp, isElite);
+      g.add(volume.group);
+      g.userData.inkMats = [trackShaderMat(volume.material)];
+      backAura.visible = false;
+    } else {
+      const mobTex = getPaintedInkMobTex(normSp, isElite, isBoss);
+      const mobMat = trackShaderMat(new THREE.ShaderMaterial({
+        vertexShader: PAINTED_MOB_VERT,
+        fragmentShader: PAINTED_MOB_FRAG,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uMap:      { value: mobTex },
+          uTime:     { value: 0 },
+          uPhase:    { value: Math.random() * 6.283 },
+          uHitFlash: { value: 0 },
+          uFlipX:    { value: 1.0 },
+          uOpacity:  { value: 1.0 },
+        },
+      }));
+      const mainPlane = new THREE.Mesh(pGeos.mainPlane, mobMat);
+      mainPlane.position.set(0, 1.12, 0.0);
+      mainPlane.renderOrder = 7;
+      g.add(mainPlane);
+      g.userData.inkBillboard = mainPlane;
+      g.userData.inkBillboardMat = mobMat;
+      g.userData.inkMats = [mobMat];
+    }
 
     // 4. 玄甲魔将双层可击碎朱砂符箓护盾环（保留清晰战斗破盾视觉反馈）
     if (species === 'shield' && !isBoss) {
@@ -5412,8 +5571,10 @@
       g.userData.shieldLayer2 = layer2;
     }
 
-    // 5. 2 缕绕身飘逸流墨烟丝
-    attachDemonInkWisps(g, footScale, footVariant);
+    // 5. 仅广告牌模式挂载腰际流墨烟丝（InkMob3D 立体关节保持干净利落）
+    if (!useVolume3D) {
+      attachDemonInkWisps(g, footScale, footVariant);
+    }
 
     const poolKey = (species === 'treasure' || species === 'shield' || species === 'split' || species === 'mini' || species === 'boss')
       ? species
@@ -5422,7 +5583,6 @@
     g.userData.baseScale = sc;
     g.userData.species = species;
     g.userData.poolKind = poolKey;
-    g.userData.inkMats = [mobMat];
     return g;
   }
 
@@ -5466,7 +5626,7 @@
     let qiRibbonMats = [];
     let qiRibbons = [];
     const inkCranes = [];
-    const mistPeaceColor = new THREE.Color('#d9d3c5');
+    const mistPeaceColor = new THREE.Color('#dfd8c8');
     const mistDangerColor = new THREE.Color('#8e5c4c');
     const petalMotes = [];
     const petalPeaceColors = [
@@ -5722,6 +5882,10 @@
       } else {
         mesh.rotation.set(0, 0, 0);
         mesh.scale.setScalar(mesh.userData.baseScale || (isElite ? 1.24 : 0.96));
+        if (mesh.userData.sh) {
+          mesh.userData.sh.position.y = 0.022;
+          mesh.userData.sh.scale.setScalar(mesh.userData.shBaseScale || 1.0);
+        }
         const ims = mesh.userData.inkMats;
         if (ims) {
           for (let i = 0; i < ims.length; i++) ims[i].uniforms.uHitFlash.value = 0;
@@ -6055,12 +6219,12 @@
       skyMesh.renderOrder = -6;
       scene.add(skyMesh);
 
-      // 2. 四层宋画淡墨青岚山水幕墙（低反差古绢墨色 + 淡黛微岚 + 山腰断云，适配 30° 长焦立轴镜头）
+      // 2. 四层泼墨青绿山水幕墙（近山松烟焦墨重骨 + 矿物石青石绿积染 + 山脚暖宣断雾）
       const ranges = [
-        { y: 2.85, z: -18.8, w: 44, h: 13.8, seed: 9.2, crest: '#87938f', body: '#b8bdb4', mineral: '#7f9390', mist: '#d7d1c3', danger: '#563431', gossamer: 1.0 },
-        { y: 1.85, z: -15.6, w: 38, h: 12.6, seed: 1.3, crest: '#5d6e6a', body: '#929e97', mineral: '#5c7c77', mist: '#d7d1c3', danger: '#452624', gossamer: 0.46 },
-        { y: 0.60, z: -11.6, w: 32, h: 10.8, seed: 4.1, crest: '#354844', body: '#63756e', mineral: '#446861', mist: '#d6d0c2', danger: '#341c1b', gossamer: 0.18 },
-        { y: -0.65, z: -7.9, w: 26, h: 9.0,  seed: 7.4, crest: '#222f2d', body: '#41524c', mineral: '#365851', mist: '#d5cfc0', danger: '#221312', gossamer: 0.04 },
+        { y: 2.85, z: -18.8, w: 44, h: 13.8, seed: 9.2, crest: '#68787b', body: '#9ea8a4', mineral: '#607e80', mist: '#dfd8c8', danger: '#563431', gossamer: 0.92 },
+        { y: 1.85, z: -15.6, w: 38, h: 12.6, seed: 1.3, crest: '#3c4e52', body: '#6e7f7c', mineral: '#3b6665', mist: '#dfd8c8', danger: '#452624', gossamer: 0.42 },
+        { y: 0.60, z: -11.6, w: 32, h: 10.8, seed: 4.1, crest: '#1d2b30', body: '#435856', mineral: '#285754', mist: '#ded7c7', danger: '#341c1b', gossamer: 0.14 },
+        { y: -0.65, z: -7.9, w: 26, h: 9.0,  seed: 7.4, crest: '#11191e', body: '#28393a', mineral: '#1d4644', mist: '#ddd6c5', danger: '#221312', gossamer: 0.02 },
       ];
       ranges.forEach((rg, idx) => {
         const geo = new THREE.PlaneGeometry(rg.w, rg.h, 40, 12);
@@ -6108,11 +6272,11 @@
         inkCranes.push({ mesh: cm, baseY: cs.y, z: cs.z, speed: cs.speed, phase: cs.phase, x: cs.x });
       });
 
-      // 3. 体积流动水墨云海（古绢淡岚色温，柔和托浮立轴山水与仙崖）
+      // 3. 山脚断雾云海（退居远山脚下与崖底之外，避免白雾笼罩前景战斗区）
       const mistConfigs = [
-        { y: -0.72, z: -10.5, w: 32,   h: 5.8, sp: 0.048,  seed: 1.8, alpha: 0.50, col: '#d9d3c5', ro: -3 },
-        { y: -1.42, z: -4.6,  w: 24,   h: 4.6, sp: -0.062, seed: 6.4, alpha: 0.42, col: '#dbd5c7', ro: -2.5 },
-        { y: -1.65, z: 1.30,  w: 16.5, h: 2.6, sp: 0.056,  seed: 3.9, alpha: 0.34, col: '#dad4c6', ro: 2 },
+        { y: -0.82, z: -12.4, w: 34,   h: 5.4, sp: 0.045,  seed: 1.8, alpha: 0.38, col: '#dfd8c8', ro: -3.4 },
+        { y: -1.60, z: -7.6,  w: 26,   h: 3.8, sp: -0.056, seed: 6.4, alpha: 0.24, col: '#e0d9ca', ro: -2.8 },
+        { y: -2.48, z: 1.35,  w: 17.0, h: 2.0, sp: 0.048,  seed: 3.9, alpha: 0.14, col: '#dfd8c8', ro: 2 },
       ];
       mistConfigs.forEach((mc) => {
         const mat = new THREE.ShaderMaterial({
@@ -6177,8 +6341,8 @@
       }
       if (stageWatercolorMistTex) {
         const backMistSpecs = [
-          { y: -0.28, z: -2.2, w: 12.5, h: 4.4, speed:  0.46, span: 10.5, phase: 0.15, opacity: 0.22, ro: -2.2 },
-          { y:  0.52, z: -4.8, w: 17.5, h: 5.8, speed: -0.34, span: 13.0, phase: 0.62, opacity: 0.18, ro: -3.2 },
+          { y: -0.42, z: -6.5, w: 14.0, h: 4.0, speed:  0.42, span: 11.5, phase: 0.15, opacity: 0.14, ro: -2.6 },
+          { y:  0.48, z: -9.4, w: 18.5, h: 5.4, speed: -0.32, span: 13.5, phase: 0.62, opacity: 0.13, ro: -3.2 },
         ];
         backMistSpecs.forEach((bm) => {
           const bMat = new THREE.MeshBasicMaterial({
@@ -6203,26 +6367,26 @@
         });
       }
 
-      // 4. 云端泼墨仙崖（28 段有机起伏崖峰 + 泼墨青绿着色器无缝消融进宣纸云海，零硬黑多边形框）
-      const cliffGeo = new THREE.CylinderGeometry(3.45, 2.25, 2.65, 28, 8);
+      // 4. 泼墨仙崖战台（32 段宽厚起伏崖峰 + 中央陈宣战坪与四周松烟花青泼墨，稳健托举 3D 墨兽）
+      const cliffGeo = new THREE.CylinderGeometry(4.15, 2.75, 2.75, 32, 8);
       const cp = cliffGeo.attributes.position;
       for (let i = 0; i < cp.count; i++) {
         const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i);
         const ang = Math.atan2(z, x);
-        const hNorm = (y + 1.325) / 2.65; // 0(底)..1(顶)
+        const hNorm = (y + 1.375) / 2.75; // 0(底)..1(顶)
         const organic = 1.0
-          + 0.14 * Math.sin(ang * 3.0 + 0.6)
-          + 0.09 * Math.cos(ang * 5.0 - 1.1)
-          + 0.05 * Math.sin(ang * 7.0 + hNorm * 2.4);
-        const pinch = 0.78 + 0.22 * Math.sin(hNorm * Math.PI * 0.85);
+          + 0.11 * Math.sin(ang * 3.0 + 0.6)
+          + 0.07 * Math.cos(ang * 5.0 - 1.1)
+          + 0.04 * Math.sin(ang * 7.0 + hNorm * 2.4);
+        const pinch = 0.80 + 0.20 * Math.sin(hNorm * Math.PI * 0.85);
         cp.setX(i, x * organic * pinch);
-        cp.setZ(i, z * organic * pinch * 0.92);
+        cp.setZ(i, z * organic * pinch * 0.94);
         if (hNorm > 0.88) {
-          // 崖顶柔和微拱且带自然岩脊起伏，摒弃生硬平板切割感
-          const rDist = Math.hypot(x, z) / 3.45;
-          const dome = Math.max(0, 1.0 - rDist * rDist) * 0.12;
-          const ripple = 0.06 * Math.sin(x * 1.15 + z * 0.85) + 0.04 * Math.cos(x * 2.1 - z * 1.5);
-          cp.setY(i, 1.24 + dome + ripple - rDist * rDist * 0.26);
+          // 崖顶中央微平承重，外缘柔弧下垂，令妖兽脚影紧贴地面
+          const rDist = Math.hypot(x, z) / 4.15;
+          const dome = Math.max(0, 1.0 - rDist * rDist) * 0.08;
+          const ripple = 0.04 * Math.sin(x * 1.15 + z * 0.85) + 0.03 * Math.cos(x * 2.1 - z * 1.5);
+          cp.setY(i, 1.28 + dome + ripple - rDist * rDist * 0.22);
         }
       }
       cliffGeo.computeVertexNormals();
@@ -6420,8 +6584,8 @@
         side: THREE.DoubleSide,
         uniforms: {
           uTime:   { value: 0 },
-          uColor:  { value: new THREE.Color('#2b6b5c') },
-          uAccent: { value: new THREE.Color('#d49e38') },
+          uColor:  { value: new THREE.Color('#1d4e44') },
+          uAccent: { value: new THREE.Color('#c99230') },
           uPulse:  { value: 0 },
         },
       });
@@ -9803,6 +9967,7 @@
       // 剑冢妖尊悬浮压迫感 + 有机吐纳缩放 + 朱金妖轮垂直旋转 + 魔翼舒展 + 流墨烟缕游弋
       if (bossMesh && bossMesh.visible) {
         bossMesh.position.y = -0.92 + Math.sin(clockTime * 1.9) * 0.15;
+        bossMesh.rotation.set(0, Math.sin(clockTime * 0.65) * 0.08, 0);
         const bUd = bossMesh.userData;
         const bossBase = bUd.baseScale || 1.9;
         const bossBreath = Math.sin(clockTime * 2.1);
@@ -9811,6 +9976,12 @@
           bossBase * (1.0 + bossBreath * 0.042),
           bossBase * (1.0 - bossBreath * 0.026)
         );
+        if (bUd.sh) {
+          const hoverH = Math.max(0, bossMesh.position.y + 1.35);
+          bUd.sh.position.y = 0.022 - hoverH / Math.max(0.5, bossBase);
+          bUd.sh.scale.setScalar((bUd.shBaseScale || 1.45) * (1.0 - Math.min(0.24, hoverH * 0.32)));
+        }
+        if (bUd.volume) root.InkMob3D.animate(bUd.volume, bUd, clockTime, false, true);
         if (bUd.inkBillboard && camera) {
           _mobQInv.copy(bossMesh.quaternion).invert().multiply(camera.quaternion);
           bUd.inkBillboard.quaternion.copy(_mobQInv);
@@ -9975,33 +10146,46 @@
         }
         const windupLift = m.atkWindup > 0 ? Math.sin((1 - m.atkWindup / 0.36) * Math.PI) * 0.12 : 0;
         m.mesh.position.set(m.x, m.y + bob + windupLift, m.z);
+        const ud = m.mesh.userData;
+        // 统一朝向 +Z 面对剑修/战局方向（YXZ 欧拉避免侧背与翻滚，InkMob3D 模型局部正面即 +Z）
+        let targetYaw = 0;
+        let targetPitch = 0;
         if (sp === 'treasure') {
-          m.mesh.lookAt(m.x + (m.scurryDir || 1) * 1.8, m.y + bob, m.z + 1.6);
+          targetYaw = Math.atan2((m.scurryDir || 1) * 1.35, 1.75);
         } else {
-          m.mesh.lookAt(0, m.y + bob + windupLift, 0.35);
+          const aimDz = Math.max(0.75, 0.35 - m.z);
+          targetYaw = Math.max(-1.05, Math.min(1.05, Math.atan2(-m.x, aimDz)));
+          const pitchGain = ud.volume ? 0.55 : 1.0;
           if (m.recoilFrames > 0) {
-            m.mesh.rotation.x -= (m.recoilFrames / 14) * 0.24;
+            targetPitch = -(m.recoilFrames / 14) * 0.24 * pitchGain;
           } else if (m.atkWindup > 0) {
-            m.mesh.rotation.x -= Math.sin((1 - m.atkWindup / 0.36) * Math.PI) * 0.18;
+            targetPitch = -Math.sin((1 - m.atkWindup / 0.36) * Math.PI) * 0.18 * pitchGain;
           } else if (m.atkLunge > 0) {
-            m.mesh.rotation.x += (m.atkLunge / 0.22) * 0.24;
+            targetPitch = (m.atkLunge / 0.22) * 0.24 * pitchGain;
           }
         }
+        m.mesh.rotation.set(targetPitch, targetYaw, 0);
 
-        const ud = m.mesh.userData;
         // 有机流体呼吸挤压拉伸（体积守恒柔和吐纳 + 攻击前摇蓄势拉伸，零每帧分配）
         const baseSc = ud.baseScale || 1.0;
+        let syMul = 1.0;
         if (!frozen) {
           const breathFreq = (sp === 'treasure' || sp === 'fox' || sp === 'beast') ? 4.4 : (sp === 'mini' ? 5.6 : 2.9);
           const breathAmp = (sp === 'golem' || sp === 'shield') ? 0.032 : 0.052;
           const bWave = Math.sin(clockTime * breathFreq + m.phase) * breathAmp;
           const windSquash = m.atkWindup > 0 ? Math.sin((1 - m.atkWindup / 0.36) * Math.PI) * 0.08 : 0;
           const lungeStretch = m.atkLunge > 0 ? (m.atkLunge / 0.22) * 0.09 : 0;
-          const syMul = 1.0 + bWave - windSquash + lungeStretch * 0.65;
+          syMul = 1.0 + bWave - windSquash + lungeStretch * 0.65;
           const sxMul = 1.0 - bWave * 0.68 + windSquash * 0.55 - lungeStretch * 0.38;
           const szMul = 1.0 - bWave * 0.52 + windSquash * 0.45 + lungeStretch * 0.55;
           m.mesh.scale.set(baseSc * sxMul, baseSc * syMul, baseSc * szMul);
         }
+        if (ud.sh) {
+          const hopH = bob + windupLift;
+          ud.sh.position.y = 0.022 - hopH / Math.max(0.5, baseSc * syMul);
+          ud.sh.scale.setScalar((ud.shBaseScale || 1.0) * (1.0 - Math.min(0.28, hopH * 0.65)));
+        }
+        if (ud.volume) root.InkMob3D.animate(ud.volume, m, clockTime, frozen, true);
         if (ud.inkBillboard && camera) {
           _mobQInv.copy(m.mesh.quaternion).invert().multiply(camera.quaternion);
           ud.inkBillboard.quaternion.copy(_mobQInv);
@@ -10015,6 +10199,10 @@
           ud.inkBillboard.rotateZ(swayTilt + actTilt * faceSign);
           if (ud.inkBillboardMat && ud.inkBillboardMat.uniforms && ud.inkBillboardMat.uniforms.uFlipX) {
             ud.inkBillboardMat.uniforms.uFlipX.value = faceSign;
+            if (root.InkBestiary) {
+              const pose = root.InkBestiary.sample(m, normalizeSumiSpecies(sp), clockTime, frozen, true);
+              ud.inkBillboardMat.uniforms.uMap.value = root.InkBestiary.texture(pose);
+            }
           }
           if (ud.inkBackAura) {
             ud.inkBackAura.quaternion.copy(_mobQInv);

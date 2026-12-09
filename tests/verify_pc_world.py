@@ -79,8 +79,8 @@ EXPECTED_WEB_HTML_ASSETS = (
     "./vendor/three.min.js?v=r147",
     "./ink-icons.js?v=sw54",
     "./cultivation-analytics.js?v=sw54",
-    "./ink-bestiary.js?v=ink1",
-    "./ink-mob-3d.js?v=ink1",
+    "./ink-bestiary.js?v=sw55",
+    "./ink-mob-3d.js?v=sw55",
     "./webgl-ink-stage.js?v=sw55",
     "./webgl-ceremonies.js?v=sw54",
     "./webgl-big-world.js?v=sw55",
@@ -511,6 +511,25 @@ async def verify_pc_launch(
                 f"[PASS] {mode_tag} hydrated at {VIEWPORT_W}x{VIEWPORT_H}: "
                 f"isReady=True, is2DFallback={ready_info['is2d']}, power={ready_info['powerText']}"
             )
+
+            # Verify InkBestiary & InkMob3D modules are loaded and ready
+            ink_modules = await cdp.eval_js(
+                """(() => ({
+                    hasBestiarySample: typeof window.InkBestiary?.sample === 'function',
+                    hasBestiaryFrame: typeof window.InkBestiary?.frame === 'function',
+                    hasMob3DCreate: typeof window.InkMob3D?.create === 'function',
+                    hasMob3DAnimate: typeof window.InkMob3D?.animate === 'function',
+                }))()"""
+            )
+            check_true(
+                bool(ink_modules and ink_modules["hasBestiarySample"] and ink_modules["hasBestiaryFrame"]),
+                f"[{mode_tag}] window.InkBestiary is not loaded/ready: {ink_modules}",
+            )
+            check_true(
+                bool(ink_modules and ink_modules["hasMob3DCreate"] and ink_modules["hasMob3DAnimate"]),
+                f"[{mode_tag}] window.InkMob3D is not loaded/ready: {ink_modules}",
+            )
+            print(f"[PASS] {mode_tag} InkBestiary & InkMob3D modules loaded and ready")
 
             # Overflow, visible images, #btn-auto-roam keycap, typography
             base_checks = await cdp.eval_js(
@@ -1017,21 +1036,22 @@ async def verify_pc_launch(
             # The initial town is a safe zone. Verify actual pose changes outside it.
             await cdp.eval_js("""(() => {
                 const book = WebGLBigWorld.is2DFallback() ? window.InkBestiary : window.InkMob3D;
+                window.inkChanges = 0;
+                window.inkMob3DCalls = 0;
                 if (book === window.InkMob3D) {
                     const animate = book.animate;
-                    window.inkChanges = 0;
                     book.animate = function(model, ...args) {
-                        const joint = model.group.children[1];
-                        const before = joint.rotation.x + joint.rotation.y + joint.rotation.z + joint.scale.x;
+                        window.inkMob3DCalls++;
+                        const joint = model && model.group && (model.group.children[1] || model.group.children[0]);
+                        const before = joint ? (joint.rotation.x + joint.rotation.y + joint.rotation.z + joint.scale.x) : 0;
                         animate(model, ...args);
-                        if (before !== joint.rotation.x + joint.rotation.y + joint.rotation.z + joint.scale.x) window.inkChanges++;
+                        if (joint && before !== joint.rotation.x + joint.rotation.y + joint.rotation.z + joint.scale.x) window.inkChanges++;
                     };
                     window.WebGLBigWorld.teleportToLandmark('bamboo');
                     return;
                 }
                 const sample = book.sample;
                 const previous = new WeakMap();
-                window.inkChanges = 0;
                 book.sample = function(m, ...args) {
                     const pose = sample(m, ...args);
                     if (previous.has(m) && previous.get(m) !== pose) window.inkChanges++;
@@ -1044,16 +1064,24 @@ async def verify_pc_launch(
                 await asyncio.sleep(.2)
                 if await cdp.eval_js("window.inkChanges >= 3"):
                     break
-            check_true(await cdp.eval_js("window.inkChanges >= 3"), f"[{mode_tag}] No animated mobs in bamboo")
+            bamboo_stats = await cdp.eval_js("({ inkChanges: window.inkChanges || 0, inkMob3DCalls: window.inkMob3DCalls || 0 })")
+            check_true(bamboo_stats["inkChanges"] >= 3, f"[{mode_tag}] No animated mobs in bamboo: {bamboo_stats}")
+            if not expect_2d_fallback:
+                check_true(
+                    bamboo_stats["inkMob3DCalls"] >= 3,
+                    f"[{mode_tag}] Expected active InkMob3D.animate calls in bamboo, got: {bamboo_stats}",
+                )
             if screenshot_dir is not None:
                 await cdp.capture_screenshot(screenshot_dir / f"{prefix}_bamboo.png")
-            print(f"[PASS] {mode_tag} animated monster poses in bamboo")
+            print(f"[PASS] {mode_tag} animated monster poses in bamboo ({bamboo_stats})")
 
-            # Final error assertions
+            # Final error assertions (including WebGL shader compilation / runtime errors)
+            shader_errs = [e for e in cdp.console_errors if "shader" in e.lower() or "webgl" in e.lower() or "glsl" in e.lower()]
+            check_true(not shader_errs, f"[{mode_tag}] WebGL/shader errors:\n  " + "\n  ".join(shader_errs))
             check_true(not cdp.console_errors, f"[{mode_tag}] Console errors:\n  " + "\n  ".join(cdp.console_errors))
             check_true(not cdp.page_errors, f"[{mode_tag}] Uncaught exceptions:\n  " + "\n  ".join(cdp.page_errors))
             check_true(not cdp.http_errors, f"[{mode_tag}] HTTP >= 400:\n  " + "\n  ".join(cdp.http_errors))
-            print(f"[PASS] {mode_tag} zero console.error, zero pageerror, zero HTTP >= 400")
+            print(f"[PASS] {mode_tag} zero console.error, zero pageerror, zero WebGL shader errors, zero HTTP >= 400")
 
         finally:
             if cdp:
