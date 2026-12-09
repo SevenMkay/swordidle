@@ -2481,8 +2481,13 @@
   /* ==========================================================================
      山海经水墨妖王/妖兽徽章 SVG monsterSvg(nameOrKind = '', size = 48)
      单色松烟焦墨 + 宣白留白 + 克制朱/青目点，彻底取代违和亮绿像素精灵
-     支持 6 大妖谱原型：
-     - tree   (枯槐/木藤妖灵)
+     支持 11 大妖谱原型：
+     - fox    (九尾赤狐/幽影灵狸)
+     - toad   (碧潭吞雾蟾/玄冰墨蟾/聚宝蟾)
+     - spider (蚀骨玄蛛/千丝毒母/毒蝎)
+     - boar   (赤鬃妖彘/赤爪山魈/黑风妖卒)
+     - lotus  (噬灵妖莲/血莲/鬼藤)
+     - tree   (枯槐/木精妖灵)
      - ghost  (剑骨/白骨剑魂)
      - demon  (魔将/赤炎妖王)
      - frost  (寒渊/霜尸冰灵)
@@ -2492,11 +2497,16 @@
   function resolveMonsterKind(nameOrKind) {
     const raw = String(nameOrKind || '').trim();
     if (!raw) return 'beast';
-    if (/枯槐|槐|树|藤|木|莲|花|草|精|tree|vine|ent|lotus/i.test(raw)) return 'tree';
+    if (/狐|狸|fox/i.test(raw)) return 'fox';
+    if (/蟾|蛙|蛤|toad|frog/i.test(raw)) return 'toad';
+    if (/蛛|蝎|毒母|spider|scorpion/i.test(raw)) return 'spider';
+    if (/彘|山魈|猪|妖卒|boar|mandrill|orc/i.test(raw)) return 'boar';
+    if (/莲|花|藤|lotus|flower|vine/i.test(raw)) return 'lotus';
+    if (/枯槐|槐|树|木|草|精|tree|ent/i.test(raw)) return 'tree';
     if (/剑骨|白骨|骨|剑魂|剑灵|残魂|鬼|幽|魂|ghost|skeleton|bone/i.test(raw)) return 'ghost';
     if (/龙|蛟|蟒|蛇|鲲|dragon|wyrm|serpent/i.test(raw)) return 'dragon';
-    if (/寒|冰|霜|雪|尸|渊|蟾|冻|frost|ice|corpse|wraith|toad/i.test(raw)) return 'frost';
-    if (/魔|炎|火|赤|焚|修罗|狐|demon|flame|crimson|fox/i.test(raw)) return 'demon';
+    if (/寒|冰|霜|雪|尸|渊|冻|frost|ice|corpse|wraith/i.test(raw)) return 'frost';
+    if (/魔|炎|火|赤|焚|修罗|demon|flame|crimson/i.test(raw)) return 'demon';
     return 'beast';
   }
 
@@ -2625,6 +2635,133 @@
         `<circle cx="17.8" cy="23.1" r="0.55" fill="${PAPER_LIT}"/>`,
         `<circle cx="29.4" cy="23.1" r="0.55" fill="${PAPER_LIT}"/>`,
         `<path d="M16.8 32.0L18.6 29.0L20.4 32.0H27.6L29.4 29.0L31.2 32.0" stroke="${PAPER_LIT}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.82"/>`,
+      ].join('');
+    },
+
+    // 7. 九尾赤狐/幽影灵狸：舒展扇形九尾墨毫 + 灵巧尖耳伏身剪影 + 飞白尾锋 + 丹朱狐瞳
+    fox() {
+      return [
+        `<circle cx="24" cy="24" r="18.2" fill="${INK_WASH}" fill-opacity="0.11"/>`,
+        // 扇形舒展多尾泼墨弧笔（五道主尾向右上、正上与右侧奔逸甩锋）
+        brushArc(22.0, 32.0, 34.0, 34.0, 42.4, 24.4, 3.1, INK_MID, 0.72),
+        brushArc(21.4, 31.0, 36.2, 26.4, 41.6, 14.8, 3.4, INK_DARK, 0.84),
+        brushArc(20.6, 30.2, 31.6, 16.4, 34.6, 6.4, 3.5, INK_DARK, 0.88),
+        brushArc(19.8, 30.0, 23.4, 14.2, 23.8, 5.6, 3.2, INK_MID, 0.78),
+        brushArc(18.8, 30.6, 14.4, 16.8, 12.2, 8.8, 2.8, INK_WASH, 0.68),
+        // 尾梢朱砂轻染与宣白飞白毛锋
+        `<path d="M34.6 6.4C33.4 9.6 32.2 11.4 30.6 13.0M41.6 14.8C39.2 17.6 37.2 19.4 34.8 20.6M23.8 5.6C23.4 9.0 23.0 11.0 22.4 13.0" stroke="${INK_CINNABAR}" stroke-width="1.35" stroke-linecap="round" stroke-opacity="0.72"/>`,
+        `<path d="M26.6 25.0C30.8 20.4 34.8 16.2 38.2 14.2M24.2 24.4C27.0 18.6 29.6 13.4 32.2 9.2" stroke="${PAPER_LIT}" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.62"/>`,
+        // 灵动伏跃狐身与昂扬尖耳狐首
+        `<path d="M12.6 38.4C15.2 35.6 17.4 31.4 17.8 26.8C15.2 26.0 11.8 24.8 8.6 23.4C10.8 20.4 13.4 18.6 16.2 17.6C15.2 14.2 15.4 11.2 17.0 9.4C18.8 11.4 20.0 13.8 20.6 16.4C22.4 13.4 24.4 11.2 26.8 10.4C26.6 13.8 25.8 16.8 24.4 19.4C27.2 22.0 28.4 26.2 27.6 31.4C27.2 34.6 28.6 37.0 31.2 38.6C26.4 38.8 22.6 38.0 20.4 36.2C18.4 38.0 15.6 38.8 12.6 38.4Z" fill="${INK_DARK}"/>`,
+        // 胸颈宣白绒毛笔触与丹朱斜挑狐眼
+        `<path d="M17.2 26.6C19.8 27.8 22.2 27.6 24.2 25.8" stroke="${PAPER_LIT}" stroke-width="1.25" stroke-linecap="round" stroke-opacity="0.82"/>`,
+        `<path d="M13.6 21.4L18.2 20.2L16.4 22.8Z" fill="#9e3026"/>`,
+        `<circle cx="16.2" cy="21.3" r="0.65" fill="${PAPER_LIT}"/>`,
+        // 细锐狐须游笔
+        brushArc(11.4, 24.4, 8.6, 25.4, 6.2, 27.2, 0.85, INK_DARK, 0.72),
+      ].join('');
+    },
+
+    // 8. 碧潭吞雾蟾/玄冰墨蟾：敦实阔腮水墨巨蟾 + 鼓突琥珀朱瞳 + 升腾墨雾水泡
+    toad() {
+      const amber = '#b87828';
+      return [
+        `<circle cx="24" cy="24" r="18.2" fill="${INK_WASH}" fill-opacity="0.12"/>`,
+        // 潭面墨雾水波纹与升腾寒雾气泡
+        brushArc(6.2, 37.8, 24.0, 42.4, 41.8, 37.6, 2.2, INK_WASH, 0.30),
+        `<circle cx="11.8" cy="13.2" r="2.6" fill="${PAPER_LIT}" fill-opacity="0.72" stroke="${INK_MID}" stroke-width="1.15"/>`,
+        `<circle cx="11.0" cy="12.4" r="0.7" fill="${PAPER_LIT}"/>`,
+        `<circle cx="36.2" cy="11.4" r="3.2" fill="${PAPER_LIT}" fill-opacity="0.74" stroke="${INK_MID}" stroke-width="1.2"/>`,
+        `<circle cx="35.2" cy="10.4" r="0.85" fill="${PAPER_LIT}"/>`,
+        `<circle cx="24.4" cy="8.6" r="1.9" fill="${PAPER_LIT}" fill-opacity="0.68" stroke="${INK_WASH}" stroke-width="1.0"/>`,
+        // 蹲伏宽厚墨蟾身躯与外撑后腿
+        `<path d="M7.6 35.6C6.4 31.2 8.2 25.6 12.2 22.8C11.4 18.8 14.2 15.6 18.2 16.4C20.2 17.0 21.8 18.2 24.0 18.2C26.2 18.2 27.8 17.0 29.8 16.4C33.8 15.6 36.6 18.8 35.8 22.8C39.8 25.6 41.6 31.2 40.4 35.6C37.6 37.2 34.4 36.4 32.6 35.0C28.8 37.6 19.2 37.6 15.4 35.0C13.6 36.4 10.4 37.2 7.6 35.6Z" fill="${INK_DARK}"/>`,
+        // 蟾背宣白墨瘤点与阔口吞雾弧线
+        `<circle cx="20.6" cy="24.2" r="1.0" fill="${PAPER_LIT}" fill-opacity="0.58"/>`,
+        `<circle cx="27.4" cy="24.2" r="1.0" fill="${PAPER_LIT}" fill-opacity="0.58"/>`,
+        `<circle cx="24.0" cy="22.4" r="1.15" fill="${PAPER_LIT}" fill-opacity="0.64"/>`,
+        `<path d="M13.6 29.8C18.6 32.8 29.4 32.8 34.4 29.8" stroke="${PAPER_LIT}" stroke-width="1.45" stroke-linecap="round" stroke-opacity="0.86"/>`,
+        `<path d="M16.4 34.2C20.4 35.6 27.6 35.6 31.6 34.2" stroke="${PAPER_LIT}" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.48"/>`,
+        // 鼓突琥珀朱砂双巨瞳
+        `<circle cx="16.4" cy="19.6" r="3.2" fill="${amber}" stroke="${INK_DARK}" stroke-width="1.1"/>`,
+        `<circle cx="31.6" cy="19.6" r="3.2" fill="${amber}" stroke="${INK_DARK}" stroke-width="1.1"/>`,
+        `<circle cx="16.4" cy="19.6" r="1.55" fill="#9e3026"/>`,
+        `<circle cx="31.6" cy="19.6" r="1.55" fill="#9e3026"/>`,
+        `<circle cx="15.7" cy="18.9" r="0.65" fill="${PAPER_LIT}"/>`,
+        `<circle cx="30.9" cy="18.9" r="0.65" fill="${PAPER_LIT}"/>`,
+      ].join('');
+    },
+
+    // 9. 蚀骨玄蛛/千丝毒母：外张八足凌厉笔锋 + 鼓腹朱砂沙漏背印 + 蛛网墨丝
+    spider() {
+      return [
+        `<circle cx="24" cy="24" r="18.2" fill="${INK_WASH}" fill-opacity="0.11"/>`,
+        // 背景若隐若现寒丝蛛网弧线
+        `<path d="M10.0 10.0C17.0 14.0 31.0 14.0 38.0 10.0M8.0 24.0C16.0 21.0 32.0 21.0 40.0 24.0M24.0 6.0V12.4" stroke="${INK_WASH}" stroke-width="0.8" stroke-linecap="round" stroke-opacity="0.28"/>`,
+        // 八条关节外张焦墨蛛足（左四右四，折膝锐锋）
+        `<path d="M20.4 26.8L11.8 18.6L6.6 10.6M19.8 28.6L9.8 24.2L5.6 19.6M19.8 30.6L9.8 31.8L6.4 37.8M21.0 32.4L13.6 37.4L11.4 42.2" stroke="${INK_DARK}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<path d="M27.6 26.8L36.2 18.6L41.4 10.6M28.2 28.6L38.2 24.2L42.4 19.6M28.2 30.6L38.2 31.8L41.6 37.8M27.0 32.4L34.4 37.4L36.6 42.2" stroke="${INK_DARK}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>`,
+        // 饱胀黑曜蛛腹 + 头胸部 + 毒螯
+        `<ellipse cx="24.0" cy="18.8" rx="7.8" ry="9.2" fill="${INK_DARK}"/>`,
+        `<circle cx="24.0" cy="30.6" r="4.6" fill="${INK_DARK}"/>`,
+        `<path d="M21.0 34.4L19.6 38.8L22.4 35.6ZM27.0 34.4L28.4 38.8L25.6 35.6Z" fill="${INK_DARK}"/>`,
+        `<path d="M20.2 37.2L19.8 38.6M27.8 37.2L28.2 38.6" stroke="${PAPER_LIT}" stroke-width="0.9" stroke-linecap="round"/>`,
+        // 蛛腹背脊醒目朱砂沙漏毒印
+        `<polygon points="21.0,14.2 27.0,14.2 24.0,18.8 27.0,23.4 21.0,23.4 24.0,18.8" fill="#9e3026"/>`,
+        `<circle cx="24.0" cy="16.2" r="0.65" fill="${PAPER_LIT}" fill-opacity="0.85"/>`,
+        `<circle cx="24.0" cy="21.4" r="0.65" fill="${PAPER_LIT}" fill-opacity="0.85"/>`,
+        // 4 枚朱砂小蛛眼
+        `<circle cx="22.4" cy="31.8" r="0.95" fill="#9e3026"/>`,
+        `<circle cx="25.6" cy="31.8" r="0.95" fill="#9e3026"/>`,
+        `<circle cx="20.6" cy="30.8" r="0.65" fill="#9e3026"/>`,
+        `<circle cx="27.4" cy="30.8" r="0.65" fill="#9e3026"/>`,
+      ].join('');
+    },
+
+    // 10. 赤鬃妖彘/赤爪山魈/黑风妖卒：重肩冲锋墨势 + 脊背锯齿鬃刺 + 上弯双象牙巨獠牙
+    boar() {
+      return [
+        `<circle cx="24" cy="24" r="18.2" fill="${INK_WASH}" fill-opacity="0.12"/>`,
+        // 疾冲墨尘与背鬃狂草扫锋
+        brushArc(28.0, 10.2, 37.6, 12.6, 42.6, 20.6, 2.2, INK_WASH, 0.34),
+        brushArc(30.4, 34.4, 37.4, 36.2, 42.4, 34.8, 1.8, INK_DARK, 0.28),
+        // 弓背雄浑重肩猛兽剪影 + 锯齿背脊鬃毛
+        `<path d="M9.6 29.6C9.2 24.2 12.0 19.6 15.8 17.6L14.2 12.6L19.0 14.8L22.2 9.4L25.4 13.4L29.6 9.8L31.0 15.0L35.8 13.8L34.6 19.4C37.6 22.8 39.0 27.6 37.8 33.4L34.4 39.2L30.8 39.0L31.4 33.8C27.2 34.8 22.2 34.8 18.6 33.6L17.4 39.0L13.6 38.8L14.4 32.8C11.6 32.2 10.0 31.2 9.6 29.6Z" fill="${INK_DARK}"/>`,
+        // 宣白飞白肩肌线条
+        `<path d="M21.4 18.4C25.4 19.6 29.0 22.2 31.4 26.2M26.2 16.4C29.4 18.2 32.2 20.8 33.8 24.0" stroke="${PAPER_LIT}" stroke-width="1.0" stroke-linecap="round" stroke-opacity="0.54"/>`,
+        // 醒目上弯双象牙巨獠牙（前长后副，宣白衬焦墨轮廓）
+        `<path d="M12.4 29.4C8.4 28.4 6.2 24.6 7.0 19.4C8.8 22.4 10.8 24.6 14.2 26.2Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.25" stroke-linejoin="round"/>`,
+        `<path d="M15.8 30.8C13.2 29.4 11.4 26.4 12.2 22.6C14.0 25.0 15.6 26.8 17.8 28.0Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.15" stroke-linejoin="round"/>`,
+        // 凶戾赤朱怒瞳与鼻息
+        `<path d="M15.4 21.6L20.4 23.0L17.2 24.8Z" fill="#9e3026"/>`,
+        `<circle cx="17.6" cy="23.0" r="0.65" fill="${PAPER_LIT}"/>`,
+        `<circle cx="11.4" cy="26.4" r="0.85" fill="${PAPER_LIT}" fill-opacity="0.72"/>`,
+      ].join('');
+    },
+
+    // 11. 噬灵妖莲/血莲/鬼藤：暗墨六瓣怒放妖莲 + 棘刺盘藤 + 莲心赤红妖瞳
+    lotus() {
+      return [
+        `<circle cx="24" cy="24" r="18.2" fill="${INK_WASH}" fill-opacity="0.11"/>`,
+        // 底部缠绕棘刺墨藤
+        brushArc(7.4, 38.4, 15.8, 41.6, 24.0, 36.2, 2.0, INK_DARK, 0.78),
+        brushArc(40.6, 38.4, 32.2, 41.6, 24.0, 36.2, 2.0, INK_DARK, 0.78),
+        // 外层舒展大妖莲瓣（左、右、上三主瓣）
+        `<path d="M24.0 7.0C28.8 12.2 30.0 19.8 27.6 28.4H20.4C18.0 19.8 19.2 12.2 24.0 7.0Z" fill="${INK_DARK}"/>`,
+        `<path d="M7.2 19.6C13.2 16.4 19.8 18.0 23.4 26.8L18.4 33.4C11.4 30.8 7.6 25.8 7.2 19.6Z" fill="${INK_DARK}"/>`,
+        `<path d="M40.8 19.6C34.8 16.4 28.2 18.0 24.6 26.8L29.6 33.4C36.6 30.8 40.4 25.8 40.8 19.6Z" fill="${INK_DARK}"/>`,
+        // 中层斜展尖瓣 + 下层托瓣（层次丰富的六瓣妖莲剪影）
+        `<path d="M12.6 10.8C17.8 12.6 21.4 17.6 22.4 26.2L17.0 27.6C13.2 22.4 11.6 16.6 12.6 10.8Z" fill="${INK_MID}"/>`,
+        `<path d="M35.4 10.8C30.2 12.6 26.6 17.6 25.6 26.2L31.0 27.6C34.8 22.4 36.4 16.6 35.4 10.8Z" fill="${INK_MID}"/>`,
+        `<path d="M14.2 35.4C17.8 32.0 21.0 30.8 24.0 31.6C27.0 30.8 30.2 32.0 33.8 35.4C29.4 38.2 18.6 38.2 14.2 35.4Z" fill="${INK_DARK}"/>`,
+        // 花瓣宣白飞白叶脉与瓣尖微朱
+        `<path d="M24.0 10.6V21.0M10.4 21.6L18.6 27.2M37.6 21.6L29.4 27.2" stroke="${PAPER_LIT}" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.58"/>`,
+        `<path d="M24.0 7.0L25.4 11.0L24.0 12.4L22.6 11.0Z" fill="#9e3026" fill-opacity="0.84"/>`,
+        // 莲心怒睁赤红妖瞳（宣白杏眼 + 朱砂虹膜 + 竖直墨瞳仁）
+        `<path d="M16.8 26.4C19.4 22.4 28.6 22.4 31.2 26.4C28.6 30.4 19.4 30.4 16.8 26.4Z" fill="${PAPER_LIT}" stroke="${INK_DARK}" stroke-width="1.25" stroke-linejoin="round"/>`,
+        `<circle cx="24.0" cy="26.4" r="3.1" fill="#9e3026"/>`,
+        `<ellipse cx="24.0" cy="26.4" rx="0.95" ry="2.55" fill="${INK_DARK}"/>`,
+        `<circle cx="23.0" cy="25.4" r="0.7" fill="${PAPER_LIT}"/>`,
       ].join('');
     },
   };
