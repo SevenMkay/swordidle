@@ -1883,6 +1883,8 @@
     let cfgPalette = { blade: '#eef5f1', edge: '#2b6b5c', guard: '#b58732', vfx: '#2b6b5c' };
     let cfgCustomSword = null;
     let cfgRealmStage = 0;
+    let currentRealmStage = 0;
+    let currentChapterNo = 1;
 
     const CUSTOM_SWORD_FINISH_PALETTES = {
       songyan:  { blade: '#d6d0c4', edge: '#1d1b18', guard: '#5c5852', vfx: '#4a4640' },
@@ -2012,6 +2014,13 @@
     let heroModel = null;
     let heroShadowRing = null;
     let heroImmortalAuraMesh = null;
+    let heroRealmHaloGroup = null;
+    const _realmHaloCanvasCache = Object.create(null);
+    const _realmHaloTexCache = Object.create(null);
+    const _realmTmpColor = THREE ? new THREE.Color() : null;
+    const _realmGoldColor = THREE ? new THREE.Color('#d8b45c') : null;
+    const _realmJadeColor = THREE ? new THREE.Color('#4eb494') : null;
+    const _realmCoolMistColor = THREE ? new THREE.Color('#6e8580') : null;
     let heroCastCircleMesh = null;
     let heroCastCircleMat = null;
     let heroHpBarGroup = null;
@@ -2409,6 +2418,581 @@
       mat.userData = { _sharedMat: true };
       _heroImmortalAuraMat = mat;
       return mat;
+    }
+
+    /* ======================================================================
+       sw51 四大修仙篇章视觉演化（凡胎炼体 / 引气入道 / 结丹问婴 / 化神合道）
+       零每帧分配：预烘焙 256×256 宣纸古金水墨书法剑轮 + 池化 4 柄微缩悬剑 + 足下流派灵环
+       ====================================================================== */
+    function resolveRealmChapterNo(stage, explicitChapterNo) {
+      if (explicitChapterNo !== undefined && explicitChapterNo !== null && explicitChapterNo !== '') {
+        const ch = Math.round(Number(explicitChapterNo));
+        if (Number.isFinite(ch) && ch >= 1 && ch <= 4) return ch;
+      }
+      const st = Math.max(0, Math.min(9, Math.round(Number(stage) || 0)));
+      if (st <= 3) return 1; // 凡胎炼体: 淬皮 / 锻骨 / 易筋 / 洗髓
+      if (st <= 5) return 2; // 引气入道: 炼气 / 筑基
+      if (st <= 7) return 3; // 结丹问婴: 凝丹 / 元婴
+      return 4;              // 化神合道: 化神 / 合道
+    }
+
+    function getRealmSchoolTintHex() {
+      if (currentSchoolColor && /^#[0-9a-fA-F]{3,8}$/.test(currentSchoolColor)) return currentSchoolColor;
+      const pal = SCHOOL_VFX_PALETTES[currentSchoolStyle];
+      if (pal && currentSchoolStyle !== 'ink_steel' && pal.primary) return pal.primary;
+      return (cfgPalette && cfgPalette.vfx) || '#3c8a73';
+    }
+
+    function getRealmHaloCanvas2D(variant = 'primary') {
+      if (_realmHaloCanvasCache[variant]) return _realmHaloCanvasCache[variant];
+      if (typeof document === 'undefined') return null;
+      const isQiRing = variant === 'qi_ring';
+      const sz = isQiRing ? 128 : 256;
+      const cv = document.createElement('canvas');
+      cv.width = sz;
+      cv.height = sz;
+      const c = cv.getContext('2d');
+      if (!c) return null;
+      const half = sz * 0.5;
+      c.clearRect(0, 0, sz, sz);
+
+      if (isQiRing) {
+        // 中性宣白羽化灵气足环（通过材质 color 实时染成流派色或金玉色，零重建）
+        const rg = c.createRadialGradient(half, half, 14, half, half, 61);
+        rg.addColorStop(0.0, 'rgba(255, 252, 244, 0.00)');
+        rg.addColorStop(0.50, 'rgba(255, 252, 244, 0.14)');
+        rg.addColorStop(0.74, 'rgba(255, 252, 244, 0.56)');
+        rg.addColorStop(0.88, 'rgba(255, 252, 244, 0.24)');
+        rg.addColorStop(1.0, 'rgba(255, 252, 244, 0.00)');
+        c.fillStyle = rg;
+        c.fillRect(0, 0, sz, sz);
+
+        c.save();
+        c.translate(half, half);
+        c.lineCap = 'round';
+        // 外圈破墨飞白弧
+        c.strokeStyle = 'rgba(255, 252, 244, 0.86)';
+        c.lineWidth = 3.2;
+        for (let k = 0; k < 4; k++) {
+          const a0 = k * Math.PI * 0.5 + 0.14;
+          c.beginPath();
+          c.arc(0, 0, 50, a0, a0 + Math.PI * 0.36);
+          c.stroke();
+        }
+        // 内圈细灵气环
+        c.strokeStyle = 'rgba(255, 252, 244, 0.52)';
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.arc(0, 0, 41, 0, Math.PI * 2);
+        c.stroke();
+        // 四方灵脉星点
+        c.fillStyle = 'rgba(255, 253, 246, 0.92)';
+        for (let k = 0; k < 4; k++) {
+          const a = k * Math.PI * 0.5;
+          c.beginPath();
+          c.arc(Math.cos(a) * 50, Math.sin(a) * 50, 2.8, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+      } else if (variant === 'celestial') {
+        // 第4篇章「化神合道」外层合道仙轮（矿石青玉 + 泥金反旋书法双圆 + 十二辰微刻）
+        const rg = c.createRadialGradient(half, half, 66, half, half, 126);
+        rg.addColorStop(0.0, 'rgba(78, 178, 148, 0.00)');
+        rg.addColorStop(0.42, 'rgba(78, 178, 148, 0.14)');
+        rg.addColorStop(0.72, 'rgba(232, 198, 108, 0.34)');
+        rg.addColorStop(0.88, 'rgba(130, 224, 194, 0.20)');
+        rg.addColorStop(1.0, 'rgba(78, 178, 148, 0.00)');
+        c.fillStyle = rg;
+        c.fillRect(0, 0, sz, sz);
+
+        c.save();
+        c.translate(half, half);
+        c.lineCap = 'round';
+        // 外层青玉毛笔长弧（三段留白飞白）
+        for (let k = 0; k < 3; k++) {
+          const a0 = k * (Math.PI * 2 / 3) + 0.12;
+          c.strokeStyle = 'rgba(84, 186, 154, 0.78)';
+          c.lineWidth = 5.4;
+          c.beginPath();
+          c.arc(0, 0, 111, a0, a0 + Math.PI * 0.52);
+          c.stroke();
+
+          c.strokeStyle = 'rgba(244, 218, 138, 0.88)';
+          c.lineWidth = 2.4;
+          c.beginPath();
+          c.arc(0, 0, 104, a0 + 0.08, a0 + Math.PI * 0.48);
+          c.stroke();
+        }
+        // 松烟细墨内衬环
+        c.strokeStyle = 'rgba(34, 38, 36, 0.44)';
+        c.lineWidth = 2.0;
+        c.beginPath();
+        c.arc(0, 0, 96, 0, Math.PI * 2);
+        c.stroke();
+        // 十二天干仙刻与云气卷笔
+        for (let k = 0; k < 12; k++) {
+          const a = (k * Math.PI * 2) / 12;
+          const isMajor = (k % 3) === 0;
+          const r0 = isMajor ? 92 : 98;
+          const r1 = isMajor ? 120 : 114;
+          c.strokeStyle = isMajor ? 'rgba(248, 228, 158, 0.92)' : 'rgba(148, 228, 200, 0.62)';
+          c.lineWidth = isMajor ? 2.8 : 1.5;
+          c.beginPath();
+          c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+          c.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+          c.stroke();
+          if (isMajor) {
+            // 四方仙剑菱芒
+            const tx = Math.cos(a) * 116;
+            const ty = Math.sin(a) * 116;
+            c.fillStyle = 'rgba(255, 246, 206, 0.95)';
+            c.beginPath();
+            c.arc(tx, ty, 3.6, 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+        c.restore();
+      } else {
+        // 第3/4篇章「背后剑轮光相」古金松烟书法圆相（纯毛笔曲线 + 八卦爻刻，零系统字体）
+        const rg = c.createRadialGradient(half, half, 48, half, half, 124);
+        rg.addColorStop(0.0, 'rgba(226, 188, 96, 0.00)');
+        rg.addColorStop(0.35, 'rgba(226, 188, 96, 0.12)');
+        rg.addColorStop(0.68, 'rgba(218, 178, 86, 0.36)');
+        rg.addColorStop(0.84, 'rgba(42, 38, 34, 0.24)');
+        rg.addColorStop(1.0, 'rgba(42, 38, 34, 0.00)');
+        c.fillStyle = rg;
+        c.fillRect(0, 0, sz, sz);
+
+        c.save();
+        c.translate(half, half);
+        c.lineCap = 'round';
+        // 松烟焦墨书法主环（两段带飞白收锋的泼墨圆弧）
+        c.strokeStyle = 'rgba(34, 31, 28, 0.72)';
+        c.lineWidth = 9.0;
+        c.beginPath();
+        c.arc(0, 0, 95, 0.14, Math.PI * 1.18);
+        c.stroke();
+        c.lineWidth = 6.2;
+        c.beginPath();
+        c.arc(0, 0, 95, Math.PI * 1.28, Math.PI * 1.94);
+        c.stroke();
+
+        // 泥金叠笔高光主环（与松烟相映成宋画泥金禅圆）
+        c.strokeStyle = 'rgba(224, 184, 92, 0.90)';
+        c.lineWidth = 4.6;
+        c.beginPath();
+        c.arc(0, 0, 94, 0.08, Math.PI * 1.88);
+        c.stroke();
+        c.strokeStyle = 'rgba(252, 236, 178, 0.88)';
+        c.lineWidth = 1.9;
+        c.beginPath();
+        c.arc(0, 0, 92, 0.30, Math.PI * 1.62);
+        c.stroke();
+
+        // 内圈细泥金圆线
+        c.strokeStyle = 'rgba(232, 198, 114, 0.66)';
+        c.lineWidth = 1.7;
+        c.beginPath();
+        c.arc(0, 0, 76, 0, Math.PI * 2);
+        c.stroke();
+
+        // 八卦方位微刻（纯几何短爻线，零文字）
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4;
+          c.save();
+          c.rotate(a);
+          c.strokeStyle = (k % 2 === 0) ? 'rgba(246, 224, 152, 0.86)' : 'rgba(54, 48, 42, 0.66)';
+          c.lineWidth = 2.0;
+          if (k % 2 === 0) {
+            c.beginPath();
+            c.moveTo(81, -7);
+            c.lineTo(81, 7);
+            c.moveTo(86, -5);
+            c.lineTo(86, 5);
+            c.stroke();
+          } else {
+            c.beginPath();
+            c.moveTo(81, -7);
+            c.lineTo(81, -1.8);
+            c.moveTo(81, 1.8);
+            c.lineTo(81, 7);
+            c.stroke();
+          }
+          c.restore();
+        }
+
+        // 四方剑锋金芒菱点
+        for (let k = 0; k < 4; k++) {
+          const a = k * Math.PI * 0.5;
+          c.save();
+          c.rotate(a);
+          c.fillStyle = 'rgba(255, 245, 204, 0.94)';
+          c.beginPath();
+          c.moveTo(106, 0);
+          c.lineTo(98, 3.6);
+          c.lineTo(92, 0);
+          c.lineTo(98, -3.6);
+          c.closePath();
+          c.fill();
+          c.restore();
+        }
+        c.restore();
+      }
+
+      _realmHaloCanvasCache[variant] = cv;
+      return cv;
+    }
+
+    function getRealmHaloTex(variant = 'primary') {
+      if (_realmHaloTexCache[variant]) return _realmHaloTexCache[variant];
+      if (!THREE) return null;
+      const cv = getRealmHaloCanvas2D(variant);
+      if (!cv) return null;
+      const tex = new THREE.CanvasTexture(cv);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      _realmHaloTexCache[variant] = tex;
+      return tex;
+    }
+
+    function createMiniOrbitSwordBladeGeo() {
+      const geo = new THREE.BufferGeometry();
+      // 轻盈菱脊微缩灵剑（沿 +Y 朝向剑尖，长 0.82）
+      const verts = new Float32Array([
+        0.0,  0.46,  0.00,  -0.075, -0.22,  0.00,   0.00, -0.26,  0.032,
+        0.0,  0.46,  0.00,   0.00,  -0.26,  0.032,  0.075, -0.22,  0.00,
+        0.0,  0.46,  0.00,   0.075, -0.22,  0.00,   0.00, -0.26, -0.032,
+        0.0,  0.46,  0.00,   0.00,  -0.26, -0.032, -0.075, -0.22,  0.00,
+      ]);
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.computeVertexNormals();
+      return markSharedGeo(geo);
+    }
+
+    function buildHeroRealmHalo3D() {
+      if (mode2D || !THREE || !heroRoot) return;
+      if (heroRealmHaloGroup) return;
+
+      heroRealmHaloGroup = new THREE.Group();
+      heroRealmHaloGroup.name = 'heroRealmHaloGroup';
+
+      // 1. 第2~4篇章足下流派灵气环（水平贴地，随 rootHover 补偿）
+      const qiTex = getRealmHaloTex('qi_ring');
+      const underfootQiMat = new THREE.MeshBasicMaterial({
+        map: qiTex,
+        color: '#3c8a73',
+        transparent: true,
+        opacity: 0.52,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const underfootQiMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(3.45, 3.45)), underfootQiMat);
+      underfootQiMesh.rotation.x = -Math.PI * 0.5;
+      underfootQiMesh.position.set(0, 0.068, 0);
+      underfootQiMesh.renderOrder = 4;
+      underfootQiMesh.visible = false;
+      heroRealmHaloGroup.add(underfootQiMesh);
+
+      // 第4篇章专属外层金玉反旋灵环
+      const outerFootRingMat = new THREE.MeshBasicMaterial({
+        map: qiTex,
+        color: '#d8b962',
+        transparent: true,
+        opacity: 0.50,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const outerFootRingMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(4.50, 4.50)), outerFootRingMat);
+      outerFootRingMesh.rotation.x = -Math.PI * 0.5;
+      outerFootRingMesh.position.set(0, 0.062, 0);
+      outerFootRingMesh.renderOrder = 3;
+      outerFootRingMesh.visible = false;
+      heroRealmHaloGroup.add(outerFootRingMesh);
+
+      // 2. 第2~4篇章周身徐徐升腾的灵气墨尘（8颗静态池化微粒，零每帧分配）
+      const motesGroup = new THREE.Group();
+      const moteGeo = markSharedGeo(new THREE.OctahedronGeometry(0.072, 0));
+      const motesMat = new THREE.MeshBasicMaterial({
+        color: '#6ec4a8',
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+      });
+      const qiMotes = [];
+      for (let i = 0; i < 8; i++) {
+        const m = new THREE.Mesh(moteGeo, motesMat);
+        m.renderOrder = 6;
+        motesGroup.add(m);
+        qiMotes.push({
+          mesh: m,
+          angleOff: (i * Math.PI * 2) / 8 + (i % 2) * 0.25,
+          radius: 0.86 + (i % 3) * 0.18,
+          speed: 0.34 + (i % 4) * 0.06,
+          phase: i / 8,
+          baseScale: 0.82 + (i % 3) * 0.22,
+        });
+      }
+      motesGroup.visible = false;
+      heroRealmHaloGroup.add(motesGroup);
+
+      // 3. 第3~4篇章背后悬浮剑轮光相 + 池化 4 柄环绕微缩灵剑（倾斜面向高俯视镜头）
+      const backHaloPivot = new THREE.Group();
+      backHaloPivot.rotation.order = 'YXZ';
+      backHaloPivot.position.set(0, 1.62, -0.48);
+      backHaloPivot.visible = false;
+
+      const primaryHaloMat = new THREE.MeshBasicMaterial({
+        map: getRealmHaloTex('primary'),
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.86,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const primaryHaloMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(2.88, 2.88)), primaryHaloMat);
+      primaryHaloMesh.renderOrder = 5;
+      backHaloPivot.add(primaryHaloMesh);
+
+      const celestialHaloMat = new THREE.MeshBasicMaterial({
+        map: getRealmHaloTex('celestial'),
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.84,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const celestialHaloMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(3.75, 3.75)), celestialHaloMat);
+      celestialHaloMesh.position.z = -0.05;
+      celestialHaloMesh.renderOrder = 4;
+      celestialHaloMesh.visible = false;
+      backHaloPivot.add(celestialHaloMesh);
+
+      // 4 柄预池化微缩灵剑（第3篇章显 2 柄，第4篇章显 4 柄）
+      const miniBladeGeo = createMiniOrbitSwordBladeGeo();
+      const miniGuardGeo = markSharedGeo(new THREE.BoxGeometry(0.24, 0.052, 0.052));
+      const miniGlowGeo = markSharedGeo(new THREE.PlaneGeometry(0.24, 0.94));
+      const miniBladeMat = new THREE.MeshBasicMaterial({
+        color: '#f6eed2',
+        transparent: true,
+        opacity: 0.96,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const miniGuardMat = new THREE.MeshBasicMaterial({
+        color: '#cfa03c',
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+      });
+      const miniGlowMat = new THREE.MeshBasicMaterial({
+        color: '#e5c668',
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const miniSwords = [];
+      for (let i = 0; i < 4; i++) {
+        const sw = new THREE.Group();
+        const blade = new THREE.Mesh(miniBladeGeo, miniBladeMat);
+        blade.renderOrder = 7;
+        sw.add(blade);
+        const guard = new THREE.Mesh(miniGuardGeo, miniGuardMat);
+        guard.position.set(0, -0.24, 0);
+        guard.renderOrder = 7;
+        sw.add(guard);
+        const glow = new THREE.Mesh(miniGlowGeo, miniGlowMat);
+        glow.position.set(0, 0.06, -0.015);
+        glow.renderOrder = 6;
+        sw.add(glow);
+        sw.visible = false;
+        backHaloPivot.add(sw);
+        miniSwords.push(sw);
+      }
+
+      heroRealmHaloGroup.add(backHaloPivot);
+      heroRealmHaloGroup.userData = {
+        underfootQiMesh,
+        underfootQiMat,
+        outerFootRingMesh,
+        outerFootRingMat,
+        motesGroup,
+        qiMotes,
+        motesMat,
+        backHaloPivot,
+        primaryHaloMesh,
+        primaryHaloMat,
+        celestialHaloMesh,
+        celestialHaloMat,
+        miniSwords,
+        miniBladeMat,
+        miniGlowMat,
+      };
+      heroRoot.add(heroRealmHaloGroup);
+      syncHeroRealmHaloAppearance();
+    }
+
+    function syncHeroRealmHaloAppearance() {
+      const ch = currentChapterNo;
+      const schoolHex = getRealmSchoolTintHex();
+
+      // 调和主角足下基础仙环与墨影，令第1篇章保持清雅凡胎克制，第2~4篇章层次递进
+      if (!mode2D && heroShadowRing && heroShadowRing.material && heroShadowRing.material.uniforms) {
+        if (ch <= 1) {
+          if (_realmCoolMistColor) heroShadowRing.material.uniforms.uColor.value.copy(_realmCoolMistColor);
+          heroShadowRing.material.uniforms.uOpacity.value = 0.24;
+          heroShadowRing.scale.setScalar(0.96);
+        } else if (ch === 2) {
+          heroShadowRing.material.uniforms.uColor.value.set(schoolHex);
+          heroShadowRing.material.uniforms.uOpacity.value = 0.42;
+          heroShadowRing.scale.setScalar(1.08);
+        } else if (ch === 3) {
+          if (_realmTmpColor && _realmGoldColor) {
+            _realmTmpColor.set(schoolHex).lerp(_realmGoldColor, 0.28);
+            heroShadowRing.material.uniforms.uColor.value.copy(_realmTmpColor);
+          }
+          heroShadowRing.material.uniforms.uOpacity.value = 0.48;
+          heroShadowRing.scale.setScalar(1.14);
+        } else {
+          if (_realmTmpColor && _realmJadeColor && _realmGoldColor) {
+            _realmTmpColor.copy(_realmJadeColor).lerp(_realmGoldColor, 0.35);
+            heroShadowRing.material.uniforms.uColor.value.copy(_realmTmpColor);
+          }
+          heroShadowRing.material.uniforms.uOpacity.value = 0.54;
+          heroShadowRing.scale.setScalar(1.20);
+        }
+      }
+      if (!mode2D && heroImmortalAuraMesh && heroImmortalAuraMesh.material) {
+        heroImmortalAuraMesh.material.opacity = ch <= 1 ? 0.32 : (ch === 2 ? 0.58 : (ch === 3 ? 0.70 : 0.80));
+        heroImmortalAuraMesh.scale.setScalar(ch <= 1 ? 0.94 : (ch === 2 ? 1.08 : (ch === 3 ? 1.15 : 1.22)));
+      }
+
+      if (mode2D || !heroRealmHaloGroup || !heroRealmHaloGroup.userData) return;
+      const ud = heroRealmHaloGroup.userData;
+
+      // Chapter 1: 纯净凡胎，无悬浮剑轮与灵气足环
+      ud.underfootQiMesh.visible = ch >= 2;
+      ud.outerFootRingMesh.visible = ch >= 4;
+      ud.motesGroup.visible = ch >= 2;
+      ud.backHaloPivot.visible = ch >= 3;
+      ud.primaryHaloMesh.visible = ch >= 3;
+      ud.celestialHaloMesh.visible = ch >= 4;
+
+      const activeMotes = ch === 2 ? 5 : (ch === 3 ? 6 : (ch >= 4 ? 8 : 0));
+      for (let i = 0; i < ud.qiMotes.length; i++) {
+        ud.qiMotes[i].mesh.visible = i < activeMotes;
+      }
+
+      const activeSwords = ch === 3 ? 2 : (ch >= 4 ? 4 : 0);
+      for (let i = 0; i < ud.miniSwords.length; i++) {
+        ud.miniSwords[i].visible = i < activeSwords;
+      }
+
+      if (_realmTmpColor && _realmGoldColor && _realmJadeColor) {
+        if (ch === 2) {
+          ud.underfootQiMat.color.set(schoolHex);
+          ud.motesMat.color.set(schoolHex).lerp(_realmCoolMistColor, 0.15);
+        } else if (ch === 3) {
+          _realmTmpColor.set(schoolHex).lerp(_realmGoldColor, 0.34);
+          ud.underfootQiMat.color.copy(_realmTmpColor);
+          ud.motesMat.color.copy(_realmTmpColor);
+          ud.miniBladeMat.color.set('#f7efd4');
+          ud.miniGlowMat.color.copy(_realmGoldColor);
+        } else if (ch >= 4) {
+          _realmTmpColor.copy(_realmJadeColor).lerp(_realmGoldColor, 0.36);
+          ud.underfootQiMat.color.copy(_realmTmpColor);
+          ud.outerFootRingMat.color.copy(_realmGoldColor).lerp(_realmJadeColor, 0.25);
+          ud.motesMat.color.copy(_realmJadeColor).lerp(_realmGoldColor, 0.45);
+          ud.miniBladeMat.color.set('#eefbf4');
+          ud.miniGlowMat.color.copy(_realmJadeColor).lerp(_realmGoldColor, 0.40);
+        }
+      }
+    }
+
+    function updateHeroRealmHalo3D(t, rootHover, isYujian) {
+      if (mode2D || !heroRealmHaloGroup || !heroRealmHaloGroup.userData) return;
+      const alive = heroDeadTimer <= 0;
+      const ch = currentChapterNo;
+      heroRealmHaloGroup.visible = alive && ch >= 2;
+      if (!heroRealmHaloGroup.visible) return;
+
+      const ud = heroRealmHaloGroup.userData;
+      // 1. 足下流派灵环脉冲 + 第4篇章金玉外环反旋
+      if (ud.underfootQiMesh.visible) {
+        const pulse = 1.0 + Math.sin(t * 2.5) * 0.055;
+        const baseS = ch >= 4 ? 1.16 : (ch === 3 ? 1.08 : 1.0);
+        ud.underfootQiMesh.position.y = 0.068 - rootHover;
+        ud.underfootQiMesh.scale.setScalar(baseS * pulse);
+        ud.underfootQiMesh.rotation.z = t * 0.32;
+        ud.underfootQiMat.opacity = (ch >= 4 ? 0.72 : (ch === 3 ? 0.62 : 0.48)) + Math.sin(t * 2.5) * 0.08;
+      }
+      if (ud.outerFootRingMesh.visible) {
+        const p2 = 1.0 + Math.cos(t * 1.9) * 0.045;
+        ud.outerFootRingMesh.position.y = 0.062 - rootHover;
+        ud.outerFootRingMesh.scale.setScalar(p2);
+        ud.outerFootRingMesh.rotation.z = -t * 0.24;
+        ud.outerFootRingMat.opacity = 0.56 + Math.cos(t * 1.9) * 0.10;
+      }
+
+      // 2. 周身升腾灵气微尘（零分配原位更新）
+      if (ud.motesGroup.visible) {
+        const activeMotes = ch === 2 ? 5 : (ch === 3 ? 6 : 8);
+        for (let i = 0; i < activeMotes; i++) {
+          const mt = ud.qiMotes[i];
+          const u = (t * mt.speed + mt.phase) % 1.0;
+          const ang = mt.angleOff + t * 0.65;
+          const rad = mt.radius * (1.0 - u * 0.22);
+          const env = Math.sin(u * Math.PI);
+          mt.mesh.position.set(
+            Math.cos(ang) * rad,
+            0.14 - rootHover * 0.5 + u * 2.05,
+            Math.sin(ang) * rad
+          );
+          mt.mesh.rotation.y = t * 1.8 + i;
+          mt.mesh.scale.setScalar(mt.baseScale * (0.35 + 0.85 * env));
+        }
+      }
+
+      // 3. 第3~4篇章背后悬浮剑轮光相 + 微缩灵剑环绕（始终朝向高俯视等距镜头并稳居剑修身后）
+      if (ud.backHaloPivot.visible) {
+        const dBack = 0.50;
+        const sinY = Math.sin(heroYaw);
+        const cosY = Math.cos(heroYaw);
+        ud.backHaloPivot.position.set(
+          dBack * sinY,
+          1.62 + (isYujian ? 0.20 : 0.0) + Math.sin(t * 2.2) * 0.05,
+          -dBack * cosY
+        );
+        ud.backHaloPivot.rotation.y = -heroYaw;
+        ud.backHaloPivot.rotation.x = -0.56;
+
+        ud.primaryHaloMesh.rotation.z = -t * 0.42;
+        const haloBreath = 1.0 + Math.sin(t * 2.0) * 0.035;
+        ud.primaryHaloMesh.scale.setScalar((ch >= 4 ? 1.04 : 0.96) * haloBreath);
+        ud.primaryHaloMat.opacity = (ch >= 4 ? 0.90 : 0.82) + Math.sin(t * 2.4) * 0.06;
+
+        if (ud.celestialHaloMesh.visible) {
+          ud.celestialHaloMesh.rotation.z = t * 0.28;
+          ud.celestialHaloMesh.scale.setScalar(1.0 + Math.cos(t * 1.7) * 0.04);
+          ud.celestialHaloMat.opacity = 0.82 + Math.cos(t * 2.1) * 0.08;
+        }
+
+        const nSw = ch >= 4 ? 4 : 2;
+        const orbitR = ch >= 4 ? 1.54 : 1.26;
+        const orbitSpeed = ch >= 4 ? 0.95 : 0.72;
+        const step = (Math.PI * 2) / nSw;
+        for (let i = 0; i < nSw; i++) {
+          const sw = ud.miniSwords[i];
+          const a = t * orbitSpeed + i * step;
+          sw.position.set(
+            Math.cos(a) * orbitR,
+            Math.sin(a) * orbitR,
+            0.06 + Math.sin(t * 3.1 + i * 1.57) * 0.04
+          );
+          sw.rotation.set(0, 0, a);
+        }
+      }
     }
 
     /* 预烘焙 128x128 郑板桥/宋画水墨竹叶簇贴图（全局初始化一次生成，零每帧分配） */
@@ -5452,6 +6036,9 @@
       heroImmortalAuraMesh.renderOrder = 3;
       heroRoot.add(heroImmortalAuraMesh);
 
+      // sw51 四大修仙篇章主角灵环与背后剑轮光相（常驻池化于 heroRoot，rebuildHeroModel 零重建）
+      buildHeroRealmHalo3D();
+
       // 掐诀施法专属扩散水墨灵阵（Q/E 施法时在主角脚底展开旋转，平时隐藏）
       heroCastCircleMat = new THREE.ShaderMaterial({
         vertexShader: getShader('SKY_VERT', FALLBACK_SIMPLE_VERT),
@@ -7996,6 +8583,7 @@
       if (heroFlightRibbonMat && cfgPalette.vfx) {
         heroFlightRibbonMat.uniforms.uColorEdge.value.set(cfgPalette.vfx);
       }
+      syncHeroRealmHaloAppearance();
     }
 
     /* 60fps 零每帧分配：原位更新 14 点世界空间弯曲流线型御剑飞行水墨拖尾 */
@@ -14031,7 +14619,18 @@
       if (opts.isIncarnate !== undefined) cfgIsIncarnate = Boolean(opts.isIncarnate);
       if (opts.swordShape) cfgSwordShape = String(opts.swordShape);
       if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(9, Number(opts.realmStage) || 0));
+      else if (opts.stage !== undefined) cfgRealmStage = Math.max(0, Math.min(9, Number(opts.stage) || 0));
       else if (opts.swordStage !== undefined) cfgRealmStage = Math.max(0, Math.min(9, Number(opts.swordStage) || 0));
+      if (
+        opts.realmStage !== undefined || opts.stage !== undefined || opts.swordStage !== undefined
+        || opts.chapterNo !== undefined || opts.chapter_no !== undefined
+      ) {
+        currentRealmStage = cfgRealmStage;
+        currentChapterNo = resolveRealmChapterNo(
+          currentRealmStage,
+          opts.chapterNo !== undefined ? opts.chapterNo : opts.chapter_no
+        );
+      }
       if (opts.baseHp) cfgBaseHp = Math.max(20, Number(opts.baseHp));
       if (opts.heroPower !== undefined || opts.power !== undefined) {
         cfgHeroPower = Math.max(50, Number(opts.heroPower !== undefined ? opts.heroPower : opts.power) || cfgHeroPower);
@@ -14163,6 +14762,7 @@
       if (ready) {
         rebuildHeroModel();
         applyHeroCustomSwordScale();
+        syncHeroRealmHaloAppearance();
         rebuildPartySwords();
         if (cfgBossMode) {
           if (!prevBossMode || !findActiveBossMob()) {
@@ -18507,22 +19107,77 @@
           ctx.stroke();
         }
 
-        // 清雅宣白碧玉仙环（冷调清辉 vs 妖物熏朱砂妖环，2D 视角瞬间分辨敌我）
+        // sw51 四大篇章足下灵环演化（第1篇章凡胎素墨清环 / 第2篇章流派灵环 / 第3篇章流派古金环 / 第4篇章金玉双环）
+        const chNoFoot = isPeer ? resolveRealmChapterNo(stageVal) : currentChapterNo;
+        const schoolTint2d = isPeer ? vfxCol : getRealmSchoolTintHex();
         if (heroImmortalAuraStamp2d) {
-          const iaR = ppuS * (isPeer ? 1.24 : 1.56);
+          const iaR = ppuS * (isPeer ? 1.16 : (chNoFoot <= 1 ? 1.24 : (chNoFoot === 2 ? 1.48 : (chNoFoot === 3 ? 1.60 : 1.72))));
           ctx.save();
-          ctx.globalAlpha = isPeer ? 0.52 : 0.86;
+          ctx.globalAlpha = isPeer ? 0.44 : (chNoFoot <= 1 ? 0.30 : (chNoFoot === 2 ? 0.64 : (chNoFoot === 3 ? 0.78 : 0.88)));
           ctx.drawImage(heroImmortalAuraStamp2d, -iaR, -iaR, iaR * 2, iaR * 2);
           ctx.restore();
         }
         ctx.lineCap = 'round';
-        ctx.strokeStyle = '#4aa88c';
-        ctx.globalAlpha = isPeer ? 0.28 : (0.42 + arrayPulse * 0.28);
-        ctx.lineWidth = Math.max(1.3, 1.9 * ps);
-        ctx.beginPath();
-        ctx.arc(0, 0, ppuS * (isPeer ? 1.02 : 1.26 + Math.sin(tAnim * 2.8) * 0.04), tAnim * 0.65, tAnim * 0.65 + Math.PI * 1.54);
-        ctx.stroke();
+        if (chNoFoot <= 1) {
+          // 第1篇章（凡胎炼体）：清淡素雾细环，干净克制
+          ctx.strokeStyle = 'rgba(116, 146, 138, 0.52)';
+          ctx.globalAlpha = isPeer ? 0.22 : (0.28 + arrayPulse * 0.14);
+          ctx.lineWidth = Math.max(1.0, 1.35 * ps);
+          ctx.beginPath();
+          ctx.arc(0, 0, ppuS * (isPeer ? 0.96 : 1.12), tAnim * 0.45, tAnim * 0.45 + Math.PI * 1.42);
+          ctx.stroke();
+        } else {
+          // 第2~4篇章：流派矿石灵气脉冲足环
+          const qiPulseR = ppuS * ((isPeer ? 1.06 : (chNoFoot >= 4 ? 1.42 : (chNoFoot === 3 ? 1.34 : 1.26))) + Math.sin(tAnim * 2.6) * 0.05);
+          ctx.strokeStyle = chNoFoot >= 4 ? '#4eb494' : schoolTint2d;
+          ctx.globalAlpha = isPeer ? 0.36 : (0.50 + Math.sin(tAnim * 2.6) * 0.10 + arrayPulse * 0.22);
+          ctx.lineWidth = Math.max(1.5, 2.2 * ps);
+          ctx.beginPath();
+          ctx.arc(0, 0, qiPulseR, tAnim * 0.65, tAnim * 0.65 + Math.PI * 1.64);
+          ctx.stroke();
+
+          // 四方流派灵点
+          ctx.fillStyle = chNoFoot >= 4 ? '#ecd078' : schoolTint2d;
+          ctx.globalAlpha = isPeer ? 0.38 : 0.70;
+          for (let k = 0; k < 4; k++) {
+            const qa = tAnim * 0.55 + k * Math.PI * 0.5;
+            ctx.beginPath();
+            ctx.arc(Math.cos(qa) * qiPulseR, Math.sin(qa) * qiPulseR, Math.max(1.4, 2.1 * ps), 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // 第4篇章（化神合道）：外层古金玉韵反旋大灵环
+          if (chNoFoot >= 4 && !isPeer) {
+            const outerR = ppuS * (1.76 + Math.cos(tAnim * 2.0) * 0.05);
+            ctx.strokeStyle = '#d8b45c';
+            ctx.globalAlpha = 0.56 + Math.cos(tAnim * 2.0) * 0.10;
+            ctx.lineWidth = Math.max(1.6, 2.2 * ps);
+            ctx.beginPath();
+            ctx.arc(0, 0, outerR, -tAnim * 0.42, -tAnim * 0.42 + Math.PI * 1.56);
+            ctx.stroke();
+          }
+        }
         ctx.restore();
+
+        // 第2~4篇章：周身徐徐升腾的细碎灵气墨尘（零分配）
+        if (chNoFoot >= 2 && !isPeer) {
+          const moteCount = chNoFoot === 2 ? 5 : (chNoFoot === 3 ? 6 : 8);
+          ctx.save();
+          ctx.fillStyle = chNoFoot >= 4 ? '#d8c272' : schoolTint2d;
+          for (let i = 0; i < moteCount; i++) {
+            const u = (tAnim * (0.34 + (i % 4) * 0.06) + i / moteCount) % 1.0;
+            const ang = tAnim * 0.72 + (i * Math.PI * 2) / moteCount;
+            const rad = ppuS * (0.86 + (i % 3) * 0.16) * (1.0 - u * 0.22);
+            const mx = pos.x + Math.cos(ang) * rad;
+            const my = pos.y - u * sc * 1.92 + Math.sin(ang) * rad * Y_SQUASH_2D * 0.32;
+            const env = Math.sin(u * Math.PI);
+            ctx.globalAlpha = alphaOverride * 0.62 * env;
+            ctx.beginPath();
+            ctx.arc(mx, my, Math.max(1.2, (1.7 + (i % 2) * 0.7) * ps * env), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
       }
 
       // 2. 御剑阶段：足下横踏单柄本命飞剑（挥斩时飞剑离足化虹出击）
@@ -18557,6 +19212,73 @@
         ? faceDir * (comboForm === 1 ? -0.09 : 0.12) * swingSin
         : 0;
       ctx.rotate(bodyTilt);
+
+      // 3.0 sw51 第3~4篇章背后悬浮宋画剑轮光相 + 微缩灵剑环绕（第1~2篇章完全隐藏）
+      const chNoBack = isPeer ? resolveRealmChapterNo(stageVal) : currentChapterNo;
+      if (chNoBack >= 3 && alphaOverride > 0.65) {
+        const haloCy = -sc * 1.26;
+        const primaryStamp = getRealmHaloCanvas2D('primary');
+        if (chNoBack >= 4) {
+          const celStamp = getRealmHaloCanvas2D('celestial');
+          if (celStamp) {
+            const cr = sc * (1.26 + Math.cos(tAnim * 1.7) * 0.04);
+            ctx.save();
+            ctx.translate(0, haloCy);
+            ctx.rotate(tAnim * 0.30);
+            ctx.globalAlpha = alphaOverride * 0.82;
+            ctx.drawImage(celStamp, -cr, -cr, cr * 2, cr * 2);
+            ctx.restore();
+          }
+        }
+        if (primaryStamp) {
+          const pr = sc * ((chNoBack >= 4 ? 0.98 : 0.92) + Math.sin(tAnim * 2.0) * 0.03);
+          ctx.save();
+          ctx.translate(0, haloCy);
+          ctx.rotate(-tAnim * 0.44);
+          ctx.globalAlpha = alphaOverride * (chNoBack >= 4 ? 0.88 : 0.80);
+          ctx.drawImage(primaryStamp, -pr, -pr, pr * 2, pr * 2);
+          ctx.restore();
+        }
+        // 环绕微缩灵剑剪影（第3篇章 2 柄，第4篇章 4 柄）
+        const nOrbitSw = chNoBack >= 4 ? 4 : 2;
+        const orbitR2d = sc * (chNoBack >= 4 ? 1.08 : 0.88);
+        const orbitSpd2d = chNoBack >= 4 ? 0.95 : 0.72;
+        const swLen = sc * 0.44;
+        const swW = Math.max(1.8, sc * 0.072);
+        for (let i = 0; i < nOrbitSw; i++) {
+          const a = tAnim * orbitSpd2d + (i * Math.PI * 2) / nOrbitSw;
+          const sx = Math.cos(a) * orbitR2d;
+          const sy = haloCy + Math.sin(a) * orbitR2d;
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(a + Math.PI * 0.5);
+          // 柔和剑芒外晕
+          ctx.fillStyle = chNoBack >= 4 ? 'rgba(138, 228, 198, 0.34)' : 'rgba(232, 198, 110, 0.34)';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, swLen * 0.62, swW * 1.45, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // 剑身菱脊剪影
+          ctx.fillStyle = chNoBack >= 4 ? '#f2fcf7' : '#faf2d8';
+          ctx.strokeStyle = '#2a2622';
+          ctx.lineWidth = Math.max(0.7, 0.9 * ps);
+          ctx.beginPath();
+          ctx.moveTo(swLen * 0.56, 0);
+          ctx.lineTo(-swLen * 0.30, -swW);
+          ctx.lineTo(-swLen * 0.46, 0);
+          ctx.lineTo(-swLen * 0.30, swW);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // 古金剑格
+          ctx.strokeStyle = '#cfa03c';
+          ctx.lineWidth = Math.max(1.2, swW * 0.55);
+          ctx.beginPath();
+          ctx.moveTo(-swLen * 0.24, -swW * 1.45);
+          ctx.lineTo(-swLen * 0.24, swW * 1.45);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
 
       // 3.1 背后拱形飘逸「披帛」仙绸（白绢+淡青晕染，绕肩凌空生姿）
       const piboLift = (isCasting ? -sc * 0.26 : 0) + windWave * sc * 0.10;
@@ -20850,6 +21572,7 @@
         if (heroImmortalAuraMesh) {
           heroImmortalAuraMesh.position.y = 0.055 - rootHover;
         }
+        updateHeroRealmHalo3D(clockTime, rootHover, isYujian);
 
         if (heroModel) {
           if (hasArticulatedAnim) {

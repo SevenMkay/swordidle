@@ -560,11 +560,214 @@
 
   function isSchoolUnlocked(w = state.world) {
     if (!w) return false;
+    const ul = w.unlocks;
+    if (ul && typeof ul === 'object') {
+      if (ul.all_unlocked === true) return true;
+      if (ul.sword_school !== undefined) return Boolean(ul.sword_school);
+    }
     const ct = w.class_talent || {};
     if (ct.unlocked === true) return true;
     if (ct.current && ct.current.id) return true;
     const rStage = Number(w.sword_evolution?.realm_stage ?? w.ascension?.stage ?? 0);
     return rStage >= Number(ct.unlock_stage ?? 4);
+  }
+
+  // 七阶装备代际与区域套装目录（与后端 EQUIP_SETS / 装备代际完全契合，缺省兜底）
+  const GEAR_ERA_CATALOG = {
+    1: { tier: 1, code: '一阶', era: '凡铁锻体装', biome_id: 'bamboo',  biome_name: '幽篁竹海', set_id: 'bamboo_body',     set_name: '青竹锻体套', seal: '竹', color: '#2b6b5c', bonus_2: '气血+12%', bonus_4: '攻击+15%' },
+    2: { tier: 2, code: '二阶', era: '寒潭淬灵装', biome_id: 'stream',  biome_name: '墨溪寒潭', set_id: 'creek_edge',      set_name: '寒潭砺锋套', seal: '潭', color: '#2e567a', bonus_2: '攻击+14%', bonus_4: '暴击+6%' },
+    3: { tier: 3, code: '三阶', era: '剑冢灵器装', biome_id: 'tomb',    biome_name: '古剑冢',   set_id: 'tomb_intent',     set_name: '古冢剑意套', seal: '冢', color: '#9e3026', bonus_2: '剑意+25%', bonus_4: '普攻+30%' },
+    4: { tier: 4, code: '四阶', era: '太虚法宝装', biome_id: 'pillars', biome_name: '太虚石阵', set_id: 'void_array',      set_name: '太虚镇灵套', seal: '虚', color: '#64378c', bonus_2: '气血+22%', bonus_4: '全伤+24%' },
+    5: { tier: 5, code: '五阶', era: '赤炎灵宝装', biome_id: 'crimson', biome_name: '落霞赤谷', set_id: 'crimson_burn',    set_name: '赤霄焚天套', seal: '赤', color: '#b04a2e', bonus_2: '暴伤+25%', bonus_4: '绝技+35%' },
+    6: { tier: 6, code: '六阶', era: '玄霜古宝装', biome_id: 'frost',   biome_name: '玄霜雪峰', set_id: 'frost_sovereign', set_name: '玄霜御极套', seal: '霜', color: '#3e668a', bonus_2: '攻速+15%', bonus_4: '破甲+28%' },
+    7: { tier: 7, code: '七阶', era: '青莲仙器装', biome_id: 'lotus',   biome_name: '青莲秘境', set_id: 'lotus_dao',       set_name: '青莲大道套', seal: '莲', color: '#226655', bonus_2: '全属性+20%', bonus_4: '万剑+45%' },
+  };
+  const GEAR_ERA_BY_SET = Object.values(GEAR_ERA_CATALOG).reduce((acc, e) => {
+    acc[e.set_id] = e;
+    acc[e.biome_id] = e;
+    return acc;
+  }, Object.create(null));
+  const SLOT_ROLE_FALLBACK = {
+    '武器': '主攻', '护腕': '主攻', '玉戒': '主攻',
+    '道袍': '主防', '剑冠': '主防', '腰带': '主防',
+    '玉佩': '灵效', '项链': '灵效', '剑履': '灵效',
+  };
+
+  function resolveItemGearMeta(item) {
+    if (!item || typeof item !== 'object') {
+      const d = GEAR_ERA_CATALOG[1];
+      return { gear_tier: 1, gear_tier_code: d.code, gear_era_name: d.era, set_id: d.set_id, set_name: d.set_name, set_seal: d.seal, set_color: d.color, slot_role: '主攻', bonus_2_desc: d.bonus_2, bonus_4_desc: d.bonus_4 };
+    }
+    const rawSetId = String(item.set_id || '').trim().toLowerCase();
+    const bySet = rawSetId && GEAR_ERA_BY_SET[rawSetId] ? GEAR_ERA_BY_SET[rawSetId] : null;
+    let tierNum = Number(item.gear_tier || 0);
+    if (!tierNum && bySet) tierNum = bySet.tier;
+    if (!tierNum) {
+      const sc = Number(item.score || 0);
+      if (sc >= 60000) tierNum = 7;
+      else if (sc >= 22000) tierNum = 6;
+      else if (sc >= 8500) tierNum = 5;
+      else if (sc >= 3000) tierNum = 4;
+      else if (sc >= 1000) tierNum = 3;
+      else if (sc >= 320) tierNum = 2;
+      else tierNum = 1;
+    }
+    tierNum = Math.max(1, Math.min(7, Math.round(tierNum)));
+    const cat = bySet || GEAR_ERA_CATALOG[tierNum] || GEAR_ERA_CATALOG[1];
+    const slotKey = String(item.slot || '').trim();
+    return {
+      gear_tier: tierNum,
+      gear_tier_code: String(item.gear_tier_code || cat.code),
+      gear_era_name: String(item.gear_era_name || cat.era),
+      set_id: String(item.set_id || cat.set_id),
+      set_name: String(item.set_name || cat.set_name),
+      set_seal: String(item.set_seal || cat.seal).slice(0, 1),
+      set_color: String(item.set_color || cat.color),
+      slot_role: String(item.slot_role || SLOT_ROLE_FALLBACK[slotKey] || '灵效'),
+      bonus_2_desc: String(item.bonus_2_desc || cat.bonus_2),
+      bonus_4_desc: String(item.bonus_4_desc || cat.bonus_4),
+    };
+  }
+
+  function readEquipSets(w, wornMap) {
+    const backendSets = Array.isArray(w?.equip_sets?.sets) ? w.equip_sets.sets : null;
+    if (backendSets) {
+      return backendSets
+        .map((s) => {
+          const cat = GEAR_ERA_BY_SET[String(s.id || '').toLowerCase()] || GEAR_ERA_CATALOG[Math.max(1, Math.min(7, Number(s.gear_tier || 1)))] || GEAR_ERA_CATALOG[1];
+          const count = Math.max(0, Number(s.count || 0));
+          return {
+            id: String(s.id || cat.set_id),
+            name: String(s.name || cat.set_name),
+            seal: String(s.seal || cat.seal).slice(0, 1),
+            color: String(s.color || cat.color),
+            gear_tier: Math.max(1, Math.min(7, Number(s.gear_tier || cat.tier))),
+            biome_id: String(s.biome_id || cat.biome_id),
+            biome_name: String(s.biome_name || cat.biome_name),
+            count,
+            active_2: s.active_2 !== undefined ? Boolean(s.active_2) : count >= 2,
+            active_4: s.active_4 !== undefined ? Boolean(s.active_4) : count >= 4,
+            bonus_2_desc: String(s.bonus_2_desc || cat.bonus_2),
+            bonus_4_desc: String(s.bonus_4_desc || cat.bonus_4),
+          };
+        })
+        .filter((s) => s.count > 0)
+        .sort((a, b) => (b.count - a.count) || (b.gear_tier - a.gear_tier));
+    }
+    const counts = new Map();
+    for (const s of EQUIP_SLOTS_8) {
+      const it = findWornBySlot(wornMap, s);
+      if (!it) continue;
+      const m = resolveItemGearMeta(it);
+      const prev = counts.get(m.set_id) || {
+        id: m.set_id,
+        name: m.set_name,
+        seal: m.set_seal,
+        color: m.set_color,
+        gear_tier: m.gear_tier,
+        biome_id: GEAR_ERA_BY_SET[m.set_id]?.biome_id || 'bamboo',
+        biome_name: GEAR_ERA_BY_SET[m.set_id]?.biome_name || '幽篁竹海',
+        count: 0,
+        bonus_2_desc: m.bonus_2_desc,
+        bonus_4_desc: m.bonus_4_desc,
+      };
+      prev.count += 1;
+      counts.set(m.set_id, prev);
+    }
+    return Array.from(counts.values())
+      .map((s) => ({ ...s, active_2: s.count >= 2, active_4: s.count >= 4 }))
+      .sort((a, b) => (b.count - a.count) || (b.gear_tier - a.gear_tier));
+  }
+
+  function resolveAreaGearDrop(areaObj, idx = 0) {
+    const rawBiome = String(areaObj?.biome_id || '').trim().toLowerCase();
+    const rawSet = String(areaObj?.set_id || '').trim().toLowerCase();
+    const rawTier = Number(areaObj?.gear_tier || 0);
+    let cat = (rawSet && GEAR_ERA_BY_SET[rawSet]) || (rawBiome && GEAR_ERA_BY_SET[rawBiome]) || (rawTier >= 1 && rawTier <= 7 ? GEAR_ERA_CATALOG[rawTier] : null);
+    if (!cat) {
+      const hay = `${areaObj?.map || ''} ${areaObj?.name || ''} ${areaObj?.id || ''}`;
+      if (/青莲|秘境/.test(hay)) cat = GEAR_ERA_CATALOG[7];
+      else if (/玄霜|雪峰|冰/.test(hay)) cat = GEAR_ERA_CATALOG[6];
+      else if (/落霞|赤谷|赤霄|熔/.test(hay)) cat = GEAR_ERA_CATALOG[5];
+      else if (/太虚|石阵/.test(hay)) cat = GEAR_ERA_CATALOG[4];
+      else if (/剑冢|古冢|荒冢/.test(hay)) cat = GEAR_ERA_CATALOG[3];
+      else if (/寒潭|墨溪|碧水|毒/.test(hay)) cat = GEAR_ERA_CATALOG[2];
+      else if (/竹|山径|青竹|稻草|蛤蟆/.test(hay)) cat = GEAR_ERA_CATALOG[1];
+      else cat = GEAR_ERA_CATALOG[Math.max(1, Math.min(7, Math.floor(idx / 2) + 1))];
+    }
+    return {
+      tier: rawTier || cat.tier,
+      code: GEAR_ERA_CATALOG[rawTier || cat.tier]?.code || cat.code,
+      biome_id: rawBiome || cat.biome_id,
+      set_id: String(areaObj?.set_id || cat.set_id),
+      set_name: String(areaObj?.set_name || cat.set_name),
+      seal: cat.seal,
+      color: cat.color,
+    };
+  }
+
+  function renderEquippedSetsStripHtml(sets) {
+    const activeCnt = sets.filter((s) => s.active_2 || s.active_4).length;
+    if (!sets.length) {
+      return `
+        <div class="eq-sets-strip">
+          <div class="eq-sets-head"><span>已激活套装</span><span class="eq-sets-empty">穿戴同域法器激活 2/4 件共鸣</span></div>
+        </div>
+      `;
+    }
+    return `
+      <div class="eq-sets-strip" aria-label="已激活套装共鸣">
+        <div class="eq-sets-head">
+          <span>已激活套装</span>
+          <span class="v-pill ${activeCnt > 0 ? 'is-jade' : ''}">${activeCnt > 0 ? `生效 ${activeCnt} 套` : '蓄势中'}</span>
+        </div>
+        <div class="eq-sets-list">
+          ${sets.slice(0, 3).map((s) => {
+            const activePill = s.active_4
+              ? `<span class="eq-set-bonus">2件: ${esc(s.bonus_2_desc)}</span><span class="eq-set-bonus">4件: ${esc(s.bonus_4_desc)}</span>`
+              : s.active_2
+                ? `<span class="eq-set-bonus">${esc(s.bonus_2_desc)}</span><span class="eq-set-bonus is-muted">4件: ${esc(s.bonus_4_desc)}</span>`
+                : `<span class="eq-set-bonus is-muted">2件: ${esc(s.bonus_2_desc)}</span>`;
+            return `
+              <div class="eq-set-row ${s.active_2 ? 'is-active' : ''}" style="--set-color:${esc(s.color)};">
+                <span class="eq-set-chop-sm" aria-hidden="true">${esc(s.seal)}</span>
+                <span class="eq-set-name">${esc(s.name)}</span>
+                <span class="eq-set-cnt">${s.count}/4</span>
+                ${activePill}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderItemEraAndSetBoxHtml(item, sets) {
+    const meta = resolveItemGearMeta(item);
+    const matchSet = (sets || []).find((s) => s.id === meta.set_id) || null;
+    const eqCnt = matchSet ? matchSet.count : 0;
+    const b2 = matchSet?.bonus_2_desc || meta.bonus_2_desc;
+    const b4 = matchSet?.bonus_4_desc || meta.bonus_4_desc;
+    return `
+      <div class="art-era-row">
+        <span class="art-era-pill">${esc(meta.gear_tier_code)} · ${esc(meta.gear_era_name)}</span>
+        <span class="art-role-pill">部位职责：${esc(meta.slot_role)}</span>
+      </div>
+      <div class="art-set-box" style="--set-color:${esc(meta.set_color)};">
+        <div class="art-set-head">
+          <span><span class="eq-set-chop-sm" style="margin-right:4px;">${esc(meta.set_seal)}</span>${esc(meta.set_name)}</span>
+          <span class="eq-set-cnt">${eqCnt}/4</span>
+        </div>
+        <div class="art-set-line ${eqCnt >= 2 ? 'is-active' : ''}">
+          <span class="art-set-pc">2件</span>
+          <span>${esc(b2)}</span>
+        </div>
+        <div class="art-set-line ${eqCnt >= 4 ? 'is-active' : ''}">
+          <span class="art-set-pc">4件</span>
+          <span>${esc(b4)}</span>
+        </div>
+      </div>
+    `;
   }
 
   function formatSchoolPassiveStats(spec) {
@@ -7141,20 +7344,43 @@
 
   const UNLOCK_FALLBACK_HINTS = {
     cultivate: '出城斩妖 3 只解锁【修行】',
-    dongfu: '淬炼本命剑解锁【洞府】',
-    squad: '出城斩妖 12 只解锁【组队挂机】',
-    advanced: '达到炼体境或淬剑解锁【剑冢妖王 · 无尽试炼】',
+    dongfu: '突破至锻骨境开启【洞府】',
+    dongfu_farm: '突破至锻骨境开启【洞府灵田】',
+    dongfu_alchemy: '突破至易筋境开启【洞府炼丹】',
+    dongfu_craft: '突破至易筋境开启【洞府制作】',
+    dongfu_library: '突破至洗髓境开启【洞府藏经阁】',
+    sword_tomb: '突破至锻骨境开启【剑冢妖王】',
+    spirit_realms: '突破至洗髓境开启【山海灵境】',
+    sword_school: '突破至炼气境开启【剑道六流】',
+    squad: '突破至炼气境开启【组队挂机】',
+    spirit_bond: '突破至筑基境开启【剑灵伴身】',
+    advanced: '突破至锻骨境开启【剑冢妖王 · 无尽试炼】',
   };
   const UNLOCK_FALLBACK_TAGS = {
     cultivate: '3斩解',
-    dongfu: '淬剑解',
-    squad: '12斩解',
-    advanced: '破境解',
+    dongfu: '锻骨启',
+    dongfu_farm: '锻骨启',
+    dongfu_alchemy: '易筋启',
+    dongfu_craft: '易筋启',
+    dongfu_library: '洗髓启',
+    sword_tomb: '锻骨启',
+    spirit_realms: '洗髓启',
+    sword_school: '炼气启',
+    squad: '炼气启',
+    spirit_bond: '筑基启',
+    advanced: '锻骨启',
   };
   const UNLOCK_CELEBRATE_TEXT = {
     cultivate: '✨ 新玩法解锁：【修行】已开启，可淬炼本命飞剑与引雷破境！',
-    dongfu: '✨ 新玩法解锁：【洞府】已开启，可开垦九宫仙田与布设灵阵！',
+    dongfu: '✨ 新玩法解锁：【洞府】已开启，可开垦灵田与分化剑灵分魂！',
+    dongfu_alchemy: '✨ 新玩法解锁：【洞府炼丹】已开启，可炼制止血散与增幅战丹！',
+    dongfu_craft: '✨ 新玩法解锁：【洞府制作】已开启，可打造淬剑玄铁与护身灵符！',
+    dongfu_library: '✨ 新玩法解锁：【藏经阁】已开启，挂机研经永久提升属性！',
+    sword_tomb: '✨ 新玩法解锁：【剑冢妖王】已开启，挑战妖王破除封印！',
+    spirit_realms: '✨ 新玩法解锁：【山海灵境】已开启，秘境寻得阵图与珍稀药种！',
+    sword_school: '✨ 新玩法解锁：【剑道六流】已开启，择派传承专属三式剑技！',
     squad: '✨ 新玩法解锁：【组队挂机】已开启，五人剑队集结享 +20% 组队修为！',
+    spirit_bond: '✨ 新玩法解锁：【剑灵伴身】已开启，人剑合一羁绊共鸣！',
     advanced: '✨ 新玩法解锁：【剑冢妖王 · 无尽试炼】已开启，可挑战高阶秘境！',
   };
 
@@ -7167,7 +7393,15 @@
         settings: true,
         cultivate: true,
         dongfu: true,
+        dongfu_farm: true,
+        dongfu_alchemy: true,
+        dongfu_craft: true,
+        dongfu_library: true,
+        sword_tomb: true,
+        spirit_realms: true,
+        sword_school: true,
         squad: true,
+        spirit_bond: true,
         advanced: true,
         hints: {},
         short_tags: {},
@@ -7176,23 +7410,40 @@
     }
     const hints = (raw.hints && typeof raw.hints === 'object') ? raw.hints : {};
     const shortTags = (raw.short_tags && typeof raw.short_tags === 'object') ? raw.short_tags : {};
-    const cultivate = raw.cultivate !== false;
-    const dongfu = raw.dongfu !== false;
-    const squad = raw.squad !== false;
-    const advanced = raw.advanced !== false;
+    const allUnl = raw.all_unlocked === true;
+    const cultivate = allUnl || raw.cultivate !== false;
+    const dongfu = allUnl || raw.dongfu !== false;
+    const dongfu_farm = allUnl || (raw.dongfu_farm !== undefined ? Boolean(raw.dongfu_farm) : dongfu);
+    const dongfu_alchemy = allUnl || (raw.dongfu_alchemy !== undefined ? Boolean(raw.dongfu_alchemy) : dongfu);
+    const dongfu_craft = allUnl || (raw.dongfu_craft !== undefined ? Boolean(raw.dongfu_craft) : dongfu);
+    const dongfu_library = allUnl || (raw.dongfu_library !== undefined ? Boolean(raw.dongfu_library) : dongfu);
+    const squad = allUnl || raw.squad !== false;
+    const advanced = allUnl || raw.advanced !== false;
+    const sword_tomb = allUnl || (raw.sword_tomb !== undefined ? Boolean(raw.sword_tomb) : advanced);
+    const spirit_realms = allUnl || (raw.spirit_realms !== undefined ? Boolean(raw.spirit_realms) : true);
+    const sword_school = allUnl || (raw.sword_school !== undefined ? Boolean(raw.sword_school) : true);
+    const spirit_bond = allUnl || (raw.spirit_bond !== undefined ? Boolean(raw.spirit_bond) : true);
     return {
       adventure_solo: raw.adventure_solo !== false,
       bag: raw.bag !== false,
       settings: raw.settings !== false,
       cultivate,
       dongfu,
+      dongfu_farm,
+      dongfu_alchemy,
+      dongfu_craft,
+      dongfu_library,
+      sword_tomb,
+      spirit_realms,
+      sword_school,
       squad,
+      spirit_bond,
       advanced,
       hints,
       short_tags: shortTags,
       all_unlocked: raw.all_unlocked !== undefined
         ? Boolean(raw.all_unlocked)
-        : (cultivate && dongfu && squad && advanced),
+        : (cultivate && dongfu && dongfu_alchemy && dongfu_craft && dongfu_library && sword_tomb && spirit_realms && sword_school && squad && spirit_bond && advanced),
     };
   }
 
@@ -7215,18 +7466,18 @@
   function detectNewUnlocks() {
     if (!state.world) return;
     const u = readUnlocks();
-    const cur = {
-      cultivate: Boolean(u.cultivate),
-      dongfu: Boolean(u.dongfu),
-      squad: Boolean(u.squad),
-      advanced: Boolean(u.advanced),
-    };
+    const keys = [
+      'cultivate', 'dongfu', 'dongfu_alchemy', 'dongfu_craft', 'dongfu_library',
+      'sword_tomb', 'spirit_realms', 'sword_school', 'squad', 'spirit_bond', 'advanced',
+    ];
+    const cur = {};
+    for (const k of keys) cur[k] = Boolean(u[k]);
     if (!state.prevUnlocks) {
       state.prevUnlocks = cur;
       return;
     }
     const newly = [];
-    for (const key of ['cultivate', 'dongfu', 'squad', 'advanced']) {
+    for (const key of keys) {
       if (state.prevUnlocks[key] === false && cur[key] === true) {
         newly.push(key);
       }
@@ -8013,14 +8264,150 @@
     g6_ascend: '⑥ 登升仙台破境',
   };
 
+  function handleMobileCharterAction(actionRaw) {
+    const act = String(actionRaw || '').trim();
+    if (!act) return false;
+    if (act.startsWith('travel:')) {
+      const biomeId = act.slice('travel:'.length).trim().toLowerCase();
+      const areas = Array.isArray(state.world?.zone?.areas) ? state.world.zone.areas : [];
+      const match = areas.find((a) => {
+        if (a.unlocked === false) return false;
+        const drop = resolveAreaGearDrop(a);
+        return String(a.biome_id || '').toLowerCase() === biomeId || drop.biome_id === biomeId || drop.set_id === biomeId;
+      });
+      if (match) {
+        void doAction('zone_area', { area: match.id }).then(() => {
+          switchTab('dao');
+          playSwordChime('normal');
+          toast(`已前往 ${loreText(match.map || match.name)}`);
+        });
+      } else {
+        state.adventureMode = 'solo';
+        switchTab('adventure');
+        renderAdventureTab();
+      }
+      return true;
+    }
+    if (act === 'ascend' || act === 'terrace') {
+      if (switchTab('cultivate')) playSwordChime('normal');
+      return true;
+    }
+    if (act === 'school' || act === 'talent') {
+      if (!isSchoolUnlocked(state.world)) {
+        playSwordChime('normal');
+        toast(getUnlockHint('sword_school'));
+        return true;
+      }
+      openTalentModal(false);
+      return true;
+    }
+    if (act === 'squad' || act === 'adventure_squad') {
+      if (!isFeatureUnlocked('squad')) {
+        playSwordChime('normal');
+        toast(getUnlockHint('squad'));
+        return true;
+      }
+      state.adventureMode = 'squad';
+      switchTab('adventure');
+      renderAdventureTab();
+      return true;
+    }
+    if (act === 'tomb' || act === 'boss' || act === 'adventure_solo' || act === 'adventure') {
+      state.adventureMode = 'solo';
+      switchTab('adventure');
+      renderAdventureTab();
+      return true;
+    }
+    if (act === 'forge' || act === 'sword' || act === 'cultivate') {
+      if (switchTab('cultivate')) playSwordChime('normal');
+      return true;
+    }
+    if (act.startsWith('drawer:')) {
+      const parts = act.split(':');
+      const dId = parts[1] || 'cultivate';
+      const sub = parts[2] || '';
+      if (dId === 'adventure' && sub === 'squad') {
+        if (!isFeatureUnlocked('squad')) {
+          playSwordChime('normal');
+          toast(getUnlockHint('squad'));
+          return true;
+        }
+        state.adventureMode = 'squad';
+      } else if (dId === 'adventure') {
+        state.adventureMode = 'solo';
+      } else if (dId === 'dongfu' && sub && ['herbs', 'alchemy', 'craft', 'scripture'].includes(sub)) {
+        state.dongfuSeg = sub;
+      }
+      const nextTab = normalizeTab(dId);
+      if (switchTab(nextTab)) playSwordChime('normal');
+      return true;
+    }
+    const nextTab = normalizeTab(act);
+    if (switchTab(nextTab)) playSwordChime('normal');
+    return true;
+  }
+
   function renderMobileGuideStrip() {
     const strip = $('#mobile-guide-strip');
     if (!strip || !state.world) return;
+    const w = state.world;
     const g = readGuideState();
     if (g.dismissed) {
       strip.hidden = true;
       return;
     }
+
+    // 优先展示紧凑单行「问道章程」目标条（w.chapter_charter）
+    const cc = w.chapter_charter || null;
+    if (cc && typeof cc === 'object' && Array.isArray(cc.goals) && cc.goals.length) {
+      strip.hidden = false;
+      strip.classList.add('is-charter');
+      const CHAP_CN = ['', '一篇', '二篇', '三篇', '四篇'];
+      const chapTag = CHAP_CN[Math.max(1, Math.min(4, Number(cc.chapter_no || 1)))] || '章程';
+      const primaryGoal = cc.goals.find((it) => !it.done) || cc.goals[0];
+      const cur = Math.max(0, Number(primaryGoal?.current || 0));
+      const tgt = Math.max(1, Number(primaryGoal?.target || 1));
+      const done = Boolean(primaryGoal?.done || cur >= tgt);
+      const titleTxt = String(primaryGoal?.title || primaryGoal?.label || cc.chapter_name || '问道章程');
+      const progTxt = done ? '✓' : `${fmtNum(cur)}/${fmtNum(tgt)}`;
+      const ctaLbl = String(primaryGoal?.cta_label || '前往');
+      const nu = cc.next_unlock || null;
+
+      const routeEl = $('#guide-route-pill');
+      if (routeEl && state.hudCache.guideRoute !== chapTag) {
+        state.hudCache.guideRoute = chapTag;
+        routeEl.textContent = chapTag;
+      }
+      const rewardEl = $('#guide-reward-pill');
+      if (rewardEl) rewardEl.hidden = true;
+      setTextIfChanged('guide-step-title', titleTxt);
+      setTextIfChanged('guide-step-prog', progTxt);
+
+      const descEl = $('#guide-step-desc');
+      if (descEl) {
+        if (nu && (nu.realm_name || nu.title)) {
+          descEl.hidden = false;
+          setTextIfChanged('guide-step-desc', `下境解锁：${nu.realm_name || '下境'} → ${nu.title || nu.desc || ''}`);
+        } else {
+          descEl.hidden = true;
+        }
+      }
+
+      const goBtn = $('#btn-guide-go');
+      if (goBtn) {
+        goBtn.dataset.charterAction = String(primaryGoal?.action || 'adventure');
+        goBtn.dataset.guideTarget = 'charter';
+        goBtn.classList.toggle('is-claimable', primaryGoal?.kind === 'milestone');
+        if (state.hudCache.guideGoLbl !== ctaLbl) {
+          state.hudCache.guideGoLbl = ctaLbl;
+          goBtn.textContent = ctaLbl;
+        }
+      }
+      return;
+    }
+
+    // 兜底旧六步引导
+    strip.classList.remove('is-charter');
     strip.hidden = false;
     const hasClaimable = g.claimableIdx >= 0;
     const allDone = !hasClaimable && (g.completed >= g.total || g.activeIdx < 0);
@@ -8060,6 +8447,7 @@
 
     const goBtn = $('#btn-guide-go');
     if (goBtn) {
+      delete goBtn.dataset.charterAction;
       if (allDone) {
         goBtn.dataset.guideTarget = 'dismiss';
         goBtn.dataset.guideStepId = '';
@@ -8575,22 +8963,55 @@
       if (capEl) capEl.innerHTML = captionHtml;
     }
 
-    // 修为条（真实大境界 × 1~10 小层级）
+    // 修为条（显眼毛笔修为条 + 渡劫破境状态直显）
     const ab = readAbility();
+    const asc = w.ascension || {};
+    const prev = w.next_realm_preview || null;
+    const nxt = asc.next || null;
     const exp = Number(self.exp ?? state.view?.saved_ability?.exp ?? 0);
     const maxExp = Math.max(1, Number(self.max_exp ?? state.view?.saved_ability?.max_exp ?? 100));
-    const pct = Math.max(0, Math.min(100, (exp / maxExp) * 100));
-    const subLayer = Number(evo.sub_layer ?? w.ascension?.sub_layer ?? 1);
-    $('#cult-realm-lbl').textContent = `${w.ascension?.realm_name || realmByLevel(ab.lv)}`;
-    $('#cult-pct').textContent = subLayer >= 10 && exp >= maxExp ? '圆满' : (pct.toFixed(1) + '%');
-    $('#cult-fill').style.width = pct + '%';
+    const isMaxed = Boolean(prev?.is_max_realm ?? asc.maxed ?? (!nxt && !prev?.next_name));
+    const canAscend = !isMaxed && Boolean(prev?.can_breakthrough ?? prev?.can_attempt ?? asc.can_attempt);
+    const rawPct = Math.max(0, Math.min(100, (exp / maxExp) * 100));
+    const pct = (isMaxed || canAscend) ? 100 : rawPct;
+    const subLayer = Number(evo.sub_layer ?? asc.sub_layer ?? 1);
+    const expPerMin = Math.max(0, Math.round(expPerHr / 60));
+    const nextName = isMaxed ? '合道圆满' : String(prev?.next_name || nxt?.name || '下境');
+
+    setTextIfChanged('cult-realm-lbl', `${asc.realm_name || realmByLevel(ab.lv)}`);
+    const barTxt = isMaxed
+      ? '合道圆满 · 问鼎山海'
+      : canAscend
+        ? `修为已圆满 · 可登台渡劫${expPerMin > 0 ? ` · +${fmtNum(expPerMin)}/分` : ''}`
+        : `修为 ${fmtNum(exp)}/${fmtNum(maxExp)} (${pct.toFixed(1)}%)${expPerMin > 0 ? ` · +${fmtNum(expPerMin)}/分` : ''}`;
+    setTextIfChanged('cult-pct', barTxt);
+
+    const fillEl = $('#cult-fill');
+    if (fillEl) {
+      fillEl.style.width = pct.toFixed(1) + '%';
+      fillEl.classList.toggle('is-ready', canAscend);
+      fillEl.classList.toggle('is-near', !canAscend && pct >= 85);
+    }
+    const mobBarBox = $('#mob-bottom-cult-bar');
+    if (mobBarBox) {
+      mobBarBox.classList.toggle('is-ascend-ready', canAscend);
+      const trackEl = mobBarBox.querySelector('.cult-track');
+      if (trackEl) trackEl.classList.toggle('is-high-fill', canAscend || pct >= 55);
+    }
+    const mobAscBtn = $('#btn-mob-cult-ascend');
+    if (mobAscBtn) {
+      mobAscBtn.classList.toggle('is-ready', canAscend);
+      mobAscBtn.dataset.canAscend = canAscend ? '1' : '0';
+      const btnLbl = isMaxed ? '合道圆满' : canAscend ? '登台渡劫 ›' : `下境·${nextName} 进度`;
+      setTextIfChanged('btn-mob-cult-ascend', btnLbl);
+    }
     if (subLayer >= 10) {
-      $('#cult-eta').textContent = '十层圆满 · 可登升仙台破大境';
+      setTextIfChanged('cult-eta', canAscend ? '圆满可破' : '十层圆满');
     } else if (expPerHr > 0 && exp < maxExp) {
       const mins = Math.max(1, Math.ceil(((maxExp - exp) / expPerHr) * 60));
-      $('#cult-eta').textContent = mins >= 60 ? `约 ${(mins / 60).toFixed(1)}时破小层` : `约 ${mins}分破小层`;
+      setTextIfChanged('cult-eta', mins >= 60 ? `约${(mins / 60).toFixed(1)}时` : `约${mins}分`);
     } else {
-      $('#cult-eta').textContent = `距十层圆满还差 ${10 - subLayer} 层`;
+      setTextIfChanged('cult-eta', `差${10 - subLayer}层`);
     }
 
     const skillCluster = $('#stage-skill-cluster');
@@ -8899,7 +9320,7 @@
             </button>`;
           }).join('')}
         </div>
-        ${bond ? `
+        ${bond ? (isFeatureUnlocked('spirit_bond') ? `
           <div class="v-prog-wrap">
             <div class="v-prog-meta"><span>好感 Lv.${bond.affinity_lv || 1}</span><b class="num-jade">${fmtNum(bondAff)}/${fmtNum(bondNext)}</b></div>
             <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${bondPct}%"></div></div>
@@ -8930,7 +9351,12 @@
               }).join('')}
             </div>
           ` : ''}
-        ` : ''}
+        ` : `
+          <div class="feat-locked-strip" role="button" tabindex="0" data-locked-feat="spirit_bond">
+            <span class="feat-lock-tag">${esc(getUnlockShortTag('spirit_bond'))}</span>
+            <span class="feat-locked-txt"><strong>剑灵伴身 · 羁绊</strong> — ${esc(getUnlockHint('spirit_bond'))}</span>
+          </div>
+        `) : ''}
       </div>
 
       ${st ? `
@@ -9010,7 +9436,7 @@
           <span class="v-card-title">${uiIco('intent', 'red')}<span>剑道流派 · ${esc(schoolDisplayName)}</span></span>
           ${schoolUnlocked
             ? `<button type="button" class="btn-ink btn-xs school-switch-btn" data-open-talent="1">${hasChosenSchool ? '切换流派' : '炼气择派'}</button>`
-            : `<button type="button" class="btn-ink btn-xs school-switch-btn" disabled title="突破至炼气境后开启六流择派">炼气期择派</button>`
+            : `<button type="button" class="btn-ink btn-xs school-switch-btn is-feat-locked" data-locked-feat="sword_school" title="${esc(getUnlockHint('sword_school'))}">剑道六流<span class="feat-lock-tag">${esc(getUnlockShortTag('sword_school'))}</span></button>`
           }
         </div>
         <div class="school-summary-sub">
@@ -9415,7 +9841,17 @@
 
     const segMap = { farm: 'herbs', array: 'herbs', explore: 'scripture' };
     const normalizedSeg = segMap[state.dongfuSeg] || state.dongfuSeg;
-    const seg = ['herbs', 'alchemy', 'craft', 'scripture'].includes(normalizedSeg) ? normalizedSeg : 'herbs';
+    const validSegs = ['herbs', 'alchemy', 'craft', 'scripture'];
+    const segFeatMap = {
+      herbs: 'dongfu_farm',
+      alchemy: 'dongfu_alchemy',
+      craft: 'dongfu_craft',
+      scripture: 'dongfu_library',
+    };
+    let seg = validSegs.includes(normalizedSeg) ? normalizedSeg : 'herbs';
+    if (!isFeatureUnlocked(segFeatMap[seg])) {
+      seg = validSegs.find((s) => isFeatureUnlocked(segFeatMap[s])) || 'herbs';
+    }
     state.dongfuSeg = seg;
 
     const renderSceneBanner = (subTab, sceneOpts, caption) => {
@@ -9768,10 +10204,15 @@
       <!-- 洞府四大生活技艺：种药 | 炼丹 | 制作 | 藏经阁 -->
       <div class="ink-card" id="dongfu-main-card">
         <div class="seg-switch cols-4" role="tablist" aria-label="洞府四大生活技艺">
-          <button type="button" class="seg-btn ${seg === 'herbs' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'herbs' ? 'true' : 'false'}" data-df-seg="herbs">种药</button>
-          <button type="button" class="seg-btn ${seg === 'alchemy' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'alchemy' ? 'true' : 'false'}" data-df-seg="alchemy">炼丹</button>
-          <button type="button" class="seg-btn ${seg === 'craft' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'craft' ? 'true' : 'false'}" data-df-seg="craft">制作</button>
-          <button type="button" class="seg-btn ${seg === 'scripture' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'scripture' ? 'true' : 'false'}" data-df-seg="scripture">藏经阁</button>
+          ${[
+            { id: 'herbs', label: '种药', feat: 'dongfu_farm' },
+            { id: 'alchemy', label: '炼丹', feat: 'dongfu_alchemy' },
+            { id: 'craft', label: '制作', feat: 'dongfu_craft' },
+            { id: 'scripture', label: '藏经阁', feat: 'dongfu_library' },
+          ].map((t) => {
+            const unl = isFeatureUnlocked(t.feat);
+            return `<button type="button" class="seg-btn ${seg === t.id ? 'is-active' : ''} ${unl ? '' : 'is-feat-locked'}" role="tab" aria-selected="${seg === t.id ? 'true' : 'false'}" aria-disabled="${unl ? 'false' : 'true'}" data-df-seg="${t.id}" title="${unl ? esc(t.label) : esc(getUnlockHint(t.feat))}">${esc(t.label)}${unl ? '' : `<span class="feat-lock-tag">${esc(getUnlockShortTag(t.feat))}</span>`}</button>`;
+          }).join('')}
         </div>
         ${segBodyHtml}
       </div>
@@ -9835,6 +10276,8 @@
       : (item.score_delta !== undefined ? Number(item.score_delta) : (score - Number(wornCur?.score || 0)));
     const affixes = extractItemAffixes(item);
     const pinned = Boolean(opts.pinned);
+    const wornMapTip = normalizeWornMap(state.world?.equipment || state.view?.equipment || state.world?.worn || {});
+    const setsTip = readEquipSets(state.world, wornMapTip);
 
     tip.innerHTML = `
       <div class="at-head">
@@ -9854,7 +10297,8 @@
           </div>
         </div>
       </div>
-      <div class="at-affix-grid">
+      ${renderItemEraAndSetBoxHtml(item, setsTip)}
+      <div class="at-affix-grid" style="margin-top:5px;">
         ${affixes.length
           ? affixes.map((a) => `<div class="at-affix-row tone-${esc(a.tone)}"><span>${esc(a.label)}</span><b>${esc(a.value)}</b></div>`).join('')
           : '<div class="at-affix-row" style="grid-column:1/-1;"><span>灵韵法器</span><b>基础加持</b></div>'}
@@ -9898,6 +10342,7 @@
 
     const wornCount = EQUIP_SLOTS_8.reduce((acc, s) => acc + (findWornBySlot(wornMap, s) ? 1 : 0), 0);
     const wornScore = EQUIP_SLOTS_8.reduce((acc, s) => acc + Number(findWornBySlot(wornMap, s)?.score || 0), 0);
+    const equipSets = readEquipSets(w, wornMap);
 
     const SLOT_BY_KEY = Object.fromEntries(EQUIP_SLOTS_8.map((s) => [s.key, s]));
     const SLOT_GLYPH = {
@@ -9921,9 +10366,12 @@
       const slotSvg = artifactSvgHtml(item?.slot || s.key, tInfo.name, nm);
       const glyph = SLOT_GLYPH[slotKey] || s.label.slice(0, 1);
       const scoreTxt = item ? fmtSocketScore(item.score || 0) : '空';
+      const meta = item ? resolveItemGearMeta(item) : null;
       return `
-        <div class="eq-socket ${item ? 'tier-' + tInfo.idx : 'is-empty'}" ${item ? `data-artifact-kind="worn" data-artifact-slot="${esc(s.key)}"` : ''} role="${item ? 'button' : 'presentation'}" ${item ? 'tabindex="0"' : ''} title="${esc(item ? `${nm} (${tInfo.name} · 评分${scoreTxt})` : `${s.label} · 空缺`)}">
+        <div class="eq-socket ${item ? 'tier-' + tInfo.idx : 'is-empty'}" ${meta ? `data-gear-tier="${meta.gear_tier}"` : ''} ${item ? `data-artifact-kind="worn" data-artifact-slot="${esc(s.key)}"` : ''} role="${item ? 'button' : 'presentation'}" ${item ? 'tabindex="0"' : ''} title="${esc(item ? `${nm} (${meta.gear_tier_code}·${meta.set_name} · 评分${scoreTxt})` : `${s.label} · 空缺`)}">
           ${item ? `<span class="eq-tier-seal t${tInfo.idx}">${esc(tInfo.seal)}</span>` : ''}
+          ${meta ? `<span class="eq-era-badge">${esc(meta.gear_tier_code)}</span>` : ''}
+          ${meta ? `<span class="eq-set-chop" style="--set-color:${esc(meta.set_color)};" title="${esc(meta.set_name)}">${esc(meta.set_seal)}</span>` : ''}
           <span class="eq-slot-glyph">${esc(glyph)}</span>
           <span class="eq-socket-ico">${slotSvg}</span>
           <span class="eq-socket-score">${esc(scoreTxt)}</span>
@@ -9967,7 +10415,8 @@
               </div>
             </div>
           </div>
-          <div class="bag-insp-actions">
+          ${renderItemEraAndSetBoxHtml(selectedItem, equipSets)}
+          <div class="bag-insp-actions" style="margin-top:6px;">
             <button type="button" class="btn-ink ${isUp ? 'is-primary' : ''}" data-equip-bag-item="${esc(selectedItem.id)}">装备此件</button>
             <button type="button" class="btn-ink" data-melt-bag-item="${esc(selectedItem.id)}">熔炼 (+${ms}灵)</button>
           </div>
@@ -9976,12 +10425,14 @@
     }
 
     const html = `
-      <!-- 卡 1：剑修法相 · 三列八方装备台 -->
+      <!-- 卡 1：剑修法相 · 已激活套装条 + 三列八方装备台 -->
       <div class="ink-card equip-stage-card">
         <div class="v-card-head">
           <span class="v-card-title">${uiIco('forge', 'ink')}<span>法器装备</span></span>
           <span class="v-pill is-gold">已穿 ${wornCount}/8 · 总评分 ${fmtNum(wornScore)}</span>
         </div>
+
+        ${renderEquippedSetsStripHtml(equipSets)}
 
         <div class="eq-paperdoll" id="bag-equip-grid">
           <div class="eq-col eq-col-left">
@@ -10066,9 +10517,12 @@
             const sel = String(item.id) === String(state.selectedBagItemId);
             const cnt = Number(item.count || item.qty || 1);
             const scoreTxt = score > 0 ? fmtSocketScore(score) : (cnt > 1 ? '×' + cnt : tInfo.name);
+            const meta = resolveItemGearMeta(item);
             return `
-              <button type="button" class="bag-socket tier-${tInfo.idx} ${sel ? 'is-selected' : ''} ${isUp ? 'is-upgrade' : ''}" data-select-bag-item="${esc(item.id)}" data-artifact-kind="bag" title="${esc(`${nm} (${tInfo.name} · 评分${scoreTxt})`)}">
+              <button type="button" class="bag-socket tier-${tInfo.idx} ${sel ? 'is-selected' : ''} ${isUp ? 'is-upgrade' : ''}" data-gear-tier="${meta.gear_tier}" data-select-bag-item="${esc(item.id)}" data-artifact-kind="bag" title="${esc(`${nm} (${meta.gear_tier_code}·${meta.set_name} · 评分${scoreTxt})`)}">
                 <span class="eq-tier-seal t${tInfo.idx}">${esc(tInfo.seal)}</span>
+                <span class="eq-era-badge">${esc(meta.gear_tier_code)}</span>
+                <span class="eq-set-chop" style="--set-color:${esc(meta.set_color)};" title="${esc(meta.set_name)}">${esc(meta.set_seal)}</span>
                 ${isUp ? '<span class="bag-up-arrow" aria-label="可提升">▲</span>' : ''}
                 <span class="bag-socket-ico">${artifactSvgHtml(item.slot, tInfo.name, nm)}</span>
                 <span class="bag-socket-score">${esc(scoreTxt)}</span>
@@ -10182,6 +10636,8 @@
     const unlocks = readUnlocks();
     const squadUnlocked = unlocks.all_unlocked || unlocks.squad;
     const advUnlocked = unlocks.all_unlocked || unlocks.advanced;
+    const tombUnlocked = unlocks.all_unlocked || unlocks.sword_tomb;
+    const spiritRealmsUnlocked = unlocks.all_unlocked || unlocks.spirit_realms;
     const squadIdle = w.squad_idle || {};
     const squadActive = isSquadActive(w);
     const advMode = squadUnlocked
@@ -10386,6 +10842,7 @@
               const mobRealm = resolveAreaMobRealm(z, idx);
               const expRate = Number(z.exp || 0);
               const isSel = String(z.id) === String(defaultSquadArea);
+              const drop = resolveAreaGearDrop(z, idx);
               return `
                 <button type="button" class="squad-area-chip ${isSel ? 'is-selected' : ''}" data-squad-area="${esc(z.id)}" data-squad-name="${esc(dispName)}" aria-pressed="${isSel ? 'true' : 'false'}">
                   <div class="squad-area-chip-top">
@@ -10393,6 +10850,10 @@
                     <span class="squad-area-chip-exp">${expRate > 0 ? `+${fmtNum(Math.round(expRate * (1 + squadBonusPct / 100)))}修` : `阶${idx + 1}`}</span>
                   </div>
                   <div class="squad-area-chip-mob">${esc(dispName)}${mobRealm ? ` · ${esc(mobRealm)}` : ''}</div>
+                  <div class="area-set-drop" style="--set-color:${esc(drop.color)};">
+                    <span class="area-set-drop-chop">${esc(drop.seal)}</span>
+                    <span>${esc(drop.code)} · ${esc(drop.set_name)}</span>
+                  </div>
                 </button>
               `;
             }).join('')}
@@ -10414,6 +10875,7 @@
             const expRate = Number(z.exp || 0);
             const unlocked = z.unlocked !== false;
             const active = !activeBattle && curArea === z.id && !squadActive;
+            const drop = resolveAreaGearDrop(z, idx);
             return `
               <div class="v-tile ${active ? 'is-active' : ''} ${unlocked ? '' : 'is-locked'}">
                 <div class="v-tile-top">
@@ -10423,6 +10885,10 @@
                 <div class="v-tile-mob-line">
                   ${mobRealm ? `<span class="mob-realm-pill">${esc(mobRealm)}</span>` : ''}
                   <span class="v-tile-sub">${esc(dispMap)}</span>
+                </div>
+                <div class="area-set-drop" style="--set-color:${esc(drop.color)};">
+                  <span class="area-set-drop-chop">${esc(drop.seal)}</span>
+                  <span>${esc(drop.code)} · ${esc(drop.set_name)}</span>
                 </div>
                 <div class="v-tile-acts">
                   <button type="button" class="btn-ink btn-xs ${!unlocked ? '' : active ? '' : 'is-primary'}" data-go-area="${esc(z.id)}" data-go-name="${esc(dispName)}" ${unlocked ? '' : 'disabled'}>${!unlocked ? '未解' : active ? '挂机中' : '前往'}</button>
@@ -10447,9 +10913,14 @@
         ${huntModeBodyHtml}
       </div>
 
-      ${spiritRealmsCardHtml}
+      ${spiritRealmsUnlocked ? spiritRealmsCardHtml : `
+      <div class="feat-locked-strip" role="button" tabindex="0" data-locked-feat="spirit_realms">
+        <span class="feat-lock-tag">${esc(getUnlockShortTag('spirit_realms'))}</span>
+        <span class="feat-locked-txt"><strong>山海灵境</strong> — ${esc(getUnlockHint('spirit_realms'))}</span>
+      </div>
+      `}
 
-      ${advUnlocked ? `
+      ${tombUnlocked ? `
       <!-- 卡 2：剑冢妖王（5重封印进度 + 战力比进度条） -->
       <div class="ink-card adv-dungeon-card">
         <div class="v-card-head">
@@ -10503,7 +10974,14 @@
           }).join('')}
         </div>
       </div>
+      ` : `
+      <div class="feat-locked-strip" role="button" tabindex="0" data-locked-feat="sword_tomb">
+        <span class="feat-lock-tag">${esc(getUnlockShortTag('sword_tomb'))}</span>
+        <span class="feat-locked-txt"><strong>剑冢妖王</strong> — ${esc(getUnlockHint('sword_tomb'))}</span>
+      </div>
+      `}
 
+      ${advUnlocked ? `
       <!-- 卡 3：无尽试炼 & 山海奇遇（2瓦片极简行） -->
       <div class="ink-card" style="padding:9px 10px;">
         <div class="v-tile-grid">
@@ -11150,8 +11628,30 @@
       }
     });
 
-    // 六步渐进问道指引条：领赏 / 一键前往对应系统 / 收起引导
+    // 移动端底部修为渡劫条按钮交互
+    $('#btn-mob-cult-ascend')?.addEventListener('click', async () => {
+      const btn = $('#btn-mob-cult-ascend');
+      if (btn?.dataset.canAscend === '1' || state.world?.ascension?.can_attempt) {
+        const res = await doAction('ascension_start', { use_body_elixir: false }, true);
+        if (res?.tribulation) {
+          playTribulationSequence(res.tribulation);
+        } else {
+          switchTab('cultivate');
+          if (res?.issue) toast(res.issue);
+        }
+        return;
+      }
+      if (switchTab('cultivate')) playSwordChime('normal');
+    });
+
+    // 问道章程 / 六步渐进问道指引条：章程 CTA / 领赏 / 一键前往对应系统 / 收起引导
     $('#btn-guide-go')?.addEventListener('click', async () => {
+      const btn = $('#btn-guide-go');
+      const charterAct = btn?.dataset.charterAction || '';
+      if (charterAct) {
+        handleMobileCharterAction(charterAct);
+        return;
+      }
       const GUIDE_STEP_TARGET_MAP = {
         g1_solo: 'adventure_solo',
         g2_bag: 'bag',
@@ -11160,7 +11660,6 @@
         g5_squad: 'adventure_squad',
         g6_ascend: 'ascend',
       };
-      const btn = $('#btn-guide-go');
       const rawTarget = btn?.dataset.guideTarget || 'adventure_solo';
       const target = GUIDE_STEP_TARGET_MAP[rawTarget] || rawTarget;
       const stepId = btn?.dataset.guideStepId || state.guideClaimStepId || '';
@@ -11463,6 +11962,13 @@
     });
 
     $('#pane-cultivate')?.addEventListener('click', async (e) => {
+      const lockedFeatEl = e.target.closest('[data-locked-feat]');
+      if (lockedFeatEl) {
+        const fk = lockedFeatEl.dataset.lockedFeat || 'cultivate';
+        playSwordChime('normal');
+        toast(getUnlockHint(fk));
+        return;
+      }
       const quickPill = e.target.closest('[data-df-quick-use]')?.dataset.dfQuickUse;
       if (quickPill) {
         const res = await doAction('dongfu_use_pill', { pill_id: quickPill });
@@ -11631,6 +12137,18 @@
       const segBtn = e.target.closest('[data-df-seg]');
       if (segBtn) {
         const nextSeg = segBtn.dataset.dfSeg;
+        const dfFeatMap = {
+          herbs: 'dongfu_farm',
+          alchemy: 'dongfu_alchemy',
+          craft: 'dongfu_craft',
+          scripture: 'dongfu_library',
+        };
+        const reqFeat = dfFeatMap[nextSeg];
+        if (reqFeat && !isFeatureUnlocked(reqFeat)) {
+          playSwordChime('normal');
+          toast(getUnlockHint(reqFeat));
+          return;
+        }
         if (nextSeg && ['herbs', 'alchemy', 'craft', 'scripture'].includes(nextSeg) && state.dongfuSeg !== nextSeg) {
           state.dongfuSeg = nextSeg;
           playSwordChime('normal');

@@ -18,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw50">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw51">
 </head>
 <body data-game-platform="original" data-world-host="static">
   <div id="app-shell">
@@ -247,15 +247,20 @@
           <div class="loot-compare-card" id="loot-compare-card" hidden></div>
         </div>
 
-        <!-- 底部拇指核心操作区（极简微条 + 三键控剑台） -->
+        <!-- 底部拇指核心操作区（显眼修为渡劫条 + 三键控剑台） -->
         <div class="thumb-controls">
-          <div class="cult-bar-box">
+          <div class="cult-bar-box" id="mob-bottom-cult-bar" role="region" aria-label="修为进度与破境状态">
             <div class="cult-head">
-              <b id="cult-realm-lbl">凡胎一层</b>
-              <span class="cult-eta" id="cult-eta"></span>
-              <span id="cult-pct">0.0%</span>
+              <div class="cult-realm-wrap">
+                <b id="cult-realm-lbl">淬皮境·一层</b>
+                <span class="cult-eta" id="cult-eta"></span>
+              </div>
+              <button type="button" class="cult-ascend-btn" id="btn-mob-cult-ascend">下境·锻骨境</button>
             </div>
-            <div class="cult-track"><div class="cult-fill" id="cult-fill"></div></div>
+            <div class="cult-track">
+              <div class="cult-fill" id="cult-fill"></div>
+              <span class="cult-track-txt" id="cult-pct">0.0%</span>
+            </div>
           </div>
 
           <!-- 独立战斗技能横排（流派普攻 + 流派绝技 + 万剑绝学，零遮挡零溢出） -->
@@ -453,11 +458,11 @@
     <div id="ink-toast" role="status" aria-live="polite"></div>
   </div>
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw50"></script>
-  <script defer src="./cultivation-analytics.js?v=sw50"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw50"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw50"></script>
-  <script defer src="./sword-spirit-art.js?v=sw50"></script>
-  <script defer src="./sword-idle.js?v=sw50"></script>
+  <script defer src="./ink-icons.js?v=sw51"></script>
+  <script defer src="./cultivation-analytics.js?v=sw51"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw51"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw51"></script>
+  <script defer src="./sword-spirit-art.js?v=sw51"></script>
+  <script defer src="./sword-idle.js?v=sw51"></script>
 </body>
 </html>

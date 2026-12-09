@@ -5501,6 +5501,14 @@
     let cfgPalette = { blade: '#eef5f1', edge: '#2b6b5c', guard: '#b58732', vfx: '#2b6b5c' };
     let cfgHeroSig = '';
     let cfgRealmStage = 0;
+    let currentRealmStage = 0;
+    let currentChapterNo = 1;
+    let stageRealmHaloGroup = null;
+    const _stageRealmHaloTexCache = Object.create(null);
+    const _stageRealmTmpColor = new THREE.Color();
+    const _stageRealmGoldColor = new THREE.Color('#d8b45c');
+    const _stageRealmJadeColor = new THREE.Color('#4eb494');
+    const _stageRealmCoolMistColor = new THREE.Color('#6e8580');
     let cfgAreaId = '';
     let cfgAreaName = '';
     let cfgOnSpecialSpawn = null;
@@ -6547,6 +6555,7 @@
       bossMesh.visible = false;
       scene.add(bossMesh);
 
+      buildStageRealmHalo3D();
       rebuildHeroModel();
     }
 
@@ -7614,6 +7623,507 @@
       }
     }
 
+    /* ==========================================================================
+       sw51 移动端高台 四大修仙篇章主角灵环与背后剑轮光相（池化零每帧分配）
+       ========================================================================== */
+    function resolveStageRealmChapterNo(stage, explicitChapterNo) {
+      if (explicitChapterNo !== undefined && explicitChapterNo !== null && explicitChapterNo !== '') {
+        const ch = Math.round(Number(explicitChapterNo));
+        if (Number.isFinite(ch) && ch >= 1 && ch <= 4) return ch;
+      }
+      const st = Math.max(0, Math.min(9, Math.round(Number(stage) || 0)));
+      if (st <= 3) return 1; // 凡胎炼体: 淬皮 / 锻骨 / 易筋 / 洗髓
+      if (st <= 5) return 2; // 引气入道: 炼气 / 筑基
+      if (st <= 7) return 3; // 结丹问婴: 凝丹 / 元婴
+      return 4;              // 化神合道: 化神 / 合道
+    }
+
+    function getStageRealmSchoolTintHex() {
+      if (currentSchoolColor && /^#[0-9a-fA-F]{3,8}$/.test(currentSchoolColor)) return currentSchoolColor;
+      const pal = SCHOOL_VFX_PALETTES[currentSchoolStyle];
+      if (pal && currentSchoolStyle !== 'ink_steel' && pal.primary) return pal.primary;
+      return (cfgPalette && cfgPalette.vfx) || '#3c8a73';
+    }
+
+    function getStageRealmHaloTex(variant = 'primary') {
+      if (_stageRealmHaloTexCache[variant]) return _stageRealmHaloTexCache[variant];
+      if (typeof document === 'undefined') return null;
+      const isQiRing = variant === 'qi_ring';
+      const sz = isQiRing ? 128 : 256;
+      const cv = document.createElement('canvas');
+      cv.width = sz;
+      cv.height = sz;
+      const c = cv.getContext('2d');
+      if (!c) return null;
+      const half = sz * 0.5;
+      c.clearRect(0, 0, sz, sz);
+
+      if (isQiRing) {
+        const rg = c.createRadialGradient(half, half, 14, half, half, 61);
+        rg.addColorStop(0.0, 'rgba(255, 252, 244, 0.00)');
+        rg.addColorStop(0.50, 'rgba(255, 252, 244, 0.14)');
+        rg.addColorStop(0.74, 'rgba(255, 252, 244, 0.56)');
+        rg.addColorStop(0.88, 'rgba(255, 252, 244, 0.24)');
+        rg.addColorStop(1.0, 'rgba(255, 252, 244, 0.00)');
+        c.fillStyle = rg;
+        c.fillRect(0, 0, sz, sz);
+
+        c.save();
+        c.translate(half, half);
+        c.lineCap = 'round';
+        c.strokeStyle = 'rgba(255, 252, 244, 0.86)';
+        c.lineWidth = 3.2;
+        for (let k = 0; k < 4; k++) {
+          const a0 = k * Math.PI * 0.5 + 0.14;
+          c.beginPath();
+          c.arc(0, 0, 50, a0, a0 + Math.PI * 0.36);
+          c.stroke();
+        }
+        c.strokeStyle = 'rgba(255, 252, 244, 0.52)';
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.arc(0, 0, 41, 0, Math.PI * 2);
+        c.stroke();
+        c.fillStyle = 'rgba(255, 253, 246, 0.92)';
+        for (let k = 0; k < 4; k++) {
+          const a = k * Math.PI * 0.5;
+          c.beginPath();
+          c.arc(Math.cos(a) * 50, Math.sin(a) * 50, 2.8, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+      } else if (variant === 'celestial') {
+        const rg = c.createRadialGradient(half, half, 66, half, half, 126);
+        rg.addColorStop(0.0, 'rgba(78, 178, 148, 0.00)');
+        rg.addColorStop(0.42, 'rgba(78, 178, 148, 0.14)');
+        rg.addColorStop(0.72, 'rgba(232, 198, 108, 0.34)');
+        rg.addColorStop(0.88, 'rgba(130, 224, 194, 0.20)');
+        rg.addColorStop(1.0, 'rgba(78, 178, 148, 0.00)');
+        c.fillStyle = rg;
+        c.fillRect(0, 0, sz, sz);
+
+        c.save();
+        c.translate(half, half);
+        c.lineCap = 'round';
+        for (let k = 0; k < 3; k++) {
+          const a0 = k * (Math.PI * 2 / 3) + 0.12;
+          c.strokeStyle = 'rgba(84, 186, 154, 0.78)';
+          c.lineWidth = 5.4;
+          c.beginPath();
+          c.arc(0, 0, 111, a0, a0 + Math.PI * 0.52);
+          c.stroke();
+          c.strokeStyle = 'rgba(244, 218, 138, 0.88)';
+          c.lineWidth = 2.4;
+          c.beginPath();
+          c.arc(0, 0, 104, a0 + 0.08, a0 + Math.PI * 0.48);
+          c.stroke();
+        }
+        c.strokeStyle = 'rgba(34, 38, 36, 0.44)';
+        c.lineWidth = 2.0;
+        c.beginPath();
+        c.arc(0, 0, 96, 0, Math.PI * 2);
+        c.stroke();
+        for (let k = 0; k < 12; k++) {
+          const a = (k * Math.PI * 2) / 12;
+          const isMajor = (k % 3) === 0;
+          const r0 = isMajor ? 92 : 98;
+          const r1 = isMajor ? 120 : 114;
+          c.strokeStyle = isMajor ? 'rgba(248, 228, 158, 0.92)' : 'rgba(148, 228, 200, 0.62)';
+          c.lineWidth = isMajor ? 2.8 : 1.5;
+          c.beginPath();
+          c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+          c.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+          c.stroke();
+          if (isMajor) {
+            c.fillStyle = 'rgba(255, 246, 206, 0.95)';
+            c.beginPath();
+            c.arc(Math.cos(a) * 116, Math.sin(a) * 116, 3.6, 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+        c.restore();
+      } else {
+        const rg = c.createRadialGradient(half, half, 48, half, half, 124);
+        rg.addColorStop(0.0, 'rgba(226, 188, 96, 0.00)');
+        rg.addColorStop(0.35, 'rgba(226, 188, 96, 0.12)');
+        rg.addColorStop(0.68, 'rgba(218, 178, 86, 0.36)');
+        rg.addColorStop(0.84, 'rgba(42, 38, 34, 0.24)');
+        rg.addColorStop(1.0, 'rgba(42, 38, 34, 0.00)');
+        c.fillStyle = rg;
+        c.fillRect(0, 0, sz, sz);
+
+        c.save();
+        c.translate(half, half);
+        c.lineCap = 'round';
+        c.strokeStyle = 'rgba(34, 31, 28, 0.72)';
+        c.lineWidth = 9.0;
+        c.beginPath();
+        c.arc(0, 0, 95, 0.14, Math.PI * 1.18);
+        c.stroke();
+        c.lineWidth = 6.2;
+        c.beginPath();
+        c.arc(0, 0, 95, Math.PI * 1.28, Math.PI * 1.94);
+        c.stroke();
+
+        c.strokeStyle = 'rgba(224, 184, 92, 0.90)';
+        c.lineWidth = 4.6;
+        c.beginPath();
+        c.arc(0, 0, 94, 0.08, Math.PI * 1.88);
+        c.stroke();
+        c.strokeStyle = 'rgba(252, 236, 178, 0.88)';
+        c.lineWidth = 1.9;
+        c.beginPath();
+        c.arc(0, 0, 92, 0.30, Math.PI * 1.62);
+        c.stroke();
+
+        c.strokeStyle = 'rgba(232, 198, 114, 0.66)';
+        c.lineWidth = 1.7;
+        c.beginPath();
+        c.arc(0, 0, 76, 0, Math.PI * 2);
+        c.stroke();
+
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4;
+          c.save();
+          c.rotate(a);
+          c.strokeStyle = (k % 2 === 0) ? 'rgba(246, 224, 152, 0.86)' : 'rgba(54, 48, 42, 0.66)';
+          c.lineWidth = 2.0;
+          if (k % 2 === 0) {
+            c.beginPath();
+            c.moveTo(81, -7);
+            c.lineTo(81, 7);
+            c.moveTo(86, -5);
+            c.lineTo(86, 5);
+            c.stroke();
+          } else {
+            c.beginPath();
+            c.moveTo(81, -7);
+            c.lineTo(81, -1.8);
+            c.moveTo(81, 1.8);
+            c.lineTo(81, 7);
+            c.stroke();
+          }
+          c.restore();
+        }
+        for (let k = 0; k < 4; k++) {
+          const a = k * Math.PI * 0.5;
+          c.save();
+          c.rotate(a);
+          c.fillStyle = 'rgba(255, 245, 204, 0.94)';
+          c.beginPath();
+          c.moveTo(106, 0);
+          c.lineTo(98, 3.6);
+          c.lineTo(92, 0);
+          c.lineTo(98, -3.6);
+          c.closePath();
+          c.fill();
+          c.restore();
+        }
+        c.restore();
+      }
+
+      const tex = new THREE.CanvasTexture(cv);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      _stageRealmHaloTexCache[variant] = tex;
+      return tex;
+    }
+
+    function createStageMiniOrbitSwordBladeGeo() {
+      const geo = new THREE.BufferGeometry();
+      const verts = new Float32Array([
+        0.0,  0.38,  0.00,  -0.064, -0.18,  0.00,   0.00, -0.22,  0.026,
+        0.0,  0.38,  0.00,   0.00,  -0.22,  0.026,  0.064, -0.18,  0.00,
+        0.0,  0.38,  0.00,   0.064, -0.18,  0.00,   0.00, -0.22, -0.026,
+        0.0,  0.38,  0.00,   0.00,  -0.22, -0.026, -0.064, -0.18,  0.00,
+      ]);
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.computeVertexNormals();
+      return markSharedGeo(geo);
+    }
+
+    function buildStageRealmHalo3D() {
+      if (!scene || !heroAnchor || stageRealmHaloGroup) return;
+
+      stageRealmHaloGroup = new THREE.Group();
+      stageRealmHaloGroup.name = 'stageRealmHaloGroup';
+      stageRealmHaloGroup.position.copy(heroAnchor.position);
+
+      const qiTex = getStageRealmHaloTex('qi_ring');
+      const underfootQiMat = new THREE.MeshBasicMaterial({
+        map: qiTex,
+        color: '#3c8a73',
+        transparent: true,
+        opacity: 0.54,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const underfootQiMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(2.75, 2.75)), underfootQiMat);
+      underfootQiMesh.rotation.x = -Math.PI * 0.5;
+      underfootQiMesh.position.set(0, 0.05, 0);
+      underfootQiMesh.renderOrder = 4;
+      underfootQiMesh.visible = false;
+      stageRealmHaloGroup.add(underfootQiMesh);
+
+      const outerFootRingMat = new THREE.MeshBasicMaterial({
+        map: qiTex,
+        color: '#d8b962',
+        transparent: true,
+        opacity: 0.52,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const outerFootRingMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(3.60, 3.60)), outerFootRingMat);
+      outerFootRingMesh.rotation.x = -Math.PI * 0.5;
+      outerFootRingMesh.position.set(0, 0.04, 0);
+      outerFootRingMesh.renderOrder = 3;
+      outerFootRingMesh.visible = false;
+      stageRealmHaloGroup.add(outerFootRingMesh);
+
+      // 周身升腾灵气微尘（8颗静态池化微粒）
+      const motesGroup = new THREE.Group();
+      const moteGeo = markSharedGeo(new THREE.OctahedronGeometry(0.058, 0));
+      const motesMat = new THREE.MeshBasicMaterial({
+        color: '#6ec4a8',
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+      });
+      const qiMotes = [];
+      for (let i = 0; i < 8; i++) {
+        const m = new THREE.Mesh(moteGeo, motesMat);
+        m.renderOrder = 6;
+        motesGroup.add(m);
+        qiMotes.push({
+          mesh: m,
+          angleOff: (i * Math.PI * 2) / 8 + (i % 2) * 0.25,
+          radius: 0.72 + (i % 3) * 0.15,
+          speed: 0.34 + (i % 4) * 0.06,
+          phase: i / 8,
+          baseScale: 0.80 + (i % 3) * 0.20,
+        });
+      }
+      motesGroup.visible = false;
+      stageRealmHaloGroup.add(motesGroup);
+
+      // 背后悬浮宋画剑轮光相 + 4 柄预池化环绕微缩灵剑（置于剑修背后 -Z 方向，正面朝向 +Z 玩家镜头）
+      const backHaloPivot = new THREE.Group();
+      backHaloPivot.position.set(0, 1.38, -0.36);
+      backHaloPivot.rotation.x = -0.14;
+      backHaloPivot.visible = false;
+
+      const primaryHaloMat = new THREE.MeshBasicMaterial({
+        map: getStageRealmHaloTex('primary'),
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.86,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const primaryHaloMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(2.35, 2.35)), primaryHaloMat);
+      primaryHaloMesh.renderOrder = 5;
+      backHaloPivot.add(primaryHaloMesh);
+
+      const celestialHaloMat = new THREE.MeshBasicMaterial({
+        map: getStageRealmHaloTex('celestial'),
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.84,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const celestialHaloMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(3.05, 3.05)), celestialHaloMat);
+      celestialHaloMesh.position.z = -0.04;
+      celestialHaloMesh.renderOrder = 4;
+      celestialHaloMesh.visible = false;
+      backHaloPivot.add(celestialHaloMesh);
+
+      const miniBladeGeo = createStageMiniOrbitSwordBladeGeo();
+      const miniGuardGeo = markSharedGeo(new THREE.BoxGeometry(0.20, 0.044, 0.044));
+      const miniGlowGeo = markSharedGeo(new THREE.PlaneGeometry(0.20, 0.76));
+      const miniBladeMat = new THREE.MeshBasicMaterial({
+        color: '#f6eed2',
+        transparent: true,
+        opacity: 0.96,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const miniGuardMat = new THREE.MeshBasicMaterial({
+        color: '#cfa03c',
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+      });
+      const miniGlowMat = new THREE.MeshBasicMaterial({
+        color: '#e5c668',
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const miniSwords = [];
+      for (let i = 0; i < 4; i++) {
+        const sw = new THREE.Group();
+        const blade = new THREE.Mesh(miniBladeGeo, miniBladeMat);
+        blade.renderOrder = 7;
+        sw.add(blade);
+        const guard = new THREE.Mesh(miniGuardGeo, miniGuardMat);
+        guard.position.set(0, -0.20, 0);
+        guard.renderOrder = 7;
+        sw.add(guard);
+        const glow = new THREE.Mesh(miniGlowGeo, miniGlowMat);
+        glow.position.set(0, 0.05, -0.012);
+        glow.renderOrder = 6;
+        sw.add(glow);
+        sw.visible = false;
+        backHaloPivot.add(sw);
+        miniSwords.push(sw);
+      }
+
+      stageRealmHaloGroup.add(backHaloPivot);
+      stageRealmHaloGroup.userData = {
+        underfootQiMesh,
+        underfootQiMat,
+        outerFootRingMesh,
+        outerFootRingMat,
+        motesGroup,
+        qiMotes,
+        motesMat,
+        backHaloPivot,
+        primaryHaloMesh,
+        primaryHaloMat,
+        celestialHaloMesh,
+        celestialHaloMat,
+        miniSwords,
+        miniBladeMat,
+        miniGlowMat,
+      };
+      scene.add(stageRealmHaloGroup);
+      syncStageRealmHaloAppearance();
+    }
+
+    function syncStageRealmHaloAppearance() {
+      const ch = currentChapterNo;
+      const schoolHex = getStageRealmSchoolTintHex();
+
+      // 第1篇章（凡胎炼体）不显现悬浮灵带与背后仙轮，第2~4篇章逐阶点亮
+      if (qiHaloGroup) {
+        qiHaloGroup.visible = ch >= 2;
+      }
+      if (!stageRealmHaloGroup || !stageRealmHaloGroup.userData) return;
+      const ud = stageRealmHaloGroup.userData;
+
+      stageRealmHaloGroup.visible = ch >= 2;
+      ud.underfootQiMesh.visible = ch >= 2;
+      ud.outerFootRingMesh.visible = ch >= 4;
+      ud.motesGroup.visible = ch >= 2;
+      ud.backHaloPivot.visible = ch >= 3;
+      ud.primaryHaloMesh.visible = ch >= 3;
+      ud.celestialHaloMesh.visible = ch >= 4;
+
+      const activeMotes = ch === 2 ? 5 : (ch === 3 ? 6 : (ch >= 4 ? 8 : 0));
+      for (let i = 0; i < ud.qiMotes.length; i++) {
+        ud.qiMotes[i].mesh.visible = i < activeMotes;
+      }
+
+      const activeSwords = ch === 3 ? 2 : (ch >= 4 ? 4 : 0);
+      for (let i = 0; i < ud.miniSwords.length; i++) {
+        ud.miniSwords[i].visible = i < activeSwords;
+      }
+
+      if (ch === 2) {
+        ud.underfootQiMat.color.set(schoolHex);
+        ud.motesMat.color.set(schoolHex).lerp(_stageRealmCoolMistColor, 0.15);
+      } else if (ch === 3) {
+        _stageRealmTmpColor.set(schoolHex).lerp(_stageRealmGoldColor, 0.34);
+        ud.underfootQiMat.color.copy(_stageRealmTmpColor);
+        ud.motesMat.color.copy(_stageRealmTmpColor);
+        ud.miniBladeMat.color.set('#f7efd4');
+        ud.miniGlowMat.color.copy(_stageRealmGoldColor);
+      } else if (ch >= 4) {
+        _stageRealmTmpColor.copy(_stageRealmJadeColor).lerp(_stageRealmGoldColor, 0.36);
+        ud.underfootQiMat.color.copy(_stageRealmTmpColor);
+        ud.outerFootRingMat.color.copy(_stageRealmGoldColor).lerp(_stageRealmJadeColor, 0.25);
+        ud.motesMat.color.copy(_stageRealmJadeColor).lerp(_stageRealmGoldColor, 0.45);
+        ud.miniBladeMat.color.set('#eefbf4');
+        ud.miniGlowMat.color.copy(_stageRealmJadeColor).lerp(_stageRealmGoldColor, 0.40);
+      }
+    }
+
+    function updateStageRealmHalo3D(t) {
+      if (!stageRealmHaloGroup || !stageRealmHaloGroup.visible || !stageRealmHaloGroup.userData) return;
+      const ch = currentChapterNo;
+      const ud = stageRealmHaloGroup.userData;
+      const yujian = isHeroYujianMode();
+      const lungeZ = swordsmanGroup ? swordsmanGroup.position.z : 0;
+
+      if (heroAnchor) {
+        stageRealmHaloGroup.position.set(heroAnchor.position.x, heroAnchor.position.y, heroAnchor.position.z + lungeZ);
+      }
+
+      if (ud.underfootQiMesh.visible) {
+        const pulse = 1.0 + Math.sin(t * 2.5) * 0.055;
+        const baseS = ch >= 4 ? 1.14 : (ch === 3 ? 1.06 : 1.0);
+        ud.underfootQiMesh.scale.setScalar(baseS * pulse);
+        ud.underfootQiMesh.rotation.z = t * 0.32;
+        ud.underfootQiMat.opacity = (ch >= 4 ? 0.72 : (ch === 3 ? 0.62 : 0.48)) + Math.sin(t * 2.5) * 0.08;
+      }
+      if (ud.outerFootRingMesh.visible) {
+        const p2 = 1.0 + Math.cos(t * 1.9) * 0.045;
+        ud.outerFootRingMesh.scale.setScalar(p2);
+        ud.outerFootRingMesh.rotation.z = -t * 0.24;
+        ud.outerFootRingMat.opacity = 0.56 + Math.cos(t * 1.9) * 0.10;
+      }
+
+      if (ud.motesGroup.visible) {
+        const activeMotes = ch === 2 ? 5 : (ch === 3 ? 6 : 8);
+        for (let i = 0; i < activeMotes; i++) {
+          const mt = ud.qiMotes[i];
+          const u = (t * mt.speed + mt.phase) % 1.0;
+          const ang = mt.angleOff + t * 0.68;
+          const rad = mt.radius * (1.0 - u * 0.22);
+          const env = Math.sin(u * Math.PI);
+          mt.mesh.position.set(
+            Math.cos(ang) * rad,
+            0.12 + u * 1.88,
+            Math.sin(ang) * rad
+          );
+          mt.mesh.rotation.y = t * 1.8 + i;
+          mt.mesh.scale.setScalar(mt.baseScale * (0.35 + 0.85 * env));
+        }
+      }
+
+      if (ud.backHaloPivot.visible) {
+        ud.backHaloPivot.position.y = 1.38 + (yujian ? 0.32 : 0.0) + Math.sin(t * 2.2) * 0.04;
+        ud.primaryHaloMesh.rotation.z = -t * 0.42;
+        const haloBreath = 1.0 + Math.sin(t * 2.0) * 0.035;
+        ud.primaryHaloMesh.scale.setScalar((ch >= 4 ? 1.04 : 0.96) * haloBreath);
+        ud.primaryHaloMat.opacity = (ch >= 4 ? 0.90 : 0.82) + Math.sin(t * 2.4) * 0.06;
+
+        if (ud.celestialHaloMesh.visible) {
+          ud.celestialHaloMesh.rotation.z = t * 0.28;
+          ud.celestialHaloMesh.scale.setScalar(1.0 + Math.cos(t * 1.7) * 0.04);
+          ud.celestialHaloMat.opacity = 0.82 + Math.cos(t * 2.1) * 0.08;
+        }
+
+        const nSw = ch >= 4 ? 4 : 2;
+        const orbitR = ch >= 4 ? 1.26 : 1.02;
+        const orbitSpeed = ch >= 4 ? 0.95 : 0.72;
+        const step = (Math.PI * 2) / nSw;
+        for (let i = 0; i < nSw; i++) {
+          const sw = ud.miniSwords[i];
+          const a = t * orbitSpeed + i * step;
+          sw.position.set(
+            Math.cos(a) * orbitR,
+            Math.sin(a) * orbitR,
+            0.05 + Math.sin(t * 3.1 + i * 1.57) * 0.035
+          );
+          sw.rotation.set(0, 0, a);
+        }
+      }
+    }
+
     function getStageSchoolDecalTex(kind) {
       if (_stageSchoolTexCache[kind]) return _stageSchoolTexCache[kind];
       if (typeof document === 'undefined') return null;
@@ -8444,10 +8954,24 @@
       if (opts.sword_stage !== undefined) cfgSwordStage = Math.max(0, Number(opts.sword_stage) || 0);
       if (opts.swordShape) cfgSwordShape = String(opts.swordShape);
       if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(9, Number(opts.realmStage) || 0));
+      else if (opts.stage !== undefined) cfgRealmStage = Math.max(0, Math.min(9, Number(opts.stage) || 0));
+      if (
+        opts.realmStage !== undefined || opts.stage !== undefined
+        || opts.chapterNo !== undefined || opts.chapter_no !== undefined
+      ) {
+        currentRealmStage = cfgRealmStage;
+        currentChapterNo = resolveStageRealmChapterNo(
+          currentRealmStage,
+          opts.chapterNo !== undefined ? opts.chapterNo : opts.chapter_no
+        );
+      }
       if (opts.palette) cfgPalette = { ...cfgPalette, ...opts.palette };
       applySchoolConfig(opts);
       syncQiRibbonColors();
-      if (ready) rebuildHeroModel();
+      if (ready) {
+        rebuildHeroModel();
+        syncStageRealmHaloAppearance();
+      }
     }
 
     function syncHordeConfig(opts = {}) {
@@ -8487,6 +9011,17 @@
       if (opts.sword_stage !== undefined) cfgSwordStage = Math.max(0, Number(opts.sword_stage) || 0);
       if (opts.swordShape) cfgSwordShape = String(opts.swordShape);
       if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(9, Number(opts.realmStage) || 0));
+      else if (opts.stage !== undefined) cfgRealmStage = Math.max(0, Math.min(9, Number(opts.stage) || 0));
+      if (
+        opts.realmStage !== undefined || opts.stage !== undefined
+        || opts.chapterNo !== undefined || opts.chapter_no !== undefined
+      ) {
+        currentRealmStage = cfgRealmStage;
+        currentChapterNo = resolveStageRealmChapterNo(
+          currentRealmStage,
+          opts.chapterNo !== undefined ? opts.chapterNo : opts.chapter_no
+        );
+      }
       if (opts.areaId !== undefined) cfgAreaId = String(opts.areaId || '');
       if (opts.areaName !== undefined) cfgAreaName = String(opts.areaName || '');
       if (opts.onSpecialSpawn !== undefined) {
@@ -8503,6 +9038,7 @@
 
       if (ready) {
         rebuildHeroModel();
+        syncStageRealmHaloAppearance();
         rebuildPartySwords();
         if (wheelGroup) wheelGroup.visible = cfgWheelEnabled;
         if (bossMesh) bossMesh.visible = cfgBossMode;
@@ -9239,6 +9775,7 @@
         swordsmanGroup.rotation.y = Math.PI + 0.16 + Math.sin(clockTime * 0.75) * 0.05;
         swordsmanGroup.position.z = -slashLunge * 0.34 - castLunge;
       }
+      updateStageRealmHalo3D(clockTime);
 
       // 五人剑阵副剑呼吸与突刺
       if (partyGroup) {

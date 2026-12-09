@@ -88,22 +88,260 @@ def _get_static_cached(target: Path) -> tuple[bytes, bytes | None, str]:
         _STATIC_CACHE[key] = (mtime, raw, gz, mime)
     return raw, gz, mime
 
+GEAR_TIERS = {
+    1: {"tier": 1, "code": "一阶", "era_name": "凡铁锻体装", "min_stage": 0, "max_stage": 1, "min_q": 0, "max_q": 1, "power_mult": 1.00, "set_id": "bamboo_body", "biome_id": "bamboo", "biome_name": "幽篁竹海"},
+    2: {"tier": 2, "code": "二阶", "era_name": "寒潭淬灵装", "min_stage": 2, "max_stage": 3, "min_q": 0, "max_q": 2, "power_mult": 1.65, "set_id": "creek_edge", "biome_id": "stream", "biome_name": "墨溪寒潭"},
+    3: {"tier": 3, "code": "三阶", "era_name": "剑冢灵器装", "min_stage": 4, "max_stage": 4, "min_q": 1, "max_q": 3, "power_mult": 2.55, "set_id": "tomb_intent", "biome_id": "tomb", "biome_name": "古剑冢"},
+    4: {"tier": 4, "code": "四阶", "era_name": "太虚法宝装", "min_stage": 5, "max_stage": 5, "min_q": 1, "max_q": 3, "power_mult": 3.80, "set_id": "void_array", "biome_id": "pillars", "biome_name": "太虚石阵"},
+    5: {"tier": 5, "code": "五阶", "era_name": "赤炎灵宝装", "min_stage": 6, "max_stage": 6, "min_q": 2, "max_q": 4, "power_mult": 5.50, "set_id": "crimson_burn", "biome_id": "crimson", "biome_name": "落霞赤谷"},
+    6: {"tier": 6, "code": "六阶", "era_name": "玄霜古宝装", "min_stage": 7, "max_stage": 7, "min_q": 2, "max_q": 4, "power_mult": 7.90, "set_id": "frost_sovereign", "biome_id": "frost", "biome_name": "玄霜雪峰"},
+    7: {"tier": 7, "code": "七阶", "era_name": "青莲仙器装", "min_stage": 8, "max_stage": 9, "min_q": 3, "max_q": 5, "power_mult": 11.40, "set_id": "lotus_dao", "biome_id": "lotus", "biome_name": "青莲秘境"},
+}
+
+EQUIP_SETS = {
+    "bamboo_body": {
+        "id": "bamboo_body",
+        "name": "青竹锻体套",
+        "seal": "竹",
+        "gear_tier": 1,
+        "biome_id": "bamboo",
+        "biome_name": "幽篁竹海",
+        "color": "#2d6e58",
+        "bonus_2": {"hp_pct": 15, "desc": "气血 +15%"},
+        "bonus_4": {"lifesteal_pct": 3, "desc": "普攻回血 +3%"},
+    },
+    "creek_edge": {
+        "id": "creek_edge",
+        "name": "寒潭砺锋套",
+        "seal": "潭",
+        "gear_tier": 2,
+        "biome_id": "stream",
+        "biome_name": "墨溪寒潭",
+        "color": "#2f6587",
+        "bonus_2": {"crit_pct": 8, "desc": "暴击率 +8%"},
+        "bonus_4": {"skill_cd_red": 1.5, "desc": "流派绝技冷却 -1.5秒"},
+    },
+    "tomb_intent": {
+        "id": "tomb_intent",
+        "name": "古冢剑意套",
+        "seal": "冢",
+        "gear_tier": 3,
+        "biome_id": "tomb",
+        "biome_name": "古剑冢",
+        "color": "#a83226",
+        "bonus_2": {"intent_gain_pct": 25, "desc": "剑意蓄积 +25%"},
+        "bonus_4": {"basic_dmg_pct": 30, "desc": "流派普攻伤害 +30%"},
+    },
+    "void_array": {
+        "id": "void_array",
+        "name": "太虚镇灵套",
+        "seal": "虚",
+        "gear_tier": 4,
+        "biome_id": "pillars",
+        "biome_name": "太虚石阵",
+        "color": "#6b3b94",
+        "bonus_2": {"skill_dmg_pct": 25, "desc": "流派绝技伤害 +25%"},
+        "bonus_4": {"skill_shield_pct": 12, "atk_pct": 10, "desc": "攻击 +10% · 绝技额外护盾 +12%"},
+    },
+    "crimson_burn": {
+        "id": "crimson_burn",
+        "name": "赤霄焚天套",
+        "seal": "赤",
+        "gear_tier": 5,
+        "biome_id": "crimson",
+        "biome_name": "落霞赤谷",
+        "color": "#b5442b",
+        "bonus_2": {"crit_dmg_pct": 35, "desc": "暴击伤害 +35%"},
+        "bonus_4": {"ult_dmg_pct": 35, "desc": "万剑伤害 +35% 并附破甲"},
+    },
+    "frost_sovereign": {
+        "id": "frost_sovereign",
+        "name": "玄霜御极套",
+        "seal": "霜",
+        "gear_tier": 6,
+        "biome_id": "frost",
+        "biome_name": "玄霜雪峰",
+        "color": "#476b8c",
+        "bonus_2": {"hp_pct": 20, "dr_pct": 10, "desc": "气血 +20% · 减伤 +10%"},
+        "bonus_4": {"boss_dmg_pct": 25, "desc": "对妖王压制伤害 +25%"},
+    },
+    "lotus_dao": {
+        "id": "lotus_dao",
+        "name": "青莲大道套",
+        "seal": "莲",
+        "gear_tier": 7,
+        "biome_id": "lotus",
+        "biome_name": "青莲秘境",
+        "color": "#2b6b5c",
+        "bonus_2": {"atk_pct": 20, "hp_pct": 20, "desc": "全攻血 +20%"},
+        "bonus_4": {"ult_reset_skill": True, "ult_heal_pct": 20, "desc": "释放万剑重置绝技冷却并回春 20%"},
+    },
+}
+
+CULTIVATION_CHAPTERS = [
+    {
+        "chapter_no": 1,
+        "name": "第一篇 · 凡胎炼体",
+        "stages": [0, 1, 2, 3],
+        "realm_range": "淬皮 → 洗髓",
+        "theme": "锻体铸剑 · 集齐锻体套装",
+        "target_set_id": "bamboo_body",
+        "target_set_by_stage": {0: "bamboo_body", 1: "bamboo_body", 2: "creek_edge", 3: "creek_edge"},
+    },
+    {
+        "chapter_no": 2,
+        "name": "第二篇 · 引气入道",
+        "stages": [4, 5],
+        "realm_range": "炼气 → 筑基",
+        "theme": "择派六流 · 人剑合一",
+        "target_set_id": "tomb_intent",
+        "target_set_by_stage": {4: "tomb_intent", 5: "void_array"},
+    },
+    {
+        "chapter_no": 3,
+        "name": "第三篇 · 结丹问婴",
+        "stages": [6, 7],
+        "realm_range": "凝丹 → 元婴",
+        "theme": "丹阵大成 · 纵横赤谷雪峰",
+        "target_set_id": "crimson_burn",
+        "target_set_by_stage": {6: "crimson_burn", 7: "frost_sovereign"},
+    },
+    {
+        "chapter_no": 4,
+        "name": "第四篇 · 化神合道",
+        "stages": [8, 9],
+        "realm_range": "化神 → 合道",
+        "theme": "青莲仙器 · 问鼎大道飞升",
+        "target_set_id": "lotus_dao",
+        "target_set_by_stage": {8: "lotus_dao", 9: "lotus_dao"},
+    },
+]
+
+NEXT_UNLOCK_ROADMAP = {
+    0: {"stage": 1, "realm_name": "锻骨境", "title": "开启剑冢妖王 · 洞府仙田", "desc": "突破至锻骨境开启剑冢限时挑战与洞府仙田栽培"},
+    1: {"stage": 2, "realm_name": "易筋境", "title": "开启洞府炼丹 · 炼器工坊", "desc": "突破至易筋境开启二阶寒潭砺锋装、炼丹与炼器工坊"},
+    2: {"stage": 3, "realm_name": "洗髓境", "title": "开启藏经阁 · 山海灵境", "desc": "突破至洗髓境开启藏经阁悟道与山海灵境副本"},
+    3: {"stage": 4, "realm_name": "炼气境", "title": "开启剑道六流 · 组队剑阵", "desc": "突破至炼气境择定剑道六流、开启三阶古冢套装与组队共战"},
+    4: {"stage": 5, "realm_name": "筑基境", "title": "开启剑灵羁绊 · 人剑合一", "desc": "突破至筑基境唤醒剑灵羁绊、人剑合一与全系统解锁"},
+}
+ALL_UNLOCKED_ROADMAP = {
+    "stage": 9,
+    "realm_name": "合道境",
+    "title": "全系统已开启 · 冲刺合道仙阶",
+    "desc": "全部核心系统已开放，集齐高阶区域套装冲刺合道飞升",
+}
+
+SLOT_ROLE_DEFAULT = {"role": "灵效", "atk_w": 1.00, "hp_w": 1.00, "affix_w": 1.00}
+SLOT_ROLE_MAP = {
+    "武器": {"role": "主攻", "atk_w": 1.35, "hp_w": 0.65, "affix_w": 1.00},
+    "玉戒": {"role": "主攻", "atk_w": 1.35, "hp_w": 0.65, "affix_w": 1.00},
+    "道袍": {"role": "主防", "atk_w": 0.65, "hp_w": 1.45, "affix_w": 1.00},
+    "护腕": {"role": "主防", "atk_w": 0.65, "hp_w": 1.45, "affix_w": 1.00},
+    "腰带": {"role": "主防", "atk_w": 0.65, "hp_w": 1.45, "affix_w": 1.00},
+    "剑冠": {"role": "灵效", "atk_w": 1.00, "hp_w": 1.00, "affix_w": 1.18},
+    "玉佩": {"role": "灵效", "atk_w": 1.00, "hp_w": 1.00, "affix_w": 1.18},
+    "项链": {"role": "灵效", "atk_w": 1.00, "hp_w": 1.00, "affix_w": 1.18},
+    "剑履": {"role": "灵效", "atk_w": 1.00, "hp_w": 1.00, "affix_w": 1.18},
+}
+
+GEAR_ERA_NAMES = {
+    1: {
+        "武器": "青竹·木剑",
+        "道袍": "青竹·素麻袍",
+        "剑冠": "青竹·布剑冠",
+        "玉佩": "青竹·静心佩",
+        "护腕": "青竹·缠丝腕",
+        "玉戒": "青竹·铁纹戒",
+        "腰带": "青竹·麻绳带",
+        "剑履": "青竹·草行履",
+    },
+    2: {
+        "武器": "寒潭·青霜剑",
+        "道袍": "寒潭·玄甲",
+        "剑冠": "寒潭·流云冠",
+        "玉佩": "寒潭·淬灵佩",
+        "护腕": "寒潭·碧鳞腕",
+        "玉戒": "寒潭·砺锋戒",
+        "腰带": "寒潭·玄丝带",
+        "剑履": "寒潭·踏波履",
+    },
+    3: {
+        "武器": "古冢·断虹剑",
+        "道袍": "古冢·剑骨袍",
+        "剑冠": "古冢·残碑冠",
+        "玉佩": "古冢·剑意佩",
+        "护腕": "古冢·镇魂腕",
+        "玉戒": "古冢·古锋戒",
+        "腰带": "古冢·锁魂带",
+        "剑履": "古冢·掠影履",
+    },
+    4: {
+        "武器": "太虚·镇灵剑",
+        "道袍": "太虚·星阵袍",
+        "剑冠": "太虚·玄星冠",
+        "玉佩": "太虚·星玉佩",
+        "护腕": "太虚·八卦腕",
+        "玉戒": "太虚·虚空戒",
+        "腰带": "太虚·云篆带",
+        "剑履": "太虚·御风履",
+    },
+    5: {
+        "武器": "赤霄·焚天剑",
+        "道袍": "赤霄·朱焰袍",
+        "剑冠": "赤霄·炎阳冠",
+        "玉佩": "赤霄·赤玉佩",
+        "护腕": "赤霄·熔金腕",
+        "玉戒": "赤霄·焚天戒",
+        "腰带": "赤霄·赤龙带",
+        "剑履": "赤霄·踏火履",
+    },
+    6: {
+        "武器": "玄霜·御极剑",
+        "道袍": "玄霜·冰魄袍",
+        "剑冠": "玄霜·雪魄冠",
+        "玉佩": "玄霜·寒髓佩",
+        "护腕": "玄霜·玄冰腕",
+        "玉戒": "玄霜·霜华戒",
+        "腰带": "玄霜·寒玉带",
+        "剑履": "玄霜·寒玉履",
+    },
+    7: {
+        "武器": "青莲·大道剑",
+        "道袍": "青莲·大道袍",
+        "剑冠": "青莲·仙莲冠",
+        "玉佩": "青莲·鸿蒙佩",
+        "护腕": "青莲·道韵腕",
+        "玉戒": "青莲·仙元戒",
+        "腰带": "青莲·青霞带",
+        "剑履": "青莲·步莲履",
+    },
+}
+
+
+def _gear_tier_for_stage(stage: int) -> dict:
+    s = max(0, min(9, int(stage)))
+    for gt in GEAR_TIERS.values():
+        if int(gt["min_stage"]) <= s <= int(gt["max_stage"]):
+            return gt
+    return GEAR_TIERS[1]
+
+
 AREAS = {
-    "0:稻草人": {"name": "枯木剑傀", "map": "青竹山径", "lv": "淬皮初阶", "mob_realm": "淬皮境·一层", "mob_realm_stage": 0, "hp": 72, "exp": 170, "gold": 95, "elite": False, "req_stage": 0},
-    "0:稻草人(精英)": {"name": "百年槐灵(精英)", "map": "青竹山径", "lv": "淬皮中阶", "mob_realm": "淬皮境·三层", "mob_realm_stage": 0, "hp": 120, "exp": 440, "gold": 250, "elite": True, "req_stage": 0},
-    "0:蛤蟆": {"name": "碧潭吞雾蟾", "map": "墨溪浅滩", "lv": "淬皮高阶", "mob_realm": "淬皮境·五层", "mob_realm_stage": 0, "hp": 160, "exp": 720, "gold": 400, "elite": False, "req_stage": 0},
-    "0:多钩猫": {"name": "幽影灵狸", "map": "幽篁竹海", "lv": "淬皮圆满", "mob_realm": "淬皮境·七层", "mob_realm_stage": 0, "hp": 260, "exp": 1150, "gold": 640, "elite": False, "req_stage": 0},
-    "0:钉耙猫(精英)": {"name": "赤爪山魈(精英)", "map": "幽篁深处", "lv": "锻骨前夕", "mob_realm": "淬皮境·九层", "mob_realm_stage": 0, "hp": 420, "exp": 1950, "gold": 1100, "elite": True, "req_stage": 0},
-    "0:毒蜘蛛": {"name": "蚀骨玄蛛", "map": "寒烟古谷", "lv": "淬体秘谷", "mob_realm": "淬皮境·圆满", "mob_realm_stage": 0, "hp": 620, "exp": 2900, "gold": 1680, "elite": False, "req_stage": 0},
-    "1:黑风妖卒": {"name": "黑风妖卒", "map": "落霞山坡", "lv": "锻骨境", "mob_realm": "锻骨境·五层", "mob_realm_stage": 1, "hp": 1800, "exp": 4200, "gold": 3000, "elite": False, "req_stage": 1},
-    "2:古冢剑骨": {"name": "古冢剑骨", "map": "残剑古冢", "lv": "易筋境", "mob_realm": "易筋境·五层", "mob_realm_stage": 2, "hp": 5200, "exp": 9600, "gold": 7800, "elite": False, "req_stage": 2},
-    "3:阴煞尸傀": {"name": "阴煞尸傀", "map": "寒渊禁地", "lv": "洗髓境", "mob_realm": "洗髓境·五层", "mob_realm_stage": 3, "hp": 14000, "exp": 21500, "gold": 19200, "elite": False, "req_stage": 3},
-    "4:赤炎古魔": {"name": "赤炎古魔", "map": "焚天剑池", "lv": "炼气境", "mob_realm": "炼气境·五层", "mob_realm_stage": 4, "hp": 34000, "exp": 46500, "gold": 44500, "elite": True, "req_stage": 4},
-    "5:太虚石魔": {"name": "太虚石魔", "map": "太虚裂隙", "lv": "筑基境", "mob_realm": "筑基境·五层", "mob_realm_stage": 5, "hp": 82000, "exp": 98000, "gold": 96000, "elite": False, "req_stage": 5},
-    "6:鸿蒙妖龙": {"name": "鸿蒙妖龙", "map": "鸿蒙剑墟", "lv": "凝丹境", "mob_realm": "凝丹境·五层", "mob_realm_stage": 6, "hp": 170000, "exp": 208000, "gold": 200000, "elite": True, "req_stage": 6},
-    "7:九霄雷灵": {"name": "九霄雷灵", "map": "九霄雷池", "lv": "元婴境", "mob_realm": "元婴境·五层", "mob_realm_stage": 7, "hp": 320000, "exp": 438000, "gold": 400000, "elite": False, "req_stage": 7},
-    "8:太虚神傀": {"name": "太虚神傀", "map": "太虚星海", "lv": "化神境", "mob_realm": "化神境·五层", "mob_realm_stage": 8, "hp": 580000, "exp": 910000, "gold": 800000, "elite": False, "req_stage": 8},
-    "9:鸿蒙道影": {"name": "鸿蒙道影", "map": "鸿蒙天门", "lv": "合道境", "mob_realm": "合道境·五层", "mob_realm_stage": 9, "hp": 1050000, "exp": 1900000, "gold": 1560000, "elite": True, "req_stage": 9},
+    "0:稻草人": {"name": "枯木剑傀", "map": "青竹山径", "lv": "淬皮初阶", "mob_realm": "淬皮境·一层", "mob_realm_stage": 0, "hp": 72, "exp": 170, "gold": 95, "elite": False, "req_stage": 0, "gear_tier": 1, "set_id": "bamboo_body", "set_name": "青竹锻体套", "biome_id": "bamboo"},
+    "0:稻草人(精英)": {"name": "百年槐灵(精英)", "map": "青竹山径", "lv": "淬皮中阶", "mob_realm": "淬皮境·三层", "mob_realm_stage": 0, "hp": 120, "exp": 440, "gold": 250, "elite": True, "req_stage": 0, "gear_tier": 1, "set_id": "bamboo_body", "set_name": "青竹锻体套", "biome_id": "bamboo"},
+    "0:蛤蟆": {"name": "碧潭吞雾蟾", "map": "墨溪浅滩", "lv": "淬皮高阶", "mob_realm": "淬皮境·五层", "mob_realm_stage": 0, "hp": 160, "exp": 720, "gold": 400, "elite": False, "req_stage": 0, "gear_tier": 1, "set_id": "bamboo_body", "set_name": "青竹锻体套", "biome_id": "bamboo"},
+    "0:多钩猫": {"name": "幽影灵狸", "map": "幽篁竹海", "lv": "淬皮圆满", "mob_realm": "淬皮境·七层", "mob_realm_stage": 0, "hp": 260, "exp": 1150, "gold": 640, "elite": False, "req_stage": 0, "gear_tier": 1, "set_id": "bamboo_body", "set_name": "青竹锻体套", "biome_id": "bamboo"},
+    "0:钉耙猫(精英)": {"name": "赤爪山魈(精英)", "map": "幽篁深处", "lv": "锻骨前夕", "mob_realm": "淬皮境·九层", "mob_realm_stage": 0, "hp": 420, "exp": 1950, "gold": 1100, "elite": True, "req_stage": 0, "gear_tier": 1, "set_id": "bamboo_body", "set_name": "青竹锻体套", "biome_id": "bamboo"},
+    "0:毒蜘蛛": {"name": "蚀骨玄蛛", "map": "寒烟古谷", "lv": "淬体秘谷", "mob_realm": "淬皮境·圆满", "mob_realm_stage": 0, "hp": 620, "exp": 2900, "gold": 1680, "elite": False, "req_stage": 0, "gear_tier": 1, "set_id": "bamboo_body", "set_name": "青竹锻体套", "biome_id": "bamboo"},
+    "1:黑风妖卒": {"name": "黑风妖卒", "map": "落霞山坡", "lv": "锻骨境", "mob_realm": "锻骨境·五层", "mob_realm_stage": 1, "hp": 1800, "exp": 4200, "gold": 3000, "elite": False, "req_stage": 1, "gear_tier": 1, "set_id": "bamboo_body", "set_name": "青竹锻体套", "biome_id": "bamboo"},
+    "2:古冢剑骨": {"name": "古冢剑骨", "map": "残剑古冢", "lv": "易筋境", "mob_realm": "易筋境·五层", "mob_realm_stage": 2, "hp": 5200, "exp": 9600, "gold": 7800, "elite": False, "req_stage": 2, "gear_tier": 2, "set_id": "creek_edge", "set_name": "寒潭砺锋套", "biome_id": "stream"},
+    "3:阴煞尸傀": {"name": "阴煞尸傀", "map": "寒渊禁地", "lv": "洗髓境", "mob_realm": "洗髓境·五层", "mob_realm_stage": 3, "hp": 14000, "exp": 21500, "gold": 19200, "elite": False, "req_stage": 3, "gear_tier": 2, "set_id": "creek_edge", "set_name": "寒潭砺锋套", "biome_id": "stream"},
+    "4:赤炎古魔": {"name": "赤炎古魔", "map": "焚天剑池", "lv": "炼气境", "mob_realm": "炼气境·五层", "mob_realm_stage": 4, "hp": 34000, "exp": 46500, "gold": 44500, "elite": True, "req_stage": 4, "gear_tier": 3, "set_id": "tomb_intent", "set_name": "古冢剑意套", "biome_id": "tomb"},
+    "5:太虚石魔": {"name": "太虚石魔", "map": "太虚裂隙", "lv": "筑基境", "mob_realm": "筑基境·五层", "mob_realm_stage": 5, "hp": 82000, "exp": 98000, "gold": 96000, "elite": False, "req_stage": 5, "gear_tier": 4, "set_id": "void_array", "set_name": "太虚镇灵套", "biome_id": "pillars"},
+    "6:鸿蒙妖龙": {"name": "鸿蒙妖龙", "map": "鸿蒙剑墟", "lv": "凝丹境", "mob_realm": "凝丹境·五层", "mob_realm_stage": 6, "hp": 170000, "exp": 208000, "gold": 200000, "elite": True, "req_stage": 6, "gear_tier": 5, "set_id": "crimson_burn", "set_name": "赤霄焚天套", "biome_id": "crimson"},
+    "7:九霄雷灵": {"name": "九霄雷灵", "map": "九霄雷池", "lv": "元婴境", "mob_realm": "元婴境·五层", "mob_realm_stage": 7, "hp": 320000, "exp": 438000, "gold": 400000, "elite": False, "req_stage": 7, "gear_tier": 6, "set_id": "frost_sovereign", "set_name": "玄霜御极套", "biome_id": "frost"},
+    "8:太虚神傀": {"name": "太虚神傀", "map": "太虚星海", "lv": "化神境", "mob_realm": "化神境·五层", "mob_realm_stage": 8, "hp": 580000, "exp": 910000, "gold": 800000, "elite": False, "req_stage": 8, "gear_tier": 7, "set_id": "lotus_dao", "set_name": "青莲大道套", "biome_id": "lotus"},
+    "9:鸿蒙道影": {"name": "鸿蒙道影", "map": "鸿蒙天门", "lv": "合道境", "mob_realm": "合道境·五层", "mob_realm_stage": 9, "hp": 1050000, "exp": 1900000, "gold": 1560000, "elite": True, "req_stage": 9, "gear_tier": 7, "set_id": "lotus_dao", "set_name": "青莲大道套", "biome_id": "lotus"},
 }
 
 # Grounded combat pacing constants (8-16 只/分, ~3.75-7.5s per monster)
@@ -618,8 +856,8 @@ def _fmt_affix_pct(val: float) -> str:
     return f"+{val:.1f}%"
 
 
-def _ensure_item_affixes(item: dict) -> dict:
-    """Ensure both new drops and legacy save items have deterministic structured affixes & affix_list."""
+def _ensure_item_affixes(item: dict, fallback_stage: int = 0) -> dict:
+    """Ensure both new drops and legacy save items have deterministic structured affixes, affix_list, gear_tier & regional set."""
     if not isinstance(item, dict):
         return item
 
@@ -645,6 +883,52 @@ def _ensure_item_affixes(item: dict) -> dict:
     item["dc"] = atk_val
     item["hp"] = hp_val
 
+    slot = str(item.get("slot") or "武器")
+    role_spec = SLOT_ROLE_MAP.get(slot, SLOT_ROLE_DEFAULT)
+    item["slot_role"] = str(item.get("slot_role") or role_spec["role"])
+
+    # Hydrate 7-tier realm-bound gear_tier & regional set metadata for both new & legacy items
+    raw_gt = item.get("gear_tier")
+    gt_num: int | None = None
+    if isinstance(raw_gt, int) and not isinstance(raw_gt, bool) and raw_gt in GEAR_TIERS:
+        gt_num = raw_gt
+    else:
+        raw_set = str(item.get("set_id") or "")
+        if raw_set in EQUIP_SETS:
+            gt_num = int(EQUIP_SETS[raw_set]["gear_tier"])
+        else:
+            item_name_s = str(item.get("name") or "")
+            if "青莲" in item_name_s:
+                gt_num = 7
+            elif "玄霜" in item_name_s:
+                gt_num = 6
+            elif "赤霄" in item_name_s or "赤炎" in item_name_s:
+                gt_num = 5
+            elif "太虚" in item_name_s:
+                gt_num = 4
+            elif "古冢" in item_name_s:
+                gt_num = 3
+            elif "寒潭" in item_name_s:
+                gt_num = 2
+            elif "青竹" in item_name_s or "素麻" in item_name_s or "青云" in item_name_s:
+                gt_num = 1
+            elif int(fallback_stage) > 0:
+                gt_num = int(_gear_tier_for_stage(int(fallback_stage))["tier"])
+            else:
+                gt_num = (1, 1, 2, 3, 5, 7)[min(5, max(0, tier_idx))]
+    gt = GEAR_TIERS[gt_num]
+    set_id = str(item.get("set_id") or gt["set_id"])
+    if set_id not in EQUIP_SETS:
+        set_id = str(gt["set_id"])
+    es = EQUIP_SETS[set_id]
+    item["gear_tier"] = int(gt["tier"])
+    item["gear_tier_code"] = str(gt["code"])
+    item["gear_era_name"] = str(gt["era_name"])
+    item["set_id"] = str(es["id"])
+    item["set_name"] = str(es["name"])
+    item["set_seal"] = str(es["seal"])
+    item["set_color"] = str(es["color"])
+
     existing_aff = item.get("affixes")
     existing_list = item.get("affix_list")
     required_keys = ("atk", "hp", "crit_rate", "crit_dmg", "atk_speed", "lifesteal", "exp_bonus")
@@ -658,7 +942,6 @@ def _ensure_item_affixes(item: dict) -> dict:
         existing_aff["hp"] = hp_val
         return item
 
-    slot = str(item.get("slot") or "武器")
     item_id = str(item.get("id") or item.get("name") or "artifact")
     item_name = str(item.get("name") or "")
     seed = f"{item_id}|{slot}|{tier_idx}|{item_name}".encode("utf-8")
@@ -682,13 +965,14 @@ def _ensure_item_affixes(item: dict) -> dict:
         "lifesteal": 0.0,
         "exp_bonus": 0.0,
     }
+    affix_w = float(role_spec.get("affix_w", 1.0))
     frac_lo = tier_idx / 6.0
     frac_hi = (tier_idx + 1) / 6.0
     for idx, k in enumerate(chosen_keys):
         spec = SECONDARY_AFFIX_SPECS[k]
         u = digest[(idx * 5 + 7) % len(digest)] / 255.0
         frac = frac_lo + u * (frac_hi - frac_lo)
-        val = round(spec["min"] + frac * (spec["max"] - spec["min"]), 1)
+        val = round((spec["min"] + frac * (spec["max"] - spec["min"])) * affix_w, 1)
         val = max(spec["min"], min(spec["max"], val))
         affixes[k] = val
 
@@ -2070,10 +2354,10 @@ class SwordWorldEngine:
                 self._tick_life_queues(st=st)
                 for _item in (st.get("worn") or {}).values():
                     if isinstance(_item, dict):
-                        _ensure_item_affixes(_item)
+                        _ensure_item_affixes(_item, fallback_stage=r_st)
                 for _item in (st.get("bag") or []):
                     if isinstance(_item, dict):
-                        _ensure_item_affixes(_item)
+                        _ensure_item_affixes(_item, fallback_stage=r_st)
                 return st
             except Exception:
                 pass
@@ -2475,9 +2759,10 @@ class SwordWorldEngine:
         school = self._active_school()
         basic = school["skills"]["basic"]
         sid = school["id"]
+        set_totals = self._active_set_bonuses()["totals"]
 
         base_hit = random.randint(stats["dc_min"], stats["dc_max"])
-        dmg_mult = float(basic.get("mult", 1.0))
+        dmg_mult = float(basic.get("mult", 1.0)) * (1.0 + float(set_totals["basic_dmg_pct"]) / 100.0)
 
         crit_chance = float(stats["crit_rate"]) / 100.0
         if sid == "mage_ctrl":
@@ -2492,14 +2777,17 @@ class SwordWorldEngine:
 
         dmg = max(1, int(base_hit * dmg_mult * crit_mult))
 
-        heal_amt = 0
-        shield_amt = 0
+        heal_pct = float(set_totals["lifesteal_pct"])
+        shield_pct = 0.0
         if sid == "war_tank":
-            heal_amt, shield_amt = self._heal_player_hp(stats, heal_pct=3.0, shield_pct=3.0)
+            heal_pct += 3.0
+            shield_pct += 3.0
         elif sid == "priest_heal":
-            heal_amt, shield_amt = self._heal_player_hp(stats, heal_pct=4.0, shield_pct=0.0)
+            heal_pct += 4.0
+        heal_amt, shield_amt = self._heal_player_hp(stats, heal_pct=heal_pct, shield_pct=shield_pct) if (heal_pct > 0 or shield_pct > 0) else (0, 0)
 
-        intent_gain = 8 if sid == "mage_dps" else 6
+        base_intent = 8 if sid == "mage_dps" else 6
+        intent_gain = max(1, int(round(base_intent * (1.0 + float(set_totals["intent_gain_pct"]) / 100.0))))
         st["sword_intent_charge"] = min(100, int(st.get("sword_intent_charge", 0)) + intent_gain)
 
         return {
@@ -2666,7 +2954,8 @@ class SwordWorldEngine:
             form = "embryo"
         school = self._active_school()
         sk = school["skills"]["skill"]
-        cd_sec = float(sk.get("cd_sec", SPIRIT_SKILL_COOLDOWN))
+        set_totals = self._active_set_bonuses()["totals"]
+        cd_sec = max(2.0, round(float(sk.get("cd_sec", SPIRIT_SKILL_COOLDOWN)) - float(set_totals["skill_cd_red"]), 2))
         now = time.time()
         elapsed = now - float(st.get("last_spirit_skill_ts", 0.0))
         raw_rem = max(0.0, cd_sec - elapsed)
@@ -2932,7 +3221,7 @@ class SwordWorldEngine:
         }
 
     def _route_to_junk_vault(self, item: dict) -> dict:
-        _ensure_item_affixes(item)
+        _ensure_item_affixes(item, fallback_stage=int(self.state.get("realm_stage", 0)))
         jv = self._ensure_junk_vault(self.state)
         jv["count"] += 1
         jv["gold_value"] += max(1, int(item.get("melt_gold", 25)))
@@ -2982,10 +3271,7 @@ class SwordWorldEngine:
 
     def _squad_idle_info(self, unlocks: dict | None = None) -> dict:
         sq = self._ensure_squad_idle(self.state)
-        if unlocks is None:
-            df = self._ensure_dongfu(self.state)
-            unlocks = self._unlocks_info(self.state, df)
-        squad_active = bool(unlocks.get("squad", False) and sq.get("mode") == "squad")
+        squad_active = bool(sq.get("mode") == "squad")
         return {
             "mode": sq["mode"],
             "squad_active": squad_active,
@@ -3010,43 +3296,90 @@ class SwordWorldEngine:
             return ("burst", "爆发", skill)
         return ("aoe", "群剑", skill)
 
-    def _unlocks_info(self, st: dict, df: dict) -> dict:
-        kills = max(int(st.get("kills", 0)), int((st.get("zone") or {}).get("kills", 0)))
-        forge_lv = int((st.get("flying_sword") or {}).get("forge_lv", 0))
-        r_stage = int(st.get("realm_stage", 0))
-        sub_layer = int(st.get("sub_layer", 1))
-        tomb_cleared = max(int(st.get("tomb_cleared", 0)), int((st.get("sword_tomb") or {}).get("cleared", 0)))
-        dongfu_done = bool(st.get("guide_dongfu_done", False))
-        rallied_once = bool((st.get("squad_idle") or {}).get("rallied_once", False))
-        party_cnt = len(st.get("party_allies") or []) + 1
+    def _feature_unlocks(self, st: dict | None = None, df: dict | None = None) -> dict:
+        target = st if st is not None else self.state
+        r_stage = max(0, min(len(REALMS) - 1, int(target.get("realm_stage", 0))))
+        tomb_cleared = max(int(target.get("tomb_cleared", 0)), int((target.get("sword_tomb") or {}).get("cleared", 0)))
+        dongfu_done = bool(target.get("guide_dongfu_done", False))
+        rallied_once = bool((target.get("squad_idle") or {}).get("rallied_once", False))
+        party_cnt = len(target.get("party_allies") or []) + 1
+        has_school = bool(target.get("class_spec"))
 
-        cultivate = bool(kills >= 3 or forge_lv >= 1 or r_stage >= 1)
-        dongfu = bool(kills >= 8 or forge_lv >= 1 or r_stage >= 1 or dongfu_done)
-        squad = bool(kills >= 12 or r_stage >= 1 or rallied_once or party_cnt >= 2 or dongfu_done)
-        advanced = bool(kills >= 20 or sub_layer >= 3 or r_stage >= 1 or tomb_cleared >= 1)
+        sword_tomb = bool(r_stage >= 1 or tomb_cleared >= 1)
+        dongfu = bool(r_stage >= 1 or dongfu_done)
+        dongfu_farm = bool(r_stage >= 1 or dongfu_done)
+        dongfu_alchemy = bool(r_stage >= 2)
+        dongfu_craft = bool(r_stage >= 2)
+        dongfu_library = bool(r_stage >= 3)
+        spirit_realms = bool(r_stage >= 3)
+        sword_school = bool(r_stage >= 4 or has_school)
+        squad = bool(r_stage >= 4 or rallied_once or party_cnt >= 2)
+        spirit_bond = bool(r_stage >= 5)
+        advanced = bool(r_stage >= 5)
+        all_unlocked = bool(
+            sword_tomb
+            and dongfu
+            and dongfu_farm
+            and dongfu_alchemy
+            and dongfu_craft
+            and dongfu_library
+            and spirit_realms
+            and sword_school
+            and squad
+            and spirit_bond
+            and advanced
+        )
 
         return {
             "adventure_solo": True,
             "bag": True,
             "settings": True,
-            "cultivate": cultivate,
+            "sword_forge": True,
+            "cultivate": True,
+            "sword_tomb": sword_tomb,
             "dongfu": dongfu,
+            "dongfu_farm": dongfu_farm,
+            "dongfu_alchemy": dongfu_alchemy,
+            "dongfu_craft": dongfu_craft,
+            "dongfu_library": dongfu_library,
+            "spirit_realms": spirit_realms,
+            "sword_school": sword_school,
             "squad": squad,
+            "spirit_bond": spirit_bond,
             "advanced": advanced,
-            "all_unlocked": bool(cultivate and dongfu and squad and advanced),
+            "all_unlocked": all_unlocked,
             "hints": {
-                "cultivate": f"出城斩妖 3 只解锁【修行】（当前 {min(kills, 3)}/3）",
-                "dongfu": f"淬剑 1 次或斩妖 8 只解锁【洞府】（当前 {min(kills, 8)}/8）",
-                "squad": f"斩妖 12 只或开辟洞府后解锁【组队挂机】（当前 {min(kills, 12)}/12）",
-                "advanced": "炼至 3 层或斩妖 20 只解锁【妖王与试炼】",
+                "cultivate": "淬皮境已开启【修行】本命淬剑与境界总览",
+                "sword_forge": "淬皮境已开启【本命淬剑】铸剑塑形",
+                "sword_tomb": "突破至【锻骨境】解锁【剑冢妖王】限时挑战",
+                "dongfu": "突破至【锻骨境】解锁【洞府】与灵药仙田",
+                "dongfu_farm": "突破至【锻骨境】解锁【洞府仙田】灵药栽培",
+                "dongfu_alchemy": "突破至【易筋境】解锁【洞府炼丹】丹炉自炼",
+                "dongfu_craft": "突破至【易筋境】解锁【洞府炼器】灵材锻造",
+                "dongfu_library": "突破至【洗髓境】解锁【藏经阁】功法悟道",
+                "spirit_realms": "突破至【洗髓境】解锁【山海灵境】秘境副本",
+                "sword_school": "突破至【炼气境】解锁【剑道六流】专属技能",
+                "squad": "突破至【炼气境】解锁【组队挂机】与护阵共战",
+                "spirit_bond": "突破至【筑基境】解锁【剑灵羁绊】与人剑合一",
+                "advanced": "突破至【筑基境】解锁全部高阶系统",
             },
             "short_tags": {
-                "cultivate": "3斩解",
-                "dongfu": "淬剑解",
-                "squad": "12斩解",
-                "advanced": "3层解",
+                "sword_tomb": "锻骨启",
+                "dongfu": "锻骨启",
+                "dongfu_farm": "锻骨启",
+                "dongfu_alchemy": "易筋启",
+                "dongfu_craft": "易筋启",
+                "dongfu_library": "洗髓启",
+                "spirit_realms": "洗髓启",
+                "sword_school": "炼气启",
+                "squad": "炼气启",
+                "spirit_bond": "筑基启",
+                "advanced": "筑基启",
             },
         }
+
+    def _unlocks_info(self, st: dict, df: dict) -> dict:
+        return self._feature_unlocks(st, df)
 
     def _guide_info(self) -> dict:
         st = self.state
@@ -4282,11 +4615,8 @@ class SwordWorldEngine:
         learned_set = set(learned)
         if peers is None:
             peers = self._build_peers()
-        if unlocks is None:
-            df = self._ensure_dongfu(target)
-            unlocks = self._unlocks_info(target, df)
         sq = self._ensure_squad_idle(target)
-        squad_active = bool(unlocks.get("squad", False) and sq.get("mode") == "squad")
+        squad_active = bool(sq.get("mode") == "squad")
 
         member_states: list[dict] = [
             {
@@ -4347,12 +4677,10 @@ class SwordWorldEngine:
 
     def _active_formation_bonuses(self, st: dict | None = None) -> dict:
         target = st if st is not None else self.state
-        df = self._ensure_dongfu(target)
-        unlocks = self._unlocks_info(target, df)
         sq = self._ensure_squad_idle(target)
-        if not (unlocks.get("squad", False) and sq.get("mode") == "squad"):
+        if sq.get("mode") != "squad":
             return {"atk_pct": 0, "hp_pct": 0, "crit_pct": 0.0, "exp_pct": 0, "dmg_reduce_pct": 0}
-        f_info = self._squad_formation_info(unlocks=unlocks, st=target)
+        f_info = self._squad_formation_info(st=target)
         if not f_info.get("activated"):
             return {"atk_pct": 0, "hp_pct": 0, "crit_pct": 0.0, "exp_pct": 0, "dmg_reduce_pct": 0}
         b = f_info.get("bonuses") or {}
@@ -4707,12 +5035,10 @@ class SwordWorldEngine:
     def _spirit_realm_effective_power(self, stats: dict) -> int:
         st = self.state
         base_p = int(stats["power"])
-        df = self._ensure_dongfu(st)
-        unlocks = self._unlocks_info(st, df)
         sq = self._ensure_squad_idle(st)
         syn = self._party_synergy()
         mult = 1.0
-        if unlocks.get("squad", False) and sq.get("mode") == "squad":
+        if sq.get("mode") == "squad":
             mult += 0.25
         mult += float(syn.get("team_atk_pct", 0)) * 0.004
         return max(1, int(round(base_p * mult)))
@@ -4756,6 +5082,74 @@ class SwordWorldEngine:
                 "recommended_met": eff_power >= int(r["rec_power"]),
             })
         return out
+
+    def _active_set_bonuses(self) -> dict:
+        st = self.state
+        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+        worn = st.get("worn") or {}
+        counts: dict[str, int] = {}
+        for item in worn.values():
+            if not isinstance(item, dict):
+                continue
+            _ensure_item_affixes(item, fallback_stage=r_stage)
+            sid = str(item.get("set_id") or "")
+            if sid in EQUIP_SETS:
+                counts[sid] = counts.get(sid, 0) + 1
+
+        totals: dict[str, int | float | bool] = {
+            "atk_pct": 0.0,
+            "hp_pct": 0.0,
+            "crit_pct": 0.0,
+            "crit_dmg_pct": 0.0,
+            "skill_cd_red": 0.0,
+            "basic_dmg_pct": 0.0,
+            "skill_dmg_pct": 0.0,
+            "ult_dmg_pct": 0.0,
+            "boss_dmg_pct": 0.0,
+            "intent_gain_pct": 0.0,
+            "lifesteal_pct": 0.0,
+            "skill_shield_pct": 0.0,
+            "dr_pct": 0.0,
+            "ult_reset_skill": False,
+            "ult_heal_pct": 0.0,
+        }
+        sets_out: list[dict] = []
+        for sid, cnt in counts.items():
+            es = EQUIP_SETS[sid]
+            act2 = cnt >= 2
+            act4 = cnt >= 4
+            if act2:
+                for bk, bv in es["bonus_2"].items():
+                    if bk == "desc":
+                        continue
+                    if isinstance(bv, bool):
+                        totals[bk] = bool(totals.get(bk, False) or bv)
+                    elif bk in totals:
+                        totals[bk] = round(float(totals[bk]) + float(bv), 2)
+            if act4:
+                for bk, bv in es["bonus_4"].items():
+                    if bk == "desc":
+                        continue
+                    if isinstance(bv, bool):
+                        totals[bk] = bool(totals.get(bk, False) or bv)
+                    elif bk in totals:
+                        totals[bk] = round(float(totals[bk]) + float(bv), 2)
+            sets_out.append({
+                "id": es["id"],
+                "name": es["name"],
+                "seal": es["seal"],
+                "color": es["color"],
+                "gear_tier": int(es["gear_tier"]),
+                "biome_id": es["biome_id"],
+                "biome_name": es["biome_name"],
+                "count": cnt,
+                "active_2": act2,
+                "active_4": act4,
+                "bonus_2_desc": es["bonus_2"]["desc"],
+                "bonus_4_desc": es["bonus_4"]["desc"],
+            })
+        sets_out.sort(key=lambda x: (-int(x["count"]), -int(x["gear_tier"]), x["id"]))
+        return {"sets": sets_out, "totals": totals}
 
     def _stats(self) -> dict:
         st = self.state
@@ -4806,6 +5200,7 @@ class SwordWorldEngine:
         pill_buffs = self._active_pill_buff_bonuses(st=st)
         form_bon = self._active_formation_bonuses(st=st)
         scrip_bon = self._scripture_bonuses(st=st)
+        set_totals = self._active_set_bonuses()["totals"]
 
         total_atk_pct = min(
             460,
@@ -4822,7 +5217,8 @@ class SwordWorldEngine:
             + temper_atk_pct
             + float(pill_buffs["atk_pct"])
             + float(form_bon["atk_pct"])
-            + float(scrip_bon["atk_pct"]),
+            + float(scrip_bon["atk_pct"])
+            + float(set_totals["atk_pct"]),
         )
         atk_mult = 1.0 + total_atk_pct / 100.0
 
@@ -4836,7 +5232,8 @@ class SwordWorldEngine:
             + df_combat_pct
             + float(pill_buffs["hp_pct"])
             + float(form_bon["hp_pct"])
-            + float(scrip_bon["hp_pct"]),
+            + float(scrip_bon["hp_pct"])
+            + float(set_totals["hp_pct"]),
         )
         hp_mult = 1.0 + total_hp_pct / 100.0
 
@@ -4856,16 +5253,17 @@ class SwordWorldEngine:
                 + float(affix_stats["crit_pct"])
                 + float(rune_stats["crit_pct"])
                 + float(form_bon["crit_pct"])
-                + float(scrip_bon["crit_pct"]),
+                + float(scrip_bon["crit_pct"])
+                + float(set_totals["crit_pct"]),
             ),
             1,
         )
-        crit_dmg = round(150.0 + float(affix_stats["crit_dmg"]), 1)
+        crit_dmg = round(150.0 + float(affix_stats["crit_dmg"]) + float(set_totals["crit_dmg_pct"]), 1)
         atk_speed = round(
             min(150.0, float(fs["forge_lv"] * 2 + int(fs.get("tier", 1)) * 3 + rune_stats["speed_pct"]) + float(affix_stats["atk_speed"])),
             1,
         )
-        lifesteal = round(min(45.0, float(affix_stats["lifesteal_pct"])), 1)
+        lifesteal = round(min(45.0, float(affix_stats["lifesteal_pct"]) + float(set_totals["lifesteal_pct"])), 1)
         exp_bonus = round(
             min(
                 240.0,
@@ -4922,7 +5320,7 @@ class SwordWorldEngine:
             "armor_pen": affix_stats["armor_pen"],
             "lifesteal_pct": int(round(lifesteal)),
             "exp_bonus_pct": exp_bonus_pct,
-            "team_dr_pct": min(75, syn["team_dr_pct"] + int(form_bon["dmg_reduce_pct"])),
+            "team_dr_pct": min(75, syn["team_dr_pct"] + int(form_bon["dmg_reduce_pct"]) + int(round(float(set_totals["dr_pct"])))),
             "team_heal_pct": syn["team_heal_pct"],
             "speed_bonus": speed_bonus,
             "realm_atk": realm_atk,
@@ -4934,6 +5332,9 @@ class SwordWorldEngine:
             "formation_hp_pct": int(form_bon["hp_pct"]),
             "scripture_atk_pct": float(scrip_bon["atk_pct"]),
             "scripture_hp_pct": float(scrip_bon["hp_pct"]),
+            "set_atk_pct": float(set_totals["atk_pct"]),
+            "set_hp_pct": float(set_totals["hp_pct"]),
+            "set_dr_pct": float(set_totals["dr_pct"]),
         }
 
     def _log(self, text: str) -> None:
@@ -5015,11 +5416,31 @@ class SwordWorldEngine:
         fs["tier"] = best_tier
         fs["unlocked_forms"] = unlocked
 
-    def _make_loot_item(self, elite: bool, min_tier: int = 0, max_tier: int = 5) -> dict:
+    def _make_loot_item(
+        self,
+        elite: bool,
+        min_tier: int = 0,
+        max_tier: int = 5,
+        gear_tier_override: int | None = None,
+    ) -> dict:
         st = self.state
         slot, names = random.choice(LOOT_TABLE)
         fortune_bonus = 0.08 if st["flying_sword"].get("intent") == "fortune" else 0.0
         r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+
+        # Resolve 7-tier realm-bound gear era from override -> current area -> player stage fallback
+        if isinstance(gear_tier_override, int) and gear_tier_override in GEAR_TIERS:
+            gt = GEAR_TIERS[gear_tier_override]
+        else:
+            area_spec = AREAS.get(str(st.get("area") or ""))
+            area_gt = area_spec.get("gear_tier") if isinstance(area_spec, dict) else None
+            if isinstance(area_gt, int) and area_gt in GEAR_TIERS:
+                gt = GEAR_TIERS[area_gt]
+            else:
+                gt = _gear_tier_for_stage(r_stage)
+        gt_num = int(gt["tier"])
+        es = EQUIP_SETS[str(gt["set_id"])]
+
         r = random.random() + (0.16 if elite else 0.0) + fortune_bonus
         if r > 1.04 or (elite and r_stage >= 3 and r > 0.99):
             tier = 5
@@ -5033,22 +5454,43 @@ class SwordWorldEngine:
             tier = 1
         else:
             tier = 0
-        lo_t = max(0, min(5, int(min_tier)))
-        hi_t = max(lo_t, min(5, int(max_tier)))
+
+        # Clamp strictly to era quality bounds while safely respecting explicit caller min_tier / max_tier
+        lo_t = max(0, min(5, max(int(gt["min_q"]), int(min_tier))))
+        hi_t = max(lo_t, min(5, min(int(gt["max_q"]), int(max_tier))))
         tier = max(lo_t, min(hi_t, tier))
-        lv = int(st["level"])
-        atk = int((lv * 1.9 + random.randint(4, 11)) * (1 + tier * 0.52))
-        hp = int((lv * 8 + random.randint(14, 38)) * (1 + tier * 0.45))
-        score = int(atk * 4 + hp * 0.6 + tier * 20)
+
+        role_spec = SLOT_ROLE_MAP.get(slot, SLOT_ROLE_DEFAULT)
+        atk_w = float(role_spec["atk_w"])
+        hp_w = float(role_spec["hp_w"])
+        p_mult = float(gt["power_mult"])
+
+        lv = max(1, int(st["level"]))
+        base_atk = (8.0 + lv * 1.15 + random.randint(3, 8)) * (1.0 + tier * 0.32) * p_mult
+        base_hp = (26.0 + lv * 4.5 + random.randint(10, 26)) * (1.0 + tier * 0.28) * p_mult
+        atk = max(1, int(round(base_atk * atk_w)))
+        hp = max(1, int(round(base_hp * hp_w)))
+        score = max(1, int(round(atk * 4.0 + hp * 0.6 + tier * 20.0 * p_mult)))
         aff_cnt = min(3, max(1, tier))
         affs = []
         for nm, unit, lo, hi in random.sample(AFFIX_POOL, aff_cnt):
             val = random.randint(lo, hi) + tier * max(1, lo // 2)
             affs.append(f"{nm}+{val}{unit}")
+
+        era_name_map = GEAR_ERA_NAMES.get(gt_num, {})
+        item_name = str(era_name_map.get(slot) or names[min(len(names) - 1, tier)])
         item = {
             "id": secrets.token_hex(6),
-            "name": names[min(len(names) - 1, tier)],
+            "name": item_name,
             "slot": slot,
+            "slot_role": str(role_spec["role"]),
+            "gear_tier": gt_num,
+            "gear_tier_code": str(gt["code"]),
+            "gear_era_name": str(gt["era_name"]),
+            "set_id": str(es["id"]),
+            "set_name": str(es["name"]),
+            "set_seal": str(es["seal"]),
+            "set_color": str(es["color"]),
             "tier": XIANXIA_TIER_NAMES[min(len(XIANXIA_TIER_NAMES) - 1, tier)],
             "aff_tier": tier,
             "aff_tier_name": TIER_NAMES[min(len(TIER_NAMES) - 1, tier)],
@@ -5057,16 +5499,28 @@ class SwordWorldEngine:
             "dc": atk,
             "hp": hp,
             "aff_summary": " · ".join(affs),
-            "melt_spirit": 24 + tier * 30 + lv * 2,
-            "melt_gold": 25 + tier * 50 + lv * 10,
+            "melt_spirit": max(1, int(round((24 + tier * 30 + lv * 2) * (0.7 + 0.3 * p_mult)))),
+            "melt_gold": max(1, int(round((25 + tier * 50 + lv * 10) * (0.7 + 0.3 * p_mult)))),
             "count": 1,
         }
-        return _ensure_item_affixes(item)
+        return _ensure_item_affixes(item, fallback_stage=r_stage)
 
-    def _spawn_loot(self, elite: bool = False, min_tier: int = 0, force_pending: bool = False, max_tier: int = 5) -> dict:
+    def _spawn_loot(
+        self,
+        elite: bool = False,
+        min_tier: int = 0,
+        force_pending: bool = False,
+        max_tier: int = 5,
+        gear_tier_override: int | None = None,
+    ) -> dict:
         st = self.state
         fs = st["flying_sword"]
-        item = self._make_loot_item(elite, min_tier=min_tier, max_tier=max_tier)
+        item = self._make_loot_item(
+            elite,
+            min_tier=min_tier,
+            max_tier=max_tier,
+            gear_tier_override=gear_tier_override,
+        )
         self._record_ground_drop(
             name=item["name"],
             tier=int(item.get("aff_tier", 0)),
@@ -5171,10 +5625,11 @@ class SwordWorldEngine:
             st["pending_loot"] = []
 
         best_by_slot: dict[str, dict] = {}
+        r_stage_eq = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
         for item in bag:
             if not isinstance(item, dict):
                 continue
-            _ensure_item_affixes(item)
+            _ensure_item_affixes(item, fallback_stage=r_stage_eq)
             slot = str(item.get("slot") or "法宝")
             cur = st["worn"].get(slot)
             cur_score = int(cur.get("score", 0)) if cur else 0
@@ -5224,11 +5679,12 @@ class SwordWorldEngine:
         spirit_gain = 0
         gold_gain = 0
         sense_gain = 0
+        r_stage_ml = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
 
         for item in bag:
             if not isinstance(item, dict):
                 continue
-            _ensure_item_affixes(item)
+            _ensure_item_affixes(item, fallback_stage=r_stage_ml)
             slot = str(item.get("slot") or "法宝")
             cur = st["worn"].get(slot)
             cur_score = int(cur.get("score", 0)) if cur else 0
@@ -5256,11 +5712,12 @@ class SwordWorldEngine:
         bag = st.get("bag") or []
         annotated_bag: list[dict] = []
         best_by_slot: dict[str, dict] = {}
+        r_stage_bv = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
 
         for item in bag:
             if not isinstance(item, dict):
                 continue
-            _ensure_item_affixes(item)
+            _ensure_item_affixes(item, fallback_stage=r_stage_bv)
             slot = str(item.get("slot") or "法宝")
             cur = worn.get(slot)
             cur_score = int(cur.get("score", 0)) if cur else 0
@@ -5360,7 +5817,8 @@ class SwordWorldEngine:
         tk[spec["id"]] = int(tk.get(spec["id"], 0)) + 1
         self._unlock_codex("codex_mobs", spec["id"])
         self._sync_spirit_tier()
-        loot = self._spawn_loot(elite=True, min_tier=spec["guaranteed_tier"], force_pending=True)
+        boss_gt = int(_gear_tier_for_stage(int(spec.get("realm_stage", 2)))["tier"])
+        loot = self._spawn_loot(elite=True, min_tier=spec["guaranteed_tier"], force_pending=True, gear_tier_override=boss_gt)
         gift_id = random.choice(list(SPIRIT_GIFTS.keys()))
         inv = st.setdefault("spirit_gifts_inv", {"lotus_dew": 2, "crimson_fruit": 1, "sword_tea": 1, "star_jade": 0})
         inv[gift_id] = int(inv.get(gift_id, 0)) + 1
@@ -5521,6 +5979,9 @@ class SwordWorldEngine:
                 bb.setdefault("realm_name", str(spec_b.get("realm_name", "")))
             syn = self._party_synergy()
             raw_dmg = int(dmg * 1.18) if syn.get("has_debuff") else dmg
+            set_boss_pct = float(self._active_set_bonuses()["totals"].get("boss_dmg_pct", 0.0))
+            if set_boss_pct > 0.0:
+                raw_dmg = max(1, int(raw_dmg * (1.0 + set_boss_pct / 100.0)))
             final_dmg, realm_diff, suppress_label = self._calc_boss_damage(bb, raw_dmg, is_ult=is_ult)
             now = time.time()
             bb["last_hit_ts"] = now
@@ -5759,6 +6220,140 @@ class SwordWorldEngine:
             "can_breakthrough": bool(asc.get("can_attempt", False)),
             "hp_gain_pct": int(hp_gain_pct),
             "atk_gain_pct": int(atk_gain_pct),
+        }
+
+    def _chapter_charter_info(self, stats: dict, asc_view: dict) -> dict:
+        st = self.state
+        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+        sub_layer = max(1, min(10, int(st.get("sub_layer", 1))))
+        cur_realm = REALMS[r_stage]
+        nxt_realm = REALMS[r_stage + 1] if r_stage + 1 < len(REALMS) else None
+
+        chapter = CULTIVATION_CHAPTERS[-1]
+        for ch in CULTIVATION_CHAPTERS:
+            if r_stage in ch["stages"]:
+                chapter = ch
+                break
+
+        gt = _gear_tier_for_stage(r_stage)
+        rec_set_id = str(chapter.get("target_set_by_stage", {}).get(r_stage) or gt["set_id"])
+        es = EQUIP_SETS.get(rec_set_id, EQUIP_SETS[str(gt["set_id"])])
+        rec_biome_id = str(gt["biome_id"])
+        rec_biome_name = str(gt["biome_name"])
+
+        worn = st.get("worn") or {}
+        raw_set_count = 0
+        for it in worn.values():
+            if not isinstance(it, dict):
+                continue
+            _ensure_item_affixes(it, fallback_stage=r_stage)
+            if str(it.get("set_id") or "") == es["id"]:
+                raw_set_count += 1
+        rec_set_count = min(4, raw_set_count)
+
+        next_unlock = dict(NEXT_UNLOCK_ROADMAP.get(r_stage, ALL_UNLOCKED_ROADMAP))
+
+        # Goal 1: Short — regional set collection
+        set_target = 2 if raw_set_count < 2 else 4
+        goal_short = {
+            "id": "short",
+            "kind": "短目标",
+            "title": f"集齐「{es['name']}」{set_target}件",
+            "current": min(set_target, raw_set_count),
+            "target": set_target,
+            "done": raw_set_count >= set_target,
+            "cta_label": f"前往{rec_biome_name}",
+            "action": f"travel:{rec_biome_id}",
+        }
+
+        # Goal 2: Mid — realm power / tomb clear / Tier-7 endgame gear
+        tomb_cleared = int(st.get("tomb_cleared", 0))
+        cur_power = int(stats["power"])
+        if nxt_realm is not None:
+            req_tomb = int(nxt_realm.get("req_tomb", 0))
+            req_power = int(nxt_realm.get("req_power", 0))
+            if req_tomb > 0 and tomb_cleared < req_tomb:
+                goal_mid = {
+                    "id": "mid",
+                    "kind": "中目标",
+                    "title": f"剑冢镇压第 {req_tomb} 重妖王",
+                    "current": min(req_tomb, tomb_cleared),
+                    "target": req_tomb,
+                    "done": tomb_cleared >= req_tomb,
+                    "cta_label": "挑战剑冢",
+                    "action": "drawer:adventure:boss",
+                }
+            else:
+                target_p = max(1, req_power)
+                goal_mid = {
+                    "id": "mid",
+                    "kind": "中目标",
+                    "title": f"战力达标 {target_p:,}",
+                    "current": min(target_p, cur_power),
+                    "target": target_p,
+                    "done": cur_power >= target_p,
+                    "cta_label": "铸剑提战",
+                    "action": "drawer:cultivate",
+                }
+        else:
+            worn_t7 = sum(
+                1 for it in worn.values()
+                if isinstance(it, dict) and int(it.get("gear_tier", 1)) >= 7
+            )
+            goal_mid = {
+                "id": "mid",
+                "kind": "中目标",
+                "title": "穿戴七阶青莲仙器 4 件",
+                "current": min(4, worn_t7),
+                "target": 4,
+                "done": worn_t7 >= 4,
+                "cta_label": "查看行囊",
+                "action": "drawer:bag",
+            }
+
+        # Goal 3: Milestone — next realm breakthrough (or Stage 9 final pinnacle)
+        if nxt_realm is not None:
+            can_ascend = bool(asc_view.get("can_attempt", False))
+            goal_milestone = {
+                "id": "milestone",
+                "kind": "阶段终考",
+                "title": f"突破至「{nxt_realm['name']}」",
+                "current": sub_layer,
+                "target": 10,
+                "done": can_ascend,
+                "cta_label": "登台渡劫" if can_ascend else "修行总览",
+                "action": "ascend" if can_ascend else "drawer:cultivate",
+            }
+        else:
+            goal_milestone = {
+                "id": "milestone",
+                "kind": "阶段终考",
+                "title": "合道圆满 · 镇压五重妖帝",
+                "current": min(5, tomb_cleared),
+                "target": 5,
+                "done": tomb_cleared >= 5,
+                "cta_label": "挑战剑冢",
+                "action": "drawer:adventure:boss",
+            }
+
+        return {
+            "chapter_no": int(chapter["chapter_no"]),
+            "chapter_name": str(chapter["name"]),
+            "chapter_theme": str(chapter["theme"]),
+            "realm_range": str(chapter["realm_range"]),
+            "realm_stage": r_stage,
+            "realm_name": str(cur_realm["name"]),
+            "sub_layer": sub_layer,
+            "recommended_biome_id": rec_biome_id,
+            "recommended_biome_name": rec_biome_name,
+            "recommended_gear_tier": int(gt["tier"]),
+            "recommended_gear_code": str(gt["code"]),
+            "recommended_gear_era": str(gt["era_name"]),
+            "recommended_set_id": str(es["id"]),
+            "recommended_set_name": str(es["name"]),
+            "recommended_set_count": rec_set_count,
+            "next_unlock": next_unlock,
+            "goals": [goal_short, goal_mid, goal_milestone],
         }
 
     def tick(self, force_hit: bool = False) -> None:
@@ -6050,12 +6645,19 @@ class SwordWorldEngine:
                 school_sw = self._active_school()
                 basic_sw = school_sw["skills"]["basic"]
                 stats_sw = self._stats()
-                sw_heal_amt = 0
+                set_totals_sw = self._active_set_bonuses()["totals"]
+                sw_heal_pct = float(set_totals_sw["lifesteal_pct"])
+                sw_shield_pct = 0.0
                 if school_sw["id"] == "war_tank":
-                    sw_heal_amt, _ = self._heal_player_hp(stats_sw, heal_pct=3.0, shield_pct=3.0)
+                    sw_heal_pct += 3.0
+                    sw_shield_pct += 3.0
                 elif school_sw["id"] == "priest_heal":
-                    sw_heal_amt, _ = self._heal_player_hp(stats_sw, heal_pct=4.0, shield_pct=0.0)
-                sw_intent_gain = 8 if school_sw["id"] == "mage_dps" else 6
+                    sw_heal_pct += 4.0
+                sw_heal_amt = 0
+                if sw_heal_pct > 0 or sw_shield_pct > 0:
+                    sw_heal_amt, _ = self._heal_player_hp(stats_sw, heal_pct=sw_heal_pct, shield_pct=sw_shield_pct)
+                sw_base_intent = 8 if school_sw["id"] == "mage_dps" else 6
+                sw_intent_gain = max(1, int(round(sw_base_intent * (1.0 + float(set_totals_sw["intent_gain_pct"]) / 100.0))))
                 st["sword_intent_charge"] = min(100, int(st.get("sword_intent_charge", 0)) + sw_intent_gain)
                 extra["sweep_result"] = {
                     "slain": slain,
@@ -6090,8 +6692,10 @@ class SwordWorldEngine:
             school = self._active_school()
             ult = school["skills"]["ult"]
             stats = self._stats()
+            set_totals_u = self._active_set_bonuses()["totals"]
             ult_mult = float(ult.get("mult", 4.8))
-            ult_dmg = max(1, int(stats["dc_max"] * ult_mult * random.uniform(0.95, 1.05)))
+            set_ult_pct = float(set_totals_u["ult_dmg_pct"])
+            ult_dmg = max(1, int(stats["dc_max"] * ult_mult * (1.0 + set_ult_pct / 100.0) * random.uniform(0.95, 1.05)))
 
             bb_pre = st.get("boss_battle")
             execute_triggered = False
@@ -6106,9 +6710,13 @@ class SwordWorldEngine:
                 crit_mult = max(1.5, float(stats["crit_dmg"]) / 100.0)
                 ult_dmg = int(ult_dmg * crit_mult)
 
-            heal_pct = float(ult.get("heal_pct", 0.0))
+            heal_pct = float(ult.get("heal_pct", 0.0)) + float(set_totals_u["ult_heal_pct"])
             shield_pct = float(ult.get("shield_pct", 0.0))
             heal_amt, _ = self._heal_player_hp(stats, heal_pct=heal_pct, shield_pct=shield_pct)
+
+            reset_skill_triggered = bool(set_totals_u["ult_reset_skill"])
+            if reset_skill_triggered:
+                st["last_spirit_skill_ts"] = 0.0
 
             res = self._deal_damage(ult_dmg, is_ult=True)
             actual_ult_dmg = int(res.get("dmg", ult_dmg))
@@ -6124,6 +6732,10 @@ class SwordWorldEngine:
                 u_notes.append("陨星斩杀+30%")
             if guaranteed_crit:
                 u_notes.append("星阵必暴")
+            if set_ult_pct > 0:
+                u_notes.append(f"赤霄焚天+{int(round(set_ult_pct))}%破甲")
+            if reset_skill_triggered:
+                u_notes.append("青莲重置绝技")
             if heal_amt > 0:
                 u_notes.append(f"回血+{heal_amt}")
             if shield_pct > 0:
@@ -6146,6 +6758,7 @@ class SwordWorldEngine:
                 "shield_pct": shield_pct,
                 "guaranteed_crit": guaranteed_crit,
                 "execute_triggered": execute_triggered,
+                "reset_skill": reset_skill_triggered,
                 "effect_note": effect_note,
             })
             extra["ult_result"] = ult_result
@@ -6428,7 +7041,8 @@ class SwordWorldEngine:
             now = time.time()
             school = self._active_school()
             skill = school["skills"]["skill"]
-            cd_sec = float(skill.get("cd_sec", SPIRIT_SKILL_COOLDOWN))
+            set_totals_q = self._active_set_bonuses()["totals"]
+            cd_sec = max(2.0, round(float(skill.get("cd_sec", SPIRIT_SKILL_COOLDOWN)) - float(set_totals_q["skill_cd_red"]), 2))
             elapsed = now - float(st.get("last_spirit_skill_ts", 0.0))
             if elapsed < cd_sec:
                 rem = max(0.1, round(cd_sec - elapsed, 1))
@@ -6440,12 +7054,13 @@ class SwordWorldEngine:
             _, aff_lv, _ = self._affinity_stats()
             armor_break_pct = float(skill.get("armor_break_pct", 0.0))
             boss_break_mult = (1.0 + armor_break_pct / 100.0) if (st.get("boss_battle") and armor_break_pct > 0) else 1.0
-            dmg = max(1, int(stats["dc_max"] * float(skill["mult"]) * boss_break_mult * (1.0 + (aff_lv - 1) * 0.05)))
+            set_skill_dmg_mult = 1.0 + float(set_totals_q["skill_dmg_pct"]) / 100.0
+            dmg = max(1, int(stats["dc_max"] * float(skill["mult"]) * boss_break_mult * set_skill_dmg_mult * (1.0 + (aff_lv - 1) * 0.05)))
             st["last_spirit_skill_ts"] = now
             st["spirit_affinity"] = int(st.get("spirit_affinity", 0)) + 6
 
             heal_pct = float(skill.get("heal_pct", 0.0))
-            shield_pct = float(skill.get("shield_pct", 0.0))
+            shield_pct = float(skill.get("shield_pct", 0.0)) + float(set_totals_q["skill_shield_pct"])
             heal_amt, _ = self._heal_player_hp(stats, heal_pct=heal_pct, shield_pct=shield_pct)
             intent_bonus = 18 if school["id"] == "mage_dps" else 0
             if intent_bonus > 0:
@@ -8377,12 +8992,14 @@ class SwordWorldEngine:
                 "kills": int(tomb_kills.get(b["id"], 0)),
             })
 
+        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
         worn_view = {}
         for slot_k, w_item in (st.get("worn") or {}).items():
             if isinstance(w_item, dict):
-                worn_view[slot_k] = _ensure_item_affixes(w_item)
+                worn_view[slot_k] = _ensure_item_affixes(w_item, fallback_stage=r_stage)
         annotated_bag, equip_recommend = self._build_bag_view_and_recommend()
         junk_summary = self._junk_summary()
+        equip_sets_view = self._active_set_bonuses()
         peers_view = self._build_peers(now)
         guide_view = self._guide_info()
         df_raw = self._ensure_dongfu(st)
@@ -8390,9 +9007,12 @@ class SwordWorldEngine:
         squad_idle_view = self._squad_idle_info(unlocks_view)
         asc_view = self._ascension_info(stats)
         next_realm_preview = self._next_realm_preview(stats, asc_view)
-        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
-        areas_view = [
-            {
+        chapter_charter_view = self._chapter_charter_info(stats, asc_view)
+        areas_view = []
+        for aid, a in AREAS.items():
+            a_gt_num = int(a.get("gear_tier", _gear_tier_for_stage(int(a.get("req_stage", 0)))["tier"]))
+            a_gt = GEAR_TIERS.get(a_gt_num, GEAR_TIERS[1])
+            areas_view.append({
                 "id": aid,
                 "name": a["name"],
                 "map": a["map"],
@@ -8404,10 +9024,14 @@ class SwordWorldEngine:
                 "gold": int(a["gold"]),
                 "elite": bool(a["elite"]),
                 "req_stage": int(a.get("req_stage", 0)),
+                "gear_tier": a_gt_num,
+                "gear_tier_code": str(a_gt["code"]),
+                "gear_era_name": str(a_gt["era_name"]),
+                "set_id": str(a.get("set_id", a_gt["set_id"])),
+                "set_name": str(a.get("set_name", EQUIP_SETS[str(a_gt["set_id"])]["name"])),
+                "biome_id": str(a.get("biome_id", a_gt["biome_id"])),
                 "unlocked": r_stage >= int(a.get("req_stage", 0)),
-            }
-            for aid, a in AREAS.items()
-        ]
+            })
         if st["hunting"] and not bb:
             crit_mult_avg = max(0.5, (float(stats["crit_dmg"]) - 100.0) / 100.0)
             avg_hit = (stats["dc_min"] + stats["dc_max"]) * 0.5 * (1.0 + crit_mult_avg * (float(stats["crit_rate"]) / 100.0))
@@ -8497,6 +9121,11 @@ class SwordWorldEngine:
                     },
                 },
                 "equipment": worn_view,
+                "equip_sets": equip_sets_view,
+                "gear_tiers_catalog": [dict(v) for v in GEAR_TIERS.values()],
+                "equip_sets_catalog": [copy.deepcopy(v) for v in EQUIP_SETS.values()],
+                "chapter_charter": chapter_charter_view,
+                "cultivation_chapters": [copy.deepcopy(c) for c in CULTIVATION_CHAPTERS],
                 "growth": {"gold": st["gold"], "lingfu": st["lingfu"]},
                 "skills": [
                     {"id": "basic", "name": active_school["skills"]["basic"]["name"], "tag": active_school["skills"]["basic"]["tag"]},

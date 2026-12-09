@@ -1276,53 +1276,84 @@ def test_peers_and_guide(app_mod: types.ModuleType, tmp_dir: Path) -> None:
     with app_mod._LIVE_PEERS_LOCK:
         app_mod._LIVE_PEERS.clear()
 
-    # 3. Progressive feature unlock ladder (world.unlocks) & 6-step guide & guide_claim_step & guide_dismiss
+    # 3. Granular realm-staged feature unlocks (world.unlocks) & 6-step guide & guide_claim_step & guide_dismiss
     u0 = snap_a0["world"].get("unlocks")
     check_true(isinstance(u0, dict), "world.unlocks missing from snapshot")
     check_true(
         u0.get("adventure_solo") is True
         and u0.get("bag") is True
         and u0.get("settings") is True
-        and u0.get("cultivate") is False
+        and u0.get("sword_forge") is True
+        and u0.get("cultivate") is True
+        and u0.get("sword_tomb") is False
         and u0.get("dongfu") is False
+        and u0.get("dongfu_farm") is False
+        and u0.get("dongfu_alchemy") is False
+        and u0.get("dongfu_craft") is False
+        and u0.get("dongfu_library") is False
+        and u0.get("spirit_realms") is False
+        and u0.get("sword_school") is False
         and u0.get("squad") is False
+        and u0.get("spirit_bond") is False
         and u0.get("advanced") is False
         and u0.get("all_unlocked") is False,
-        f"Unexpected initial progressive unlocks on fresh account: {u0}",
+        f"Unexpected initial realm-staged unlocks on fresh account: {u0}",
     )
     check_true(
         isinstance(u0.get("hints"), dict)
-        and all(k in u0["hints"] for k in ("cultivate", "dongfu", "squad", "advanced"))
+        and all(
+            k in u0["hints"]
+            for k in (
+                "cultivate", "sword_forge", "sword_tomb", "dongfu", "dongfu_farm",
+                "dongfu_alchemy", "dongfu_craft", "dongfu_library", "spirit_realms",
+                "sword_school", "squad", "spirit_bond", "advanced",
+            )
+        )
         and isinstance(u0.get("short_tags"), dict)
-        and u0["short_tags"] == {"cultivate": "3斩解", "dongfu": "淬剑解", "squad": "12斩解", "advanced": "3层解"},
+        and u0["short_tags"].get("sword_tomb") == "锻骨启"
+        and u0["short_tags"].get("dongfu") == "锻骨启"
+        and u0["short_tags"].get("dongfu_alchemy") == "易筋启"
+        and u0["short_tags"].get("spirit_realms") == "洗髓启"
+        and u0["short_tags"].get("squad") == "炼气启"
+        and u0["short_tags"].get("spirit_bond") == "筑基启",
         f"Unexpected unlocks hints/short_tags: {u0}",
     )
 
-    # Independent fresh check for kills=12 unlocking squad directly (without dongfu_done)
+    # Independent fresh check for Stage 0->5 granular staged unlock ladder
     eng_u = app_mod.SwordWorldEngine(account_id="unlock_probe", save_path=tmp_dir / "unlock_probe.json", display_name="测锁剑修", fresh=True)
-    eng_u.state["kills"] = 3
-    u_k3 = eng_u.snapshot()["world"]["unlocks"]
+    eng_u.state["realm_stage"] = 1
+    u_s1 = eng_u.snapshot()["world"]["unlocks"]
     check_true(
-        u_k3["cultivate"] is True and u_k3["dongfu"] is False and u_k3["squad"] is False and u_k3["advanced"] is False,
-        f"kills=3 should unlock cultivate only: {u_k3}",
+        u_s1["sword_tomb"] is True and u_s1["dongfu"] is True and u_s1["dongfu_farm"] is True
+        and u_s1["dongfu_alchemy"] is False and u_s1["squad"] is False,
+        f"Stage 1 should unlock sword_tomb/dongfu/dongfu_farm only: {u_s1}",
     )
-    eng_u.state["flying_sword"]["forge_lv"] = 1
-    u_f1 = eng_u.snapshot()["world"]["unlocks"]
+    eng_u.state["realm_stage"] = 2
+    u_s2 = eng_u.snapshot()["world"]["unlocks"]
     check_true(
-        u_f1["cultivate"] is True and u_f1["dongfu"] is True and u_f1["squad"] is False and u_f1["advanced"] is False,
-        f"forge_lv=1 should unlock dongfu: {u_f1}",
+        u_s2["dongfu_alchemy"] is True and u_s2["dongfu_craft"] is True
+        and u_s2["dongfu_library"] is False and u_s2["spirit_realms"] is False,
+        f"Stage 2 should unlock dongfu_alchemy/dongfu_craft: {u_s2}",
     )
-    eng_u.state["kills"] = 12
-    u_k12 = eng_u.snapshot()["world"]["unlocks"]
+    eng_u.state["realm_stage"] = 3
+    u_s3 = eng_u.snapshot()["world"]["unlocks"]
     check_true(
-        u_k12["squad"] is True and u_k12["advanced"] is False,
-        f"kills=12 should unlock squad (advanced still locked): {u_k12}",
+        u_s3["dongfu_library"] is True and u_s3["spirit_realms"] is True
+        and u_s3["sword_school"] is False and u_s3["squad"] is False,
+        f"Stage 3 should unlock dongfu_library/spirit_realms: {u_s3}",
     )
-    eng_u.state["kills"] = 20
-    u_k20 = eng_u.snapshot()["world"]["unlocks"]
+    eng_u.state["realm_stage"] = 4
+    u_s4 = eng_u.snapshot()["world"]["unlocks"]
     check_true(
-        u_k20["advanced"] is True and u_k20["all_unlocked"] is True,
-        f"kills=20 should unlock advanced & all_unlocked: {u_k20}",
+        u_s4["sword_school"] is True and u_s4["squad"] is True
+        and u_s4["spirit_bond"] is False and u_s4["all_unlocked"] is False,
+        f"Stage 4 should unlock sword_school/squad: {u_s4}",
+    )
+    eng_u.state["realm_stage"] = 5
+    u_s5 = eng_u.snapshot()["world"]["unlocks"]
+    check_true(
+        u_s5["spirit_bond"] is True and u_s5["advanced"] is True and u_s5["all_unlocked"] is True,
+        f"Stage 5 should unlock spirit_bond/advanced/all_unlocked: {u_s5}",
     )
 
     g0 = snap_a0["world"].get("guide")
@@ -1372,18 +1403,17 @@ def test_peers_and_guide(app_mod: types.ModuleType, tmp_dir: Path) -> None:
     eng_a.action({"action": "guide_claim_step", "step_id": "g2_bag"})
     check_true(eng_a.state["gold"] == gold_pre + 260, "g2_bag claim did not grant 260 gold")
 
-    # Step 3: g3_forge (forge flying sword -> unlocks dongfu) + claim reward
+    # Step 3: g3_forge (forge flying sword) + claim reward
     snap_g3, _, _ = eng_a.action({"action": "sword_forge", "forge_grade": "normal"})
     check_true(snap_g3["world"]["guide"]["steps"][2]["done"] is True, "g3_forge did not complete after sword_forge")
-    check_true(snap_g3["world"]["unlocks"]["dongfu"] is True, "forge_lv=1 did not unlock dongfu on eng_a")
     gold_pre = eng_a.state["gold"]
     eng_a.action({"action": "guide_claim_step", "step_id": "g3_forge"})
     check_true(eng_a.state["gold"] == gold_pre + 360, "g3_forge claim did not grant 360 gold")
 
-    # Step 4: g4_dongfu (harvest dongfu -> unlocks squad) + claim reward
+    # Step 4: g4_dongfu (harvest dongfu) + claim reward
     snap_g4, _, _ = eng_a.action({"action": "dongfu_harvest_all"})
     check_true(snap_g4["world"]["guide"]["steps"][3]["done"] is True, "g4_dongfu did not complete after dongfu_harvest_all")
-    check_true(snap_g4["world"]["unlocks"]["squad"] is True, "dongfu_done did not unlock squad on eng_a")
+    check_true(snap_g4["world"]["unlocks"]["dongfu"] is True, "guide_dongfu_done should preserve dongfu unlock on eng_a")
     gold_pre = eng_a.state["gold"]
     eng_a.action({"action": "guide_claim_step", "step_id": "g4_dongfu"})
     check_true(eng_a.state["gold"] == gold_pre + 500, "g4_dongfu claim did not grant 500 gold")
@@ -2283,6 +2313,271 @@ def test_sw50_sword_schools_and_skills(app_mod: types.ModuleType, tmp_dir: Path)
     )
 
 
+def test_sw51_gear_tiers_sets_charter_and_unlocks(app_mod: types.ModuleType, tmp_dir: Path) -> None:
+    # 1. Verify 7 GEAR_TIERS, 7 EQUIP_SETS, 4 CULTIVATION_CHAPTERS & AREAS tagging
+    check_true(len(app_mod.GEAR_TIERS) == 7, f"Expected 7 GEAR_TIERS, got {len(app_mod.GEAR_TIERS)}")
+    check_true(len(app_mod.EQUIP_SETS) == 7, f"Expected 7 EQUIP_SETS, got {len(app_mod.EQUIP_SETS)}")
+    check_true(len(app_mod.CULTIVATION_CHAPTERS) == 4, f"Expected 4 CULTIVATION_CHAPTERS, got {len(app_mod.CULTIVATION_CHAPTERS)}")
+    for aid, area in app_mod.AREAS.items():
+        gt_num = area.get("gear_tier")
+        sid = area.get("set_id")
+        check_true(
+            isinstance(gt_num, int) and gt_num in app_mod.GEAR_TIERS
+            and sid in app_mod.EQUIP_SETS
+            and bool(area.get("set_name"))
+            and bool(area.get("biome_id")),
+            f"AREAS[{aid!r}] missing valid gear_tier/set_id/set_name/biome_id: {area}",
+        )
+
+    # 2. Strict quality clamping across all 7 tiers (Stage 0 幽篁竹海 NEVER drops 珍/宝/仙/神品!)
+    eng = make_engine(app_mod, tmp_dir / "sw51_gear.json")
+    eng.state["realm_stage"] = 0
+    eng.state["level"] = 5
+    eng.state["area"] = "0:多钩猫"  # 幽篁竹海
+    for _ in range(150):
+        it = eng._make_loot_item(elite=True)
+        check_true(
+            it["gear_tier"] == 1
+            and it["gear_tier_code"] == "一阶"
+            and it["gear_era_name"] == "凡铁锻体装"
+            and it["set_id"] == "bamboo_body"
+            and it["set_name"] == "青竹锻体套"
+            and it["set_seal"] == "竹"
+            and 0 <= int(it["aff_tier"]) <= 1
+            and it["tier"] in ("凡品", "良品"),
+            f"Stage 0 幽篁竹海 dropped out-of-cap or wrong-tier gear: {it}",
+        )
+
+    # Test all 7 tiers quality bounds & monotonic power_mult scaling at fixed level=50
+    eng.state["level"] = 50
+    tier_avg_scores: list[float] = []
+    tier_area_probe = {
+        1: "0:多钩猫",
+        2: "2:古冢剑骨",
+        3: "4:赤炎古魔",
+        4: "5:太虚石魔",
+        5: "6:鸿蒙妖龙",
+        6: "7:九霄雷灵",
+        7: "8:太虚神傀",
+    }
+    for gt_num in range(1, 8):
+        gt = app_mod.GEAR_TIERS[gt_num]
+        eng.state["realm_stage"] = int(gt["min_stage"])
+        eng.state["area"] = tier_area_probe[gt_num]
+        scores = []
+        for _ in range(40):
+            it = eng._make_loot_item(elite=True)
+            check_true(
+                it["gear_tier"] == gt_num
+                and it["gear_tier_code"] == gt["code"]
+                and it["gear_era_name"] == gt["era_name"]
+                and it["set_id"] == gt["set_id"]
+                and int(gt["min_q"]) <= int(it["aff_tier"]) <= int(gt["max_q"]),
+                f"Tier {gt_num} drop violated era bounds {gt}: {it}",
+            )
+            scores.append(int(it["score"]))
+        tier_avg_scores.append(sum(scores) / len(scores))
+
+    for i in range(6):
+        check_true(
+            tier_avg_scores[i + 1] > tier_avg_scores[i] * 1.25,
+            f"Tier {i+2} avg score ({tier_avg_scores[i+1]:.1f}) not clearly superior to Tier {i+1} ({tier_avg_scores[i]:.1f})",
+        )
+
+    # 3. Slot role weighting check (主攻 vs 主防 vs 灵效)
+    eng.state["realm_stage"] = 4
+    eng.state["level"] = 50
+    eng.state["area"] = "4:赤炎古魔"
+    role_atk: dict[str, list[int]] = {"主攻": [], "主防": [], "灵效": []}
+    role_hp: dict[str, list[int]] = {"主攻": [], "主防": [], "灵效": []}
+    for _ in range(240):
+        it = eng._make_loot_item(elite=False)
+        slot = it["slot"]
+        expected_role = "主攻" if slot in ("武器", "玉戒") else ("主防" if slot in ("道袍", "护腕", "腰带") else "灵效")
+        check_true(it["slot_role"] == expected_role, f"Slot {slot} expected role {expected_role}, got {it['slot_role']}")
+        role_atk[expected_role].append(int(it["atk"]))
+        role_hp[expected_role].append(int(it["hp"]))
+    avg_atk_off = sum(role_atk["主攻"]) / max(1, len(role_atk["主攻"]))
+    avg_atk_def = sum(role_atk["主防"]) / max(1, len(role_atk["主防"]))
+    avg_hp_off = sum(role_hp["主攻"]) / max(1, len(role_hp["主攻"]))
+    avg_hp_def = sum(role_hp["主防"]) / max(1, len(role_hp["主防"]))
+    check_true(avg_atk_off > avg_atk_def * 1.6, f"主攻 ATK ({avg_atk_off:.1f}) should greatly exceed 主防 ATK ({avg_atk_def:.1f})")
+    check_true(avg_hp_def > avg_hp_off * 1.7, f"主防 HP ({avg_hp_def:.1f}) should greatly exceed 主攻 HP ({avg_hp_off:.1f})")
+
+    # 4. All 7 Regional EQUIP_SETS 2pc & 4pc stat + combat effects
+    def _equip_set_pieces(engine, set_id: str, count: int) -> None:
+        es = app_mod.EQUIP_SETS[set_id]
+        gt = app_mod.GEAR_TIERS[int(es["gear_tier"])]
+        engine.state["worn"] = {}
+        for idx in range(count):
+            slot = EXPECTED_8_SLOTS[idx]
+            engine.state["worn"][slot] = app_mod._ensure_item_affixes({
+                "id": f"set_{set_id}_{idx}",
+                "name": f"{es['name']}{slot}",
+                "slot": slot,
+                "gear_tier": int(gt["tier"]),
+                "set_id": set_id,
+                "aff_tier": int(gt["min_q"]),
+                "atk": 100,
+                "hp": 400,
+                "score": 640,
+            })
+
+    eng_s = make_engine(app_mod, tmp_dir / "sw51_sets.json")
+    eng_s.state["realm_stage"] = 5
+    eng_s.state["level"] = 55
+    eng_s.state["worn"] = {}
+    base_stats = eng_s._stats()
+
+    # bamboo_body: 2pc hp+15%, 4pc lifesteal+3% + basic slash heals
+    _equip_set_pieces(eng_s, "bamboo_body", 2)
+    b2 = eng_s._active_set_bonuses()
+    check_true(b2["totals"]["hp_pct"] == 15 and b2["totals"]["lifesteal_pct"] == 0, f"bamboo_body 2pc mismatch: {b2}")
+    hp_b2 = eng_s._stats()["max_hp"]
+    _equip_set_pieces(eng_s, "bamboo_body", 4)
+    b4 = eng_s._active_set_bonuses()
+    check_true(b4["totals"]["lifesteal_pct"] == 3, f"bamboo_body 4pc mismatch: {b4}")
+    eng_s.state["hp"] = max(1, hp_b2 // 2)
+    _, _, ex_bb = eng_s.action({"action": "slash"})
+    check_true(int((ex_bb.get("slash_result") or {}).get("heal_amt", 0)) > 0, f"bamboo_body 4pc did not heal on slash: {ex_bb}")
+
+    # creek_edge: 2pc crit+8%, 4pc skill_cd_red -1.5s
+    _equip_set_pieces(eng_s, "creek_edge", 4)
+    ce_snap = eng_s.snapshot()
+    base_sk_cd = float(eng_s._active_school()["skills"]["skill"]["cd_sec"])
+    ce_cd = float(ce_snap["world"]["spirit_bond"]["active_skill"]["cooldown_sec"])
+    check_true(
+        abs(ce_cd - (base_sk_cd - 1.5)) < 1e-6
+        and ce_snap["world"]["equip_sets"]["totals"]["crit_pct"] == 8
+        and ce_snap["world"]["equip_sets"]["totals"]["skill_cd_red"] == 1.5,
+        f"creek_edge 4pc CD reduction mismatch: base={base_sk_cd}, actual={ce_cd}, totals={ce_snap['world']['equip_sets']['totals']}",
+    )
+    # Confirm spirit_assist_cast allows recasting after (base_cd - 1.5)s
+    eng_s.state["last_spirit_skill_ts"] = time.time() - (base_sk_cd - 1.4)
+    eng_s.action({"action": "spirit_assist_cast"})
+
+    # tomb_intent: 2pc intent_gain +25% (6 -> 8), 4pc basic_dmg +30%
+    _equip_set_pieces(eng_s, "tomb_intent", 4)
+    eng_s.state["sword_intent_charge"] = 0
+    _, _, ex_ti = eng_s.action({"action": "slash"})
+    check_true(
+        int((ex_ti.get("slash_result") or {}).get("intent_gain", 0)) >= 8
+        and eng_s._active_set_bonuses()["totals"]["basic_dmg_pct"] == 30,
+        f"tomb_intent 4pc mismatch: {ex_ti}",
+    )
+
+    # void_array: 2pc skill_dmg +25%, 4pc atk +10% & skill_shield +12%
+    _equip_set_pieces(eng_s, "void_array", 4)
+    eng_s.state["last_spirit_skill_ts"] = 0.0
+    eng_s.state["shield"] = 0
+    _, _, ex_va = eng_s.action({"action": "spirit_assist_cast"})
+    q_va = ex_va.get("spirit_skill_result") or {}
+    check_true(
+        float(q_va.get("shield_pct", 0)) >= 12.0
+        and int(eng_s.state.get("shield", 0)) > 0
+        and eng_s._active_set_bonuses()["totals"]["atk_pct"] == 10,
+        f"void_array 4pc mismatch: q={q_va}, shield={eng_s.state.get('shield')}",
+    )
+
+    # crimson_burn: 2pc crit_dmg +35%, 4pc ult_dmg +35% + 破甲 note
+    _equip_set_pieces(eng_s, "crimson_burn", 4)
+    cb_stats = eng_s._stats()
+    check_true(cb_stats["crit_dmg"] >= base_stats["crit_dmg"] + 35.0, f"crimson_burn 2pc crit_dmg missing: {cb_stats['crit_dmg']} vs {base_stats['crit_dmg']}")
+    eng_s.state["last_ult_ts"] = 0.0
+    _, _, ex_cb = eng_s.action({"action": "sword_ult"})
+    check_true(
+        "赤霄焚天" in str((ex_cb.get("ult_result") or {}).get("effect_note", "")),
+        f"crimson_burn 4pc ult note missing: {ex_cb.get('ult_result')}",
+    )
+
+    # frost_sovereign: 2pc hp+20% & dr+10%, 4pc boss_dmg+25%
+    _equip_set_pieces(eng_s, "frost_sovereign", 4)
+    fs_stats = eng_s._stats()
+    check_true(
+        fs_stats["set_dr_pct"] == 10.0 and fs_stats["team_dr_pct"] >= 10
+        and eng_s._active_set_bonuses()["totals"]["boss_dmg_pct"] == 25,
+        f"frost_sovereign 4pc mismatch: stats={fs_stats}",
+    )
+
+    # lotus_dao: 2pc atk+20%/hp+20%, 4pc sword_ult resets last_spirit_skill_ts == 0 & heals 20%
+    _equip_set_pieces(eng_s, "lotus_dao", 4)
+    ld_stats = eng_s._stats()
+    eng_s.state["last_spirit_skill_ts"] = time.time()  # Q currently on cooldown
+    eng_s.state["last_ult_ts"] = 0.0
+    eng_s.state["hp"] = max(1, ld_stats["max_hp"] // 2)
+    _, _, ex_ld = eng_s.action({"action": "sword_ult"})
+    u_ld = ex_ld.get("ult_result") or {}
+    check_true(
+        u_ld.get("reset_skill") is True
+        and float(eng_s.state.get("last_spirit_skill_ts", 1.0)) == 0.0
+        and int(u_ld.get("heal_amt", 0)) >= int(ld_stats["max_hp"] * 0.19),
+        f"lotus_dao 4pc ult reset/heal failed: u={u_ld}, last_q_ts={eng_s.state.get('last_spirit_skill_ts')}",
+    )
+    # Q skill must be immediately castable right after sword_ult!
+    eng_s.action({"action": "spirit_assist_cast"})
+
+    # 5. chapter_charter across stages 0, 1, 4, 5, 8, 9 (never blank!)
+    eng_c = make_engine(app_mod, tmp_dir / "sw51_charter.json")
+    expected_charter = {
+        0: (1, "bamboo", "一阶", "青竹锻体套", 1),
+        1: (1, "bamboo", "一阶", "青竹锻体套", 2),
+        4: (2, "tomb", "三阶", "古冢剑意套", 5),
+        5: (2, "pillars", "四阶", "太虚镇灵套", 9),
+        8: (4, "lotus", "七阶", "青莲大道套", 9),
+        9: (4, "lotus", "七阶", "青莲大道套", 9),
+    }
+    for stg, (exp_ch, exp_bio, exp_code, exp_set, exp_next_u) in expected_charter.items():
+        eng_c.state["realm_stage"] = stg
+        eng_c.state["sub_layer"] = 5
+        snap_c = eng_c.snapshot()
+        cc = snap_c["world"].get("chapter_charter") or {}
+        check_true(
+            cc.get("chapter_no") == exp_ch
+            and cc.get("realm_stage") == stg
+            and cc.get("recommended_biome_id") == exp_bio
+            and cc.get("recommended_gear_code") == exp_code
+            and cc.get("recommended_set_name") == exp_set
+            and 0 <= int(cc.get("recommended_set_count", -1)) <= 4
+            and (cc.get("next_unlock") or {}).get("stage") == exp_next_u
+            and isinstance(cc.get("goals"), list) and len(cc["goals"]) == 3,
+            f"chapter_charter invalid at stage {stg}: {cc}",
+        )
+        for g in cc["goals"]:
+            check_true(
+                bool(g.get("title")) and bool(g.get("cta_label")) and bool(g.get("action"))
+                and isinstance(g.get("current"), int) and isinstance(g.get("target"), int) and g["target"] >= 1
+                and isinstance(g.get("done"), bool),
+                f"chapter_charter goal malformed at stage {stg}: {g}",
+            )
+
+    # 6. Full data/save.json compatibility for sw51 fields
+    save_copy = tmp_dir / "sw51_save_compat.json"
+    shutil.copy2(DATA_SAVE, save_copy)
+    eng_leg = make_engine(app_mod, save_copy)
+    snap_leg = eng_leg.snapshot()
+    w_leg = snap_leg["world"]
+    check_true(
+        isinstance(w_leg.get("equip_sets"), dict)
+        and isinstance(w_leg.get("gear_tiers_catalog"), list) and len(w_leg["gear_tiers_catalog"]) == 7
+        and isinstance(w_leg.get("equip_sets_catalog"), list) and len(w_leg["equip_sets_catalog"]) == 7
+        and isinstance(w_leg.get("chapter_charter"), dict) and len(w_leg["chapter_charter"]["goals"]) == 3
+        and w_leg["unlocks"]["all_unlocked"] is True,
+        f"data/save.json missing sw51 snapshot fields: keys={sorted(w_leg.keys())}",
+    )
+    for slot_k, item in w_leg["equipment"].items():
+        check_true(
+            int(item.get("gear_tier", 0)) in app_mod.GEAR_TIERS
+            and item.get("set_id") in app_mod.EQUIP_SETS
+            and item.get("slot_role") in ("主攻", "主防", "灵效"),
+            f"data/save.json worn[{slot_k}] missing sw51 hydrated fields: {item}",
+        )
+
+    print(
+        "[PASS] sw51 7-tier gear eras, slot roles, 7 regional 2pc/4pc sets, "
+        "4-chapter charter, stage 0->5 unlocks & save.json compatibility"
+    )
+
+
 def main() -> int:
     try:
         check_app_stdlib()
@@ -2307,6 +2602,7 @@ def main() -> int:
             test_sw42_boss_pacing_and_mob_realms(app_mod, tmp_dir)
             test_sw46_ground_drops_and_boss_chest(app_mod, tmp_dir)
             test_sw50_sword_schools_and_skills(app_mod, tmp_dir)
+            test_sw51_gear_tiers_sets_charter_and_unlocks(app_mod, tmp_dir)
             test_full_progression_0_to_9(app_mod, tmp_dir)
     except VerificationFailure as exc:
         print(f"[FAIL] {exc}", file=sys.stderr)

@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#d6d0c2">
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 山海大世界</title>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw50">
-  <link rel="stylesheet" href="./web-world.css?v=sw50">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw51">
+  <link rel="stylesheet" href="./web-world.css?v=sw51">
   <style id="boss-key-dashboard-css">
     #boss-key-overlay {
       background: #f6f8fa;
@@ -518,28 +518,28 @@
           </button>
           <div class="web-region-grid" id="web-region-grid">
             <button type="button" class="web-region-btn" data-region-id="sanctum" data-region-name="青云仙镇" data-region-tier="0">
-              <strong>青云仙镇</strong><small class="web-region-tier is-safe">安全区</small>
+              <strong>青云仙镇</strong><small class="web-region-tier is-safe">安全区 · 休整</small>
             </button>
             <button type="button" class="web-region-btn" data-region-id="bamboo" data-region-name="幽篁竹海" data-region-tier="1">
-              <strong>幽篁竹海</strong><small class="web-region-tier is-fair">一阶·适宜</small>
+              <strong>幽篁竹海</strong><small class="web-region-tier is-fair">一阶 · 青竹锻体套</small>
             </button>
             <button type="button" class="web-region-btn" data-region-id="stream" data-region-name="墨溪寒潭" data-region-tier="2">
-              <strong>墨溪寒潭</strong><small class="web-region-tier is-fair">二阶·适宜</small>
+              <strong>墨溪寒潭</strong><small class="web-region-tier is-fair">二阶 · 寒潭砺锋套</small>
             </button>
             <button type="button" class="web-region-btn" data-region-id="tomb" data-region-name="古剑冢" data-region-tier="3">
-              <strong>古剑冢</strong><small class="web-region-tier is-danger">三阶·凶险</small>
+              <strong>古剑冢</strong><small class="web-region-tier is-danger">三阶 · 古冢剑意套</small>
             </button>
             <button type="button" class="web-region-btn" data-region-id="pillars" data-region-name="太虚石阵" data-region-tier="4">
-              <strong>太虚石阵</strong><small class="web-region-tier is-danger">四阶·凶险</small>
+              <strong>太虚石阵</strong><small class="web-region-tier is-danger">四阶 · 太虚镇灵套</small>
             </button>
             <button type="button" class="web-region-btn" data-region-id="crimson" data-region-name="落霞赤谷" data-region-tier="5">
-              <strong>落霞赤谷</strong><small class="web-region-tier is-deadly">五阶·绝境</small>
+              <strong>落霞赤谷</strong><small class="web-region-tier is-deadly">五阶 · 赤霄焚天套</small>
             </button>
             <button type="button" class="web-region-btn" data-region-id="frost" data-region-name="玄霜雪峰" data-region-tier="6">
-              <strong>玄霜雪峰</strong><small class="web-region-tier is-deadly">六阶·绝境</small>
+              <strong>玄霜雪峰</strong><small class="web-region-tier is-deadly">六阶 · 玄霜御极套</small>
             </button>
             <button type="button" class="web-region-btn" data-region-id="lotus" data-region-name="青莲秘境" data-region-tier="7">
-              <strong>青莲秘境</strong><small class="web-region-tier is-deadly">七阶·绝境</small>
+              <strong>青莲秘境</strong><small class="web-region-tier is-deadly">七阶 · 青莲大道套</small>
             </button>
           </div>
         </div>
@@ -553,25 +553,32 @@
         <div class="web-pill-buffs-bar" id="web-pill-buffs-bar" hidden aria-label="当前丹药增益"></div>
       </div>
 
-      <!-- 六步渐进问道指引卡（可随时折叠关闭，设置中可重看） -->
-      <section class="web-guide-card" id="guide-strip" hidden aria-label="新手问道指引">
+      <!-- 统一问道章程卡（章程三目标 + 下境解锁预览；无章程时自动兜底旧六步指引） -->
+      <section class="web-guide-card" id="guide-strip" hidden aria-label="问道章程与当前目标">
         <div class="web-guide-head">
           <div class="web-guide-title-row">
-            <span class="web-guide-seal" aria-hidden="true">引</span>
-            <strong class="web-guide-title" id="guide-card-title">问道指引</strong>
+            <span class="web-guide-seal" id="guide-seal" aria-hidden="true">章</span>
+            <strong class="web-guide-title" id="guide-card-title">问道章程</strong>
             <span class="web-guide-prog" id="guide-prog-txt">1/6</span>
             <span class="web-guide-reward" id="guide-reward-pill" hidden>+180金</span>
           </div>
           <div class="web-guide-head-acts">
             <button type="button" class="web-guide-intro-btn" id="btn-guide-intro" title="重温初临青云问道序章">序章</button>
-            <button type="button" class="web-guide-dismiss" id="btn-guide-dismiss" title="关闭新手引导" aria-label="关闭新手引导">×</button>
+            <button type="button" class="web-guide-dismiss" id="btn-guide-dismiss" title="收起问道章程" aria-label="收起问道章程">×</button>
           </div>
         </div>
+        <button type="button" class="charter-claim-banner" id="charter-claim-banner" hidden>
+          <span class="charter-claim-tag">可领赏</span>
+          <span class="charter-claim-txt" id="charter-claim-txt">阶段赏格已达成</span>
+          <span class="charter-claim-cta">领取 ›</span>
+        </button>
+        <div class="charter-goals-list" id="charter-goals-list" hidden></div>
+        <div class="charter-next-unlock" id="charter-next-unlock" hidden></div>
         <div class="web-guide-routes" id="guide-routes" hidden>
           <span class="web-guide-route" data-guide-route="法器路线"><b>法器</b></span>
           <span class="web-guide-route" data-guide-route="境界路线"><b>境界</b></span>
         </div>
-        <div class="web-guide-step-row">
+        <div class="web-guide-step-row" id="guide-legacy-row">
           <div class="web-guide-step-info">
             <div class="web-guide-step-title" id="guide-step-title">① 出城斩妖 3 只</div>
             <div class="web-guide-step-desc" id="guide-step-desc" hidden></div>
@@ -722,6 +729,16 @@
         <span class="rec-art-ico" id="rec-gear-ico" aria-hidden="true"></span>
         <span id="rec-gear-txt">新装</span>
       </button>
+
+      <!-- 底部居中冠顶：显眼修为进度与渡劫破境状态横条（宋版方角宣纸框） -->
+      <div class="web-bottom-cult-bar" id="web-bottom-cult-bar" role="region" aria-label="修为进度与渡劫状态">
+        <span class="web-bbar-realm" id="web-bbar-realm">一篇 · 淬皮境·一层</span>
+        <div class="web-bbar-track" id="web-bbar-track" role="button" tabindex="0" title="点击查看修炼效率分析">
+          <div class="web-bbar-fill" id="web-bbar-fill" style="width:0%"></div>
+          <span class="web-bbar-text" id="web-bbar-text">修为 0 / 1.6万 (0.0%)</span>
+        </div>
+        <button type="button" class="web-bbar-ascend-btn" id="web-bbar-ascend-btn">下境 锻骨境</button>
+      </div>
 
       <!-- Row 1: 独立战斗技能排（三式流派技能 + 御敌挂机 · 宋刻方角水墨工艺） -->
       <div class="web-combat-row" id="web-combat-row" data-vfx-style="ink_steel" role="toolbar" aria-label="战斗技能栏">
@@ -1157,12 +1174,12 @@
   </div>
 
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw50"></script>
-  <script defer src="./cultivation-analytics.js?v=sw50"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw50"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw50"></script>
-  <script defer src="./webgl-big-world.js?v=sw50"></script>
-  <script defer src="./sword-spirit-art.js?v=sw50"></script>
-  <script defer src="./web-world.js?v=sw50"></script>
+  <script defer src="./ink-icons.js?v=sw51"></script>
+  <script defer src="./cultivation-analytics.js?v=sw51"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw51"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw51"></script>
+  <script defer src="./webgl-big-world.js?v=sw51"></script>
+  <script defer src="./sword-spirit-art.js?v=sw51"></script>
+  <script defer src="./web-world.js?v=sw51"></script>
 </body>
 </html>
