@@ -950,6 +950,109 @@
     }
   `;
 
+  /* 御剑飞行流线羽化灵气流光着色器（首尾渐隐 + 双侧羽化 + 丝绸波纹，彻底消除硬矩形） */
+  const SLIPSTREAM_VERT = `
+    precision highp float;
+    varying vec2 vUv;
+    uniform float uTime;
+    uniform float uSpeed;
+    void main() {
+      vUv = uv;
+      vec3 pos = position;
+      float t = vUv.y;
+      float t2 = t * t;
+      float spdBoost = 0.72 + clamp(uSpeed, 0.0, 2.2) * 0.42;
+      pos.x += sin(t * 5.2 - uTime * 7.2) * t2 * 0.16 * spdBoost;
+      pos.y += cos(t * 3.9 - uTime * 5.4) * t2 * 0.048 * spdBoost;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+    }
+  `;
+
+  const SLIPSTREAM_FRAG = `
+    precision highp float;
+    varying vec2 vUv;
+    uniform float uTime;
+    uniform float uAlpha;
+    uniform float uSpeed;
+    uniform vec3 uCoreColor;
+    uniform vec3 uMistColor;
+    void main() {
+      float y = vUv.y;
+      float xCenter = 1.0 - abs(vUv.x * 2.0 - 1.0);
+
+      // 首端无硬切淡入 + 尾端丝绸拉长淡出 + 左右双侧柔和羽化
+      float headFade = smoothstep(0.0, 0.14, y);
+      float tailFade = pow(max(0.0, 1.0 - y), 1.85);
+      float edgeFade = smoothstep(0.0, 0.42, xCenter);
+      float softBody = smoothstep(0.0, 0.80, xCenter);
+
+      // 双股灵气流丝随御剑速度向后游动
+      float flowPhase = y * 8.2 - uTime * (4.8 + clamp(uSpeed, 0.0, 2.2) * 2.4);
+      float sway = sin(flowPhase * 0.62) * 0.11 * y;
+      float uS = vUv.x + sway;
+      float coreDist = abs(uS - 0.50);
+      float wingDistL = abs(uS - 0.30);
+      float wingDistR = abs(uS - 0.70);
+
+      float coreFilament = smoothstep(0.24, 0.015, coreDist) * (0.76 + 0.24 * sin(flowPhase + coreDist * 5.0));
+      float sideFilaments = (smoothstep(0.13, 0.01, wingDistL) + smoothstep(0.13, 0.01, wingDistR))
+        * (0.56 + 0.44 * sin(flowPhase * 1.28 + 1.5)) * (1.0 - y * 0.34);
+      float silkGrain = 0.74 + 0.26 * sin(y * 12.6 - uTime * 6.4 + vUv.x * 5.2);
+
+      float density = (softBody * 0.24 + coreFilament * 0.60 + sideFilaments * 0.34) * silkGrain;
+      float alpha = headFade * tailFade * edgeFade * density * uAlpha * 0.65;
+      if (alpha < 0.004) discard;
+
+      vec3 col = mix(uMistColor, uCoreColor, clamp(coreFilament * 0.84 + 0.16, 0.0, 1.0));
+      gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.72));
+    }
+  `;
+
+  /* 异兽环绕流墨烟缕共享着色器（全妖物共享单材质，以世界坐标相位错开自然游弋） */
+  const DEMON_WISP_VERT = `
+    precision highp float;
+    varying vec2 vUv;
+    varying float vPhase;
+    uniform float uTime;
+    void main() {
+      vUv = uv;
+      vec4 wp0 = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+      float ph = wp0.x * 0.85 + wp0.z * 0.73;
+      vPhase = ph;
+      vec3 pos = position;
+      float t = vUv.y;
+      float t2 = t * t;
+      pos.x += sin(t * 4.6 - uTime * 3.6 + ph) * t2 * 0.14;
+      pos.y += cos(t * 3.8 - uTime * 2.9 + ph * 1.3) * t2 * 0.11;
+      pos.z += sin(t * 4.2 - uTime * 3.2 - ph) * t2 * 0.12;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+    }
+  `;
+
+  const DEMON_WISP_FRAG = `
+    precision highp float;
+    varying vec2 vUv;
+    varying float vPhase;
+    uniform float uTime;
+    uniform vec3 uInkColor;
+    uniform vec3 uTintColor;
+    uniform float uOpacity;
+    void main() {
+      float y = vUv.y;
+      float xCenter = 1.0 - abs(vUv.x * 2.0 - 1.0);
+      float headFade = smoothstep(0.0, 0.18, y);
+      float tailFade = pow(max(0.0, 1.0 - y), 1.65);
+      float edgeFade = smoothstep(0.0, 0.48, xCenter);
+      float flow = y * 6.8 - uTime * 3.4 + vPhase;
+      float brushWisp = 0.62 + 0.38 * sin(flow + sin(vUv.x * 6.2831 + flow * 0.5) * 1.2);
+      float coreRibbon = smoothstep(0.32, 0.02, abs(vUv.x - 0.5 + sin(flow * 0.7) * 0.09));
+      float alpha = headFade * tailFade * edgeFade * (0.42 + coreRibbon * 0.58) * brushWisp * uOpacity;
+      if (alpha < 0.008) discard;
+      vec3 col = mix(uInkColor, uTintColor, clamp((1.0 - xCenter) * 0.55 + y * 0.35, 0.0, 1.0));
+      gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.62));
+    }
+  `;
+
   /* --------------------------------------------------------------------------
      2. 工具函数：水墨材质工厂 + 背面描边辅助 + 3D 几何体构建器
      -------------------------------------------------------------------------- */
@@ -1943,6 +2046,103 @@
     return geo;
   }
 
+  /* 御剑流线收尖风带几何体（自剑尾 z=0 平滑收束至末端 z=-length 极细针尖，vUv.y: 0首端 -> 1尾尖） */
+  function createStreamlineRibbonGeo(width = 0.54, length = 2.35, segsZ = 18) {
+    const cols = 4; // 5 顶点横截面，带轻盈中脊弧拱
+    const stride = cols + 1;
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+    for (let i = 0; i <= segsZ; i++) {
+      const t = i / segsZ;
+      const z = -t * length;
+      // 首端顺剑身微扩，随后如丝帛风笔平滑收尖至 0.02 * width 针尖
+      const headEase = 0.66 + 0.34 * Math.sin(Math.min(1, t / 0.16) * Math.PI * 0.5);
+      const taper = Math.max(0.02, Math.pow(1.0 - t, 1.28));
+      const hw = width * 0.5 * headEase * taper;
+      const tailDriftY = -0.05 * t * t + Math.sin(t * Math.PI) * 0.022;
+      for (let c = 0; c <= cols; c++) {
+        const u = c / cols;
+        const xNorm = u * 2.0 - 1.0; // -1 .. +1
+        const camber = (1.0 - xNorm * xNorm) * 0.026 * (1.0 - t * 0.65);
+        positions.push(xNorm * hw, tailDriftY + camber, z);
+        uvs.push(u, t);
+      }
+      if (i < segsZ) {
+        const row0 = i * stride;
+        const row1 = (i + 1) * stride;
+        for (let c = 0; c < cols; c++) {
+          indices.push(row0 + c, row1 + c, row0 + c + 1);
+          indices.push(row0 + c + 1, row1 + c, row1 + c + 1);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /* 预烘焙羽化径向云雾贴图（全游戏仅生成一次，供御剑足下柔光云晕使用，杜绝硬椭圆边缘） */
+  let _slipHaloTex = null;
+  function getSlipHaloTex() {
+    if (_slipHaloTex) return _slipHaloTex;
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.save();
+    ctx.translate(64, 64);
+    ctx.scale(0.84, 1.0);
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 58);
+    g.addColorStop(0.0,  'rgba(236, 248, 242, 0.56)');
+    g.addColorStop(0.28, 'rgba(186, 226, 214, 0.30)');
+    g.addColorStop(0.62, 'rgba(148, 198, 186, 0.09)');
+    g.addColorStop(0.92, 'rgba(130, 184, 172, 0.0)');
+    g.addColorStop(1.0,  'rgba(130, 184, 172, 0.0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    _slipHaloTex = new THREE.CanvasTexture(c);
+    _slipHaloTex.minFilter = THREE.LinearFilter;
+    _slipHaloTex.magFilter = THREE.LinearFilter;
+    _slipHaloTex.generateMipmaps = false;
+    return _slipHaloTex;
+  }
+
+  const _sharedSlipMats = Object.create(null);
+  function getSlipstreamMat(accentHex = '#2f6b5c', shared = false) {
+    const key = String(accentHex || '#2f6b5c');
+    if (shared && _sharedSlipMats[key]) return _sharedSlipMats[key];
+    const mistCol = new THREE.Color('#b6dcd2').lerp(new THREE.Color(key), 0.30);
+    const mat = trackShaderMat(new THREE.ShaderMaterial({
+      vertexShader: SLIPSTREAM_VERT,
+      fragmentShader: SLIPSTREAM_FRAG,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime:      { value: 0 },
+        uAlpha:     { value: shared ? 0.42 : 0.28 },
+        uSpeed:     { value: shared ? 0.9 : 0.35 },
+        uCoreColor: { value: new THREE.Color('#edf8f3') },
+        uMistColor: { value: mistCol },
+      },
+    }));
+    if (shared) {
+      markSharedMat(mat);
+      _sharedSlipMats[key] = mat;
+    }
+    return mat;
+  }
+
   /* 仙风道骨剑修全套共享几何体池（一次创建、全局复用，支持 PC 同屏 5+ 道友 60fps 零卡顿） */
   let swordsmanSharedGeos = null;
   function getSwordsmanSharedGeos() {
@@ -1988,8 +2188,8 @@
       castDiscGeo:       markSharedGeo(new THREE.PlaneGeometry(2.75, 2.75)),
       castOuterGeo:      markSharedGeo(new THREE.TorusGeometry(1.18, 0.020, 6, 36)),
       castInnerGeo:      markSharedGeo(new THREE.TorusGeometry(0.72, 0.014, 6, 28)),
-      slipRibbonGeo:     markSharedGeo(new THREE.PlaneGeometry(0.56, 2.15)),
-      slipHaloGeo:       markSharedGeo(new THREE.RingGeometry(0.32, 0.62, 24)),
+      slipRibbonGeo:     markSharedGeo(createStreamlineRibbonGeo(0.54, 2.35, 18)),
+      slipHaloGeo:       markSharedGeo(new THREE.PlaneGeometry(1.18, 1.56)),
 
       // 修长双腿与踏云翘头仙履
       thighGeo:          markSharedGeo(new THREE.CylinderGeometry(0.072, 0.056, 0.50, 8)),
@@ -2177,30 +2377,24 @@
       rideSwordAnchor.add(rideSword);
 
       rideSlipstream = new THREE.Group();
-      rideSlipstream.position.set(0, -0.06, -0.22);
-      slipCoreMat = new THREE.MeshBasicMaterial({
-        color: '#9ee8d4',
-        transparent: true,
-        opacity: 0.32,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
+      rideSlipstream.position.set(0, -0.055, -0.14);
+      slipCoreMat = getSlipstreamMat(accentHex, false);
       const slipRibbon = new THREE.Mesh(G.slipRibbonGeo, slipCoreMat);
-      slipRibbon.rotation.x = -Math.PI * 0.5;
-      slipRibbon.position.z = -0.78;
+      slipRibbon.position.set(0, 0, 0.14);
       rideSlipstream.add(slipRibbon);
 
+      const haloTex = getSlipHaloTex();
       slipHaloMat = new THREE.MeshBasicMaterial({
-        color: accentHex,
+        map: haloTex || null,
+        color: '#dff2eb',
         transparent: true,
-        opacity: 0.26,
+        opacity: haloTex ? 0.18 : 0.0,
         side: THREE.DoubleSide,
         depthWrite: false,
       });
       const slipHalo = new THREE.Mesh(G.slipHaloGeo, slipHaloMat);
       slipHalo.rotation.x = -Math.PI * 0.5;
-      slipHalo.scale.set(0.82, 1.85, 1.0);
-      slipHalo.position.set(0, -0.01, 0.22);
+      slipHalo.position.set(0, -0.014, 0.16);
       rideSlipstream.add(slipHalo);
       rideSwordAnchor.add(rideSlipstream);
     }
@@ -3162,10 +3356,13 @@
     rBlade.scale.set(2.2, 1.55, 0.45);
     rBlade.rotation.x = Math.PI * 0.5;
     rideSwordAnchor.add(rBlade);
-    const rSlip = new THREE.Mesh(G.slipRibbonGeo, auraMat);
-    rSlip.rotation.x = -Math.PI * 0.5;
-    rSlip.position.set(0, -0.02, -0.35);
-    rideSwordAnchor.add(rSlip);
+    const peerSlipMat = getSlipstreamMat(accentHex, true);
+    const rideSlipstream = new THREE.Group();
+    rideSlipstream.position.set(0, -0.04, -0.14);
+    const rSlip = new THREE.Mesh(G.slipRibbonGeo, peerSlipMat);
+    rSlip.position.set(0, 0, 0.12);
+    rideSlipstream.add(rSlip);
+    rideSwordAnchor.add(rideSlipstream);
     const rGuard = new THREE.Mesh(G.beltClaspGeo, accentMat);
     rGuard.scale.set(2.2, 0.5, 1.4);
     rGuard.position.set(0, 0.02, -0.65);
@@ -3175,6 +3372,7 @@
     rootG.userData = {
       bodyPivot, torsoGroup, headGroup, leftArm, rightArm, leftLeg, rightLeg,
       heldSwordAnchor, swordMount: heldSwordAnchor, rideSwordAnchor, yujianCommandSword: rideSwordAnchor,
+      rideSlipstream,
       cloakGroup, capeGroup: cloakGroup, ribbonL, ribbonR, piboGroup,
       armPivot: rightArm, leftArmPivot: leftArm, isYujian, realmStage: rStage, isLite: true,
     };
@@ -3260,8 +3458,8 @@
 
     let bladeFlare = 0;
     let auraPulse = isYujian ? 0.32 : 0;
-    let slipLen = isYujian ? 0.85 : 0.6;
-    let slipAlpha = isYujian ? 0.28 : 0;
+    let slipLen = isYujian ? 0.88 : 0.6;
+    let slipAlpha = isYujian ? 0.24 : 0;
 
     if (mode === 'walk') {
       // 持剑步履：利落交替迈步 + 对称摆臂 + 轻微上下颠簸 + 披风后扬
@@ -3321,8 +3519,8 @@
       if (piboTailR) piboTailR.rotation.set(0.84 + Math.cos(t * 10.0) * 0.16, 0, -0.26 - Math.sin(t * 8.0) * 0.09);
       if (ud.coatSkirtGroup) ud.coatSkirtGroup.scale.set(1.06, 1.0, 1.14);
       auraPulse = 0.72 + Math.sin(t * 5.0) * 0.18;
-      slipLen = 1.25 + fInt * 0.35;
-      slipAlpha = 0.48;
+      slipLen = 1.28 + fInt * 0.36;
+      slipAlpha = 0.56;
     } else if (mode === 'dash') {
       // 疾风突进：低伏前扑（torso.x = 0.42）、双臂与披风大幅后掠
       const dAmp = dp > 0.001 ? Math.max(0.45, Math.sin(dp * Math.PI)) : 1.0;
@@ -3350,8 +3548,8 @@
       if (piboTailR) piboTailR.rotation.set(1.04 * dAmp + Math.cos(t * 15.0) * 0.16, 0, -0.34);
       if (ud.coatSkirtGroup) ud.coatSkirtGroup.scale.set(1.10, 1.0, 1.18);
       auraPulse = 0.95;
-      slipLen = 1.65;
-      slipAlpha = 0.62;
+      slipLen = 1.68;
+      slipAlpha = 0.72;
     } else if (mode === 'slash1' || mode === 'slash2' || mode === 'slash3') {
       const env = Math.sin(sp * Math.PI);
       bladeFlare = env;
@@ -3589,11 +3787,25 @@
       }
     }
 
-    // 御剑滑流灵光缩放与亮度
+    // 御剑流线灵光缩放、流动波纹与柔化淡出驱动
     if (ud.rideSlipstream && isYujian) {
       ud.rideSlipstream.scale.set(1.0, 1.0, slipLen);
-      if (ud.slipCoreMat) ud.slipCoreMat.opacity = slipAlpha;
-      if (ud.slipHaloMat) ud.slipHaloMat.opacity = slipAlpha * 0.82;
+      const flowSpeed = Math.max(
+        spd,
+        mode === 'dash' ? 1.85 : mode === 'yujian_ride' ? 1.05 : (mode === 'cast' ? 1.2 : 0.38)
+      );
+      if (ud.slipCoreMat) {
+        if (ud.slipCoreMat.uniforms) {
+          if (ud.slipCoreMat.uniforms.uTime) ud.slipCoreMat.uniforms.uTime.value = t;
+          if (ud.slipCoreMat.uniforms.uAlpha) ud.slipCoreMat.uniforms.uAlpha.value = slipAlpha;
+          if (ud.slipCoreMat.uniforms.uSpeed) ud.slipCoreMat.uniforms.uSpeed.value = flowSpeed;
+        } else {
+          ud.slipCoreMat.opacity = slipAlpha;
+        }
+      }
+      if (ud.slipHaloMat) {
+        ud.slipHaloMat.opacity = ud.slipHaloMat.map ? (slipAlpha * 0.42) : 0.0;
+      }
     }
   }
 
@@ -3628,8 +3840,8 @@
     return demonSharedMats[key];
   }
 
-  /* 共享曲线收尖管道几何体（用于弯角、獠牙、狐尾、莲茎、妖翼骨刺，仅首次构建） */
-  function createTaperedCurveGeo(pts, segs = 12, rStart = 0.08, rEnd = 0.015, radialSegs = 6) {
+  /* 共享曲线收尖管道几何体（高细分平滑有机曲面，支持中段柔润隆起，用于弯角、獠牙、狐尾、莲茎、妖翼骨刺） */
+  function createTaperedCurveGeo(pts, segs = 14, rStart = 0.08, rEnd = 0.015, radialSegs = 12, belly = 0) {
     const curve = new THREE.CatmullRomCurve3(pts);
     const geo = new THREE.TubeGeometry(curve, segs, 1.0, radialSegs, false);
     const pos = geo.attributes.position;
@@ -3637,7 +3849,8 @@
     const offset = new THREE.Vector3();
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
-      const r = rStart + (rEnd - rStart) * Math.pow(t, 0.85);
+      const baseR = rStart + (rEnd - rStart) * Math.pow(t, 0.85);
+      const r = Math.max(0.004, baseR + Math.sin(t * Math.PI) * belly);
       curve.getPointAt(t, center);
       for (let j = 0; j <= radialSegs; j++) {
         const idx = i * (radialSegs + 1) + j;
@@ -3650,31 +3863,209 @@
     return geo;
   }
 
-  /* 共享破败蝙蝠妖翼几何体（右翼：pivot 在 x=0 翼根，左翼通过 scale.x=-1 镜像复用） */
+  /* 共享有机流墨球体/躯干雕塑几何体（彻底替代尖锐多面体与硬方盒，支持柔和弓背与前后收束） */
+  function createOrganicEllipsoidGeo(radius, sx = 1, sy = 1, sz = 1, wSegs = 14, hSegs = 12, opts = {}) {
+    const geo = new THREE.SphereGeometry(radius, wSegs, hSegs);
+    const pos = geo.attributes.position;
+    const archY = opts.archY || 0;
+    const taperZ = opts.taperZ || 0;
+    const taperY = opts.taperY || 0;
+    const ripple = opts.ripple || 0;
+    const invR = radius > 1e-4 ? (1.0 / radius) : 1.0;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i);
+      let y = pos.getY(i);
+      let z = pos.getZ(i);
+      const nx = x * invR;
+      const ny = y * invR;
+      const nz = z * invR;
+      const zScale = 1.0 + taperZ * nz;
+      const yScale = 1.0 + taperY * ny;
+      const wMod = ripple ? (1.0 + ripple * Math.sin(Math.atan2(nz, nx) * 4.0 + ny * 3.0)) : 1.0;
+      x = x * sx * zScale * yScale * wMod;
+      z = z * sz * yScale * wMod;
+      y = y * sy * zScale + (archY ? Math.cos(nz * 1.45) * archY : 0);
+      pos.setXYZ(i, x, y, z);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /* 共享平滑有机曲线肢节几何体（带柔润肌理隆起与微弧弯曲，替代低边硬圆柱） */
+  function createOrganicLimbGeo(rTop, rBot, len, radialSegs = 12, heightSegs = 6, bendZ = 0.03, swell = 0.14) {
+    const geo = new THREE.CylinderGeometry(rTop, rBot, len, radialSegs, heightSegs);
+    const pos = geo.attributes.position;
+    const halfL = len * 0.5 || 0.5;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const t = Math.max(0, Math.min(1, (y + halfL) / (len || 1)));
+      const arch = Math.sin(t * Math.PI);
+      const radMod = 1.0 + swell * arch;
+      pos.setXYZ(i, x * radMod, y, z * radMod + arch * bendZ);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /* 共享后掠流笔鳍刺/妖耳/冠羽几何体（平滑 12 边后掠柔弧，替代尖锐 4 边棱锥） */
+  function createSweptFinGeo(radius, height, radialSegs = 12, heightSegs = 6, curveZ = -0.10, flattenX = 0.72) {
+    const geo = new THREE.ConeGeometry(radius, height, radialSegs, heightSegs);
+    const pos = geo.attributes.position;
+    const halfH = height * 0.5 || 0.5;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const t = Math.max(0, Math.min(1, (y + halfH) / (height || 1)));
+      const belly = 1.0 + Math.sin(t * Math.PI) * 0.24;
+      pos.setXYZ(i, x * flattenX * belly, y, z * belly + t * t * curveZ);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /* 共享平滑流翼妖膜几何体（14×6 有机弧面，翼骨厚实而下缘渐变轻薄如泼墨蝉翼，零硬盒棱角） */
   function createBatWingGeo(span = 0.96, height = 0.56) {
-    const geo = new THREE.BoxGeometry(span, height, 0.032, 6, 3, 1);
+    const segU = 14;
+    const segV = 6;
+    const geo = new THREE.BoxGeometry(span, height, 0.024, segU, segV, 1);
     geo.translate(span * 0.5, 0, 0);
     const pos = geo.attributes.position;
+    const halfH = height * 0.5 || 0.28;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const y = pos.getY(i);
       const z = pos.getZ(i);
       const u = Math.max(0, Math.min(1, x / span));
-      // 翼梢上扬弧线 + 下缘三道蝙蝠翼锯齿扇贝缺口
-      const upperArch = Math.sin(u * Math.PI * 0.78) * height * 0.42 + u * height * 0.24;
-      const scallop = Math.abs(Math.sin(u * Math.PI * 3.0)) * height * 0.26;
-      let ny = y;
-      if (y > 0) {
-        ny = y * (0.68 + 0.52 * Math.sin(u * Math.PI * 0.85)) + upperArch;
-      } else {
-        ny = y * (0.95 - u * 0.35) + upperArch * 0.45 + scallop;
-      }
-      // 略微向后弯折包裹，更有立体张力
-      const nz = z * (1.0 - u * 0.55) - Math.pow(u, 1.45) * 0.24;
+      const vNorm = Math.max(0, Math.min(1, (y + halfH) / height)); // 0 下缘 .. 1 上沿
+      // 柔和鸥翼上扬弧线 + 下缘流墨波浪轻逸拖曳
+      const upperArch = Math.sin(u * Math.PI * 0.80) * height * 0.44 + Math.pow(u, 1.35) * height * 0.22;
+      const tipPinch = 1.0 - Math.pow(u, 2.2) * 0.62;
+      const softScallop = (0.5 - 0.5 * Math.cos(u * Math.PI * 4.0)) * height * 0.20 * (1.0 - vNorm);
+      const ny = (y * (0.58 + 0.48 * Math.sin(u * Math.PI * 0.88)) * tipPinch)
+        + upperArch * (0.48 + 0.52 * vNorm)
+        + softScallop;
+      // 厚度自翼骨向后缘与翼尖丝滑减薄，且翼面轻盈后掠包裹
+      const thickMod = (0.20 + 0.80 * vNorm) * (1.0 - u * 0.68);
+      const camber = Math.sin(u * Math.PI) * Math.sin(vNorm * Math.PI) * 0.08;
+      const nz = z * thickMod + camber - Math.pow(u, 1.5) * 0.26;
       pos.setXYZ(i, x, ny, nz);
     }
     geo.computeVertexNormals();
     return geo;
+  }
+
+  /* 共享异兽环绕流墨烟缕几何体与材质（初始化仅建一次，每只异兽附着 2 道灵动飘逸墨雾丝） */
+  function getDemonInkWispGeo() {
+    if (demonSharedGeos._inkWisp) return demonSharedGeos._inkWisp;
+    const segs = 16;
+    const cols = 3;
+    const stride = cols + 1;
+    const pts = [
+      new THREE.Vector3( 0.46, 0.26,  0.18),
+      new THREE.Vector3( 0.58, 0.58, -0.18),
+      new THREE.Vector3( 0.16, 0.96, -0.58),
+      new THREE.Vector3(-0.34, 1.24, -0.44),
+      new THREE.Vector3(-0.56, 1.54, -0.78),
+    ];
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const cPts = curve.getPoints(segs);
+    const tangent = new THREE.Vector3();
+    const refUp = new THREE.Vector3(0, 1, 0);
+    const side = new THREE.Vector3();
+    const binorm = new THREE.Vector3();
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      curve.getTangent(t, tangent).normalize();
+      side.crossVectors(tangent, refUp);
+      if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
+      side.normalize();
+      binorm.crossVectors(side, tangent).normalize();
+      const headEase = Math.sin(Math.min(1, t / 0.22) * Math.PI * 0.5);
+      const tailTaper = Math.max(0.03, Math.pow(1.0 - t, 1.15));
+      const hw = 0.145 * (0.45 + 0.55 * headEase) * tailTaper;
+      const p = cPts[i];
+      for (let c = 0; c <= cols; c++) {
+        const u = c / cols;
+        const xNorm = u * 2.0 - 1.0;
+        const arch = (1.0 - xNorm * xNorm) * 0.024;
+        positions.push(
+          p.x + binorm.x * (xNorm * hw) + side.x * arch,
+          p.y + binorm.y * (xNorm * hw) + side.y * arch,
+          p.z + binorm.z * (xNorm * hw) + side.z * arch
+        );
+        uvs.push(u, t);
+      }
+      if (i < segs) {
+        const r0 = i * stride;
+        const r1 = (i + 1) * stride;
+        for (let c = 0; c < cols; c++) {
+          indices.push(r0 + c, r1 + c, r0 + c + 1);
+          indices.push(r0 + c + 1, r1 + c, r1 + c + 1);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    demonSharedGeos._inkWisp = markSharedGeo(geo);
+    return demonSharedGeos._inkWisp;
+  }
+
+  function getDemonInkWispMat(variant = 'normal') {
+    const isGold = variant === 'treasure';
+    const isStrong = variant === 'boss' || variant === 'elite';
+    const key = isGold ? '_wisp_gold' : isStrong ? '_wisp_crimson' : '_wisp_ink';
+    if (demonSharedMats[key]) return demonSharedMats[key];
+    const mat = markSharedMat(trackShaderMat(new THREE.ShaderMaterial({
+      vertexShader: DEMON_WISP_VERT,
+      fragmentShader: DEMON_WISP_FRAG,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime:      { value: 0 },
+        uInkColor:  { value: new THREE.Color(isGold ? '#7a5c22' : '#181416') },
+        uTintColor: { value: new THREE.Color(isGold ? '#e5c56c' : isStrong ? '#b83824' : '#58302c') },
+        uOpacity:   { value: isGold ? 0.44 : isStrong ? 0.50 : 0.40 },
+      },
+    })));
+    demonSharedMats[key] = mat;
+    return mat;
+  }
+
+  function attachDemonInkWisps(g, radiusScale = 1.0, variant = 'normal') {
+    const wispGeo = getDemonInkWispGeo();
+    const wispMat = getDemonInkWispMat(variant);
+    const inkWisps = [];
+    const sc = Math.max(0.75, radiusScale * 0.96);
+    for (let i = 0; i < 2; i++) {
+      const m = new THREE.Mesh(wispGeo, wispMat);
+      const sign = i === 0 ? 1 : -1;
+      const baseY = i === 0 ? 0.08 : 0.24;
+      const baseRotY = i === 0 ? 0.25 : (Math.PI + 0.45);
+      m.position.set(0, baseY, 0);
+      m.rotation.set(i === 0 ? 0.08 : -0.10, baseRotY, sign * 0.12);
+      m.scale.set(sign * sc, sc * (i === 0 ? 1.0 : 0.86), sc);
+      g.add(m);
+      inkWisps.push({
+        mesh: m,
+        baseY,
+        baseRotY,
+        dir: sign,
+        speed: i === 0 ? 1.05 : -0.82,
+        phase: i * 2.4,
+      });
+    }
+    g.userData.inkWisps = inkWisps;
+    return inkWisps;
   }
 
   /* 共享锯齿残妖剑几何体（sword_ghost 悬浮双刃） */
@@ -3753,143 +4144,157 @@
     let geos = {};
 
     if (species === 'beast' || species === 'fox') {
-      // 伏地赤狐 / 妖兽：低伏弓背 + 长尖耳 + 扇形三至五尾朱白尾
-      const torsoGeo = new THREE.CylinderGeometry(0.22, 0.27, 0.96, 9, 4);
-      torsoGeo.rotateX(Math.PI * 0.5);
-      const bp = torsoGeo.attributes.position;
-      for (let i = 0; i < bp.count; i++) {
-        const z = bp.getZ(i);
-        const y = bp.getY(i);
-        bp.setY(i, y + Math.cos(z * 2.2) * 0.09);
-      }
-      torsoGeo.computeVertexNormals();
+      // 伏地赤狐 / 妖兽：流线弓背柔润兽躯 + 柔弧尖耳 + 扇形流墨朱白尾
+      const torsoGeo = createOrganicEllipsoidGeo(0.28, 0.92, 0.90, 1.82, 16, 12, { archY: 0.095, taperZ: -0.10 });
       const foxTailGeo = createTaperedCurveGeo([
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(0, 0.24, -0.26),
         new THREE.Vector3(0, 0.58, -0.52),
         new THREE.Vector3(0, 0.96, -0.44),
-      ], 10, 0.075, 0.135, 6);
-      const foxTailTipGeo = new THREE.ConeGeometry(0.135, 0.34, 6);
+      ], 16, 0.072, 0.132, 12, 0.042);
+      const foxTailTipGeo = createSweptFinGeo(0.132, 0.36, 12, 5, 0.06, 0.96);
       foxTailTipGeo.translate(0, 0.14, 0);
       geos = {
         torsoGeo: markSharedGeo(torsoGeo),
-        ruffGeo: markSharedGeo(new THREE.DodecahedronGeometry(0.28, 0)),
-        headGeo: markSharedGeo(new THREE.DodecahedronGeometry(0.21, 0)),
-        snoutGeo: markSharedGeo(new THREE.ConeGeometry(0.105, 0.36, 5)),
-        earGeo: markSharedGeo(new THREE.ConeGeometry(0.075, 0.32, 4)),
-        legGeo: markSharedGeo(new THREE.CylinderGeometry(0.068, 0.044, 0.44, 6)),
+        ruffGeo: markSharedGeo(createOrganicEllipsoidGeo(0.28, 1.04, 0.96, 0.94, 14, 12, { ripple: 0.06 })),
+        headGeo: markSharedGeo(createOrganicEllipsoidGeo(0.21, 0.96, 0.90, 1.12, 14, 12, { taperZ: -0.14 })),
+        snoutGeo: markSharedGeo(createSweptFinGeo(0.105, 0.36, 12, 4, 0.0, 0.94)),
+        earGeo: markSharedGeo(createSweptFinGeo(0.078, 0.33, 12, 5, -0.06, 0.72)),
+        legGeo: markSharedGeo(createOrganicLimbGeo(0.068, 0.044, 0.44, 12, 6, 0.025, 0.14)),
         tailGeo: markSharedGeo(foxTailGeo),
         tailTipGeo: markSharedGeo(foxTailTipGeo),
-        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.052, 6, 6)),
+        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.052, 12, 10)),
       };
     } else if (species === 'spider') {
-      // 蚀骨玄蛛：低伏黑曜鼓腹 + 朱砂沙漏纹 + 六条关节外张蛛足
-      const abdGeo = new THREE.SphereGeometry(0.42, 11, 9);
-      abdGeo.scale(1.06, 0.88, 1.28);
+      // 蚀骨玄蛛：浑圆黑曜流墨鼓腹 + 朱砂泪滴沙漏纹 + 六条柔弧关节蛛足
+      const abdGeo = createOrganicEllipsoidGeo(0.42, 1.06, 0.88, 1.30, 16, 14, { taperZ: 0.08 });
+      const hgGeo = createSweptFinGeo(0.095, 0.18, 12, 4, 0.0, 0.95);
+      const fangGeo = createSweptFinGeo(0.044, 0.21, 10, 5, -0.05, 0.92);
       geos = {
         abdomenGeo: markSharedGeo(abdGeo),
-        cephGeo: markSharedGeo(new THREE.DodecahedronGeometry(0.24, 0)),
-        hourglassGeo: markSharedGeo(new THREE.ConeGeometry(0.095, 0.18, 4)),
-        fangGeo: markSharedGeo(new THREE.ConeGeometry(0.042, 0.20, 4)),
-        femurGeo: markSharedGeo(new THREE.CylinderGeometry(0.048, 0.036, 0.56, 5)),
-        tibiaGeo: markSharedGeo(new THREE.CylinderGeometry(0.036, 0.016, 0.72, 5)),
-        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.046, 6, 6)),
-        eyeSmallGeo: markSharedGeo(new THREE.SphereGeometry(0.030, 5, 5)),
+        cephGeo: markSharedGeo(createOrganicEllipsoidGeo(0.24, 1.06, 0.86, 1.16, 14, 12)),
+        hourglassGeo: markSharedGeo(hgGeo),
+        fangGeo: markSharedGeo(fangGeo),
+        femurGeo: markSharedGeo(createOrganicLimbGeo(0.048, 0.036, 0.56, 12, 6, 0.035, 0.16)),
+        tibiaGeo: markSharedGeo(createOrganicLimbGeo(0.036, 0.015, 0.72, 12, 6, -0.040, 0.12)),
+        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.046, 12, 10)),
+        eyeSmallGeo: markSharedGeo(new THREE.SphereGeometry(0.030, 10, 8)),
       };
     } else if (species === 'boar') {
-      // 赤鬃妖彘 / 山魈：厚重弓背巨躯 + 巨型上弯象牙獠牙 + 脊背骨刺
-      const bodyGeo = new THREE.DodecahedronGeometry(0.46, 1);
-      bodyGeo.scale(0.92, 0.94, 1.32);
+      // 赤鬃妖彘 / 山魈：厚实柔弧弓背巨躯 + 流线象牙双獠牙 + 后掠墨鬃脊刺
+      const bodyGeo = createOrganicEllipsoidGeo(0.46, 0.94, 0.96, 1.34, 16, 14, { archY: 0.08, taperZ: -0.08 });
       const tuskGeo = createTaperedCurveGeo([
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(0.10, 0.04, 0.22),
         new THREE.Vector3(0.16, 0.20, 0.36),
         new THREE.Vector3(0.12, 0.42, 0.34),
-      ], 10, 0.068, 0.016, 6);
+      ], 14, 0.068, 0.015, 12, 0.012);
       const hornGeo = createTaperedCurveGeo([
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(0.12, 0.14, 0.04),
         new THREE.Vector3(0.20, 0.32, -0.06),
-      ], 8, 0.056, 0.014, 5);
+      ], 12, 0.056, 0.014, 10, 0.008);
       geos = {
         bodyGeo: markSharedGeo(bodyGeo),
-        shoulderGeo: markSharedGeo(new THREE.DodecahedronGeometry(0.36, 0)),
-        headGeo: markSharedGeo(new THREE.BoxGeometry(0.44, 0.38, 0.44)),
-        snoutGeo: markSharedGeo(new THREE.CylinderGeometry(0.15, 0.19, 0.24, 6)),
+        shoulderGeo: markSharedGeo(createOrganicEllipsoidGeo(0.36, 1.05, 1.02, 0.96, 14, 12, { archY: 0.05 })),
+        headGeo: markSharedGeo(createOrganicEllipsoidGeo(0.26, 0.92, 0.84, 1.04, 14, 12, { taperZ: -0.14 })),
+        snoutGeo: markSharedGeo(createOrganicLimbGeo(0.14, 0.19, 0.25, 14, 4, 0.0, 0.08)),
         tuskGeo: markSharedGeo(tuskGeo),
         hornGeo: markSharedGeo(hornGeo),
-        spineGeo: markSharedGeo(new THREE.ConeGeometry(0.078, 0.30, 4)),
-        legGeo: markSharedGeo(new THREE.CylinderGeometry(0.095, 0.072, 0.46, 6)),
-        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.052, 6, 6)),
+        spineGeo: markSharedGeo(createSweptFinGeo(0.080, 0.32, 12, 5, -0.09, 0.56)),
+        legGeo: markSharedGeo(createOrganicLimbGeo(0.095, 0.072, 0.46, 12, 6, 0.025, 0.14)),
+        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.052, 12, 10)),
       };
     } else if (species === 'serpent') {
-      // 苍墨妖蟒：四节 S 曲青墨蛇躯 + 有角龙头 + 背鳍 + 赤瞳
+      // 苍墨妖蟒：四节温润游墨蛇躯 + 流线有角龙首 + 后掠墨鳍 + 流丝赤舌
       const hornGeo = createTaperedCurveGeo([
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(0.08, 0.16, -0.10),
         new THREE.Vector3(0.14, 0.34, -0.26),
-      ], 8, 0.048, 0.012, 5);
+      ], 12, 0.048, 0.012, 10, 0.008);
+      const tailTipGeo = createTaperedCurveGeo([
+        new THREE.Vector3(0, -0.32, 0),
+        new THREE.Vector3(0.06, -0.10, 0.04),
+        new THREE.Vector3(-0.04, 0.12, -0.03),
+        new THREE.Vector3(0.03, 0.34, 0.02),
+      ], 14, 0.155, 0.016, 12, 0.015);
+      const serpHeadGeo = createOrganicEllipsoidGeo(0.22, 0.96, 1.24, 0.86, 14, 12, { taperY: -0.24 });
+      const tongueGeo = createSweptFinGeo(0.022, 0.28, 10, 5, 0.04, 0.45);
+      tongueGeo.rotateX(Math.PI * 0.5);
       geos = {
-        segBaseGeo: markSharedGeo(new THREE.SphereGeometry(0.28, 9, 8)),
-        segMidGeo: markSharedGeo(new THREE.SphereGeometry(0.24, 9, 8)),
-        segNeckGeo: markSharedGeo(new THREE.SphereGeometry(0.19, 8, 7)),
-        tailTipGeo: markSharedGeo(new THREE.ConeGeometry(0.16, 0.62, 6)),
-        headGeo: markSharedGeo(new THREE.ConeGeometry(0.23, 0.52, 6)),
-        jawGeo: markSharedGeo(new THREE.BoxGeometry(0.20, 0.08, 0.28)),
+        segBaseGeo: markSharedGeo(new THREE.SphereGeometry(0.28, 14, 12)),
+        segMidGeo: markSharedGeo(new THREE.SphereGeometry(0.24, 14, 12)),
+        segNeckGeo: markSharedGeo(new THREE.SphereGeometry(0.19, 14, 12)),
+        tailTipGeo: markSharedGeo(tailTipGeo),
+        headGeo: markSharedGeo(serpHeadGeo),
+        jawGeo: markSharedGeo(createOrganicEllipsoidGeo(0.12, 0.92, 0.42, 1.28, 12, 10)),
         hornGeo: markSharedGeo(hornGeo),
-        finGeo: markSharedGeo(new THREE.ConeGeometry(0.055, 0.24, 4)),
-        tongueGeo: markSharedGeo(new THREE.BoxGeometry(0.028, 0.018, 0.26)),
-        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.052, 6, 6)),
+        finGeo: markSharedGeo(createSweptFinGeo(0.060, 0.26, 12, 5, -0.09, 0.45)),
+        tongueGeo: markSharedGeo(tongueGeo),
+        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.052, 12, 10)),
       };
     } else if (species === 'lotus') {
-      // 噬灵妖莲：六瓣熏红巨妖莲 + 棘刺墨茎 + 莲心金瞳
-      const petalGeo = new THREE.SphereGeometry(0.32, 8, 7);
-      petalGeo.scale(0.62, 1.38, 0.22);
+      // 噬灵妖莲：六瓣柔润杯状熏红妖莲 + 婀娜曲茎 + 莲心金瞳
+      const petalGeo = new THREE.SphereGeometry(0.32, 14, 12);
+      petalGeo.scale(0.64, 1.38, 0.20);
       petalGeo.translate(0, 0.34, 0);
       const bp = petalGeo.attributes.position;
       for (let i = 0; i < bp.count; i++) {
+        const x = bp.getX(i);
         const y = bp.getY(i);
         const z = bp.getZ(i);
-        // 花瓣尖端向外翻卷绽放
         const t = Math.max(0, y / 0.78);
-        bp.setZ(i, z + Math.pow(t, 1.6) * 0.24);
+        // 莲瓣中腹柔润内凹成杯状，瓣尖轻盈外翻舒卷
+        const cup = (x * x) * 0.48 * Math.sin(Math.min(1, t) * Math.PI);
+        const tipPinch = 1.0 - Math.pow(t, 2.4) * 0.42;
+        bp.setX(i, x * tipPinch);
+        bp.setZ(i, z - cup + Math.pow(t, 1.65) * 0.25);
       }
       petalGeo.computeVertexNormals();
-      const leafGeo = new THREE.ConeGeometry(0.22, 0.54, 5);
-      leafGeo.scale(1.0, 1.0, 0.32);
+      const leafGeo = new THREE.SphereGeometry(0.24, 12, 10);
+      leafGeo.scale(0.95, 1.25, 0.22);
       leafGeo.translate(0, 0.22, 0);
+      const lp = leafGeo.attributes.position;
+      for (let i = 0; i < lp.count; i++) {
+        const y = lp.getY(i);
+        const t = Math.max(0, y / 0.56);
+        lp.setZ(i, lp.getZ(i) + Math.pow(t, 1.5) * 0.14);
+      }
+      leafGeo.computeVertexNormals();
       geos = {
-        stemGeo: markSharedGeo(new THREE.CylinderGeometry(0.11, 0.22, 0.66, 7)),
-        calyxGeo: markSharedGeo(new THREE.DodecahedronGeometry(0.26, 0)),
+        stemGeo: markSharedGeo(createOrganicLimbGeo(0.11, 0.21, 0.68, 14, 6, 0.055, 0.10)),
+        calyxGeo: markSharedGeo(createOrganicEllipsoidGeo(0.26, 1.08, 0.84, 1.08, 14, 12, { ripple: 0.05 })),
         petalGeo: markSharedGeo(petalGeo),
         leafGeo: markSharedGeo(leafGeo),
-        coreOrbGeo: markSharedGeo(new THREE.SphereGeometry(0.24, 10, 9)),
-        irisGeo: markSharedGeo(new THREE.SphereGeometry(0.16, 9, 8)),
-        pupilGeo: markSharedGeo(new THREE.BoxGeometry(0.042, 0.20, 0.06)),
+        coreOrbGeo: markSharedGeo(new THREE.SphereGeometry(0.24, 14, 12)),
+        irisGeo: markSharedGeo(new THREE.SphereGeometry(0.16, 14, 12)),
+        pupilGeo: markSharedGeo(createOrganicEllipsoidGeo(0.055, 0.42, 1.95, 0.62, 12, 10)),
       };
     } else if (species === 'golem') {
-      // 玄铁石傀：宽肩青铜玄岩巨躯 + 浮空石拳 + 胸口炽朱裂隙
+      // 玄铁石傀：流水冲蚀温润玄石灵躯 + 圆润浮空石拳 + 流动炽朱灵脉
       geos = {
-        torsoGeo: markSharedGeo(new THREE.DodecahedronGeometry(0.56, 0)),
-        waistGeo: markSharedGeo(new THREE.CylinderGeometry(0.28, 0.16, 0.42, 6)),
-        pauldronGeo: markSharedGeo(new THREE.DodecahedronGeometry(0.34, 0)),
-        headGeo: markSharedGeo(new THREE.BoxGeometry(0.38, 0.28, 0.34)),
-        crestGeo: markSharedGeo(new THREE.ConeGeometry(0.10, 0.28, 4)),
-        fistGeo: markSharedGeo(new THREE.DodecahedronGeometry(0.24, 0)),
-        fissureMainGeo: markSharedGeo(new THREE.BoxGeometry(0.12, 0.56, 0.09)),
-        fissureBranchGeo: markSharedGeo(new THREE.BoxGeometry(0.34, 0.085, 0.08)),
-        coreGeo: markSharedGeo(new THREE.OctahedronGeometry(0.17, 0)),
-        eyeGeo: markSharedGeo(new THREE.BoxGeometry(0.11, 0.048, 0.05)),
+        torsoGeo: markSharedGeo(createOrganicEllipsoidGeo(0.56, 1.04, 1.02, 0.94, 16, 14, { taperY: 0.14, ripple: 0.04 })),
+        waistGeo: markSharedGeo(createOrganicLimbGeo(0.28, 0.16, 0.44, 14, 5, 0.015, 0.10)),
+        pauldronGeo: markSharedGeo(createOrganicEllipsoidGeo(0.34, 1.06, 0.92, 1.02, 14, 12, { ripple: 0.05 })),
+        headGeo: markSharedGeo(createOrganicEllipsoidGeo(0.23, 1.02, 0.84, 0.94, 14, 12)),
+        crestGeo: markSharedGeo(createSweptFinGeo(0.10, 0.30, 12, 5, -0.07, 0.65)),
+        fistGeo: markSharedGeo(createOrganicEllipsoidGeo(0.24, 1.02, 1.12, 1.02, 14, 12, { ripple: 0.04 })),
+        fissureMainGeo: markSharedGeo(createOrganicEllipsoidGeo(0.5, 0.12, 0.58, 0.09, 12, 10)),
+        fissureBranchGeo: markSharedGeo(createOrganicEllipsoidGeo(0.5, 0.35, 0.085, 0.08, 12, 10)),
+        coreGeo: markSharedGeo(new THREE.SphereGeometry(0.16, 14, 12)),
+        eyeGeo: markSharedGeo(createOrganicEllipsoidGeo(0.055, 1.18, 0.52, 0.56, 10, 8)),
       };
     } else if (species === 'sword_ghost') {
-      // 古冢剑骨（彻底去斗笠，零撞衫）：森白带角骷髅 + 骸骨肋笼 + 黑墨残烟 + 双浮锯齿妖刃
-      const smokeGeo = new THREE.ConeGeometry(0.42, 0.92, 9, 5);
+      // 古冢剑骨（彻底去斗笠，零撞衫）：温润森白骷髅 + 柔弧肋骨 + 流墨残烟 + 双浮妖刃
+      const smokeGeo = new THREE.ConeGeometry(0.42, 0.94, 16, 8);
       const cp = smokeGeo.attributes.position;
       for (let i = 0; i < cp.count; i++) {
         const y = cp.getY(i);
         const ang = Math.atan2(cp.getZ(i), cp.getX(i));
-        const tat = y < -0.05 ? (1.0 + 0.30 * Math.sin(ang * 5.0)) : 1.0;
-        cp.setX(i, cp.getX(i) * tat);
+        const tBot = Math.max(0, Math.min(1, (0.47 - y) / 0.94));
+        const tat = 1.0 + 0.24 * Math.pow(tBot, 1.5) * Math.sin(ang * 4.0 + tBot * 2.4);
+        const swayX = Math.sin(tBot * Math.PI) * 0.04;
+        cp.setX(i, cp.getX(i) * tat + swayX);
         cp.setZ(i, cp.getZ(i) * tat);
       }
       smokeGeo.computeVertexNormals();
@@ -3897,87 +4302,107 @@
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(0.14, 0.14, 0.02),
         new THREE.Vector3(0.24, 0.36, -0.04),
-      ], 8, 0.058, 0.014, 5);
+      ], 12, 0.058, 0.014, 10, 0.008);
+      const guardGeo = createOrganicEllipsoidGeo(0.5, 0.44, 0.095, 0.11, 14, 10, { archY: 0.025 });
       geos = {
         smokeGeo: markSharedGeo(smokeGeo),
-        spineGeo: markSharedGeo(new THREE.CylinderGeometry(0.062, 0.054, 0.68, 6)),
-        ribGeo: markSharedGeo(new THREE.TorusGeometry(0.24, 0.036, 5, 12, Math.PI * 1.45)),
-        skullGeo: markSharedGeo(new THREE.SphereGeometry(0.25, 10, 8)),
-        jawGeo: markSharedGeo(new THREE.BoxGeometry(0.24, 0.14, 0.22)),
-        socketGeo: markSharedGeo(new THREE.SphereGeometry(0.068, 6, 6)),
+        spineGeo: markSharedGeo(createOrganicLimbGeo(0.062, 0.054, 0.68, 12, 5, -0.03, 0.08)),
+        ribGeo: markSharedGeo(new THREE.TorusGeometry(0.24, 0.036, 10, 18, Math.PI * 1.45)),
+        skullGeo: markSharedGeo(new THREE.SphereGeometry(0.25, 16, 14)),
+        jawGeo: markSharedGeo(createOrganicEllipsoidGeo(0.14, 0.96, 0.66, 0.94, 12, 10)),
+        socketGeo: markSharedGeo(new THREE.SphereGeometry(0.068, 12, 10)),
         hornGeo: markSharedGeo(skullHornGeo),
         bladeGeo: markSharedGeo(createJaggedBladeGeo(1.26, 0.22)),
-        guardGeo: markSharedGeo(new THREE.BoxGeometry(0.42, 0.085, 0.10)),
-        hiltGeo: markSharedGeo(new THREE.CylinderGeometry(0.034, 0.038, 0.30, 6)),
-        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.052, 6, 6)),
+        guardGeo: markSharedGeo(guardGeo),
+        hiltGeo: markSharedGeo(createOrganicLimbGeo(0.034, 0.038, 0.30, 12, 4, 0, 0.08)),
+        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.052, 12, 10)),
       };
     } else if (species === 'treasure') {
-      // [SPECIAL] 金墨聚宝蟾：古金巨蟾 + 头顶超大旋转古铜钱（外圆内方）
+      // [SPECIAL] 金墨聚宝蟾：圆润古金巨蟾 + 头顶超大旋转古铜钱（外圆内方）
+      const coinBarGeo = new THREE.CylinderGeometry(0.038, 0.038, 0.38, 10);
+      coinBarGeo.rotateZ(Math.PI * 0.5);
       geos = {
-        bodyGeo: markSharedGeo(new THREE.SphereGeometry(0.48, 12, 10)),
-        bellyGeo: markSharedGeo(new THREE.SphereGeometry(0.38, 10, 8)),
-        cheekGeo: markSharedGeo(new THREE.SphereGeometry(0.17, 8, 7)),
-        legGeo: markSharedGeo(new THREE.SphereGeometry(0.20, 8, 7)),
-        crownGemGeo: markSharedGeo(new THREE.OctahedronGeometry(0.12, 0)),
-        coinRingGeo: markSharedGeo(new THREE.TorusGeometry(0.54, 0.095, 7, 24)),
-        coinBarGeo: markSharedGeo(new THREE.BoxGeometry(0.38, 0.075, 0.075)),
-        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.066, 7, 6)),
+        bodyGeo: markSharedGeo(new THREE.SphereGeometry(0.48, 16, 14)),
+        bellyGeo: markSharedGeo(new THREE.SphereGeometry(0.38, 14, 12)),
+        cheekGeo: markSharedGeo(new THREE.SphereGeometry(0.17, 12, 10)),
+        legGeo: markSharedGeo(new THREE.SphereGeometry(0.20, 12, 10)),
+        crownGemGeo: markSharedGeo(createOrganicEllipsoidGeo(0.11, 0.92, 1.18, 0.92, 14, 12)),
+        coinRingGeo: markSharedGeo(new THREE.TorusGeometry(0.54, 0.095, 12, 32)),
+        coinBarGeo: markSharedGeo(coinBarGeo),
+        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.066, 12, 10)),
       };
     } else if (species === 'shield') {
-      // [SPECIAL] 玄甲魔将：重甲红黑魔躯 + 双层旋转玄墨朱砂护盾环
+      // [SPECIAL] 玄甲魔将：圆融古甲流墨魔躯 + 双层流畅旋转护盾灵环
+      const shieldPlateGeo = createOrganicEllipsoidGeo(0.5, 0.24, 0.36, 0.055, 12, 10);
       geos = {
-        torsoGeo: markSharedGeo(new THREE.CylinderGeometry(0.40, 0.46, 1.05, 8, 4)),
-        chestPlateGeo: markSharedGeo(new THREE.BoxGeometry(0.68, 0.54, 0.46)),
-        pauldronGeo: markSharedGeo(new THREE.DodecahedronGeometry(0.28, 0)),
-        headGeo: markSharedGeo(new THREE.DodecahedronGeometry(0.25, 0)),
-        hornGeo: markSharedGeo(new THREE.ConeGeometry(0.08, 0.48, 5)),
-        shieldOuterGeo: markSharedGeo(new THREE.TorusGeometry(0.96, 0.048, 6, 28)),
-        shieldInnerGeo: markSharedGeo(new THREE.TorusGeometry(0.76, 0.034, 6, 6)),
-        shieldPlateGeo: markSharedGeo(new THREE.BoxGeometry(0.22, 0.34, 0.048)),
-        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.058, 6, 6)),
+        torsoGeo: markSharedGeo(createOrganicLimbGeo(0.40, 0.46, 1.05, 16, 6, 0.02, 0.08)),
+        chestPlateGeo: markSharedGeo(createOrganicEllipsoidGeo(0.38, 1.04, 0.88, 0.74, 14, 12)),
+        pauldronGeo: markSharedGeo(createOrganicEllipsoidGeo(0.28, 1.08, 0.94, 1.04, 14, 12)),
+        headGeo: markSharedGeo(createOrganicEllipsoidGeo(0.25, 0.98, 1.04, 0.98, 14, 12)),
+        hornGeo: markSharedGeo(createSweptFinGeo(0.080, 0.48, 12, 6, -0.09, 0.92)),
+        shieldOuterGeo: markSharedGeo(new THREE.TorusGeometry(0.96, 0.048, 10, 36)),
+        shieldInnerGeo: markSharedGeo(new THREE.TorusGeometry(0.76, 0.034, 10, 32)),
+        shieldPlateGeo: markSharedGeo(shieldPlateGeo),
+        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.058, 12, 10)),
       };
     } else if (species === 'split') {
-      // [SPECIAL] 裂魂墨影：双角宽展蝠翼影魔 + 环绕双符片
-      const bodyGeo = new THREE.ConeGeometry(0.30, 1.24, 9, 5);
+      // [SPECIAL] 裂魂墨影：流墨斗篷 + 轻盈有机蝠翼 + 飘逸弧面符带
+      const bodyGeo = new THREE.ConeGeometry(0.30, 1.24, 16, 8);
       const sp = bodyGeo.attributes.position;
       for (let i = 0; i < sp.count; i++) {
         const y = sp.getY(i);
         const x = sp.getX(i), z = sp.getZ(i);
         const ang = Math.atan2(z, x);
-        const pinch = 1.0 - 0.18 * Math.sin((y + 0.62) * 2.4);
-        const tat = y < -0.18 ? (1.0 + 0.28 * Math.sin(ang * 4.0)) : 1.0;
+        const tBot = Math.max(0, Math.min(1, (0.62 - y) / 1.24));
+        const pinch = 1.0 - 0.16 * Math.sin(tBot * Math.PI);
+        const tat = 1.0 + 0.24 * Math.pow(tBot, 1.5) * Math.sin(ang * 4.0 + tBot * 2.2);
         sp.setX(i, x * pinch * tat);
         sp.setZ(i, z * pinch * tat);
       }
       bodyGeo.computeVertexNormals();
+      const talismanGeo = createSweptPanelGeo(0.15, 0.13, 0.44, -0.07, 0.02, 6);
+      talismanGeo.translate(0, 0.22, 0);
       geos = {
         bodyGeo: markSharedGeo(bodyGeo),
         wingGeo: markSharedGeo(createBatWingGeo(0.92, 0.52)),
-        headGeo: markSharedGeo(new THREE.OctahedronGeometry(0.23, 0)),
-        hornGeo: markSharedGeo(new THREE.ConeGeometry(0.062, 0.50, 5)),
-        talismanGeo: markSharedGeo(new THREE.BoxGeometry(0.16, 0.42, 0.028)),
-        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.054, 6, 6)),
+        headGeo: markSharedGeo(createOrganicEllipsoidGeo(0.23, 0.96, 1.08, 0.98, 14, 12)),
+        hornGeo: markSharedGeo(createSweptFinGeo(0.062, 0.50, 12, 6, -0.10, 0.90)),
+        talismanGeo: markSharedGeo(talismanGeo),
+        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.054, 12, 10)),
       };
     } else if (species === 'mini') {
-      // 分裂敏捷小蝠影
+      // 分裂敏捷小蝠影：柔润墨滴躯 + 流线轻翼
+      const bodyGeo = new THREE.ConeGeometry(0.25, 0.84, 14, 6);
+      const mp = bodyGeo.attributes.position;
+      for (let i = 0; i < mp.count; i++) {
+        const y = mp.getY(i);
+        const ang = Math.atan2(mp.getZ(i), mp.getX(i));
+        const tBot = Math.max(0, Math.min(1, (0.42 - y) / 0.84));
+        const flow = 1.0 + 0.18 * Math.pow(tBot, 1.4) * Math.sin(ang * 3.0 + tBot * 2.0);
+        mp.setX(i, mp.getX(i) * flow);
+        mp.setZ(i, mp.getZ(i) * flow);
+      }
+      bodyGeo.computeVertexNormals();
       geos = {
-        bodyGeo: markSharedGeo(new THREE.ConeGeometry(0.25, 0.84, 7, 3)),
+        bodyGeo: markSharedGeo(bodyGeo),
         wingGeo: markSharedGeo(createBatWingGeo(0.62, 0.36)),
-        headGeo: markSharedGeo(new THREE.OctahedronGeometry(0.18, 0)),
-        hornGeo: markSharedGeo(new THREE.ConeGeometry(0.044, 0.26, 4)),
-        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.048, 6, 6)),
+        headGeo: markSharedGeo(createOrganicEllipsoidGeo(0.18, 0.96, 1.05, 0.98, 14, 12)),
+        hornGeo: markSharedGeo(createSweptFinGeo(0.044, 0.28, 10, 5, -0.06, 0.88)),
+        eyeGeo: markSharedGeo(new THREE.SphereGeometry(0.048, 12, 10)),
       };
     } else {
-      // wraith (双角宽翼蝠影魔) & boss (剑冢妖尊 1.9×：巨型弯象牙角 + 朱金妖轮)
+      // wraith (双角流翼蝠影魔) & boss (剑冢妖尊 1.9×：巨型流线象牙弯角 + 朱金妖轮)
       const isBoss = species === 'boss';
-      const bodyGeo = new THREE.ConeGeometry(isBoss ? 0.44 : 0.33, isBoss ? 1.38 : 1.18, 10, 6);
+      const hLen = isBoss ? 1.38 : 1.18;
+      const bodyGeo = new THREE.ConeGeometry(isBoss ? 0.44 : 0.33, hLen, 16, 8);
       const bp = bodyGeo.attributes.position;
       for (let i = 0; i < bp.count; i++) {
         const y = bp.getY(i);
         const x = bp.getX(i);
         const z = bp.getZ(i);
         const ang = Math.atan2(z, x);
-        const tatter = y < -0.15 ? (1.0 + 0.26 * Math.sin(ang * 5.0)) : 1.0;
+        const tBot = Math.max(0, Math.min(1, (hLen * 0.5 - y) / hLen));
+        const tatter = 1.0 + 0.24 * Math.pow(tBot, 1.45) * Math.sin(ang * 5.0 + tBot * 2.4);
         bp.setX(i, x * tatter);
         bp.setZ(i, z * tatter);
       }
@@ -3988,24 +4413,24 @@
             new THREE.Vector3(0.24, 0.20, 0.04),
             new THREE.Vector3(0.46, 0.56, -0.06),
             new THREE.Vector3(0.32, 0.92, 0.08),
-          ], 12, 0.095, 0.020, 6)
+          ], 16, 0.095, 0.020, 12, 0.015)
         : createTaperedCurveGeo([
             new THREE.Vector3(0, 0, 0),
             new THREE.Vector3(0.12, 0.16, 0.02),
             new THREE.Vector3(0.20, 0.38, -0.04),
-          ], 8, 0.062, 0.014, 5);
+          ], 12, 0.062, 0.014, 10, 0.008);
       geos = {
         bodyGeo: markSharedGeo(bodyGeo),
         wingGeo: markSharedGeo(createBatWingGeo(isBoss ? 1.32 : 0.98, isBoss ? 0.72 : 0.56)),
-        pauldronGeo: markSharedGeo(new THREE.DodecahedronGeometry(isBoss ? 0.30 : 0.20, 0)),
-        headGeo: markSharedGeo(new THREE.DodecahedronGeometry(isBoss ? 0.29 : 0.23, 0)),
+        pauldronGeo: markSharedGeo(createOrganicEllipsoidGeo(isBoss ? 0.30 : 0.20, 1.08, 0.92, 1.04, 14, 12)),
+        headGeo: markSharedGeo(createOrganicEllipsoidGeo(isBoss ? 0.29 : 0.23, 0.96, 1.04, 0.98, 14, 12)),
         hornGeo: markSharedGeo(hornGeo),
-        eyeGeo: markSharedGeo(new THREE.SphereGeometry(isBoss ? 0.062 : 0.052, 6, 6)),
-        haloOuterGeo: isBoss ? markSharedGeo(new THREE.TorusGeometry(0.98, 0.048, 7, 32)) : null,
-        haloGoldGeo: isBoss ? markSharedGeo(new THREE.TorusGeometry(0.76, 0.028, 6, 28)) : null,
-        haloInnerGeo: isBoss ? markSharedGeo(new THREE.TorusGeometry(0.52, 0.024, 6, 20)) : null,
-        haloSpokeGeo: isBoss ? markSharedGeo(new THREE.BoxGeometry(0.042, 0.96, 0.024)) : null,
-        haloGemGeo: isBoss ? markSharedGeo(new THREE.OctahedronGeometry(0.082, 0)) : null,
+        eyeGeo: markSharedGeo(new THREE.SphereGeometry(isBoss ? 0.062 : 0.052, 12, 10)),
+        haloOuterGeo: isBoss ? markSharedGeo(new THREE.TorusGeometry(0.98, 0.048, 10, 36)) : null,
+        haloGoldGeo: isBoss ? markSharedGeo(new THREE.TorusGeometry(0.76, 0.028, 10, 32)) : null,
+        haloInnerGeo: isBoss ? markSharedGeo(new THREE.TorusGeometry(0.52, 0.024, 10, 28)) : null,
+        haloSpokeGeo: isBoss ? markSharedGeo(createOrganicLimbGeo(0.014, 0.022, 0.96, 8, 4, 0, 0.32)) : null,
+        haloGemGeo: isBoss ? markSharedGeo(new THREE.SphereGeometry(0.082, 12, 10)) : null,
       };
     }
 
@@ -5112,8 +5537,9 @@
       }
     }
 
-    // 所有妖物脚下均配熏朱妖阵环（聚宝蟾为古金环），彻底杜绝与青衫剑修混淆
+    // 所有妖物脚下均配熏朱妖阵环（聚宝蟾为古金环）与双道飘逸流墨烟缕，彻底去棱角并强化流墨神韵
     attachDemonFootRing(g, footScale, footVariant);
+    attachDemonInkWisps(g, footScale, footVariant);
 
     const poolKey = (species === 'treasure' || species === 'shield' || species === 'split' || species === 'mini' || species === 'boss')
       ? species
@@ -7936,10 +8362,17 @@
         wheelGroup.rotation.y = clockTime * 2.4;
       }
 
-      // 剑冢妖尊悬浮压迫感 + 朱金妖轮垂直旋转 + 魔翼舒展
+      // 剑冢妖尊悬浮压迫感 + 有机吐纳缩放 + 朱金妖轮垂直旋转 + 魔翼舒展 + 流墨烟缕游弋
       if (bossMesh && bossMesh.visible) {
         bossMesh.position.y = -0.92 + Math.sin(clockTime * 1.9) * 0.15;
         const bUd = bossMesh.userData;
+        const bossBase = bUd.baseScale || 1.9;
+        const bossBreath = Math.sin(clockTime * 2.1);
+        bossMesh.scale.set(
+          bossBase * (1.0 - bossBreath * 0.032),
+          bossBase * (1.0 + bossBreath * 0.042),
+          bossBase * (1.0 - bossBreath * 0.026)
+        );
         if (bUd.bossHalo) {
           bUd.bossHalo.rotation.z = clockTime * 1.1;
         }
@@ -7956,6 +8389,13 @@
         }
         if (bUd.footRing) {
           bUd.footRing.rotation.y = -clockTime * 0.7;
+        }
+        if (bUd.inkWisps) {
+          for (let wi = 0; wi < bUd.inkWisps.length; wi++) {
+            const w = bUd.inkWisps[wi];
+            w.mesh.rotation.y = w.baseRotY + clockTime * w.speed * 0.65;
+            w.mesh.position.y = w.baseY + Math.sin(clockTime * 2.0 + w.phase) * 0.12;
+          }
         }
       }
 
@@ -8101,6 +8541,26 @@
         }
 
         const ud = m.mesh.userData;
+        // 有机流体呼吸挤压拉伸（体积守恒柔和吐纳 + 攻击前摇蓄势拉伸，零每帧分配）
+        const baseSc = ud.baseScale || 1.0;
+        if (!frozen) {
+          const breathFreq = (sp === 'treasure' || sp === 'fox' || sp === 'beast') ? 4.4 : (sp === 'mini' ? 5.6 : 2.9);
+          const breathAmp = (sp === 'golem' || sp === 'shield') ? 0.032 : 0.052;
+          const bWave = Math.sin(clockTime * breathFreq + m.phase) * breathAmp;
+          const windSquash = m.atkWindup > 0 ? Math.sin((1 - m.atkWindup / 0.36) * Math.PI) * 0.08 : 0;
+          const lungeStretch = m.atkLunge > 0 ? (m.atkLunge / 0.22) * 0.09 : 0;
+          const syMul = 1.0 + bWave - windSquash + lungeStretch * 0.65;
+          const sxMul = 1.0 - bWave * 0.68 + windSquash * 0.55 - lungeStretch * 0.38;
+          const szMul = 1.0 - bWave * 0.52 + windSquash * 0.45 + lungeStretch * 0.55;
+          m.mesh.scale.set(baseSc * sxMul, baseSc * syMul, baseSc * szMul);
+        }
+        if (ud.inkWisps && !frozen) {
+          for (let wi = 0; wi < ud.inkWisps.length; wi++) {
+            const w = ud.inkWisps[wi];
+            w.mesh.rotation.y = w.baseRotY + clockTime * w.speed + m.phase;
+            w.mesh.position.y = w.baseY + Math.sin(clockTime * 2.5 + m.phase + w.phase) * 0.09;
+          }
+        }
         if (ud.footRing && !frozen) {
           ud.footRing.rotation.y = clockTime * 0.9 + m.phase;
         }
