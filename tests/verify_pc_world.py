@@ -74,7 +74,7 @@ PRESERVED_FILES = (
 )
 
 EXPECTED_WEB_HTML_ASSETS = (
-    "./sword-idle.css?v=sw54",
+    "./sword-idle.css?v=sw56",
     "./web-world.css?v=sw54",
     "./vendor/three.min.js?v=r147",
     "./ink-icons.js?v=sw54",
@@ -85,7 +85,7 @@ EXPECTED_WEB_HTML_ASSETS = (
     "./webgl-ceremonies.js?v=sw54",
     "./webgl-big-world.js?v=sw55",
     "./sword-spirit-art.js?v=sw54",
-    "./web-world.js?v=sw54",
+    "./web-world.js?v=sw56",
 )
 
 VIEWPORT_W = 1280

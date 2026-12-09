@@ -8037,12 +8037,25 @@
       { id: 'dao', label: '悟道+15%' },
     ];
 
+    const expNow = Math.max(0, Number(self.exp ?? v.saved_ability?.exp ?? 0));
+    const expMax = Math.max(1, Number(self.max_exp ?? v.saved_ability?.max_exp ?? 100));
+    const expPct = (!nxt || asc.can_attempt) ? 100 : Math.max(0, Math.min(100, Math.round((expNow / expMax) * 100)));
+    const nextRealmName = nxt ? String(nxt.name || '下境') : '合道圆满';
+    const caMetrics = root.CultivationAnalytics
+      ? (typeof root.CultivationAnalytics.computeMetrics === 'function' ? root.CultivationAnalytics.computeMetrics(w) : root.CultivationAnalytics.compute?.(w))
+      : null;
+    const expRateTip = caMetrics?.expPerMin > 0
+      ? `修为 ${fmtNum(expNow)} / ${fmtNum(expMax)} · +${fmtNum(Math.round(caMetrics.expPerMin))}/分${caMetrics.nextLayerEtaText ? ` · ${caMetrics.nextLayerEtaText}` : ''}`
+      : `修为 ${fmtNum(expNow)} / ${fmtNum(expMax)} (${expPct}%)`;
+    const schoolTip = `${schoolDisplayName}：普攻·${sch.skills.basic.name} / 绝技·${(sch.id !== 'body_temper' && sch.skills.skill?.name) ? sch.skills.skill.name : (ask?.name || sch.skills.skill.name)} / 万剑·${sch.skills.ult.name}`;
+
     const extraBodyHtml = `
+      ${root.CultivationAnalytics ? `<div class="web-acc-sec">${root.CultivationAnalytics.renderCardHtml({ world: w, view: v })}</div>` : ''}
+
       <div class="web-acc-sec">
         <div class="web-acc-sec-title">
-          <span>${uiIcoBox('intent', 'ink', 'is-sm')} 本命铭文 · 淬锻</span>
+          <span>${uiIcoBox('intent', 'ink', 'is-sm')} 铭文 · 洗炼</span>
           <div style="display:inline-flex;align-items:center;gap:4px;">
-            <button type="button" class="web-inline-chip" data-open-forge="1">敲打</button>
             <button type="button" class="web-inline-chip" data-sw-act="sword_commune">共鸣</button>
             <button type="button" class="web-inline-chip" data-sw-act="sword_refine">洗炼</button>
           </div>
@@ -8101,7 +8114,7 @@
 
       <div class="web-acc-sec">
         <div class="web-acc-sec-title">
-          <span>${uiIcoBox('evolution', 'jade', 'is-sm')} 剑灵伴身 · 剑韵外观</span>
+          <span>${uiIcoBox('evolution', 'jade', 'is-sm')} 剑色 · 剑灵伴身</span>
           <span class="web-core-sub">${esc(viewArt.name)}</span>
         </div>
         <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:7px;">
@@ -8142,7 +8155,7 @@
       ${bond ? (isFeatureUnlocked('spirit_bond') ? `
         <div class="web-acc-sec">
           <div class="web-acc-sec-title">
-            <span>${uiIcoBox('soul', 'jade', 'is-sm')} 剑灵伴身 · 羁绊</span>
+            <span>${uiIcoBox('soul', 'jade', 'is-sm')} 剑灵羁绊</span>
             <span class="web-num-jade" style="font-size:11px;font-weight:700;">Lv.${bond.affinity_lv || 1} · 攻+${bond.atk_bonus_pct || 0}%</span>
           </div>
           <div class="v-prog-bar" style="margin-bottom:6px;"><div class="v-prog-fill is-jade" style="width:${bondPct}%"></div></div>
@@ -8179,7 +8192,7 @@
         <div class="web-acc-sec">
           <div class="feat-locked-strip" role="button" tabindex="0" data-locked-feat="spirit_bond">
             <span class="feat-lock-tag">${esc(getUnlockShortTag('spirit_bond'))}</span>
-            <span class="feat-locked-txt"><strong>剑灵伴身 · 羁绊</strong> — ${esc(getUnlockHint('spirit_bond'))}</span>
+            <span class="feat-locked-txt"><strong>剑灵羁绊</strong> — ${esc(getUnlockHint('spirit_bond'))}</span>
           </div>
         </div>
       `) : ''}
@@ -8195,118 +8208,116 @@
     `;
 
     body.innerHTML = `
-      <!-- 卡 1：修炼效率与破境预计耗时 -->
-      ${root.CultivationAnalytics ? root.CultivationAnalytics.renderCardHtml({ world: w, view: v }) : ''}
-
-      <!-- 卡 2：境界破境（零冗余数值） -->
-      <section class="web-core-card web-cult-card">
-        <div class="v-card-head">
-          <div class="v-card-title">
-            ${uiIcoBox('realm', 'red')}
-            <span>境界破境 · ${esc(realmLabel)}</span>
+      <!-- 极简修行台：一把剑 · 当前境 → 下境 · 几个大按钮 -->
+      <section class="web-core-card cult-zen-altar">
+        <div class="cult-zen-sword-stage">
+          <div class="cult-zen-sword-head">
+            <strong class="cult-zen-sword-name">${esc(swordTitle)} <em>+${forgeLv}</em></strong>
+            <button type="button" class="cult-zen-mini-btn" data-open-sword-studio="1" title="自定义本命剑形制与名称">塑形</button>
           </div>
-          <span class="v-pill ${(asc.can_attempt || ascRate >= 100) ? 'is-red' : 'is-jade'}">成率 ${ascRate}%</span>
-        </div>
-        ${nxt ? `
-          <div class="v-check-row is-slim ${needSense ? 'cols-4' : ''}">
-            <span class="v-check-chip ${nxt.lv_ok ? 'is-ok' : ''}">${nxt.lv_ok ? '✓' : '○'} ${subNow}/${nxt.req_sub_layer || 10}层</span>
-            <span class="v-check-chip ${nxt.power_ok ? 'is-ok' : ''}">${nxt.power_ok ? '✓ 战力' : `○ 战${fmtNum(nxt.req_power)}`}</span>
-            <span class="v-check-chip ${nxt.tomb_ok ? 'is-ok' : ''}">${nxt.tomb_ok ? '✓' : '○'} 剑冢${tombCleared}/${nxt.req_tomb}</span>
-            ${needSense ? `<span class="v-check-chip ${nxt.sense_ok ? 'is-ok' : ''}">${nxt.sense_ok ? '✓' : '○'} 灵识${nxt.sense_now || 0}/${nxt.req_sense}</span>` : ''}
-          </div>
-          <div class="web-cta-row">
-            <button type="button" class="btn-ink is-primary" data-rl-act="ascension_start" ${asc.can_attempt ? '' : 'disabled'}>${esc(ascBtnLabel)}</button>
-            ${ascSecondaryBtn}
-            <button type="button" class="btn-ink" data-go-terrace="1" title="御剑直抵青云北巅升仙台">升仙台</button>
-          </div>
-        ` : `
-          <div class="web-cta-row">
-            <div class="v-maxed-badge" style="flex:1;margin:0;">✦ 合道圆满 ✦</div>
-            <button type="button" class="btn-ink" data-go-terrace="1" title="御剑直抵青云北巅升仙台">升仙台</button>
-          </div>
-        `}
-      </section>
-
-      <!-- 卡 3：剑道流派（独立于剑灵伴身外观，展示当前流派三式技能与炼气择派入口） -->
-      <section class="web-core-card web-cult-card school-summary-card" data-vfx-style="${esc(sch.vfx_style)}" style="--school-accent:${esc(sch.color)};">
-        <div class="v-card-head">
-          <div class="v-card-title">
-            ${uiIcoBox('intent', 'red')}
-            <span>剑道流派 · ${esc(schoolDisplayName)}</span>
-          </div>
-          ${schoolUnlocked
-            ? `<button type="button" class="btn-ink school-switch-btn" data-open-talent="1">${hasChosenSchool ? '切换流派' : '炼气择派'}</button>`
-            : `<button type="button" class="btn-ink school-switch-btn is-feat-locked" data-locked-feat="sword_school" title="${esc(getUnlockHint('sword_school'))}">剑道六流<span class="feat-lock-tag">${esc(getUnlockShortTag('sword_school'))}</span></button>`
-          }
-        </div>
-        <div class="school-summary-sub">
-          <span class="school-summary-role">${esc(sch.role)}</span>
-          <span class="school-summary-tag">${esc(hasChosenSchool ? sch.school_tag : '突破至【炼气境】即可引气入剑、择派传承')}</span>
-        </div>
-        <div class="school-mini-kit" aria-label="当前流派三式剑招">
-          <div class="school-mini-slot">
-            <span class="school-mini-badge">普攻</span>
-            <strong>${esc(sch.skills.basic.name)}</strong>
-            <small>${esc(sch.skills.basic.tag || '基础挥斩')}</small>
-          </div>
-          <div class="school-mini-slot">
-            <span class="school-mini-badge">绝技</span>
-            <strong>${esc((sch.id !== 'body_temper' && sch.skills.skill?.name) ? sch.skills.skill.name : (ask?.name || sch.skills.skill.name))}</strong>
-            <small>${esc(sch.skills.skill.tag || 'Q 释放')}</small>
-          </div>
-          <div class="school-mini-slot">
-            <span class="school-mini-badge">万剑</span>
-            <strong>${esc(sch.skills.ult.name)}</strong>
-            <small>${esc(sch.skills.ult.tag || 'E 满怒释放')}</small>
-          </div>
-        </div>
-      </section>
-
-      <!-- 卡 4：本命飞剑（自定义剑图预览 + 自由塑形 + 淬剑 + 1行剑意切换） -->
-      <section class="web-core-card web-cult-card">
-        <div class="v-card-head">
-          <div class="v-card-title">
-            ${uiIcoBox('forge', 'gold')}
-            <span>${esc(swordTitle)} +${forgeLv}</span>
-          </div>
-          <span class="v-evo-mini" aria-label="剑道三阶">
-            <span class="${rStage === 0 ? 'is-cur' : 'is-done'}">持剑</span>
-            <span class="v-evo-arr">→</span>
-            <span class="${rStage === 1 ? 'is-cur' : rStage > 1 ? 'is-done' : ''}">灵剑</span>
-            <span class="v-evo-arr">→</span>
-            <span class="${rStage >= 2 ? 'is-cur' : ''}">御剑</span>
-          </span>
-        </div>
-
-        <div class="sw-card-preview-row">
-          <div class="sw-card-preview-svg" title="本命飞剑当前形制">
+          <div class="cult-zen-sword-svg" title="${esc(swordTitle)} +${forgeLv}">
             ${customSwordSvgHtml(customSword, 'card', swordTitle)}
           </div>
-          <button type="button" class="btn-ink sw-studio-launch-btn" data-open-sword-studio="1">自由塑形</button>
+        </div>
+
+        <div class="cult-zen-realm-box" title="${esc(expRateTip)}">
+          <div class="cult-zen-realm-pair">
+            <div class="cult-zen-realm-col">
+              <span class="cult-zen-k">当前境界</span>
+              <strong class="cult-zen-v">${esc(realmLabel)}</strong>
+            </div>
+            <span class="cult-zen-arrow" aria-hidden="true">⟶</span>
+            <div class="cult-zen-realm-col is-next">
+              <span class="cult-zen-k">${nxt ? `下境 · 成率 ${ascRate}%` : '仙途绝巅'}</span>
+              <strong class="cult-zen-v ${asc.can_attempt ? 'is-ready' : ''}">${esc(nextRealmName)}</strong>
+            </div>
+          </div>
+
+          <div class="cult-zen-ink-bar" aria-label="修为进度">
+            <div class="cult-zen-ink-fill ${asc.can_attempt ? 'is-ready' : ''}" style="width:${expPct}%"></div>
+            <span class="cult-zen-ink-pct">${!nxt ? '圆满' : asc.can_attempt ? '可破境' : `${expPct}%`}</span>
+          </div>
+
+          ${nxt ? `
+            <div class="v-check-row is-slim cult-zen-checks ${needSense ? 'cols-4' : (Number(nxt.req_tomb || 0) <= 0 ? 'cols-2' : '')}">
+              <span class="v-check-chip ${nxt.lv_ok ? 'is-ok' : ''}">${nxt.lv_ok ? '✓' : '○'} ${subNow}/${nxt.req_sub_layer || 10}层</span>
+              <span class="v-check-chip ${nxt.power_ok ? 'is-ok' : ''}">${nxt.power_ok ? '✓ 战力' : `○ 战${fmtNum(nxt.req_power)}`}</span>
+              ${Number(nxt.req_tomb || 0) > 0 ? `<span class="v-check-chip ${nxt.tomb_ok ? 'is-ok' : ''}">${nxt.tomb_ok ? '✓' : '○'} 剑冢${tombCleared}/${nxt.req_tomb}</span>` : ''}
+              ${needSense ? `<span class="v-check-chip ${nxt.sense_ok ? 'is-ok' : ''}">${nxt.sense_ok ? '✓' : '○'} 灵识${nxt.sense_now || 0}/${nxt.req_sense}</span>` : ''}
+            </div>
+          ` : ''}
         </div>
 
         ${fs.unlocked === false ? `
-          <button type="button" class="btn-ink is-primary" style="width:100%;margin-bottom:6px;" data-sw-act="sword_intro_ack">滴血认主</button>
+          <button type="button" class="btn-ink is-primary cult-zen-big-btn" data-sw-act="sword_intro_ack">滴血认主 · 唤醒本命剑</button>
         ` : ''}
 
-        <div class="web-cta-row">
-          <button type="button" class="btn-ink is-primary" data-sw-act="sword_forge" ${canForge ? '' : 'disabled'}>
-            淬剑 +${forgeLv + 1} · ${fmtNum(forgeCost)}金
+        <!-- 核心大按钮区：锻剑 + 破境 -->
+        <div class="cult-zen-big-grid">
+          <button type="button" class="btn-ink is-primary cult-zen-big-btn is-forge" data-sw-act="sword_forge" ${canForge ? '' : 'disabled'}>
+            <span class="czb-main">锻剑 +${forgeLv + 1}</span>
+            <span class="czb-sub">${fmtNum(forgeCost)} 灵金</span>
           </button>
-          <button type="button" class="btn-ink" data-sw-act="sword_feed" title="灵金喂剑 · ${fmtNum(feedCost)}金">喂剑</button>
+
+          ${nxt ? `
+            <button type="button" class="btn-ink ${asc.can_attempt ? 'is-primary is-ascend-ready' : ''} cult-zen-big-btn is-ascend" data-rl-act="ascension_start" ${asc.can_attempt ? '' : 'disabled'}>
+              <span class="czb-main">${asc.can_attempt ? '渡劫破境' : '破境未齐'}</span>
+              <span class="czb-sub">${esc(asc.can_attempt ? `成率 ${ascRate}%` : ascBtnLabel)}</span>
+            </button>
+          ` : `
+            <button type="button" class="btn-ink cult-zen-big-btn" data-go-terrace="1">
+              <span class="czb-main">升仙台</span>
+              <span class="czb-sub">合道圆满</span>
+            </button>
+          `}
         </div>
 
-        <div class="v-intent-row" role="group" aria-label="剑意切换">
+        <!-- 快捷大操作行：喂剑 / 敲打 / 流派 / 升仙台或稳破 -->
+        <div class="cult-zen-act-grid">
+          <button type="button" class="btn-ink cult-zen-act-btn" data-sw-act="sword_feed" title="灵金喂剑滋养剑灵">
+            <strong>喂剑</strong>
+            <small>${fmtNum(feedCost)}金</small>
+          </button>
+          <button type="button" class="btn-ink cult-zen-act-btn" data-open-forge="1" title="手打淬火提升剑胚灵蕴">
+            <strong>淬火</strong>
+            <small>铸剑炉</small>
+          </button>
+          ${schoolUnlocked
+            ? `<button type="button" class="btn-ink cult-zen-act-btn" data-open-talent="1" title="${esc(schoolTip)}">
+                <strong>流派</strong>
+                <small>${esc(hasChosenSchool ? schoolDisplayName.slice(0, 4) : '择派')}</small>
+              </button>`
+            : `<button type="button" class="btn-ink cult-zen-act-btn is-feat-locked" data-locked-feat="sword_school" title="${esc(getUnlockHint('sword_school'))}">
+                <strong>流派</strong>
+                <small>${esc(getUnlockShortTag('sword_school'))}</small>
+              </button>`
+          }
+          ${(nxt && (asc.can_attempt || jindanStock > 0 || jindanProtected))
+            ? (jindanProtected
+                ? `<button type="button" class="btn-ink cult-zen-act-btn is-protected" disabled><strong>护体</strong><small>100%</small></button>`
+                : jindanStock > 0
+                  ? `<button type="button" class="btn-ink cult-zen-act-btn" data-df-use-pill="jindan" title="服用护体金丹，破境成率100%"><strong>护体丹</strong><small>×${jindanStock}</small></button>`
+                  : `<button type="button" class="btn-ink cult-zen-act-btn" data-rl-act="ascension_elixir" ${canElixir ? '' : 'disabled'} title="消耗灵符提升破境成率"><strong>灵符破</strong><small>${elixirCost}符</small></button>`
+              )
+            : `<button type="button" class="btn-ink cult-zen-act-btn" data-go-terrace="1" title="御剑直抵北巅升仙台">
+                <strong>升仙台</strong>
+                <small>直抵</small>
+              </button>`
+          }
+        </div>
+
+        <!-- 剑意单行切换 -->
+        <div class="v-intent-row cult-zen-intent-row" role="group" aria-label="剑意切换">
           ${INTENT_COMPACT.map((it) => `
             <button type="button" class="v-intent-btn ${curIntent === it.id ? 'is-active' : ''}" data-sw-intent="${it.id}">${it.label}</button>
           `).join('')}
         </div>
       </section>
 
-      <!-- 折叠：进阶 · 铭文 · 剑灵伴身 -->
+      <!-- 折叠：更多 · 效率 · 铭文 · 剑灵 -->
       ${renderAccordion(
         'acc-web-cultivate-extra',
-        '进阶 · 铭文 · 剑灵伴身',
+        '更多 · 效率 · 铭文 · 剑灵',
         extraMetaParts.join(' '),
         extraBodyHtml
       )}

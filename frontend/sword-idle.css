@@ -14979,3 +14979,288 @@ body:not(.web-world-body) .bag-socket[data-gear-tier="7"] {
 #mob-bottom-cult-bar .cult-fill.is-ready::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 14' preserveAspectRatio='none'%3E%3Cpath d='M0 2.2 Q6 1.5 10.5 3.6 Q14.8 5.8 15.6 7.0 Q14.2 8.8 10.2 10.6 Q5.6 12.4 0 11.8 Z' fill='%23b83324' fill-opacity='0.95'/%3E%3C/svg%3E");
 }
+
+/* ==========================================================================
+   sw56 · 极简「一剑一境」修行台 (.cult-zen-altar · PC & Mobile 共用)
+   ========================================================================== */
+.cult-zen-altar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 11px !important;
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(28, 26, 23, 0.045) 0%, rgba(28, 26, 23, 0) 64%),
+    linear-gradient(180deg, #faf6ed 0%, #f1eadb 100%) !important;
+  border: 1.5px solid rgba(28, 26, 23, 0.42) !important;
+  border-radius: 2px !important;
+}
+
+.cult-zen-sword-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px 10px;
+  border-radius: 2px;
+  background:
+    radial-gradient(ellipse at 50% 56%, rgba(37, 93, 79, 0.08) 0%, rgba(28, 26, 23, 0.025) 48%, rgba(28, 26, 23, 0) 76%),
+    linear-gradient(180deg, rgba(255, 252, 245, 0.84) 0%, rgba(235, 227, 211, 0.72) 100%);
+  border: 1px solid rgba(28, 26, 23, 0.16);
+}
+
+.cult-zen-sword-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cult-zen-sword-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #191815;
+  letter-spacing: 0.4px;
+}
+
+.cult-zen-sword-name em {
+  font-style: normal;
+  color: #8f6422;
+  font-weight: 800;
+  margin-left: 3px;
+}
+
+.cult-zen-mini-btn {
+  padding: 2px 9px;
+  height: 22px;
+  border-radius: 2px;
+  border: 1px solid rgba(28, 26, 23, 0.32);
+  background: rgba(250, 246, 237, 0.92);
+  color: #2b2823;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.cult-zen-mini-btn:hover {
+  background: #1c1a17;
+  border-color: #1c1a17;
+  color: #faf6ed;
+}
+
+.cult-zen-sword-svg {
+  width: 100%;
+  height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.cult-zen-sword-svg svg {
+  width: 100%;
+  max-width: 280px;
+  height: 70px;
+  display: block;
+}
+
+.cult-zen-realm-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 2px;
+  background: rgba(255, 252, 246, 0.72);
+  border: 1px solid rgba(28, 26, 23, 0.16);
+}
+
+.cult-zen-realm-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.cult-zen-realm-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.cult-zen-realm-col.is-next {
+  text-align: right;
+}
+
+.cult-zen-k {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #6b655a;
+  line-height: 1.2;
+}
+
+.cult-zen-v {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #191815;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cult-zen-v.is-ready {
+  color: #9e3026;
+}
+
+.cult-zen-arrow {
+  font-size: 16px;
+  font-weight: 700;
+  color: #6b655a;
+  line-height: 1;
+}
+
+.cult-zen-ink-bar {
+  position: relative;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 14' preserveAspectRatio='none'%3E%3Cpath d='M2 7.2 Q11 2.4 24 2.8 L296 2.6 Q310 2.8 318 7.0 Q309 11.4 295 11.2 L24 11.4 Q10 11.6 2 7.2 Z' fill='%231c1a17' fill-opacity='0.14'/%3E%3C/svg%3E");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.cult-zen-ink-fill {
+  position: absolute;
+  left: 3px;
+  top: 2px;
+  bottom: 2px;
+  max-width: calc(100% - 6px);
+  min-width: 6px;
+  border-radius: 6px 2px 3px 6px;
+  background: linear-gradient(90deg, #151412 0%, #1d352e 45%, #2d6a58 100%);
+  transition: width 0.28s ease;
+}
+
+.cult-zen-ink-fill::after {
+  content: "";
+  position: absolute;
+  top: -1.5px;
+  bottom: -1.5px;
+  right: -7px;
+  width: 10px;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 14' preserveAspectRatio='none'%3E%3Cpath d='M0 2.2 Q6 1.5 10.5 3.6 Q14.8 5.8 15.6 7.0 Q14.2 8.8 10.2 10.6 Q5.6 12.4 0 11.8 Z' fill='%232d6a58' fill-opacity='0.94'/%3E%3C/svg%3E");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.cult-zen-ink-fill.is-ready {
+  width: calc(100% - 6px) !important;
+  background: linear-gradient(90deg, #4b140f 0%, #86241b 50%, #b83324 100%);
+}
+
+.cult-zen-ink-fill.is-ready::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 14' preserveAspectRatio='none'%3E%3Cpath d='M0 2.2 Q6 1.5 10.5 3.6 Q14.8 5.8 15.6 7.0 Q14.2 8.8 10.2 10.6 Q5.6 12.4 0 11.8 Z' fill='%23b83324' fill-opacity='0.95'/%3E%3C/svg%3E");
+}
+
+.cult-zen-ink-pct {
+  position: relative;
+  z-index: 2;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fffaf0;
+  text-shadow: 0 1px 2px rgba(18, 16, 14, 0.9), 0 0 4px rgba(18, 16, 14, 0.65);
+  font-variant-numeric: tabular-nums;
+}
+
+.cult-zen-checks {
+  margin: 0 !important;
+  gap: 4px !important;
+}
+
+.cult-zen-checks.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+.cult-zen-big-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cult-zen-big-btn {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 8px 10px !important;
+  border-radius: 2px !important;
+  text-align: center;
+}
+
+.cult-zen-big-btn .czb-main {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  line-height: 1.15;
+}
+
+.cult-zen-big-btn .czb-sub {
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.86;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.cult-zen-big-btn.is-ascend-ready {
+  background: linear-gradient(180deg, #b83a2c 0%, #8c241b 100%) !important;
+  border-color: #6b1b14 !important;
+  color: #fff8ee !important;
+}
+
+.cult-zen-act-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cult-zen-act-btn {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 40px;
+  padding: 5px 4px !important;
+  border-radius: 2px !important;
+  text-align: center;
+}
+
+.cult-zen-act-btn strong {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.cult-zen-act-btn small {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.78;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.cult-zen-intent-row {
+  margin-top: 0 !important;
+  padding-top: 2px;
+}
