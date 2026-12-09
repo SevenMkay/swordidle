@@ -12805,3 +12805,330 @@ body.is-drawer-open .web-bottom-cult-bar {
 .feat-lock-tag {
   border-radius: 2px !important;
 }
+
+/* ==========================================================================
+   sw52 · 经典端游 HUD 重构：
+   1. 屏幕最底端通栏显眼修为进度与渡劫状态条 (#web-bottom-cult-bar)
+   2. 屏幕右侧竖排 5 个独立宋刻方格导航 (#web-right-nav-dock: 修行/洞府/行囊/历练/设置)
+   3. 底部居中仅保留「技能排 + 按键提示」(.web-bottom-dock)
+   ========================================================================== */
+
+/* 1. 屏幕最底端通栏修为与渡劫条 (full-width flush bottom) */
+body.web-world-body #web-bottom-cult-bar.web-bottom-cult-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 34px;
+  padding: 4px 14px;
+  gap: 10px;
+  border-radius: 0;
+  border: none;
+  border-top: 1.5px solid rgba(28, 26, 23, 0.72);
+  background: linear-gradient(180deg, rgba(249, 245, 236, 0.97) 0%, rgba(235, 227, 212, 0.98) 100%);
+  box-shadow: 0 -3px 14px rgba(18, 17, 15, 0.14), inset 0 1px 0 rgba(255, 252, 245, 0.85);
+  z-index: 28;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+
+body.web-world-body #web-bottom-cult-bar.web-bottom-cult-bar.is-ascend-ready {
+  border-top-color: #9e3026;
+  box-shadow: 0 -3px 16px rgba(158, 48, 38, 0.22), inset 0 1px 0 rgba(255, 244, 232, 0.85);
+}
+
+body.is-hud-hidden #web-bottom-cult-bar,
+body.is-moyu-lite #web-bottom-cult-bar,
+body.is-boss-key #web-bottom-cult-bar {
+  display: none !important;
+}
+
+body.web-world-body #web-bottom-cult-bar .web-bbar-track {
+  position: relative;
+  flex: 1;
+  min-width: 180px;
+  height: 18px;
+  border-radius: 2px;
+  background: #dfd6c3;
+  border: 1px solid rgba(28, 26, 23, 0.36);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+body.web-world-body #web-bottom-cult-bar .web-bbar-ticks {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent calc(10% - 1px),
+    rgba(255, 250, 240, 0.36) calc(10% - 1px),
+    rgba(255, 250, 240, 0.36) 10%
+  );
+}
+
+body.web-world-body #web-bottom-cult-bar .web-bbar-text {
+  position: relative;
+  z-index: 3;
+  font-size: 11px;
+  letter-spacing: 0.3px;
+}
+
+body.web-world-body #web-bottom-cult-bar .web-bbar-realm {
+  height: 22px;
+  line-height: 20px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+body.web-world-body #web-bottom-cult-bar .web-bbar-ascend-btn {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+/* 2. 底部居中精简操作台（仅保留技能排 + 按键提示） */
+body.web-world-body .web-bottom-dock {
+  bottom: 42px;
+  gap: 5px;
+}
+
+body.web-world-body .web-bottom-dock .web-controls-hint {
+  margin-top: 0;
+  padding: 2px 10px;
+  font-size: 10.5px;
+  background: rgba(244, 239, 228, 0.86);
+  border: 1px solid rgba(28, 26, 23, 0.14);
+  border-radius: 2px;
+  color: #3a362f;
+}
+
+/* 协调所有底部贴边元素：统一让出底部 34px 经验条空间，零重叠 */
+body.web-world-body .web-offline-banner {
+  bottom: 124px;
+}
+
+body.web-world-body .web-spirit-companion {
+  bottom: 44px;
+}
+
+body.web-world-body.is-drawer-open .web-spirit-companion {
+  bottom: 124px;
+}
+
+body.web-world-body .web-drawer {
+  top: 12px;
+  bottom: 44px;
+}
+
+body.web-world-body .web-next-realm-card {
+  bottom: 42px;
+  padding: 7px 9px 7px;
+  gap: 5px;
+}
+
+body.web-world-body .web-next-realm-card .wnr-benefit {
+  padding: 3px 6px;
+}
+
+/* 微调右上小地图垂直节奏，为右侧竖排方格导航留出充裕呼吸区 */
+body.web-world-body .web-right-top {
+  top: 10px;
+  gap: 5px;
+}
+
+body.web-world-body .web-minimap-ring {
+  width: 192px;
+  height: 192px;
+  padding: 6px;
+}
+
+body.web-world-body #web-minimap-canvas {
+  width: 176px;
+  height: 176px;
+}
+
+/* 3. 屏幕右侧竖排 5 个独立宋刻方格导航 (#web-right-nav-dock) */
+body.web-world-body #web-right-nav-dock.web-right-nav-dock {
+  position: fixed;
+  right: 14px;
+  top: 268px;
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  pointer-events: auto;
+  transition: right 0.18s ease, top 0.18s ease, transform 0.18s ease;
+}
+
+body.web-world-body.is-drawer-open #web-right-nav-dock.web-right-nav-dock {
+  right: 424px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+body.is-hud-hidden #web-right-nav-dock,
+body.is-moyu-lite #web-right-nav-dock,
+body.is-boss-key #web-right-nav-dock {
+  display: none !important;
+}
+
+body.web-world-body #web-right-nav-dock .web-drawer-tab {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  padding: 4px 2px 3px;
+  margin: 0;
+  border-radius: 2px;
+  background:
+    linear-gradient(180deg, rgba(250, 246, 238, 0.96) 0%, rgba(238, 231, 217, 0.95) 100%);
+  border: 1px solid rgba(28, 26, 23, 0.34);
+  box-shadow:
+    0 3px 10px rgba(18, 17, 15, 0.11),
+    inset 0 0 0 1px rgba(255, 252, 245, 0.78);
+  color: #1c1a17;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+body.web-world-body #web-right-nav-dock .web-drawer-tab::before {
+  display: none;
+}
+
+body.web-world-body #web-right-nav-dock .web-drawer-tab:hover {
+  transform: translateX(-2px);
+  border-color: #141311;
+  background:
+    radial-gradient(circle at 90% 10%, rgba(20, 19, 17, 0.12) 0%, rgba(20, 19, 17, 0) 58%),
+    linear-gradient(180deg, #faf6ed 0%, #e7decb 100%);
+  box-shadow: 0 4px 12px rgba(18, 17, 15, 0.16);
+}
+
+body.web-world-body #web-right-nav-dock .web-drawer-tab.is-active {
+  background: linear-gradient(135deg, #1b1917 0%, #11100e 65%, #23201c 100%);
+  border-color: #0e0d0c;
+  border-left: 3px solid #a8321f;
+  color: #f6f0e4;
+  box-shadow:
+    0 4px 12px rgba(14, 13, 12, 0.26),
+    inset 0 0 0 1px rgba(244, 239, 229, 0.16);
+}
+
+body.web-world-body #web-right-nav-dock .web-drawer-tab .web-tab-ico {
+  width: 19px;
+  height: 19px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  flex-shrink: 0;
+}
+
+body.web-world-body #web-right-nav-dock .web-drawer-tab .web-tab-lbl {
+  font-family: var(--web-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.4px;
+  color: inherit;
+  white-space: nowrap;
+}
+
+body.web-world-body #web-right-nav-dock .web-drawer-tab .web-tab-key {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-family: var(--web-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 1px 2.5px;
+  border-radius: 2px;
+  background: rgba(28, 26, 23, 0.08);
+  color: #6b655a;
+  border: none;
+  pointer-events: none;
+}
+
+body.web-world-body #web-right-nav-dock .web-drawer-tab.is-active .web-tab-key {
+  background: rgba(246, 240, 228, 0.16);
+  color: rgba(246, 240, 228, 0.85);
+}
+
+body.web-world-body #web-right-nav-dock .web-drawer-tab .web-nav-badge {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 2px;
+  font-size: 9px;
+  line-height: 15px;
+  border: 1px solid #faf6ed;
+  box-shadow: 0 1px 4px rgba(18, 17, 15, 0.24);
+}
+
+body.web-world-body #web-right-nav-dock .web-drawer-tab.is-feat-locked {
+  opacity: 0.76;
+  border-style: dashed;
+  color: #6b655a;
+}
+
+body.web-world-body #web-right-nav-dock .web-drawer-tab.is-feat-locked::after {
+  content: attr(data-lock-tag);
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 12px;
+  line-height: 11px;
+  text-align: center;
+  padding: 0 1px;
+  margin: 0;
+  border-radius: 2px;
+  background: rgba(28, 26, 23, 0.82);
+  border: none;
+  color: #f6f0e4;
+  font-size: 8px;
+}
+
+@media (max-width: 1120px) {
+  body.web-world-body .web-minimap-ring {
+    width: 164px;
+    height: 164px;
+  }
+  body.web-world-body #web-minimap-canvas {
+    width: 150px;
+    height: 150px;
+  }
+  body.web-world-body #web-right-nav-dock.web-right-nav-dock {
+    top: 238px;
+    gap: 5px;
+  }
+  body.web-world-body #web-right-nav-dock .web-drawer-tab {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+}
