@@ -13340,3 +13340,678 @@ body:not(.web-world-body) .ca-stack-bar .ca-seg-gear {
   border-color: #141311;
   color: #f6f1e4;
 }
+
+
+/* ==========================================================================
+   sw49 · 全屏黑墨剧场序章 + 统一宋刻方角按钮、泼墨角晕与飘逸水墨飘血 (Mobile)
+   ========================================================================== */
+
+:root {
+  --sw49-splash-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 170'%3E%3Cdefs%3E%3CradialGradient id='g1' cx='0.82' cy='0.14' r='0.82'%3E%3Cstop offset='0' stop-color='%230b0a09' stop-opacity='0.96'/%3E%3Cstop offset='0.48' stop-color='%231d1b18' stop-opacity='0.60'/%3E%3Cstop offset='1' stop-color='%233a3733' stop-opacity='0.06'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg opacity='0.16'%3E%3Cpath d='M220 0V110C206 116 198 100 184 108C170 118 178 138 160 138C142 138 148 114 130 106C112 98 94 110 86 94C78 78 100 66 92 50C84 34 60 38 60 22C60 10 76 8 80 0Z' fill='url(%23g1)'/%3E%3Cpath d='M220 0V68C202 74 192 56 172 64C154 70 148 50 132 48C116 46 110 26 122 14C130 6 142 4 146 0Z' fill='%230d0c0b' opacity='0.62'/%3E%3Ccircle cx='58' cy='76' r='4.6' fill='%23181614'/%3E%3Ccircle cx='44' cy='54' r='2.4' fill='%23181614'/%3E%3Ccircle cx='116' cy='144' r='3.8' fill='%23181614'/%3E%3Ccircle cx='144' cy='158' r='2.0' fill='%23181614'/%3E%3Ccircle cx='78' cy='106' r='1.9' fill='%23181614'/%3E%3C/g%3E%3C/svg%3E");
+  --sw49-splash-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 150'%3E%3Cdefs%3E%3CradialGradient id='g2' cx='0.14' cy='0.88' r='0.82'%3E%3Cstop offset='0' stop-color='%23151412' stop-opacity='0.94'/%3E%3Cstop offset='0.55' stop-color='%2333302c' stop-opacity='0.48'/%3E%3Cstop offset='1' stop-color='%236c675e' stop-opacity='0.05'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg opacity='0.14'%3E%3Cpath d='M0 150V48C14 42 24 58 38 50C54 42 50 22 68 24C86 26 78 52 96 60C114 68 134 58 142 76C150 94 126 102 132 118C138 132 162 132 160 150Z' fill='url(%23g2)'/%3E%3Ccircle cx='168' cy='84' r='4.0' fill='%231b1917'/%3E%3Ccircle cx='182' cy='104' r='2.0' fill='%231b1917'/%3E%3Ccircle cx='92' cy='22' r='2.6' fill='%231b1917'/%3E%3C/g%3E%3C/svg%3E");
+  --sw49-curtain-mist: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 180'%3E%3Cdefs%3E%3CradialGradient id='cm' cx='0.85' cy='0.15' r='0.78'%3E%3Cstop offset='0' stop-color='%23f4efe5' stop-opacity='0.22'/%3E%3Cstop offset='0.55' stop-color='%23e6c88a' stop-opacity='0.08'/%3E%3Cstop offset='1' stop-color='%23f4efe5' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M360 0V128C332 132 316 112 292 122C268 132 272 156 244 152C216 148 220 116 192 108C164 100 144 114 134 92C124 70 156 58 148 38C140 18 112 22 116 0Z' fill='url(%23cm)'/%3E%3Ccircle cx='104' cy='76' r='3.5' fill='%23f4efe5' fill-opacity='0.12'/%3E%3Ccircle cx='196' cy='144' r='2.4' fill='%23e6c88a' fill-opacity='0.16'/%3E%3C/svg%3E");
+  --sw49-crit-blot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 72'%3E%3Cdefs%3E%3CradialGradient id='cb' cx='0.5' cy='0.5' r='0.5'%3E%3Cstop offset='0' stop-color='%23b42818' stop-opacity='0.34'/%3E%3Cstop offset='0.55' stop-color='%238c1e12' stop-opacity='0.16'/%3E%3Cstop offset='1' stop-color='%23171614' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M22 39C36 22 68 15 96 18C128 21 154 24 162 38C152 52 126 57 90 56C56 55 30 51 22 39Z' fill='url(%23cb)'/%3E%3Ccircle cx='16' cy='28' r='3.2' fill='%23b42818' fill-opacity='0.32'/%3E%3Ccircle cx='166' cy='24' r='2.6' fill='%23b42818' fill-opacity='0.28'/%3E%3Ccircle cx='148' cy='58' r='2.2' fill='%23171614' fill-opacity='0.24'/%3E%3Ccircle cx='34' cy='58' r='1.8' fill='%23b42818' fill-opacity='0.26'/%3E%3C/svg%3E");
+}
+
+/* --------------------------------------------------------------------------
+   1. 全屏黑墨剧场初见序章 (#intro-dialogue-modal · Mobile 竖屏底幕)
+   -------------------------------------------------------------------------- */
+body:not(.web-world-body) #intro-dialogue-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 12px 24px;
+  background: radial-gradient(ellipse 80% 60% at 50% 38%, rgba(22, 21, 19, 0.84) 0%, rgba(8, 8, 7, 0.96) 100%);
+  box-sizing: border-box;
+  overflow: hidden;
+  animation: sw49MobFadeCurtain 0.34s ease-out;
+}
+
+body:not(.web-world-body) #intro-dialogue-modal[hidden] {
+  display: none !important;
+}
+
+body:not(.web-world-body) #intro-dialogue-modal::before {
+  content: "一 剑 问 道";
+  position: fixed;
+  top: clamp(38px, 11vh, 96px);
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  font-family: "STXingkai", "Xingkai SC", "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: clamp(32px, 9vw, 48px);
+  font-weight: 400;
+  letter-spacing: 14px;
+  text-indent: 14px;
+  color: rgba(244, 239, 229, 0.11);
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+@keyframes sw49MobFadeCurtain {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sw49MobCurtainRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+body:not(.web-world-body) #intro-dialogue-modal #intro-story-card {
+  position: relative;
+  width: min(880px, 100%);
+  max-width: 100%;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding: 22px 18px 18px;
+  background-color: #100f0e;
+  background-image:
+    var(--sw49-curtain-mist),
+    linear-gradient(180deg, rgba(16, 15, 14, 0.72) 0%, rgba(12, 11, 10, 0.92) 100%);
+  background-repeat: no-repeat, no-repeat;
+  background-position: right top, 0 0;
+  background-size: 260px auto, 100% 100%;
+  border: none;
+  border-top: 1px solid rgba(242, 236, 224, 0.24);
+  border-bottom: 1px solid rgba(242, 236, 224, 0.16);
+  border-radius: 2px;
+  color: #f4efe5;
+  box-shadow:
+    0 -24px 80px rgba(0, 0, 0, 0.55),
+    0 18px 46px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(244, 239, 229, 0.10);
+  text-align: left;
+  box-sizing: border-box;
+  animation: sw49MobCurtainRise 0.38s cubic-bezier(0.2, 0.85, 0.3, 1);
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(244, 239, 229, 0.14);
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-head-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-seal {
+  width: 34px;
+  height: 34px;
+  border-radius: 2px;
+  background: linear-gradient(150deg, #b63622 0%, #8f2314 100%);
+  color: #faf4e8;
+  border: 1px solid rgba(230, 200, 138, 0.46);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(247, 242, 232, 0.22),
+    0 3px 12px rgba(158, 44, 27, 0.34);
+  font-family: "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 17px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 2.5px;
+  color: rgba(230, 200, 138, 0.78);
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-title {
+  margin: 0;
+  font-family: "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  line-height: 1.24;
+  color: #f7f2e8;
+  text-shadow:
+    0 0 18px rgba(230, 200, 138, 0.22),
+    0 1px 4px rgba(0, 0, 0, 0.65);
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-step-pill {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 2px;
+  background: rgba(244, 239, 229, 0.06);
+  border: 1px solid rgba(244, 239, 229, 0.20);
+  color: rgba(244, 239, 229, 0.76);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-stage {
+  padding: 2px 0 4px;
+  margin-bottom: 18px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-speaker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-orb {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, rgba(230, 200, 138, 0.16) 0%, rgba(16, 15, 14, 0.85) 72%);
+  border: 1px solid rgba(230, 200, 138, 0.34);
+  box-shadow: 0 0 14px rgba(230, 200, 138, 0.12);
+  flex-shrink: 0;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-orb.is-spirit {
+  background: radial-gradient(circle at 50% 42%, rgba(127, 195, 174, 0.18) 0%, rgba(16, 15, 14, 0.85) 72%);
+  border-color: rgba(127, 195, 174, 0.38);
+}
+
+body:not(.web-world-body) #intro-story-card .intro-speaker-badge {
+  padding: 2px 8px;
+  border-radius: 2px;
+  background: rgba(230, 200, 138, 0.16);
+  border: 1px solid rgba(230, 200, 138, 0.42);
+  color: #e6c88a;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-speaker-badge.is-jade {
+  background: rgba(45, 114, 96, 0.28);
+  border-color: rgba(127, 195, 174, 0.45);
+  color: #a9decb;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-scene-sub {
+  font-size: 12px;
+  letter-spacing: 1.2px;
+  color: rgba(244, 239, 229, 0.56);
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-p {
+  margin: 0;
+  font-family: "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 17.5px;
+  line-height: 1.88;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  color: #ece6d9;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-p strong {
+  color: #e6c88a;
+  font-weight: 700;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-stamps {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 9px;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-stamp-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 2px;
+  background: rgba(244, 239, 229, 0.06);
+  border: 1px solid rgba(244, 239, 229, 0.18);
+  box-shadow: none;
+  box-sizing: border-box;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-stamp-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 2px;
+  background: rgba(230, 200, 138, 0.18);
+  border: 1px solid rgba(230, 200, 138, 0.52);
+  color: #e6c88a;
+  font-family: "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-stamp-num.is-jade {
+  background: rgba(45, 114, 96, 0.30);
+  border-color: rgba(127, 195, 174, 0.50);
+  color: #aee2cf;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-stamp-num.is-cinnabar {
+  background: rgba(168, 46, 30, 0.34);
+  border-color: rgba(226, 116, 98, 0.55);
+  color: #f6cec4;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-stamp-title {
+  font-family: "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: #f7f2e8;
+  margin-bottom: 3px;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-stamp-desc {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: rgba(236, 230, 217, 0.78);
+}
+
+body:not(.web-world-body) #intro-story-card .intro-stamp-desc strong {
+  color: #e6c88a;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(244, 239, 229, 0.14);
+}
+
+body:not(.web-world-body) #intro-story-card .intro-story-dots {
+  gap: 6px;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-dot {
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(244, 239, 229, 0.22);
+}
+
+body:not(.web-world-body) #intro-story-card .intro-dot.is-done {
+  background: rgba(230, 200, 138, 0.55);
+}
+
+body:not(.web-world-body) #intro-story-card .intro-dot.is-active {
+  width: 34px;
+  height: 3px;
+  background: #e6c88a;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-skip-btn {
+  padding: 6px 8px;
+  border-radius: 2px;
+  color: rgba(244, 239, 229, 0.55);
+  font-size: 13px;
+  letter-spacing: 1.5px;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-skip-btn:hover {
+  color: #f4efe5;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-next-btn,
+body:not(.web-world-body) #intro-story-card .intro-start-btn {
+  padding: 9px 18px;
+  border-radius: 2px;
+  font-family: "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+body:not(.web-world-body) #intro-story-card .intro-next-btn {
+  background: linear-gradient(180deg, #f7f2e8 0%, #e6ddcb 100%);
+  border: 1px solid rgba(247, 242, 232, 0.82);
+  color: #161412;
+  box-shadow: inset 0 0 0 1px rgba(20, 19, 17, 0.14), 0 4px 16px rgba(0, 0, 0, 0.34);
+}
+
+body:not(.web-world-body) #intro-story-card .intro-start-btn {
+  background: linear-gradient(135deg, #ad3220 0%, #962616 58%, #7f1e11 100%);
+  border: 1px solid rgba(230, 200, 138, 0.56);
+  color: #faf4e8;
+  box-shadow: inset 0 0 0 1px rgba(247, 242, 232, 0.24), 0 6px 20px rgba(150, 38, 22, 0.42);
+}
+
+/* --------------------------------------------------------------------------
+   2. 移动端统一宋刻方角按钮 (border-radius: 2px)、泼墨角晕与状态徽标
+   -------------------------------------------------------------------------- */
+body:not(.web-world-body) .btn-ink,
+body:not(.web-world-body) .btn-ink.is-primary,
+body:not(.web-world-body) .btn-ink.is-ascend,
+body:not(.web-world-body) .btn-ink.is-danger,
+body:not(.web-world-body) .btn-ink.is-red,
+body:not(.web-world-body) .btn-ink.is-jade,
+body:not(.web-world-body) .btn-ink.is-gold,
+body:not(.web-world-body) .mobile-btn,
+body:not(.web-world-body) .tab-btn,
+body:not(.web-world-body) .side-act-btn,
+body:not(.web-world-body) .icon-btn-sm,
+body:not(.web-world-body) .intent-ult-btn,
+body:not(.web-world-body) .guide-intro-btn,
+body:not(.web-world-body) .boss-retreat-btn,
+body:not(.web-world-body) .wnr-btn,
+body:not(.web-world-body) .df-subtab,
+body:not(.web-world-body) .adv-mode-btn,
+body:not(.web-world-body) .sq-form-pill,
+body:not(.web-world-body) .bag-junk-drop-toggle,
+body:not(.web-world-body) .mob-boss-chest-btn,
+body:not(.web-world-body) .mob-chest-cnt,
+body:not(.web-world-body) .realm-pill,
+body:not(.web-world-body) .quest-strip,
+body:not(.web-world-body) .area-pill,
+body:not(.web-world-body) .rate-pill,
+body:not(.web-world-body) .cur-chip,
+body:not(.web-world-body) .wnr-status,
+body:not(.web-world-body) .wnr-status-tag,
+body:not(.web-world-body) .wnr-req-pill,
+body:not(.web-world-body) .boss-realm-pill,
+body:not(.web-world-body) .boss-banner .boss-suppress-tag,
+body:not(.web-world-body) .boss-suppress-tag,
+body:not(.web-world-body) .mob-realm-pill,
+body:not(.web-world-body) .v-pill,
+body:not(.web-world-body) .acc-ready-pill,
+body:not(.web-world-body) .adventure-float-btn,
+body:not(.web-world-body) .bag-opt-pill,
+body:not(.web-world-body) .df-bonus-chip,
+body:not(.web-world-body) .df-role-tag,
+body:not(.web-world-body) .df-soul-pill,
+body:not(.web-world-body) .df-split-btn,
+body:not(.web-world-body) .df-wing-status,
+body:not(.web-world-body) .eq-realm-badge,
+body:not(.web-world-body) .gift-cost-pill,
+body:not(.web-world-body) .pill-buff-tag,
+body:not(.web-world-body) .squad-role-tag,
+body:not(.web-world-body) .synergy-tag,
+body:not(.web-world-body) .trial-card-badge,
+body:not(.web-world-body) .trib-pill,
+body:not(.web-world-body) .rec-gear-pill,
+body:not(.web-world-body) .guide-reward-pill,
+body:not(.web-world-body) .sword-stage.is-webgl .foe-realm-badge,
+body:not(.web-world-body) #ink-toast,
+body:not(.web-world-body) .tag,
+body:not(.web-world-body) .pill,
+body:not(.web-world-body) .badge,
+body:not(.web-world-body) .rdb-tag {
+  border-radius: 2px;
+}
+
+body:not(.web-world-body) #spirit-orb,
+body:not(.web-world-body) .spirit-orb,
+body:not(.web-world-body) .foe-avatar,
+body:not(.web-world-body) .spirit-avatar-lg,
+body:not(.web-world-body) .ink-halo,
+body:not(.web-world-body) .area-pill .dot {
+  border-radius: 50%;
+}
+
+/* 移动端主墨钮 / 次宣纸钮 / 朱砂破境钮 */
+body:not(.web-world-body) .btn-ink.is-primary,
+body:not(.web-world-body) .btn-ink.is-jade,
+body:not(.web-world-body) .btn-ink.is-gold,
+body:not(.web-world-body) .wnr-btn.is-primary,
+body:not(.web-world-body) .df-subtab.is-active,
+body:not(.web-world-body) .adv-mode-btn.is-active {
+  background: linear-gradient(135deg, #1b1917 0%, #11100e 65%, #23201c 100%);
+  border: 1px solid #0e0d0c;
+  color: #f4efe5;
+  box-shadow:
+    inset 0 0 0 1px rgba(244, 239, 229, 0.14),
+    0 2px 6px rgba(14, 13, 12, 0.16);
+}
+
+body:not(.web-world-body) .btn-ink:not(.is-primary):not(.is-red):not(.is-jade):not(.is-gold):not(.is-danger):not(.is-ascend),
+body:not(.web-world-body) .wnr-btn:not(.is-primary):not(.is-ascend),
+body:not(.web-world-body) .guide-intro-btn {
+  background-color: #f6f1e6;
+  background-image: linear-gradient(180deg, #f9f5ec 0%, #f1eadb 100%);
+  border: 1px solid rgba(20, 19, 17, 0.28);
+  color: #1c1a17;
+  box-shadow: inset 0 0 0 1px rgba(255, 252, 245, 0.62);
+}
+
+body:not(.web-world-body) .btn-ink.is-ascend,
+body:not(.web-world-body) .btn-ink.is-danger,
+body:not(.web-world-body) .btn-ink.is-red,
+body:not(.web-world-body) .wnr-btn.is-ascend {
+  background: linear-gradient(135deg, #9e2c1b 0%, #8e2516 58%, #822113 100%);
+  border: 1px solid #6b1a0e;
+  color: #faf4e8;
+  box-shadow:
+    inset 0 0 0 1px rgba(247, 242, 232, 0.22),
+    0 2px 8px rgba(130, 33, 19, 0.24);
+}
+
+/* 移动端宣纸画卷与弹卷：强化泼墨角晕 + 7px 宋刻书角纹 */
+body:not(.web-world-body) .ink-card,
+body:not(.web-world-body) .ink-modal-card:not(#intro-story-card) {
+  background-image:
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    linear-gradient(rgba(20, 19, 17, 0.42), rgba(20, 19, 17, 0.42)),
+    var(--sw49-splash-tr),
+    var(--sw49-splash-bl),
+    var(--xuan-grain),
+    linear-gradient(180deg, rgba(248, 245, 238, 0.94) 0%, rgba(240, 235, 224, 0.92) 100%);
+  background-repeat:
+    no-repeat, no-repeat, no-repeat, no-repeat,
+    no-repeat, no-repeat, no-repeat, no-repeat,
+    no-repeat, no-repeat, repeat, no-repeat;
+  background-position:
+    left 4px top 4px, left 4px top 4px,
+    right 4px top 4px, right 4px top 4px,
+    left 4px bottom 4px, left 4px bottom 4px,
+    right 4px bottom 4px, right 4px bottom 4px,
+    right top, left bottom, 0 0, 0 0;
+  background-size:
+    7px 1px, 1px 7px,
+    7px 1px, 1px 7px,
+    7px 1px, 1px 7px,
+    7px 1px, 1px 7px,
+    148px auto, 156px auto, 180px 180px, 100% 100%;
+}
+
+/* --------------------------------------------------------------------------
+   3. 移动端飘逸水墨行草战斗飘血、暴击、修为与掉落飘字 (#float-layer)
+   -------------------------------------------------------------------------- */
+@keyframes sw49MobInkFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 6px, 0) skewX(-9deg) scale(0.84);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(calc(-50% + 2px), -12px, 0) skewX(-9deg) scale(1.04);
+  }
+  72% {
+    opacity: 0.94;
+    transform: translate3d(calc(-50% + 7px), -40px, 0) skewX(-9deg) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(-50% + 10px), -56px, 0) skewX(-9deg) scale(1.06);
+  }
+}
+
+@keyframes sw49MobInkCrit {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 9px, 0) skewX(-11deg) scale(0.66);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(calc(-50% + 3px), -13px, 0) skewX(-11deg) scale(1.18);
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(calc(-50% + 5px), -24px, 0) skewX(-10deg) scale(1.05);
+  }
+  78% {
+    opacity: 0.92;
+    transform: translate3d(calc(-50% + 9px), -46px, 0) skewX(-9deg) scale(1.07);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(-50% + 12px), -62px, 0) skewX(-9deg) scale(1.10);
+  }
+}
+
+@keyframes sw49MobInkSpecial {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 8px, 0) skewX(-8deg) scale(0.88);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(-50%, -2px, 0) skewX(-8deg) scale(1.04);
+  }
+  78% {
+    opacity: 0.98;
+    transform: translate3d(calc(-50% + 3px), -9px, 0) skewX(-7deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(-50% + 6px), -20px, 0) skewX(-7deg) scale(1.02);
+  }
+}
+
+#float-layer > *,
+.float-num,
+.float-dmg,
+.float-crit,
+.float-loot,
+.float-special,
+.float-heal,
+.float-exp {
+  font-family: "STXingkai", "Xingkai SC", "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  font-variant-numeric: lining-nums;
+  will-change: transform, opacity;
+}
+
+.float-num,
+.float-dmg {
+  font-size: 17px;
+  line-height: 1.15;
+  color: #171614;
+  text-shadow:
+    0 0 5px rgba(246, 241, 232, 0.98),
+    0 0 10px rgba(246, 241, 232, 0.85),
+    1px 2px 3px rgba(14, 13, 12, 0.22);
+  animation: sw49MobInkFloat 0.94s cubic-bezier(0.18, 0.84, 0.32, 1) forwards;
+}
+
+.float-num.is-crit,
+.float-crit {
+  position: absolute;
+  font-size: 23px;
+  letter-spacing: 1.8px;
+  color: #b42818;
+  text-shadow:
+    0 0 6px rgba(246, 241, 232, 0.96),
+    0 0 13px rgba(246, 241, 232, 0.82),
+    0 2px 10px rgba(168, 40, 24, 0.38);
+  animation: sw49MobInkCrit 0.96s cubic-bezier(0.16, 0.9, 0.28, 1) forwards;
+  isolation: isolate;
+}
+
+.float-num.is-crit::before,
+.float-crit::before {
+  content: "";
+  position: absolute;
+  inset: -10px -20px;
+  z-index: -1;
+  background-image: var(--sw49-crit-blot);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+  pointer-events: none;
+}
+
+.float-num.is-hero-dmg {
+  font-size: 16.5px;
+  color: #9e2418;
+  text-shadow:
+    0 0 5px rgba(246, 241, 232, 0.96),
+    0 2px 8px rgba(158, 36, 24, 0.28);
+}
+
+.float-num.is-exp,
+.float-exp,
+.float-heal,
+.float-num.is-peer-heal {
+  font-size: 15px;
+  color: #225b4b;
+  text-shadow:
+    0 0 5px rgba(246, 241, 232, 0.98),
+    0 0 9px rgba(246, 241, 232, 0.82);
+}
+
+.float-num.is-loot,
+.float-loot,
+.float-num.is-gold {
+  font-size: 15.5px;
+  color: #8a6320;
+  text-shadow:
+    0 0 5px rgba(246, 241, 232, 0.98),
+    0 0 9px rgba(246, 241, 232, 0.82);
+}
+
+.float-special {
+  padding: 4px 13px;
+  border-radius: 2px;
+  font-size: 15px;
+  letter-spacing: 1.6px;
+  animation: sw49MobInkSpecial 1.5s cubic-bezier(0.2, 0.85, 0.25, 1) forwards;
+}
+
+.float-special.is-realm-crush {
+  font-size: 20px;
+  letter-spacing: 2.6px;
+  padding: 5px 16px;
+  border-radius: 2px;
+  background: linear-gradient(135deg, rgba(168, 38, 24, 0.94) 0%, rgba(126, 26, 16, 0.92) 60%, rgba(138, 92, 24, 0.90) 100%);
+  border: 1px solid rgba(230, 200, 138, 0.72);
+  color: #faf4e8;
+  text-shadow: 0 2px 8px rgba(20, 10, 6, 0.52);
+  box-shadow: 0 6px 18px rgba(158, 38, 24, 0.34);
+}

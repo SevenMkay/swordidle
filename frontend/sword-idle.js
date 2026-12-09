@@ -6061,16 +6061,17 @@
   }
 
   function introSwordOrbSvg(variant = 'remnant') {
-    const stroke = variant === 'spirit' ? '#255d4f' : '#171614';
-    const accent = variant === 'spirit' ? '#9e3026' : '#8a611c';
+    const stroke = variant === 'spirit' ? '#7fc3ae' : '#e6c88a';
+    const accent = variant === 'spirit' ? '#c84532' : '#d6b06a';
     return `
       <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
-        <circle cx="20" cy="20" r="17" stroke="${stroke}" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="3 2.5"/>
-        <polygon points="20,5 23.5,12 22.5,27 17.5,27 16.5,12" fill="#e5ece8" stroke="${stroke}" stroke-width="1.5" stroke-linejoin="round"/>
-        <line x1="20" y1="8" x2="20" y2="26" stroke="${stroke}" stroke-width="1" stroke-opacity="0.5"/>
-        <path d="M13 27 Q20 24 27 27 L25.2 29.6 Q20 27.8 14.8 29.6 Z" fill="${accent}" stroke="#171614" stroke-width="1.1"/>
-        <rect x="18.6" y="29.4" width="2.8" height="5.2" rx="1" fill="#2b2621"/>
-        <circle cx="20" cy="35.6" r="1.8" fill="${accent}"/>
+        <circle cx="20" cy="20" r="17.5" stroke="${stroke}" stroke-opacity="0.34" stroke-width="1" stroke-dasharray="4 3"/>
+        <circle cx="20" cy="20" r="13.5" stroke="#f4efe5" stroke-opacity="0.14" stroke-width="0.75"/>
+        <polygon points="20,4.5 23.4,12 22.4,26.8 17.6,26.8 16.6,12" fill="#f4efe5" fill-opacity="0.92" stroke="${stroke}" stroke-width="1.25" stroke-linejoin="round"/>
+        <line x1="20" y1="7.5" x2="20" y2="25.8" stroke="${stroke}" stroke-width="1" stroke-opacity="0.65"/>
+        <path d="M12.5 26.8 Q20 23.6 27.5 26.8 L25.5 29.6 Q20 27.8 14.5 29.6 Z" fill="${accent}" stroke="#0e0d0c" stroke-width="1"/>
+        <rect x="18.6" y="29.4" width="2.8" height="5.2" rx="0.8" fill="#2c2823" stroke="${stroke}" stroke-opacity="0.45" stroke-width="0.6"/>
+        <circle cx="20" cy="35.7" r="1.9" fill="${accent}"/>
       </svg>
     `;
   }
@@ -6080,6 +6081,12 @@
     if (!card) return;
     const idx = Math.max(0, Math.min(2, Number(state.introStoryScene || 0)));
     const stepNum = idx + 1;
+    const chapterChops = ['壹', '贰', '叁'];
+    const titles = [
+      '坠落青云 · 残剑初鸣',
+      '剑灵苏醒 · 锻体问道',
+      '问道三步 · 启程指引',
+    ];
 
     let stageHtml = '';
     if (idx === 0) {
@@ -6089,9 +6096,8 @@
           <div class="intro-story-speaker-meta">
             <div class="intro-speaker-badge-row">
               <span class="intro-speaker-badge">残剑</span>
-              <span class="intro-scene-name">坠落青云 · 残剑初鸣</span>
+              <span class="intro-scene-sub">青云仙镇 · 青石古阶</span>
             </div>
-            <span class="intro-scene-sub">青云仙镇 · 青石古阶</span>
           </div>
         </div>
         <div class="intro-story-lines">
@@ -6102,13 +6108,12 @@
     } else if (idx === 1) {
       stageHtml = `
         <div class="intro-story-speaker">
-          <div class="intro-story-orb">${introSwordOrbSvg('spirit')}</div>
+          <div class="intro-story-orb is-spirit">${introSwordOrbSvg('spirit')}</div>
           <div class="intro-story-speaker-meta">
             <div class="intro-speaker-badge-row">
               <span class="intro-speaker-badge is-jade">剑灵</span>
-              <span class="intro-scene-name">剑灵苏醒 · 锻体问道</span>
+              <span class="intro-scene-sub">本命古剑 · 灵韵初醒</span>
             </div>
-            <span class="intro-scene-sub">本命古剑 · 灵韵初醒</span>
           </div>
         </div>
         <div class="intro-story-lines">
@@ -6119,65 +6124,65 @@
     } else {
       stageHtml = `
         <div class="intro-story-speaker">
-          <div class="intro-story-orb">${introSwordOrbSvg('spirit')}</div>
+          <div class="intro-story-orb is-spirit">${introSwordOrbSvg('spirit')}</div>
           <div class="intro-story-speaker-meta">
             <div class="intro-speaker-badge-row">
               <span class="intro-speaker-badge is-jade">问道</span>
-              <span class="intro-scene-name">问道三步 · 启程指引</span>
+              <span class="intro-scene-sub">从凡胎锻体至合道飞升</span>
             </div>
-            <span class="intro-scene-sub">从凡胎锻体至合道飞升</span>
           </div>
         </div>
         <div class="intro-story-stamps">
           <div class="intro-stamp-card">
-            <span class="intro-stamp-num">①</span>
+            <span class="intro-stamp-num">壹</span>
             <div class="intro-stamp-body">
               <div class="intro-stamp-title">出城试剑</div>
-              <div class="intro-stamp-desc">点开「历练」前往<strong>青竹山径</strong>，城外<strong>双击</strong>或按空格挥剑斩妖，获取修为与法器。</div>
+              <div class="intro-stamp-desc">启「历练」赴<strong>青竹山径</strong>，双击或划剑斩妖积修为。</div>
             </div>
           </div>
           <div class="intro-stamp-card">
-            <span class="intro-stamp-num is-jade">②</span>
+            <span class="intro-stamp-num is-jade">贰</span>
             <div class="intro-stamp-body">
               <div class="intro-stamp-title">锻体塑剑</div>
-              <div class="intro-stamp-desc">稳步历经<strong>淬皮 → 锻骨 → 易筋 → 洗髓</strong>，进「修行 · 本命铸剑台」亲手塑形锻打专属飞剑。</div>
+              <div class="intro-stamp-desc">历经<strong>淬皮至洗髓</strong>，进铸剑台亲手锻打本命飞剑。</div>
             </div>
           </div>
           <div class="intro-stamp-card">
-            <span class="intro-stamp-num is-cinnabar">③</span>
+            <span class="intro-stamp-num is-cinnabar">叁</span>
             <div class="intro-stamp-body">
               <div class="intro-stamp-title">开府登仙</div>
-              <div class="intro-stamp-desc">渐次解锁洞府灵田、炼丹布阵，踏入炼气筑基后御剑破空、再邀道友共讨妖王！</div>
+              <div class="intro-stamp-desc">渐开洞府炼丹布阵，<strong>御剑破空</strong>共讨山海妖王。</div>
             </div>
           </div>
         </div>
       `;
     }
 
-    const dotsHtml = [0, 1, 2].map((d) => {
+    const strokesHtml = [0, 1, 2].map((d) => {
       const cls = d === idx ? 'is-active' : (d < idx ? 'is-done' : '');
       return `<span class="intro-dot ${cls}"></span>`;
     }).join('');
 
+    card.dataset.scene = String(idx);
     card.innerHTML = `
       <div class="intro-story-head">
         <div class="intro-story-head-left">
           <span class="intro-story-seal" aria-hidden="true">序</span>
           <div class="intro-story-title-wrap">
             <span class="intro-story-eyebrow">初临青云 · 问道序章</span>
-            <h3 class="intro-story-title">${idx === 0 ? '坠落青云 · 残剑初鸣' : idx === 1 ? '剑灵苏醒 · 锻体问道' : '问道三步 · 启程指引'}</h3>
+            <h2 class="intro-story-title">${titles[idx]}</h2>
           </div>
         </div>
-        <span class="intro-story-step-pill">${stepNum} / 3</span>
+        <span class="intro-story-step-pill">第 ${chapterChops[idx]} 幕 · ${stepNum} / 3</span>
       </div>
       <div class="intro-story-stage">${stageHtml}</div>
       <div class="intro-story-foot">
-        <div class="intro-story-dots" aria-hidden="true">${dotsHtml}</div>
+        <div class="intro-story-dots" aria-hidden="true">${strokesHtml}</div>
         <div class="intro-story-acts">
           <button type="button" class="intro-skip-btn" data-intro-act="skip">跳过</button>
           ${idx < 2
-            ? '<button type="button" class="intro-next-btn" data-intro-act="next">继续 ›</button>'
-            : '<button type="button" class="intro-start-btn" data-intro-act="finish">拔剑启程 · 踏入青云</button>'}
+            ? '<button type="button" class="intro-next-btn" data-intro-act="next" data-intro-next="1">继续 ›</button>'
+            : '<button type="button" class="intro-start-btn" data-intro-act="finish" data-intro-finish="1">拔剑启程 · 踏入青云</button>'}
         </div>
       </div>
     `;
@@ -7303,7 +7308,7 @@
     const jitter = Math.round((Math.random() - 0.5) * 30) + clampedOffset;
     div.style.left = `calc(50% + ${jitter}px)`;
     layer.appendChild(div);
-    setTimeout(() => div.remove(), 860);
+    setTimeout(() => div.remove(), 980);
   }
 
   function spawnSpecialFloat(text, cls = 'is-special-gold') {
