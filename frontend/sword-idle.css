@@ -11071,3 +11071,361 @@ textarea {
     font-size: 10.5px;
   }
 }
+
+/* ==========================================================================
+   sw39 · 初临青云问道序章三幕叙事弹卷 (#intro-dialogue-modal) + 引导序章按钮
+   ========================================================================== */
+
+.guide-intro-btn {
+  padding: 4px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(24, 24, 22, 0.24);
+  background: #f5f1e8;
+  color: #1c1c1a;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.guide-intro-btn:hover {
+  background: #ebe4d5;
+  border-color: #1c1c1a;
+}
+
+#intro-dialogue-modal {
+  z-index: 82;
+}
+
+.intro-story-card {
+  width: min(94vw, 448px);
+  max-width: 448px;
+  max-height: min(88vh, 620px);
+  overflow-y: auto;
+  padding: 16px 18px 15px;
+  background: linear-gradient(180deg, #f8f5ed 0%, #f1ebde 100%);
+  border: 1px solid rgba(23, 22, 20, 0.28);
+  border-radius: 12px;
+  color: #1c1c1a;
+  box-shadow:
+    0 18px 44px rgba(18, 17, 15, 0.24),
+    0 2px 6px rgba(18, 17, 15, 0.12),
+    inset 0 0 0 2.5px rgba(249, 246, 239, 0.92),
+    inset 0 0 0 3.5px rgba(23, 22, 20, 0.10);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.intro-story-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(23, 22, 20, 0.14);
+}
+
+.intro-story-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.intro-story-seal {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #171614;
+  color: #f4f0e6;
+  border: 1px solid #171614;
+  box-shadow: inset 0 0 0 1.5px rgba(244, 240, 230, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.intro-story-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.intro-story-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #7c786e;
+}
+
+.intro-story-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #171614;
+  line-height: 1.25;
+}
+
+.intro-story-step-pill {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(23, 22, 20, 0.06);
+  border: 1px solid rgba(23, 22, 20, 0.16);
+  font-size: 11px;
+  font-weight: 700;
+  color: #4a4843;
+}
+
+.intro-story-stage {
+  position: relative;
+  padding: 13px 13px 12px;
+  border-radius: 9px;
+  background: rgba(252, 250, 245, 0.88);
+  border: 1px solid rgba(23, 22, 20, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(23, 22, 20, 0.04);
+  margin-bottom: 13px;
+}
+
+.intro-story-speaker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 11px;
+  padding-bottom: 9px;
+  border-bottom: 1px dashed rgba(23, 22, 20, 0.14);
+}
+
+.intro-story-orb {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #f4efe3 0%, #e5decb 100%);
+  border: 1.5px solid rgba(23, 22, 20, 0.28);
+  box-shadow: inset 0 0 0 2px rgba(250, 247, 240, 0.9);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.intro-story-orb svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
+.intro-story-speaker-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.intro-speaker-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.intro-speaker-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: #171614;
+  color: #f4f0e6;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.intro-speaker-badge.is-jade {
+  background: #255d4f;
+}
+
+.intro-scene-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #171614;
+}
+
+.intro-scene-sub {
+  font-size: 11px;
+  color: #6b665c;
+}
+
+.intro-story-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.intro-story-p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #2b2925;
+}
+
+.intro-story-p strong {
+  color: #171614;
+  font-weight: 700;
+}
+
+.intro-story-stamps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.intro-stamp-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: #f5f0e5;
+  border: 1px solid rgba(23, 22, 20, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 252, 245, 0.72);
+}
+
+.intro-stamp-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: #171614;
+  color: #f4f0e6;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.intro-stamp-num.is-jade {
+  background: #255d4f;
+}
+
+.intro-stamp-num.is-cinnabar {
+  background: #9e3026;
+}
+
+.intro-stamp-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.intro-stamp-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #171614;
+  margin-bottom: 2px;
+}
+
+.intro-stamp-desc {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #4a4843;
+}
+
+.intro-stamp-desc strong {
+  color: #171614;
+  font-weight: 700;
+}
+
+.intro-story-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.intro-story-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.intro-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(23, 22, 20, 0.18);
+  transition: width 0.18s ease, background-color 0.18s ease;
+}
+
+.intro-dot.is-done {
+  background: #255d4f;
+}
+
+.intro-dot.is-active {
+  width: 18px;
+  background: #171614;
+}
+
+.intro-story-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.intro-skip-btn {
+  padding: 5px 8px;
+  border: 0;
+  background: transparent;
+  color: #7c786e;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.intro-skip-btn:hover {
+  color: #171614;
+  text-decoration: underline;
+}
+
+.intro-next-btn,
+.intro-start-btn {
+  padding: 7px 14px;
+  border-radius: 7px;
+  border: 1px solid #171614;
+  background: linear-gradient(180deg, #252320 0%, #171614 100%);
+  color: #f4f0e6;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.14s ease, transform 0.1s ease;
+}
+
+.intro-next-btn:hover,
+.intro-start-btn:hover {
+  opacity: 0.92;
+}
+
+.intro-next-btn:active,
+.intro-start-btn:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 480px) {
+  .intro-story-card {
+    padding: 13px 13px 12px;
+  }
+  .intro-story-p {
+    font-size: 12.5px;
+  }
+  .intro-start-btn {
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+}

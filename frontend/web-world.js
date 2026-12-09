@@ -1188,6 +1188,9 @@
     openTalentAfterTrib: false,
     drawProgress: 0,
     drawDone: false,
+    introStoryScene: 0,
+    introStoryDismissed: false,
+    introFreshBubbleShown: false,
     forgeRaf: 0,
     forgePos: 50,
     forgeDir: 1,
@@ -1523,10 +1526,23 @@
     };
   }
 
+  function isSquadActive(w = state.world) {
+    if (!w) return false;
+    return Boolean(w?.squad_idle?.squad_active === true || (w?.unlocks?.squad && w?.squad_idle?.mode === 'squad'));
+  }
+
+  function isFreshAccount(w = state.world) {
+    if (!w) return false;
+    const rStage = Number(w.sword_evolution?.realm_stage ?? w.ascension?.stage ?? 0);
+    const totalKills = Number(w.zone?.total_kills ?? w.zone?.kills ?? w.zone?.session_kills ?? state.localKills ?? 0);
+    return rStage === 0 && totalKills === 0;
+  }
+
   function isAnyModalOpen() {
     const ids = [
-      'auth-overlay', 'sword-studio-modal', 'boss-result-modal', 'talent-modal', 'forge-modal',
-      'adventure-modal', 'story-modal', 'codex-modal', 'tomb-draw-overlay', 'tribulation-overlay',
+      'auth-overlay', 'intro-dialogue-modal', 'analytics-modal', 'sword-studio-modal', 'boss-result-modal',
+      'talent-modal', 'forge-modal', 'adventure-modal', 'story-modal', 'codex-modal',
+      'tomb-draw-overlay', 'tribulation-overlay',
     ];
     return ids.some((id) => {
       const el = $('#' + id);
@@ -1536,6 +1552,8 @@
 
   function closeTopmostModal() {
     const closeOrder = [
+      'intro-dialogue-modal',
+      'analytics-modal',
       'sword-studio-modal',
       'forge-modal',
       'adventure-modal',
@@ -1547,6 +1565,10 @@
     for (const id of closeOrder) {
       const el = $('#' + id);
       if (el && !el.hidden) {
+        if (id === 'intro-dialogue-modal') {
+          completeIntroStory(true);
+          return true;
+        }
         if (id === 'forge-modal') stopForgeLoop();
         if (id === 'story-modal') state.openStoryId = null;
         el.hidden = true;
@@ -1587,33 +1609,37 @@
     let text = customText;
     if (!text) {
       const w = state.world || {};
-      const fs = w.flying_sword || {};
-      const swordName = getSwordDisplayName();
-      const forgeLv = Number(fs.forge_lv || 0);
-      const swordTag = forgeLv > 0 ? `【${swordName} +${forgeLv}】` : `【${swordName}】`;
-      const ca = (root.CultivationAnalytics && typeof root.CultivationAnalytics.compute === 'function')
-        ? root.CultivationAnalytics.compute(w)
-        : null;
-      const ultPct = Math.round(Number(fs.ult_charge || 0));
-      const pool = [];
-      if (ca?.isAscensionReady) {
-        pool.push(`${swordTag}剑元已十层圆满，引剑渡劫即可破境飞升！`);
-      } else if (ca && ca.nextForgeEtaSec === 0) {
-        pool.push(`${swordTag}灵金充盈，随时可往【修行】淬炼剑锋升阶！`);
-      } else if (ca && ca.forgeRemainingGold > 0) {
-        pool.push(`${swordTag}剑锋含芒，再聚 ${fmtNum(ca.forgeRemainingGold)} 灵金即可淬剑（${ca.nextForgeShortText}）！`);
-      }
-      if (ultPct >= 100) {
-        pool.push(`${swordTag}万剑归宗蓄势已满，按 E 剑雨倾泻扫清群妖！`);
+      if (isFreshAccount(w)) {
+        text = '初临青云仙镇，先按指引出城试剑，淬体塑锋吧！';
       } else {
-        pool.push(`${swordTag}剑意蓄势 ${ultPct}%，按 R 巡山斩妖可稳步蕴养剑气。`);
+        const fs = w.flying_sword || {};
+        const swordName = getSwordDisplayName();
+        const forgeLv = Number(fs.forge_lv || 0);
+        const swordTag = forgeLv > 0 ? `【${swordName} +${forgeLv}】` : `【${swordName}】`;
+        const ca = (root.CultivationAnalytics && typeof root.CultivationAnalytics.compute === 'function')
+          ? root.CultivationAnalytics.compute(w)
+          : null;
+        const ultPct = Math.round(Number(fs.ult_charge || 0));
+        const pool = [];
+        if (ca?.isAscensionReady) {
+          pool.push(`${swordTag}剑元已十层圆满，引剑渡劫即可破境飞升！`);
+        } else if (ca && ca.nextForgeEtaSec === 0) {
+          pool.push(`${swordTag}灵金充盈，随时可往【修行】淬炼剑锋升阶！`);
+        } else if (ca && ca.forgeRemainingGold > 0) {
+          pool.push(`${swordTag}剑锋含芒，再聚 ${fmtNum(ca.forgeRemainingGold)} 灵金即可淬剑（${ca.nextForgeShortText}）！`);
+        }
+        if (ultPct >= 100) {
+          pool.push(`${swordTag}万剑归宗蓄势已满，按 E 剑雨倾泻扫清群妖！`);
+        } else {
+          pool.push(`${swordTag}剑意蓄势 ${ultPct}%，按 R 巡山斩妖可稳步蕴养剑气。`);
+        }
+        if (ca && ca.expPerMin > 0 && !ca.isAscensionReady && !ca.isMaxedRealm) {
+          pool.push(`${swordTag}御剑斩妖效率 +${fmtNum(ca.expPerMin)} 修为/分，下层${ca.nextLayerEtaText}！`);
+        } else {
+          pool.push(`${swordTag}古剑出鞘共鸣山海，挥剑斩妖皆可淬炼剑心！`);
+        }
+        text = pool[Math.floor(Math.random() * pool.length)];
       }
-      if (ca && ca.expPerMin > 0 && !ca.isAscensionReady && !ca.isMaxedRealm) {
-        pool.push(`${swordTag}御剑斩妖效率 +${fmtNum(ca.expPerMin)} 修为/分，下层${ca.nextLayerEtaText}！`);
-      } else {
-        pool.push(`${swordTag}古剑出鞘共鸣山海，挥剑斩妖皆可淬炼剑心！`);
-      }
-      text = pool[Math.floor(Math.random() * pool.length)];
     }
     bubble.textContent = text;
     bubble.classList.remove('is-faded', 'is-hidden', 'is-pop');
@@ -1800,6 +1826,9 @@
   function resetLocalRunState() {
     state.drawDone = false;
     state.drawProgress = 0;
+    state.introStoryScene = 0;
+    state.introStoryDismissed = false;
+    state.introFreshBubbleShown = false;
     state.lastExp = 0;
     state.expSamples = [];
     state.localKills = 0;
@@ -1833,6 +1862,12 @@
     if (tb) tb.hidden = true;
     const rp = $('#web-rally-pill');
     if (rp) rp.hidden = true;
+    const nrc = $('#web-next-realm-card');
+    if (nrc) nrc.hidden = true;
+    const im = $('#intro-dialogue-modal');
+    if (im) im.hidden = true;
+    const am = $('#analytics-modal');
+    if (am) am.hidden = true;
     const fl = $('#float-layer');
     if (fl) fl.innerHTML = '';
     const cb = $('#combo-badge');
@@ -2056,10 +2091,32 @@
         if (state.moyuMode === 0) showTrialOutcomeModal(tOut);
       }
 
-      // 新存档自动触发古剑冢拔剑仪式（仅非摸鱼隐身状态）
-      if (state.world.sword_drawn === false && !state.drawDone && state.moyuMode === 0) {
+      // 新账号自动弹出「初临青云·问道序章」三幕水墨叙事卷（仅当服务端明确标记 seen === false 且本地未读）
+      const introModal = $('#intro-dialogue-modal');
+      if (
+        state.world.intro_story?.seen === false
+        && !state.introStoryDismissed
+        && !readIntroSeenLocal()
+        && state.moyuMode === 0
+      ) {
+        if (introModal && introModal.hidden) openIntroStory(0);
+      }
+
+      // 新存档自动触发古剑冢拔剑仪式（仅非摸鱼隐身状态，且等待开篇叙事卷收起后）
+      const introOpen = Boolean(introModal && !introModal.hidden);
+      if (!introOpen && state.world.sword_drawn === false && !state.drawDone && state.moyuMode === 0) {
         const ov = $('#tomb-draw-overlay');
         if (ov && ov.hidden) openTombDraw();
+      }
+
+      // 新号剑灵首句呼应初临青云剧情
+      if (isFreshAccount(state.world) && !state.introFreshBubbleShown && state.moyuMode === 0) {
+        state.introFreshBubbleShown = true;
+        const initBubble = $('#spirit-bubble');
+        if (initBubble) {
+          initBubble.textContent = '初临青云仙镇，先按指引出城试剑，淬体塑锋吧！';
+          initBubble.classList.remove('is-faded', 'is-hidden');
+        }
       }
 
       // 实时检测渐进功能解锁并播报水墨欢庆提示
@@ -2109,6 +2166,7 @@
       swordStage: rStage,
       stage: rStage,
       heroMaxHp: ab.maxHp,
+      heroDmgRef: ab.dcMax,
       onHeroHit: handleHeroHit,
       onHeroDeath: handleHeroDeath,
       onSpecialSpawn: handleSpecialSpawnNotice,
@@ -2121,7 +2179,7 @@
       arcUnlocked: unlockedSkills.includes('arc'),
       wheelEnabled: unlockedSkills.includes('wheel'),
       bladeColor: curSpec?.color || pal.vfx,
-      partyAllies: party.allies || [],
+      partyAllies: isSquadActive(w) ? (party.allies || []) : [],
       isIncarnate: isIncarnateMode(),
       swordShape,
       customSword,
@@ -2135,7 +2193,7 @@
     if (typeof bw.syncConfig === 'function') bw.syncConfig(cfg);
     else if (typeof bw.syncHordeConfig === 'function') bw.syncHordeConfig(cfg);
     if (typeof bw.syncPeers === 'function') {
-      bw.syncPeers(Array.isArray(w.peers) ? w.peers : []);
+      bw.syncPeers(isSquadActive(w) && Array.isArray(w.peers) ? w.peers : []);
     }
     if (typeof bw.syncHeroVisual === 'function') {
       bw.syncHeroVisual({
@@ -2316,7 +2374,7 @@
       : `${fmtNum(exp)}/${fmtNum(maxExp)} · ${pct.toFixed(0)}%`;
     setTextIfChanged('cult-pct', cultPctText);
 
-    const rateTxtEl = $('#hud-rate-txt');
+    const rateTxtEl = $('#hud-rate-txt') || $('#hud-exp-pace');
     if (rateTxtEl && root.CultivationAnalytics && typeof root.CultivationAnalytics.renderCompactLine === 'function') {
       const compactHtml = root.CultivationAnalytics.renderCompactLine(w);
       if (state.hudCache.hudRateHtml !== compactHtml) {
@@ -2324,6 +2382,11 @@
         rateTxtEl.innerHTML = compactHtml;
       }
     }
+
+    const peerFeedEl = $('#web-peer-feed');
+    if (peerFeedEl) peerFeedEl.hidden = !isSquadActive(w);
+
+    renderNextRealmCard();
 
     // 2. 一级摸鱼极简条 & 二级老板键低调遥测
     setTextIfChanged('moyu-realm', realm);
@@ -2513,6 +2576,7 @@
   }
 
   function handlePeerSkill(info = {}) {
+    if (!isSquadActive(state.world)) return;
     if (!info || state.moyuMode > 0 || state.drawerOpen || state.hudHidden || isAnyModalOpen()) return;
     if (isHeroInTownPeaceZone()) return;
     const now = Date.now();
@@ -2790,6 +2854,368 @@
     const fill = $('#target-hp-fill');
     if (fill) fill.style.width = mPct.toFixed(1) + '%';
     bar.hidden = false;
+  }
+
+  const NEXT_REALM_UNLOCK_NOTES = {
+    1: '灵剑出世·三大剑技',
+    2: '疾电连斩·剑意绵长',
+    3: '无垢剑体·洞府进阶',
+    4: '引气御剑·蕴养灵识',
+    5: '人剑合一·剑灵出世',
+    6: '无垢剑丹·威压妖王',
+    7: '神念万剑·千里诛妖',
+    8: '太虚灵脉·剑域成形',
+    9: '鸿蒙开天·万古独尊',
+  };
+
+  function warpToAscensionTerrace() {
+    flyToAscensionTerrace();
+    if (state.world?.ascension?.can_attempt) {
+      void triggerAscensionFromTerrace();
+    } else if (isFeatureUnlocked('cultivate')) {
+      openDrawer('cultivate');
+    }
+  }
+
+  function openAnalyticsModal() {
+    const modal = $('#analytics-modal');
+    const body = $('#analytics-modal-body');
+    const w = state.world;
+    if (!modal || !body || !w) {
+      openDrawer('cultivate');
+      return;
+    }
+    const v = state.view || {};
+    const caApi = root.CultivationAnalytics;
+    const ca = caApi ? (typeof caApi.computeMetrics === 'function' ? caApi.computeMetrics(w) : caApi.compute?.(w)) : null;
+    const cardHtml = caApi && typeof caApi.renderCardHtml === 'function'
+      ? caApi.renderCardHtml({ world: w, view: v })
+      : '';
+    body.innerHTML = `
+      <div class="analytics-modal-head">
+        <span class="analytics-modal-title">修炼进度与效率分析</span>
+        <button type="button" class="analytics-modal-close" id="btn-close-analytics" aria-label="关闭效率分析">×</button>
+      </div>
+      ${cardHtml}
+      ${ca?.smartTip ? `
+        <div class="analytics-tip-bar">
+          <span class="analytics-tip-tag ${ca.smartTipAlert ? 'is-alert' : ''}">${esc(ca.smartTipTag || '建议')}</span>
+          <span>${esc(ca.smartTip)}</span>
+        </div>
+      ` : ''}
+    `;
+    modal.hidden = false;
+    playSwordChime('normal');
+  }
+
+  function renderNextRealmCard() {
+    const card = $('#web-next-realm-card');
+    const w = state.world;
+    if (!card || !w) {
+      if (card) card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+
+    const ab = readAbility();
+    const asc = w.ascension || {};
+    const nxt = asc.next || null;
+    const prev = w.next_realm_preview || null;
+    const caApi = root.CultivationAnalytics;
+    const ca = caApi ? (typeof caApi.computeMetrics === 'function' ? caApi.computeMetrics(w) : caApi.compute?.(w)) : null;
+
+    const isMaxed = Boolean(prev?.is_max_realm ?? prev?.is_maxed ?? asc.maxed ?? (!nxt && !prev?.next_name));
+    const nextName = isMaxed ? '合道圆满' : String(prev?.next_name || nxt?.name || '下境');
+    const canBreak = !isMaxed && Boolean(prev?.can_breakthrough ?? prev?.can_attempt ?? asc.can_attempt);
+    const successRate = Math.max(0, Math.min(100, Math.round(Number(prev?.success_rate_pct ?? prev?.success_rate ?? prev?.base_rate ?? asc.base_rate ?? 0))));
+    const subLayer = Math.max(1, Math.min(10, Number(prev?.current_layer ?? prev?.sub_layer ?? asc.sub_layer ?? w.sword_evolution?.sub_layer ?? ca?.realmLayer ?? 1)));
+    const reqSub = Math.max(1, Number(prev?.req_layer ?? prev?.req_sub_layer ?? nxt?.req_sub_layer ?? 10));
+    const powerNow = Math.max(0, Math.round(Number(prev?.cur_power ?? prev?.power ?? ab.power ?? 0)));
+    const reqPower = Math.max(0, Math.round(Number(prev?.req_power ?? nxt?.req_power ?? 0)));
+    const tombCleared = Math.max(0, Number(prev?.cur_tomb ?? prev?.tomb_cleared ?? w.sword_tomb?.cleared ?? 0));
+    const reqTomb = Math.max(0, Number(prev?.req_tomb ?? nxt?.req_tomb ?? 0));
+    const forgeLv = Math.max(0, Number(prev?.cur_forge ?? prev?.forge_lv ?? w.flying_sword?.forge_lv ?? ca?.forgeLv ?? 0));
+    const recForge = Math.max(1, Number(prev?.rec_forge ?? 1));
+
+    const expPct = isMaxed || ca?.isAscensionReady
+      ? 100
+      : Math.max(0, Math.min(100, Math.round(Number(prev?.exp_pct ?? ca?.expPct ?? 0))));
+    const expPerMin = Math.max(0, Math.round(Number(ca?.expPerMin ?? 0)));
+    const nextLayerEta = isMaxed
+      ? '已登巅峰'
+      : ca?.isAscensionReady
+        ? '圆满可破'
+        : String(ca?.nextLayerEtaText || '测算中');
+    const forgeReady = ca?.nextForgeEtaSec === 0;
+
+    const hpGainPct = Number(
+      prev?.hp_gain_pct
+      ?? prev?.hp_pct_gain
+      ?? (nxt?.bonus_hp ? Math.max(12, Math.round((Number(nxt.bonus_hp) / Math.max(120, ab.maxHp)) * 100)) : 28)
+    );
+    const atkGainPct = Number(
+      prev?.atk_gain_pct
+      ?? prev?.atk_pct_gain
+      ?? (nxt?.bonus_atk ? Math.max(15, Math.round((Number(nxt.bonus_atk) / Math.max(18, ab.dcMax)) * 100)) : 32)
+    );
+    const nextStageNum = Number(prev?.next_stage ?? nxt?.stage ?? (Number(asc.stage ?? 0) + 1));
+    const unlockNote = String(
+      prev?.next_unlock_note
+      || prev?.unlock_note
+      || NEXT_REALM_UNLOCK_NOTES[nextStageNum]
+      || '剑元威能跃升'
+    );
+
+    const layerOk = isMaxed || Boolean(prev?.layer_ok ?? (subLayer >= reqSub));
+    const powerOk = isMaxed || Boolean(prev?.power_ok ?? (powerNow >= reqPower));
+    const thirdOk = isMaxed || (reqTomb > 0 ? Boolean(prev?.tomb_ok ?? (tombCleared >= reqTomb)) : forgeLv >= recForge);
+
+    const cacheKey = [
+      isMaxed ? 1 : 0, nextName, canBreak ? 1 : 0, successRate,
+      subLayer, reqSub, powerNow, reqPower, tombCleared, reqTomb, forgeLv,
+      expPct, expPerMin, nextLayerEta, forgeReady ? 1 : 0,
+      hpGainPct, atkGainPct, unlockNote,
+    ].join('|');
+    if (state.hudCache.nextRealmKey === cacheKey) return;
+    state.hudCache.nextRealmKey = cacheKey;
+
+    const statusPillHtml = isMaxed
+      ? '<span class="wnr-status is-maxed">合道圆满</span>'
+      : canBreak
+        ? '<span class="wnr-status is-ready">可破境</span>'
+        : `<span class="wnr-status">成率 ${successRate}%</span>`;
+
+    const thirdPillHtml = reqTomb > 0
+      ? `
+        <div class="wnr-req-pill ${thirdOk ? 'is-ok' : 'is-need'}">
+          <span class="wnr-req-top">${thirdOk ? '✓' : '○'} 剑冢</span>
+          <span class="wnr-req-val">${tombCleared}/${reqTomb}重</span>
+        </div>
+      `
+      : `
+        <div class="wnr-req-pill ${thirdOk ? 'is-ok' : 'is-need'}">
+          <span class="wnr-req-top">${thirdOk ? '✓' : '○'} 淬剑</span>
+          <span class="wnr-req-val">剑胚 +${forgeLv}</span>
+        </div>
+      `;
+
+    const benefitLineHtml = isMaxed
+      ? '破境益：<b>合道圆满</b> · 淬剑问道、剑冢争锋'
+      : `破境益：气血<b>+${hpGainPct}%</b> · 攻<b>+${atkGainPct}%</b> · ${esc(unlockNote)}`;
+
+    card.innerHTML = `
+      <div class="wnr-head">
+        <span class="wnr-title">${isMaxed ? '合道圆满' : `下境 · ${esc(nextName)}`}</span>
+        ${statusPillHtml}
+      </div>
+      <div class="wnr-exp-block">
+        <div class="wnr-exp-head">
+          <span>本层 ${expPct}%</span>
+          <span>大境 ${subLayer}/${reqSub}层</span>
+        </div>
+        <div class="wnr-bar-track"><div class="wnr-bar-fill ${canBreak ? 'is-ready' : ''}" style="width:${expPct}%"></div></div>
+        <div class="wnr-meta-row">
+          <span class="wnr-meta-left"><b>+${fmtNum(expPerMin)}/分</b> · 下层${esc(nextLayerEta)}</span>
+          ${forgeReady ? '<span class="wnr-forge-tag">可淬剑</span>' : ''}
+        </div>
+      </div>
+      <div class="wnr-req-sec">
+        <div class="wnr-req-lbl">
+          <span>破境所需</span>
+          <span>${canBreak ? '诸缘已备' : isMaxed ? '已臻至境' : '稳步修行'}</span>
+        </div>
+        <div class="wnr-req-grid">
+          <div class="wnr-req-pill ${layerOk ? 'is-ok' : 'is-need'}">
+            <span class="wnr-req-top">${layerOk ? '✓' : '○'} 层数</span>
+            <span class="wnr-req-val">${subLayer}/${reqSub}层</span>
+          </div>
+          <div class="wnr-req-pill ${powerOk ? 'is-ok' : 'is-need'}">
+            <span class="wnr-req-top">${powerOk ? '✓' : '○'} 战力</span>
+            <span class="wnr-req-val">${fmtNum(powerNow)}/${fmtNum(reqPower)}</span>
+          </div>
+          ${thirdPillHtml}
+        </div>
+      </div>
+      <div class="wnr-benefit" title="${esc(isMaxed ? '已登合道巅峰' : `气血+${hpGainPct}% · 攻+${atkGainPct}% · ${unlockNote}`)}">${benefitLineHtml}</div>
+      <div class="wnr-actions">
+        ${canBreak
+          ? '<button type="button" class="wnr-btn is-ascend" data-wnr-act="ascend">登升仙台 · 渡劫</button>'
+          : '<button type="button" class="wnr-btn is-primary" data-wnr-act="cultivate">修行 · 淬剑</button>'}
+        <button type="button" class="wnr-btn" data-wnr-act="analytics">效率分析</button>
+      </div>
+    `;
+  }
+
+  /* ==========================================================================
+     初临青云 · 问道序章三幕水墨叙事卷 (#intro-dialogue-modal)
+     ========================================================================== */
+  function introSeenStorageKey() {
+    const acc = state.session?.account_id || state.session?.account || state.world?.self?.name || 'default';
+    return 'swordidle_intro_seen_' + String(acc);
+  }
+
+  function readIntroSeenLocal() {
+    try {
+      return root.localStorage?.getItem(introSeenStorageKey()) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function writeIntroSeenLocal() {
+    try {
+      root.localStorage?.setItem(introSeenStorageKey(), '1');
+    } catch {}
+  }
+
+  function introSwordOrbSvg(variant = 'remnant') {
+    const stroke = variant === 'spirit' ? '#255d4f' : '#171614';
+    const accent = variant === 'spirit' ? '#9e3026' : '#8a611c';
+    return `
+      <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <circle cx="20" cy="20" r="17" stroke="${stroke}" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="3 2.5"/>
+        <polygon points="20,5 23.5,12 22.5,27 17.5,27 16.5,12" fill="#e5ece8" stroke="${stroke}" stroke-width="1.5" stroke-linejoin="round"/>
+        <line x1="20" y1="8" x2="20" y2="26" stroke="${stroke}" stroke-width="1" stroke-opacity="0.5"/>
+        <path d="M13 27 Q20 24 27 27 L25.2 29.6 Q20 27.8 14.8 29.6 Z" fill="${accent}" stroke="#171614" stroke-width="1.1"/>
+        <rect x="18.6" y="29.4" width="2.8" height="5.2" rx="1" fill="#2b2621"/>
+        <circle cx="20" cy="35.6" r="1.8" fill="${accent}"/>
+      </svg>
+    `;
+  }
+
+  function renderIntroStoryModal() {
+    const card = $('#intro-story-card');
+    if (!card) return;
+    const idx = Math.max(0, Math.min(2, Number(state.introStoryScene || 0)));
+    const stepNum = idx + 1;
+
+    let stageHtml = '';
+    if (idx === 0) {
+      stageHtml = `
+        <div class="intro-story-speaker">
+          <div class="intro-story-orb">${introSwordOrbSvg('remnant')}</div>
+          <div class="intro-story-speaker-meta">
+            <div class="intro-speaker-badge-row">
+              <span class="intro-speaker-badge">残剑</span>
+              <span class="intro-scene-name">坠落青云 · 残剑初鸣</span>
+            </div>
+            <span class="intro-scene-sub">青云仙镇 · 青石古阶</span>
+          </div>
+        </div>
+        <div class="intro-story-lines">
+          <p class="intro-story-p">「朔风裂云，你怀抱一截灵气枯竭的古剑胚，自天穹裂隙坠落于<strong>青云仙镇</strong>青石阶前。」</p>
+          <p class="intro-story-p">「旧脉已断、凡胎重起，镇外妖雾翻涌，唯独掌中古剑尚留一缕微温。」</p>
+        </div>
+      `;
+    } else if (idx === 1) {
+      stageHtml = `
+        <div class="intro-story-speaker">
+          <div class="intro-story-orb">${introSwordOrbSvg('spirit')}</div>
+          <div class="intro-story-speaker-meta">
+            <div class="intro-speaker-badge-row">
+              <span class="intro-speaker-badge is-jade">剑灵</span>
+              <span class="intro-scene-name">剑灵苏醒 · 锻体问道</span>
+            </div>
+            <span class="intro-scene-sub">本命古剑 · 灵韵初醒</span>
+          </div>
+        </div>
+        <div class="intro-story-lines">
+          <p class="intro-story-p">「……醒了？此地乃山海边缘的<strong>青云仙镇</strong>，城内禁武安宁，可静气修整。」</p>
+          <p class="intro-story-p">「你如今尚在<strong>淬皮凡境</strong>，连引气都未入门。欲重铸剑骨、登临合道，须先出城历练、锻体塑锋！」</p>
+        </div>
+      `;
+    } else {
+      stageHtml = `
+        <div class="intro-story-speaker">
+          <div class="intro-story-orb">${introSwordOrbSvg('spirit')}</div>
+          <div class="intro-story-speaker-meta">
+            <div class="intro-speaker-badge-row">
+              <span class="intro-speaker-badge is-jade">问道</span>
+              <span class="intro-scene-name">问道三步 · 启程指引</span>
+            </div>
+            <span class="intro-scene-sub">从凡胎锻体至合道飞升</span>
+          </div>
+        </div>
+        <div class="intro-story-stamps">
+          <div class="intro-stamp-card">
+            <span class="intro-stamp-num">①</span>
+            <div class="intro-stamp-body">
+              <div class="intro-stamp-title">出城试剑</div>
+              <div class="intro-stamp-desc">点开「历练」前往<strong>青竹山径</strong>，城外<strong>双击</strong>或按空格挥剑斩妖，获取修为与法器。</div>
+            </div>
+          </div>
+          <div class="intro-stamp-card">
+            <span class="intro-stamp-num is-jade">②</span>
+            <div class="intro-stamp-body">
+              <div class="intro-stamp-title">锻体塑剑</div>
+              <div class="intro-stamp-desc">稳步历经<strong>淬皮 → 锻骨 → 易筋 → 洗髓</strong>，进「修行 · 本命铸剑台」亲手塑形锻打专属飞剑。</div>
+            </div>
+          </div>
+          <div class="intro-stamp-card">
+            <span class="intro-stamp-num is-cinnabar">③</span>
+            <div class="intro-stamp-body">
+              <div class="intro-stamp-title">开府登仙</div>
+              <div class="intro-stamp-desc">渐次解锁洞府灵田、炼丹布阵，踏入炼气筑基后御剑破空、再邀道友共讨妖王！</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const dotsHtml = [0, 1, 2].map((d) => {
+      const cls = d === idx ? 'is-active' : (d < idx ? 'is-done' : '');
+      return `<span class="intro-dot ${cls}"></span>`;
+    }).join('');
+
+    card.innerHTML = `
+      <div class="intro-story-head">
+        <div class="intro-story-head-left">
+          <span class="intro-story-seal" aria-hidden="true">序</span>
+          <div class="intro-story-title-wrap">
+            <span class="intro-story-eyebrow">初临青云 · 问道序章</span>
+            <h3 class="intro-story-title">${idx === 0 ? '坠落青云 · 残剑初鸣' : idx === 1 ? '剑灵苏醒 · 锻体问道' : '问道三步 · 启程指引'}</h3>
+          </div>
+        </div>
+        <span class="intro-story-step-pill">${stepNum} / 3</span>
+      </div>
+      <div class="intro-story-stage">${stageHtml}</div>
+      <div class="intro-story-foot">
+        <div class="intro-story-dots" aria-hidden="true">${dotsHtml}</div>
+        <div class="intro-story-acts">
+          <button type="button" class="intro-skip-btn" data-intro-act="skip">跳过</button>
+          ${idx < 2
+            ? '<button type="button" class="intro-next-btn" data-intro-act="next">继续 ›</button>'
+            : '<button type="button" class="intro-start-btn" data-intro-act="finish">拔剑启程 · 踏入青云</button>'}
+        </div>
+      </div>
+    `;
+  }
+
+  function openIntroStory(sceneIdx = 0) {
+    const modal = $('#intro-dialogue-modal');
+    if (!modal) return;
+    state.introStoryScene = Math.max(0, Math.min(2, Number(sceneIdx || 0)));
+    renderIntroStoryModal();
+    modal.hidden = false;
+    playSwordChime('normal');
+  }
+
+  function completeIntroStory(markBackend = true) {
+    const modal = $('#intro-dialogue-modal');
+    if (modal) modal.hidden = true;
+    state.introStoryDismissed = true;
+    writeIntroSeenLocal();
+    const needsMark = Boolean(markBackend && state.world?.intro_story?.seen === false);
+    if (state.world?.intro_story) state.world.intro_story.seen = true;
+    if (needsMark) {
+      void doAction('mark_intro_seen', { seen: true }, true);
+    }
+    if (state.world?.sword_drawn === false && !state.drawDone && state.moyuMode === 0) {
+      const ov = $('#tomb-draw-overlay');
+      if (ov && ov.hidden) openTombDraw();
+    } else if (isFreshAccount(state.world)) {
+      spiritSay('初临青云仙镇，先按指引出城试剑，淬体塑锋吧！');
+    }
   }
 
   function renderGuideCard() {
@@ -3140,7 +3566,7 @@
       return;
     }
     const now = Date.now();
-    if (now - state.slashCooldown < 155) return;
+    if (now - state.slashCooldown < 460) return;
     state.slashCooldown = now;
     state.leftWalking = false;
     state.combatEngageUntil = Math.max(state.combatEngageUntil, now + 2200);
@@ -5518,8 +5944,9 @@
     const squadUnlocked = unlocks.all_unlocked || unlocks.squad;
     const advUnlocked = unlocks.all_unlocked || unlocks.advanced;
     const squadIdle = w.squad_idle || {};
+    const squadActive = isSquadActive(w);
     const advMode = squadUnlocked
-      ? (state.adventureMode || (squadIdle.mode === 'squad' ? 'squad' : 'solo'))
+      ? (state.adventureMode || (squadActive ? 'squad' : 'solo'))
       : 'solo';
     const unlockedAreas = areaList.filter((z) => z.unlocked !== false);
     const defaultSquadArea = (
@@ -5593,7 +6020,7 @@
             const expPerKill = Number(z.exp || z.exp_gain || 0);
             const recPower = Number(z.rec_power || z.recommended_power || ((idx + 1) * 180));
             const unlocked = z.unlocked !== false;
-            const active = !activeBattle && curArea === z.id && squadIdle.mode !== 'squad';
+            const active = !activeBattle && curArea === z.id && !squadActive;
             return `
               <div class="v-tile ${active ? 'is-active' : ''} ${unlocked ? '' : 'is-locked'}">
                 <div class="v-tile-top">
@@ -5620,7 +6047,7 @@
             ${uiIcoBox('map', 'jade')}
             <span>${advMode === 'squad' ? '组队挂机看板' : '山海挂机地标'}</span>
           </div>
-          <span class="v-pill is-jade">${activeBattle ? `剑冢第${activeBattle.layer}重` : (squadIdle.mode === 'squad' ? `组队·${esc(curAreaName)}` : esc(curAreaName))}</span>
+          <span class="v-pill is-jade">${activeBattle ? `剑冢第${activeBattle.layer}重` : (squadActive ? `组队·${esc(curAreaName)}` : esc(curAreaName))}</span>
         </div>
         <div class="adv-mode-switch" role="tablist" aria-label="历练挂机模式">
           <button type="button" class="adv-mode-btn ${advMode === 'solo' ? 'is-active' : ''}" data-adv-mode="solo" role="tab" aria-selected="${advMode === 'solo' ? 'true' : 'false'}">单刷历练</button>
@@ -5771,7 +6198,8 @@
           </div>
         </div>
 
-        <div class="v-tile-grid cols-3">
+        <div class="v-tile-grid cols-2">
+          <button type="button" class="btn-ink" style="padding:6px 4px;font-size:11px;" data-set-act="replay_intro">重温问道序章</button>
           <button type="button" class="btn-ink" style="padding:6px 4px;font-size:11px;" data-set-act="replay_guide">新手引导</button>
           <button type="button" class="btn-ink" style="padding:6px 4px;font-size:11px;" data-set-act="replay_draw">重温拔剑</button>
           <a class="btn-ink" href="./?mode=mobile" style="padding:6px 4px;font-size:11px;text-align:center;text-decoration:none;">手机版</a>
@@ -6958,7 +7386,7 @@
             }
             state.combatEngageUntil = Date.now() + 2200;
             void performManualSlash(state.lastMouseX, state.lastMouseY);
-          }, 220);
+          }, 480);
           return;
         }
         // 3. 野外单点/拖拽：纯粹走路移步（绝不误触挥剑或释放剑气！）
@@ -7217,6 +7645,9 @@
     });
 
     // 六步渐进问道指引卡交互
+    $('#btn-guide-intro')?.addEventListener('click', () => {
+      openIntroStory(0);
+    });
     $('#btn-guide-dismiss')?.addEventListener('click', async () => {
       const res = await doAction('guide_dismiss', { dismissed: true });
       if (res) toast('已收起引导，可在「5 设置 → 新手引导」随时开启');
@@ -7304,9 +7735,46 @@
       }
     });
 
-    // 左上直显效率条 -> 直达「修行」进度与效率分析面板
+    // 左上直显效率条（若存在）& 右下下境突破详情卡交互
     $('#btn-hud-analytics')?.addEventListener('click', () => {
-      openDrawer('cultivate');
+      openAnalyticsModal();
+    });
+
+    $('#web-next-realm-card')?.addEventListener('click', (e) => {
+      const actBtn = e.target.closest('[data-wnr-act]');
+      if (!actBtn) return;
+      const act = actBtn.dataset.wnrAct;
+      if (act === 'ascend') {
+        warpToAscensionTerrace();
+      } else if (act === 'cultivate') {
+        openDrawer('cultivate');
+      } else if (act === 'analytics') {
+        openAnalyticsModal();
+      }
+    });
+
+    $('#analytics-modal')?.addEventListener('click', (e) => {
+      if (e.target === $('#analytics-modal') || e.target.closest('#btn-close-analytics')) {
+        $('#analytics-modal').hidden = true;
+      }
+    });
+
+    $('#intro-dialogue-modal')?.addEventListener('click', (e) => {
+      if (e.target === $('#intro-dialogue-modal')) {
+        completeIntroStory(true);
+        return;
+      }
+      const actBtn = e.target.closest('[data-intro-act]');
+      if (!actBtn) return;
+      const act = actBtn.dataset.introAct;
+      if (act === 'next') {
+        state.introStoryScene = Math.min(2, Number(state.introStoryScene || 0) + 1);
+        renderIntroStoryModal();
+        playSwordChime('normal');
+      } else if (act === 'skip' || act === 'finish') {
+        playSwordChime(act === 'finish' ? 'victory' : 'normal');
+        completeIntroStory(true);
+      }
     });
 
     // 本命飞剑徽章互动（播报剑意状态并触发剑气共鸣）
@@ -8000,6 +8468,9 @@
           }
           renderDrawer();
           toast(state.showFloatText ? '已开启战斗飘字' : '已关闭战斗飘字');
+        } else if (act === 'replay_intro') {
+          closeDrawer();
+          openIntroStory(0);
         } else if (act === 'replay_guide') {
           const res = await doAction('guide_dismiss', { dismissed: false });
           if (res) {
@@ -8414,7 +8885,7 @@
         processCleaveResult(cleave, dmg, crit, false);
       }
       chargeIntent(10);
-    }, 1250);
+    }, 920);
 
     // 2. 剑胚助战 / 游龙穿刺 / 回旋剑轮 / 五人小队协同（安全区或手动走路时严禁触发任何剑气技能特效）
     state.skillTickTimer = setInterval(() => {
@@ -8469,7 +8940,7 @@
         }
       }
 
-      if ((state.world.party?.allies?.length || 0) > 0 && typeof bw.triggerPartyCoop === 'function' && now - state.lastPartyCoopAt >= 2600) {
+      if (isSquadActive(state.world) && (state.world.party?.allies?.length || 0) > 0 && typeof bw.triggerPartyCoop === 'function' && now - state.lastPartyCoopAt >= 2600) {
         state.lastPartyCoopAt = now;
         const coop = bw.triggerPartyCoop(Math.max(12, Math.round(ab.dcMax * 0.95)));
         if (coop?.label && state.moyuMode === 0) {
@@ -8480,7 +8951,7 @@
           if (!isBoss) queueWaveSweep(coop.slain);
         }
       }
-    }, 380);
+    }, 480);
 
     // 3. 高频倒计时 & 技能冷却刷新 (150ms)
     state.uiTickTimer = setInterval(() => {
@@ -8525,7 +8996,7 @@
         });
         if (Array.isArray(res?.world?.peers)) {
           state.world.peers = res.world.peers;
-          bw?.syncPeers?.(res.world.peers);
+          bw?.syncPeers?.(isSquadActive(state.world) ? res.world.peers : []);
         }
       } catch {}
     }, 2500);

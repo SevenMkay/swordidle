@@ -305,6 +305,30 @@ def assert_snapshot_invariants(snap: dict, ctx: str) -> None:
     check_finite_nonneg(fs.get("spirit"), f"[{ctx}] flying_sword.spirit")
     check_finite_nonneg(fs.get("forge_cost"), f"[{ctx}] flying_sword.forge_cost", minimum=1)
     check_finite_nonneg(zone.get("exp_per_hour", 0), f"[{ctx}] zone.exp_per_hour")
+    kpm = zone.get("kills_per_min", 0)
+    check_finite_nonneg(kpm, f"[{ctx}] zone.kills_per_min")
+    check_true(float(kpm) <= 16.01, f"[{ctx}] zone.kills_per_min={kpm} exceeds 16.0 grounded cap")
+
+    nrp = world.get("next_realm_preview")
+    check_true(isinstance(nrp, dict), f"[{ctx}] world.next_realm_preview missing")
+    for k in (
+        "current_stage", "current_name", "current_layer", "is_max_realm",
+        "next_stage", "next_name", "next_is_body_temper", "next_unlock_note",
+        "exp", "max_exp", "exp_pct", "req_layer", "layer_ok",
+        "cur_power", "req_power", "power_ok", "cur_tomb", "req_tomb", "tomb_ok",
+        "cur_forge", "rec_forge", "success_rate_pct", "can_breakthrough",
+        "hp_gain_pct", "atk_gain_pct",
+    ):
+        check_true(k in nrp, f"[{ctx}] next_realm_preview missing key {k}: {nrp}")
+    check_true(bool(nrp["next_name"]) and bool(nrp["next_unlock_note"]), f"[{ctx}] empty next_name/next_unlock_note: {nrp}")
+    check_true(0 <= int(nrp["success_rate_pct"]) <= 100, f"[{ctx}] invalid success_rate_pct: {nrp['success_rate_pct']}")
+    check_true(0.0 <= float(nrp["exp_pct"]) <= 100.0, f"[{ctx}] invalid exp_pct: {nrp['exp_pct']}")
+
+    intro = world.get("intro_story")
+    check_true(
+        isinstance(intro, dict) and isinstance(intro.get("seen"), bool) and bool(intro.get("title")),
+        f"[{ctx}] world.intro_story invalid: {intro}",
+    )
 
     if not asc.get("maxed"):
         base_rate = asc.get("base_rate")
@@ -365,6 +389,11 @@ def test_existing_save_compatibility(app_mod: types.ModuleType, tmp_dir: Path) -
     assert_snapshot_invariants(snap, "save.json initial")
 
     check_true("玉佩" in (eng.state.get("worn") or {}), "save.json missing worn['玉佩']")
+    intro_save = snap["world"].get("intro_story") or {}
+    check_true(
+        intro_save.get("seen") is True and intro_save.get("title") == "初临青云 · 问道序章",
+        f"data/save.json must migrate with intro_story.seen == True, got {intro_save}",
+    )
     u_save = snap["world"].get("unlocks") or {}
     check_true(
         u_save.get("all_unlocked") is True
@@ -727,6 +756,13 @@ def test_full_progression_0_to_9(app_mod: types.ModuleType, tmp_dir: Path) -> No
 
         if stage == 9:
             check_true(s_l10["world"]["ascension"]["maxed"] is True, "Stage 9 (合道境) should report ascension.maxed == True")
+            nrp_max = s_l10["world"]["next_realm_preview"]
+            check_true(
+                nrp_max["is_max_realm"] is True
+                and nrp_max["next_name"] == "合道圆满"
+                and nrp_max["next_unlock_note"] == "剑道大成 · 傲视山海九域",
+                f"Unexpected Stage 9 max next_realm_preview: {nrp_max}",
+            )
             break
 
         nxt_spec = app_mod.REALMS[stage + 1]
@@ -1148,9 +1184,40 @@ def test_peers_and_guide(app_mod: types.ModuleType, tmp_dir: Path) -> None:
     eng_a = app_mod.SwordWorldEngine(account_id="peer_alpha", save_path=tmp_dir / "peer_a.json", display_name="清风剑主", fresh=True)
     eng_b = app_mod.SwordWorldEngine(account_id="peer_beta", save_path=tmp_dir / "peer_b.json", display_name="紫霞道友", fresh=True)
 
-    # 1. Calm newcomer start + Solo snapshot has 4 roaming Xianxia NPC peers with MMO roles
+    # 1. Calm newcomer start + intro_story + next_realm_preview + grounded kill rate + Solo snapshot has 4 roaming Xianxia NPC peers
     snap_a0 = eng_a.snapshot()
     check_true(snap_a0["world"]["zone"]["hunting"] is False, "Fresh account must start calmly with zone.hunting == False")
+    intro0 = snap_a0["world"].get("intro_story") or {}
+    check_true(
+        intro0.get("seen") is False and intro0.get("title") == "初临青云 · 问道序章",
+        f"Fresh account must have intro_story.seen == False, got {intro0}",
+    )
+    snap_intro, _, ex_intro = eng_a.action({"action": "mark_intro_seen"})
+    check_true(
+        snap_intro["world"]["intro_story"]["seen"] is True
+        and (ex_intro.get("intro_story") or {}).get("seen") is True,
+        f"mark_intro_seen did not toggle seen to True: {snap_intro['world']['intro_story']} / {ex_intro}",
+    )
+    nrp0 = snap_a0["world"]["next_realm_preview"]
+    check_true(
+        nrp0["current_stage"] == 0
+        and nrp0["current_name"] == "淬皮境"
+        and nrp0["next_stage"] == 1
+        and nrp0["next_name"] == "锻骨境"
+        and nrp0["req_power"] == 3500
+        and nrp0["req_tomb"] == 0
+        and nrp0["next_unlock_note"] == "筋骨重铸 · 气血攻防跃升"
+        and nrp0["rec_forge"] == 3
+        and 35 <= nrp0["hp_gain_pct"] <= 60
+        and 28 <= nrp0["atk_gain_pct"] <= 50,
+        f"Unexpected fresh next_realm_preview: {nrp0}",
+    )
+    # Grounded monster kill rate check on fresh hunting account (8-16 只/分)
+    eng_kpm = app_mod.SwordWorldEngine(account_id="kpm_probe", save_path=tmp_dir / "kpm_probe.json", display_name="测速剑修", fresh=True)
+    eng_kpm.state["hunting"] = True
+    snap_kpm = eng_kpm.snapshot()
+    kpm_fresh = float(snap_kpm["world"]["zone"]["kills_per_min"])
+    check_true(8.0 <= kpm_fresh <= 16.0, f"Fresh hunting kills_per_min={kpm_fresh} outside grounded [8.0, 16.0] range")
     peers_solo = snap_a0["world"].get("peers")
     check_true(isinstance(peers_solo, list) and len(peers_solo) == 4, f"Expected 4 peers when solo, got {peers_solo}")
     expected_npc_roles = {
@@ -1304,11 +1371,12 @@ def test_peers_and_guide(app_mod: types.ModuleType, tmp_dir: Path) -> None:
     eng_a.action({"action": "guide_claim_step", "step_id": "g4_dongfu"})
     check_true(eng_a.state["gold"] == gold_pre + 500, "g4_dongfu claim did not grant 500 gold")
 
-    # 4. Squad Idle Co-Op (squad_set_mode, squad_rally, +20% EXP bonus) & Step 5 (g5_squad)
+    # 4. Squad Idle Co-Op (squad_set_mode, squad_rally, squad_active, +20% EXP bonus) & Step 5 (g5_squad)
     sq0 = snap_a0["world"].get("squad_idle")
     check_true(isinstance(sq0, dict), "world.squad_idle missing from snapshot")
     check_true(
         sq0["mode"] == "solo"
+        and sq0.get("squad_active") is False
         and str(sq0["room_code"]).startswith("青云-")
         and sq0["rallied_once"] is False
         and sq0["synergy_exp_pct"] == 20
@@ -1325,9 +1393,12 @@ def test_peers_and_guide(app_mod: types.ModuleType, tmp_dir: Path) -> None:
         "room_code": "青云-99887766554433!!!",
     })
     sq_sm = snap_sm["world"]["squad_idle"]
-    check_true(sq_sm["mode"] == "squad" and sq_sm["target_area"] == "0:蛤蟆", f"squad_set_mode failed: {sq_sm}")
+    check_true(
+        sq_sm["mode"] == "squad" and sq_sm.get("squad_active") is True and sq_sm["target_area"] == "0:蛤蟆",
+        f"squad_set_mode failed: {sq_sm}",
+    )
     check_true(len(sq_sm["room_code"]) <= 12 and "!" not in sq_sm["room_code"], f"room_code not sanitized/truncated: {sq_sm['room_code']!r}")
-    check_true((ex_sm.get("squad_idle") or {}).get("mode") == "squad", f"squad_set_mode missing extra.squad_idle: {ex_sm}")
+    check_true((ex_sm.get("squad_idle") or {}).get("mode") == "squad" and (ex_sm.get("squad_idle") or {}).get("squad_active") is True, f"squad_set_mode missing extra.squad_idle: {ex_sm}")
 
     # Verify +20% squad synergy EXP bonus in idle combat
     idle_squad = eng_a._calc_idle_rewards(1800.0)

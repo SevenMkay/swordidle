@@ -1171,7 +1171,8 @@
     let dashTrailAcc = 0;
     let slashSwing = 0;
     let slashTimer = 0;
-    const slashDuration = 0.36;
+    const slashDuration = 0.44;
+    let autoSlashCd = 0;
     let castTimer = 0;
     const castDuration = 0.85;
     let heroActionMode = 'idle';
@@ -1182,6 +1183,7 @@
     let mobFreezeTimer = 0;
     let mobSlowTimer = 0;
     let respawnTimer = 0;
+    let nextRespawnInterval = 4.8;
     let manualFlightTimer = 0;
     let frameCounter = 0;
 
@@ -1350,7 +1352,9 @@
       }
       cfgPalette = next;
     }
-    let cfgBaseHp = 60;
+    let cfgBaseHp = 180;
+    let cfgHeroPower = 120;
+    let cfgHeroDmgRef = 30;
     let cfgBossMode = false;
     let cfgTrialMode = false;
     let cfgEliteWave = false;
@@ -1621,6 +1625,13 @@
       hitFlashMesh.visible = false;
       g.add(hitFlashMesh);
       ud.hitFlashMesh = hitFlashMesh;
+
+      // 妖物蓄势反击朱砂前摇警戒环（共享几何体与材质，零每帧分配）
+      const telegraphRing = new THREE.Mesh(geo.hitRing, getSharedBasicMat('#c83b2b', true, 0.76));
+      telegraphRing.position.y = 0.12;
+      telegraphRing.visible = false;
+      g.add(telegraphRing);
+      ud.telegraphRing = telegraphRing;
 
       if (species === 'bamboo_puppet') {
         // 1. 竹林剑傀：斗笠木偶剑客（翠竹斗笠 + 沉墨木躯 + 寒青短剑）
@@ -4119,6 +4130,7 @@
       if (ud.shieldGroup) ud.shieldGroup.visible = (species === 'shield');
       if (ud.shieldLayer2) ud.shieldLayer2.visible = (species === 'shield');
       if (ud.hitFlashMesh) ud.hitFlashMesh.visible = false;
+      if (ud.telegraphRing) ud.telegraphRing.visible = false;
       if (ud.hpBarGroup) ud.hpBarGroup.visible = true;
       if (ud.hpFillMesh) {
         ud.hpFillMesh.scale.x = 1;
@@ -4250,19 +4262,27 @@
         scene.add(mesh);
       }
 
-      let hpMult = elite ? 1.55 : (0.82 + Math.random() * 0.34);
-      let speed = (elite ? 2.7 : 3.4) + Math.random() * 0.9;
-      if (species === 'golem') { hpMult *= 1.65; speed *= 0.74; }
-      else if (species === 'flame_fox') { hpMult *= 0.85; speed *= 1.38; }
-      else if (species === 'bamboo_puppet') { hpMult *= 0.96; speed *= 1.18; }
-      else if (species === 'ink_toad') { hpMult *= 1.05; speed *= 1.02; }
-      else if (species === 'frost_wraith') { hpMult *= 1.08; speed *= 1.08; }
-      else if (species === 'lotus_demon') { hpMult *= 1.52; speed *= 0.96; elite = true; }
-      else if (species === 'treasure') { hpMult = 0.95; speed = 4.85; }
-      else if (species === 'shield') { hpMult = 1.68; speed = 2.45; }
-      else if (species === 'split') { hpMult = 1.18; speed = 3.40; }
+      // 依据主角参考单次伤害动态换算妖物耐久：普通怪 ~5-7 剑、聚宝/稀有 ~8-10 剑、精英/魔将 ~12-15 剑
+      const refHit = Math.max(
+        25,
+        cfgHeroDmgRef || 0,
+        Math.round(Math.pow(Math.max(100, cfgHeroPower), 0.72)),
+        Math.round(cfgBaseHp * 0.22)
+      );
+      let hitCountTarget = elite ? (12.6 + Math.random() * 2.2) : (5.3 + Math.random() * 1.4);
+      let speed = (elite ? 2.55 : 3.2) + Math.random() * 0.8;
+      if (species === 'golem') { hitCountTarget *= 1.18; speed *= 0.74; }
+      else if (species === 'flame_fox') { hitCountTarget *= 0.88; speed *= 1.32; }
+      else if (species === 'bamboo_puppet') { hitCountTarget *= 0.98; speed *= 1.14; }
+      else if (species === 'ink_toad') { hitCountTarget *= 1.05; speed *= 1.00; }
+      else if (species === 'frost_wraith') { hitCountTarget *= 1.06; speed *= 1.06; }
+      else if (species === 'lotus_demon') { hitCountTarget = 12.8 + Math.random() * 2.2; speed *= 0.94; elite = true; }
+      else if (species === 'treasure') { hitCountTarget = 8.4 + Math.random() * 1.6; speed = 4.6; }
+      else if (species === 'shield') { hitCountTarget = 13.0 + Math.random() * 2.0; speed = 2.35; elite = true; }
+      else if (species === 'split') { hitCountTarget = 6.2 + Math.random() * 1.2; speed = 3.25; }
 
-      const hp = Math.max(24, Math.round(cfgBaseHp * hpMult));
+      const baseHpFloor = Math.round(cfgBaseHp * (elite ? 2.2 : species === 'treasure' ? 1.5 : 1.0));
+      const hp = Math.max(120, baseHpFloor, Math.round(refHit * hitCountTarget));
       const mobLm = getLandmarkForPoint(x, z);
       mobs.push({
         mesh,
@@ -4286,7 +4306,10 @@
         hp, maxHp: hp,
         elite,
         hitFlash: 0,
-        atkCd: 0.75 + Math.random() * 0.65,
+        recoilTimer: 0,
+        atkCd: 1.5 + Math.random() * 1.0,
+        atkWindup: 0,
+        atkLunge: 0,
         phase: Math.random() * Math.PI * 2,
         speed,
       });
@@ -4333,7 +4356,13 @@
         mesh.position.set(x, y, z);
         scene.add(mesh);
       }
-      const hp = Math.max(14, Math.round(cfgBaseHp * 0.38));
+      const refHit = Math.max(
+        25,
+        cfgHeroDmgRef || 0,
+        Math.round(Math.pow(Math.max(100, cfgHeroPower), 0.72)),
+        Math.round(cfgBaseHp * 0.22)
+      );
+      const hp = Math.max(70, Math.round(cfgBaseHp * 0.55), Math.round(refHit * 3.2));
       const splitLm = getLandmarkForPoint(x, z);
       mobs.push({
         mesh,
@@ -4358,9 +4387,12 @@
         hp, maxHp: hp,
         elite: false,
         hitFlash: 0.5,
-        atkCd: 0.85 + Math.random() * 0.5,
+        recoilTimer: 0,
+        atkCd: 1.6 + Math.random() * 0.9,
+        atkWindup: 0,
+        atkLunge: 0,
         phase: Math.random() * Math.PI * 2,
-        speed: 4.1,
+        speed: 3.9,
       });
     }
 
@@ -4508,7 +4540,8 @@
     function disposePeer3D(p) {
       if (!p) return;
       if (scene && p.root3d) scene.remove(p.root3d);
-      if (p.model3d) disposeGroupSafe(p.model3d);
+      if (p.root3d) disposeGroupSafe(p.root3d);
+      else if (p.model3d) disposeGroupSafe(p.model3d);
       if (p.nameMat) {
         try { p.nameMat.dispose(); } catch (_) {}
       }
@@ -4644,19 +4677,34 @@
     }
 
     function syncPeers(peerList) {
-      const rawSrc = (Array.isArray(peerList) && peerList.length)
-        ? peerList
-        : (coopPeersInitialized ? null : DEFAULT_COOP_PEERS);
-      if (!rawSrc) return;
+      coopPeersInitialized = true;
+      // 默认纯独行修仙：未传入有效小队道友列表时彻底清空同屏队友并归零幻影护盾，绝不自动塞入 DEFAULT_COOP_PEERS！
+      if (!Array.isArray(peerList) || peerList.length === 0) {
+        for (let i = coopPeers.length - 1; i >= 0; i--) {
+          disposePeer3D(coopPeers[i]);
+        }
+        coopPeers.length = 0;
+        heroShield = 0;
+        heroShieldTimer = 0;
+        return;
+      }
       const seenNames = new Set();
       const src = [];
-      for (let i = 0; i < rawSrc.length && src.length < 4; i++) {
-        const nm = String((rawSrc[i] && rawSrc[i].name) || '');
+      for (let i = 0; i < peerList.length && src.length < 4; i++) {
+        const nm = String((peerList[i] && peerList[i].name) || '');
         if (nm && seenNames.has(nm)) continue;
         if (nm) seenNames.add(nm);
-        src.push(rawSrc[i]);
+        src.push(peerList[i]);
       }
-      coopPeersInitialized = true;
+      if (!src.length) {
+        for (let i = coopPeers.length - 1; i >= 0; i--) {
+          disposePeer3D(coopPeers[i]);
+        }
+        coopPeers.length = 0;
+        heroShield = 0;
+        heroShieldTimer = 0;
+        return;
+      }
 
       const byId = Object.create(null);
       for (let i = 0; i < coopPeers.length; i++) {
@@ -4789,6 +4837,17 @@
           disposePeer3D(coopPeers[i]);
           coopPeers.splice(i, 1);
         }
+      }
+      let hasSupportPeer = false;
+      for (let i = 0; i < coopPeers.length; i++) {
+        if (coopPeers[i].role === 'tank' || coopPeers[i].role === 'healer') {
+          hasSupportPeer = true;
+          break;
+        }
+      }
+      if (!hasSupportPeer) {
+        heroShield = 0;
+        heroShieldTimer = 0;
       }
     }
 
@@ -5757,23 +5816,37 @@
       }
     }
 
-    function applyDamageToMob(m, rawDmg, color1, specialSlain, flags, ignoreShield = false) {
+    function applyDamageToMob(m, rawDmg, color1, specialSlain, flags, ignoreShield = false, isUlt = false) {
       if (!m) return false;
+      const numericRaw = Math.max(1, Number(rawDmg) || 1);
+      if (!isUlt && numericRaw > cfgHeroDmgRef) {
+        cfgHeroDmgRef = Math.round(cfgHeroDmgRef * 0.7 + numericRaw * 0.3);
+      }
+
       // 跨境界压制：高阶秘境妖物减伤（高1阶承伤0.55x，高2阶及以上承伤0.25x）
       const mobStage = m.reqStage !== undefined ? m.reqStage : 0;
       const regionStage = (!curInTown && curDangerLv >= 2) ? (cfgRealmStage + (curDangerLv - 1)) : 0;
       const tierDiff = Math.max(mobStage, regionStage) - cfgRealmStage;
       const tierDmgMult = tierDiff >= 2 ? 0.25 : tierDiff === 1 ? 0.55 : 1.0;
-      const scaledDmg = Math.max(1, rawDmg * tierDmgMult);
+      const scaledDmg = Math.max(1, numericRaw * tierDmgMult);
+
+      // 单次伤害上限：保证每只妖物都有清晰多回合交锋过程（普攻普通怪<=30%、精英<=16%、聚宝<=20%，大招<=62%）
+      const isEliteMob = Boolean(m.elite || m.species === 'shield' || m.species === 'lotus_demon');
+      const capRatio = isUlt
+        ? 0.62
+        : (isEliteMob ? 0.16 : (m.species === 'treasure' ? 0.20 : 0.30));
+      const maxAllowedDmg = Math.max(1, Math.ceil(Math.max(1, m.maxHp) * capRatio));
+      const cappedDmg = Math.min(scaledDmg, maxAllowedDmg);
 
       lockedTargetMob = m;
       lockedTargetTimer = 4.5;
 
       if (!ignoreShield && m.shieldHits > 0) {
-        m.hp -= scaledDmg * 0.25;
+        m.hp -= Math.max(1, cappedDmg * 0.30);
         m.shieldHits -= 1;
         m.shieldFlash = 1.0;
-        m.hitFlash = 0.85;
+        m.hitFlash = 0.92;
+        m.recoilTimer = Math.max(m.recoilTimer || 0, 0.22);
         const ud = m.mesh && m.mesh.userData;
         if (m.shieldHits > 0) {
           if (ud && ud.shieldLayer2) ud.shieldLayer2.visible = false;
@@ -5784,12 +5857,13 @@
           spawn3DRing(m.x, m.y + 0.22, m.z, 2.5, '#f2c258', 2.8);
           spawnParticles(m.x, m.y + 0.9, m.z, 10, '#f2c258', '#d63222', 1.15);
           shakeAmt = Math.max(shakeAmt, 0.34);
-          hitstopSec = Math.max(hitstopSec, 0.032);
+          hitstopSec = Math.max(hitstopSec, 0.036);
           if (flags) flags.shieldBroken = true;
         }
       } else {
-        m.hp -= scaledDmg;
+        m.hp -= cappedDmg;
         m.hitFlash = 1.0;
+        m.recoilTimer = Math.max(m.recoilTimer || 0, 0.24);
       }
 
       if (m.hp <= 0) {
@@ -5808,6 +5882,11 @@
         }
         return true;
       }
+
+      // 清晰受击顿挫与飞墨飞溅：令每一剑的交锋过程肉眼可见
+      spawnParticles(m.x, m.y + 0.85, m.z, 5, '#191b1c', color1 || '#a93629', 0.92, false);
+      spawn3DRing(m.x, m.y + 0.12, m.z, 1.55, color1 || '#c83b2b', 3.8);
+      hitstopSec = Math.max(hitstopSec, 0.018);
       return false;
     }
 
@@ -6051,25 +6130,38 @@
         spawn3DRing(heroPos.x, heroPos.y, heroPos.z, 5.2, c1, 2.8);
       }
 
-      // 无双宽域剑气范围 (8.2+ 半径 & 宽扇区)
-      const reach = 8.2 + (cfgIsIncarnate ? 1.2 : 0) + (crit ? 0.9 : 0);
+      // 紧凑单剑交锋范围：主目标 + 紧邻 1~2 只贴身妖物（告别一剑清空远距全屏）
+      const reach = 6.0 + (cfgIsIncarnate ? 0.8 : 0) + (crit ? 0.5 : 0);
       const reach2 = reach * reach;
-      const halfCone = isSpin360 ? Math.PI : (Math.PI * 0.48);
+      const halfCone = isSpin360 ? Math.PI : (Math.PI * 0.34);
       const cosHalf = Math.cos(halfCone);
 
-      const candidates = [];
+      const rawCandidates = [];
       for (let i = 0; i < mobs.length; i++) {
         const m = mobs[i];
         const dx = m.x - heroPos.x;
         const dz = m.z - heroPos.z;
         const d2 = dx * dx + dz * dz;
         if (d2 > reach2) continue;
-        if (!isSpin360 && d2 > 4.0) {
+        if (!isSpin360 && d2 > 3.2) {
           const invD = 1 / Math.sqrt(d2);
           const dot = (dx * invD) * aimX + (dz * invD) * aimZ;
           if (dot < cosHalf) continue;
         }
-        candidates.push(m);
+        rawCandidates.push({ m, d2 });
+      }
+      rawCandidates.sort((a, b) => a.d2 - b.d2);
+      const maxHitTargets = isSpin360 ? 3 : 2;
+      const candidates = [];
+      if (rawCandidates.length > 0) {
+        const primary = rawCandidates[0].m;
+        candidates.push(primary);
+        for (let i = 1; i < rawCandidates.length && candidates.length < maxHitTargets; i++) {
+          const cand = rawCandidates[i].m;
+          if (isSpin360 || Math.hypot(cand.x - primary.x, cand.z - primary.z) <= 3.4 || rawCandidates[i].d2 <= 9.0) {
+            candidates.push(cand);
+          }
+        }
       }
 
       let slain = 0;
@@ -6197,27 +6289,33 @@
         spawn3DRing(heroPos.x, heroPos.y, heroPos.z, 5.4, c1, 2.6);
       }
 
-      // 宽域穿透通道 + 宽扇区 + 近身 4.2 全命中判定
-      const maxRange = 13.5;
-      const cosWide = Math.cos(0.46); // ~53° 宽前向弧
-      const candidates = [];
+      // 凝练御剑贯穿通道：聚焦主目标与沿线紧邻 1~2 只妖物，逐一拆招更具博弈感
+      const maxRange = 11.5;
+      const cosWide = Math.cos(0.36); // ~41° 前向聚焦扇区
+      const rawCandidates = [];
       for (let i = 0; i < mobs.length; i++) {
         const m = mobs[i];
         const dx = m.x - heroPos.x;
         const dz = m.z - heroPos.z;
         const dist = Math.hypot(dx, dz);
         if (dist > maxRange) continue;
-        if (dist <= 4.2 || isSpin360) {
-          candidates.push(m);
+        if (dist <= 3.2 || isSpin360) {
+          rawCandidates.push({ m, dist });
           continue;
         }
         const along = dx * aimX + dz * aimZ;
-        if (along < -0.5) continue;
+        if (along < -0.3) continue;
         const perp = Math.abs(-dx * aimZ + dz * aimX);
         const dot = along / Math.max(0.001, dist);
-        if (perp <= 3.1 || (dist <= 12.5 && dot >= cosWide)) {
-          candidates.push(m);
+        if (perp <= 2.2 || (dist <= 10.2 && dot >= cosWide)) {
+          rawCandidates.push({ m, dist });
         }
+      }
+      rawCandidates.sort((a, b) => a.dist - b.dist);
+      const maxTargets = (isSpin360 || crit) ? 3 : 2;
+      const candidates = [];
+      for (let i = 0; i < rawCandidates.length && candidates.length < maxTargets; i++) {
+        candidates.push(rawCandidates[i].m);
       }
 
       let slain = 0;
@@ -6284,15 +6382,17 @@
     }
 
     function autoSlashNearest(dmg, crit) {
-      if (isPeacefulTownMode() || isHeroManuallyWalking()) {
+      if (isPeacefulTownMode() || isHeroManuallyWalking() || autoSlashCd > 0) {
         const specialSlain = { treasure: 0, shield: 0, split: 0 };
         return {
           slain: 0, hitCount: 0, specialSlain, shieldBroken: false,
           hits: 0, kills: 0, specials: specialSlain, hitSpecials: [], cleaveCount: 0,
           inSafeZone: isPeacefulTownMode(),
           walkingSuppressed: isHeroManuallyWalking(),
+          onCooldown: autoSlashCd > 0,
         };
       }
+      autoSlashCd = 0.92;
       let aim = heroFacing;
       let bestD2 = 169; // 13 单位内自动锁定最近妖物
       for (let i = 0; i < mobs.length; i++) {
@@ -6380,7 +6480,7 @@
 
     function triggerPartyCoop(dmg) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
-      if (!ready || !Array.isArray(cfgPartyAllies) || !cfgPartyAllies.length || !mobs.length || isPeacefulTownMode() || isHeroManuallyWalking()) {
+      if (!ready || coopPeers.length === 0 || !Array.isArray(cfgPartyAllies) || !cfgPartyAllies.length || !mobs.length || isPeacefulTownMode() || isHeroManuallyWalking()) {
         return { slain: 0, label: '', specialSlain };
       }
       let target = null;
@@ -6445,7 +6545,7 @@
       let slain = 0;
       for (let i = 0; i < inRange.length; i++) {
         const m = inRange[i];
-        if (applyDamageToMob(m, m.maxHp * 1.35, col, specialSlain, null, true)) {
+        if (applyDamageToMob(m, m.maxHp * 0.62, col, specialSlain, null, true, true)) {
           slain++;
         }
       }
@@ -6481,7 +6581,7 @@
           spiritVfx2d.push({ kind: 'lotus', x: heroPos.x, y: heroPos.y, z: heroPos.z, color: color1 || '#2b6b5c', life: 1.0, decay: 0.62 });
         }
         for (let i = 0; i < targets.length; i++) {
-          if (applyDamageToMob(targets[i], targets[i].maxHp * 0.80, '#2b6b5c', specialSlain, null, true)) slain++;
+          if (applyDamageToMob(targets[i], targets[i].maxHp * 0.62, '#2b6b5c', specialSlain, null, true, true)) slain++;
         }
       } else if (f === 'crimson') {
         setFlashColor('#e86c42');
@@ -6498,7 +6598,7 @@
           spawnRainSword(tx, terrainHeight(tx, tz), tz, i % 2 === 0 ? '#d84632' : '#f0a642', i * 0.04, 0.90);
         }
         for (let i = 0; i < targets.length; i++) {
-          if (applyDamageToMob(targets[i], targets[i].maxHp * 0.96, '#d84632', specialSlain, null, true)) slain++;
+          if (applyDamageToMob(targets[i], targets[i].maxHp * 0.62, '#d84632', specialSlain, null, true, true)) slain++;
         }
       } else if (f === 'void') {
         const fSec = freezeSec > 0 ? freezeSec : 2.4;
@@ -6512,7 +6612,7 @@
           spiritVfx2d.push({ kind: 'void', x: heroPos.x, y: heroPos.y, z: heroPos.z, color: color1 || '#7e49b8', life: 1.0, decay: 1.0 / Math.max(1.5, fSec) });
         }
         for (let i = 0; i < targets.length; i++) {
-          if (applyDamageToMob(targets[i], targets[i].maxHp * 0.85, '#7e49b8', specialSlain, null, true)) slain++;
+          if (applyDamageToMob(targets[i], targets[i].maxHp * 0.62, '#7e49b8', specialSlain, null, true, true)) slain++;
         }
       } else if (f === 'primordial') {
         setFlashColor('#f5d784');
@@ -6525,7 +6625,7 @@
           spiritVfx2d.push({ kind: 'primordial', x: heroPos.x, y: heroPos.y, z: heroPos.z, angle: heroFacing, color: color1 || '#d49e38', life: 1.0, decay: 0.62 });
         }
         for (let i = 0; i < targets.length; i++) {
-          if (applyDamageToMob(targets[i], targets[i].maxHp * 2.0, '#d49e38', specialSlain, null, true)) slain++;
+          if (applyDamageToMob(targets[i], targets[i].maxHp * 0.62, '#d49e38', specialSlain, null, true, true)) slain++;
         }
       } else {
         // embryo: 古胚震岳
@@ -6538,7 +6638,7 @@
           spiritVfx2d.push({ kind: 'embryo', x: heroPos.x, y: heroPos.y, z: heroPos.z, color: col, life: 1.0, decay: 0.78 });
         }
         for (let i = 0; i < targets.length; i++) {
-          if (applyDamageToMob(targets[i], targets[i].maxHp * 0.68, col, specialSlain, null, true)) slain++;
+          if (applyDamageToMob(targets[i], targets[i].maxHp * 0.62, col, specialSlain, null, true, true)) slain++;
         }
       }
       return { slain, specialSlain };
@@ -6929,6 +7029,20 @@
       if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(6, Number(opts.realmStage) || 0));
       else if (opts.swordStage !== undefined) cfgRealmStage = Math.max(0, Math.min(6, Number(opts.swordStage) || 0));
       if (opts.baseHp) cfgBaseHp = Math.max(20, Number(opts.baseHp));
+      if (opts.heroPower !== undefined || opts.power !== undefined) {
+        cfgHeroPower = Math.max(50, Number(opts.heroPower !== undefined ? opts.heroPower : opts.power) || cfgHeroPower);
+      }
+      const explicitDmgRef = Number(opts.heroDmgRef || opts.dcMax || opts.dc_max || 0);
+      if (explicitDmgRef > 0) {
+        cfgHeroDmgRef = Math.max(25, Math.round(explicitDmgRef));
+      } else if (
+        opts.heroPower !== undefined || opts.power !== undefined
+        || opts.realmStage !== undefined || opts.swordStage !== undefined
+      ) {
+        const powerFallback = Math.round(Math.pow(Math.max(100, cfgHeroPower), 0.72));
+        const stageFallback = Math.round(30 * Math.pow(1.45, cfgRealmStage));
+        cfgHeroDmgRef = Math.max(cfgHeroDmgRef, 25, powerFallback, stageFallback);
+      }
       if (opts.heroMaxHp !== undefined) {
         const nextMax = Math.max(100, Number(opts.heroMaxHp) || 1000);
         if (nextMax > heroMaxHp && heroDeadTimer <= 0) {
@@ -7895,7 +8009,7 @@
       build2DWorldData();
       rebuildPartySwords();
       populateInitialMobs();
-      if (!coopPeersInitialized) syncPeers(DEFAULT_COOP_PEERS);
+      // 默认纯独行修仙：coopPeers 保持空置，绝不在初始化时自动填充 DEFAULT_COOP_PEERS
       resize();
       attachWindowListeners();
 
@@ -7947,7 +8061,7 @@
             initSharedGeos();
             buildOpenWorld();
             populateInitialMobs();
-            if (!coopPeersInitialized) syncPeers(DEFAULT_COOP_PEERS);
+            // 默认纯独行修仙：coopPeers 保持空置，仅在组队显式调用 syncPeers(nonEmpty) 后渲染道友
             for (let i = 0; i < coopPeers.length; i++) ensurePeer3DMesh(coopPeers[i]);
             resize();
             attachWindowListeners();
@@ -10887,6 +11001,15 @@
       ctx.beginPath();
       ctx.ellipse(0, 0, sc * 0.72, sc * 0.46, 0, 0, Math.PI * 2);
       ctx.fill();
+      // 妖物蓄势反击朱砂前摇脉动环（0.38s 清晰预警）
+      if (m.atkWindup > 0) {
+        const wProg = 1 - Math.max(0, Math.min(1, m.atkWindup / 0.38));
+        ctx.strokeStyle = `rgba(200, 59, 43, ${(0.48 + wProg * 0.44).toFixed(3)})`;
+        ctx.lineWidth = Math.max(1.8, (2.2 + wProg * 1.4) * ps);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, sc * (0.82 + wProg * 0.52), sc * (0.52 + wProg * 0.34), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
 
       ctx.translate(pos.x, pos.y - bobPx);
@@ -12587,7 +12710,8 @@
       heroYaw = Math.atan2(Math.cos(heroFacing), Math.sin(heroFacing));
 
       // 10.3 完整剑修动作状态机（idle / walk / dash / slash1-3 / cast / yujian_ride）+ 足步尘墨与御剑流风
-      if (slashSwing > 0) slashSwing = Math.max(0, slashSwing - 4.2 * dt);
+      if (autoSlashCd > 0) autoSlashCd = Math.max(0, autoSlashCd - dt);
+      if (slashSwing > 0) slashSwing = Math.max(0, slashSwing - 3.2 * dt);
       if (slashTimer > 0) slashTimer = Math.max(0, slashTimer - dt);
       if (castTimer > 0) castTimer = Math.max(0, castTimer - dt);
 
@@ -12846,18 +12970,17 @@
       const slowMult = mobSlowTimer > 0 ? 0.35 : 1.0;
 
       respawnTimer += dt;
-      if (mobs.length < MAX_MOBS && respawnTimer >= 0.48) {
+      if (mobs.length < MAX_MOBS && respawnTimer >= nextRespawnInterval) {
         respawnTimer = 0;
+        nextRespawnInterval = 4.5 + Math.random() * 2.0; // 4.5s~6.5s 舒缓补刷，留出斩杀后水墨消散与灵珠归鞘的停顿感
         let nearCount = 0;
         for (let i = 0; i < mobs.length; i++) {
           const d = Math.hypot(mobs[i].x - heroPos.x, mobs[i].z - heroPos.z);
           if (d <= 26.0) nearCount++;
         }
-        if (nearCount < 10) {
-          // 视野内怪少于 10 只时，在前方/城门外成群补刷 2~3 只应景妖物，保证畅快割草感！
-          spawnPackNearHero(2 + (Math.random() < 0.55 ? 1 : 0));
+        if (nearCount < 5) {
+          spawnPackNearHero(Math.min(2, 5 - nearCount));
         } else {
-          // 其余补刷至外围七大秘境
           const outerIdx = 1 + Math.floor(Math.random() * Math.max(1, LANDMARKS.length - 1));
           spawnWorldMob(outerIdx, null, false);
         }
@@ -12897,7 +13020,10 @@
         let lookX = m.x + dxH;
         let lookZ = m.z + dzH;
 
-        if (!frozen) {
+        if (m.recoilTimer > 0) m.recoilTimer = Math.max(0, m.recoilTimer - dt);
+        if (m.atkLunge > 0) m.atkLunge = Math.max(0, m.atkLunge - dt);
+
+        if (!frozen && m.recoilTimer <= 0 && !(m.atkWindup > 0)) {
           if (sp === 'treasure' && distH < 15.5) {
             // 聚宝金蝉：靠近时疾窜逃离并洒落金砂微粒
             const fleeAng = Math.atan2(-dzH, -dxH) + Math.sin(clockTime * 2.6 + m.phase) * 0.65;
@@ -12958,53 +13084,66 @@
           }
         }
 
-        // 妖物近身反击主角（仅野外存活且非冰封/非聚宝金蝉；跨境界凶险2.8x、绝境7.5x暴伤）
-        if (m.atkCd > 0) m.atkCd -= dt;
-        if (!frozen && !dangerState.inTown && heroDeadTimer <= 0 && distH < 3.2 && sp !== 'treasure' && m.atkCd <= 0) {
-          m.atkCd = 0.75 + Math.random() * 0.65;
-          const mobTierDiff = Math.max(dangerState.dangerDiff, (m.reqStage || 0) - cfgRealmStage);
-          const effDangerLv = mobTierDiff >= 2 ? 3 : mobTierDiff === 1 ? 2 : 1;
-          let hitPct = 0.03 + Math.random() * 0.02; // 适宜: 3~5%
-          if (effDangerLv === 2) {
-            hitPct = hitPct * 2.8; // 凶险: ~8.4~14% (均值 ~11.2%)
-          } else if (effDangerLv >= 3) {
-            hitPct = Math.max(0.28, Math.min(0.36, hitPct * 7.5)); // 绝境: ~28~36%
+        // 妖物近身反击主角（0.38s 清晰蓄势前摇 + 朱砂脉冲预警 + 2.1~2.8s 攻击间隔；跨境界凶险2.8x、绝境7.5x暴伤）
+        if (m.atkCd > 0) m.atkCd = Math.max(0, m.atkCd - dt);
+        if (frozen || dangerState.inTown || heroDeadTimer > 0 || sp === 'treasure') {
+          m.atkWindup = 0;
+        } else if (m.atkWindup > 0) {
+          m.atkWindup = Math.max(0, m.atkWindup - dt);
+          if (m.atkWindup <= 0) {
+            m.atkCd = 2.1 + Math.random() * 0.7;
+            m.atkLunge = 0.24;
+            if (distH < 3.85) {
+              m.vx += (dxH / distH) * 4.4;
+              m.vz += (dzH / distH) * 4.4;
+              const mobTierDiff = Math.max(dangerState.dangerDiff, (m.reqStage || 0) - cfgRealmStage);
+              const effDangerLv = mobTierDiff >= 2 ? 3 : mobTierDiff === 1 ? 2 : 1;
+              let hitPct = 0.03 + Math.random() * 0.02; // 适宜: 3~5%
+              if (effDangerLv === 2) {
+                hitPct = hitPct * 2.8; // 凶险: ~8.4~14% (均值 ~11.2%)
+              } else if (effDangerLv >= 3) {
+                hitPct = Math.max(0.28, Math.min(0.36, hitPct * 7.5)); // 绝境: ~28~36%
+              }
+              if (m.elite) hitPct *= 1.12;
+              let dmgTaken = Math.max(1, Math.round(heroMaxHp * hitPct));
+              let shieldAbsorbed = 0;
+              if (heroShield > 0) {
+                shieldAbsorbed = Math.min(heroShield, dmgTaken);
+                heroShield = Math.max(0, heroShield - shieldAbsorbed);
+                dmgTaken = Math.max(0, dmgTaken - shieldAbsorbed);
+                spawnParticles(heroPos.x, heroPos.y + 1.15, heroPos.z, 6, '#e6c56e', '#fff0bc', 1.0, false);
+                spawn3DRing(heroPos.x, heroPos.y + 0.10, heroPos.z, 2.3, '#e6c56e', 3.4);
+              }
+              if (dmgTaken > 0) {
+                heroHp = Math.max(0, heroHp - dmgTaken);
+                heroHitFlash = 0.35;
+                spawnParticles(heroPos.x, heroPos.y + 1.05, heroPos.z, 7, '#a93629', '#1c1816', 0.95, false);
+              } else {
+                heroHitFlash = Math.max(heroHitFlash, 0.08);
+              }
+              shakeAmt = Math.max(shakeAmt, effDangerLv >= 3 ? 0.28 : 0.14);
+              if (typeof cfgOnHeroHit === 'function') {
+                try {
+                  cfgOnHeroHit({
+                    dmg: Math.round(dmgTaken),
+                    absorbed: Math.round(shieldAbsorbed),
+                    hp: Math.round(heroHp),
+                    maxHp: Math.round(heroMaxHp),
+                    shield: Math.round(heroShield),
+                    maxShield: Math.round(heroMaxShield),
+                    mobName: getMobDisplayName(m),
+                    dangerLv: effDangerLv,
+                  });
+                } catch (_) {}
+              }
+              if (heroHp <= 0 && heroDeadTimer <= 0) {
+                triggerHeroDeath(dangerState.curLandmark, effDangerLv >= 3 ? '绝境' : effDangerLv === 2 ? '凶险' : dangerState.dangerLabel);
+              }
+            }
           }
-          if (m.elite) hitPct *= 1.12;
-          let dmgTaken = Math.max(1, Math.round(heroMaxHp * hitPct));
-          let shieldAbsorbed = 0;
-          if (heroShield > 0) {
-            shieldAbsorbed = Math.min(heroShield, dmgTaken);
-            heroShield = Math.max(0, heroShield - shieldAbsorbed);
-            dmgTaken = Math.max(0, dmgTaken - shieldAbsorbed);
-            spawnParticles(heroPos.x, heroPos.y + 1.15, heroPos.z, 6, '#e6c56e', '#fff0bc', 1.0, false);
-            spawn3DRing(heroPos.x, heroPos.y + 0.10, heroPos.z, 2.3, '#e6c56e', 3.4);
-          }
-          if (dmgTaken > 0) {
-            heroHp = Math.max(0, heroHp - dmgTaken);
-            heroHitFlash = 0.35;
-            spawnParticles(heroPos.x, heroPos.y + 1.05, heroPos.z, 7, '#a93629', '#1c1816', 0.95, false);
-          } else {
-            heroHitFlash = Math.max(heroHitFlash, 0.08);
-          }
-          shakeAmt = Math.max(shakeAmt, effDangerLv >= 3 ? 0.28 : 0.14);
-          if (typeof cfgOnHeroHit === 'function') {
-            try {
-              cfgOnHeroHit({
-                dmg: Math.round(dmgTaken),
-                absorbed: Math.round(shieldAbsorbed),
-                hp: Math.round(heroHp),
-                maxHp: Math.round(heroMaxHp),
-                shield: Math.round(heroShield),
-                maxShield: Math.round(heroMaxShield),
-                mobName: getMobDisplayName(m),
-                dangerLv: effDangerLv,
-              });
-            } catch (_) {}
-          }
-          if (heroHp <= 0 && heroDeadTimer <= 0) {
-            triggerHeroDeath(dangerState.curLandmark, effDangerLv >= 3 ? '绝境' : effDangerLv === 2 ? '凶险' : dangerState.dangerLabel);
-          }
+        } else if (distH < 3.2 && m.atkCd <= 0 && m.recoilTimer <= 0) {
+          m.atkWindup = 0.38;
+          spawn3DRing(m.x, m.y + 0.08, m.z, 2.15, '#c83b2b', 3.2);
         }
 
         // 击退惯性衰减 + 青云仙镇守护结界 (r >= 24.5) + 升仙台守护结界 (d >= 9.0) + 开放世界边界限制
@@ -13029,18 +13168,34 @@
         }
         m.bob = bob;
 
-        if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - 5.5 * dt);
-        if (m.shieldFlash > 0) m.shieldFlash = Math.max(0, m.shieldFlash - 5.5 * dt);
+        if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - 3.6 * dt);
+        if (m.shieldFlash > 0) m.shieldFlash = Math.max(0, m.shieldFlash - 4.8 * dt);
 
         if (!mode2D && m.mesh) {
-          m.mesh.position.set(m.x, m.y + bob, m.z);
-          m.mesh.lookAt(lookX, m.y + bob, lookZ);
+          const windupLift = m.atkWindup > 0 ? Math.sin((1 - m.atkWindup / 0.38) * Math.PI) * 0.14 : 0;
+          m.mesh.position.set(m.x, m.y + bob + windupLift, m.z);
+          m.mesh.lookAt(lookX, m.y + bob + windupLift, lookZ);
+          if (m.recoilTimer > 0) {
+            m.mesh.rotation.x -= (m.recoilTimer / 0.24) * 0.24;
+          } else if (m.atkWindup > 0) {
+            m.mesh.rotation.x -= Math.sin((1 - m.atkWindup / 0.38) * Math.PI) * 0.20;
+          } else if (m.atkLunge > 0) {
+            m.mesh.rotation.x += (m.atkLunge / 0.24) * 0.26;
+          }
 
           const ud = m.mesh.userData;
           if (ud.hitFlashMesh) {
             ud.hitFlashMesh.visible = m.hitFlash > 0.12;
             if (ud.hitFlashMesh.visible) {
-              ud.hitFlashMesh.scale.setScalar(0.85 + m.hitFlash * 0.45);
+              ud.hitFlashMesh.scale.setScalar(0.88 + m.hitFlash * 0.52);
+            }
+          }
+          if (ud.telegraphRing) {
+            const showTel = m.atkWindup > 0;
+            ud.telegraphRing.visible = showTel;
+            if (showTel) {
+              const wProg = 1 - Math.max(0, Math.min(1, m.atkWindup / 0.38));
+              ud.telegraphRing.scale.setScalar(0.85 + wProg * 0.68);
             }
           }
           if (ud.tailPivot && !frozen) ud.tailPivot.rotation.y = Math.sin(clockTime * 8.2 + m.phase) * 0.52;

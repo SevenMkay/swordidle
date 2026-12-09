@@ -26,21 +26,21 @@
 
   // Mirrors server/app.py AREAS for resilient fallback when world.zone.areas is omitted
   var AREAS_FALLBACK = {
-    "0:稻草人": { id: "0:稻草人", name: "枯木剑傀", map: "青竹山径", hp: 36, exp: 45, gold: 25, elite: false, req_stage: 0 },
-    "0:稻草人(精英)": { id: "0:稻草人(精英)", name: "百年槐灵(精英)", map: "青竹山径", hp: 96, exp: 120, gold: 68, elite: true, req_stage: 0 },
-    "0:蛤蟆": { id: "0:蛤蟆", name: "碧潭吞雾蟾", map: "墨溪浅滩", hp: 160, exp: 200, gold: 110, elite: false, req_stage: 0 },
-    "0:多钩猫": { id: "0:多钩猫", name: "幽影灵狸", map: "幽篁竹海", hp: 260, exp: 320, gold: 175, elite: false, req_stage: 0 },
-    "0:钉耙猫(精英)": { id: "0:钉耙猫(精英)", name: "赤爪山魈(精英)", map: "幽篁深处", hp: 420, exp: 540, gold: 300, elite: true, req_stage: 0 },
-    "0:毒蜘蛛": { id: "0:毒蜘蛛", name: "蚀骨玄蛛", map: "寒烟古谷", hp: 620, exp: 800, gold: 460, elite: false, req_stage: 0 },
-    "1:黑风妖卒": { id: "1:黑风妖卒", name: "黑风妖卒", map: "落霞山坡", hp: 1400, exp: 1150, gold: 820, elite: false, req_stage: 1 },
-    "2:古冢剑骨": { id: "2:古冢剑骨", name: "古冢剑骨", map: "残剑古冢", hp: 3800, exp: 2600, gold: 2100, elite: false, req_stage: 2 },
-    "3:阴煞尸傀": { id: "3:阴煞尸傀", name: "阴煞尸傀", map: "寒渊禁地", hp: 9500, exp: 5800, gold: 5200, elite: false, req_stage: 3 },
-    "4:赤炎古魔": { id: "4:赤炎古魔", name: "赤炎古魔", map: "焚天剑池", hp: 22000, exp: 12500, gold: 12000, elite: true, req_stage: 4 },
-    "5:太虚石魔": { id: "5:太虚石魔", name: "太虚石魔", map: "太虚裂隙", hp: 48000, exp: 26500, gold: 26000, elite: false, req_stage: 5 },
-    "6:鸿蒙妖龙": { id: "6:鸿蒙妖龙", name: "鸿蒙妖龙", map: "鸿蒙剑墟", hp: 98000, exp: 56000, gold: 54000, elite: true, req_stage: 6 },
-    "7:九霄雷灵": { id: "7:九霄雷灵", name: "九霄雷灵", map: "九霄雷池", hp: 185000, exp: 118000, gold: 108000, elite: false, req_stage: 7 },
-    "8:太虚神傀": { id: "8:太虚神傀", name: "太虚神傀", map: "太虚星海", hp: 340000, exp: 245000, gold: 215000, elite: false, req_stage: 8 },
-    "9:鸿蒙道影": { id: "9:鸿蒙道影", name: "鸿蒙道影", map: "鸿蒙天门", hp: 620000, exp: 510000, gold: 420000, elite: true, req_stage: 9 },
+    "0:稻草人": { id: "0:稻草人", name: "枯木剑傀", map: "青竹山径", hp: 72, exp: 170, gold: 95, elite: false, req_stage: 0 },
+    "0:稻草人(精英)": { id: "0:稻草人(精英)", name: "百年槐灵(精英)", map: "青竹山径", hp: 120, exp: 440, gold: 250, elite: true, req_stage: 0 },
+    "0:蛤蟆": { id: "0:蛤蟆", name: "碧潭吞雾蟾", map: "墨溪浅滩", hp: 160, exp: 720, gold: 400, elite: false, req_stage: 0 },
+    "0:多钩猫": { id: "0:多钩猫", name: "幽影灵狸", map: "幽篁竹海", hp: 260, exp: 1150, gold: 640, elite: false, req_stage: 0 },
+    "0:钉耙猫(精英)": { id: "0:钉耙猫(精英)", name: "赤爪山魈(精英)", map: "幽篁深处", hp: 420, exp: 1950, gold: 1100, elite: true, req_stage: 0 },
+    "0:毒蜘蛛": { id: "0:毒蜘蛛", name: "蚀骨玄蛛", map: "寒烟古谷", hp: 620, exp: 2900, gold: 1680, elite: false, req_stage: 0 },
+    "1:黑风妖卒": { id: "1:黑风妖卒", name: "黑风妖卒", map: "落霞山坡", hp: 1800, exp: 4200, gold: 3000, elite: false, req_stage: 1 },
+    "2:古冢剑骨": { id: "2:古冢剑骨", name: "古冢剑骨", map: "残剑古冢", hp: 5200, exp: 9600, gold: 7800, elite: false, req_stage: 2 },
+    "3:阴煞尸傀": { id: "3:阴煞尸傀", name: "阴煞尸傀", map: "寒渊禁地", hp: 14000, exp: 21500, gold: 19200, elite: false, req_stage: 3 },
+    "4:赤炎古魔": { id: "4:赤炎古魔", name: "赤炎古魔", map: "焚天剑池", hp: 34000, exp: 46500, gold: 44500, elite: true, req_stage: 4 },
+    "5:太虚石魔": { id: "5:太虚石魔", name: "太虚石魔", map: "太虚裂隙", hp: 82000, exp: 98000, gold: 96000, elite: false, req_stage: 5 },
+    "6:鸿蒙妖龙": { id: "6:鸿蒙妖龙", name: "鸿蒙妖龙", map: "鸿蒙剑墟", hp: 170000, exp: 208000, gold: 200000, elite: true, req_stage: 6 },
+    "7:九霄雷灵": { id: "7:九霄雷灵", name: "九霄雷灵", map: "九霄雷池", hp: 320000, exp: 438000, gold: 400000, elite: false, req_stage: 7 },
+    "8:太虚神傀": { id: "8:太虚神傀", name: "太虚神傀", map: "太虚星海", hp: 580000, exp: 910000, gold: 800000, elite: false, req_stage: 8 },
+    "9:鸿蒙道影": { id: "9:鸿蒙道影", name: "鸿蒙道影", map: "鸿蒙天门", hp: 1050000, exp: 1900000, gold: 1560000, elite: true, req_stage: 9 },
   };
 
   var STAGE_DEFAULT_AREA = [
@@ -605,17 +605,17 @@
     var totalExpMultPct = Math.round(100 + expBonusPct);
     var expMult = 1 + expBonusPct / 100;
 
-    // Area & combat kill rate (matches server/app.py snapshot() lines 4981-4989)
+    // Area & combat kill rate (matches server/app.py snapshot() grounded 8-16 只/分 cadence)
     var zone = (w.zone && typeof w.zone === "object") ? w.zone : {};
     var isHunting = (typeof zone.hunting === "boolean") ? zone.hunting : true;
     var area = resolveArea(w, realmStage);
 
     var critMultAvg = Math.max(0.5, (critDmg - 100) / 100);
     var avgHit = (dcMin + dcMax) * 0.5 * (1 + critMultAvg * (critRate / 100));
-    var hitsPerSec = (1 / 1.2) * (1 + Math.min(1.5, atkSpeed / 100));
+    var hitsPerSec = (1 / 1.6) * (1 + Math.min(0.85, atkSpeed / 160));
     var hitsToKill = Math.max(1, area.hp / Math.max(1, avgHit));
-    var secPerKill = Math.max(1, hitsToKill / Math.max(0.5, hitsPerSec));
-    var killsPerMin = isHunting ? Math.min(60, 60 / secPerKill) : 0;
+    var secPerKill = Math.max(3.75, 2.8 + hitsToKill / Math.max(0.4, hitsPerSec));
+    var killsPerMin = isHunting ? Math.min(16, 60 / secPerKill) : 0;
 
     var combatBaseExpPerMin = 0;
     var combatExpPerMin = 0;
@@ -634,7 +634,7 @@
       } else if (toNum(zone.exp_per_hour, 0) > 0 && !Array.isArray(zone.areas)) {
         combatExpPerMin = toNum(zone.exp_per_hour, 0) / 60;
         combatBaseExpPerMin = combatExpPerMin / expMult;
-        killsPerMin = Math.min(60, combatBaseExpPerMin / Math.max(1, area.exp));
+        killsPerMin = Math.min(16, combatBaseExpPerMin / Math.max(1, area.exp));
       } else {
         combatBaseExpPerMin = area.exp * killsPerMin;
         combatExpPerMin = combatBaseExpPerMin * expMult;

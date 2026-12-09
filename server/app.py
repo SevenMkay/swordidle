@@ -88,21 +88,53 @@ def _get_static_cached(target: Path) -> tuple[bytes, bytes | None, str]:
     return raw, gz, mime
 
 AREAS = {
-    "0:稻草人": {"name": "枯木剑傀", "map": "青竹山径", "lv": "淬皮初阶", "hp": 36, "exp": 45, "gold": 25, "elite": False, "req_stage": 0},
-    "0:稻草人(精英)": {"name": "百年槐灵(精英)", "map": "青竹山径", "lv": "淬皮中阶", "hp": 96, "exp": 120, "gold": 68, "elite": True, "req_stage": 0},
-    "0:蛤蟆": {"name": "碧潭吞雾蟾", "map": "墨溪浅滩", "lv": "淬皮高阶", "hp": 160, "exp": 200, "gold": 110, "elite": False, "req_stage": 0},
-    "0:多钩猫": {"name": "幽影灵狸", "map": "幽篁竹海", "lv": "淬皮圆满", "hp": 260, "exp": 320, "gold": 175, "elite": False, "req_stage": 0},
-    "0:钉耙猫(精英)": {"name": "赤爪山魈(精英)", "map": "幽篁深处", "lv": "锻骨前夕", "hp": 420, "exp": 540, "gold": 300, "elite": True, "req_stage": 0},
-    "0:毒蜘蛛": {"name": "蚀骨玄蛛", "map": "寒烟古谷", "lv": "淬体秘谷", "hp": 620, "exp": 800, "gold": 460, "elite": False, "req_stage": 0},
-    "1:黑风妖卒": {"name": "黑风妖卒", "map": "落霞山坡", "lv": "锻骨境", "hp": 1400, "exp": 1150, "gold": 820, "elite": False, "req_stage": 1},
-    "2:古冢剑骨": {"name": "古冢剑骨", "map": "残剑古冢", "lv": "易筋境", "hp": 3800, "exp": 2600, "gold": 2100, "elite": False, "req_stage": 2},
-    "3:阴煞尸傀": {"name": "阴煞尸傀", "map": "寒渊禁地", "lv": "洗髓境", "hp": 9500, "exp": 5800, "gold": 5200, "elite": False, "req_stage": 3},
-    "4:赤炎古魔": {"name": "赤炎古魔", "map": "焚天剑池", "lv": "炼气境", "hp": 22000, "exp": 12500, "gold": 12000, "elite": True, "req_stage": 4},
-    "5:太虚石魔": {"name": "太虚石魔", "map": "太虚裂隙", "lv": "筑基境", "hp": 48000, "exp": 26500, "gold": 26000, "elite": False, "req_stage": 5},
-    "6:鸿蒙妖龙": {"name": "鸿蒙妖龙", "map": "鸿蒙剑墟", "lv": "凝丹境", "hp": 98000, "exp": 56000, "gold": 54000, "elite": True, "req_stage": 6},
-    "7:九霄雷灵": {"name": "九霄雷灵", "map": "九霄雷池", "lv": "元婴境", "hp": 185000, "exp": 118000, "gold": 108000, "elite": False, "req_stage": 7},
-    "8:太虚神傀": {"name": "太虚神傀", "map": "太虚星海", "lv": "化神境", "hp": 340000, "exp": 245000, "gold": 215000, "elite": False, "req_stage": 8},
-    "9:鸿蒙道影": {"name": "鸿蒙道影", "map": "鸿蒙天门", "lv": "合道境", "hp": 620000, "exp": 510000, "gold": 420000, "elite": True, "req_stage": 9},
+    "0:稻草人": {"name": "枯木剑傀", "map": "青竹山径", "lv": "淬皮初阶", "hp": 72, "exp": 170, "gold": 95, "elite": False, "req_stage": 0},
+    "0:稻草人(精英)": {"name": "百年槐灵(精英)", "map": "青竹山径", "lv": "淬皮中阶", "hp": 120, "exp": 440, "gold": 250, "elite": True, "req_stage": 0},
+    "0:蛤蟆": {"name": "碧潭吞雾蟾", "map": "墨溪浅滩", "lv": "淬皮高阶", "hp": 160, "exp": 720, "gold": 400, "elite": False, "req_stage": 0},
+    "0:多钩猫": {"name": "幽影灵狸", "map": "幽篁竹海", "lv": "淬皮圆满", "hp": 260, "exp": 1150, "gold": 640, "elite": False, "req_stage": 0},
+    "0:钉耙猫(精英)": {"name": "赤爪山魈(精英)", "map": "幽篁深处", "lv": "锻骨前夕", "hp": 420, "exp": 1950, "gold": 1100, "elite": True, "req_stage": 0},
+    "0:毒蜘蛛": {"name": "蚀骨玄蛛", "map": "寒烟古谷", "lv": "淬体秘谷", "hp": 620, "exp": 2900, "gold": 1680, "elite": False, "req_stage": 0},
+    "1:黑风妖卒": {"name": "黑风妖卒", "map": "落霞山坡", "lv": "锻骨境", "hp": 1800, "exp": 4200, "gold": 3000, "elite": False, "req_stage": 1},
+    "2:古冢剑骨": {"name": "古冢剑骨", "map": "残剑古冢", "lv": "易筋境", "hp": 5200, "exp": 9600, "gold": 7800, "elite": False, "req_stage": 2},
+    "3:阴煞尸傀": {"name": "阴煞尸傀", "map": "寒渊禁地", "lv": "洗髓境", "hp": 14000, "exp": 21500, "gold": 19200, "elite": False, "req_stage": 3},
+    "4:赤炎古魔": {"name": "赤炎古魔", "map": "焚天剑池", "lv": "炼气境", "hp": 34000, "exp": 46500, "gold": 44500, "elite": True, "req_stage": 4},
+    "5:太虚石魔": {"name": "太虚石魔", "map": "太虚裂隙", "lv": "筑基境", "hp": 82000, "exp": 98000, "gold": 96000, "elite": False, "req_stage": 5},
+    "6:鸿蒙妖龙": {"name": "鸿蒙妖龙", "map": "鸿蒙剑墟", "lv": "凝丹境", "hp": 170000, "exp": 208000, "gold": 200000, "elite": True, "req_stage": 6},
+    "7:九霄雷灵": {"name": "九霄雷灵", "map": "九霄雷池", "lv": "元婴境", "hp": 320000, "exp": 438000, "gold": 400000, "elite": False, "req_stage": 7},
+    "8:太虚神傀": {"name": "太虚神傀", "map": "太虚星海", "lv": "化神境", "hp": 580000, "exp": 910000, "gold": 800000, "elite": False, "req_stage": 8},
+    "9:鸿蒙道影": {"name": "鸿蒙道影", "map": "鸿蒙天门", "lv": "合道境", "hp": 1050000, "exp": 1900000, "gold": 1560000, "elite": True, "req_stage": 9},
+}
+
+# Grounded combat pacing constants (8-16 只/分, ~3.75-7.5s per monster)
+MOB_BASE_INTERVAL = 1.6
+MOB_ENGAGE_SEC = 2.8
+MIN_SEC_PER_KILL = 3.75
+MAX_KILLS_PER_MIN = 16.0
+
+INTRO_STORY_TITLE = "初临青云 · 问道序章"
+
+NEXT_REALM_UNLOCK_NOTES = {
+    1: "筋骨重铸 · 气血攻防跃升",
+    2: "易筋伐毛 · 剑势暴击精进",
+    3: "洗髓筑脉 · 叩开灵气之门",
+    4: "引气入体 · 开启灵识感知",
+    5: "剑身化形 · 解锁御剑破空",
+    6: "结丹凝煞 · 剑意战力大涨",
+    7: "元婴出窍 · 神通威能倍增",
+    8: "化神归真 · 剑意贯通天地",
+    9: "万法归一 · 登临剑道绝巅",
+}
+MAX_REALM_UNLOCK_NOTE = "剑道大成 · 傲视山海九域"
+NEXT_REALM_GAIN_PCT = {
+    1: (38, 30),
+    2: (42, 34),
+    3: (45, 36),
+    4: (48, 40),
+    5: (55, 48),
+    6: (52, 44),
+    7: (54, 46),
+    8: (56, 48),
+    9: (60, 50),
 }
 
 SWORD_TOMB_BOSSES = [
@@ -1192,8 +1224,10 @@ class SwordWorldEngine:
             "kills": 0,
             "ult_casts": 0,
             "last_ult_ts": 0.0,
-            "mob_hp": 36,
+            "mob_hp": AREAS["0:稻草人"]["hp"],
+            "next_mob_ts": 0.0,
             "last_tick": time.time(),
+            "intro_story_seen": False,
             "auto_equip": "off",
             "realm_stage": 0,
             "sub_layer": 1,
@@ -1371,6 +1405,15 @@ class SwordWorldEngine:
                 st.setdefault("guide_dongfu_done", False)
                 if not isinstance(st.get("guide_claimed"), list):
                     st["guide_claimed"] = []
+                if "intro_story_seen" not in st:
+                    st["intro_story_seen"] = bool(
+                        int(st.get("realm_stage", 0)) >= 1
+                        or max(int(st.get("kills", 0)), int(st.get("total_kills", 0))) > 0
+                        or int((st.get("flying_sword") or {}).get("forge_lv", 0)) >= 1
+                    )
+                else:
+                    st["intro_story_seen"] = bool(st.get("intro_story_seen", False))
+                st.setdefault("next_mob_ts", 0.0)
                 self._ensure_squad_idle(st)
                 for _item in (st.get("worn") or {}).values():
                     if isinstance(_item, dict):
@@ -2198,10 +2241,15 @@ class SwordWorldEngine:
         sq["drop_scale"] = round(ds, 2)
         return sq
 
-    def _squad_idle_info(self) -> dict:
+    def _squad_idle_info(self, unlocks: dict | None = None) -> dict:
         sq = self._ensure_squad_idle(self.state)
+        if unlocks is None:
+            df = self._ensure_dongfu(self.state)
+            unlocks = self._unlocks_info(self.state, df)
+        squad_active = bool(unlocks.get("squad", False) and sq.get("mode") == "squad")
         return {
             "mode": sq["mode"],
+            "squad_active": squad_active,
             "room_code": sq["room_code"],
             "target_area": sq["target_area"] or self.state.get("area", "0:稻草人"),
             "rallied_once": bool(sq.get("rallied_once", False)),
@@ -3732,8 +3780,8 @@ class SwordWorldEngine:
         lv = max(1, int(st.get("level", 1)))
         area = AREAS.get(st.get("area", "0:稻草人"), AREAS["0:稻草人"])
 
-        base_exp = (240 + lv * 45) * (1.25 ** r_stage) + area["exp"] * 0.35
-        base_gold = (160 + lv * 28) * (1.35 ** r_stage) + area["gold"] * 0.35
+        base_exp = (240 + lv * 45) * (1.25 ** r_stage) + area["exp"] * 0.10
+        base_gold = (160 + lv * 28) * (1.35 ** r_stage) + area["gold"] * 0.10
         base_spirit = 36 + syn["count"] * 12 + r_stage * 18
 
         df = self._ensure_dongfu(st)
@@ -3913,6 +3961,81 @@ class SwordWorldEngine:
             },
         }
 
+    def _next_realm_preview(self, stats: dict, asc: dict | None = None) -> dict:
+        st = self.state
+        cur_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+        cur_spec = REALMS[cur_stage]
+        cur_layer = max(1, min(10, int(st.get("sub_layer", 1))))
+        is_max_realm = cur_stage >= len(REALMS) - 1
+        next_stage = min(cur_stage + 1, len(REALMS) - 1)
+        nxt_spec = None if is_max_realm else REALMS[next_stage]
+        if asc is None:
+            asc = self._ascension_info(stats)
+
+        exp_now = max(0, int(st.get("exp", 0)))
+        max_exp = max(1, int(self._max_exp(st.get("level", 1))))
+        exp_pct = round(min(100.0, max(0.0, (exp_now * 100.0) / max_exp)), 1)
+
+        req_layer = int(nxt_spec.get("req_sub_layer", 10)) if nxt_spec else 10
+        layer_ok = cur_layer >= req_layer
+
+        cur_power = int(stats["power"])
+        req_power = int(nxt_spec["req_power"]) if nxt_spec else 0
+        power_ok = True if is_max_realm else (cur_power >= req_power)
+
+        cur_tomb = int(st.get("tomb_cleared", 0))
+        req_tomb = int(nxt_spec["req_tomb"]) if nxt_spec else 0
+        tomb_ok = True if is_max_realm else (cur_tomb >= req_tomb)
+
+        cur_forge = int((st.get("flying_sword") or {}).get("forge_lv", 0))
+        rec_forge = max(1, (cur_stage + 1) * 3)
+
+        if is_max_realm:
+            next_name = "合道圆满"
+            next_is_body_temper = False
+            next_unlock_note = MAX_REALM_UNLOCK_NOTE
+            hp_gain_pct, atk_gain_pct = 0, 0
+            req_sense = 0
+            sense_ok = True
+        else:
+            next_name = str(nxt_spec["name"])
+            next_is_body_temper = bool(nxt_spec.get("is_body_temper", False))
+            next_unlock_note = NEXT_REALM_UNLOCK_NOTES.get(next_stage, MAX_REALM_UNLOCK_NOTE)
+            hp_gain_pct, atk_gain_pct = NEXT_REALM_GAIN_PCT.get(next_stage, (45, 38))
+            req_sense = int(nxt_spec.get("req_sense", 0))
+            sense_ok = (req_sense <= 0) or (int(st.get("spirit_sense", 0)) >= req_sense)
+
+        return {
+            "current_stage": cur_stage,
+            "current_name": str(cur_spec["name"]),
+            "current_layer": cur_layer,
+            "is_max_realm": is_max_realm,
+            "next_stage": next_stage,
+            "next_name": next_name,
+            "next_is_body_temper": next_is_body_temper,
+            "next_unlock_note": next_unlock_note,
+            "exp": exp_now,
+            "max_exp": max_exp,
+            "exp_pct": exp_pct,
+            "req_layer": req_layer,
+            "layer_ok": layer_ok,
+            "cur_power": cur_power,
+            "req_power": req_power,
+            "power_ok": power_ok,
+            "cur_tomb": cur_tomb,
+            "req_tomb": req_tomb,
+            "tomb_ok": tomb_ok,
+            "cur_sense": int(st.get("spirit_sense", 0)),
+            "req_sense": req_sense,
+            "sense_ok": sense_ok,
+            "cur_forge": cur_forge,
+            "rec_forge": rec_forge,
+            "success_rate_pct": int(asc.get("base_rate", 100)),
+            "can_breakthrough": bool(asc.get("can_attempt", False)),
+            "hp_gain_pct": int(hp_gain_pct),
+            "atk_gain_pct": int(atk_gain_pct),
+        }
+
     def tick(self, force_hit: bool = False) -> None:
         st = self.state
         now = time.time()
@@ -3938,8 +4061,11 @@ class SwordWorldEngine:
             st["wield_seconds"] = float(st.get("wield_seconds", 0.0)) + max(0.5, dt)
 
         stats = self._stats()
-        base_interval = 1.0 if st.get("boss_battle") else 1.2
-        interval = base_interval / (1.0 + min(0.75, float(stats["atk_speed"]) / 160.0))
+        is_boss_or_trial = bool(st.get("boss_battle")) or bool(st.get("endless_active"))
+        base_interval = 1.0 if st.get("boss_battle") else (1.2 if st.get("endless_active") else MOB_BASE_INTERVAL)
+        interval = base_interval / (1.0 + min(0.85, float(stats["atk_speed"]) / 160.0))
+        if not force_hit and not is_boss_or_trial and now < float(st.get("next_mob_ts", 0.0)):
+            return
         rounds = max(1, int(dt / interval)) if dt >= interval else (1 if force_hit else 0)
         if rounds <= 0:
             return
@@ -3957,6 +4083,9 @@ class SwordWorldEngine:
                 st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + 1
             if res.get("is_boss") and (res.get("killed") or res.get("timeout")):
                 boss_ended = True
+                break
+            if passive_idle_tick and res.get("killed"):
+                st["next_mob_ts"] = now + MOB_ENGAGE_SEC
                 break
         self._save(force=boss_ended)
 
@@ -4042,7 +4171,7 @@ class SwordWorldEngine:
                     st["wave_slain"] = st["wave_slain"] % 10
                     st["wave_no"] = wave_no + 1
                     wave_cleared = True
-                    wave_gold = int(area["gold"] * (3 if elite_wave else 2))
+                    wave_gold = int(area["gold"] * (1.2 if elite_wave else 0.8))
                     wave_spirit = (35 if elite_wave else 20) + r_stage * 10
                     st["gold"] += wave_gold
                     fs["spirit"] += wave_spirit
@@ -4478,7 +4607,7 @@ class SwordWorldEngine:
                 if st["wave_slain"] >= 10:
                     st["wave_slain"] = st["wave_slain"] % 10
                     st["wave_no"] = wave_no + 1
-                    wave_gold = int(area["gold"] * (3 if elite_wave else 2))
+                    wave_gold = int(area["gold"] * (1.2 if elite_wave else 0.8))
                     wave_spirit = 35 if elite_wave else 20
                     st["gold"] += wave_gold
                     fs["spirit"] += wave_spirit
@@ -4952,6 +5081,15 @@ class SwordWorldEngine:
                 }
             peers = self._build_peers(now)
             return {"ok": True, "peers": peers}, "", {"peers": peers}
+        elif act == "mark_intro_seen":
+            seen = bool(body.get("seen", True))
+            st["intro_story_seen"] = seen
+            force_save = True
+            extra["intro_story"] = {
+                "seen": seen,
+                "title": INTRO_STORY_TITLE,
+            }
+            issue = "已阅问道序章，踏入青云剑途" if seen else "已重置问道序章状态"
         elif act == "guide_dismiss":
             dismissed = bool(body.get("dismissed", True))
             st["guide_dismissed"] = dismissed
@@ -5813,9 +5951,11 @@ class SwordWorldEngine:
         junk_summary = self._junk_summary()
         peers_view = self._build_peers(now)
         guide_view = self._guide_info()
-        squad_idle_view = self._squad_idle_info()
         df_raw = self._ensure_dongfu(st)
         unlocks_view = self._unlocks_info(st, df_raw)
+        squad_idle_view = self._squad_idle_info(unlocks_view)
+        asc_view = self._ascension_info(stats)
+        next_realm_preview = self._next_realm_preview(stats, asc_view)
         r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
         areas_view = [
             {
@@ -5835,10 +5975,11 @@ class SwordWorldEngine:
         if st["hunting"] and not bb:
             crit_mult_avg = max(0.5, (float(stats["crit_dmg"]) - 100.0) / 100.0)
             avg_hit = (stats["dc_min"] + stats["dc_max"]) * 0.5 * (1.0 + crit_mult_avg * (float(stats["crit_rate"]) / 100.0))
-            hits_per_sec = (1.0 / 1.2) * (1.0 + min(1.5, float(stats["atk_speed"]) / 100.0))
+            hits_per_sec = (1.0 / MOB_BASE_INTERVAL) * (1.0 + min(0.85, float(stats["atk_speed"]) / 160.0))
             hits_to_kill = max(1.0, area["hp"] / max(1.0, avg_hit))
-            sec_per_kill = max(1.0, hits_to_kill / max(0.5, hits_per_sec))
-            kills_per_hour = min(3600.0, 3600.0 / sec_per_kill)
+            sec_per_kill = max(MIN_SEC_PER_KILL, MOB_ENGAGE_SEC + hits_to_kill / max(0.4, hits_per_sec))
+            kills_per_min = min(MAX_KILLS_PER_MIN, 60.0 / sec_per_kill)
+            kills_per_hour = kills_per_min * 60.0
             squad_exp_mult = (
                 1.0 + int(squad_idle_view.get("synergy_exp_pct", 20)) / 100.0
                 if squad_idle_view.get("mode") == "squad"
@@ -5846,6 +5987,7 @@ class SwordWorldEngine:
             )
             exp_per_hour = max(1, int(area["exp"] * (1.0 + float(stats["exp_bonus"]) / 100.0) * squad_exp_mult * kills_per_hour))
         else:
+            kills_per_min = 0.0
             exp_per_hour = 0
         idle_elapsed = max(900.0, min(28800.0, now - float(st.get("last_offline_claim_ts", now - 900.0))))
         idle_combat = self._calc_idle_rewards(idle_elapsed)
@@ -5924,6 +6066,10 @@ class SwordWorldEngine:
                 "equip_recommend": equip_recommend,
                 "peers": peers_view,
                 "guide": guide_view,
+                "intro_story": {
+                    "seen": bool(st.get("intro_story_seen", False)),
+                    "title": INTRO_STORY_TITLE,
+                },
                 "unlocks": unlocks_view,
                 "squad_idle": squad_idle_view,
                 "pending_loot": st.get("pending_loot", []),
@@ -5952,7 +6098,8 @@ class SwordWorldEngine:
                 "endless_trial": self._endless_trial_info(),
                 "codex": self._codex_info(),
                 "dongfu": self._dongfu_info(now),
-                "ascension": self._ascension_info(stats),
+                "ascension": asc_view,
+                "next_realm_preview": next_realm_preview,
                 "idle_combat": idle_combat,
                 "stage_task": self._current_stage_task(),
                 "sword_tomb": {
@@ -5973,6 +6120,7 @@ class SwordWorldEngine:
                     "wave_target": 10,
                     "elite_wave": int(st.get("wave_no", 1)) % 3 == 0,
                     "max_combo": int(st.get("max_combo", 0)),
+                    "kills_per_min": round(kills_per_min, 1),
                     "exp_per_hour": exp_per_hour,
                     "areas": areas_view,
                     "field": [field_mob],

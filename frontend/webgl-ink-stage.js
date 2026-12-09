@@ -4439,7 +4439,9 @@
     const tmpMoteColor = new THREE.Color();
 
     // 同步状态
-    let cfgBaseHp = 40;
+    let cfgBaseHp = 140;
+    let cfgHeroPower = 120;
+    let cfgHeroDmgRef = 25;
     let cfgEliteWave = false;
     let cfgBossMode = false;
     let cfgTrialMode = false;
@@ -4490,6 +4492,7 @@
     const orbs = [];          // 3D 飞向主角的灵珠
 
     let spawnCooldown = 0;
+    let autoDuelCd = 0;
     let partyFreezeFrames = 0;
     let mobSlowFrames = 0;
     let shakeAmt = 0;
@@ -5416,7 +5419,13 @@
       const y = -1.35;
       mesh.position.set(x, y, z);
       scene.add(mesh);
-      const hp = Math.max(12, Math.round(cfgBaseHp * 0.36));
+      const refHit = Math.max(
+        20,
+        cfgHeroDmgRef || 0,
+        Math.round(Math.pow(Math.max(100, cfgHeroPower), 0.72)),
+        Math.round(cfgBaseHp * 0.24)
+      );
+      const hp = Math.max(48, Math.round(cfgBaseHp * 0.45), Math.round(refHit * 2.8));
       horde.push({
         mesh,
         species: 'mini',
@@ -5431,8 +5440,12 @@
         hp, maxHp: hp,
         elite: false,
         hitFlash: 0.45,
+        recoilFrames: 0,
+        atkCd: 1.8 + Math.random() * 0.9,
+        atkWindup: 0,
+        atkLunge: 0,
         phase: Math.random() * Math.PI * 2,
-        speed: 0.034 + Math.random() * 0.010,
+        speed: 0.032 + Math.random() * 0.009,
       });
     }
 
@@ -5486,16 +5499,23 @@
       mesh.position.set(x, y, z);
       scene.add(mesh);
 
-      const baseSpeed = (elite ? 0.018 : 0.024) + Math.random() * 0.012;
-      let hpMult = elite ? 1.55 : (0.78 + Math.random() * 0.35);
+      const baseSpeed = (elite ? 0.017 : 0.022) + Math.random() * 0.010;
+      const refHit = Math.max(
+        20,
+        cfgHeroDmgRef || 0,
+        Math.round(Math.pow(Math.max(100, cfgHeroPower), 0.72)),
+        Math.round(cfgBaseHp * 0.24)
+      );
+      let hitCountTarget = elite ? (10.2 + Math.random() * 1.8) : (5.2 + Math.random() * 1.0);
       let spd = baseSpeed;
-      if (species === 'golem') { hpMult *= 1.25; spd *= 0.82; }
-      else if (species === 'beast') { hpMult *= 0.88; spd *= 1.22; }
-      else if (species === 'treasure') { hpMult = 0.95; spd = baseSpeed * 1.45; }
-      else if (species === 'shield') { hpMult = 1.60; spd = baseSpeed * 0.85; }
-      else if (species === 'split') { hpMult = 1.12; spd = baseSpeed * 1.08; }
+      if (species === 'golem') { hitCountTarget *= 1.18; spd *= 0.82; }
+      else if (species === 'beast') { hitCountTarget *= 0.92; spd *= 1.18; }
+      else if (species === 'treasure') { hitCountTarget = 7.2 + Math.random() * 1.4; spd = baseSpeed * 1.40; }
+      else if (species === 'shield') { hitCountTarget = 10.6 + Math.random() * 1.6; spd = baseSpeed * 0.85; elite = true; }
+      else if (species === 'split') { hitCountTarget = 5.8 + Math.random() * 1.0; spd = baseSpeed * 1.06; }
 
-      const hp = Math.max(24, Math.round(cfgBaseHp * hpMult));
+      const baseHpFloor = Math.round(cfgBaseHp * (elite ? 1.85 : species === 'treasure' ? 1.35 : 1.0));
+      const hp = Math.max(96, baseHpFloor, Math.round(refHit * hitCountTarget));
       horde.push({
         mesh,
         species,
@@ -5509,6 +5529,10 @@
         hp, maxHp: hp,
         elite,
         hitFlash: 0,
+        recoilFrames: 0,
+        atkCd: 1.7 + Math.random() * 1.0,
+        atkWindup: 0,
+        atkLunge: 0,
         phase: Math.random() * Math.PI * 2,
         speed: spd,
       });
@@ -5645,14 +5669,26 @@
       }
     }
 
-    /* 统一伤害结算：处理玄甲魔将双层护盾碎裂、裂魂墨影分裂与聚宝蟾击杀统计 */
-    function applyDamageToMob(m, rawDmg, color1, specialSlain, flags, ignoreShield = false) {
+    /* 统一伤害结算：处理单剑伤害上限（普攻~26%上限、精英16%、大招62%）、玄甲魔将双层护盾碎裂与裂魂墨影分裂 */
+    function applyDamageToMob(m, rawDmg, color1, specialSlain, flags, ignoreShield = false, isUlt = false) {
       if (!m) return false;
+      const numericRaw = Math.max(1, Number(rawDmg) || 1);
+      if (!isUlt && numericRaw > cfgHeroDmgRef) {
+        cfgHeroDmgRef = Math.round(cfgHeroDmgRef * 0.7 + numericRaw * 0.3);
+      }
+      const isEliteMob = Boolean(m.elite || m.species === 'shield');
+      const capRatio = isUlt
+        ? 0.62
+        : (isEliteMob ? 0.16 : (m.species === 'treasure' ? 0.20 : 0.26));
+      const maxAllowedDmg = Math.max(1, Math.ceil(Math.max(1, m.maxHp) * capRatio));
+      const cappedDmg = Math.min(numericRaw, maxAllowedDmg);
+
       if (!ignoreShield && m.shieldHits > 0) {
-        m.hp -= rawDmg * 0.25;
+        m.hp -= Math.max(1, cappedDmg * 0.30);
         m.shieldHits -= 1;
         m.shieldFlash = 1.0;
-        m.hitFlash = 0.85;
+        m.hitFlash = 0.92;
+        m.recoilFrames = Math.max(m.recoilFrames || 0, 12);
         const ud = m.mesh && m.mesh.userData;
         if (m.shieldHits > 0) {
           // 护盾龟裂：外层破碎，弹出金红抵挡波纹
@@ -5685,12 +5721,13 @@
             });
           }
           shakeAmt = Math.max(shakeAmt, 0.28);
-          hitstopSec = Math.max(hitstopSec, 0.032);
+          hitstopSec = Math.max(hitstopSec, 0.036);
           if (flags) flags.shieldBroken = true;
         }
       } else {
-        m.hp -= rawDmg;
+        m.hp -= cappedDmg;
         m.hitFlash = 1.0;
+        m.recoilFrames = Math.max(m.recoilFrames || 0, 14);
       }
 
       if (m.hp <= 0) {
@@ -5709,6 +5746,34 @@
         }
         return true;
       }
+
+      // 清晰受击反馈：飞墨溅射 + 冲击环 + 轻微顿帧震屏（共享几何体与材质，零分配）
+      spawn3DRing(m.x, m.y + 0.12, m.z, 0.98, color1 || '#c83b2b');
+      if (scene && sharedDropGeo) {
+        const inkMat = getSharedBasicMat('#1b1815', false, 0.90);
+        const accMat = getSharedBasicMat(color1 || '#c83b2b', false, 0.92);
+        for (let i = 0; i < 4; i++) {
+          const p = new THREE.Mesh(sharedDropGeo, i % 2 === 0 ? inkMat : accMat);
+          const bs = 0.55 + Math.random() * 0.45;
+          p.position.set(m.x, m.y + 0.68, m.z);
+          p.scale.setScalar(bs);
+          scene.add(p);
+          const a = Math.random() * Math.PI * 2;
+          const spd = 0.055 + Math.random() * 0.075;
+          particles.push({
+            mesh: p,
+            baseScale: bs,
+            vx: Math.cos(a) * spd,
+            vy: 0.06 + Math.random() * 0.07,
+            vz: Math.sin(a) * spd,
+            g: -0.0045,
+            life: 0.85,
+            spin: 0.16,
+          });
+        }
+      }
+      shakeAmt = Math.max(shakeAmt, 0.11);
+      hitstopSec = Math.max(hitstopSec, 0.018);
       return false;
     }
 
@@ -5889,6 +5954,21 @@
 
     function syncHordeConfig(opts = {}) {
       if (opts.baseHp) cfgBaseHp = Math.max(20, Number(opts.baseHp));
+      if (opts.heroPower !== undefined || opts.power !== undefined) {
+        cfgHeroPower = Math.max(50, Number(opts.heroPower !== undefined ? opts.heroPower : opts.power) || cfgHeroPower);
+      }
+      const explicitDmgRef = Number(opts.heroDmgRef || opts.dcMax || opts.dc_max || 0);
+      if (explicitDmgRef > 0) {
+        cfgHeroDmgRef = Math.max(20, Math.round(explicitDmgRef));
+      } else if (
+        opts.heroPower !== undefined || opts.power !== undefined
+        || opts.realmStage !== undefined || opts.swordStage !== undefined || opts.stage !== undefined
+      ) {
+        const stg = Math.max(0, Math.min(6, Number(opts.realmStage ?? opts.swordStage ?? opts.stage ?? cfgRealmStage) || 0));
+        const powerFallback = Math.round(Math.pow(Math.max(100, cfgHeroPower), 0.72));
+        const stageFallback = Math.round(25 * Math.pow(1.42, stg));
+        cfgHeroDmgRef = Math.max(cfgHeroDmgRef, 20, powerFallback, stageFallback);
+      }
       if (opts.elite !== undefined) cfgEliteWave = Boolean(opts.elite);
       if (opts.eliteWave !== undefined) cfgEliteWave = Boolean(opts.eliteWave);
       if (opts.bossMode !== undefined) cfgBossMode = Boolean(opts.bossMode);
@@ -5937,6 +6017,12 @@
     function cleaveHorde(dmg, crit, isIncarnate, color1, color2, swipeAngle) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
       if (!ready) return { slain: 0, hitCount: 0, specialSlain, shieldBroken: false };
+      const hasSwipe = Number.isFinite(swipeAngle);
+      // 自动过招节奏舒缓（~1.05s/剑），保留每次挥斩与妖物受击的清晰过程感；手势滑斩即时响应
+      if (!hasSwipe && autoDuelCd > 0) {
+        return { slain: 0, hitCount: 0, specialSlain, shieldBroken: false, onCooldown: true };
+      }
+      if (!hasSwipe) autoDuelCd = 1.05;
       const targetCnt = cfgBossMode ? 4 : cfgTrialMode ? 13 : 8;
       while (horde.length < Math.min(cfgTrialMode ? 7 : 4, targetCnt)) spawnHordeMob(true);
 
@@ -5945,18 +6031,17 @@
       comboSwingIdx = (comboSwingIdx + 1) % 3;
 
       slashSwing = 1.0;
-      arrayPulse = Math.max(arrayPulse, crit ? 1.0 : 0.55);
+      arrayPulse = Math.max(arrayPulse, crit ? 1.0 : 0.58);
       if (crit) {
-        shakeAmt = Math.max(shakeAmt, 0.24);
-        hitstopSec = Math.max(hitstopSec, 0.032);
+        shakeAmt = Math.max(shakeAmt, 0.28);
+        hitstopSec = Math.max(hitstopSec, 0.036);
       } else {
-        shakeAmt = Math.max(shakeAmt, 0.08);
+        shakeAmt = Math.max(shakeAmt, 0.11);
       }
 
       const c1 = crit ? '#c83b2b' : (color1 || cfgBladeColor || '#2b6b5c');
       const c2 = crit ? '#f2c258' : (color2 || '#1a1815');
       const sc = isIncarnate ? (crit ? 1.35 : 1.15) : (cfgArcUnlocked ? 1.08 : 0.92);
-      const hasSwipe = Number.isFinite(swipeAngle);
       const formTilt = activeComboForm === 0
         ? (Math.random() - 0.5) * 0.24
         : activeComboForm === 1
@@ -5977,8 +6062,8 @@
       const sorted = horde
         .map((m) => ({ m, d: Math.hypot(m.x, m.z) }))
         .sort((a, b) => a.d - b.d);
-      const arcBonus = cfgArcUnlocked ? 2 : 0;
-      const maxTargets = isIncarnate ? (crit ? 8 : 6) : (crit ? 4 + arcBonus : 3 + arcBonus);
+      const arcBonus = cfgArcUnlocked ? 1 : 0;
+      const maxTargets = isIncarnate ? (crit ? 4 : 3) : (crit ? 3 + arcBonus : 2 + arcBonus);
       const victims = sorted.slice(0, maxTargets).map((x) => x.m);
 
       let slain = 0;
@@ -6019,9 +6104,13 @@
         spawn3DRainSword(tx, -1.25, tz, i % 2 === 0 ? '#b83628' : (color1 || '#2b6b5c'), i * 0.055, 0.76);
       }
 
-      const slain = victims.length;
-      victims.forEach((m) => spawnDeathBurst(m, color1 || '#b83628'));
-      while (horde.length) removeMobAt(0);
+      let slain = 0;
+      for (let i = 0; i < victims.length; i++) {
+        const m = victims[i];
+        if (applyDamageToMob(m, m.maxHp * 0.62, color1 || '#b83628', null, null, true, true)) {
+          slain += 1;
+        }
+      }
       return slain;
     }
 
@@ -6123,11 +6212,12 @@
         partyFreezeFrames = 95;
         spawn3DRing(0, -1.35, 0.2, 4.2, '#3a6e9c');
         spawn3DSlash('#3a6e9c', '#cfe6f7', 1.02, -0.35);
-        for (const m of horde) {
-          m.hp -= dmgBase * 0.45;
-          m.hitFlash = 0.85;
+        const snap = horde.slice();
+        let ctrlSlain = 0;
+        for (let i = 0; i < snap.length; i++) {
+          if (applyDamageToMob(snap[i], dmgBase * 0.45, '#3a6e9c', null, null, false, false)) ctrlSlain++;
         }
-        return { slain: 0, label: `${ally.name} · 太虚定身阵!` };
+        return { slain: ctrlSlain, label: `${ally.name} · 太虚定身阵!` };
       }
       if (ally.spec_id === 'priest_heal') {
         spawn3DRing(0, -1.35, 0.2, 3.0, '#4da88c');
@@ -6186,7 +6276,7 @@
         const snap = horde.slice();
         for (let i = 0; i < snap.length; i++) {
           const m = snap[i];
-          if (applyDamageToMob(m, m.maxHp * 0.72, '#2b6b5c', null, null, true)) slain++;
+          if (applyDamageToMob(m, m.maxHp * 0.62, '#2b6b5c', null, null, true, true)) slain++;
         }
       } else if (f === 'crimson') {
         flashColor.set('#e86c42');
@@ -6202,7 +6292,7 @@
         }
         for (let i = 0; i < targets.length; i++) {
           const m = targets[i];
-          if (applyDamageToMob(m, m.maxHp * 0.92, '#d84632', null, null, true)) slain++;
+          if (applyDamageToMob(m, m.maxHp * 0.62, '#d84632', null, null, true, true)) slain++;
         }
       } else if (f === 'void') {
         partyFreezeFrames = Math.max(partyFreezeFrames, freezeSec > 0 ? Math.round(freezeSec * 60) : 140);
@@ -6214,7 +6304,7 @@
         const snap = horde.slice();
         for (let i = 0; i < snap.length; i++) {
           const m = snap[i];
-          if (applyDamageToMob(m, m.maxHp * 0.78, '#7e49b8', null, null, true)) slain++;
+          if (applyDamageToMob(m, m.maxHp * 0.62, '#7e49b8', null, null, true, true)) slain++;
         }
       } else if (f === 'primordial') {
         flashColor.set('#f5d784');
@@ -6224,9 +6314,10 @@
         spawn3DSlash('#d8a238', '#fff8e2', 2.05, 0.65);
         spawn3DSlash('#a93629', '#f5d784', 1.85, -0.45);
         const victims = horde.slice();
-        slain = victims.length;
-        victims.forEach((m) => spawnDeathBurst(m, '#d49e38'));
-        while (horde.length) removeMobAt(0);
+        for (let i = 0; i < victims.length; i++) {
+          const m = victims[i];
+          if (applyDamageToMob(m, m.maxHp * 0.62, '#d49e38', null, null, true, true)) slain++;
+        }
       } else {
         // embryo: 古胚震岳
         flashColor.set('#dfc28c');
@@ -6236,7 +6327,7 @@
         const snap = horde.slice();
         for (let i = 0; i < snap.length; i++) {
           const m = snap[i];
-          if (applyDamageToMob(m, m.maxHp * 0.62, '#9b7b44', null, null, true)) slain++;
+          if (applyDamageToMob(m, m.maxHp * 0.62, '#9b7b44', null, null, true, true)) slain++;
         }
       }
       return { slain };
@@ -6354,7 +6445,8 @@
       }
 
       // 主角剑修动作状态机驱动（待机 / 三段挥斩 / 掐诀施法 / 御剑悬立）
-      if (slashSwing > 0) slashSwing = Math.max(0, slashSwing - 0.085 * dtNorm);
+      if (autoDuelCd > 0) autoDuelCd = Math.max(0, autoDuelCd - dt);
+      if (slashSwing > 0) slashSwing = Math.max(0, slashSwing - 0.060 * dtNorm);
       if (castTimer > 0) castTimer = Math.max(0, castTimer - dt);
 
       if (swordsmanGroup) {
@@ -6465,7 +6557,7 @@
       if (mobSlowFrames > 0) mobSlowFrames = Math.max(0, mobSlowFrames - dtNorm);
       const maxMobs = cfgBossMode ? 4 : cfgTrialMode ? 13 : 8;
       spawnCooldown += dtNorm;
-      const spawnThresh = cfgTrialMode ? 8 : 16;
+      const spawnThresh = cfgTrialMode ? 28 : 110;
       if (horde.length < maxMobs && spawnCooldown >= spawnThresh) {
         spawnCooldown = 0;
         spawnHordeMob(false);
@@ -6477,7 +6569,11 @@
       for (let hi = 0; hi < horde.length; hi++) {
         const m = horde[hi];
         const sp = m.species || 'wraith';
-        if (!frozen) {
+        if (m.recoilFrames > 0) m.recoilFrames = Math.max(0, m.recoilFrames - dtNorm);
+        if (m.atkLunge > 0) m.atkLunge = Math.max(0, m.atkLunge - dt);
+        if (m.atkCd > 0) m.atkCd = Math.max(0, m.atkCd - dt);
+
+        if (!frozen && !(m.recoilFrames > 0)) {
           if (sp === 'treasure') {
             // 金墨聚宝蟾：沿崖台横向疾掠游走，撞边折返
             if (!m.scurryDir) m.scurryDir = 1;
@@ -6490,15 +6586,29 @@
             const dx = 0 - m.x;
             const dz = 0.1 - m.z;
             const dist = Math.hypot(dx, dz) || 1;
-            if (dist > 1.75) {
+            if (m.atkWindup > 0) {
+              m.atkWindup = Math.max(0, m.atkWindup - dt);
+              if (m.atkWindup <= 0) {
+                m.atkCd = 2.2 + Math.random() * 0.7;
+                m.atkLunge = 0.22;
+                m.vx += (dx / dist) * 0.14;
+                m.vz += (dz / dist) * 0.14;
+              }
+            } else if (dist > 1.85) {
               m.x += (dx / dist) * m.speed * slowMult * dtNorm;
               m.z += (dz / dist) * m.speed * slowMult * dtNorm;
             } else {
               const tang = Math.atan2(dz, dx) + Math.PI * 0.5;
-              m.x += Math.cos(tang) * m.speed * 0.45 * slowMult * dtNorm;
-              m.z += Math.sin(tang) * m.speed * 0.45 * slowMult * dtNorm;
+              m.x += Math.cos(tang) * m.speed * 0.42 * slowMult * dtNorm;
+              m.z += Math.sin(tang) * m.speed * 0.42 * slowMult * dtNorm;
+              if (m.atkCd <= 0) {
+                m.atkWindup = 0.36;
+                spawn3DRing(m.x, m.y + 0.08, m.z, 1.15, '#c83b2b');
+              }
             }
           }
+        } else if (frozen) {
+          m.atkWindup = 0;
         }
         m.x += m.vx * dtNorm; m.z += m.vz * dtNorm;
         m.vx *= damp; m.vz *= damp;
@@ -6520,11 +6630,19 @@
             bob = Math.sin(clockTime * 3.8 + m.phase) * 0.08;
           }
         }
-        m.mesh.position.set(m.x, m.y + bob, m.z);
+        const windupLift = m.atkWindup > 0 ? Math.sin((1 - m.atkWindup / 0.36) * Math.PI) * 0.12 : 0;
+        m.mesh.position.set(m.x, m.y + bob + windupLift, m.z);
         if (sp === 'treasure') {
           m.mesh.lookAt(m.x + (m.scurryDir || 1) * 1.8, m.y + bob, m.z + 1.6);
         } else {
-          m.mesh.lookAt(0, m.y + bob, 0.35);
+          m.mesh.lookAt(0, m.y + bob + windupLift, 0.35);
+          if (m.recoilFrames > 0) {
+            m.mesh.rotation.x -= (m.recoilFrames / 14) * 0.24;
+          } else if (m.atkWindup > 0) {
+            m.mesh.rotation.x -= Math.sin((1 - m.atkWindup / 0.36) * Math.PI) * 0.18;
+          } else if (m.atkLunge > 0) {
+            m.mesh.rotation.x += (m.atkLunge / 0.22) * 0.24;
+          }
         }
 
         const ud = m.mesh.userData;
@@ -6568,7 +6686,7 @@
           ud.talismanOrbit.rotation.z = Math.sin(clockTime * 2.2 + m.phase) * 0.18;
         }
 
-        if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - 0.12 * dtNorm);
+        if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - 0.072 * dtNorm);
         const ims = ud.inkMats;
         if (ims) {
           for (let j = 0; j < ims.length; j++) {

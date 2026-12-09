@@ -18,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw38">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw39">
 </head>
 <body data-game-platform="original" data-world-host="static">
   <div id="app-shell">
@@ -66,6 +66,7 @@
           <div class="guide-strip-desc" id="guide-step-desc">打开【行囊】穿戴首件法器，查看攻击/暴击词条</div>
         </div>
         <div class="guide-strip-acts">
+          <button type="button" class="guide-intro-btn" id="btn-guide-intro" title="重温初临青云问道序章">序章</button>
           <button type="button" class="guide-go-btn" id="btn-guide-go">前往</button>
           <button type="button" class="guide-dismiss-btn" id="btn-guide-dismiss" aria-label="收起新手引导" title="收起新手引导">×</button>
         </div>
@@ -346,6 +347,11 @@
       <div class="ink-modal-card sword-studio-card" id="sword-studio-card"></div>
     </div>
 
+    <!-- 初临青云 · 问道序章三幕叙事弹卷 -->
+    <div class="ink-modal-backdrop" id="intro-dialogue-modal" hidden>
+      <div class="ink-modal-card intro-story-card" id="intro-story-card" role="dialog" aria-modal="true" aria-label="初临青云·问道序章"></div>
+    </div>
+
     <!-- 开篇 · 古剑冢拔剑仪式全屏覆层 -->
     <div id="tomb-draw-overlay" hidden>
       <div class="draw-stage" id="draw-stage">
@@ -423,11 +429,11 @@
     <div id="ink-toast" role="status" aria-live="polite"></div>
   </div>
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw38"></script>
-  <script defer src="./cultivation-analytics.js?v=sw38"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw38"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw38"></script>
-  <script defer src="./sword-spirit-art.js?v=sw38"></script>
-  <script defer src="./sword-idle.js?v=sw38"></script>
+  <script defer src="./ink-icons.js?v=sw39"></script>
+  <script defer src="./cultivation-analytics.js?v=sw39"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw39"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw39"></script>
+  <script defer src="./sword-spirit-art.js?v=sw39"></script>
+  <script defer src="./sword-idle.js?v=sw39"></script>
 </body>
 </html>
