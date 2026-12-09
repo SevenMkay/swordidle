@@ -7092,6 +7092,122 @@
     }
   }
 
+  async function triggerAscension({ useElixir = false, useJindan = false } = {}) {
+    if (state.tribulating) return false;
+    const w = state.world || {};
+    const asc = w.ascension || {};
+    const nxt = asc.next || null;
+    const df = w.dongfu || null;
+    const jindanActive = Boolean(
+      useJindan
+      || asc.dongfu_jindan_buff
+      || asc.jindan_active
+      || asc.jindan_protected
+      || asc.has_jindan
+      || asc.has_jindan_buff
+      || asc.dongfu_jindan
+      || asc.body_elixir_ready
+      || df?.jindan_buff
+      || df?.jindan_active
+    );
+    const elixirFlag = Boolean(useElixir);
+
+    if (
+      asc.can_attempt
+      && nxt
+      && root.TribulationTrial
+      && typeof root.TribulationTrial.runInteractive === 'function'
+    ) {
+      const baseRate = jindanActive
+        ? 100
+        : elixirFlag
+          ? Math.min(100, Number(asc.elixir_rate ?? Math.min(100, Number(asc.base_rate || 75) + 20)))
+          : Math.max(0, Math.min(100, Number(asc.base_rate || 75)));
+      const fromRealm = asc.major_name || asc.realm_name || '当前境界';
+      const toRealm = nxt.name || '下一境界';
+      const tribName = nxt.trib_name || '九重玄雷劫';
+      const bolts = Math.max(3, Math.min(9, Number(nxt.bolts || 3)));
+      const isIncarnate = Boolean(nxt.is_sword_incarnation);
+      const swordShape = w.class_talent?.current?.sword_shape || 'classic';
+      const basePal = MORPH_PALETTES[w.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
+      const palette = {
+        ...basePal,
+        edge: w.class_talent?.current?.color || basePal.edge,
+      };
+
+      state.tribulating = true;
+      try {
+        root.TribulationTrial.runInteractive({
+          fromRealm,
+          toRealm,
+          tribName,
+          baseRate,
+          bolts,
+          isIncarnate,
+          useElixir: elixirFlag,
+          useJindan: jindanActive,
+          swordShape,
+          palette,
+          onThunderSound: () => playSwordChime('thunder'),
+          onVictorySound: () => playSwordChime('victory'),
+          onParrySound: () => playSwordChime('crit'),
+          onShatterSound: () => playSwordChime('shatter'),
+          onSubmitResult: async ({ trial_played, trial_survived, trial_score, trial_grade } = {}) => {
+            const res = await doAction('ascension_start', {
+              use_body_elixir: elixirFlag,
+              use_elixir: elixirFlag,
+              use_jindan: jindanActive,
+              trial_played: Boolean(trial_played),
+              trial_survived: Boolean(trial_survived),
+              trial_score: Number(trial_score || 0),
+              trial_grade: String(trial_grade || ''),
+            }, true);
+            const trib = res?.tribulation || null;
+            if (trib?.success) {
+              spiritSay(trib.is_sword_incarnation
+                ? '人剑合一！主人与我终成一体，纵横山海！'
+                : `恭贺主人渡过「${trib.trib_name || tribName}」，晋入${trib.to_realm || toRealm}！`);
+            } else if (!trib && res?.issue) {
+              toast(res.issue, true);
+            }
+            return trib;
+          },
+          onClosed: (tribRes) => {
+            state.tribulating = false;
+            renderAll();
+            const curSpec = state.world?.class_talent?.current?.id;
+            const toStage = Number(tribRes?.to_stage ?? state.world?.ascension?.stage ?? 0);
+            const allowSchoolChoice = Boolean(
+              tribRes?.success
+              && toStage === 4
+              && (tribRes?.unlock_talent_choice || state.world?.class_talent?.pending_choice)
+              && !curSpec
+            );
+            if (allowSchoolChoice) {
+              setTimeout(() => openTalentModal(true), 120);
+            }
+          },
+        });
+        return true;
+      } catch (err) {
+        console.warn('[TribulationTrial] fallback to playTribulationSequence:', err);
+        state.tribulating = false;
+      }
+    }
+
+    const res = await doAction('ascension_start', {
+      use_body_elixir: elixirFlag,
+      use_elixir: elixirFlag,
+      use_jindan: jindanActive,
+    }, true);
+    if (res?.tribulation) {
+      playTribulationSequence(res.tribulation);
+      return true;
+    }
+    if (res?.issue) toast(res.issue);
+    return false;
+  }
+
   function playTribulationSequence(trib) {
     const overlay = $('#tribulation-overlay');
     if (!overlay || !trib) return;
@@ -11632,12 +11748,9 @@
     $('#btn-mob-cult-ascend')?.addEventListener('click', async () => {
       const btn = $('#btn-mob-cult-ascend');
       if (btn?.dataset.canAscend === '1' || state.world?.ascension?.can_attempt) {
-        const res = await doAction('ascension_start', { use_body_elixir: false }, true);
-        if (res?.tribulation) {
-          playTribulationSequence(res.tribulation);
-        } else {
+        const launched = await triggerAscension({ useElixir: false });
+        if (!launched) {
           switchTab('cultivate');
-          if (res?.issue) toast(res.issue);
         }
         return;
       }
@@ -11982,12 +12095,7 @@
       const rlAct = e.target.closest('[data-rl-act]')?.dataset.rlAct;
       if (rlAct) {
         if (rlAct === 'ascension_start' || rlAct === 'ascension_elixir') {
-          const res = await doAction('ascension_start', { use_body_elixir: rlAct === 'ascension_elixir' }, true);
-          if (res?.tribulation) {
-            playTribulationSequence(res.tribulation);
-          } else if (res?.issue) {
-            toast(res.issue);
-          }
+          await triggerAscension({ useElixir: rlAct === 'ascension_elixir' });
         } else if (rlAct === 'stage_task_claim') {
           const st = state.world?.stage_task || state.world?.progression?.stage_task;
           if (st?.id) {

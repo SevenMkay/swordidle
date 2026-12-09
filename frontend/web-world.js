@@ -1748,6 +1748,14 @@
     // 首领 / 试炼 / 渡劫 / 拔剑 / 铸剑
     seenBossOutcomeId: null,
     bossOutcomeBootstrapped: false,
+
+    // 山海九州舆图交互式缩放与平移
+    wmZoom: 1,
+    wmPanX: 0,
+    wmPanY: 0,
+    wmFocusedRegion: '',
+    wmRegionsCache: [],
+    wmDrag: null,
     bossLocalDeadline: 0,
     bossTotalSec: 25,
     seenTrialOutcomeId: null,
@@ -2642,6 +2650,7 @@
   }
 
   function isAnyModalOpen() {
+    if (state.tribulating) return true;
     const ids = [
       'auth-overlay', 'intro-dialogue-modal', 'world-map-modal', 'analytics-modal', 'sword-studio-modal', 'boss-result-modal',
       'talent-modal', 'forge-modal', 'adventure-modal', 'story-modal', 'codex-modal',
@@ -5665,18 +5674,137 @@
     renderMinimap();
   }
 
+  async function triggerAscension({ useElixir = false, useJindan = false } = {}) {
+    if (state.tribulating) return false;
+    const w = state.world || {};
+    const asc = w.ascension || {};
+    const nxt = asc.next || null;
+    const df = w.dongfu || null;
+    const jindanActive = Boolean(
+      useJindan
+      || asc.dongfu_jindan_buff
+      || asc.jindan_active
+      || asc.jindan_protected
+      || asc.has_jindan
+      || asc.has_jindan_buff
+      || asc.dongfu_jindan
+      || asc.body_elixir_ready
+      || df?.jindan_buff
+      || df?.jindan_active
+    );
+    const elixirFlag = Boolean(useElixir);
+
+    if (
+      asc.can_attempt
+      && nxt
+      && root.TribulationTrial
+      && typeof root.TribulationTrial.runInteractive === 'function'
+    ) {
+      const baseRate = jindanActive
+        ? 100
+        : elixirFlag
+          ? Math.min(100, Number(asc.elixir_rate ?? Math.min(100, Number(asc.base_rate || 75) + 20)))
+          : Math.max(0, Math.min(100, Number(asc.base_rate || 75)));
+      const fromRealm = asc.major_name || asc.realm_name || '当前境界';
+      const toRealm = nxt.name || '下一境界';
+      const tribName = nxt.trib_name || '九重玄雷劫';
+      const bolts = Math.max(3, Math.min(9, Number(nxt.bolts || 3)));
+      const isIncarnate = Boolean(nxt.is_sword_incarnation);
+      const swordShape = w.class_talent?.current?.sword_shape || 'classic';
+      const basePal = MORPH_PALETTES[w.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
+      const palette = { ...basePal, edge: w.class_talent?.current?.color || basePal.edge };
+
+      state.tribulating = true;
+      dismissOfflineBanner(true);
+      closeRegionPopover();
+      closeDrawer();
+      BW()?.teleportToAscensionTerrace?.();
+      BW()?.setWorldStorm?.(true);
+
+      try {
+        root.TribulationTrial.runInteractive({
+          fromRealm,
+          toRealm,
+          tribName,
+          baseRate,
+          bolts,
+          isIncarnate,
+          useElixir: elixirFlag,
+          useJindan: jindanActive,
+          swordShape,
+          palette,
+          onThunderSound: () => playSwordChime('thunder'),
+          onVictorySound: () => playSwordChime('victory'),
+          onParrySound: () => playSwordChime('crit'),
+          onShatterSound: () => playSwordChime('shatter'),
+          onSubmitResult: async ({ trial_played, trial_survived, trial_score, trial_grade } = {}) => {
+            const res = await doAction('ascension_start', {
+              use_body_elixir: elixirFlag,
+              use_elixir: elixirFlag,
+              use_jindan: jindanActive,
+              trial_played: Boolean(trial_played),
+              trial_survived: Boolean(trial_survived),
+              trial_score: Number(trial_score || 0),
+              trial_grade: String(trial_grade || ''),
+            }, true);
+            const trib = res?.tribulation || null;
+            if (trib?.success) {
+              spiritSay(trib.is_sword_incarnation
+                ? '人剑合一！主人与我终成一体，纵横山海！'
+                : `恭贺主人渡过「${trib.trib_name || tribName}」，晋入${trib.to_realm || toRealm}！`);
+            } else if (!trib && res?.issue) {
+              toast(res.issue, true);
+            }
+            return trib;
+          },
+          onClosed: (tribRes) => {
+            state.tribulating = false;
+            BW()?.setWorldStorm?.(false);
+            renderHud();
+            syncOpenWorldEngine();
+            if (state.drawerOpen) renderDrawer();
+            const curSpec = state.world?.class_talent?.current?.id;
+            const toStage = Number(tribRes?.to_stage ?? state.world?.ascension?.stage ?? 0);
+            const allowSchoolChoice = Boolean(
+              tribRes?.success
+              && toStage === 4
+              && (tribRes?.unlock_talent_choice || state.world?.class_talent?.pending_choice)
+              && !curSpec
+            );
+            if (allowSchoolChoice) {
+              setTimeout(() => openTalentModal(true), 120);
+            }
+          },
+        });
+        return true;
+      } catch (err) {
+        console.warn('[TribulationTrial] fallback to playTribulationSequence:', err);
+        state.tribulating = false;
+        BW()?.setWorldStorm?.(false);
+      }
+    }
+
+    const res = await doAction('ascension_start', {
+      use_body_elixir: elixirFlag,
+      use_elixir: elixirFlag,
+      use_jindan: jindanActive,
+    }, true);
+    if (res?.tribulation) {
+      playTribulationSequence(res.tribulation);
+      return true;
+    }
+    if (res?.issue) toast(res.issue);
+    return false;
+  }
+
   async function triggerAscensionFromTerrace() {
     closeRegionPopover();
     dismissOfflineBanner(true);
     const asc = state.world?.ascension || {};
     if (asc.can_attempt) {
       playSwordChime('ult');
-      const res = await doAction('ascension_start', { use_body_elixir: false }, true);
-      if (res?.tribulation) {
-        playTribulationSequence(res.tribulation);
-        return;
-      }
-      if (res?.issue) toast(res.issue);
+      const launched = await triggerAscension({ useElixir: false });
+      if (launched) return;
     }
     if (!openDrawer('cultivate')) return;
     playSwordChime('crit');
@@ -6970,17 +7098,110 @@
     openWorldMapModal();
   }
 
+  const WM_SVG_W = 760;
+  const WM_SVG_H = 480;
+  const WM_ZOOM_MIN = 1.0;
+  const WM_ZOOM_MAX = 2.6;
+
   function closeWorldMapModal() {
     const modal = $('#world-map-modal');
     if (modal) modal.hidden = true;
+    state.wmDrag = null;
+  }
+
+  function getWorldMapViewportMetrics() {
+    const wrap = $('#wm-canvas-wrap') || $('#world-map-card .wm-canvas-wrap');
+    const rect = wrap?.getBoundingClientRect?.();
+    const wrapW = Math.max(240, Number(rect?.width || 960));
+    const wrapH = Math.max(180, Number(rect?.height || 440));
+    const svgScale = Math.min(wrapW / WM_SVG_W, wrapH / WM_SVG_H);
+    const renderW = WM_SVG_W * svgScale;
+    const renderH = WM_SVG_H * svgScale;
+    return { wrap, wrapW, wrapH, svgScale, renderW, renderH };
+  }
+
+  function clampWorldMapPan(zoom, panX, panY) {
+    if (zoom <= 1.001) return { panX: 0, panY: 0 };
+    const { wrapW, wrapH, renderW, renderH } = getWorldMapViewportMetrics();
+    const maxX = Math.max(0, Math.max(wrapW, renderW) * (zoom - 1) * 0.5);
+    const maxY = Math.max(0, Math.max(wrapH, renderH) * (zoom - 1) * 0.5);
+    return {
+      panX: Math.max(-maxX, Math.min(maxX, Number(panX) || 0)),
+      panY: Math.max(-maxY, Math.min(maxY, Number(panY) || 0)),
+    };
+  }
+
+  function applyWorldMapTransform(smooth = true) {
+    const stage = $('#wm-zoom-stage');
+    const pctEl = $('#wm-zoom-pct');
+    const wrap = $('#wm-canvas-wrap') || $('#world-map-card .wm-canvas-wrap');
+    state.wmZoom = Math.max(WM_ZOOM_MIN, Math.min(WM_ZOOM_MAX, Number(state.wmZoom) || WM_ZOOM_MIN));
+    const clamped = clampWorldMapPan(state.wmZoom, state.wmPanX, state.wmPanY);
+    state.wmPanX = clamped.panX;
+    state.wmPanY = clamped.panY;
+    if (stage) {
+      stage.classList.toggle('is-smooth', Boolean(smooth));
+      stage.style.transform = `translate3d(${state.wmPanX.toFixed(1)}px, ${state.wmPanY.toFixed(1)}px, 0) scale(${state.wmZoom.toFixed(3)})`;
+    }
+    if (pctEl) {
+      pctEl.textContent = `${Math.round(state.wmZoom * 100)}%`;
+    }
+    if (wrap) {
+      wrap.classList.toggle('is-zoomed', state.wmZoom > 1.01);
+    }
+  }
+
+  function setWorldMapZoom(nextZoom, { panX, panY, smooth = true, clearFocus = false } = {}) {
+    const prevZoom = state.wmZoom || 1;
+    const clampedZ = Math.max(WM_ZOOM_MIN, Math.min(WM_ZOOM_MAX, Number(nextZoom) || WM_ZOOM_MIN));
+    const nx = panX !== undefined
+      ? panX
+      : (clampedZ <= 1.001 ? 0 : state.wmPanX * (clampedZ / Math.max(0.01, prevZoom)));
+    const ny = panY !== undefined
+      ? panY
+      : (clampedZ <= 1.001 ? 0 : state.wmPanY * (clampedZ / Math.max(0.01, prevZoom)));
+    state.wmZoom = clampedZ;
+    state.wmPanX = nx;
+    state.wmPanY = ny;
+    if (clearFocus || clampedZ <= 1.01) {
+      state.wmFocusedRegion = '';
+      $$('#world-map-card .wm-legend-item.is-focused').forEach((el) => el.classList.remove('is-focused'));
+    }
+    applyWorldMapTransform(smooth);
+  }
+
+  function focusWorldMapRegion(regionId) {
+    const reg = (state.wmRegionsCache || []).find((r) => r.id === regionId);
+    if (!reg) return;
+    const { svgScale } = getWorldMapViewportMetrics();
+    const targetZoom = 1.85;
+    const ox = (reg.sx - WM_SVG_W * 0.5) * svgScale;
+    const oy = (reg.sy - WM_SVG_H * 0.5) * svgScale;
+    state.wmFocusedRegion = reg.id;
+    $$('#world-map-card .wm-legend-item').forEach((el) => {
+      el.classList.toggle('is-focused', el.dataset.wmFocus === reg.id);
+    });
+    setWorldMapZoom(targetZoom, {
+      panX: -ox * targetZoom,
+      panY: -oy * targetZoom,
+      smooth: true,
+      clearFocus: false,
+    });
+    playSwordChime('normal');
   }
 
   function openWorldMapModal() {
     const modal = $('#world-map-modal');
     if (!modal) return;
     closeRegionPopover();
+    state.wmZoom = WM_ZOOM_MIN;
+    state.wmPanX = 0;
+    state.wmPanY = 0;
+    state.wmFocusedRegion = '';
+    state.wmDrag = null;
     renderWorldMapModal();
     modal.hidden = false;
+    applyWorldMapTransform(false);
     playSwordChime('normal');
   }
 
@@ -7160,7 +7381,7 @@
     const terraceSy = mapY(-24 * srRatio);
 
     const svgHtml = `
-      <svg class="world-map-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="山海九州舆图宋画全卷">
+      <svg class="world-map-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="山海九州舆图宋画全卷">
         <defs>
           <radialGradient id="wm-paper-grad" cx="50%" cy="46%" r="64%">
             <stop offset="0%" stop-color="#fbf7ee"/>
@@ -7284,6 +7505,13 @@
       </svg>
     `;
 
+    state.wmRegionsCache = regions.map((r) => ({
+      id: r.id,
+      name: r.name,
+      sx: r.sx,
+      sy: r.sy,
+    }));
+
     card.innerHTML = `
       <div class="wm-head">
         <div class="wm-title-wrap">
@@ -7296,13 +7524,23 @@
         <button type="button" class="wm-close-btn" data-wm-close="1" aria-label="关闭山海九州舆图">×</button>
       </div>
 
-      <div class="wm-canvas-wrap">
-        ${svgHtml}
+      <div class="wm-canvas-wrap" id="wm-canvas-wrap">
+        <div class="wm-zoom-toolbar" aria-label="舆图缩放控制">
+          <div class="wm-zoom-btns">
+            <button type="button" class="wm-zoom-btn" data-wm-zoom="out" title="缩小舆图 (−35%)" aria-label="缩小舆图">−</button>
+            <button type="button" class="wm-zoom-btn is-pct" id="wm-zoom-pct" data-wm-zoom="reset" title="复原 100%" aria-label="复原 100%">${Math.round((state.wmZoom || 1) * 100)}%</button>
+            <button type="button" class="wm-zoom-btn" data-wm-zoom="in" title="放大舆图 (+35%)" aria-label="放大舆图">+</button>
+          </div>
+          <div class="wm-zoom-hint">滚轮缩放 · 拖拽平移 · 点下方域卡聚焦</div>
+        </div>
+        <div class="wm-zoom-stage is-smooth" id="wm-zoom-stage">
+          ${svgHtml}
+        </div>
       </div>
 
       <div class="wm-legend-grid" aria-label="山海八域疆域一览">
         ${regions.map((r) => `
-          <div class="wm-legend-item is-${esc(r.danger.code)}${r.isCurrent ? ' is-current' : ''}">
+          <div class="wm-legend-item is-${esc(r.danger.code)}${r.isCurrent ? ' is-current' : ''}${state.wmFocusedRegion === r.id ? ' is-focused' : ''}" data-wm-focus="${esc(r.id)}" role="button" tabindex="0" title="点击聚焦【${esc(r.name)}】">
             <div class="wm-legend-top">
               <span class="wm-legend-swatch" style="background:${esc(r.swatch)}" aria-hidden="true"></span>
               <span class="wm-legend-name">${esc(r.name)}</span>
@@ -7316,13 +7554,15 @@
                 <span class="area-set-drop-chop" style="background:${esc(r.setColor || r.swatch)}">${esc(r.setSeal || '')}</span>
                 <span>${esc(r.tierLabel)} · ${esc(r.setName)}</span>
               </div>
-            ` : ''}
+            ` : `
+              <div class="wm-legend-set is-town-note">安全净土 · 休整补给</div>
+            `}
           </div>
         `).join('')}
       </div>
 
       <div class="wm-foot">
-        <p class="wm-foot-note">九州八域水墨全图 · 寻路往【历练】</p>
+        <p class="wm-foot-note">九州八域交互舆图 · 滚轮缩放拖拽观览，寻路请往【历练】</p>
         <button type="button" class="btn-ink is-primary wm-go-adv-btn" data-world-map-go="adventure">历练</button>
       </div>
     `;
@@ -10857,10 +11097,25 @@
       }
     });
 
-    // 山海九州总览图弹窗交互（关闭 / 前往历练）
-    $('#world-map-modal')?.addEventListener('click', (e) => {
-      if (e.target === $('#world-map-modal') || e.target.closest('[data-wm-close]')) {
+    // 山海九州总览图弹窗交互（缩放 / 拖拽平移 / 域卡聚焦 / 关闭 / 前往历练）
+    const wmModalEl = $('#world-map-modal');
+    wmModalEl?.addEventListener('click', (e) => {
+      if (e.target === wmModalEl || e.target.closest('[data-wm-close]')) {
         closeWorldMapModal();
+        return;
+      }
+      const zoomBtn = e.target.closest('[data-wm-zoom]');
+      if (zoomBtn) {
+        const zAct = zoomBtn.dataset.wmZoom;
+        if (zAct === 'in') setWorldMapZoom((state.wmZoom || 1) + 0.35, { smooth: true });
+        else if (zAct === 'out') setWorldMapZoom((state.wmZoom || 1) - 0.35, { smooth: true });
+        else if (zAct === 'reset') setWorldMapZoom(WM_ZOOM_MIN, { panX: 0, panY: 0, smooth: true, clearFocus: true });
+        playSwordChime('normal');
+        return;
+      }
+      const focusCard = e.target.closest('[data-wm-focus]');
+      if (focusCard) {
+        focusWorldMapRegion(focusCard.dataset.wmFocus);
         return;
       }
       if (e.target.closest('[data-world-map-go]')) {
@@ -10869,6 +11124,54 @@
         playSwordChime('normal');
       }
     });
+    wmModalEl?.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const focusCard = e.target.closest('[data-wm-focus]');
+      if (focusCard) {
+        e.preventDefault();
+        focusWorldMapRegion(focusCard.dataset.wmFocus);
+      }
+    });
+    wmModalEl?.addEventListener('wheel', (e) => {
+      const wrap = e.target.closest('.wm-canvas-wrap');
+      if (!wrap) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const step = e.deltaY < 0 ? 0.22 : -0.22;
+      setWorldMapZoom((state.wmZoom || 1) + step, { smooth: false });
+    }, { passive: false });
+    wmModalEl?.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const wrap = e.target.closest('.wm-canvas-wrap');
+      if (!wrap || e.target.closest('.wm-zoom-toolbar')) return;
+      if ((state.wmZoom || 1) <= 1.01) return;
+      state.wmDrag = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        origPanX: state.wmPanX || 0,
+        origPanY: state.wmPanY || 0,
+        wrap,
+      };
+      wrap.classList.add('is-dragging');
+      try { wrap.setPointerCapture?.(e.pointerId); } catch {}
+    });
+    wmModalEl?.addEventListener('pointermove', (e) => {
+      const d = state.wmDrag;
+      if (!d || e.pointerId !== d.pointerId) return;
+      state.wmPanX = d.origPanX + (e.clientX - d.startX);
+      state.wmPanY = d.origPanY + (e.clientY - d.startY);
+      applyWorldMapTransform(false);
+    });
+    const endWmDrag = (e) => {
+      const d = state.wmDrag;
+      if (!d || (e && e.pointerId !== undefined && e.pointerId !== d.pointerId)) return;
+      d.wrap?.classList.remove('is-dragging');
+      try { d.wrap?.releasePointerCapture?.(d.pointerId); } catch {}
+      state.wmDrag = null;
+    };
+    wmModalEl?.addEventListener('pointerup', endWmDrag);
+    wmModalEl?.addEventListener('pointercancel', endWmDrag);
 
     // 底部独立战斗技能排
     $('#btn-skill-basic')?.addEventListener('click', () => {
@@ -11742,9 +12045,7 @@
       const rlAct = e.target.closest('[data-rl-act]')?.dataset.rlAct;
       if (rlAct) {
         if (rlAct === 'ascension_start' || rlAct === 'ascension_elixir') {
-          const res = await doAction('ascension_start', { use_body_elixir: rlAct === 'ascension_elixir' }, true);
-          if (res?.tribulation) playTribulationSequence(res.tribulation);
-          else if (res?.issue) toast(res.issue);
+          await triggerAscension({ useElixir: rlAct === 'ascension_elixir' });
         } else if (rlAct === 'stage_task_claim') {
           const st = state.world?.stage_task || state.world?.progression?.stage_task;
           if (st?.id) {

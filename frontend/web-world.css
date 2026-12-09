@@ -13132,3 +13132,233 @@ body.web-world-body #web-right-nav-dock .web-drawer-tab.is-feat-locked::after {
     min-width: 44px;
   }
 }
+
+/* ==========================================================================
+   sw53 · 扩容交互式「山海九州舆图」缩放平移 + 域卡聚焦 (#world-map-modal)
+   ========================================================================== */
+body.web-world-body #world-map-card.world-map-card,
+.world-map-card {
+  width: min(95vw, 1020px);
+  max-width: 1020px;
+  max-height: 92vh;
+  padding: 14px 16px 12px;
+  gap: 9px;
+  border-radius: 2px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+.world-map-card .wm-canvas-wrap {
+  height: min(56vh, 460px);
+  width: 100%;
+  overflow: hidden;
+  position: relative;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  border: 1px solid rgba(42, 34, 24, 0.32);
+  box-shadow: inset 0 0 0 2px rgba(250, 245, 234, 0.72);
+  background: #efe6d4;
+}
+
+.world-map-card .wm-canvas-wrap.is-dragging {
+  cursor: grabbing;
+}
+
+.world-map-card .wm-zoom-stage,
+#wm-zoom-stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center center;
+  will-change: transform;
+  transform: translate3d(0px, 0px, 0) scale(1);
+}
+
+.world-map-card .wm-canvas-wrap:not(.is-dragging) #wm-zoom-stage.is-smooth {
+  transition: transform 0.24s cubic-bezier(0.22, 0.78, 0.28, 1);
+}
+
+.world-map-card .wm-canvas-wrap.is-dragging #wm-zoom-stage {
+  transition: none;
+}
+
+.world-map-card .world-map-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  pointer-events: none;
+}
+
+/* 宋版木刻缩放控制浮条（右上角） */
+.wm-zoom-toolbar {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.wm-zoom-btns {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  background: rgba(250, 246, 237, 0.96);
+  border: 1px solid rgba(28, 26, 23, 0.36);
+  border-radius: 2px;
+  box-shadow:
+    0 3px 10px rgba(18, 17, 15, 0.14),
+    inset 0 0 0 1px rgba(255, 252, 245, 0.76);
+  overflow: hidden;
+}
+
+.wm-zoom-btn {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  margin: 0;
+  border: none;
+  border-right: 1px solid rgba(28, 26, 23, 0.18);
+  border-radius: 0;
+  background: transparent;
+  color: #1c1a17;
+  font-family: var(--web-sans);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.wm-zoom-btn:last-child {
+  border-right: none;
+}
+
+.wm-zoom-btn:hover {
+  background: #1c1a17;
+  color: #f6f0e4;
+}
+
+.wm-zoom-btn:active {
+  background: #9e3026;
+  color: #faf6ed;
+}
+
+.wm-zoom-btn.is-pct {
+  min-width: 48px;
+  font-family: var(--web-mono);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2px;
+}
+
+.wm-zoom-hint {
+  pointer-events: none;
+  padding: 2px 8px;
+  border-radius: 2px;
+  background: rgba(250, 246, 237, 0.92);
+  border: 1px solid rgba(28, 26, 23, 0.22);
+  color: #4f493f;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(18, 17, 15, 0.08);
+}
+
+/* 八域疆域图例卡：4列×2行，充裕排版，域名与套装掉落全名 100% 完整展示 */
+.world-map-card .wm-legend-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.world-map-card .wm-legend-item {
+  padding: 7px 10px;
+  gap: 3px;
+  border-radius: 2px;
+  border: 1px solid rgba(36, 30, 22, 0.18);
+  background: rgba(251, 247, 238, 0.94);
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
+}
+
+.world-map-card .wm-legend-item:hover {
+  border-color: rgba(28, 26, 23, 0.50);
+  background: #fffdf7;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(18, 17, 15, 0.09);
+}
+
+.world-map-card .wm-legend-item.is-focused {
+  border-color: #9e3026;
+  background: #fcf4e7;
+  box-shadow:
+    0 0 0 1.5px rgba(158, 48, 38, 0.28),
+    inset 3px 0 0 #9e3026;
+}
+
+.world-map-card .wm-legend-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1c1a17;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.world-map-card .wm-legend-realm {
+  font-size: 10.5px;
+  color: #575248;
+  white-space: nowrap;
+}
+
+.world-map-card .wm-legend-badge {
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.world-map-card .wm-legend-set {
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #3a352c;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.25;
+}
+
+.world-map-card .wm-legend-set.is-town-note {
+  color: #255d4f;
+  font-weight: 600;
+}
+
+@media (max-width: 860px) {
+  .world-map-card .wm-legend-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

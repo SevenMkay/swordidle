@@ -1676,6 +1676,7 @@
     let heroHitFlash = 0;
     let heroDeadTimer = 0;
     let heroRegenAcc = 0;
+    let lastHeroHitAt = -99;
     let lockedTargetMob = null;
     let lockedTargetTimer = 0;
     let curDangerLv = 0;
@@ -8843,14 +8844,50 @@
       if (lmId === 'crimson') return r < 0.40 ? 'flame_fox' : r < 0.74 ? 'boar_demon' : 'lotus_demon';
       if (lmId === 'frost') return r < 0.42 ? 'frost_wraith' : r < 0.74 ? 'serpent_demon' : 'golem';
       if (lmId === 'lotus') return r < 0.42 ? 'lotus_demon' : r < 0.74 ? 'treasure' : 'flame_fox';
-      // 仙镇门外草野多怪混刷（含枯槐、赤狐、巨蟾、玄蛛、妖彘、玄蛟、白骨）
-      if (r < 0.16) return 'bamboo_puppet';
-      if (r < 0.32) return 'flame_fox';
-      if (r < 0.48) return 'ink_toad';
-      if (r < 0.64) return 'spider_demon';
-      if (r < 0.78) return 'boar_demon';
-      if (r < 0.90) return 'serpent_demon';
-      return 'sword_ghost';
+      // 仙镇门外草野严格刷出新手一阶常怪（枯槐、赤狐、巨蟾、妖彘）
+      if (r < 0.28) return 'bamboo_puppet';
+      if (r < 0.54) return 'flame_fox';
+      if (r < 0.78) return 'ink_toad';
+      return 'boar_demon';
+    }
+
+    const STARTER_SAFE_SPECIES = ['bamboo_puppet', 'flame_fox', 'boar_demon', 'ink_toad'];
+    const HIGH_TIER_ORIGIN_MIN_R = 44.0;
+    const HIGH_TIER_BAMBOO_X = 72.0;
+    const HIGH_TIER_BAMBOO_Z = -14.0;
+    const HIGH_TIER_BAMBOO_MIN_R = 34.0;
+    const HIGH_TIER_LEASH_R = 32.0;
+
+    /* 严守高阶秘境妖物 (reqStage >= 1) 归巢牵引 (<= 32)，绝不越界踏入城郊缓冲 (r < 44) 或幽篁竹海新手领地 */
+    function clampHighTierMobBounds(m) {
+      if (!m || m.isBoss || (m.reqStage || 0) < 1) return m;
+      if (Number.isFinite(m.homeX) && Number.isFinite(m.homeZ)) {
+        const dxHome = m.x - m.homeX;
+        const dzHome = m.z - m.homeZ;
+        const dHome = Math.hypot(dxHome, dzHome);
+        if (dHome > HIGH_TIER_LEASH_R) {
+          const scH = HIGH_TIER_LEASH_R / dHome;
+          m.x = m.homeX + dxHome * scH;
+          m.z = m.homeZ + dzHome * scH;
+        }
+      }
+      const rOrig = Math.hypot(m.x, m.z);
+      if (rOrig < HIGH_TIER_ORIGIN_MIN_R) {
+        const pushA = rOrig > 0.05 ? Math.atan2(m.z, m.x) : Math.atan2(m.homeZ || -1, m.homeX || 0);
+        m.x = Math.cos(pushA) * HIGH_TIER_ORIGIN_MIN_R;
+        m.z = Math.sin(pushA) * HIGH_TIER_ORIGIN_MIN_R;
+      }
+      const dxB = m.x - HIGH_TIER_BAMBOO_X;
+      const dzB = m.z - HIGH_TIER_BAMBOO_Z;
+      const dBam = Math.hypot(dxB, dzB);
+      if (dBam < HIGH_TIER_BAMBOO_MIN_R) {
+        const pushB = dBam > 0.05
+          ? Math.atan2(dzB, dxB)
+          : Math.atan2((m.homeZ || -76) - HIGH_TIER_BAMBOO_Z, (m.homeX || 88) - HIGH_TIER_BAMBOO_X);
+        m.x = HIGH_TIER_BAMBOO_X + Math.cos(pushB) * HIGH_TIER_BAMBOO_MIN_R;
+        m.z = HIGH_TIER_BAMBOO_Z + Math.sin(pushB) * HIGH_TIER_BAMBOO_MIN_R;
+      }
+      return m;
     }
 
     /* 严守青云仙镇 (r >= 24.5) 与升仙台 (d >= 9.0) 野外妖物禁入结界，绝不刷入或漫步至亭阁周边 */
@@ -8986,25 +9023,32 @@
         spawnBossMob(customPos);
         return;
       }
-      const lm = LANDMARKS[landmarkIdx % LANDMARKS.length];
+      const lmIdxNorm = ((landmarkIdx % LANDMARKS.length) + LANDMARKS.length) % LANDMARKS.length;
+      const lm = LANDMARKS[lmIdxNorm];
+      const mobLm = lm;
+      const mobReqStage = !mobLm.isTown ? (mobLm.reqStage || 0) : 0;
+      const isStarterSafeZone = lmIdxNorm === 0 || (lmIdxNorm === 1 && cfgRealmStage === 0);
       let species = pickSpeciesForLandmark(lm.id);
+      if (isStarterSafeZone && !STARTER_SAFE_SPECIES.includes(species)) {
+        species = STARTER_SAFE_SPECIES[Math.floor(Math.random() * STARTER_SAFE_SPECIES.length)];
+      }
       let specialKind = null;
-      let elite = cfgEliteWave || Math.random() < 0.16;
+      let elite = isStarterSafeZone ? false : (cfgEliteWave || Math.random() < 0.16);
 
       if (forcedSpecial) {
         if (SPECIAL_KINDS.includes(forcedSpecial)) {
           specialKind = forcedSpecial;
         }
         species = forcedSpecial;
-        elite = (forcedSpecial === 'shield' || forcedSpecial === 'lotus_demon');
-      } else if (!cfgBossMode && countActiveSpecials() < 4 && Math.random() < 0.15) {
+        elite = isStarterSafeZone ? false : (forcedSpecial === 'shield' || forcedSpecial === 'lotus_demon');
+      } else if (!isStarterSafeZone && !cfgBossMode && countActiveSpecials() < 4 && Math.random() < 0.15) {
         specialKind = SPECIAL_KINDS[Math.floor(Math.random() * SPECIAL_KINDS.length)];
         species = specialKind;
         elite = (specialKind === 'shield');
         if (!initial && typeof cfgOnSpecialSpawn === 'function') {
           try { cfgOnSpecialSpawn(specialKind, SPECIAL_LABELS[specialKind] || specialKind); } catch (_) {}
         }
-      } else if (SPECIAL_KINDS.includes(species)) {
+      } else if (!isStarterSafeZone && SPECIAL_KINDS.includes(species)) {
         specialKind = species;
         if (species === 'shield') elite = true;
       }
@@ -9026,6 +9070,16 @@
       const clamped = clampMobOutsideTown({ x, z });
       x = clamped.x;
       z = clamped.z;
+      const mobHomeX = lm.isTown ? x : (mobReqStage >= 1 ? lm.x : (customPos ? x : lm.x));
+      const mobHomeZ = lm.isTown ? z : (mobReqStage >= 1 ? lm.z : (customPos ? z : lm.z));
+      if (mobReqStage >= 1) {
+        clamped.reqStage = mobReqStage;
+        clamped.homeX = mobHomeX;
+        clamped.homeZ = mobHomeZ;
+        clampHighTierMobBounds(clamped);
+        x = clamped.x;
+        z = clamped.z;
+      }
 
       const y = terrainHeight(x, z);
 
@@ -9046,14 +9100,13 @@
       else if (species === 'boar_demon') { hitCountTarget *= 1.16; speed *= 1.18; }
       else if (species === 'serpent_demon') { hitCountTarget *= 1.08; speed *= 1.12; }
       else if (species === 'frost_wraith') { hitCountTarget *= 1.06; speed *= 1.06; }
-      else if (species === 'lotus_demon') { hitCountTarget = 12.8 + Math.random() * 2.2; speed *= 0.94; elite = true; }
+      else if (species === 'lotus_demon') { hitCountTarget = 12.8 + Math.random() * 2.2; speed *= 0.94; if (!isStarterSafeZone) elite = true; }
       else if (species === 'treasure') { hitCountTarget = 8.4 + Math.random() * 1.6; speed = 4.6; }
-      else if (species === 'shield') { hitCountTarget = 13.0 + Math.random() * 2.0; speed = 2.35; elite = true; }
+      else if (species === 'shield') { hitCountTarget = 13.0 + Math.random() * 2.0; speed = 2.35; if (!isStarterSafeZone) elite = true; }
       else if (species === 'split') { hitCountTarget = 6.2 + Math.random() * 1.2; speed = 3.25; }
 
       const baseHpFloor = Math.round(cfgBaseHp * (elite ? 2.2 : species === 'treasure' ? 1.5 : 1.0));
       const hp = Math.max(120, baseHpFloor, Math.round(refHit * hitCountTarget));
-      const mobLm = getLandmarkForPoint(x, z);
       const mobName = SPECIES_NAMES[species] || SPECIAL_LABELS[specialKind] || '山海妖兽';
       const realmInfo = resolveMobRealmInfo(mobLm, {
         elite,
@@ -9078,8 +9131,8 @@
         isBoss: false,
         realmStage: realmInfo.realmStage,
         realmName: realmInfo.realmName,
-        reqStage: mobLm && !mobLm.isTown ? (mobLm.reqStage || 0) : 0,
-        tierTag: (mobLm && !mobLm.isTown ? mobLm.tierTag : '一阶 · 凡胎') || '一阶 · 凡胎',
+        reqStage: mobReqStage,
+        tierTag: (!mobLm.isTown ? mobLm.tierTag : '一阶 · 凡胎') || '一阶 · 凡胎',
         isMiniSplit: false,
         shieldHits: species === 'shield' ? 2 : 0,
         shieldFlash: 0,
@@ -9087,8 +9140,8 @@
         vx: 0, vz: 0,
         facing: Math.random() * Math.PI * 2,
         bob: 0,
-        homeX: (customPos || lm.isTown) ? x : lm.x,
-        homeZ: (customPos || lm.isTown) ? z : lm.z,
+        homeX: mobHomeX,
+        homeZ: mobHomeZ,
         patrolAng: Math.random() * Math.PI * 2,
         patrolRad: lm.isTown ? (4.5 + Math.random() * 7.5) : (5.5 + Math.random() * 12.0),
         patrolDir: Math.random() < 0.5 ? 1 : -1,
@@ -9133,13 +9186,24 @@
       }
     }
 
-    function spawnMiniSplitMob(ox, oz, dirSign) {
+    function spawnMiniSplitMob(ox, oz, dirSign, parentMob = null) {
       if ((!scene && !mode2D) || mobs.length >= MAX_MOBS + 8) return;
       const splitPos = clampMobOutsideTown({ x: ox + dirSign * 0.95, z: oz + (Math.random() - 0.5) * 0.7 });
+      const splitLm = getLandmarkForPoint(splitPos.x, splitPos.z);
+      const splitReqStage = (parentMob && Number.isFinite(parentMob.reqStage))
+        ? parentMob.reqStage
+        : (splitLm && !splitLm.isTown ? (splitLm.reqStage || 0) : 0);
+      const splitHomeX = (parentMob && Number.isFinite(parentMob.homeX) && splitReqStage >= 1) ? parentMob.homeX : ox;
+      const splitHomeZ = (parentMob && Number.isFinite(parentMob.homeZ) && splitReqStage >= 1) ? parentMob.homeZ : oz;
+      if (splitReqStage >= 1) {
+        splitPos.reqStage = splitReqStage;
+        splitPos.homeX = splitHomeX;
+        splitPos.homeZ = splitHomeZ;
+        clampHighTierMobBounds(splitPos);
+      }
       const x = splitPos.x;
       const z = splitPos.z;
       const y = terrainHeight(x, z);
-      const splitLm = getLandmarkForPoint(x, z);
       const splitName = SPECIES_NAMES.mini || '墨影分魂';
       const realmInfo = resolveMobRealmInfo(splitLm, {
         elite: false,
@@ -9169,8 +9233,8 @@
         isBoss: false,
         realmStage: realmInfo.realmStage,
         realmName: realmInfo.realmName,
-        reqStage: splitLm && !splitLm.isTown ? (splitLm.reqStage || 0) : 0,
-        tierTag: (splitLm && !splitLm.isTown ? splitLm.tierTag : '一阶 · 凡胎') || '一阶 · 凡胎',
+        reqStage: splitReqStage,
+        tierTag: (parentMob && parentMob.tierTag) || (splitLm && !splitLm.isTown ? splitLm.tierTag : '一阶 · 凡胎') || '一阶 · 凡胎',
         isMiniSplit: true,
         shieldHits: 0,
         shieldFlash: 0,
@@ -9179,8 +9243,8 @@
         vz: (Math.random() - 0.5) * 3.0,
         facing: dirSign > 0 ? 0 : Math.PI,
         bob: 0,
-        homeX: ox,
-        homeZ: oz,
+        homeX: splitHomeX,
+        homeZ: splitHomeZ,
         patrolAng: Math.random() * Math.PI * 2,
         patrolRad: 4.0,
         patrolDir: dirSign,
@@ -9199,8 +9263,8 @@
     function populateInitialMobs() {
       // 开局 28 只活怪：青云仙镇四门外 6 只 + 七大外围秘境各 3~4 只，覆盖全部 14 大山海异兽
       const initialPlan = [
-        [0, 'bamboo_puppet'], [0, 'flame_fox'], [0, 'ink_toad'], [0, 'spider_demon'], [0, 'boar_demon'], [0, 'serpent_demon'],
-        [1, 'bamboo_puppet'], [1, 'flame_fox'], [1, 'boar_demon'], [1, 'bamboo_puppet'],
+        [0, 'bamboo_puppet'], [0, 'flame_fox'], [0, 'ink_toad'], [0, 'boar_demon'], [0, 'bamboo_puppet'], [0, 'flame_fox'],
+        [1, 'bamboo_puppet'], [1, 'flame_fox'], [1, 'boar_demon'], [1, 'ink_toad'],
         [2, 'sword_ghost'],   [2, 'spider_demon'], [2, 'split'], [2, 'sword_ghost'],
         [3, 'ink_toad'],      [3, 'serpent_demon'], [3, 'spider_demon'],
         [4, 'golem'],         [4, 'serpent_demon'], [4, 'shield'],
@@ -10165,6 +10229,14 @@
       const rOrigin = Math.hypot(x, z);
       if (rOrigin <= TOWN_SAFE_RADIUS || Math.hypot(x, z + 22) <= 6.5) {
         return { lm: LANDMARKS[0], dist: rOrigin, inTerritory: true };
+      }
+      // 东行青石古道新手缓冲走廊：青云仙镇 (0,0) 至幽篁竹海 (72,-14) 一带恒归幽篁竹海（一阶适宜）
+      if (x >= 16 && x <= 72 && Math.abs(z + 6) <= 26) {
+        return {
+          lm: LANDMARKS[1],
+          dist: Math.hypot(x - LANDMARKS[1].x, z - LANDMARKS[1].z),
+          inTerritory: true,
+        };
       }
       let insideBest = null;
       let insideDist = Infinity;
@@ -13420,12 +13492,16 @@
           });
         } else {
           spawnMobNaturalDrops(m, deathX, deathZ);
+          // 适宜灵域斩妖温和回气（+6% 最大生命）
+          if (heroDeadTimer <= 0 && heroHp < heroMaxHp && computeDangerState().dangerLv <= 1) {
+            heroHp = Math.min(heroMaxHp, heroHp + heroMaxHp * 0.06);
+          }
         }
         const idx = mobs.indexOf(m);
         if (idx >= 0) removeMobAt(idx);
         if (shouldSplit) {
-          spawnMiniSplitMob(deathX, deathZ, -1);
-          spawnMiniSplitMob(deathX, deathZ, 1);
+          spawnMiniSplitMob(deathX, deathZ, -1, m);
+          spawnMiniSplitMob(deathX, deathZ, 1, m);
         }
         return true;
       }
@@ -21281,6 +21357,7 @@
           heroShield = 0;
           heroShieldTimer = 0;
           heroHitFlash = 0;
+          lastHeroHitAt = -99;
           lockedTargetMob = null;
           if (!mode2D && heroRoot) {
             heroRoot.position.set(rx, ry, rz);
@@ -21301,6 +21378,20 @@
         if (heroRegenAcc >= 0.65) {
           heroRegenAcc = 0;
           spawnParticles(heroPos.x, heroPos.y + 0.85, heroPos.z, 3, '#6cd4b0', '#255d4f', 0.55, false);
+        }
+      } else if (
+        heroDeadTimer <= 0 &&
+        !dangerState.inTown &&
+        dangerState.dangerLv <= 1 &&
+        (clockTime - lastHeroHitAt) > 2.6 &&
+        heroHp < heroMaxHp
+      ) {
+        // 适宜灵域脱战温和回气（+2.5%/s 最大生命）
+        heroHp = Math.min(heroMaxHp, heroHp + heroMaxHp * 0.025 * dt);
+        heroRegenAcc += dt;
+        if (heroRegenAcc >= 1.25) {
+          heroRegenAcc = 0;
+          spawnParticles(heroPos.x, heroPos.y + 0.85, heroPos.z, 2, '#6cd4b0', '#255d4f', 0.45, false);
         }
       } else {
         heroRegenAcc = 0;
@@ -21797,6 +21888,7 @@
               m.z += (pdz / pd) * step;
             }
             clampMobOutsideTown(m);
+            clampHighTierMobBounds(m);
             m.y = terrainHeight(m.x, m.z);
           }
           continue;
@@ -21805,6 +21897,17 @@
         if (!mode2D && m.mesh && !m.mesh.visible) m.mesh.visible = true;
         let lookX = m.x + dxH;
         let lookZ = m.z + dzH;
+
+        const isHighTierMob = !m.isBoss && (m.reqStage || 0) >= 1;
+        let highTierCanChase = true;
+        if (isHighTierMob) {
+          const heroROrig = Math.hypot(heroPos.x, heroPos.z);
+          const heroDistBam = Math.hypot(heroPos.x - HIGH_TIER_BAMBOO_X, heroPos.z - HIGH_TIER_BAMBOO_Z);
+          const heroDistHome = Math.hypot(heroPos.x - m.homeX, heroPos.z - m.homeZ);
+          if (heroROrig < HIGH_TIER_ORIGIN_MIN_R || heroDistBam < HIGH_TIER_BAMBOO_MIN_R || heroDistHome > HIGH_TIER_LEASH_R) {
+            highTierCanChase = false;
+          }
+        }
 
         if (m.recoilTimer > 0) m.recoilTimer = Math.max(0, m.recoilTimer - dt);
         if (m.atkLunge > 0) m.atkLunge = Math.max(0, m.atkLunge - dt);
@@ -21822,8 +21925,8 @@
             if (((frameCounter + i) & 15) === 0) {
               spawnParticles(m.x, m.y + 0.55, m.z, 1, '#ffe47a', '#d9a12b', 0.45, false);
             }
-          } else if (distH < (m.isBoss ? 32.0 : 19.0) && sp !== 'treasure' && (m.isBoss || !dangerState.inTown) && heroDeadTimer <= 0) {
-            // 19 单位内按 8 大妖种独特生态追击（Boss 32 单位内持续压迫追击）
+          } else if (distH < (m.isBoss ? 32.0 : 12.5) && sp !== 'treasure' && (m.isBoss || (!dangerState.inTown && highTierCanChase)) && heroDeadTimer <= 0) {
+            // 12.5 单位内按 8 大妖种独特生态追击（Boss 32 单位内持续压迫追击；高阶妖物严守领地牵引）
             if (distH > (m.isBoss ? 3.2 : 2.3)) {
               const baseAng = Math.atan2(dzH, dxH);
               let moveAng = baseAng;
@@ -21883,7 +21986,7 @@
 
         // 妖物近身反击主角（Boss 每 2.3s 朱砂重击前摇 + 高额重创；常规妖物 0.38s 前摇 + 2.1~2.8s 间隔）
         if (m.atkCd > 0) m.atkCd = Math.max(0, m.atkCd - dt);
-        const allowAttackNow = !frozen && heroDeadTimer <= 0 && sp !== 'treasure' && (m.isBoss || !dangerState.inTown);
+        const allowAttackNow = !frozen && heroDeadTimer <= 0 && sp !== 'treasure' && (m.isBoss || (!dangerState.inTown && highTierCanChase));
         const windupDur = m.isBoss ? 0.56 : 0.38;
         if (!allowAttackNow) {
           m.atkWindup = 0;
@@ -21897,7 +22000,7 @@
               m.vx += (dxH / distH) * (m.isBoss ? 3.2 : 4.4);
               m.vz += (dzH / distH) * (m.isBoss ? 3.2 : 4.4);
               let effDangerLv = 1;
-              let hitPct = 0.03 + Math.random() * 0.02;
+              let hitPct = 0.014 + Math.random() * 0.008;
               if (m.isBoss) {
                 const bStage = Number.isFinite(m.realmStage) ? m.realmStage : cfgBossRealmStage;
                 const bDiff = cfgRealmStage - bStage;
@@ -21919,13 +22022,16 @@
               } else {
                 const mobTierDiff = Math.max(dangerState.dangerDiff, (m.reqStage || 0) - cfgRealmStage);
                 effDangerLv = mobTierDiff >= 2 ? 3 : mobTierDiff === 1 ? 2 : 1;
-                if (effDangerLv === 2) {
-                  hitPct = hitPct * 2.8; // 凶险: ~8.4~14% (均值 ~11.2%)
-                } else if (effDangerLv >= 3) {
-                  hitPct = Math.max(0.28, Math.min(0.36, hitPct * 7.5)); // 绝境: ~28~36%
+                if (effDangerLv === 1) {
+                  hitPct = 0.014 + Math.random() * 0.008; // 适宜: 1.4%~2.2% 最大生命
+                } else if (effDangerLv === 2) {
+                  hitPct = 0.08 + Math.random() * 0.04; // 凶险: 8%~12% 最大生命
+                } else {
+                  hitPct = 0.26 + Math.random() * 0.08; // 绝境: 26%~34% 最大生命
                 }
                 if (m.elite) hitPct *= 1.12;
               }
+              lastHeroHitAt = clockTime;
               let dmgTaken = Math.max(1, Math.round(heroMaxHp * hitPct));
               let shieldAbsorbed = 0;
               if (heroShield > 0) {
@@ -21987,6 +22093,7 @@
           }
         } else {
           clampMobOutsideTown(m);
+          clampHighTierMobBounds(m);
         }
         m.y = terrainHeight(m.x, m.z);
         m.facing = Math.atan2(lookZ - m.z, lookX - m.x);

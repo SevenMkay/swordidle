@@ -572,6 +572,9 @@
   const _cSealRimNorm = new THREE.Color('#d4a84c');
   const _cSealRimDawn = new THREE.Color('#92f0cf');
   const _cSealRimFail = new THREE.Color('#5a2520');
+  const _cShieldNorm = new THREE.Color('#f2ca68');
+  const _cShieldPerfect = new THREE.Color('#86f4cf');
+  const _cShieldGood = new THREE.Color('#b8e8d8');
   const _cTmp = new THREE.Color();
   const _v1 = new THREE.Vector3();
   const _v2 = new THREE.Vector3();
@@ -1809,6 +1812,68 @@
     ascendBeamOuter.position.set(0, 2.67, -0.08);
     scene.add(ascendBeamOuter);
 
+    // 5b. 第三阶混沌终雷对波：天威紫金雷柱 vs 剑意青金光柱 + 碰撞能量核心
+    const clashGroup = new THREE.Group();
+    clashGroup.visible = false;
+    const chaosBeamMat = new THREE.MeshBasicMaterial({
+      color: '#a864ff',
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const chaosBeamCoreMat = new THREE.MeshBasicMaterial({
+      color: '#fff4d6',
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const chaosBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 1.0, 14, 1, true), chaosBeamMat);
+    const chaosBeamCore = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.0, 12, 1, true), chaosBeamCoreMat);
+    clashGroup.add(chaosBeam);
+    clashGroup.add(chaosBeamCore);
+
+    const swordBeamMat = new THREE.MeshBasicMaterial({
+      color: '#66e4bd',
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const swordBeamCoreMat = new THREE.MeshBasicMaterial({
+      color: '#ffea98',
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const swordBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.52, 1.0, 14, 1, true), swordBeamMat);
+    const swordBeamCore = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.20, 1.0, 12, 1, true), swordBeamCoreMat);
+    clashGroup.add(swordBeam);
+    clashGroup.add(swordBeamCore);
+
+    const clashOrbMat = new THREE.MeshBasicMaterial({
+      color: '#fff9e0',
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const clashOrb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), clashOrbMat);
+    clashGroup.add(clashOrb);
+
+    const clashHaloMat = new THREE.MeshBasicMaterial({
+      color: '#ffd25a',
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const clashHalo = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.055, 8, 28), clashHaloMat);
+    clashHalo.rotation.x = Math.PI * 0.5;
+    clashGroup.add(clashHalo);
+    scene.add(clashGroup);
+
     // 6. 玩家本命 3D 飞剑挂载容器（稳悬于升仙台太极印正上方）
     const swordHolder = new THREE.Group();
     swordHolder.position.set(0, 0.08, 0);
@@ -1861,6 +1926,11 @@
       strikeCount: 0,
       swordRecoil: 0,
       swordHitFlash: 0,
+      parryGlow: 0,
+      parryPerfect: false,
+      clashActive: 0,
+      clashRatio: 0.46,
+      clashBoltCd: 0,
       state: 'active', // 'active' | 'success' | 'fail'
       ascendLerp: 0,
       failLerp: 0,
@@ -1881,6 +1951,19 @@
       ascendBeam,
       ascendBeamOuterMat,
       ascendBeamOuter,
+      clashGroup,
+      chaosBeam,
+      chaosBeamCore,
+      chaosBeamMat,
+      chaosBeamCoreMat,
+      swordBeam,
+      swordBeamCore,
+      swordBeamMat,
+      swordBeamCoreMat,
+      clashOrb,
+      clashOrbMat,
+      clashHalo,
+      clashHaloMat,
       swordHolder,
       motePoints,
       motePos,
@@ -1909,6 +1992,13 @@
     ctx.strikeCount = 0;
     ctx.swordRecoil = 0;
     ctx.swordHitFlash = 0;
+    ctx.parryGlow = 0;
+    ctx.parryPerfect = false;
+    ctx.clashActive = 0;
+    ctx.clashRatio = 0.46;
+    ctx.clashBoltCd = 0;
+    if (ctx.clashGroup) ctx.clashGroup.visible = false;
+    ctx.shieldMat.color.copy(_cShieldNorm);
     ctx.swordHolder.position.set(0, 0.08, 0);
     ctx.swordHolder.rotation.set(0, 0, 0);
     setGroupHitFlash(ctx.terraceGroup, 0);
@@ -2158,6 +2248,9 @@
     trib.terraceFlash = Math.max(0, trib.terraceFlash - 0.048 * dtNorm);
     trib.swordRecoil = Math.max(0, trib.swordRecoil - 0.06 * dtNorm);
     trib.swordHitFlash = Math.max(0, trib.swordHitFlash - 0.055 * dtNorm);
+    trib.parryGlow = Math.max(0, trib.parryGlow - 0.036 * dtNorm);
+    trib.clashActive = Math.max(0, trib.clashActive - 0.022 * dtNorm);
+    trib.clashBoltCd = Math.max(0, trib.clashBoltCd - dt);
 
     const targetAsc = trib.state === 'success' ? 1.0 : 0.0;
     const targetFail = trib.state === 'fail' ? 1.0 : 0.0;
@@ -2248,12 +2341,58 @@
     if (trib.failLerp > 0.05) trib.sealRimMat.color.lerp(_cSealRimFail, trib.failLerp * 0.85);
     trib.sealRimMat.opacity = Math.max(0.14, (0.52 + trib.shieldFlash * 0.45 + trib.ascendLerp * 0.32) * (1.0 - trib.failLerp * 0.68));
 
+    trib.shieldMat.color.copy(_cShieldNorm);
+    if (trib.parryGlow > 0.02) {
+      trib.shieldMat.color.lerp(trib.parryPerfect ? _cShieldPerfect : _cShieldGood, Math.min(1, trib.parryGlow * 0.85));
+    }
     trib.shieldMat.opacity = Math.max(
       0,
-      (0.09 + trib.shieldFlash * 0.42 + trib.ascendLerp * 0.14) * (1.0 - trib.failLerp)
+      (0.09 + trib.shieldFlash * 0.44 + trib.parryGlow * 0.28 + trib.ascendLerp * 0.14) * (1.0 - trib.failLerp)
     );
-    const shScale = 1.0 + trib.shieldFlash * 0.15 + Math.sin(trib.t * 3.6) * 0.025;
+    const shScale = 1.0 + trib.shieldFlash * 0.15 + trib.parryGlow * 0.14 + Math.sin(trib.t * 3.6) * 0.025;
     trib.shieldMesh.scale.setScalar(shScale);
+
+    // 第三阶混沌终雷对波光柱实时更新
+    if (trib.clashGroup) {
+      const ca = trib.clashActive * (1.0 - trib.ascendLerp) * (1.0 - trib.failLerp);
+      if (ca > 0.015) {
+        trib.clashGroup.visible = true;
+        const r = Math.max(0.04, Math.min(0.96, trib.clashRatio));
+        const topY = 4.35;
+        const botY = -1.40;
+        const clashY = botY + 0.55 + r * (topY - botY - 1.10);
+        const chaosH = Math.max(0.25, topY - clashY);
+        const swordH = Math.max(0.25, clashY - botY);
+        const pulse = 0.88 + 0.16 * Math.sin(trib.t * 28.0);
+
+        trib.chaosBeam.position.set(0, clashY + chaosH * 0.5, 0);
+        trib.chaosBeam.scale.set(pulse * (1.15 - r * 0.25), chaosH, pulse * (1.15 - r * 0.25));
+        trib.chaosBeamCore.position.set(0, clashY + chaosH * 0.5, 0);
+        trib.chaosBeamCore.scale.set(pulse, chaosH, pulse);
+        trib.chaosBeamMat.opacity = ca * 0.58;
+        trib.chaosBeamCoreMat.opacity = ca * 0.88;
+
+        trib.swordBeam.position.set(0, botY + swordH * 0.5, 0);
+        trib.swordBeam.scale.set(pulse * (0.90 + r * 0.35), swordH, pulse * (0.90 + r * 0.35));
+        trib.swordBeamCore.position.set(0, botY + swordH * 0.5, 0);
+        trib.swordBeamCore.scale.set(pulse, swordH, pulse);
+        trib.swordBeamMat.opacity = ca * 0.62;
+        trib.swordBeamCoreMat.opacity = ca * 0.90;
+
+        trib.clashOrb.position.set(0, clashY, 0.05);
+        const orbSc = (0.78 + 0.28 * Math.sin(trib.t * 34.0)) * (0.85 + ca * 0.35);
+        trib.clashOrb.scale.setScalar(orbSc);
+        trib.clashOrbMat.opacity = ca * 0.94;
+
+        trib.clashHalo.position.set(0, clashY, 0.05);
+        trib.clashHalo.rotation.z = trib.t * 5.2;
+        trib.clashHalo.rotation.x = Math.PI * 0.5 + Math.sin(trib.t * 6.5) * 0.28;
+        trib.clashHalo.scale.setScalar(0.85 + 0.32 * Math.cos(trib.t * 22.0));
+        trib.clashHaloMat.opacity = ca * 0.82;
+      } else {
+        trib.clashGroup.visible = false;
+      }
+    }
 
     // 飞升双层金玉接引光柱（自升仙台直贯破云天门）
     const beamBreath = 0.36 + 0.09 * Math.sin(trib.t * 4.4);
@@ -2508,6 +2647,99 @@
     }
   }
 
+  function pulseTribulationParry(perfect = false) {
+    if (!trib || !trib.running) return;
+    const isPerf = Boolean(perfect);
+    trib.parryPerfect = isPerf;
+    trib.parryGlow = isPerf ? 1.25 : 0.82;
+    trib.shieldFlash = Math.max(trib.shieldFlash, isPerf ? 1.32 : 0.92);
+    trib.pillarFlash = Math.max(trib.pillarFlash, isPerf ? 1.15 : 0.68);
+    trib.terraceFlash = Math.max(trib.terraceFlash, isPerf ? 0.72 : 0.40);
+    trib.swordHitFlash = Math.max(trib.swordHitFlash, isPerf ? 0.85 : 0.45);
+    trib.flash = Math.max(trib.flash, isPerf ? 0.48 : 0.22);
+    trib.shake = Math.max(trib.shake, isPerf ? 0.22 : 0.10);
+
+    spawnTribRing(trib, -0.30, isPerf ? 4.4 : 3.0, isPerf ? '#ffe072' : '#7ee8c4');
+    if (isPerf) {
+      spawnTribRing(trib, -1.39, 5.1, '#7cf2cc');
+    }
+    spawnTribSparks(
+      trib,
+      isPerf ? 22 : 12,
+      isPerf ? ['#fff9d6', '#ffd85e', '#7cf2cc', '#a8f8df'] : ['#d8f8ec', '#7ee8c4', '#f2cf6c'],
+      0.08,
+      0.11
+    );
+    if (isPerf && trib.pillars && trib.pillars.length) {
+      for (let k = 0; k < 2; k++) {
+        const pl = trib.pillars[(trib.strikeCount + k * 2) % trib.pillars.length];
+        _v3.set(0, 0.18, 0);
+        _vEnd.set(pl.worldTopX, pl.worldTopY, pl.worldTopZ);
+        const arc = build3DLightningBolt(_v3, _vEnd, 0.045, '#fffdf2', '#7ef2cc', 7, 1);
+        arc.decay = 0.085;
+        trib.scene.add(arc.group);
+        trib.bolts.push(arc);
+      }
+    }
+  }
+
+  function pulseTribulationShatter(normX = 0, normY = 0) {
+    if (!trib || !trib.running) return;
+    const wx = Math.max(-3.0, Math.min(3.0, Number(normX || 0) * 2.6));
+    const wy = Math.max(-1.2, Math.min(2.6, Number(normY || 0) * 1.6 + 0.35));
+    trib.flash = Math.max(trib.flash, 0.22);
+    trib.pillarFlash = Math.max(trib.pillarFlash, 0.55);
+    trib.shake = Math.max(trib.shake, 0.14);
+    spawnTribRing(trib, Math.max(-1.35, wy - 0.55), 2.5, '#e85d4a');
+    spawnTribSparks(
+      trib,
+      16,
+      ['#ff7a66', '#ffd25a', '#24171c', '#fff4d2'],
+      wy,
+      0.06,
+      wx,
+      0.35,
+      0.32
+    );
+  }
+
+  function pulseTribulationClash(ratio = 0.5) {
+    if (!trib || !trib.running) return;
+    const r = Math.max(0, Math.min(1, Number(ratio)));
+    trib.clashRatio = r;
+    trib.clashActive = 1.0;
+    trib.intensity = Math.max(trib.intensity, 0.78 + r * 0.22);
+    trib.shieldFlash = Math.max(trib.shieldFlash, 0.55 + r * 0.45);
+    trib.pillarFlash = Math.max(trib.pillarFlash, 0.65 + r * 0.35);
+    trib.terraceFlash = Math.max(trib.terraceFlash, 0.45);
+    trib.shake = Math.max(trib.shake, 0.16);
+
+    const clashY = -0.85 + r * 4.65;
+    if (trib.clashBoltCd <= 0) {
+      trib.clashBoltCd = 0.16;
+      const sideX = (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random() * 1.4);
+      _v3.set(sideX, 4.2, -0.4);
+      _vEnd.set((Math.random() - 0.5) * 0.35, clashY, 0.05);
+      const b = build3DLightningBolt(_v3, _vEnd, 0.068, '#fffdf5', r > 0.62 ? '#ffd45e' : '#c084ff', 9, 1);
+      b.decay = 0.085;
+      trib.scene.add(b.group);
+      trib.bolts.push(b);
+      spawnTribSparks(
+        trib,
+        10,
+        ['#fff8d6', '#ffd45e', '#7ef2cc', '#c48cff'],
+        clashY,
+        0.04,
+        0,
+        0.1,
+        0.48
+      );
+      if (r > 0.72) {
+        spawnTribRing(trib, clashY, 2.8, '#ffe072');
+      }
+    }
+  }
+
   function finishTribulation(success) {
     if (!trib) return;
     if (success) {
@@ -2595,6 +2827,9 @@
     stopTombDraw,
     startTribulation,
     strikeTribulation,
+    pulseTribulationParry,
+    pulseTribulationShatter,
+    pulseTribulationClash,
     finishTribulation,
     stopTribulation,
   };

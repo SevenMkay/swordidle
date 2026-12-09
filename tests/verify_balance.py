@@ -2578,6 +2578,104 @@ def test_sw51_gear_tiers_sets_charter_and_unlocks(app_mod: types.ModuleType, tmp
     )
 
 
+def test_sw53_tribulation_trial_backend(app_mod: types.ModuleType, tmp_dir: Path) -> None:
+    eng = make_engine(app_mod, tmp_dir / "sw53_trib_trial.json")
+    st = eng.state
+    nxt = app_mod.REALMS[1]
+    st["realm_stage"] = 0
+    st["sub_layer"] = 10
+    st["level"] = 10
+    st["trib_pity"] = 0
+    while eng.snapshot()["world"]["self"]["power"] < int(nxt["req_power"]) * 2:
+        st["flying_sword"]["forge_lv"] = int(st["flying_sword"].get("forge_lv", 0)) + 15
+
+    # 1. trial_played=True, trial_survived=False MUST force failure +10% pity & log
+    _, _, ex_fail = eng.action({
+        "action": "ascension_start",
+        "trial_played": True,
+        "trial_survived": False,
+        "trial_score": 24,
+        "trial_grade": "F",
+    })
+    trib_fail = ex_fail.get("tribulation") or {}
+    check_true(
+        trib_fail.get("success") is False
+        and int(st["realm_stage"]) == 0
+        and int(st["trib_pity"]) == 10
+        and trib_fail.get("pity_bonus") == 10
+        and trib_fail.get("trial_grade") == "F"
+        and trib_fail.get("trial_bonus_rate") == 0
+        and trib_fail.get("trial_bonus_spirit") == 0
+        and trib_fail.get("trial_bonus_lingfu") == 0
+        and any("升仙台渡劫真元溃散" in ev and "+10%" in ev for ev in (st.get("events") or [])[-2:]),
+        f"sw53 trial_survived=False mismatch: trib={trib_fail}, pity={st['trib_pity']}, events={(st.get('events') or [])[-2:]}",
+    )
+
+    # 2. trial_played=True, trial_survived=True, trial_grade='S' MUST grant +25% rate, +25% spirit & +10 lingfu
+    base_rate_before = int(eng.snapshot()["world"]["ascension"]["base_rate"])
+    spirit_before = int(st["flying_sword"]["spirit"])
+    lingfu_before = int(st["lingfu"])
+    # Ensure high enough rate so base_rate + 25% == 100% deterministic pass
+    st["trib_pity"] = max(int(st["trib_pity"]), 20)
+    base_rate_ready = int(eng.snapshot()["world"]["ascension"]["base_rate"])
+    _, _, ex_s = eng.action({
+        "action": "ascension_start",
+        "trial_played": True,
+        "trial_survived": True,
+        "trial_score": 94,
+        "trial_grade": "S",
+    })
+    trib_s = ex_s.get("tribulation") or {}
+    expected_bonus_spirit = max(1, int(round(int(nxt["reward_spirit"]) * 0.25)))
+    check_true(
+        trib_s.get("success") is True
+        and int(st["realm_stage"]) == 1
+        and trib_s.get("trial_grade") == "S"
+        and int(trib_s.get("trial_score", 0)) == 94
+        and int(trib_s.get("trial_bonus_rate", 0)) == 25
+        and int(trib_s.get("rate", 0)) == min(100, base_rate_ready + 25)
+        and int(trib_s.get("trial_bonus_spirit", 0)) == expected_bonus_spirit
+        and int(trib_s.get("trial_bonus_lingfu", 0)) == 10
+        and int(st["flying_sword"]["spirit"]) == spirit_before + int(nxt["reward_spirit"]) + expected_bonus_spirit
+        and int(st["lingfu"]) == lingfu_before + int(nxt["reward_lingfu"]) + 10,
+        f"sw53 Grade S bonus mismatch: base={base_rate_before}/{base_rate_ready}, trib={trib_s}",
+    )
+
+    # 3. Grade A bonus check (+16% rate, +15% spirit, +5 lingfu)
+    nxt2 = app_mod.REALMS[2]
+    st["sub_layer"] = 10
+    st["level"] = 20
+    st["trib_pity"] = 30
+    while eng.snapshot()["world"]["self"]["power"] < int(nxt2["req_power"]) * 2:
+        st["flying_sword"]["forge_lv"] = int(st["flying_sword"].get("forge_lv", 0)) + 15
+    spirit_pre_a = int(st["flying_sword"]["spirit"])
+    lingfu_pre_a = int(st["lingfu"])
+    _, _, ex_a = eng.action({
+        "action": "ascension_start",
+        "trial_played": True,
+        "trial_survived": True,
+        "trial_score": 78,
+        "trial_grade": "A",
+    })
+    trib_a = ex_a.get("tribulation") or {}
+    exp_a_sp = max(1, int(round(int(nxt2["reward_spirit"]) * 0.15)))
+    check_true(
+        trib_a.get("success") is True
+        and trib_a.get("trial_grade") == "A"
+        and int(trib_a.get("trial_bonus_rate", 0)) == 16
+        and int(trib_a.get("trial_bonus_spirit", 0)) == exp_a_sp
+        and int(trib_a.get("trial_bonus_lingfu", 0)) == 5
+        and int(st["flying_sword"]["spirit"]) == spirit_pre_a + int(nxt2["reward_spirit"]) + exp_a_sp
+        and int(st["lingfu"]) == lingfu_pre_a + int(nxt2["reward_lingfu"]) + 5,
+        f"sw53 Grade A bonus mismatch: trib={trib_a}",
+    )
+
+    print(
+        "[PASS] sw53 ascension_start interactive trial backend: trial_survived=False forces fail +10% pity; "
+        "Grade S (+25% rate/+25% spirit/+10 lingfu) & Grade A (+16% rate/+15% spirit/+5 lingfu) bonuses verified"
+    )
+
+
 def main() -> int:
     try:
         check_app_stdlib()
@@ -2603,6 +2701,7 @@ def main() -> int:
             test_sw46_ground_drops_and_boss_chest(app_mod, tmp_dir)
             test_sw50_sword_schools_and_skills(app_mod, tmp_dir)
             test_sw51_gear_tiers_sets_charter_and_unlocks(app_mod, tmp_dir)
+            test_sw53_tribulation_trial_backend(app_mod, tmp_dir)
             test_full_progression_0_to_9(app_mod, tmp_dir)
     except VerificationFailure as exc:
         print(f"[FAIL] {exc}", file=sys.stderr)

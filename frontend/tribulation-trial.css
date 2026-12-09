@@ -1,0 +1,1366 @@
+/* ==========================================================================
+   SwordIdle · 升仙台交互渡劫仪式样式表 (tribulation-trial.css)
+   宋刻木版暗云雷劫美学 · 零毛玻璃滤镜 · 兼容 PC 1280×800 与 Mobile 460×840
+   ========================================================================== */
+
+#trib-trial-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  overflow: hidden;
+  background: #0b0d14;
+  color: #f4ecdc;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  box-sizing: border-box;
+}
+
+#trib-trial-modal[hidden] {
+  display: none !important;
+}
+
+#trib-trial-modal *,
+#trib-trial-modal *::before,
+#trib-trial-modal *::after {
+  box-sizing: border-box;
+}
+
+/* 3D 雷穹画布与 2D 暗墨兜底画布 */
+#trib-trial-canvas,
+#trib-trial-fallback-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+#trib-trial-canvas {
+  z-index: 1;
+}
+
+#trib-trial-fallback-canvas {
+  z-index: 0;
+}
+
+.tt-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(12, 14, 22, 0.14) 0%, rgba(8, 10, 16, 0.68) 72%, rgba(5, 6, 11, 0.88) 100%);
+}
+
+/* 主演武舞台容器（PC 居中剧场 / Mobile 全屏零横向溢出） */
+.tt-stage {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  max-width: 720px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.tt-stage.is-shake {
+  animation: ttShake 0.30s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.tt-stage.is-parry-pulse {
+  animation: ttParryKick 0.22s ease-out;
+}
+
+@keyframes ttShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  18% { transform: translate3d(-7px, 4px, 0); }
+  36% { transform: translate3d(7px, -4px, 0); }
+  54% { transform: translate3d(-5px, -3px, 0); }
+  74% { transform: translate3d(4px, 3px, 0); }
+}
+
+@keyframes ttParryKick {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.012); }
+  100% { transform: scale(1); }
+}
+
+/* --------------------------------------------------------------------------
+   1. 顶部遥测信息条 (宋刻木版边框)
+   -------------------------------------------------------------------------- */
+.tt-header {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, rgba(18, 20, 29, 0.94), rgba(11, 13, 20, 0.92));
+  border: 2px solid #8a6d3b;
+  box-shadow:
+    inset 0 0 0 1px rgba(240, 212, 138, 0.24),
+    0 6px 18px rgba(0, 0, 0, 0.55);
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.tt-header-main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.tt-pill-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tt-phase-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  color: #fce8b2;
+  background: #251f18;
+  border: 1.5px solid #c99b44;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.tt-phase-pill.is-p2 {
+  color: #f9d6d0;
+  background: #301718;
+  border-color: #c84b3a;
+}
+
+.tt-phase-pill.is-p3 {
+  color: #e9d9ff;
+  background: #241936;
+  border-color: #a678f0;
+}
+
+.tt-rate-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  color: #b7e6d6;
+  background: rgba(25, 62, 52, 0.85);
+  border: 1px solid #4fa187;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.tt-pill-buff {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  color: #ffe8a6;
+  background: rgba(94, 62, 18, 0.9);
+  border: 1px solid #e0b24e;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.tt-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tt-title {
+  margin: 0;
+  font-family: "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  color: #f8e9c4;
+  line-height: 1.15;
+  text-shadow: 0 2px 10px rgba(212, 168, 76, 0.42);
+}
+
+.tt-sub {
+  margin: 0;
+  font-size: 12px;
+  color: #cfc6b4;
+  letter-spacing: 0.6px;
+}
+
+/* 右侧实时评级印章与计时 */
+.tt-grade-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(208, 178, 114, 0.28);
+  flex-shrink: 0;
+}
+
+.tt-grade-stamp {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #f0c975;
+  background: linear-gradient(155deg, #8e241d, #561410);
+  box-shadow: inset 0 0 0 1px rgba(255, 238, 198, 0.4);
+  border-radius: 3px;
+  transform: rotate(-3deg);
+}
+
+.tt-grade-stamp.grade-S {
+  background: linear-gradient(155deg, #b53024, #6c1812);
+  border-color: #ffe08a;
+  box-shadow: 0 0 14px rgba(235, 184, 72, 0.45), inset 0 0 0 1px rgba(255, 240, 196, 0.6);
+}
+
+.tt-grade-stamp.grade-A {
+  background: linear-gradient(155deg, #2b6b5c, #183d35);
+  border-color: #8ee8ca;
+}
+
+.tt-grade-stamp.grade-B {
+  background: linear-gradient(155deg, #4f5d78, #283042);
+  border-color: #b4c6e6;
+}
+
+.tt-grade-stamp.grade-C,
+.tt-grade-stamp.grade-F {
+  background: linear-gradient(155deg, #4b433b, #282420);
+  border-color: #9e9382;
+}
+
+.tt-grade-char {
+  font-family: "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 24px;
+  font-weight: 800;
+  color: #fff6dc;
+  line-height: 1;
+}
+
+.tt-meta-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-score-txt {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f6d57f;
+}
+
+.tt-time-txt {
+  font-size: 11px;
+  color: #b9b2a4;
+}
+
+/* 三阶进度细条 */
+.tt-phase-track {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.tt-phase-seg {
+  height: 6px;
+  background: rgba(24, 27, 38, 0.92);
+  border: 1px solid rgba(154, 130, 86, 0.48);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.tt-phase-seg-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #b88b34, #f5d87d);
+  transition: width 0.12s linear;
+}
+
+.tt-phase-seg.is-p2 .tt-phase-seg-fill {
+  background: linear-gradient(90deg, #9d3228, #e86c54);
+}
+
+.tt-phase-seg.is-p3 .tt-phase-seg-fill {
+  background: linear-gradient(90deg, #6f42c1, #d4a6ff);
+}
+
+/* --------------------------------------------------------------------------
+   2. 护体真元条 (Qi Shield Bar)
+   -------------------------------------------------------------------------- */
+.tt-qi-wrap {
+  padding: 8px 12px;
+  background: rgba(13, 16, 24, 0.92);
+  border: 2px solid #44665c;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(132, 224, 194, 0.16);
+  flex-shrink: 0;
+  transition: border-color 0.2s ease;
+}
+
+.tt-qi-wrap.is-hit {
+  border-color: #d94c3d;
+  background: rgba(42, 16, 18, 0.94);
+}
+
+.tt-qi-wrap.is-heal {
+  border-color: #6ee7bf;
+  background: rgba(15, 38, 32, 0.94);
+}
+
+.tt-qi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: 12px;
+}
+
+.tt-qi-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: #d8f2e8;
+}
+
+.tt-qi-val {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  color: #84ecc9;
+}
+
+.tt-qi-stats {
+  font-size: 11px;
+  color: #c9bfae;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tt-qi-bar {
+  position: relative;
+  height: 12px;
+  background: #141820;
+  border: 1.5px solid #2e423d;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.tt-qi-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #286c58, #4ec49e, #a2f2d2);
+  transition: width 0.16s ease-out;
+}
+
+.tt-qi-fill.is-warn {
+  background: linear-gradient(90deg, #9c6b1c, #e3ac42, #fae08c);
+}
+
+.tt-qi-fill.is-danger {
+  background: linear-gradient(90deg, #872019, #cf3c30, #ff7b6b);
+}
+
+/* --------------------------------------------------------------------------
+   3. 核心交互演武区 (.tt-arena)
+   -------------------------------------------------------------------------- */
+.tt-arena {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 290px;
+  max-height: 430px;
+  width: 100%;
+  border: 2px solid rgba(176, 146, 92, 0.52);
+  background: radial-gradient(circle at 50% 50%, rgba(22, 26, 40, 0.34), rgba(8, 10, 16, 0.56) 78%);
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.tt-arena::before,
+.tt-arena::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* 宋刻四角云纹框线 */
+.tt-arena::before {
+  inset: 5px;
+  border: 1px solid rgba(220, 188, 122, 0.22);
+  border-radius: 2px;
+}
+
+.tt-hint {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  z-index: 6;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f6e7c2;
+  background: rgba(14, 16, 24, 0.86);
+  border: 1px solid rgba(206, 170, 98, 0.45);
+  padding: 5px 10px;
+  border-radius: 3px;
+  letter-spacing: 0.5px;
+  pointer-events: none;
+}
+
+/* 第一/二阶：中心时机环舞台 */
+.tt-ring-stage {
+  position: relative;
+  width: 248px;
+  height: 248px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 4;
+}
+
+.tt-ring-stage[hidden] {
+  display: none !important;
+}
+
+.tt-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 中心剑心印记 */
+.tt-medallion {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 45% 38%, #283635, #12171d 76%);
+  border: 2px solid #d4aa52;
+  box-shadow:
+    inset 0 0 0 2px rgba(126, 232, 196, 0.28),
+    0 0 22px rgba(212, 170, 82, 0.28);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transition: transform 0.10s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  z-index: 3;
+}
+
+.tt-medallion.is-sweet {
+  border-color: #ffe384;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 236, 166, 0.62),
+    0 0 28px rgba(255, 212, 92, 0.72);
+  transform: scale(1.06);
+}
+
+.tt-medallion.is-perfect {
+  border-color: #82f4ce;
+  box-shadow:
+    inset 0 0 0 3px rgba(130, 244, 206, 0.72),
+    0 0 34px rgba(130, 244, 206, 0.82);
+  transform: scale(1.12);
+}
+
+.tt-medallion.is-hurt {
+  border-color: #e64c3c;
+  box-shadow: 0 0 28px rgba(230, 76, 60, 0.78);
+  transform: scale(0.92);
+}
+
+.tt-medallion-icon {
+  width: 38px;
+  height: 38px;
+  display: block;
+}
+
+.tt-medallion-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #f6df9e;
+}
+
+.tt-parry-wave {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 3px solid #ffe07c;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.tt-parry-wave.is-burst {
+  animation: ttWaveBurst 0.42s ease-out forwards;
+}
+
+.tt-parry-wave.is-perfect-burst {
+  border-color: #82f4ce;
+  border-width: 4px;
+  animation: ttWaveBurstPerfect 0.50s ease-out forwards;
+}
+
+@keyframes ttWaveBurst {
+  0% { transform: scale(0.85); opacity: 0.92; }
+  100% { transform: scale(2.15); opacity: 0; }
+}
+
+@keyframes ttWaveBurstPerfect {
+  0% { transform: scale(0.85); opacity: 1; }
+  100% { transform: scale(2.55); opacity: 0; }
+}
+
+.tt-wave-counter {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e9d9b6;
+  background: rgba(14, 16, 24, 0.86);
+  border: 1px solid rgba(190, 158, 96, 0.42);
+  padding: 3px 12px;
+  border-radius: 2px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 第二阶：心魔劫印浮空层 */
+.tt-demons-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.tt-demon-seal {
+  position: absolute;
+  width: 62px;
+  height: 62px;
+  margin-left: -31px;
+  margin-top: -31px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff0e6;
+  animation: ttDemonAppear 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
+}
+
+.tt-demon-seal:active {
+  transform: scale(0.90);
+}
+
+.tt-demon-bg {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #5b1d20, #1c0c11 82%);
+  border: 2px solid #e05a47;
+  box-shadow: 0 0 16px rgba(212, 68, 52, 0.65);
+}
+
+.tt-demon-seal.is-urgent .tt-demon-bg {
+  border-color: #ff9a7a;
+  box-shadow: 0 0 22px rgba(255, 84, 62, 0.95);
+  animation: ttDemonUrgent 0.28s infinite alternate;
+}
+
+.tt-demon-ring {
+  position: absolute;
+  inset: 0;
+  width: 62px;
+  height: 62px;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.tt-demon-char {
+  position: relative;
+  z-index: 2;
+  font-family: "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 21px;
+  font-weight: 800;
+  color: #ffece2;
+  line-height: 1;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
+.tt-demon-sub {
+  position: relative;
+  z-index: 2;
+  font-size: 9px;
+  font-weight: 700;
+  color: #ffbaab;
+  letter-spacing: 0.6px;
+  margin-top: 1px;
+}
+
+@keyframes ttDemonAppear {
+  0% { transform: scale(0.35); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes ttDemonUrgent {
+  from { transform: scale(0.96); }
+  to { transform: scale(1.07); }
+}
+
+/* 心魔碎裂墨爆粒子 */
+.tt-shatter-burst {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  margin-left: -36px;
+  margin-top: -36px;
+  border-radius: 50%;
+  border: 3px solid #ffd266;
+  background: radial-gradient(circle, rgba(255, 198, 92, 0.55) 0%, rgba(196, 52, 42, 0.35) 55%, rgba(0, 0, 0, 0) 75%);
+  pointer-events: none;
+  z-index: 8;
+  animation: ttShatterPop 0.38s ease-out forwards;
+}
+
+@keyframes ttShatterPop {
+  0% { transform: scale(0.4); opacity: 1; }
+  100% { transform: scale(1.85); opacity: 0; }
+}
+
+/* 剑意斩魔横扫金光 */
+.tt-sweep-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(125deg, rgba(0, 0, 0, 0) 15%, rgba(126, 240, 202, 0.42) 48%, rgba(255, 224, 128, 0.62) 52%, rgba(0, 0, 0, 0) 85%);
+}
+
+.tt-sweep-flash.is-active {
+  animation: ttSweepAcross 0.38s ease-out forwards;
+}
+
+@keyframes ttSweepAcross {
+  0% { opacity: 0; transform: translateX(-45%) skewX(-18deg); }
+  35% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(45%) skewX(-18deg); }
+}
+
+/* --------------------------------------------------------------------------
+   第三阶：混沌终雷 · 万剑抗雷对波舞台 (.tt-clash-stage)
+   -------------------------------------------------------------------------- */
+.tt-clash-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 46px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  z-index: 5;
+  cursor: pointer;
+}
+
+.tt-clash-stage[hidden] {
+  display: none !important;
+}
+
+.tt-clash-top-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tt-clash-heaven-lbl {
+  color: #d6b2ff;
+  letter-spacing: 1px;
+}
+
+.tt-clash-timer {
+  padding: 2px 10px;
+  background: rgba(24, 18, 36, 0.9);
+  border: 1.5px solid #a87cf0;
+  border-radius: 2px;
+  color: #ffe8a3;
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-clash-sword-lbl {
+  color: #84f0cb;
+  letter-spacing: 1px;
+}
+
+/* 竖向对波光柱视觉区 */
+.tt-clash-beam-box {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  flex: 1 1 auto;
+  min-height: 130px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 12, 20, 0.56);
+  border: 1.5px solid rgba(186, 152, 240, 0.42);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.tt-beam-heaven {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 44px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, rgba(140, 76, 240, 0.22), #b97cff 32%, #fff8dc 50%, #b97cff 68%, rgba(140, 76, 240, 0.22));
+  box-shadow: 0 0 26px rgba(174, 112, 255, 0.78);
+}
+
+.tt-beam-sword {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 40px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, rgba(66, 212, 168, 0.22), #6ce8c0 30%, #fff4be 50%, #6ce8c0 70%, rgba(66, 212, 168, 0.22));
+  box-shadow: 0 0 26px rgba(124, 242, 204, 0.8);
+}
+
+.tt-beam-core {
+  position: absolute;
+  left: 50%;
+  width: 58px;
+  height: 58px;
+  margin-left: -29px;
+  margin-top: -29px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #ffe68c 42%, rgba(180, 120, 255, 0.5) 74%, rgba(0, 0, 0, 0) 100%);
+  box-shadow: 0 0 32px rgba(255, 228, 128, 0.95);
+  pointer-events: none;
+}
+
+.tt-clash-tap-tip {
+  position: absolute;
+  bottom: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fce7ad;
+  background: rgba(14, 16, 24, 0.84);
+  padding: 2px 10px;
+  border-radius: 2px;
+  border: 1px solid rgba(240, 204, 112, 0.45);
+  letter-spacing: 1px;
+  pointer-events: none;
+}
+
+/* 横向「天威 vs 剑意」角力进度条 */
+.tt-clash-meter-wrap {
+  width: 100%;
+  max-width: 520px;
+}
+
+.tt-clash-meter-bar {
+  position: relative;
+  height: 22px;
+  background: linear-gradient(90deg, #3a1a52, #6d349e);
+  border: 2px solid #d4aa52;
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: 0 0 14px rgba(140, 86, 224, 0.42);
+}
+
+.tt-clash-meter-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 46%;
+  background: linear-gradient(90deg, #276e5a, #54cfa6, #ffe384);
+  transition: width 0.06s linear;
+}
+
+.tt-clash-threshold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 65%;
+  width: 2px;
+  background: #fff4d2;
+  box-shadow: 0 0 6px #fff4d2;
+  z-index: 2;
+}
+
+.tt-clash-meter-txt {
+  position: relative;
+  z-index: 3;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #fffdf5;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 阶段过渡横幅 */
+.tt-phase-banner {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(9, 11, 18, 0.86);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.tt-phase-banner.is-show {
+  opacity: 1;
+}
+
+.tt-banner-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: #e8c468;
+  border-bottom: 1px solid rgba(232, 196, 104, 0.55);
+  padding-bottom: 3px;
+}
+
+.tt-banner-title {
+  font-family: "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  color: #fff4d8;
+  text-shadow: 0 2px 16px rgba(235, 188, 86, 0.55);
+}
+
+.tt-banner-desc {
+  font-size: 12.5px;
+  color: #cfc6b6;
+  max-width: 86%;
+  text-align: center;
+}
+
+/* 浮动判词层 */
+.tt-floats {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.tt-float-msg {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  font-family: "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92);
+  animation: ttFloatRise 0.82s cubic-bezier(0.16, 0.86, 0.32, 1) forwards;
+}
+
+.tt-float-msg.is-perfect {
+  color: #ffe278;
+  font-size: 25px;
+  text-shadow: 0 0 14px rgba(255, 212, 82, 0.85), 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+
+.tt-float-msg.is-good {
+  color: #84f0cb;
+}
+
+.tt-float-msg.is-hurt {
+  color: #ff6e5c;
+  text-shadow: 0 0 12px rgba(220, 56, 42, 0.85), 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+
+.tt-float-msg.is-heal {
+  color: #7bf4c6;
+}
+
+.tt-float-msg.is-demon {
+  color: #ffd578;
+  font-size: 18px;
+}
+
+@keyframes ttFloatRise {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.84); }
+  18% { opacity: 1; transform: translate(-50%, -55%) scale(1.06); }
+  100% { opacity: 0; transform: translate(-50%, -135%) scale(0.98); }
+}
+
+/* --------------------------------------------------------------------------
+   4. 底部三枚宋刻木版交互键组 (.tt-deck)
+   -------------------------------------------------------------------------- */
+.tt-deck {
+  display: grid;
+  grid-template-columns: 1.38fr 1fr 1fr;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.tt-btn {
+  position: relative;
+  overflow: hidden;
+  padding: 11px 10px;
+  min-height: 58px;
+  border: 2px solid #c99b44;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2a2119, #18130f);
+  color: #fbf0d6;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 232, 174, 0.22),
+    0 4px 12px rgba(0, 0, 0, 0.5);
+  transition: transform 0.08s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+.tt-btn:active:not(:disabled) {
+  transform: translateY(2px) scale(0.98);
+}
+
+.tt-btn:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+
+.tt-btn-primary {
+  border-color: #e6b856;
+  background: linear-gradient(180deg, #7c231c, #4b1410);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 224, 152, 0.36),
+    0 4px 16px rgba(154, 38, 28, 0.45);
+}
+
+.tt-btn-primary.is-clash-mode {
+  border-color: #ffe07c;
+  background: linear-gradient(180deg, #8f2d22, #581834);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 238, 174, 0.55),
+    0 0 18px rgba(238, 176, 72, 0.52);
+}
+
+.tt-btn-sweep {
+  border-color: #c9a452;
+  background: linear-gradient(180deg, #2b2718, #19160e);
+}
+
+.tt-btn-heal {
+  border-color: #4aa386;
+  background: linear-gradient(180deg, #18362e, #0f221d);
+}
+
+.tt-btn-cd {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  top: 0;
+  width: 0%;
+  background: rgba(8, 10, 14, 0.68);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.tt-btn-top {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+}
+
+.tt-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fce8b2;
+  background: rgba(10, 12, 18, 0.82);
+  border: 1px solid rgba(235, 198, 118, 0.55);
+  border-radius: 2px;
+  line-height: 1.25;
+}
+
+.tt-btn-sub {
+  position: relative;
+  z-index: 2;
+  font-size: 10.5px;
+  color: #d6ccba;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   5. 最终宣纸渡劫结算卷轴卡片 (.tt-settlement-wrap)
+   -------------------------------------------------------------------------- */
+.tt-settlement-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(8, 10, 16, 0.78);
+}
+
+.tt-settlement-wrap[hidden] {
+  display: none !important;
+}
+
+.tt-settlement-card {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 20px 20px 18px;
+  background: linear-gradient(180deg, #faf5e9, #f0e6d2);
+  color: #1f1b16;
+  border: 2px solid #262018;
+  box-shadow:
+    inset 0 0 0 3px #f6efe0,
+    inset 0 0 0 4px rgba(154, 118, 56, 0.45),
+    0 18px 44px rgba(0, 0, 0, 0.72);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  animation: ttCardIn 0.28s cubic-bezier(0.18, 0.9, 0.28, 1) forwards;
+}
+
+@keyframes ttCardIn {
+  0% { opacity: 0; transform: translateY(14px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.tt-settle-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1.5px solid rgba(46, 38, 28, 0.2);
+  padding-bottom: 10px;
+}
+
+.tt-seal-stamp {
+  padding: 6px 14px;
+  border: 2.5px solid #f7e6c2;
+  background: linear-gradient(145deg, #b53024, #7a1c15);
+  color: #fff6e0;
+  font-family: "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  border-radius: 3px;
+  box-shadow: 0 3px 10px rgba(138, 28, 20, 0.35);
+  transform: rotate(-2deg);
+}
+
+.tt-seal-stamp.is-fail {
+  background: linear-gradient(145deg, #52493f, #2d2721);
+  border-color: #d6cbb8;
+  box-shadow: none;
+}
+
+.tt-settle-grade {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tt-settle-grade-lbl {
+  font-size: 11px;
+  color: #635849;
+  font-weight: 700;
+}
+
+.tt-settle-grade-badge {
+  font-family: "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 24px;
+  font-weight: 800;
+  color: #9e261c;
+  border: 2px solid #9e261c;
+  padding: 2px 10px;
+  border-radius: 3px;
+  background: #fdf7eb;
+  line-height: 1.1;
+}
+
+.tt-settle-grade-badge.is-fail {
+  color: #5b5248;
+  border-color: #6e6357;
+}
+
+.tt-settle-realm {
+  width: 100%;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+  color: #231e17;
+  letter-spacing: 0.6px;
+}
+
+.tt-settle-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.tt-stat-cell {
+  padding: 7px 10px;
+  background: rgba(255, 252, 245, 0.85);
+  border: 1px solid rgba(92, 76, 52, 0.28);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tt-stat-k {
+  font-size: 10.5px;
+  color: #6c6152;
+  font-weight: 600;
+}
+
+.tt-stat-v {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #1f1a15;
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-stat-v.is-jade {
+  color: #1f6b54;
+}
+
+.tt-stat-v.is-gold {
+  color: #9a6312;
+}
+
+.tt-stat-v.is-red {
+  color: #a62b22;
+}
+
+.tt-rewards-box {
+  width: 100%;
+  padding: 10px 12px;
+  background: #efe5cf;
+  border: 1.5px solid rgba(138, 102, 42, 0.42);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  color: #2b241c;
+}
+
+.tt-reward-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tt-reward-line strong {
+  color: #1d5d4a;
+}
+
+.tt-reward-line strong.is-bonus {
+  color: #9e2d22;
+}
+
+.tt-settle-desc {
+  margin: 0;
+  width: 100%;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #554b3e;
+  text-align: center;
+}
+
+.tt-close-btn {
+  width: 100%;
+  padding: 11px 16px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #fff6e0;
+  background: linear-gradient(180deg, #2d6f5d, #1c4c3f);
+  border: 2px solid #16332b;
+  border-radius: 3px;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(178, 240, 218, 0.3);
+}
+
+.tt-close-btn:active {
+  transform: translateY(1px);
+}
+
+.tt-loading-note {
+  padding: 26px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #4d4235;
+  letter-spacing: 1.5px;
+}
+
+/* --------------------------------------------------------------------------
+   移动端 460×840 紧凑适配（确保零横向溢出与大触控热区）
+   -------------------------------------------------------------------------- */
+@media (max-width: 540px) {
+  .tt-stage {
+    padding: 10px 10px 12px;
+    gap: 8px;
+  }
+
+  .tt-header {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .tt-title {
+    font-size: 19px;
+    letter-spacing: 1.5px;
+  }
+
+  .tt-sub {
+    font-size: 11px;
+  }
+
+  .tt-grade-stamp {
+    width: 38px;
+    height: 38px;
+  }
+
+  .tt-grade-char {
+    font-size: 20px;
+  }
+
+  .tt-ring-stage {
+    width: 224px;
+    height: 224px;
+  }
+
+  .tt-medallion {
+    width: 80px;
+    height: 80px;
+  }
+
+  .tt-demon-seal {
+    width: 56px;
+    height: 56px;
+    margin-left: -28px;
+    margin-top: -28px;
+  }
+
+  .tt-demon-ring {
+    width: 56px;
+    height: 56px;
+  }
+
+  .tt-deck {
+    grid-template-columns: 1.25fr 1fr 1fr;
+    gap: 6px;
+  }
+
+  .tt-btn {
+    padding: 9px 6px;
+    min-height: 56px;
+  }
+
+  .tt-btn-top {
+    font-size: 12.5px;
+    gap: 3px;
+  }
+
+  .tt-kbd {
+    font-size: 9px;
+    padding: 1px 4px;
+  }
+
+  .tt-btn-sub {
+    font-size: 10px;
+  }
+
+  .tt-banner-title {
+    font-size: 23px;
+    letter-spacing: 2px;
+  }
+
+  .tt-settlement-card {
+    padding: 16px 14px 14px;
+  }
+}

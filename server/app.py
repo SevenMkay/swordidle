@@ -6847,8 +6847,53 @@ class SwordWorldEngine:
             else:
                 rate = asc["base_rate"]
 
+            trial_played = bool(body.get("trial_played", False))
+            trial_survived = bool(body.get("trial_survived", True))
+            try:
+                trial_score = max(0, min(100, int(body.get("trial_score", 0) or 0)))
+            except (TypeError, ValueError):
+                trial_score = 0
+            raw_trial_grade = str(body.get("trial_grade") or "").strip().upper()
+            trial_grade = ""
+            trial_bonus_rate = 0
+            trial_bonus_spirit = 0
+            trial_bonus_lingfu = 0
+
+            if trial_played:
+                if not trial_survived:
+                    trial_grade = "F"
+                else:
+                    if raw_trial_grade in ("S", "A", "B", "C") and trial_score == 0:
+                        trial_grade = raw_trial_grade
+                        trial_score = {"S": 92, "A": 78, "B": 60, "C": 40}[trial_grade]
+                    elif trial_score >= 88 or (raw_trial_grade == "S" and trial_score >= 88):
+                        trial_grade = "S"
+                    elif trial_score >= 72:
+                        trial_grade = "A"
+                    elif trial_score >= 52:
+                        trial_grade = "B"
+                    else:
+                        trial_grade = "C"
+
+                    if trial_grade == "S":
+                        trial_bonus_rate = 25
+                        trial_bonus_spirit = max(1, int(round(int(nxt["reward_spirit"]) * 0.25)))
+                        trial_bonus_lingfu = 10
+                    elif trial_grade == "A":
+                        trial_bonus_rate = 16
+                        trial_bonus_spirit = max(1, int(round(int(nxt["reward_spirit"]) * 0.15)))
+                        trial_bonus_lingfu = 5
+                    elif trial_grade == "B":
+                        trial_bonus_rate = 8
+                    else:
+                        trial_bonus_rate = 0
+                    rate = min(100, rate + trial_bonus_rate)
+
             roll = random.randint(1, 100)
-            success = True if jindan_protected else (roll <= rate)
+            if trial_played and not trial_survived:
+                success = False
+            else:
+                success = True if jindan_protected else (roll <= rate)
             before_power = stats["power"]
 
             if success:
@@ -6863,8 +6908,10 @@ class SwordWorldEngine:
                     st["pending_talent_choice"] = True
                 if is_incarnate:
                     st["combat_form_pref"] = "incarnate"
-                fs["spirit"] += int(nxt["reward_spirit"])
-                st["lingfu"] += int(nxt["reward_lingfu"])
+                total_reward_spirit = int(nxt["reward_spirit"]) + trial_bonus_spirit
+                total_reward_lingfu = int(nxt["reward_lingfu"]) + trial_bonus_lingfu
+                fs["spirit"] += total_reward_spirit
+                st["lingfu"] += total_reward_lingfu
                 self._sync_spirit_tier()
                 after_stats = self._stats()
                 if is_incarnate:
@@ -6874,7 +6921,8 @@ class SwordWorldEngine:
                 elif st["realm_stage"] == 4:
                     self._log("✨ 脱胎炼体四境，引气入剑！晋入【炼气境·一层】，开启「剑道六流」择派，可任择一脉专精三式剑诀！")
                 else:
-                    self._log(f"⚡ 渡劫飞升！成功抗过「{nxt['trib_name']}」，晋入【{nxt['name']}·一层】！战力 +{after_stats['power'] - before_power}！")
+                    grade_note = f"（升仙台评级 {trial_grade}，额外赏赐剑灵+{trial_bonus_spirit}、灵元+{trial_bonus_lingfu}）" if trial_played and (trial_bonus_spirit > 0 or trial_bonus_lingfu > 0) else ""
+                    self._log(f"⚡ 渡劫飞升！成功抗过「{nxt['trib_name']}」，晋入【{nxt['name']}·一层】！战力 +{after_stats['power'] - before_power}！{grade_note}")
                 extra["tribulation"] = {
                     "success": True,
                     "is_sword_incarnation": is_incarnate,
@@ -6889,17 +6937,31 @@ class SwordWorldEngine:
                     "power_after": after_stats["power"],
                     "bonus_atk": nxt["bonus_atk"],
                     "bonus_hp": nxt["bonus_hp"],
-                    "reward_spirit": nxt["reward_spirit"],
-                    "reward_lingfu": nxt["reward_lingfu"],
+                    "reward_spirit": total_reward_spirit,
+                    "reward_lingfu": total_reward_lingfu,
                     "desc": nxt["desc"],
+                    "trial_played": trial_played,
+                    "trial_survived": trial_survived,
+                    "trial_grade": trial_grade,
+                    "trial_score": trial_score,
+                    "trial_bonus_rate": trial_bonus_rate,
+                    "trial_bonus_spirit": trial_bonus_spirit,
+                    "trial_bonus_lingfu": trial_bonus_lingfu,
                 }
                 issue = f"以身化剑成功！晋入【{nxt['name']}】！" if is_incarnate else f"渡劫成功！境界晋升【{nxt['name']}】！"
             else:
-                st["trib_pity"] = min(45, int(st.get("trib_pity", 0)) + 15)
+                qi_shattered = trial_played and not trial_survived
+                pity_gain = 10 if qi_shattered else 15
+                st["trib_pity"] = min(45, int(st.get("trib_pity", 0)) + pity_gain)
                 consolation_spirit = 45 + int(nxt["stage"]) * 15
                 fs["spirit"] += consolation_spirit
                 self._sync_spirit_tier()
-                self._log(f"⚡ 渡「{nxt['trib_name']}」功亏一篑！修为无损，剑灵+{consolation_spirit}，心境磨砺下次成功率 +15%（累计 +{st['trib_pity']}%）。")
+                if qi_shattered:
+                    self._log(f"⚡ 升仙台渡劫真元溃散，未能抗过「{nxt['trib_name']}」，天道保底 +10%！")
+                    issue = f"升仙台渡劫真元溃散，未能抗过「{nxt['trib_name']}」，天道保底 +10%（累计 +{st['trib_pity']}%）"
+                else:
+                    self._log(f"⚡ 渡「{nxt['trib_name']}」功亏一篑！修为无损，剑灵+{consolation_spirit}，心境磨砺下次成功率 +15%（累计 +{st['trib_pity']}%）。")
+                    issue = f"天雷余威震散灵气，剑灵+{consolation_spirit}，心境磨砺下次成功率 +{st['trib_pity']}%"
                 extra["tribulation"] = {
                     "success": False,
                     "trib_name": nxt["trib_name"],
@@ -6910,8 +6972,14 @@ class SwordWorldEngine:
                     "used_elixir": use_elixir,
                     "pity_bonus": st["trib_pity"],
                     "reward_spirit": consolation_spirit,
+                    "trial_played": trial_played,
+                    "trial_survived": trial_survived,
+                    "trial_grade": trial_grade,
+                    "trial_score": trial_score,
+                    "trial_bonus_rate": trial_bonus_rate,
+                    "trial_bonus_spirit": 0,
+                    "trial_bonus_lingfu": 0,
                 }
-                issue = f"天雷余威震散灵气，剑灵+{consolation_spirit}，心境磨砺下次成功率 +{st['trib_pity']}%"
         elif act == "stage_task_claim":
             task = self._current_stage_task()
             if not task:
