@@ -12820,3 +12820,203 @@ body:not(.web-world-body) .tab-pane::-webkit-scrollbar-thumb {
   background: rgba(20, 19, 17, 0.22);
   border-radius: 2px;
 }
+
+/* ==========================================================================
+   sw44 · 全站水墨笔触进度条 + 老板键报表精修 (Mobile · body:not(.web-world-body))
+   - 狼毫泼墨一笔 (Wolf-Hair Dry-Brush Sumi-e Progress Bars) · 宣纸凹槽 + 飞白纹 + 笔锋收尾
+   ========================================================================== */
+
+:root {
+  --sw44-brush-feibai: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 16' preserveAspectRatio='none'%3E%3Cpath d='M0 2.5Q45 1.7 92 2.7T180 2.0' stroke='%23f6f2ea' stroke-opacity='0.28' stroke-width='0.95' fill='none'/%3E%3Cpath d='M12 5.4Q64 4.7 118 5.8T176 4.9' stroke='%23f6f2ea' stroke-opacity='0.22' stroke-width='0.75' fill='none'/%3E%3Cpath d='M0 8.3Q52 9.1 108 7.8T180 8.6' stroke='%230a0908' stroke-opacity='0.24' stroke-width='1.1' fill='none'/%3E%3Cpath d='M24 11.2Q82 10.4 136 11.5T178 10.8' stroke='%23f6f2ea' stroke-opacity='0.24' stroke-width='0.8' fill='none'/%3E%3Cpath d='M6 13.7Q70 14.3 130 13.1T180 13.9' stroke='%230a0908' stroke-opacity='0.18' stroke-width='0.9' fill='none'/%3E%3Cpath d='M98 3.9H168M38 7.0H122M118 12.4H174' stroke='%23f6f2ea' stroke-opacity='0.32' stroke-width='0.6' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* 1. 宣纸干笔凹槽轨道 (Sumi-e Ink Trough Tracks · 2px 木刻方角 + 墨端封口) */
+body:not(.web-world-body) .mobile-prog-track,
+body:not(.web-world-body) .hp-track,
+body:not(.web-world-body) .foe-hp-track,
+body:not(.web-world-body) .boss-hp-track,
+body:not(.web-world-body) .boss-time-track,
+body:not(.web-world-body) .exp-bar-track,
+body:not(.web-world-body) .cult-track,
+body:not(.web-world-body) .cult-prog-track,
+body:not(.web-world-body) .task-prog-track,
+body:not(.web-world-body) .v-prog-bar,
+body:not(.web-world-body) .v-prog-track,
+body:not(.web-world-body) .ca-track,
+body:not(.web-world-body) .ca-bar-track,
+body:not(.web-world-body) .ca-stack-bar,
+body:not(.web-world-body) .life-q-bar,
+body:not(.web-world-body) .scripture-bar,
+body:not(.web-world-body) .df-plot-bar,
+body:not(.web-world-body) .df-bar-track,
+body:not(.web-world-body) .intent-track {
+  position: relative;
+  border-radius: 2px;
+  background-color: rgba(240, 235, 224, 0.86);
+  background-image: linear-gradient(90deg, rgba(20, 19, 17, 0.08), rgba(20, 19, 17, 0.045) 55%, rgba(20, 19, 17, 0.09));
+  border: 1px solid rgba(20, 19, 17, 0.24);
+  border-left: 1.5px solid rgba(20, 19, 17, 0.42);
+  border-right: 1.5px solid rgba(20, 19, 17, 0.42);
+  box-shadow: inset 0 1px 2px rgba(14, 13, 12, 0.12);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+body:not(.web-world-body) .mobile-prog-track,
+body:not(.web-world-body) .boss-time-track,
+body:not(.web-world-body) .exp-bar-track,
+body:not(.web-world-body) .cult-track,
+body:not(.web-world-body) .cult-prog-track,
+body:not(.web-world-body) .task-prog-track,
+body:not(.web-world-body) .v-prog-bar,
+body:not(.web-world-body) .v-prog-track,
+body:not(.web-world-body) .ca-track,
+body:not(.web-world-body) .ca-bar-track,
+body:not(.web-world-body) .ca-stack-bar,
+body:not(.web-world-body) .life-q-bar,
+body:not(.web-world-body) .scripture-bar,
+body:not(.web-world-body) .df-bar-track {
+  height: 7px;
+}
+
+body:not(.web-world-body) .hp-track,
+body:not(.web-world-body) .foe-hp-track {
+  height: 8px;
+}
+
+body:not(.web-world-body) .df-plot-bar {
+  height: 5px;
+}
+
+/* 2. 狼毫飞白笔触填充 (Calligraphic Brushstroke Fills · 默认松烟墨) */
+body:not(.web-world-body) .mobile-prog-fill,
+body:not(.web-world-body) .hp-fill,
+body:not(.web-world-body) .foe-hp-fill,
+body:not(.web-world-body) .boss-hp-fill,
+body:not(.web-world-body) .boss-time-fill,
+body:not(.web-world-body) .boss-banner.is-trial .boss-time-fill,
+body:not(.web-world-body) .exp-bar-fill,
+body:not(.web-world-body) .cult-fill,
+body:not(.web-world-body) .task-prog-fill,
+body:not(.web-world-body) .v-prog-fill,
+body:not(.web-world-body) .ca-fill,
+body:not(.web-world-body) .ca-bar-fill,
+body:not(.web-world-body) .ca-track .ca-fill,
+body:not(.web-world-body) .life-q-fill,
+body:not(.web-world-body) .scripture-fill,
+body:not(.web-world-body) .df-plot-bar-fill,
+body:not(.web-world-body) .codex-prog-fill,
+body:not(.web-world-body) .sense-fill,
+body:not(.web-world-body) .affinity-fill,
+body:not(.web-world-body) .intent-fill {
+  position: relative;
+  border-radius: 1px 6px 2px 1px / 1px 50% 35% 1px;
+  -webkit-mask-image: none;
+  mask-image: none;
+  filter: none;
+  background-color: #1a1917;
+  background-image:
+    var(--sw44-brush-feibai),
+    linear-gradient(90deg, #1a1917 0%, #38342e 62%, #565047 100%);
+  background-repeat: no-repeat, no-repeat;
+  background-size: 100% 100%, 100% 100%;
+  box-shadow: 1px 0 4px rgba(14, 13, 12, 0.28);
+}
+
+/* 笔锋收尾高光 */
+body:not(.web-world-body) .mobile-prog-fill::after,
+body:not(.web-world-body) .hp-fill::after,
+body:not(.web-world-body) .foe-hp-fill::after,
+body:not(.web-world-body) .boss-hp-fill::after,
+body:not(.web-world-body) .boss-time-fill::after,
+body:not(.web-world-body) .exp-bar-fill::after,
+body:not(.web-world-body) .cult-fill::after,
+body:not(.web-world-body) .task-prog-fill::after,
+body:not(.web-world-body) .v-prog-fill::after,
+body:not(.web-world-body) .ca-fill::after,
+body:not(.web-world-body) .ca-bar-fill::after,
+body:not(.web-world-body) .life-q-fill::after,
+body:not(.web-world-body) .scripture-fill::after,
+body:not(.web-world-body) .df-plot-bar-fill::after,
+body:not(.web-world-body) .codex-prog-fill::after,
+body:not(.web-world-body) .intent-fill::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -1px;
+  width: 6px;
+  height: 100%;
+  background: linear-gradient(90deg, transparent 0%, rgba(246, 242, 234, 0.24) 52%, rgba(14, 13, 12, 0.26) 100%);
+  border-radius: 0 5px 2px 0;
+  pointer-events: none;
+}
+
+/* 气血 / 灵脉 · 矿彩墨翠 (Mineral Ink-Jade) */
+body:not(.web-world-body) .hp-fill:not(.is-red),
+body:not(.web-world-body) .v-prog-fill.is-jade,
+body:not(.web-world-body) .ca-fill.is-jade,
+body:not(.web-world-body) .ca-bar-fill.is-jade,
+body:not(.web-world-body) .ca-track .ca-fill.is-jade,
+body:not(.web-world-body) .df-plot-bar-fill {
+  background-color: #22433a;
+  background-image:
+    var(--sw44-brush-feibai),
+    linear-gradient(90deg, #22433a 0%, #355d51 74%, #456f62 100%);
+}
+
+/* 妖王血条 / 危险 / 可破境 · 烟熏朱砂墨 (Smoked Cinnabar-Ink) */
+body:not(.web-world-body) .hp-fill.is-red,
+body:not(.web-world-body) .foe-hp-fill,
+body:not(.web-world-body) .boss-hp-fill,
+body:not(.web-world-body) .v-prog-fill.is-red,
+body:not(.web-world-body) .ca-fill.is-red,
+body:not(.web-world-body) .ca-bar-fill.is-red,
+body:not(.web-world-body) .ca-track .ca-fill.is-red,
+body:not(.web-world-body) .mobile-prog-fill.is-ready {
+  background-color: #7a2216;
+  background-image:
+    var(--sw44-brush-feibai),
+    linear-gradient(90deg, #7a2216 0%, #a8321f 74%, #be4430 100%);
+  box-shadow: 1px 0 4px rgba(92, 20, 12, 0.34);
+}
+
+/* 淬剑 / 灵金 / 丹炉 · 古铜墨 (Antique Bronze-Ink) */
+body:not(.web-world-body) .v-prog-fill.is-gold,
+body:not(.web-world-body) .ca-fill.is-gold,
+body:not(.web-world-body) .ca-bar-fill.is-gold,
+body:not(.web-world-body) .ca-track .ca-fill.is-gold,
+body:not(.web-world-body) .df-plot-bar-fill.is-ready {
+  background-color: #5e4923;
+  background-image:
+    var(--sw44-brush-feibai),
+    linear-gradient(90deg, #5e4923 0%, #876b37 74%, #a08146 100%);
+}
+
+/* 银靛薄雾墨 (Silver-Indigo) */
+body:not(.web-world-body) .v-prog-fill.is-blue {
+  background-color: #465b69;
+  background-image:
+    var(--sw44-brush-feibai),
+    linear-gradient(90deg, #465b69 0%, #5c6e78 65%, #8a9ba4 100%);
+}
+
+/* 修炼效率来源堆叠条 (Stacked Sumi-e Ink Bar) */
+body:not(.web-world-body) .ca-stack-bar .ca-seg-combat {
+  background-color: #22433a;
+  background-image: var(--sw44-brush-feibai), linear-gradient(90deg, #22433a 0%, #355d51 100%);
+  background-size: 100% 100%;
+  box-shadow: inset -1px 0 0 rgba(244, 240, 232, 0.5);
+}
+
+body:not(.web-world-body) .ca-stack-bar .ca-seg-dongfu {
+  background-color: #5e4923;
+  background-image: var(--sw44-brush-feibai), linear-gradient(90deg, #5e4923 0%, #876b37 100%);
+  background-size: 100% 100%;
+  box-shadow: inset -1px 0 0 rgba(244, 240, 232, 0.5);
+}
+
+body:not(.web-world-body) .ca-stack-bar .ca-seg-gear {
+  background-color: #1a1917;
+  background-image: var(--sw44-brush-feibai), linear-gradient(90deg, #1a1917 0%, #38342e 65%, #565047 100%);
+  background-size: 100% 100%;
+}

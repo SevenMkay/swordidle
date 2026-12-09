@@ -13,9 +13,9 @@ Covers SPEC.md §6:
        `#btn-auto-roam` displays `R` keycap
      - All PC controls: WASD, Right-Click pathfinding (incl. near-horizon),
        Shift dash, Left-Click & Space slash, Q, E, R, 1-5 drawers + close,
-       H hide/show HUD, M Moyu Level 1, Esc Boss Key
+       H hide/show HUD, M Moyu removal check, Esc Boss Key live idle telemetry
      - >= 60 rAF frames during active play (positive deltas, max_dt < 500ms)
-     - Screenshot capture (world, drawer, Moyu Level-1) to --screenshot-dir
+     - Screenshot capture (world, drawer, Boss Key dashboard) to --screenshot-dir
      - Zero console.error, zero Runtime.exceptionThrown, zero HTTP >= 400
   3. Launch 2: 2D Canvas Fallback Mode at 1280x800 (`--disable-webgl`):
      - WebGLBigWorld.isReady() === true && WebGLBigWorld.is2DFallback() === true
@@ -74,16 +74,16 @@ PRESERVED_FILES = (
 )
 
 EXPECTED_WEB_HTML_ASSETS = (
-    "./sword-idle.css?v=sw43",
-    "./web-world.css?v=sw43",
+    "./sword-idle.css?v=sw44",
+    "./web-world.css?v=sw44",
     "./vendor/three.min.js?v=r147",
-    "./ink-icons.js?v=sw43",
-    "./cultivation-analytics.js?v=sw43",
-    "./webgl-ink-stage.js?v=sw43",
-    "./webgl-ceremonies.js?v=sw43",
-    "./webgl-big-world.js?v=sw43",
-    "./sword-spirit-art.js?v=sw43",
-    "./web-world.js?v=sw43",
+    "./ink-icons.js?v=sw44",
+    "./cultivation-analytics.js?v=sw44",
+    "./webgl-ink-stage.js?v=sw44",
+    "./webgl-ceremonies.js?v=sw44",
+    "./webgl-big-world.js?v=sw44",
+    "./sword-spirit-art.js?v=sw44",
+    "./web-world.js?v=sw44",
 )
 
 VIEWPORT_W = 1280
@@ -179,7 +179,7 @@ def run_static_checks(check_mobile_clean: bool) -> None:
         f"frontend/web.html still references stale ?v=sw20 asset(s): {stale_sw20}",
     )
 
-    print("[PASS] Static PC checks: zero backdrop-filter, zero '🪷', zero KaiTi/楷体, ?v=sw43 cache-busting verified")
+    print("[PASS] Static PC checks: zero backdrop-filter, zero '🪷', zero KaiTi/楷体, ?v=sw44 cache-busting verified")
 
     if check_mobile_clean:
         res = subprocess.run(
@@ -818,38 +818,86 @@ async def verify_pc_launch(
                 await cdp.key_press("KeyH", "h", 72)
                 await asyncio.sleep(0.1)
 
-            # Controls test 6: M Moyu Level 1 + screenshot + exit
-            await cdp.key_press("KeyM", "m", 77)
-            await asyncio.sleep(0.22)
-            moyu_on = await cdp.eval_js(
-                "(() => ({ cls: document.body.classList.contains('is-moyu-lite'), barHidden: document.querySelector('#moyu-mini-bar')?.hidden }))()"
+            # Controls test 6: Verify M Moyu mode is completely removed
+            moyu_absent = await cdp.eval_js(
+                """(() => ({
+                    btnExists: !!document.querySelector('#btn-moyu-lite'),
+                    barExists: !!document.querySelector('#moyu-mini-bar'),
+                }))()"""
             )
             check_true(
-                moyu_on["cls"] is True and moyu_on["barHidden"] is False,
-                f"[{mode_tag}] KeyM failed to activate Moyu Level 1: {moyu_on}",
+                moyu_absent["btnExists"] is False and moyu_absent["barExists"] is False,
+                f"[{mode_tag}] Legacy Moyu UI elements still present in DOM: {moyu_absent}",
             )
-            if screenshot_dir is not None and not expect_2d_fallback:
-                await cdp.capture_screenshot(screenshot_dir / f"{prefix}_moyu.png")
             await cdp.key_press("KeyM", "m", 77)
-            await asyncio.sleep(0.18)
-            moyu_off = await cdp.eval_js(
-                "(() => ({ cls: document.body.classList.contains('is-moyu-lite'), barHidden: document.querySelector('#moyu-mini-bar')?.hidden }))()"
+            await asyncio.sleep(0.16)
+            moyu_after_key = await cdp.eval_js(
+                """(() => {
+                    window.SwordWebWorld?.setMoyuMode?.(1);
+                    return {
+                        moyuLiteCls: document.body.classList.contains('is-moyu-lite'),
+                        moyuMode: window.SwordWebWorld?.getState?.()?.moyuMode ?? -1,
+                    };
+                })()"""
             )
             check_true(
-                moyu_off["cls"] is False and moyu_off["barHidden"] is True,
-                f"[{mode_tag}] Second KeyM failed to exit Moyu Level 1: {moyu_off}",
+                moyu_after_key["moyuLiteCls"] is False and moyu_after_key["moyuMode"] == 0,
+                f"[{mode_tag}] Pressing M or setMoyuMode(1) activated legacy Moyu mode: {moyu_after_key}",
             )
 
-            # Controls test 7: Esc Boss Key + exit
+            # Controls test 7: Esc Boss Key live idle telemetry dashboard + zero overflow + screenshot + exit
             await cdp.key_press("Escape", "Escape", 27)
-            await asyncio.sleep(0.18)
+            await asyncio.sleep(0.22)
             boss_on = await cdp.eval_js(
-                "(() => ({ cls: document.body.classList.contains('is-boss-key'), ovHidden: document.querySelector('#boss-key-overlay')?.hidden }))()"
+                """(() => {
+                    const ov = document.querySelector('#boss-key-overlay');
+                    const txt = (sel) => (document.querySelector(sel)?.textContent || '').trim();
+                    const lifeRows = Array.from(document.querySelectorAll('#bk-life-tbody tr')).map(
+                        tr => (tr.textContent || '').trim()
+                    );
+                    const logItems = Array.from(document.querySelectorAll('#bk-log-list li')).map(
+                        li => (li.textContent || '').trim()
+                    );
+                    return {
+                        cls: document.body.classList.contains('is-boss-key'),
+                        ovHidden: ov ? ov.hidden : true,
+                        docSw: document.documentElement.scrollWidth,
+                        docSh: document.documentElement.scrollHeight,
+                        realm: txt('#bk-realm'),
+                        area: txt('#bk-area'),
+                        hp: txt('#bk-hp'),
+                        gold: txt('#bk-gold'),
+                        sword: txt('#bk-sword'),
+                        kills: txt('#bk-kills'),
+                        pending: txt('#bk-pending'),
+                        pillPanel: txt('#bk-pill-panel'),
+                        lifeRowCount: lifeRows.length,
+                        lifeRowsNonEmpty: lifeRows.every(r => r.length > 0),
+                        logCount: logItems.length,
+                        logsNonEmpty: logItems.every(l => l.length > 0),
+                        hasHarvestBtn: !!document.querySelector('#btn-bk-harvest'),
+                        hasRoamBtn: !!document.querySelector('#btn-bk-roam'),
+                        hasExitBtn: !!document.querySelector('#btn-bk-exit'),
+                    };
+                })()"""
             )
             check_true(
                 boss_on["cls"] is True and boss_on["ovHidden"] is False,
-                f"[{mode_tag}] Esc failed to activate Boss Key Level 2: {boss_on}",
+                f"[{mode_tag}] Esc failed to activate Boss Key dashboard: {boss_on}",
             )
+            check_true(
+                boss_on["docSw"] <= VIEWPORT_W and boss_on["docSh"] <= VIEWPORT_H,
+                f"[{mode_tag}] Boss Key dashboard overflow detected: {boss_on['docSw']}x{boss_on['docSh']} > {VIEWPORT_W}x{VIEWPORT_H}",
+            )
+            check_true(
+                bool(boss_on["realm"]) and bool(boss_on["area"]) and bool(boss_on["pillPanel"])
+                and boss_on["lifeRowCount"] == 4 and boss_on["lifeRowsNonEmpty"]
+                and boss_on["logCount"] >= 1 and boss_on["logsNonEmpty"]
+                and boss_on["hasHarvestBtn"] and boss_on["hasRoamBtn"] and boss_on["hasExitBtn"],
+                f"[{mode_tag}] Boss Key telemetry incomplete: {boss_on}",
+            )
+            if screenshot_dir is not None and not expect_2d_fallback:
+                await cdp.capture_screenshot(screenshot_dir / f"{prefix}_boss_key.png")
             await cdp.key_press("Escape", "Escape", 27)
             await asyncio.sleep(0.18)
             boss_off = await cdp.eval_js(
@@ -857,9 +905,9 @@ async def verify_pc_launch(
             )
             check_true(
                 boss_off["cls"] is False and boss_off["ovHidden"] is True,
-                f"[{mode_tag}] Second Esc failed to exit Boss Key Level 2: {boss_off}",
+                f"[{mode_tag}] Second Esc failed to exit Boss Key dashboard: {boss_off}",
             )
-            print(f"[PASS] {mode_tag} HUD hide (H), Moyu Level 1 (M), Boss Key (Esc) verified")
+            print(f"[PASS] {mode_tag} HUD hide (H), Moyu (M) removed, Boss Key (Esc) live telemetry verified")
 
             # Final error assertions
             check_true(not cdp.console_errors, f"[{mode_tag}] Console errors:\n  " + "\n  ".join(cdp.console_errors))

@@ -6,8 +6,446 @@
   <meta name="theme-color" content="#d6d0c2">
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 山海大世界</title>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw43">
-  <link rel="stylesheet" href="./web-world.css?v=sw43">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw44">
+  <link rel="stylesheet" href="./web-world.css?v=sw44">
+  <style id="boss-key-dashboard-css">
+    #boss-key-overlay {
+      background: #f6f8fa;
+      color: #1f2328;
+      overflow: hidden;
+    }
+    #boss-key-overlay .bk-header {
+      flex: 0 0 48px;
+      height: 48px;
+      padding: 0 20px;
+      background: #ffffff;
+      border-bottom: 1px solid #d0d7de;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    #boss-key-overlay .bk-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    #boss-key-overlay .bk-logo {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: #0969da;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+    #boss-key-overlay .bk-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+    }
+    #boss-key-overlay .bk-crumb {
+      font-size: 14px;
+      font-weight: 600;
+      color: #1f2328;
+    }
+    #boss-key-overlay .bk-subtitle {
+      font-size: 12px;
+      color: #57606a;
+      white-space: nowrap;
+    }
+    #boss-key-overlay .bk-sync-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      color: #57606a;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: #f6f8fa;
+      border: 1px solid #d8dee4;
+      white-space: nowrap;
+    }
+    #boss-key-overlay .bk-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    #boss-key-overlay .bk-act-btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid #d0d7de;
+      background: #f6f8fa;
+      color: #24292f;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    #boss-key-overlay .bk-act-btn:hover {
+      background: #eaeef2;
+      border-color: #afb8c1;
+    }
+    #boss-key-overlay .bk-act-btn.is-active {
+      background: #dafbe1;
+      border-color: #82e596;
+      color: #116329;
+    }
+    #boss-key-overlay .bk-act-btn.is-primary {
+      background: #0969da;
+      border-color: #0969da;
+      color: #ffffff;
+    }
+    #boss-key-overlay .bk-act-btn.is-primary:hover {
+      background: #0860ca;
+      border-color: #0860ca;
+    }
+    #boss-key-overlay .bk-main {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 16px 22px 18px;
+      background: #f6f8fa;
+    }
+    .bk-dash-wrap {
+      max-width: 1236px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .bk-meta-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 14px;
+      background: #ffffff;
+      border: 1px solid #d0d7de;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #57606a;
+    }
+    .bk-meta-strip strong {
+      color: #1f2328;
+      font-weight: 600;
+    }
+    .bk-meta-left, .bk-meta-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .bk-dot-live {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #1a7f37;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .bk-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .bk-kpi-card {
+      background: #ffffff;
+      border: 1px solid #d0d7de;
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .bk-kpi-eyebrow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #57606a;
+    }
+    .bk-kpi-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: #f6f8fa;
+      border: 1px solid #d8dee4;
+      color: #57606a;
+    }
+    .bk-kpi-primary {
+      font-size: 17px;
+      font-weight: 700;
+      color: #1f2328;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+    }
+    .bk-kpi-line {
+      font-size: 12px;
+      color: #424a53;
+      line-height: 1.4;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+    }
+    .bk-kpi-line.is-muted {
+      font-size: 11.5px;
+      color: #656d76;
+    }
+    .bk-kpi-line b {
+      color: #1f2328;
+      font-weight: 600;
+    }
+    .bk-bar-track {
+      height: 6px;
+      border-radius: 99px;
+      background: #eaeef2;
+      overflow: hidden;
+      margin-top: 2px;
+    }
+    .bk-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: #0969da;
+      transition: width 0.25s ease;
+    }
+    .bk-bar-fill.is-health {
+      background: #1a7f37;
+    }
+    .bk-bar-fill.is-warn {
+      background: #bf8700;
+    }
+    .bk-two-col {
+      display: grid;
+      grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    .bk-col-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+    .bk-panel {
+      background: #ffffff;
+      border: 1px solid #d0d7de;
+      border-radius: 8px;
+      overflow: hidden;
+      min-width: 0;
+    }
+    .bk-panel-head {
+      padding: 10px 14px;
+      background: #f6f8fa;
+      border-bottom: 1px solid #d8dee4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .bk-panel-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1f2328;
+      margin: 0;
+    }
+    .bk-panel-sub {
+      font-size: 11.5px;
+      color: #57606a;
+      font-variant-numeric: tabular-nums;
+    }
+    .bk-panel-body {
+      padding: 12px 14px;
+    }
+    .bk-pipe-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .bk-pipe-table th,
+    .bk-pipe-table td {
+      padding: 9px 12px;
+      text-align: left;
+      border-bottom: 1px solid #eaeef2;
+      vertical-align: middle;
+    }
+    .bk-pipe-table th {
+      background: #fafbfc;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #57606a;
+    }
+    .bk-pipe-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .bk-pipe-name {
+      font-weight: 600;
+      color: #1f2328;
+      white-space: nowrap;
+    }
+    .bk-pipe-sub {
+      display: block;
+      font-size: 11px;
+      font-weight: 400;
+      color: #656d76;
+      margin-top: 1px;
+    }
+    .bk-badge-idle {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #eaeef2;
+      color: #57606a;
+    }
+    .bk-prog-inline {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 108px;
+    }
+    .bk-prog-mini {
+      flex: 1 1 auto;
+      height: 5px;
+      border-radius: 99px;
+      background: #eaeef2;
+      overflow: hidden;
+    }
+    .bk-prog-mini > span {
+      display: block;
+      height: 100%;
+      background: #0969da;
+      border-radius: 99px;
+    }
+    .bk-pill-rules {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12.5px;
+      color: #24292f;
+    }
+    .bk-rule-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      background: #f6f8fa;
+      border: 1px solid #eaeef2;
+      font-variant-numeric: tabular-nums;
+    }
+    .bk-rule-label {
+      color: #57606a;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .bk-rule-val {
+      font-weight: 600;
+      color: #1f2328;
+      text-align: right;
+    }
+    .bk-buff-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .bk-buff-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 99px;
+      background: #ddf4ff;
+      border: 1px solid #b6e3ff;
+      color: #0550ae;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .bk-buff-chip.is-empty {
+      background: #f6f8fa;
+      border-color: #d8dee4;
+      color: #656d76;
+      font-weight: 500;
+    }
+    .bk-log-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 236px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.45;
+    }
+    .bk-log-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 5px;
+      background: #f6f8fa;
+      border: 1px solid #eaeef2;
+      color: #24292f;
+    }
+    .bk-log-ts {
+      color: #656d76;
+      flex-shrink: 0;
+    }
+    .bk-log-lvl {
+      color: #0969da;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .bk-log-msg {
+      color: #24292f;
+      word-break: break-word;
+    }
+    .bk-cluster-note {
+      padding: 10px 14px;
+      border-top: 1px solid #eaeef2;
+      background: #fafbfc;
+      font-size: 12px;
+      color: #57606a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 1040px) {
+      .bk-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .bk-two-col {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
 <body class="web-world-body" data-game-platform="web" data-world-host="static">
   <div id="web-world-shell">
@@ -239,10 +677,7 @@
       </div>
 
       <div class="web-stealth-dock">
-        <button type="button" class="web-util-btn" id="btn-moyu-lite" title="极简摸鱼模式 (快捷键 M)">
-          <span>摸鱼</span><kbd>M</kbd>
-        </button>
-        <button type="button" class="web-util-btn is-boss" id="btn-boss-key" title="全屏办公文档伪装 (快捷键 Esc)">
+        <button type="button" class="web-util-btn is-boss" id="btn-boss-key" title="全屏研发监控台伪装 (快捷键 Esc)">
           <span>老板键</span><kbd>Esc</kbd>
         </button>
         <button type="button" class="web-util-btn" id="btn-toggle-hud" title="隐藏/恢复界面 (快捷键 H)">
@@ -343,7 +778,7 @@
       </nav>
 
       <div class="web-controls-hint">
-        移步 WASD/单击 · 攻 双击/Space · 技 Q/E · 巡 R · 隐 H/M/Esc
+        移步 WASD/单击 · 攻 双击/Space · 技 Q/E · 巡 R · 隐 H/Esc
       </div>
     </footer>
 
@@ -361,143 +796,192 @@
       <div class="web-drawer-body" id="web-drawer-body"></div>
     </aside>
 
-    <!-- 一级摸鱼：极简低调悬浮状态条（body.is-moyu-lite 时展示） -->
-    <div class="moyu-mini-bar" id="moyu-mini-bar" hidden aria-label="极简摸鱼状态条">
-      <span class="moyu-pulse-dot" aria-hidden="true"></span>
-      <span class="moyu-status-txt">
-        挂机中 · <span id="moyu-realm">凡胎一层</span> · 战力 <b id="moyu-power">0</b> · 金 <b id="moyu-gold">0</b>
-      </span>
-      <div class="moyu-actions">
-        <button type="button" class="moyu-btn is-equip" id="btn-moyu-equip" hidden>换新装</button>
-        <button type="button" class="moyu-btn" id="btn-moyu-exit">恢复大世界</button>
-        <button type="button" class="moyu-btn" id="btn-moyu-boss">老板键 Esc</button>
-      </div>
-    </div>
-
-    <!-- 二级摸鱼：全屏老板键工程文档伪装（默认 hidden） -->
-    <div id="boss-key-overlay" hidden aria-label="Workspace Architecture Notes">
+    <!-- 老板键：全屏研发效能与集群指标监控台伪装（默认 hidden，按 Esc 秒切） -->
+    <div id="boss-key-overlay" hidden aria-label="Q4 研发进度与集群监控报表">
       <header class="bk-header">
         <div class="bk-brand">
-          <span class="bk-logo" aria-hidden="true">W</span>
-          <span class="bk-crumb">Workspace <em>/</em> Q4 Architecture Notes — Service Mesh &amp; Latency Audit</span>
-          <span class="bk-sync-pill">Synced</span>
-        </div>
-        <div class="bk-header-right">
-          <div class="bk-search" aria-hidden="true">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20L16.65 16.65"/></svg>
-            <span>Search docs...</span>
-            <kbd>Ctrl K</kbd>
+          <span class="bk-logo" aria-hidden="true">Q4</span>
+          <div class="bk-title-wrap">
+            <span class="bk-crumb">Q4 研发进度与集群监控报表</span>
+            <span class="bk-subtitle">研发效能与集群指标监控台 · Q4</span>
           </div>
-          <span class="bk-avatar" aria-hidden="true">EN</span>
+          <span class="bk-sync-pill" id="bk-sync-pill">实时同步中</span>
+          <span class="bk-sync-time" id="bk-sync-time">同步于 --:--:--</span>
+        </div>
+        <div class="bk-header-actions">
+          <button type="button" class="bk-act-btn" id="btn-bk-harvest" title="静默同步离线与洞府收益">同步数据 / 收取收益</button>
+          <button type="button" class="bk-act-btn is-active" id="btn-bk-roam" aria-pressed="true" title="切换自动巡检状态">自动巡检中</button>
+          <button type="button" class="bk-act-btn is-primary" id="btn-bk-exit" title="退出监控台返回主视图 (Esc)">返回主视图 (Esc)</button>
         </div>
       </header>
 
-      <div class="bk-workspace">
-        <aside class="bk-sidebar" aria-label="Document Navigation">
-          <div class="bk-nav-group-title">ARCHITECTURE DOCS</div>
-          <ul class="bk-doc-tree">
-            <li class="is-active">01 Overview</li>
-            <li>02 Caching Strategy</li>
-            <li>03 Connection Pooling</li>
-            <li>04 Weekly Metrics</li>
-            <li>05 Incident Postmortem</li>
-          </ul>
-          <div class="bk-nav-group-title">METADATA</div>
-          <div class="bk-meta-list">
-            <div><span>Owner</span><b>Core Infra</b></div>
-            <div><span>Review</span><b>Q4 Sprint 12</b></div>
-            <div><span>Status</span><b>In Progress</b></div>
+      <main class="bk-main">
+        <div class="bk-dash-wrap">
+          <div class="bk-meta-strip">
+            <div class="bk-meta-left">
+              <span><span class="bk-dot-live" aria-hidden="true"></span>集群节点：<strong>prod-shanhai-01</strong></span>
+              <span>值守角色：<strong id="bk-hero-name">无名剑修</strong></span>
+              <span>低功耗模式：<strong>WebGL/音频已静默暂停 · 后台数据轮询正常</strong></span>
+            </div>
+            <div class="bk-meta-right">
+              <span id="bk-harvest-feedback">后台流水线与节点指标自动刷新</span>
+            </div>
           </div>
-        </aside>
 
-        <main class="bk-main">
-          <div class="bk-doc-wrap">
-            <div class="bk-doc-eyebrow">RFC-418 · Last updated 14 minutes ago · Read time 4 min</div>
-            <h1 class="bk-doc-title">Service Mesh &amp; Tail Latency Audit (Q4)</h1>
-            <p class="bk-doc-lead">
-              Summary of edge-to-core proxy overhead across regional clusters after migrating connection pools to HTTP/2 multiplexed channels and tuning L1 read-through cache TTLs.
-            </p>
+          <!-- 4 Top KPI Cards -->
+          <section class="bk-kpi-grid" aria-label="核心运行指标">
+            <!-- Card 1: 项目阶段（境界与修为） -->
+            <article class="bk-kpi-card">
+              <div class="bk-kpi-eyebrow">
+                <span>项目阶段（境界与修为）</span>
+                <span class="bk-kpi-tag">STAGE</span>
+              </div>
+              <div class="bk-kpi-primary" id="bk-realm">淬皮境·一层</div>
+              <div class="bk-kpi-line">综合战力 <b id="bk-power">0</b></div>
+              <div class="bk-kpi-line is-muted" id="bk-exp-meta">下境 锻骨境 · 0% · 预计 测算中</div>
+              <div class="bk-bar-track"><div class="bk-bar-fill" id="bk-exp-fill"></div></div>
+            </article>
 
-            <div class="bk-callout">
-              <strong>Key takeaway:</strong> Disabling redundant TLS renegotiation on intra-AZ east-west hops reduced p99 tail latency by 19.4% with zero regression on error budget.
+            <!-- Card 2: 挂机节点（区域与队伍） -->
+            <article class="bk-kpi-card">
+              <div class="bk-kpi-eyebrow">
+                <span>挂机节点（区域与队伍）</span>
+                <span class="bk-kpi-tag">NODE</span>
+              </div>
+              <div class="bk-kpi-primary" id="bk-area">青竹山径 · 枯木剑傀</div>
+              <div class="bk-kpi-line" id="bk-mode">模式：单人独行</div>
+              <div class="bk-kpi-line is-muted" id="bk-formation">团队阵法：未结阵</div>
+              <div class="bk-kpi-line is-muted" id="bk-rate">速率：+0/分 · 0只/分</div>
+            </article>
+
+            <!-- Card 3: 资源与健康（血量/灵金/剑灵） -->
+            <article class="bk-kpi-card">
+              <div class="bk-kpi-eyebrow">
+                <span>资源与健康（血量/灵金/剑灵）</span>
+                <span class="bk-kpi-tag">HEALTH</span>
+              </div>
+              <div class="bk-kpi-primary" id="bk-hp">系统健康：气血 100/100</div>
+              <div class="bk-kpi-line" id="bk-gold">预算结余：灵金 0</div>
+              <div class="bk-kpi-line is-muted" id="bk-sword">算力储备：剑灵 0 · 剑锋 +0</div>
+              <div class="bk-bar-track"><div class="bk-bar-fill is-health" id="bk-hp-fill" style="width:100%"></div></div>
+            </article>
+
+            <!-- Card 4: 装备与收益（掉装节奏与累计） -->
+            <article class="bk-kpi-card">
+              <div class="bk-kpi-eyebrow">
+                <span>装备与收益（掉装节奏与累计）</span>
+                <span class="bk-kpi-tag">YIELD</span>
+              </div>
+              <div class="bk-kpi-primary" id="bk-kills">已斩妖总数 0 · 行囊 0件</div>
+              <div class="bk-kpi-line" id="bk-pending">待领离线/洞府收益：实时入账中</div>
+              <div class="bk-kpi-line is-muted" id="bk-loot-pace">掉装节拍：常规 3–6分 · 稀缺 30–60分</div>
+            </article>
+          </section>
+
+          <!-- 2-Column Detail Body -->
+          <section class="bk-two-col" aria-label="流水线与运行日志详情">
+            <!-- Left Column: 后台持续流水线表（洞府四大生活队列实时进度） -->
+            <div class="bk-col-stack">
+              <div class="bk-panel">
+                <div class="bk-panel-head">
+                  <h2 class="bk-panel-title">后台持续流水线（洞府四大生活队列）</h2>
+                  <span class="bk-panel-sub" id="bk-life-summary">运行中 0/4 条</span>
+                </div>
+                <div style="overflow-x:auto;">
+                  <table class="bk-pipe-table" aria-label="洞府四大生活队列实时进度">
+                    <thead>
+                      <tr>
+                        <th>流水线模块</th>
+                        <th>当前目标</th>
+                        <th>运行状态</th>
+                        <th>周期与进度</th>
+                        <th>产出 / 累计增益</th>
+                      </tr>
+                    </thead>
+                    <tbody id="bk-life-tbody">
+                      <tr>
+                        <td><span class="bk-pipe-name">种药流水线</span><span class="bk-pipe-sub">herbs_queue</span></td>
+                        <td>灵叶草</td>
+                        <td><span class="bk-badge-idle">已暂停</span></td>
+                        <td>45s · 0%</td>
+                        <td>库存 0</td>
+                      </tr>
+                      <tr>
+                        <td><span class="bk-pipe-name">炼丹流水线</span><span class="bk-pipe-sub">alchemy_queue</span></td>
+                        <td>止血散</td>
+                        <td><span class="bk-badge-idle">已暂停</span></td>
+                        <td>45s · 0%</td>
+                        <td>丹库 0</td>
+                      </tr>
+                      <tr>
+                        <td><span class="bk-pipe-name">制作工坊线</span><span class="bk-pipe-sub">craft_queue</span></td>
+                        <td>淬剑玄铁</td>
+                        <td><span class="bk-badge-idle">已暂停</span></td>
+                        <td>60s · 0%</td>
+                        <td>库存 0</td>
+                      </tr>
+                      <tr>
+                        <td><span class="bk-pipe-name">藏经阁研读</span><span class="bk-pipe-sub">scripture_queue</span></td>
+                        <td>《基础剑理》 Lv.0/10</td>
+                        <td><span class="bk-badge-idle">已暂停</span></td>
+                        <td>0%</td>
+                        <td>未研</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="bk-cluster-note">
+                  <span id="bk-dongfu-note">洞府灵气阵与持续生产队列在后台按服务器时钟推进</span>
+                  <span id="bk-drop-eta">下件产出节拍：常规 3–6分 · 稀缺 30–60分</span>
+                </div>
+              </div>
             </div>
 
-            <h2 class="bk-section-h2">Rollout Verification Checklist</h2>
-            <ul class="bk-checklist">
-              <li class="is-done"><span class="bk-chk" aria-hidden="true">✓</span> Enable keep-alive idle pool reuse across gateway ingress nodes</li>
-              <li class="is-done"><span class="bk-chk" aria-hidden="true">✓</span> Validate circuit-breaker half-open thresholds under 2x synthetic load</li>
-              <li class="is-done"><span class="bk-chk" aria-hidden="true">✓</span> Export per-route histogram buckets to Prometheus telemetry collector</li>
-              <li><span class="bk-chk" aria-hidden="true"></span> Finalize regional failover runbook before Q4 freeze window</li>
-              <li><span class="bk-chk" aria-hidden="true"></span> Archive legacy sidecar config templates and prune stale flags</li>
-            </ul>
+            <!-- Right Column: 策略配置与运行日志 -->
+            <div class="bk-col-stack">
+              <div class="bk-panel">
+                <div class="bk-panel-head">
+                  <h2 class="bk-panel-title">自动补给策略与生效增益</h2>
+                  <span class="bk-panel-sub">战斗丹策略 · Buff</span>
+                </div>
+                <div class="bk-panel-body" id="bk-pill-panel">
+                  <div class="bk-pill-rules">
+                    <div class="bk-rule-row">
+                      <span class="bk-rule-label">气血自动补给</span>
+                      <span class="bk-rule-val">血 &lt; 50% 自动止血散 (存0)</span>
+                    </div>
+                    <div class="bk-rule-row">
+                      <span class="bk-rule-label">灵力自动补给</span>
+                      <span class="bk-rule-val">已关闭 · 聚灵散 (存0)</span>
+                    </div>
+                    <div class="bk-buff-list">
+                      <span class="bk-buff-chip is-empty">暂无生效增益</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
 
-            <h2 class="bk-section-h2">Cluster Throughput &amp; Latency Snapshot</h2>
-            <div class="bk-table-wrap">
-              <table class="bk-table">
-                <thead>
-                  <tr>
-                    <th>Service Tier</th>
-                    <th>p50</th>
-                    <th>p95</th>
-                    <th>p99</th>
-                    <th>Cache Hit</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>edge-gateway</td>
-                    <td>14.2ms</td>
-                    <td>28.6ms</td>
-                    <td>51.4ms</td>
-                    <td>96.4%</td>
-                    <td><span class="bk-badge-ok">Healthy</span></td>
-                  </tr>
-                  <tr>
-                    <td>auth-session-rpc</td>
-                    <td>6.8ms</td>
-                    <td>15.1ms</td>
-                    <td>29.0ms</td>
-                    <td>98.1%</td>
-                    <td><span class="bk-badge-ok">Healthy</span></td>
-                  </tr>
-                  <tr>
-                    <td>catalog-read-replica</td>
-                    <td>11.5ms</td>
-                    <td>24.3ms</td>
-                    <td>44.8ms</td>
-                    <td>94.7%</td>
-                    <td><span class="bk-badge-ok">Healthy</span></td>
-                  </tr>
-                  <tr>
-                    <td>event-ingest-worker</td>
-                    <td>18.9ms</td>
-                    <td>37.2ms</td>
-                    <td>63.5ms</td>
-                    <td>91.2%</td>
-                    <td><span class="bk-badge-warn">Monitoring</span></td>
-                  </tr>
-                </tbody>
-              </table>
+              <div class="bk-panel">
+                <div class="bk-panel-head">
+                  <h2 class="bk-panel-title">近期系统运行日志</h2>
+                  <span class="bk-panel-sub" id="bk-log-count">最近 0 条</span>
+                </div>
+                <div class="bk-panel-body">
+                  <ul class="bk-log-list" id="bk-log-list">
+                    <li class="bk-log-item"><span class="bk-log-ts">--:--:--</span><span class="bk-log-lvl">[INFO]</span><span class="bk-log-msg">挂机守护进程待命，等待节点遥测同步…</span></li>
+                  </ul>
+                </div>
+              </div>
             </div>
-
-            <h2 class="bk-section-h2">Upstream Pool Configuration</h2>
-            <pre class="bk-code"><code>upstream_pool:
-  max_connections: 256
-  idle_timeout: 45s
-  http2_max_concurrent_streams: 128
-  retry_policy:
-    attempts: 2
-    per_try_timeout: 180ms</code></pre>
-          </div>
-        </main>
-      </div>
+          </section>
+        </div>
+      </main>
 
       <footer class="bk-statusbar">
-        <div class="bk-telemetry">
-          branch: main | stage: <span id="bk-realm">--</span> | metric: <span id="bk-power">0</span> | gold_idx: <span id="bk-gold">0</span> | idle_worker: active
+        <div class="bk-telemetry" id="bk-footer-telemetry">
+          cluster: prod-shanhai-01 | worker: active | gpu_render: paused (0%) | audio: muted | sync: 4.5s
         </div>
-        <button type="button" class="bk-exit-btn" id="btn-exit-boss-key">[Esc] Close preview</button>
+        <button type="button" class="bk-exit-btn" id="btn-exit-boss-key">[Esc] 返回主视图</button>
       </footer>
     </div>
 
@@ -643,12 +1127,12 @@
   </div>
 
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw43"></script>
-  <script defer src="./cultivation-analytics.js?v=sw43"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw43"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw43"></script>
-  <script defer src="./webgl-big-world.js?v=sw43"></script>
-  <script defer src="./sword-spirit-art.js?v=sw43"></script>
-  <script defer src="./web-world.js?v=sw43"></script>
+  <script defer src="./ink-icons.js?v=sw44"></script>
+  <script defer src="./cultivation-analytics.js?v=sw44"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw44"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw44"></script>
+  <script defer src="./webgl-big-world.js?v=sw44"></script>
+  <script defer src="./sword-spirit-art.js?v=sw44"></script>
+  <script defer src="./web-world.js?v=sw44"></script>
 </body>
 </html>

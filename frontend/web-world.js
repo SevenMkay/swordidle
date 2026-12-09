@@ -824,8 +824,7 @@
 
   const PAGE_TITLES = {
     0: '墨鱼修仙 · 山海大世界',
-    1: '山海笔记 · 静修中',
-    2: 'Q4 Architecture Notes — Service Mesh & Latency Audit',
+    2: 'Q4 研发进度与集群监控报表 — 研发效能监控台',
   };
 
   /* ==========================================================================
@@ -1246,10 +1245,11 @@
     selectedTombLayer: null,
     openAccordions: new Set(),
 
-    // 两级摸鱼隐身系统
-    moyuMode: 0, // 0 = 正常大世界, 1 = 一级极简摸鱼, 2 = 二级老板键伪装
+    // 老板键隐身监控台系统
+    moyuMode: 0, // 0 = 正常大世界, 2 = 全屏老板键监控台伪装
     hudHidden: false,
     stealthFarmTimer: null,
+    bossClockTimer: null,
 
     // PC 大世界键鼠控制（初始在青云仙镇静候，由玩家决定出城巡山）
     keys: new Set(),
@@ -2532,6 +2532,13 @@
     if (keycap && keycap.textContent !== 'R') {
       keycap.textContent = 'R';
     }
+    const bkRoamBtn = $('#btn-bk-roam');
+    if (bkRoamBtn) {
+      const on = !!state.autoRoam;
+      bkRoamBtn.classList.toggle('is-active', on);
+      bkRoamBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      bkRoamBtn.textContent = on ? '自动巡检中' : '待机中';
+    }
   }
 
   function updateBossCountdown() {
@@ -2683,13 +2690,10 @@
 
     renderNextRealmCard();
 
-    // 2. 一级摸鱼极简条 & 二级老板键低调遥测
-    setTextIfChanged('moyu-realm', realm);
-    setTextIfChanged('moyu-power', powerTxt);
-    setTextIfChanged('moyu-gold', goldTxt);
-    setTextIfChanged('bk-realm', realm);
-    setTextIfChanged('bk-power', powerTxt);
-    setTextIfChanged('bk-gold', goldTxt);
+    // 2. 老板键监控台遥测实时同步（仅在老板键激活时全量渲染，零多余开销）
+    if (state.moyuMode === 2) {
+      renderBossKey();
+    }
 
     // 3. 阶段任务可领奖胶囊
     const st = w.stage_task || w.progression?.stage_task || null;
@@ -2730,18 +2734,6 @@
           if (icoHost) icoHost.innerHTML = artifactIconSvg(bestSlot, bestTier, bestName);
         }
         setTextIfChanged('rec-gear-txt', `新装 ×${rec.count} +${fmtNum(rec.total_delta)}`);
-      }
-    }
-
-    const moyuEqBtn = $('#btn-moyu-equip');
-    if (moyuEqBtn) {
-      moyuEqBtn.hidden = rec.count <= 0;
-      if (rec.count > 0) {
-        const txt = `换新装 ×${rec.count}`;
-        if (state.hudCache.moyuEqTxt !== txt) {
-          state.hudCache.moyuEqTxt = txt;
-          moyuEqBtn.textContent = txt;
-        }
       }
     }
 
@@ -3731,14 +3723,328 @@
     }
   }
 
+  function formatBossClock(d = new Date()) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+
+  function formatBossSec(sec) {
+    const s = Math.max(0, Math.round(Number(sec || 0)));
+    if (s <= 0) return '即将产出';
+    if (s < 60) return `${s}秒`;
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return r > 0 ? `${m}分${r}秒` : `${m}分`;
+  }
+
+  function renderBossKey() {
+    const ov = $('#boss-key-overlay');
+    const w = state.world;
+    setTextIfChanged('bk-sync-time', `同步于 ${formatBossClock()}`);
+    if (!ov || !w) return;
+
+    const v = state.view || {};
+    const self = w.self || {};
+    const growth = w.growth || {};
+    const ab = readAbility();
+    const asc = w.ascension || {};
+    const prev = w.next_realm_preview || null;
+    const caApi = root.CultivationAnalytics;
+    const ca = caApi ? (typeof caApi.computeMetrics === 'function' ? caApi.computeMetrics(w) : caApi.compute?.(w)) : null;
+
+    const heroName = self.name || v.character || v.name || '无名剑修';
+    const realm = asc.realm_name || realmByLevel(ab.lv);
+    const powerTxt = fmtNum(ab.power);
+    const gold = Number(v.currencies?.gold ?? growth.gold ?? self.gold ?? 0);
+    const goldTxt = fmtNum(gold);
+    const spiritNow = Number(w.flying_sword?.spirit ?? 0);
+    const forgeLv = Number(w.flying_sword?.forge_lv ?? 0);
+
+    setTextIfChanged('bk-hero-name', heroName);
+
+    // 1. 项目阶段（境界与修为）
+    const isMaxed = Boolean(prev?.is_max_realm ?? prev?.is_maxed ?? asc.maxed ?? (!asc.next && !prev?.next_name));
+    const nextName = isMaxed ? '合道圆满' : String(prev?.next_name || asc.next?.name || '下境');
+    const exp = Number(self.exp ?? v.saved_ability?.exp ?? 0);
+    const maxExp = Math.max(1, Number(self.max_exp ?? v.saved_ability?.max_exp ?? 100));
+    const expPct = isMaxed || ca?.isAscensionReady
+      ? 100
+      : Math.max(0, Math.min(100, Math.round(Number(prev?.exp_pct ?? ca?.expPct ?? ((exp / maxExp) * 100)))));
+    const etaText = isMaxed
+      ? '已登巅峰'
+      : ca?.isAscensionReady
+        ? '圆满可破'
+        : String(ca?.nextLayerEtaText || '测算中');
+
+    setTextIfChanged('bk-realm', realm);
+    setTextIfChanged('bk-power', powerTxt);
+    setTextIfChanged(
+      'bk-exp-meta',
+      isMaxed ? `已登 ${nextName} · 100%` : `下境 ${nextName} · ${expPct}% · 预计 ${etaText}`
+    );
+    const expFill = $('#bk-exp-fill');
+    if (expFill) expFill.style.width = `${expPct}%`;
+
+    // 2. 挂机节点（区域与队伍）
+    const rawArea = String(w.zone?.area_name || w.zone?.area || '青竹山径').replace(/^\d+:/, '');
+    const areaName = loreText(rawArea || '青竹山径');
+    const curTgt = currentTarget();
+    const mobName = loreText(w.target?.name || curTgt?.name || '枯木剑傀');
+    const squadOn = isSquadActive(w);
+    const sf = w.squad_formation || {};
+    const sfName = String(sf.selected_name || sf.name || '').trim();
+    const sfActive = Boolean(sf.activated && sfName);
+    const sfText = sfName
+      ? `团队阵法：${sfName} · ${sfActive ? '已激活' : '未结阵'}`
+      : '团队阵法：未结阵';
+    const expPerMin = Math.max(0, Math.round(Number(ca?.expPerMin ?? (Number(w.zone?.exp_per_hour || 0) / 60))));
+    const killsPerMin = Math.max(0, Number(ca?.killsPerMin ?? w.zone?.kills_per_min ?? 0));
+
+    setTextIfChanged('bk-area', `${areaName} · ${mobName}`);
+    setTextIfChanged('bk-mode', squadOn ? '模式：组队挂机(+20%)' : '模式：单人独行');
+    setTextIfChanged('bk-formation', sfText);
+    setTextIfChanged('bk-rate', `速率：+${fmtNum(expPerMin)}/分 · ${killsPerMin.toFixed(1)}只/分`);
+
+    // 3. 资源与健康（血量/灵金/剑灵）
+    const curMaxHp = Math.max(1, Number(state.heroMaxHp || ab.maxHp || 100));
+    const curHp = Math.max(0, Math.min(curMaxHp, Number(state.heroHp || curMaxHp)));
+    const hpPct = Math.max(0, Math.min(100, Math.round((curHp / curMaxHp) * 100)));
+    setTextIfChanged('bk-hp', `系统健康：气血 ${fmtNum(curHp)}/${fmtNum(curMaxHp)}`);
+    setTextIfChanged('bk-gold', `预算结余：灵金 ${goldTxt}`);
+    setTextIfChanged('bk-sword', `算力储备：剑灵 ${fmtNum(spiritNow)} · 剑锋 +${forgeLv}`);
+    const hpFill = $('#bk-hp-fill');
+    if (hpFill) {
+      hpFill.style.width = `${hpPct}%`;
+      hpFill.classList.toggle('is-warn', hpPct < 45);
+      hpFill.classList.toggle('is-health', hpPct >= 45);
+    }
+
+    // 4. 装备与收益（掉装节奏与累计）
+    const totalKills = Number(w.zone?.kills ?? w.zone?.total_kills ?? state.localKills ?? 0);
+    const bagItems = Array.isArray(w.bag?.items) ? w.bag.items : (Array.isArray(v.bag) ? v.bag : []);
+    const bagCnt = Number(w.bag?.count ?? bagItems.length ?? 0);
+    setTextIfChanged('bk-kills', `已斩妖总数 ${fmtNum(totalKills)} · 行囊 ${bagCnt}件`);
+
+    const ic = w.idle_combat || w.zone?.idle_reward || {};
+    const df = w.dongfu || {};
+    const pendExp = Math.round(Number(ic.exp || 0) + Number(df.pending_exp || 0));
+    const pendGold = Math.round(Number(ic.gold || 0) + Number(df.pending_gold || 0));
+    const pendSpirit = Math.round(Number(ic.spirit || 0) + Number(df.pending_spirit || 0));
+    const pendHerbs = Math.floor(Number(df.pending_herbs || 0));
+    const pendPills = Math.floor(Number(df.pending_pills || 0));
+    const pendParts = [];
+    if (pendExp > 0) pendParts.push(`修为+${fmtNum(pendExp)}`);
+    if (pendGold > 0) pendParts.push(`灵金+${fmtNum(pendGold)}`);
+    if (pendSpirit > 0) pendParts.push(`剑灵+${fmtNum(pendSpirit)}`);
+    if (pendHerbs > 0) pendParts.push(`灵草+${pendHerbs}`);
+    if (pendPills > 0) pendParts.push(`丹药+${pendPills}`);
+    setTextIfChanged(
+      'bk-pending',
+      `待领离线/洞府收益：${pendParts.length ? pendParts.join(' · ') : '实时入账中 · 暂无待领'}`
+    );
+
+    const lp = w.loot_pacing || {};
+    const regLbl = String(lp.regular_interval_label || '3–6分');
+    const rareLbl = String(lp.rare_interval_label || '30–60分');
+    setTextIfChanged('bk-loot-pace', `掉装节拍：常规 ${regLbl} · 稀缺 ${rareLbl}`);
+    if (lp.next_regular_sec !== undefined || lp.next_rare_sec !== undefined) {
+      setTextIfChanged(
+        'bk-drop-eta',
+        `下件预计：常规 ${formatBossSec(lp.next_regular_sec)} · 稀缺 ${formatBossSec(lp.next_rare_sec)}`
+      );
+    }
+
+    // 5. Left Column: 洞府四大生活队列实时进度表 (#bk-life-tbody, 4 rows)
+    const life = readDongfuLife(w);
+    const cp = readCombatPillsState(w);
+    setTextIfChanged(
+      'bk-life-summary',
+      `运行中 ${life.active_count}/4 条 · 速率 ×${Number(life.life_speed_mult || 1).toFixed(2)}`
+    );
+
+    const hq = life.herbs_queue || {};
+    const aq = life.alchemy_queue || {};
+    const cq = life.craft_queue || {};
+    const sq = life.scripture_queue || {};
+
+    const herbEntry = life.herb_catalog.find((h) => h.id === hq.target_id) || life.herb_catalog[0] || {};
+    const herbStock = Number(herbEntry.stock ?? 0);
+    const herbSec = Math.max(1, Math.round(Number(hq.eff_cycle_sec || hq.cycle_sec || 45)));
+    const herbProg = Math.max(0, Math.min(100, Math.round(Number(hq.progress_pct || 0))));
+    const herbProduced = Math.max(0, Math.round(Number(hq.total_produced || 0)));
+
+    const pillEntry = cp.recipes.find((r) => r.id === aq.target_id) || cp.recipes[0] || {};
+    const pillStock = Number(pillEntry.stock ?? 0);
+    const totalPillStock = cp.recipes.reduce((sum, r) => sum + Number(r.stock || 0), 0);
+    const alchSec = Math.max(1, Math.round(Number(aq.eff_cycle_sec || aq.cycle_sec || 45)));
+    const alchProg = Math.max(0, Math.min(100, Math.round(Number(aq.progress_pct || 0))));
+
+    const craftEntry = life.craft_catalog.find((c) => c.id === cq.target_id) || life.craft_catalog[0] || {};
+    const craftStock = Number(craftEntry.stock ?? 0);
+    const totalCraftStock = life.craft_catalog.reduce((sum, c) => sum + Number(c.stock || 0), 0);
+    const craftSec = Math.max(1, Math.round(Number(cq.eff_cycle_sec || cq.cycle_sec || 60)));
+    const craftProg = Math.max(0, Math.min(100, Math.round(Number(cq.progress_pct || 0))));
+
+    const scEntry = life.scripture_catalog.find((s) => s.id === sq.target_id) || life.scripture_catalog[0] || {};
+    const scLv = Math.max(0, Number(sq.level ?? scEntry.level ?? 0));
+    const scMaxLv = Math.max(1, Number(sq.max_lv ?? scEntry.max_lv ?? 10));
+    const scProg = scLv >= scMaxLv ? 100 : Math.max(0, Math.min(100, Math.round(Number(sq.progress_pct ?? scEntry.progress_pct ?? 0))));
+    const scBonusList = life.scripture_catalog.filter((s) => s.level > 0).map((s) => s.total_bonus_text);
+    const scBonusSummary = scBonusList.length ? scBonusList.slice(0, 3).join(' · ') : (scEntry.total_bonus_text || '未研');
+
+    const lifeRows = [
+      {
+        mod: '种药流水线',
+        code: 'herbs_queue',
+        target: String(hq.target_name || herbEntry.name || '灵叶草'),
+        running: Boolean(hq.running),
+        runLabel: hq.running ? '运行中' : '已暂停',
+        cycleTxt: `${herbSec}s`,
+        prog: herbProg,
+        stockTxt: `已产 ${fmtNum(herbProduced)} · 库存 ${fmtNum(herbStock)} (总${fmtNum(life.total_herb_bag)})`,
+      },
+      {
+        mod: '炼丹流水线',
+        code: 'alchemy_queue',
+        target: String(aq.target_name || pillEntry.name || '止血散'),
+        running: Boolean(aq.running),
+        runLabel: aq.running ? '运行中' : '已暂停',
+        cycleTxt: `${alchSec}s`,
+        prog: alchProg,
+        stockTxt: `丹库 ${fmtNum(pillStock)} (总${fmtNum(totalPillStock)})`,
+      },
+      {
+        mod: '制作工坊线',
+        code: 'craft_queue',
+        target: String(cq.target_name || craftEntry.name || '淬剑玄铁'),
+        running: Boolean(cq.running),
+        runLabel: cq.running ? '运行中' : '已暂停',
+        cycleTxt: `${craftSec}s`,
+        prog: craftProg,
+        stockTxt: `库存 ${fmtNum(craftStock)} (总${fmtNum(totalCraftStock)})`,
+      },
+      {
+        mod: '藏经阁研读',
+        code: 'scripture_queue',
+        target: `${String(sq.target_name || scEntry.title || '《基础剑理》')} Lv.${scLv}/${scMaxLv}`,
+        running: Boolean(sq.running),
+        runLabel: sq.running ? '研读中' : '已暂停',
+        cycleTxt: scLv >= scMaxLv ? '圆满' : `${Math.max(1, Math.round(Number(sq.eff_cycle_sec || sq.cycle_sec || 900) / 60))}m`,
+        prog: scProg,
+        stockTxt: scBonusSummary,
+      },
+    ];
+
+    const tbody = $('#bk-life-tbody');
+    if (tbody) {
+      const lifeHtml = lifeRows.map((r) => `
+        <tr>
+          <td><span class="bk-pipe-name">${esc(r.mod)}</span><span class="bk-pipe-sub">${esc(r.code)}</span></td>
+          <td>${esc(r.target)}</td>
+          <td><span class="${r.running ? 'bk-badge-ok' : 'bk-badge-idle'}">${esc(r.runLabel)}</span></td>
+          <td>
+            <div class="bk-prog-inline">
+              <div class="bk-prog-mini"><span style="width:${r.prog}%"></span></div>
+              <span>${esc(r.cycleTxt)} · ${r.prog}%</span>
+            </div>
+          </td>
+          <td>${esc(r.stockTxt)}</td>
+        </tr>
+      `).join('');
+      if (state.hudCache.bkLifeHtml !== lifeHtml) {
+        state.hudCache.bkLifeHtml = lifeHtml;
+        tbody.innerHTML = lifeHtml;
+      }
+    }
+
+    // 6. Right Column Top: 自动补给策略（战斗丹策略 & 生效 Buff）
+    const pillPanel = $('#bk-pill-panel');
+    if (pillPanel) {
+      const strat = cp.strategy || {};
+      const hpRec = cp.recipes.find((r) => r.id === strat.hp_pill_id) || cp.recipes.find((r) => r.id === 'hp_small') || { name: '止血散', stock: 0 };
+      const mpRec = cp.recipes.find((r) => r.id === strat.mp_pill_id) || cp.recipes.find((r) => r.id === 'mp_spirit') || { name: '聚灵散', stock: 0 };
+      const hpRuleTxt = strat.auto_hp_enabled
+        ? `血 < ${strat.hp_threshold_pct}% 自动${hpRec.name} (存${hpRec.stock})`
+        : `已关闭 · ${hpRec.name} (存${hpRec.stock})`;
+      const mpRuleTxt = strat.auto_mp_enabled
+        ? `灵 < ${strat.mp_threshold_pct}% 自动${mpRec.name} (存${mpRec.stock})`
+        : `已关闭 · ${mpRec.name} (存${mpRec.stock})`;
+      const autoBuffFlags = [
+        strat.auto_buff_atk ? '破甲' : '',
+        strat.auto_buff_def ? '金刚' : '',
+        strat.auto_buff_exp ? '聚灵' : '',
+      ].filter(Boolean);
+      const buffsHtml = (cp.active_buffs && cp.active_buffs.length)
+        ? cp.active_buffs.map((b) => `<span class="bk-buff-chip">${esc(b.name)}${b.effect ? ' ' + esc(b.effect) : ''} · 剩 ${b.remaining_min}分</span>`).join('')
+        : '<span class="bk-buff-chip is-empty">暂无生效增益</span>';
+      const pillHtml = `
+        <div class="bk-pill-rules">
+          <div class="bk-rule-row">
+            <span class="bk-rule-label">气血自动补给</span>
+            <span class="bk-rule-val">${esc(hpRuleTxt)}</span>
+          </div>
+          <div class="bk-rule-row">
+            <span class="bk-rule-label">灵力自动补给</span>
+            <span class="bk-rule-val">${esc(mpRuleTxt)}</span>
+          </div>
+          <div class="bk-rule-row">
+            <span class="bk-rule-label">自动增益丹策略</span>
+            <span class="bk-rule-val">${esc(autoBuffFlags.length ? `自动续服：${autoBuffFlags.join(' / ')}` : '手动服用模式')}</span>
+          </div>
+          <div class="bk-buff-list">${buffsHtml}</div>
+        </div>
+      `;
+      if (state.hudCache.bkPillHtml !== pillHtml) {
+        state.hudCache.bkPillHtml = pillHtml;
+        pillPanel.innerHTML = pillHtml;
+      }
+    }
+
+    // 7. Right Column Bottom: 近期系统运行日志 (#bk-log-list)
+    const rawLogs = (Array.isArray(w.logs) && w.logs.length)
+      ? w.logs
+      : (Array.isArray(w.events) ? w.events : []);
+    const recentLogs = rawLogs.slice(-8).reverse();
+    const nowSec = Math.floor(Date.now() / 1000);
+    const logItems = recentLogs.length
+      ? recentLogs.map((entry, idx) => {
+        const msg = typeof entry === 'string'
+          ? loreText(entry)
+          : loreText(String(entry?.text || entry?.msg || entry?.message || JSON.stringify(entry)));
+        const tsStr = (entry && typeof entry === 'object' && entry.ts)
+          ? String(entry.ts)
+          : formatBossClock(new Date((nowSec - idx * 14) * 1000));
+        return `<li class="bk-log-item"><span class="bk-log-ts">${esc(tsStr)}</span><span class="bk-log-lvl">[INFO]</span><span class="bk-log-msg">${esc(msg)}</span></li>`;
+      })
+      : [`<li class="bk-log-item"><span class="bk-log-ts">${esc(formatBossClock())}</span><span class="bk-log-lvl">[INFO]</span><span class="bk-log-msg">挂机节点运行正常 · 当前位于 ${esc(areaName)}</span></li>`];
+
+    setTextIfChanged('bk-log-count', `最近 ${recentLogs.length || 1} 条`);
+    const logListEl = $('#bk-log-list');
+    if (logListEl) {
+      const logsHtml = logItems.join('');
+      if (state.hudCache.bkLogsHtml !== logsHtml) {
+        state.hudCache.bkLogsHtml = logsHtml;
+        logListEl.innerHTML = logsHtml;
+      }
+    }
+
+    // 8. Footer Telemetry & Auto-Roam button sync
+    setTextIfChanged(
+      'bk-footer-telemetry',
+      `cluster: prod-shanhai-01 | stage: ${realm} | worker: ${state.autoRoam ? 'active' : 'standby'} | gpu_render: paused (0%) | audio: muted | Esc: 返回主视图`
+    );
+    updateAutoRoamButton();
+  }
+
   function startStealthFarmHeartbeat() {
     stopStealthFarmHeartbeat();
     state.stealthFarmTimer = setInterval(async () => {
-      if (state.moyuMode === 0) {
+      if (state.moyuMode !== 2) {
         stopStealthFarmHeartbeat();
         return;
       }
       if (!state.world?.epoch || state.busy || state.session?.authenticated === false) return;
+      if (!state.autoRoam && !state.world?.endless_trial?.active) return;
       const hunting = !!(state.world?.zone?.hunting || state.world?.endless_trial?.active);
       if (!hunting) return;
       if (state.world?.sword_tomb?.active_battle) return;
@@ -3765,35 +4071,29 @@
   }
 
   function setMoyuMode(level) {
-    const lv = level === 2 ? 2 : level === 1 ? 1 : 0;
+    // 仅支持 0 (正常大世界) 与 2 (全屏老板键监控台)；任何非 2 值（含历史 1）统一映射为 0
+    const lv = level === 2 ? 2 : 0;
     state.moyuMode = lv;
 
-    const moyuBar = $('#moyu-mini-bar');
     const bossOv = $('#boss-key-overlay');
 
-    document.body.classList.toggle('is-moyu-lite', lv === 1);
+    document.body.classList.remove('is-moyu-lite');
     document.body.classList.toggle('is-boss-key', lv === 2);
 
-    if (moyuBar) moyuBar.hidden = lv !== 1;
     if (bossOv) bossOv.hidden = lv !== 2;
+
+    if (state.bossClockTimer) {
+      clearInterval(state.bossClockTimer);
+      state.bossClockTimer = null;
+    }
 
     if (lv === 0) {
       stopStealthFarmHeartbeat();
       BW()?.setStealthMode?.(0);
       document.title = PAGE_TITLES[0];
       requestAnimationFrame(() => BW()?.resize?.());
-    } else if (lv === 1) {
-      dismissOfflineBanner(true);
-      closeRegionPopover();
-      closeDrawer();
-      clearMovementInputs();
-      setAutoRoam(true, false);
-      silenceAudioImmediately();
-      BW()?.setStealthMode?.(1);
-      startStealthFarmHeartbeat();
-      document.title = PAGE_TITLES[1];
     } else {
-      // Level 2: Boss Key Full Disguise -> 0% GPU + 全局静音 + 静默挂机
+      // Boss Key Full Disguise -> 0% GPU + 全局静音 + 后台静默轮询实时刷新遥测
       dismissOfflineBanner(true);
       closeRegionPopover();
       closeDrawer();
@@ -3804,6 +4104,15 @@
       BW()?.setStealthMode?.(2);
       startStealthFarmHeartbeat();
       document.title = PAGE_TITLES[2];
+      renderBossKey();
+      state.bossClockTimer = setInterval(() => {
+        if (state.moyuMode !== 2) {
+          clearInterval(state.bossClockTimer);
+          state.bossClockTimer = null;
+          return;
+        }
+        setTextIfChanged('bk-sync-time', `同步于 ${formatBossClock()}`);
+      }, 1000);
     }
 
     const comboBadge = $('#combo-badge');
@@ -8192,14 +8501,6 @@
 
       if (inEditable) return;
 
-      // M：切换一级极简摸鱼模式（允许在摸鱼模式直接按 M 退出）
-      if (e.code === 'KeyM') {
-        if (e.repeat || state.moyuMode === 2 || isAnyModalOpen()) return;
-        e.preventDefault();
-        setMoyuMode(state.moyuMode === 1 ? 0 : 1);
-        return;
-      }
-
       if (state.moyuMode > 0) return;
 
       // H：隐藏/显示界面 HUD
@@ -8283,21 +8584,40 @@
   }
 
   function bindUiEvents() {
-    // 右上摸鱼与老板键工具条
-    $('#btn-moyu-lite')?.addEventListener('click', () => setMoyuMode(state.moyuMode === 1 ? 0 : 1));
+    // 右上老板键与界面控制工具条
     $('#btn-boss-key')?.addEventListener('click', () => setMoyuMode(2));
     $('#btn-toggle-hud')?.addEventListener('click', () => toggleHudHidden());
 
-    // 一级摸鱼悬浮条操作
-    $('#btn-moyu-exit')?.addEventListener('click', () => setMoyuMode(0));
-    $('#btn-moyu-boss')?.addEventListener('click', () => setMoyuMode(2));
-    $('#btn-moyu-equip')?.addEventListener('click', async () => {
-      const res = await doAction('bag_equip_recommended', {}, true);
-      if (res) toast('已静默换上推荐新装');
-    });
-
-    // 二级老板键退出按钮
+    // 老板键监控台顶部与底部操作按钮（静默操作，无游戏弹窗）
+    $('#btn-bk-exit')?.addEventListener('click', () => setMoyuMode(0));
     $('#btn-exit-boss-key')?.addEventListener('click', () => setMoyuMode(0));
+    $('#btn-bk-roam')?.addEventListener('click', () => {
+      const next = !state.autoRoam;
+      setAutoRoam(next, false);
+      setTextIfChanged('bk-harvest-feedback', next ? '巡检状态已切换：自动巡检中' : '巡检状态已切换：待机中');
+      renderBossKey();
+    });
+    $('#btn-bk-harvest')?.addEventListener('click', async () => {
+      const btn = $('#btn-bk-harvest');
+      if (btn) btn.disabled = true;
+      setTextIfChanged('bk-sync-pill', '同步中…');
+      try {
+        const ic = state.world?.idle_combat || state.world?.zone?.idle_reward || null;
+        const hasIdle = Boolean(ic && (Number(ic.exp || 0) > 0 || Number(ic.gold || 0) > 0 || Number(ic.spirit || 0) > 0));
+        if (hasIdle) {
+          await doAction('claim_idle_combat', {}, true);
+        }
+        await doAction('dongfu_harvest_all', {}, true);
+        setTextIfChanged('bk-sync-pill', '已同步收益');
+        setTextIfChanged('bk-harvest-feedback', `收益与洞府产出已静默入账 · ${formatBossClock()}`);
+      } catch {
+        setTextIfChanged('bk-sync-pill', '同步完成');
+        setTextIfChanged('bk-harvest-feedback', `节点遥测已刷新 · ${formatBossClock()}`);
+      } finally {
+        if (btn) btn.disabled = false;
+        renderBossKey();
+      }
+    });
 
     // 地标胶囊 -> 展开/收起山海八域御剑传送浮窗
     $('#web-landmark-pill')?.addEventListener('click', (e) => {
