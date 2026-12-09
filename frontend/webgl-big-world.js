@@ -728,8 +728,8 @@
         col = mix(col, col * vec3(0.50, 0.55, 0.63), clamp(uStorm, 0.0, 1.0) * 0.64);
       }
 
-      // 远景径向云雾平滑消融至古绢边际（适配 260x260 辽阔开放大世界，与 Three.js 场景雾严密衔接）
-      float radialFog = smoothstep(42.0, 84.0, distFromHero);
+      // 远景径向云雾平滑消融至古绢边际（适配 260x260 辽阔开放大世界与 57.5 广角远景镜头，与 Three.js 场景雾严密衔接）
+      float radialFog = smoothstep(54.0, 102.0, distFromHero);
       float worldEdgeFog = smoothstep(96.0, 124.0, rOrigin);
       float fogAmt = clamp(max(radialFog, worldEdgeFog), 0.0, 1.0);
       col = mix(col, uFogColor, fogAmt);
@@ -1341,10 +1341,10 @@
       if (_flashColor) _flashColor.set(flashHex);
     }
 
-    // 玩家状态与相机状态（经典暗黑/传奇高俯视等距镜头：~52°俯角，camDist=36.0）
+    // 玩家状态与相机状态（高俯视水墨长卷全景镜头：~52°俯角，默认 camDist=57.5 缩小画面30%完整收入青云仙镇与远山）
     const heroPos = THREE ? new THREE.Vector3(0, 0, 0) : { x: 0, y: 0, z: 0 };
     const heroVel = THREE ? new THREE.Vector3(0, 0, 0) : { x: 0, y: 0, z: 0 };
-    const camPos = THREE ? new THREE.Vector3(0, 36.0 * 0.78, 36.0 * 0.62) : { x: 0, y: 36.0 * 0.78, z: 36.0 * 0.62 };
+    const camPos = THREE ? new THREE.Vector3(0, 57.5 * 0.78, 57.5 * 0.62) : { x: 0, y: 57.5 * 0.78, z: 57.5 * 0.62 };
     const camLook = THREE ? new THREE.Vector3(0, 0.55, 0) : { x: 0, y: 0.55, z: 0 };
     let cam2dX = 0;
     let cam2dZ = 0;
@@ -1355,7 +1355,7 @@
     const HORIZON_Y_RATIO_2D = 0.50;
     let heroFacing = -Math.PI * 0.5; // 标准 XZ 极角 atan2(dz, dx)，默认朝北(-Z)
     let heroYaw = Math.PI;           // Three.js rotation.y = atan2(dx, dz)
-    let camDist = 44.0;
+    let camDist = 57.5;
     let inputVx = 0;
     let inputVz = 0;
     let moveTarget = null;           // { x, z } 点击寻路目标
@@ -1439,6 +1439,7 @@
     let paperPattern2d = null;
     let xuanFiberPattern2d = null;
     let splashInkStamp2d = null;
+    let softRectShadowStamp2d = null;
     let splashCyanStamp2d = null;
     let splashJadeStamp2d = null;
     let splashOchreStamp2d = null;
@@ -1668,6 +1669,9 @@
     let _townMedallionMat = null;
     let _inkLotusPadMat = null;
     let _latticeWindowMat = null;
+    let _inkWashWallMat = null;
+    const _inkWashStoneMats = Object.create(null);
+    let _softRectInkShadowMat = null;
     let _thatchRoofMat = null;
     let pillarCompassDisc3d = null;
     const shrineRibbons3d = [];
@@ -1996,7 +2000,7 @@
       return mat;
     }
 
-    /* 预烘焙 256x256 宋式焦墨筒瓦屋面贴图（初始化一次生成、全局复用，俯视角瓦垄分明） */
+    /* 预烘焙 256x256 宋式泼墨晕染黛瓦屋面贴图（初始化一次生成、全局复用，破除僵硬网格线条） */
     function getInkTileRoofMat(tintHex = '#ffffff') {
       const key = String(tintHex || '#ffffff').toLowerCase();
       if (_inkTileRoofMats[key]) return _inkTileRoofMats[key];
@@ -2007,74 +2011,119 @@
         c.height = 256;
         const ctx = c.getContext('2d');
         if (ctx) {
-          // 焦墨青黛底色
-          ctx.fillStyle = '#181c1b';
+          // 1. 宋画水墨由脊至檐湿墨晕染渐变（正脊浓松烟墨 -> 坡中烟岚青黛淡墨 -> 檐口浓湿滴水墨）
+          const slopeGrad = ctx.createLinearGradient(0, 0, 0, 256);
+          slopeGrad.addColorStop(0.00, '#161a19');
+          slopeGrad.addColorStop(0.14, '#242b29');
+          slopeGrad.addColorStop(0.36, '#4a524f');
+          slopeGrad.addColorStop(0.58, '#5d6561');
+          slopeGrad.addColorStop(0.76, '#3e4644');
+          slopeGrad.addColorStop(0.90, '#222826');
+          slopeGrad.addColorStop(1.00, '#141817');
+          ctx.fillStyle = slopeGrad;
           ctx.fillRect(0, 0, 256, 256);
 
-          // 宣纸风化墨晕底肌理（手绘古瓦冷暖微差）
-          for (let i = 0; i < 42; i++) {
-            const rx = ((i * 73) % 256);
-            const ry = ((i * 119) % 256);
-            const rr = 14 + (i % 5) * 8;
-            const g = ctx.createRadialGradient(rx, ry, 1, rx, ry, rr);
-            g.addColorStop(0, i % 2 === 0 ? 'rgba(62, 72, 68, 0.20)' : 'rgba(10, 13, 12, 0.24)');
-            g.addColorStop(1, 'rgba(20, 24, 23, 0)');
+          // 2. 水彩湿染边缘云气与风化墨渍晕散（破除生硬均匀色块）
+          for (let i = 0; i < 46; i++) {
+            const rx = ((i * 67 + (i % 4) * 19) % 256);
+            const ry = ((i * 107 + (i % 5) * 13) % 256);
+            const rr = 18 + (i % 6) * 10;
+            const g = ctx.createRadialGradient(rx, ry, 2, rx, ry, rr);
+            if (i % 3 === 0) {
+              g.addColorStop(0, 'rgba(134, 144, 138, 0.22)');
+              g.addColorStop(0.6, 'rgba(98, 108, 103, 0.08)');
+              g.addColorStop(1, 'rgba(80, 90, 86, 0)');
+            } else if (i % 3 === 1) {
+              g.addColorStop(0, 'rgba(14, 18, 17, 0.24)');
+              g.addColorStop(0.65, 'rgba(22, 27, 26, 0.09)');
+              g.addColorStop(1, 'rgba(22, 27, 26, 0)');
+            } else {
+              g.addColorStop(0, 'rgba(176, 180, 170, 0.14)');
+              g.addColorStop(0.55, 'rgba(128, 134, 126, 0.06)');
+              g.addColorStop(1, 'rgba(128, 134, 126, 0)');
+            }
             ctx.fillStyle = g;
-            ctx.fillRect(rx - rr, ry - rr, rr * 2, rr * 2);
+            ctx.beginPath();
+            ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+            ctx.fill();
           }
 
-          // 纵向筒瓦与瓦沟（16 列立体半圆瓦垄，每列含受光脊线 + 暗沟影）
-          const cols = 16;
+          // 3. 手绘微曲水墨筒瓦笔触（二次贝塞尔柔弯瓦垄，轻重浓淡疏密交错，绝无机械直线网格）
+          ctx.lineCap = 'round';
+          const cols = 14;
           const colW = 256 / cols;
           for (let col = 0; col < cols; col++) {
-            const x = col * colW;
-            const grad = ctx.createLinearGradient(x, 0, x + colW, 0);
-            grad.addColorStop(0.0, 'rgba(8, 10, 10, 0.85)');
-            grad.addColorStop(0.24, 'rgba(34, 41, 39, 0.55)');
-            grad.addColorStop(0.46, 'rgba(92, 104, 98, 0.44)');
-            grad.addColorStop(0.68, 'rgba(30, 36, 35, 0.58)');
-            grad.addColorStop(1.0, 'rgba(7, 9, 9, 0.88)');
-            ctx.fillStyle = grad;
-            ctx.fillRect(x, 0, colW, 256);
+            const bx = (col + 0.5) * colW;
+            const wobble1 = Math.sin(col * 1.9 + 0.4) * 2.2;
+            const wobble2 = Math.cos(col * 2.3 + 1.1) * 2.0;
 
-            // 瓦脊枯笔淡青细光
-            ctx.strokeStyle = 'rgba(154, 166, 158, 0.24)';
-            ctx.lineWidth = 1.1;
+            // 宽晕淡墨瓦沟影
+            const grooveAlpha = 0.16 + ((col * 7) % 5) * 0.045;
+            ctx.strokeStyle = `rgba(12, 16, 15, ${grooveAlpha.toFixed(3)})`;
+            ctx.lineWidth = 4.2 + (col % 3) * 0.9;
             ctx.beginPath();
-            ctx.moveTo(x + colW * 0.45, 0);
-            ctx.lineTo(x + colW * 0.45, 256);
+            ctx.moveTo(bx - colW * 0.45, 6);
+            ctx.quadraticCurveTo(bx - colW * 0.45 + wobble1, 128, bx - colW * 0.45 + wobble2 * 0.5, 250);
+            ctx.stroke();
+
+            // 枯笔焦墨瓦垄细脉
+            const inkAlpha = 0.20 + ((col * 11) % 6) * 0.036;
+            ctx.strokeStyle = `rgba(18, 22, 21, ${inkAlpha.toFixed(3)})`;
+            ctx.lineWidth = 1.6 + (col % 2) * 0.6;
+            ctx.beginPath();
+            ctx.moveTo(bx - colW * 0.42, 4);
+            ctx.quadraticCurveTo(bx - colW * 0.42 + wobble1 * 0.85, 132, bx - colW * 0.42 + wobble2 * 0.4, 252);
+            ctx.stroke();
+
+            // 受光烟岚飞白淡青瓦脊微光
+            const hiAlpha = 0.14 + ((col * 5) % 4) * 0.035;
+            ctx.strokeStyle = `rgba(188, 196, 188, ${hiAlpha.toFixed(3)})`;
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.moveTo(bx + wobble2 * 0.3, 24);
+            ctx.quadraticCurveTo(bx + wobble1 * 0.7, 122, bx - wobble2 * 0.3, 224);
             ctx.stroke();
           }
 
-          // 横向叠瓦层叠压缝（12 排瓦片阶梯阴影 + 檐口瓦当圆饰）
-          const rows = 12;
-          const rowH = 256 / rows;
-          for (let row = 0; row < rows; row++) {
-            const y = row * rowH;
-            ctx.fillStyle = 'rgba(6, 8, 8, 0.48)';
-            ctx.fillRect(0, y, 256, 2.6);
-            ctx.fillStyle = 'rgba(138, 148, 140, 0.16)';
-            ctx.fillRect(0, y + 2.6, 256, 1.4);
+          // 4. 柔和波纹横向瓦叠晕带（手绘波浪淡墨压缝，破除生硬横格）
+          const rows = 8;
+          for (let row = 1; row < rows; row++) {
+            const ry = (row / rows) * 236 + 10;
+            const rowAlpha = 0.14 + ((row * 3) % 4) * 0.04;
+            ctx.strokeStyle = `rgba(14, 18, 17, ${rowAlpha.toFixed(3)})`;
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(0, ry);
+            for (let sx = 0; sx <= 256; sx += 32) {
+              const wy = ry + Math.sin(sx * 0.08 + row * 1.4) * 2.1;
+              ctx.quadraticCurveTo(sx - 16, wy - 1.2, sx, wy);
+            }
+            ctx.stroke();
           }
 
-          // 底部滴水瓦当纹（沿 v=1 檐口排布）
-          ctx.fillStyle = '#2c3331';
-          ctx.fillRect(0, 244, 256, 12);
+          // 5. 坡腰烟雾羽化柔晕 + 檐口湿墨滴水瓦晕染（无机械小圆圈）
+          const mistBand = ctx.createLinearGradient(0, 74, 0, 178);
+          mistBand.addColorStop(0, 'rgba(186, 192, 184, 0)');
+          mistBand.addColorStop(0.45, 'rgba(186, 192, 184, 0.16)');
+          mistBand.addColorStop(1, 'rgba(186, 192, 184, 0)');
+          ctx.fillStyle = mistBand;
+          ctx.fillRect(0, 74, 256, 104);
+
           for (let col = 0; col < cols; col++) {
-            const cx = col * colW + colW * 0.5;
-            ctx.fillStyle = '#4f5a55';
+            const cx = (col + 0.5) * colW;
+            const eg = ctx.createRadialGradient(cx, 248, 1, cx, 248, colW * 0.55);
+            eg.addColorStop(0, 'rgba(84, 94, 89, 0.34)');
+            eg.addColorStop(0.55, 'rgba(26, 31, 30, 0.42)');
+            eg.addColorStop(1, 'rgba(16, 20, 19, 0)');
+            ctx.fillStyle = eg;
             ctx.beginPath();
-            ctx.arc(cx, 250, colW * 0.34, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#181c1b';
-            ctx.beginPath();
-            ctx.arc(cx, 250, colW * 0.16, 0, Math.PI * 2);
+            ctx.arc(cx, 248, colW * 0.55, 0, Math.PI * 2);
             ctx.fill();
           }
 
           const tex = new THREE.CanvasTexture(c);
           tex.wrapS = THREE.RepeatWrapping;
-          tex.wrapT = THREE.RepeatWrapping;
+          tex.wrapT = THREE.ClampToEdgeWrapping;
           tex.minFilter = THREE.LinearFilter;
           tex.magFilter = THREE.LinearFilter;
           tex.generateMipmaps = false;
@@ -2406,7 +2455,7 @@
       return mat;
     }
 
-    /* 预烘焙 128x128 宋式宣纸格窗贴图（暗胡桃木窗框 + 步步锦细格棂 + 下部裙板） */
+    /* 预烘焙 128x128 宋式柔晕宣纸格窗贴图（暖纸灯晕渐变 + 轻墨晕染木棂 + 湿墨裙板，绝无生硬黑格子） */
     function getLatticeWindowMat() {
       if (_latticeWindowMat) return _latticeWindowMat;
       if (!THREE || typeof document === 'undefined') return getSharedBasicMat('#dfd7c7', false, 1.0);
@@ -2416,57 +2465,98 @@
       const ctx = c.getContext('2d');
       if (!ctx) return getSharedBasicMat('#dfd7c7', false, 1.0);
 
-      // 暖色透光宣纸窗芯
-      const g = ctx.createRadialGradient(64, 48, 8, 64, 52, 66);
-      g.addColorStop(0, '#f3e6ca');
-      g.addColorStop(0.68, '#dfd4be');
-      g.addColorStop(1, '#c9bda4');
+      // 暖光宣纸窗芯渐变（中心微透灯暖 #f2e9d4 -> 边缘旧纸沉温 #cfc5b0）
+      const g = ctx.createRadialGradient(64, 44, 6, 64, 52, 74);
+      g.addColorStop(0.0, '#f2e9d4');
+      g.addColorStop(0.58, '#e3d9c5');
+      g.addColorStop(1.0, '#cfc5b0');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 128, 128);
 
-      // 下部胡桃木裙板 (y: 86..128)
-      ctx.fillStyle = '#33261f';
-      ctx.fillRect(0, 86, 128, 42);
-      ctx.strokeStyle = '#1f1713';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(10, 94, 48, 24);
-      ctx.strokeRect(70, 94, 48, 24);
+      // 柔和宣纸水渍微晕
+      for (let i = 0; i < 10; i++) {
+        const rx = (i * 37 + 14) % 128;
+        const ry = (i * 23 + 10) % 86;
+        const rr = 14 + (i % 4) * 6;
+        const rg = ctx.createRadialGradient(rx, ry, 1, rx, ry, rr);
+        rg.addColorStop(0, i % 2 === 0 ? 'rgba(252, 245, 226, 0.24)' : 'rgba(154, 140, 118, 0.14)');
+        rg.addColorStop(1, 'rgba(200, 188, 168, 0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-      // 外框与中柱暗墨木棂
-      ctx.strokeStyle = '#241b16';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(3, 3, 122, 122);
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(64, 4);
-      ctx.lineTo(64, 124);
-      ctx.moveTo(4, 86);
-      ctx.lineTo(124, 86);
-      ctx.stroke();
+      // 顶部檐下柔墨渐隐阴影
+      const topShadow = ctx.createLinearGradient(0, 0, 0, 26);
+      topShadow.addColorStop(0, 'rgba(36, 30, 25, 0.42)');
+      topShadow.addColorStop(1, 'rgba(36, 30, 25, 0)');
+      ctx.fillStyle = topShadow;
+      ctx.fillRect(0, 0, 128, 26);
 
-      // 精细宋式格窗棂条（每扇 3x4 冰裂步步锦纹）
-      ctx.strokeStyle = '#3a2c24';
-      ctx.lineWidth = 2.0;
-      for (const ox of [6, 66]) {
-        const w = 56, h = 78;
+      // 下部胡桃墨木裙板柔渐变 (y: 84..128)
+      const skirtGrad = ctx.createLinearGradient(0, 82, 0, 128);
+      skirtGrad.addColorStop(0.0, 'rgba(66, 52, 42, 0.0)');
+      skirtGrad.addColorStop(0.14, 'rgba(62, 49, 40, 0.82)');
+      skirtGrad.addColorStop(0.65, 'rgba(46, 36, 29, 0.90)');
+      skirtGrad.addColorStop(1.0, 'rgba(32, 25, 20, 0.96)');
+      ctx.fillStyle = skirtGrad;
+      ctx.fillRect(0, 82, 128, 46);
+
+      // 裙板柔墨晕框（无硬黑线）
+      for (const px of [34, 94]) {
+        const pg = ctx.createRadialGradient(px, 106, 4, px, 106, 24);
+        pg.addColorStop(0, 'rgba(84, 68, 54, 0.24)');
+        pg.addColorStop(1, 'rgba(28, 22, 18, 0)');
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.arc(px, 106, 24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 柔和半透明水墨木棂（宽晕底笔 + 温润淡墨细棂，彻底消除生硬黑方格）
+      ctx.lineCap = 'round';
+      const drawSoftMullion = (x1, y1, x2, y2, wCore) => {
+        ctx.strokeStyle = 'rgba(44, 36, 30, 0.16)';
+        ctx.lineWidth = wCore + 2.8;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.quadraticCurveTo((x1 + x2) * 0.5 + 0.4, (y1 + y2) * 0.5, x2, y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(36, 30, 25, 0.56)';
+        ctx.lineWidth = wCore;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.quadraticCurveTo((x1 + x2) * 0.5 + 0.3, (y1 + y2) * 0.5, x2, y2);
+        ctx.stroke();
+      };
+
+      // 四周柔化边框渐变阴影
+      const edgeL = ctx.createLinearGradient(0, 0, 12, 0);
+      edgeL.addColorStop(0, 'rgba(38, 31, 26, 0.62)');
+      edgeL.addColorStop(1, 'rgba(38, 31, 26, 0)');
+      ctx.fillStyle = edgeL;
+      ctx.fillRect(0, 0, 12, 128);
+      const edgeR = ctx.createLinearGradient(128, 0, 116, 0);
+      edgeR.addColorStop(0, 'rgba(38, 31, 26, 0.62)');
+      edgeR.addColorStop(1, 'rgba(38, 31, 26, 0)');
+      ctx.fillStyle = edgeR;
+      ctx.fillRect(116, 0, 12, 128);
+
+      // 中柱与腰枋
+      drawSoftMullion(64, 6, 64, 122, 2.8);
+      drawSoftMullion(6, 86, 122, 86, 2.6);
+
+      // 雅致淡墨格棂（每扇 2x3 疏朗宋式细棂）
+      for (const ox of [8, 66]) {
+        const w = 54, h = 76;
         for (let i = 1; i <= 2; i++) {
-          ctx.beginPath();
-          ctx.moveTo(ox + (w * i) / 3, 6);
-          ctx.lineTo(ox + (w * i) / 3, 84);
-          ctx.stroke();
+          drawSoftMullion(ox + (w * i) / 3, 8, ox + (w * i) / 3, 84, 1.35);
         }
         for (let j = 1; j <= 3; j++) {
-          ctx.beginPath();
-          ctx.moveTo(ox, 6 + (h * j) / 4);
-          ctx.lineTo(ox + w, 6 + (h * j) / 4);
-          ctx.stroke();
+          drawSoftMullion(ox + 1, 8 + (h * j) / 4, ox + w - 1, 8 + (h * j) / 4, 1.25);
         }
-        // 中央菱形回纹花心
-        ctx.strokeStyle = '#523c2f';
-        ctx.lineWidth = 1.6;
-        ctx.strokeRect(ox + 12, 22, 32, 42);
-        ctx.strokeStyle = '#3a2c24';
-        ctx.lineWidth = 2.0;
       }
 
       const tex = new THREE.CanvasTexture(c);
@@ -2476,6 +2566,228 @@
       const mat = new THREE.MeshBasicMaterial({ map: tex });
       mat.userData = { _sharedMat: true };
       _latticeWindowMat = mat;
+      return mat;
+    }
+
+    /* 预烘焙 256x128 江南宋式「粉墙黛瓦」水墨白墙贴图（墙根潮墨青苔向上渗染 + 暖宣旧灰 + 檐下柔影） */
+    function getInkWashWallMat() {
+      if (_inkWashWallMat) return _inkWashWallMat;
+      if (!THREE || typeof document === 'undefined') return getSharedBasicMat('#dcd5c6', false, 1.0);
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      if (!ctx) return getSharedBasicMat('#dcd5c6', false, 1.0);
+
+      // 1. 暖宣风化石灰墙基底 + 墙根潮湿青苔墨晕自下而上渗透 + 顶檐淡墨压影
+      const baseG = ctx.createLinearGradient(0, 0, 0, 128);
+      baseG.addColorStop(0.00, '#8d8a80');
+      baseG.addColorStop(0.14, '#cfc9ba');
+      baseG.addColorStop(0.32, '#e2dccd');
+      baseG.addColorStop(0.66, '#d9d2c2');
+      baseG.addColorStop(0.84, '#9e9b90');
+      baseG.addColorStop(0.95, '#4c4f49');
+      baseG.addColorStop(1.00, '#2e312d');
+      ctx.fillStyle = baseG;
+      ctx.fillRect(0, 0, 256, 128);
+
+      // 2. 不规则水彩渗化墙斑与潮气晕染（模拟百年古墙雨渍与生宣晕墨）
+      for (let i = 0; i < 32; i++) {
+        const rx = (i * 53 + (i % 5) * 17) % 256;
+        const ry = (i * 31 + (i % 7) * 11) % 128;
+        const rr = 16 + (i % 5) * 11;
+        const g = ctx.createRadialGradient(rx, ry, 2, rx, ry, rr);
+        if (ry > 82) {
+          g.addColorStop(0, 'rgba(46, 51, 45, 0.30)');
+          g.addColorStop(0.6, 'rgba(68, 72, 65, 0.12)');
+          g.addColorStop(1, 'rgba(68, 72, 65, 0)');
+        } else if (i % 3 === 0) {
+          g.addColorStop(0, 'rgba(246, 242, 232, 0.30)');
+          g.addColorStop(1, 'rgba(246, 242, 232, 0)');
+        } else {
+          g.addColorStop(0, 'rgba(138, 130, 114, 0.18)');
+          g.addColorStop(0.65, 'rgba(118, 114, 102, 0.07)');
+          g.addColorStop(1, 'rgba(118, 114, 102, 0)');
+        }
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3. 檐口下方垂落柔墨雨渍痕（极轻透明水墨笔意）
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 18; i++) {
+        const sx = (i * 15.3 + 5) % 256;
+        const len = 16 + (i % 5) * 11;
+        const lg = ctx.createLinearGradient(sx, 0, sx, len);
+        lg.addColorStop(0, 'rgba(34, 38, 36, 0.24)');
+        lg.addColorStop(1, 'rgba(34, 38, 36, 0)');
+        ctx.strokeStyle = lg;
+        ctx.lineWidth = 3 + (i % 3) * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(sx, 0);
+        ctx.quadraticCurveTo(sx + ((i % 2) ? 2 : -2), len * 0.55, sx, len);
+        ctx.stroke();
+      }
+
+      // 4. 顶部檐影柔晕压边
+      const capShadow = ctx.createLinearGradient(0, 0, 0, 22);
+      capShadow.addColorStop(0, 'rgba(24, 28, 27, 0.56)');
+      capShadow.addColorStop(0.55, 'rgba(32, 36, 34, 0.18)');
+      capShadow.addColorStop(1, 'rgba(32, 36, 34, 0)');
+      ctx.fillStyle = capShadow;
+      ctx.fillRect(0, 0, 256, 22);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      const mat = new THREE.MeshBasicMaterial({ map: tex });
+      mat.userData = { _sharedMat: true };
+      _inkWashWallMat = mat;
+      return mat;
+    }
+
+    /* 预烘焙 128x128 宋画水墨青石渐染贴图（按 'light'|'mid'|'dark' 缓存，柔化所有石台/须弥座/栏杆/碑座硬边） */
+    function getInkWashStoneMat(tone = 'mid') {
+      const key = (tone === 'light' || tone === 'dark') ? tone : 'mid';
+      if (_inkWashStoneMats[key]) return _inkWashStoneMats[key];
+      const fallbackHex = key === 'light' ? '#a69e90' : (key === 'dark' ? '#4f4b44' : '#7e786e');
+      if (!THREE || typeof document === 'undefined') return getSharedBasicMat(fallbackHex, false, 1.0);
+
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      if (!ctx) return getSharedBasicMat(fallbackHex, false, 1.0);
+
+      const pal = key === 'light'
+        ? { center: '#beb6a6', mid: '#9e9688', edge: 'rgba(66, 62, 56, 0.42)', blotHi: 'rgba(238, 232, 218, 0.28)', blotLo: 'rgba(84, 78, 70, 0.18)' }
+        : (key === 'dark'
+          ? { center: '#615d54', mid: '#48453e', edge: 'rgba(22, 22, 20, 0.56)', blotHi: 'rgba(136, 130, 118, 0.22)', blotLo: 'rgba(20, 20, 19, 0.28)' }
+          : { center: '#918b7f', mid: '#746f65', edge: 'rgba(42, 40, 36, 0.48)', blotHi: 'rgba(196, 190, 176, 0.24)', blotLo: 'rgba(46, 44, 40, 0.22)' });
+
+      // 中心暖古石向四周柔和淡墨过渡
+      const rg = ctx.createRadialGradient(60, 56, 8, 64, 64, 88);
+      rg.addColorStop(0.0, pal.center);
+      rg.addColorStop(0.68, pal.mid);
+      rg.addColorStop(1.0, pal.mid);
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, 128, 128);
+
+      // 不规则水彩石纹晕斑
+      for (let i = 0; i < 24; i++) {
+        const rx = (i * 43 + 11) % 128;
+        const ry = (i * 29 + 17) % 128;
+        const rr = 10 + (i % 5) * 7;
+        const g = ctx.createRadialGradient(rx, ry, 1, rx, ry, rr);
+        g.addColorStop(0, i % 2 === 0 ? pal.blotHi : pal.blotLo);
+        g.addColorStop(1, 'rgba(80, 76, 70, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 干笔淡墨皴擦微纹
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 10; i++) {
+        const y0 = 12 + i * 11;
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(34, 32, 29, 0.12)' : 'rgba(232, 226, 212, 0.12)';
+        ctx.lineWidth = 1.4 + (i % 2) * 0.8;
+        ctx.beginPath();
+        ctx.moveTo(8, y0);
+        ctx.quadraticCurveTo(64, y0 + Math.sin(i * 1.7) * 5, 120, y0 + Math.cos(i * 1.3) * 3);
+        ctx.stroke();
+      }
+
+      // 四边柔和墨缝晕染（令长方体石块边缘呈现水彩渗墨柔度而非冷硬几何棱线）
+      const bSize = 22;
+      const gTop = ctx.createLinearGradient(0, 0, 0, bSize);
+      gTop.addColorStop(0, pal.edge); gTop.addColorStop(1, 'rgba(30,28,25,0)');
+      ctx.fillStyle = gTop; ctx.fillRect(0, 0, 128, bSize);
+
+      const gBot = ctx.createLinearGradient(0, 128, 0, 128 - bSize);
+      gBot.addColorStop(0, pal.edge); gBot.addColorStop(1, 'rgba(30,28,25,0)');
+      ctx.fillStyle = gBot; ctx.fillRect(0, 128 - bSize, 128, bSize);
+
+      const gL = ctx.createLinearGradient(0, 0, bSize, 0);
+      gL.addColorStop(0, pal.edge); gL.addColorStop(1, 'rgba(30,28,25,0)');
+      ctx.fillStyle = gL; ctx.fillRect(0, 0, bSize, 128);
+
+      const gR = ctx.createLinearGradient(128, 0, 128 - bSize, 0);
+      gR.addColorStop(0, pal.edge); gR.addColorStop(1, 'rgba(30,28,25,0)');
+      ctx.fillStyle = gR; ctx.fillRect(128 - bSize, 0, bSize, 128);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      const mat = new THREE.MeshBasicMaterial({ map: tex });
+      mat.userData = { _sharedMat: true };
+      _inkWashStoneMats[key] = mat;
+      return mat;
+    }
+
+    /* 预烘焙 128x128 建筑落地羽化墨晕柔影贴图（多层不规则渗墨渐变，令亭台围墙牌坊与宣纸自然融为一体） */
+    function getSoftRectInkShadowMat() {
+      if (_softRectInkShadowMat) return _softRectInkShadowMat;
+      if (!THREE || typeof document === 'undefined') return getSharedBasicMat('#181715', true, 0.20);
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      if (!ctx) return getSharedBasicMat('#181715', true, 0.20);
+
+      ctx.clearRect(0, 0, 128, 128);
+      // 多层交错羽化圆角矩形椭圆墨晕，四周完全衰减至 0，无任何贴图硬边
+      const blobs = [
+        { x: 64, y: 64, rx: 52, ry: 48, a: 0.22 },
+        { x: 46, y: 50, rx: 32, ry: 28, a: 0.14 },
+        { x: 82, y: 50, rx: 32, ry: 28, a: 0.14 },
+        { x: 46, y: 78, rx: 32, ry: 28, a: 0.14 },
+        { x: 82, y: 78, rx: 32, ry: 28, a: 0.14 },
+        { x: 64, y: 44, rx: 36, ry: 22, a: 0.12 },
+        { x: 64, y: 84, rx: 36, ry: 22, a: 0.12 },
+        { x: 38, y: 64, rx: 22, ry: 34, a: 0.11 },
+        { x: 90, y: 64, rx: 22, ry: 34, a: 0.11 },
+        // 轻微笔触不规则外晕
+        { x: 52, y: 42, rx: 24, ry: 18, a: 0.06 },
+        { x: 78, y: 86, rx: 26, ry: 18, a: 0.06 },
+      ];
+      for (let i = 0; i < blobs.length; i++) {
+        const b = blobs[i];
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.scale(1, b.ry / b.rx);
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, b.rx);
+        g.addColorStop(0.0, `rgba(22, 21, 19, ${b.a.toFixed(3)})`);
+        g.addColorStop(0.55, `rgba(22, 21, 19, ${(b.a * 0.45).toFixed(3)})`);
+        g.addColorStop(1.0, 'rgba(22, 21, 19, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, b.rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      mat.userData = { _sharedMat: true };
+      _softRectInkShadowMat = mat;
       return mat;
     }
 
@@ -3397,7 +3709,8 @@
               x = -rx; z = s * rz;
             }
             positions.push(x, y, z);
-            uvs.push((is / cols) * uRepeat, v * 1.45);
+            // v: 1 (脊顶) -> 0 (檐口)，精准匹配 CanvasTexture (flipY=true) 自上而下的湿墨晕染梯度
+            uvs.push((is / cols) * uRepeat, 1.0 - v);
           }
         }
         const stride = cols + 1;
@@ -3408,6 +3721,52 @@
             const c = a + stride;
             const d = c + 1;
             indices.push(a, c, b, b, c, d);
+          }
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    /* 宋式连续曲坡「瓦脊墙帽」几何体（替代僵硬方块城垛，微弧出檐 + 精准脊至檐 UV 映射） */
+    function createWallRidgeCapGeo(length = 10.95, halfDepth = 0.66, height = 0.42) {
+      const segsL = 10;
+      const segsV = 4;
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      const uRepeat = Math.max(2.0, length * 0.42);
+
+      // 双面微曲坡顶（side = +1 朝南/前，side = -1 朝北/后）
+      for (const side of [1, -1]) {
+        const baseVert = positions.length / 3;
+        for (let iv = 0; iv <= segsV; iv++) {
+          const v = iv / segsV; // 0: 墙脊顶, 1: 瓦檐口
+          const y = height * Math.pow(1.0 - v, 1.32);
+          const z = side * (0.04 + (halfDepth - 0.04) * v);
+          for (let il = 0; il <= segsL; il++) {
+            const u = il / segsL;
+            const x = (u - 0.5) * length;
+            // 檐端轻微柔和起翘感
+            const endLift = Math.pow(Math.abs(u * 2.0 - 1.0), 3.0) * 0.05 * v;
+            positions.push(x, y + endLift, z);
+            uvs.push(u * uRepeat, 1.0 - v);
+          }
+        }
+        const stride = segsL + 1;
+        for (let iv = 0; iv < segsV; iv++) {
+          for (let il = 0; il < segsL; il++) {
+            const a = baseVert + iv * stride + il;
+            const b = a + 1;
+            const c = a + stride;
+            const d = c + 1;
+            if (side > 0) indices.push(a, c, b, b, c, d);
+            else indices.push(a, b, c, b, d, c);
           }
         }
       }
@@ -3489,8 +3848,13 @@
       if (!ctx) return null;
 
       ctx.clearRect(0, 0, 256, 76);
-      const bx = 14, by = 10, bw = 228, bh = 54, r = 10;
-      ctx.fillStyle = 'rgba(246, 241, 232, 0.94)';
+      const bx = 14, by = 10, bw = 228, bh = 54, r = 14;
+      // 柔和宣纸水墨晕底（破除僵硬方框感）
+      const bgWash = ctx.createRadialGradient(128, 38, 12, 128, 38, 122);
+      bgWash.addColorStop(0.0, 'rgba(248, 243, 234, 0.94)');
+      bgWash.addColorStop(0.76, 'rgba(240, 234, 222, 0.86)');
+      bgWash.addColorStop(1.0, 'rgba(226, 218, 204, 0.45)');
+      ctx.fillStyle = bgWash;
       ctx.beginPath();
       ctx.moveTo(bx + r, by);
       ctx.lineTo(bx + bw - r, by);
@@ -3504,13 +3868,22 @@
       ctx.closePath();
       ctx.fill();
 
+      // 淡墨柔晕细描边
+      ctx.save();
+      ctx.globalAlpha = 0.52;
       ctx.strokeStyle = accentColor || '#2b6b5c';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
+      ctx.restore();
 
-      // 左侧朱印条
-      ctx.fillStyle = accentColor || '#2b6b5c';
-      ctx.fillRect(bx + 8, by + 10, 6, bh - 20);
+      // 左侧柔和朱印水墨竖条
+      const sealG = ctx.createLinearGradient(0, by + 10, 0, by + bh - 10);
+      sealG.addColorStop(0, 'rgba(158, 46, 29, 0.25)');
+      sealG.addColorStop(0.25, accentColor || '#2b6b5c');
+      sealG.addColorStop(0.75, accentColor || '#2b6b5c');
+      sealG.addColorStop(1, 'rgba(158, 46, 29, 0.25)');
+      ctx.fillStyle = sealG;
+      ctx.fillRect(bx + 10, by + 10, 4.5, bh - 20);
 
       ctx.fillStyle = '#1b1a18';
       ctx.font = '700 22px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
@@ -4430,16 +4803,29 @@
 
       const roofTileMatLower = getInkTileRoofMat('#e4eae7');
       const roofTileMatUpper = getInkTileRoofMat('#d2dbd8');
+      const roofTileMatWall = getInkTileRoofMat('#c9d2cf');
       const latticeWinMat = getLatticeWindowMat();
-      const darkInkStoneMat = getSharedBasicMat('#4b4740', false, 1.0);
-      const waistStoneMat = getSharedBasicMat('#383530', false, 1.0);
-      const warmStoneSlabMat = getSharedBasicMat('#8f887b', false, 1.0);
+      const inkWashWallMat = getInkWashWallMat();
+      const darkInkStoneMat = getInkWashStoneMat('dark');
+      const waistStoneMat = getInkWashStoneMat('dark');
+      const midInkStoneMat = getInkWashStoneMat('mid');
+      const warmStoneSlabMat = getInkWashStoneMat('light');
       const timberWalnutMat = getSharedBasicMat('#2c221d', false, 1.0);
-      const eaveBracketMat = getSharedBasicMat('#cfc6b4', false, 1.0);
-      const ridgeBeamMat = getSharedBasicMat('#141716', false, 1.0);
+      const eaveBracketMat = getInkWashStoneMat('light');
+      const ridgeBeamMat = getSharedBasicMat('#181c1b', false, 1.0);
       const ridgeCrestMat = getSharedBasicMat('#8c7a56', false, 1.0);
       const cinnabarLanternMat = getSharedBasicMat('#9e2e1d', false, 0.96);
       const lanternCapMat = getSharedBasicMat('#1a1c1b', false, 1.0);
+      const softShadowPlaneGeo = markSharedGeo(new THREE.PlaneGeometry(1, 1));
+      softShadowPlaneGeo.rotateX(-Math.PI * 0.5);
+      const softShadowMat = getSoftRectInkShadowMat();
+      const addSoftGroundShadow = (parent, w, d, yOff = 0.025) => {
+        const sh = new THREE.Mesh(softShadowPlaneGeo, softShadowMat);
+        sh.scale.set(w, 1, d);
+        sh.position.y = yOff;
+        sh.renderOrder = 1;
+        parent.add(sh);
+      };
 
       const pavilions = [
         { x: -11, z: -10, name: '炼剑坊',     sub: '淬剑 · 升阶', accent: '#9e2e1d', pillar: '#6e2c22', isWarp: false },
@@ -4454,6 +4840,9 @@
         const pg = new THREE.Group();
         pg.position.set(pv.x, py, pv.z);
         pg.scale.setScalar(0.78);
+
+        // 落地羽化墨晕柔影（令建筑基座自然融入宣纸大地，消除生硬矩形切边）
+        addSoftGroundShadow(pg, 9.4, 8.4, 0.025);
 
         // 2A. 两阶雕石须弥座基台 + 前后石阶踏步与垂带
         const baseLow = new THREE.Mesh(pavLowerPlinthGeo, darkInkStoneMat);
@@ -4479,9 +4868,9 @@
           }
         }
 
-        // 2B. 内堂（宣纸格窗内殿 / 传送阵开放八角玉台）
+        // 2B. 内堂（江南水墨粉墙 + 宣纸格窗内殿 / 传送阵开放八角玉台）
         if (!pv.isWarp) {
-          const wall = new THREE.Mesh(pavWallCoreGeo, getSharedBasicMat('#dfd7c7', false, 1.0));
+          const wall = new THREE.Mesh(pavWallCoreGeo, inkWashWallMat);
           wall.position.y = 1.95;
           pg.add(wall);
 
@@ -4680,6 +5069,7 @@
         const gg = new THREE.Group();
         gg.position.set(gt.x, gy - 0.05, gt.z);
         gg.rotation.y = gt.rotY;
+        addSoftGroundShadow(gg, 9.4, 3.3, 0.075);
 
         // 四根石木牌坊立柱（中跨双高柱 ±1.68 + 左右次间双侧柱 ±3.18）
         for (const side of [-1, 1]) {
@@ -4749,40 +5139,51 @@
         scene.add(gg);
       }
 
-      // 3B. 内广场四角雕石庭院栏杆（低矮望柱石栏，留出宽阔四向通道）
-      const balPostGeo = markSharedGeo(new THREE.BoxGeometry(0.24, 0.86, 0.24));
-      const balCapGeo = markSharedGeo(new THREE.SphereGeometry(0.14, 7, 6));
-      const balRailGeo = markSharedGeo(new THREE.BoxGeometry(2.65, 0.12, 0.14));
+      // 3B. 内广场四角柔化雕石庭院栏杆（收分八角石望柱 + 水墨青石栏，留出宽阔四向通道）
+      const balPostGeo = markSharedGeo(new THREE.CylinderGeometry(0.105, 0.142, 0.80, 8));
+      const balCapGeo = markSharedGeo(new THREE.SphereGeometry(0.112, 7, 6));
+      const balRailGeo = markSharedGeo(new THREE.BoxGeometry(2.60, 0.095, 0.105));
       const balQuadSigns = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
       for (let q = 0; q < balQuadSigns.length; q++) {
         const sx = balQuadSigns[q][0], sz = balQuadSigns[q][1];
         const bg = new THREE.Group();
         const bx = sx * 6.55, bz = sz * 6.55;
         bg.position.set(bx, terrainHeight(bx, bz), bz);
-        // L 形折角三座莲头望柱 + 双向横石栏
+        // L 形折角柔墨地面阴影
+        const shX = new THREE.Mesh(softShadowPlaneGeo, softShadowMat);
+        shX.scale.set(3.4, 1, 0.95);
+        shX.position.set(-sx * 1.3, 0.025, 0);
+        shX.renderOrder = 1;
+        bg.add(shX);
+        const shZ = new THREE.Mesh(softShadowPlaneGeo, softShadowMat);
+        shZ.scale.set(0.95, 1, 3.4);
+        shZ.position.set(0, 0.025, -sz * 1.3);
+        shZ.renderOrder = 1;
+        bg.add(shZ);
+        // L 形折角三座莲头八角石望柱 + 双向横石栏
         const postPts = [[0, 0], [-sx * 2.6, 0], [0, -sz * 2.6]];
         for (let p = 0; p < postPts.length; p++) {
-          const po = new THREE.Mesh(balPostGeo, warmStoneSlabMat);
-          po.position.set(postPts[p][0], 0.43, postPts[p][1]);
+          const po = new THREE.Mesh(balPostGeo, midInkStoneMat);
+          po.position.set(postPts[p][0], 0.40, postPts[p][1]);
           bg.add(po);
-          const cap = new THREE.Mesh(balCapGeo, eaveBracketMat);
-          cap.position.set(postPts[p][0], 0.94, postPts[p][1]);
+          const cap = new THREE.Mesh(balCapGeo, warmStoneSlabMat);
+          cap.position.set(postPts[p][0], 0.86, postPts[p][1]);
           bg.add(cap);
         }
         const railXTop = new THREE.Mesh(balRailGeo, warmStoneSlabMat);
-        railXTop.position.set(-sx * 1.3, 0.66, 0);
+        railXTop.position.set(-sx * 1.3, 0.62, 0);
         bg.add(railXTop);
-        const railXBot = new THREE.Mesh(balRailGeo, darkInkStoneMat);
-        railXBot.position.set(-sx * 1.3, 0.24, 0);
+        const railXBot = new THREE.Mesh(balRailGeo, midInkStoneMat);
+        railXBot.position.set(-sx * 1.3, 0.22, 0);
         bg.add(railXBot);
 
         const railZTop = new THREE.Mesh(balRailGeo, warmStoneSlabMat);
         railZTop.rotation.y = Math.PI * 0.5;
-        railZTop.position.set(0, 0.66, -sz * 1.3);
+        railZTop.position.set(0, 0.62, -sz * 1.3);
         bg.add(railZTop);
-        const railZBot = new THREE.Mesh(balRailGeo, darkInkStoneMat);
+        const railZBot = new THREE.Mesh(balRailGeo, midInkStoneMat);
         railZBot.rotation.y = Math.PI * 0.5;
-        railZBot.position.set(0, 0.24, -sz * 1.3);
+        railZBot.position.set(0, 0.22, -sz * 1.3);
         bg.add(railZBot);
         scene.add(bg);
       }
@@ -4844,13 +5245,11 @@
         scene.add(pg);
       }
 
-      // 4. 青石低矮仙镇围墙（连接四方山门，留出宽阔四向城门通路供御剑自由进出）
-      const wallBodyGeo = markSharedGeo(new THREE.BoxGeometry(10.6, 1.32, 0.68));
-      const wallCapGeo = markSharedGeo(new THREE.BoxGeometry(10.85, 0.22, 0.90));
-      const wallMerlonGeo = markSharedGeo(new THREE.BoxGeometry(0.72, 0.34, 0.78));
-      const wallStoneMat = getSharedBasicMat('#968f83', false, 1.0);
-      const wallCapMat = getSharedBasicMat('#1e2725', false, 1.0);
-      const wallMerlonMat = getSharedBasicMat('#787268', false, 1.0);
+      // 4. 江南宋式「粉墙黛瓦」仙镇围墙（水墨晕染白墙 + 连续曲坡黛瓦脊帽，彻底消除僵硬方块城垛）
+      const wallBodyGeo = markSharedGeo(new THREE.BoxGeometry(10.6, 1.32, 0.64));
+      const wallEaveTrimGeo = markSharedGeo(new THREE.BoxGeometry(10.72, 0.10, 0.78));
+      const wallRidgeCapGeo = markSharedGeo(createWallRidgeCapGeo(11.0, 0.68, 0.44));
+      const wallCrestGeo = markSharedGeo(new THREE.BoxGeometry(10.95, 0.09, 0.14));
 
       const wallSegments = [
         { x: -8.6, z: -15.8, rotY: 0 },
@@ -4869,24 +5268,29 @@
         wg.position.set(ws.x, wy, ws.z);
         wg.rotation.y = ws.rotY;
 
-        const wBody = new THREE.Mesh(wallBodyGeo, wallStoneMat);
+        addSoftGroundShadow(wg, 12.6, 2.35, 0.025);
+
+        const wBody = new THREE.Mesh(wallBodyGeo, inkWashWallMat);
         wBody.position.y = 0.66;
         wg.add(wBody);
-        const wCap = new THREE.Mesh(wallCapGeo, wallCapMat);
-        wCap.position.y = 1.40;
-        wg.add(wCap);
-        for (let k = -3.6; k <= 3.61; k += 2.4) {
-          const m = new THREE.Mesh(wallMerlonGeo, wallMerlonMat);
-          m.position.set(k, 1.62, 0);
-          wg.add(m);
-        }
+        const wTrim = new THREE.Mesh(wallEaveTrimGeo, darkInkStoneMat);
+        wTrim.position.y = 1.34;
+        wg.add(wTrim);
+        const wRidgeCap = new THREE.Mesh(wallRidgeCapGeo, roofTileMatWall);
+        wRidgeCap.position.y = 1.36;
+        wg.add(wRidgeCap);
+        const wCrest = new THREE.Mesh(wallCrestGeo, ridgeBeamMat);
+        wCrest.position.y = 1.81;
+        wg.add(wCrest);
         scene.add(wg);
       }
 
-      // 5. 四角墨瓦观望角楼 (±15.5, ±15.5)
-      const wtPlinthGeo = markSharedGeo(new THREE.BoxGeometry(2.75, 1.95, 2.75));
-      const wtRoomGeo = markSharedGeo(new THREE.BoxGeometry(2.05, 1.45, 2.05));
-      const wtEaveGeo = markSharedGeo(new THREE.BoxGeometry(2.95, 0.14, 2.95));
+      // 5. 四角宋式收分墨瓦角楼 (±15.5, ±15.5)（收分台基 + 柔墨檐腰 + 暖纸格窗 + 泼墨飞檐顶 + 落地柔影）
+      const wtPlinthGeo = markSharedGeo(new THREE.CylinderGeometry(1.66, 2.04, 1.92, 4));
+      wtPlinthGeo.rotateY(Math.PI * 0.25);
+      const wtMidRoofGeo = markSharedGeo(createPavilionRoofGeo(1.78, 1.78, 0.42, 0.96));
+      const wtRoomGeo = markSharedGeo(new THREE.BoxGeometry(2.02, 1.42, 2.02));
+      const wtEaveGeo = markSharedGeo(new THREE.BoxGeometry(2.75, 0.12, 2.75));
       const wtCorners = [
         [-15.5, -15.5], [15.5, -15.5], [-15.5, 15.5], [15.5, 15.5],
       ];
@@ -4897,22 +5301,27 @@
         const wt = new THREE.Group();
         wt.position.set(wx, wy, wz);
 
-        const wBase = new THREE.Mesh(wtPlinthGeo, getSharedBasicMat('#857f74', false, 1.0));
-        wBase.position.y = 0.97;
+        addSoftGroundShadow(wt, 4.9, 4.9, 0.025);
+
+        const wBase = new THREE.Mesh(wtPlinthGeo, midInkStoneMat);
+        wBase.position.y = 0.96;
         wt.add(wBase);
+        const wMidRoof = new THREE.Mesh(wtMidRoofGeo, roofTileMatWall);
+        wMidRoof.position.y = 1.74;
+        wt.add(wMidRoof);
         const wRoom = new THREE.Mesh(wtRoomGeo, latticeWinMat);
-        wRoom.position.y = 2.62;
+        wRoom.position.y = 2.66;
         wt.add(wRoom);
         const wEave = new THREE.Mesh(wtEaveGeo, timberWalnutMat);
-        wEave.position.y = 3.38;
+        wEave.position.y = 3.40;
         wt.add(wEave);
         const wRoof = new THREE.Mesh(pavUpperRoofGeo, roofTileMatLower);
-        wRoof.scale.setScalar(0.76);
-        wRoof.position.y = 3.44;
+        wRoof.scale.setScalar(0.80);
+        wRoof.position.y = 3.46;
         wt.add(wRoof);
         const wFinial = new THREE.Mesh(pavFinialGeo, getSharedBasicMat('#c6922e', false, 1.0));
         wFinial.scale.setScalar(0.76);
-        wFinial.position.y = 4.46;
+        wFinial.position.y = 4.52;
         wt.add(wFinial);
         const wGlow = new THREE.Mesh(coreGeo, coreMat);
         wGlow.position.set(0, 2.78, 1.12);
@@ -4943,8 +5352,8 @@
 
       // 7A. 连接北山门 (0, -16) 与升仙台 (0, -22) 的白玉青石神道阶梯
       const stairGeo = markSharedGeo(new THREE.BoxGeometry(2.9, 0.14, 0.72));
-      const stairMat = getSharedBasicMat('#d8d1c2', false, 1.0);
-      const stairTrimMat = getSharedBasicMat('#4a504e', false, 1.0);
+      const stairMat = warmStoneSlabMat;
+      const stairTrimMat = midInkStoneMat;
       for (let s = 0; s < 5; s++) {
         const sz = -16.65 - s * 0.74;
         const step = new THREE.Mesh(stairGeo, s % 2 === 0 ? stairMat : stairTrimMat);
@@ -4955,22 +5364,23 @@
       // 7B. 三阶八角白玉墨边主台
       const ascGroup = new THREE.Group();
       ascGroup.position.set(0, ascY, -22);
+      addSoftGroundShadow(ascGroup, 13.0, 13.0, 0.025);
 
-      const t1 = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(4.6, 5.2, 0.35, 8)), getSharedBasicMat('#ddd6c8', false, 1.0));
+      const t1 = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(4.6, 5.2, 0.35, 8)), midInkStoneMat);
       t1.position.y = 0.175;
       ascGroup.add(t1);
-      const t1Trim = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(4.68, 4.78, 0.08, 8)), getSharedBasicMat('#2a3130', false, 1.0));
+      const t1Trim = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(4.68, 4.78, 0.08, 8)), darkInkStoneMat);
       t1Trim.position.y = 0.36;
       ascGroup.add(t1Trim);
 
-      const t2 = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(3.4, 3.9, 0.35, 8)), getSharedBasicMat('#e6e0d3', false, 1.0));
+      const t2 = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(3.4, 3.9, 0.35, 8)), warmStoneSlabMat);
       t2.position.y = 0.525;
       ascGroup.add(t2);
-      const t2Trim = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(3.48, 3.58, 0.08, 8)), getSharedBasicMat('#303938', false, 1.0));
+      const t2Trim = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(3.48, 3.58, 0.08, 8)), darkInkStoneMat);
       t2Trim.position.y = 0.71;
       ascGroup.add(t2Trim);
 
-      const t3 = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(2.2, 2.6, 0.35, 8)), getSharedBasicMat('#f0eadc', false, 1.0));
+      const t3 = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(2.2, 2.6, 0.35, 8)), inkWashWallMat);
       t3.position.y = 0.875;
       ascGroup.add(t3);
       const t3Trim = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(2.26, 2.34, 0.07, 8)), getSharedBasicMat('#b58932', false, 1.0));
@@ -4990,7 +5400,7 @@
         const pg = new THREE.Group();
         pg.position.set(px, 0, pz);
 
-        const pBase = new THREE.Mesh(tpBaseGeo, getSharedBasicMat('#4a504e', false, 1.0));
+        const pBase = new THREE.Mesh(tpBaseGeo, darkInkStoneMat);
         pBase.position.y = 0.21;
         pg.add(pBase);
         const pShaft = new THREE.Mesh(tpShaftGeo, getSharedBasicMat('#232729', false, 1.0));
@@ -5154,15 +5564,18 @@
         grp.add(sg);
       }
 
-      // 4 座风化裂纹古剑碑（阶梯石座 + 残缺碑身 + 暗赤裂痕）
+      // 4 座风化裂纹古剑碑（阶梯水墨石座 + 残缺碑身 + 暗赤裂痕 + 落地柔影）
       const steleBaseGeo = markSharedGeo(new THREE.BoxGeometry(1.56, 0.36, 0.96));
       const steleTopBaseGeo = markSharedGeo(new THREE.BoxGeometry(1.26, 0.22, 0.72));
       const steleSlabGeo = markSharedGeo(new THREE.BoxGeometry(0.98, 2.55, 0.32));
       const steleCapGeo = markSharedGeo(new THREE.CylinderGeometry(0.32, 0.52, 0.38, 6));
       const steleCrackGeo = markSharedGeo(new THREE.BoxGeometry(0.065, 1.55, 0.35));
-      const steleBaseMat = getSharedBasicMat('#4a4744', false, 1.0);
-      const steleSlabMat = getSharedBasicMat('#625f5a', false, 1.0);
+      const steleBaseMat = getInkWashStoneMat('dark');
+      const steleSlabMat = getInkWashStoneMat('mid');
       const steleCrackMat = getSharedBasicMat('#9e3729', false, 0.86);
+      const steleShadowGeo = markSharedGeo(new THREE.PlaneGeometry(2.8, 2.1));
+      steleShadowGeo.rotateX(-Math.PI * 0.5);
+      const steleShadowMat = getSoftRectInkShadowMat();
       const steleSpots = [
         { dx: -5.4, dz:  4.6, ry:  0.65, tilt:  0.07 },
         { dx:  5.6, dz:  4.4, ry: -0.72, tilt: -0.09 },
@@ -5175,6 +5588,11 @@
         const stg = new THREE.Group();
         stg.position.set(sx, terrainHeight(sx, sz) - 0.04, sz);
         stg.rotation.y = st.ry;
+
+        const stSh = new THREE.Mesh(steleShadowGeo, steleShadowMat);
+        stSh.position.y = 0.065;
+        stSh.renderOrder = 1;
+        stg.add(stSh);
 
         const b1 = new THREE.Mesh(steleBaseGeo, steleBaseMat);
         b1.position.y = 0.18;
@@ -5283,9 +5701,15 @@
       const teaStoolGeo = markSharedGeo(new THREE.CylinderGeometry(0.24, 0.28, 0.42, 8));
       const teaPotGeo = markSharedGeo(new THREE.SphereGeometry(0.12, 7, 6));
 
-      const mossyStoneMat = getSharedBasicMat('#727066', false, 1.0);
+      const mossyStoneMat = getInkWashStoneMat('mid');
       const darkBambooMat = getSharedBasicMat('#232e29', false, 1.0);
-      const paleStoneMat = getSharedBasicMat('#aba496', false, 1.0);
+      const paleStoneMat = getInkWashStoneMat('light');
+
+      const teaShadow = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(7.2, 7.2)), getSoftRectInkShadowMat());
+      teaShadow.rotation.x = -Math.PI * 0.5;
+      teaShadow.position.y = 0.025;
+      teaShadow.renderOrder = 1;
+      teaPav.add(teaShadow);
 
       const plinth = new THREE.Mesh(teaPlinthGeo, mossyStoneMat);
       plinth.position.y = 0.15;
@@ -5559,9 +5983,9 @@
       const bandTopGeo = markSharedGeo(new THREE.BoxGeometry(0.70, 0.14, 0.70));
       const sealGeo = markSharedGeo(new THREE.TorusGeometry(0.95, 0.055, 6, 22));
 
-      const pedDarkMat = getSharedBasicMat('#45404d', false, 1.0);
-      const obeliskMat = getSharedBasicMat('#5d5767', false, 1.0);
-      const capStoneMat = getSharedBasicMat('#787082', false, 1.0);
+      const pedDarkMat = getInkWashStoneMat('dark');
+      const obeliskMat = getInkWashStoneMat('mid');
+      const capStoneMat = getInkWashStoneMat('light');
       const runeGoldMat = getSharedBasicMat('#c6a458', false, 1.0);
       const sealGoldMat = getSharedBasicMat('#e0bf6e', false, 0.95);
 
@@ -5611,6 +6035,11 @@
       const archY = terrainHeight(archX, archZ);
       const archGrp = new THREE.Group();
       archGrp.position.set(archX, archY, archZ);
+      const archSh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(8.2, 3.2)), getSoftRectInkShadowMat());
+      archSh.rotation.x = -Math.PI * 0.5;
+      archSh.position.y = 0.025;
+      archSh.renderOrder = 1;
+      archGrp.add(archSh);
       const archPierGeo = markSharedGeo(new THREE.BoxGeometry(0.92, 4.45, 0.92));
       const archLintelGeo = markSharedGeo(new THREE.BoxGeometry(5.65, 0.66, 1.08));
       const archCorniceGeo = markSharedGeo(new THREE.BoxGeometry(6.15, 0.26, 1.32));
@@ -5734,20 +6163,26 @@
         grp.add(pg);
       }
 
-      // 3. 一座「山神石龛」（阶梯石坛 + 石雕神龛 + 微型墨瓦翘角屋顶 + 飘拂朱红祈福丝带）
+      // 3. 一座「山神石龛」（水墨石坛 + 粉墙石龛 + 泼墨翘角瓦顶 + 飘拂朱红祈福丝带 + 落地柔影）
       if (cfg.shrine) {
         const sx = cx + cfg.shrine.dx, sz = cz + cfg.shrine.dz;
         const shg = new THREE.Group();
         shg.position.set(sx, terrainHeight(sx, sz) - 0.04, sz);
         shg.rotation.y = cfg.shrine.ry || 0;
 
-        const shBase1 = new THREE.Mesh(markSharedGeo(new THREE.BoxGeometry(2.15, 0.34, 1.75)), getSharedBasicMat('#56524b', false, 1.0));
+        const shShadow = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(3.8, 3.2)), getSoftRectInkShadowMat());
+        shShadow.rotation.x = -Math.PI * 0.5;
+        shShadow.position.y = 0.065;
+        shShadow.renderOrder = 1;
+        shg.add(shShadow);
+
+        const shBase1 = new THREE.Mesh(markSharedGeo(new THREE.BoxGeometry(2.15, 0.34, 1.75)), getInkWashStoneMat('dark'));
         shBase1.position.y = 0.17;
         shg.add(shBase1);
-        const shBase2 = new THREE.Mesh(markSharedGeo(new THREE.BoxGeometry(1.75, 0.24, 1.42)), getSharedBasicMat('#807a70', false, 1.0));
+        const shBase2 = new THREE.Mesh(markSharedGeo(new THREE.BoxGeometry(1.75, 0.24, 1.42)), getInkWashStoneMat('mid'));
         shBase2.position.y = 0.46;
         shg.add(shBase2);
-        const shBody = new THREE.Mesh(markSharedGeo(new THREE.BoxGeometry(1.38, 1.38, 1.10)), getSharedBasicMat('#736d64', false, 1.0));
+        const shBody = new THREE.Mesh(markSharedGeo(new THREE.BoxGeometry(1.38, 1.38, 1.10)), getInkWashWallMat());
         shBody.position.y = 1.26;
         shg.add(shBody);
         const shNiche = new THREE.Mesh(markSharedGeo(new THREE.BoxGeometry(0.76, 0.92, 0.22)), getSharedBasicMat('#1e1c1a', false, 1.0));
@@ -8392,8 +8827,8 @@
        8. 屏幕射线投射（地面点击寻路 + 鼠标指向挥斩；自动适配 3D 与 2D 模式）
        ---------------------------------------------------------------------- */
     function getPxPerUnit2D() {
-      const t = Math.max(0, Math.min(1, (camDist - 26) / 22));
-      return 28.0 - t * 13.0; // 15 .. 28 px/unit（默认 camDist=36 -> ~22.1，暗黑/传奇高俯视全景）
+      const clamped = Math.max(26, Math.min(82, camDist));
+      return 700 / clamped; // 物理透视反比缩放：26->26.9, 默认 57.5->~12.17 px/unit（较原视角缩小30%）, 82->8.54
     }
 
     function raycastScreenToGround(clientX, clientY) {
@@ -8409,7 +8844,7 @@
         // 暗黑/传奇近正交高俯视透视投影精确代数逆变换
         const k = (ly - rect.height * HORIZON_Y_RATIO_2D) / (ppu * Y_SQUASH_2D);
         const invDenom = Math.max(0.18, 1.0 + k * PERSP_K_2D);
-        const dz = Math.max(-56, Math.min(48, k / invDenom));
+        const dz = Math.max(-92, Math.min(72, k / invDenom));
         const persp = 1.0 / Math.max(0.45, Math.min(2.1, 1.0 - dz * PERSP_K_2D));
         const dx = (lx - rect.width * 0.5) / (ppu * persp);
         const wx = cam2dX + dx;
@@ -8553,8 +8988,8 @@
 
     function zoomBy(delta) {
       const d = Number(delta) || 0;
-      const step = Math.abs(d) > 10 ? Math.sign(d) * 1.65 : d;
-      camDist = Math.max(26, Math.min(48, camDist + step));
+      const step = Math.abs(d) > 10 ? Math.sign(d) * 2.2 : d;
+      camDist = Math.max(26, Math.min(82, camDist + step));
     }
 
     function cleaveDirection(angleRad, dmg, crit, color1, color2) {
@@ -10516,6 +10951,37 @@
       // 2. 预烘焙宋画浓淡青绿印章、流云雾纱、一笔破墨圆相与松烟古松云冠
       if (!splashInkStamp2d) {
         splashInkStamp2d = makeSplashedInkStamp2D(224, [32, 40, 40], [52, 62, 62], 1103, { alpha: 0.32, rimAlpha: 0.18, specks: 12 });
+        softRectShadowStamp2d = (() => {
+          const sc = document.createElement('canvas');
+          sc.width = 128;
+          sc.height = 96;
+          const sctx = sc.getContext('2d');
+          if (sctx) {
+            const blobs = [
+              { x: 64, y: 48, rx: 52, ry: 34, a: 0.22 },
+              { x: 42, y: 48, rx: 32, ry: 24, a: 0.14 },
+              { x: 86, y: 48, rx: 32, ry: 24, a: 0.14 },
+              { x: 64, y: 38, rx: 40, ry: 18, a: 0.10 },
+              { x: 64, y: 58, rx: 40, ry: 18, a: 0.10 },
+            ];
+            for (let bi = 0; bi < blobs.length; bi++) {
+              const b = blobs[bi];
+              sctx.save();
+              sctx.translate(b.x, b.y);
+              sctx.scale(1, b.ry / b.rx);
+              const g = sctx.createRadialGradient(0, 0, 2, 0, 0, b.rx);
+              g.addColorStop(0.0, `rgba(20, 19, 17, ${b.a.toFixed(3)})`);
+              g.addColorStop(0.55, `rgba(20, 19, 17, ${(b.a * 0.42).toFixed(3)})`);
+              g.addColorStop(1.0, 'rgba(20, 19, 17, 0)');
+              sctx.fillStyle = g;
+              sctx.beginPath();
+              sctx.arc(0, 0, b.rx, 0, Math.PI * 2);
+              sctx.fill();
+              sctx.restore();
+            }
+          }
+          return sc;
+        })();
         splashCyanStamp2d = makeSplashedInkStamp2D(224, [66, 102, 108], [92, 126, 126], 2417, { alpha: 0.28, rimAlpha: 0.16, specks: 11 });
         splashJadeStamp2d = makeSplashedInkStamp2D(224, [82, 114, 102], [108, 136, 124], 3821, { alpha: 0.27, rimAlpha: 0.15, specks: 10 });
         splashOchreStamp2d = makeSplashedInkStamp2D(208, [164, 142, 110], [146, 126, 100], 5197, { alpha: 0.22, rimAlpha: 0.11, specks: 8 });
@@ -10659,7 +11125,7 @@
             }
 
             scene = new THREE.Scene();
-            scene.fog = new THREE.Fog('#d5cfc1', camDist + 32, camDist + 104);
+            scene.fog = new THREE.Fog('#d5cfc1', camDist + 38, camDist + 124);
             camera = new THREE.PerspectiveCamera(26, 16 / 9, 0.5, 580);
             camPos.set(0, camDist * 0.78, camDist * 0.62);
             camLook.set(0, 0.55, 0);
@@ -10727,61 +11193,91 @@
     }
 
     function getMistFade2D(dz) {
-      if (dz >= -30) return 1.0;
-      return Math.max(0.45, 1.0 - (-30 - dz) / 36);
+      if (dz >= -38) return 1.0;
+      return Math.max(0.42, 1.0 - (-38 - dz) / 44);
+    }
+
+    function drawSoftInkShadow2D(ctx, cx, cy, w, h, alpha = 0.85) {
+      const stamp = softRectShadowStamp2d || splashInkStamp2d;
+      if (!stamp) return;
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      ctx.drawImage(stamp, cx - w * 0.5, cy - h * 0.5, w, h);
+      ctx.restore();
+    }
+
+    function fillSoftRoundRect2D(ctx, x, y, w, h, r) {
+      const rr = Math.max(0, Math.min(r, Math.abs(w) * 0.45, Math.abs(h) * 0.45));
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.lineTo(x + w - rr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+      ctx.lineTo(x + w, y + h - rr);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+      ctx.lineTo(x + rr, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+      ctx.lineTo(x, y + rr);
+      ctx.quadraticCurveTo(x, y, x + rr, y);
+      ctx.closePath();
+      ctx.fill();
     }
 
     /* 2D 高俯视青石古道 + 青云仙镇石板广场（连接仙镇四门与四大主秘境） */
     function drawRoads2D(ctx, ppu) {
-      // 0. 青云仙镇中心青石坊市广场底板
-      const pNW = w2s2D(-16, -16, 0, ppu);
-      const pNE = w2s2D( 16, -16, 0, ppu);
-      const pSE = w2s2D( 16,  16, 0, ppu);
-      const pSW = w2s2D(-16,  16, 0, ppu);
-      if (Math.abs(cam2dX) < 52 && Math.abs(cam2dZ) < 52) {
+      // 0. 青云仙镇中心青石坊市广场底板（柔晕水彩青石洗染，消除生硬多边形硬框）
+      if (Math.abs(cam2dX) < 68 && Math.abs(cam2dZ) < 68) {
         ctx.save();
-        ctx.fillStyle = 'rgba(201, 194, 178, 0.36)';
-        ctx.strokeStyle = 'rgba(108, 98, 84, 0.20)';
-        ctx.lineWidth = 2.0;
+        const c0 = w2s2D(0, 0, 0, ppu);
+        const plazaR = 20.5 * ppu * c0.scale;
+        ctx.save();
+        ctx.translate(c0.x, c0.y);
+        ctx.scale(1, Y_SQUASH_2D);
+        const pGrad = ctx.createRadialGradient(0, 0, plazaR * 0.12, 0, 0, plazaR);
+        pGrad.addColorStop(0.0, 'rgba(208, 200, 184, 0.36)');
+        pGrad.addColorStop(0.68, 'rgba(196, 188, 172, 0.28)');
+        pGrad.addColorStop(0.88, 'rgba(176, 168, 152, 0.12)');
+        pGrad.addColorStop(1.0, 'rgba(176, 168, 152, 0)');
+        ctx.fillStyle = pGrad;
         ctx.beginPath();
-        ctx.moveTo(pNW.x, pNW.y);
-        ctx.lineTo(pNE.x, pNE.y);
-        ctx.lineTo(pSE.x, pSE.y);
-        ctx.lineTo(pSW.x, pSW.y);
-        ctx.closePath();
+        ctx.arc(0, 0, plazaR, 0, Math.PI * 2);
         ctx.fill();
-        ctx.stroke();
+        ctx.restore();
 
         // 青玉墨韵安全区结界圆环 (r = 18.8，与青云仙镇青石广场/围墙严密对齐)
-        const c0 = w2s2D(0, 0, 0, ppu);
         const safeR = 18.8 * ppu * c0.scale;
-        ctx.strokeStyle = 'rgba(37, 93, 79, 0.58)';
-        ctx.lineWidth = Math.max(2.6, 4.2 * c0.scale);
+        ctx.strokeStyle = 'rgba(37, 93, 79, 0.52)';
+        ctx.lineWidth = Math.max(2.4, 3.8 * c0.scale);
         ctx.beginPath();
         ctx.ellipse(c0.x, c0.y, safeR, safeR * Y_SQUASH_2D, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.save();
         ctx.setLineDash([7, 5]);
-        ctx.strokeStyle = 'rgba(196, 157, 76, 0.45)';
-        ctx.lineWidth = Math.max(1.2, 1.8 * c0.scale);
+        ctx.strokeStyle = 'rgba(196, 157, 76, 0.42)';
+        ctx.lineWidth = Math.max(1.1, 1.7 * c0.scale);
         ctx.beginPath();
         ctx.ellipse(c0.x, c0.y, safeR * 0.965, safeR * 0.965 * Y_SQUASH_2D, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
-        ctx.strokeStyle = 'rgba(196, 157, 76, 0.28)';
-        ctx.lineWidth = Math.max(1.0, 1.5 * c0.scale);
-        ctx.beginPath();
-        ctx.ellipse(c0.x, c0.y, safeR * 0.97, safeR * 0.97 * Y_SQUASH_2D, 0, 0, Math.PI * 2);
-        ctx.stroke();
 
-        // 北门至升仙台白玉石阶神道
+        // 北门至升仙台柔墨青石阶梯神道（羽化圆角石阶 + 渗墨渐变）
         for (let s = 0; s < 5; s++) {
           const sz = -16.65 - s * 0.74;
           const spStep = w2s2D(0, sz, 0, ppu);
           const sw = ppu * 2.8 * spStep.scale;
           const sh = ppu * 0.42 * spStep.scale;
-          ctx.fillStyle = s % 2 === 0 ? 'rgba(220, 214, 198, 0.82)' : 'rgba(116, 122, 118, 0.62)';
-          ctx.fillRect(spStep.x - sw * 0.5, spStep.y - sh * 0.5, sw, sh);
+          drawSoftInkShadow2D(ctx, spStep.x, spStep.y + sh * 0.25, sw * 1.18, sh * 1.6, 0.45);
+          const sg = ctx.createLinearGradient(spStep.x - sw * 0.5, spStep.y, spStep.x + sw * 0.5, spStep.y);
+          if (s % 2 === 0) {
+            sg.addColorStop(0, 'rgba(164, 158, 144, 0.55)');
+            sg.addColorStop(0.5, 'rgba(222, 216, 200, 0.80)');
+            sg.addColorStop(1, 'rgba(154, 148, 134, 0.55)');
+          } else {
+            sg.addColorStop(0, 'rgba(92, 96, 92, 0.46)');
+            sg.addColorStop(0.5, 'rgba(142, 144, 136, 0.66)');
+            sg.addColorStop(1, 'rgba(84, 88, 84, 0.46)');
+          }
+          ctx.fillStyle = sg;
+          fillSoftRoundRect2D(ctx, spStep.x - sw * 0.5, spStep.y - sh * 0.5, sw, sh, sh * 0.35);
         }
         ctx.restore();
       }
@@ -10836,7 +11332,7 @@
         for (let i = 1; i < pts.length; i++) {
           const p0 = pts[i - 1];
           const p1 = pts[i];
-          if (p1.dz > 44) continue;
+          if (p1.dz > 72) continue;
           const mx = (p0.x + p1.x) * 0.5;
           const my = (p0.y + p1.y) * 0.5;
           if (mx < -120 || mx > width + 120 || my < -120 || my > height + 120) continue;
@@ -10869,7 +11365,7 @@
       ];
       for (let i = 0; i < camps.length; i++) {
         const cp = w2s2D(camps[i][0], camps[i][1], 0, ppu);
-        if (cp.dz > 44 || cp.x < -140 || cp.x > width + 140 || cp.y < -140 || cp.y > height + 140) continue;
+        if (cp.dz > 72 || cp.x < -140 || cp.x > width + 140 || cp.y < -140 || cp.y > height + 140) continue;
         const rad = ppu * 3.1 * cp.scale;
         const fade = getMistFade2D(cp.dz);
         ctx.save();
@@ -11000,7 +11496,7 @@
       for (let z = zMin; z <= zMax + 0.01; z += 1.9) {
         const wx = streamCenterX(z);
         const p = w2s2D(wx, z, -0.35, ppu);
-        if (p.dz > 44) continue;
+        if (p.dz > 72) continue;
         // 溪岸有机宽窄起伏（摒弃笔直平行色带）
         const wL = 2.42 + Math.sin(z * 0.21 + 0.7) * 0.68 + Math.cos(z * 0.49) * 0.30;
         const wR = 2.42 + Math.cos(z * 0.18 - 0.8) * 0.68 + Math.sin(z * 0.43) * 0.28;
@@ -11143,7 +11639,7 @@
 
       // 2. 墨溪寒潭 (-58, 10) 透视湿墨灵潭与留白水墨涟漪
       const pond = w2s2D(-58, 10, -0.42, ppu);
-      if (pond.dz < 44 && pond.x > -320 && pond.x < width + 320 && pond.y > -300 && pond.y < height + 300) {
+      if (pond.dz < 72 && pond.x > -320 && pond.x < width + 320 && pond.y > -300 && pond.y < height + 300) {
         const prx = ppu * 7.2 * pond.scale;
         const pry = prx * Y_SQUASH_2D;
         const pFade = getMistFade2D(pond.dz);
@@ -11209,7 +11705,7 @@
       const bridgeZ = 16.5;
       const bridgeX = streamCenterX(bridgeZ);
       const bp = w2s2D(bridgeX, bridgeZ, 0.12, ppu);
-      if (bp.dz < 44 && bp.x > -280 && bp.x < width + 280 && bp.y > -240 && bp.y < height + 240) {
+      if (bp.dz < 72 && bp.x > -280 && bp.x < width + 280 && bp.y > -240 && bp.y < height + 240) {
         const bw = ppu * 8.2 * bp.scale;
         const bh = ppu * 2.95 * bp.scale;
         const bFade = getMistFade2D(bp.dz);
@@ -11256,21 +11752,23 @@
         ctx.closePath();
         ctx.fill();
 
-        // 后侧立体望柱（受光/暗面双色块）
+        // 后侧立体望柱（柔墨收分石柱 + 莲头）
         for (let k = -2; k <= 2; k++) {
           const t = k / 2.25;
           const px = t * bw * 0.45;
           const archLift = (1 - t * t) * bh * 0.26;
           const py = -bh * 0.36 - archLift;
-          const pw = Math.max(2.4, bw * 0.024);
-          const ph = bh * 0.22;
-          ctx.fillStyle = '#ddd5c2';
-          ctx.fillRect(px - pw, py - ph, pw, ph);
-          ctx.fillStyle = '#928a7b';
-          ctx.fillRect(px, py - ph, pw, ph);
+          const pw = Math.max(2.2, bw * 0.022);
+          const ph = bh * 0.21;
+          const pg = ctx.createLinearGradient(px - pw, py, px + pw, py);
+          pg.addColorStop(0, '#dad2bf');
+          pg.addColorStop(0.55, '#b6ae9c');
+          pg.addColorStop(1, '#7c7568');
+          ctx.fillStyle = pg;
+          fillSoftRoundRect2D(ctx, px - pw * 0.9, py - ph, pw * 1.8, ph, pw * 0.4);
           ctx.fillStyle = '#e7dfd0';
           ctx.beginPath();
-          ctx.arc(px, py - ph, pw * 1.05, 0, Math.PI * 2);
+          ctx.arc(px, py - ph, pw * 0.96, 0, Math.PI * 2);
           ctx.fill();
         }
 
@@ -11369,19 +11867,27 @@
         ctx.closePath();
         ctx.fill();
 
-        // 前侧 5 座木望柱 + 中柱红灯笼
+        // 前侧 5 座柔墨收分木望柱 + 中柱红灯笼
         for (let k = -2; k <= 2; k++) {
           const t = k / 2.25;
           const px = t * bw * 0.47;
           const archLift = (1 - t * t) * bh * 0.26;
           const py = bh * 0.06 - archLift;
-          const pw = Math.max(2.6, bw * 0.026);
-          const ph = bh * 0.29;
-          ctx.fillStyle = k === -2 || k === 2 ? '#6e2d22' : '#352720';
-          ctx.fillRect(px - pw, py - ph, pw * 1.9, ph);
+          const pw = Math.max(2.4, bw * 0.024);
+          const ph = bh * 0.28;
+          const wg = ctx.createLinearGradient(px - pw, py, px + pw, py);
+          if (k === -2 || k === 2) {
+            wg.addColorStop(0, '#843c2e');
+            wg.addColorStop(1, '#4c1f18');
+          } else {
+            wg.addColorStop(0, '#4c3a30');
+            wg.addColorStop(1, '#241b16');
+          }
+          ctx.fillStyle = wg;
+          fillSoftRoundRect2D(ctx, px - pw * 0.9, py - ph, pw * 1.8, ph, pw * 0.4);
           ctx.fillStyle = '#a88852';
           ctx.beginPath();
-          ctx.arc(px, py - ph - pw * 0.35, pw * 1.05, 0, Math.PI * 2);
+          ctx.arc(px, py - ph - pw * 0.35, pw * 0.98, 0, Math.PI * 2);
           ctx.fill();
           if (k === 0) {
             if (lanternGlowStamp2d) {
@@ -11403,9 +11909,9 @@
     }
 
     function drawLandmarkGrounds2D(ctx, ppu) {
-      // 1. 试剑台 (0, 0)：青石太极剑印地雕盘 + 庭院石栏角线 + 一笔破墨禅意圆相
+      // 1. 试剑台 (0, 0)：青石太极剑印地雕盘 + 柔化庭院石栏角线 + 一笔破墨禅意圆相
       const sp = w2s2D(0, 0, 0, ppu);
-      if (sp.dz < 44 && sp.x > -420 && sp.x < width + 420 && sp.y > -420 && sp.y < height + 420) {
+      if (sp.dz < 72 && sp.x > -420 && sp.x < width + 420 && sp.y > -420 && sp.y < height + 420) {
         const sr = ppu * 7.2 * sp.scale;
         const fade = getMistFade2D(sp.dz);
         // 1A. 淡墨阴刻青石太极剑印地雕盘
@@ -11429,17 +11935,35 @@
         ctx.arc(0, -sr * 0.17, sr * 0.17, Math.PI * 0.5, -Math.PI * 0.5, false);
         ctx.closePath();
         ctx.fill();
-        // 四角低矮庭院石栏折角
-        ctx.strokeStyle = 'rgba(136, 128, 115, 0.68)';
-        ctx.lineWidth = Math.max(2.0, ppu * 0.18 * sp.scale);
+        // 四角柔墨庭院石栏折角（柔晕投影 + 暖灰笔触 + 圆润石望柱头）
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
         const br = ppu * 6.55 * sp.scale;
         const bl = ppu * 2.55 * sp.scale;
+        const postR = Math.max(1.8, ppu * 0.17 * sp.scale);
         for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          ctx.strokeStyle = 'rgba(32, 30, 27, 0.22)';
+          ctx.lineWidth = Math.max(3.6, ppu * 0.34 * sp.scale);
           ctx.beginPath();
           ctx.moveTo(sx * (br - bl), sz * br);
           ctx.lineTo(sx * br, sz * br);
           ctx.lineTo(sx * br, sz * (br - bl));
           ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(148, 140, 126, 0.64)';
+          ctx.lineWidth = Math.max(1.6, ppu * 0.14 * sp.scale);
+          ctx.beginPath();
+          ctx.moveTo(sx * (br - bl), sz * br);
+          ctx.lineTo(sx * br, sz * br);
+          ctx.lineTo(sx * br, sz * (br - bl));
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(182, 174, 158, 0.78)';
+          for (const [px, pz] of [[sx * br, sz * br], [sx * (br - bl), sz * br], [sx * br, sz * (br - bl)]]) {
+            ctx.beginPath();
+            ctx.arc(px, pz, postR, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
         ctx.restore();
 
@@ -11448,7 +11972,7 @@
 
       // 2. 古剑冢 (0, -64)：焦墨暗赤泼墨古丘 + 飘逸赤墨游雾丝
       const tp = w2s2D(0, -64, 0.55, ppu);
-      if (tp.dz < 44 && tp.x > -460 && tp.x < width + 460 && tp.y > -460 && tp.y < height + 460) {
+      if (tp.dz < 72 && tp.x > -460 && tp.x < width + 460 && tp.y > -460 && tp.y < height + 460) {
         const tr = ppu * 14.5 * tp.scale;
         const fade = getMistFade2D(tp.dz);
         ctx.save();
@@ -11481,7 +12005,7 @@
 
       // 3. 幽篁竹海 (52, -12)：石绿青翠多层泼墨晕染 + 青石汀步小径
       const bmp = w2s2D(52, -12, 0.45, ppu);
-      if (bmp.dz < 44 && bmp.x > -480 && bmp.x < width + 480 && bmp.y > -480 && bmp.y < height + 480) {
+      if (bmp.dz < 72 && bmp.x > -480 && bmp.x < width + 480 && bmp.y > -480 && bmp.y < height + 480) {
         const br = ppu * 16.0 * bmp.scale;
         const fade = getMistFade2D(bmp.dz);
         ctx.save();
@@ -11497,14 +12021,25 @@
           ctx.drawImage(splashCyanStamp2d, -br * 0.75, -br * 0.75, br * 1.5, br * 1.5);
         }
         ctx.restore();
-        // 蜿蜒青石汀步
+        // 蜿蜒水墨青石汀步（柔晕底影 + 渐变圆润石面）
         const stepPts2d = [[-2.4, 1.1], [-3.5, 1.7], [-4.7, 2.0], [-5.9, 1.6], [-7.0, 0.9], [-8.1, 0.4]];
         ctx.save();
         ctx.globalAlpha = 0.85 * fade;
         for (let s = 0; s < stepPts2d.length; s++) {
           const stp = w2s2D(52.3 + stepPts2d[s][0], -11.8 + stepPts2d[s][1], 0.08, ppu);
-          const rx = ppu * 0.52 * stp.scale;
-          ctx.fillStyle = s % 2 === 0 ? '#a8a092' : '#7a756b';
+          const rx = ppu * 0.54 * stp.scale;
+          drawSoftInkShadow2D(ctx, stp.x, stp.y + rx * 0.14, rx * 2.5, rx * 1.45, 0.46);
+          const stg = ctx.createRadialGradient(stp.x - rx * 0.2, stp.y - rx * 0.12, rx * 0.08, stp.x, stp.y, rx);
+          if (s % 2 === 0) {
+            stg.addColorStop(0, 'rgba(186, 178, 162, 0.92)');
+            stg.addColorStop(0.75, 'rgba(142, 136, 124, 0.82)');
+            stg.addColorStop(1, 'rgba(92, 88, 80, 0.35)');
+          } else {
+            stg.addColorStop(0, 'rgba(148, 142, 130, 0.90)');
+            stg.addColorStop(0.75, 'rgba(108, 104, 96, 0.80)');
+            stg.addColorStop(1, 'rgba(66, 64, 58, 0.32)');
+          }
+          ctx.fillStyle = stg;
           ctx.beginPath();
           ctx.ellipse(stp.x, stp.y, rx, rx * 0.56, 0.2 * s, 0, Math.PI * 2);
           ctx.fill();
@@ -11514,7 +12049,7 @@
 
       // 3B. 墨溪寒潭 (-58, 10)：浮水泼墨荷叶与清雅白莲
       const pondP = w2s2D(-58, 10, 0.2, ppu);
-      if (pondP.dz < 44 && pondP.x > -420 && pondP.x < width + 420 && pondP.y > -420 && pondP.y < height + 420) {
+      if (pondP.dz < 72 && pondP.x > -420 && pondP.x < width + 420 && pondP.y > -420 && pondP.y < height + 420) {
         const fade = getMistFade2D(pondP.dz);
         const padSpecs2d = [
           [-2.8, -1.6, 1.0, true], [-1.6, -2.5, 0.8, false], [2.4, -2.2, 0.95, true],
@@ -11551,7 +12086,7 @@
 
       // 4. 太虚石阵 (10, 62)：玄紫破墨禅意法阵 + 中心缓缓自转太虚石罗盘
       const plp = w2s2D(10, 62, 0.42, ppu);
-      if (plp.dz < 44 && plp.x > -440 && plp.x < width + 440 && plp.y > -440 && plp.y < height + 440) {
+      if (plp.dz < 72 && plp.x > -440 && plp.x < width + 440 && plp.y > -440 && plp.y < height + 440) {
         const pr = ppu * 12.2 * plp.scale;
         const fade = getMistFade2D(plp.dz);
         ctx.save();
@@ -11586,7 +12121,7 @@
 
       // 4B. 落霞赤谷 (64, -58)：朱砂余烬大地泼墨
       const crp = w2s2D(64, -58, 0.50, ppu);
-      if (crp.dz < 44 && crp.x > -460 && crp.x < width + 460 && crp.y > -460 && crp.y < height + 460) {
+      if (crp.dz < 72 && crp.x > -460 && crp.x < width + 460 && crp.y > -460 && crp.y < height + 460) {
         const cr = ppu * 14.5 * crp.scale;
         const fade = getMistFade2D(crp.dz);
         ctx.save();
@@ -11606,7 +12141,7 @@
 
       // 4C. 玄霜雪峰 (-62, -56)：苍蓝冰霜雪域
       const frp = w2s2D(-62, -56, 0.65, ppu);
-      if (frp.dz < 44 && frp.x > -460 && frp.x < width + 460 && frp.y > -460 && frp.y < height + 460) {
+      if (frp.dz < 72 && frp.x > -460 && frp.x < width + 460 && frp.y > -460 && frp.y < height + 460) {
         const fr = ppu * 15.0 * frp.scale;
         const fade = getMistFade2D(frp.dz);
         ctx.save();
@@ -11626,7 +12161,7 @@
 
       // 4D. 青莲秘境 (-54, 60)：翡翠灵池
       const ltp = w2s2D(-54, 60, 0.36, ppu);
-      if (ltp.dz < 44 && ltp.x > -460 && ltp.x < width + 460 && ltp.y > -460 && ltp.y < height + 460) {
+      if (ltp.dz < 72 && ltp.x > -460 && ltp.x < width + 460 && ltp.y > -460 && ltp.y < height + 460) {
         const lr = ppu * 14.5 * ltp.scale;
         const fade = getMistFade2D(ltp.dz);
         ctx.save();
@@ -11650,7 +12185,7 @@
       for (let i = 0; i < LANDMARKS.length; i++) {
         const lm = LANDMARKS[i];
         const lp = w2s2D(lm.x, lm.z + (lm.id === 'sanctum' ? 9.6 : 8.8), 0, ppu);
-        if (lp.dz > 44 || lp.x < -120 || lp.x > width + 120 || lp.y < -60 || lp.y > height + 60) continue;
+        if (lp.dz > 72 || lp.x < -120 || lp.x > width + 120 || lp.y < -60 || lp.y > height + 60) continue;
         const fade = getMistFade2D(lp.dz);
         const fz = Math.max(10, Math.min(20, Math.round(ppu * 0.54 * lp.scale)));
         ctx.font = `600 ${fz}px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif`;
@@ -11662,7 +12197,7 @@
 
     function drawProp2D(ctx, p, ppu) {
       const pos = w2s2D(p.x, p.z, p.y, ppu);
-      if (pos.dz > 44 || pos.x < -240 || pos.x > width + 240 || pos.y < -280 || pos.y > height + 220) return;
+      if (pos.dz > 72 || pos.x < -240 || pos.x > width + 240 || pos.y < -280 || pos.y > height + 220) return;
 
       const ps = pos.scale;
       const ppuS = ppu * ps;
@@ -12267,46 +12802,44 @@
           ctx.restore();
         }
 
-        // 双阶八角石座 + 收分「太虚符碑」方尖石柱 + 双道鎏金符带
+        // 双阶柔墨圆角石座 + 收分「太虚符碑」方尖石柱 + 柔金符带
         const pw = sc * 0.72;
         const ph = sc * 4.65;
-        ctx.fillStyle = '#45404d';
-        ctx.fillRect(-pw * 1.38, -sc * 0.42, pw * 2.76, sc * 0.48);
-        ctx.fillStyle = '#756d80';
-        ctx.fillRect(-pw * 1.12, -sc * 0.72, pw * 2.24, sc * 0.34);
+        drawSoftInkShadow2D(ctx, 0, sc * 0.14, pw * 3.8, sc * 1.15, 0.72);
+        const pb1G = ctx.createLinearGradient(-pw * 1.38, 0, pw * 1.38, 0);
+        pb1G.addColorStop(0, '#5a5364');
+        pb1G.addColorStop(0.5, '#46414f');
+        pb1G.addColorStop(1, '#2b2733');
+        ctx.fillStyle = pb1G;
+        fillSoftRoundRect2D(ctx, -pw * 1.38, -sc * 0.42, pw * 2.76, sc * 0.46, sc * 0.12);
+        const pb2G = ctx.createLinearGradient(-pw * 1.12, 0, pw * 1.12, 0);
+        pb2G.addColorStop(0, '#8d849a');
+        pb2G.addColorStop(0.5, '#6e677a');
+        pb2G.addColorStop(1, '#443f4e');
+        ctx.fillStyle = pb2G;
+        fillSoftRoundRect2D(ctx, -pw * 1.12, -sc * 0.72, pw * 2.24, sc * 0.34, sc * 0.10);
 
-        ctx.fillStyle = '#5c5666';
+        const obG = ctx.createLinearGradient(-pw, -ph, pw, -sc * 0.68);
+        obG.addColorStop(0, '#878096');
+        obG.addColorStop(0.45, '#5e586a');
+        obG.addColorStop(1, '#2d2838');
+        ctx.fillStyle = obG;
         ctx.beginPath();
         ctx.moveTo(-pw * 0.92, -sc * 0.68);
-        ctx.lineTo(-pw * 0.48, -ph);
-        ctx.lineTo(0, -ph - sc * 0.56);
-        ctx.lineTo(pw * 0.48, -ph);
-        ctx.lineTo(pw * 0.92, -sc * 0.68);
+        ctx.quadraticCurveTo(-pw * 0.72, -ph * 0.55, -pw * 0.48, -ph);
+        ctx.quadraticCurveTo(0, -ph - sc * 0.62, pw * 0.48, -ph);
+        ctx.quadraticCurveTo(pw * 0.72, -ph * 0.55, pw * 0.92, -sc * 0.68);
         ctx.closePath();
         ctx.fill();
 
-        // 左受光切面 + 右深墨暗面
-        ctx.fillStyle = 'rgba(198, 190, 218, 0.38)';
-        ctx.beginPath();
-        ctx.moveTo(-pw * 0.92, -sc * 0.68);
-        ctx.lineTo(-pw * 0.48, -ph);
-        ctx.lineTo(0, -ph - sc * 0.56);
-        ctx.lineTo(0, -sc * 0.68);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = 'rgba(32, 26, 46, 0.44)';
-        ctx.beginPath();
-        ctx.moveTo(0, -ph - sc * 0.56);
-        ctx.lineTo(pw * 0.48, -ph);
-        ctx.lineTo(pw * 0.92, -sc * 0.68);
-        ctx.lineTo(0, -sc * 0.68);
-        ctx.closePath();
-        ctx.fill();
-
-        // 双道鎏金符带
-        ctx.fillStyle = '#c8a65a';
-        ctx.fillRect(-pw * 0.78, -ph * 0.44, pw * 1.56, sc * 0.16);
-        ctx.fillRect(-pw * 0.58, -ph * 0.80, pw * 1.16, sc * 0.15);
+        // 柔金渐变符带（无硬矩形）
+        const rg1 = ctx.createLinearGradient(-pw * 0.78, 0, pw * 0.78, 0);
+        rg1.addColorStop(0, 'rgba(178, 142, 70, 0.35)');
+        rg1.addColorStop(0.45, 'rgba(222, 188, 106, 0.90)');
+        rg1.addColorStop(1, 'rgba(136, 106, 48, 0.42)');
+        ctx.fillStyle = rg1;
+        fillSoftRoundRect2D(ctx, -pw * 0.76, -ph * 0.44, pw * 1.52, sc * 0.15, sc * 0.06);
+        fillSoftRoundRect2D(ctx, -pw * 0.56, -ph * 0.80, pw * 1.12, sc * 0.14, sc * 0.06);
 
         // 顶部悬浮旋转发光金印环
         const haloY = -ph - sc * 1.05 + Math.sin(clockTime * 2.1 + p.phase) * sc * 0.18;
@@ -12326,7 +12859,7 @@
         ctx.restore();
         ctx.restore();
       } else if (p.kind === 'shrine_gate') {
-        // 四柱三间宋式青云牌坊（主楼高脊 + 左右次楼错落墨瓦顶 + 墨漆匾额 + 双红灯笼）
+        // 四柱三间宋式青云牌坊（水墨渐染石柱 + 泼墨渐变飞檐黛瓦顶 + 柔晕金匾 + 双红灯笼）
         const sc = ppuS * 0.90;
         const isEW = p.dir === 'ew';
         const mSpan = sc * (isEW ? 1.15 : 1.68);
@@ -12336,71 +12869,109 @@
         ctx.save();
         ctx.globalAlpha = fade;
         ctx.translate(pos.x, pos.y);
-        if (splashInkStamp2d) {
-          ctx.save();
-          ctx.globalAlpha = 0.30 * fade;
-          ctx.drawImage(splashInkStamp2d, -sSpan * 1.35, -sc * 0.45, sSpan * 2.7, sc * 1.15);
-          ctx.restore();
-        }
-        // 四根立柱与抱鼓石座
+        drawSoftInkShadow2D(ctx, 0, sc * 0.14, sSpan * 2.85, sc * 1.35, 0.88);
+        // 四根微收分水墨石柱与抱鼓石座
         for (const side of [-1, 1]) {
           // 侧柱
           const spx = side * sSpan;
           const spw = sc * 0.24;
-          ctx.fillStyle = '#9b9386';
-          ctx.fillRect(spx - spw * 0.5, -hSide, spw, hSide);
-          ctx.fillStyle = '#4e4a43';
-          ctx.fillRect(spx - spw * 0.9, -sc * 0.32, spw * 1.8, sc * 0.36);
+          const sColG = ctx.createLinearGradient(spx - spw, 0, spx + spw, 0);
+          sColG.addColorStop(0, '#c8c0b0');
+          sColG.addColorStop(0.55, '#958e81');
+          sColG.addColorStop(1, '#58534b');
+          ctx.fillStyle = sColG;
+          ctx.beginPath();
+          ctx.moveTo(spx - spw * 0.56, 0);
+          ctx.lineTo(spx - spw * 0.42, -hSide);
+          ctx.lineTo(spx + spw * 0.42, -hSide);
+          ctx.lineTo(spx + spw * 0.56, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = 'rgba(64, 60, 54, 0.88)';
+          fillSoftRoundRect2D(ctx, spx - spw * 0.9, -sc * 0.32, spw * 1.8, sc * 0.36, sc * 0.10);
+
           // 主柱
           const mpx = side * mSpan;
           const mpw = sc * 0.30;
-          ctx.fillStyle = '#aba396';
-          ctx.fillRect(mpx - mpw * 0.5, -hMain, mpw, hMain);
-          ctx.fillStyle = 'rgba(232, 226, 212, 0.48)';
-          ctx.fillRect(mpx - mpw * 0.5, -hMain, mpw * 0.45, hMain);
-          ctx.fillStyle = '#4b4740';
-          ctx.fillRect(mpx - mpw * 0.9, -sc * 0.38, mpw * 1.8, sc * 0.42);
-          // 次间横梁与次楼翘角墨瓦顶
-          const sxMid = side * (mSpan + sSpan) * 0.5;
-          const sW = (sSpan - mSpan) * 1.18;
-          ctx.fillStyle = '#33251e';
-          ctx.fillRect(sxMid - sW * 0.5, -hSide - sc * 0.08, sW, sc * 0.24);
-          ctx.fillStyle = '#181c1b';
+          const mColG = ctx.createLinearGradient(mpx - mpw, 0, mpx + mpw, 0);
+          mColG.addColorStop(0, '#dcd4c3');
+          mColG.addColorStop(0.5, '#a49c8e');
+          mColG.addColorStop(1, '#5d584f');
+          ctx.fillStyle = mColG;
           ctx.beginPath();
-          ctx.moveTo(sxMid - sW * 0.72, -hSide - sc * 0.06);
-          ctx.quadraticCurveTo(sxMid, -hSide - sc * 0.76, sxMid + sW * 0.72, -hSide - sc * 0.06);
-          ctx.quadraticCurveTo(sxMid, -hSide - sc * 0.22, sxMid - sW * 0.72, -hSide - sc * 0.06);
+          ctx.moveTo(mpx - mpw * 0.58, 0);
+          ctx.lineTo(mpx - mpw * 0.44, -hMain);
+          ctx.lineTo(mpx + mpw * 0.44, -hMain);
+          ctx.lineTo(mpx + mpw * 0.58, 0);
           ctx.closePath();
           ctx.fill();
-          // 门楼下红灯笼
+          ctx.fillStyle = 'rgba(56, 52, 46, 0.90)';
+          fillSoftRoundRect2D(ctx, mpx - mpw * 0.9, -sc * 0.38, mpw * 1.8, sc * 0.42, sc * 0.11);
+
+          // 次间横梁与次楼湿墨渐变翘角黛瓦顶
+          const sxMid = side * (mSpan + sSpan) * 0.5;
+          const sW = (sSpan - mSpan) * 1.18;
+          ctx.fillStyle = 'rgba(54, 41, 34, 0.90)';
+          fillSoftRoundRect2D(ctx, sxMid - sW * 0.5, -hSide - sc * 0.08, sW, sc * 0.22, sc * 0.07);
+          const sRoofG = ctx.createLinearGradient(0, -hSide - sc * 0.78, 0, -hSide - sc * 0.04);
+          sRoofG.addColorStop(0.0, '#181c1b');
+          sRoofG.addColorStop(0.45, '#525b57');
+          sRoofG.addColorStop(0.85, '#252c2a');
+          sRoofG.addColorStop(1.0, '#151918');
+          ctx.fillStyle = sRoofG;
+          ctx.beginPath();
+          ctx.moveTo(sxMid - sW * 0.74, -hSide - sc * 0.05);
+          ctx.quadraticCurveTo(sxMid, -hSide - sc * 0.78, sxMid + sW * 0.74, -hSide - sc * 0.05);
+          ctx.quadraticCurveTo(sxMid, -hSide - sc * 0.22, sxMid - sW * 0.74, -hSide - sc * 0.05);
+          ctx.closePath();
+          ctx.fill();
+
+          // 门楼下红灯笼与暖光晕
+          if (lanternGlowStamp2d) {
+            ctx.save();
+            ctx.globalAlpha = 0.52 * fade;
+            ctx.drawImage(lanternGlowStamp2d, side * mSpan * 0.74 - sc * 0.58, -hMain + sc * 0.54, sc * 1.16, sc * 1.16);
+            ctx.restore();
+          }
           ctx.fillStyle = '#9e2e1d';
           ctx.beginPath();
           ctx.ellipse(side * mSpan * 0.74, -hMain + sc * 1.12, sc * 0.16, sc * 0.22, 0, 0, Math.PI * 2);
           ctx.fill();
         }
-        // 中间主跨双层雕梁 + 金框墨匾 + 主楼歇山墨瓦飞檐顶与鸱吻正脊
-        ctx.fillStyle = '#2d221c';
-        ctx.fillRect(-mSpan * 1.12, -hMain + sc * 0.62, mSpan * 2.24, sc * 0.22);
-        ctx.fillStyle = '#6e2c22';
-        ctx.fillRect(-mSpan * 1.22, -hMain - sc * 0.12, mSpan * 2.44, sc * 0.28);
-        ctx.fillStyle = '#141716';
-        ctx.fillRect(-mSpan * 0.48, -hMain + sc * 0.18, mSpan * 0.96, sc * 0.44);
-        ctx.strokeStyle = '#b59044';
-        ctx.lineWidth = Math.max(1.0, 1.3 * ps);
-        ctx.strokeRect(-mSpan * 0.48, -hMain + sc * 0.18, mSpan * 0.96, sc * 0.44);
-
-        ctx.fillStyle = '#171b1a';
+        // 中间主跨双层柔和额枋 + 柔墨金匾 + 主楼湿墨渐变歇山飞檐顶
+        ctx.fillStyle = 'rgba(48, 37, 31, 0.90)';
+        fillSoftRoundRect2D(ctx, -mSpan * 1.12, -hMain + sc * 0.62, mSpan * 2.24, sc * 0.21, sc * 0.07);
+        const topLintG = ctx.createLinearGradient(0, -hMain - sc * 0.12, 0, -hMain + sc * 0.16);
+        topLintG.addColorStop(0, '#7d3629');
+        topLintG.addColorStop(1, '#4c1e17');
+        ctx.fillStyle = topLintG;
+        fillSoftRoundRect2D(ctx, -mSpan * 1.22, -hMain - sc * 0.12, mSpan * 2.44, sc * 0.26, sc * 0.08);
+        ctx.fillStyle = 'rgba(24, 28, 26, 0.88)';
+        fillSoftRoundRect2D(ctx, -mSpan * 0.48, -hMain + sc * 0.18, mSpan * 0.96, sc * 0.42, sc * 0.09);
+        ctx.strokeStyle = 'rgba(186, 152, 82, 0.58)';
+        ctx.lineWidth = Math.max(0.9, 1.1 * ps);
         ctx.beginPath();
-        ctx.moveTo(-mSpan * 1.54, -hMain - sc * 0.08);
-        ctx.quadraticCurveTo(-mSpan * 0.75, -hMain - sc * 0.56, -mSpan * 0.62, -hMain - sc * 0.96);
+        ctx.roundRect ? ctx.roundRect(-mSpan * 0.46, -hMain + sc * 0.20, mSpan * 0.92, sc * 0.38, sc * 0.07) : ctx.rect(-mSpan * 0.46, -hMain + sc * 0.20, mSpan * 0.92, sc * 0.38);
+        ctx.stroke();
+
+        const mRoofG = ctx.createLinearGradient(0, -hMain - sc * 0.98, 0, -hMain - sc * 0.06);
+        mRoofG.addColorStop(0.0, '#161a19');
+        mRoofG.addColorStop(0.38, '#555e5a');
+        mRoofG.addColorStop(0.75, '#2b3331');
+        mRoofG.addColorStop(1.0, '#151918');
+        ctx.fillStyle = mRoofG;
+        ctx.beginPath();
+        ctx.moveTo(-mSpan * 1.56, -hMain - sc * 0.07);
+        ctx.quadraticCurveTo(-mSpan * 0.76, -hMain - sc * 0.58, -mSpan * 0.62, -hMain - sc * 0.96);
         ctx.lineTo(mSpan * 0.62, -hMain - sc * 0.96);
-        ctx.quadraticCurveTo(mSpan * 0.75, -hMain - sc * 0.56, mSpan * 1.54, -hMain - sc * 0.08);
-        ctx.quadraticCurveTo(0, -hMain - sc * 0.28, -mSpan * 1.54, -hMain - sc * 0.08);
+        ctx.quadraticCurveTo(mSpan * 0.76, -hMain - sc * 0.58, mSpan * 1.56, -hMain - sc * 0.07);
+        ctx.quadraticCurveTo(0, -hMain - sc * 0.28, -mSpan * 1.56, -hMain - sc * 0.07);
         ctx.closePath();
         ctx.fill();
-        // 正脊与鸱吻
-        ctx.strokeStyle = '#928058';
-        ctx.lineWidth = Math.max(1.2, 2.0 * ps);
+        // 柔和正脊淡金灰光
+        ctx.strokeStyle = 'rgba(164, 148, 114, 0.65)';
+        ctx.lineWidth = Math.max(1.1, 1.7 * ps);
+        ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(-mSpan * 0.66, -hMain - sc * 0.98);
         ctx.lineTo(mSpan * 0.66, -hMain - sc * 0.98);
@@ -12433,109 +13004,171 @@
         ctx.fill();
         ctx.restore();
       } else if (p.kind === 'town_pavilion') {
-        // 宋式重檐歇山飞檐亭阁（须弥座台阶 + 格窗美人靠 + 筒瓦双檐 + 正脊鸱吻翘角 + 四角红灯笼）
+        // 宋式水墨重檐歇山飞檐亭阁（羽化落地墨影 + 渐染须弥座 + 暖宣柔棂格窗 + 湿墨晕染双檐 + 宣纸柔匾）
         const sc = ppuS * 0.92;
         ctx.save();
         ctx.globalAlpha = fade;
         ctx.translate(pos.x, pos.y);
-        if (splashInkStamp2d) {
-          ctx.save();
-          ctx.globalAlpha = 0.30 * fade;
-          ctx.drawImage(splashInkStamp2d, -sc * 3.6, -sc * 0.95, sc * 7.2, sc * 2.2);
-          ctx.restore();
-        }
-        // 两阶须弥座台基 + 正面石阶
-        ctx.fillStyle = '#4b4740';
-        ctx.fillRect(-sc * 2.85, -sc * 0.34, sc * 5.70, sc * 0.44);
-        ctx.fillStyle = '#8f887b';
-        ctx.fillRect(-sc * 2.68, -sc * 0.62, sc * 5.36, sc * 0.30);
-        ctx.fillStyle = '#a8a090';
-        ctx.fillRect(-sc * 0.85, -sc * 0.48, sc * 1.70, sc * 0.58);
-        ctx.fillStyle = 'rgba(40, 36, 32, 0.30)';
-        ctx.fillRect(-sc * 0.85, -sc * 0.30, sc * 1.70, sc * 0.08);
-        ctx.fillRect(-sc * 0.85, -sc * 0.12, sc * 1.70, sc * 0.08);
+        drawSoftInkShadow2D(ctx, 0, sc * 0.16, sc * 7.8, sc * 2.55, 0.92);
 
-        // 宣纸格窗内堂或传送阵台
+        // 两阶渐染水墨须弥座台基 + 柔角石阶
+        const plLowG = ctx.createLinearGradient(0, -sc * 0.36, 0, sc * 0.12);
+        plLowG.addColorStop(0, '#6a655c');
+        plLowG.addColorStop(0.6, '#4d4942');
+        plLowG.addColorStop(1, 'rgba(34, 32, 29, 0.72)');
+        ctx.fillStyle = plLowG;
+        fillSoftRoundRect2D(ctx, -sc * 2.86, -sc * 0.35, sc * 5.72, sc * 0.44, sc * 0.14);
+
+        const plTopG = ctx.createLinearGradient(-sc * 2.68, 0, sc * 2.68, 0);
+        plTopG.addColorStop(0, '#7c766b');
+        plTopG.addColorStop(0.45, '#aba394');
+        plTopG.addColorStop(1, '#6f695f');
+        ctx.fillStyle = plTopG;
+        fillSoftRoundRect2D(ctx, -sc * 2.68, -sc * 0.62, sc * 5.36, sc * 0.30, sc * 0.10);
+
+        const stepG = ctx.createLinearGradient(0, -sc * 0.48, 0, sc * 0.10);
+        stepG.addColorStop(0, '#bcb4a4');
+        stepG.addColorStop(0.55, '#968f82');
+        stepG.addColorStop(1, 'rgba(72, 68, 62, 0.70)');
+        ctx.fillStyle = stepG;
+        fillSoftRoundRect2D(ctx, -sc * 0.86, -sc * 0.48, sc * 1.72, sc * 0.56, sc * 0.10);
+        ctx.strokeStyle = 'rgba(40, 36, 32, 0.22)';
+        ctx.lineWidth = Math.max(0.9, sc * 0.06);
+        ctx.beginPath();
+        ctx.moveTo(-sc * 0.76, -sc * 0.28); ctx.lineTo(sc * 0.76, -sc * 0.28);
+        ctx.moveTo(-sc * 0.76, -sc * 0.10); ctx.lineTo(sc * 0.76, -sc * 0.10);
+        ctx.stroke();
+
+        // 宣纸暖光格窗内堂或传送阵台（无生硬矩形黑格子）
         if (!p.isWarp) {
-          ctx.fillStyle = '#e5dccb';
-          ctx.fillRect(-sc * 1.85, -sc * 2.68, sc * 3.70, sc * 2.08);
-          // 细格窗棂框与裙板
-          ctx.fillStyle = '#33261f';
-          ctx.fillRect(-sc * 1.85, -sc * 1.18, sc * 3.70, sc * 0.58);
-          ctx.strokeStyle = '#2b2019';
-          ctx.lineWidth = Math.max(0.9, sc * 0.06);
-          ctx.strokeRect(-sc * 1.72, -sc * 2.52, sc * 1.56, sc * 1.32);
-          ctx.strokeRect(sc * 0.16, -sc * 2.52, sc * 1.56, sc * 1.32);
-          for (const gx of [-1.20, -0.68, 0.68, 1.20]) {
+          const wallG = ctx.createRadialGradient(0, -sc * 1.88, sc * 0.2, 0, -sc * 1.72, sc * 2.15);
+          wallG.addColorStop(0, '#f2e9d4');
+          wallG.addColorStop(0.65, '#dfd6c4');
+          wallG.addColorStop(1, '#c4baa6');
+          ctx.fillStyle = wallG;
+          fillSoftRoundRect2D(ctx, -sc * 1.86, -sc * 2.68, sc * 3.72, sc * 2.08, sc * 0.08);
+          // 柔和胡桃墨木裙板渐变
+          const skG = ctx.createLinearGradient(0, -sc * 1.24, 0, -sc * 0.60);
+          skG.addColorStop(0, 'rgba(66, 52, 42, 0.78)');
+          skG.addColorStop(1, 'rgba(34, 26, 21, 0.92)');
+          ctx.fillStyle = skG;
+          fillSoftRoundRect2D(ctx, -sc * 1.86, -sc * 1.20, sc * 3.72, sc * 0.60, sc * 0.06);
+          // 柔和半透明水墨窗棂（破除死板黑框）
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = 'rgba(38, 31, 26, 0.44)';
+          ctx.lineWidth = Math.max(0.8, sc * 0.048);
+          for (const gx of [-1.22, -0.64, 0, 0.64, 1.22]) {
             ctx.beginPath();
             ctx.moveTo(sc * gx, -sc * 2.52);
-            ctx.lineTo(sc * gx, -sc * 1.20);
+            ctx.lineTo(sc * gx, -sc * 1.22);
             ctx.stroke();
           }
           ctx.beginPath();
-          ctx.moveTo(-sc * 1.72, -sc * 1.86);
-          ctx.lineTo(sc * 1.72, -sc * 1.86);
+          ctx.moveTo(-sc * 1.72, -sc * 1.88);
+          ctx.lineTo(sc * 1.72, -sc * 1.88);
           ctx.stroke();
         } else {
-          ctx.fillStyle = '#4b4740';
+          const wdG = ctx.createRadialGradient(0, -sc * 0.68, sc * 0.2, 0, -sc * 0.64, sc * 1.8);
+          wdG.addColorStop(0, '#6a665d');
+          wdG.addColorStop(1, '#3d3a35');
+          ctx.fillStyle = wdG;
           ctx.beginPath();
           ctx.ellipse(0, -sc * 0.64, sc * 1.75, sc * 0.62, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = '#56a2d4';
+          ctx.strokeStyle = 'rgba(86, 162, 212, 0.82)';
           ctx.lineWidth = Math.max(1.8, 2.4 * ps);
           ctx.beginPath();
           ctx.ellipse(0, -sc * 0.84, sc * 1.55, sc * 0.64, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
 
-        // 四根胡桃/烟朱亭柱 + 美人靠木格栏杆
-        const pCol = (p.name === '炼剑坊' || p.name === '藏宝楼') ? '#6e2c22' : '#2c221d';
-        ctx.fillStyle = pCol;
+        // 四根微收分烟朱/胡桃墨木柱 + 美人靠柔墨木栏
+        const isRedPillar = (p.name === '炼剑坊' || p.name === '藏宝楼');
         for (const px of [-2.25, -0.95, 0.95, 2.25]) {
-          ctx.fillRect(sc * px - sc * 0.13, -sc * 2.95, sc * 0.26, sc * 2.34);
+          const cxp = sc * px;
+          const colG = ctx.createLinearGradient(cxp - sc * 0.14, 0, cxp + sc * 0.14, 0);
+          if (isRedPillar) {
+            colG.addColorStop(0, '#883a2d');
+            colG.addColorStop(0.55, '#6a2a20');
+            colG.addColorStop(1, '#3e1812');
+          } else {
+            colG.addColorStop(0, '#46372e');
+            colG.addColorStop(0.55, '#2d231d');
+            colG.addColorStop(1, '#1a1410');
+          }
+          ctx.fillStyle = colG;
+          ctx.beginPath();
+          ctx.moveTo(cxp - sc * 0.14, -sc * 0.60);
+          ctx.lineTo(cxp - sc * 0.11, -sc * 2.95);
+          ctx.lineTo(cxp + sc * 0.11, -sc * 2.95);
+          ctx.lineTo(cxp + sc * 0.14, -sc * 0.60);
+          ctx.closePath();
+          ctx.fill();
         }
-        ctx.fillStyle = '#2c221d';
-        ctx.fillRect(-sc * 2.25, -sc * 1.32, sc * 1.32, sc * 0.10);
-        ctx.fillRect(sc * 0.93, -sc * 1.32, sc * 1.32, sc * 0.10);
+        ctx.fillStyle = 'rgba(46, 36, 30, 0.86)';
+        fillSoftRoundRect2D(ctx, -sc * 2.25, -sc * 1.32, sc * 1.32, sc * 0.09, sc * 0.04);
+        fillSoftRoundRect2D(ctx, sc * 0.93, -sc * 1.32, sc * 1.32, sc * 0.09, sc * 0.04);
 
-        // 下檐斗拱檐带 + 一层阔展焦墨筒瓦飞檐屋顶
-        ctx.fillStyle = '#cfc6b4';
-        ctx.fillRect(-sc * 2.75, -sc * 3.06, sc * 5.50, sc * 0.18);
-        ctx.fillStyle = '#181c1b';
+        // 下檐柔和斗拱檐带 + 一层湿墨晕染宋式飞檐顶（脊浓 -> 坡烟青 -> 檐湿墨）
+        const brG = ctx.createLinearGradient(0, -sc * 3.08, 0, -sc * 2.88);
+        brG.addColorStop(0, '#a89f8e');
+        brG.addColorStop(1, '#d6cebd');
+        ctx.fillStyle = brG;
+        fillSoftRoundRect2D(ctx, -sc * 2.74, -sc * 3.06, sc * 5.48, sc * 0.17, sc * 0.06);
+
+        const roof1G = ctx.createLinearGradient(0, -sc * 4.24, 0, -sc * 2.88);
+        roof1G.addColorStop(0.00, '#161a19');
+        roof1G.addColorStop(0.32, '#4d5653');
+        roof1G.addColorStop(0.62, '#606864');
+        roof1G.addColorStop(0.86, '#2b3230');
+        roof1G.addColorStop(1.00, '#141817');
+        ctx.fillStyle = roof1G;
         ctx.beginPath();
-        ctx.moveTo(-sc * 3.65, -sc * 2.92);
-        ctx.quadraticCurveTo(-sc * 2.05, -sc * 3.35, -sc * 1.45, -sc * 4.22);
+        ctx.moveTo(-sc * 3.68, -sc * 2.90);
+        ctx.quadraticCurveTo(-sc * 2.05, -sc * 3.36, -sc * 1.45, -sc * 4.22);
         ctx.lineTo(sc * 1.45, -sc * 4.22);
-        ctx.quadraticCurveTo(sc * 2.05, -sc * 3.35, sc * 3.65, -sc * 2.92);
-        ctx.quadraticCurveTo(0, -sc * 3.16, -sc * 3.65, -sc * 2.92);
+        ctx.quadraticCurveTo(sc * 2.05, -sc * 3.36, sc * 3.68, -sc * 2.90);
+        ctx.quadraticCurveTo(0, -sc * 3.16, -sc * 3.68, -sc * 2.90);
         ctx.closePath();
         ctx.fill();
 
-        // 一层屋坡筒瓦瓦垄细线
-        ctx.strokeStyle = 'rgba(138, 150, 144, 0.28)';
-        ctx.lineWidth = Math.max(0.8, 1.0 * ps);
+        // 一层屋坡柔和微曲手绘瓦垄笔意（轻重浓淡变化，告别直尺放射线）
+        ctx.lineCap = 'round';
         for (let t = -4; t <= 4; t++) {
           const u = t / 4.5;
+          const a = 0.15 + (Math.abs(t) % 3) * 0.05;
+          ctx.strokeStyle = t % 2 === 0 ? `rgba(182, 192, 184, ${a.toFixed(3)})` : `rgba(16, 20, 19, ${(a + 0.10).toFixed(3)})`;
+          ctx.lineWidth = Math.max(0.8, (1.0 + (Math.abs(t) % 2) * 0.4) * ps);
           ctx.beginPath();
-          ctx.moveTo(u * sc * 1.35, -sc * 4.18);
-          ctx.lineTo(u * sc * 3.25, -sc * 3.04);
+          ctx.moveTo(u * sc * 1.35, -sc * 4.16);
+          ctx.quadraticCurveTo(u * sc * 2.15 + Math.sin(t) * sc * 0.06, -sc * 3.58, u * sc * 3.22, -sc * 3.04);
           ctx.stroke();
         }
 
-        // 二层重檐阁身 + 上檐筒瓦歇山顶 + 正脊鸱吻与宝顶
-        ctx.fillStyle = '#dfd5c3';
-        ctx.fillRect(-sc * 1.28, -sc * 4.56, sc * 2.56, sc * 0.44);
-        ctx.fillStyle = '#131716';
+        // 二层重檐暖宣阁身 + 上檐湿墨渐变歇山顶 + 柔金正脊与主题宝顶
+        const neckG = ctx.createLinearGradient(0, -sc * 4.58, 0, -sc * 4.12);
+        neckG.addColorStop(0, '#c8beab');
+        neckG.addColorStop(0.55, '#e8dfd0');
+        neckG.addColorStop(1, '#cfc5b2');
+        ctx.fillStyle = neckG;
+        fillSoftRoundRect2D(ctx, -sc * 1.28, -sc * 4.56, sc * 2.56, sc * 0.44, sc * 0.08);
+
+        const roof2G = ctx.createLinearGradient(0, -sc * 5.58, 0, -sc * 4.40);
+        roof2G.addColorStop(0.00, '#141817');
+        roof2G.addColorStop(0.36, '#4a5350');
+        roof2G.addColorStop(0.68, '#5a635f');
+        roof2G.addColorStop(1.00, '#171b1a');
+        ctx.fillStyle = roof2G;
         ctx.beginPath();
-        ctx.moveTo(-sc * 2.45, -sc * 4.42);
+        ctx.moveTo(-sc * 2.48, -sc * 4.40);
         ctx.quadraticCurveTo(-sc * 1.25, -sc * 4.78, -sc * 0.85, -sc * 5.56);
         ctx.lineTo(sc * 0.85, -sc * 5.56);
-        ctx.quadraticCurveTo(sc * 1.25, -sc * 4.78, sc * 2.45, -sc * 4.42);
-        ctx.quadraticCurveTo(0, -sc * 4.66, -sc * 2.45, -sc * 4.42);
+        ctx.quadraticCurveTo(sc * 1.25, -sc * 4.78, sc * 2.48, -sc * 4.40);
+        ctx.quadraticCurveTo(0, -sc * 4.66, -sc * 2.48, -sc * 4.40);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = '#8f7d58';
-        ctx.lineWidth = Math.max(1.2, 1.9 * ps);
+        ctx.strokeStyle = 'rgba(162, 146, 112, 0.68)';
+        ctx.lineWidth = Math.max(1.1, 1.7 * ps);
         ctx.beginPath();
         ctx.moveTo(-sc * 0.90, -sc * 5.58);
         ctx.lineTo(sc * 0.90, -sc * 5.58);
@@ -12543,7 +13176,7 @@
         // 主题宝顶
         ctx.fillStyle = p.accent || '#c6922e';
         ctx.beginPath();
-        ctx.arc(0, -sc * 5.82, sc * 0.22, 0, Math.PI * 2);
+        ctx.arc(0, -sc * 5.82, sc * 0.21, 0, Math.PI * 2);
         ctx.fill();
 
         // 檐角悬挂四盏烟朱宫灯 + 暖琥珀柔晕
@@ -12560,25 +13193,34 @@
           ctx.beginPath();
           ctx.ellipse(lx, ly, sc * 0.16, sc * 0.24, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = '#181a19';
-          ctx.fillRect(lx - sc * 0.14, ly - sc * 0.28, sc * 0.28, sc * 0.08);
+          ctx.fillStyle = 'rgba(26, 28, 27, 0.86)';
+          ctx.beginPath();
+          ctx.ellipse(lx, ly - sc * 0.24, sc * 0.14, sc * 0.05, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
 
-        // 宣纸匾额
+        // 宣纸柔晕卷匾（圆角淡墨晕染，告别僵硬方框）
         const fz = Math.max(10, Math.min(15, Math.round(sc * 0.58)));
         ctx.font = `700 ${fz}px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif`;
         const tw = ctx.measureText(p.name || '').width;
-        const bw = tw + 16;
+        const bw = tw + 18;
         const bh = fz + 8;
-        ctx.fillStyle = 'rgba(246, 241, 232, 0.92)';
-        ctx.fillRect(-bw * 0.5, -sc * 6.65 - bh * 0.5, bw, bh);
+        const pyPlaque = -sc * 6.65;
+        const pqG = ctx.createRadialGradient(0, pyPlaque, 2, 0, pyPlaque, bw * 0.65);
+        pqG.addColorStop(0, 'rgba(248, 243, 234, 0.94)');
+        pqG.addColorStop(0.8, 'rgba(238, 232, 220, 0.84)');
+        pqG.addColorStop(1, 'rgba(224, 216, 200, 0.52)');
+        ctx.fillStyle = pqG;
+        fillSoftRoundRect2D(ctx, -bw * 0.5, pyPlaque - bh * 0.5, bw, bh, bh * 0.36);
         ctx.strokeStyle = p.accent || '#2b6b5c';
-        ctx.lineWidth = 1.4;
-        ctx.strokeRect(-bw * 0.5, -sc * 6.65 - bh * 0.5, bw, bh);
+        ctx.globalAlpha = 0.48 * fade;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.globalAlpha = fade;
         ctx.fillStyle = '#1b1a18';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(p.name || '', 0, -sc * 6.65);
+        ctx.fillText(p.name || '', 0, pyPlaque);
         ctx.restore();
       } else if (p.kind === 'crimson_crag') {
         const sc = ppuS * 0.94;
@@ -12630,37 +13272,42 @@
         ctx.fill();
         ctx.restore();
       } else if (p.kind === 'bamboo_pavilion') {
-        // 竹林茅草茶亭（青苔圆基 + 6 根修竹柱 + 风化茅草圆锥顶 + 石茶桌与石凳）
+        // 竹林茅草茶亭（羽化底影 + 渐变青苔圆基 + 修竹墨柱 + 渐染茅草圆锥顶 + 圆润石茶桌凳）
         const sc = ppuS * 0.96;
         ctx.save();
         ctx.globalAlpha = fade;
         ctx.translate(pos.x, pos.y);
-        if (splashInkStamp2d) {
-          ctx.save();
-          ctx.globalAlpha = 0.28 * fade;
-          ctx.drawImage(splashInkStamp2d, -sc * 3.0, -sc * 0.72, sc * 6.0, sc * 1.85);
-          ctx.restore();
-        }
-        ctx.fillStyle = '#737066';
+        drawSoftInkShadow2D(ctx, 0, sc * 0.18, sc * 6.4, sc * 2.2, 0.84);
+        const bpBaseG = ctx.createRadialGradient(-sc * 0.4, -sc * 0.15, sc * 0.2, 0, 0, sc * 2.5);
+        bpBaseG.addColorStop(0, '#9b9588');
+        bpBaseG.addColorStop(0.7, '#726e64');
+        bpBaseG.addColorStop(1, 'rgba(64, 62, 56, 0.72)');
+        ctx.fillStyle = bpBaseG;
         ctx.beginPath();
         ctx.ellipse(0, 0, sc * 2.45, sc * 1.05, 0, 0, Math.PI * 2);
         ctx.fill();
-        // 石茶桌与石凳
-        ctx.fillStyle = '#aba496';
-        ctx.fillRect(-sc * 0.24, -sc * 0.82, sc * 0.48, sc * 0.58);
+        // 圆润石茶桌与石凳
+        ctx.fillStyle = '#9b9487';
+        fillSoftRoundRect2D(ctx, -sc * 0.24, -sc * 0.82, sc * 0.48, sc * 0.58, sc * 0.10);
+        ctx.fillStyle = '#b6aea0';
         ctx.beginPath();
         ctx.ellipse(0, -sc * 0.86, sc * 0.62, sc * 0.26, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#8b8478';
-        ctx.fillRect(-sc * 1.15, -sc * 0.48, sc * 0.34, sc * 0.38);
-        ctx.fillRect(sc * 0.82, -sc * 0.48, sc * 0.34, sc * 0.38);
+        fillSoftRoundRect2D(ctx, -sc * 1.15, -sc * 0.48, sc * 0.34, sc * 0.38, sc * 0.10);
+        fillSoftRoundRect2D(ctx, sc * 0.82, -sc * 0.48, sc * 0.34, sc * 0.38, sc * 0.10);
         // 纤细墨竹亭柱
-        ctx.fillStyle = '#222d28';
+        ctx.fillStyle = 'rgba(34, 45, 40, 0.92)';
         for (const px of [-1.85, -0.78, 0.78, 1.85]) {
-          ctx.fillRect(sc * px - sc * 0.08, -sc * 2.68, sc * 0.16, sc * 2.45);
+          fillSoftRoundRect2D(ctx, sc * px - sc * 0.08, -sc * 2.68, sc * 0.16, sc * 2.45, sc * 0.06);
         }
-        // 风化茅草圆锥顶 + 枯草笔触
-        ctx.fillStyle = '#746750';
+        // 风化茅草渐变圆锥顶 + 疏密手绘枯草笔触
+        const thG = ctx.createLinearGradient(0, -sc * 4.38, 0, -sc * 2.32);
+        thG.addColorStop(0, '#4f4638');
+        thG.addColorStop(0.45, '#86785e');
+        thG.addColorStop(0.85, '#665a46');
+        thG.addColorStop(1, '#363026');
+        ctx.fillStyle = thG;
         ctx.beginPath();
         ctx.moveTo(-sc * 2.95, -sc * 2.52);
         ctx.quadraticCurveTo(-sc * 1.15, -sc * 3.45, 0, -sc * 4.35);
@@ -12668,71 +13315,90 @@
         ctx.quadraticCurveTo(0, -sc * 2.22, -sc * 2.95, -sc * 2.52);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = 'rgba(42, 36, 28, 0.45)';
-        ctx.lineWidth = Math.max(0.9, 1.1 * ps);
+        ctx.strokeStyle = 'rgba(42, 36, 28, 0.36)';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(0.8, 1.0 * ps);
         for (let k = -4; k <= 4; k++) {
           ctx.beginPath();
-          ctx.moveTo(0, -sc * 4.28);
-          ctx.lineTo(k * sc * 0.62, -sc * 2.48);
+          ctx.moveTo(0, -sc * 4.26);
+          ctx.quadraticCurveTo(k * sc * 0.32, -sc * 3.35, k * sc * 0.62, -sc * 2.48);
           ctx.stroke();
         }
         ctx.fillStyle = '#242e29';
         ctx.beginPath();
-        ctx.arc(0, -sc * 4.42, sc * 0.18, 0, Math.PI * 2);
+        ctx.arc(0, -sc * 4.42, sc * 0.17, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       } else if (p.kind === 'tomb_stele') {
-        // 古剑冢风化裂纹古碑
+        // 古剑冢风化裂纹水墨古碑（羽化底影 + 渐变风化碑身 + 柔角碑首）
         const sc = ppuS * 0.92;
         ctx.save();
         ctx.globalAlpha = fade;
         ctx.translate(pos.x, pos.y);
+        drawSoftInkShadow2D(ctx, 0, sc * 0.08, sc * 2.4, sc * 0.92, 0.72);
         ctx.fillStyle = '#484542';
-        ctx.fillRect(-sc * 0.78, -sc * 0.36, sc * 1.56, sc * 0.42);
+        fillSoftRoundRect2D(ctx, -sc * 0.78, -sc * 0.36, sc * 1.56, sc * 0.42, sc * 0.10);
         ctx.rotate(p.tilt || 0);
-        ctx.fillStyle = '#635f5a';
-        ctx.fillRect(-sc * 0.48, -sc * 2.85, sc * 0.96, sc * 2.55);
-        ctx.fillStyle = 'rgba(202, 196, 184, 0.34)';
-        ctx.fillRect(-sc * 0.44, -sc * 2.80, sc * 0.36, sc * 2.45);
-        ctx.strokeStyle = 'rgba(176, 56, 42, 0.76)';
+        const stG = ctx.createLinearGradient(-sc * 0.5, -sc * 2.85, sc * 0.5, -sc * 0.3);
+        stG.addColorStop(0, '#8d877e');
+        stG.addColorStop(0.55, '#64605a');
+        stG.addColorStop(1, '#3b3936');
+        ctx.fillStyle = stG;
+        fillSoftRoundRect2D(ctx, -sc * 0.48, -sc * 2.85, sc * 0.96, sc * 2.55, sc * 0.16);
+        ctx.strokeStyle = 'rgba(176, 56, 42, 0.72)';
+        ctx.lineCap = 'round';
         ctx.lineWidth = Math.max(1.1, sc * 0.08);
         ctx.beginPath();
         ctx.moveTo(-sc * 0.10, -sc * 2.55);
-        ctx.lineTo(sc * 0.14, -sc * 1.68);
-        ctx.lineTo(-sc * 0.06, -sc * 0.82);
+        ctx.quadraticCurveTo(sc * 0.16, -sc * 1.68, -sc * 0.06, -sc * 0.82);
         ctx.stroke();
         ctx.restore();
       } else if (p.kind === 'pillar_arch') {
-        // 太虚石阵石门框横梁
+        // 太虚石阵柔墨石门框（羽化落地影 + 水墨渐染石柱与微弧横额）
         const sc = ppuS * 0.94;
         ctx.save();
         ctx.globalAlpha = fade;
         ctx.translate(pos.x, pos.y);
+        drawSoftInkShadow2D(ctx, 0, sc * 0.16, sc * 6.8, sc * 1.6, 0.82);
         for (const side of [-1, 1]) {
+          const px = side * sc * 2.15;
           ctx.fillStyle = '#45404d';
-          ctx.fillRect(side * sc * 2.15 - sc * 0.62, -sc * 0.44, sc * 1.24, sc * 0.48);
-          ctx.fillStyle = '#5d5767';
-          ctx.fillRect(side * sc * 2.15 - sc * 0.44, -sc * 4.55, sc * 0.88, sc * 4.18);
+          fillSoftRoundRect2D(ctx, px - sc * 0.62, -sc * 0.44, sc * 1.24, sc * 0.48, sc * 0.12);
+          const apG = ctx.createLinearGradient(px - sc * 0.44, 0, px + sc * 0.44, 0);
+          apG.addColorStop(0, '#837b90');
+          apG.addColorStop(0.5, '#5d5767');
+          apG.addColorStop(1, '#35313e');
+          ctx.fillStyle = apG;
+          fillSoftRoundRect2D(ctx, px - sc * 0.44, -sc * 4.55, sc * 0.88, sc * 4.18, sc * 0.12);
         }
-        ctx.fillStyle = '#756d80';
-        ctx.fillRect(-sc * 2.85, -sc * 5.20, sc * 5.70, sc * 0.68);
-        ctx.fillStyle = '#45404d';
-        ctx.fillRect(-sc * 3.12, -sc * 5.48, sc * 6.24, sc * 0.30);
-        ctx.fillStyle = '#c8a65a';
-        ctx.fillRect(-sc * 1.72, -sc * 4.94, sc * 3.44, sc * 0.16);
+        const lnG = ctx.createLinearGradient(0, -sc * 5.25, 0, -sc * 4.50);
+        lnG.addColorStop(0, '#8d849a');
+        lnG.addColorStop(1, '#585263');
+        ctx.fillStyle = lnG;
+        fillSoftRoundRect2D(ctx, -sc * 2.85, -sc * 5.20, sc * 5.70, sc * 0.68, sc * 0.14);
+        ctx.fillStyle = '#3b3744';
+        fillSoftRoundRect2D(ctx, -sc * 3.12, -sc * 5.48, sc * 6.24, sc * 0.30, sc * 0.11);
+        ctx.fillStyle = 'rgba(210, 174, 96, 0.86)';
+        fillSoftRoundRect2D(ctx, -sc * 1.72, -sc * 4.94, sc * 3.44, sc * 0.15, sc * 0.06);
         ctx.restore();
       } else if (p.kind === 'mountain_shrine') {
-        // 秘境「山神石龛」（石座 + 暗龛烛火 + 迷你翘角墨瓦顶 + 飘拂朱红祈福丝带）
+        // 秘境「山神石龛」（羽化墨影 + 粉墙水墨石龛 + 湿墨渐变翘角顶 + 飘拂朱红祈福丝带）
         const sc = ppuS * 0.92;
         ctx.save();
         ctx.globalAlpha = fade;
         ctx.translate(pos.x, pos.y);
+        drawSoftInkShadow2D(ctx, 0, sc * 0.10, sc * 3.2, sc * 1.15, 0.82);
         ctx.fillStyle = '#56524b';
-        ctx.fillRect(-sc * 1.08, -sc * 0.36, sc * 2.16, sc * 0.42);
-        ctx.fillStyle = '#787268';
-        ctx.fillRect(-sc * 0.72, -sc * 1.88, sc * 1.44, sc * 1.54);
-        ctx.fillStyle = '#1e1c1a';
-        ctx.fillRect(-sc * 0.36, -sc * 1.54, sc * 0.72, sc * 0.92);
+        fillSoftRoundRect2D(ctx, -sc * 1.08, -sc * 0.36, sc * 2.16, sc * 0.40, sc * 0.11);
+        const sbG = ctx.createLinearGradient(0, -sc * 1.90, 0, -sc * 0.34);
+        sbG.addColorStop(0, '#969085');
+        sbG.addColorStop(0.22, '#dcd5c6');
+        sbG.addColorStop(0.75, '#c8c1b2');
+        sbG.addColorStop(1, '#54544e');
+        ctx.fillStyle = sbG;
+        fillSoftRoundRect2D(ctx, -sc * 0.72, -sc * 1.88, sc * 1.44, sc * 1.54, sc * 0.12);
+        ctx.fillStyle = 'rgba(30, 28, 26, 0.88)';
+        fillSoftRoundRect2D(ctx, -sc * 0.36, -sc * 1.54, sc * 0.72, sc * 0.92, sc * 0.14);
         // 龛内暖琥珀灯火
         if (lanternGlowStamp2d) {
           ctx.save();
@@ -12744,12 +13410,16 @@
         ctx.beginPath();
         ctx.arc(0, -sc * 0.98, sc * 0.14, 0, Math.PI * 2);
         ctx.fill();
-        // 迷你翘角墨瓦龛顶
-        ctx.fillStyle = '#181c1b';
+        // 湿墨渐变翘角墨瓦龛顶
+        const srG = ctx.createLinearGradient(0, -sc * 2.75, 0, -sc * 1.80);
+        srG.addColorStop(0, '#161a19');
+        srG.addColorStop(0.45, '#545d59');
+        srG.addColorStop(1, '#181c1b');
+        ctx.fillStyle = srG;
         ctx.beginPath();
-        ctx.moveTo(-sc * 1.32, -sc * 1.82);
-        ctx.quadraticCurveTo(0, -sc * 2.75, sc * 1.32, -sc * 1.82);
-        ctx.quadraticCurveTo(0, -sc * 2.02, -sc * 1.32, -sc * 1.82);
+        ctx.moveTo(-sc * 1.34, -sc * 1.82);
+        ctx.quadraticCurveTo(0, -sc * 2.76, sc * 1.34, -sc * 1.82);
+        ctx.quadraticCurveTo(0, -sc * 2.02, -sc * 1.34, -sc * 1.82);
         ctx.closePath();
         ctx.fill();
         // 龛侧飘拂朱红祈福丝带
@@ -12769,6 +13439,7 @@
         ctx.save();
         ctx.globalAlpha = fade;
         ctx.translate(pos.x, pos.y);
+        drawSoftInkShadow2D(ctx, 0, sc * 0.18, sc * 7.6, sc * 4.4, 0.70);
         ctx.fillStyle = '#d9d4c4';
         ctx.beginPath();
         ctx.ellipse(0, 0, sc * 3.1, sc * 1.85, 0, 0, Math.PI * 2);
@@ -12782,52 +13453,124 @@
         }
         ctx.restore();
       } else if (p.kind === 'town_wall') {
+        // 江南宋式「粉墙黛瓦」围墙（羽化落地影 + 墙根潮墨渐染白墙 + 连续曲坡黛瓦脊帽，彻底消除方块城垛）
         const sc = ppuS;
         ctx.save();
         ctx.globalAlpha = fade;
         ctx.translate(pos.x, pos.y);
         if (p.orient === 'ns') {
-          const w = sc * 10.4;
-          const h = sc * 1.25;
-          ctx.fillStyle = '#928b7f';
-          ctx.fillRect(-w * 0.5, -h, w, h);
-          ctx.fillStyle = '#2d3b38';
-          ctx.fillRect(-w * 0.52, -h - sc * 0.22, w * 1.04, sc * 0.26);
-          ctx.fillStyle = '#756f65';
-          for (let k = -3.6; k <= 3.61; k += 2.4) {
-            ctx.fillRect(k * sc - sc * 0.34, -h - sc * 0.46, sc * 0.68, sc * 0.28);
-          }
+          const w = sc * 10.6;
+          const h = sc * 1.28;
+          drawSoftInkShadow2D(ctx, 0, sc * 0.14, w * 1.14, sc * 1.35, 0.85);
+          const wallG = ctx.createLinearGradient(0, -h, 0, 0);
+          wallG.addColorStop(0.00, '#8a877d');
+          wallG.addColorStop(0.18, '#dcd6c7');
+          wallG.addColorStop(0.68, '#d4cdbd');
+          wallG.addColorStop(0.88, '#7a7b72');
+          wallG.addColorStop(1.00, 'rgba(46, 49, 45, 0.88)');
+          ctx.fillStyle = wallG;
+          fillSoftRoundRect2D(ctx, -w * 0.5, -h, w, h, sc * 0.08);
+          // 连续曲坡黛瓦脊帽（湿墨渐变 + 柔和起翘）
+          const capG = ctx.createLinearGradient(0, -h - sc * 0.46, 0, -h + sc * 0.06);
+          capG.addColorStop(0.00, '#161a19');
+          capG.addColorStop(0.42, '#535c58');
+          capG.addColorStop(0.82, '#272e2c');
+          capG.addColorStop(1.00, '#151918');
+          ctx.fillStyle = capG;
+          ctx.beginPath();
+          ctx.moveTo(-w * 0.53, -h + sc * 0.04);
+          ctx.quadraticCurveTo(-w * 0.48, -h - sc * 0.34, -w * 0.44, -h - sc * 0.42);
+          ctx.lineTo(w * 0.44, -h - sc * 0.42);
+          ctx.quadraticCurveTo(w * 0.48, -h - sc * 0.34, w * 0.53, -h + sc * 0.04);
+          ctx.quadraticCurveTo(0, -h - sc * 0.05, -w * 0.53, -h + sc * 0.04);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(164, 172, 166, 0.24)';
+          ctx.lineWidth = Math.max(0.8, 1.1 * ps);
+          ctx.beginPath();
+          ctx.moveTo(-w * 0.44, -h - sc * 0.41);
+          ctx.lineTo(w * 0.44, -h - sc * 0.41);
+          ctx.stroke();
         } else {
-          const w = sc * 0.82;
+          const w = sc * 0.86;
           const h = sc * 5.8 * Y_SQUASH_2D;
-          ctx.fillStyle = '#8b8478';
-          ctx.fillRect(-w * 0.5, -h * 0.5 - sc * 0.95, w, h + sc * 0.95);
-          ctx.fillStyle = '#2d3b38';
-          ctx.fillRect(-w * 0.62, -h * 0.5 - sc * 1.12, w * 1.24, sc * 0.26);
+          drawSoftInkShadow2D(ctx, 0, sc * 0.14, sc * 2.1, h + sc * 1.4, 0.78);
+          const wallEW = ctx.createLinearGradient(-w * 0.5, 0, w * 0.5, 0);
+          wallEW.addColorStop(0, '#dcd5c6');
+          wallEW.addColorStop(0.65, '#bdb7a8');
+          wallEW.addColorStop(1, '#585a53');
+          ctx.fillStyle = wallEW;
+          fillSoftRoundRect2D(ctx, -w * 0.5, -h * 0.5 - sc * 0.95, w, h + sc * 0.95, sc * 0.14);
+          const capEW = ctx.createLinearGradient(-w * 0.74, 0, w * 0.74, 0);
+          capEW.addColorStop(0.0, '#181c1b');
+          capEW.addColorStop(0.45, '#555e5a');
+          capEW.addColorStop(1.0, '#161a19');
+          ctx.fillStyle = capEW;
+          fillSoftRoundRect2D(ctx, -w * 0.72, -h * 0.5 - sc * 1.18, w * 1.44, h + sc * 0.36, sc * 0.22);
         }
         ctx.restore();
       } else if (p.kind === 'watchtower') {
+        // 宋式收分墨瓦观望角楼（羽化底影 + 收分青石渐染台基 + 柔腰瓦檐 + 暖宣格窗 + 湿墨飞檐顶）
         const sc = ppuS * 0.88;
         ctx.save();
         ctx.globalAlpha = fade;
         ctx.translate(pos.x, pos.y);
-        // 石台基
-        ctx.fillStyle = '#857f74';
-        ctx.fillRect(-sc * 1.45, -sc * 1.9, sc * 2.9, sc * 1.9);
-        // 宣纸阁身
-        ctx.fillStyle = '#e5ddd0';
-        ctx.fillRect(-sc * 1.05, -sc * 3.3, sc * 2.1, sc * 1.45);
-        // 黛瓦飞檐顶
-        ctx.fillStyle = '#243330';
+        drawSoftInkShadow2D(ctx, 0, sc * 0.16, sc * 4.4, sc * 1.55, 0.88);
+        // 收分梯形水墨石台基
+        const wtBaseG = ctx.createLinearGradient(0, -sc * 1.92, 0, sc * 0.04);
+        wtBaseG.addColorStop(0.0, '#787268');
+        wtBaseG.addColorStop(0.45, '#999286');
+        wtBaseG.addColorStop(0.85, '#64625a');
+        wtBaseG.addColorStop(1.0, 'rgba(42, 42, 38, 0.84)');
+        ctx.fillStyle = wtBaseG;
         ctx.beginPath();
-        ctx.moveTo(-sc * 1.95, -sc * 3.25);
-        ctx.quadraticCurveTo(0, -sc * 4.85, sc * 1.95, -sc * 3.25);
-        ctx.quadraticCurveTo(0, -sc * 3.55, -sc * 1.95, -sc * 3.25);
+        ctx.moveTo(-sc * 1.52, 0);
+        ctx.lineTo(-sc * 1.24, -sc * 1.90);
+        ctx.lineTo(sc * 1.24, -sc * 1.90);
+        ctx.lineTo(sc * 1.52, 0);
+        ctx.closePath();
+        ctx.fill();
+        // 中层柔曲瓦腰檐
+        const wtMidG = ctx.createLinearGradient(0, -sc * 2.12, 0, -sc * 1.72);
+        wtMidG.addColorStop(0, '#222826');
+        wtMidG.addColorStop(0.5, '#525b57');
+        wtMidG.addColorStop(1, '#181c1b');
+        ctx.fillStyle = wtMidG;
+        ctx.beginPath();
+        ctx.moveTo(-sc * 1.58, -sc * 1.74);
+        ctx.quadraticCurveTo(0, -sc * 2.18, sc * 1.58, -sc * 1.74);
+        ctx.quadraticCurveTo(0, -sc * 1.88, -sc * 1.58, -sc * 1.74);
+        ctx.closePath();
+        ctx.fill();
+        // 暖光宣纸阁身与淡墨细棂
+        const wtRoomG = ctx.createRadialGradient(0, -sc * 2.62, sc * 0.15, 0, -sc * 2.62, sc * 1.35);
+        wtRoomG.addColorStop(0, '#f2e9d4');
+        wtRoomG.addColorStop(0.75, '#dfd6c4');
+        wtRoomG.addColorStop(1, '#c5bba8');
+        ctx.fillStyle = wtRoomG;
+        fillSoftRoundRect2D(ctx, -sc * 1.04, -sc * 3.30, sc * 2.08, sc * 1.42, sc * 0.08);
+        ctx.strokeStyle = 'rgba(40, 32, 26, 0.42)';
+        ctx.lineWidth = Math.max(0.8, sc * 0.05);
+        ctx.beginPath();
+        ctx.moveTo(0, -sc * 3.22); ctx.lineTo(0, -sc * 1.94);
+        ctx.moveTo(-sc * 0.96, -sc * 2.58); ctx.lineTo(sc * 0.96, -sc * 2.58);
+        ctx.stroke();
+        // 湿墨渐变黛瓦飞檐顶
+        const wtRoofG = ctx.createLinearGradient(0, -sc * 4.55, 0, -sc * 3.22);
+        wtRoofG.addColorStop(0.00, '#151918');
+        wtRoofG.addColorStop(0.38, '#535c58');
+        wtRoofG.addColorStop(0.78, '#28302e');
+        wtRoofG.addColorStop(1.00, '#141817');
+        ctx.fillStyle = wtRoofG;
+        ctx.beginPath();
+        ctx.moveTo(-sc * 1.98, -sc * 3.24);
+        ctx.quadraticCurveTo(0, -sc * 4.86, sc * 1.98, -sc * 3.24);
+        ctx.quadraticCurveTo(0, -sc * 3.55, -sc * 1.98, -sc * 3.24);
         ctx.closePath();
         ctx.fill();
         ctx.fillStyle = '#c6922e';
         ctx.beginPath();
-        ctx.arc(0, -sc * 4.45, sc * 0.20, 0, Math.PI * 2);
+        ctx.arc(0, -sc * 4.46, sc * 0.19, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       } else if (p.kind === 'ascend_terrace') {
@@ -12835,11 +13578,12 @@
         ctx.save();
         ctx.globalAlpha = fade;
         ctx.translate(pos.x, pos.y);
-        // 三阶八角白玉墨边升仙台
+        drawSoftInkShadow2D(ctx, 0, sc * 0.35, sc * 12.2, sc * 7.6, 0.78);
+        // 三阶八角水墨白玉升仙台（柔化淡墨边晕）
         const tiers = [
-          { r: 5.0, y: 0, fill: '#ddd6c8', edge: '#2a3130' },
-          { r: 3.75, y: -0.38, fill: '#e6e0d3', edge: '#303938' },
-          { r: 2.5, y: -0.76, fill: '#f0eadc', edge: '#b58932' },
+          { r: 5.0, y: 0, fillA: '#d5cebe', fillB: '#a8a193', edge: 'rgba(42, 49, 48, 0.52)' },
+          { r: 3.75, y: -0.38, fillA: '#e4ddd0', fillB: '#beb6a6', edge: 'rgba(48, 57, 56, 0.48)' },
+          { r: 2.5, y: -0.76, fillA: '#f2ece0', fillB: '#d2cab9', edge: 'rgba(181, 137, 50, 0.56)' },
         ];
         for (let ti = 0; ti < tiers.length; ti++) {
           const tr = tiers[ti];
@@ -12854,31 +13598,38 @@
             else ctx.lineTo(px, py);
           }
           ctx.closePath();
-          ctx.fillStyle = tr.fill;
+          const tg = ctx.createRadialGradient(-rr * 0.18, ry - rr * 0.12, rr * 0.1, 0, ry, rr);
+          tg.addColorStop(0, tr.fillA);
+          tg.addColorStop(1, tr.fillB);
+          ctx.fillStyle = tg;
           ctx.fill();
           ctx.strokeStyle = tr.edge;
-          ctx.lineWidth = Math.max(1.4, 2.0 * ps);
+          ctx.lineWidth = Math.max(1.2, 1.7 * ps);
           ctx.stroke();
         }
         // 旋转金墨八卦环
         const baguaR = 2.05 * sc;
         drawBaguaArray2D(ctx, 0, -1.05 * sc, baguaR, baguaR * Y_SQUASH_2D, clockTime * (0.45 + worldStormFactor * 1.4), '#c89c3c', 0.45 + worldStormFactor * 0.55);
 
-        // 宣纸「升仙台」匾额
+        // 宣纸柔晕「升仙台」匾额
         const fz = Math.max(11, Math.min(16, Math.round(sc * 0.62)));
         ctx.font = `700 ${fz}px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif`;
         const lbl = '升仙台';
         const tw = ctx.measureText(lbl).width;
-        const bw = tw + 22;
+        const bw = tw + 24;
         const bh = fz + 10;
         const by = -sc * 4.55;
-        ctx.fillStyle = 'rgba(246, 241, 232, 0.94)';
-        ctx.fillRect(-bw * 0.5, by - bh * 0.5, bw, bh);
-        ctx.strokeStyle = '#9e3026';
-        ctx.lineWidth = 1.6;
-        ctx.strokeRect(-bw * 0.5, by - bh * 0.5, bw, bh);
-        ctx.fillStyle = '#9e3026';
-        ctx.fillRect(-bw * 0.5 + 3, by - bh * 0.5 + 3, 3.5, bh - 6);
+        const apG = ctx.createRadialGradient(0, by, 2, 0, by, bw * 0.65);
+        apG.addColorStop(0, 'rgba(248, 243, 234, 0.94)');
+        apG.addColorStop(0.8, 'rgba(238, 232, 220, 0.84)');
+        apG.addColorStop(1, 'rgba(224, 216, 200, 0.50)');
+        ctx.fillStyle = apG;
+        fillSoftRoundRect2D(ctx, -bw * 0.5, by - bh * 0.5, bw, bh, bh * 0.36);
+        ctx.strokeStyle = 'rgba(158, 48, 38, 0.52)';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(158, 48, 38, 0.85)';
+        fillSoftRoundRect2D(ctx, -bw * 0.5 + 4, by - bh * 0.5 + 4, 3.2, bh - 8, 1.5);
         ctx.fillStyle = '#1b1a18';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -12889,16 +13640,33 @@
         ctx.save();
         ctx.globalAlpha = fade;
         ctx.translate(pos.x, pos.y);
-        // 镇雷石柱底座与玄墨雕刻柱身
+        drawSoftInkShadow2D(ctx, 0, sc * 0.10, sc * 1.85, sc * 0.82, 0.72);
+        // 镇雷石柱圆角水墨底座与收分玄墨柱身
         ctx.fillStyle = '#4a504e';
-        ctx.fillRect(-sc * 0.46, -sc * 0.36, sc * 0.92, sc * 0.40);
-        ctx.fillStyle = '#232729';
-        ctx.fillRect(-sc * 0.28, -sc * 3.35, sc * 0.56, sc * 3.05);
-        ctx.fillStyle = '#c4963c';
-        ctx.fillRect(-sc * 0.34, -sc * 2.55, sc * 0.68, sc * 0.16);
+        fillSoftRoundRect2D(ctx, -sc * 0.46, -sc * 0.36, sc * 0.92, sc * 0.40, sc * 0.12);
+        const tpG = ctx.createLinearGradient(-sc * 0.28, 0, sc * 0.28, 0);
+        tpG.addColorStop(0, '#444b4d');
+        tpG.addColorStop(0.5, '#25292b');
+        tpG.addColorStop(1, '#141718');
+        ctx.fillStyle = tpG;
+        ctx.beginPath();
+        ctx.moveTo(-sc * 0.30, -sc * 0.30);
+        ctx.lineTo(-sc * 0.23, -sc * 3.35);
+        ctx.lineTo(sc * 0.23, -sc * 3.35);
+        ctx.lineTo(sc * 0.30, -sc * 0.30);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(196, 150, 60, 0.88)';
+        fillSoftRoundRect2D(ctx, -sc * 0.32, -sc * 2.55, sc * 0.64, sc * 0.15, sc * 0.06);
         // 柱顶灵火盆 + 琥珀/碧玉灵焰
         ctx.fillStyle = '#3c4140';
-        ctx.fillRect(-sc * 0.40, -sc * 3.55, sc * 0.80, sc * 0.26);
+        ctx.beginPath();
+        ctx.moveTo(-sc * 0.24, -sc * 3.30);
+        ctx.lineTo(-sc * 0.40, -sc * 3.58);
+        ctx.lineTo(sc * 0.40, -sc * 3.58);
+        ctx.lineTo(sc * 0.24, -sc * 3.30);
+        ctx.closePath();
+        ctx.fill();
         const flameCol = (p.idx % 2 === 0) ? '#f5b841' : '#4ad4a8';
         const pulse = 0.88 + Math.sin(clockTime * 4.2 + (p.idx || 0) * 1.5) * 0.15;
         ctx.fillStyle = flameCol;
@@ -15560,9 +16328,9 @@
         _fogCol.copy(_fogPeace).lerp(_fogDanger, dangerLerp).lerp(_fogStealth, stealthLerp * 0.72).lerp(_fogStorm, worldStormFactor * 0.76);
         if (scene && scene.fog) {
           scene.fog.color.copy(_fogCol);
-          const dynFogNear = camDist + 32;
+          const dynFogNear = camDist + 38;
           scene.fog.near = dynFogNear;
-          scene.fog.far = dynFogNear + 72;
+          scene.fog.far = dynFogNear + 86;
         }
 
         if (skyMat) {
@@ -16477,7 +17245,7 @@
 
       // 10.7B 远空墨鸿 (4 只高空水墨飞鸟剪影随风滑翔)
       if (distantBirds3d.length) {
-        const camScale = camDist / 44.0;
+        const camScale = camDist / 57.5;
         const bOpacity = Math.max(0.18, 0.72 * (1 - stealthLerp * 0.55) * (1 - worldStormFactor * 0.45));
         distantBirds3d[0].mat.opacity = bOpacity;
         for (let i = 0; i < distantBirds3d.length; i++) {
