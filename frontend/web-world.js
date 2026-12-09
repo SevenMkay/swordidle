@@ -1722,7 +1722,7 @@
     swordStudioDraft: null,
     swordStudioBusy: false,
 
-    // 战斗 / 连斩 / 绝技
+    // 战斗 / 连斩 / 绝技 / 输入缓冲与三式剑韵
     localKills: 0,
     lastExp: 0,
     expSamples: [],
@@ -1732,6 +1732,12 @@
     audioCtx: null,
     toastTimer: null,
     slashCooldown: 0,
+    bufferedAction: null,
+    bufferPumpRaf: 0,
+    comboStep: 0,
+    comboBeadTimer: null,
+    guideQuickAction: '',
+    nextRealmSummary: null,
     intentCharge: 0,
     lastUltAt: 0,
     combo: 0,
@@ -2761,7 +2767,7 @@
     state.spiritSayTimer = setTimeout(() => {
       bubble.classList.remove('is-pop');
       bubble.classList.add('is-faded');
-    }, 4200);
+    }, 3200);
   }
 
   function spawnFloat(text, cls = '', offsetX = 0, screenX = null, screenY = null) {
@@ -3418,6 +3424,31 @@
     }
   }
 
+  function setSkillTipHtml(id, html) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (state.hudCache['tip_' + id] === html) return;
+    state.hudCache['tip_' + id] = html;
+    el.innerHTML = html;
+  }
+
+  function updateComboBeads(comboForm = 0, isFinisher = false) {
+    const wrap = $('#web-combo-beads');
+    if (!wrap) return;
+    const step = Math.max(0, Math.min(2, Number(comboForm) || 0));
+    const beads = wrap.querySelectorAll('i');
+    beads.forEach((b, idx) => {
+      b.classList.toggle('is-lit', idx <= step);
+    });
+    wrap.classList.toggle('is-finisher', Boolean(isFinisher || step === 2));
+    if (state.comboBeadTimer) clearTimeout(state.comboBeadTimer);
+    state.comboBeadTimer = setTimeout(() => {
+      wrap.querySelectorAll('i').forEach((b) => b.classList.remove('is-lit'));
+      wrap.classList.remove('is-finisher');
+      state.comboBeadTimer = null;
+    }, 1600);
+  }
+
   function renderCombatDock() {
     const sch = getActiveSchool(state.world);
     const row = $('#web-combat-row') || $('.web-combat-row');
@@ -3434,8 +3465,12 @@
       }
       const b = sch.skills.basic;
       setTextIfChanged('web-basic-name', b.name || '淬锋剑斩');
-      setTextIfChanged('web-basic-tag', b.tag || '双击/Space');
-      basicBtn.title = `${sch.school_name} · ${b.name} (双击/空格)${b.desc ? ' — ' + b.desc : ''}`;
+      const multTxt = `${Math.round(Number(b.mult || 1.0) * 100)}%`;
+      setSkillTipHtml('tip-skill-basic', `
+        <div class="wst-head"><strong>${esc(b.name || '淬锋剑斩')}</strong><span class="wst-key">双击 / Space</span></div>
+        <div class="wst-sub">${esc(sch.school_name)} · 普攻倍率 ${multTxt} · 三式连韵</div>
+        <div class="wst-desc">${esc(b.desc || '凝练剑锋劈斩近前妖物，三式收招触发断浪斩。')}</div>
+      `);
     }
   }
 
@@ -3452,7 +3487,12 @@
       btn.classList.toggle('is-ready', ready);
       if (lbl) lbl.textContent = ultSkill.name || '万剑归宗';
       if (pct) pct.textContent = ready ? '可放' : `${state.intentCharge}%`;
-      btn.title = `${ultSkill.name || '万剑归宗'} (E)${ultSkill.desc ? ' — ' + ultSkill.desc : ''}`;
+      const multTxt = `${Math.round(Number(ultSkill.mult || 5.2) * 100)}%`;
+      setSkillTipHtml('tip-skill-ult', `
+        <div class="wst-head"><strong>${esc(ultSkill.name || '万剑归宗')}</strong><span class="wst-key">E</span></div>
+        <div class="wst-sub">${esc(sch.school_name)} · 倍率 ${multTxt} · 剑意 ${state.intentCharge}%</div>
+        <div class="wst-desc">${esc(ultSkill.desc || '剑意满百即可倾泻万剑，横扫山海妖潮。')}</div>
+      `);
     }
   }
 
@@ -3488,8 +3528,14 @@
     if (nameEl) nameEl.textContent = displayName;
     if (cdEl) cdEl.textContent = !ask ? '待启' : (isReady ? '就绪' : (remMs > 50 ? `${Math.ceil(remSec)}s` : '蓄力'));
     btn.disabled = !isReady;
-    const descTxt = skDef?.desc || ask?.desc || '';
-    btn.title = `${displayName} (Q)${descTxt ? ' — ' + descTxt : ''}`;
+    const descTxt = skDef?.desc || ask?.desc || '引动本命剑灵施展流派绝技。';
+    const multTxt = `${Math.round(Number(skDef?.mult || 3.0) * 100)}%`;
+    const cdTxt = `${Math.round(Number(ask?.cooldown_sec || skDef?.cd_sec || 10))}s`;
+    setSkillTipHtml('tip-skill-spirit', `
+      <div class="wst-head"><strong>${esc(displayName)}</strong><span class="wst-key">Q</span></div>
+      <div class="wst-sub">${esc(sch.school_name)} · 倍率 ${multTxt} · 冷却 ${cdTxt}</div>
+      <div class="wst-desc">${esc(descTxt)}</div>
+    `);
     btn.classList.remove('is-ready', 'is-cd', 'is-form-embryo', 'is-form-lotus', 'is-form-crimson', 'is-form-void', 'is-form-primordial');
     btn.classList.add(isReady ? 'is-ready' : 'is-cd', 'is-form-' + form);
   }
@@ -3500,8 +3546,8 @@
     btn.classList.toggle('is-active', !!state.autoRoam);
     btn.classList.toggle('is-on', !!state.autoRoam);
     btn.setAttribute('aria-pressed', state.autoRoam ? 'true' : 'false');
-    const lblTxt = state.autoRoam ? '御敌·中' : '御敌';
-    const subTxt = state.autoRoam ? '自动施法' : '自动挂机';
+    const lblTxt = '御敌';
+    const subTxt = state.autoRoam ? '开' : '关';
     const lblEl = $('#web-roam-lbl') || btn.querySelector('.web-act-main');
     if (lblEl && state.hudCache.roamTxt !== lblTxt) {
       state.hudCache.roamTxt = lblTxt;
@@ -3516,6 +3562,11 @@
     if (keycap && keycap.textContent !== 'R') {
       keycap.textContent = 'R';
     }
+    setSkillTipHtml('tip-skill-roam', `
+      <div class="wst-head"><strong>自动御敌挂机</strong><span class="wst-key">R</span></div>
+      <div class="wst-sub">${state.autoRoam ? '当前：已开启 · 自动寻妖施法' : '当前：已关闭 · 手动御剑'}</div>
+      <div class="wst-desc">野外自动寻敌挥剑，剑意满时自动施放绝技与万剑。</div>
+    `);
     const bkRoamBtn = $('#btn-bk-roam');
     if (bkRoamBtn) {
       const on = !!state.autoRoam;
@@ -3676,19 +3727,54 @@
     renderNextRealmCard();
     updateJunkDropToggleUi();
 
+    // 左上剑修卡悬停全属性浮卷
+    const heroTip = $('#web-hero-hover-tip');
+    if (heroTip) {
+      const caApi = root.CultivationAnalytics;
+      const ca = caApi ? (typeof caApi.computeMetrics === 'function' ? caApi.computeMetrics(w) : caApi.compute?.(w)) : null;
+      const expPerMin = Math.max(0, Math.round(Number(ca?.expPerMin ?? ((Number(w.zone?.exp_per_hour || 0)) / 60))));
+      const critPct = Math.max(5, Math.min(95, Math.round(Number(self.crit_pct ?? v.saved_ability?.crit_pct ?? 32))));
+      const sch = getActiveSchool(w);
+      const sets = readEquipSets(w, w.worn || v.worn || {});
+      const activeSets = sets.filter((s) => s.count >= 2);
+      const topSet = activeSets[0] || sets.find((s) => s.count > 0) || null;
+      const setSummary = activeSets.length
+        ? activeSets.map((s) => `${s.name.replace(/套$/, '')} ${s.count}/4`).join(' · ')
+        : (topSet ? `${topSet.name.replace(/套$/, '')} ${topSet.count}/4` : '未成套');
+      const tipHtml = `
+        <div class="web-hero-tip-head"><span>${esc(name)} · ${esc(realm)}</span><span>${esc(sch.school_name)}</span></div>
+        <div class="web-hero-tip-grid">
+          <div class="web-hero-tip-cell"><span>攻击</span><b>${fmtNum(ab.dcMin)}–${fmtNum(ab.dcMax)}</b></div>
+          <div class="web-hero-tip-cell"><span>气血</span><b>${fmtNum(ab.maxHp)}</b></div>
+          <div class="web-hero-tip-cell"><span>暴击</span><b>${critPct}%</b></div>
+          <div class="web-hero-tip-cell"><span>速率</span><b>+${fmtNum(expPerMin)}/分</b></div>
+        </div>
+        <div class="web-hero-tip-sets"><span>套装共鸣</span><b>${esc(setSummary)}</b></div>
+      `;
+      if (state.hudCache.heroTipHtml !== tipHtml) {
+        state.hudCache.heroTipHtml = tipHtml;
+        heroTip.innerHTML = tipHtml;
+      }
+    }
+
     // 2. 老板键监控台遥测实时同步（仅在老板键激活时全量渲染，零多余开销）
     if (state.moyuMode === 2) {
       renderBossKey();
     }
 
-    // 3. 阶段任务可领奖胶囊（问道章程展开时内嵌至章程顶条，消除左上双框冲突）
+    // 3. 阶段任务可领奖胶囊（左上统一问道目标条可见时一律静默隐藏，杜绝双框重叠）
     const st = w.stage_task || w.progression?.stage_task || null;
-    const charterActive = Boolean(w.chapter_charter && !w.guide?.dismissed && state.moyuMode === 0);
+    const guideWillShow = Boolean(
+      state.moyuMode === 0
+      && !w.guide?.dismissed
+      && ((w.chapter_charter && Array.isArray(w.chapter_charter.goals) && w.chapter_charter.goals.length)
+        || (Array.isArray(w.guide?.steps) && w.guide.steps.length))
+    );
     const strip = $('#quest-strip');
     if (strip) {
       const ready = Boolean(st && (st.title || st.name) && (st.ready || st.can_claim));
-      strip.hidden = charterActive || !ready;
-      if (ready && !charterActive) {
+      strip.hidden = guideWillShow || !ready;
+      if (ready && !guideWillShow) {
         if (state.hudCache.questReady !== true) {
           state.hudCache.questReady = true;
           strip.classList.add('is-ready');
@@ -4305,14 +4391,11 @@
     const caApi = root.CultivationAnalytics;
     const ca = caApi ? (typeof caApi.computeMetrics === 'function' ? caApi.computeMetrics(w) : caApi.compute?.(w)) : null;
 
-    const rStage = Number(evo.realm_stage ?? asc.stage ?? 0);
     const subLayer = Math.max(1, Math.min(10, Number(prev?.current_layer ?? asc.sub_layer ?? evo.sub_layer ?? 1)));
+    const reqSub = Math.max(1, Number(prev?.req_layer ?? nxt?.req_sub_layer ?? 10));
     const LAYER_CN = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
-    const CHAP_CN = ['', '一篇', '二篇', '三篇', '四篇'];
-    const chapNo = Number(cc?.chapter_no || (rStage <= 3 ? 1 : rStage <= 5 ? 2 : rStage <= 7 ? 3 : 4));
-    const chapShort = CHAP_CN[Math.max(1, Math.min(4, chapNo))] || '一篇';
-    const rawRealm = String(asc.major_name || cc?.realm_name || asc.realm_name || realmByLevel(ab.lv)).replace(/·.*$/, '');
-    const realmTag = `${chapShort} · ${rawRealm}·${LAYER_CN[subLayer - 1] || subLayer}层`;
+    const rawRealm = String(asc.major_name || cc?.realm_name || asc.realm_name || realmByLevel(ab.lv)).replace(/·.*$/, '').replace(/境$/, '');
+    const realmTag = `${rawRealm}·${LAYER_CN[subLayer - 1] || subLayer}层`;
 
     const exp = Math.max(0, Number(self.exp ?? state.view?.saved_ability?.exp ?? 0));
     const maxExp = Math.max(1, Number(self.max_exp ?? state.view?.saved_ability?.max_exp ?? 100));
@@ -4321,6 +4404,7 @@
     const rawPct = Math.max(0, Math.min(100, (exp / maxExp) * 100));
     const pct = (isMaxed || canAscend) ? 100 : rawPct;
     const expPerMin = Math.max(0, Math.round(Number(ca?.expPerMin ?? ((Number(w.zone?.exp_per_hour || 0)) / 60))));
+    const etaTxt = isMaxed ? '已登巅峰' : canAscend ? '圆满可渡劫' : String(ca?.nextLayerEtaText || '测算中');
 
     const nextName = isMaxed ? '合道圆满' : String(prev?.next_name || nxt?.name || '下境');
     const shortNext = nextName.replace(/境$/, '');
@@ -4330,18 +4414,15 @@
     const tombCleared = Math.max(0, Number(prev?.cur_tomb ?? w.sword_tomb?.cleared ?? 0));
     const reqTomb = Math.max(0, Number(prev?.req_tomb ?? nxt?.req_tomb ?? 0));
     const tombOk = isMaxed || (reqTomb <= 0) || Boolean(prev?.tomb_ok ?? (tombCleared >= reqTomb));
+    const forgeLv = Math.max(0, Number(prev?.cur_forge ?? w.flying_sword?.forge_lv ?? 0));
 
-    const barTxt = isMaxed
-      ? `合道圆满 · 问鼎山海${expPerMin > 0 ? ` · +${fmtNum(expPerMin)}/分` : ''}`
-      : canAscend
-        ? `修为已圆满 · 可登台渡劫${expPerMin > 0 ? ` · +${fmtNum(expPerMin)}/分` : ''}`
-        : `修为 ${fmtNum(exp)} / ${fmtNum(maxExp)} (${pct.toFixed(1)}%)${expPerMin > 0 ? ` · +${fmtNum(expPerMin)}/分` : ''}`;
-
+    // 常驻极简：仅展示百分比 / 圆满，详情悬停展开
+    const barTxt = (isMaxed || canAscend) ? '圆满' : `${Math.round(pct)}%`;
     const btnTxt = isMaxed
-      ? '合道圆满'
+      ? '圆满'
       : canAscend
-        ? `登台渡劫 · 晋${shortNext} ›`
-        : `下境 ${nextName} · 战力${powerOk ? '✓' : '○'}${reqTomb > 0 ? ` 冢${tombOk ? '✓' : '○'}` : ''}`;
+        ? '渡劫破境 ›'
+        : shortNext;
 
     setTextIfChanged('web-bbar-realm', realmTag);
     setTextIfChanged('web-bbar-text', barTxt);
@@ -4350,12 +4431,13 @@
     const fillEl = $('#web-bbar-fill');
     if (fillEl) {
       fillEl.style.width = pct.toFixed(1) + '%';
+      fillEl.classList.toggle('is-empty', pct < 1.5);
       fillEl.classList.toggle('is-ready', canAscend);
       fillEl.classList.toggle('is-near', !canAscend && pct >= 85);
     }
     const trackEl = $('#web-bbar-track');
     if (trackEl) {
-      trackEl.classList.toggle('is-high-fill', canAscend || pct >= 55);
+      trackEl.classList.toggle('is-high-fill', canAscend || pct >= 52);
     }
     const btnEl = $('#web-bbar-ascend-btn');
     if (btnEl) {
@@ -4363,16 +4445,32 @@
       btnEl.dataset.canAscend = canAscend ? '1' : '0';
     }
     bar.classList.toggle('is-ascend-ready', canAscend);
+
+    // 悬停完整修为分析弹卷
+    const tipEl = $('#web-bbar-hover-tip');
+    if (tipEl) {
+      const thirdCond = reqTomb > 0
+        ? `冢${tombOk ? '✓' : `${tombCleared}/${reqTomb}`}`
+        : `剑+${forgeLv}`;
+      const tipHtml = isMaxed
+        ? `<div class="web-bbar-tip-main">合道圆满 · 问鼎山海${expPerMin > 0 ? ` · <b>+${fmtNum(expPerMin)}/分</b>` : ''}</div><div class="web-bbar-tip-sub">点击修为条查看修炼效率详情</div>`
+        : `
+          <div class="web-bbar-tip-main">修为 ${fmtNum(exp)} / ${fmtNum(maxExp)} (${pct.toFixed(1)}%)${expPerMin > 0 ? ` · <b>+${fmtNum(expPerMin)}/分</b>` : ''} · ${esc(etaTxt)}</div>
+          <div class="web-bbar-tip-sub">下境 <b>${esc(nextName)}</b>（层${subLayer}/${reqSub} · 战${powerOk ? '✓' : `${fmtNum(powerNow)}/${fmtNum(reqPower)}`} · ${thirdCond}）· 点击查效率</div>
+        `;
+      if (state.hudCache.bbarTipHtml !== tipHtml) {
+        state.hudCache.bbarTipHtml = tipHtml;
+        tipEl.innerHTML = tipHtml;
+      }
+    }
   }
 
   function renderNextRealmCard() {
-    const card = $('#web-next-realm-card');
+    const legacyCard = $('#web-next-realm-card');
+    if (legacyCard) legacyCard.hidden = true;
+    const host = $('#guide-next-realm-sec');
     const w = state.world;
-    if (!card || !w) {
-      if (card) card.hidden = true;
-      return;
-    }
-    card.hidden = false;
+    if (!w) return;
 
     const ab = readAbility();
     const asc = w.ascension || {};
@@ -4383,6 +4481,7 @@
 
     const isMaxed = Boolean(prev?.is_max_realm ?? prev?.is_maxed ?? asc.maxed ?? (!nxt && !prev?.next_name));
     const nextName = isMaxed ? '合道圆满' : String(prev?.next_name || nxt?.name || '下境');
+    const shortNext = nextName.replace(/境$/, '');
     const canBreak = !isMaxed && Boolean(prev?.can_breakthrough ?? prev?.can_attempt ?? asc.can_attempt);
     const successRate = Math.max(0, Math.min(100, Math.round(Number(prev?.success_rate_pct ?? prev?.success_rate ?? prev?.base_rate ?? asc.base_rate ?? 0))));
     const subLayer = Math.max(1, Math.min(10, Number(prev?.current_layer ?? prev?.sub_layer ?? asc.sub_layer ?? w.sword_evolution?.sub_layer ?? ca?.realmLayer ?? 1)));
@@ -4428,6 +4527,13 @@
     const powerOk = isMaxed || Boolean(prev?.power_ok ?? (powerNow >= reqPower));
     const thirdOk = isMaxed || (reqTomb > 0 ? Boolean(prev?.tomb_ok ?? (tombCleared >= reqTomb)) : forgeLv >= recForge);
 
+    state.nextRealmSummary = {
+      isMaxed, nextName, shortNext, canBreak, subLayer, reqSub, expPct,
+      powerNow, reqPower, tombCleared, reqTomb, forgeLv, layerOk, powerOk, thirdOk,
+    };
+
+    if (!host) return;
+
     const cacheKey = [
       isMaxed ? 1 : 0, nextName, canBreak ? 1 : 0, successRate,
       subLayer, reqSub, powerNow, reqPower, tombCleared, reqTomb, forgeLv,
@@ -4438,60 +4544,39 @@
     state.hudCache.nextRealmKey = cacheKey;
 
     const statusPillHtml = isMaxed
-      ? '<span class="wnr-status is-maxed">圆满</span>'
+      ? '<span class="gnr-status is-maxed">圆满</span>'
       : canBreak
-        ? '<span class="wnr-status is-ready">可破境</span>'
-        : `<span class="wnr-status">${expPct}%</span>`;
+        ? '<span class="gnr-status is-ready">可破境</span>'
+        : `<span class="gnr-status">${expPct}%</span>`;
 
-    const thirdPillHtml = reqTomb > 0
-      ? `
-        <div class="wnr-req-pill ${thirdOk ? 'is-ok' : 'is-need'}">
-          <span class="wnr-req-top">${thirdOk ? '✓' : '○'} 冢</span>
-          <span class="wnr-req-val">${tombCleared}/${reqTomb}</span>
-        </div>
-      `
-      : `
-        <div class="wnr-req-pill ${thirdOk ? 'is-ok' : 'is-need'}">
-          <span class="wnr-req-top">${thirdOk ? '✓' : '○'} 剑</span>
-          <span class="wnr-req-val">+${forgeLv}</span>
-        </div>
-      `;
+    const thirdBadgeHtml = reqTomb > 0
+      ? `<div class="gnr-req-badge ${thirdOk ? 'is-ok' : ''}"><span class="gnr-req-k">${thirdOk ? '✓' : '○'} 冢</span><span class="gnr-req-v">${tombCleared}/${reqTomb}</span></div>`
+      : `<div class="gnr-req-badge ${thirdOk ? 'is-ok' : ''}"><span class="gnr-req-k">${thirdOk ? '✓' : '○'} 剑</span><span class="gnr-req-v">+${forgeLv}</span></div>`;
 
     const benefitLineHtml = isMaxed
       ? '合道圆满 · 问鼎山海'
       : `血<b>+${hpGainPct}%</b> · 攻<b>+${atkGainPct}%</b> · ${esc(unlockNote)}`;
 
-    card.innerHTML = `
-      <div class="wnr-head">
-        <span class="wnr-title">${isMaxed ? '合道圆满' : `下境 · ${esc(nextName)}`}</span>
+    host.innerHTML = `
+      <div class="gnr-head">
+        <span class="gnr-title">${isMaxed ? '合道圆满' : `下境 · ${esc(nextName)}`}</span>
         ${statusPillHtml}
       </div>
-      <div class="wnr-exp-block">
-        <div class="wnr-bar-track"><div class="wnr-bar-fill ${canBreak ? 'is-ready' : ''}" style="width:${expPct}%"></div></div>
-        <div class="wnr-meta-row">
-          <span class="wnr-meta-left"><b>+${fmtNum(expPerMin)}/分</b> · ${esc(nextLayerEta)}</span>
-          ${forgeReady ? '<span class="wnr-forge-tag">可淬剑</span>' : ''}
-        </div>
+      <div class="gnr-bar-track"><div class="gnr-bar-fill ${canBreak ? 'is-ready' : ''}" style="width:${expPct}%"></div></div>
+      <div class="gnr-meta-line">
+        <span><b>+${fmtNum(expPerMin)}/分</b> · ${esc(nextLayerEta)}</span>
+        ${forgeReady ? '<span class="gnr-forge-pill">可淬剑</span>' : ''}
       </div>
-      <div class="wnr-req-sec">
-        <div class="wnr-req-grid">
-          <div class="wnr-req-pill ${layerOk ? 'is-ok' : 'is-need'}">
-            <span class="wnr-req-top">${layerOk ? '✓' : '○'} 层</span>
-            <span class="wnr-req-val">${subLayer}/${reqSub}</span>
-          </div>
-          <div class="wnr-req-pill ${powerOk ? 'is-ok' : 'is-need'}">
-            <span class="wnr-req-top">${powerOk ? '✓' : '○'} 战</span>
-            <span class="wnr-req-val">${fmtNum(powerNow)}/${fmtNum(reqPower)}</span>
-          </div>
-          ${thirdPillHtml}
-        </div>
+      <div class="gnr-req-grid">
+        <div class="gnr-req-badge ${layerOk ? 'is-ok' : ''}"><span class="gnr-req-k">${layerOk ? '✓' : '○'} 层</span><span class="gnr-req-v">${subLayer}/${reqSub}</span></div>
+        <div class="gnr-req-badge ${powerOk ? 'is-ok' : ''}"><span class="gnr-req-k">${powerOk ? '✓' : '○'} 战</span><span class="gnr-req-v">${fmtNum(powerNow)}/${fmtNum(reqPower)}</span></div>
+        ${thirdBadgeHtml}
       </div>
-      <div class="wnr-benefit" title="${esc(isMaxed ? '合道圆满' : `血+${hpGainPct}% · 攻+${atkGainPct}% · ${unlockNote}`)}">${benefitLineHtml}</div>
-      <div class="wnr-actions">
+      <div class="gnr-benefit" title="${esc(isMaxed ? '合道圆满' : `血+${hpGainPct}% · 攻+${atkGainPct}% · ${unlockNote}`)}">${benefitLineHtml}</div>
+      <div class="gnr-acts">
         ${canBreak
-          ? '<button type="button" class="wnr-btn is-ascend" data-wnr-act="ascend">登台渡劫</button>'
-          : '<button type="button" class="wnr-btn is-primary" data-wnr-act="cultivate">修行淬剑</button>'}
-        <button type="button" class="wnr-btn" data-wnr-act="analytics">效率</button>
+          ? '<button type="button" class="gnr-btn is-ascend" data-wnr-act="ascend">登台渡劫</button>'
+          : '<button type="button" class="gnr-btn" data-wnr-act="cultivate">修行淬剑</button>'}
       </div>
     `;
   }
@@ -4788,27 +4873,68 @@
       return;
     }
 
-    // 优先使用新版「问道章程」统一目标卡（w.chapter_charter）
+    const nr = state.nextRealmSummary || null;
+    const sealEl = $('#guide-seal');
+    const primaryEl = $('#guide-primary-txt');
+    const quickBtn = $('#btn-guide-quick');
+
+    // 优先使用新版「问道章程」统一目标条（常驻一行 + 悬停展开完整章程与下境突破）
     if (cc && typeof cc === 'object' && Array.isArray(cc.goals) && cc.goals.length) {
       const st = w.stage_task || w.progression?.stage_task || null;
       const stReady = Boolean(st && (st.title || st.name) && (st.ready || st.can_claim));
       const goals = cc.goals.slice(0, 3);
       const nu = cc.next_unlock || null;
+      const canBreak = Boolean(nr?.canBreak);
       const key = JSON.stringify([
         'charter',
         cc.chapter_no,
         cc.chapter_name,
         stReady ? (st.id || st.title || '1') : '',
+        canBreak ? 1 : 0,
+        nr ? [nr.shortNext, nr.subLayer, nr.reqSub] : null,
         goals.map((it) => [it.kind, it.label, it.current, it.target, it.done ? 1 : 0, it.cta_label, it.action]),
         nu ? [nu.realm_name, nu.title] : null,
       ]);
       strip.hidden = false;
       strip.classList.add('is-charter');
+      strip.classList.toggle('is-claimable', stReady);
+      strip.classList.toggle('is-break-ready', !stReady && canBreak);
       if (state.guideCacheKey === key) return;
       state.guideCacheKey = key;
 
-      const sealEl = $('#guide-seal');
-      if (sealEl) sealEl.textContent = '章';
+      // 计算常驻单行主目标（领奖 > 破境 > 首条未完成章程目标）
+      const primaryGoal = goals.find((it) => !(it.done || Number(it.current || 0) >= Math.max(1, Number(it.target || 1)))) || goals[goals.length - 1];
+      if (stReady) {
+        if (sealEl) sealEl.textContent = '领';
+        if (primaryEl) primaryEl.textContent = loreText(st.title || st.name || '阶段赏格已成');
+        if (quickBtn) {
+          quickBtn.textContent = '领取';
+          quickBtn.classList.add('is-cinnabar');
+        }
+        state.guideQuickAction = 'claim_stage_task';
+      } else if (canBreak) {
+        if (sealEl) sealEl.textContent = '破';
+        if (primaryEl) primaryEl.textContent = `晋升·${nr?.shortNext || '下境'} 可渡劫`;
+        if (quickBtn) {
+          quickBtn.textContent = '破境';
+          quickBtn.classList.add('is-cinnabar');
+        }
+        state.guideQuickAction = 'ascend';
+      } else {
+        const gCur = Math.max(0, Number(primaryGoal?.current || 0));
+        const gTgt = Math.max(1, Number(primaryGoal?.target || 1));
+        const gDone = Boolean(primaryGoal?.done || gCur >= gTgt);
+        const rawLbl = String(primaryGoal?.title || primaryGoal?.label || '问道修行').replace(/^【[^】]+】\s*/, '');
+        const progSuffix = (!gDone && gTgt > 1) ? ` ${fmtNum(gCur)}/${fmtNum(gTgt)}` : '';
+        if (sealEl) sealEl.textContent = (primaryGoal?.kind === 'milestone' || primaryGoal?.kind === '阶段终考') ? '破' : '章';
+        if (primaryEl) primaryEl.textContent = `${rawLbl}${progSuffix}`;
+        if (quickBtn) {
+          quickBtn.textContent = String(primaryGoal?.cta_label || '前往').slice(0, 4);
+          quickBtn.classList.toggle('is-cinnabar', primaryGoal?.kind === 'milestone' || primaryGoal?.kind === '阶段终考');
+        }
+        state.guideQuickAction = String(primaryGoal?.action || 'cultivate');
+      }
+
       const cardTitleEl = $('#guide-card-title');
       if (cardTitleEl) cardTitleEl.textContent = String(cc.chapter_name || '问道章程');
       const progEl = $('#guide-prog-txt');
@@ -4895,8 +5021,6 @@
     if (dotsElWrap) dotsElWrap.hidden = false;
     const progElWrap = $('#guide-prog-txt');
     if (progElWrap) progElWrap.hidden = false;
-    const sealEl = $('#guide-seal');
-    if (sealEl) sealEl.textContent = '引';
 
     const steps = Array.isArray(g?.steps) ? g.steps : [];
     const shouldShow = Boolean(g && !dismissed && steps.length && state.moyuMode === 0);
@@ -4920,8 +5044,19 @@
     const stepNo = allDone ? total : Math.min(total, activeIdx + 1);
     const key = `${stepNo}/${total}|${completed}|${curStep?.id || ''}|${curStep?.done ? 1 : 0}|${canClaim ? 1 : 0}|${rewardGold}`;
     strip.hidden = false;
+    strip.classList.toggle('is-claimable', canClaim);
+    strip.classList.toggle('is-break-ready', !canClaim && Boolean(nr?.canBreak));
     if (state.guideCacheKey === key) return;
     state.guideCacheKey = key;
+
+    const shortObj = GUIDE_CONCISE_OBJECTIVES[curStep?.id] || String(curStep?.title || '出城试剑').split('·')[0].trim();
+    if (sealEl) sealEl.textContent = canClaim ? '领' : (nr?.canBreak ? '破' : '章');
+    if (primaryEl) primaryEl.textContent = allDone ? '六步初成 · 剑指山海' : shortObj;
+    if (quickBtn) {
+      quickBtn.textContent = allDone ? '收起' : (canClaim ? '领取' : '前往');
+      quickBtn.classList.toggle('is-cinnabar', canClaim);
+    }
+    state.guideQuickAction = 'legacy_go';
 
     const cardTitleEl = $('#guide-card-title');
     if (cardTitleEl) cardTitleEl.textContent = '问道指引';
@@ -4945,7 +5080,6 @@
     const titleEl = $('#guide-step-title');
     const descEl = $('#guide-step-desc');
     const goBtn = $('#btn-guide-go');
-    const shortObj = GUIDE_CONCISE_OBJECTIVES[curStep?.id] || String(curStep?.title || '出城试剑').split('·')[0].trim();
     if (descEl) descEl.hidden = true;
     if (allDone) {
       if (titleEl) titleEl.textContent = '✦ 六步初成 · 剑指山海';
@@ -5497,12 +5631,16 @@
     }
 
     if (manual && state.moyuMode === 0) {
-      if (res.slain >= 2) {
+      if (res.isFinisher) {
+        spawnFloat(`断浪 · -${fmtNum(dmg)}!`, 'is-finisher', 0, screenX, screenY);
+        playSwordChime('ult');
+      } else if (res.slain >= 2) {
         spawnFloat(`横扫 ×${res.slain} · -${fmtNum(dmg)}!`, 'is-crit', 0, screenX, screenY);
+        playSwordChime('crit');
       } else {
         spawnFloat(crit ? '剑意暴击 ' + fmtNum(dmg) + '!' : '-' + fmtNum(dmg), crit ? 'is-crit' : '', 0, screenX, screenY);
+        playSwordChime(crit ? 'crit' : 'normal');
       }
-      playSwordChime(crit || res.slain >= 2 ? 'crit' : 'normal');
       chargeIntent((crit ? 20 : 12) + Math.min(12, res.slain * 3));
       if (Date.now() - state.spiritSpeakAt > 7500 && Math.random() < 0.25) {
         state.spiritSpeakAt = Date.now();
@@ -5538,7 +5676,41 @@
     const now = Date.now();
     if (now - (state.lastTownPeaceHintAt || 0) < 2200) return;
     state.lastTownPeaceHintAt = now;
-    toast('青云仙镇乃禁武安全区（仅可移步）；出城或点「前往」至野外即可战斗！');
+    const stage = getCurrentRealmStage();
+    toast(stage === 0 ? '城内禁武 · 点左上「前往」或右击出城历练' : '城内禁武 · 出城或点左上地标传送历练');
+  }
+
+  function queueCombatBuffer(type, x = state.lastMouseX, y = state.lastMouseY) {
+    const now = Date.now();
+    state.bufferedAction = { type, x, y, expiresAt: now + 150 };
+    if (state.bufferPumpRaf) return;
+    const pump = () => {
+      state.bufferPumpRaf = 0;
+      const buf = state.bufferedAction;
+      if (!buf) return;
+      const t = Date.now();
+      if (t > buf.expiresAt || state.moyuMode > 0 || isAnyModalOpen() || isHeroInTownPeaceZone()) {
+        state.bufferedAction = null;
+        return;
+      }
+      if (buf.type === 'slash' && t - state.slashCooldown >= 460) {
+        state.bufferedAction = null;
+        void performManualSlash(buf.x, buf.y);
+        return;
+      }
+      if (buf.type === 'skill' && state.spiritSkillReadyAt <= t + 80) {
+        state.bufferedAction = null;
+        void triggerSpiritAssistCast();
+        return;
+      }
+      if (buf.type === 'ult' && state.intentCharge >= 100 && t - state.lastUltAt >= 1400) {
+        state.bufferedAction = null;
+        void triggerWanJianUlt();
+        return;
+      }
+      state.bufferPumpRaf = root.requestAnimationFrame(pump);
+    };
+    state.bufferPumpRaf = root.requestAnimationFrame(pump);
   }
 
   function mapAreaIdToRegionId(areaId = '', areaName = '') {
@@ -5560,7 +5732,10 @@
       return;
     }
     const now = Date.now();
-    if (now - state.slashCooldown < 460) return;
+    if (now - state.slashCooldown < 460) {
+      queueCombatBuffer('slash', screenX, screenY);
+      return;
+    }
     state.slashCooldown = now;
     state.leftWalking = false;
     state.combatEngageUntil = Math.max(state.combatEngageUntil, now + 2200);
@@ -5587,6 +5762,12 @@
     } else if (bw && typeof bw.cleaveHorde === 'function') {
       cleave = bw.cleaveHorde(dmg, crit, isIncarnateMode(), vfxColor, pal.vfx2, undefined, schoolOpt);
     }
+
+    const comboForm = Number.isFinite(Number(cleave?.comboForm))
+      ? Number(cleave.comboForm)
+      : (state.comboStep % 3);
+    state.comboStep = (comboForm + 1) % 3;
+    updateComboBeads(comboForm, Boolean(cleave?.isFinisher || comboForm === 2));
 
     const res = processCleaveResult(cleave, dmg, crit, true, screenX, screenY);
 
@@ -5987,6 +6168,10 @@
     const sch = getActiveSchool(state.world);
     const ultName = sch.skills.ult?.name || '万剑归宗';
     if (state.intentCharge >= 100) {
+      if (Date.now() - state.lastUltAt < 1400) {
+        queueCombatBuffer('ult');
+        return;
+      }
       state.combatEngageUntil = Date.now() + 2600;
       void triggerWanJianUlt();
     } else {
@@ -6075,7 +6260,12 @@
       toast('流派绝技尚未就绪');
       return;
     }
-    if (state.spiritSkillReadyAt > Date.now() + 80) return;
+    if (state.spiritSkillReadyAt > Date.now() + 80) {
+      if (state.spiritSkillReadyAt - Date.now() <= 220) {
+        queueCombatBuffer('skill');
+      }
+      return;
+    }
 
     state.lastSpiritCastAt = Date.now();
     state.combatEngageUntil = Math.max(state.combatEngageUntil, Date.now() + 2600);
@@ -11292,8 +11482,32 @@
       }
     });
 
-    // 统一问道章程卡：目标 CTA 与内置可领赏条事件委托
+    // 统一问道目标条：主行快捷按钮 + 悬停弹卷内所有目标/下境/效率操作委托
+    $('#btn-guide-analytics')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openAnalyticsModal();
+    });
     $('#guide-strip')?.addEventListener('click', (e) => {
+      const quickBtn = e.target.closest('#btn-guide-quick');
+      if (quickBtn) {
+        e.stopPropagation();
+        const qa = state.guideQuickAction || '';
+        if (qa === 'legacy_go') {
+          $('#btn-guide-go')?.click();
+        } else if (qa) {
+          handleCharterAction(qa);
+        }
+        return;
+      }
+      const wnrBtn = e.target.closest('[data-wnr-act]');
+      if (wnrBtn) {
+        e.stopPropagation();
+        const act = wnrBtn.dataset.wnrAct;
+        if (act === 'ascend') warpToAscensionTerrace();
+        else if (act === 'cultivate') openDrawer('cultivate');
+        else if (act === 'analytics') openAnalyticsModal();
+        return;
+      }
       const claimBanner = e.target.closest('#charter-claim-banner');
       if (claimBanner) {
         handleCharterAction('claim_stage_task');
@@ -12783,7 +12997,7 @@
     startRuntimeLoops();
     const initBubble = $('#spirit-bubble');
     if (initBubble) {
-      state.spiritSayTimer = setTimeout(() => initBubble.classList.add('is-faded'), 4500);
+      state.spiritSayTimer = setTimeout(() => initBubble.classList.add('is-faded'), 3200);
     }
   }
 

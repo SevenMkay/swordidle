@@ -74,16 +74,18 @@ PRESERVED_FILES = (
 )
 
 EXPECTED_WEB_HTML_ASSETS = (
-    "./sword-idle.css?v=sw53",
-    "./web-world.css?v=sw53",
+    "./sword-idle.css?v=sw54",
+    "./web-world.css?v=sw54",
     "./vendor/three.min.js?v=r147",
-    "./ink-icons.js?v=sw53",
-    "./cultivation-analytics.js?v=sw53",
-    "./webgl-ink-stage.js?v=sw53",
-    "./webgl-ceremonies.js?v=sw53",
-    "./webgl-big-world.js?v=sw53",
-    "./sword-spirit-art.js?v=sw53",
-    "./web-world.js?v=sw53",
+    "./ink-icons.js?v=sw54",
+    "./cultivation-analytics.js?v=sw54",
+    "./ink-bestiary.js?v=ink1",
+    "./ink-mob-3d.js?v=ink1",
+    "./webgl-ink-stage.js?v=sw55",
+    "./webgl-ceremonies.js?v=sw54",
+    "./webgl-big-world.js?v=sw55",
+    "./sword-spirit-art.js?v=sw54",
+    "./web-world.js?v=sw54",
 )
 
 VIEWPORT_W = 1280
@@ -179,7 +181,7 @@ def run_static_checks(check_mobile_clean: bool) -> None:
         f"frontend/web.html still references stale ?v=sw20 asset(s): {stale_sw20}",
     )
 
-    print("[PASS] Static PC checks: zero backdrop-filter, zero '🪷', zero KaiTi/楷体, ?v=sw53 cache-busting verified")
+    print("[PASS] Static PC checks: zero backdrop-filter, zero '🪷', zero KaiTi/楷体, asset versions verified")
 
     if check_mobile_clean:
         res = subprocess.run(
@@ -543,8 +545,18 @@ async def verify_pc_launch(
                     };
                     const rSpirit = rectOf('#spirit-companion');
                     const rDock = rectOf('.web-bottom-dock');
+                    const rCombatRow = rectOf('.web-combat-row');
+                    const rBbar = rectOf('#web-bottom-cult-bar');
+                    const rNextRealm = rectOf('#web-next-realm-card');
+                    const rGuide = rectOf('#guide-strip');
+                    const rQuest = rectOf('#quest-strip');
+                    const nextRealmDisplay = (() => {
+                        const el = document.querySelector('#web-next-realm-card');
+                        return el ? getComputedStyle(el).display : 'none';
+                    })();
                     const rectsOverlap = (a, b) => !!(a && b && a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 &&
                         a.left + 0.5 < b.right && a.right - 0.5 > b.left && a.top + 0.5 < b.bottom && a.bottom - 0.5 > b.top);
+                    const combinedBottomH = (rCombatRow && rBbar) ? (rBbar.bottom - rCombatRow.top) : 999;
                     return {
                         docSw,
                         docSh,
@@ -554,8 +566,16 @@ async def verify_pc_launch(
                         badImgs,
                         typo,
                         spiritDockOverlap: rectsOverlap(rSpirit, rDock),
+                        spiritBbarOverlap: rectsOverlap(rSpirit, rBbar),
                         rSpirit,
                         rDock,
+                        rCombatRow,
+                        rBbar,
+                        combinedBottomH,
+                        nextRealmHidden: nextRealmDisplay === 'none' || !rNextRealm || rNextRealm.width === 0,
+                        guideVisible: !!(rGuide && rGuide.width > 0 && rGuide.height > 0),
+                        questVisible: !!(rQuest && rQuest.width > 0 && rQuest.height > 0),
+                        rGuide,
                     };
                 })()"""
             )
@@ -564,8 +584,24 @@ async def verify_pc_launch(
                 f"[{mode_tag}] Viewport overflow detected: scroll={base_checks['docSw']}x{base_checks['docSh']} > {VIEWPORT_W}x{VIEWPORT_H}",
             )
             check_true(
-                not base_checks["spiritDockOverlap"],
-                f"[{mode_tag}] #spirit-companion overlaps .web-bottom-dock (drawer closed): spirit={base_checks['rSpirit']}, dock={base_checks['rDock']}",
+                not base_checks["spiritDockOverlap"] and not base_checks["spiritBbarOverlap"],
+                f"[{mode_tag}] #spirit-companion overlaps bottom dock/bar (drawer closed): spirit={base_checks['rSpirit']}, dock={base_checks['rDock']}, bbar={base_checks['rBbar']}",
+            )
+            check_true(
+                base_checks["nextRealmHidden"],
+                f"[{mode_tag}] Legacy #web-next-realm-card must be hidden (merged into #guide-strip)",
+            )
+            check_true(
+                not (base_checks["guideVisible"] and base_checks["questVisible"]),
+                f"[{mode_tag}] Duplicate quest clutter: both #guide-strip and #quest-strip are visible simultaneously",
+            )
+            check_true(
+                bool(base_checks["rBbar"]) and base_checks["rBbar"]["width"] < VIEWPORT_W * 0.72,
+                f"[{mode_tag}] #web-bottom-cult-bar must be centered non-full-width (<72% viewport): {base_checks['rBbar']}",
+            )
+            check_true(
+                base_checks["combinedBottomH"] <= 80.0,
+                f"[{mode_tag}] Combined bottom HUD height (.web-combat-row -> #web-bottom-cult-bar) too tall: {base_checks['combinedBottomH']:.1f}px > 80px",
             )
             check_true(
                 base_checks["cvW"] >= VIEWPORT_W and base_checks["cvH"] >= VIEWPORT_H,
@@ -589,7 +625,73 @@ async def verify_pc_launch(
                     any(good in ff for good in ("pingfang", "microsoft yahei", "noto sans", "system-ui", "sans-serif")),
                     f"[{mode_tag}] Expected modern sans-serif on {item['sel']}, got: {item['ff']}",
                 )
-            print(f"[PASS] {mode_tag} layout & typography: zero overflow, R keycap, {len(base_checks['typo'])} elements sans-serif")
+            print(
+                f"[PASS] {mode_tag} layout & typography: zero overflow, R keycap, "
+                f"bottomH={base_checks['combinedBottomH']:.1f}px, bbarW={base_checks['rBbar']['width']:.0f}px, "
+                f"{len(base_checks['typo'])} elements sans-serif"
+            )
+
+            # sw54 Hover-HUD verification: #guide-strip, #btn-skill-basic, #web-bottom-cult-bar
+            hover_targets = [
+                ("#guide-strip", ".web-guide-hover-panel", True),
+                ("#btn-skill-basic", "#btn-skill-basic .web-skill-hover-tip", False),
+                ("#web-bottom-cult-bar", "#web-bottom-cult-bar .web-bbar-hover-tip", False),
+            ]
+            for trigger_sel, tip_sel, check_overflow in hover_targets:
+                trig_rect = await cdp.eval_js(
+                    f"""(() => {{
+                        const el = document.querySelector({json.dumps(trigger_sel)});
+                        if (!el || el.closest('[hidden]')) return null;
+                        const r = el.getBoundingClientRect();
+                        return {{ cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: r.width, h: r.height }};
+                    }})()"""
+                )
+                if trigger_sel == "#guide-strip" and (not trig_rect or trig_rect["w"] <= 0):
+                    continue
+                check_true(
+                    bool(trig_rect and trig_rect["w"] > 0 and trig_rect["h"] > 0),
+                    f"[{mode_tag}] Hover trigger {trigger_sel} not visible: {trig_rect}",
+                )
+                await cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": trig_rect["cx"], "y": trig_rect["cy"], "button": "none"})
+                tip_state = None
+                for _ in range(10):
+                    await asyncio.sleep(0.08)
+                    tip_state = await cdp.eval_js(
+                        f"""(() => {{
+                            const tip = document.querySelector({json.dumps(tip_sel)});
+                            if (!tip) return null;
+                            const cs = getComputedStyle(tip);
+                            const r = tip.getBoundingClientRect();
+                            return {{
+                                vis: cs.visibility,
+                                op: parseFloat(cs.opacity || '0'),
+                                w: r.width,
+                                h: r.height,
+                                left: r.left,
+                                right: r.right,
+                                top: r.top,
+                                bottom: r.bottom,
+                                textLen: (tip.textContent || '').trim().length,
+                                docSw: document.documentElement.scrollWidth,
+                                docSh: document.documentElement.scrollHeight,
+                            }};
+                        }})()"""
+                    )
+                    if tip_state and tip_state["vis"] == "visible" and tip_state["op"] >= 0.85:
+                        break
+                check_true(
+                    bool(tip_state and tip_state["vis"] == "visible" and tip_state["op"] > 0.7 and tip_state["w"] > 40 and tip_state["textLen"] > 4),
+                    f"[{mode_tag}] Hovering {trigger_sel} failed to reveal {tip_sel}: {tip_state}",
+                )
+                if check_overflow:
+                    check_true(
+                        tip_state["docSw"] <= VIEWPORT_W and tip_state["docSh"] <= VIEWPORT_H
+                        and tip_state["left"] >= 0 and tip_state["right"] <= VIEWPORT_W and tip_state["bottom"] <= VIEWPORT_H,
+                        f"[{mode_tag}] Hover popover {tip_sel} overflowed viewport: {tip_state}",
+                    )
+            await cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 640, "y": 360, "button": "none"})
+            await asyncio.sleep(0.2)
+            print(f"[PASS] {mode_tag} sw54 hover popovers verified (#guide-strip, #btn-skill-basic, #web-bottom-cult-bar)")
 
             # Screenshot 1: default open-world view
             if screenshot_dir is not None:
@@ -738,6 +840,7 @@ async def verify_pc_launch(
                             a.left + 0.5 < b.right && a.right - 0.5 > b.left && a.top + 0.5 < b.bottom && a.bottom - 0.5 > b.top);
                         const rSpirit = rectOf('#spirit-companion');
                         const rDock = rectOf('.web-bottom-dock');
+                        const rBbar = rectOf('#web-bottom-cult-bar');
                         const rDrawer = rectOf('#web-drawer');
                         const rRightTop = rectOf('.web-right-top');
                         const rTopCenter = rectOf('.web-top-center');
@@ -751,11 +854,13 @@ async def verify_pc_launch(
                             kaitiEls,
                             overlaps: {{
                                 spiritDock: rectsOverlap(rSpirit, rDock),
+                                spiritBbar: rectsOverlap(rSpirit, rBbar),
                                 drawerDock: rectsOverlap(rDrawer, rDock),
+                                drawerBbar: rectsOverlap(rDrawer, rBbar),
                                 drawerRightTop: rectsOverlap(rDrawer, rRightTop),
                                 drawerTopCenter: rectsOverlap(rDrawer, rTopCenter),
                             }},
-                            rects: {{ rSpirit, rDock, rDrawer, rRightTop, rTopCenter }},
+                            rects: {{ rSpirit, rDock, rBbar, rDrawer, rRightTop, rTopCenter }},
                         }};
                     }})()"""
                 )
@@ -908,6 +1013,41 @@ async def verify_pc_launch(
                 f"[{mode_tag}] Second Esc failed to exit Boss Key dashboard: {boss_off}",
             )
             print(f"[PASS] {mode_tag} HUD hide (H), Moyu (M) removed, Boss Key (Esc) live telemetry verified")
+
+            # The initial town is a safe zone. Verify actual pose changes outside it.
+            await cdp.eval_js("""(() => {
+                const book = WebGLBigWorld.is2DFallback() ? window.InkBestiary : window.InkMob3D;
+                if (book === window.InkMob3D) {
+                    const animate = book.animate;
+                    window.inkChanges = 0;
+                    book.animate = function(model, ...args) {
+                        const joint = model.group.children[1];
+                        const before = joint.rotation.x + joint.rotation.y + joint.rotation.z + joint.scale.x;
+                        animate(model, ...args);
+                        if (before !== joint.rotation.x + joint.rotation.y + joint.rotation.z + joint.scale.x) window.inkChanges++;
+                    };
+                    window.WebGLBigWorld.teleportToLandmark('bamboo');
+                    return;
+                }
+                const sample = book.sample;
+                const previous = new WeakMap();
+                window.inkChanges = 0;
+                book.sample = function(m, ...args) {
+                    const pose = sample(m, ...args);
+                    if (previous.has(m) && previous.get(m) !== pose) window.inkChanges++;
+                    previous.set(m, pose);
+                    return pose;
+                };
+                window.WebGLBigWorld.teleportToLandmark('bamboo');
+            })()""")
+            for _ in range(30):
+                await asyncio.sleep(.2)
+                if await cdp.eval_js("window.inkChanges >= 3"):
+                    break
+            check_true(await cdp.eval_js("window.inkChanges >= 3"), f"[{mode_tag}] No animated mobs in bamboo")
+            if screenshot_dir is not None:
+                await cdp.capture_screenshot(screenshot_dir / f"{prefix}_bamboo.png")
+            print(f"[PASS] {mode_tag} animated monster poses in bamboo")
 
             # Final error assertions
             check_true(not cdp.console_errors, f"[{mode_tag}] Console errors:\n  " + "\n  ".join(cdp.console_errors))

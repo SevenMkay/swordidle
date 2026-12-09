@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#d6d0c2">
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 山海大世界</title>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw53">
-  <link rel="stylesheet" href="./web-world.css?v=sw53">
-  <link rel="stylesheet" href="./tribulation-trial.css?v=sw53">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw54">
+  <link rel="stylesheet" href="./web-world.css?v=sw54">
+  <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
   <style id="boss-key-dashboard-css">
     #boss-key-overlay {
       background: #f6f8fa;
@@ -466,7 +466,7 @@
 
     <!-- 左上：紧凑剑修状态卡 -->
     <header class="web-hero-hud" aria-label="剑修状态">
-      <div class="web-hero-card">
+      <div class="web-hero-card" id="web-hero-card" tabindex="0">
         <div class="web-hero-top">
           <div class="seal-avatar web-seal-avatar" id="hud-seal">剑</div>
           <div class="web-hero-meta">
@@ -475,7 +475,7 @@
               <span class="realm-pill" id="hud-realm">凡胎一层</span>
             </div>
             <div class="web-hero-stats">
-              <span class="web-stat-power">战力 <b id="hud-power">0</b></span>
+              <span class="web-stat-power">战 <b id="hud-power">0</b></span>
               <span class="web-stat-sep" aria-hidden="true">·</span>
               <span class="web-stat-cur is-gold">金 <b id="hud-gold">0</b></span>
               <span class="web-stat-cur is-jade">灵 <b id="hud-jade">0</b></span>
@@ -490,18 +490,16 @@
           </div>
           <span class="web-shield-badge" id="hud-shield-badge" hidden>🛡 +0</span>
         </div>
-        <div class="web-cult-row">
-          <div class="web-cult-track"><div class="web-cult-fill" id="cult-fill"></div></div>
-          <span class="web-cult-pct" id="cult-pct">0.0%</span>
-        </div>
+        <div class="web-hero-hover-tip" id="web-hero-hover-tip" role="tooltip"></div>
       </div>
 
       <div class="web-hero-pills">
         <button type="button" class="web-landmark-pill" id="web-landmark-pill" aria-expanded="false" aria-controls="web-region-popover" title="点击展开山海八域御剑传送">
           <span class="web-landmark-dot" aria-hidden="true"></span>
           <span id="web-landmark-txt">青云仙镇</span>
+          <span class="web-landmark-sep" aria-hidden="true">·</span>
           <span class="web-danger-pill is-safe" id="web-danger-pill">安全区</span>
-          <span class="web-landmark-warp-tag">传送 ▾</span>
+          <span class="web-landmark-warp-tag">▾</span>
         </button>
 
         <div class="web-region-popover" id="web-region-popover" hidden role="dialog" aria-label="山海八域御剑传送">
@@ -554,39 +552,48 @@
         <div class="web-pill-buffs-bar" id="web-pill-buffs-bar" hidden aria-label="当前丹药增益"></div>
       </div>
 
-      <!-- 统一问道章程卡（章程三目标 + 下境解锁预览；无章程时自动兜底旧六步指引） -->
-      <section class="web-guide-card" id="guide-strip" hidden aria-label="问道章程与当前目标">
-        <div class="web-guide-head">
-          <div class="web-guide-title-row">
-            <span class="web-guide-seal" id="guide-seal" aria-hidden="true">章</span>
-            <strong class="web-guide-title" id="guide-card-title">问道章程</strong>
-            <span class="web-guide-prog" id="guide-prog-txt">1/6</span>
-            <span class="web-guide-reward" id="guide-reward-pill" hidden>+180金</span>
-          </div>
-          <div class="web-guide-head-acts">
-            <button type="button" class="web-guide-intro-btn" id="btn-guide-intro" title="重温初临青云问道序章">序章</button>
-            <button type="button" class="web-guide-dismiss" id="btn-guide-dismiss" title="收起问道章程" aria-label="收起问道章程">×</button>
-          </div>
+      <!-- 统一问道目标条（常驻仅一行极简条；悬停展开完整章程三目标 + 下境突破详情） -->
+      <section class="web-guide-card" id="guide-strip" hidden tabindex="0" aria-label="问道目标与下境突破">
+        <div class="web-guide-compact-bar" id="guide-compact-bar">
+          <span class="web-guide-seal" id="guide-seal" aria-hidden="true">章</span>
+          <span class="web-guide-primary-txt" id="guide-primary-txt">问道目标</span>
+          <button type="button" class="web-guide-quick-btn" id="btn-guide-quick">前往</button>
+          <span class="web-guide-chev" aria-hidden="true">▾</span>
         </div>
-        <button type="button" class="charter-claim-banner" id="charter-claim-banner" hidden>
-          <span class="charter-claim-tag">可领赏</span>
-          <span class="charter-claim-txt" id="charter-claim-txt">阶段赏格已达成</span>
-          <span class="charter-claim-cta">领取 ›</span>
-        </button>
-        <div class="charter-goals-list" id="charter-goals-list" hidden></div>
-        <div class="charter-next-unlock" id="charter-next-unlock" hidden></div>
-        <div class="web-guide-routes" id="guide-routes" hidden>
-          <span class="web-guide-route" data-guide-route="法器路线"><b>法器</b></span>
-          <span class="web-guide-route" data-guide-route="境界路线"><b>境界</b></span>
-        </div>
-        <div class="web-guide-step-row" id="guide-legacy-row">
-          <div class="web-guide-step-info">
-            <div class="web-guide-step-title" id="guide-step-title">① 出城斩妖 3 只</div>
-            <div class="web-guide-step-desc" id="guide-step-desc" hidden></div>
+        <div class="web-guide-hover-panel" id="guide-hover-panel" role="region" aria-label="问道章程与下境突破详情">
+          <div class="web-guide-head">
+            <div class="web-guide-title-row">
+              <strong class="web-guide-title" id="guide-card-title">问道章程</strong>
+              <span class="web-guide-prog" id="guide-prog-txt">1/6</span>
+              <span class="web-guide-reward" id="guide-reward-pill" hidden>+180金</span>
+            </div>
+            <div class="web-guide-head-acts">
+              <button type="button" class="web-guide-intro-btn" id="btn-guide-intro" title="重温初临青云问道序章">序章</button>
+              <button type="button" class="web-guide-intro-btn" id="btn-guide-analytics" title="查看修炼效率分析">效率</button>
+              <button type="button" class="web-guide-dismiss" id="btn-guide-dismiss" title="收起问道目标" aria-label="收起问道目标">×</button>
+            </div>
           </div>
-          <button type="button" class="web-guide-go" id="btn-guide-go">前往</button>
+          <button type="button" class="charter-claim-banner" id="charter-claim-banner" hidden>
+            <span class="charter-claim-tag">可领赏</span>
+            <span class="charter-claim-txt" id="charter-claim-txt">阶段赏格已达成</span>
+            <span class="charter-claim-cta">领取 ›</span>
+          </button>
+          <div class="charter-goals-list" id="charter-goals-list" hidden></div>
+          <div class="web-guide-routes" id="guide-routes" hidden>
+            <span class="web-guide-route" data-guide-route="法器路线"><b>法器</b></span>
+            <span class="web-guide-route" data-guide-route="境界路线"><b>境界</b></span>
+          </div>
+          <div class="web-guide-step-row" id="guide-legacy-row">
+            <div class="web-guide-step-info">
+              <div class="web-guide-step-title" id="guide-step-title">① 出城斩妖 3 只</div>
+              <div class="web-guide-step-desc" id="guide-step-desc" hidden></div>
+            </div>
+            <button type="button" class="web-guide-go" id="btn-guide-go">前往</button>
+          </div>
+          <div class="web-guide-dots" id="guide-dots" aria-hidden="true"></div>
+          <div class="guide-next-realm-sec" id="guide-next-realm-sec"></div>
+          <div class="charter-next-unlock" id="charter-next-unlock" hidden></div>
         </div>
-        <div class="web-guide-dots" id="guide-dots" aria-hidden="true"></div>
       </section>
     </header>
 
@@ -721,8 +728,8 @@
     <!-- 掉落法宝二选一对比卡（按需浮现） -->
     <div class="loot-compare-card web-loot-compare-card" id="loot-compare-card" hidden></div>
 
-    <!-- 右下：下境突破详情与效率摘要卡（打开右侧抽屉/隐UI/摸鱼时自动隐藏） -->
-    <section class="web-next-realm-card" id="web-next-realm-card" aria-label="下境突破详情"></section>
+    <!-- 已合并至左上统一「问道目标」悬停弹卷，保留空钩子零报错 -->
+    <section class="web-next-realm-card" id="web-next-realm-card" hidden aria-hidden="true"></section>
 
     <!-- 右侧竖排方块导航栏（修行/洞府/行囊/历练/设置 · 5个独立宋刻方格） -->
     <nav class="web-right-nav-dock web-nav-row web-drawer-tabs" id="web-right-nav-dock" aria-label="系统抽屉导航">
@@ -769,67 +776,78 @@
       </button>
     </nav>
 
-    <!-- 底部居中：精简水墨操作台（仅保留技能排 + 按键提示） -->
-    <footer class="web-bottom-dock" aria-label="战斗技能与按键提示">
+    <!-- 底部居中悬浮：极简水墨操作台（紧凑36px技能排 + 键位浮标 + 水墨笔锋修为条） -->
+    <footer class="web-bottom-dock" aria-label="战斗技能与修为进度">
       <button type="button" class="web-rec-float-pill" id="btn-recommend-gear" hidden aria-label="一键换上推荐新装">
         <span class="rec-art-ico" id="rec-gear-ico" aria-hidden="true"></span>
         <span id="rec-gear-txt">新装</span>
       </button>
 
-      <!-- 独立战斗技能排（三式流派技能 + 御敌挂机 · 宋刻方角水墨工艺） -->
-      <div class="web-combat-row" id="web-combat-row" data-vfx-style="ink_steel" role="toolbar" aria-label="战斗技能栏">
-        <button type="button" class="web-act-btn is-basic" id="btn-skill-basic" data-school-vfx="ink_steel" title="淬锋剑斩 (双击 / 空格)">
-          <span class="act-slot-badge">普攻</span>
-          <span class="act-slot-body">
-            <strong class="web-act-main" id="web-basic-name">淬锋剑斩</strong>
-            <small class="web-act-meta" id="web-basic-tag">双击/Space</small>
-          </span>
-          <kbd class="web-keycap">␣</kbd>
-        </button>
+      <div class="web-dock-skills-wrap">
+        <!-- 独立战斗技能排（极简36px · 悬停展开宋纸详情） -->
+        <div class="web-combat-row" id="web-combat-row" data-vfx-style="ink_steel" role="toolbar" aria-label="战斗技能栏">
+          <button type="button" class="web-act-btn is-basic" id="btn-skill-basic" data-school-vfx="ink_steel">
+            <span class="act-slot-body">
+              <strong class="web-act-main" id="web-basic-name">淬锋剑斩</strong>
+              <span class="web-combo-beads" id="web-combo-beads" aria-hidden="true"><i></i><i></i><i></i></span>
+            </span>
+            <kbd class="web-keycap">␣</kbd>
+            <div class="web-skill-hover-tip" id="tip-skill-basic" role="tooltip"></div>
+          </button>
 
-        <button type="button" class="web-act-btn is-skill is-spirit" id="btn-spirit-skill" aria-label="释放流派绝技" title="释放流派绝技 (Q)">
-          <span class="act-slot-badge">绝技</span>
-          <span class="act-slot-body">
-            <strong class="web-act-main" id="web-skill-name">古胚震岳</strong>
-            <small class="web-act-meta" id="web-skill-cd">就绪</small>
-          </span>
-          <kbd class="web-keycap">Q</kbd>
-        </button>
+          <button type="button" class="web-act-btn is-skill is-spirit" id="btn-spirit-skill" aria-label="释放流派绝技">
+            <span class="act-slot-body">
+              <strong class="web-act-main" id="web-skill-name">古胚震岳</strong>
+              <small class="web-act-meta" id="web-skill-cd">就绪</small>
+            </span>
+            <kbd class="web-keycap">Q</kbd>
+            <div class="web-skill-hover-tip" id="tip-skill-spirit" role="tooltip"></div>
+          </button>
 
-        <button type="button" class="web-act-btn is-ult" id="btn-ult" aria-label="释放万剑绝学" title="万剑归宗 (E)">
-          <span class="ult-prog web-ult-prog" id="intent-fill"></span>
-          <span class="act-slot-badge">万剑</span>
-          <span class="act-slot-body">
-            <strong class="web-act-main" id="web-ult-name">万剑归宗</strong>
-            <small class="web-act-meta" id="web-ult-pct">0%</small>
-          </span>
-          <kbd class="web-keycap">E</kbd>
-        </button>
+          <button type="button" class="web-act-btn is-ult" id="btn-ult" aria-label="释放万剑绝学">
+            <span class="web-ult-clip" aria-hidden="true">
+              <span class="ult-prog web-ult-prog" id="intent-fill"></span>
+            </span>
+            <span class="act-slot-body">
+              <strong class="web-act-main" id="web-ult-name">万剑归宗</strong>
+              <small class="web-act-meta" id="web-ult-pct">0%</small>
+            </span>
+            <kbd class="web-keycap">E</kbd>
+            <div class="web-skill-hover-tip" id="tip-skill-ult" role="tooltip"></div>
+          </button>
 
-        <button type="button" class="web-act-btn is-roam" id="btn-auto-roam" aria-pressed="false" title="自动御敌挂机 (R)">
-          <span class="act-slot-body">
-            <strong class="web-act-main" id="web-roam-lbl">御敌</strong>
-            <small class="web-act-meta" id="web-roam-sub">自动挂机</small>
-          </span>
-          <kbd class="web-keycap">R</kbd>
-        </button>
+          <button type="button" class="web-act-btn is-roam" id="btn-auto-roam" aria-pressed="false">
+            <span class="act-slot-body">
+              <strong class="web-act-main" id="web-roam-lbl">御敌</strong>
+              <small class="web-act-meta" id="web-roam-sub">关</small>
+            </span>
+            <kbd class="web-keycap">R</kbd>
+            <div class="web-skill-hover-tip" id="tip-skill-roam" role="tooltip"></div>
+          </button>
+        </div>
+
+        <div class="web-controls-hint" tabindex="0" aria-label="查看键位说明">
+          <span class="web-hint-pill-lbl">? 键位</span>
+          <div class="web-controls-popover" role="tooltip">
+            <div class="web-ctrl-pop-title">山海御剑键位</div>
+            <div class="web-ctrl-pop-line">WASD/单击 移步 · 双击/Space 剑斩 · Q 绝技 · E 万剑 · R 御敌 · F 开箱 · H/Esc 隐界面</div>
+          </div>
+        </div>
       </div>
 
-      <div class="web-controls-hint">
-        移步 WASD/单击 · 攻 双击/Space · 绝技 Q · 万剑 E · 御敌 R · 开箱 F · 隐 H/Esc
+      <!-- 居中悬浮 · 水墨笔锋修为进度条（非通栏 · 悬停显完整修为分析） -->
+      <div class="web-bottom-cult-bar" id="web-bottom-cult-bar" role="region" aria-label="修为进度与渡劫状态" tabindex="0">
+        <span class="web-bbar-realm" id="web-bbar-realm">凡胎·一层</span>
+        <div class="web-bbar-track" id="web-bbar-track" role="button" tabindex="0" aria-label="点击查看修炼效率分析">
+          <span class="web-bbar-brush-groove" aria-hidden="true"></span>
+          <div class="web-bbar-fill" id="web-bbar-fill" style="width:0%"></div>
+          <span class="web-bbar-ticks" aria-hidden="true"></span>
+          <span class="web-bbar-text" id="web-bbar-text">0%</span>
+        </div>
+        <button type="button" class="web-bbar-ascend-btn" id="web-bbar-ascend-btn">锻骨</button>
+        <div class="web-bbar-hover-tip" id="web-bbar-hover-tip" role="tooltip"></div>
       </div>
     </footer>
-
-    <!-- 屏幕最底端：通栏显眼修为进度与渡劫破境状态条（宋版方角宣纸框） -->
-    <div class="web-bottom-cult-bar" id="web-bottom-cult-bar" role="region" aria-label="修为进度与渡劫状态">
-      <span class="web-bbar-realm" id="web-bbar-realm">一篇 · 淬皮境·一层</span>
-      <div class="web-bbar-track" id="web-bbar-track" role="button" tabindex="0" title="点击查看修炼效率分析">
-        <div class="web-bbar-fill" id="web-bbar-fill" style="width:0%"></div>
-        <span class="web-bbar-ticks" aria-hidden="true"></span>
-        <span class="web-bbar-text" id="web-bbar-text">修为 0 / 1.6万 (0.0%)</span>
-      </div>
-      <button type="button" class="web-bbar-ascend-btn" id="web-bbar-ascend-btn">下境 锻骨境</button>
-    </div>
 
     <!-- 右侧可折叠宣纸抽屉（默认收起） -->
     <aside class="web-drawer" id="web-drawer" hidden aria-label="系统抽屉面板">
@@ -1176,13 +1194,15 @@
   </div>
 
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw53"></script>
-  <script defer src="./cultivation-analytics.js?v=sw53"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw53"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw53"></script>
-  <script defer src="./tribulation-trial.js?v=sw53"></script>
-  <script defer src="./webgl-big-world.js?v=sw53"></script>
-  <script defer src="./sword-spirit-art.js?v=sw53"></script>
-  <script defer src="./web-world.js?v=sw53"></script>
+  <script defer src="./ink-icons.js?v=sw54"></script>
+  <script defer src="./cultivation-analytics.js?v=sw54"></script>
+  <script defer src="./ink-bestiary.js?v=ink1"></script>
+  <script defer src="./ink-mob-3d.js?v=ink1"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw55"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw54"></script>
+  <script defer src="./tribulation-trial.js?v=sw54"></script>
+  <script defer src="./webgl-big-world.js?v=sw55"></script>
+  <script defer src="./sword-spirit-art.js?v=sw54"></script>
+  <script defer src="./web-world.js?v=sw54"></script>
 </body>
 </html>
