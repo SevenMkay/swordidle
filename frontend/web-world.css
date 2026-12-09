@@ -6150,17 +6150,18 @@ body.is-drawer-open .web-target-bar {
   font-weight: 700;
 }
 
-/* 青云仙镇 · 离线挂机结算浮卡（纯黑白宣纸水墨，非遮挡） */
+/* 青云仙镇 · 离线挂机结算浮卡（置于底栏上方居中，绝不遮挡主城亭台视野） */
 .web-offline-banner {
   position: fixed;
-  top: 64px;
+  top: auto;
+  bottom: 126px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 26;
-  width: 392px;
-  max-width: calc(100vw - 680px);
+  width: 412px;
+  max-width: calc(100vw - 620px);
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: 2px;
   background: var(--web-paper-strong);
   border: 1.5px solid var(--web-ink-solid);
   box-shadow: var(--web-shadow), inset 0 0 0 2px rgba(244, 240, 232, 0.80);
@@ -8219,8 +8220,9 @@ body.web-world-body .ink-modal-card {
   background-size: 66% 5px;
 }
 
-.web-guide-head {
-  padding-bottom: 5px;
+.web-guide-head,
+.web-off-head {
+  padding-bottom: 7px;
 }
 
 /* 4. 按钮：主 = 浓墨笔锋块；次 = 宣纸细墨线；悬停 = 湿墨晕开 */
