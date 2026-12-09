@@ -1,9 +1,9 @@
 /* ==========================================================================
    SwordIdle · PC 网页山海大世界主控与摸鱼系统 (web-world.js · sw28)
    - 全屏 3D 水墨山海大世界交互：WASD/方向键移动 · 鼠标左键长按挥剑 · 右键寻路 ·
-     滚轮缩放 · Shift 瞬步 · Space/Q/E 战斗热键 · R 巡山挂机 · 1–5 卷宗抽屉
+     滚轮缩放 · Shift 瞬步 · Space/Q/E 战斗热键 · R 御敌挂机 · 1–5 卷宗抽屉
    - 两级职场摸鱼隐身系统：
-     Level 1 (M) 极简摸鱼模式（低调悬浮状态条 + 自动巡山 + 24fps 省电 + 自动静音）
+     Level 1 (M) 极简摸鱼模式（低调悬浮状态条 + 自动御敌 + 24fps 省电 + 自动静音）
      Level 2 (Esc) 全屏老板键伪装（0% GPU + 全局秒静音 + 后台静默挂机结算）
    - 实时 2D 水墨圆形小地图 + 右侧 5 栏折叠宣纸抽屉（修行/洞府/行囊/历练/设置）
    - 完整复用后端 /api/independent/* 契约、WebGLBigWorld、WebGLCeremonies 与 SwordSpiritArt
@@ -357,7 +357,7 @@
   }
 
   const SPIRIT_STAGES = [
-    { tier: 1, sigil: '胚', name: '蒙尘剑胚', desc: '古剑初醒，灵识尚在沉眠，待主人以斩妖剑气唤醒。', quotes: ['剑胚初鸣，请主人御剑巡山！', '每一剑都在积蓄剑意，切莫停歇。', '以凡铁养灵识，终有一日剑气纵横。'] },
+    { tier: 1, sigil: '胚', name: '蒙尘剑胚', desc: '古剑初醒，灵识尚在沉眠，待主人以斩妖剑气唤醒。', quotes: ['剑胚初鸣，请主人御剑御敌！', '每一剑都在积蓄剑意，切莫停歇。', '以凡铁养灵识，终有一日剑气纵横。'] },
     { tier: 2, sigil: '莲', name: '青莲剑灵', desc: '竹青灵韵凝聚成形，化作青莲微光伴随主人吐纳斩妖。', quotes: ['主人这一剑，已有几分青莲意境！', '前方妖气微动，待我助主人一剑斩之。', '废旧法宝可化为剑灵养分，莫要浪费。'] },
     { tier: 3, sigil: '霄', name: '赤霄剑魂', desc: '朱砂剑火贯通剑脊，剑魂通灵，挥剑自带焚妖破甲之势。', quotes: ['剑意沸腾！区区山林妖邪安敢挡道！', '剑意将满，随时可唤出「万剑归宗」！', '主人修为精进，我的剑锋也愈发凌厉了。'] },
     { tier: 4, sigil: '虚', name: '太虚剑仙', desc: '灵智大开，一念化万剑，可随主人心意御剑千里之外。', quotes: ['一念起，万剑鸣，苍穹皆在剑下。', '此间灵脉清澈，正是破境好时机。', '与主人心意相通，山海何处不可去？'] },
@@ -378,6 +378,192 @@
     gold:  { name: '流金', blade: '#f6ecd4', edge: '#9b6a1e', guard: '#7c4f10', vfx: '#a8741e', vfx2: '#e2b552' },
     void:  { name: '太虚', blade: '#e7dff2', edge: '#6b3b94', guard: '#492569', vfx: '#6b3b94', vfx2: '#a472d4' },
   };
+
+  /* sw50 · 炼气择派 · 剑道六流与凡胎默认流派表（含前端兜底，确保首帧即可渲染完整技能栏） */
+  const SWORD_SCHOOL_DEFAULTS = {
+    body_temper: {
+      id: 'body_temper',
+      archetype: 'mortal',
+      archetype_name: '淬体',
+      school_name: '凡胎淬剑',
+      school_tag: '古胚蓄势 · 斩妖筑道',
+      role: '凡胎',
+      sword_shape: 'classic',
+      sword_title: '引仙古剑',
+      color: '#255d4f',
+      vfx_style: 'ink_steel',
+      atk_pct: 0, hp_pct: 0, team_dmg_pct: 0, team_dr_pct: 0, team_heal_pct: 0, team_ctrl: false,
+      skills: {
+        basic: { name: '淬锋剑斩', tag: '双击/Space', effect: 'steady', mult: 1.0, desc: '凝练古剑锋芒，稳健劈斩近前妖物' },
+        skill: { name: '古胚震岳', tag: '震退群妖', effect: 'shockwave', mult: 3.0, cd_sec: 10, desc: '震荡古剑余威，击退并重创周围妖群' },
+        ult:   { name: '万剑归宗', tag: '万剑齐发', effect: 'barrage', mult: 5.2, desc: '御使漫天墨剑齐落，横扫山海妖潮' },
+      },
+    },
+    war_dps: {
+      id: 'war_dps',
+      archetype: 'warrior',
+      archetype_name: '剑战',
+      school_name: '破军重剑流',
+      school_tag: '重锋破甲 · 斩杀爆发',
+      role: '输出',
+      sword_shape: 'heavy',
+      sword_title: '巨阙重锋',
+      color: '#a93629',
+      vfx_style: 'heavy_crimson',
+      atk_pct: 22, hp_pct: 10, team_dmg_pct: 8, team_dr_pct: 0, team_heal_pct: 0, team_ctrl: false,
+      skills: {
+        basic: { name: '裂岳重劈', tag: '破甲重击', effect: 'armor_break', mult: 1.18, desc: '重剑蓄势下劈，撕裂妖甲' },
+        skill: { name: '裂地重斩', tag: '破甲爆发', effect: 'armor_break', mult: 3.6, cd_sec: 10, desc: '重剑裂地冲击，大幅削弱妖王护甲' },
+        ult:   { name: '破军陨星剑', tag: '陨星斩杀', effect: 'execute', mult: 6.4, desc: '巨阙化陨星坠落，斩杀残血强敌' },
+      },
+    },
+    war_tank: {
+      id: 'war_tank',
+      archetype: 'warrior',
+      archetype_name: '剑战',
+      school_name: '玄盾镇岳流',
+      school_tag: '镇岳护盾 · 铜墙铁壁',
+      role: '护盾',
+      sword_shape: 'shield',
+      sword_title: '镇岳盾剑',
+      color: '#8a5a18',
+      vfx_style: 'shield_gold',
+      atk_pct: 6, hp_pct: 38, team_dmg_pct: 5, team_dr_pct: 30, team_heal_pct: 0, team_ctrl: false,
+      skills: {
+        basic: { name: '镇岳横扫', tag: '稳守反震', effect: 'guard_sweep', mult: 1.02, desc: '盾剑横扫逼退妖群，凝出护体剑气' },
+        skill: { name: '玄盾金钟', tag: '护盾+30%', effect: 'shield', mult: 2.8, cd_sec: 10, desc: '唤起玄盾金钟护体，大幅减免伤害' },
+        ult:   { name: '山河镇岳诀', tag: '不动如山', effect: 'fortress', mult: 5.0, desc: '镇岳巨剑压境，震慑群妖并铸金盾' },
+      },
+    },
+    mage_dps: {
+      id: 'mage_dps',
+      archetype: 'mage',
+      archetype_name: '剑法',
+      school_name: '紫霄天雷流',
+      school_tag: '九霄雷链 · 弹射清屏',
+      role: '输出',
+      sword_shape: 'thunder',
+      sword_title: '紫霄灵剑',
+      color: '#6b3b94',
+      vfx_style: 'thunder_violet',
+      atk_pct: 20, hp_pct: 6, team_dmg_pct: 10, team_dr_pct: 0, team_heal_pct: 0, team_ctrl: false,
+      skills: {
+        basic: { name: '奔雷剑弧', tag: '雷弧弹射', effect: 'chain_lightning', mult: 1.12, desc: '紫电剑弧劈出，引动细碎雷链溅射' },
+        skill: { name: '紫霄雷链', tag: '连锁清场', effect: 'chain_lightning', mult: 3.5, cd_sec: 10, desc: '九霄紫电在妖群间弹射，瞬息清屏' },
+        ult:   { name: '九霄天雷剑阵', tag: '天雷灭世', effect: 'thunderstorm', mult: 6.2, desc: '漫天紫霄神雷化剑齐坠，荡平妖潮' },
+      },
+    },
+    mage_ctrl: {
+      id: 'mage_ctrl',
+      archetype: 'mage',
+      archetype_name: '剑法',
+      school_name: '太虚星阵流',
+      school_tag: '八卦定身 · 全队增伤',
+      role: '控场',
+      sword_shape: 'bagua',
+      sword_title: '八卦星剑',
+      color: '#2f5b82',
+      vfx_style: 'star_indigo',
+      atk_pct: 10, hp_pct: 12, team_dmg_pct: 20, team_dr_pct: 8, team_heal_pct: 0, team_ctrl: true,
+      skills: {
+        basic: { name: '星纹剑印', tag: '减速易伤', effect: 'star_mark', mult: 1.06, desc: '星剑落印，牵制妖物并放大后续伤害' },
+        skill: { name: '太虚定身阵', tag: '时空定身', effect: 'freeze', mult: 3.1, cd_sec: 10, desc: '展开八卦星阵定身群妖，全队增伤' },
+        ult:   { name: '太虚周天剑域', tag: '群控增幅', effect: 'star_domain', mult: 5.5, desc: '周天星辰剑域镇压四方，群妖凝滞' },
+      },
+    },
+    priest_dps: {
+      id: 'priest_dps',
+      archetype: 'priest',
+      archetype_name: '剑牧',
+      school_name: '赤霄诛邪流',
+      school_tag: '朱砂道符 · 灼烧破魔',
+      role: '输出',
+      sword_shape: 'talisman',
+      sword_title: '朱砂道符剑',
+      color: '#c04028',
+      vfx_style: 'talisman_flame',
+      atk_pct: 16, hp_pct: 14, team_dmg_pct: 18, team_dr_pct: 0, team_heal_pct: 6, team_ctrl: false,
+      skills: {
+        basic: { name: '朱砂符剑', tag: '符火灼烧', effect: 'burn', mult: 1.10, desc: '道符附剑疾斩，灼烧妖邪并留破魔印' },
+        skill: { name: '镇魔破甲符', tag: '破魔易伤', effect: 'hex_burn', mult: 3.4, cd_sec: 10, desc: '镇魔朱符轰然引爆，灼烧并破除妖防' },
+        ult:   { name: '赤霄焚天剑箓', tag: '焚天诛邪', effect: 'crimson_seal', mult: 6.0, desc: '九道赤霄仙箓凌空降剑火，诛灭万邪' },
+      },
+    },
+    priest_heal: {
+      id: 'priest_heal',
+      archetype: 'priest',
+      archetype_name: '剑牧',
+      school_name: '青莲济世流',
+      school_tag: '灵泉群疗 · 护体续航',
+      role: '治疗',
+      sword_shape: 'lotus',
+      sword_title: '青莲玉剑',
+      color: '#2b6b5c',
+      vfx_style: 'lotus_jade',
+      atk_pct: 8, hp_pct: 24, team_dmg_pct: 12, team_dr_pct: 15, team_heal_pct: 28, team_ctrl: false,
+      skills: {
+        basic: { name: '青莲剑韵', tag: '清辉回春', effect: 'lifesteal', mult: 1.04, desc: '玉剑拂出青莲清辉，伤敌兼润气血' },
+        skill: { name: '青莲灵泉', tag: '群疗回春', effect: 'heal', mult: 2.9, cd_sec: 10, desc: '青莲盛放洒落灵泉，回血护盾不断' },
+        ult:   { name: '青莲净世剑海', tag: '净世愈伤', effect: 'lotus_sea', mult: 5.2, desc: '万瓣青莲化剑涤荡妖邪，全队回春' },
+      },
+    },
+  };
+
+  const SWORD_SCHOOL_ORDER = ['war_dps', 'war_tank', 'mage_dps', 'mage_ctrl', 'priest_dps', 'priest_heal'];
+
+  function normalizeSchoolSpec(raw, fallbackId = 'body_temper') {
+    const id = String(raw?.id || fallbackId || 'body_temper');
+    const def = SWORD_SCHOOL_DEFAULTS[id] || SWORD_SCHOOL_DEFAULTS.body_temper;
+    const rawSkills = (raw && typeof raw.skills === 'object') ? raw.skills : {};
+    return {
+      ...def,
+      ...(raw && typeof raw === 'object' ? raw : {}),
+      id,
+      school_name: String(raw?.school_name || def.school_name || raw?.name || '凡胎淬剑'),
+      school_tag: String(raw?.school_tag || def.school_tag || ''),
+      role: String(raw?.role || def.role || '输出'),
+      color: String(raw?.color || def.color || '#255d4f'),
+      vfx_style: String(raw?.vfx_style || def.vfx_style || 'ink_steel'),
+      sword_shape: String(raw?.sword_shape || def.sword_shape || 'classic'),
+      sword_title: String(raw?.sword_title || def.sword_title || '引仙古剑'),
+      skills: {
+        basic: { ...def.skills.basic, ...(rawSkills.basic || {}) },
+        skill: { ...def.skills.skill, ...(rawSkills.skill || {}) },
+        ult:   { ...def.skills.ult, ...(rawSkills.ult || {}) },
+      },
+    };
+  }
+
+  function getActiveSchool(w = state.world) {
+    if (w?.sword_school && typeof w.sword_school === 'object') {
+      return normalizeSchoolSpec(w.sword_school, w.sword_school.id || w.class_talent?.current?.id || 'body_temper');
+    }
+    const cur = w?.class_talent?.current || null;
+    if (cur && cur.id) {
+      return normalizeSchoolSpec(cur, cur.id);
+    }
+    return normalizeSchoolSpec(null, 'body_temper');
+  }
+
+  function isSchoolUnlocked(w = state.world) {
+    if (!w) return false;
+    const ct = w.class_talent || {};
+    if (ct.unlocked === true) return true;
+    if (ct.current && ct.current.id) return true;
+    const rStage = Number(w.sword_evolution?.realm_stage ?? w.ascension?.stage ?? 0);
+    return rStage >= Number(ct.unlock_stage ?? 4);
+  }
+
+  function formatSchoolPassiveStats(spec) {
+    const parts = [];
+    if (Number(spec?.atk_pct || 0) > 0) parts.push(`攻+${spec.atk_pct}%`);
+    if (Number(spec?.hp_pct || 0) > 0) parts.push(`血+${spec.hp_pct}%`);
+    if (Number(spec?.team_dmg_pct || 0) > 0) parts.push(`队伤+${spec.team_dmg_pct}%`);
+    if (Number(spec?.team_dr_pct || 0) > 0) parts.push(`减伤+${spec.team_dr_pct}%`);
+    if (Number(spec?.team_heal_pct || 0) > 0) parts.push(`治疗+${spec.team_heal_pct}%`);
+    if (spec?.team_ctrl) parts.push('群控定身');
+    return parts.join(' · ') || '剑气均衡';
+  }
 
   function buildSwordSvgInner(shape, pal) {
     const p = pal || MORPH_PALETTES.qing;
@@ -683,15 +869,65 @@
   ];
 
   const WORLD_MAP_REGIONS_META = [
-    { id: 'sanctum', name: '青云仙镇', realm: '安全休整', x: 0,   z: 0,   isTown: true },
-    { id: 'bamboo',  name: '幽篁竹海', realm: '凡胎境',   x: 52,  z: -12, isTown: false, spiritRealm: '青竹灵境' },
-    { id: 'stream',  name: '墨溪寒潭', realm: '炼体境',   x: -58, z: 10,  isTown: false, spiritRealm: '寒渊灵境' },
-    { id: 'tomb',    name: '古剑冢',   realm: '炼气境',   x: 0,   z: -64, isTown: false },
-    { id: 'pillars', name: '太虚石阵', realm: '筑基境',   x: 10,  z: 62,  isTown: false, spiritRealm: '太虚灵境' },
-    { id: 'crimson', name: '落霞赤谷', realm: '金丹境',   x: 64,  z: -58, isTown: false },
-    { id: 'frost',   name: '玄霜雪峰', realm: '元婴境',   x: -62, z: -56, isTown: false },
-    { id: 'lotus',   name: '青莲秘境', realm: '化神境',   x: -54, z: 60,  isTown: false },
+    { id: 'sanctum', name: '青云仙镇', tierLabel: '安全区', realm: '安全休整', realmSub: '安全区 · 休整净土', x: 0,   z: 0,   territoryR: 22, isTown: true,  swatch: '#bfa774' },
+    { id: 'bamboo',  name: '幽篁竹海', tierLabel: '一阶',   realm: '凡胎境',   realmSub: '一阶 · 凡胎',     x: 72,  z: -14, territoryR: 34, isTown: false, swatch: '#3a8060', spiritRealm: '青竹灵境' },
+    { id: 'stream',  name: '墨溪寒潭', tierLabel: '二阶',   realm: '炼体境',   realmSub: '二阶 · 炼体',     x: -76, z: 14,  territoryR: 34, isTown: false, swatch: '#367292', spiritRealm: '寒渊灵境' },
+    { id: 'tomb',    name: '古剑冢',   tierLabel: '三阶',   realm: '炼气境',   realmSub: '三阶 · 炼气',     x: 0,   z: -86, territoryR: 34, isTown: false, swatch: '#9c3e30' },
+    { id: 'pillars', name: '太虚石阵', tierLabel: '四阶',   realm: '筑基境',   realmSub: '四阶 · 筑基',     x: 16,  z: 84,  territoryR: 34, isTown: false, swatch: '#684894', spiritRealm: '太虚灵境' },
+    { id: 'crimson', name: '落霞赤谷', tierLabel: '五阶',   realm: '凝丹境',   realmSub: '五阶 · 凝丹',     x: 88,  z: -76, territoryR: 34, isTown: false, swatch: '#b04a2e' },
+    { id: 'frost',   name: '玄霜雪峰', tierLabel: '六阶',   realm: '元婴境',   realmSub: '六阶 · 元婴',     x: -86, z: -74, territoryR: 34, isTown: false, swatch: '#5c86aa' },
+    { id: 'lotus',   name: '青莲秘境', tierLabel: '七阶',   realm: '化神境',   realmSub: '七阶 · 化神',     x: -74, z: 82,  territoryR: 34, isTown: false, swatch: '#2c806c' },
   ];
+
+  const BIOME_MAP_PALETTES = {
+    sanctum: { rgb: '198, 174, 122', fillAlpha: 0.24, border: 'rgba(128, 96, 42, 0.56)', accent: '#7c5d27', hex: '#c6ae7a' },
+    bamboo:  { rgb: '58, 128, 96',   fillAlpha: 0.25, border: 'rgba(42, 102, 74, 0.52)', accent: '#255d4f', hex: '#3a8060' },
+    stream:  { rgb: '54, 114, 146',  fillAlpha: 0.25, border: 'rgba(40, 88, 116, 0.52)', accent: '#2b5d7a', hex: '#367292' },
+    tomb:    { rgb: '156, 62, 48',   fillAlpha: 0.23, border: 'rgba(132, 48, 36, 0.50)', accent: '#8f3427', hex: '#9c3e30' },
+    pillars: { rgb: '104, 72, 148',  fillAlpha: 0.23, border: 'rgba(84, 56, 124, 0.50)', accent: '#5a3d82', hex: '#684894' },
+    crimson: { rgb: '176, 74, 46',   fillAlpha: 0.25, border: 'rgba(148, 56, 34, 0.52)', accent: '#9e3b22', hex: '#b04a2e' },
+    frost:   { rgb: '92, 134, 170',  fillAlpha: 0.25, border: 'rgba(66, 102, 136, 0.52)', accent: '#3e668a', hex: '#5c86aa' },
+    lotus:   { rgb: '44, 128, 108',  fillAlpha: 0.25, border: 'rgba(32, 104, 86, 0.52)', accent: '#226655', hex: '#2c806c' },
+  };
+
+  function resolveRegionCanonicalId(idOrName, lm = null) {
+    const rawId = String(lm?.id || idOrName || '').trim().toLowerCase();
+    const rawName = String(lm?.name || idOrName || '').trim();
+    if (BIOME_MAP_PALETTES[rawId]) return rawId;
+    if (rawId === 'town' || rawId === 'qingyun' || rawId === 'arena' || rawId === 'ascension_terrace') return 'sanctum';
+    if (rawId === 'stones') return 'pillars';
+    if (rawId === 'canyon' || rawId === 'valley' || rawId === 'chigu') return 'crimson';
+    if (rawId === 'snow' || rawId === 'peak' || rawId === 'snowpeak') return 'frost';
+    if (rawId === 'secret' || rawId === 'realm' || rawId === 'qinglian') return 'lotus';
+    if (REGION_NAME_ID_MAP[rawName]) {
+      const mapped = REGION_NAME_ID_MAP[rawName];
+      return mapped === 'ascension_terrace' ? 'sanctum' : mapped;
+    }
+    if (lm && Math.hypot(Number(lm.x || 0), Number(lm.z || 0)) < 12) return 'sanctum';
+    return 'sanctum';
+  }
+
+  function formatMinimapLocLabel(nameOrId, engineLm = null) {
+    const rawName = String(engineLm?.name || nameOrId || '青云仙镇').trim() || '青云仙镇';
+    if (rawName === '升仙台' || nameOrId === 'ascension_terrace') return '升仙台 · 安全区';
+    const cid = resolveRegionCanonicalId(nameOrId, engineLm);
+    const meta = WORLD_MAP_REGIONS_META.find((r) => r.id === cid);
+    if (meta) return `${meta.name} · ${meta.tierLabel}`;
+    const info = computeRegionDanger(nameOrId, getCurrentRealmStage(), engineLm);
+    if (info.code === 'safe' || info.tier <= 0) return `${rawName} · 安全区`;
+    const cn = TIER_CN[info.tier] || String(info.tier);
+    return `${rawName} · ${cn}阶`;
+  }
+
+  function getRegionEntrySubtitle(nameOrId, engineLm = null) {
+    const rawName = String(engineLm?.name || nameOrId || '青云仙镇').trim() || '青云仙镇';
+    if (rawName === '升仙台' || nameOrId === 'ascension_terrace') return '渡劫破境 · 北巅仙坛';
+    const cid = resolveRegionCanonicalId(nameOrId, engineLm);
+    const meta = WORLD_MAP_REGIONS_META.find((r) => r.id === cid);
+    if (meta) return meta.realmSub;
+    const info = computeRegionDanger(nameOrId, getCurrentRealmStage(), engineLm);
+    return info.short || '山海秘境';
+  }
 
   const LOOT_PACING_HINT = '常规装 3–6分/件 · 稀缺珍品 30–60分/件';
 
@@ -716,14 +952,14 @@
   }
 
   const DEFAULT_LANDMARKS = [
-    { id: 'sanctum', name: '青云仙镇', short: '仙镇', x: 0,   z: 0,   type: 'town' },
-    { id: 'bamboo',  name: '幽篁竹海', short: '竹海', x: 52,  z: -12, type: 'bamboo' },
-    { id: 'tomb',    name: '古剑冢',   short: '剑冢', x: 0,   z: -64, type: 'tomb' },
-    { id: 'stream',  name: '墨溪寒潭', short: '寒潭', x: -58, z: 10,  type: 'stream' },
-    { id: 'pillars', name: '太虚石阵', short: '石阵', x: 10,  z: 62,  type: 'pillars' },
-    { id: 'crimson', name: '落霞赤谷', short: '赤谷', x: 64,  z: -58, type: 'crimson' },
-    { id: 'frost',   name: '玄霜雪峰', short: '雪峰', x: -62, z: -56, type: 'frost' },
-    { id: 'lotus',   name: '青莲秘境', short: '秘境', x: -54, z: 60,  type: 'lotus' },
+    { id: 'sanctum', name: '青云仙镇', short: '仙镇', x: 0,   z: 0,   territoryR: 22, type: 'town',    isTown: true },
+    { id: 'bamboo',  name: '幽篁竹海', short: '竹海', x: 72,  z: -14, territoryR: 34, type: 'bamboo',  isTown: false },
+    { id: 'stream',  name: '墨溪寒潭', short: '寒潭', x: -76, z: 14,  territoryR: 34, type: 'stream',  isTown: false },
+    { id: 'tomb',    name: '古剑冢',   short: '剑冢', x: 0,   z: -86, territoryR: 34, type: 'tomb',    isTown: false },
+    { id: 'pillars', name: '太虚石阵', short: '石阵', x: 16,  z: 84,  territoryR: 34, type: 'pillars', isTown: false },
+    { id: 'crimson', name: '落霞赤谷', short: '赤谷', x: 88,  z: -76, territoryR: 34, type: 'crimson', isTown: false },
+    { id: 'frost',   name: '玄霜雪峰', short: '雪峰', x: -86, z: -74, territoryR: 34, type: 'frost',   isTown: false },
+    { id: 'lotus',   name: '青莲秘境', short: '秘境', x: -74, z: 82,  territoryR: 34, type: 'lotus',   isTown: false },
   ];
 
   const LANDMARK_SHORT_MAP = {
@@ -1251,7 +1487,7 @@
     stealthFarmTimer: null,
     bossClockTimer: null,
 
-    // PC 大世界键鼠控制（初始在青云仙镇静候，由玩家决定出城巡山）
+    // PC 大世界键鼠控制（初始在青云仙镇静候，由玩家决定出城御敌）
     keys: new Set(),
     autoRoam: false,
     offlineBannerDismissed: false,
@@ -1340,6 +1576,12 @@
     hudCache: {},
     recPillSrc: '',
     lastLandmarkName: '',
+    regionBannerHydrated: false,
+    lastBannerRegion: '',
+    lastBannerAt: 0,
+    regionBannerTimer: null,
+    pendingBannerRegion: '',
+    pendingBannerSince: 0,
     lastDrawerRenderKey: '',
     guideCacheKey: '',
     guideTarget: 'adventure_solo',
@@ -2835,7 +3077,8 @@
     const morphKey = fs.morph || 'qing';
     const pal = MORPH_PALETTES[morphKey] || MORPH_PALETTES.qing;
     const curSpec = w.class_talent?.current || null;
-    const swordShape = curSpec?.sword_shape || 'classic';
+    const sch = getActiveSchool(w);
+    const swordShape = curSpec?.sword_shape || sch.sword_shape || 'classic';
     const customSword = fs.custom_sword || null;
 
     const ab = readAbility();
@@ -2867,7 +3110,10 @@
       baseHp: tgt.boss ? Math.max(40, Math.round(tgt.maxHp * 0.16)) : tgt.maxHp,
       arcUnlocked: unlockedSkills.includes('arc'),
       wheelEnabled: unlockedSkills.includes('wheel'),
-      bladeColor: curSpec?.color || pal.vfx,
+      bladeColor: curSpec?.color || sch.color || pal.vfx,
+      schoolId: sch.id,
+      vfxStyle: sch.vfx_style,
+      schoolColor: sch.color,
       partyAllies: isSquadActive(w) ? (party.allies || []) : [],
       activeFormation: (isSquadActive(w) && w.squad_formation)
         ? {
@@ -2904,22 +3150,49 @@
         isIncarnate: cfg.isIncarnate,
         swordShape,
         customSword,
+        schoolId: sch.id,
+        vfxStyle: sch.vfx_style,
+        schoolColor: sch.color,
         palette: cfg.palette,
       });
     }
   }
 
+  function renderCombatDock() {
+    const sch = getActiveSchool(state.world);
+    const row = $('#web-combat-row') || $('.web-combat-row');
+    if (row) {
+      if (row.dataset.vfxStyle !== sch.vfx_style) {
+        row.dataset.vfxStyle = sch.vfx_style;
+      }
+      row.style.setProperty('--school-accent', sch.color);
+    }
+    const basicBtn = $('#btn-skill-basic');
+    if (basicBtn) {
+      if (basicBtn.dataset.schoolVfx !== sch.vfx_style) {
+        basicBtn.dataset.schoolVfx = sch.vfx_style;
+      }
+      const b = sch.skills.basic;
+      setTextIfChanged('web-basic-name', b.name || '淬锋剑斩');
+      setTextIfChanged('web-basic-tag', b.tag || '双击/Space');
+      basicBtn.title = `${sch.school_name} · ${b.name} (双击/空格)${b.desc ? ' — ' + b.desc : ''}`;
+    }
+  }
+
   function renderIntentBar() {
+    const sch = getActiveSchool(state.world);
+    const ultSkill = sch.skills.ult;
     const fill = $('#intent-fill');
     const btn = $('#btn-ult');
-    const lbl = $('#ult-lbl');
-    const pct = $('#ult-pct');
+    const lbl = $('#web-ult-name') || $('#ult-lbl');
+    const pct = $('#web-ult-pct') || $('#ult-pct');
     if (fill) fill.style.width = state.intentCharge + '%';
     if (btn) {
       const ready = state.intentCharge >= 100;
       btn.classList.toggle('is-ready', ready);
-      if (lbl) lbl.textContent = '万剑';
+      if (lbl) lbl.textContent = ultSkill.name || '万剑归宗';
       if (pct) pct.textContent = ready ? '可放' : `${state.intentCharge}%`;
+      btn.title = `${ultSkill.name || '万剑归宗'} (E)${ultSkill.desc ? ' — ' + ultSkill.desc : ''}`;
     }
   }
 
@@ -2935,26 +3208,28 @@
   }
 
   function updateSpiritSkillButton() {
+    const sch = getActiveSchool(state.world);
+    const skDef = sch.skills.skill;
     const btn = $('#btn-spirit-skill');
-    const nameEl = $('#spirit-skill-name');
-    const cdEl = $('#spirit-skill-cd');
+    const nameEl = $('#web-skill-name') || $('#spirit-skill-name');
+    const cdEl = $('#web-skill-cd') || $('#spirit-skill-cd');
     if (!btn) return;
     const ask = state.world?.spirit_bond?.active_skill || null;
-    if (!ask) {
-      btn.hidden = true;
-      return;
-    }
     btn.hidden = false;
-    const form = ask.form || activeSpiritFormId();
+    const form = ask?.form || activeSpiritFormId();
     const remMs = Math.max(0, state.spiritSkillReadyAt - Date.now());
     const remSec = remMs / 1000;
-    const cooling = remMs > 50 || (ask.ready === false && state.spiritSkillReadyAt === 0);
+    const cooling = !ask || remMs > 50 || (ask.ready === false && state.spiritSkillReadyAt === 0);
     const isReady = !cooling;
 
-    if (nameEl) nameEl.textContent = '绝技';
-    if (cdEl) cdEl.textContent = isReady ? '就绪' : (remMs > 50 ? `${Math.ceil(remSec)}s` : '蓄力');
+    const displayName = (sch.id !== 'body_temper' && skDef?.name)
+      ? skDef.name
+      : (ask?.name || skDef?.name || '古胚震岳');
+    if (nameEl) nameEl.textContent = displayName;
+    if (cdEl) cdEl.textContent = !ask ? '待启' : (isReady ? '就绪' : (remMs > 50 ? `${Math.ceil(remSec)}s` : '蓄力'));
     btn.disabled = !isReady;
-    btn.title = `${ask.name || '剑灵绝技'} (Q)${ask.desc ? ' — ' + ask.desc : ''}`;
+    const descTxt = skDef?.desc || ask?.desc || '';
+    btn.title = `${displayName} (Q)${descTxt ? ' — ' + descTxt : ''}`;
     btn.classList.remove('is-ready', 'is-cd', 'is-form-embryo', 'is-form-lotus', 'is-form-crimson', 'is-form-void', 'is-form-primordial');
     btn.classList.add(isReady ? 'is-ready' : 'is-cd', 'is-form-' + form);
   }
@@ -2965,13 +3240,17 @@
     btn.classList.toggle('is-active', !!state.autoRoam);
     btn.classList.toggle('is-on', !!state.autoRoam);
     btn.setAttribute('aria-pressed', state.autoRoam ? 'true' : 'false');
-    const mainEl = btn.querySelector('.web-act-main');
-    if (mainEl) {
-      const txt = state.autoRoam ? '巡山·开' : '巡山';
-      if (state.hudCache.roamTxt !== txt) {
-        state.hudCache.roamTxt = txt;
-        mainEl.textContent = txt;
-      }
+    const lblTxt = state.autoRoam ? '御敌·中' : '御敌';
+    const subTxt = state.autoRoam ? '自动施法' : '自动挂机';
+    const lblEl = $('#web-roam-lbl') || btn.querySelector('.web-act-main');
+    if (lblEl && state.hudCache.roamTxt !== lblTxt) {
+      state.hudCache.roamTxt = lblTxt;
+      lblEl.textContent = lblTxt;
+    }
+    const subEl = $('#web-roam-sub');
+    if (subEl && state.hudCache.roamSub !== subTxt) {
+      state.hudCache.roamSub = subTxt;
+      subEl.textContent = subTxt;
     }
     const keycap = btn.querySelector('.web-keycap');
     if (keycap && keycap.textContent !== 'R') {
@@ -3263,9 +3542,10 @@
     renderGuideCard();
     renderOfflineBanner();
 
-    // 8. 技能 / 倒计时 / 自动巡山 / 丹药增益浮标
+    // 8. 技能 / 倒计时 / 自动御敌 / 丹药增益浮标
     renderActivePillBuffsHud(w);
     updateBossCountdown();
+    renderCombatDock();
     updateSpiritSkillButton();
     renderIntentBar();
     updateAutoRoamButton();
@@ -3389,7 +3669,8 @@
     const locName = loreText(info?.name || info?.label || state.lastLandmarkName || '秘境');
     state.lastLandmarkName = locName;
     setTextIfChanged('web-landmark-txt', locName);
-    setTextIfChanged('minimap-loc', locName);
+    setTextIfChanged('minimap-loc', formatMinimapLocLabel(locName));
+    showRegionEntryBanner(locName, null, true);
     const pill = $('#web-rally-pill');
     if (pill) pill.hidden = true;
     setAutoRoam(true, false);
@@ -3476,7 +3757,7 @@
     playSwordChime('shatter');
     state.lastLandmarkName = '青云仙镇';
     setTextIfChanged('web-landmark-txt', '青云仙镇');
-    setTextIfChanged('minimap-loc', '青云仙镇');
+    setTextIfChanged('minimap-loc', formatMinimapLocLabel('青云仙镇'));
     toast(`【重伤败退】${regionName} 过于凶险，已御剑退回青云仙镇疗伤！`, true);
     spiritSay(`${regionName}妖气滔天，主人险些陨落！已退回青云仙镇疗伤，待淬剑破境后再来斩之！`);
   }
@@ -4517,7 +4798,7 @@
       void ensureAutoHuntingStarted();
     }
     if (showHint && state.moyuMode === 0) {
-      toast(next ? '已开启自动巡山挂机 (R)' : '已切换为手动御剑 (WASD/右键)');
+      toast(next ? '已开启自动御敌挂机 (R)' : '已切换为手动御剑 (WASD/单击)');
     }
   }
 
@@ -4731,20 +5012,24 @@
     flashSwordSlashing(220);
 
     const ab = readAbility();
+    const sch = getActiveSchool(state.world);
+    const basicMult = Math.max(0.85, Number(sch.skills.basic?.mult || 1.0));
     const crit = Math.random() < 0.32;
-    const dmg = Math.round(ab.dcMax * (crit ? 1.9 : 1.0) * (0.85 + Math.random() * 0.3));
+    const dmg = Math.round(ab.dcMax * basicMult * (crit ? 1.9 : 1.0) * (0.85 + Math.random() * 0.3));
     const bw = BW();
     const pal = MORPH_PALETTES[state.world?.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
+    const vfxColor = sch.color || pal.vfx;
+    const schoolOpt = { schoolId: sch.id, vfxStyle: sch.vfx_style, skillName: sch.skills.basic?.name || '淬锋剑斩' };
 
     let cleave = null;
     if (bw && typeof bw.castFlyingSwordAt === 'function') {
-      cleave = bw.castFlyingSwordAt(screenX, screenY, dmg, crit, pal.vfx, pal.vfx2);
+      cleave = bw.castFlyingSwordAt(screenX, screenY, dmg, crit, vfxColor, pal.vfx2, schoolOpt);
     } else if (bw && typeof bw.cleaveAtScreenPoint === 'function') {
-      cleave = bw.cleaveAtScreenPoint(screenX, screenY, dmg, crit);
+      cleave = bw.cleaveAtScreenPoint(screenX, screenY, dmg, crit, schoolOpt);
     } else if (bw && typeof bw.slash === 'function') {
-      cleave = bw.slash(screenX, screenY, dmg, crit);
+      cleave = bw.slash(screenX, screenY, dmg, crit, schoolOpt);
     } else if (bw && typeof bw.cleaveHorde === 'function') {
-      cleave = bw.cleaveHorde(dmg, crit, isIncarnateMode(), pal.vfx, pal.vfx2);
+      cleave = bw.cleaveHorde(dmg, crit, isIncarnateMode(), vfxColor, pal.vfx2, undefined, schoolOpt);
     }
 
     const res = processCleaveResult(cleave, dmg, crit, true, screenX, screenY);
@@ -4826,7 +5111,8 @@
     playSwordChime('dash');
     state.lastLandmarkName = '升仙台';
     setTextIfChanged('web-landmark-txt', '升仙台');
-    setTextIfChanged('minimap-loc', '升仙台');
+    setTextIfChanged('minimap-loc', formatMinimapLocLabel('升仙台'));
+    showRegionEntryBanner('升仙台', null, true);
     closeRegionPopover();
     toast('御剑直抵【升仙台】· 聚气渡劫破境');
     renderMinimap();
@@ -4936,7 +5222,8 @@
     playSwordChime('dash');
     state.lastLandmarkName = target.name;
     setTextIfChanged('web-landmark-txt', target.name);
-    setTextIfChanged('minimap-loc', target.name);
+    setTextIfChanged('minimap-loc', formatMinimapLocLabel(target.name));
+    showRegionEntryBanner(target.name, null, true);
     closeRegionPopover();
     toast(`御剑瞬抵【${target.name}】`);
     renderMinimap();
@@ -5022,11 +5309,13 @@
       warnTownPeaceZone();
       return;
     }
+    const sch = getActiveSchool(state.world);
+    const ultName = sch.skills.ult?.name || '万剑归宗';
     if (state.intentCharge >= 100) {
       state.combatEngageUntil = Date.now() + 2600;
       void triggerWanJianUlt();
     } else {
-      toast('继续挥剑积蓄剑意，满 100% 即可释放万剑归宗 (E)');
+      toast(`继续运剑积蓄剑意，满 100% 即可释放「${ultName}」(E)`);
     }
   }
 
@@ -5039,14 +5328,18 @@
     state.intentCharge = 0;
     renderIntentBar();
 
+    const sch = getActiveSchool(state.world);
+    const ultNameInit = sch.skills.ult?.name || '万剑归宗';
     const pal = MORPH_PALETTES[state.world?.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
+    const vfxColor = sch.color || pal.vfx;
+    const ultOpt = { schoolId: sch.id, vfxStyle: sch.vfx_style, skillName: ultNameInit };
     const bw = BW();
     let clearedCnt = 0;
     if (bw && typeof bw.castUlt === 'function') {
-      const ret = bw.castUlt(pal.vfx);
+      const ret = bw.castUlt(vfxColor, ultOpt);
       clearedCnt = typeof ret === 'number' ? ret : Number(ret?.slain || ret?.cleared || 0);
     } else if (bw && typeof bw.clearHordeWithWanJian === 'function') {
-      clearedCnt = Number(bw.clearHordeWithWanJian(pal.vfx) || 0);
+      clearedCnt = Number(bw.clearHordeWithWanJian(vfxColor, ultOpt) || 0);
     }
 
     if (clearedCnt > 0) {
@@ -5059,27 +5352,42 @@
     const activeBossBefore = state.world?.sword_tomb?.active_battle || null;
     const res = await doAction('sword_ult', {}, true);
     if (isHeroInTownPeaceZone()) return;
+    const ur = res?.ult_result || {};
+    const ultName = ur.ult_name || ultNameInit;
     const isBossCrush = Boolean(
       activeBossBefore?.realm_crush
       || state.world?.sword_tomb?.active_battle?.realm_crush
       || res?.boss_result?.realm_crush
-      || res?.ult_result?.realm_crush
+      || ur.realm_crush
     );
     if (isBossCrush) {
       maybeSpawnRealmCrushFloat(res || { boss_result: { realm_crush: true } }, true);
     }
     const ab = readAbility();
-    const realDmg = Number(res?.ult_result?.dmg || Math.round(ab.dcMax * (3.6 + Math.random() * 0.8)));
-    spawnFloat('万剑归宗 · -' + fmtNum(realDmg) + '!', 'is-crit', 0);
+    const realDmg = Number(ur.dmg || Math.round(ab.dcMax * (3.6 + Math.random() * 0.8)));
+    spawnFloat(`${ultName} · -${fmtNum(realDmg)}!`, 'is-crit', 0);
+    const healAmt = Number(ur.heal_amt || 0);
+    const shieldPct = Number(ur.shield_pct || 0);
+    const freezeSec = Number(ur.freeze_sec || 0);
     setTimeout(() => {
       if (isHeroInTownPeaceZone()) return;
-      spawnFloat(
-        isBossCrush ? '境界碾压!' : res?.ult_result?.is_boss ? '重创妖王!' : clearedCnt > 1 ? `清屏割草 ×${clearedCnt}!` : '剑意共鸣!',
-        'is-loot',
-        -20
-      );
+      if (shieldPct > 0) {
+        spawnFloat(`${ultName} · 护盾+${shieldPct}%`, 'is-loot', -20);
+      } else if (healAmt > 0) {
+        spawnFloat(`${ultName} · 气血+${fmtNum(healAmt)}`, 'is-exp', -20);
+      } else if (freezeSec > 0) {
+        spawnFloat(`${ultName} · 定身${freezeSec}s`, 'is-exp', -20);
+      } else if (ur.effect_note) {
+        spawnFloat(String(ur.effect_note), 'is-loot', -20);
+      } else {
+        spawnFloat(
+          isBossCrush ? '境界碾压!' : ur.is_boss ? '重创妖王!' : clearedCnt > 1 ? `清屏割草 ×${clearedCnt}!` : '剑意共鸣!',
+          'is-loot',
+          -20
+        );
+      }
     }, 180);
-    spiritSay(res?.ult_result?.is_boss ? '万剑齐发，诛灭剑冢妖王！' : '万剑归宗，山海妖潮灰飞烟灭！');
+    spiritSay(ur.is_boss ? `「${ultName}」齐发，重创剑冢妖王！` : `「${ultName}」倾泻，山海妖潮灰飞烟灭！`);
   }
 
   async function triggerSpiritAssistCast() {
@@ -5089,7 +5397,7 @@
     }
     const ask = state.world?.spirit_bond?.active_skill || null;
     if (!ask) {
-      toast('剑灵绝技尚未解锁');
+      toast('流派绝技尚未就绪');
       return;
     }
     if (state.spiritSkillReadyAt > Date.now() + 80) return;
@@ -5119,50 +5427,100 @@
     }
 
     const sr = res.spirit_skill_result;
+    const sch = getActiveSchool(state.world);
     const form = sr.form || ask.form || activeSpiritFormId();
-    const skillName = sr.name || ask.name || '剑灵绝技';
+    const skillName = sr.name || (sch.id !== 'body_temper' ? sch.skills.skill?.name : ask.name) || '古胚震岳';
     const pal = MORPH_PALETTES[state.world?.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
+    const vfxColor = sch.color || pal.vfx;
+    const skillOpt = {
+      schoolId: sr.school_id || sch.id,
+      vfxStyle: sr.vfx_style || sch.vfx_style,
+      skillName,
+    };
     const bw = BW();
     let vfxSlain = 0;
     if (bw && typeof bw.castSpiritSkill === 'function') {
-      const vfx = bw.castSpiritSkill(form, pal.vfx, Number(sr.freeze_sec || 0));
+      const vfx = bw.castSpiritSkill(form, vfxColor, Number(sr.freeze_sec || 0), skillOpt);
       vfxSlain = Number(vfx?.slain || 0);
     } else if (bw && typeof bw.triggerSpiritUltimate === 'function') {
-      const vfx = bw.triggerSpiritUltimate(form, pal.vfx, Number(sr.freeze_sec || 0));
+      const vfx = bw.triggerSpiritUltimate(form, vfxColor, Number(sr.freeze_sec || 0), skillOpt);
       vfxSlain = Number(vfx?.slain || 0);
     }
 
     playSwordChime(form === 'primordial' || sr.killed ? 'victory' : 'ult');
     const dmg = Number(sr.dmg || 0);
-    spawnFloat(`剑灵绝技 · ${skillName} -${fmtNum(dmg)}!`, 'is-crit', 0);
+    spawnFloat(`${skillName} · -${fmtNum(dmg)}!`, 'is-crit', 0);
+    const shieldPct = Number(sr.shield_pct || 0);
+    const healAmt = Number(sr.heal_amt || 0);
+    const freezeSec = Number(sr.freeze_sec || 0);
+    if (shieldPct > 0 || healAmt > 0 || freezeSec > 0 || sr.effect_note) {
+      setTimeout(() => {
+        if (isHeroInTownPeaceZone()) return;
+        if (shieldPct > 0) {
+          spawnFloat(`${skillName} · 护盾+${shieldPct}%`, 'is-loot', -18);
+        } else if (healAmt > 0) {
+          spawnFloat(`${skillName} · 气血+${fmtNum(healAmt)}`, 'is-exp', -18);
+        } else if (freezeSec > 0) {
+          spawnFloat(`${skillName} · 定身${freezeSec}s`, 'is-exp', -18);
+        } else if (sr.effect_note) {
+          spawnFloat(String(sr.effect_note), 'is-loot', -18);
+        }
+      }, 170);
+    }
     const comboAdd = Math.max(1, Number(sr.cleared || 0), vfxSlain);
     addCombo(comboAdd);
 
-    const formQuotes = {
-      embryo: '古胚震岳！震退群妖，为主人开路！',
-      lotus: '青莲净世，灵瓣纷飞，妖邪尽散！',
-      crimson: '赤霄天火倾泻，焚尽眼前妖潮！',
-      void: '太虚裂空，时空凝滞！主人快乘胜斩妖！',
-      primordial: '鸿蒙开天剑——一剑断山海，万妖归尘！',
-    };
-    spiritSay(formQuotes[form] || `剑灵绝技「${skillName}」已发！`);
+    spiritSay(`${sch.school_name}绝技「${skillName}」已发！`);
     updateSpiritSkillButton();
   }
 
   /* ==========================================================================
-     11. 实时 2D 水墨圆形小地图 (纨扇罗盘 · 120ms 刷新，隐身/切页自动零开销跳过)
+     11. 宋画团扇山海舆图小地图 (离屏底图零开销缓存 + 实时动效层) & 扩容九州全图
      ========================================================================== */
   const MINIMAP_STREAM_POINTS = (() => {
     const pts = [];
-    for (let z = -112; z <= 112; z += 6) {
-      const x = -57.6 + Math.sin((z - 10.0) * 0.055) * 6.4 + Math.sin(z * 0.025) * 1.8;
+    for (let z = -146; z <= 146; z += 7) {
+      const x = -76 + Math.sin((z - 14.0) * 0.042) * 9.5 + Math.sin(z * 0.019) * 3.0;
       pts.push({ x, z });
     }
     return pts;
   })();
 
-  let minimapCacheSize = 0;
-  let minimapBgGrad = null;
+  let minimapBaseCanvas = null;
+  let minimapBaseKey = '';
+
+  function showRegionEntryBanner(regionName, engineLm = null, immediate = false) {
+    const name = String(regionName || '').trim();
+    if (!name) return;
+    const banner = $('#web-region-entry-banner');
+    if (!banner) return;
+    if (state.moyuMode > 0 || state.drawerOpen || state.hudHidden || isAnyModalOpen()) return;
+    const bossEl = $('#boss-banner');
+    if (bossEl && !bossEl.hidden) return;
+
+    const now = Date.now();
+    if (!immediate && name === state.lastBannerRegion && now - state.lastBannerAt < 4500) return;
+    if (!immediate && now - state.lastBannerAt < 1400) return;
+
+    state.lastBannerRegion = name;
+    state.lastBannerAt = now;
+
+    const titleEl = $('#wreb-title');
+    const subEl = $('#wreb-sub');
+    if (titleEl) titleEl.textContent = `踏入 · ${name}`;
+    if (subEl) subEl.textContent = getRegionEntrySubtitle(name, engineLm);
+
+    banner.hidden = false;
+    banner.classList.remove('is-showing');
+    void banner.offsetWidth;
+    banner.classList.add('is-showing');
+
+    clearTimeout(state.regionBannerTimer);
+    state.regionBannerTimer = setTimeout(() => {
+      banner.classList.remove('is-showing');
+      banner.hidden = true;
+    }, 2280);
+  }
 
   function readMinimapSnapshot() {
     const bw = BW();
@@ -5175,7 +5533,10 @@
 
     if (!raw) {
       return {
-        worldRadius: 112,
+        worldRadius: 148,
+        townSafeRadius: 21.5,
+        streamPoints: null,
+        roads: null,
         player: { x: 0, z: 0, yaw: 0 },
         landmarks: DEFAULT_LANDMARKS,
         explorePois: [],
@@ -5205,7 +5566,16 @@
     const allies = Array.isArray(raw.allies) ? raw.allies
       : Array.isArray(raw.party) ? raw.party : [];
     const peers = Array.isArray(raw.peers) ? raw.peers : [];
-    const worldRadius = Math.max(20, Number(raw.worldRadius ?? raw.radius ?? raw.mapRadius ?? 112));
+    const worldRadius = Math.max(20, Number(raw.worldRadius ?? raw.radius ?? raw.mapRadius ?? 148));
+    const townSafeRadius = Number.isFinite(Number(raw.townSafeRadius))
+      ? Math.max(8, Number(raw.townSafeRadius))
+      : 21.5;
+    const streamPoints = (Array.isArray(raw.streamPoints) && raw.streamPoints.length >= 2)
+      ? raw.streamPoints
+      : null;
+    const roads = (Array.isArray(raw.roads) && raw.roads.length)
+      ? raw.roads
+      : null;
     const moveTarget = raw.moveTarget || raw.targetPos || null;
 
     let nearest = typeof raw.nearestLandmark === 'string'
@@ -5224,6 +5594,9 @@
 
     return {
       worldRadius,
+      townSafeRadius,
+      streamPoints,
+      roads,
       player,
       landmarks,
       explorePois,
@@ -5245,97 +5618,525 @@
     };
   }
 
-  function drawLandmarkMicroIcon(ctx, type, x, y) {
-    const key = String(type || '').toLowerCase();
+  function resolveStreamPoints(snap) {
+    if (Array.isArray(snap.streamPoints) && snap.streamPoints.length >= 2) {
+      return snap.streamPoints;
+    }
+    const ratio = snap.worldRadius / 148;
+    return MINIMAP_STREAM_POINTS.map((p) => ({ x: p.x * ratio, z: p.z * ratio }));
+  }
+
+  function resolveRoadSegments(snap) {
+    const lmById = Object.create(null);
+    for (const lm of snap.landmarks) {
+      const cid = resolveRegionCanonicalId(lm.id || lm.name, lm);
+      lmById[cid] = lm;
+      if (lm.id) lmById[lm.id] = lm;
+    }
+    const segs = [];
+    if (Array.isArray(snap.roads) && snap.roads.length) {
+      for (const rd of snap.roads) {
+        if (!rd) continue;
+        if (Array.isArray(rd.points) && rd.points.length >= 2) {
+          segs.push({ points: rd.points, biome: rd.biome || '' });
+          continue;
+        }
+        const fromPt = (rd.from && typeof rd.from === 'object')
+          ? rd.from
+          : (lmById[rd.from] || { x: 0, z: 0 });
+        const toPt = (rd.to && typeof rd.to === 'object')
+          ? rd.to
+          : (lmById[rd.to] || null);
+        if (fromPt && toPt) {
+          segs.push({ from: fromPt, to: toPt, biome: rd.biome || resolveRegionCanonicalId(rd.to, toPt) });
+        }
+      }
+    }
+    if (segs.length) return segs;
+    const townLm = lmById.sanctum || { x: 0, z: 0 };
+    for (const lm of snap.landmarks) {
+      const cid = resolveRegionCanonicalId(lm.id || lm.name, lm);
+      if (cid === 'sanctum') continue;
+      segs.push({ from: townLm, to: lm, biome: cid });
+    }
+    return segs;
+  }
+
+  function drawPaintedBiomeMotif(ctx, cid, x, y, s = 1) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.strokeStyle = 'rgba(28, 28, 26, 0.78)';
-    ctx.fillStyle = '#fbf7ee';
-    ctx.lineWidth = 1.05;
-    if (key === 'tomb') {
-      // 古剑冢残碑
-      ctx.beginPath();
-      ctx.moveTo(-2.8, 3.0);
-      ctx.lineTo(-1.8, -3.2);
-      ctx.lineTo(1.8, -3.2);
-      ctx.lineTo(2.8, 3.0);
-      ctx.closePath();
-      ctx.fillStyle = '#4e463d';
-      ctx.fill();
-      ctx.stroke();
-    } else if (key === 'bamboo') {
-      // 幽篁竹海
-      ctx.strokeStyle = '#255d4f';
+    ctx.scale(s, s);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (cid === 'bamboo') {
+      // 幽篁竹海：三株清翠修竹 + 竹节与轻叶
+      ctx.strokeStyle = 'rgba(34, 96, 68, 0.84)';
       ctx.lineWidth = 1.35;
       ctx.beginPath();
-      ctx.moveTo(-1.8, 3.0); ctx.lineTo(-1.8, -3.0);
-      ctx.moveTo(1.8, 3.0); ctx.lineTo(1.8, -2.2);
+      ctx.moveTo(-4.2, 5.2); ctx.quadraticCurveTo(-4.8, 0.2, -3.6, -5.6);
+      ctx.moveTo(0.2, 5.6); ctx.quadraticCurveTo(0.6, 0.0, -0.2, -6.2);
+      ctx.moveTo(4.4, 5.0); ctx.quadraticCurveTo(3.9, 0.8, 5.0, -4.4);
       ctx.stroke();
-    } else if (key === 'stream') {
-      // 墨溪寒潭
-      ctx.strokeStyle = '#2f5b82';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(34, 96, 68, 0.72)';
+      ctx.lineWidth = 1.0;
       ctx.beginPath();
-      ctx.moveTo(-3.5, -0.9); ctx.quadraticCurveTo(-1.2, -2.5, 0, -0.9); ctx.quadraticCurveTo(1.2, 0.7, 3.5, -0.9);
-      ctx.moveTo(-3.0, 1.7); ctx.quadraticCurveTo(-0.9, 0.1, 0.9, 1.7); ctx.quadraticCurveTo(2.2, 2.9, 3.5, 1.7);
+      ctx.moveTo(-3.8, -2.8); ctx.lineTo(-7.2, -4.4);
+      ctx.moveTo(-3.6, -1.2); ctx.lineTo(-1.0, -3.1);
+      ctx.moveTo(0.0, -3.6); ctx.lineTo(3.4, -5.4);
+      ctx.moveTo(4.6, -1.8); ctx.lineTo(7.4, -3.2);
       ctx.stroke();
-    } else if (key === 'stones' || key === 'pillars') {
-      // 太虚石阵
-      ctx.fillStyle = '#5c4b6e';
+    } else if (cid === 'stream') {
+      // 墨溪寒潭：幽碧潭心 + 两重柔水涟漪
+      ctx.fillStyle = 'rgba(46, 108, 138, 0.34)';
       ctx.beginPath();
-      ctx.moveTo(0, -3.4); ctx.lineTo(3.0, 0); ctx.lineTo(0, 3.4); ctx.lineTo(-3.0, 0);
-      ctx.closePath();
+      ctx.ellipse(0, 0.4, 7.6, 4.4, -0.18, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(32, 82, 110, 0.78)';
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      ctx.arc(0, 0.4, 4.4, 0.15, Math.PI - 0.15);
       ctx.stroke();
-    } else if (key === 'canyon' || key === 'valley' || key === 'crimson' || key === 'chigu') {
-      // 落霞赤谷（朱墨双崖）
-      ctx.fillStyle = '#9e3026';
       ctx.beginPath();
-      ctx.moveTo(-3.6, 2.8); ctx.lineTo(-1.4, -2.8); ctx.lineTo(0.6, 0.8); ctx.lineTo(2.0, -2.0); ctx.lineTo(3.6, 2.8);
-      ctx.closePath();
-      ctx.fill();
-    } else if (key === 'snow' || key === 'frost' || key === 'peak' || key === 'snowpeak') {
-      // 玄霜雪峰（墨峰白顶）
-      ctx.fillStyle = '#5f7386';
-      ctx.beginPath();
-      ctx.moveTo(-3.6, 2.8); ctx.lineTo(0, -3.4); ctx.lineTo(3.6, 2.8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#fbf7ee';
-      ctx.beginPath();
-      ctx.moveTo(-1.4, -0.9); ctx.lineTo(0, -3.4); ctx.lineTo(1.4, -0.9);
-      ctx.closePath();
-      ctx.fill();
-    } else if (key === 'lotus' || key === 'secret' || key === 'realm' || key === 'qinglian') {
-      // 青莲秘境（青莲灵徽）
-      ctx.fillStyle = '#255d4f';
-      ctx.beginPath();
-      ctx.moveTo(0, -3.5); ctx.quadraticCurveTo(2.6, -0.8, 0, 2.8); ctx.quadraticCurveTo(-2.6, -0.8, 0, -3.5);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(-3.5, 1.4); ctx.quadraticCurveTo(-1.4, -0.6, 0, 2.4); ctx.quadraticCurveTo(1.4, -0.6, 3.5, 1.4);
-      ctx.strokeStyle = '#255d4f';
-      ctx.lineWidth = 1.1;
+      ctx.moveTo(-5.8, -1.4); ctx.quadraticCurveTo(-2.4, -3.1, 0.4, -1.4); ctx.quadraticCurveTo(3.0, 0.1, 5.8, -1.4);
       ctx.stroke();
-      ctx.fillStyle = '#c99535';
+    } else if (cid === 'tomb') {
+      // 古剑冢：墨丘斜插三柄残古剑
+      ctx.fillStyle = 'rgba(84, 58, 48, 0.34)';
       ctx.beginPath();
-      ctx.arc(0, 0.2, 1.0, 0, Math.PI * 2);
+      ctx.ellipse(0, 4.4, 7.8, 2.8, 0, Math.PI, Math.PI * 2);
       ctx.fill();
-    } else {
-      // 青云仙镇中心（水墨方院 + 翘角屋檐）
-      ctx.fillStyle = '#f6f1e6';
-      ctx.strokeStyle = '#1c1c1a';
-      ctx.lineWidth = 1.1;
-      ctx.fillRect(-3.6, -1.2, 7.2, 4.6);
-      ctx.strokeRect(-3.6, -1.2, 7.2, 4.6);
+      ctx.strokeStyle = 'rgba(136, 46, 36, 0.86)';
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
-      ctx.moveTo(-5.0, -1.0);
-      ctx.lineTo(0, -4.4);
-      ctx.lineTo(5.0, -1.0);
+      ctx.moveTo(0, 4.0); ctx.lineTo(0, -5.8);
+      ctx.moveTo(-2.4, -2.8); ctx.lineTo(2.4, -2.8);
+      ctx.moveTo(-4.4, 4.2); ctx.lineTo(-6.2, -3.2);
+      ctx.moveTo(-7.2, -1.0); ctx.lineTo(-4.2, -1.8);
+      ctx.moveTo(4.2, 4.2); ctx.lineTo(6.0, -3.0);
+      ctx.moveTo(4.0, -1.6); ctx.lineTo(7.0, -0.8);
+      ctx.stroke();
+    } else if (cid === 'pillars') {
+      // 太虚石阵：淡紫八卦阵圈 + 五根太虚灵柱
+      ctx.strokeStyle = 'rgba(92, 62, 134, 0.56)';
+      ctx.lineWidth = 0.9;
+      ctx.setLineDash([2, 1.8]);
+      ctx.beginPath();
+      ctx.arc(0, 0.4, 5.8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(92, 62, 134, 0.84)';
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI * 0.5 + (i * Math.PI * 2) / 5;
+        const px = Math.cos(a) * 5.2;
+        const py = 0.4 + Math.sin(a) * 4.4;
+        ctx.fillRect(px - 1.1, py - 2.4, 2.2, 4.4);
+      }
+    } else if (cid === 'crimson') {
+      // 落霞赤谷：重峦叠嶂赤岩双峰
+      ctx.fillStyle = 'rgba(164, 62, 38, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(-7.4, 4.6); ctx.lineTo(-3.2, -4.8); ctx.lineTo(0.8, 1.2);
+      ctx.lineTo(3.8, -3.4); ctx.lineTo(7.6, 4.6);
       ctx.closePath();
-      ctx.fillStyle = '#1c1c1a';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(248, 224, 184, 0.74)';
+      ctx.lineWidth = 0.95;
+      ctx.beginPath();
+      ctx.moveTo(-4.6, -1.6); ctx.lineTo(-3.2, -4.8); ctx.lineTo(-1.4, -1.2);
+      ctx.moveTo(2.4, -0.8); ctx.lineTo(3.8, -3.4); ctx.lineTo(5.2, -0.4);
+      ctx.stroke();
+    } else if (cid === 'frost') {
+      // 玄霜雪峰：黛蓝冰峰 + 皓雪峰巅
+      ctx.fillStyle = 'rgba(72, 110, 146, 0.78)';
+      ctx.beginPath();
+      ctx.moveTo(-7.6, 4.8); ctx.lineTo(-1.8, -5.6); ctx.lineTo(2.8, 2.0);
+      ctx.lineTo(5.2, -2.4); ctx.lineTo(8.0, 4.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(252, 250, 245, 0.94)';
+      ctx.beginPath();
+      ctx.moveTo(-3.6, -2.0); ctx.lineTo(-1.8, -5.6); ctx.lineTo(0.0, -2.0);
+      ctx.lineTo(-1.0, -1.3); ctx.lineTo(-1.8, -2.4); ctx.lineTo(-2.6, -1.3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(4.0, -0.3); ctx.lineTo(5.2, -2.4); ctx.lineTo(6.4, -0.3);
+      ctx.closePath();
+      ctx.fill();
+    } else if (cid === 'lotus') {
+      // 青莲秘境：碧池清莲五瓣 + 金蕊
+      ctx.fillStyle = 'rgba(42, 126, 104, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, 2.2, 7.4, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(38, 122, 100, 0.84)';
+      ctx.beginPath();
+      ctx.moveTo(0, -5.6); ctx.quadraticCurveTo(3.0, -1.4, 0, 2.6); ctx.quadraticCurveTo(-3.0, -1.4, 0, -5.6);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-5.8, 0.8); ctx.quadraticCurveTo(-2.6, -2.6, 0, 2.4); ctx.quadraticCurveTo(-3.0, 2.6, -5.8, 0.8);
+      ctx.moveTo(5.8, 0.8); ctx.quadraticCurveTo(2.6, -2.6, 0, 2.4); ctx.quadraticCurveTo(3.0, 2.6, 5.8, 0.8);
+      ctx.fill();
+      ctx.fillStyle = '#d4a23e';
+      ctx.beginPath();
+      ctx.arc(0, 0.2, 1.35, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
+  }
+
+  function buildMinimapBaseCanvas(cssSize, dpr, snap, realmStage) {
+    const targetPx = Math.round(cssSize * dpr);
+    if (!minimapBaseCanvas) {
+      minimapBaseCanvas = document.createElement('canvas');
+    }
+    minimapBaseCanvas.width = targetPx;
+    minimapBaseCanvas.height = targetPx;
+    const ctx = minimapBaseCanvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const w = cssSize;
+    const h = cssSize;
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const mapR = Math.min(cx, cy) - 2.5;
+    const usableR = mapR - 11;
+    const scale = usableR / snap.worldRadius;
+    const toBase = (wx, wz) => ({ x: cx + Number(wx || 0) * scale, y: cy + Number(wz || 0) * scale });
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, mapR, 0, Math.PI * 2);
+    ctx.clip();
+
+    // 1. 宋画温润古绢/熟宣底色渐变 + 外缘暖墨暗角
+    const baseGrad = ctx.createRadialGradient(cx, cy - mapR * 0.08, 4, cx, cy, mapR);
+    baseGrad.addColorStop(0, '#faf5ea');
+    baseGrad.addColorStop(0.56, '#f2e9d6');
+    baseGrad.addColorStop(0.85, '#e7dac2');
+    baseGrad.addColorStop(1, '#d9c9ac');
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // 细微宣纸肌理墨点（确定性伪随机，零闪烁）
+    ctx.fillStyle = 'rgba(72, 56, 36, 0.032)';
+    for (let i = 0; i < 64; i++) {
+      const a = i * 2.3999632;
+      const rr = Math.sqrt((i + 0.5) / 64) * (mapR - 4);
+      const sx = cx + Math.cos(a) * rr;
+      const sy = cy + Math.sin(a) * rr;
+      ctx.fillRect(sx, sy, 1.1, 1.1);
+    }
+
+    // 2. 宋画团扇环缘淡墨远山剪影（双层群峰环抱疆界）
+    const drawRimMountains = (baseRadius, amp, peaks, phase, fill) => {
+      ctx.beginPath();
+      const steps = 96;
+      for (let i = 0; i <= steps; i++) {
+        const ang = (i / steps) * Math.PI * 2;
+        const ridge = Math.abs(Math.sin(ang * peaks + phase)) * amp
+          + Math.abs(Math.sin(ang * (peaks * 2 + 1) - phase * 1.4)) * (amp * 0.42);
+        const r = baseRadius - ridge;
+        const px = cx + Math.cos(ang) * r;
+        const py = cy + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.arc(cx, cy, mapR + 4, 0, Math.PI * 2, true);
+      ctx.fillStyle = fill;
+      ctx.fill('evenodd');
+    };
+    drawRimMountains(mapR - 1.5, mapR * 0.095, 7, 0.4, 'rgba(72, 64, 52, 0.075)');
+    drawRimMountains(mapR - 0.5, mapR * 0.055, 11, 1.9, 'rgba(46, 40, 32, 0.065)');
+
+    // 淡雅同心罗盘纬环
+    ctx.strokeStyle = 'rgba(66, 54, 38, 0.085)';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.arc(cx, cy, mapR * 0.44, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, mapR * 0.80, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 整理八域节点
+    const townR = Math.max(13.5, Math.min(mapR * 0.24, snap.townSafeRadius * scale));
+    const outerRegions = [];
+    let townRegion = null;
+    for (const lm of snap.landmarks) {
+      const cid = resolveRegionCanonicalId(lm.id || lm.name, lm);
+      const meta = WORLD_MAP_REGIONS_META.find((r) => r.id === cid) || null;
+      const pt = toBase(lm.x, lm.z);
+      const terWorld = Number(lm.territoryR || meta?.territoryR || (cid === 'sanctum' ? 22 : 34));
+      const item = {
+        lm,
+        cid,
+        meta,
+        name: meta?.name || lm.name || '山海秘境',
+        x: pt.x,
+        y: pt.y,
+        terR: Math.max(13, terWorld * scale),
+        pal: BIOME_MAP_PALETTES[cid] || BIOME_MAP_PALETTES.sanctum,
+      };
+      if (cid === 'sanctum') townRegion = item;
+      else outerRegions.push(item);
+    }
+
+    // 3. 外七域微淡放射状疆界分线（让七域分区清晰分明）
+    if (outerRegions.length >= 2) {
+      const sortedAngles = outerRegions
+        .map((r) => Math.atan2(r.y - cy, r.x - cx))
+        .sort((a, b) => a - b);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(72, 60, 44, 0.14)';
+      ctx.lineWidth = 0.75;
+      ctx.setLineDash([2.5, 4]);
+      for (let i = 0; i < sortedAngles.length; i++) {
+        const a1 = sortedAngles[i];
+        const a2 = i + 1 < sortedAngles.length ? sortedAngles[i + 1] : sortedAngles[0] + Math.PI * 2;
+        const mid = (a1 + a2) * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(mid) * (townR + 3), cy + Math.sin(mid) * (townR + 3));
+        ctx.lineTo(cx + Math.cos(mid) * (mapR - 6), cy + Math.sin(mid) * (mapR - 6));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 4. 八域分区泼墨矿物色疆域晕染 + 疆界虚墨线
+    for (const reg of outerRegions) {
+      const rWash = reg.terR * 1.12;
+      const grad = ctx.createRadialGradient(reg.x, reg.y, 2, reg.x, reg.y, rWash);
+      grad.addColorStop(0, `rgba(${reg.pal.rgb}, ${(reg.pal.fillAlpha * 1.15).toFixed(3)})`);
+      grad.addColorStop(0.62, `rgba(${reg.pal.rgb}, ${(reg.pal.fillAlpha * 0.68).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${reg.pal.rgb}, 0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(reg.x, reg.y, rWash, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 清晰疆界虚墨环
+      ctx.save();
+      ctx.strokeStyle = reg.pal.border;
+      ctx.lineWidth = 0.95;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(reg.x, reg.y, reg.terR * 0.88, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 5. 青云仙镇向七大外域辐射的蜿蜒古道（暖赭石淡墨路）
+    const roadSegs = resolveRoadSegments(snap);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < roadSegs.length; i++) {
+      const seg = roadSegs[i];
+      ctx.beginPath();
+      if (seg.points) {
+        for (let k = 0; k < seg.points.length; k++) {
+          const p = toBase(seg.points[k].x, seg.points[k].z);
+          if (k === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+      } else {
+        const p0 = toBase(seg.from.x, seg.from.z);
+        const p1 = toBase(seg.to.x, seg.to.z);
+        const mx = (p0.x + p1.x) * 0.5;
+        const my = (p0.y + p1.y) * 0.5;
+        const dx = p1.x - p0.x;
+        const dy = p1.y - p0.y;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const curveSign = (i % 2 === 0 ? 1 : -1) * Math.min(7, len * 0.14);
+        const qx = mx - (dy / len) * curveSign;
+        const qy = my + (dx / len) * curveSign;
+        ctx.moveTo(p0.x, p0.y);
+        ctx.quadraticCurveTo(qx, qy, p1.x, p1.y);
+      }
+      ctx.strokeStyle = 'rgba(146, 114, 68, 0.25)';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(98, 74, 42, 0.30)';
+      ctx.lineWidth = 0.85;
+      ctx.setLineDash([2.5, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+
+    // 6. 蜿蜒多层水墨蓝「墨溪」河道（穿流墨溪寒潭）
+    const streamPts = resolveStreamPoints(snap);
+    if (streamPts.length >= 2) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let i = 0; i < streamPts.length; i++) {
+        const sp = toBase(streamPts[i].x, streamPts[i].z);
+        if (i === 0) ctx.moveTo(sp.x, sp.y);
+        else ctx.lineTo(sp.x, sp.y);
+      }
+      ctx.strokeStyle = 'rgba(72, 134, 158, 0.22)';
+      ctx.lineWidth = 6.2;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(46, 102, 132, 0.42)';
+      ctx.lineWidth = 2.7;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(248, 244, 234, 0.46)';
+      ctx.lineWidth = 0.75;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7. 七大外域手绘微缩山水意象
+    const motifScale = cssSize >= 180 ? 0.96 : 0.82;
+    for (const reg of outerRegions) {
+      drawPaintedBiomeMotif(ctx, reg.cid, reg.x, reg.y - 3.5, motifScale);
+    }
+
+    // 8. 中心「青云仙镇」安全区城池（暖宣净地 + 青墨双城墙 + 四门 + 太极心 + 北升仙台金菱）
+    const tx = townRegion ? townRegion.x : cx;
+    const ty = townRegion ? townRegion.y : cy;
+    const townGlow = ctx.createRadialGradient(tx, ty, 2, tx, ty, townR * 1.15);
+    townGlow.addColorStop(0, 'rgba(253, 249, 238, 0.95)');
+    townGlow.addColorStop(0.7, 'rgba(246, 238, 218, 0.72)');
+    townGlow.addColorStop(1, 'rgba(198, 174, 122, 0)');
+    ctx.fillStyle = townGlow;
+    ctx.beginPath();
+    ctx.arc(tx, ty, townR * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 安全区外虚环
+    ctx.save();
+    ctx.strokeStyle = 'rgba(37, 93, 79, 0.46)';
+    ctx.lineWidth = 0.95;
+    ctx.setLineDash([3, 2.5]);
+    ctx.beginPath();
+    ctx.arc(tx, ty, townR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // 青墨双城墙方郭 + 四向城门缺口
+    const wallHalf = Math.max(7.2, townR * 0.56);
+    ctx.fillStyle = 'rgba(250, 245, 232, 0.88)';
+    ctx.fillRect(tx - wallHalf, ty - wallHalf, wallHalf * 2, wallHalf * 2);
+    ctx.strokeStyle = 'rgba(37, 93, 79, 0.78)';
+    ctx.lineWidth = 1.25;
+    ctx.strokeRect(tx - wallHalf, ty - wallHalf, wallHalf * 2, wallHalf * 2);
+    ctx.strokeStyle = 'rgba(37, 93, 79, 0.36)';
+    ctx.lineWidth = 0.75;
+    ctx.strokeRect(tx - wallHalf + 2.2, ty - wallHalf + 2.2, (wallHalf - 2.2) * 2, (wallHalf - 2.2) * 2);
+
+    // 四门微标
+    ctx.fillStyle = '#255d4f';
+    ctx.fillRect(tx - 1.6, ty - wallHalf - 1.2, 3.2, 2.2);
+    ctx.fillRect(tx - 1.6, ty + wallHalf - 1.0, 3.2, 2.2);
+    ctx.fillRect(tx - wallHalf - 1.2, ty - 1.6, 2.2, 3.2);
+    ctx.fillRect(tx + wallHalf - 1.0, ty - 1.6, 2.2, 3.2);
+
+    // 城心微型太极圆环
+    ctx.strokeStyle = 'rgba(42, 34, 24, 0.54)';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.arc(tx, ty, 3.1, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(42, 34, 24, 0.56)';
+    ctx.beginPath();
+    ctx.arc(tx, ty, 3.1, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.fill();
+
+    // 北侧「升仙台」古金菱形印
+    const terraceY = ty - townR - 1.5;
+    ctx.fillStyle = '#c49132';
+    ctx.strokeStyle = '#faf5ea';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(tx, terraceY - 3.2);
+    ctx.lineTo(tx + 3.2, terraceY);
+    ctx.lineTo(tx, terraceY + 3.2);
+    ctx.lineTo(tx - 3.2, terraceY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 9. 留白云气（3 道柔淡山谷云岚）
+    const drawMistWisp = (mx, my, rx, ry, rot) => {
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(rot);
+      const mg = ctx.createRadialGradient(0, 0, 1, 0, 0, rx);
+      mg.addColorStop(0, 'rgba(252, 248, 238, 0.44)');
+      mg.addColorStop(0.6, 'rgba(252, 248, 238, 0.20)');
+      mg.addColorStop(1, 'rgba(252, 248, 238, 0)');
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+    drawMistWisp(cx - mapR * 0.36, cy - mapR * 0.22, mapR * 0.22, mapR * 0.06, -0.35);
+    drawMistWisp(cx + mapR * 0.34, cy + mapR * 0.32, mapR * 0.24, mapR * 0.065, 0.28);
+    drawMistWisp(cx - mapR * 0.14, cy + mapR * 0.44, mapR * 0.20, mapR * 0.055, -0.18);
+
+    // 10. 清晰八域全名标签（宣纸描边光晕 + 险度色点，零重叠零裁切）
+    const fontOuter = cssSize >= 180 ? 9.5 : 8.5;
+    const fontTown = cssSize >= 180 ? 10 : 9;
+    const sansStack = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
+    const dangerDotColors = { safe: '#255d4f', fair: '#255d4f', danger: '#b27a1c', deadly: '#9e3026' };
+
+    const drawRegionLabel = (label, lx, ly, isTown, dangerCode) => {
+      ctx.save();
+      ctx.font = `600 ${isTown ? fontTown : fontOuter}px ${sansStack}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+
+      // 保持文字完整落在团扇内缘之内
+      const halfW = ctx.measureText(label).width * 0.5 + (isTown ? 2 : 5);
+      let txPos = lx;
+      let tyPos = ly;
+      const dx = txPos - cx;
+      const dy = tyPos - cy;
+      const dist = Math.hypot(dx, dy);
+      const maxLabelDist = Math.max(12, mapR - 11 - halfW * 0.48);
+      if (dist > maxLabelDist && dist > 0.01) {
+        txPos = cx + (dx / dist) * maxLabelDist;
+        tyPos = cy + (dy / dist) * maxLabelDist;
+      }
+
+      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = 'rgba(250, 245, 234, 0.94)';
+      ctx.strokeText(label, txPos, tyPos);
+      ctx.fillStyle = isTown ? '#1b1915' : '#2a241c';
+      ctx.fillText(label, txPos, tyPos);
+
+      if (!isTown) {
+        const dotX = txPos - halfW + 1.5;
+        ctx.fillStyle = dangerDotColors[dangerCode] || '#255d4f';
+        ctx.strokeStyle = 'rgba(250, 245, 234, 0.94)';
+        ctx.lineWidth = 0.95;
+        ctx.beginPath();
+        ctx.arc(dotX, tyPos, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+
+    for (const reg of outerRegions) {
+      const danger = computeRegionDanger(reg.cid, realmStage, reg.lm);
+      const nearBottom = reg.y > cy + mapR * 0.48;
+      const lblY = nearBottom ? (reg.y + 8.5) : (reg.y + 9.2);
+      drawRegionLabel(reg.name, reg.x, lblY, false, danger.code);
+    }
+    drawRegionLabel('青云仙镇', tx, ty + wallHalf + 6.8, true, 'safe');
+
     ctx.restore();
   }
 
@@ -5347,7 +6148,7 @@
     if (!ctx) return;
 
     const dpr = Math.min(2, root.devicePixelRatio || 1);
-    const cssSize = Math.round(canvas.clientWidth || 138);
+    const cssSize = Math.round(canvas.clientWidth || 192);
     const targetPx = Math.round(cssSize * dpr);
     if (canvas.width !== targetPx || canvas.height !== targetPx) {
       canvas.width = targetPx;
@@ -5359,17 +6160,19 @@
     const h = cssSize;
     const cx = w * 0.5;
     const cy = h * 0.5;
-    const mapR = Math.min(cx, cy) - 3;
+    const mapR = Math.min(cx, cy) - 2.5;
+    const usableR = mapR - 11;
 
     const snap = readMinimapSnapshot();
-    const scale = (mapR - 10) / snap.worldRadius;
+    const realmStage = getCurrentRealmStage();
+    const scale = usableR / snap.worldRadius;
     const toMap = (wx, wz) => {
-      let mx = cx + wx * scale;
-      let my = cy + wz * scale;
+      let mx = cx + Number(wx || 0) * scale;
+      let my = cy + Number(wz || 0) * scale;
       const dx = mx - cx;
       const dy = my - cy;
       const dist = Math.hypot(dx, dy);
-      const maxD = mapR - 6;
+      const maxD = mapR - 5;
       if (dist > maxD) {
         mx = cx + (dx / dist) * maxD;
         my = cy + (dy / dist) * maxD;
@@ -5377,69 +6180,57 @@
       return { x: mx, y: my };
     };
 
-    if (minimapCacheSize !== cssSize || !minimapBgGrad) {
-      minimapCacheSize = cssSize;
-      minimapBgGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, mapR);
-      minimapBgGrad.addColorStop(0, '#fbf7ee');
-      minimapBgGrad.addColorStop(0.72, '#f1e9d8');
-      minimapBgGrad.addColorStop(1, '#e5dac4');
+    // 仅在画布尺寸、世界半径、地标数量或玩家大境界变更时重绘离屏底图
+    const lmSig = snap.landmarks.map((l) => `${l.id || l.name}:${Math.round(l.x || 0)},${Math.round(l.z || 0)}`).join(';');
+    const baseKey = `${cssSize}|${dpr}|${Math.round(snap.worldRadius)}|${Math.round(snap.townSafeRadius * 10)}|${realmStage}|${snap.streamPoints ? snap.streamPoints.length : 0}|${lmSig}`;
+    if (!minimapBaseCanvas || minimapBaseKey !== baseKey) {
+      minimapBaseKey = baseKey;
+      buildMinimapBaseCanvas(cssSize, dpr, snap, realmStage);
     }
 
     ctx.clearRect(0, 0, w, h);
 
-    // 1. 宋画纨扇宣纸水墨底盘
+    // 1. 直接贴合离屏缓存的宋画团扇山水底图
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, mapR, 0, Math.PI * 2);
     ctx.clip();
 
-    ctx.fillStyle = minimapBgGrad;
-    ctx.fillRect(0, 0, w, h);
-
-    // 同心墨韵罗盘环 + 淡十字方位线
-    ctx.strokeStyle = 'rgba(42, 34, 24, 0.10)';
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.arc(cx, cy, mapR * 0.34, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx, cy, mapR * 0.68, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(42, 34, 24, 0.07)';
-    ctx.setLineDash([2.5, 3.5]);
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - mapR + 4); ctx.lineTo(cx, cy + mapR - 4);
-    ctx.moveTo(cx - mapR + 4, cy); ctx.lineTo(cx + mapR - 4, cy);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // 1.5 蜿蜒墨溪水墨带（随世界半径自适应比例）
-    const streamRatio = snap.worldRadius / 112;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    for (let i = 0; i < MINIMAP_STREAM_POINTS.length; i++) {
-      const sp = MINIMAP_STREAM_POINTS[i];
-      const sx = cx + sp.x * streamRatio * scale;
-      const sy = cy + sp.z * streamRatio * scale;
-      if (i === 0) ctx.moveTo(sx, sy);
-      else ctx.lineTo(sx, sy);
+    if (minimapBaseCanvas) {
+      ctx.drawImage(minimapBaseCanvas, 0, 0, w, h);
     }
-    ctx.strokeStyle = 'rgba(124, 163, 163, 0.22)';
-    ctx.lineWidth = 4.6;
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(61, 104, 112, 0.34)';
-    ctx.lineWidth = 2.0;
-    ctx.stroke();
 
-    // 2. 野外探索机缘点（菱形微标：金=秘境宝箱，翠=灵泉/古剑碑）
+    const nowMs = Date.now();
+    const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.0042);
+
+    // 2. 当前所在疆域呼吸光环（古金/翠墨柔和脉动）
+    const curCid = resolveRegionCanonicalId(snap.landmark?.id || snap.nearestLandmark, snap.landmark);
+    const activeLm = snap.landmarks.find((l) => resolveRegionCanonicalId(l.id || l.name, l) === curCid) || null;
+    if (activeLm) {
+      const ap = toMap(activeLm.x, activeLm.z);
+      const meta = WORLD_MAP_REGIONS_META.find((r) => r.id === curCid);
+      const terWorld = Number(activeLm.territoryR || meta?.territoryR || (curCid === 'sanctum' ? snap.townSafeRadius : 34));
+      const activeR = curCid === 'sanctum'
+        ? Math.max(13.5, Math.min(mapR * 0.24, snap.townSafeRadius * scale))
+        : Math.max(13, terWorld * scale) * 0.90;
+      ctx.save();
+      ctx.strokeStyle = curCid === 'sanctum'
+        ? `rgba(37, 93, 79, ${(0.28 + pulse * 0.34).toFixed(3)})`
+        : `rgba(176, 124, 38, ${(0.30 + pulse * 0.36).toFixed(3)})`;
+      ctx.lineWidth = 1.65;
+      ctx.beginPath();
+      ctx.arc(ap.x, ap.y, activeR + pulse * 1.4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. 野外探索机缘点（菱形微标：金=秘境宝箱，翠=灵泉/古剑碑）
     for (const poi of snap.explorePois) {
       if (poi.isTownBuilding || poi.ready === false || poi.collected || poi.claimed || poi.active === false) continue;
       const pp = toMap(Number(poi.x || 0), Number(poi.z || 0));
       const pKind = String(poi.kind || poi.type || '').toLowerCase();
       const isChest = pKind === 'chest' || pKind === 'treasure';
-      const r = isChest ? 3.5 : 3.2;
+      const r = isChest ? 3.8 : 3.4;
       ctx.save();
       ctx.translate(pp.x, pp.y);
       ctx.beginPath();
@@ -5448,65 +6239,68 @@
       ctx.lineTo(0, r);
       ctx.lineTo(-r, 0);
       ctx.closePath();
-      ctx.fillStyle = isChest ? '#c99535' : '#255d4f';
+      ctx.fillStyle = isChest ? '#d49d35' : '#256c5a';
       ctx.fill();
-      ctx.strokeStyle = isChest ? '#1c1c1a' : '#fbf7ee';
-      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = '#faf5ea';
+      ctx.lineWidth = 0.95;
       ctx.stroke();
       ctx.restore();
     }
 
-    // 3. 山海八域地标微标与短名（青云仙镇 + 七大外域）
-    ctx.font = '600 8px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    for (const lm of snap.landmarks) {
-      const lx = Number(lm.x || 0);
-      const lz = Number(lm.z || 0);
-      const pt = toMap(lx, lz);
-      const lmKey = lm.type || lm.id || '';
-      const isTown = Math.hypot(lx, lz) < 6 || lmKey === 'town' || lmKey === 'sanctum' || lmKey === 'qingyun';
-      drawLandmarkMicroIcon(ctx, isTown ? 'town' : lmKey, pt.x, pt.y);
-      const shortLbl = lm.short
-        || LANDMARK_NAME_SHORT_MAP[lm.name]
-        || LANDMARK_SHORT_MAP[lm.id]
-        || LANDMARK_SHORT_MAP[lm.type]
-        || String(lm.name || '').replace(/幽篁|墨溪|太虚|落霞|玄霜|青莲|青云/g, '').slice(0, 2);
-      ctx.fillStyle = isTown ? 'rgba(28, 28, 26, 0.88)' : 'rgba(42, 34, 24, 0.78)';
-      const lblY = pt.y + (pt.y > cy + mapR * 0.62 ? -12.5 : 4.2);
-      ctx.fillText(shortLbl, pt.x, lblY);
-    }
+    // 4. 御剑寻路 / 集合道标虚线轨迹与呼吸到达环
+    const pp = toMap(snap.player.x, snap.player.z);
+    const activeTarget = (snap.moveTarget && Number.isFinite(snap.moveTarget.x) && Number.isFinite(snap.moveTarget.z))
+      ? snap.moveTarget
+      : (snap.rallyState?.active && Number.isFinite(snap.rallyState?.x) && Number.isFinite(snap.rallyState?.z)
+        ? { x: snap.rallyState.x, z: snap.rallyState.z }
+        : null);
+    if (activeTarget) {
+      const tp = toMap(activeTarget.x, activeTarget.z);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(37, 93, 79, 0.72)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 2.5]);
+      ctx.beginPath();
+      ctx.moveTo(pp.x, pp.y);
+      ctx.lineTo(tp.x, tp.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
 
-    // 4. 右键/小地图御剑寻路落点
-    if (snap.moveTarget && Number.isFinite(snap.moveTarget.x) && Number.isFinite(snap.moveTarget.z)) {
-      const tp = toMap(snap.moveTarget.x, snap.moveTarget.z);
-      ctx.strokeStyle = '#255d4f';
+      ctx.strokeStyle = `rgba(37, 93, 79, ${(0.35 + pulse * 0.45).toFixed(3)})`;
       ctx.lineWidth = 1.25;
       ctx.beginPath();
-      ctx.arc(tp.x, tp.y, 4.0, 0, Math.PI * 2);
+      ctx.arc(tp.x, tp.y, 3.6 + pulse * 2.4, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.fillStyle = '#255d4f';
+      ctx.beginPath();
+      ctx.arc(tp.x, tp.y, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     // 5. 五人剑阵队友与同屏共战道友青墨点
     for (const ally of snap.allies) {
       const ap = toMap(Number(ally.x || 0), Number(ally.z || 0));
       ctx.fillStyle = '#255d4f';
+      ctx.strokeStyle = '#faf5ea';
+      ctx.lineWidth = 0.8;
       ctx.beginPath();
-      ctx.arc(ap.x, ap.y, 2.1, 0, Math.PI * 2);
+      ctx.arc(ap.x, ap.y, 2.4, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
     }
     for (const peer of snap.peers) {
       const kp = toMap(Number(peer.x || 0), Number(peer.z || 0));
       ctx.fillStyle = peer.color || '#255d4f';
-      ctx.strokeStyle = '#f5f1e8';
-      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = '#faf5ea';
+      ctx.lineWidth = 0.95;
       ctx.beginPath();
-      ctx.arc(kp.x, kp.y, peer.isLive ? 2.7 : 2.2, 0, Math.PI * 2);
+      ctx.arc(kp.x, kp.y, peer.isLive ? 2.9 : 2.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
 
-    // 6. 妖物与特殊异兽红/金/紫/蓝点
+    // 6. 妖物与特殊异兽印记（朱砂点 / 妖王金边大印 / 聚宝金蟾 / 紫裂 / 靛盾）
     for (const mob of snap.mobs) {
       const mp = toMap(Number(mob.x || 0), Number(mob.z || 0));
       const kind = String(mob.specialKind || mob.kind || mob.special || '');
@@ -5514,56 +6308,72 @@
       const isElite = !!(mob.elite || mob.isElite);
 
       if (kind === 'treasure') {
-        ctx.fillStyle = '#c99535';
+        ctx.fillStyle = '#d29c34';
+        ctx.strokeStyle = '#704a0a';
+        ctx.lineWidth = 0.85;
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 3.2, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, 3.4, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#7c530c';
-        ctx.lineWidth = 0.8;
         ctx.stroke();
       } else if (kind === 'split') {
-        ctx.fillStyle = '#7342a8';
-        ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 2.7, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (kind === 'shield') {
-        ctx.fillStyle = '#2e567a';
+        ctx.fillStyle = '#7646ad';
         ctx.beginPath();
         ctx.arc(mp.x, mp.y, 2.8, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#efe6d4';
-        ctx.lineWidth = 0.75;
+      } else if (kind === 'shield') {
+        ctx.fillStyle = '#2f587c';
+        ctx.strokeStyle = '#f4ece0';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.arc(mp.x, mp.y, 2.9, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
       } else if (isBoss) {
-        ctx.fillStyle = '#9e3026';
+        ctx.fillStyle = 'rgba(158, 48, 38, 0.20)';
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 3.8, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, 6.2 + pulse * 1.4, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = '#9e3026';
         ctx.strokeStyle = '#e8c46e';
-        ctx.lineWidth = 0.95;
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.arc(mp.x, mp.y, 4.1, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
       } else {
-        ctx.fillStyle = isElite ? '#9e3026' : 'rgba(158, 48, 38, 0.72)';
+        ctx.fillStyle = isElite ? '#a03126' : 'rgba(158, 48, 38, 0.72)';
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, isElite ? 2.4 : 1.7, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, isElite ? 2.5 : 1.75, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // 7. 玩家朱砂剑形方向箭头（heroFacing 为 XZ 极角 atan2(dz, dx)，北向箭头旋转 rot + PI/2）
-    const pp = toMap(snap.player.x, snap.player.z);
+    // 7. 玩家朱砂飞剑方向指针（带柔和朱砂灵晕与剑格轮廓）
     ctx.save();
     ctx.translate(pp.x, pp.y);
+    const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, 9.5);
+    glow.addColorStop(0, 'rgba(158, 48, 38, 0.30)');
+    glow.addColorStop(1, 'rgba(158, 48, 38, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+
     const rot = Number.isFinite(snap.player.yaw) ? (snap.player.yaw + Math.PI * 0.5) : 0;
     ctx.rotate(rot);
     ctx.fillStyle = '#9e3026';
-    ctx.strokeStyle = '#fbf7ee';
-    ctx.lineWidth = 1.15;
+    ctx.strokeStyle = '#faf5ea';
+    ctx.lineWidth = 1.25;
+    ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(0, -6.2);
-    ctx.lineTo(3.8, 3.8);
-    ctx.lineTo(0, 1.8);
-    ctx.lineTo(-3.8, 3.8);
+    ctx.moveTo(0, -7.8);
+    ctx.lineTo(2.4, -1.6);
+    ctx.lineTo(4.6, 2.8);
+    ctx.lineTo(1.5, 2.1);
+    ctx.lineTo(0, 5.2);
+    ctx.lineTo(-1.5, 2.1);
+    ctx.lineTo(-4.6, 2.8);
+    ctx.lineTo(-2.4, -1.6);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -5571,24 +6381,38 @@
 
     ctx.restore();
 
-    // 纨扇罗盘双层细墨金框
-    ctx.strokeStyle = 'rgba(42, 34, 24, 0.24)';
-    ctx.lineWidth = 1.2;
+    // 团扇内圈双层细墨金框
+    ctx.strokeStyle = 'rgba(42, 34, 24, 0.30)';
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
     ctx.arc(cx, cy, mapR, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(153, 105, 32, 0.20)';
-    ctx.lineWidth = 0.75;
+    ctx.strokeStyle = 'rgba(156, 112, 38, 0.32)';
+    ctx.lineWidth = 0.8;
     ctx.beginPath();
-    ctx.arc(cx, cy, mapR - 2.2, 0, Math.PI * 2);
+    ctx.arc(cx, cy, mapR - 2.4, 0, Math.PI * 2);
     ctx.stroke();
 
-    // 更新地标胶囊与小地图地标文字
-    if (snap.nearestLandmark && snap.nearestLandmark !== state.lastLandmarkName) {
-      state.lastLandmarkName = snap.nearestLandmark;
-      setTextIfChanged('web-landmark-txt', snap.nearestLandmark);
-      setTextIfChanged('minimap-loc', snap.nearestLandmark);
-      if (state.regionPopoverOpen) syncRegionPopoverActive();
+    // 更新地标胶囊、小地图「当前区域 · 阶位」与跨区诗意横幅
+    if (snap.nearestLandmark) {
+      if (!state.regionBannerHydrated) {
+        state.regionBannerHydrated = true;
+        state.lastLandmarkName = snap.nearestLandmark;
+        state.lastBannerRegion = snap.nearestLandmark;
+        setTextIfChanged('web-landmark-txt', snap.nearestLandmark);
+        setTextIfChanged('minimap-loc', formatMinimapLocLabel(snap.nearestLandmark, snap.landmark));
+      } else if (snap.nearestLandmark !== state.lastLandmarkName) {
+        state.lastLandmarkName = snap.nearestLandmark;
+        setTextIfChanged('web-landmark-txt', snap.nearestLandmark);
+        setTextIfChanged('minimap-loc', formatMinimapLocLabel(snap.nearestLandmark, snap.landmark));
+        if (state.regionPopoverOpen) syncRegionPopoverActive();
+        state.pendingBannerRegion = snap.nearestLandmark;
+        state.pendingBannerSince = nowMs;
+      } else if (state.pendingBannerRegion && state.pendingBannerRegion === snap.nearestLandmark && nowMs - state.pendingBannerSince >= 360) {
+        const announceName = state.pendingBannerRegion;
+        state.pendingBannerRegion = '';
+        showRegionEntryBanner(announceName, snap.landmark, false);
+      }
     }
     updateCombatHudFromWorld(snap);
   }
@@ -5613,6 +6437,77 @@
     playSwordChime('normal');
   }
 
+  function buildWorldMapMotifSvg(id) {
+    if (id === 'sanctum') {
+      return `
+        <rect x="-15" y="-15" width="30" height="30" rx="1" fill="#faf5ea" fill-opacity="0.92" stroke="#255d4f" stroke-width="1.6"/>
+        <rect x="-11" y="-11" width="22" height="22" rx="1" fill="none" stroke="#255d4f" stroke-opacity="0.45" stroke-width="0.9"/>
+        <rect x="-2.5" y="-17.5" width="5" height="3.2" fill="#255d4f"/>
+        <rect x="-2.5" y="14.3" width="5" height="3.2" fill="#255d4f"/>
+        <rect x="-17.5" y="-2.5" width="3.2" height="5" fill="#255d4f"/>
+        <rect x="14.3" y="-2.5" width="3.2" height="5" fill="#255d4f"/>
+        <path d="M-9 -1 L0 -8 L9 -1 Z" fill="#1d1b18"/>
+        <rect x="-6.5" y="-1" width="13" height="7" fill="#efe6d4" stroke="#1d1b18" stroke-width="1"/>
+        <circle cx="0" cy="2.5" r="2.2" fill="#8a611c"/>
+      `;
+    }
+    if (id === 'bamboo') {
+      return `
+        <path d="M-8 10 Q-9 0 -7 -11 M0 11 Q1 -1 -0.5 -12 M8 9 Q7 1 9 -9" fill="none" stroke="#286d50" stroke-width="2" stroke-linecap="round"/>
+        <path d="M-7 -5 L-14 -8 M-7 -1 L-2 -5 M0 -7 L7 -10 M8 -3 L14 -6" fill="none" stroke="#3a8060" stroke-width="1.4" stroke-linecap="round"/>
+      `;
+    }
+    if (id === 'stream') {
+      return `
+        <ellipse cx="0" cy="1" rx="16" ry="8.5" fill="#367292" fill-opacity="0.28" stroke="#2b5d7a" stroke-width="1.2"/>
+        <path d="M-11 -2 Q-4 -6 1 -2 T11 -2" fill="none" stroke="#2b5d7a" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M-8 3 Q-2 0 4 3 T10 3" fill="none" stroke="#faf5ea" stroke-opacity="0.8" stroke-width="1.1" stroke-linecap="round"/>
+      `;
+    }
+    if (id === 'tomb') {
+      return `
+        <path d="M-15 9 Q0 1 15 9 Z" fill="#6b4f44" fill-opacity="0.42"/>
+        <path d="M0 7 L0 -12 M-4.5 -6.5 L4.5 -6.5" stroke="#8f3427" stroke-width="2" stroke-linecap="round"/>
+        <path d="M-8 8 L-11 -6 M-13 -2.5 L-7.5 -4" stroke="#5f3b32" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M8 8 L11 -6 M7.5 -4 L13 -2.5" stroke="#5f3b32" stroke-width="1.6" stroke-linecap="round"/>
+      `;
+    }
+    if (id === 'pillars') {
+      return `
+        <circle cx="0" cy="1" r="12" fill="none" stroke="#684894" stroke-opacity="0.55" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+        <circle cx="0" cy="1" r="4.5" fill="none" stroke="#684894" stroke-opacity="0.45" stroke-width="0.9"/>
+        <rect x="-1.8" y="-14" width="3.6" height="8" rx="0.6" fill="#5a3d82"/>
+        <rect x="9.2" y="-5.5" width="3.6" height="8" rx="0.6" fill="#5a3d82"/>
+        <rect x="5.4" y="6.8" width="3.6" height="7.5" rx="0.6" fill="#5a3d82"/>
+        <rect x="-9.0" y="6.8" width="3.6" height="7.5" rx="0.6" fill="#5a3d82"/>
+        <rect x="-12.8" y="-5.5" width="3.6" height="8" rx="0.6" fill="#5a3d82"/>
+      `;
+    }
+    if (id === 'crimson') {
+      return `
+        <polygon points="-16,10 -7,-11 1,2 8,-8 16,10" fill="#a84329" fill-opacity="0.82"/>
+        <path d="M-10 -4 L-7 -11 L-3 -3 M5 -2 L8 -8 L11 -1" fill="none" stroke="#f7e2be" stroke-width="1.3" stroke-linecap="round"/>
+      `;
+    }
+    if (id === 'frost') {
+      return `
+        <polygon points="-16,10 -4,-12 5,3 11,-6 17,10" fill="#4f789e" fill-opacity="0.84"/>
+        <polygon points="-8,-4 -4,-12 0,-4 -2,-2.2 -4,-4.8 -6,-2.2" fill="#fbf9f4"/>
+        <polygon points="8.5,-1.5 11,-6 13.5,-1.5" fill="#fbf9f4"/>
+      `;
+    }
+    if (id === 'lotus') {
+      return `
+        <ellipse cx="0" cy="4.5" rx="15" ry="6.5" fill="#2c806c" fill-opacity="0.26"/>
+        <path d="M0 -11 Q6 -2 0 5 Q-6 -2 0 -11 Z" fill="#2c806c" fill-opacity="0.88"/>
+        <path d="M-12 2 Q-5 -5 0 4.5 Q-6 5.5 -12 2 Z" fill="#3a947d" fill-opacity="0.82"/>
+        <path d="M12 2 Q5 -5 0 4.5 Q6 5.5 12 2 Z" fill="#3a947d" fill-opacity="0.82"/>
+        <circle cx="0" cy="0.5" r="2.5" fill="#d4a03a"/>
+      `;
+    }
+    return '';
+  }
+
   function renderWorldMapModal() {
     const card = $('#world-map-card');
     if (!card) return;
@@ -5620,103 +6515,205 @@
     const w = state.world || {};
     const realmStage = getCurrentRealmStage();
     const squadActive = isSquadActive(w);
-    const worldR = Math.max(40, Number(snap.worldRadius || 96));
+    const worldR = Math.max(40, Number(snap.worldRadius || 148));
+    const curCid = resolveRegionCanonicalId(snap.landmark?.id || snap.nearestLandmark, snap.landmark);
 
-    const mapX = (wx) => 300 + (Math.max(-worldR, Math.min(worldR, Number(wx || 0))) / worldR) * 232;
-    const mapY = (wz) => 200 + (Math.max(-worldR, Math.min(worldR, Number(wz || 0))) / worldR) * 148;
+    const W = 760;
+    const H = 480;
+    const CX = 380;
+    const CY = 240;
+    const scaleX = 290 / worldR;
+    const scaleY = 186 / worldR;
+    const mapX = (wx) => CX + Math.max(-worldR, Math.min(worldR, Number(wx || 0))) * scaleX;
+    const mapY = (wz) => CY + Math.max(-worldR, Math.min(worldR, Number(wz || 0))) * scaleY;
 
     const engLmById = Object.create(null);
     for (const lm of (snap.landmarks || [])) {
+      const cid = resolveRegionCanonicalId(lm.id || lm.name, lm);
+      engLmById[cid] = lm;
       if (lm && lm.id) engLmById[lm.id] = lm;
-      if (lm && lm.name && REGION_NAME_ID_MAP[lm.name]) engLmById[REGION_NAME_ID_MAP[lm.name]] = lm;
     }
 
     const regions = WORLD_MAP_REGIONS_META.map((r) => {
       const eng = engLmById[r.id] || null;
       const rx = eng?.x !== undefined ? Number(eng.x) : r.x;
       const rz = eng?.z !== undefined ? Number(eng.z) : r.z;
+      const terR = Number(eng?.territoryR || r.territoryR || (r.isTown ? 22 : 34));
       const danger = computeRegionDanger(r.id, realmStage, eng);
-      return { ...r, x: rx, z: rz, sx: mapX(rx), sy: mapY(rz), danger };
+      const pal = BIOME_MAP_PALETTES[r.id] || BIOME_MAP_PALETTES.sanctum;
+      return {
+        ...r,
+        x: rx,
+        z: rz,
+        sx: mapX(rx),
+        sy: mapY(rz),
+        rxPx: terR * scaleX,
+        ryPx: terR * scaleY,
+        danger,
+        pal,
+        isCurrent: r.id === curCid,
+      };
     });
 
     const px = mapX(snap.player?.x || 0);
     const py = mapY(snap.player?.z || 0);
     const peers = squadActive && Array.isArray(snap.peers) ? snap.peers : [];
 
+    // 蜿蜒墨溪 SVG 路径（动态随 streamPoints / 世界半径生成）
+    const streamPts = resolveStreamPoints(snap);
+    const streamPathD = streamPts
+      .map((pt, i) => `${i === 0 ? 'M' : 'L'}${mapX(pt.x).toFixed(1)} ${mapY(pt.z).toFixed(1)}`)
+      .join(' ');
+
+    // 青云仙镇向七大外域的蜿蜒石道
+    const townReg = regions.find((r) => r.isTown) || { sx: CX, sy: CY };
+    const outerRegs = regions.filter((r) => !r.isTown);
+    const roadPaths = outerRegs.map((r, i) => {
+      const mx = (townReg.sx + r.sx) * 0.5;
+      const my = (townReg.sy + r.sy) * 0.5;
+      const dx = r.sx - townReg.sx;
+      const dy = r.sy - townReg.sy;
+      const len = Math.max(1, Math.hypot(dx, dy));
+      const bend = (i % 2 === 0 ? 1 : -1) * Math.min(22, len * 0.14);
+      const qx = mx - (dy / len) * bend;
+      const qy = my + (dx / len) * bend;
+      return `M${townReg.sx.toFixed(1)} ${townReg.sy.toFixed(1)} Q${qx.toFixed(1)} ${qy.toFixed(1)} ${r.sx.toFixed(1)} ${r.sy.toFixed(1)}`;
+    });
+
+    // 外七域放射状分界淡线
+    const sortedAngles = outerRegs
+      .map((r) => Math.atan2(r.sy - CY, r.sx - CX))
+      .sort((a, b) => a - b);
+    const dividerLines = sortedAngles.map((a1, i) => {
+      const a2 = i + 1 < sortedAngles.length ? sortedAngles[i + 1] : sortedAngles[0] + Math.PI * 2;
+      const mid = (a1 + a2) * 0.5;
+      return {
+        x1: CX + Math.cos(mid) * 56,
+        y1: CY + Math.sin(mid) * 38,
+        x2: CX + Math.cos(mid) * 336,
+        y2: CY + Math.sin(mid) * 212,
+      };
+    });
+
+    // 灵境微标（适配扩容坐标，零遮挡）
+    const srRatio = worldR / 148;
     const spiritMarkers = [
-      { name: '青竹灵境', x: 64, z: 4 },
-      { name: '寒渊灵境', x: -66, z: 26 },
-      { name: '太虚灵境', x: 26, z: 72 },
+      { name: '青竹灵境', x: 88 * srRatio,  z: 6 * srRatio,  align: 'left' },
+      { name: '寒渊灵境', x: -88 * srRatio, z: 36 * srRatio, align: 'right' },
+      { name: '太虚灵境', x: 34 * srRatio,  z: 96 * srRatio, align: 'left' },
     ].map((m) => ({ ...m, sx: mapX(m.x), sy: mapY(m.z) }));
 
     const dangerColors = {
       safe: '#255d4f',
-      fair: '#3c544c',
-      danger: '#8a611c',
+      fair: '#2b6150',
+      danger: '#966517',
       deadly: '#9e3026',
     };
 
+    const terraceSy = mapY(-24 * srRatio);
+
     const svgHtml = `
-      <svg class="world-map-svg" viewBox="0 0 600 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="山海九州总览图水墨绘卷">
+      <svg class="world-map-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="山海九州舆图宋画全卷">
         <defs>
-          <radialGradient id="wm-paper-grad" cx="50%" cy="48%" r="60%">
-            <stop offset="0%" stop-color="#f8f4ea"/>
-            <stop offset="72%" stop-color="#efe8d9"/>
-            <stop offset="100%" stop-color="#e3dac6"/>
+          <radialGradient id="wm-paper-grad" cx="50%" cy="46%" r="64%">
+            <stop offset="0%" stop-color="#fbf7ee"/>
+            <stop offset="64%" stop-color="#f1e8d6"/>
+            <stop offset="100%" stop-color="#e1d3b8"/>
           </radialGradient>
+          ${regions.map((r) => `
+            <radialGradient id="wm-zone-${esc(r.id)}" cx="50%" cy="50%" r="54%">
+              <stop offset="0%" stop-color="${esc(r.pal.hex)}" stop-opacity="${r.isTown ? '0.24' : '0.28'}"/>
+              <stop offset="65%" stop-color="${esc(r.pal.hex)}" stop-opacity="${r.isTown ? '0.12' : '0.15'}"/>
+              <stop offset="100%" stop-color="${esc(r.pal.hex)}" stop-opacity="0"/>
+            </radialGradient>
+          `).join('')}
         </defs>
-        <rect x="0" y="0" width="600" height="400" rx="8" fill="url(#wm-paper-grad)"/>
-        <!-- 宣纸框线与远山墨影 -->
-        <rect x="10" y="10" width="580" height="380" rx="4" fill="none" stroke="#1d1d1b" stroke-opacity="0.18" stroke-width="1"/>
-        <rect x="15" y="15" width="570" height="370" rx="2" fill="none" stroke="#1d1d1b" stroke-opacity="0.08" stroke-width="0.8"/>
 
-        <!-- 泼墨山峦剪影 -->
-        <path d="M22 108 Q88 52 152 94 T296 76 T444 92 T578 66 L578 134 L22 134 Z" fill="#1d1d1b" fill-opacity="0.045"/>
-        <path d="M22 332 Q122 288 214 320 T418 302 T578 334 L578 380 L22 380 Z" fill="#1d1d1b" fill-opacity="0.05"/>
+        <rect x="0" y="0" width="${W}" height="${H}" fill="url(#wm-paper-grad)"/>
 
-        <!-- 九州灵脉水墨河道 -->
-        <path d="M68 232 Q165 212 252 204 T376 186 T526 164" fill="none" stroke="#255d4f" stroke-opacity="0.18" stroke-width="7" stroke-linecap="round"/>
-        <path d="M68 232 Q165 212 252 204 T376 186 T526 164" fill="none" stroke="#255d4f" stroke-opacity="0.32" stroke-width="1.4" stroke-dasharray="6 5" stroke-linecap="round"/>
+        <!-- 宋画双框栏线与四角书角纹 -->
+        <rect x="10" y="10" width="${W - 20}" height="${H - 20}" fill="none" stroke="#1d1b18" stroke-opacity="0.26" stroke-width="1.2"/>
+        <rect x="16" y="16" width="${W - 32}" height="${H - 32}" fill="none" stroke="#8a611c" stroke-opacity="0.24" stroke-width="0.85"/>
 
-        <!-- 青云仙镇中心环与九州疆界虚环 -->
-        <circle cx="300" cy="200" r="146" fill="none" stroke="#1d1d1b" stroke-opacity="0.11" stroke-width="1" stroke-dasharray="4 5"/>
-        <circle cx="300" cy="200" r="88" fill="none" stroke="#1d1d1b" stroke-opacity="0.12" stroke-width="1" stroke-dasharray="3 4"/>
-        <circle cx="300" cy="200" r="34" fill="#255d4f" fill-opacity="0.09" stroke="#255d4f" stroke-opacity="0.38" stroke-width="1.2"/>
+        <!-- 远山泼墨剪影（北峰与南岭） -->
+        <path d="M18 112 Q98 46 184 96 T364 68 T556 90 T742 58 L742 146 L18 146 Z" fill="#3a3329" fill-opacity="0.048"/>
+        <path d="M18 416 Q138 358 268 398 T516 372 T742 406 L742 462 L18 462 Z" fill="#3a3329" fill-opacity="0.052"/>
+
+        <!-- 外七域微淡放射状分界线 -->
+        ${dividerLines.map((ln) => `
+          <line x1="${ln.x1.toFixed(1)}" y1="${ln.y1.toFixed(1)}" x2="${ln.x2.toFixed(1)}" y2="${ln.y2.toFixed(1)}" stroke="#4a3e2e" stroke-opacity="0.14" stroke-width="0.9" stroke-dasharray="4 6"/>
+        `).join('')}
+
+        <!-- 九州大环与中环淡墨纬圈 -->
+        <ellipse cx="${CX}" cy="${CY}" rx="314" ry="202" fill="none" stroke="#3c3326" stroke-opacity="0.11" stroke-width="1" stroke-dasharray="5 6"/>
+        <ellipse cx="${CX}" cy="${CY}" rx="184" ry="118" fill="none" stroke="#3c3326" stroke-opacity="0.10" stroke-width="0.9" stroke-dasharray="4 5"/>
+
+        <!-- 八域矿物色泼墨疆域与虚墨疆界环 -->
+        ${regions.map((r) => `
+          <g class="wm-zone-area">
+            <ellipse cx="${r.sx.toFixed(1)}" cy="${r.sy.toFixed(1)}" rx="${(r.rxPx * 1.18).toFixed(1)}" ry="${(r.ryPx * 1.18).toFixed(1)}" fill="url(#wm-zone-${esc(r.id)})"/>
+            <ellipse cx="${r.sx.toFixed(1)}" cy="${r.sy.toFixed(1)}" rx="${(r.rxPx * 0.96).toFixed(1)}" ry="${(r.ryPx * 0.96).toFixed(1)}" fill="none" stroke="${esc(r.pal.hex)}" stroke-opacity="${r.isCurrent ? '0.72' : '0.46'}" stroke-width="${r.isCurrent ? '1.6' : '1.15'}" stroke-dasharray="5 4"/>
+          </g>
+        `).join('')}
+
+        <!-- 青云仙镇通往七域的蜿蜒石道 -->
+        ${roadPaths.map((d) => `
+          <path d="${d}" fill="none" stroke="#967442" stroke-opacity="0.22" stroke-width="4.2" stroke-linecap="round"/>
+          <path d="${d}" fill="none" stroke="#6c502a" stroke-opacity="0.30" stroke-width="1.15" stroke-dasharray="4 4" stroke-linecap="round"/>
+        `).join('')}
+
+        <!-- 蜿蜒墨溪三层水墨河道 -->
+        <path d="${streamPathD}" fill="none" stroke="#4c8ca6" stroke-opacity="0.22" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${streamPathD}" fill="none" stroke="#2d6684" stroke-opacity="0.42" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${streamPathD}" fill="none" stroke="#faf5ea" stroke-opacity="0.54" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <!-- 留白云气 -->
+        <ellipse cx="272" cy="196" rx="46" ry="12" fill="#fcf8ee" fill-opacity="0.48" transform="rotate(-14 272 196)"/>
+        <ellipse cx="486" cy="296" rx="52" ry="13" fill="#fcf8ee" fill-opacity="0.44" transform="rotate(12 486 296)"/>
 
         <!-- 四象方位印 -->
-        <text x="300" y="30" text-anchor="middle" font-size="11" fill="#57544d" font-weight="700">北 · 剑冢雪原</text>
-        <text x="300" y="378" text-anchor="middle" font-size="11" fill="#57544d" font-weight="700">南 · 太虚青莲</text>
-        <text x="32" y="204" text-anchor="start" font-size="11" fill="#57544d" font-weight="700">西</text>
-        <text x="568" y="204" text-anchor="end" font-size="11" fill="#57544d" font-weight="700">东</text>
+        <text x="${CX}" y="34" text-anchor="middle" font-size="11.5" fill="#7c281f" font-weight="700" letter-spacing="1.2">北 · 剑冢雪原</text>
+        <text x="${CX}" y="${H - 22}" text-anchor="middle" font-size="11.5" fill="#5a5042" font-weight="700" letter-spacing="1.2">南 · 太虚青莲</text>
+        <text x="28" y="${CY + 4}" text-anchor="start" font-size="11.5" fill="#5a5042" font-weight="700">西</text>
+        <text x="${W - 28}" y="${CY + 4}" text-anchor="end" font-size="11.5" fill="#5a5042" font-weight="700">东</text>
 
         <!-- 升仙台微标 -->
-        <g transform="translate(300,154)">
-          <polygon points="0,-6 6,0 0,6 -6,0" fill="#8a611c" fill-opacity="0.22" stroke="#8a611c" stroke-width="1.1"/>
-          <text x="10" y="3.5" font-size="9.5" fill="#8a611c" font-weight="600">升仙台</text>
+        <g transform="translate(${CX},${terraceSy.toFixed(1)})">
+          <polygon points="0,-6.5 6.5,0 0,6.5 -6.5,0" fill="#c99535" fill-opacity="0.32" stroke="#8a611c" stroke-width="1.2"/>
+          <circle cx="0" cy="0" r="1.8" fill="#8a611c"/>
+          <text x="10" y="3.5" font-size="10" fill="#8a611c" font-weight="700">升仙台</text>
         </g>
 
-        <!-- 八域地标节点（纯只读展示） -->
-        ${regions.map((r) => {
-          const col = dangerColors[r.danger.code] || '#1d1d1b';
-          const badgeTxt = r.isTown ? '安全区' : r.danger.short;
+        <!-- 山海灵境入口微标 -->
+        ${spiritMarkers.map((m) => {
+          const tx = m.align === 'right' ? -11 : 11;
+          const anchor = m.align === 'right' ? 'end' : 'start';
           return `
-            <g class="wm-node" transform="translate(${r.sx.toFixed(1)},${r.sy.toFixed(1)})">
-              <circle cx="0" cy="0" r="${r.isTown ? 11 : 8}" fill="${col}" fill-opacity="${r.isTown ? '0.16' : '0.12'}" stroke="${col}" stroke-width="${r.isTown ? '1.8' : '1.4'}"/>
-              <circle cx="0" cy="0" r="${r.isTown ? 3.5 : 2.6}" fill="${col}"/>
-              <text x="0" y="${r.isTown ? -15 : -12}" text-anchor="middle" font-size="${r.isTown ? 12 : 11}" fill="#1d1d1b" font-weight="700">${esc(r.name)}</text>
-              <text x="0" y="${r.isTown ? 21 : 18}" text-anchor="middle" font-size="9" fill="${col}" font-weight="600">${esc(r.realm)} · ${esc(badgeTxt)}</text>
+            <g class="wm-spirit-pin" transform="translate(${m.sx.toFixed(1)},${m.sy.toFixed(1)})">
+              <rect x="-4.8" y="-4.8" width="9.6" height="9.6" rx="1.2" transform="rotate(45)" fill="#faf5ea" stroke="#255d4f" stroke-width="1.35"/>
+              <circle cx="0" cy="0" r="1.8" fill="#255d4f"/>
+              <text x="${tx}" y="3.5" text-anchor="${anchor}" font-size="9.5" fill="#255d4f" font-weight="700">${esc(m.name)}</text>
             </g>
           `;
         }).join('')}
 
-        <!-- 山海灵境入口微标 -->
-        ${spiritMarkers.map((m) => `
-          <g class="wm-spirit-pin" transform="translate(${m.sx.toFixed(1)},${m.sy.toFixed(1)})">
-            <rect x="-5" y="-5" width="10" height="10" rx="2" transform="rotate(45)" fill="#f8f4ea" stroke="#255d4f" stroke-width="1.35"/>
-            <circle cx="0" cy="0" r="1.8" fill="#255d4f"/>
-            <text x="10" y="3.5" font-size="9" fill="#255d4f" font-weight="700">${esc(m.name)}</text>
-          </g>
-        `).join('')}
+        <!-- 八域手绘微缩地景与清晰无遮挡宣纸名牌 -->
+        ${regions.map((r) => {
+          const col = dangerColors[r.danger.code] || '#1d1b18';
+          const badgeTxt = r.isTown ? '安全区' : r.danger.short;
+          const plaqueY = r.isTown ? 21 : 17;
+          const plaqueW = r.isTown ? 104 : 96;
+          return `
+            <g class="wm-node" transform="translate(${r.sx.toFixed(1)},${r.sy.toFixed(1)})">
+              ${buildWorldMapMotifSvg(r.id)}
+              <g transform="translate(0,${plaqueY})">
+                <rect x="${(-plaqueW / 2).toFixed(1)}" y="0" width="${plaqueW}" height="31" rx="2" fill="#faf5ea" fill-opacity="0.93" stroke="${r.isCurrent ? '#8a611c' : '#2d261e'}" stroke-opacity="${r.isCurrent ? '0.78' : '0.26'}" stroke-width="${r.isCurrent ? '1.3' : '0.95'}"/>
+                <text x="0" y="13" text-anchor="middle" font-size="${r.isTown ? 12 : 11.5}" fill="#1b1915" font-weight="700">${esc(r.name)}</text>
+                <text x="0" y="25.5" text-anchor="middle" font-size="9.2" fill="${col}" font-weight="600">${esc(r.realm)} · ${esc(badgeTxt)}</text>
+              </g>
+            </g>
+          `;
+        }).join('')}
 
         <!-- 活跃同道队标（仅组队挂机时显示） -->
         ${peers.map((p) => {
@@ -5725,17 +6722,17 @@
           const nm = String(p.name || '同').slice(0, 1);
           return `
             <g class="wm-peer-pin" transform="translate(${sx.toFixed(1)},${sy.toFixed(1)})">
-              <circle cx="0" cy="0" r="6.5" fill="#255d4f" stroke="#f8f4ea" stroke-width="1.5"/>
-              <text x="0" y="3" text-anchor="middle" font-size="8.5" fill="#f8f4ea" font-weight="700">${esc(nm)}</text>
+              <circle cx="0" cy="0" r="7" fill="#255d4f" stroke="#faf5ea" stroke-width="1.6"/>
+              <text x="0" y="3.2" text-anchor="middle" font-size="9" fill="#faf5ea" font-weight="700">${esc(nm)}</text>
             </g>
           `;
         }).join('')}
 
-        <!-- 玩家实时坐标印（你） -->
+        <!-- 玩家实时朱砂坐标印（你） -->
         <g class="wm-player-pin" transform="translate(${px.toFixed(1)},${py.toFixed(1)})">
-          <circle cx="0" cy="0" r="12" fill="#9e3026" fill-opacity="0.16" stroke="#9e3026" stroke-width="1.1" stroke-dasharray="3 2"/>
-          <circle cx="0" cy="0" r="7.5" fill="#9e3026" stroke="#f8f4ea" stroke-width="1.6"/>
-          <text x="0" y="3.2" text-anchor="middle" font-size="9.5" fill="#f8f4ea" font-weight="800">你</text>
+          <circle class="wm-player-pulse" cx="0" cy="0" r="14" fill="#9e3026" fill-opacity="0.18" stroke="#9e3026" stroke-width="1.2" stroke-dasharray="3 2"/>
+          <circle cx="0" cy="0" r="8.2" fill="#9e3026" stroke="#faf5ea" stroke-width="1.8"/>
+          <text x="0" y="3.4" text-anchor="middle" font-size="10" fill="#faf5ea" font-weight="800">你</text>
         </g>
       </svg>
     `;
@@ -5745,11 +6742,11 @@
         <div class="wm-title-wrap">
           <span class="wm-seal" aria-hidden="true">图</span>
           <div>
-            <h2 class="wm-title">山海九州图</h2>
-            <div class="wm-sub"><b>${esc(snap.nearestLandmark || '青云仙镇')}</b> · ${squadActive ? `剑队(${peers.length + 1})` : '独行'} · (${Math.round(snap.player?.x || 0)}, ${Math.round(snap.player?.z || 0)})</div>
+            <h2 class="wm-title">山海九州舆图</h2>
+            <div class="wm-sub"><b>${esc(formatMinimapLocLabel(snap.nearestLandmark || '青云仙镇', snap.landmark))}</b> · ${squadActive ? `剑队(${peers.length + 1})` : '独行'} · (${Math.round(snap.player?.x || 0)}, ${Math.round(snap.player?.z || 0)})</div>
           </div>
         </div>
-        <button type="button" class="wm-close-btn" data-wm-close="1" aria-label="关闭山海九州总览图">×</button>
+        <button type="button" class="wm-close-btn" data-wm-close="1" aria-label="关闭山海九州舆图">×</button>
       </div>
 
       <div class="wm-canvas-wrap">
@@ -5758,16 +6755,21 @@
 
       <div class="wm-legend-grid" aria-label="山海八域疆域一览">
         ${regions.map((r) => `
-          <div class="wm-legend-item is-${esc(r.danger.code)}">
-            <span class="wm-legend-name">${esc(r.name)}</span>
-            <span class="wm-legend-realm">${esc(r.realm)}</span>
-            <span class="wm-legend-badge is-${esc(r.danger.code)}">${esc(r.isTown ? '安全区' : r.danger.pill)}</span>
+          <div class="wm-legend-item is-${esc(r.danger.code)}${r.isCurrent ? ' is-current' : ''}">
+            <div class="wm-legend-top">
+              <span class="wm-legend-swatch" style="background:${esc(r.swatch)}" aria-hidden="true"></span>
+              <span class="wm-legend-name">${esc(r.name)}</span>
+            </div>
+            <div class="wm-legend-foot">
+              <span class="wm-legend-realm">${esc(r.realm)}</span>
+              <span class="wm-legend-badge is-${esc(r.danger.code)}">${esc(r.isTown ? '安全区' : r.danger.pill)}</span>
+            </div>
           </div>
         `).join('')}
       </div>
 
       <div class="wm-foot">
-        <p class="wm-foot-note">九州舆图 · 寻路往【历练】</p>
+        <p class="wm-foot-note">九州八域水墨全图 · 寻路往【历练】</p>
         <button type="button" class="btn-ink is-primary wm-go-adv-btn" data-world-map-go="adventure">历练</button>
       </div>
     `;
@@ -5996,8 +6998,12 @@
         ? `<button type="button" class="btn-ink" data-df-use-pill="jindan" title="服用护体金丹，破境成率直达100%">护体丹 100%</button>`
         : `<button type="button" class="btn-ink" data-rl-act="ascension_elixir" ${canElixir ? '' : 'disabled'}>灵符稳破</button>`;
 
-    // 本命飞剑核心信息
+    // 本命飞剑与剑道流派核心信息
     const curSpec = w.class_talent?.current || null;
+    const sch = getActiveSchool(w);
+    const schoolUnlocked = isSchoolUnlocked(w);
+    const hasChosenSchool = Boolean(curSpec && curSpec.id);
+    const schoolDisplayName = hasChosenSchool ? sch.school_name : '凡胎淬剑';
     const customSword = fs.custom_sword || null;
     const swordTitle = customSword?.custom_name || fs.name || curSpec?.sword_title || '引仙古剑';
     const forgeLv = Number(fs.forge_lv || 0);
@@ -6051,11 +7057,11 @@
     const extraBodyHtml = `
       <div class="web-acc-sec">
         <div class="web-acc-sec-title">
-          <span>${uiIcoBox('intent', 'ink', 'is-sm')} 专精 · 铭文</span>
+          <span>${uiIcoBox('intent', 'ink', 'is-sm')} 本命铭文 · 淬锻</span>
           <div style="display:inline-flex;align-items:center;gap:4px;">
-            <button type="button" class="web-inline-chip" data-open-talent="1">${curSpec ? `${esc(curSpec.archetype_name)}·${esc(curSpec.name)}` : '择专精'}</button>
             <button type="button" class="web-inline-chip" data-open-forge="1">敲打</button>
             <button type="button" class="web-inline-chip" data-sw-act="sword_commune">共鸣</button>
+            <button type="button" class="web-inline-chip" data-sw-act="sword_refine">洗炼</button>
           </div>
         </div>
         <div class="v-rune-strip" style="margin-top:0;padding-top:0;border-top:none;">
@@ -6065,13 +7071,12 @@
               <span>${esc(r.unlocked ? (r.name || r.slot_name) : (r.slot_name || '未启'))}</span>
             </span>
           `).join('')}
-          <button type="button" class="web-inline-chip" style="margin-left:auto;" data-sw-act="sword_refine">洗炼</button>
         </div>
         ${ask ? `
           <div class="web-spirit-skill-line" style="margin-top:6px;">
             <span style="display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
               ${uiIcoBox('bolt', askReady ? 'jade' : 'muted', 'is-sm')}
-              <b style="color:var(--ink);">${esc(ask.name || '绝技')}</b>
+              <b style="color:var(--ink);">${esc((sch.id !== 'body_temper' && sch.skills.skill?.name) ? sch.skills.skill.name : (ask.name || '绝技'))}</b>
               <span class="${askReady ? 'web-num-jade' : ''}" style="font-weight:700;">${askReady ? '就绪' : `${Math.max(1, Math.ceil(askRemMs / 1000))}s`}</span>
             </span>
             <button type="button" class="web-inline-chip ${askReady ? 'is-active' : ''}" data-cast-spirit-skill="1" ${askReady ? '' : 'disabled'}>Q</button>
@@ -6113,7 +7118,7 @@
 
       <div class="web-acc-sec">
         <div class="web-acc-sec-title">
-          <span>${uiIcoBox('evolution', 'jade', 'is-sm')} 剑色 · 化形</span>
+          <span>${uiIcoBox('evolution', 'jade', 'is-sm')} 剑灵伴身 · 剑韵外观</span>
           <span class="web-core-sub">${esc(viewArt.name)}</span>
         </div>
         <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:7px;">
@@ -6154,7 +7159,7 @@
       ${bond ? `
         <div class="web-acc-sec">
           <div class="web-acc-sec-title">
-            <span>${uiIcoBox('soul', 'jade', 'is-sm')} 羁绊</span>
+            <span>${uiIcoBox('soul', 'jade', 'is-sm')} 剑灵伴身 · 羁绊</span>
             <span class="web-num-jade" style="font-size:11px;font-weight:700;">Lv.${bond.affinity_lv || 1} · 攻+${bond.atk_bonus_pct || 0}%</span>
           </div>
           <div class="v-prog-bar" style="margin-bottom:6px;"><div class="v-prog-fill is-jade" style="width:${bondPct}%"></div></div>
@@ -6232,7 +7237,42 @@
         `}
       </section>
 
-      <!-- 卡 3：本命飞剑（自定义剑图预览 + 自由塑形 + 淬剑 + 1行剑意切换） -->
+      <!-- 卡 3：剑道流派（独立于剑灵伴身外观，展示当前流派三式技能与炼气择派入口） -->
+      <section class="web-core-card web-cult-card school-summary-card" data-vfx-style="${esc(sch.vfx_style)}" style="--school-accent:${esc(sch.color)};">
+        <div class="v-card-head">
+          <div class="v-card-title">
+            ${uiIcoBox('intent', 'red')}
+            <span>剑道流派 · ${esc(schoolDisplayName)}</span>
+          </div>
+          ${schoolUnlocked
+            ? `<button type="button" class="btn-ink school-switch-btn" data-open-talent="1">${hasChosenSchool ? '切换流派' : '炼气择派'}</button>`
+            : `<button type="button" class="btn-ink school-switch-btn" disabled title="突破至炼气境后开启六流择派">炼气期择派</button>`
+          }
+        </div>
+        <div class="school-summary-sub">
+          <span class="school-summary-role">${esc(sch.role)}</span>
+          <span class="school-summary-tag">${esc(hasChosenSchool ? sch.school_tag : '突破至【炼气境】即可引气入剑、择派传承')}</span>
+        </div>
+        <div class="school-mini-kit" aria-label="当前流派三式剑招">
+          <div class="school-mini-slot">
+            <span class="school-mini-badge">普攻</span>
+            <strong>${esc(sch.skills.basic.name)}</strong>
+            <small>${esc(sch.skills.basic.tag || '基础挥斩')}</small>
+          </div>
+          <div class="school-mini-slot">
+            <span class="school-mini-badge">绝技</span>
+            <strong>${esc((sch.id !== 'body_temper' && sch.skills.skill?.name) ? sch.skills.skill.name : (ask?.name || sch.skills.skill.name))}</strong>
+            <small>${esc(sch.skills.skill.tag || 'Q 释放')}</small>
+          </div>
+          <div class="school-mini-slot">
+            <span class="school-mini-badge">万剑</span>
+            <strong>${esc(sch.skills.ult.name)}</strong>
+            <small>${esc(sch.skills.ult.tag || 'E 满怒释放')}</small>
+          </div>
+        </div>
+      </section>
+
+      <!-- 卡 4：本命飞剑（自定义剑图预览 + 自由塑形 + 淬剑 + 1行剑意切换） -->
       <section class="web-core-card web-cult-card">
         <div class="v-card-head">
           <div class="v-card-title">
@@ -6273,10 +7313,10 @@
         </div>
       </section>
 
-      <!-- 折叠：进阶 · 铭文 · 专精 · 化形 -->
+      <!-- 折叠：进阶 · 铭文 · 剑灵伴身 -->
       ${renderAccordion(
         'acc-web-cultivate-extra',
-        '进阶 · 铭文 · 专精 · 化形',
+        '进阶 · 铭文 · 剑灵伴身',
         extraMetaParts.join(' '),
         extraBodyHtml
       )}
@@ -7724,7 +8764,7 @@
           <div class="v-key-item"><kbd>左键/空格</kbd><span>挥剑斩妖</span></div>
           <div class="v-key-item"><kbd>滚轮</kbd><span>缩放视角</span></div>
           <div class="v-key-item"><kbd>Q / E</kbd><span>绝技/万剑</span></div>
-          <div class="v-key-item"><kbd>R</kbd><span>自动巡山</span></div>
+          <div class="v-key-item"><kbd>R</kbd><span>自动御敌</span></div>
           <div class="v-key-item"><kbd>1 ~ 5</kbd><span>切换卷宗</span></div>
           <div class="v-key-item"><kbd>H</kbd><span>隐/显UI</span></div>
           <div class="v-key-item"><kbd>M</kbd><span>摸鱼条</span></div>
@@ -8057,37 +9097,66 @@
     const body = $('#talent-modal-body');
     const w = state.world;
     if (!modal || !body || !w) return;
+    if (!fromTrib && !isSchoolUnlocked(w)) {
+      toast('突破至【炼气境】方可引气择派！');
+      return;
+    }
     const ct = w.class_talent || {};
-    const specs = Array.isArray(ct.specs) ? ct.specs : [];
+    const rawSpecs = Array.isArray(ct.specs) && ct.specs.length
+      ? ct.specs
+      : SWORD_SCHOOL_ORDER.map((id) => SWORD_SCHOOL_DEFAULTS[id]);
+    const specs = rawSpecs.map((s) => normalizeSchoolSpec(s, s?.id || 'war_dps'));
     const curId = ct.current?.id || '';
     const pal = MORPH_PALETTES[w.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
 
     body.innerHTML = `
-      <div class="talent-modal-head">
-        <span class="modal-seal">${fromTrib ? '高燃渡劫 · 天赋觉醒' : '战法牧六大专精 · 飞剑重铸'}</span>
-        <h3>择一道统，重铸本命飞剑外形</h3>
-        <p>战（输出/坦克）· 法（输出/控场）· 牧（输出/治疗），不同转职赋予独特飞剑造型与 5 人小队协同！</p>
+      <div class="talent-modal-head school-modal-head">
+        <span class="modal-seal">${fromTrib ? '炼气破境 · 引气入剑' : '剑道传承 · 六流择派'}</span>
+        <h3>炼气择派 · 剑道六流</h3>
+        <p>引气入剑，择一脉剑道传承；普攻、绝技、万剑随流派各显神通</p>
       </div>
-      <div class="talent-grid">
+      <div class="talent-grid school-grid">
         ${specs.map((s) => {
           const picked = s.id === curId;
-          const svg = `<svg viewBox="0 0 160 160" aria-hidden="true">${buildSwordSvgInner(s.sword_shape, pal)}</svg>`;
+          const svgPal = { ...pal, edge: s.color || pal.edge };
+          const svg = `<svg viewBox="0 0 160 160" aria-hidden="true">${buildSwordSvgInner(s.sword_shape, svgPal)}</svg>`;
+          const statLine = formatSchoolPassiveStats(s);
           return `
-            <button type="button" class="talent-card ${picked ? 'is-picked' : ''}" data-pick-spec="${esc(s.id)}">
-              <div class="talent-top">
-                <div class="talent-sword-preview">${svg}</div>
-                <div class="talent-title-box">
-                  <span class="talent-role-tag is-${esc(s.archetype)}">${esc(s.archetype_name)}·${esc(s.role)}</span>
-                  <strong>${esc(s.name)}</strong>
-                  <div class="talent-sword-lbl">⚔️ ${esc(s.sword_title)}</div>
+            <button type="button" class="talent-card school-card ${picked ? 'is-picked' : ''}" data-pick-spec="${esc(s.id)}" style="--school-accent:${esc(s.color)};">
+              <div class="school-card-top">
+                <div class="talent-sword-preview school-sword-preview">${svg}</div>
+                <div class="school-title-box">
+                  <div class="school-name-row">
+                    <strong>${esc(s.school_name)}</strong>
+                    <span class="school-role-badge is-${esc(s.archetype)}">${esc(s.role === '增益控制' ? '控场' : s.role === '增益治疗' ? '治疗' : s.role)}</span>
+                  </div>
+                  <div class="school-tag-line">${esc(s.school_tag)}</div>
+                  <div class="school-stat-line">${esc(statLine)}</div>
                 </div>
               </div>
-              <div class="talent-desc">${esc(s.desc)}</div>
+              <div class="school-kit-list">
+                <div class="school-kit-row">
+                  <span class="kit-key">普</span>
+                  <b class="kit-name">${esc(s.skills.basic.name)}</b>
+                  <span class="kit-tag">${esc(s.skills.basic.tag)}</span>
+                </div>
+                <div class="school-kit-row">
+                  <span class="kit-key">技</span>
+                  <b class="kit-name">${esc(s.skills.skill.name)}</b>
+                  <span class="kit-tag">${esc(s.skills.skill.tag)}</span>
+                </div>
+                <div class="school-kit-row">
+                  <span class="kit-key is-ult">剑</span>
+                  <b class="kit-name">${esc(s.skills.ult.name)}</b>
+                  <span class="kit-tag">${esc(s.skills.ult.tag)}</span>
+                </div>
+              </div>
+              <div class="school-card-cta ${picked ? 'is-current' : ''}">${picked ? '当前流派' : '拜入此流'}</div>
             </button>
           `;
         }).join('')}
       </div>
-      <button type="button" class="btn-ink" style="width:100%;" id="btn-close-talent-modal">${curId ? '暂保持当前道统' : '稍后再择'}</button>
+      <button type="button" class="btn-ink" style="width:100%;" id="btn-close-talent-modal">${curId ? '暂保持当前流派' : '稍后再择'}</button>
     `;
     modal.hidden = false;
   }
@@ -8686,7 +9755,13 @@
             : `云开雾散！恭喜晋入【${trib.to_realm}】！`;
         }
         const powerJump = Math.max(0, Number(trib.power_after || 0) - Number(trib.power_before || 0));
-        state.openTalentAfterTrib = !!trib.unlock_talent_choice;
+        const toStage = Number(trib.to_stage ?? state.world?.ascension?.stage ?? 0);
+        const allowSchoolChoice = Boolean(
+          toStage === 4
+          && (trib.unlock_talent_choice || state.world?.class_talent?.pending_choice)
+          && !state.world?.class_talent?.current?.id
+        );
+        state.openTalentAfterTrib = allowSchoolChoice;
         if (resCard) {
           resCard.innerHTML = `
             <h4>${isIncarnateTrib ? '⚔️ 剑灵出世 · 人剑合一 · ' : '✨ 破境飞升 · '}${esc(trib.to_realm)}</h4>
@@ -8697,7 +9772,7 @@
               <div class="modal-rew-box">剑灵灌顶<b>+${fmtNum(trib.reward_spirit)}</b></div>
               <div class="modal-rew-box">${isIncarnateTrib ? '形态蜕变' : '天道赏赐'}<b>${isIncarnateTrib ? '人剑合一·剑灵出世' : '+' + fmtNum(trib.reward_lingfu) + ' 灵元'}</b></div>
             </div>
-            <button type="button" class="btn-ink is-red" style="width:100%;" id="btn-close-trib">${trib.unlock_talent_choice ? '⚡ 觉醒天赋 · 抉择战法牧飞剑' : '收剑出关'}</button>
+            <button type="button" class="btn-ink is-red" style="width:100%;" id="btn-close-trib">${allowSchoolChoice ? '引气入剑 · 炼气择派' : '收剑出关'}</button>
           `;
           resCard.hidden = false;
         }
@@ -9018,7 +10093,7 @@
         return;
       }
 
-      // R：开关自动巡山挂机
+      // R：开关自动御敌挂机
       if (e.code === 'KeyR') {
         e.preventDefault();
         setAutoRoam(!state.autoRoam, true);
@@ -9131,7 +10206,7 @@
       } else {
         dismissOfflineBanner(true);
         playSwordChime('normal');
-        toast('挂机灵气持续积蓄中，随时可出城巡山！');
+        toast('挂机灵气持续积蓄中，随时可出城御敌！');
       }
     });
     $('#btn-off-roam')?.addEventListener('click', () => {
@@ -9139,7 +10214,7 @@
       const targetRegionId = resolveActiveWildRegionId();
       teleportToRegion(targetRegionId);
       setAutoRoam(true, false);
-      toast('御剑出城巡山，自动斩妖挂机已开启 (R)');
+      toast('御剑出城御敌，自动斩妖挂机已开启 (R)');
     });
 
     // 八域传送按钮点击 -> 御剑瞬抵
@@ -9160,8 +10235,9 @@
       closeRegionPopover();
     });
 
-    // 点击右上圆形小地图或地标文字 -> 打开只读「山海九州总览图」
+    // 点击右上圆形小地图、「全图」印签或地标文字 -> 打开「山海九州全图」
     $('#web-minimap-canvas')?.addEventListener('click', handleMinimapClick);
+    $('#btn-open-world-map')?.addEventListener('click', handleMinimapClick);
     $('#minimap-loc')?.addEventListener('click', handleMinimapClick);
     $('#minimap-loc')?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -9184,7 +10260,7 @@
     });
 
     // 底部独立战斗技能排
-    $('#btn-web-slash')?.addEventListener('click', () => {
+    $('#btn-skill-basic')?.addEventListener('click', () => {
       void performManualSlash(state.lastMouseX, state.lastMouseY);
     });
     $('#btn-spirit-skill')?.addEventListener('click', () => void triggerSpiritAssistCast());
@@ -10375,6 +11451,7 @@
         $('#talent-modal').hidden = true;
         triggerSpiritBurstFx();
         playSwordChime('victory');
+        renderHud();
         syncOpenWorldEngine();
         if (state.drawerOpen) renderDrawer();
       }
@@ -10512,7 +11589,7 @@
   }
 
   /* ==========================================================================
-     15. 平滑轮询 + 大世界巡山自动演武 + 小地图定时器
+     15. 平滑轮询 + 大世界御敌自动演武 + 小地图定时器
      ========================================================================== */
   async function poll() {
     const authVisible = Boolean($('#auth-overlay') && !$('#auth-overlay').hidden);
@@ -10534,7 +11611,7 @@
   }
 
   function startRuntimeLoops() {
-    // 1. 巡山挂机自动挥剑（非老板键模式下由 3D 引擎同步挥斩；安全区或手动走路时严禁误触自动挥剑！）
+    // 1. 御敌挂机自动挥剑与自动施法（非老板键模式下由 3D 引擎同步挥斩；安全区或手动走路时严禁误触自动挥剑！）
     state.autoSlashTimer = setInterval(() => {
       if (document.hidden || state.tribulating || state.moyuMode === 2 || !state.world) return;
       if (isHeroInTownPeaceZone()) return;
@@ -10548,20 +11625,37 @@
       if (!active) return;
 
       const ab = readAbility();
+      const sch = getActiveSchool(state.world);
+      const basicMult = Math.max(0.85, Number(sch.skills.basic?.mult || 1.0));
       const crit = Math.random() < 0.22;
-      const dmg = Math.round(ab.dcMax * (crit ? 1.85 : 1.0) * (0.85 + Math.random() * 0.3));
+      const dmg = Math.round(ab.dcMax * basicMult * (crit ? 1.85 : 1.0) * (0.85 + Math.random() * 0.3));
       const pal = MORPH_PALETTES[state.world?.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
+      const vfxColor = sch.color || pal.vfx;
+      const schoolOpt = { schoolId: sch.id, vfxStyle: sch.vfx_style, skillName: sch.skills.basic?.name || '淬锋剑斩' };
 
       let cleave = null;
       if (bw && typeof bw.autoSlashNearest === 'function') {
-        cleave = bw.autoSlashNearest(dmg, crit);
+        cleave = bw.autoSlashNearest(dmg, crit, schoolOpt);
       } else if (bw && typeof bw.cleaveHorde === 'function') {
-        cleave = bw.cleaveHorde(dmg, crit, isIncarnateMode(), pal.vfx, pal.vfx2);
+        cleave = bw.cleaveHorde(dmg, crit, isIncarnateMode(), vfxColor, pal.vfx2, undefined, schoolOpt);
       }
       if (cleave) {
         processCleaveResult(cleave, dmg, crit, false);
       }
       chargeIntent(10);
+
+      // 御敌挂机自动施放流派绝技 (Q)
+      const ask = state.world?.spirit_bond?.active_skill || null;
+      if (
+        state.autoRoam
+        && state.moyuMode === 0
+        && !isAnyModalOpen()
+        && ask
+        && state.spiritSkillReadyAt <= Date.now()
+        && Date.now() - state.lastSpiritCastAt >= 2500
+      ) {
+        void triggerSpiritAssistCast();
+      }
     }, 920);
 
     // 2. 剑胚助战 / 游龙穿刺 / 回旋剑轮 / 五人小队协同（安全区或手动走路时严禁触发任何剑气技能特效）
@@ -10684,6 +11778,7 @@
      ========================================================================== */
   async function boot() {
     installBrowserGestureShield();
+    renderCombatDock();
     updateAutoRoamButton();
     bindCanvasControls();
     bindKeyboardControls();

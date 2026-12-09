@@ -18,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw49">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw50">
 </head>
 <body data-game-platform="original" data-world-host="static">
   <div id="app-shell">
@@ -240,7 +240,7 @@
 
           <!-- 精炼 2 行水墨战报 -->
           <div class="mini-log" id="mini-log" aria-live="polite">
-            <div>欢迎踏入一剑修仙之路，点击「挥剑」或开启自动御剑。</div>
+            <div>欢迎踏入一剑修仙之路，点击出剑或开启自动御敌。</div>
           </div>
 
           <!-- 寻道大千式：掉落法宝二选一对比卡（换装 / 融剑化灵） -->
@@ -258,26 +258,33 @@
             <div class="cult-track"><div class="cult-fill" id="cult-fill"></div></div>
           </div>
 
-          <!-- 独立战斗绝技横排（剑灵绝技 + 万剑归宗，脱离画卷右侧零遮挡） -->
-          <div class="stage-skill-cluster mobile-skill-bar" id="stage-skill-cluster" aria-label="战斗绝技">
-            <button type="button" class="spirit-skill-btn" id="btn-spirit-skill" hidden aria-label="释放剑灵助战绝技">
-              <span class="sk-ico">灵</span>
+          <!-- 独立战斗技能横排（流派普攻 + 流派绝技 + 万剑绝学，零遮挡零溢出） -->
+          <div class="stage-skill-cluster mobile-skill-bar" id="stage-skill-cluster" data-vfx-style="ink_steel" aria-label="流派战斗技能">
+            <button type="button" class="mob-basic-skill-btn" id="btn-mob-basic-tag" aria-label="流派普攻">
+              <span class="sk-ico">普</span>
               <span class="sk-txt">
-                <strong id="spirit-skill-name">剑灵绝技</strong>
+                <strong id="mob-basic-name">淬锋剑斩</strong>
+                <small id="mob-basic-tag">稳健挥斩</small>
+              </span>
+            </button>
+            <button type="button" class="spirit-skill-btn" id="btn-spirit-skill" aria-label="释放流派绝技">
+              <span class="sk-ico">技</span>
+              <span class="sk-txt">
+                <strong id="spirit-skill-name">古胚震岳</strong>
                 <small id="spirit-skill-cd">就绪</small>
               </span>
             </button>
-            <button type="button" class="stage-ult-btn" id="btn-ult" aria-label="释放万剑归宗">
+            <button type="button" class="stage-ult-btn" id="btn-ult" aria-label="释放万剑绝学">
               <span class="ult-prog" id="intent-fill"></span>
-              <span class="ult-lbl" id="ult-lbl">万剑 0%</span>
+              <span class="ult-lbl" id="ult-lbl">万剑归宗 0%</span>
             </button>
           </div>
 
           <div class="action-deck">
-            <button type="button" class="side-act-btn" id="btn-auto-hunt">自动御剑<small>轻松挂机</small></button>
+            <button type="button" class="side-act-btn" id="btn-auto-hunt">自动御敌<small>轻松挂机</small></button>
             <button type="button" class="slash-main-btn" id="btn-slash-main">
-              <strong>挥剑</strong>
-              <span>斩妖蕴灵</span>
+              <strong id="mob-slash-name">淬锋剑斩</strong>
+              <span id="mob-slash-sub">点击出剑</span>
             </button>
             <button type="button" class="side-act-btn" id="btn-quick-equip">行囊<small>0 件</small></button>
           </div>
@@ -331,7 +338,7 @@
       <div class="ink-modal-card" id="boss-result-body"></div>
     </div>
 
-    <!-- 高燃渡劫 · 战法牧六大专精天赋抉择弹卷 -->
+    <!-- 炼气择派 · 剑道六流弹卷 -->
     <div id="talent-modal" class="ink-modal-backdrop" hidden>
       <div class="ink-modal-card talent-modal-card" id="talent-modal-body"></div>
     </div>
@@ -446,11 +453,11 @@
     <div id="ink-toast" role="status" aria-live="polite"></div>
   </div>
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw49"></script>
-  <script defer src="./cultivation-analytics.js?v=sw49"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw49"></script>
-  <script defer src="./webgl-ceremonies.js?v=sw49"></script>
-  <script defer src="./sword-spirit-art.js?v=sw49"></script>
-  <script defer src="./sword-idle.js?v=sw49"></script>
+  <script defer src="./ink-icons.js?v=sw50"></script>
+  <script defer src="./cultivation-analytics.js?v=sw50"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw50"></script>
+  <script defer src="./webgl-ceremonies.js?v=sw50"></script>
+  <script defer src="./sword-spirit-art.js?v=sw50"></script>
+  <script defer src="./sword-idle.js?v=sw50"></script>
 </body>
 </html>

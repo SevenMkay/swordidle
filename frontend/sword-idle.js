@@ -392,6 +392,192 @@
     void:  { name: '太虚', blade: '#e7dff2', edge: '#6b3b94', guard: '#492569', vfx: '#6b3b94', vfx2: '#a472d4' },
   };
 
+  /* sw50 · 炼气择派 · 剑道六流与凡胎默认流派表 */
+  const SWORD_SCHOOL_DEFAULTS = {
+    body_temper: {
+      id: 'body_temper',
+      archetype: 'mortal',
+      archetype_name: '淬体',
+      school_name: '凡胎淬剑',
+      school_tag: '古胚蓄势 · 斩妖筑道',
+      role: '凡胎',
+      sword_shape: 'classic',
+      sword_title: '引仙古剑',
+      color: '#255d4f',
+      vfx_style: 'ink_steel',
+      atk_pct: 0, hp_pct: 0, team_dmg_pct: 0, team_dr_pct: 0, team_heal_pct: 0, team_ctrl: false,
+      skills: {
+        basic: { name: '淬锋剑斩', tag: '稳健挥斩', effect: 'steady', mult: 1.0, desc: '凝练古剑锋芒，稳健劈斩近前妖物' },
+        skill: { name: '古胚震岳', tag: '震退群妖', effect: 'shockwave', mult: 3.0, cd_sec: 10, desc: '震荡古剑余威，击退并重创周围妖群' },
+        ult:   { name: '万剑归宗', tag: '万剑齐发', effect: 'barrage', mult: 5.2, desc: '御使漫天墨剑齐落，横扫山海妖潮' },
+      },
+    },
+    war_dps: {
+      id: 'war_dps',
+      archetype: 'warrior',
+      archetype_name: '剑战',
+      school_name: '破军重剑流',
+      school_tag: '重锋破甲 · 斩杀爆发',
+      role: '输出',
+      sword_shape: 'heavy',
+      sword_title: '巨阙重锋',
+      color: '#a93629',
+      vfx_style: 'heavy_crimson',
+      atk_pct: 22, hp_pct: 10, team_dmg_pct: 8, team_dr_pct: 0, team_heal_pct: 0, team_ctrl: false,
+      skills: {
+        basic: { name: '裂岳重劈', tag: '破甲重击', effect: 'armor_break', mult: 1.18, desc: '重剑蓄势下劈，撕裂妖甲' },
+        skill: { name: '裂地重斩', tag: '破甲爆发', effect: 'armor_break', mult: 3.6, cd_sec: 10, desc: '重剑裂地冲击，大幅削弱妖王护甲' },
+        ult:   { name: '破军陨星剑', tag: '陨星斩杀', effect: 'execute', mult: 6.4, desc: '巨阙化陨星坠落，斩杀残血强敌' },
+      },
+    },
+    war_tank: {
+      id: 'war_tank',
+      archetype: 'warrior',
+      archetype_name: '剑战',
+      school_name: '玄盾镇岳流',
+      school_tag: '镇岳护盾 · 铜墙铁壁',
+      role: '护盾',
+      sword_shape: 'shield',
+      sword_title: '镇岳盾剑',
+      color: '#8a5a18',
+      vfx_style: 'shield_gold',
+      atk_pct: 6, hp_pct: 38, team_dmg_pct: 5, team_dr_pct: 30, team_heal_pct: 0, team_ctrl: false,
+      skills: {
+        basic: { name: '镇岳横扫', tag: '稳守反震', effect: 'guard_sweep', mult: 1.02, desc: '盾剑横扫逼退妖群，凝出护体剑气' },
+        skill: { name: '玄盾金钟', tag: '护盾+30%', effect: 'shield', mult: 2.8, cd_sec: 10, desc: '唤起玄盾金钟护体，大幅减免伤害' },
+        ult:   { name: '山河镇岳诀', tag: '不动如山', effect: 'fortress', mult: 5.0, desc: '镇岳巨剑压境，震慑群妖并铸金盾' },
+      },
+    },
+    mage_dps: {
+      id: 'mage_dps',
+      archetype: 'mage',
+      archetype_name: '剑法',
+      school_name: '紫霄天雷流',
+      school_tag: '九霄雷链 · 弹射清屏',
+      role: '输出',
+      sword_shape: 'thunder',
+      sword_title: '紫霄灵剑',
+      color: '#6b3b94',
+      vfx_style: 'thunder_violet',
+      atk_pct: 20, hp_pct: 6, team_dmg_pct: 10, team_dr_pct: 0, team_heal_pct: 0, team_ctrl: false,
+      skills: {
+        basic: { name: '奔雷剑弧', tag: '雷弧弹射', effect: 'chain_lightning', mult: 1.12, desc: '紫电剑弧劈出，引动细碎雷链溅射' },
+        skill: { name: '紫霄雷链', tag: '连锁清场', effect: 'chain_lightning', mult: 3.5, cd_sec: 10, desc: '九霄紫电在妖群间弹射，瞬息清屏' },
+        ult:   { name: '九霄天雷剑阵', tag: '天雷灭世', effect: 'thunderstorm', mult: 6.2, desc: '漫天紫霄神雷化剑齐坠，荡平妖潮' },
+      },
+    },
+    mage_ctrl: {
+      id: 'mage_ctrl',
+      archetype: 'mage',
+      archetype_name: '剑法',
+      school_name: '太虚星阵流',
+      school_tag: '八卦定身 · 全队增伤',
+      role: '控场',
+      sword_shape: 'bagua',
+      sword_title: '八卦星剑',
+      color: '#2f5b82',
+      vfx_style: 'star_indigo',
+      atk_pct: 10, hp_pct: 12, team_dmg_pct: 20, team_dr_pct: 8, team_heal_pct: 0, team_ctrl: true,
+      skills: {
+        basic: { name: '星纹剑印', tag: '减速易伤', effect: 'star_mark', mult: 1.06, desc: '星剑落印，牵制妖物并放大后续伤害' },
+        skill: { name: '太虚定身阵', tag: '时空定身', effect: 'freeze', mult: 3.1, cd_sec: 10, desc: '展开八卦星阵定身群妖，全队增伤' },
+        ult:   { name: '太虚周天剑域', tag: '群控增幅', effect: 'star_domain', mult: 5.5, desc: '周天星辰剑域镇压四方，群妖凝滞' },
+      },
+    },
+    priest_dps: {
+      id: 'priest_dps',
+      archetype: 'priest',
+      archetype_name: '剑牧',
+      school_name: '赤霄诛邪流',
+      school_tag: '朱砂道符 · 灼烧破魔',
+      role: '输出',
+      sword_shape: 'talisman',
+      sword_title: '朱砂道符剑',
+      color: '#c04028',
+      vfx_style: 'talisman_flame',
+      atk_pct: 16, hp_pct: 14, team_dmg_pct: 18, team_dr_pct: 0, team_heal_pct: 6, team_ctrl: false,
+      skills: {
+        basic: { name: '朱砂符剑', tag: '符火灼烧', effect: 'burn', mult: 1.10, desc: '道符附剑疾斩，灼烧妖邪并留破魔印' },
+        skill: { name: '镇魔破甲符', tag: '破魔易伤', effect: 'hex_burn', mult: 3.4, cd_sec: 10, desc: '镇魔朱符轰然引爆，灼烧并破除妖防' },
+        ult:   { name: '赤霄焚天剑箓', tag: '焚天诛邪', effect: 'crimson_seal', mult: 6.0, desc: '九道赤霄仙箓凌空降剑火，诛灭万邪' },
+      },
+    },
+    priest_heal: {
+      id: 'priest_heal',
+      archetype: 'priest',
+      archetype_name: '剑牧',
+      school_name: '青莲济世流',
+      school_tag: '灵泉群疗 · 护体续航',
+      role: '治疗',
+      sword_shape: 'lotus',
+      sword_title: '青莲玉剑',
+      color: '#2b6b5c',
+      vfx_style: 'lotus_jade',
+      atk_pct: 8, hp_pct: 24, team_dmg_pct: 12, team_dr_pct: 15, team_heal_pct: 28, team_ctrl: false,
+      skills: {
+        basic: { name: '青莲剑韵', tag: '清辉回春', effect: 'lifesteal', mult: 1.04, desc: '玉剑拂出青莲清辉，伤敌兼润气血' },
+        skill: { name: '青莲灵泉', tag: '群疗回春', effect: 'heal', mult: 2.9, cd_sec: 10, desc: '青莲盛放洒落灵泉，回血护盾不断' },
+        ult:   { name: '青莲净世剑海', tag: '净世愈伤', effect: 'lotus_sea', mult: 5.2, desc: '万瓣青莲化剑涤荡妖邪，全队回春' },
+      },
+    },
+  };
+
+  const SWORD_SCHOOL_ORDER = ['war_dps', 'war_tank', 'mage_dps', 'mage_ctrl', 'priest_dps', 'priest_heal'];
+
+  function normalizeSchoolSpec(raw, fallbackId = 'body_temper') {
+    const id = String(raw?.id || fallbackId || 'body_temper');
+    const def = SWORD_SCHOOL_DEFAULTS[id] || SWORD_SCHOOL_DEFAULTS.body_temper;
+    const rawSkills = (raw && typeof raw.skills === 'object') ? raw.skills : {};
+    return {
+      ...def,
+      ...(raw && typeof raw === 'object' ? raw : {}),
+      id,
+      school_name: String(raw?.school_name || def.school_name || raw?.name || '凡胎淬剑'),
+      school_tag: String(raw?.school_tag || def.school_tag || ''),
+      role: String(raw?.role || def.role || '输出'),
+      color: String(raw?.color || def.color || '#255d4f'),
+      vfx_style: String(raw?.vfx_style || def.vfx_style || 'ink_steel'),
+      sword_shape: String(raw?.sword_shape || def.sword_shape || 'classic'),
+      sword_title: String(raw?.sword_title || def.sword_title || '引仙古剑'),
+      skills: {
+        basic: { ...def.skills.basic, ...(rawSkills.basic || {}) },
+        skill: { ...def.skills.skill, ...(rawSkills.skill || {}) },
+        ult:   { ...def.skills.ult, ...(rawSkills.ult || {}) },
+      },
+    };
+  }
+
+  function getActiveSchool(w = state.world) {
+    if (w?.sword_school && typeof w.sword_school === 'object') {
+      return normalizeSchoolSpec(w.sword_school, w.sword_school.id || w.class_talent?.current?.id || 'body_temper');
+    }
+    const cur = w?.class_talent?.current || null;
+    if (cur && cur.id) {
+      return normalizeSchoolSpec(cur, cur.id);
+    }
+    return normalizeSchoolSpec(null, 'body_temper');
+  }
+
+  function isSchoolUnlocked(w = state.world) {
+    if (!w) return false;
+    const ct = w.class_talent || {};
+    if (ct.unlocked === true) return true;
+    if (ct.current && ct.current.id) return true;
+    const rStage = Number(w.sword_evolution?.realm_stage ?? w.ascension?.stage ?? 0);
+    return rStage >= Number(ct.unlock_stage ?? 4);
+  }
+
+  function formatSchoolPassiveStats(spec) {
+    const parts = [];
+    if (Number(spec?.atk_pct || 0) > 0) parts.push(`攻+${spec.atk_pct}%`);
+    if (Number(spec?.hp_pct || 0) > 0) parts.push(`血+${spec.hp_pct}%`);
+    if (Number(spec?.team_dmg_pct || 0) > 0) parts.push(`队伤+${spec.team_dmg_pct}%`);
+    if (Number(spec?.team_dr_pct || 0) > 0) parts.push(`减伤+${spec.team_dr_pct}%`);
+    if (Number(spec?.team_heal_pct || 0) > 0) parts.push(`治疗+${spec.team_heal_pct}%`);
+    if (spec?.team_ctrl) parts.push('群控定身');
+    return parts.join(' · ') || '剑气均衡';
+  }
+
   /* 战法牧六大转职专属飞剑 SVG 造型（不同转职彻底改变飞剑外形轮廓） */
   function buildSwordSvgInner(shape, pal) {
     const p = pal || MORPH_PALETTES.qing;
@@ -4170,13 +4356,33 @@
       spawnWanJian(...a) { return impl().spawnWanJian ? impl().spawnWanJian(...a) : impl().clearHordeWithWanJian(...a); },
       spawnSpiritBurst(...a) { return impl().spawnSpiritBurst(...a); },
       syncHeroVisual(...a) { return impl().syncHeroVisual ? impl().syncHeroVisual(...a) : undefined; },
-      syncHordeConfig(...a) { return impl().syncHordeConfig(...a); },
+      syncConfig(...a) {
+        const target = impl();
+        if (typeof target.syncConfig === 'function') return target.syncConfig(...a);
+        if (typeof target.syncHordeConfig === 'function') return target.syncHordeConfig(...a);
+        return undefined;
+      },
+      syncHordeConfig(...a) {
+        const target = impl();
+        if (typeof target.syncConfig === 'function') target.syncConfig(...a);
+        return target.syncHordeConfig ? target.syncHordeConfig(...a) : undefined;
+      },
       cleaveHorde(...a) { return impl().cleaveHorde(...a); },
+      castUlt(...a) {
+        const target = impl();
+        if (typeof target.castUlt === 'function') return target.castUlt(...a);
+        return target.clearHordeWithWanJian(...a);
+      },
       clearHordeWithWanJian(...a) { return impl().clearHordeWithWanJian(...a); },
       triggerEmbryoAssist(...a) { return impl().triggerEmbryoAssist(...a); },
       triggerDragonPierce(...a) { return impl().triggerDragonPierce(...a); },
       tickSwordWheel(...a) { return impl().tickSwordWheel(...a); },
       triggerPartyCoop(...a) { return impl().triggerPartyCoop ? impl().triggerPartyCoop(...a) : undefined; },
+      castSpiritSkill(...a) {
+        const target = impl();
+        if (typeof target.castSpiritSkill === 'function') return target.castSpiritSkill(...a);
+        return target.triggerSpiritUltimate(...a);
+      },
       triggerSpiritUltimate(...a) { return impl().triggerSpiritUltimate(...a); },
       setHideJunkDrops(...a) { return impl().setHideJunkDrops ? impl().setHideJunkDrops(...a) : undefined; },
       spawnGroundDrop(...a) { return impl().spawnGroundDrop ? impl().spawnGroundDrop(...a) : undefined; },
@@ -6005,37 +6211,66 @@
     const body = $('#talent-modal-body');
     const w = state.world;
     if (!modal || !body || !w) return;
+    if (!fromTrib && !isSchoolUnlocked(w)) {
+      toast('突破至【炼气境】方可引气择派！');
+      return;
+    }
     const ct = w.class_talent || {};
-    const specs = Array.isArray(ct.specs) ? ct.specs : [];
+    const rawSpecs = Array.isArray(ct.specs) && ct.specs.length
+      ? ct.specs
+      : SWORD_SCHOOL_ORDER.map((id) => SWORD_SCHOOL_DEFAULTS[id]);
+    const specs = rawSpecs.map((s) => normalizeSchoolSpec(s, s?.id || 'war_dps'));
     const curId = ct.current?.id || '';
     const pal = MORPH_PALETTES[w.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
 
     body.innerHTML = `
-      <div class="talent-modal-head">
-        <span class="modal-seal">${fromTrib ? '高燃渡劫 · 天赋觉醒' : '战法牧六大专精 · 飞剑重铸'}</span>
-        <h3>择一道统，重铸本命飞剑外形</h3>
-        <p>战（输出/坦克）· 法（输出/控场）· 牧（输出/治疗），不同转职赋予独特飞剑造型与 5 人小队协同！</p>
+      <div class="talent-modal-head school-modal-head">
+        <span class="modal-seal">${fromTrib ? '炼气破境 · 引气入剑' : '剑道传承 · 六流择派'}</span>
+        <h3>炼气择派 · 剑道六流</h3>
+        <p>引气入剑，择一脉剑道传承；普攻、绝技、万剑随流派各显神通</p>
       </div>
-      <div class="talent-grid">
+      <div class="talent-grid school-grid">
         ${specs.map((s) => {
           const picked = s.id === curId;
-          const svg = `<svg viewBox="0 0 160 160" aria-hidden="true">${buildSwordSvgInner(s.sword_shape, pal)}</svg>`;
+          const svgPal = { ...pal, edge: s.color || pal.edge };
+          const svg = `<svg viewBox="0 0 160 160" aria-hidden="true">${buildSwordSvgInner(s.sword_shape, svgPal)}</svg>`;
+          const statLine = formatSchoolPassiveStats(s);
           return `
-            <button type="button" class="talent-card ${picked ? 'is-picked' : ''}" data-pick-spec="${esc(s.id)}">
-              <div class="talent-top">
-                <div class="talent-sword-preview">${svg}</div>
-                <div class="talent-title-box">
-                  <span class="talent-role-tag is-${esc(s.archetype)}">${esc(s.archetype_name)}·${esc(s.role)}</span>
-                  <strong>${esc(s.name)}</strong>
-                  <div class="talent-sword-lbl">⚔️ ${esc(s.sword_title)}</div>
+            <button type="button" class="talent-card school-card ${picked ? 'is-picked' : ''}" data-pick-spec="${esc(s.id)}" style="--school-accent:${esc(s.color)};">
+              <div class="school-card-top">
+                <div class="talent-sword-preview school-sword-preview">${svg}</div>
+                <div class="school-title-box">
+                  <div class="school-name-row">
+                    <strong>${esc(s.school_name)}</strong>
+                    <span class="school-role-badge is-${esc(s.archetype)}">${esc(s.role === '增益控制' ? '控场' : s.role === '增益治疗' ? '治疗' : s.role)}</span>
+                  </div>
+                  <div class="school-tag-line">${esc(s.school_tag)}</div>
+                  <div class="school-stat-line">${esc(statLine)}</div>
                 </div>
               </div>
-              <div class="talent-desc">${esc(s.desc)}</div>
+              <div class="school-kit-list">
+                <div class="school-kit-row">
+                  <span class="kit-key">普</span>
+                  <b class="kit-name">${esc(s.skills.basic.name)}</b>
+                  <span class="kit-tag">${esc(s.skills.basic.tag)}</span>
+                </div>
+                <div class="school-kit-row">
+                  <span class="kit-key">技</span>
+                  <b class="kit-name">${esc(s.skills.skill.name)}</b>
+                  <span class="kit-tag">${esc(s.skills.skill.tag)}</span>
+                </div>
+                <div class="school-kit-row">
+                  <span class="kit-key is-ult">剑</span>
+                  <b class="kit-name">${esc(s.skills.ult.name)}</b>
+                  <span class="kit-tag">${esc(s.skills.ult.tag)}</span>
+                </div>
+              </div>
+              <div class="school-card-cta ${picked ? 'is-current' : ''}">${picked ? '当前流派' : '拜入此流'}</div>
             </button>
           `;
         }).join('')}
       </div>
-      <button type="button" class="btn-ink" style="width:100%;" id="btn-close-talent-modal">${curId ? '暂保持当前道统' : '稍后再择'}</button>
+      <button type="button" class="btn-ink" style="width:100%;" id="btn-close-talent-modal">${curId ? '暂保持当前流派' : '稍后再择'}</button>
     `;
     modal.hidden = false;
   }
@@ -6802,7 +7037,13 @@
             : `云开雾散！恭喜晋入【${trib.to_realm}】！`;
         }
         const powerJump = Math.max(0, Number(trib.power_after || 0) - Number(trib.power_before || 0));
-        state.openTalentAfterTrib = !!trib.unlock_talent_choice;
+        const toStage = Number(trib.to_stage ?? state.world?.ascension?.stage ?? 0);
+        const allowSchoolChoice = Boolean(
+          toStage === 4
+          && (trib.unlock_talent_choice || state.world?.class_talent?.pending_choice)
+          && !state.world?.class_talent?.current?.id
+        );
+        state.openTalentAfterTrib = allowSchoolChoice;
         if (resCard) {
           resCard.innerHTML = `
             <h4>${isIncarnateTrib ? '⚔️ 剑灵出世 · 人剑合一 · ' : '✨ 破境飞升 · '}${esc(trib.to_realm)}</h4>
@@ -6813,7 +7054,7 @@
               <div class="modal-rew-box">剑灵灌顶<b>+${fmtNum(trib.reward_spirit)}</b></div>
               <div class="modal-rew-box">${isIncarnateTrib ? '形态蜕变' : '天道赏赐'}<b>${isIncarnateTrib ? '人剑合一·剑灵出世' : '+' + fmtNum(trib.reward_lingfu) + ' 灵元'}</b></div>
             </div>
-            <button type="button" class="btn-ink is-primary" style="width:100%;" id="btn-close-trib">${trib.unlock_talent_choice ? '觉醒天赋 · 抉择飞剑道统' : '收剑出关'}</button>
+            <button type="button" class="btn-ink is-primary" style="width:100%;" id="btn-close-trib">${allowSchoolChoice ? '引气入剑 · 炼气择派' : '收剑出关'}</button>
           `;
           resCard.hidden = false;
         }
@@ -7342,8 +7583,10 @@
   }
 
   function triggerUlt() {
+    const sch = getActiveSchool(state.world);
+    const ultName = sch.skills.ult?.name || '万剑归宗';
     if (state.intentCharge >= 100) void triggerWanJianUlt();
-    else toast('继续挥剑积蓄剑意，满 100% 即可释放万剑归宗！');
+    else toast(`继续挥剑积蓄剑意，满 100% 即可释放「${ultName}」！`);
   }
 
   async function toggleAutoHunt() {
@@ -7353,7 +7596,7 @@
       toast('已收剑静修');
     } else {
       await doAction('zone_hunt', { skill_id: primarySkillId() });
-      toast('已开启自动御剑历练');
+      toast('已开启自动御敌挂机');
     }
   }
 
@@ -7366,6 +7609,8 @@
   }
 
   function renderIntentBar() {
+    const sch = getActiveSchool(state.world);
+    const ultName = sch.skills.ult?.name || '万剑归宗';
     const fill = $('#intent-fill');
     const btn = $('#btn-ult');
     const lbl = $('#ult-lbl');
@@ -7373,7 +7618,8 @@
     if (btn) {
       const ready = state.intentCharge >= 100;
       btn.classList.toggle('is-ready', ready);
-      const txt = ready ? '万剑归宗!' : `万剑 ${state.intentCharge}%`;
+      const shortUlt = ultName.length > 5 ? ultName.slice(0, 5) : ultName;
+      const txt = ready ? `${shortUlt}!` : `${shortUlt} ${state.intentCharge}%`;
       if (lbl) lbl.textContent = txt;
       else btn.textContent = txt;
     }
@@ -7385,8 +7631,13 @@
     state.lastUltAt = Date.now();
     state.intentCharge = 0;
     renderIntentBar();
+    const sch = getActiveSchool(state.world);
+    const ultNameInit = sch.skills.ult?.name || '万剑归宗';
     const pal = MORPH_PALETTES[state.world?.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
-    const clearedCnt = InkVfx.clearHordeWithWanJian(pal.vfx);
+    const vfxColor = sch.color || pal.vfx;
+    const ultOpt = { schoolId: sch.id, vfxStyle: sch.vfx_style, skillName: ultNameInit };
+    const clearedRaw = InkVfx.castUlt(vfxColor, ultOpt);
+    const clearedCnt = typeof clearedRaw === 'number' ? clearedRaw : Number(clearedRaw?.slain || clearedRaw?.cleared || 0);
     if (clearedCnt > 0) {
       addCombo(clearedCnt);
       if (!state.world?.sword_tomb?.active_battle) {
@@ -7404,28 +7655,39 @@
     const targetName = currentTarget().name;
     const activeBossBefore = state.world?.sword_tomb?.active_battle || null;
     const res = await doAction('sword_ult', {}, true);
+    const ur = res?.ult_result || {};
+    const ultName = ur.ult_name || ultNameInit;
     const isBossCrush = Boolean(
       activeBossBefore?.realm_crush
       || state.world?.sword_tomb?.active_battle?.realm_crush
       || res?.boss_result?.realm_crush
-      || res?.ult_result?.realm_crush
+      || ur.realm_crush
     );
     if (isBossCrush) {
       maybeSpawnRealmCrushFloat(res || { boss_result: { realm_crush: true } }, true);
     }
     const ab = readAbility();
-    const realDmg = Number(res?.ult_result?.dmg || Math.round(ab.dcMax * (3.6 + Math.random() * 0.8)));
-    spawnFloat('万剑归宗 · -' + fmtNum(realDmg) + '!', 'is-crit', 0);
-    setTimeout(() => spawnFloat(
-      isBossCrush ? '境界碾压!' : res?.ult_result?.is_boss ? '重创妖王!' : clearedCnt > 1 ? `清屏割草 ×${clearedCnt}!` : '剑意共鸣!',
-      'is-loot',
-      -20
-    ), 180);
-    spiritSay(res?.ult_result?.is_boss ? '万剑齐发，诛灭剑冢妖王！' : '万剑归宗，妖潮灰飞烟灭！');
+    const realDmg = Number(ur.dmg || Math.round(ab.dcMax * (3.6 + Math.random() * 0.8)));
+    spawnFloat(`${ultName} · -${fmtNum(realDmg)}!`, 'is-crit', 0);
+    const healAmt = Number(ur.heal_amt || 0);
+    const shieldPct = Number(ur.shield_pct || 0);
+    const freezeSec = Number(ur.freeze_sec || 0);
+    setTimeout(() => {
+      if (shieldPct > 0) spawnFloat(`${ultName} · 护盾+${shieldPct}%`, 'is-loot', -20);
+      else if (healAmt > 0) spawnFloat(`${ultName} · 气血+${fmtNum(healAmt)}`, 'is-exp', -20);
+      else if (freezeSec > 0) spawnFloat(`${ultName} · 定身${freezeSec}s`, 'is-exp', -20);
+      else if (ur.effect_note) spawnFloat(String(ur.effect_note), 'is-loot', -20);
+      else spawnFloat(
+        isBossCrush ? '境界碾压!' : ur.is_boss ? '重创妖王!' : clearedCnt > 1 ? `清屏割草 ×${clearedCnt}!` : '剑意共鸣!',
+        'is-loot',
+        -20
+      );
+    }, 180);
+    spiritSay(ur.is_boss ? `「${ultName}」齐发，重创剑冢妖王！` : `「${ultName}」倾泻，妖潮灰飞烟灭！`);
     pushLog(
-      res?.ult_result?.is_boss
-        ? `剑意圆满，「万剑归宗」重创 ${targetName}（-${fmtNum(realDmg)}）！`
-        : `万剑归宗清屏！一举横扫 ${Math.max(1, clearedCnt)} 只妖物（-${fmtNum(realDmg)}）！`,
+      ur.is_boss
+        ? `剑意圆满，「${ultName}」重创 ${targetName}（-${fmtNum(realDmg)}）！`
+        : `「${ultName}」清屏！一举横扫 ${Math.max(1, clearedCnt)} 只妖物（-${fmtNum(realDmg)}）！`,
       'is-crit'
     );
   }
@@ -7454,9 +7716,13 @@
     }
     const crit = manual ? Math.random() < 0.32 : Math.random() < 0.22;
     const ab = readAbility();
-    const dmg = Math.round(ab.dcMax * (crit ? 1.9 : 1.0) * (0.85 + Math.random() * 0.3));
+    const sch = getActiveSchool(state.world);
+    const basicMult = Math.max(0.85, Number(sch.skills.basic?.mult || 1.0));
+    const dmg = Math.round(ab.dcMax * basicMult * (crit ? 1.9 : 1.0) * (0.85 + Math.random() * 0.3));
     const angleArg = (typeof swipeAngle === 'number' && Number.isFinite(swipeAngle)) ? swipeAngle : undefined;
-    const cleave = InkVfx.cleaveHorde(dmg, crit, isIncarnateMode(), pal.vfx, pal.vfx2, angleArg) || { slain: 0, hitCount: 0 };
+    const vfxColor = sch.color || pal.vfx;
+    const schoolOpt = { schoolId: sch.id, vfxStyle: sch.vfx_style, skillName: sch.skills.basic?.name || '淬锋剑斩' };
+    const cleave = InkVfx.cleaveHorde(dmg, crit, isIncarnateMode(), vfxColor, pal.vfx2, angleArg, schoolOpt) || { slain: 0, hitCount: 0 };
     const spSlain = cleave.specialSlain || null;
     const hasSpecialSlain = Boolean(
       spSlain && ((spSlain.treasure || 0) > 0 || (spSlain.shield || 0) > 0 || (spSlain.split || 0) > 0)
@@ -7831,26 +8097,27 @@
   }
 
   function updateSpiritSkillButton() {
+    const sch = getActiveSchool(state.world);
+    const skDef = sch.skills.skill;
     const btn = $('#btn-spirit-skill');
     const nameEl = $('#spirit-skill-name');
     const cdEl = $('#spirit-skill-cd');
     if (!btn) return;
     const ask = state.world?.spirit_bond?.active_skill || null;
-    if (!ask) {
-      btn.hidden = true;
-      return;
-    }
     btn.hidden = false;
-    const form = ask.form || activeSpiritFormId();
+    const form = ask?.form || activeSpiritFormId();
     const remMs = Math.max(0, state.spiritSkillReadyAt - Date.now());
     const remSec = remMs / 1000;
-    const cooling = remMs > 50 || (ask.ready === false && state.spiritSkillReadyAt === 0);
+    const cooling = !ask || remMs > 50 || (ask.ready === false && state.spiritSkillReadyAt === 0);
     const isReady = !cooling;
 
-    if (nameEl) nameEl.textContent = ask.name || '剑灵绝技';
-    if (cdEl) cdEl.textContent = isReady ? '点击释放' : (remMs > 50 ? `${Math.ceil(remSec)}s` : '蓄力中');
+    const displayName = (sch.id !== 'body_temper' && skDef?.name)
+      ? skDef.name
+      : (ask?.name || skDef?.name || '古胚震岳');
+    if (nameEl) nameEl.textContent = displayName;
+    if (cdEl) cdEl.textContent = !ask ? '待启' : (isReady ? '就绪' : (remMs > 50 ? `${Math.ceil(remSec)}s` : '蓄力'));
     btn.disabled = !isReady;
-    btn.title = ask.desc || ask.name || '剑灵助战绝技';
+    btn.title = skDef?.desc || ask?.desc || displayName;
     btn.classList.remove('is-ready', 'is-cd', 'is-form-embryo', 'is-form-lotus', 'is-form-crimson', 'is-form-void', 'is-form-primordial');
     btn.classList.add(isReady ? 'is-ready' : 'is-cd', 'is-form-' + form);
   }
@@ -7880,10 +8147,17 @@
     }
 
     const sr = res.spirit_skill_result;
+    const sch = getActiveSchool(state.world);
     const form = sr.form || ask.form || activeSpiritFormId();
-    const skillName = sr.name || ask.name || '剑灵绝技';
+    const skillName = sr.name || (sch.id !== 'body_temper' ? sch.skills.skill?.name : ask.name) || '古胚震岳';
     const pal = MORPH_PALETTES[state.world?.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
-    const vfx = InkVfx.triggerSpiritUltimate(form, pal.vfx, Number(sr.freeze_sec || 0));
+    const vfxColor = sch.color || pal.vfx;
+    const skillOpt = {
+      schoolId: sr.school_id || sch.id,
+      vfxStyle: sr.vfx_style || sch.vfx_style,
+      skillName,
+    };
+    const vfx = InkVfx.castSpiritSkill(form, vfxColor, Number(sr.freeze_sec || 0), skillOpt) || { slain: 0 };
 
     playSwordChime(form === 'primordial' || sr.killed ? 'victory' : 'ult');
     const stg = $('#sword-stage');
@@ -7895,30 +8169,32 @@
     }
 
     const dmg = Number(sr.dmg || 0);
-    spawnFloat(`剑灵绝技 · ${skillName} -${fmtNum(dmg)}!`, 'is-crit', 0);
+    spawnFloat(`${skillName} · -${fmtNum(dmg)}!`, 'is-crit', 0);
+    const shieldPct = Number(sr.shield_pct || 0);
+    const healAmt = Number(sr.heal_amt || 0);
+    const freezeSec = Number(sr.freeze_sec || 0);
     if (sr.is_boss) {
       setTimeout(() => spawnFloat(sr.killed ? '妖王伏诛!' : '重创妖王!', 'is-loot', -18), 180);
-    } else if (Number(sr.freeze_sec || 0) > 0) {
-      setTimeout(() => spawnFloat(`太虚定身 ${sr.freeze_sec}s!`, 'is-exp', 20), 180);
-    } else if (Math.max(Number(sr.cleared || 0), vfx.slain) > 1) {
-      setTimeout(() => spawnFloat(`绝技清场 ×${Math.max(Number(sr.cleared || 0), vfx.slain)}!`, 'is-loot', -18), 180);
+    } else if (shieldPct > 0) {
+      setTimeout(() => spawnFloat(`${skillName} · 护盾+${shieldPct}%`, 'is-loot', -18), 180);
+    } else if (healAmt > 0) {
+      setTimeout(() => spawnFloat(`${skillName} · 气血+${fmtNum(healAmt)}`, 'is-exp', -18), 180);
+    } else if (freezeSec > 0) {
+      setTimeout(() => spawnFloat(`${skillName} · 定身${freezeSec}s`, 'is-exp', 20), 180);
+    } else if (sr.effect_note) {
+      setTimeout(() => spawnFloat(String(sr.effect_note), 'is-loot', -18), 180);
+    } else if (Math.max(Number(sr.cleared || 0), Number(vfx.slain || 0)) > 1) {
+      setTimeout(() => spawnFloat(`绝技清场 ×${Math.max(Number(sr.cleared || 0), Number(vfx.slain || 0))}!`, 'is-loot', -18), 180);
     }
 
     const comboAdd = Math.max(1, Number(sr.cleared || 0), Number(vfx.slain || 0));
     addCombo(comboAdd);
 
-    const formQuotes = {
-      embryo: `古胚震岳！震退群妖，为主人开路！`,
-      lotus: `青莲净世，灵瓣纷飞，妖邪尽散！`,
-      crimson: `赤霄天火倾泻，焚尽眼前妖潮！`,
-      void: `太虚裂空，时空凝滞！主人快乘胜斩妖！`,
-      primordial: `鸿蒙开天剑——一剑断山海，万妖归尘！`,
-    };
-    spiritSay(formQuotes[form] || `剑灵绝技「${skillName}」已发！`);
+    spiritSay(`${sch.school_name}绝技「${skillName}」已发！`);
     pushLog(
       sr.is_boss
-        ? `剑灵施展「${skillName}」重创妖王（-${fmtNum(dmg)}）！`
-        : `剑灵施展「${skillName}」横扫妖潮（-${fmtNum(dmg)}）！`,
+        ? `施展「${skillName}」重创妖王（-${fmtNum(dmg)}）！`
+        : `施展「${skillName}」横扫妖潮（-${fmtNum(dmg)}）！`,
       'is-crit'
     );
     updateSpiritSkillButton();
@@ -8072,7 +8348,7 @@
         ? `剑冢第${activeBoss.layer}重 · 死战中`
         : activeTrial
           ? '30秒无尽割草试炼 · 狂潮中'
-          : areaLabel + (hunting ? ' · 御剑中' : ' · 静候');
+          : areaLabel + (hunting ? ' · 御敌中' : ' · 静候');
     }
 
     updateBossCountdown();
@@ -8131,7 +8407,8 @@
     const pal = MORPH_PALETTES[morphKey] || MORPH_PALETTES.qing;
     const incarnateFor3D = isIncarnateMode();
     const curSpecFor3D = w.class_talent?.current || null;
-    const swordShapeFor3D = curSpecFor3D?.sword_shape || 'classic';
+    const sch = getActiveSchool(w);
+    const swordShapeFor3D = curSpecFor3D?.sword_shape || sch.sword_shape || 'classic';
     const stgEl = $('#sword-stage');
     if (stgEl) stgEl.classList.toggle('is-boss-mode', !!tgt.boss || !!activeTrial);
 
@@ -8159,7 +8436,10 @@
       baseHp: tgt.boss ? Math.max(40, Math.round(tgt.maxHp * 0.16)) : Math.max(tgt.maxHp, Math.round((readAbility()?.dcMax || 18) * 4.8)),
       arcUnlocked: unlockedSkills.includes('arc'),
       wheelEnabled: unlockedSkills.includes('wheel'),
-      bladeColor: curSpecFor3D?.color || pal.vfx,
+      bladeColor: curSpecFor3D?.color || sch.color || pal.vfx,
+      schoolId: sch.id,
+      vfxStyle: sch.vfx_style,
+      schoolColor: sch.color,
       partyAllies: isSquadActive(w) ? (party.allies || []) : [],
       isIncarnate: incarnateFor3D,
       swordShape: swordShapeFor3D,
@@ -8313,15 +8593,30 @@
       $('#cult-eta').textContent = `距十层圆满还差 ${10 - subLayer} 层`;
     }
 
+    const skillCluster = $('#stage-skill-cluster');
+    if (skillCluster) {
+      if (skillCluster.dataset.vfxStyle !== sch.vfx_style) {
+        skillCluster.dataset.vfxStyle = sch.vfx_style;
+      }
+      skillCluster.style.setProperty('--school-accent', sch.color);
+    }
+    const basicName = sch.skills.basic?.name || '淬锋剑斩';
+    const basicTag = sch.skills.basic?.tag || '稳健挥斩';
+    setTextIfChanged('mob-basic-name', basicName);
+    setTextIfChanged('mob-basic-tag', basicTag);
+    setTextIfChanged('mob-slash-name', basicName);
+    setTextIfChanged('mob-slash-sub', '点击出剑');
+
     const autoBtn = $('#btn-auto-hunt');
     if (autoBtn) {
       autoBtn.classList.toggle('is-on', hunting);
-      const nextAutoHtml = hunting ? '御剑中<small>点击暂停</small>' : '自动御剑<small>轻松挂机</small>';
+      const nextAutoHtml = hunting ? '御敌中<small>点击暂停</small>' : '自动御敌<small>轻松挂机</small>';
       if (state.hudCache.autoBtnHtml !== nextAutoHtml) {
         state.hudCache.autoBtnHtml = nextAutoHtml;
         autoBtn.innerHTML = nextAutoHtml;
       }
     }
+    updateSpiritSkillButton();
     renderIntentBar();
   }
 
@@ -8495,6 +8790,10 @@
     const activeSkill = bond?.active_skill || null;
 
     const curSpec = w.class_talent?.current || null;
+    const sch = getActiveSchool(w);
+    const schoolUnlocked = isSchoolUnlocked(w);
+    const hasChosenSchool = Boolean(curSpec && curSpec.id);
+    const schoolDisplayName = hasChosenSchool ? sch.school_name : '凡胎淬剑';
     const forgeLv = Number(fs.forge_lv || 0);
     const forgeCost = Number(fs.forge_cost ?? (180 + forgeLv * 120));
     const canForge = gold >= forgeCost;
@@ -8526,34 +8825,14 @@
     ];
 
     const extraDetailsHtml = `
-      <div class="cult-extra-block">
-        <div class="v-card-head" style="margin-bottom:7px;padding-bottom:5px;">
-          <span class="v-card-title">${uiIco('evolution', 'gold', 'is-sm')}<span>专精 · 剑技</span></span>
-          <button type="button" class="btn-ink btn-xs" data-open-talent="1">${curSpec ? '换专精' : '择专精'}</button>
-        </div>
-        <div class="v-tile-grid">
-          <div class="v-tile is-active">
-            <div class="v-tile-top">
-              <span class="v-tile-name">${uiIco('evolution', 'gold', 'is-sm')}<span>${curSpec ? esc(curSpec.name) : '未择专精'}</span></span>
-              <span class="v-pill">${curSpec ? esc(curSpec.archetype_name) : '待选'}</span>
-            </div>
-            <span class="v-tile-sub">${rStage === 0 ? `剑胚 ${assistSec}s · ${evo.embryo_assist?.power_pct || 65}%攻` : esc(curSpec?.sword_title || cf.label || '持剑境')}</span>
-          </div>
-          <div class="v-tile">
-            <div class="v-tile-top">
-              <span class="v-tile-name">${uiIco('bolt', activeSkill ? 'red' : 'muted', 'is-sm')}<span>${activeSkill ? esc(activeSkill.name) : '剑灵绝技'}</span></span>
-              <span class="v-pill ${activeSkill ? 'is-jade' : ''}">${activeSkill ? '已悟' : '筑基启'}</span>
-            </div>
-            <span class="v-tile-sub">${evoSkills.length ? `剑技 ${evoSkills.filter((sk) => sk.unlocked).length}/${evoSkills.length}` : '随境界解锁'}</span>
-          </div>
-        </div>
-        ${rStage === 2 ? `
-          <div class="v-prog-wrap" style="margin-top:7px;margin-bottom:0;">
+      ${rStage === 2 ? `
+        <div class="cult-extra-block">
+          <div class="v-prog-wrap" style="margin-bottom:0;">
             <div class="v-prog-meta"><span>${uiIco('soul', 'jade', 'is-sm')}灵识蕴养</span><b class="num-jade">${sense.current || 0}/${sense.target || 300}</b></div>
             <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${sensePct}%"></div></div>
           </div>
-        ` : ''}
-      </div>
+        </div>
+      ` : ''}
 
       <div class="cult-extra-block">
         <div class="v-card-head" style="margin-bottom:7px;padding-bottom:5px;">
@@ -8590,7 +8869,7 @@
 
       <div class="cult-extra-block">
         <div class="v-card-head" style="margin-bottom:7px;padding-bottom:5px;">
-          <span class="v-card-title">${uiIco('soul', 'jade', 'is-sm')}<span>化形与羁绊</span></span>
+          <span class="v-card-title">${uiIco('soul', 'jade', 'is-sm')}<span>剑灵伴身 · 外观与羁绊</span></span>
           <span class="v-pill is-jade">${bond ? `Lv.${bond.affinity_lv || 1} 攻+${bond.atk_bonus_pct || 0}%` : esc(sp.name)}</span>
         </div>
         <div class="sp-stage-row" style="margin-bottom:7px;">
@@ -8725,7 +9004,39 @@
         `}
       </div>
 
-      <!-- 卡 3：本命飞剑（自定义剑图预览 + 自由塑形 + 淬剑 + 4键剑意直切） -->
+      <!-- 卡 3：剑道流派（独立于剑灵伴身，清晰展示三式流派技能与炼气择派入口） -->
+      <div class="ink-card school-summary-card" data-vfx-style="${esc(sch.vfx_style)}" style="--school-accent:${esc(sch.color)};">
+        <div class="v-card-head">
+          <span class="v-card-title">${uiIco('intent', 'red')}<span>剑道流派 · ${esc(schoolDisplayName)}</span></span>
+          ${schoolUnlocked
+            ? `<button type="button" class="btn-ink btn-xs school-switch-btn" data-open-talent="1">${hasChosenSchool ? '切换流派' : '炼气择派'}</button>`
+            : `<button type="button" class="btn-ink btn-xs school-switch-btn" disabled title="突破至炼气境后开启六流择派">炼气期择派</button>`
+          }
+        </div>
+        <div class="school-summary-sub">
+          <span class="school-summary-role">${esc(sch.role)}</span>
+          <span class="school-summary-tag">${esc(hasChosenSchool ? sch.school_tag : '突破至【炼气境】即可引气入剑、择派传承')}</span>
+        </div>
+        <div class="school-mini-kit" aria-label="当前流派三式剑招">
+          <div class="school-mini-slot">
+            <span class="school-mini-badge">普攻</span>
+            <strong>${esc(sch.skills.basic.name)}</strong>
+            <small>${esc(sch.skills.basic.tag || '稳健挥斩')}</small>
+          </div>
+          <div class="school-mini-slot">
+            <span class="school-mini-badge">绝技</span>
+            <strong>${esc((sch.id !== 'body_temper' && sch.skills.skill?.name) ? sch.skills.skill.name : (activeSkill?.name || sch.skills.skill.name))}</strong>
+            <small>${esc(sch.skills.skill.tag || '主动绝技')}</small>
+          </div>
+          <div class="school-mini-slot">
+            <span class="school-mini-badge">万剑</span>
+            <strong>${esc(sch.skills.ult.name)}</strong>
+            <small>${esc(sch.skills.ult.tag || '满怒释放')}</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- 卡 4：本命飞剑（自定义剑图预览 + 自由塑形 + 淬剑 + 4键剑意直切） -->
       <div class="ink-card cult-sword-card">
         <div class="v-card-head">
           <span class="v-card-title">${uiIco('forge', 'gold')}<span>${esc(swordDisplayName)} +${forgeLv}</span></span>
@@ -8755,10 +9066,10 @@
         </div>
       </div>
 
-      <!-- 折叠区：进阶 · 铭文 · 专精 · 化形 -->
+      <!-- 折叠区：进阶 · 铭文 · 剑灵伴身 -->
       ${renderAccordion(
         'acc-cultivate-extra',
-        '进阶 · 铭文 · 专精 · 化形',
+        '进阶 · 铭文 · 剑灵伴身',
         `${storiesClaimable > 0 ? `<span class="acc-ready-pill">${storiesClaimable}章</span>` : ''}${taskReady ? `<span class="acc-ready-pill">领赏</span>` : ''}`,
         extraDetailsHtml
       )}
@@ -10473,7 +10784,7 @@
       });
     }
 
-    // 桌面端快捷键（Space 挥剑 / Q 剑灵绝技 / E 万剑归宗 / A 自动御剑 / 1-6 切页签）
+    // 桌面端快捷键（Space 普攻 / Q 流派绝技 / E 万剑绝学 / A 自动御敌 / 1-6 切页签）
     const KEY_TAB_MAP = {
       Digit1: 'dao',
       Digit2: 'cultivate',
@@ -10536,7 +10847,10 @@
       spiritSay();
     });
 
-    // 点击剑灵主动助战绝技
+    // 点击流派普攻芯片 / 流派绝技
+    $('#btn-mob-basic-tag')?.addEventListener('click', () => {
+      void handleManualSlash();
+    });
     $('#btn-spirit-skill')?.addEventListener('click', () => {
       void triggerSpiritAssistCast();
     });

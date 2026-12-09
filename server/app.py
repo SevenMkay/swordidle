@@ -13,6 +13,7 @@ SwordIdle · 一剑问道 — 轻量独立服务端（零第三方依赖，纯 P
 from __future__ import annotations
 
 import atexit
+import copy
 import gzip
 import hashlib
 import json
@@ -44,7 +45,7 @@ SID_LOGGED_OUT = "__logged_out__"
 
 BAG_MAX = 36
 SAVE_THROTTLE_SEC = 1.5
-HIGH_FREQ_ACTIONS = frozenset({"wave_sweep", "zone_hunt", "zone_target", "world_move"})
+HIGH_FREQ_ACTIONS = frozenset({"wave_sweep", "zone_hunt", "zone_target", "world_move", "slash"})
 PEER_TTL_SEC = 30.0
 
 _STATIC_CACHE: dict[str, tuple[float, bytes, bytes | None, str]] = {}
@@ -117,7 +118,7 @@ NEXT_REALM_UNLOCK_NOTES = {
     1: "筋骨重铸 · 气血攻防跃升",
     2: "易筋伐毛 · 剑势暴击精进",
     3: "洗髓筑脉 · 叩开灵气之门",
-    4: "引气入体 · 开启灵识感知",
+    4: "引气入剑 · 开启剑道六流与灵识感知",
     5: "剑身化形 · 解锁御剑破空",
     6: "结丹凝煞 · 剑意战力大涨",
     7: "元婴出窍 · 神通威能倍增",
@@ -848,54 +849,336 @@ SPIRIT_SKILL_COOLDOWN = 10.0
 
 ELIXIR_LINGFU_COST = 15
 
+SCHOOL_UNLOCK_STAGE = 4
+
+DEFAULT_BODY_SCHOOL = {
+    "id": "body_temper",
+    "school_name": "凡胎淬剑",
+    "name": "凡胎淬剑",
+    "school_tag": "筑体炼锋",
+    "role": "炼体",
+    "archetype": "body",
+    "archetype_name": "炼体",
+    "color": "#3a3733",
+    "vfx_style": "ink_steel",
+    "sword_shape": "classic",
+    "sword_title": "古剑胚",
+    "desc": "凡胎炼体四境根基剑术，待晋入炼气境后可正式择定六大剑道流派。",
+    "atk_pct": 0,
+    "hp_pct": 0,
+    "team_dmg_pct": 0,
+    "team_dr_pct": 0,
+    "team_heal_pct": 0,
+    "team_ctrl": False,
+    "skill_name": "古胚震岳",
+    "skills": {
+        "basic": {
+            "id": "body_basic",
+            "name": "淬锋剑斩",
+            "tag": "基础",
+            "effect": "steady",
+            "mult": 1.0,
+            "desc": "凝力挥剑直斩妖邪，稳步积蓄剑意",
+        },
+        "skill": {
+            "id": "body_skill",
+            "name": "古胚震岳",
+            "tag": "震退",
+            "effect": "knockback",
+            "mult": 2.4,
+            "cd_sec": 10.0,
+            "freeze_sec": 0.5,
+            "shield_pct": 0.0,
+            "heal_pct": 0.0,
+            "armor_break_pct": 0.0,
+            "cleared": 4,
+            "desc": "剑胚震荡山岳气机，震退周围妖潮造成 2.4x 伤害",
+        },
+        "ult": {
+            "id": "body_ult",
+            "name": "万剑归宗",
+            "tag": "剑雨",
+            "effect": "rain",
+            "mult": 4.8,
+            "freeze_sec": 0.0,
+            "shield_pct": 0.0,
+            "heal_pct": 0.0,
+            "cleared": 7,
+            "desc": "聚满剑意唤出古剑虚影齐落，重创妖邪",
+        },
+    },
+}
+
 CLASS_SPECS = {
     "war_dps": {
         "id": "war_dps", "archetype": "warrior", "archetype_name": "剑战",
-        "role": "输出", "name": "破军重剑", "sword_shape": "heavy",
-        "sword_title": "巨阙重锋", "color": "#a93629",
+        "role": "输出", "name": "破军重剑", "school_name": "破军重剑流",
+        "school_tag": "重锋破甲 · 斩杀爆发", "vfx_style": "heavy_crimson",
+        "sword_shape": "heavy", "sword_title": "巨阙重锋", "color": "#a93629",
         "desc": "玄铁巨剑重劈破甲，暴击伤害飙升，斩杀妖王核心输出。",
         "atk_pct": 22, "hp_pct": 10, "team_dmg_pct": 8, "team_dr_pct": 0, "team_heal_pct": 0, "team_ctrl": False,
         "skill_name": "裂地重斩",
+        "skills": {
+            "basic": {
+                "id": "war_dps_basic",
+                "name": "裂岳重劈",
+                "tag": "破甲",
+                "effect": "armor_break",
+                "mult": 1.18,
+                "desc": "玄铁巨锋沉劈破甲，对妖王与精英额外 +18% 压血",
+            },
+            "skill": {
+                "id": "war_dps_skill",
+                "name": "裂地重斩",
+                "tag": "破甲爆发",
+                "effect": "armor_break",
+                "mult": 3.6,
+                "cd_sec": 10.0,
+                "freeze_sec": 0.0,
+                "armor_break_pct": 35,
+                "shield_pct": 0.0,
+                "heal_pct": 0.0,
+                "cleared": 5,
+                "desc": "巨剑劈地裂石，造成 3.6x 高额爆发，对妖王/护盾额外 +35% 破甲伤害",
+            },
+            "ult": {
+                "id": "war_dps_ult",
+                "name": "破军陨星剑",
+                "tag": "陨星斩杀",
+                "effect": "execute",
+                "mult": 6.4,
+                "freeze_sec": 0.8,
+                "shield_pct": 0.0,
+                "heal_pct": 0.0,
+                "cleared": 7,
+                "desc": "唤数柄玄铁巨阙如陨星砸落，6.4x 毁灭斩杀，低血妖王再增 30% 暴伤",
+            },
+        },
     },
     "war_tank": {
         "id": "war_tank", "archetype": "warrior", "archetype_name": "剑战",
-        "role": "坦克", "name": "玄盾镇岳", "sword_shape": "shield",
-        "sword_title": "镇岳盾剑", "color": "#8a5a18",
+        "role": "坦克", "name": "玄盾镇岳", "school_name": "玄盾镇岳流",
+        "school_tag": "金身护盾 · 稳阵御敌", "vfx_style": "shield_gold",
+        "sword_shape": "shield", "sword_title": "镇岳盾剑", "color": "#8a5a18",
         "desc": "双翼巨盾护剑顶住妖潮妖王，全队承伤 -30% 并稳固阵线。",
         "atk_pct": 6, "hp_pct": 38, "team_dmg_pct": 5, "team_dr_pct": 30, "team_heal_pct": 0, "team_ctrl": False,
-        "skill_name": "玄盾嘲讽",
+        "skill_name": "玄盾金钟",
+        "skills": {
+            "basic": {
+                "id": "war_tank_basic",
+                "name": "镇岳盾击",
+                "tag": "固盾",
+                "effect": "guard_shield",
+                "mult": 0.96,
+                "desc": "剑盾合击稳守阵脚，每次出剑回复 3% 气血护体",
+            },
+            "skill": {
+                "id": "war_tank_skill",
+                "name": "玄盾金钟",
+                "tag": "护盾减伤",
+                "effect": "shield_dome",
+                "mult": 2.5,
+                "cd_sec": 10.0,
+                "freeze_sec": 1.2,
+                "shield_pct": 30,
+                "heal_pct": 12,
+                "armor_break_pct": 0,
+                "cleared": 5,
+                "desc": "祭出金墨八卦玄盾，立刻回复 12% 气血并加持 30% 护盾震退妖群",
+            },
+            "ult": {
+                "id": "war_tank_ult",
+                "name": "镇岳剑壁",
+                "tag": "剑壁回春",
+                "effect": "fortress_wall",
+                "mult": 4.8,
+                "freeze_sec": 1.5,
+                "shield_pct": 45,
+                "heal_pct": 25,
+                "cleared": 8,
+                "desc": "八方重剑环身化壁震碎妖潮，同时大额回复 25% 气血并固守金钟",
+            },
+        },
     },
     "mage_dps": {
         "id": "mage_dps", "archetype": "mage", "archetype_name": "剑法",
-        "role": "输出", "name": "天雷御剑", "sword_shape": "thunder",
-        "sword_title": "紫霄灵剑", "color": "#6b3b94",
+        "role": "输出", "name": "天雷御剑", "school_name": "紫霄天雷流",
+        "school_tag": "连锁雷弧 · 极速清屏", "vfx_style": "thunder_violet",
+        "sword_shape": "thunder", "sword_title": "紫霄灵剑", "color": "#6b3b94",
         "desc": "双刃雷纹浮空法剑，紫电连锁弹射妖群，割草清屏之王。",
         "atk_pct": 20, "hp_pct": 6, "team_dmg_pct": 10, "team_dr_pct": 0, "team_heal_pct": 0, "team_ctrl": False,
         "skill_name": "紫霄雷链",
+        "skills": {
+            "basic": {
+                "id": "mage_dps_basic",
+                "name": "奔雷剑弧",
+                "tag": "弹射",
+                "effect": "chain_lightning",
+                "mult": 1.12,
+                "desc": "疾速紫电剑气弹射妖群，额外多积 2 点剑意",
+            },
+            "skill": {
+                "id": "mage_dps_skill",
+                "name": "紫霄雷链",
+                "tag": "连锁清场",
+                "effect": "chain_bolt",
+                "mult": 3.3,
+                "cd_sec": 9.0,
+                "freeze_sec": 0.6,
+                "shield_pct": 0.0,
+                "heal_pct": 0.0,
+                "armor_break_pct": 0,
+                "cleared": 8,
+                "desc": "九霄紫雷于妖群间连续弹射，瞬间清扫 8 只妖邪并疾速蓄意 +18%",
+            },
+            "ult": {
+                "id": "mage_dps_ult",
+                "name": "九霄天雷阵",
+                "tag": "全屏雷劫",
+                "effect": "thunder_storm",
+                "mult": 5.8,
+                "freeze_sec": 1.5,
+                "shield_pct": 0.0,
+                "heal_pct": 0.0,
+                "cleared": 12,
+                "desc": "万道紫电灵剑自雷云倾泻，超大范围麻痹清屏 12 只妖物",
+            },
+        },
     },
     "mage_ctrl": {
         "id": "mage_ctrl", "archetype": "mage", "archetype_name": "剑法",
-        "role": "增益控制", "name": "太虚阵剑", "sword_shape": "bagua",
-        "sword_title": "八卦星剑", "color": "#2f5b82",
+        "role": "增益控制", "name": "太虚阵剑", "school_name": "太虚星阵流",
+        "school_tag": "停时定身 · 控杀一体", "vfx_style": "star_indigo",
+        "sword_shape": "bagua", "sword_title": "八卦星剑", "color": "#2f5b82",
         "desc": "镂空星纹古剑展开太虚八卦阵，定身冻结妖潮，全队攻伤 +20%。",
         "atk_pct": 10, "hp_pct": 12, "team_dmg_pct": 20, "team_dr_pct": 8, "team_heal_pct": 0, "team_ctrl": True,
         "skill_name": "太虚定身阵",
+        "skills": {
+            "basic": {
+                "id": "mage_ctrl_basic",
+                "name": "星轨穿刺",
+                "tag": "穿透缓速",
+                "effect": "star_pierce",
+                "mult": 1.06,
+                "desc": "穿透直线的星辰剑芒，额外提高 10% 暴击率并迟缓妖物",
+            },
+            "skill": {
+                "id": "mage_ctrl_skill",
+                "name": "太虚定身阵",
+                "tag": "定身控场",
+                "effect": "time_freeze",
+                "mult": 3.0,
+                "cd_sec": 10.0,
+                "freeze_sec": 4.0,
+                "shield_pct": 0.0,
+                "heal_pct": 0.0,
+                "armor_break_pct": 18,
+                "cleared": 6,
+                "desc": "展开星辰八卦阵冻结妖潮 4 秒并施加破防印记，造成 3.0x 伤害",
+            },
+            "ult": {
+                "id": "mage_ctrl_ult",
+                "name": "斗转星移剑",
+                "tag": "星阵会心",
+                "effect": "star_converge",
+                "mult": 5.6,
+                "freeze_sec": 3.5,
+                "shield_pct": 0.0,
+                "heal_pct": 0.0,
+                "cleared": 9,
+                "desc": "星辰剑阵锁定全场停时 3.5 秒并齐射穿心，必触发会心暴击",
+            },
+        },
     },
     "priest_dps": {
         "id": "priest_dps", "archetype": "priest", "archetype_name": "剑牧",
-        "role": "输出", "name": "诛邪符剑", "sword_shape": "talisman",
-        "sword_title": "朱砂道符剑", "color": "#c04028",
+        "role": "输出", "name": "诛邪符剑", "school_name": "赤霄诛邪流",
+        "school_tag": "朱砂业火 · 灼烧破魔", "vfx_style": "talisman_flame",
+        "sword_shape": "talisman", "sword_title": "朱砂道符剑", "color": "#c04028",
         "desc": "桃木玉脊悬朱砂镇魔符，灼烧妖邪并挂破魔易伤，全队伤 +18%。",
         "atk_pct": 16, "hp_pct": 14, "team_dmg_pct": 18, "team_dr_pct": 0, "team_heal_pct": 6, "team_ctrl": False,
         "skill_name": "镇魔破甲符",
+        "skills": {
+            "basic": {
+                "id": "priest_dps_basic",
+                "name": "焚邪符剑",
+                "tag": "灼烧",
+                "effect": "burn_talisman",
+                "mult": 1.15,
+                "desc": "朱砂镇魔符火附刃，附加持续业火灼烧与破魔易伤",
+            },
+            "skill": {
+                "id": "priest_dps_skill",
+                "name": "镇魔破甲符",
+                "tag": "引爆破魔",
+                "effect": "talisman_detonate",
+                "mult": 3.5,
+                "cd_sec": 10.0,
+                "freeze_sec": 0.5,
+                "shield_pct": 0.0,
+                "heal_pct": 5,
+                "armor_break_pct": 28,
+                "cleared": 6,
+                "desc": "祭出巨大朱砂镇魔符引爆业火，造成 3.5x 破魔爆发并略回气血",
+            },
+            "ult": {
+                "id": "priest_dps_ult",
+                "name": "赤霄焚天剑雨",
+                "tag": "业火真伤",
+                "effect": "flame_rain",
+                "mult": 6.0,
+                "freeze_sec": 0.8,
+                "shield_pct": 0.0,
+                "heal_pct": 8,
+                "cleared": 10,
+                "desc": "烈焰符剑如赤雨倾天，6.0x 焚天业火横扫妖潮与妖王",
+            },
+        },
     },
     "priest_heal": {
         "id": "priest_heal", "archetype": "priest", "archetype_name": "剑牧",
-        "role": "增益治疗", "name": "青莲济世", "sword_shape": "lotus",
-        "sword_title": "青莲玉剑", "color": "#2b6b5c",
+        "role": "增益治疗", "name": "青莲济世", "school_name": "青莲济世流",
+        "school_tag": "灵泉回春 · 剑莲续航", "vfx_style": "lotus_jade",
+        "sword_shape": "lotus", "sword_title": "青莲玉剑", "color": "#2b6b5c",
         "desc": "白玉莲瓣玉剑洒下青莲灵泉，群疗护盾不断，全队暴击与生存大增。",
         "atk_pct": 8, "hp_pct": 24, "team_dmg_pct": 12, "team_dr_pct": 15, "team_heal_pct": 28, "team_ctrl": False,
         "skill_name": "青莲灵泉",
+        "skills": {
+            "basic": {
+                "id": "priest_heal_basic",
+                "name": "青莲剑波",
+                "tag": "吸血",
+                "effect": "lifesteal",
+                "mult": 1.02,
+                "desc": "温润青莲剑气斩妖，每次命中吸取 4% 气血润泽自身",
+            },
+            "skill": {
+                "id": "priest_heal_skill",
+                "name": "青莲灵泉",
+                "tag": "大额回春",
+                "effect": "lotus_heal",
+                "mult": 2.7,
+                "cd_sec": 9.5,
+                "freeze_sec": 1.5,
+                "shield_pct": 15,
+                "heal_pct": 32,
+                "armor_break_pct": 0,
+                "cleared": 5,
+                "desc": "绽放青莲灵泉大阵，瞬间回复 32% 气血、赋予 15% 护盾并清扫妖潮",
+            },
+            "ult": {
+                "id": "priest_heal_ult",
+                "name": "净世青莲剑海",
+                "tag": "莲海续航",
+                "effect": "lotus_sea",
+                "mult": 5.0,
+                "freeze_sec": 2.0,
+                "shield_pct": 25,
+                "heal_pct": 45,
+                "cleared": 9,
+                "desc": "漫天青莲花瓣与玉剑扫荡妖邪，同时回复 45% 气血并护体净厄",
+            },
+        },
     },
 }
 
@@ -1194,7 +1477,7 @@ DONGFU_WINGS_DEFAULT = [
         "name": "灵兽园",
         "progress_pct": 12,
         "status": "待启兽栏",
-        "preview": "剑灵驯养青鸾灵狐，巡山拾宝与移速加持",
+        "preview": "剑灵驯养青鸾灵狐，御敌拾宝与移速加持",
     },
 ]
 
@@ -1565,6 +1848,8 @@ class SwordWorldEngine:
             "trib_pity": 0,
             "class_spec": None,
             "pending_talent_choice": False,
+            "shield": 0,
+            "sword_intent_charge": 0,
             "party_allies": [],
             "last_offline_claim_ts": time.time(),
             "sword_drawn": False,
@@ -1698,6 +1983,10 @@ class SwordWorldEngine:
                 st.setdefault("trib_pity", 0)
                 st.setdefault("class_spec", None)
                 st.setdefault("pending_talent_choice", False)
+                if st.get("class_spec") or int(st.get("realm_stage", 0)) < SCHOOL_UNLOCK_STAGE:
+                    st["pending_talent_choice"] = False
+                st.setdefault("shield", 0)
+                st.setdefault("sword_intent_charge", 0)
                 st.setdefault("party_allies", [])
                 st.setdefault("last_offline_claim_ts", time.time())
                 st.setdefault("sword_drawn", True)
@@ -2163,6 +2452,68 @@ class SwordWorldEngine:
         cid = self.state.get("class_spec")
         return CLASS_SPECS.get(str(cid)) if cid else None
 
+    def _active_school(self) -> dict:
+        spec = self._class_spec()
+        return spec if spec else DEFAULT_BODY_SCHOOL
+
+    def _heal_player_hp(self, stats: dict, heal_pct: float = 0.0, shield_pct: float = 0.0) -> tuple[int, int]:
+        st = self.state
+        max_hp = max(1, int(stats["max_hp"]))
+        raw_hp = st.get("hp")
+        cur_hp = max_hp if raw_hp is None else max(1, min(max_hp, int(raw_hp)))
+        heal_amt = max(0, int(round(max_hp * (float(heal_pct) / 100.0)))) if heal_pct > 0 else 0
+        if heal_amt > 0:
+            cur_hp = min(max_hp, cur_hp + heal_amt)
+        st["hp"] = cur_hp
+        shield_amt = max(0, int(round(max_hp * (float(shield_pct) / 100.0)))) if shield_pct > 0 else 0
+        if shield_amt > 0:
+            st["shield"] = min(max_hp, max(int(st.get("shield", 0)), shield_amt))
+        return heal_amt, shield_amt
+
+    def _roll_basic_slash(self, stats: dict, is_boss_or_elite: bool = False) -> dict:
+        st = self.state
+        school = self._active_school()
+        basic = school["skills"]["basic"]
+        sid = school["id"]
+
+        base_hit = random.randint(stats["dc_min"], stats["dc_max"])
+        dmg_mult = float(basic.get("mult", 1.0))
+
+        crit_chance = float(stats["crit_rate"]) / 100.0
+        if sid == "mage_ctrl":
+            crit_chance = min(0.98, crit_chance + 0.10)
+        crit_hit = random.random() < crit_chance
+        crit_mult = max(1.5, float(stats["crit_dmg"]) / 100.0) if crit_hit else 1.0
+
+        if sid == "war_dps" and is_boss_or_elite:
+            dmg_mult *= 1.18
+        elif sid == "priest_dps":
+            dmg_mult *= 1.15
+
+        dmg = max(1, int(base_hit * dmg_mult * crit_mult))
+
+        heal_amt = 0
+        shield_amt = 0
+        if sid == "war_tank":
+            heal_amt, shield_amt = self._heal_player_hp(stats, heal_pct=3.0, shield_pct=3.0)
+        elif sid == "priest_heal":
+            heal_amt, shield_amt = self._heal_player_hp(stats, heal_pct=4.0, shield_pct=0.0)
+
+        intent_gain = 8 if sid == "mage_dps" else 6
+        st["sword_intent_charge"] = min(100, int(st.get("sword_intent_charge", 0)) + intent_gain)
+
+        return {
+            "dmg": dmg,
+            "crit": crit_hit,
+            "school_id": sid,
+            "vfx_style": school["vfx_style"],
+            "basic_name": basic["name"],
+            "basic_tag": basic["tag"],
+            "heal_amt": heal_amt,
+            "shield_amt": shield_amt,
+            "intent_gain": intent_gain,
+        }
+
     def _ally_power(self, ally: dict) -> int:
         rs = max(0, min(len(REALMS) - 1, int(ally.get("realm_stage", 0))))
         sub = max(1, min(10, int(ally.get("sub_layer", 1))))
@@ -2313,10 +2664,12 @@ class SwordWorldEngine:
         form = str(fs.get("spirit_form") or "embryo")
         if form not in SPIRIT_ACTIVE_SKILLS:
             form = "embryo"
-        sk = SPIRIT_ACTIVE_SKILLS[form]
+        school = self._active_school()
+        sk = school["skills"]["skill"]
+        cd_sec = float(sk.get("cd_sec", SPIRIT_SKILL_COOLDOWN))
         now = time.time()
         elapsed = now - float(st.get("last_spirit_skill_ts", 0.0))
-        raw_rem = max(0.0, SPIRIT_SKILL_COOLDOWN - elapsed)
+        raw_rem = max(0.0, cd_sec - elapsed)
         ready = raw_rem <= 0.0
         ready_in = 0.0 if ready else max(0.1, round(raw_rem, 1))
         return {
@@ -2329,11 +2682,20 @@ class SwordWorldEngine:
             "stories": stories_out,
             "active_skill": {
                 "form": form,
+                "school_id": school["id"],
+                "vfx_style": school["vfx_style"],
+                "id": sk["id"],
                 "name": sk["name"],
+                "tag": sk["tag"],
+                "effect": sk["effect"],
                 "desc": sk["desc"],
                 "mult": sk["mult"],
-                "freeze_sec": sk["freeze_sec"],
-                "cooldown_sec": int(SPIRIT_SKILL_COOLDOWN),
+                "freeze_sec": float(sk.get("freeze_sec", 0.0)),
+                "heal_pct": float(sk.get("heal_pct", 0.0)),
+                "shield_pct": float(sk.get("shield_pct", 0.0)),
+                "armor_break_pct": float(sk.get("armor_break_pct", 0.0)),
+                "cleared": int(sk.get("cleared", 5)),
+                "cooldown_sec": cd_sec,
                 "ready_in": ready_in,
                 "ready": ready,
             },
@@ -5451,15 +5813,13 @@ class SwordWorldEngine:
             return
         max_rounds = 4 if bb_now else 10
 
-        crit_chance = float(stats["crit_rate"]) / 100.0
-        crit_mult = max(1.5, float(stats["crit_dmg"]) / 100.0)
         boss_ended = False
         passive_idle_tick = (not force_hit) and (not st.get("boss_battle")) and (not st.get("endless_active"))
+        area_now = AREAS.get(st["area"], AREAS["0:稻草人"])
+        is_boss_or_elite = bool(st.get("boss_battle")) or bool(area_now.get("elite"))
         for _ in range(min(rounds, max_rounds)):
-            dmg = random.randint(stats["dc_min"], stats["dc_max"])
-            if random.random() < crit_chance:
-                dmg = int(dmg * crit_mult)
-            res = self._deal_damage(dmg, passive_idle=passive_idle_tick)
+            hit = self._roll_basic_slash(stats, is_boss_or_elite=is_boss_or_elite)
+            res = self._deal_damage(hit["dmg"], passive_idle=passive_idle_tick)
             if st.get("endless_active"):
                 st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + 1
             if res.get("is_boss") and (res.get("killed") or res.get("timeout")):
@@ -5511,6 +5871,30 @@ class SwordWorldEngine:
             self.tick(force_hit=True)
             if had_bb and not st.get("boss_battle") and (st.get("last_boss_outcome") or {}).get("boss_chest"):
                 extra["boss_chest"] = st["last_boss_outcome"]["boss_chest"]
+        elif act == "slash":
+            stats = self._stats()
+            area_now = AREAS.get(st["area"], AREAS["0:稻草人"])
+            is_boss_or_elite = bool(st.get("boss_battle")) or bool(area_now.get("elite"))
+            hit = self._roll_basic_slash(stats, is_boss_or_elite=is_boss_or_elite)
+            res = self._deal_damage(hit["dmg"], is_ult=False)
+            if res.get("killed") or res.get("timeout"):
+                force_save = True
+            if res.get("boss_outcome") and res["boss_outcome"].get("dropped_scroll"):
+                extra["dropped_scroll"] = res["boss_outcome"]["dropped_scroll"]
+            if res.get("boss_outcome") and res["boss_outcome"].get("boss_chest"):
+                extra["boss_chest"] = res["boss_outcome"]["boss_chest"]
+            extra["slash_result"] = {
+                **res,
+                "crit": hit["crit"],
+                "basic_name": hit["basic_name"],
+                "basic_tag": hit["basic_tag"],
+                "school_id": hit["school_id"],
+                "vfx_style": hit["vfx_style"],
+                "heal_amt": hit["heal_amt"],
+                "shield_amt": hit["shield_amt"],
+                "intent_gain": hit["intent_gain"],
+            }
+            issue = f"施展「{hit['basic_name']}」造成 {int(res.get('dmg', hit['dmg']))} 伤害"
         elif act == "wave_sweep":
             # 水墨妖潮割草群体结算：一剑横扫多只妖物并推进波次
             now = time.time()
@@ -5520,11 +5904,9 @@ class SwordWorldEngine:
                 st["max_combo"] = combo
             if st.get("boss_battle"):
                 stats = self._stats()
-                base_hit = random.randint(stats["dc_min"], stats["dc_max"])
-                crit_hit = random.random() < (float(stats["crit_rate"]) / 100.0)
-                dmg = int(base_hit * (max(1.5, float(stats["crit_dmg"]) / 100.0) if crit_hit else 1.0))
-                res = self._deal_damage(dmg, is_ult=False)
-                actual_dmg = int(res.get("dmg", dmg))
+                hit = self._roll_basic_slash(stats, is_boss_or_elite=True)
+                res = self._deal_damage(hit["dmg"], is_ult=False)
+                actual_dmg = int(res.get("dmg", hit["dmg"]))
                 if res.get("killed") or res.get("timeout"):
                     force_save = True
                 if res.get("boss_outcome") and res["boss_outcome"].get("dropped_scroll"):
@@ -5535,6 +5917,12 @@ class SwordWorldEngine:
                     "slain": 1 if res.get("killed") else 0,
                     "is_boss": True,
                     "dmg": actual_dmg,
+                    "crit": hit["crit"],
+                    "basic_name": hit["basic_name"],
+                    "school_id": hit["school_id"],
+                    "vfx_style": hit["vfx_style"],
+                    "heal_amt": hit["heal_amt"],
+                    "intent_gain": hit["intent_gain"],
                     "realm_diff": res.get("realm_diff", 0),
                     "suppress_label": res.get("suppress_label", ""),
                     "realm_crush": bool(res.get("realm_crush", False)),
@@ -5659,6 +6047,16 @@ class SwordWorldEngine:
                 else:
                     self._try_paced_idle_drop(elite=bool(area["elite"] or elite_wave), now=now)
                 st["last_sweep_ts"] = now
+                school_sw = self._active_school()
+                basic_sw = school_sw["skills"]["basic"]
+                stats_sw = self._stats()
+                sw_heal_amt = 0
+                if school_sw["id"] == "war_tank":
+                    sw_heal_amt, _ = self._heal_player_hp(stats_sw, heal_pct=3.0, shield_pct=3.0)
+                elif school_sw["id"] == "priest_heal":
+                    sw_heal_amt, _ = self._heal_player_hp(stats_sw, heal_pct=4.0, shield_pct=0.0)
+                sw_intent_gain = 8 if school_sw["id"] == "mage_dps" else 6
+                st["sword_intent_charge"] = min(100, int(st.get("sword_intent_charge", 0)) + sw_intent_gain)
                 extra["sweep_result"] = {
                     "slain": slain,
                     "exp_gain": exp_gain,
@@ -5667,6 +6065,11 @@ class SwordWorldEngine:
                     "wave_cleared": wave_cleared,
                     "wave_no": int(st.get("wave_no", 1)),
                     "elite_wave": elite_wave,
+                    "school_id": school_sw["id"],
+                    "vfx_style": school_sw["vfx_style"],
+                    "basic_name": basic_sw["name"],
+                    "heal_amt": sw_heal_amt,
+                    "intent_gain": sw_intent_gain,
                 }
         elif act == "combat_form_toggle":
             if int(st.get("realm_stage", 0)) < 5:
@@ -5680,29 +6083,82 @@ class SwordWorldEngine:
         elif act == "sword_ult":
             now = time.time()
             if now - float(st.get("last_ult_ts", 0.0)) < 1.2:
-                raise ValueError("剑意尚在回流，请稍候再释放万剑归宗")
+                raise ValueError("剑意尚在回流，请稍候再释放剑诀大招")
             st["last_ult_ts"] = now
             st["ult_casts"] = int(st.get("ult_casts", 0)) + 1
+            st["sword_intent_charge"] = 0
+            school = self._active_school()
+            ult = school["skills"]["ult"]
             stats = self._stats()
-            ult_dmg = int(stats["dc_max"] * random.uniform(3.6, 4.4))
+            ult_mult = float(ult.get("mult", 4.8))
+            ult_dmg = max(1, int(stats["dc_max"] * ult_mult * random.uniform(0.95, 1.05)))
+
+            bb_pre = st.get("boss_battle")
+            execute_triggered = False
+            if school["id"] == "war_dps" and bb_pre:
+                bb_max = max(1, int(bb_pre.get("max_hp", 1)))
+                if int(bb_pre.get("hp", bb_max)) / bb_max < 0.45:
+                    ult_dmg = int(ult_dmg * 1.30)
+                    execute_triggered = True
+
+            guaranteed_crit = (school["id"] == "mage_ctrl")
+            if guaranteed_crit:
+                crit_mult = max(1.5, float(stats["crit_dmg"]) / 100.0)
+                ult_dmg = int(ult_dmg * crit_mult)
+
+            heal_pct = float(ult.get("heal_pct", 0.0))
+            shield_pct = float(ult.get("shield_pct", 0.0))
+            heal_amt, _ = self._heal_player_hp(stats, heal_pct=heal_pct, shield_pct=shield_pct)
+
             res = self._deal_damage(ult_dmg, is_ult=True)
             actual_ult_dmg = int(res.get("dmg", ult_dmg))
+            ult_cleared = 0 if res.get("is_boss") else max(1, int(ult.get("cleared", 7)))
             if st.get("endless_active"):
                 if now >= float(st["endless_active"].get("expires_at", 0.0)):
                     self._finish_endless_trial()
                 else:
-                    st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + 5
-            extra["ult_result"] = res
+                    st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + max(5, ult_cleared)
+
+            u_notes = []
+            if execute_triggered:
+                u_notes.append("陨星斩杀+30%")
+            if guaranteed_crit:
+                u_notes.append("星阵必暴")
+            if heal_amt > 0:
+                u_notes.append(f"回血+{heal_amt}")
+            if shield_pct > 0:
+                u_notes.append(f"护盾{int(shield_pct)}%")
+            ult_freeze = float(ult.get("freeze_sec", 0.0))
+            if ult_freeze > 0:
+                u_notes.append(f"定身{ult_freeze:g}s")
+            effect_note = " · ".join(u_notes) if u_notes else ult["tag"]
+
+            ult_result = dict(res)
+            ult_result.update({
+                "ult_name": ult["name"],
+                "name": ult["name"],
+                "school_id": school["id"],
+                "vfx_style": school["vfx_style"],
+                "tag": ult["tag"],
+                "freeze_sec": ult_freeze,
+                "cleared": ult_cleared,
+                "heal_amt": heal_amt,
+                "shield_pct": shield_pct,
+                "guaranteed_crit": guaranteed_crit,
+                "execute_triggered": execute_triggered,
+                "effect_note": effect_note,
+            })
+            extra["ult_result"] = ult_result
             if res.get("boss_outcome") and res["boss_outcome"].get("dropped_scroll"):
                 extra["dropped_scroll"] = res["boss_outcome"]["dropped_scroll"]
             if res.get("boss_outcome") and res["boss_outcome"].get("boss_chest"):
                 extra["boss_chest"] = res["boss_outcome"]["boss_chest"]
             if res.get("is_boss") and res.get("killed"):
-                issue = f"万剑归宗斩出 {actual_ult_dmg} 伤害，一剑诛灭妖王！"
+                issue = f"「{ult['name']}」斩出 {actual_ult_dmg} 伤害，一剑诛灭妖王！"
             elif res.get("is_boss"):
-                issue = f"万剑归宗重创妖王 -{actual_ult_dmg} 气血！"
+                issue = f"「{ult['name']}」重创妖王 -{actual_ult_dmg} 气血！"
             else:
-                issue = f"万剑归宗降世，斩出 {actual_ult_dmg} 点剑意巨伤！"
+                issue = f"「{ult['name']}」降世，斩出 {actual_ult_dmg} 点剑意巨伤！"
         elif act == "boss_challenge":
             boss_id = str(body.get("boss_id") or "")
             spec = self._get_boss_spec(boss_id)
@@ -5789,7 +6245,9 @@ class SwordWorldEngine:
                 st["exp"] = 0
                 st["level"] = st["realm_stage"] * 10 + 1
                 st["trib_pity"] = 0
-                st["pending_talent_choice"] = True
+                unlock_school = (st["realm_stage"] == SCHOOL_UNLOCK_STAGE and not st.get("class_spec"))
+                if unlock_school:
+                    st["pending_talent_choice"] = True
                 if is_incarnate:
                     st["combat_form_pref"] = "incarnate"
                 fs["spirit"] += int(nxt["reward_spirit"])
@@ -5799,15 +6257,15 @@ class SwordWorldEngine:
                 if is_incarnate:
                     self._log(f"⚔️ 剑灵出世 · 人剑合一！肉身化作剑光融入灵剑，晋入【{nxt['name']}·一层】！")
                 elif st["realm_stage"] == 1:
-                    self._log(f"⚡ 淬皮大成，锻骨成锋！晋入【锻骨境·一层】，领悟首式剑技「青霜弧斩」，请抉择战/法/牧天赋！")
+                    self._log(f"⚡ 淬皮大成，锻骨成锋！晋入【锻骨境·一层】，领悟首式剑技「青霜弧斩」！")
                 elif st["realm_stage"] == 4:
-                    self._log(f"✨ 脱胎炼体四境，引气入剑！晋入【炼气境·一层】，灵剑始蕴灵识，蓄满灵识即可筑基唤醒剑灵！")
+                    self._log("✨ 脱胎炼体四境，引气入剑！晋入【炼气境·一层】，开启「剑道六流」择派，可任择一脉专精三式剑诀！")
                 else:
                     self._log(f"⚡ 渡劫飞升！成功抗过「{nxt['trib_name']}」，晋入【{nxt['name']}·一层】！战力 +{after_stats['power'] - before_power}！")
                 extra["tribulation"] = {
                     "success": True,
                     "is_sword_incarnation": is_incarnate,
-                    "unlock_talent_choice": True,
+                    "unlock_talent_choice": unlock_school,
                     "trib_name": nxt["trib_name"],
                     "bolts": nxt["bolts"],
                     "from_realm": asc["major_name"],
@@ -5968,20 +6426,47 @@ class SwordWorldEngine:
             self._log("📖 " + issue)
         elif act == "spirit_assist_cast":
             now = time.time()
+            school = self._active_school()
+            skill = school["skills"]["skill"]
+            cd_sec = float(skill.get("cd_sec", SPIRIT_SKILL_COOLDOWN))
             elapsed = now - float(st.get("last_spirit_skill_ts", 0.0))
-            if elapsed < SPIRIT_SKILL_COOLDOWN:
-                rem = max(0.1, round(SPIRIT_SKILL_COOLDOWN - elapsed, 1))
-                raise ValueError(f"剑灵绝技蓄灵中，请 {rem:.1f} 秒后再唤灵出手")
+            if elapsed < cd_sec:
+                rem = max(0.1, round(cd_sec - elapsed, 1))
+                raise ValueError(f"流派绝技「{skill['name']}」蓄灵中，请 {rem:.1f} 秒后再施展")
             form = str(fs.get("spirit_form") or "embryo")
             if form not in SPIRIT_ACTIVE_SKILLS:
                 form = "embryo"
-            skill = SPIRIT_ACTIVE_SKILLS[form]
             stats = self._stats()
             _, aff_lv, _ = self._affinity_stats()
-            dmg = max(1, int(stats["dc_max"] * float(skill["mult"]) * (1.0 + (aff_lv - 1) * 0.05)))
+            armor_break_pct = float(skill.get("armor_break_pct", 0.0))
+            boss_break_mult = (1.0 + armor_break_pct / 100.0) if (st.get("boss_battle") and armor_break_pct > 0) else 1.0
+            dmg = max(1, int(stats["dc_max"] * float(skill["mult"]) * boss_break_mult * (1.0 + (aff_lv - 1) * 0.05)))
             st["last_spirit_skill_ts"] = now
             st["spirit_affinity"] = int(st.get("spirit_affinity", 0)) + 6
 
+            heal_pct = float(skill.get("heal_pct", 0.0))
+            shield_pct = float(skill.get("shield_pct", 0.0))
+            heal_amt, _ = self._heal_player_hp(stats, heal_pct=heal_pct, shield_pct=shield_pct)
+            intent_bonus = 18 if school["id"] == "mage_dps" else 0
+            if intent_bonus > 0:
+                st["sword_intent_charge"] = min(100, int(st.get("sword_intent_charge", 0)) + intent_bonus)
+
+            sk_freeze = float(skill.get("freeze_sec", 0.0))
+            cleared_cfg = max(1, int(skill.get("cleared", 5)))
+            note_parts = []
+            if armor_break_pct > 0:
+                note_parts.append(f"破甲+{int(armor_break_pct)}%")
+            if heal_amt > 0:
+                note_parts.append(f"回血+{heal_amt}")
+            if shield_pct > 0:
+                note_parts.append(f"护盾{int(shield_pct)}%")
+            if sk_freeze > 0:
+                note_parts.append(f"定身{sk_freeze:g}s")
+            if intent_bonus > 0:
+                note_parts.append(f"剑意+{intent_bonus}%")
+            effect_note = " · ".join(note_parts) if note_parts else skill["tag"]
+
+            actual_sp_dmg = dmg
             if st.get("boss_battle"):
                 res = self._deal_damage(dmg, is_ult=True)
                 actual_sp_dmg = int(res.get("dmg", dmg))
@@ -5993,16 +6478,16 @@ class SwordWorldEngine:
                     extra["boss_chest"] = res["boss_outcome"]["boss_chest"]
                 cleared = 0
                 if res.get("timeout"):
-                    issue = f"剑灵施展「{skill['name']}」，但剑冢时限已至，未能斩杀妖王（好感+6）"
+                    issue = f"施展「{skill['name']}」，但剑冢时限已至，未能斩杀妖王（好感+6）"
                 elif killed:
-                    issue = f"剑灵施展「{skill['name']}」斩出 {actual_sp_dmg} 伤害，一剑诛灭妖王！（好感+6）"
+                    issue = f"施展「{skill['name']}」斩出 {actual_sp_dmg} 伤害，一剑诛灭妖王！（好感+6）"
                 else:
-                    issue = f"剑灵施展「{skill['name']}」重创妖王 -{actual_sp_dmg} 气血！（好感+6）"
+                    issue = f"施展「{skill['name']}」重创妖王 -{actual_sp_dmg} 气血！（{effect_note} · 好感+6）"
                 self._log("✨ " + issue)
             else:
                 is_boss = False
                 killed = True
-                cleared = 5
+                cleared = cleared_cfg
                 area = AREAS.get(st["area"], AREAS["0:稻草人"])
                 self._unlock_codex("codex_mobs", st["area"])
                 wave_no = int(st.get("wave_no", 1))
@@ -6029,7 +6514,7 @@ class SwordWorldEngine:
                     spirit_gain += wave_spirit
                     if wave_no % 2 == 0 and int(st.get("adventure_charges", 0)) < 5:
                         st["adventure_charges"] = int(st.get("adventure_charges", 0)) + 1
-                    self._log(f"🌊 剑灵绝技清扫第 {wave_no} 波{'精英' if elite_wave else ''}妖潮！额外赏赐 灵金+{wave_gold} · 剑灵+{wave_spirit}")
+                    self._log(f"🌊 流派绝技清扫第 {wave_no} 波{'精英' if elite_wave else ''}妖潮！额外赏赐 灵金+{wave_gold} · 剑灵+{wave_spirit}")
                     if random.random() < 0.35:
                         g_id = random.choice(["lotus_dew", "crimson_fruit", "sword_tea"])
                         inv = st.setdefault("spirit_gifts_inv", {"lotus_dew": 2, "crimson_fruit": 1, "sword_tea": 1, "star_jade": 0})
@@ -6038,8 +6523,8 @@ class SwordWorldEngine:
                 self._sync_spirit_tier()
                 self._try_paced_idle_drop(elite=bool(area["elite"] or elite_wave), now=now)
                 issue = (
-                    f"剑灵施展「{skill['name']}」横扫妖潮！斩妖 {cleared} 只 · 伤害 {dmg} · "
-                    f"修为+{exp_gain} · 灵金+{gold_gain} · 剑灵+{spirit_gain}（好感+6）"
+                    f"施展「{skill['name']}」横扫妖潮！斩妖 {cleared} 只 · 伤害 {dmg} · "
+                    f"{effect_note} · 修为+{exp_gain} · 灵金+{gold_gain} · 剑灵+{spirit_gain}（好感+6）"
                 )
                 self._log("✨ " + issue)
 
@@ -6047,16 +6532,23 @@ class SwordWorldEngine:
                 if now >= float(st["endless_active"].get("expires_at", 0.0)):
                     self._finish_endless_trial()
                 else:
-                    st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + 6
+                    st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + max(5, cleared_cfg)
 
             extra["spirit_skill_result"] = {
                 "form": form,
+                "school_id": school["id"],
+                "vfx_style": school["vfx_style"],
+                "tag": skill["tag"],
                 "name": skill["name"],
-                "dmg": dmg,
+                "dmg": actual_sp_dmg if is_boss else dmg,
                 "is_boss": is_boss,
                 "killed": killed,
-                "freeze_sec": float(skill["freeze_sec"]),
-                "cleared": 0 if is_boss else 5,
+                "freeze_sec": sk_freeze,
+                "cleared": 0 if is_boss else cleared,
+                "heal_amt": heal_amt,
+                "shield_pct": shield_pct,
+                "intent_bonus": intent_bonus,
+                "effect_note": effect_note,
             }
         elif act == "sword_intro_ack":
             fs["unlocked"] = True
@@ -6613,14 +7105,16 @@ class SwordWorldEngine:
                 st["auto_equip"] = str(body["auto_equip"])
                 issue = f"自动穿戴已{'开启' if st['auto_equip'] != 'off' else '关闭'}"
         elif act == "select_class_spec":
+            if int(st.get("realm_stage", 0)) < SCHOOL_UNLOCK_STAGE and not st.get("class_spec"):
+                raise ValueError("晋入「炼气境」引气入剑后，方可择定剑道流派！")
             spec_id = str(body.get("spec_id") or "")
             spec = CLASS_SPECS.get(spec_id)
             if not spec:
-                raise ValueError("未知的战法牧专精天赋")
+                raise ValueError("未知的剑道流派专精")
             st["class_spec"] = spec_id
             st["pending_talent_choice"] = False
             self._unlock_codex("codex_swords", spec_id)
-            issue = f"转职成功！【{spec['archetype_name']}·{spec['name']}】已觉醒，本命剑重铸为「{spec['sword_title']}」！"
+            issue = f"已择定剑道流派「{spec['school_name']}」：{spec['school_tag']}！"
             self._log("⚔️ " + issue)
         elif act == "party_recruit":
             ally_id = str(body.get("ally_id") or "")
@@ -7934,12 +8428,20 @@ class SwordWorldEngine:
         idle_elapsed = max(900.0, min(28800.0, now - float(st.get("last_offline_claim_ts", now - 900.0))))
         idle_combat = self._calc_idle_rewards(idle_elapsed)
 
+        active_school = copy.deepcopy(self._active_school())
+        raw_cur_hp = st.get("hp")
+        cur_hp = stats["max_hp"] if raw_cur_hp is None else max(1, min(stats["max_hp"], int(raw_cur_hp)))
+        cur_shield = max(0, min(stats["max_hp"], int(st.get("shield", 0))))
+        cur_intent_charge = max(0, min(100, int(st.get("sword_intent_charge", 0))))
         self_payload = {
             "name": st["name"],
             "level": st["level"],
             "exp": st["exp"],
             "max_exp": self._max_exp(st["level"]),
+            "hp": cur_hp,
             "max_hp": stats["max_hp"],
+            "shield": cur_shield,
+            "sword_intent_charge": cur_intent_charge,
             "power": stats["power"],
             "dc_min": stats["dc_min"],
             "dc_max": stats["dc_max"],
@@ -7996,7 +8498,12 @@ class SwordWorldEngine:
                 },
                 "equipment": worn_view,
                 "growth": {"gold": st["gold"], "lingfu": st["lingfu"]},
-                "skills": [{"id": "basic", "name": "青莲剑诀"}],
+                "skills": [
+                    {"id": "basic", "name": active_school["skills"]["basic"]["name"], "tag": active_school["skills"]["basic"]["tag"]},
+                    {"id": "skill", "name": active_school["skills"]["skill"]["name"], "tag": active_school["skills"]["skill"]["tag"]},
+                    {"id": "ult", "name": active_school["skills"]["ult"]["name"], "tag": active_school["skills"]["ult"]["tag"]},
+                ],
+                "sword_school": active_school,
                 "mir_skills": {"idle_config": {"auto_equip": st.get("auto_equip", "off")}},
                 "bag": {
                     "items": annotated_bag,
@@ -8041,7 +8548,9 @@ class SwordWorldEngine:
                 "class_talent": {
                     "current": self._class_spec(),
                     "pending_choice": bool(st.get("pending_talent_choice", False)),
-                    "unlocked": int(st.get("realm_stage", 0)) >= 1 or bool(st.get("class_spec")),
+                    "unlocked": int(st.get("realm_stage", 0)) >= SCHOOL_UNLOCK_STAGE or bool(st.get("class_spec")),
+                    "unlock_stage": SCHOOL_UNLOCK_STAGE,
+                    "unlock_realm": "炼气境",
                     "specs": list(CLASS_SPECS.values()),
                 },
                 "party": self._party_info(stats),

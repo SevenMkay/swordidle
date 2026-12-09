@@ -5506,6 +5506,51 @@
     let cfgOnSpecialSpawn = null;
     let activeSpecialNotice = null;
 
+    // sw50 6大剑道流派水墨战斗 VFX 状态与池（移动端高台 3D 零每帧纹理分配）
+    const SCHOOL_ID_TO_STYLE = {
+      body_temper: 'ink_steel',
+      default: 'ink_steel',
+      war_dps: 'heavy_crimson',
+      war_tank: 'shield_gold',
+      mage_dps: 'thunder_violet',
+      mage_ctrl: 'star_indigo',
+      priest_dps: 'talisman_flame',
+      priest_heal: 'lotus_jade',
+    };
+    const SCHOOL_VFX_PALETTES = {
+      ink_steel:      { id: 'body_temper', primary: '#3d4448', secondary: '#1a1917', accent: '#d8e0e4', flash: '#cfd6d9', slashScale: 1.0  },
+      heavy_crimson:  { id: 'war_dps',     primary: '#b62e22', secondary: '#241614', accent: '#e87c4a', flash: '#d45a44', slashScale: 1.35 },
+      shield_gold:    { id: 'war_tank',    primary: '#c9962c', secondary: '#262015', accent: '#f6df8c', flash: '#f0d482', slashScale: 1.08 },
+      thunder_violet: { id: 'mage_dps',    primary: '#7b42c8', secondary: '#1d1330', accent: '#f0e2ff', flash: '#b488f5', slashScale: 1.05 },
+      star_indigo:    { id: 'mage_ctrl',   primary: '#325896', secondary: '#131e33', accent: '#c4e2ff', flash: '#8cbef2', slashScale: 1.12 },
+      talisman_flame: { id: 'priest_dps',  primary: '#d44424', secondary: '#2c1410', accent: '#f5a442', flash: '#eb7646', slashScale: 1.06 },
+      lotus_jade:     { id: 'priest_heal', primary: '#2a8f72', secondary: '#162e27', accent: '#9ff0d0', flash: '#88e0be', slashScale: 1.06 },
+    };
+    let currentSchoolStyle = 'ink_steel';
+    let currentSchoolId = 'body_temper';
+    let currentSchoolColor = '';
+    let stageShieldVfxTimer = 0;
+    let stageHeroDome3d = null;
+    let stageHeroDomeMat = null;
+    let stageSwordWall3d = null;
+    const stageSwordWallState = { active: false, timer: 0, maxTimer: 2.5, angle: 0, pulseAcc: 0 };
+    let stageThunderCloud3d = null;
+    const stageThunderCloudState = { active: false, timer: 0, maxTimer: 2.0, angle: 0 };
+    const _stageSchoolTexCache = Object.create(null);
+    const stageBolts = [];
+    const stageBoltPool = [];
+    const stageDecals = [];
+    const stageDecalPool = [];
+    const stagePillars = [];
+    const stagePillarPool = [];
+    const stageWisps = [];
+    const stageStarBlades = [];
+    const stageHeavyCrashing = [];
+    let sharedStageBoltGeo = null;
+    let sharedStageDecalGeo = null;
+    let sharedStagePillarGeo = null;
+    let sharedStageWispGeo = null;
+
     // 3 段武侠连招状态 + 施法状态 + 顿帧打击感
     let comboSwingIdx = 0;
     let activeComboForm = 0;
@@ -5800,6 +5845,12 @@
       sharedStageChestRimGeo = markSharedGeo(new THREE.BoxGeometry(0.88, 0.065, 0.62));
       sharedStageChestLockGeo = markSharedGeo(new THREE.BoxGeometry(0.16, 0.20, 0.06));
       sharedStageChestGlowGeo = markSharedGeo(new THREE.SphereGeometry(0.26, 10, 8));
+      sharedStageBoltGeo = markSharedGeo(new THREE.BoxGeometry(1, 1, 1));
+      sharedStageDecalGeo = markSharedGeo(new THREE.PlaneGeometry(2.0, 2.0));
+      const spGeo = new THREE.CylinderGeometry(0.10, 0.28, 6.2, 10, 1, true);
+      spGeo.translate(0, 3.1, 0);
+      sharedStagePillarGeo = markSharedGeo(spGeo);
+      sharedStageWispGeo = markSharedGeo(new THREE.SphereGeometry(0.11, 7, 7));
 
       // 预热常用战斗粒子/灵珠/莲瓣/墨环/剑气材质池
       const warmDropCols = ['#1b1815', '#a93629', '#2b6b5c', '#c83b2b', '#4eb89a', '#e6b84c', '#b83628', '#9b7b44', '#b58732', '#d84632', '#7e49b8', '#d49e38', '#f2c258', '#ffe896', '#9b5ce6', '#d63222'];
@@ -7515,6 +7566,735 @@
       rainSwords.push({ mesh: sw, start, target, progress: -delay, color: col, hit: false });
     }
 
+    /* ==========================================================================
+       sw50 移动端高台 6大剑道流派水墨战斗 VFX 系统（缓存印章 + 池化 3D 特效）
+       ========================================================================== */
+    function resolveStageSchoolStyle(rawStyle, rawSchoolId) {
+      const s = rawStyle ? String(rawStyle).trim() : '';
+      if (s && SCHOOL_VFX_PALETTES[s]) return s;
+      const id = rawSchoolId ? String(rawSchoolId).trim() : '';
+      if (id && SCHOOL_ID_TO_STYLE[id]) return SCHOOL_ID_TO_STYLE[id];
+      return currentSchoolStyle || 'ink_steel';
+    }
+
+    function getStageSchoolPalette(style) {
+      return SCHOOL_VFX_PALETTES[style] || SCHOOL_VFX_PALETTES.ink_steel;
+    }
+
+    function extractStageSchoolOverride(extra) {
+      if (!extra || typeof extra !== 'object') return currentSchoolStyle;
+      return resolveStageSchoolStyle(
+        extra.vfxStyle || extra.schoolStyle || extra.school_style,
+        extra.schoolId || extra.school_id
+      );
+    }
+
+    function applySchoolConfig(opts) {
+      if (!opts || typeof opts !== 'object') return;
+      if (opts.schoolId !== undefined || opts.school_id !== undefined) {
+        const sid = String(opts.schoolId !== undefined ? opts.schoolId : opts.school_id || '').trim();
+        if (sid) {
+          currentSchoolId = sid;
+          if (!opts.vfxStyle && !opts.schoolStyle && !opts.school_style && SCHOOL_ID_TO_STYLE[sid]) {
+            currentSchoolStyle = SCHOOL_ID_TO_STYLE[sid];
+          }
+        }
+      }
+      if (opts.vfxStyle !== undefined || opts.schoolStyle !== undefined || opts.school_style !== undefined) {
+        const vs = String(opts.vfxStyle || opts.schoolStyle || opts.school_style || '').trim();
+        if (vs && SCHOOL_VFX_PALETTES[vs]) {
+          currentSchoolStyle = vs;
+          if (!opts.schoolId && !opts.school_id) {
+            currentSchoolId = SCHOOL_VFX_PALETTES[vs].id;
+          }
+        }
+      }
+      if (opts.schoolColor !== undefined || opts.school_color !== undefined) {
+        currentSchoolColor = String(opts.schoolColor || opts.school_color || '').trim();
+      }
+    }
+
+    function getStageSchoolDecalTex(kind) {
+      if (_stageSchoolTexCache[kind]) return _stageSchoolTexCache[kind];
+      if (typeof document === 'undefined') return null;
+      const cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 256;
+      const c = cv.getContext('2d');
+      if (!c) return null;
+      const cx = 128;
+      const cy = 128;
+
+      if (kind === 'talisman') {
+        const bg = c.createRadialGradient(cx, cy, 12, cx, cy, 122);
+        bg.addColorStop(0, 'rgba(232, 86, 38, 0.36)');
+        bg.addColorStop(0.58, 'rgba(196, 52, 26, 0.18)');
+        bg.addColorStop(1, 'rgba(196, 52, 26, 0)');
+        c.fillStyle = bg;
+        c.fillRect(0, 0, 256, 256);
+        c.save();
+        c.translate(cx, cy);
+        c.strokeStyle = 'rgba(222, 62, 30, 0.94)';
+        c.lineWidth = 5;
+        c.beginPath(); c.arc(0, 0, 108, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = 'rgba(184, 42, 22, 0.24)';
+        c.strokeStyle = 'rgba(232, 72, 34, 0.95)';
+        c.lineWidth = 4;
+        c.strokeRect(-42, -84, 84, 168);
+        c.fillRect(-42, -84, 84, 168);
+        c.strokeStyle = '#ffdf9e';
+        c.lineWidth = 4.4;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(-24, -56); c.lineTo(0, -68); c.lineTo(24, -56);
+        c.moveTo(-22, -40); c.lineTo(22, -40);
+        c.moveTo(0, -64); c.lineTo(0, 62);
+        c.stroke();
+        c.strokeStyle = '#ff6a38';
+        c.lineWidth = 5;
+        c.beginPath();
+        c.moveTo(-24, -22);
+        c.bezierCurveTo(28, -30, 26, -4, -24, 0);
+        c.bezierCurveTo(28, 6, 26, 30, -22, 34);
+        c.quadraticCurveTo(18, 44, 0, 64);
+        c.stroke();
+        c.restore();
+      } else if (kind === 'lotus') {
+        const bg = c.createRadialGradient(cx, cy, 10, cx, cy, 122);
+        bg.addColorStop(0, 'rgba(159, 240, 208, 0.42)');
+        bg.addColorStop(0.55, 'rgba(42, 143, 114, 0.22)');
+        bg.addColorStop(1, 'rgba(42, 143, 114, 0)');
+        c.fillStyle = bg;
+        c.fillRect(0, 0, 256, 256);
+        c.save();
+        c.translate(cx, cy);
+        c.strokeStyle = 'rgba(130, 224, 190, 0.78)';
+        c.lineWidth = 2.6;
+        c.beginPath(); c.arc(0, 0, 112, 0, Math.PI * 2); c.stroke();
+        for (let k = 0; k < 12; k++) {
+          c.save();
+          c.rotate((k * Math.PI * 2) / 12);
+          c.fillStyle = k % 2 === 0 ? 'rgba(54, 166, 134, 0.36)' : 'rgba(126, 224, 190, 0.30)';
+          c.strokeStyle = 'rgba(26, 98, 78, 0.88)';
+          c.lineWidth = 2.2;
+          c.beginPath();
+          c.moveTo(0, -18);
+          c.quadraticCurveTo(28, -56, 0, -108);
+          c.quadraticCurveTo(-28, -56, 0, -18);
+          c.fill(); c.stroke();
+          c.restore();
+        }
+        for (let k = 0; k < 8; k++) {
+          c.save();
+          c.rotate((k * Math.PI * 2) / 8 + Math.PI / 8);
+          c.fillStyle = 'rgba(176, 246, 220, 0.54)';
+          c.strokeStyle = 'rgba(42, 143, 114, 0.92)';
+          c.lineWidth = 2.0;
+          c.beginPath();
+          c.moveTo(0, -8);
+          c.quadraticCurveTo(22, -38, 0, -72);
+          c.quadraticCurveTo(-22, -38, 0, -8);
+          c.fill(); c.stroke();
+          c.restore();
+        }
+        c.fillStyle = 'rgba(244, 220, 136, 0.88)';
+        c.beginPath(); c.arc(0, 0, 16, 0, Math.PI * 2); c.fill();
+        c.restore();
+      } else if (kind === 'star') {
+        const bg = c.createRadialGradient(cx, cy, 8, cx, cy, 122);
+        bg.addColorStop(0, 'rgba(130, 184, 248, 0.32)');
+        bg.addColorStop(0.6, 'rgba(44, 82, 148, 0.22)');
+        bg.addColorStop(1, 'rgba(30, 52, 98, 0)');
+        c.fillStyle = bg;
+        c.fillRect(0, 0, 256, 256);
+        c.save();
+        c.translate(cx, cy);
+        c.strokeStyle = 'rgba(104, 164, 238, 0.94)';
+        c.lineWidth = 3.2;
+        c.beginPath(); c.arc(0, 0, 112, 0, Math.PI * 2); c.stroke();
+        c.strokeStyle = 'rgba(202, 232, 255, 0.86)';
+        c.lineWidth = 1.8;
+        c.beginPath(); c.arc(0, 0, 92, 0, Math.PI * 2); c.stroke();
+        for (let pass = 0; pass < 2; pass++) {
+          c.beginPath();
+          for (let k = 0; k <= 4; k++) {
+            const a = (k * Math.PI) / 2 + pass * (Math.PI / 4);
+            if (k === 0) c.moveTo(Math.cos(a) * 90, Math.sin(a) * 90);
+            else c.lineTo(Math.cos(a) * 90, Math.sin(a) * 90);
+          }
+          c.stroke();
+        }
+        const stars = [[-54, -22], [-26, -34], [-2, -20], [16, -2], [44, 6], [46, 36], [14, 34]];
+        c.strokeStyle = 'rgba(214, 240, 255, 0.92)';
+        c.lineWidth = 2.2;
+        c.beginPath();
+        for (let i = 0; i < stars.length; i++) {
+          if (i === 0) c.moveTo(stars[i][0], stars[i][1]);
+          else c.lineTo(stars[i][0], stars[i][1]);
+        }
+        c.stroke();
+        c.fillStyle = '#eef8ff';
+        for (let i = 0; i < stars.length; i++) {
+          c.beginPath(); c.arc(stars[i][0], stars[i][1], 4.4, 0, Math.PI * 2); c.fill();
+        }
+        c.restore();
+      } else if (kind === 'shield_bagua') {
+        const bg = c.createRadialGradient(cx, cy, 12, cx, cy, 122);
+        bg.addColorStop(0, 'rgba(246, 223, 140, 0.36)');
+        bg.addColorStop(0.62, 'rgba(201, 150, 44, 0.24)');
+        bg.addColorStop(1, 'rgba(160, 114, 28, 0)');
+        c.fillStyle = bg;
+        c.fillRect(0, 0, 256, 256);
+        c.save();
+        c.translate(cx, cy);
+        c.strokeStyle = 'rgba(218, 168, 56, 0.96)';
+        c.lineWidth = 5.5;
+        c.beginPath(); c.arc(0, 0, 108, 0, Math.PI * 2); c.stroke();
+        c.strokeStyle = 'rgba(255, 238, 174, 0.90)';
+        c.lineWidth = 2.4;
+        c.beginPath(); c.arc(0, 0, 94, 0, Math.PI * 2); c.stroke();
+        c.strokeStyle = 'rgba(218, 168, 56, 0.92)';
+        c.lineWidth = 3.8;
+        c.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4;
+          if (k === 0) c.moveTo(Math.cos(a) * 76, Math.sin(a) * 76);
+          else c.lineTo(Math.cos(a) * 76, Math.sin(a) * 76);
+        }
+        c.closePath();
+        c.stroke();
+        c.restore();
+      } else {
+        const bg = c.createRadialGradient(cx, cy, 8, cx, cy, 118);
+        bg.addColorStop(0, 'rgba(34, 20, 18, 0.68)');
+        bg.addColorStop(0.45, 'rgba(176, 44, 32, 0.34)');
+        bg.addColorStop(1, 'rgba(34, 20, 18, 0)');
+        c.fillStyle = bg;
+        c.fillRect(0, 0, 256, 256);
+        c.save();
+        c.translate(cx, cy);
+        c.lineCap = 'round';
+        for (let k = 0; k < 9; k++) {
+          const a = (k * Math.PI * 2) / 9;
+          const len = 84 + (k % 3) * 16;
+          const midA = a + (k % 2 === 0 ? 0.18 : -0.18);
+          c.strokeStyle = 'rgba(26, 18, 16, 0.94)';
+          c.lineWidth = 6.2;
+          c.beginPath();
+          c.moveTo(0, 0);
+          c.lineTo(Math.cos(midA) * len * 0.52, Math.sin(midA) * len * 0.52);
+          c.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+          c.stroke();
+          c.strokeStyle = 'rgba(232, 92, 56, 0.90)';
+          c.lineWidth = 2.4;
+          c.stroke();
+        }
+        c.restore();
+      }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.needsUpdate = true;
+      _stageSchoolTexCache[kind] = tex;
+      return tex;
+    }
+
+    function spawnStageParticles(x, y, z, count, colorA, colorB, speedScale = 1.0, isPetal = false) {
+      if (!scene || particles.length > 120) return;
+      const matA = getSharedBasicMat(colorA, isPetal, 0.92);
+      const matB = getSharedBasicMat(colorB || colorA, isPetal, 0.90);
+      const geo = isPetal ? sharedPetalGeo : sharedDropGeo;
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(geo, i % 2 === 0 ? matA : matB);
+        p.position.set(x, y, z);
+        scene.add(p);
+        const a = (Math.PI * 2 * i) / Math.max(1, count) + Math.random() * 0.4;
+        const sp = (0.06 + Math.random() * 0.08) * speedScale;
+        particles.push({
+          mesh: p,
+          baseScale: (isPetal ? 0.95 : 0.85) + Math.random() * 0.45,
+          vx: Math.cos(a) * sp,
+          vy: (0.06 + Math.random() * 0.07) * speedScale,
+          vz: Math.sin(a) * sp,
+          g: isPetal ? -0.0018 : -0.0046,
+          life: isPetal ? 1.2 : 0.85,
+          spin: isPetal ? 0.16 : 0.22,
+        });
+      }
+    }
+
+    function spawnStageBolt(x1, y1, z1, x2, y2, z2, coreCol, glowCol, widthScale = 1.0, lifeSec = 0.38, jitterScale = 1.0) {
+      if (!scene || !sharedStageBoltGeo || stageBolts.length >= 26) return;
+      const segCount = 6;
+      let entry = stageBoltPool.pop();
+      if (!entry) {
+        const group = new THREE.Group();
+        const cores = [];
+        const glows = [];
+        const fMat = getSharedBasicMat('#ffffff', false, 0.95);
+        for (let i = 0; i < segCount; i++) {
+          const core = new THREE.Mesh(sharedStageBoltGeo, fMat);
+          const glow = new THREE.Mesh(sharedStageBoltGeo, fMat);
+          group.add(core);
+          group.add(glow);
+          cores.push(core);
+          glows.push(glow);
+        }
+        entry = { group, cores, glows, life: 0, maxLife: 0.36, widthScale: 1.0 };
+      } else {
+        entry.group.visible = true;
+      }
+
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const dz = z2 - z1;
+      const dist = Math.hypot(dx, dy, dz) || 1;
+      const perpX = -dz / Math.max(0.1, Math.hypot(dx, dz) || 1);
+      const perpZ = dx / Math.max(0.1, Math.hypot(dx, dz) || 1);
+      const pts = [];
+      for (let i = 0; i <= segCount; i++) {
+        const t = i / segCount;
+        const env = (i === 0 || i === segCount) ? 0 : Math.sin(t * Math.PI);
+        const jSide = (Math.random() - 0.5) * Math.min(0.65, dist * 0.22) * jitterScale * env;
+        const jY = (Math.random() - 0.5) * 0.32 * jitterScale * env;
+        pts.push({
+          x: x1 + dx * t + perpX * jSide,
+          y: y1 + dy * t + jY,
+          z: z1 + dz * t + perpZ * jSide,
+        });
+      }
+
+      const coreMat = getSharedBasicMat(coreCol || '#f2e6ff', false, 0.96);
+      const glowMat = getSharedBasicMat(glowCol || '#7b42c8', false, 0.44);
+      for (let i = 0; i < segCount; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        _v1.set(a.x, a.y, a.z);
+        _v2.set(b.x, b.y, b.z);
+        _v3.subVectors(_v2, _v1);
+        const len = Math.max(0.05, _v3.length());
+        _v4.copy(_v3).divideScalar(len);
+
+        const core = entry.cores[i];
+        core.material = coreMat;
+        core.position.set((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5);
+        core.scale.set(0.048 * widthScale, len * 1.05, 0.048 * widthScale);
+        core.quaternion.setFromUnitVectors(_upAxis, _v4);
+
+        const glow = entry.glows[i];
+        glow.material = glowMat;
+        glow.position.copy(core.position);
+        glow.scale.set(0.15 * widthScale, len * 1.05, 0.15 * widthScale);
+        glow.quaternion.copy(core.quaternion);
+      }
+      entry.life = lifeSec;
+      entry.maxLife = lifeSec;
+      entry.widthScale = widthScale;
+      scene.add(entry.group);
+      stageBolts.push(entry);
+    }
+
+    function spawnStageDecal(kind, x, y, z, maxScale = 2.6, durationSec = 1.7, rotSpeed = 0.65) {
+      if (!scene || !sharedStageDecalGeo || stageDecals.length >= 12) return;
+      const tex = getStageSchoolDecalTex(kind);
+      if (!tex) return;
+      let entry = stageDecalPool.pop();
+      if (!entry) {
+        const mat = new THREE.MeshBasicMaterial({
+          map: tex,
+          transparent: true,
+          opacity: 0.90,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        const mesh = new THREE.Mesh(sharedStageDecalGeo, mat);
+        mesh.rotation.x = -Math.PI * 0.5;
+        mesh.renderOrder = 12;
+        entry = { mesh, mat, life: 0, maxLife: 1.6, maxScale: 2.6, rotSpeed: 0.6 };
+      } else {
+        entry.mat.map = tex;
+        entry.mat.opacity = 0.90;
+        entry.mat.needsUpdate = true;
+        entry.mesh.visible = true;
+      }
+      entry.mesh.position.set(x, y + 0.06, z);
+      entry.mesh.rotation.set(-Math.PI * 0.5, 0, 0);
+      entry.mesh.scale.setScalar(0.25);
+      entry.life = durationSec;
+      entry.maxLife = durationSec;
+      entry.maxScale = maxScale;
+      entry.rotSpeed = rotSpeed;
+      scene.add(entry.mesh);
+      stageDecals.push(entry);
+    }
+
+    function spawnStagePillar(x, y, z, color = '#a8d8ff', durationSec = 1.65) {
+      if (!scene || !sharedStagePillarGeo || stagePillars.length >= 12) return;
+      let entry = stagePillarPool.pop();
+      if (!entry) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: new THREE.Color(color),
+          transparent: true,
+          opacity: 0.44,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        const mesh = new THREE.Mesh(sharedStagePillarGeo, mat);
+        mesh.renderOrder = 16;
+        entry = { mesh, mat, life: 0, maxLife: 1.6 };
+      } else {
+        entry.mat.color.set(color);
+        entry.mat.opacity = 0.44;
+        entry.mesh.visible = true;
+      }
+      entry.mesh.position.set(x, y + 0.02, z);
+      entry.mesh.scale.set(1, 1, 1);
+      entry.life = durationSec;
+      entry.maxLife = durationSec;
+      scene.add(entry.mesh);
+      stagePillars.push(entry);
+    }
+
+    function spawnStageWisp(sx, sy, sz, color = '#2a8f72', accentColor = '#a8fae0') {
+      if (!scene || !sharedStageWispGeo || stageWisps.length >= 20) return;
+      const mat = getSharedBasicMat(accentColor, false, 0.94);
+      const mesh = new THREE.Mesh(sharedStageWispGeo, mat);
+      mesh.position.set(sx, sy + 0.55, sz);
+      scene.add(mesh);
+      const side = (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 1.3);
+      stageWisps.push({
+        mesh,
+        sx, sy: sy + 0.55, sz,
+        cx: sx * 0.5 + side,
+        cy: 1.35 + Math.random() * 0.8,
+        cz: (sz + 0.2) * 0.5,
+        t: 0,
+        speed: 1.45 + Math.random() * 0.4,
+        color,
+      });
+    }
+
+    function ensureStageHeroDome() {
+      if (stageHeroDome3d || !scene) return stageHeroDome3d;
+      const grp = new THREE.Group();
+      grp.position.set(0, -0.15, 0.2);
+      stageHeroDomeMat = new THREE.MeshBasicMaterial({
+        color: '#e4b84a',
+        transparent: true,
+        opacity: 0.24,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const dome = new THREE.Mesh(markSharedGeo(new THREE.IcosahedronGeometry(1.18, 1)), stageHeroDomeMat);
+      grp.add(dome);
+      const ringA = new THREE.Mesh(markSharedGeo(new THREE.TorusGeometry(1.22, 0.032, 6, 8)), getSharedBasicMat('#f6df8c', true, 0.82));
+      ringA.rotation.x = Math.PI * 0.5;
+      grp.add(ringA);
+      const ringB = new THREE.Mesh(markSharedGeo(new THREE.TorusGeometry(1.06, 0.022, 6, 8)), getSharedBasicMat('#c9962c', true, 0.65));
+      ringB.rotation.x = Math.PI * 0.5;
+      ringB.position.y = 0.36;
+      grp.add(ringB);
+      grp.visible = false;
+      scene.add(grp);
+      stageHeroDome3d = grp;
+      return grp;
+    }
+
+    function spawnStageShieldDome(durationSec = 1.9) {
+      stageShieldVfxTimer = Math.max(stageShieldVfxTimer, durationSec);
+      const grp = ensureStageHeroDome();
+      if (grp) grp.visible = true;
+    }
+
+    function ensureStageSwordWall() {
+      if (stageSwordWall3d || !scene) return stageSwordWall3d;
+      const grp = new THREE.Group();
+      grp.position.set(0, STAGE_GROUND_Y, 0.2);
+      const goldPal = { blade: '#fdf5dc', edge: '#d4a030', guard: '#8c6318', vfx: '#f6df8c' };
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI * 2) / 8;
+        const sw = build3DSword('heavy', goldPal, { withAura: false });
+        sw.scale.setScalar(0.68);
+        sw.position.set(Math.cos(a) * 2.15, 1.15, Math.sin(a) * 2.15);
+        sw.rotation.y = -a + Math.PI * 0.5;
+        sw.rotation.z = Math.PI;
+        grp.add(sw);
+      }
+      grp.visible = false;
+      scene.add(grp);
+      stageSwordWall3d = grp;
+      return grp;
+    }
+
+    function spawnStageSwordWall(durationSec = 2.5) {
+      stageSwordWallState.active = true;
+      stageSwordWallState.timer = durationSec;
+      stageSwordWallState.maxTimer = durationSec;
+      stageSwordWallState.pulseAcc = 0;
+      const grp = ensureStageSwordWall();
+      if (grp) grp.visible = true;
+    }
+
+    function ensureStageThunderCloud() {
+      if (stageThunderCloud3d || !scene) return stageThunderCloud3d;
+      const grp = new THREE.Group();
+      grp.position.set(0, 3.3, -1.3);
+      const cGeo = markSharedGeo(new THREE.DodecahedronGeometry(0.75, 0));
+      const darkMat = getSharedBasicMat('#1d1330', false, 0.72);
+      const violetMat = getSharedBasicMat('#5e2ea8', false, 0.44);
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI * 2) / 10;
+        const r = 2.6 + (i % 2) * 0.65;
+        const puff = new THREE.Mesh(cGeo, i % 3 === 0 ? violetMat : darkMat);
+        puff.position.set(Math.cos(a) * r, (i % 2) * 0.25, Math.sin(a) * r);
+        puff.scale.set(1.5, 0.52, 1.3);
+        grp.add(puff);
+      }
+      grp.visible = false;
+      scene.add(grp);
+      stageThunderCloud3d = grp;
+      return grp;
+    }
+
+    function spawnStageThunderCloud(durationSec = 2.0) {
+      stageThunderCloudState.active = true;
+      stageThunderCloudState.timer = durationSec;
+      stageThunderCloudState.maxTimer = durationSec;
+      const grp = ensureStageThunderCloud();
+      if (grp) grp.visible = true;
+    }
+
+    function spawnStageCrashingSword(sx, sy, sz, tx, ty, tz, scale = 1.65, delay = 0, color = '#b62e22', withCrater = true) {
+      if (!scene) return;
+      const sw = acquireRainSwordMesh(color);
+      sw.scale.set(scale * 1.15, scale * 1.25, scale * 1.15);
+      if (!sw.userData._rainStart) sw.userData._rainStart = new THREE.Vector3();
+      if (!sw.userData._rainTarget) sw.userData._rainTarget = new THREE.Vector3();
+      sw.userData._rainStart.set(sx, sy, sz);
+      sw.userData._rainTarget.set(tx, ty, tz);
+      sw.position.copy(sw.userData._rainStart);
+      _v1.subVectors(sw.userData._rainTarget, sw.userData._rainStart).normalize();
+      sw.quaternion.setFromUnitVectors(_upAxis, _v1);
+      sw.visible = false;
+      scene.add(sw);
+      stageHeavyCrashing.push({
+        mesh: sw,
+        start: sw.userData._rainStart,
+        target: sw.userData._rainTarget,
+        progress: -delay,
+        color,
+        withCrater,
+        hit: false,
+      });
+    }
+
+    function spawnStageStarVolley(targets) {
+      const count = 10;
+      const positions = [];
+      for (let i = 0; i < count; i++) {
+        const a = (i * Math.PI * 2) / count;
+        positions.push({
+          x: Math.cos(a) * 3.4,
+          y: 1.55 + (i % 2) * 0.45,
+          z: -1.4 + Math.sin(a) * 2.6,
+        });
+      }
+      for (let i = 0; i < count; i++) {
+        const pA = positions[i];
+        const pB = positions[(i + 1) % count];
+        spawnStageBolt(pA.x, pA.y, pA.z, pB.x, pB.y, pB.z, '#e0f2ff', '#4c86d4', 0.72, 0.50, 0.08);
+      }
+      for (let i = 0; i < count; i++) {
+        const p = positions[i];
+        const tgt = targets && targets.length ? targets[i % targets.length] : null;
+        const tx = tgt ? tgt.x : (Math.random() - 0.5) * 1.6;
+        const tz = tgt ? tgt.z : -1.4 + (Math.random() - 0.5) * 1.6;
+        const ty = STAGE_GROUND_Y + 0.4;
+        const sw = acquireRainSwordMesh('#3c6cb0');
+        sw.scale.setScalar(0.75);
+        if (!sw.userData._rainStart) sw.userData._rainStart = new THREE.Vector3();
+        if (!sw.userData._rainTarget) sw.userData._rainTarget = new THREE.Vector3();
+        sw.userData._rainStart.set(p.x, p.y, p.z);
+        sw.userData._rainTarget.set(tx, ty, tz);
+        sw.position.copy(sw.userData._rainStart);
+        _v1.subVectors(sw.userData._rainTarget, sw.userData._rainStart).normalize();
+        sw.quaternion.setFromUnitVectors(_upAxis, _v1);
+        sw.visible = true;
+        scene.add(sw);
+        stageStarBlades.push({
+          mesh: sw,
+          start: sw.userData._rainStart,
+          target: sw.userData._rainTarget,
+          timer: -0.24 - i * 0.025,
+          hit: false,
+        });
+      }
+    }
+
+    function updateStageSchoolVfx(dtSec) {
+      if (stageShieldVfxTimer > 0) {
+        stageShieldVfxTimer = Math.max(0, stageShieldVfxTimer - dtSec);
+        if (stageHeroDome3d) {
+          stageHeroDome3d.visible = stageShieldVfxTimer > 0.01;
+          stageHeroDome3d.rotation.y = clockTime * 1.6;
+          const fade = Math.min(1, stageShieldVfxTimer / 0.45);
+          stageHeroDome3d.scale.setScalar(0.96 + Math.sin(clockTime * 5.2) * 0.05);
+          if (stageHeroDomeMat) stageHeroDomeMat.opacity = 0.24 * fade;
+        }
+      } else if (stageHeroDome3d && stageHeroDome3d.visible) {
+        stageHeroDome3d.visible = false;
+      }
+
+      if (stageSwordWallState.active) {
+        stageSwordWallState.timer -= dtSec;
+        stageSwordWallState.angle += dtSec * 3.1;
+        stageSwordWallState.pulseAcc += dtSec;
+        if (stageSwordWallState.pulseAcc >= 0.56) {
+          stageSwordWallState.pulseAcc = 0;
+          spawn3DRing(0, STAGE_GROUND_Y, 0.2, 3.6, '#e4b84a');
+        }
+        if (stageSwordWall3d) {
+          stageSwordWall3d.rotation.y = stageSwordWallState.angle;
+          const frac = Math.max(0, stageSwordWallState.timer / stageSwordWallState.maxTimer);
+          const sc = frac > 0.85 ? (1 - frac) / 0.15 : (frac < 0.18 ? frac / 0.18 : 1.0);
+          stageSwordWall3d.scale.setScalar(Math.max(0.05, sc));
+        }
+        if (stageSwordWallState.timer <= 0) {
+          stageSwordWallState.active = false;
+          if (stageSwordWall3d) stageSwordWall3d.visible = false;
+        }
+      }
+
+      if (stageThunderCloudState.active) {
+        stageThunderCloudState.timer -= dtSec;
+        stageThunderCloudState.angle += dtSec * 2.0;
+        if (stageThunderCloud3d) {
+          stageThunderCloud3d.rotation.y = stageThunderCloudState.angle;
+          const f = Math.max(0, stageThunderCloudState.timer / stageThunderCloudState.maxTimer);
+          stageThunderCloud3d.scale.setScalar(f < 0.25 ? Math.max(0.05, f / 0.25) : 1.0);
+        }
+        if (stageThunderCloudState.timer <= 0) {
+          stageThunderCloudState.active = false;
+          if (stageThunderCloud3d) stageThunderCloud3d.visible = false;
+        }
+      }
+
+      for (let i = stageBolts.length - 1; i >= 0; i--) {
+        const b = stageBolts[i];
+        b.life -= dtSec;
+        if (b.life <= 0) {
+          b.group.visible = false;
+          scene.remove(b.group);
+          if (stageBoltPool.length < 28) stageBoltPool.push(b);
+          stageBolts.splice(i, 1);
+        } else {
+          const r = Math.max(0.15, b.life / b.maxLife) * (b.widthScale || 1.0);
+          for (let k = 0; k < b.cores.length; k++) {
+            b.cores[k].scale.x = 0.048 * r;
+            b.cores[k].scale.z = 0.048 * r;
+            b.glows[k].scale.x = 0.15 * r;
+            b.glows[k].scale.z = 0.15 * r;
+          }
+        }
+      }
+
+      for (let i = stageDecals.length - 1; i >= 0; i--) {
+        const d = stageDecals[i];
+        d.life -= dtSec;
+        if (d.life <= 0) {
+          d.mesh.visible = false;
+          scene.remove(d.mesh);
+          if (stageDecalPool.length < 14) stageDecalPool.push(d);
+          else d.mat.dispose();
+          stageDecals.splice(i, 1);
+        } else {
+          const prog = 1 - d.life / d.maxLife;
+          const easeIn = Math.min(1, prog * 5.2);
+          d.mesh.scale.setScalar(d.maxScale * (0.35 + 0.65 * easeIn));
+          d.mesh.rotation.z += d.rotSpeed * dtSec;
+          d.mat.opacity = 0.90 * (d.life < 0.45 ? d.life / 0.45 : 1.0);
+        }
+      }
+
+      for (let i = stagePillars.length - 1; i >= 0; i--) {
+        const p = stagePillars[i];
+        p.life -= dtSec;
+        if (p.life <= 0) {
+          p.mesh.visible = false;
+          scene.remove(p.mesh);
+          if (stagePillarPool.length < 14) stagePillarPool.push(p);
+          else p.mat.dispose();
+          stagePillars.splice(i, 1);
+        } else {
+          const frac = p.life / p.maxLife;
+          const pulse = 0.9 + Math.sin(clockTime * 11 + i) * 0.12;
+          p.mesh.scale.set(pulse * (0.4 + 0.6 * frac), 1.0, pulse * (0.4 + 0.6 * frac));
+          p.mesh.rotation.y += dtSec * 1.8;
+          p.mat.opacity = 0.44 * Math.min(1, frac * 2.4);
+        }
+      }
+
+      for (let i = stageWisps.length - 1; i >= 0; i--) {
+        const w = stageWisps[i];
+        w.t += w.speed * dtSec;
+        if (w.t >= 1.0) {
+          scene.remove(w.mesh);
+          spawn3DRing(0, STAGE_GROUND_Y, 0.2, 1.35, w.color);
+          stageWisps.splice(i, 1);
+        } else {
+          const t = w.t;
+          const u = 1 - t;
+          w.mesh.position.set(
+            u * u * w.sx + 2 * u * t * w.cx + t * t * 0,
+            u * u * w.sy + 2 * u * t * w.cy + t * t * 0.15,
+            u * u * w.sz + 2 * u * t * w.cz + t * t * 0.25
+          );
+          w.mesh.scale.setScalar(0.75 + Math.sin(t * Math.PI) * 0.65);
+        }
+      }
+
+      for (let i = stageHeavyCrashing.length - 1; i >= 0; i--) {
+        const cs = stageHeavyCrashing[i];
+        cs.progress += 4.6 * dtSec;
+        if (cs.progress < 0) continue;
+        cs.mesh.visible = true;
+        const p = Math.min(1.0, cs.progress);
+        cs.mesh.position.lerpVectors(cs.start, cs.target, p * p * p);
+        if (p >= 1.0 && !cs.hit) {
+          cs.hit = true;
+          if (cs.withCrater) spawnStageDecal('crater', cs.target.x, STAGE_GROUND_Y, cs.target.z, 2.2, 1.8, 0);
+          spawn3DRing(cs.target.x, STAGE_GROUND_Y, cs.target.z, 2.8, cs.color);
+          spawn3DRing(cs.target.x, STAGE_GROUND_Y, cs.target.z, 1.9, '#241614');
+          spawnStageParticles(cs.target.x, STAGE_GROUND_Y + 0.35, cs.target.z, 8, '#241614', '#e87c4a', 1.25, false);
+          shakeAmt = Math.max(shakeAmt, 0.34);
+        }
+        if (cs.progress >= 1.6) {
+          scene.remove(cs.mesh);
+          releaseRainSwordMesh(cs.mesh);
+          stageHeavyCrashing.splice(i, 1);
+        }
+      }
+
+      for (let i = stageStarBlades.length - 1; i >= 0; i--) {
+        const sb = stageStarBlades[i];
+        sb.timer += dtSec;
+        if (sb.timer < 0) {
+          sb.mesh.position.y = sb.start.y + Math.sin(clockTime * 14 + i) * 0.05;
+          continue;
+        }
+        const p = Math.min(1.0, sb.timer * 4.4);
+        sb.mesh.position.lerpVectors(sb.start, sb.target, p * p);
+        if (p >= 1.0 && !sb.hit) {
+          sb.hit = true;
+          spawn3DRing(sb.target.x, STAGE_GROUND_Y, sb.target.z, 1.45, '#8cbef2');
+          spawnStageParticles(sb.target.x, sb.target.y, sb.target.z, 4, '#e6f4ff', '#3c6cb0', 0.95, false);
+        }
+        if (sb.timer >= 0.45) {
+          scene.remove(sb.mesh);
+          releaseRainSwordMesh(sb.mesh);
+          stageStarBlades.splice(i, 1);
+        }
+      }
+    }
+
     /* --------------------------------------------------------------------------
        4. 公共接口（100% 兼容原 InkVfx + 新增 3D 英雄形态同步）
        -------------------------------------------------------------------------- */
@@ -7665,6 +8445,7 @@
       if (opts.swordShape) cfgSwordShape = String(opts.swordShape);
       if (opts.realmStage !== undefined) cfgRealmStage = Math.max(0, Math.min(9, Number(opts.realmStage) || 0));
       if (opts.palette) cfgPalette = { ...cfgPalette, ...opts.palette };
+      applySchoolConfig(opts);
       syncQiRibbonColors();
       if (ready) rebuildHeroModel();
     }
@@ -7718,6 +8499,7 @@
         cfgPalette = { ...cfgPalette, ...opts.palette };
         syncQiRibbonColors();
       }
+      applySchoolConfig(opts);
 
       if (ready) {
         rebuildHeroModel();
@@ -7740,9 +8522,20 @@
       };
     }
 
-    function cleaveHorde(dmg, crit, isIncarnate, color1, color2, swipeAngle) {
+    function cleaveHorde(dmg, crit, isIncarnate, color1, color2, swipeAngle, vfxOpts) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
       if (!ready) return { slain: 0, hitCount: 0, specialSlain, shieldBroken: false };
+
+      let c1Arg = color1;
+      let c2Arg = color2;
+      let extraVfx = vfxOpts;
+      if (color1 && typeof color1 === 'object') {
+        extraVfx = color1;
+        c1Arg = color1.color1 || null;
+        c2Arg = color1.color2 || null;
+      } else if (swipeAngle && typeof swipeAngle === 'object') {
+        extraVfx = swipeAngle;
+      }
       const hasSwipe = Number.isFinite(swipeAngle);
       // 自动过招节奏舒缓（~1.05s/剑），保留每次挥斩与妖物受击的清晰过程感；手势滑斩即时响应
       if (!hasSwipe && autoDuelCd > 0) {
@@ -7765,9 +8558,14 @@
         shakeAmt = Math.max(shakeAmt, 0.11);
       }
 
-      const c1 = crit ? '#c83b2b' : (color1 || cfgBladeColor || '#2b6b5c');
-      const c2 = crit ? '#f2c258' : (color2 || '#1a1815');
-      const sc = isIncarnate ? (crit ? 1.35 : 1.15) : (cfgArcUnlocked ? 1.08 : 0.92);
+      const activeStyle = extractStageSchoolOverride(extraVfx);
+      const pal = getStageSchoolPalette(activeStyle);
+      const useSchoolHue = activeStyle !== 'ink_steel';
+      const c1 = crit
+        ? (activeStyle === 'thunder_violet' ? '#b876ff' : activeStyle === 'lotus_jade' ? '#58e0b0' : activeStyle === 'star_indigo' ? '#70b4ff' : '#d8422e')
+        : (useSchoolHue ? pal.primary : (c1Arg || pal.primary));
+      const c2 = crit ? pal.accent : (useSchoolHue ? pal.secondary : (c2Arg || pal.secondary));
+      const sc = (isIncarnate ? (crit ? 1.35 : 1.15) : (cfgArcUnlocked ? 1.08 : 0.92)) * (pal.slashScale || 1.0);
       const formTilt = activeComboForm === 0
         ? (Math.random() - 0.5) * 0.24
         : activeComboForm === 1
@@ -7775,9 +8573,9 @@
           : -0.52 + (Math.random() - 0.5) * 0.22;
 
       spawn3DSlash(c1, c2, sc, hasSwipe ? null : formTilt, hasSwipe ? swipeAngle : null);
-      if (crit || isIncarnate) {
+      if (crit || isIncarnate || activeStyle === 'heavy_crimson') {
         spawn3DSlash(
-          c2,
+          pal.accent,
           c1,
           sc * 0.85,
           hasSwipe ? null : (formTilt + (Math.random() < 0.5 ? 0.55 : -0.55)),
@@ -7791,6 +8589,51 @@
       const arcBonus = cfgArcUnlocked ? 1 : 0;
       const maxTargets = isIncarnate ? (crit ? 4 : 3) : (crit ? 3 + arcBonus : 2 + arcBonus);
       const victims = sorted.slice(0, maxTargets).map((x) => x.m);
+
+      // 6大剑道流派普攻标志性水墨视觉特效（移动端 3D 高台同步）
+      if (activeStyle === 'heavy_crimson') {
+        spawn3DRing(0, STAGE_GROUND_Y, -1.1, 2.8, pal.primary);
+        spawn3DRing(0, STAGE_GROUND_Y, -1.1, 1.8, pal.secondary);
+        spawnStageParticles(0, STAGE_GROUND_Y + 0.3, -1.1, 6, '#241614', '#e87c4a', 1.15, false);
+        shakeAmt = Math.max(shakeAmt, 0.18);
+      } else if (activeStyle === 'shield_gold') {
+        spawn3DRing(0, STAGE_GROUND_Y, 0.2, 2.5, '#e8bd54');
+        spawn3DRing(0, STAGE_GROUND_Y, 0.2, 1.6, '#f6df8c');
+        spawnStageShieldDome(0.45);
+      } else if (activeStyle === 'thunder_violet') {
+        const primary = victims[0] || null;
+        if (primary) {
+          spawnStageBolt(0, 0.35, 0.2, primary.x, primary.y + 0.65, primary.z, '#f4e8ff', '#7b42c8', 1.0, 0.36, 0.95);
+          let prev = primary;
+          const rest = sorted.map((x) => x.m).filter((m) => m !== primary).slice(0, 2);
+          for (let k = 0; k < rest.length; k++) {
+            const nxt = rest[k];
+            spawnStageBolt(prev.x, prev.y + 0.65, prev.z, nxt.x, nxt.y + 0.65, nxt.z, '#f4e8ff', '#8d52e0', 0.92, 0.38, 1.1);
+            spawn3DRing(nxt.x, STAGE_GROUND_Y, nxt.z, 1.15, '#7b42c8');
+            prev = nxt;
+          }
+        } else {
+          spawnStageBolt(0, 0.35, 0.2, 0, -0.3, -2.8, '#f4e8ff', '#7b42c8', 1.0, 0.32, 1.0);
+        }
+      } else if (activeStyle === 'star_indigo') {
+        spawnStageBolt(0, 0.25, 0.2, 0, -0.1, -3.4, '#e6f4ff', '#3c6cb0', 1.1, 0.32, 0.08);
+        mobSlowFrames = Math.max(mobSlowFrames, 36);
+        for (let i = 0; i < victims.length; i++) {
+          spawn3DRing(victims[i].x, STAGE_GROUND_Y, victims[i].z, 1.45, '#8cbef2');
+        }
+      } else if (activeStyle === 'talisman_flame') {
+        spawnStageParticles(0, 0.1, -0.8, 8, '#e85a2e', '#f5c04a', 1.15, false);
+        for (let i = 0; i < victims.length; i++) {
+          spawn3DRing(victims[i].x, STAGE_GROUND_Y, victims[i].z, 1.5, '#d44424');
+        }
+      } else if (activeStyle === 'lotus_jade') {
+        spawn3DRing(0, STAGE_GROUND_Y, 0.2, 2.2, '#52c9a0');
+        const wCnt = victims.length ? Math.min(3, victims.length + 1) : 2;
+        for (let i = 0; i < wCnt; i++) {
+          const vm = victims.length ? victims[i % victims.length] : null;
+          spawnStageWisp(vm ? vm.x : (i - 0.5) * 1.6, STAGE_GROUND_Y, vm ? vm.z : -1.6, '#2a8f72', '#a8fae0');
+        }
+      }
 
       let slain = 0;
       const flags = { shieldBroken: false };
@@ -7813,27 +8656,101 @@
       return { slain, hitCount: victims.length, specialSlain, shieldBroken: flags.shieldBroken };
     }
 
-    function clearHordeWithWanJian(color1) {
+    function clearHordeWithWanJian(color1, vfxOpts) {
       if (!ready) return 0;
       castTimer = CAST_DURATION;
+      let colArg = color1;
+      let extraVfx = vfxOpts;
+      if (color1 && typeof color1 === 'object') {
+        extraVfx = color1;
+        colArg = color1.color1 || color1.schoolColor || null;
+      }
+      const activeStyle = extractStageSchoolOverride(extraVfx);
+      const pal = getStageSchoolPalette(activeStyle);
       const victims = horde.slice();
-      const total = Math.max(14, victims.length + 6);
-      shakeAmt = Math.max(shakeAmt, 0.42);
-      flashColor.set('#f4d27c');
-      flashVal = 0.35;
-      arrayPulse = 1.2;
+      shakeAmt = Math.max(shakeAmt, 0.44);
+      flashColor.set(pal.flash);
+      flashVal = 0.36;
+      arrayPulse = 1.3;
 
-      for (let i = 0; i < total; i++) {
-        const mob = victims.length ? victims[i % victims.length] : null;
-        const tx = mob ? mob.x : (Math.random() - 0.5) * 5.2;
-        const tz = mob ? mob.z : -0.5 - Math.random() * 3.6;
-        spawn3DRainSword(tx, -1.25, tz, i % 2 === 0 ? '#b83628' : (color1 || '#2b6b5c'), i * 0.055, 0.76);
+      let hitColor = pal.primary;
+      if (activeStyle === 'heavy_crimson') {
+        // E 破军陨星剑：6 柄巨型朱砂玄铁重剑斜贯天穹陨落
+        spawn3DRing(0, STAGE_GROUND_Y, -1.0, 4.6, '#b62e22');
+        for (let i = 0; i < 6; i++) {
+          const mob = victims.length ? victims[i % victims.length] : null;
+          const tx = mob ? mob.x : (Math.random() - 0.5) * 4.4;
+          const tz = mob ? mob.z : -0.6 - Math.random() * 2.8;
+          spawnStageCrashingSword(tx - 2.4, 7.2, tz - 1.8, tx, STAGE_GROUND_Y, tz, 1.55, i * 0.08, '#b62e22', true);
+        }
+      } else if (activeStyle === 'shield_gold') {
+        // E 镇岳剑壁：8 柄鎏金守护重剑旋转剑壁 + 持久金钟护盾 + 金色八卦阵印
+        spawnStageShieldDome(2.5);
+        spawnStageSwordWall(2.5);
+        spawnStageDecal('shield_bagua', 0, STAGE_GROUND_Y, 0.2, 3.2, 2.4, 0.72);
+        spawn3DRing(0, STAGE_GROUND_Y, 0.2, 4.6, '#e4b84a');
+        spawn3DRing(0, STAGE_GROUND_Y, 0.2, 3.2, '#f6df8c');
+      } else if (activeStyle === 'thunder_violet') {
+        // E 九霄天雷阵：头顶旋转黑紫雷墨劫云 + 14 柄垂直紫雷剑与锯齿落雷
+        spawnStageThunderCloud(2.0);
+        spawn3DRing(0, STAGE_GROUND_Y, -1.0, 4.8, '#7b42c8');
+        for (let i = 0; i < 14; i++) {
+          const mob = victims.length ? victims[i % victims.length] : null;
+          const tx = mob ? mob.x : (Math.random() - 0.5) * 4.8;
+          const tz = mob ? mob.z : -0.5 - Math.random() * 3.2;
+          spawn3DRainSword(tx, STAGE_GROUND_Y + 0.1, tz, i % 2 === 0 ? '#8c4ae8' : '#e6d0ff', i * 0.04, 0.80);
+          spawnStageBolt(tx + (Math.random() - 0.5) * 0.6, 5.5, tz, tx, STAGE_GROUND_Y + 0.15, tz, '#f6ecff', '#7b42c8', 1.15, 0.44 + (i % 3) * 0.08, 1.25);
+        }
+      } else if (activeStyle === 'star_indigo') {
+        // E 斗转星移剑：10 柄悬浮星剑星轨锁敌同步内刺
+        partyFreezeFrames = Math.max(partyFreezeFrames, 85);
+        spawnStageDecal('star', 0, STAGE_GROUND_Y, -1.0, 3.8, 2.2, 0.65);
+        spawn3DRing(0, STAGE_GROUND_Y, -1.0, 4.8, '#3c6cb0');
+        spawnStageStarVolley(victims);
+      } else if (activeStyle === 'talisman_flame') {
+        // E 赤霄焚天剑雨：炽焰朱砂符剑雨 + 火纹涟漪
+        spawnStageDecal('talisman', 0, STAGE_GROUND_Y, -1.0, 3.4, 2.0, -0.35);
+        spawn3DRing(0, STAGE_GROUND_Y, -1.0, 4.8, '#d44424');
+        for (let i = 0; i < 16; i++) {
+          const mob = victims.length ? victims[i % victims.length] : null;
+          const tx = mob ? mob.x : (Math.random() - 0.5) * 5.0;
+          const tz = mob ? mob.z : -0.5 - Math.random() * 3.4;
+          spawn3DRainSword(tx, STAGE_GROUND_Y + 0.1, tz, i % 3 === 0 ? '#f5a442' : '#d44424', i * 0.045, 0.82);
+        }
+        spawnStageParticles(0, STAGE_GROUND_Y + 0.4, -1.2, 16, '#e85a2e', '#f5a442', 1.25, false);
+      } else if (activeStyle === 'lotus_jade') {
+        // E 净世青莲剑海：碧玉莲瓣旋风 + 青瓷灵剑雨 + 生机同心环 + 回春灵息
+        mobSlowFrames = Math.max(mobSlowFrames, 120);
+        spawnStageDecal('lotus', 0, STAGE_GROUND_Y, -0.6, 3.8, 2.3, 0.8);
+        spawn3DRing(0, STAGE_GROUND_Y, 0.2, 4.8, '#2a8f72');
+        spawn3DRing(0, STAGE_GROUND_Y, 0.2, 3.4, '#7ce6be');
+        spawnStageParticles(0, -0.1, 0.0, 28, '#52c9a0', '#e4fff5', 1.35, true);
+        for (let i = 0; i < 12; i++) {
+          const mob = victims.length ? victims[i % victims.length] : null;
+          const tx = mob ? mob.x : (Math.random() - 0.5) * 4.8;
+          const tz = mob ? mob.z : -0.5 - Math.random() * 3.2;
+          spawn3DRainSword(tx, STAGE_GROUND_Y + 0.1, tz, i % 2 === 0 ? '#2a8f72' : '#7ce6be', i * 0.045, 0.78);
+        }
+        for (let i = 0; i < 4; i++) {
+          const mob = victims.length ? victims[i % victims.length] : null;
+          spawnStageWisp(mob ? mob.x : (i - 1.5) * 1.2, STAGE_GROUND_Y, mob ? mob.z : -1.8, '#2a8f72', '#a8fae0');
+        }
+      } else {
+        // ink_steel：经典银墨万剑归宗
+        hitColor = colArg || pal.primary;
+        const total = Math.max(14, victims.length + 6);
+        for (let i = 0; i < total; i++) {
+          const mob = victims.length ? victims[i % victims.length] : null;
+          const tx = mob ? mob.x : (Math.random() - 0.5) * 5.2;
+          const tz = mob ? mob.z : -0.5 - Math.random() * 3.6;
+          spawn3DRainSword(tx, -1.25, tz, i % 2 === 0 ? '#d8e0e4' : '#3d4448', i * 0.055, 0.76);
+        }
       }
 
       let slain = 0;
       for (let i = 0; i < victims.length; i++) {
         const m = victims[i];
-        if (applyDamageToMob(m, m.maxHp * 0.62, color1 || '#b83628', null, null, true, true)) {
+        if (applyDamageToMob(m, m.maxHp * 0.62, hitColor, null, null, true, true)) {
           slain += 1;
         }
       }
@@ -7975,13 +8892,124 @@
       return { slain, label: `${ally.name} · ${ally.skill_name}!` };
     }
 
-    function triggerSpiritUltimate(form, color1, freezeSec = 0) {
+    function triggerSpiritUltimate(form, color1, freezeSec = 0, vfxOpts) {
       if (!ready) return 0;
       castTimer = CAST_DURATION;
       let slain = 0;
-      const f = String(form || 'embryo');
+      let f = 'embryo';
+      let colArg = color1;
+      let fz = freezeSec;
+      let extraVfx = vfxOpts;
+      if (form && typeof form === 'object') {
+        extraVfx = form;
+        f = String(form.form || 'embryo');
+        colArg = form.color1 || form.schoolColor || null;
+        fz = Number(form.freezeSec || 0);
+      } else {
+        f = String(form || 'embryo');
+        if (color1 && typeof color1 === 'object') {
+          extraVfx = color1;
+          colArg = color1.color1 || null;
+        }
+      }
+      const activeStyle = extractStageSchoolOverride(extraVfx);
       shakeAmt = Math.max(shakeAmt, 0.36);
       arrayPulse = 1.3;
+
+      // 6大剑道流派绝技 Q 专属 3D 表现
+      if (activeStyle !== 'ink_steel' || (extraVfx && (extraVfx.vfxStyle || extraVfx.schoolId))) {
+        const pal = getStageSchoolPalette(activeStyle);
+        flashColor.set(pal.flash);
+        flashVal = 0.34;
+        const snap = horde.slice();
+
+        if (activeStyle === 'heavy_crimson') {
+          const focus = snap[0] || null;
+          const tx = focus ? focus.x : 0;
+          const tz = focus ? focus.z : -1.5;
+          spawnStageCrashingSword(tx - 1.2, 6.8, tz - 1.0, tx, STAGE_GROUND_Y, tz, 1.95, 0, '#b62e22', true);
+          spawn3DSlash('#b62e22', '#241614', 1.85, -0.45);
+          spawn3DRing(tx, STAGE_GROUND_Y, tz, 4.4, '#b62e22');
+          spawnStageParticles(tx, STAGE_GROUND_Y + 0.4, tz, 18, '#241614', '#e87c4a', 1.35, false);
+          shakeAmt = Math.max(shakeAmt, 0.50);
+        } else if (activeStyle === 'shield_gold') {
+          spawnStageShieldDome(1.9);
+          spawnStageDecal('shield_bagua', 0, STAGE_GROUND_Y, 0.2, 2.9, 1.9, 0.55);
+          spawn3DRing(0, STAGE_GROUND_Y, 0.2, 4.6, '#e4b84a');
+          spawn3DRing(0, STAGE_GROUND_Y, 0.2, 3.2, '#f6df8c');
+          spawnStageParticles(0, 0.1, 0.2, 16, '#f6df8c', '#c9962c', 1.15, false);
+          for (let i = 0; i < snap.length; i++) {
+            const ang = Math.atan2(snap[i].z, snap[i].x);
+            snap[i].vx += Math.cos(ang) * 0.32;
+            snap[i].vz += Math.sin(ang) * 0.32;
+          }
+        } else if (activeStyle === 'thunder_violet') {
+          spawn3DRing(0, STAGE_GROUND_Y, 0.2, 4.2, '#7b42c8');
+          spawn3DSlash('#9656eb', '#f0e2ff', 1.55, 0.25);
+          const chain = snap.slice(0, 6);
+          let px = 0, py = 0.35, pz = 0.2;
+          if (chain.length > 0) {
+            for (let i = 0; i < chain.length; i++) {
+              const m = chain[i];
+              spawnStageBolt(px, py, pz, m.x, m.y + 0.65, m.z, '#f6ecff', '#8648e0', 1.25, 0.56, 1.15);
+              spawn3DRing(m.x, STAGE_GROUND_Y, m.z, 1.45, '#9656eb');
+              spawnStageParticles(m.x, m.y + 0.6, m.z, 6, '#f6ecff', '#7b42c8', 1.1, false);
+              px = m.x; py = m.y + 0.65; pz = m.z;
+            }
+          } else {
+            for (let i = 0; i < 6; i++) {
+              const a = (i * Math.PI * 2) / 6;
+              spawnStageBolt(0, 0.35, 0.2, Math.cos(a) * 3.2, -0.6, -1.2 + Math.sin(a) * 2.4, '#f6ecff', '#8648e0', 1.15, 0.48, 1.2);
+            }
+          }
+        } else if (activeStyle === 'star_indigo') {
+          const fSec = fz > 0 ? fz : 2.3;
+          partyFreezeFrames = Math.max(partyFreezeFrames, Math.round(fSec * 60));
+          spawnStageDecal('star', 0, STAGE_GROUND_Y, -0.8, 3.6, fSec, -0.72);
+          spawn3DRing(0, STAGE_GROUND_Y, -0.8, 4.8, '#487ec8');
+          const targets = snap.slice(0, 6);
+          if (targets.length > 0) {
+            for (let i = 0; i < targets.length; i++) {
+              spawnStagePillar(targets[i].x, STAGE_GROUND_Y, targets[i].z, '#a8d8ff', Math.min(2.2, fSec));
+              spawn3DRing(targets[i].x, STAGE_GROUND_Y, targets[i].z, 1.35, '#c4e2ff');
+            }
+          } else {
+            for (let i = 0; i < 4; i++) {
+              const a = i * Math.PI * 0.5 + 0.4;
+              spawnStagePillar(Math.cos(a) * 2.2, STAGE_GROUND_Y, -1.2 + Math.sin(a) * 1.8, '#a8d8ff', 1.7);
+            }
+          }
+        } else if (activeStyle === 'talisman_flame') {
+          const focus = snap[0] || null;
+          const cx = focus ? focus.x : 0;
+          const cz = focus ? focus.z : -1.3;
+          spawnStageDecal('talisman', cx, STAGE_GROUND_Y, cz, 3.2, 1.85, 0.25);
+          spawn3DRing(cx, STAGE_GROUND_Y, cz, 4.8, '#d44424');
+          spawn3DRing(cx, STAGE_GROUND_Y, cz, 3.4, '#f5a442');
+          spawn3DRing(cx, STAGE_GROUND_Y, cz, 2.1, '#2c1410');
+          spawnStageParticles(cx, STAGE_GROUND_Y + 0.5, cz, 22, '#e85a2e', '#f5c04a', 1.35, false);
+        } else if (activeStyle === 'lotus_jade') {
+          mobSlowFrames = Math.max(mobSlowFrames, 120);
+          spawnStageDecal('lotus', 0, STAGE_GROUND_Y, 0.0, 3.4, 2.1, 0.52);
+          spawn3DRing(0, STAGE_GROUND_Y, 0.2, 4.6, '#2a8f72');
+          spawn3DRing(0, STAGE_GROUND_Y, 0.2, 3.2, '#9ff0d0');
+          spawnStageParticles(0, -0.2, 0.2, 24, '#52c9a0', '#e6f7f0', 1.25, true);
+          for (let i = 0; i < 4; i++) {
+            const a = (i * Math.PI * 0.5) + 0.3;
+            spawnStageWisp(Math.cos(a) * 2.4, STAGE_GROUND_Y, -0.6 + Math.sin(a) * 2.0, '#2a8f72', '#a8fae0');
+          }
+        } else {
+          // ink_steel
+          spawn3DRing(0, STAGE_GROUND_Y, 0.2, 4.2, '#3d4448');
+          spawn3DRing(0, STAGE_GROUND_Y, 0.2, 2.8, '#d8e0e4');
+          spawn3DSlash('#4a5359', '#1a1917', 1.45, 0.15);
+        }
+
+        for (let i = 0; i < snap.length; i++) {
+          if (applyDamageToMob(snap[i], snap[i].maxHp * 0.62, pal.primary, null, null, true, true)) slain++;
+        }
+        return { slain };
+      }
 
       if (f === 'lotus') {
         mobSlowFrames = Math.max(mobSlowFrames, 130);
@@ -8650,9 +9678,10 @@
         }
       }
 
-      // 移动端高台物理地面掉落、冲天稀有光柱与首领宝箱更新
+      // 移动端高台物理地面掉落、冲天稀有光柱与首领宝箱更新 + 6大剑道流派 3D 特效更新
       _stageLootTimeUniform.value = clockTime;
       updateStageDropsAndChests(dtNorm / 60);
+      updateStageSchoolVfx(dtNorm / 60);
 
       renderer.render(scene, camera);
     }
@@ -8664,16 +9693,22 @@
       setPaused,
       syncHeroVisual,
       syncHordeConfig,
+      syncConfig: syncHordeConfig,
       getActiveSpecialNotice,
       cleaveHorde,
+      triggerSlash: cleaveHorde,
       clearHordeWithWanJian,
       spawnWanJian: clearHordeWithWanJian,
+      triggerUlt: clearHordeWithWanJian,
+      castUlt: clearHordeWithWanJian,
       spawnSpiritBurst,
       triggerEmbryoAssist,
       triggerDragonPierce,
       tickSwordWheel,
       triggerPartyCoop,
       triggerSpiritUltimate,
+      triggerSpiritSkill: triggerSpiritUltimate,
+      castSpiritSkill: triggerSpiritUltimate,
       setHideJunkDrops,
       spawnGroundDrop,
       spawnBossChest,

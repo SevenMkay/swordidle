@@ -2039,6 +2039,250 @@ def test_sw46_ground_drops_and_boss_chest(app_mod: types.ModuleType, tmp_dir: Pa
     )
 
 
+def test_sw50_sword_schools_and_skills(app_mod: types.ModuleType, tmp_dir: Path) -> None:
+    eng = make_engine(app_mod, tmp_dir / "sw50_schools.json")
+    snap0 = eng.snapshot()
+
+    # 1. Default body_temper school & locked class_talent during 炼体期 (stages 0..3)
+    sc0 = snap0["world"].get("sword_school") or {}
+    ct0 = snap0["world"].get("class_talent") or {}
+    check_true(
+        sc0.get("id") == "body_temper"
+        and sc0.get("school_name") == "凡胎淬剑"
+        and sc0.get("vfx_style") == "ink_steel"
+        and (sc0.get("skills") or {}).get("basic", {}).get("name") == "淬锋剑斩"
+        and (sc0.get("skills") or {}).get("skill", {}).get("name") == "古胚震岳"
+        and (sc0.get("skills") or {}).get("ult", {}).get("name") == "万剑归宗",
+        f"Default body_temper sword_school invalid: {sc0}",
+    )
+    check_true(
+        ct0.get("unlocked") is False
+        and ct0.get("unlock_stage") == 4
+        and ct0.get("unlock_realm") == "炼气境"
+        and ct0.get("pending_choice") is False,
+        f"Initial class_talent gating invalid: {ct0}",
+    )
+
+    # Selecting a school before stage 4 must be rejected with friendly 炼气境 message
+    blocked_err = ""
+    try:
+        eng.action({"action": "select_class_spec", "spec_id": "war_dps"})
+    except ValueError as exc:
+        blocked_err = str(exc)
+    check_true(
+        "炼气境" in blocked_err,
+        f"Expected 炼气境 gate error when selecting school at stage 0, got: {blocked_err!r}",
+    )
+
+    # 2. Ascending to stages 1, 2, 3 must NOT unlock class_talent or set pending_talent_choice
+    def _force_ascend_one_stage(engine) -> dict:
+        st = engine.state
+        nxt_idx = int(st["realm_stage"]) + 1
+        nxt = app_mod.REALMS[nxt_idx]
+        st["sub_layer"] = 10
+        st["level"] = int(st["realm_stage"]) * 10 + 10
+        st["tomb_cleared"] = max(int(st.get("tomb_cleared", 0)), int(nxt.get("req_tomb", 0)))
+        st["spirit_sense"] = max(int(st.get("spirit_sense", 0)), int(nxt.get("req_sense", 0)))
+        st["dongfu_jindan_buff"] = True  # guaranteed 100% breakthrough for deterministic gating check
+        while engine.snapshot()["world"]["self"]["power"] < int(nxt["req_power"]):
+            st["flying_sword"]["forge_lv"] = int(st["flying_sword"].get("forge_lv", 0)) + 25
+        for _ in range(5):
+            snap_a, _, ex_a = engine.action({"action": "ascension_start", "use_body_elixir": True})
+            trib = ex_a.get("tribulation") or {}
+            if trib.get("success"):
+                return {"snap": snap_a, "trib": trib}
+        raise VerificationFailure(f"Failed deterministic ascend to stage {nxt_idx}")
+
+    for expected_stage in (1, 2, 3):
+        res_a = _force_ascend_one_stage(eng)
+        trib_a = res_a["trib"]
+        snap_a = res_a["snap"]
+        check_true(
+            int(eng.state["realm_stage"]) == expected_stage
+            and trib_a.get("unlock_talent_choice") is False
+            and eng.state.get("pending_talent_choice") is False
+            and snap_a["world"]["class_talent"]["unlocked"] is False
+            and snap_a["world"]["class_talent"]["pending_choice"] is False,
+            f"Stage {expected_stage} ascension must NOT trigger school choice: trib={trib_a}, ct={snap_a['world']['class_talent']}",
+        )
+
+    # 3. Ascending to stage 4 (炼气境) MUST unlock class_talent & trigger pending_talent_choice
+    res_4 = _force_ascend_one_stage(eng)
+    trib_4 = res_4["trib"]
+    snap_4 = res_4["snap"]
+    check_true(
+        int(eng.state["realm_stage"]) == 4
+        and trib_4.get("unlock_talent_choice") is True
+        and eng.state.get("pending_talent_choice") is True
+        and snap_4["world"]["class_talent"]["unlocked"] is True
+        and snap_4["world"]["class_talent"]["pending_choice"] is True,
+        f"Stage 4 (炼气境) ascension must trigger school choice: trib={trib_4}, ct={snap_4['world']['class_talent']}",
+    )
+    check_true(
+        any("剑道六流" in ev for ev in (eng.state.get("events") or [])[-3:]),
+        f"Stage 4 ascension log missing 剑道六流 announcement: {(eng.state.get('events') or [])[-3:]}",
+    )
+
+    # 4. Select each of the 6 schools and verify distinct 3-skill kits + combat execution
+    expected_specs = ("war_dps", "war_tank", "mage_dps", "mage_ctrl", "priest_dps", "priest_heal")
+    seen_school_names: set[str] = set()
+    seen_vfx: set[str] = set()
+    seen_basics: set[str] = set()
+    seen_skills: set[str] = set()
+    seen_ults: set[str] = set()
+
+    for sid in expected_specs:
+        snap_s, issue_s, _ = eng.action({"action": "select_class_spec", "spec_id": sid})
+        check_true(
+            eng.state.get("class_spec") == sid
+            and eng.state.get("pending_talent_choice") is False
+            and "已择定剑道流派" in issue_s,
+            f"select_class_spec({sid}) failed: issue={issue_s!r}",
+        )
+        sc = snap_s["world"]["sword_school"]
+        sks = sc.get("skills") or {}
+        ask = snap_s["world"]["spirit_bond"]["active_skill"]
+        check_true(
+            sc.get("id") == sid
+            and bool(sc.get("school_name"))
+            and bool(sc.get("school_tag"))
+            and bool(sc.get("vfx_style"))
+            and ask.get("school_id") == sid
+            and ask.get("vfx_style") == sc["vfx_style"]
+            and ask.get("name") == sks["skill"]["name"]
+            and ask.get("tag") == sks["skill"]["tag"]
+            and float(ask.get("cooldown_sec", 0)) == float(sks["skill"]["cd_sec"]),
+            f"School/active_skill mismatch for {sid}: sc={sc}, ask={ask}",
+        )
+        seen_school_names.add(sc["school_name"])
+        seen_vfx.add(sc["vfx_style"])
+        seen_basics.add(sks["basic"]["name"])
+        seen_skills.add(sks["skill"]["name"])
+        seen_ults.add(sks["ult"]["name"])
+
+        # Drop HP slightly to verify tank / healer recovery
+        cur_max_hp = int(snap_s["world"]["self"]["max_hp"])
+        eng.state["hp"] = max(1, cur_max_hp // 2)
+        eng.state["sword_intent_charge"] = 0
+
+        # Basic slash
+        _, _, ex_sl = eng.action({"action": "slash"})
+        sl_res = ex_sl.get("slash_result") or {}
+        check_true(
+            sl_res.get("school_id") == sid
+            and sl_res.get("vfx_style") == sc["vfx_style"]
+            and sl_res.get("basic_name") == sks["basic"]["name"]
+            and int(sl_res.get("dmg", 0)) >= 1,
+            f"slash result invalid for {sid}: {sl_res}",
+        )
+        if sid == "mage_dps":
+            check_true(int(sl_res.get("intent_gain", 0)) == 8, f"mage_dps basic must grant +8 intent, got {sl_res}")
+        if sid in ("war_tank", "priest_heal"):
+            check_true(int(sl_res.get("heal_amt", 0)) > 0, f"{sid} basic must heal HP, got {sl_res}")
+
+        # Q skill (spirit_assist_cast)
+        eng.state["last_spirit_skill_ts"] = 0.0
+        eng.state["hp"] = max(1, cur_max_hp // 2)
+        intent_pre_q = int(eng.state.get("sword_intent_charge", 0))
+        _, _, ex_q = eng.action({"action": "spirit_assist_cast"})
+        q_res = ex_q.get("spirit_skill_result") or {}
+        check_true(
+            q_res.get("school_id") == sid
+            and q_res.get("vfx_style") == sc["vfx_style"]
+            and q_res.get("name") == sks["skill"]["name"]
+            and q_res.get("tag") == sks["skill"]["tag"]
+            and int(q_res.get("cleared", 0)) == int(sks["skill"]["cleared"])
+            and float(q_res.get("freeze_sec", -1)) == float(sks["skill"]["freeze_sec"])
+            and bool(q_res.get("effect_note"))
+            and "form" in q_res and "dmg" in q_res and "is_boss" in q_res and "killed" in q_res,
+            f"spirit_assist_cast result invalid for {sid}: {q_res}",
+        )
+        if sid == "mage_dps":
+            check_true(
+                int(eng.state.get("sword_intent_charge", 0)) >= min(100, intent_pre_q + 18),
+                f"mage_dps Q skill must grant +18 intent, pre={intent_pre_q} post={eng.state.get('sword_intent_charge')}",
+            )
+        if float(sks["skill"].get("heal_pct", 0)) > 0:
+            check_true(int(q_res.get("heal_amt", 0)) > 0, f"{sid} Q skill must heal HP: {q_res}")
+
+        # E ult (sword_ult)
+        eng.state["last_ult_ts"] = 0.0
+        eng.state["hp"] = max(1, cur_max_hp // 2)
+        _, _, ex_u = eng.action({"action": "sword_ult"})
+        u_res = ex_u.get("ult_result") or {}
+        check_true(
+            u_res.get("school_id") == sid
+            and u_res.get("vfx_style") == sc["vfx_style"]
+            and u_res.get("ult_name") == sks["ult"]["name"]
+            and u_res.get("tag") == sks["ult"]["tag"]
+            and int(u_res.get("cleared", 0)) == int(sks["ult"]["cleared"])
+            and float(u_res.get("freeze_sec", -1)) == float(sks["ult"]["freeze_sec"])
+            and bool(u_res.get("effect_note"))
+            and "dmg" in u_res and "is_boss" in u_res and "killed" in u_res,
+            f"sword_ult result invalid for {sid}: {u_res}",
+        )
+        if sid == "mage_ctrl":
+            check_true(u_res.get("guaranteed_crit") is True, f"mage_ctrl ult must guarantee crit: {u_res}")
+        if float(sks["ult"].get("heal_pct", 0)) > 0:
+            check_true(int(u_res.get("heal_amt", 0)) > 0, f"{sid} ult must heal HP: {u_res}")
+
+    check_true(
+        len(seen_school_names) == 6
+        and len(seen_vfx) == 6
+        and len(seen_basics) == 6
+        and len(seen_skills) == 6
+        and len(seen_ults) == 6,
+        "All 6 schools must have distinct school_name, vfx_style, basic, skill, and ult names",
+    )
+
+    # 5. Ascending to stage 5 AFTER choosing a school must NOT re-trigger pending_talent_choice
+    res_5 = _force_ascend_one_stage(eng)
+    check_true(
+        int(eng.state["realm_stage"]) == 5
+        and res_5["trib"].get("unlock_talent_choice") is False
+        and eng.state.get("pending_talent_choice") is False,
+        f"Stage 5 ascension should not re-trigger pending_talent_choice: {res_5['trib']}",
+    )
+
+    # 6. Verify war_dps execute bonus & sw42 same-realm Boss per-hit caps still enforced
+    eng_cap = make_engine(app_mod, tmp_dir / "sw50_cap.json")
+    eng_cap.state["realm_stage"] = 4
+    eng_cap.state["sub_layer"] = 10
+    eng_cap.state["level"] = 50
+    eng_cap.state["tomb_cleared"] = 2
+    eng_cap.state["flying_sword"]["forge_lv"] = 80
+    eng_cap.action({"action": "select_class_spec", "spec_id": "war_dps"})
+    eng_cap.action({"action": "boss_challenge", "boss_id": "tomb_3"})  # tomb_3 is stage 4 (same realm!)
+    bb_cap = eng_cap.state["boss_battle"]
+    max_hp_b = int(bb_cap["max_hp"])
+    # Put boss below 45% HP to trigger war_dps execute path
+    bb_cap["hp"] = int(max_hp_b * 0.40)
+    _, _, ex_bsl = eng_cap.action({"action": "slash"})
+    check_true(
+        int((ex_bsl.get("slash_result") or {}).get("dmg", 0)) <= max(1, int(max_hp_b * 0.026)),
+        f"war_dps same-realm basic slash exceeded 2.6% boss cap: {ex_bsl}",
+    )
+    eng_cap.state["last_ult_ts"] = 0.0
+    _, _, ex_bult = eng_cap.action({"action": "sword_ult"})
+    bu_res = ex_bult.get("ult_result") or {}
+    check_true(
+        bu_res.get("execute_triggered") is True
+        and int(bu_res.get("dmg", 0)) <= max(1, int(max_hp_b * 0.062)),
+        f"war_dps execute ult failed or exceeded 6.2% boss cap: {bu_res}",
+    )
+    eng_cap.action({"action": "boss_retreat"})
+
+    # 7. Verify zero '巡山' in server/app.py and _RUNE_DMG_RE intact
+    app_src = SERVER_APP.read_text(encoding="utf-8")
+    check_true("巡山" not in app_src, "server/app.py still contains '巡山' instead of '御敌'")
+    check_true(hasattr(app_mod, "_RUNE_DMG_RE"), "server/app.py missing _RUNE_DMG_RE")
+
+    print(
+        "[PASS] sw50 Sword Dao Schools & 3-Skill Combat: stage 4 炼气境 unlock gating ok; "
+        "6 schools + body_temper distinct 3-skill kits ok; slash/Q/E mechanics & sw42 boss caps ok"
+    )
+
+
 def main() -> int:
     try:
         check_app_stdlib()
@@ -2062,6 +2306,7 @@ def main() -> int:
             test_sw41_five_pillars(app_mod, tmp_dir)
             test_sw42_boss_pacing_and_mob_realms(app_mod, tmp_dir)
             test_sw46_ground_drops_and_boss_chest(app_mod, tmp_dir)
+            test_sw50_sword_schools_and_skills(app_mod, tmp_dir)
             test_full_progression_0_to_9(app_mod, tmp_dir)
     except VerificationFailure as exc:
         print(f"[FAIL] {exc}", file=sys.stderr)

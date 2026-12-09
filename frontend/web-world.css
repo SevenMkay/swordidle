@@ -10749,7 +10749,7 @@ body.web-world-body .btn-ink:not(.is-primary):not(.is-danger):not(.is-ascend),
 .analytics-modal-close,
 .wm-close-btn,
 .web-seg-btn:not(.is-active),
-.web-act-btn:not(.is-slash):not(.is-ult):not(.is-active) {
+.web-act-btn:not(.is-slash):not(.is-basic):not(.is-ult):not(.is-active) {
   background-color: #f6f1e6;
   background-image: linear-gradient(180deg, #f9f5ec 0%, #f1eadb 100%);
   border: 1px solid rgba(20, 19, 17, 0.28);
@@ -10766,7 +10766,7 @@ body.web-world-body .btn-ink:not(.is-primary):not(.is-danger):not(.is-ascend):ho
 .analytics-modal-close:hover,
 .wm-close-btn:hover,
 .web-seg-btn:not(.is-active):hover,
-.web-act-btn:not(.is-slash):not(.is-ult):not(.is-active):hover:not(:disabled) {
+.web-act-btn:not(.is-slash):not(.is-basic):not(.is-ult):not(.is-active):hover:not(:disabled) {
   background-color: #efe7d7;
   background-image:
     radial-gradient(circle at 92% 8%, rgba(20, 19, 17, 0.11) 0%, rgba(20, 19, 17, 0) 56%),
@@ -11043,4 +11043,922 @@ body.web-world-body .float-special.is-realm-crush {
   color: #faf4e8;
   text-shadow: 0 2px 10px rgba(20, 10, 6, 0.55);
   box-shadow: 0 8px 24px rgba(158, 38, 24, 0.36);
+}
+
+/* ==========================================================================
+   sw50 · 宋画团扇山海舆图小地图 · 扩容山海九州全图 · 踏入新域诗意横幅
+   - 严格零滤镜模糊、现代无衬线/仿宋字体、方润 2px 宋刻书角（仅团扇与微点正圆）
+   ========================================================================== */
+
+/* 1. 宋画团扇山海舆图小地图框（208px 团扇外环 / 192px 画布） */
+body.is-drawer-open .web-right-top,
+body.is-boss-key .web-right-top,
+body.is-moyu-lite .web-right-top {
+  display: none;
+}
+
+body.is-hud-hidden .web-minimap-shell {
+  display: none;
+}
+
+.web-right-top {
+  top: 14px;
+  right: 16px;
+  gap: 7px;
+}
+
+.web-minimap-ring {
+  box-sizing: border-box;
+  width: 208px;
+  height: 208px;
+  padding: 7px;
+  border-radius: 50%;
+  background-color: #f6f0e2;
+  background-image:
+    radial-gradient(circle at 50% 48%, rgba(252, 248, 239, 0.97) 0%, rgba(243, 235, 219, 0.96) 66%, rgba(226, 213, 189, 0.97) 100%),
+    var(--sw40-grain);
+  background-size: 100% 100%, 180px 180px;
+  border: 1.5px solid rgba(36, 30, 22, 0.44);
+  box-shadow:
+    0 9px 26px rgba(16, 14, 10, 0.14),
+    0 2px 7px rgba(16, 14, 10, 0.08),
+    inset 0 0 0 2.5px rgba(250, 245, 234, 0.94),
+    inset 0 0 0 3.5px rgba(138, 97, 28, 0.36),
+    inset 0 0 0 5.5px rgba(246, 240, 226, 0.86),
+    inset 0 0 0 6px rgba(36, 30, 22, 0.14);
+  transition: border-color 0.16s ease, box-shadow 0.2s ease;
+}
+
+.web-minimap-ring:hover {
+  border-color: #1c1a17;
+  box-shadow:
+    0 11px 30px rgba(16, 14, 10, 0.18),
+    0 2px 8px rgba(16, 14, 10, 0.10),
+    inset 0 0 0 2.5px rgba(250, 245, 234, 0.96),
+    inset 0 0 0 3.5px rgba(138, 97, 28, 0.50),
+    inset 0 0 0 5.5px rgba(246, 240, 226, 0.88),
+    inset 0 0 0 6px rgba(36, 30, 22, 0.18);
+}
+
+#web-minimap-canvas {
+  width: 192px;
+  height: 192px;
+  border-radius: 50%;
+  display: block;
+  background: #efe7d5;
+  border: 1px solid rgba(68, 54, 34, 0.24);
+  cursor: var(--cursor-sword-pointer);
+}
+
+/* 宋版木刻四向方位印 */
+.web-minimap-ring .compass-dir {
+  font-family: var(--web-sans, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: #4f463a;
+  background: #f8f2e6;
+  border: 1px solid rgba(42, 34, 24, 0.32);
+  padding: 2px 4px;
+  border-radius: 2px;
+  box-shadow: 0 1px 4px rgba(16, 14, 10, 0.10), inset 0 0 0 1px rgba(255, 252, 245, 0.72);
+  z-index: 2;
+}
+
+.web-minimap-ring .compass-dir.is-n {
+  top: -6px;
+  color: #9e3026;
+  border-color: rgba(158, 48, 38, 0.48);
+  background: #fbf4e8;
+}
+
+.web-minimap-ring .compass-dir.is-s {
+  bottom: -5px;
+}
+
+.web-minimap-ring .compass-dir.is-e {
+  right: -6px;
+}
+
+.web-minimap-ring .compass-dir.is-w {
+  left: -6px;
+}
+
+/* 团扇右下角「全图」宋刻宣纸印签 */
+.web-minimap-fullmap-btn {
+  position: absolute;
+  right: 2px;
+  bottom: 9px;
+  z-index: 4;
+  padding: 2px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(122, 86, 26, 0.48);
+  background: linear-gradient(180deg, #faf5ea 0%, #eee4cf 100%);
+  color: #5b4319;
+  font-family: var(--web-sans, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.6px;
+  box-shadow: 0 2px 6px rgba(16, 14, 10, 0.14), inset 0 0 0 1px rgba(255, 252, 245, 0.72);
+  cursor: var(--cursor-sword-pointer);
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.web-minimap-fullmap-btn:hover {
+  background: linear-gradient(135deg, #1d1b18 0%, #11100e 100%);
+  border-color: #0f0e0c;
+  color: #f6f0e4;
+  box-shadow: 0 3px 9px rgba(16, 14, 10, 0.22);
+}
+
+.web-minimap-fullmap-btn:active {
+  transform: scale(0.96);
+}
+
+/* 当前区域 · 阶位牌匾（严格使用现代无衬线 var(--web-sans)） */
+.web-minimap-loc {
+  margin-top: -8px;
+  position: relative;
+  z-index: 3;
+  padding: 3px 12px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #faf6ec 0%, #efe7d6 100%);
+  border: 1px solid rgba(36, 30, 22, 0.34);
+  color: #1d1b18;
+  font-family: var(--web-sans, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  line-height: 1.25;
+  box-shadow:
+    0 3px 10px rgba(16, 14, 10, 0.11),
+    inset 0 0 0 1px rgba(255, 252, 245, 0.76);
+  white-space: nowrap;
+  cursor: var(--cursor-sword-pointer);
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.web-minimap-loc:hover {
+  border-color: #1c1a17;
+  background: linear-gradient(180deg, #fcf8f0 0%, #e9dec8 100%);
+  text-decoration: none;
+}
+
+@media (max-width: 1120px) {
+  .web-minimap-ring {
+    width: 176px;
+    height: 176px;
+    padding: 6px;
+  }
+
+  #web-minimap-canvas {
+    width: 162px;
+    height: 162px;
+  }
+
+  .web-minimap-fullmap-btn {
+    right: 0;
+    bottom: 6px;
+    padding: 1.5px 5px;
+    font-size: 9.5px;
+  }
+}
+
+@media (max-width: 820px) {
+  .web-minimap-ring {
+    width: 146px;
+    height: 146px;
+    padding: 5px;
+  }
+
+  #web-minimap-canvas {
+    width: 134px;
+    height: 134px;
+  }
+}
+
+/* 2. 扩容山海九州全图弹窗 (#world-map-modal / .world-map-card) */
+.world-map-card {
+  width: min(94vw, 760px);
+  max-width: 760px;
+  max-height: calc(100vh - 30px);
+  padding: 14px 16px 13px;
+  border-radius: 2px;
+  gap: 9px;
+}
+
+.wm-canvas-wrap {
+  border-radius: 2px;
+  border: 1px solid rgba(42, 34, 24, 0.28);
+  box-shadow: inset 0 0 0 2px rgba(250, 245, 234, 0.65);
+  background: #f1e9d8;
+}
+
+.world-map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(56vh, 476px);
+}
+
+.wm-legend-grid {
+  gap: 6px;
+}
+
+.wm-legend-item {
+  border-radius: 2px;
+  padding: 5px 8px;
+  border: 1px solid rgba(36, 30, 22, 0.16);
+  background: rgba(251, 247, 238, 0.90);
+}
+
+.wm-legend-item.is-current {
+  border-color: rgba(138, 97, 28, 0.56);
+  background: #faf4e6;
+  box-shadow: inset 2px 0 0 #8a611c;
+}
+
+.wm-legend-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.wm-legend-swatch {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(28, 26, 22, 0.34);
+}
+
+.wm-legend-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+@keyframes sw50WmPulse {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.22;
+    transform: scale(1.36);
+  }
+}
+
+.wm-player-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sw50WmPulse 2.1s ease-in-out infinite;
+}
+
+/* 3. 踏入新域 · 诗意宋画水墨行卷横幅（非遮挡，约 2.25s 渐显渐隐） */
+@keyframes sw50RegionBannerFade {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 8px, 0);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0);
+  }
+  78% {
+    opacity: 0.98;
+    transform: translate3d(-50%, -1px, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -8px, 0);
+  }
+}
+
+.web-region-entry-banner {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  z-index: 27;
+  pointer-events: none;
+  user-select: none;
+  max-width: min(88vw, 440px);
+}
+
+.web-region-entry-banner[hidden],
+body.is-drawer-open .web-region-entry-banner,
+body.is-hud-hidden .web-region-entry-banner,
+body.is-moyu-lite .web-region-entry-banner,
+body.is-boss-key .web-region-entry-banner {
+  display: none !important;
+}
+
+.web-region-entry-banner.is-showing {
+  animation: sw50RegionBannerFade 2.25s cubic-bezier(0.22, 0.84, 0.34, 1) forwards;
+}
+
+.wreb-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 8px 26px 9px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(246, 240, 228, 0) 0%,
+    rgba(246, 240, 228, 0.82) 18%,
+    rgba(248, 243, 232, 0.90) 50%,
+    rgba(246, 240, 228, 0.82) 82%,
+    rgba(246, 240, 228, 0) 100%
+  );
+}
+
+.wreb-rule {
+  display: block;
+  width: 38px;
+  height: 1px;
+  flex-shrink: 0;
+  background: linear-gradient(90deg, rgba(138, 97, 28, 0) 0%, rgba(138, 97, 28, 0.56) 50%, rgba(36, 30, 22, 0.35) 100%);
+}
+
+.wreb-rule:last-child {
+  background: linear-gradient(270deg, rgba(138, 97, 28, 0) 0%, rgba(138, 97, 28, 0.56) 50%, rgba(36, 30, 22, 0.35) 100%);
+}
+
+.wreb-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.wreb-title {
+  font-family: "FangSong", "STFangsong", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 5px;
+  color: #1c1915;
+  text-shadow:
+    0 0 8px rgba(250, 245, 234, 0.96),
+    0 1px 2px rgba(20, 18, 14, 0.16);
+  white-space: nowrap;
+}
+
+.wreb-sub {
+  font-family: var(--web-sans, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 2.2px;
+  color: #5a5041;
+  text-shadow: 0 0 6px rgba(250, 245, 234, 0.94);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   sw50 · 三式流派技能 + 御敌挂机战斗栏 · 炼气择派剑道六流弹卷 · 剑道流派卡 (PC)
+   ========================================================================== */
+.web-bottom-dock .web-combat-row {
+  --school-accent: #255d4f;
+  height: auto;
+  min-height: 46px;
+  padding: 3px 4px;
+  gap: 4px;
+  border-radius: 2px;
+  background: rgba(246, 241, 230, 0.96);
+  border: 1px solid rgba(20, 19, 17, 0.34);
+  border-top: 2px solid var(--school-accent);
+  box-shadow:
+    0 6px 20px rgba(14, 13, 12, 0.12),
+    inset 0 1px 0 rgba(255, 252, 245, 0.65);
+}
+
+.web-combat-row[data-vfx-style="ink_steel"]      { --school-accent: #255d4f; }
+.web-combat-row[data-vfx-style="heavy_crimson"]  { --school-accent: #a93629; }
+.web-combat-row[data-vfx-style="shield_gold"]    { --school-accent: #8a5a18; }
+.web-combat-row[data-vfx-style="thunder_violet"] { --school-accent: #6b3b94; }
+.web-combat-row[data-vfx-style="star_indigo"]    { --school-accent: #2f5b82; }
+.web-combat-row[data-vfx-style="talisman_flame"] { --school-accent: #c04028; }
+.web-combat-row[data-vfx-style="lotus_jade"]     { --school-accent: #2b6b5c; }
+
+.web-combat-row .web-act-btn {
+  position: relative;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 38px;
+  min-width: 112px;
+  max-width: 146px;
+  padding: 0 7px 0 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(20, 19, 17, 0.24);
+  background: linear-gradient(180deg, #faf6ed 0%, #f1eadb 100%);
+  color: #1c1a17;
+  box-shadow: inset 0 0 0 1px rgba(255, 252, 245, 0.55);
+  overflow: hidden;
+  font-family: var(--sans);
+}
+
+.web-combat-row .web-act-btn + .web-act-btn::before {
+  display: none;
+}
+
+.web-combat-row .act-slot-badge {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 4px;
+  border-radius: 2px;
+  border: 1px solid rgba(20, 19, 17, 0.22);
+  background: rgba(20, 19, 17, 0.06);
+  color: #3a362e;
+  letter-spacing: 0.2px;
+}
+
+.web-combat-row .act-slot-body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  flex: 1;
+  gap: 1px;
+  text-align: left;
+}
+
+.web-combat-row .act-slot-body .web-act-main {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.web-combat-row .act-slot-body .web-act-meta {
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--web-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.web-combat-row .web-act-btn .web-keycap {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  border-radius: 2px;
+  padding: 2px 4px;
+  font-size: 9.5px;
+}
+
+/* 1. 普攻主槽 (#btn-skill-basic) — 深湿松烟墨主锚点 + 流派矿彩竖锋 */
+body.web-world-body .web-combat-row .web-act-btn.is-basic {
+  min-width: 128px;
+  background: linear-gradient(135deg, #1b1917 0%, #11100e 65%, #23201c 100%);
+  border: 1px solid #0e0d0c;
+  border-left: 3px solid var(--school-accent);
+  color: #f4efe5;
+  box-shadow:
+    inset 0 0 0 1px rgba(244, 239, 229, 0.14),
+    0 2px 6px rgba(14, 13, 12, 0.16);
+}
+
+body.web-world-body .web-combat-row .web-act-btn.is-basic:hover:not(:disabled) {
+  background: linear-gradient(135deg, #282420 0%, #141311 55%, #2c2823 100%);
+  border-color: #0a0908;
+  border-left-color: var(--school-accent);
+  color: #faf5eb;
+}
+
+.web-combat-row .web-act-btn.is-basic .act-slot-badge {
+  background: rgba(244, 239, 229, 0.14);
+  border-color: rgba(244, 239, 229, 0.28);
+  color: #f4efe5;
+}
+
+.web-combat-row .web-act-btn.is-basic .web-act-meta {
+  color: rgba(244, 239, 229, 0.72);
+}
+
+.web-combat-row .web-act-btn.is-basic .web-keycap {
+  background: rgba(244, 239, 229, 0.18);
+  color: #f4efe5;
+}
+
+/* 2. 流派绝技槽 (#btn-spirit-skill) */
+.web-combat-row .web-act-btn.is-skill.is-ready {
+  border-color: rgba(20, 19, 17, 0.44);
+  box-shadow: inset 0 -2px 0 var(--school-accent);
+}
+
+.web-combat-row .web-act-btn.is-skill.is-ready .act-slot-badge {
+  border-color: var(--school-accent);
+  color: var(--school-accent);
+  background: rgba(244, 240, 232, 0.9);
+}
+
+.web-combat-row .web-act-btn.is-skill.is-ready .web-act-meta {
+  color: var(--school-accent);
+  font-weight: 700;
+}
+
+.web-combat-row .web-act-btn.is-skill:disabled {
+  background: #ece6da;
+  border-color: rgba(20, 19, 17, 0.18);
+  color: rgba(28, 26, 23, 0.56);
+  opacity: 0.84;
+}
+
+/* 3. 万剑绝学槽 (#btn-ult) */
+.web-combat-row .web-act-btn.is-ult {
+  min-width: 122px;
+}
+
+.web-combat-row .web-act-btn.is-ult .web-ult-prog {
+  background: rgba(20, 19, 17, 0.10);
+}
+
+.web-combat-row .web-act-btn.is-ult.is-ready {
+  border-color: #9e3026;
+  box-shadow: inset 0 -2px 0 #9e3026;
+}
+
+.web-combat-row .web-act-btn.is-ult.is-ready .act-slot-badge {
+  border-color: #9e3026;
+  background: #9e3026;
+  color: #faf4e8;
+}
+
+.web-combat-row .web-act-btn.is-ult.is-ready .web-act-main,
+.web-combat-row .web-act-btn.is-ult.is-ready .web-act-meta {
+  color: #9e3026;
+  font-weight: 700;
+}
+
+/* 4. 御敌挂机槽 (#btn-auto-roam) */
+.web-combat-row .web-act-btn.is-roam {
+  min-width: 96px;
+  max-width: 118px;
+  padding-left: 8px;
+}
+
+.web-combat-row .web-act-btn.is-roam.is-active,
+.web-combat-row .web-act-btn.is-roam[aria-pressed="true"] {
+  background: linear-gradient(135deg, #1d352e 0%, #152621 65%, #223d35 100%);
+  border: 1px solid #13231e;
+  color: #f4efe5;
+  box-shadow:
+    inset 0 0 0 1px rgba(244, 239, 229, 0.16),
+    0 2px 6px rgba(14, 24, 20, 0.20);
+}
+
+.web-combat-row .web-act-btn.is-roam.is-active:hover,
+.web-combat-row .web-act-btn.is-roam[aria-pressed="true"]:hover {
+  background: linear-gradient(135deg, #244239 0%, #192e28 65%, #294a40 100%);
+  border-color: #0e1c18;
+  color: #faf5eb;
+}
+
+.web-combat-row .web-act-btn.is-roam.is-active .web-act-meta,
+.web-combat-row .web-act-btn.is-roam[aria-pressed="true"] .web-act-meta {
+  color: #9ad7c2;
+}
+
+.web-combat-row .web-act-btn.is-roam.is-active .web-keycap,
+.web-combat-row .web-act-btn.is-roam[aria-pressed="true"] .web-keycap {
+  background: rgba(244, 239, 229, 0.18);
+  color: #f4efe5;
+}
+
+@media (max-width: 1120px) {
+  .web-combat-row .web-act-btn {
+    min-width: 96px;
+    padding: 0 6px 0 5px;
+    gap: 4px;
+  }
+  .web-combat-row .web-act-btn.is-roam {
+    min-width: 82px;
+  }
+}
+
+/* 修行抽屉 · 剑道流派总结卡 (.school-summary-card) */
+.school-summary-card {
+  border-left: 3px solid var(--school-accent, #255d4f) !important;
+}
+
+.school-switch-btn {
+  padding: 3px 9px !important;
+  font-size: 11px !important;
+  line-height: 1.25 !important;
+  border-radius: 2px !important;
+  flex-shrink: 0;
+}
+
+.school-summary-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: var(--web-ink-muted);
+}
+
+.school-summary-role {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #faf4e8;
+  background: var(--school-accent, #255d4f);
+}
+
+.school-summary-tag {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.school-mini-kit {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.school-mini-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 7px;
+  border-radius: 2px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line);
+  min-width: 0;
+}
+
+.school-mini-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 1.5px 4px;
+  border-radius: 2px;
+  background: rgba(20, 19, 17, 0.08);
+  color: #3a362e;
+}
+
+.school-mini-slot strong {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--web-ink-text);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.school-mini-slot small {
+  font-size: 9.5px;
+  color: var(--web-ink-muted);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* 炼气择派 · 剑道六流弹卷 (#talent-modal · Song-woodblock) */
+body.web-world-body .talent-modal-card {
+  max-width: 668px;
+  width: min(94vw, 668px);
+  border-radius: 2px;
+  background: #f5f0e4;
+  border: 1.5px solid #1c1a17;
+  padding: 16px 16px 14px;
+}
+
+body.web-world-body .school-modal-head {
+  text-align: center;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed rgba(20, 19, 17, 0.22);
+}
+
+body.web-world-body .school-modal-head h3 {
+  margin: 6px 0 4px;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  color: #1c1a17;
+}
+
+body.web-world-body .school-modal-head p {
+  margin: 0;
+  font-size: 12px;
+  color: #575248;
+  line-height: 1.45;
+}
+
+body.web-world-body .school-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 560px) {
+  body.web-world-body .school-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+body.web-world-body .school-card {
+  border-radius: 2px;
+  border: 1px solid rgba(20, 19, 17, 0.24);
+  border-top: 2px solid var(--school-accent, #255d4f);
+  background: #faf6ed;
+  padding: 9px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+body.web-world-body .school-card:hover {
+  border-color: #1c1a17;
+  background: #f4ede0;
+  box-shadow: 0 3px 10px rgba(18, 17, 15, 0.10);
+}
+
+body.web-world-body .school-card.is-picked {
+  border-color: var(--school-accent, #9e3026);
+  background: #fdfaf2;
+  box-shadow: inset 0 0 0 1px var(--school-accent, #9e3026);
+}
+
+.school-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.school-sword-preview {
+  width: 40px;
+  height: 44px;
+  border-radius: 2px;
+  border: 1px solid rgba(20, 19, 17, 0.18);
+  background: #f1eadb;
+  flex-shrink: 0;
+}
+
+.school-title-box {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.school-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+}
+
+.school-name-row strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #1c1a17;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.school-role-badge {
+  flex-shrink: 0;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 2px;
+  color: #faf4e8;
+  background: var(--school-accent, #255d4f);
+}
+
+.school-tag-line {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #575248;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.school-stat-line {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--school-accent, #255d4f);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.school-kit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 6px;
+  border-radius: 2px;
+  background: rgba(20, 19, 17, 0.04);
+  border: 1px solid rgba(20, 19, 17, 0.10);
+}
+
+.school-kit-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.school-kit-row .kit-key {
+  flex-shrink: 0;
+  width: 16px;
+  height: 15px;
+  border-radius: 2px;
+  background: #1c1a17;
+  color: #f4efe5;
+  font-size: 9.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.school-kit-row .kit-key.is-ult {
+  background: #9e3026;
+}
+
+.school-kit-row .kit-name {
+  font-weight: 700;
+  color: #1c1a17;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.school-kit-row .kit-tag {
+  color: #6b655a;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: auto;
+}
+
+.school-card-cta {
+  margin-top: auto;
+  text-align: center;
+  padding: 4px 8px;
+  border-radius: 2px;
+  border: 1px solid #1c1a17;
+  background: #1c1a17;
+  color: #f4efe5;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+
+.school-card-cta.is-current {
+  background: #f1eadb;
+  border-color: var(--school-accent, #255d4f);
+  color: var(--school-accent, #255d4f);
 }
