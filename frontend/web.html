@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 山海大世界</title>
   <link rel="stylesheet" href="./sword-idle.css?v=sw67">
-  <link rel="stylesheet" href="./web-world.css?v=sw67">
+  <link rel="stylesheet" href="./web-world.css?v=sw68">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
   <style id="boss-key-dashboard-css">
     #boss-key-overlay {
@@ -723,18 +723,22 @@
       </div>
     </section>
 
-    <!-- 右上：山海圆形小地图（宋画团扇山海舆图）+ 摸鱼/隐身工具条 -->
+    <!-- 右上：宋画水墨堪舆小地图 + 摸鱼/隐身工具条 -->
     <aside class="web-right-top" aria-label="小地图与摸鱼控制">
       <div class="web-minimap-shell">
-        <div class="web-minimap-ring">
-          <span class="compass-dir is-n" aria-hidden="true">北</span>
-          <span class="compass-dir is-e" aria-hidden="true">东</span>
-          <span class="compass-dir is-s" aria-hidden="true">南</span>
-          <span class="compass-dir is-w" aria-hidden="true">西</span>
-          <canvas id="web-minimap-canvas" width="192" height="192" title="点击展开山海九州全图"></canvas>
-          <button type="button" class="web-minimap-fullmap-btn" id="btn-open-world-map" title="展开山海九州全图" aria-label="展开山海九州全图">全图</button>
+        <div class="web-minimap-card">
+          <div class="web-minimap-head">
+            <div class="web-minimap-loc" id="minimap-loc" role="button" tabindex="0" title="点击展开山海九州全图">青云仙镇 · 安全区</div>
+            <div class="web-minimap-actions">
+              <button type="button" class="web-minimap-tool-btn" id="btn-minimap-zoom" title="切换近景巡游 / 九州全览（滚轮可缩放）" aria-label="切换小地图视距">近景</button>
+              <button type="button" class="web-minimap-fullmap-btn" id="btn-open-world-map" title="展开山海九州全图" aria-label="展开山海九州全图">全图</button>
+            </div>
+          </div>
+          <div class="web-minimap-ring">
+            <canvas id="web-minimap-canvas" width="212" height="172" title="滚轮切换视距 · 点击展开山海九州全图"></canvas>
+            <span class="web-minimap-coords" id="minimap-coords" aria-hidden="true">中枢 · 0, 0</span>
+          </div>
         </div>
-        <div class="web-minimap-loc" id="minimap-loc" role="button" tabindex="0" title="点击展开山海九州全图">青云仙镇 · 安全区</div>
       </div>
 
       <div class="web-stealth-dock">
@@ -1174,6 +1178,11 @@
       <div class="ink-modal-card intro-story-card" id="intro-story-card" role="dialog" aria-modal="true" aria-label="初临青云·问道序章"></div>
     </div>
 
+    <!-- 新手问道 · 黑幕单步水墨指引覆层 -->
+    <div id="guide8-focus-overlay" class="guide8-focus-overlay" hidden role="dialog" aria-modal="true" aria-label="新手问道单步指引">
+      <div class="guide8-focus-stage" id="guide8-focus-stage"></div>
+    </div>
+
     <!-- 修炼效率分析详情弹卷 -->
     <div class="ink-modal-backdrop" id="analytics-modal" hidden>
       <div class="ink-modal-card analytics-modal-card" id="analytics-modal-body" role="dialog" aria-modal="true" aria-label="修炼效率分析"></div>
@@ -1259,7 +1268,7 @@
   </div>
 
   <script defer src="./vendor/three.min.js?v=r147"></script>
-  <script defer src="./ink-icons.js?v=sw54"></script>
+  <script defer src="./ink-icons.js?v=sw68"></script>
   <script defer src="./cultivation-analytics.js?v=sw60"></script>
   <script defer src="./ink-expansion.js?v=beast1"></script>
   <script defer src="./ink-bestiary.js?v=beast1"></script>
@@ -1267,8 +1276,9 @@
   <script defer src="./webgl-ink-stage.js?v=sw67"></script>
   <script defer src="./webgl-ceremonies.js?v=sw54"></script>
   <script defer src="./tribulation-trial.js?v=sw54"></script>
-  <script defer src="./webgl-big-world.js?v=sw67"></script>
+  <script defer src="./ink-landscape.js?v=sw68"></script>
+  <script defer src="./webgl-big-world.js?v=sw68"></script>
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
-  <script defer src="./web-world.js?v=sw67"></script>
+  <script defer src="./web-world.js?v=sw68"></script>
 </body>
 </html>

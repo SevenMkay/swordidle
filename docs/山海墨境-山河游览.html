@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一剑问道 · 山河游览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#213f39;background:#efece0;font:15px system-ui}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,nav{position:fixed;background:#faf6ebec;box-shadow:0 5px 28px #223e3920;border:1px solid #c2bdac;border-radius:5px}
+header{top:18px;left:18px;padding:13px 18px;pointer-events:none}h1{font:normal 26px serif;margin:0 0 6px;letter-spacing:4px}
+small{color:#645f4c}nav{bottom:18px;left:50%;transform:translateX(-50%);padding:8px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+select,button{padding:6px 10px;background:transparent;color:inherit;font:inherit;border:1px solid #b9b6a9;border-radius:4px;cursor:pointer}
+button:hover,button:focus{background:#31574d;color:#fff}input{accent-color:#386352;width:98px}output{position:fixed;inset:46% 0 auto;text-align:center}
+@media(max-width:650px){nav{width:94vw;flex-wrap:wrap;justify-content:center}header{left:10px;top:10px;padding:10px}h1{font-size:21px}}
+</style>
+<canvas></canvas>
+<header><h1>山河游览</h1><small>拖动环视 · 滚轮缩放 · 方向键移步 · H 隐藏控件</small></header>
+<nav><button id="prev" aria-label="上一处">‹</button><select aria-label="地点"></select><button id="next" aria-label="下一处">›</button>
+<label>俯角 <input type="range" min="24" max="74" value="45"></label>
+<button id="near">近观</button><button id="far">远眺</button><button id="reset">复位</button></nav>
+<output>正在铺开山河画卷…</output>
+<script src="../frontend/vendor/three.min.js"></script>
+<script src="../frontend/ink-expansion.js"></script>
+<script src="../frontend/webgl-ink-stage.js"></script>
+<script src="../frontend/ink-landscape.js"></script>
+<script src="../frontend/webgl-big-world.js"></script>
+<script>
+const $=s=>document.querySelector(s), canvas=$('canvas'),world=WebGLBigWorld;
+const locations=[...world.LANDMARKS,{id:'east_reef',name:'东海古剑礁',x:146,z:134}];
+const select=$('select'),pitch=$('input');
+for(const loc of locations)select.add(new Option(loc.name,loc.id));
+select.value=locations.some(p=>p.id===location.hash.slice(1))?location.hash.slice(1):'sanctum';
+let yaw=0,distance=56,x=0,z=0,drag=null,hide=false;
+function visit(index){
+  select.selectedIndex=(index+locations.length)%locations.length;
+  const loc=locations[select.selectedIndex];
+  $('h1').textContent=loc.name;
+  x=loc.x;z=loc.z+2.4;yaw=0;pitch.value=45;distance=loc.isTown?66:54;
+}
+visit(select.selectedIndex);
+select.onchange=()=>visit(select.selectedIndex);
+$('#prev').onclick=()=>visit(select.selectedIndex-1);$('#next').onclick=()=>visit(select.selectedIndex+1);
+$('#reset').onclick=()=>visit(select.selectedIndex);
+$('#near').onclick=()=>distance=Math.max(23,distance-10);
+$('#far').onclick=()=>distance=Math.min(90,distance+10);
+canvas.onwheel=e=>{e.preventDefault();distance=Math.min(90,Math.max(23,distance+e.deltaY*.036))};
+canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,yaw,p:+pitch.value};canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{if(drag){yaw=drag.yaw+(drag.x-e.clientX)*.007;pitch.value=drag.p+(drag.y-e.clientY)*.15}};
+canvas.onpointerup=canvas.onpointercancel=()=>drag=null;
+const keys=new Set();
+window.onkeydown=e=>{
+  if(e.key.toLowerCase()==='h'&&!e.repeat){
+    hide=!hide;for(const el of document.querySelectorAll('header,nav'))el.style.display=hide?'none':'';
+  }
+  if(e.key.startsWith('Arrow')&&e.target===document.body){e.preventDefault();keys.add(e.key)}
+};
+window.onkeyup=e=>keys.delete(e.key);window.onblur=()=>keys.clear();
+try{
+  const render=world.init(canvas,true);
+  if(typeof render!=='function')throw Error('请使用支持 WebGL 的浏览器');
+  $('output').hidden=true;window.onresize=world.resize;
+  let last=0;
+  function tick(now){
+    const dt=Math.min(.05,(now-last)/1000);last=now;
+    const u=keys.has('ArrowRight')-keys.has('ArrowLeft'),v=keys.has('ArrowDown')-keys.has('ArrowUp');
+    x+=dt*10*(u*Math.cos(yaw)+v*Math.sin(yaw));z+=dt*10*(v*Math.cos(yaw)-u*Math.sin(yaw));
+    const f=Math.min(1,world.WORLD_RADIUS/Math.max(1,Math.hypot(x,z)));x*=f;z*=f;
+    render(x,z,yaw,pitch.value*Math.PI/180,distance,now/1000);requestAnimationFrame(tick);
+  }
+  tick(0);
+}catch(err){$('output').hidden=false;$('output').textContent=err.message;throw err}
+</script></html>

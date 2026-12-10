@@ -7953,6 +7953,386 @@ body.web-world-body .intro-story-card {
   font-family: var(--web-sans);
 }
 
+/* ==========================================================================
+   sw68 · 洞府百艺水墨插画卷 + 剑魂分工预告 + 黑幕单步新手引导
+   ========================================================================== */
+.xx-df-scene-banner {
+  position: relative;
+  margin: 8px 0 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(42, 34, 24, 0.28);
+  background: #f5efe2;
+  box-shadow: 0 3px 10px rgba(16, 14, 10, 0.08), inset 0 0 0 1px rgba(255, 252, 245, 0.72);
+}
+
+.xx-df-scene-banner.is-running {
+  border-color: rgba(37, 93, 79, 0.62);
+  box-shadow: 0 4px 14px rgba(37, 93, 79, 0.16), inset 0 0 0 1px rgba(255, 252, 245, 0.85);
+}
+
+.xx-df-scene-art {
+  display: block;
+  width: 100%;
+  line-height: 0;
+  background: #f5efe2;
+}
+
+.xx-df-scene-art .ink-df-scene-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 98px;
+}
+
+.xx-df-scene-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: linear-gradient(180deg, #f8f3e8 0%, #eee5d3 100%);
+  border-top: 1px solid rgba(42, 34, 24, 0.14);
+}
+
+.xx-df-scene-cap-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.xx-df-scene-cap-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1e1b16;
+}
+
+.xx-df-scene-cap-desc {
+  font-size: 11px;
+  color: #5b5245;
+  line-height: 1.35;
+}
+
+.xx-df-soul-tag {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #6b4c1a;
+  background: rgba(196, 152, 66, 0.14);
+  border: 1px dashed rgba(146, 104, 34, 0.48);
+  white-space: nowrap;
+}
+
+/* 洞府底部：剑魂执事分工预告卡 */
+.xx-sword-soul-preview {
+  margin-top: 10px;
+  padding: 10px 11px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #faf5e9 0%, #f0e7d4 100%);
+  border: 1px dashed rgba(138, 97, 28, 0.44);
+}
+
+.xx-ssp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.xx-ssp-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #241e16;
+}
+
+.xx-ssp-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 3px;
+  background: #23201c;
+  color: #f2cf84;
+  border: 1px solid rgba(204, 162, 82, 0.65);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.xx-ssp-desc {
+  margin: 0 0 8px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #4f473c;
+}
+
+.xx-ssp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.xx-ssp-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 4px;
+  border-radius: 4px;
+  background: rgba(255, 252, 245, 0.78);
+  border: 1px solid rgba(42, 34, 24, 0.16);
+  text-align: center;
+}
+
+.xx-ssp-slot.is-current {
+  border-color: rgba(37, 93, 79, 0.56);
+  background: rgba(37, 93, 79, 0.08);
+}
+
+.xx-ssp-slot strong {
+  font-size: 11px;
+  color: #24201a;
+}
+
+.xx-ssp-slot span {
+  font-size: 9.5px;
+  color: #7c6c54;
+}
+
+/* 修复左上引导弹卷标题被截断成「新手...」 */
+#guide-card-title {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 新手问道 · 黑色水墨全屏单步指引覆层 */
+.guide8-focus-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 96;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 42%, rgba(24, 22, 19, 0.90) 0%, rgba(10, 10, 9, 0.95) 100%);
+  color: #f3ecdd;
+  font-family: var(--web-sans, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif);
+}
+
+.guide8-focus-overlay[hidden] {
+  display: none !important;
+}
+
+.guide8-focus-stage {
+  position: relative;
+  width: min(92vw, 520px);
+  padding: 26px 28px 22px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(28, 26, 23, 0.96) 0%, rgba(18, 17, 15, 0.98) 100%);
+  border: 1.5px solid rgba(206, 168, 96, 0.44);
+  box-shadow:
+    0 22px 60px rgba(0, 0, 0, 0.65),
+    inset 0 0 0 1px rgba(255, 245, 220, 0.08);
+  text-align: left;
+}
+
+.g8f-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.g8f-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.g8f-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: #9e3026;
+  color: #fbf5e8;
+  border: 1px solid rgba(240, 206, 132, 0.56);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.g8f-chapter {
+  font-size: 11.5px;
+  color: #d6c39c;
+  letter-spacing: 1.4px;
+}
+
+.g8f-reward {
+  padding: 2px 9px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f3d286;
+  background: rgba(206, 168, 96, 0.14);
+  border: 1px solid rgba(206, 168, 96, 0.36);
+}
+
+.g8f-title {
+  margin: 0 0 10px;
+  font-size: 22px;
+  font-weight: 700;
+  color: #fbf5e8;
+  letter-spacing: 2px;
+}
+
+.g8f-lore {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: #dcd3c1;
+}
+
+.g8f-directive {
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border-radius: 4px;
+  background: rgba(255, 248, 232, 0.05);
+  border: 1px solid rgba(206, 168, 96, 0.28);
+  border-left: 3px solid #c94636;
+}
+
+.g8f-dir-lbl {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e9c272;
+  letter-spacing: 1px;
+}
+
+.g8f-dir-txt {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #f7f1e3;
+}
+
+.g8f-dir-txt strong {
+  color: #f5d280;
+}
+
+.g8f-prog-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.g8f-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.g8f-dot {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(244, 236, 220, 0.18);
+}
+
+.g8f-dot.is-done {
+  background: #4fa387;
+}
+
+.g8f-dot.is-cur {
+  width: 28px;
+  background: #e3b963;
+}
+
+.g8f-status {
+  font-size: 11.5px;
+  color: #bfb5a1;
+}
+
+.g8f-acts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.g8f-sub-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.g8f-link-btn {
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: #afa490;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.g8f-link-btn:hover {
+  color: #f3ecdd;
+}
+
+.g8f-cta-btn {
+  padding: 9px 22px;
+  border-radius: 4px;
+  border: 1px solid rgba(244, 210, 134, 0.65);
+  background: linear-gradient(180deg, #b63b2d 0%, #8f2a1f 100%);
+  color: #fff9ee;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(158, 48, 38, 0.38);
+  transition: transform 0.12s ease, filter 0.14s ease;
+}
+
+.g8f-cta-btn:hover {
+  filter: brightness(1.08);
+}
+
+.g8f-cta-btn:active {
+  transform: scale(0.97);
+}
+
+/* 指引跳转后的朱砂脉冲高亮目标控件 */
+@keyframes g8SpotlightPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px #c83e2e, 0 0 0 5px rgba(200, 62, 46, 0.34);
+  }
+  50% {
+    box-shadow: 0 0 0 3px #e3b963, 0 0 0 9px rgba(200, 62, 46, 0.14);
+  }
+}
+
+.guide8-spotlight-pulse {
+  position: relative;
+  z-index: 12;
+  animation: g8SpotlightPulse 1.15s ease-in-out infinite !important;
+}
+
 
 /* ==========================================================================
    sw40 · 泼墨武侠水墨 · 墨分五色 / 泼墨写意 / 工笔细描 / 计白当黑 / 朱砂点睛
@@ -11053,7 +11433,7 @@ body.web-world-body .float-special.is-realm-crush {
    - 严格零滤镜模糊、现代无衬线/仿宋字体、方润 2px 宋刻书角（仅团扇与微点正圆）
    ========================================================================== */
 
-/* 1. 宋画团扇山海舆图小地图框（208px 团扇外环 / 192px 画布） */
+/* 1. 宋画水墨堪舆卷盒小地图（220px 乌木描金宣纸匣 / 212x172 实景堪舆画布） */
 body.is-drawer-open .web-right-top,
 body.is-boss-key .web-right-top,
 body.is-moyu-lite .web-right-top {
@@ -11067,177 +11447,199 @@ body.is-hud-hidden .web-minimap-shell {
 .web-right-top {
   top: 14px;
   right: 16px;
-  gap: 7px;
+  gap: 6px;
+  align-items: flex-end;
 }
 
-.web-minimap-ring {
-  box-sizing: border-box;
-  width: 208px;
-  height: 208px;
-  padding: 7px;
-  border-radius: 50%;
-  background-color: #f6f0e2;
-  background-image:
-    radial-gradient(circle at 50% 48%, rgba(252, 248, 239, 0.97) 0%, rgba(243, 235, 219, 0.96) 66%, rgba(226, 213, 189, 0.97) 100%),
-    var(--sw40-grain);
-  background-size: 100% 100%, 180px 180px;
-  border: 1.5px solid rgba(36, 30, 22, 0.44);
+.web-minimap-shell {
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 222px;
+}
+
+.web-minimap-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #f8f3e7 0%, #ede4d1 100%);
+  border: 1.5px solid rgba(34, 30, 24, 0.56);
   box-shadow:
-    0 9px 26px rgba(16, 14, 10, 0.14),
-    0 2px 7px rgba(16, 14, 10, 0.08),
-    inset 0 0 0 2.5px rgba(250, 245, 234, 0.94),
-    inset 0 0 0 3.5px rgba(138, 97, 28, 0.36),
-    inset 0 0 0 5.5px rgba(246, 240, 226, 0.86),
-    inset 0 0 0 6px rgba(36, 30, 22, 0.14);
+    0 10px 26px rgba(14, 14, 12, 0.16),
+    0 2px 6px rgba(14, 14, 12, 0.08),
+    inset 0 0 0 1px rgba(255, 251, 242, 0.85);
   transition: border-color 0.16s ease, box-shadow 0.2s ease;
 }
 
-.web-minimap-ring:hover {
-  border-color: #1c1a17;
+.web-minimap-card:hover {
+  border-color: rgba(24, 21, 16, 0.82);
   box-shadow:
-    0 11px 30px rgba(16, 14, 10, 0.18),
-    0 2px 8px rgba(16, 14, 10, 0.10),
-    inset 0 0 0 2.5px rgba(250, 245, 234, 0.96),
-    inset 0 0 0 3.5px rgba(138, 97, 28, 0.50),
-    inset 0 0 0 5.5px rgba(246, 240, 226, 0.88),
-    inset 0 0 0 6px rgba(36, 30, 22, 0.18);
+    0 12px 28px rgba(14, 14, 12, 0.20),
+    0 2px 8px rgba(14, 14, 12, 0.10),
+    inset 0 0 0 1px rgba(255, 251, 242, 0.92);
 }
 
-#web-minimap-canvas {
-  width: 192px;
-  height: 192px;
-  border-radius: 50%;
-  display: block;
-  background: #efe7d5;
-  border: 1px solid rgba(68, 54, 34, 0.24);
-  cursor: var(--cursor-sword-pointer);
+.web-minimap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px 5px 9px;
+  background: linear-gradient(180deg, #272522 0%, #1c1b18 100%);
+  border-bottom: 1px solid rgba(196, 157, 82, 0.44);
 }
 
-/* 宋版木刻四向方位印 */
-.web-minimap-ring .compass-dir {
+.web-minimap-loc {
+  margin: 0;
+  padding: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #f3ebda;
   font-family: var(--web-sans, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif);
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 700;
-  line-height: 1;
-  color: #4f463a;
-  background: #f8f2e6;
-  border: 1px solid rgba(42, 34, 24, 0.32);
-  padding: 2px 4px;
-  border-radius: 2px;
-  box-shadow: 0 1px 4px rgba(16, 14, 10, 0.10), inset 0 0 0 1px rgba(255, 252, 245, 0.72);
-  z-index: 2;
+  letter-spacing: 0.3px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: var(--cursor-sword-pointer);
+  transition: color 0.14s ease;
 }
 
-.web-minimap-ring .compass-dir.is-n {
-  top: -6px;
-  color: #9e3026;
-  border-color: rgba(158, 48, 38, 0.48);
-  background: #fbf4e8;
+.web-minimap-loc:hover {
+  color: #f2cf84;
+  background: transparent;
+  border-color: transparent;
 }
 
-.web-minimap-ring .compass-dir.is-s {
-  bottom: -5px;
+.web-minimap-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
-.web-minimap-ring .compass-dir.is-e {
-  right: -6px;
-}
-
-.web-minimap-ring .compass-dir.is-w {
-  left: -6px;
-}
-
-/* 团扇右下角「全图」宋刻宣纸印签 */
+.web-minimap-tool-btn,
 .web-minimap-fullmap-btn {
-  position: absolute;
-  right: 2px;
-  bottom: 9px;
-  z-index: 4;
+  position: static;
   padding: 2px 6px;
-  border-radius: 2px;
-  border: 1px solid rgba(122, 86, 26, 0.48);
-  background: linear-gradient(180deg, #faf5ea 0%, #eee4cf 100%);
-  color: #5b4319;
+  border-radius: 3px;
+  border: 1px solid rgba(196, 157, 82, 0.42);
+  background: rgba(248, 242, 228, 0.10);
+  color: #e9dec5;
   font-family: var(--web-sans, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif);
   font-size: 10px;
   font-weight: 700;
   line-height: 1.2;
-  letter-spacing: 0.6px;
-  box-shadow: 0 2px 6px rgba(16, 14, 10, 0.14), inset 0 0 0 1px rgba(255, 252, 245, 0.72);
+  letter-spacing: 0.4px;
+  box-shadow: none;
   cursor: var(--cursor-sword-pointer);
   transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
 }
 
+.web-minimap-tool-btn:hover,
 .web-minimap-fullmap-btn:hover {
-  background: linear-gradient(135deg, #1d1b18 0%, #11100e 100%);
-  border-color: #0f0e0c;
-  color: #f6f0e4;
-  box-shadow: 0 3px 9px rgba(16, 14, 10, 0.22);
+  background: rgba(196, 157, 82, 0.28);
+  border-color: rgba(226, 189, 112, 0.78);
+  color: #fffaf0;
+  box-shadow: none;
 }
 
+.web-minimap-tool-btn.is-world {
+  background: rgba(45, 110, 88, 0.48);
+  border-color: rgba(126, 198, 170, 0.62);
+  color: #effbf5;
+}
+
+.web-minimap-fullmap-btn {
+  background: rgba(176, 132, 54, 0.24);
+  color: #f7dfaa;
+}
+
+.web-minimap-tool-btn:active,
 .web-minimap-fullmap-btn:active {
-  transform: scale(0.96);
+  transform: scale(0.95);
 }
 
-/* 当前区域 · 阶位牌匾（严格使用现代无衬线 var(--web-sans)） */
-.web-minimap-loc {
-  margin-top: -8px;
+.web-minimap-ring {
+  box-sizing: border-box;
   position: relative;
-  z-index: 3;
-  padding: 3px 12px;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #faf6ec 0%, #efe7d6 100%);
-  border: 1px solid rgba(36, 30, 22, 0.34);
-  color: #1d1b18;
-  font-family: var(--web-sans, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  line-height: 1.25;
-  box-shadow:
-    0 3px 10px rgba(16, 14, 10, 0.11),
-    inset 0 0 0 1px rgba(255, 252, 245, 0.76);
-  white-space: nowrap;
-  cursor: var(--cursor-sword-pointer);
-  transition: border-color 0.14s ease, background 0.14s ease;
+  width: 100%;
+  height: auto;
+  padding: 4px;
+  border-radius: 0;
+  background: #f1e9d7;
+  border: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 245, 0.72);
+  display: block;
 }
 
-.web-minimap-loc:hover {
-  border-color: #1c1a17;
-  background: linear-gradient(180deg, #fcf8f0 0%, #e9dec8 100%);
-  text-decoration: none;
+.web-minimap-ring:hover {
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 245, 0.72);
+}
+
+#web-minimap-canvas {
+  width: 212px;
+  height: 172px;
+  border-radius: 3px;
+  display: block;
+  background: #f4eee0;
+  border: 1px solid rgba(56, 48, 36, 0.22);
+  cursor: var(--cursor-sword-pointer);
+}
+
+.web-minimap-coords {
+  position: absolute;
+  left: 9px;
+  bottom: 8px;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: rgba(248, 243, 231, 0.84);
+  border: 1px solid rgba(58, 48, 36, 0.22);
+  color: #4f473c;
+  font-family: var(--web-sans, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.2px;
+  pointer-events: none;
+}
+
+.web-stealth-dock {
+  width: 222px;
+  justify-content: space-between;
 }
 
 @media (max-width: 1120px) {
-  .web-minimap-ring {
-    width: 176px;
-    height: 176px;
-    padding: 6px;
+  .web-minimap-shell,
+  .web-stealth-dock {
+    width: 196px;
   }
 
   #web-minimap-canvas {
-    width: 162px;
-    height: 162px;
-  }
-
-  .web-minimap-fullmap-btn {
-    right: 0;
-    bottom: 6px;
-    padding: 1.5px 5px;
-    font-size: 9.5px;
+    width: 186px;
+    height: 152px;
   }
 }
 
 @media (max-width: 820px) {
-  .web-minimap-ring {
-    width: 146px;
-    height: 146px;
-    padding: 5px;
+  .web-minimap-shell,
+  .web-stealth-dock {
+    width: 168px;
   }
 
   #web-minimap-canvas {
-    width: 134px;
-    height: 134px;
+    width: 158px;
+    height: 132px;
   }
 }
 
@@ -11343,7 +11745,7 @@ body.is-hud-hidden .web-minimap-shell {
 
 .web-region-entry-banner {
   position: fixed;
-  top: 72px;
+  top: 96px;
   left: 50%;
   transform: translate3d(-50%, 0, 0);
   z-index: 27;

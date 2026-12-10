@@ -2304,9 +2304,164 @@
     ].join('');
   }
 
+  // 5. 灵松伐木画卷：远黛青峰 + 苍松竹林 + 伐木古斧与原木垛 + 林间白岚 + 朱砂落款「木」
+  function buildWoodScene() {
+    const pine = inkMixHex('#255d4f', 0.18);
+    const bark = inkMixHex('#5c4430', 0.20);
+    const gold = inkMixHex('#9b7338', 0.18);
+    return [
+      sceneScrollFrame(),
+      `<path d="M0 48C32 28 68 24 108 38C144 22 188 26 228 40C264 26 296 30 320 38V74H0Z" fill="${INK_WASH}" fill-opacity="0.09"/>`,
+      `<path d="M10 46C64 38 122 44 186 38C236 34 282 40 312 36" stroke="${PAPER_LIT}" stroke-width="4.2" stroke-linecap="round" stroke-opacity="0.72"/>`,
+      // 左侧苍松双株
+      `<path d="M46 76Q44 52 50 30M72 76Q75 54 70 36" stroke="${bark}" stroke-width="3.2" stroke-linecap="round"/>`,
+      `<path d="M26 38Q48 22 70 34Q48 44 26 38ZM34 26Q52 14 68 24Q50 32 34 26ZM54 44Q72 30 92 42Q72 50 54 44Z" fill="${pine}" fill-opacity="0.82"/>`,
+      // 中景木垛与伐木石斧
+      `<circle cx="144" cy="70" r="6.2" fill="${gold}" fill-opacity="0.65" stroke="${bark}" stroke-width="1.3"/>`,
+      `<circle cx="156" cy="70" r="6.2" fill="${gold}" fill-opacity="0.72" stroke="${bark}" stroke-width="1.3"/>`,
+      `<circle cx="150" cy="60" r="6.0" fill="${gold}" fill-opacity="0.78" stroke="${bark}" stroke-width="1.3"/>`,
+      `<path d="M174 74L192 46" stroke="${bark}" stroke-width="2.6" stroke-linecap="round"/>`,
+      `<path d="M184 44C194 40 202 44 205 53C197 56 189 55 184 51Z" fill="${INK_DARK}" fill-opacity="0.82" stroke="${INK_DARK}" stroke-width="1.1"/>`,
+      // 右侧修竹三竿
+      `<path d="M236 78L240 20M250 78L247 26M262 78L267 24" stroke="${pine}" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.76"/>`,
+      `<path d="M240 32L228 28M240 44L252 40M247 36L260 32M267 38L280 34" stroke="${pine}" stroke-width="1.3" stroke-linecap="round" stroke-opacity="0.68"/>`,
+      `<path d="M16 77C92 73 212 73 306 77" stroke="${INK_MID}" stroke-width="1.1" stroke-opacity="0.32"/>`,
+      artistSealChop(294, 24, '木', 15),
+    ].join('');
+  }
+
+  // 6. 玄岩采矿画卷：斧劈峭壁 + 矿洞拱门 + 矿镐与星火朱砂晶簇 + 朱砂落款「矿」
+  function buildMineScene() {
+    const rock = inkMixHex('#3c4a4e', 0.22);
+    const ore = inkMixHex('#b87832', 0.16);
+    const cin = INK_CINNABAR;
+    return [
+      sceneScrollFrame(),
+      // 峭壁岩层
+      `<path d="M0 78L16 32L52 18L94 34L126 22L168 38L212 16L258 30L292 20L320 42V78Z" fill="${rock}" fill-opacity="0.14"/>`,
+      `<path d="M14 78L34 40L72 28L108 46L134 78Z" fill="${rock}" fill-opacity="0.28" stroke="${INK_DARK}" stroke-width="1.1" stroke-opacity="0.45"/>`,
+      // 拱形矿洞口
+      `<path d="M128 78V48C128 32 184 32 184 48V78Z" fill="${INK_DARK}" fill-opacity="0.76"/>`,
+      `<path d="M124 78V46C124 27 188 27 188 46V78" stroke="${rock}" stroke-width="3.2" fill="none"/>`,
+      // 灵矿晶簇与朱砂星点
+      `<polygon points="104,76 112,56 120,76" fill="${ore}" fill-opacity="0.88" stroke="${INK_DARK}" stroke-width="1"/>`,
+      `<polygon points="114,76 122,62 128,76" fill="${cin}" fill-opacity="0.82" stroke="${INK_DARK}" stroke-width="0.9"/>`,
+      `<polygon points="196,76 206,52 216,76" fill="${ore}" fill-opacity="0.85" stroke="${INK_DARK}" stroke-width="1"/>`,
+      `<polygon points="210,76 220,60 228,76" fill="${cin}" fill-opacity="0.75" stroke="${INK_DARK}" stroke-width="0.9"/>`,
+      // 矿镐交叉
+      `<path d="M236 74L262 42" stroke="#5a432e" stroke-width="2.4" stroke-linecap="round"/>`,
+      `<path d="M248 36C260 36 270 42 276 52" stroke="${INK_DARK}" stroke-width="3" stroke-linecap="round"/>`,
+      // 洞口星火微芒
+      `<circle cx="152" cy="54" r="2.2" fill="#f2cf7c"/><circle cx="164" cy="48" r="1.5" fill="#e87a58"/>`,
+      artistSealChop(294, 24, '矿', 15),
+    ].join('');
+  }
+
+  // 7. 碧溪垂钓画卷：远山孤舟 + 垂柳细丝 + 钓竿涟漪 + 跃水锦鲤 + 朱砂落款「渔」
+  function buildFishScene() {
+    const water = inkMixHex('#2f6e7c', 0.22);
+    const willow = inkMixHex('#2d6b56', 0.22);
+    const koi = INK_CINNABAR;
+    return [
+      sceneScrollFrame(),
+      `<path d="M0 44C36 28 76 24 118 36C164 22 214 26 264 38C288 32 308 32 320 36V52H0Z" fill="${INK_WASH}" fill-opacity="0.08"/>`,
+      // 青绿水波
+      `<rect x="0" y="50" width="320" height="34" fill="${water}" fill-opacity="0.14"/>`,
+      `<path d="M12 58Q68 54 128 58T248 58T312 56M24 68Q84 64 148 68T272 68" stroke="${water}" stroke-width="1.15" stroke-opacity="0.46" stroke-linecap="round"/>`,
+      // 左侧垂柳枝条
+      `<path d="M0 14Q34 18 62 34M22 20Q20 42 18 54M38 24Q36 44 34 56M52 30Q50 46 48 56" stroke="${willow}" stroke-width="1.35" stroke-linecap="round" stroke-opacity="0.72"/>`,
+      // 一叶乌篷扁舟与钓竿
+      `<path d="M98 60Q126 68 158 60L150 54H106Z" fill="${INK_DARK}" fill-opacity="0.80"/>`,
+      `<path d="M124 54Q128 42 136 48Q134 54 124 54Z" fill="#5e4b38"/>`,
+      `<path d="M138 48Q174 28 202 32" stroke="#5e4b38" stroke-width="1.4" stroke-linecap="round"/>`,
+      `<path d="M202 32Q204 52 202 64" stroke="${INK_MID}" stroke-width="0.75" stroke-dasharray="2 2"/>`,
+      // 水面涟漪与跃起朱砂锦鲤
+      `<ellipse cx="202" cy="65" rx="18" ry="4.5" stroke="${water}" stroke-width="1.1" stroke-opacity="0.62"/>`,
+      `<ellipse cx="202" cy="65" rx="9" ry="2.2" stroke="${PAPER_LIT}" stroke-width="1.1" stroke-opacity="0.85"/>`,
+      `<path d="M224 62C230 48 244 46 250 56C244 58 234 62 224 62Z" fill="${koi}" fill-opacity="0.86"/>`,
+      `<path d="M250 56L258 51L256 60Z" fill="${koi}" fill-opacity="0.72"/>`,
+      artistSealChop(294, 24, '渔', 15),
+    ].join('');
+  }
+
+  // 8. 洞府锻器画卷：赤焰铸炉 + 古石铁砧 + 炽红剑胚与锻锤火星 + 朱砂落款「锻」
+  function buildForgeScene() {
+    const iron = inkMixHex('#2c3034', 0.14);
+    const fire = '#c84b2c';
+    const ember = '#e6a23c';
+    return [
+      sceneScrollFrame(),
+      // 炉火热气与石壁暗影
+      `<circle cx="96" cy="52" r="34" fill="${ember}" fill-opacity="0.14"/>`,
+      `<path d="M58 76V36C58 22 134 22 134 36V76Z" fill="${iron}" fill-opacity="0.78"/>`,
+      `<path d="M74 76V50C74 38 118 38 118 50V76Z" fill="${fire}" fill-opacity="0.82"/>`,
+      `<path d="M84 76Q96 48 108 76Z" fill="${ember}" fill-opacity="0.92"/>`,
+      // 右中铁砧与炽红长剑胚
+      `<path d="M160 76H226L218 62H234L228 54H162L152 60H168Z" fill="${iron}" fill-opacity="0.86"/>`,
+      `<polygon points="154,53 230,50 242,52 230,55 154,55" fill="#e86d3a" stroke="#f6d57a" stroke-width="0.9"/>`,
+      // 悬空重锤与飞溅火星
+      `<path d="M202 22L186 44" stroke="#5b422d" stroke-width="2.6" stroke-linecap="round"/>`,
+      `<rect x="192" y="16" width="22" height="11" rx="2" transform="rotate(34 203 21)" fill="${iron}"/>`,
+      `<circle cx="182" cy="44" r="2.0" fill="${ember}"/><circle cx="174" cy="36" r="1.5" fill="${fire}"/><circle cx="196" cy="38" r="1.6" fill="#fae296"/><circle cx="216" cy="40" r="1.4" fill="${ember}"/>`,
+      artistSealChop(294, 24, '锻', 15),
+    ].join('');
+  }
+
+  // 9. 剑厨灵膳画卷：青瓷灵灶 + 蒸腾药香白雾 + 竹案鲜鱼灵蔬 + 朱砂落款「膳」
+  function buildCookScene() {
+    const jade = inkMixHex('#2b6b5c', 0.20);
+    const warm = '#c98838';
+    const cin = INK_CINNABAR;
+    return [
+      sceneScrollFrame(),
+      // 袅袅仙膳蒸汽
+      `<path d="M112 38C106 28 118 22 112 12M132 36C126 24 140 18 134 10M152 38C146 28 158 20 152 12" stroke="${INK_WASH}" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.28"/>`,
+      // 青瓷灵釜与暖灶火
+      `<path d="M84 52C84 72 178 72 178 52Z" fill="${jade}" fill-opacity="0.82" stroke="${INK_DARK}" stroke-width="1.3"/>`,
+      `<ellipse cx="131" cy="52" rx="47" ry="7.5" fill="#d9e6df" stroke="${INK_DARK}" stroke-width="1.2"/>`,
+      `<path d="M104 75Q131 62 158 75Z" fill="${cin}" fill-opacity="0.72"/>`,
+      `<path d="M116 75Q131 66 146 75Z" fill="${warm}" fill-opacity="0.88"/>`,
+      // 右侧竹案与玉碗灵鱼
+      `<rect x="196" y="64" width="76" height="6" rx="2" fill="#7a5a3a" fill-opacity="0.76"/>`,
+      `<path d="M206 64C206 54 234 54 234 64Z" fill="#f3ecdc" stroke="${jade}" stroke-width="1.2"/>`,
+      `<path d="M242 62C248 55 262 55 268 62Z" fill="${cin}" fill-opacity="0.78"/>`,
+      `<circle cx="220" cy="56" r="2.2" fill="${jade}"/>`,
+      artistSealChop(294, 24, '膳', 15),
+    ].join('');
+  }
+
+  // 10. 朱砂制符画卷：紫檀符案 + 悬空金篆灵符 + 狼毫朱砂笔与灵光 + 朱砂落款「符」
+  function buildTalismanScene() {
+    const gold = '#b8832c';
+    const cin = INK_CINNABAR;
+    return [
+      sceneScrollFrame(),
+      // 灵符光晕
+      `<circle cx="156" cy="44" r="30" fill="${gold}" fill-opacity="0.14"/>`,
+      // 悬空三道黄纸朱砂符
+      `<rect x="138" y="14" width="36" height="58" rx="2" fill="#f5e3b0" stroke="${gold}" stroke-width="1.4"/>`,
+      `<path d="M156 22V62M146 30H166M148 40Q156 35 164 40Q156 46 148 52H165" stroke="${cin}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`,
+      `<rect x="94" y="24" width="26" height="44" rx="2" transform="rotate(-10 107 46)" fill="#f2e6c4" fill-opacity="0.82" stroke="${gold}" stroke-width="1.1"/>`,
+      `<path d="M104 32L108 58M99 42L113 40" stroke="${cin}" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.75"/>`,
+      // 右侧狼毫朱砂笔与砚台
+      `<path d="M192 56L242 22" stroke="#4c3826" stroke-width="3" stroke-linecap="round"/>`,
+      `<path d="M184 62L194 54L190 64Z" fill="${cin}"/>`,
+      `<ellipse cx="224" cy="68" rx="24" ry="7" fill="${INK_DARK}" fill-opacity="0.78"/>`,
+      `<ellipse cx="224" cy="67" rx="14" ry="3.5" fill="${cin}" fill-opacity="0.72"/>`,
+      artistSealChop(294, 24, '符', 15),
+    ].join('');
+  }
+
   const SCENE_LABELS = {
-    farm: '九宫仙田水墨画卷',
-    alchemy: '三昧丹炉水墨画卷',
+    farm: '九宫仙田 · 采药画卷',
+    herb: '九宫仙田 · 采药画卷',
+    wood: '苍松幽篁 · 伐木画卷',
+    mine: '玄岩灵脉 · 采矿画卷',
+    fish: '碧溪孤舟 · 垂钓画卷',
+    alchemy: '三昧丹炉 · 炼丹画卷',
+    forge: '赤焰铸台 · 锻器画卷',
+    cook: '青瓷仙灶 · 灵膳画卷',
+    talisman: '朱砂符案 · 制符画卷',
     arrays: '六合灵阵水墨画卷',
     explore: '洞府秘境水墨画卷',
   };
@@ -2315,7 +2470,7 @@
 
   function dongfuSceneSvg(tabKind, stateObj = {}) {
     const raw = String(tabKind || '').trim().toLowerCase();
-    const mapped = raw === 'herbs' ? 'farm' : raw;
+    const mapped = (raw === 'herbs' || raw === 'herb') ? 'farm' : raw;
     const canon = SCENE_LABELS[mapped] ? mapped : 'farm';
 
     let cacheKey = canon;
@@ -2342,6 +2497,18 @@
       let inner;
       if (canon === 'alchemy') {
         inner = buildAlchemyScene();
+      } else if (canon === 'wood') {
+        inner = buildWoodScene();
+      } else if (canon === 'mine') {
+        inner = buildMineScene();
+      } else if (canon === 'fish') {
+        inner = buildFishScene();
+      } else if (canon === 'forge') {
+        inner = buildForgeScene();
+      } else if (canon === 'cook') {
+        inner = buildCookScene();
+      } else if (canon === 'talisman') {
+        inner = buildTalismanScene();
       } else if (canon === 'arrays') {
         inner = buildArraysScene(normalizedTones);
       } else if (canon === 'explore') {

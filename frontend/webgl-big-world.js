@@ -929,17 +929,20 @@
       float dPond = length(xz - vec2(-126.0, 20.0));
       float dBrookWater = length(xz - vec2(-58.0, 10.0));
       float dReefBay = length(xz - vec2(150.0, 138.0));
-      float bankFbm = (splash - 0.5) * 1.45;
+      vec2 bankWarp = vec2(noise2(xz*.23+q),noise2(xz*.42-q));
+      float bankFbm = (splash - 0.5) * 1.45 + dot(bankWarp-.5,vec2(3.4,1.45));
       float streamWidth = 2.85 + sin(xz.y * 0.12) * 0.52;
       float streamField = smoothstep(streamWidth + 1.65, streamWidth - 0.65, dStream + bankFbm);
-      float pondField = smoothstep(10.6, 5.2, dPond + bankFbm * 0.85);
-      float brookField = smoothstep(7.8, 3.8, dBrookWater + bankFbm * 0.75);
-      float reefField = smoothstep(11.4, 5.6, dReefBay + bankFbm * 0.90);
+      float pondField = 1.-smoothstep(5.2,10.6,dPond + bankFbm);
+      float brookField = 1.-smoothstep(3.8,8.4,dBrookWater + bankFbm);
+      float reefField = 1.-smoothstep(5.6,11.4,dReefBay + bankFbm);
+      float lotusPool = 1.-smoothstep(7.1,12.6,length(xz-vec2(-134.,142.))+bankFbm);
+      pondField=max(pondField,lotusPool);
       float waterMask = clamp(max(max(streamField, pondField), max(brookField, reefField)), 0.0, 1.0);
 
       if (waterMask > 0.004) {
         float bankCrisp = smoothstep(0.02, 0.14, waterMask) * smoothstep(0.30, 0.13, waterMask) * (0.65 + 0.35 * splashSub);
-        col = mix(col, pineInk, clamp(bankCrisp * 0.52, 0.0, 0.55));
+        col = mix(col, pineInk, bankCrisp * (.08+.27*smoothstep(.22,.72,bankWarp.y)));
 
         vec2 flowUv = vec2(xz.x * 0.42 + q.x * 0.35, xz.y * 0.32 - uTime * 0.44);
         float rip1 = noise2(flowUv * 1.85);
@@ -961,7 +964,14 @@
         vec3 wCol = mix(waterDeep, waterLite, clamp(ripple * 0.55 + pondSheen, 0.0, 1.0));
         float shoreLiubai = smoothstep(0.08, 0.28, waterMask) * smoothstep(0.56, 0.24, waterMask) * (0.50 + 0.50 * rip1);
         wCol = mix(wCol, liubaiCol, clamp(shoreLiubai * 0.72 + pondSheen * 0.44 + ripple * 0.16, 0.0, 0.80));
-        col = mix(col, wCol, smoothstep(0.06, 0.48, waterMask) * 0.92);
+        // Broken horizontal reflections, celadon shallows and intermittent paper-white shoals.
+        float current = noise2(xz*vec2(.74,4.75)+vec2(uTime*.42, q.x*2.+uTime*.19));
+        float glint = smoothstep(.66,.85,current)*smoothstep(.26,.72,rip2);
+        vec3 waterHue=mix(vec3(.31,.58,.58),vec3(.22,.53,.45),lotusPool);
+        wCol=mix(wCol,waterHue,.35+.38*(1.-waterMask));
+        wCol=mix(wCol,liubaiCol,glint*.72);
+        wCol=mix(wCol,vec3(.72,.83,.72),.42*(1.-waterMask));
+        col = mix(col, wCol, smoothstep(0.045, 0.78, waterMask) * 0.96);
       }
 
       // 4. 远山空灵白岚云带（战斗区清澈零灰雾，仅外围山脚 r > 138 舒展洁净素白流云）
@@ -974,7 +984,19 @@
       vec3 cloudWhite = mix(paperBase * 1.02, vec3(0.965, 0.948, 0.908), 0.55);
       col = mix(col, cloudWhite, clamp(mistBand * 0.44, 0.0, 0.46));
 
-      // 柔和宋画斜阳微立体感（彻底移除高频噪点颗粒，保持宣纸洁净雅致）
+      // Stone, grass and paper share one world-anchored brush direction.
+      float pigment=fbm(brushRot*vec2(.23,.58)+.87*bankWarp+q);
+      float bristle=noise2(brushRot*vec2(1.7,7.8)+pigment*3.1);
+      float edgeInk=1.-smoothstep(.006,.056,abs(pigment-.47));
+      float freeField=(1.-waterMask)*mix(.16,1.,smoothstep(10.,25.,rOrigin))*(1.-.8*rdBest.x);
+      float wash=smoothstep(.29,.81,pigment+.14*(bristle-.5));
+      vec3 localInk=mix(col*vec3(.68,.77,.74),vec3(.25,.36,.33),.28);
+      col=mix(col,localInk,freeField*(.32*wash+.078*edgeInk*bristle));
+      float vein=noise2(brushRot*vec2(.37,3.65)+q*1.83);
+      col=mix(col,localInk,freeField*smoothstep(.48,.75,pigment)*smoothstep(.56,.93,vein)*.38);
+      col+=vec3(.97,.94,.85)*((bristle-.5)*.041+(noise2(xz*18.)-.5)*.025);
+      col=mix(col,paperBase,.095*smoothstep(.71,.92,bristle)*(1.-waterMask));
+      // 柔和宋画斜阳
       col *= (0.955 + 0.075 * ndl);
 
       // 摸鱼低对比护眼滤镜
@@ -1251,8 +1273,8 @@
       vec4 mv = viewMatrix * wp;
       vWorldPos = wp.xyz;
       vLocalPos = position;
-      vNormalW = normalize(mat3(modelMatrix) * normal);
-      vViewPos = -mv.xyz;
+      vNormalW = normalize((vec4(normalMatrix * normal,0.) * viewMatrix).xyz);
+      vViewPos = cameraPosition - wp.xyz;
       gl_Position = projectionMatrix * mv;
     }
   `;
@@ -1331,7 +1353,7 @@
       col = mix(col, uRimColor, clamp(litFiber, 0.0, 0.26));
 
       // 湿墨接地压重 AO（令岩石、竹根、石碑、树干、亭柱牢牢扎根大地，绝不飘浮发虚）
-      float baseAo = smoothstep(0.95, -0.25, vLocalPos.y) * uParams.w;
+      float baseAo = (1.-smoothstep(-.25,.95,vLocalPos.y)) * uParams.w * .65;
       col = mix(col, uInkColor, clamp(baseAo, 0.0, 0.62));
 
       // 焦墨 Fresnel 轮廓勾边（与 InkMob3D 同笔法，令景物与妖兽归于同一宋画长卷）
@@ -3640,7 +3662,8 @@
           tex.wrapT = THREE.ClampToEdgeWrapping;
           tex.minFilter = THREE.LinearFilter;
           tex.magFilter = THREE.LinearFilter;
-          tex.generateMipmaps = false;
+          tex.generateMipmaps = true;
+          tex.minFilter = THREE.LinearMipmapLinearFilter;
           _inkTileRoofTex = tex;
         }
       }
@@ -5907,7 +5930,7 @@
       // 四面屋坡（0: 南+Z, 1: 北-Z, 2: 东+X, 3: 西-X），沿四角垂脊无缝衔接
       for (let face = 0; face < 4; face++) {
         const baseVert = positions.length / 3;
-        const uRepeat = (face < 2) ? 3.0 : 2.6;
+        const uRepeat = (face < 2) ? 1.72 : 1.36;
         for (let iv = 0; iv <= rows; iv++) {
           const v = iv / rows;
           const flare = 1.0 + 0.14 * v * v;
@@ -6124,7 +6147,7 @@
       return spr;
     }
 
-    function buildOpenWorld() {
+    function buildOpenWorld(sceneryOnly = false) {
       biomeGroups3d.length = 0;
       explorePoiMeshes3d.length = 0;
       ascendBrazierOrbs.length = 0;
@@ -6408,7 +6431,14 @@
       buildExplorePois3D();
       buildScenicPines();
       buildIsometricFieldProps();
+      if (root.InkLandscape) root.InkLandscape.create({
+        scene, landmarks: LANDMARKS, roads: WORLD_ROADS, terrain: terrainHeight,
+        hero: heroPos, mood: _envMood, clock: groundMat.uniforms.uTime, pois: explorePois,
+        groundSize: GROUND_SIZE, segments: groundGeo.parameters.widthSegments, sceneryOnly,
+        fogColor: _fogCol,
+      });
       buildGroundedSplashDecals3D();
+      if (sceneryOnly) return;
 
       // 4.6 随行飘落水墨落瓣 (36 片，围绕主角视野循环飘荡)
       for (let i = 0; i < 36; i++) {
@@ -7977,9 +8007,10 @@
 
       for (let i = 0; i < 18; i++) {
         const ang = (Math.PI * 2 * i) / 18 + (i % 3) * 0.22;
-        const rad = i < 6 ? (3.85 + (i % 3) * 1.35) : (6.6 + (i % 4) * 1.85);
+        const rad = i < 6 ? (6.9 + (i % 3) * 1.35) : (7.8 + (i % 4) * 1.85);
         const bx = cx + Math.cos(ang) * rad;
         const bz = cz + Math.sin(ang) * rad;
+        if (Math.abs(bx - cx) < 3.1 && bz > cz) continue;
         const by = terrainHeight(bx, bz);
         const h = 5.4 + (i % 5) * 0.95;
 
@@ -8658,8 +8689,9 @@
         grp.add(cr);
       }
       const fallGeo = markSharedGeo(new THREE.PlaneGeometry(1.7, 7.6));
-      const fallMatMain = getSharedBasicMat('#e9f4f5', true, 0.66);
-      const fallMatSub = getSharedBasicMat('#bce0e6', true, 0.48);
+      const cascade = root.InkLandscape?.cascade(groundMat.uniforms.uTime);
+      const fallMatMain = cascade || getSharedBasicMat('#e9f4f5', true, 0.66);
+      const fallMatSub = cascade || getSharedBasicMat('#bce0e6', true, 0.48);
       for (let f = -1; f <= 1; f++) {
         const sheet = new THREE.Mesh(fallGeo, f === 0 ? fallMatMain : fallMatSub);
         sheet.position.set(cliffX + f * 1.18, cliffY + 4.0, cliffZ + 2.15 + Math.abs(f) * 0.18);
@@ -8671,7 +8703,7 @@
       }
       const splashMist = new THREE.Mesh(
         markSharedGeo(new THREE.CircleGeometry(3.6, 18)),
-        getSharedBasicMat('#eef5f4', true, 0.42)
+        root.InkLandscape?.spray(groundMat.uniforms.uTime) || getSharedBasicMat('#eef5f4', true, 0.42)
       );
       splashMist.rotation.x = -Math.PI * 0.5;
       splashMist.position.set(cliffX, waterY + 0.08, cliffZ + 3.2);
@@ -9321,14 +9353,7 @@
       const grp = registerBiomeGroup3D('lotus', cx, cz, 114);
       const baseY = terrainHeight(cx, cz);
 
-      // 翡翠镜湖底座
-      const poolDisc = new THREE.Mesh(
-        markSharedGeo(new THREE.CircleGeometry(10.2, 24)),
-        getSharedBasicMat('#3f7868', true, 0.48)
-      );
-      poolDisc.rotation.x = -Math.PI * 0.5;
-      poolDisc.position.set(cx, baseY + 0.08, cz);
-      grp.add(poolDisc);
+      // 翡翠镜湖由地表 WORLD_GROUND_FRAG 的 lotusPool 原生水墨岸线呈现，不再叠盖硬边几何圆盘
 
       // 跨镜湖「青玉拱桥」（自东北岸引向青莲玉座）
       const jBridge = new THREE.Group();
@@ -9468,11 +9493,25 @@
 
     /* 野外奇遇探索点 3D 轻量雕塑（古剑碑 / 聚灵灵泉 / 秘境古箱），走近自动采集并刷新光环 */
     function buildExplorePois3D() {
-      const steleGeo = markSharedGeo(new THREE.BoxGeometry(0.76, 2.2, 0.34));
-      const springGeo = markSharedGeo(new THREE.CylinderGeometry(1.15, 1.35, 0.36, 10));
-      const chestGeo = markSharedGeo(new THREE.BoxGeometry(1.25, 0.85, 0.88));
-      const auraGeo = markSharedGeo(new THREE.TorusGeometry(1.35, 0.06, 5, 18));
-      const orbGeo = markSharedGeo(new THREE.OctahedronGeometry(0.28, 0));
+      // 水墨雕刻版机缘点：青石古碑（阶座+收分碑身+檐帽+金篆）、灵泉玉池（石栏+碧泉+灵雾）、漆木铜扣秘境宝箱
+      const steleBaseGeo = markSharedGeo(new THREE.CylinderGeometry(0.68, 0.84, 0.28, 6));
+      const steleBodyGeo = markSharedGeo(new THREE.CylinderGeometry(0.26, 0.36, 1.95, 4));
+      const steleCapGeo = markSharedGeo(new THREE.ConeGeometry(0.56, 0.36, 4));
+      const steleSealGeo = markSharedGeo(new THREE.BoxGeometry(0.14, 1.15, 0.40));
+      const springRimGeo = markSharedGeo(new THREE.TorusGeometry(1.06, 0.19, 6, 14));
+      const springPoolGeo = markSharedGeo(new THREE.CircleGeometry(0.98, 16));
+      const springStoneGeo = markSharedGeo(new THREE.DodecahedronGeometry(0.28, 0));
+      const chestBaseGeo = markSharedGeo(new THREE.BoxGeometry(1.18, 0.56, 0.78));
+      const chestLidGeo = markSharedGeo(new THREE.CylinderGeometry(0.39, 0.39, 1.20, 8, 1, false, 0, Math.PI));
+      const chestBandGeo = markSharedGeo(new THREE.BoxGeometry(0.10, 0.62, 0.82));
+      const auraGeo = markSharedGeo(new THREE.TorusGeometry(1.26, 0.045, 5, 22));
+      const orbGeo = markSharedGeo(new THREE.OctahedronGeometry(0.22, 0));
+
+      const stoneInkMat = getSharedEnvInkMat('#5b6764', { cunfaScale: 1.15, dryStrength: 0.42, rimWidth: 0.38, baseAo: 0.52 });
+      const stoneCapMat = getSharedEnvInkMat('#3c4a49', { cunfaScale: 1.20, dryStrength: 0.44, rimWidth: 0.40, baseAo: 0.48 });
+      const springWaterMat = getSharedBasicMat('#4a8e8a', true, 0.72);
+      const chestWoodMat = getSharedEnvInkMat('#6e472b', { cunfaScale: 1.18, dryStrength: 0.36, rimWidth: 0.36, baseAo: 0.48 });
+      const brassMat = getSharedEnvInkMat('#c89c46', { cunfaScale: 1.05, dryStrength: 0.24, rimWidth: 0.32, baseAo: 0.32 });
 
       for (let i = 0; i < explorePois.length; i++) {
         const poi = explorePois[i];
@@ -9481,26 +9520,57 @@
         const py = terrainHeight(poi.x, poi.z);
         grp.position.set(poi.x, py, poi.z);
 
-        let bodyMesh;
         if (poi.kind === 'stele') {
-          bodyMesh = new THREE.Mesh(steleGeo, getSharedEnvInkMat('#69716f', { cunfaScale: 1.15, dryStrength: 0.40, rimWidth: 0.38, baseAo: 0.50 }));
-          bodyMesh.position.y = 1.1;
+          const plinth = new THREE.Mesh(steleBaseGeo, stoneCapMat);
+          plinth.position.y = 0.14;
+          const body = new THREE.Mesh(steleBodyGeo, stoneInkMat);
+          body.position.y = 1.22;
+          body.rotation.y = Math.PI * 0.25;
+          body.scale.set(1.25, 1, 0.58);
+          const cap = new THREE.Mesh(steleCapGeo, stoneCapMat);
+          cap.position.y = 2.34;
+          cap.rotation.y = Math.PI * 0.25;
+          cap.scale.set(1.25, 1, 0.72);
+          const seal = new THREE.Mesh(steleSealGeo, brassMat);
+          seal.position.y = 1.26;
+          grp.add(plinth, body, cap, seal);
         } else if (poi.kind === 'spring') {
-          bodyMesh = new THREE.Mesh(springGeo, getSharedEnvInkMat('#4a91a8', { cunfaScale: 1.1, dryStrength: 0.32, rimWidth: 0.36, baseAo: 0.42 }));
-          bodyMesh.position.y = 0.2;
+          const rim = new THREE.Mesh(springRimGeo, stoneInkMat);
+          rim.rotation.x = Math.PI * 0.5;
+          rim.position.y = 0.16;
+          rim.scale.set(1.06, 0.92, 0.72);
+          const pool = new THREE.Mesh(springPoolGeo, springWaterMat);
+          pool.rotation.x = -Math.PI * 0.5;
+          pool.position.y = 0.19;
+          pool.scale.set(1.05, 0.91, 1);
+          grp.add(rim, pool);
+          for (let s = 0; s < 4; s++) {
+            const sa = s * 1.57 + 0.45;
+            const rock = new THREE.Mesh(springStoneGeo, stoneCapMat);
+            rock.position.set(Math.cos(sa) * 1.12, 0.18 + (s % 2) * 0.08, Math.sin(sa) * 0.98);
+            rock.scale.set(1.1 + (s % 2) * 0.35, 0.75 + (s % 3) * 0.22, 0.95);
+            grp.add(rock);
+          }
         } else {
-          bodyMesh = new THREE.Mesh(chestGeo, getSharedEnvInkMat('#b07e2d', { cunfaScale: 1.15, dryStrength: 0.34, rimWidth: 0.36, baseAo: 0.46 }));
-          bodyMesh.position.y = 0.45;
+          const base = new THREE.Mesh(chestBaseGeo, chestWoodMat);
+          base.position.y = 0.28;
+          const lid = new THREE.Mesh(chestLidGeo, chestWoodMat);
+          lid.rotation.z = Math.PI * 0.5;
+          lid.position.y = 0.56;
+          const bL = new THREE.Mesh(chestBandGeo, brassMat);
+          bL.position.set(-0.36, 0.34, 0);
+          const bR = new THREE.Mesh(chestBandGeo, brassMat);
+          bR.position.set(0.36, 0.34, 0);
+          grp.add(base, lid, bL, bR);
         }
-        grp.add(bodyMesh);
 
-        const auraRing = new THREE.Mesh(auraGeo, getSharedBasicMat(poi.color || '#d4a644', false, 0.88));
+        const auraRing = new THREE.Mesh(auraGeo, getSharedBasicMat(poi.color || '#c89c46', true, 0.56));
         auraRing.rotation.x = Math.PI * 0.5;
-        auraRing.position.y = 0.18;
+        auraRing.position.y = 0.09;
         grp.add(auraRing);
 
-        const floatOrb = new THREE.Mesh(orbGeo, getSharedBasicMat('#ffe48a', false, 0.96));
-        floatOrb.position.y = poi.kind === 'stele' ? 2.55 : 1.55;
+        const floatOrb = new THREE.Mesh(orbGeo, getSharedBasicMat(poi.kind === 'spring' ? '#9be0d0' : '#f4d57c', true, 0.92));
+        floatOrb.position.y = poi.kind === 'stele' ? 2.82 : 1.38;
         grp.add(floatOrb);
 
         scene.add(grp);
@@ -10208,7 +10278,7 @@
 
     // 5 尊中/外圈秘境常驻巡山「野外大妖王」（二阶段 50% HP 化形上古真身 + 45s 战败重生）
     const WORLD_FIELD_BOSS_SPECS = [
-      { biomeId: 'stream',  bossFormStage: 2, realmStage: 1, realmName: '炼气圆满', patrolRad: 11.5 },
+      { biomeId: 'stream',  bossFormStage: 2, realmStage: 1, realmName: '炼气圆满', patrolRad: 10.5, homeOffset: { dx: 7.4, dz: 6.2 } },
       { biomeId: 'tomb',    bossFormStage: 3, realmStage: 2, realmName: '筑基圆满', patrolRad: 12.0 },
       { biomeId: 'pillars', bossFormStage: 4, realmStage: 3, realmName: '金丹圆满', patrolRad: 12.0 },
       { biomeId: 'crimson', bossFormStage: 5, realmStage: 4, realmName: '元婴圆满', patrolRad: 13.0 },
@@ -10323,9 +10393,11 @@
       }
       if (!lm) return null;
 
-      const ang = Math.random() * Math.PI * 2;
-      const sx = lm.x + Math.cos(ang) * 7.5;
-      const sz = lm.z + Math.sin(ang) * 7.5;
+      const baseX = lm.x + (spec.homeOffset ? spec.homeOffset.dx : 0);
+      const baseZ = lm.z + (spec.homeOffset ? spec.homeOffset.dz : 0);
+      const ang = spec.homeOffset ? 0.65 : (Math.random() * Math.PI * 2);
+      const sx = baseX + Math.cos(ang) * (spec.homeOffset ? 3.2 : 7.5);
+      const sz = baseZ + Math.sin(ang) * (spec.homeOffset ? 3.2 : 7.5);
       const sy = terrainHeight(sx, sz);
       const species = root.InkExpansion?.form(spec.bossFormStage, 1.0) || 'boss';
       const bossName = root.InkExpansion?.names[species] || `${lm.name}妖王`;
@@ -10367,8 +10439,8 @@
         vx: 0, vz: 0,
         facing: Math.random() * Math.PI * 2,
         bob: 0,
-        homeX: lm.x,
-        homeZ: lm.z,
+        homeX: baseX,
+        homeZ: baseZ,
         patrolAng: ang,
         patrolRad: spec.patrolRad || 11.5,
         patrolDir: Math.random() < 0.5 ? 1 : -1,
@@ -18413,7 +18485,29 @@
       return true;
     }
 
-    function init(canvasOrId) {
+    // The local art viewer uses the production environment without running combat or save logic.
+    function landscapeCamera() {
+      resize();
+      const timers = [groundMat, skyMat, baguaMat, ascendBaguaMat, pondRippleMat,
+        brookRippleMat, reefRippleMat, tombMistMat, ...horizonMats, ...mistMats]
+        .filter(m => m?.uniforms?.uTime);
+      return (x, z, yaw, pitch, distance, t) => {
+        const y = terrainHeight(x, z);
+        heroPos.set(x, y, z);
+        skyDome.position.copy(heroPos);
+        _envFogRange.set(distance + 38, distance + 115);
+        for (const material of timers) material.uniforms.uTime.value = t;
+        for (const bg of biomeGroups3d) bg.group.visible = Math.hypot(bg.x-x, bg.z-z) < bg.radius;
+        if (waterwheelMesh) waterwheelMesh.rotation.z = -t * .72;
+        for (const b of bambooStalks) b.pivot.rotation.x = b.baseLeanX + Math.sin(t*1.55+b.phase)*b.amp;
+        const radius = distance * Math.cos(pitch);
+        camera.position.set(x + radius*Math.sin(yaw), y + distance*Math.sin(pitch), z + radius*Math.cos(yaw));
+        camera.lookAt(x, y + .55, z);
+        renderer.render(scene, camera);
+      };
+    }
+
+    function init(canvasOrId, sceneryOnly = false) {
       if (ready) {
         resize();
         return true;
@@ -18450,7 +18544,8 @@
             camera.lookAt(camLook);
 
             initSharedGeos();
-            buildOpenWorld();
+            buildOpenWorld(sceneryOnly);
+            if (sceneryOnly) return landscapeCamera();
             initCombatFeelVfx3D();
             populateInitialMobs();
             // 默认纯独行修仙：coopPeers 保持空置，仅在组队显式调用 syncPeers(nonEmpty) 后渲染道友
@@ -18466,6 +18561,7 @@
             }
             return true;
           } catch (err) {
+            if (sceneryOnly) throw err;
             console.warn('[WebGLBigWorld] 3D scene build failed, attempting 2D ink-wash fallback:', err);
             try { resRenderer.dispose(); } catch (_) {}
             renderer = null;
@@ -18488,6 +18584,7 @@
         }
       }
 
+      if (sceneryOnly) return false;
       // 无 THREE 或全部 WebGL 尝试均失败：无缝切入 60fps 2D 国风水墨开放大世界引擎
       if (init2DFallback(canvas)) {
         return true;
@@ -24394,7 +24491,7 @@
         for (let i = 0; i < waterfallSheets3d.length; i++) {
           const wf = waterfallSheets3d[i];
           if (wf.group && !wf.group.visible) continue;
-          wf.mesh.position.y = wf.baseY - ((clockTime * 1.4 + wf.phase) % 0.45);
+          wf.mesh.position.y = wf.baseY + Math.sin(clockTime * 1.4 + wf.phase) * .035;
         }
         for (let i = 0; i < ghostLanterns3d.length; i++) {
           const gl = ghostLanterns3d[i];

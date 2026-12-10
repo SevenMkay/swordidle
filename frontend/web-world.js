@@ -5137,6 +5137,157 @@
     playSwordChime('normal');
   }
 
+  const GUIDE8_STEP_SCRIPTS = {
+    g1_intro: {
+      chop: '第 壹 步',
+      lore: '「大道初开，须知万法归一。此间修仙采用单线程日程：吐纳 1.0×、狩猎 0.8×、采集 0.5×、加工 0.4×，同刻专精一事，方得真功。」',
+      directive: '点击下方 <strong>「踏入剑途 · 开启指引」</strong>，正式开启八步问道，随后我将逐一指引你采药、伐木、炼丹与觉醒本命飞剑。',
+      cta: '踏入剑途 · 开启指引',
+      spotSelector: null,
+    },
+    g2_herb: {
+      chop: '第 贰 步',
+      lore: '「欲炼灵丹，先寻百草。洞府灵田中生有凝露草，正是炼体期聚气丹的根本灵材。」',
+      directive: '点击下方按钮进入 <strong>【洞府 → 采集 → 采药】</strong>，点选凝露草旁的 <strong>「即刻开始」</strong> 采摘 2 株即可完成。',
+      cta: '立即前往 · 洞府采药',
+      spotSelector: '[data-xx-gather]',
+    },
+    g3_wood: {
+      chop: '第 叁 步',
+      lore: '「炼器锻剑与引火开炉皆需良木。青云后山灵松苍劲，伐取灵松木既可蓄材，亦能提升伐木技艺。」',
+      directive: '点击下方按钮进入 <strong>【洞府 → 采集 → 伐木】</strong>，点选灵松木旁的 <strong>「即刻开始」</strong> 采伐 2 根即可完成。',
+      cta: '立即前往 · 采伐灵松木',
+      spotSelector: '[data-xx-gather]',
+    },
+    g4_deposit: {
+      chop: '第 肆 步',
+      lore: '「随身行囊仅二十八格，久行易满；洞府百格灵仓则可安放万材，且炼丹锻器可直接取用仓中灵物。」',
+      directive: '点击下方按钮打开 <strong>【行囊】</strong>，点击任意材料的 <strong>「存仓」</strong> 或顶部 <strong>「一键存材」</strong> 即可完成。',
+      cta: '立即前往 · 存入灵仓',
+      spotSelector: '[data-xx-deposit-all], [data-xx-deposit]',
+    },
+    g5_alchemy: {
+      chop: '第 伍 步',
+      lore: '「草木既备，便可开炉炼丹。聚气丹乃炼体破境之钥，需以凝露草于三昧丹炉中凝火成丹。」',
+      directive: '点击下方按钮进入 <strong>【洞府 → 炼丹】</strong>，点击聚气丹旁的 <strong>「炼1炉」</strong> 炼成 1 枚聚气丹。',
+      cta: '立即前往 · 开炉炼丹',
+      spotSelector: '[data-xx-craft]',
+    },
+    g6_meditate: {
+      chop: '第 陆 步',
+      lore: '「外丹入腹，须以静室吐纳化开药力。吐纳拥有最高 1.0× 修为效率，服丹后破层水到渠成。」',
+      directive: '点击下方按钮前往 <strong>服用聚气丹</strong> 或在 <strong>【修行】</strong> 中静室吐纳、尝试突破下一层。',
+      cta: '立即前往 · 服丹吐纳',
+      spotSelector: '[data-xx-use], [data-xx-break], [data-xx-meditate]',
+    },
+    g7_meridian: {
+      chop: '第 柒 步',
+      lore: '「剑修之本，在于本命飞剑。以灵脉淬炼五行剑脉，方可唤醒金木水火土五系本命剑诀，悬剑克敌。」',
+      directive: '点击下方按钮进入 <strong>【修行 → 飞剑剑脉】</strong>，点击任意一道五行剑脉的 <strong>「觉醒」</strong> 解锁首门本命剑诀。',
+      cta: '立即前往 · 觉醒剑脉',
+      spotSelector: '[data-xx-awaken], [data-xx-elem-awaken]',
+    },
+    g8_forge_hunt: {
+      chop: '第 捌 步',
+      lore: '「丹成脉开，当锻利刃、出城试锋！青云仙镇四野环绕新手历练区，正是挥剑扬名之处。」',
+      directive: '点击下方按钮进入 <strong>【洞府 → 锻器】</strong> 锻造一件器物，或直接出城斩妖试锋，完成八步终章！',
+      cta: '立即前往 · 锻剑试锋',
+      spotSelector: '[data-xx-craft]',
+    },
+  };
+
+  let _g8SpotlightTimer = null;
+  function applyGuide8Spotlight(selector) {
+    clearTimeout(_g8SpotlightTimer);
+    document.querySelectorAll('.guide8-spotlight-pulse').forEach((el) => el.classList.remove('guide8-spotlight-pulse'));
+    if (!selector) return;
+    setTimeout(() => {
+      const target = document.querySelector(selector);
+      if (!target) return;
+      target.classList.add('guide8-spotlight-pulse');
+      try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+      _g8SpotlightTimer = setTimeout(() => {
+        target.classList.remove('guide8-spotlight-pulse');
+      }, 6500);
+    }, 120);
+  }
+
+  function closeGuide8FocusOverlay() {
+    const ov = $('#guide8-focus-overlay');
+    if (ov) ov.hidden = true;
+    state.guide8OverlayStepId = null;
+  }
+
+  function openGuide8FocusOverlay(stepId = null) {
+    const g8 = state.world?.xx?.guide8 || null;
+    if (!g8 || !g8.active || g8.dismissed) {
+      closeGuide8FocusOverlay();
+      return;
+    }
+    const steps = Array.isArray(g8.steps) ? g8.steps : [];
+    const curStep = (stepId ? steps.find((s) => s && s.id === stepId) : null)
+      || g8.current_step
+      || steps.find((s) => s && !s.claimed)
+      || steps[0];
+    if (!curStep) {
+      closeGuide8FocusOverlay();
+      return;
+    }
+    const ov = $('#guide8-focus-overlay');
+    const stage = $('#guide8-focus-stage');
+    if (!ov || !stage) return;
+
+    const script = GUIDE8_STEP_SCRIPTS[curStep.id] || {
+      chop: `第 ${curStep.no || 1} 步`,
+      lore: `「${curStep.desc || '循序渐进，问道青云。'}」`,
+      directive: esc(curStep.desc || '请前往指定界面完成本步修行。'),
+      cta: '立即前往操作',
+      spotSelector: null,
+    };
+    const isIntroAck = curStep.id === 'g1_intro' && !curStep.done;
+    const isClaimable = Boolean(curStep.can_claim);
+    const ctaText = isIntroAck
+      ? script.cta
+      : (isClaimable
+        ? `领取本步赏赐${curStep.reward_gold > 0 ? ` (+${curStep.reward_gold}灵金)` : ''} · 进入下一步`
+        : script.cta);
+
+    const dotsHtml = steps.map((s) => {
+      const cls = s.claimed ? 'is-done' : (s.id === curStep.id ? 'is-cur' : '');
+      return `<span class="g8f-dot ${cls}"></span>`;
+    }).join('');
+
+    state.guide8OverlayStepId = curStep.id;
+    stage.innerHTML = `
+      <div class="g8f-top">
+        <div class="g8f-eyebrow">
+          <span class="g8f-seal">${esc(script.chop)}</span>
+          <span class="g8f-chapter">新手问道 · ${curStep.no || 1} / ${g8.total || 8}</span>
+        </div>
+        <span class="g8f-reward">${curStep.reward_gold > 0 ? `赏 +${curStep.reward_gold} 灵金` : '入门启程'}</span>
+      </div>
+      <h2 class="g8f-title">${esc(curStep.title || '踏入剑途')}</h2>
+      <p class="g8f-lore">${esc(script.lore)}</p>
+      <div class="g8f-directive">
+        <span class="g8f-dir-lbl">${isClaimable ? '本步已成 · 领取赏赐' : '本步操作指引'}</span>
+        <p class="g8f-dir-txt">${isClaimable ? `你已完成 <strong>「${esc(curStep.title)}」</strong>（${esc(curStep.progress_text || '达成')}），点击下方按钮领赏并开启下一步指引。` : script.directive}</p>
+      </div>
+      <div class="g8f-prog-row">
+        <div class="g8f-dots" aria-hidden="true">${dotsHtml}</div>
+        <span class="g8f-status">当前进度：${esc(curStep.progress_text || '0/1')} · 累计 ${fmtNum(g8.earned_reward || 0)}/${fmtNum(g8.total_reward || 500)} 灵金</span>
+      </div>
+      <div class="g8f-acts">
+        <div class="g8f-sub-acts">
+          <button type="button" class="g8f-link-btn" data-g8f-act="later">稍后再看</button>
+          <button type="button" class="g8f-link-btn" data-g8f-act="skip">跳过全部指引</button>
+        </div>
+        <button type="button" class="g8f-cta-btn" data-g8f-act="${isIntroAck ? 'ack' : (isClaimable ? 'claim' : 'go')}" data-g8f-step="${esc(curStep.id)}">${esc(ctaText)}</button>
+      </div>
+    `;
+    ov.hidden = false;
+    playSwordChime('normal');
+  }
+
   function completeIntroStory(markBackend = true) {
     const modal = $('#intro-dialogue-modal');
     if (modal) modal.hidden = true;
@@ -5150,6 +5301,11 @@
     if (state.world?.sword_drawn === false && !state.drawDone && state.moyuMode === 0) {
       const ov = $('#tomb-draw-overlay');
       if (ov && ov.hidden) openTombDraw();
+    } else if (state.world?.xx?.guide8?.active && !state.world?.xx?.guide8?.dismissed && state.moyuMode === 0) {
+      const g8Cur = state.world.xx.guide8.current_step;
+      if (g8Cur && g8Cur.id === 'g1_intro' && !g8Cur.done) {
+        openGuide8FocusOverlay('g1_intro');
+      }
     } else if (isFreshAccount(state.world)) {
       spiritSay('初临青云，拔剑问道。');
     }
@@ -5379,7 +5535,7 @@
       }
 
       const cardTitleEl = $('#guide-card-title');
-      if (cardTitleEl) cardTitleEl.textContent = '新手问道 · 八步入门';
+      if (cardTitleEl) cardTitleEl.textContent = '新手问道';
       const progEl = $('#guide-prog-txt');
       if (progEl) {
         progEl.hidden = false;
@@ -5436,7 +5592,10 @@
           </div>
           <div class="xx-g8-foot">
             <span>八步总赏 <b>${fmtNum(g8.earned_reward || 0)}/${fmtNum(g8.total_reward || 500)}</b> 灵金</span>
-            <button type="button" class="xx-g8-skip-btn" data-g8-skip="1">跳过入门</button>
+            <div style="display:inline-flex;gap:10px;align-items:center;">
+              <button type="button" class="xx-g8-skip-btn" data-g8-focus="1">黑幕指引</button>
+              <button type="button" class="xx-g8-skip-btn" data-g8-skip="1">跳过入门</button>
+            </div>
           </div>
         `;
       }
@@ -7192,6 +7351,20 @@
 
   let minimapBaseCanvas = null;
   let minimapBaseKey = '';
+  let minimapMode = 'local'; // 'local' (近景随行) | 'world' (九州全览)
+
+  function toggleMinimapZoomMode(nextMode = null) {
+    minimapMode = (nextMode === 'local' || nextMode === 'world')
+      ? nextMode
+      : (minimapMode === 'local' ? 'world' : 'local');
+    minimapBaseKey = '';
+    const btn = $('#btn-minimap-zoom');
+    if (btn) {
+      btn.textContent = minimapMode === 'local' ? '近景' : '全览';
+      btn.classList.toggle('is-world', minimapMode === 'world');
+    }
+    renderMinimap();
+  }
 
   function showRegionEntryBanner(regionName, engineLm = null, immediate = false) {
     const name = String(regionName || '').trim();
@@ -7544,162 +7717,159 @@
     ctx.restore();
   }
 
-  function buildMinimapBaseCanvas(cssSize, dpr, snap, realmStage) {
-    const targetPx = Math.round(cssSize * dpr);
-    if (!minimapBaseCanvas) {
-      minimapBaseCanvas = document.createElement('canvas');
-    }
-    minimapBaseCanvas.width = targetPx;
-    minimapBaseCanvas.height = targetPx;
-    const ctx = minimapBaseCanvas.getContext('2d');
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const MINIMAP_WATER_POOLS = [
+    { id: 'brook',     x: -58,  z: 10,  rx: 10.5, rz: 8.5,  color: 'rgba(66, 134, 132, 0.34)', stroke: 'rgba(46, 104, 102, 0.44)' },
+    { id: 'stream',    x: -126, z: 20,  rx: 13.0, rz: 10.5, color: 'rgba(54, 118, 136, 0.40)', stroke: 'rgba(38, 92, 112, 0.50)' },
+    { id: 'lotus',     x: -134, z: 142, rx: 14.5, rz: 12.0, color: 'rgba(52, 130, 108, 0.38)', stroke: 'rgba(36, 98, 82, 0.48)' },
+    { id: 'east_reef', x: 150,  z: 138, rx: 16.5, rz: 13.5, color: 'rgba(48, 116, 132, 0.38)', stroke: 'rgba(34, 88, 104, 0.48)' },
+  ];
 
-    const w = cssSize;
-    const h = cssSize;
+  function drawInkScrollMapLayer(ctx, w, h, snap, realmStage, viewCenterX, viewCenterZ, scale, isLocal) {
     const cx = w * 0.5;
     const cy = h * 0.5;
-    const mapR = Math.min(cx, cy) - 2.5;
-    const usableR = mapR - 11;
-    const scale = usableR / snap.worldRadius;
-    const toBase = (wx, wz) => ({ x: cx + Number(wx || 0) * scale, y: cy + Number(wz || 0) * scale });
+    const toPx = (wx, wz) => ({
+      x: cx + (Number(wx || 0) - viewCenterX) * scale,
+      y: cy + (Number(wz || 0) - viewCenterZ) * scale,
+    });
+    const sansStack = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
 
-    ctx.clearRect(0, 0, w, h);
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, mapR, 0, Math.PI * 2);
-    ctx.clip();
-
-    // 1. 宋画温润古绢/熟宣底色渐变 + 外缘暖墨暗角
-    const baseGrad = ctx.createRadialGradient(cx, cy - mapR * 0.08, 4, cx, cy, mapR);
-    baseGrad.addColorStop(0, '#faf5ea');
-    baseGrad.addColorStop(0.56, '#f2e9d6');
-    baseGrad.addColorStop(0.85, '#e7dac2');
-    baseGrad.addColorStop(1, '#d9c9ac');
-    ctx.fillStyle = baseGrad;
+    // 1. 温润生宣底色 + 四角淡墨收边暗晕
+    const bgGrad = ctx.createRadialGradient(cx, cy, Math.min(w, h) * 0.14, cx, cy, Math.max(w, h) * 0.72);
+    bgGrad.addColorStop(0, '#faf6ec');
+    bgGrad.addColorStop(0.68, '#f1e9d7');
+    bgGrad.addColorStop(1, '#e4d8c0');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // 细微宣纸肌理墨点（确定性伪随机，零闪烁）
-    ctx.fillStyle = 'rgba(72, 56, 36, 0.032)';
-    for (let i = 0; i < 64; i++) {
-      const a = i * 2.3999632;
-      const rr = Math.sqrt((i + 0.5) / 64) * (mapR - 4);
-      const sx = cx + Math.cos(a) * rr;
-      const sy = cy + Math.sin(a) * rr;
-      ctx.fillRect(sx, sy, 1.1, 1.1);
+    // 极轻宣纸经纬虚格（堪舆图制图感，绝不喧宾夺主）
+    const gridWorld = isLocal ? 40 : 80;
+    const gridPx = gridWorld * scale;
+    if (gridPx >= 18) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(84, 72, 54, 0.065)';
+      ctx.lineWidth = 0.75;
+      const startWx = Math.floor((viewCenterX - w / (2 * scale)) / gridWorld) * gridWorld;
+      const endWx = viewCenterX + w / (2 * scale) + gridWorld;
+      const startWz = Math.floor((viewCenterZ - h / (2 * scale)) / gridWorld) * gridWorld;
+      const endWz = viewCenterZ + h / (2 * scale) + gridWorld;
+      ctx.beginPath();
+      for (let gx = startWx; gx <= endWx; gx += gridWorld) {
+        const px = toPx(gx, 0).x;
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, h);
+      }
+      for (let gz = startWz; gz <= endWz; gz += gridWorld) {
+        const py = toPx(0, gz).y;
+        ctx.moveTo(0, py);
+        ctx.lineTo(w, py);
+      }
+      ctx.stroke();
+      ctx.restore();
     }
 
-    // 2. 宋画团扇环缘淡墨远山剪影（双层群峰环抱疆界）
-    const drawRimMountains = (baseRadius, amp, peaks, phase, fill) => {
-      ctx.beginPath();
-      const steps = 96;
-      for (let i = 0; i <= steps; i++) {
-        const ang = (i / steps) * Math.PI * 2;
-        const ridge = Math.abs(Math.sin(ang * peaks + phase)) * amp
-          + Math.abs(Math.sin(ang * (peaks * 2 + 1) - phase * 1.4)) * (amp * 0.42);
-        const r = baseRadius - ridge;
-        const px = cx + Math.cos(ang) * r;
-        const py = cy + Math.sin(ang) * r;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.arc(cx, cy, mapR + 4, 0, Math.PI * 2, true);
-      ctx.fillStyle = fill;
-      ctx.fill('evenodd');
-    };
-    drawRimMountains(mapR - 1.5, mapR * 0.095, 7, 0.4, 'rgba(72, 64, 52, 0.075)');
-    drawRimMountains(mapR - 0.5, mapR * 0.055, 11, 1.9, 'rgba(46, 40, 32, 0.065)');
-
-    // 同心三环淡墨虚线界环：r = 82 (内环·炼体新手环) & r = 158 (中环·炼气至金丹)
-    const rRing1 = Math.min(mapR - 3, 82 * scale);
-    const rRing2 = Math.min(mapR - 2, 158 * scale);
+    // 2. 世界疆界与同心三环轻墨虚线（r=82 内环新手圈 / r=158 中环 / r=worldRadius 外疆）
+    const originPx = toPx(0, 0);
     ctx.save();
-    ctx.setLineDash([3, 3.2]);
-    ctx.strokeStyle = 'rgba(45, 110, 88, 0.34)';
-    ctx.lineWidth = 0.85;
-    ctx.beginPath();
-    ctx.arc(cx, cy, rRing1, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(138, 97, 28, 0.30)';
-    ctx.lineWidth = 0.85;
-    ctx.setLineDash([3.5, 3.5]);
-    ctx.beginPath();
-    ctx.arc(cx, cy, rRing2, 0, Math.PI * 2);
-    ctx.stroke();
+    const rings = [
+      { r: 82, stroke: 'rgba(45, 110, 88, 0.24)', dash: [3, 3.5] },
+      { r: 158, stroke: 'rgba(138, 97, 28, 0.22)', dash: [3.5, 4] },
+      { r: snap.worldRadius, stroke: 'rgba(56, 48, 38, 0.26)', dash: [5, 4] },
+    ];
+    for (const rg of rings) {
+      ctx.setLineDash(rg.dash);
+      ctx.strokeStyle = rg.stroke;
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.arc(originPx.x, originPx.y, rg.r * scale, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
 
-    // 整理十一域节点
-    const townR = Math.max(11.5, Math.min(mapR * 0.19, snap.townSafeRadius * scale));
-    const outerRegions = [];
+    // 整理十一域数据
+    const regions = [];
     let townRegion = null;
     for (const lm of snap.landmarks) {
       const cid = resolveRegionCanonicalId(lm.id || lm.name, lm);
       const meta = WORLD_MAP_REGIONS_META.find((r) => r.id === cid) || null;
-      const pt = toBase(lm.x, lm.z);
-      const terWorld = Number(lm.territoryR || meta?.territoryR || (cid === 'sanctum' ? 23 : 34));
+      const pt = toPx(lm.x, lm.z);
+      const terWorld = Number(lm.territoryR || meta?.territoryR || (cid === 'sanctum' ? snap.townSafeRadius : 34));
       const item = {
-        lm,
-        cid,
-        meta,
+        lm, cid, meta,
         ring: Number(lm.ring ?? meta?.ring ?? (cid === 'sanctum' ? 0 : 2)),
         name: meta?.name || lm.name || '山海秘境',
         short: meta?.short || LANDMARK_SHORT_MAP[cid] || (meta?.name || lm.name || '').slice(0, 2),
-        x: pt.x,
-        y: pt.y,
-        terR: Math.max(10, terWorld * scale),
+        x: pt.x, y: pt.y,
+        terR: Math.max(8, terWorld * scale),
         pal: BIOME_MAP_PALETTES[cid] || BIOME_MAP_PALETTES.sanctum,
       };
       if (cid === 'sanctum') townRegion = item;
-      else outerRegions.push(item);
+      else regions.push(item);
     }
 
-    // 3. 外环微淡放射状疆界分线（中/外环方向区隔，保持同心层次清朗）
-    const outerDivRegs = outerRegions.filter((r) => r.ring >= 2);
-    if (outerDivRegs.length >= 2) {
-      const sortedAngles = outerDivRegs
-        .map((r) => Math.atan2(r.y - cy, r.x - cx))
-        .sort((a, b) => a - b);
-      ctx.save();
-      ctx.strokeStyle = 'rgba(72, 60, 44, 0.12)';
-      ctx.lineWidth = 0.7;
-      ctx.setLineDash([2.5, 4]);
-      for (let i = 0; i < sortedAngles.length; i++) {
-        const a1 = sortedAngles[i];
-        const a2 = i + 1 < sortedAngles.length ? sortedAngles[i + 1] : sortedAngles[0] + Math.PI * 2;
-        const mid = (a1 + a2) * 0.5;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(mid) * (rRing1 + 2), cy + Math.sin(mid) * (rRing1 + 2));
-        ctx.lineTo(cx + Math.cos(mid) * (mapR - 6), cy + Math.sin(mid) * (mapR - 6));
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // 4. 八域分区泼墨矿物色疆域晕染 + 疆界虚墨线
-    for (const reg of outerRegions) {
-      const rWash = reg.terR * 1.12;
-      const grad = ctx.createRadialGradient(reg.x, reg.y, 2, reg.x, reg.y, rWash);
-      grad.addColorStop(0, `rgba(${reg.pal.rgb}, ${(reg.pal.fillAlpha * 1.15).toFixed(3)})`);
-      grad.addColorStop(0.62, `rgba(${reg.pal.rgb}, ${(reg.pal.fillAlpha * 0.68).toFixed(3)})`);
+    // 3. 柔和矿物水墨晕染疆域（去除杂乱粗虚线圆，改用极淡宣纸色晕）
+    for (const reg of regions) {
+      if (reg.x < -reg.terR * 1.4 || reg.x > w + reg.terR * 1.4 || reg.y < -reg.terR * 1.4 || reg.y > h + reg.terR * 1.4) continue;
+      const rWash = reg.terR * (isLocal ? 1.15 : 1.02);
+      const grad = ctx.createRadialGradient(reg.x, reg.y, 1, reg.x, reg.y, rWash);
+      grad.addColorStop(0, `rgba(${reg.pal.rgb}, ${(reg.pal.fillAlpha * 1.05).toFixed(3)})`);
+      grad.addColorStop(0.65, `rgba(${reg.pal.rgb}, ${(reg.pal.fillAlpha * 0.45).toFixed(3)})`);
       grad.addColorStop(1, `rgba(${reg.pal.rgb}, 0)`);
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(reg.x, reg.y, rWash, 0, Math.PI * 2);
       ctx.fill();
+    }
 
-      // 清晰疆界虚墨环
+    // 4. 青绿水脉：墨溪长河 + 四大水域湖湾
+    const streamPts = resolveStreamPoints(snap);
+    if (streamPts.length >= 2) {
       ctx.save();
-      ctx.strokeStyle = reg.pal.border;
-      ctx.lineWidth = 0.95;
-      ctx.setLineDash([3, 3]);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.arc(reg.x, reg.y, reg.terR * 0.88, 0, Math.PI * 2);
+      for (let i = 0; i < streamPts.length; i++) {
+        const sp = toPx(streamPts[i].x, streamPts[i].z);
+        if (i === 0) ctx.moveTo(sp.x, sp.y);
+        else ctx.lineTo(sp.x, sp.y);
+      }
+      ctx.strokeStyle = 'rgba(66, 134, 146, 0.22)';
+      ctx.lineWidth = isLocal ? 7.5 : 4.2;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(46, 106, 126, 0.44)';
+      ctx.lineWidth = isLocal ? 3.2 : 1.9;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(248, 245, 236, 0.56)';
+      ctx.lineWidth = 0.8;
       ctx.stroke();
       ctx.restore();
     }
 
-    // 5. 青云仙镇向七大外域辐射的蜿蜒古道（暖赭石淡墨路）
+    for (const wp of MINIMAP_WATER_POOLS) {
+      const p = toPx(wp.x, wp.z);
+      const rx = Math.max(4, wp.rx * scale);
+      const ry = Math.max(3.4, wp.rz * scale);
+      if (p.x < -rx - 4 || p.x > w + rx + 4 || p.y < -ry - 4 || p.y > h + ry + 4) continue;
+      ctx.save();
+      ctx.fillStyle = wp.color;
+      ctx.strokeStyle = wp.stroke;
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, rx, ry, -0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // 留白水纹
+      ctx.strokeStyle = 'rgba(250, 247, 238, 0.62)';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(p.x - rx * 0.42, p.y - ry * 0.12);
+      ctx.lineTo(p.x + rx * 0.36, p.y - ry * 0.12);
+      ctx.moveTo(p.x - rx * 0.24, p.y + ry * 0.22);
+      ctx.lineTo(p.x + rx * 0.44, p.y + ry * 0.22);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 5. 山海古道（暖赭淡墨虚线，清爽不杂乱）
     const roadSegs = resolveRoadSegments(snap);
     ctx.save();
     ctx.lineCap = 'round';
@@ -7709,28 +7879,26 @@
       ctx.beginPath();
       if (seg.points) {
         for (let k = 0; k < seg.points.length; k++) {
-          const p = toBase(seg.points[k].x, seg.points[k].z);
+          const p = toPx(seg.points[k].x, seg.points[k].z);
           if (k === 0) ctx.moveTo(p.x, p.y);
           else ctx.lineTo(p.x, p.y);
         }
       } else {
-        const p0 = toBase(seg.from.x, seg.from.z);
-        const p1 = toBase(seg.to.x, seg.to.z);
+        const p0 = toPx(seg.from.x, seg.from.z);
+        const p1 = toPx(seg.to.x, seg.to.z);
         const mx = (p0.x + p1.x) * 0.5;
         const my = (p0.y + p1.y) * 0.5;
         const dx = p1.x - p0.x;
         const dy = p1.y - p0.y;
         const len = Math.max(1, Math.hypot(dx, dy));
-        const curveSign = (i % 2 === 0 ? 1 : -1) * Math.min(7, len * 0.14);
-        const qx = mx - (dy / len) * curveSign;
-        const qy = my + (dx / len) * curveSign;
+        const curveSign = (i % 2 === 0 ? 1 : -1) * Math.min(8, len * 0.12);
         ctx.moveTo(p0.x, p0.y);
-        ctx.quadraticCurveTo(qx, qy, p1.x, p1.y);
+        ctx.quadraticCurveTo(mx - (dy / len) * curveSign, my + (dx / len) * curveSign, p1.x, p1.y);
       }
-      ctx.strokeStyle = 'rgba(146, 114, 68, 0.25)';
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = 'rgba(148, 120, 78, 0.24)';
+      ctx.lineWidth = isLocal ? 3.0 : 1.9;
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(98, 74, 42, 0.30)';
+      ctx.strokeStyle = 'rgba(104, 82, 50, 0.34)';
       ctx.lineWidth = 0.85;
       ctx.setLineDash([2.5, 3]);
       ctx.stroke();
@@ -7738,177 +7906,117 @@
     }
     ctx.restore();
 
-    // 6. 蜿蜒多层水墨蓝「墨溪」河道（穿流墨溪寒潭）
-    const streamPts = resolveStreamPoints(snap);
-    if (streamPts.length >= 2) {
+    // 6. 青云仙镇城郭（方城双垣 + 四门 + 十字坊街 + 北侧升仙台）
+    const tx = townRegion ? townRegion.x : originPx.x;
+    const ty = townRegion ? townRegion.y : originPx.y;
+    const townR = Math.max(9, snap.townSafeRadius * scale);
+    if (tx > -townR - 16 && tx < w + townR + 16 && ty > -townR - 16 && ty < h + townR + 16) {
+      const wallHalf = Math.max(6.5, townR * 0.56);
       ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      for (let i = 0; i < streamPts.length; i++) {
-        const sp = toBase(streamPts[i].x, streamPts[i].z);
-        if (i === 0) ctx.moveTo(sp.x, sp.y);
-        else ctx.lineTo(sp.x, sp.y);
+      ctx.fillStyle = 'rgba(250, 246, 236, 0.90)';
+      ctx.fillRect(tx - wallHalf, ty - wallHalf, wallHalf * 2, wallHalf * 2);
+      ctx.strokeStyle = 'rgba(37, 93, 79, 0.76)';
+      ctx.lineWidth = 1.25;
+      ctx.strokeRect(tx - wallHalf, ty - wallHalf, wallHalf * 2, wallHalf * 2);
+      if (wallHalf >= 11) {
+        ctx.strokeStyle = 'rgba(37, 93, 79, 0.26)';
+        ctx.lineWidth = 0.75;
+        ctx.beginPath();
+        ctx.moveTo(tx - wallHalf + 2, ty);
+        ctx.lineTo(tx + wallHalf - 2, ty);
+        ctx.moveTo(tx, ty - wallHalf + 2);
+        ctx.lineTo(tx, ty + wallHalf - 2);
+        ctx.stroke();
       }
-      ctx.strokeStyle = 'rgba(72, 134, 158, 0.22)';
-      ctx.lineWidth = 6.2;
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(46, 102, 132, 0.42)';
-      ctx.lineWidth = 2.7;
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(248, 244, 234, 0.46)';
-      ctx.lineWidth = 0.75;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 7. 十外域手绘微缩山水意象
-    const motifScale = cssSize >= 180 ? 0.86 : 0.74;
-    for (const reg of outerRegions) {
-      drawPaintedBiomeMotif(ctx, reg.cid, reg.x, reg.y - 2.8, reg.ring === 1 ? motifScale * 0.88 : motifScale);
-    }
-
-    // 8. 中心「青云仙镇」安全区城池（暖宣净地 + 青墨双城墙 + 四门 + 太极心 + 北升仙台金菱）
-    const tx = townRegion ? townRegion.x : cx;
-    const ty = townRegion ? townRegion.y : cy;
-    const townGlow = ctx.createRadialGradient(tx, ty, 2, tx, ty, townR * 1.15);
-    townGlow.addColorStop(0, 'rgba(253, 249, 238, 0.95)');
-    townGlow.addColorStop(0.7, 'rgba(246, 238, 218, 0.72)');
-    townGlow.addColorStop(1, 'rgba(198, 174, 122, 0)');
-    ctx.fillStyle = townGlow;
-    ctx.beginPath();
-    ctx.arc(tx, ty, townR * 1.15, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 安全区外虚环
-    ctx.save();
-    ctx.strokeStyle = 'rgba(37, 93, 79, 0.46)';
-    ctx.lineWidth = 0.95;
-    ctx.setLineDash([3, 2.5]);
-    ctx.beginPath();
-    ctx.arc(tx, ty, townR, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // 青墨双城墙方郭 + 四向城门缺口
-    const wallHalf = Math.max(7.2, townR * 0.56);
-    ctx.fillStyle = 'rgba(250, 245, 232, 0.88)';
-    ctx.fillRect(tx - wallHalf, ty - wallHalf, wallHalf * 2, wallHalf * 2);
-    ctx.strokeStyle = 'rgba(37, 93, 79, 0.78)';
-    ctx.lineWidth = 1.25;
-    ctx.strokeRect(tx - wallHalf, ty - wallHalf, wallHalf * 2, wallHalf * 2);
-    ctx.strokeStyle = 'rgba(37, 93, 79, 0.36)';
-    ctx.lineWidth = 0.75;
-    ctx.strokeRect(tx - wallHalf + 2.2, ty - wallHalf + 2.2, (wallHalf - 2.2) * 2, (wallHalf - 2.2) * 2);
-
-    // 四门微标
-    ctx.fillStyle = '#255d4f';
-    ctx.fillRect(tx - 1.6, ty - wallHalf - 1.2, 3.2, 2.2);
-    ctx.fillRect(tx - 1.6, ty + wallHalf - 1.0, 3.2, 2.2);
-    ctx.fillRect(tx - wallHalf - 1.2, ty - 1.6, 2.2, 3.2);
-    ctx.fillRect(tx + wallHalf - 1.0, ty - 1.6, 2.2, 3.2);
-
-    // 城心微型太极圆环
-    ctx.strokeStyle = 'rgba(42, 34, 24, 0.54)';
-    ctx.lineWidth = 0.85;
-    ctx.beginPath();
-    ctx.arc(tx, ty, 3.1, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(42, 34, 24, 0.56)';
-    ctx.beginPath();
-    ctx.arc(tx, ty, 3.1, -Math.PI * 0.5, Math.PI * 0.5);
-    ctx.fill();
-
-    // 北侧「升仙台」古金菱形印
-    const terraceY = ty - townR - 1.5;
-    ctx.fillStyle = '#c49132';
-    ctx.strokeStyle = '#faf5ea';
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(tx, terraceY - 3.2);
-    ctx.lineTo(tx + 3.2, terraceY);
-    ctx.lineTo(tx, terraceY + 3.2);
-    ctx.lineTo(tx - 3.2, terraceY);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // 9. 留白云气（3 道柔淡山谷云岚）
-    const drawMistWisp = (mx, my, rx, ry, rot) => {
-      ctx.save();
-      ctx.translate(mx, my);
-      ctx.rotate(rot);
-      const mg = ctx.createRadialGradient(0, 0, 1, 0, 0, rx);
-      mg.addColorStop(0, 'rgba(252, 248, 238, 0.44)');
-      mg.addColorStop(0.6, 'rgba(252, 248, 238, 0.20)');
-      mg.addColorStop(1, 'rgba(252, 248, 238, 0)');
-      ctx.fillStyle = mg;
+      // 城心太极微印
+      ctx.fillStyle = '#255d4f';
       ctx.beginPath();
-      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.arc(tx, ty, isLocal ? 2.8 : 2.1, 0, Math.PI * 2);
       ctx.fill();
+      // 北升仙台金菱
+      const tY = ty - wallHalf - (isLocal ? 4.8 : 3.2);
+      ctx.fillStyle = '#c49132';
+      ctx.strokeStyle = '#faf6ec';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(tx, tY - 2.8);
+      ctx.lineTo(tx + 2.8, tY);
+      ctx.lineTo(tx, tY + 2.8);
+      ctx.lineTo(tx - 2.8, tY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
-    };
-    drawMistWisp(cx - mapR * 0.36, cy - mapR * 0.22, mapR * 0.22, mapR * 0.06, -0.35);
-    drawMistWisp(cx + mapR * 0.34, cy + mapR * 0.32, mapR * 0.24, mapR * 0.065, 0.28);
-    drawMistWisp(cx - mapR * 0.14, cy + mapR * 0.44, mapR * 0.20, mapR * 0.055, -0.18);
+    }
 
-    // 10. 清晰十一域标签（宣纸描边光晕 + 险度色点，小画幅内环用短名防拥挤）
-    const fontOuter = cssSize >= 180 ? 8.6 : 7.6;
-    const fontTown = cssSize >= 180 ? 9.2 : 8.2;
-    const sansStack = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
-    const dangerDotColors = { safe: '#255d4f', fair: '#255d4f', danger: '#b27a1c', deadly: '#9e3026' };
-
-    const drawRegionLabel = (label, lx, ly, isTown, dangerCode) => {
+    // 7. 地域山名印签（带碰撞避让，彻底告别文字叠压）
+    const dangerDotColors = { safe: '#255d4f', fair: '#2b6e58', danger: '#b27a1c', deadly: '#9e3026' };
+    const placedBoxes = [];
+    const drawCleanLabel = (text, lx, ly, isTown, dangerCode) => {
+      if (lx < 16 || lx > w - 16 || ly < 16 || ly > h - 14) return;
       ctx.save();
-      ctx.font = `600 ${isTown ? fontTown : fontOuter}px ${sansStack}`;
+      ctx.font = `600 ${isTown ? (isLocal ? 10.5 : 8.8) : (isLocal ? 9.8 : 8.2)}px ${sansStack}`;
+      const tw = ctx.measureText(text).width;
+      const box = { x0: lx - tw * 0.5 - 5, y0: ly - 6, x1: lx + tw * 0.5 + 3, y1: ly + 6 };
+      // 防重叠碰撞检测
+      for (const b of placedBoxes) {
+        if (!(box.x1 < b.x0 || box.x0 > b.x1 || box.y1 < b.y0 || box.y0 > b.y1)) {
+          ctx.restore();
+          return;
+        }
+      }
+      placedBoxes.push(box);
+
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
-      ctx.miterLimit = 2;
-
-      // 保持文字完整落在团扇内缘之内
-      const halfW = ctx.measureText(label).width * 0.5 + (isTown ? 2 : 5);
-      let txPos = lx;
-      let tyPos = ly;
-      const dx = txPos - cx;
-      const dy = tyPos - cy;
-      const dist = Math.hypot(dx, dy);
-      const maxLabelDist = Math.max(12, mapR - 11 - halfW * 0.48);
-      if (dist > maxLabelDist && dist > 0.01) {
-        txPos = cx + (dx / dist) * maxLabelDist;
-        tyPos = cy + (dy / dist) * maxLabelDist;
-      }
-
-      ctx.lineWidth = 2.8;
-      ctx.strokeStyle = 'rgba(250, 245, 234, 0.94)';
-      ctx.strokeText(label, txPos, tyPos);
-      ctx.fillStyle = isTown ? '#1b1915' : '#2a241c';
-      ctx.fillText(label, txPos, tyPos);
+      ctx.lineWidth = 3.0;
+      ctx.strokeStyle = 'rgba(250, 246, 236, 0.94)';
+      ctx.strokeText(text, lx, ly);
+      ctx.fillStyle = isTown ? '#1d2d28' : '#2f2922';
+      ctx.fillText(text, lx, ly);
 
       if (!isTown) {
-        const dotX = txPos - halfW + 1.5;
-        ctx.fillStyle = dangerDotColors[dangerCode] || '#255d4f';
-        ctx.strokeStyle = 'rgba(250, 245, 234, 0.94)';
-        ctx.lineWidth = 0.95;
+        const dotX = lx - tw * 0.5 - 4.2;
+        ctx.fillStyle = dangerDotColors[dangerCode] || '#2b6e58';
+        ctx.strokeStyle = 'rgba(250, 246, 236, 0.94)';
+        ctx.lineWidth = 0.9;
         ctx.beginPath();
-        ctx.arc(dotX, tyPos, 2.1, 0, Math.PI * 2);
+        ctx.arc(dotX, ly, 2.0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
       ctx.restore();
     };
 
-    for (const reg of outerRegions) {
-      const danger = computeRegionDanger(reg.cid, realmStage, reg.lm);
-      const useShort = cssSize < 176 || reg.ring === 1;
-      const lbl = useShort ? (reg.short || reg.name) : reg.name;
-      const nearBottom = reg.y > cy + mapR * 0.48;
-      const lblY = nearBottom ? (reg.y + 7.2) : (reg.y + 8.0);
-      drawRegionLabel(lbl, reg.x, lblY, false, danger.code);
+    // 仙镇优先占位
+    if (townRegion) {
+      const wallHalf = Math.max(6.5, townR * 0.56);
+      drawCleanLabel(isLocal ? '青云仙镇' : '仙镇', tx, ty + wallHalf + 7.5, true, 'safe');
     }
-    drawRegionLabel(cssSize < 176 ? '青云镇' : '青云仙镇', tx, ty + wallHalf + 6.0, true, 'safe');
+    // 近景显示全名，全览显示短名以防拥挤
+    for (const reg of regions) {
+      if (reg.x < 10 || reg.x > w - 10 || reg.y < 14 || reg.y > h - 12) continue;
+      const danger = computeRegionDanger(reg.cid, realmStage, reg.lm);
+      const lbl = isLocal ? reg.name : (reg.short || reg.name.slice(0, 2));
+      drawCleanLabel(lbl, reg.x, reg.y + (isLocal ? 6 : 5), false, danger.code);
+    }
+  }
 
-    ctx.restore();
+  function buildMinimapBaseCanvas(cssW, cssH, dpr, snap, realmStage) {
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    if (!minimapBaseCanvas) {
+      minimapBaseCanvas = document.createElement('canvas');
+    }
+    minimapBaseCanvas.width = targetW;
+    minimapBaseCanvas.height = targetH;
+    const ctx = minimapBaseCanvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+    const scale = (Math.min(cssW, cssH) * 0.455) / snap.worldRadius;
+    drawInkScrollMapLayer(ctx, cssW, cssH, snap, realmStage, 0, 0, scale, false);
   }
 
   function renderMinimap() {
@@ -7919,89 +8027,64 @@
     if (!ctx) return;
 
     const dpr = Math.min(2, root.devicePixelRatio || 1);
-    const cssSize = Math.round(canvas.clientWidth || 192);
-    const targetPx = Math.round(cssSize * dpr);
-    if (canvas.width !== targetPx || canvas.height !== targetPx) {
-      canvas.width = targetPx;
-      canvas.height = targetPx;
+    const cssW = Math.round(canvas.clientWidth || 212);
+    const cssH = Math.round(canvas.clientHeight || 172);
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const w = cssSize;
-    const h = cssSize;
+    const w = cssW;
+    const h = cssH;
     const cx = w * 0.5;
     const cy = h * 0.5;
-    const mapR = Math.min(cx, cy) - 2.5;
-    const usableR = mapR - 11;
-
     const snap = readMinimapSnapshot();
     const realmStage = getCurrentRealmStage();
-    const scale = usableR / snap.worldRadius;
-    const toMap = (wx, wz) => {
-      let mx = cx + Number(wx || 0) * scale;
-      let my = cy + Number(wz || 0) * scale;
-      const dx = mx - cx;
-      const dy = my - cy;
-      const dist = Math.hypot(dx, dy);
-      const maxD = mapR - 5;
-      if (dist > maxD) {
-        mx = cx + (dx / dist) * maxD;
-        my = cy + (dy / dist) * maxD;
-      }
-      return { x: mx, y: my };
-    };
+    const isLocal = minimapMode === 'local';
 
-    // 仅在画布尺寸、世界半径、地标数量或玩家大境界变更时重绘离屏底图
-    const lmSig = snap.landmarks.map((l) => `${l.id || l.name}:${Math.round(l.x || 0)},${Math.round(l.z || 0)}`).join(';');
-    const baseKey = `${cssSize}|${dpr}|${Math.round(snap.worldRadius)}|${Math.round(snap.townSafeRadius * 10)}|${realmStage}|${snap.streamPoints ? snap.streamPoints.length : 0}|${lmSig}`;
-    if (!minimapBaseCanvas || minimapBaseKey !== baseKey) {
-      minimapBaseKey = baseKey;
-      buildMinimapBaseCanvas(cssSize, dpr, snap, realmStage);
-    }
+    // 近景模式以主角为中心（视距半径 ~92m），全览模式居中展示九州全境
+    const viewCenterX = isLocal ? snap.player.x : 0;
+    const viewCenterZ = isLocal ? snap.player.z : 0;
+    const scale = isLocal
+      ? (Math.min(w, h) * 0.5) / 92
+      : (Math.min(w, h) * 0.455) / snap.worldRadius;
+
+    const toMap = (wx, wz) => ({
+      x: cx + (Number(wx || 0) - viewCenterX) * scale,
+      y: cy + (Number(wz || 0) - viewCenterZ) * scale,
+    });
 
     ctx.clearRect(0, 0, w, h);
 
-    // 1. 直接贴合离屏缓存的宋画团扇山水底图
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, mapR, 0, Math.PI * 2);
-    ctx.clip();
-
-    if (minimapBaseCanvas) {
-      ctx.drawImage(minimapBaseCanvas, 0, 0, w, h);
+    // 1. 底图绘制（全览走离屏缓存，近景随主角实时平移绘制）
+    if (isLocal) {
+      drawInkScrollMapLayer(ctx, w, h, snap, realmStage, viewCenterX, viewCenterZ, scale, true);
+    } else {
+      const lmSig = snap.landmarks.map((l) => `${l.id || l.name}:${Math.round(l.x || 0)},${Math.round(l.z || 0)}`).join(';');
+      const baseKey = `${w}x${h}|${dpr}|${Math.round(snap.worldRadius)}|${Math.round(snap.townSafeRadius * 10)}|${realmStage}|${snap.streamPoints ? snap.streamPoints.length : 0}|${lmSig}`;
+      if (!minimapBaseCanvas || minimapBaseKey !== baseKey) {
+        minimapBaseKey = baseKey;
+        buildMinimapBaseCanvas(w, h, dpr, snap, realmStage);
+      }
+      if (minimapBaseCanvas) {
+        ctx.drawImage(minimapBaseCanvas, 0, 0, w, h);
+      }
     }
 
     const nowMs = Date.now();
-    const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.0042);
+    const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.0045);
 
-    // 2. 当前所在疆域呼吸光环（古金/翠墨柔和脉动）
-    const curCid = resolveRegionCanonicalId(snap.landmark?.id || snap.nearestLandmark, snap.landmark);
-    const activeLm = snap.landmarks.find((l) => resolveRegionCanonicalId(l.id || l.name, l) === curCid) || null;
-    if (activeLm) {
-      const ap = toMap(activeLm.x, activeLm.z);
-      const meta = WORLD_MAP_REGIONS_META.find((r) => r.id === curCid);
-      const terWorld = Number(activeLm.territoryR || meta?.territoryR || (curCid === 'sanctum' ? snap.townSafeRadius : 34));
-      const activeR = curCid === 'sanctum'
-        ? Math.max(13.5, Math.min(mapR * 0.24, snap.townSafeRadius * scale))
-        : Math.max(13, terWorld * scale) * 0.90;
-      ctx.save();
-      ctx.strokeStyle = curCid === 'sanctum'
-        ? `rgba(37, 93, 79, ${(0.28 + pulse * 0.34).toFixed(3)})`
-        : `rgba(176, 124, 38, ${(0.30 + pulse * 0.36).toFixed(3)})`;
-      ctx.lineWidth = 1.65;
-      ctx.beginPath();
-      ctx.arc(ap.x, ap.y, activeR + pulse * 1.4, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 3. 野外探索机缘点（菱形微标：金=秘境宝箱，翠=灵泉/古剑碑）
+    // 2. 野外探索机缘点（菱形微标：金=秘境宝箱，翠=灵泉/古剑碑）
     for (const poi of snap.explorePois) {
       if (poi.isTownBuilding || poi.ready === false || poi.collected || poi.claimed || poi.active === false) continue;
       const pp = toMap(Number(poi.x || 0), Number(poi.z || 0));
+      if (pp.x < -6 || pp.x > w + 6 || pp.y < -6 || pp.y > h + 6) continue;
       const pKind = String(poi.kind || poi.type || '').toLowerCase();
       const isChest = pKind === 'chest' || pKind === 'treasure';
-      const r = isChest ? 3.8 : 3.4;
+      const r = isLocal ? (isChest ? 4.0 : 3.4) : (isChest ? 3.2 : 2.7);
       ctx.save();
       ctx.translate(pp.x, pp.y);
       ctx.beginPath();
@@ -8010,15 +8093,15 @@
       ctx.lineTo(0, r);
       ctx.lineTo(-r, 0);
       ctx.closePath();
-      ctx.fillStyle = isChest ? '#d49d35' : '#256c5a';
+      ctx.fillStyle = isChest ? '#d29a32' : '#2b7a68';
       ctx.fill();
-      ctx.strokeStyle = '#faf5ea';
+      ctx.strokeStyle = '#faf6ec';
       ctx.lineWidth = 0.95;
       ctx.stroke();
       ctx.restore();
     }
 
-    // 4. 御剑寻路 / 集合道标虚线轨迹与呼吸到达环
+    // 3. 御剑寻路 / 集合道标虚线轨迹与呼吸到达环
     const pp = toMap(snap.player.x, snap.player.z);
     const activeTarget = (snap.moveTarget && Number.isFinite(snap.moveTarget.x) && Number.isFinite(snap.moveTarget.z))
       ? snap.moveTarget
@@ -8029,140 +8112,205 @@
       const tp = toMap(activeTarget.x, activeTarget.z);
       ctx.save();
       ctx.strokeStyle = 'rgba(37, 93, 79, 0.72)';
-      ctx.lineWidth = 1.2;
-      ctx.setLineDash([3, 2.5]);
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([3.5, 2.5]);
       ctx.beginPath();
       ctx.moveTo(pp.x, pp.y);
       ctx.lineTo(tp.x, tp.y);
       ctx.stroke();
       ctx.setLineDash([]);
-
       ctx.strokeStyle = `rgba(37, 93, 79, ${(0.35 + pulse * 0.45).toFixed(3)})`;
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.arc(tp.x, tp.y, 3.6 + pulse * 2.4, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = '#255d4f';
-      ctx.beginPath();
-      ctx.arc(tp.x, tp.y, 1.8, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
     }
 
-    // 5. 五人剑阵队友与同屏共战道友青墨点
+    // 4. 队友与道友青墨点
     for (const ally of snap.allies) {
       const ap = toMap(Number(ally.x || 0), Number(ally.z || 0));
+      if (ap.x < -6 || ap.x > w + 6 || ap.y < -6 || ap.y > h + 6) continue;
       ctx.fillStyle = '#255d4f';
-      ctx.strokeStyle = '#faf5ea';
-      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = '#faf6ec';
+      ctx.lineWidth = 0.85;
       ctx.beginPath();
-      ctx.arc(ap.x, ap.y, 2.4, 0, Math.PI * 2);
+      ctx.arc(ap.x, ap.y, 2.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
     for (const peer of snap.peers) {
       const kp = toMap(Number(peer.x || 0), Number(peer.z || 0));
+      if (kp.x < -6 || kp.x > w + 6 || kp.y < -6 || kp.y > h + 6) continue;
       ctx.fillStyle = peer.color || '#255d4f';
-      ctx.strokeStyle = '#faf5ea';
+      ctx.strokeStyle = '#faf6ec';
       ctx.lineWidth = 0.95;
       ctx.beginPath();
-      ctx.arc(kp.x, kp.y, peer.isLive ? 2.9 : 2.4, 0, Math.PI * 2);
+      ctx.arc(kp.x, kp.y, peer.isLive ? 3.0 : 2.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
 
-    // 6. 妖物与特殊异兽印记（朱砂点 / 妖王金边大印 / 聚宝金蟾 / 紫裂 / 靛盾）
+    // 5. 妖物与妖王印记（克制清晰，区分普怪 / 精英 / 妖王 / 当前锁敌）
+    const lockedUid = snap.targetMob?.uid || snap.targetMob?.id || null;
     for (const mob of snap.mobs) {
       const mp = toMap(Number(mob.x || 0), Number(mob.z || 0));
+      if (mp.x < -8 || mp.x > w + 8 || mp.y < -8 || mp.y > h + 8) continue;
       const kind = String(mob.specialKind || mob.kind || mob.special || '');
       const isBoss = !!(mob.boss || mob.isBoss);
       const isElite = !!(mob.elite || mob.isElite);
+      const isLocked = lockedUid && (mob.uid === lockedUid || mob.id === lockedUid);
 
       if (kind === 'treasure') {
-        ctx.fillStyle = '#d29c34';
-        ctx.strokeStyle = '#704a0a';
-        ctx.lineWidth = 0.85;
+        ctx.fillStyle = '#d49d35';
+        ctx.strokeStyle = '#faf6ec';
+        ctx.lineWidth = 0.9;
         ctx.beginPath();
         ctx.arc(mp.x, mp.y, 3.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-      } else if (kind === 'split') {
-        ctx.fillStyle = '#7646ad';
-        ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 2.8, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (kind === 'shield') {
-        ctx.fillStyle = '#2f587c';
-        ctx.strokeStyle = '#f4ece0';
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 2.9, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
       } else if (isBoss) {
-        ctx.fillStyle = 'rgba(158, 48, 38, 0.20)';
+        ctx.fillStyle = 'rgba(158, 48, 38, 0.18)';
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 6.2 + pulse * 1.4, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, (isLocal ? 7.2 : 5.4) + pulse * 1.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#9e3026';
-        ctx.strokeStyle = '#e8c46e';
-        ctx.lineWidth = 1.15;
+        ctx.strokeStyle = '#ecd084';
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, 4.1, 0, Math.PI * 2);
+        ctx.arc(mp.x, mp.y, isLocal ? 4.3 : 3.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-      } else {
-        ctx.fillStyle = isElite ? '#a03126' : 'rgba(158, 48, 38, 0.72)';
+      } else if (isElite) {
+        ctx.save();
+        ctx.translate(mp.x, mp.y);
+        const er = isLocal ? 3.1 : 2.4;
+        ctx.fillStyle = '#b4532a';
+        ctx.strokeStyle = '#faf6ec';
+        ctx.lineWidth = 0.85;
         ctx.beginPath();
-        ctx.arc(mp.x, mp.y, isElite ? 2.5 : 1.75, 0, Math.PI * 2);
+        ctx.moveTo(0, -er);
+        ctx.lineTo(er, 0);
+        ctx.lineTo(0, er);
+        ctx.lineTo(-er, 0);
+        ctx.closePath();
         ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = 'rgba(158, 52, 42, 0.78)';
+        ctx.strokeStyle = 'rgba(250, 246, 236, 0.85)';
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.arc(mp.x, mp.y, isLocal ? 2.35 : 1.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      if (isLocked) {
+        ctx.save();
+        ctx.strokeStyle = '#c83a28';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(mp.x, mp.y, (isBoss ? 7.0 : 5.2) + pulse * 1.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
-    // 7. 玩家朱砂飞剑方向指针（带柔和朱砂灵晕与剑格轮廓）
+    // 6. 远行回城指引（近景模式下若仙镇在画幅外，边缘给出极简翠墨指归标）
+    if (isLocal) {
+      const homePx = toMap(0, 0);
+      if (homePx.x < 8 || homePx.x > w - 8 || homePx.y < 8 || homePx.y > h - 8) {
+        const ang = Math.atan2(homePx.y - cy, homePx.x - cx);
+        const edgeX = Math.max(12, Math.min(w - 12, cx + Math.cos(ang) * (w * 0.44)));
+        const edgeY = Math.max(14, Math.min(h - 14, cy + Math.sin(ang) * (h * 0.43)));
+        ctx.save();
+        ctx.translate(edgeX, edgeY);
+        ctx.fillStyle = 'rgba(37, 93, 79, 0.88)';
+        ctx.strokeStyle = '#faf6ec';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#faf6ec';
+        ctx.font = '700 8px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('镇', 0, 0.5);
+        ctx.restore();
+      }
+    }
+
+    // 7. 玩家飞剑指针 + 极柔视野扇面
+    const rot = Number.isFinite(snap.player.yaw) ? (snap.player.yaw + Math.PI * 0.5) : 0;
     ctx.save();
     ctx.translate(pp.x, pp.y);
-    const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, 9.5);
-    glow.addColorStop(0, 'rgba(158, 48, 38, 0.30)');
-    glow.addColorStop(1, 'rgba(158, 48, 38, 0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    const rot = Number.isFinite(snap.player.yaw) ? (snap.player.yaw + Math.PI * 0.5) : 0;
     ctx.rotate(rot);
-    ctx.fillStyle = '#9e3026';
-    ctx.strokeStyle = '#faf5ea';
-    ctx.lineWidth = 1.25;
+    if (isLocal) {
+      const cone = ctx.createRadialGradient(0, 0, 2, 0, -14, 22);
+      cone.addColorStop(0, 'rgba(37, 93, 79, 0.22)');
+      cone.addColorStop(1, 'rgba(37, 93, 79, 0)');
+      ctx.fillStyle = cone;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 22, -Math.PI * 0.5 - 0.46, -Math.PI * 0.5 + 0.46);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#1f6452';
+    ctx.strokeStyle = '#faf6ec';
+    ctx.lineWidth = 1.3;
     ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(0, -7.8);
-    ctx.lineTo(2.4, -1.6);
+    ctx.lineTo(2.4, -1.4);
     ctx.lineTo(4.6, 2.8);
-    ctx.lineTo(1.5, 2.1);
-    ctx.lineTo(0, 5.2);
-    ctx.lineTo(-1.5, 2.1);
+    ctx.lineTo(1.5, 2.0);
+    ctx.lineTo(0, 5.0);
+    ctx.lineTo(-1.5, 2.0);
     ctx.lineTo(-4.6, 2.8);
-    ctx.lineTo(-2.4, -1.6);
+    ctx.lineTo(-2.4, -1.4);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.restore();
 
+    // 8. 画幅内嵌顶部「北」朱砂微印 + 四角细金折线
+    ctx.save();
+    ctx.strokeStyle = 'rgba(138, 102, 42, 0.34)';
+    ctx.lineWidth = 1;
+    const arm = 7;
+    const pad = 3.5;
+    ctx.beginPath();
+    // 四角折角
+    ctx.moveTo(pad, pad + arm); ctx.lineTo(pad, pad); ctx.lineTo(pad + arm, pad);
+    ctx.moveTo(w - pad - arm, pad); ctx.lineTo(w - pad, pad); ctx.lineTo(w - pad, pad + arm);
+    ctx.moveTo(pad, h - pad - arm); ctx.lineTo(pad, h - pad); ctx.lineTo(pad + arm, h - pad);
+    ctx.moveTo(w - pad - arm, h - pad); ctx.lineTo(w - pad, h - pad); ctx.lineTo(w - pad, h - pad - arm);
+    ctx.stroke();
+
+    // 顶部「北」微印
+    ctx.fillStyle = 'rgba(250, 246, 236, 0.88)';
+    ctx.strokeStyle = 'rgba(158, 48, 38, 0.45)';
+    ctx.lineWidth = 0.8;
+    ctx.fillRect(cx - 7, 3, 14, 12);
+    ctx.strokeRect(cx - 7, 3, 14, 12);
+    ctx.fillStyle = '#9e3026';
+    ctx.font = '700 8.5px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('北', cx, 9.4);
     ctx.restore();
 
-    // 团扇内圈双层细墨金框
-    ctx.strokeStyle = 'rgba(42, 34, 24, 0.30)';
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
-    ctx.arc(cx, cy, mapR, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(156, 112, 38, 0.32)';
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.arc(cx, cy, mapR - 2.4, 0, Math.PI * 2);
-    ctx.stroke();
+    // 坐标微章更新
+    const pxInt = Math.round(snap.player.x || 0);
+    const pzInt = Math.round(snap.player.z || 0);
+    const dirX = pxInt === 0 ? '' : (pxInt > 0 ? `东${pxInt}` : `西${Math.abs(pxInt)}`);
+    const dirZ = pzInt === 0 ? '' : (pzInt > 0 ? `南${pzInt}` : `北${Math.abs(pzInt)}`);
+    const coordTxt = (!dirX && !dirZ) ? '中枢 · 0, 0' : `${dirX || '中'} · ${dirZ || '中'}`;
+    setTextIfChanged('minimap-coords', coordTxt);
 
     // 更新地标胶囊、小地图「当前区域 · 阶位」与跨区诗意横幅
     if (snap.nearestLandmark) {
@@ -9555,6 +9703,41 @@
       `;
     };
 
+    const DONGFU_STATION_META = {
+      herb:     { title: '灵田采药', desc: '采摘凝露草、清灵花等灵药，供给三昧丹炉炼制破境聚气丹。', soul: '青木剑魂 · 司药' },
+      wood:     { title: '苍松伐木', desc: '采伐灵松木、铁桦木，作为锻造器物与制符符纸之本材。', soul: '青木剑魂 · 司木' },
+      mine:     { title: '玄岩采矿', desc: '开采铜矿、玄铁与伴生朱砂，供给熔炉冶锭与朱砂画符。', soul: '厚土剑魂 · 司矿' },
+      fish:     { title: '碧溪垂钓', desc: '垂钓灵溪鲜鱼，既可入剑厨烹制灵膳，亦可替代灵草炼丹。', soul: '葵水剑魂 · 司渔' },
+      alchemy:  { title: '三昧炼丹', desc: '以灵草/灵鱼开炉凝丹，炼出聚气丹与破境灵丹助益修为。', soul: '离火剑魂 · 司丹' },
+      forge:    { title: '赤焰锻器', desc: '熔炼矿锭、打造采集工具、神兵防具及修补磨剑砂膏。', soul: '庚金剑魂 · 司锻' },
+      cook:     { title: '剑厨灵膳', desc: '烹制零丹毒灵膳，回血同时提供 30 分钟剑艺/修为增益。', soul: '离火剑魂 · 司膳' },
+      talisman: { title: '朱砂制符', desc: '以朱砂与灵纸绘就鉴宝符、护身符与剑意增幅灵符。', soul: '庚金剑魂 · 司符' },
+    };
+
+    const renderStationBanner = (stationKey) => {
+      const meta = DONGFU_STATION_META[stationKey] || DONGFU_STATION_META.herb;
+      const svgHtml = root.InkIcons?.dongfuSceneSvg
+        ? root.InkIcons.dongfuSceneSvg(stationKey)
+        : '';
+      const isRunningHere = (schedMode === 'gather' && gatherNodes.some((n) => n.id === sched.target_id && n.skill === stationKey))
+        || (schedMode === 'craft' && craftRecipes.some((r) => r.id === sched.target_id && (r.station === stationKey || (stationKey === 'forge' && r.station === 'smelt'))));
+      return `
+        <div class="xx-df-scene-banner ${isRunningHere ? 'is-running' : ''}">
+          ${svgHtml ? `<div class="xx-df-scene-art">${svgHtml}</div>` : ''}
+          <div class="xx-df-scene-caption">
+            <div class="xx-df-scene-cap-text">
+              <div class="xx-df-scene-cap-title">
+                <span>${esc(meta.title)}</span>
+                <span class="v-pill ${isRunningHere ? 'is-jade' : ''}">${isRunningHere ? '修习中' : '待命'}</span>
+              </div>
+              <div class="xx-df-scene-cap-desc">${esc(meta.desc)}</div>
+            </div>
+            <span class="xx-df-soul-tag" title="后续唤醒剑魂后可派驻自动代劳">${esc(meta.soul)} · 预告</span>
+          </div>
+        </div>
+      `;
+    };
+
     let segPanelHtml = '';
     if (seg === 'gather') {
       const gSkill = ['herb', 'wood', 'mine', 'fish'].includes(state.gatherSkillFilter) ? state.gatherSkillFilter : 'herb';
@@ -9573,6 +9756,7 @@
             return `<button type="button" class="xx-filter-chip ${gSkill === t.id ? 'is-active' : ''}" data-xx-gather-filter="${t.id}">${t.label} <em>Lv.${sk.lv || 1}</em></button>`;
           }).join('')}
         </div>
+        ${renderStationBanner(gSkill)}
         ${renderSkillHeader(gSkill)}
         <div class="xx-node-list">
           ${nodes.length ? nodes.map((n) => {
@@ -9610,6 +9794,7 @@
     } else if (seg === 'alchemy') {
       const recipes = craftRecipes.filter((r) => r.station === 'alchemy');
       segPanelHtml = `
+        ${renderStationBanner('alchemy')}
         ${renderSkillHeader('alchemy')}
         <div class="xx-node-list">
           ${recipes.length
@@ -9637,6 +9822,7 @@
         { id: 'paste', label: '砂膏转化' },
       ];
       segPanelHtml = `
+        ${renderStationBanner('forge')}
         ${renderSkillHeader('forge')}
         <div class="xx-filter-chips" role="tablist" aria-label="锻器分类">
           ${subTabs.map((t) => `<button type="button" class="xx-filter-chip ${fSub === t.id ? 'is-active' : ''}" data-xx-forge-filter="${t.id}">${t.label}</button>`).join('')}
@@ -9658,6 +9844,7 @@
         activeFoodChips.push(`修为速率 +${fb.cult_exp_pct}%（余 ${Math.max(1, Math.ceil(Number(fb.cult_exp_rem_sec) / 60))} 分）`);
       }
       segPanelHtml = `
+        ${renderStationBanner('cook')}
         ${renderSkillHeader('cook')}
         <div class="xx-food-buff-banner ${activeFoodChips.length ? 'is-active' : ''}">
           ${activeFoodChips.length
@@ -9673,6 +9860,7 @@
     } else {
       const recipes = craftRecipes.filter((r) => r.station === 'talisman');
       segPanelHtml = `
+        ${renderStationBanner('talisman')}
         ${renderSkillHeader('talisman')}
         <div class="xx-node-list">
           ${recipes.length
@@ -9681,6 +9869,20 @@
         </div>
       `;
     }
+
+    const activeStationKey = seg === 'gather'
+      ? (['herb', 'wood', 'mine', 'fish'].includes(state.gatherSkillFilter) ? state.gatherSkillFilter : 'herb')
+      : seg;
+    const soulPreviewSlots = [
+      { key: 'herb', name: '采药', soul: '青木剑魂' },
+      { key: 'wood', name: '伐木', soul: '青木剑魂' },
+      { key: 'mine', name: '采矿', soul: '厚土剑魂' },
+      { key: 'fish', name: '垂钓', soul: '葵水剑魂' },
+      { key: 'alchemy', name: '炼丹', soul: '离火剑魂' },
+      { key: 'forge', name: '锻器', soul: '庚金剑魂' },
+      { key: 'cook', name: '灵膳', soul: '离火剑魂' },
+      { key: 'talisman', name: '制符', soul: '庚金剑魂' },
+    ];
 
     body.innerHTML = `
       <!-- 顶部紧凑今日日程卡片 -->
@@ -9730,6 +9932,23 @@
           <button type="button" class="web-seg-btn ${seg === 'talisman' ? 'is-active' : ''}" data-df-seg="talisman" role="tab" aria-selected="${seg === 'talisman'}">制符</button>
         </div>
         ${segPanelHtml}
+        <div class="xx-sword-soul-preview">
+          <div class="xx-ssp-head">
+            <span class="xx-ssp-title"><span class="xx-ssp-seal" aria-hidden="true">魂</span>剑魂执事 · 后续分工预告</span>
+            <span class="v-pill is-gold">后期解锁</span>
+          </div>
+          <p class="xx-ssp-desc">
+            当前需由剑主亲自专精单线程日程；待境界精进、唤醒多道<strong>本命剑魂</strong>后，可指派各系剑魂分驻八司并行代劳采药、伐木、采矿、垂钓、炼丹、锻器、灵膳与制符，让你专心御剑游历！
+          </p>
+          <div class="xx-ssp-grid">
+            ${soulPreviewSlots.map((sl) => `
+              <div class="xx-ssp-slot ${sl.key === activeStationKey ? 'is-current' : ''}">
+                <strong>${sl.name}</strong>
+                <span>${sl.soul}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
       </section>
     `;
   }
@@ -12678,8 +12897,18 @@
       }
     });
 
-    // 点击右上圆形小地图、「全图」印签或地标文字 -> 打开「山海九州全图」
-    $('#web-minimap-canvas')?.addEventListener('click', handleMinimapClick);
+    // 点击右上水墨堪舆小地图、「全图」印签或地标文字 -> 打开「山海九州全图」；近景/全览按钮或滚轮切换视距
+    const mmCanvasEl = $('#web-minimap-canvas');
+    mmCanvasEl?.addEventListener('click', handleMinimapClick);
+    mmCanvasEl?.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleMinimapZoomMode(e.deltaY > 0 ? 'world' : 'local');
+    }, { passive: false });
+    $('#btn-minimap-zoom')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleMinimapZoomMode();
+    });
     $('#btn-open-world-map')?.addEventListener('click', handleMinimapClick);
     $('#minimap-loc')?.addEventListener('click', handleMinimapClick);
     $('#minimap-loc')?.addEventListener('keydown', (e) => {
@@ -12917,13 +13146,21 @@
         if (qa === 'guide8_quick' && state.guide8Action) {
           const ga = state.guide8Action;
           if (ga.kind === 'ack') {
-            const res = await doAction('xx_guide8_ack', {});
-            if (res) { playSwordChime('victory'); state.guideCacheKey = ''; renderGuideCard(); }
+            openGuide8FocusOverlay('g1_intro');
           } else if (ga.kind === 'claim' && ga.step_id) {
             const res = await doAction('xx_guide8_claim', { step_id: ga.step_id });
-            if (res) { playSwordChime('victory'); triggerSpiritBurstFx(); state.guideCacheKey = ''; renderGuideCard(); }
+            if (res) {
+              playSwordChime('victory');
+              triggerSpiritBurstFx();
+              state.guideCacheKey = '';
+              renderGuideCard();
+              const nextStep = state.world?.xx?.guide8?.current_step;
+              if (nextStep && state.world?.xx?.guide8?.active && !state.world?.xx?.guide8?.dismissed) {
+                openGuide8FocusOverlay(nextStep.id);
+              }
+            }
           } else {
-            navigateGuide8Step(ga.step_id);
+            openGuide8FocusOverlay(ga.step_id);
           }
           return;
         }
@@ -12937,21 +13174,35 @@
       const g8Ack = e.target.closest('[data-g8-ack]');
       if (g8Ack) {
         e.stopPropagation();
-        const res = await doAction('xx_guide8_ack', {});
-        if (res) { playSwordChime('victory'); state.guideCacheKey = ''; renderGuideCard(); }
+        openGuide8FocusOverlay('g1_intro');
+        return;
+      }
+      const g8Focus = e.target.closest('[data-g8-focus]');
+      if (g8Focus) {
+        e.stopPropagation();
+        openGuide8FocusOverlay();
         return;
       }
       const g8Claim = e.target.closest('[data-g8-claim]');
       if (g8Claim) {
         e.stopPropagation();
         const res = await doAction('xx_guide8_claim', { step_id: g8Claim.dataset.g8Claim });
-        if (res) { playSwordChime('victory'); triggerSpiritBurstFx(); state.guideCacheKey = ''; renderGuideCard(); }
+        if (res) {
+          playSwordChime('victory');
+          triggerSpiritBurstFx();
+          state.guideCacheKey = '';
+          renderGuideCard();
+          const nextStep = state.world?.xx?.guide8?.current_step;
+          if (nextStep && state.world?.xx?.guide8?.active && !state.world?.xx?.guide8?.dismissed) {
+            openGuide8FocusOverlay(nextStep.id);
+          }
+        }
         return;
       }
       const g8Go = e.target.closest('[data-g8-go]');
       if (g8Go) {
         e.stopPropagation();
-        navigateGuide8Step(g8Go.dataset.g8Go);
+        openGuide8FocusOverlay(g8Go.dataset.g8Go);
         return;
       }
       const g8Skip = e.target.closest('[data-g8-skip]');
@@ -13011,6 +13262,66 @@
     $('#analytics-modal')?.addEventListener('click', (e) => {
       if (e.target === $('#analytics-modal') || e.target.closest('#btn-close-analytics')) {
         $('#analytics-modal').hidden = true;
+      }
+    });
+
+    // 新手问道 · 黑幕单步水墨指引覆层交互
+    $('#guide8-focus-overlay')?.addEventListener('click', async (e) => {
+      if (e.target === $('#guide8-focus-overlay')) {
+        closeGuide8FocusOverlay();
+        return;
+      }
+      const btn = e.target.closest('[data-g8f-act]');
+      if (!btn) return;
+      e.stopPropagation();
+      const act = btn.dataset.g8fAct;
+      const stepId = btn.dataset.g8fStep || state.guide8OverlayStepId;
+      if (act === 'later') {
+        closeGuide8FocusOverlay();
+        return;
+      }
+      if (act === 'skip') {
+        closeGuide8FocusOverlay();
+        const res = await doAction('xx_guide8_skip', { dismissed: true });
+        if (res) { state.guideCacheKey = ''; renderGuideCard(); }
+        return;
+      }
+      if (act === 'ack') {
+        const res = await doAction('xx_guide8_ack', {});
+        if (res) {
+          playSwordChime('victory');
+          state.guideCacheKey = '';
+          renderGuideCard();
+          const nextStep = state.world?.xx?.guide8?.current_step;
+          if (nextStep && nextStep.id !== 'g1_intro') {
+            openGuide8FocusOverlay(nextStep.id);
+          } else {
+            closeGuide8FocusOverlay();
+          }
+        }
+        return;
+      }
+      if (act === 'claim' && stepId) {
+        const res = await doAction('xx_guide8_claim', { step_id: stepId });
+        if (res) {
+          playSwordChime('victory');
+          triggerSpiritBurstFx();
+          state.guideCacheKey = '';
+          renderGuideCard();
+          const nextStep = state.world?.xx?.guide8?.current_step;
+          if (nextStep && state.world?.xx?.guide8?.active && !state.world?.xx?.guide8?.dismissed) {
+            openGuide8FocusOverlay(nextStep.id);
+          } else {
+            closeGuide8FocusOverlay();
+          }
+        }
+        return;
+      }
+      if (act === 'go' && stepId) {
+        closeGuide8FocusOverlay();
+        navigateGuide8Step(stepId);
+        const script = GUIDE8_STEP_SCRIPTS[stepId];
+        if (script?.spotSelector) applyGuide8Spotlight(script.spotSelector);
       }
     });
 

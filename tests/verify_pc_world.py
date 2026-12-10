@@ -75,18 +75,19 @@ PRESERVED_FILES = (
 
 EXPECTED_WEB_HTML_ASSETS = (
     "./sword-idle.css?v=sw67",
-    "./web-world.css?v=sw67",
+    "./web-world.css?v=sw68",
     "./vendor/three.min.js?v=r147",
-    "./ink-icons.js?v=sw54",
+    "./ink-icons.js?v=sw68",
     "./cultivation-analytics.js?v=sw60",
     "./ink-expansion.js?v=beast1",
     "./ink-bestiary.js?v=beast1",
     "./ink-mob-3d.js?v=beast1",
     "./webgl-ink-stage.js?v=sw67",
     "./webgl-ceremonies.js?v=sw54",
-    "./webgl-big-world.js?v=sw67",
+    "./ink-landscape.js?v=sw68",
+    "./webgl-big-world.js?v=sw68",
     "./sword-spirit-art.js?v=sw54",
-    "./web-world.js?v=sw67",
+    "./web-world.js?v=sw68",
 )
 
 VIEWPORT_W = 1280
@@ -512,6 +513,29 @@ async def verify_pc_launch(
                 f"[PASS] {mode_tag} hydrated at {VIEWPORT_W}x{VIEWPORT_H}: "
                 f"isReady=True, is2DFallback={ready_info['is2d']}, power={ready_info['powerText']}"
             )
+
+            # Optional art review on the isolated server. Keep the normal acceptance run unchanged.
+            if screenshot_dir and not expect_2d_fallback and os.environ.get("SWORDIDLE_SCENERY_REVIEW") == "1":
+                await cdp.eval_js("""(() => {
+                    const style=document.createElement('style');
+                    style.textContent='body * {visibility:hidden!important} #web-world-canvas{visibility:visible!important}';
+                    document.head.append(style);
+                })()""")
+                areas = await cdp.eval_js("WebGLBigWorld.LANDMARKS.map(l=>l.id)")
+                for region in areas + ["reef"]:
+                    await cdp.eval_js("""(id=>{
+                        const world=WebGLBigWorld;
+                        if(id!=='reef')return world.teleportToLandmark(id);
+                        const list=world.LANDMARKS;
+                        list.push({...list[0],id,x:146,z:134,isTown:false});
+                        try{return world.teleportToLandmark(id)}finally{list.pop()}
+                    })(""" + json.dumps(region) + ")")
+                    await asyncio.sleep(.83)
+                    await cdp.capture_screenshot(screenshot_dir / f"scene-{region}.png")
+                check_true(not (cdp.page_errors or cdp.console_errors or cdp.http_errors),
+                           str(cdp.page_errors + cdp.console_errors + cdp.http_errors))
+                print(f"[PASS] {len(areas)+1} scenery views")
+                return
 
             # Verify InkBestiary & InkMob3D modules are loaded and ready
             ink_modules = await cdp.eval_js(
@@ -1090,7 +1114,8 @@ async def verify_pc_launch(
                   sync(encounter);
                   await new Promise(requestAnimationFrame);
                   await new Promise(requestAnimationFrame);
-                  const list = world.getMinimapData().mobs.filter(m=>m.isBoss);
+                  // The five persistent field bosses coexist with the active challenge.
+                  const list = world.getMinimapData().mobs.filter(m=>m.isBoss && !m.isFieldBoss);
                   if (list.length!==1 || list[0].species!==InkExpansion.form(stage,life)) return ids;
                   ids.push(list[0].species);
                 }
