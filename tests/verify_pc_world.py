@@ -75,7 +75,7 @@ PRESERVED_FILES = (
 
 EXPECTED_WEB_HTML_ASSETS = (
     "./sword-idle.css?v=sw67",
-    "./web-world.css?v=sw68",
+    "./web-world.css?v=sw69",
     "./vendor/three.min.js?v=r147",
     "./ink-icons.js?v=sw68",
     "./cultivation-analytics.js?v=sw60",
@@ -84,10 +84,10 @@ EXPECTED_WEB_HTML_ASSETS = (
     "./ink-mob-3d.js?v=beast1",
     "./webgl-ink-stage.js?v=sw67",
     "./webgl-ceremonies.js?v=sw54",
-    "./ink-landscape.js?v=sw68",
-    "./webgl-big-world.js?v=sw68",
+    "./ink-landscape.js?v=sw69",
+    "./webgl-big-world.js?v=sw69",
     "./sword-spirit-art.js?v=sw54",
-    "./web-world.js?v=sw68",
+    "./web-world.js?v=sw69",
 )
 
 VIEWPORT_W = 1280

@@ -2941,6 +2941,23 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         extra["bought"] = {"shop_id": shop_id, "item_id": spec["item_id"], "qty": int(spec["qty"])}
         return True, f"消耗 {cost} 剑功兑换「{spec['name']}」成功！", extra
 
+    # 27B. xx_market_buy — Buy materials/consumables from 青云交易行 with 灵金
+    if act == "xx_market_buy":
+        good_id = str(body.get("good_id") or "").strip()
+        qty = max(1, min(50, int(body.get("qty", 1) or 1)))
+        spec = CAT.TOWN_MARKET_MAP.get(good_id)
+        if not spec:
+            raise ValueError("未找到对应的青云交易行货品")
+        total_cost = int(spec["price"]) * qty
+        cur_gold = int(st.get("gold", 0))
+        if cur_gold < total_cost:
+            raise ValueError(f"灵金不足（需 {total_cost} 灵金，当前 {cur_gold} 灵金）")
+        st["gold"] = cur_gold - total_cost
+        add_item(xx, r_stage, str(spec["item_id"]), qty, "common")
+        extra["bought"] = {"good_id": good_id, "item_id": spec["item_id"], "qty": qty, "cost": total_cost}
+        engine._log(f"🏪 于青云交易行花费 {total_cost} 灵金购入「{spec['name']}」×{qty}")
+        return True, f"购入「{spec['name']}」×{qty} 成功（消耗 {total_cost} 灵金）", extra
+
     # 28. xx_item_appraise — Consume 1 tal_appraise (鉴宝符) to add prized resonance affix to gear
     if act == "xx_item_appraise":
         target = str(body.get("slot_or_id") or "").strip()
@@ -3484,6 +3501,14 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "need_gold": f_gold,
             "can_forge": owned_ingot >= f_iq and int(st.get("gold", 0)) >= f_gold,
         },
+        "market_goods": [
+            {
+                **g,
+                "owned": count_item(xx, g["item_id"], include_warehouse=True),
+                "can_buy": int(st.get("gold", 0)) >= int(g["price"]),
+            }
+            for g in CAT.TOWN_MARKET_GOODS
+        ],
         "offline_report": xx.get("offline_last_report"),
     }
 

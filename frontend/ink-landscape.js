@@ -364,22 +364,29 @@
       const wood=(a,b,s,pal=pine,type='pine',side=1)=>tree(x+a,z+b,s,pal,type,side);
       const outcrop=(a,b,s)=>bank(x+a,z+b,s,cliff,leaves);
       if(id==='sanctum'){
-        // Courtyard garden corners, four axial gates and portal fronts stay open.
+        // 3x expanded imperial town: inner plaza lanterns/trees + outer commercial avenue gardens, keeping all 12 buildings & 4 axial gates (±33) open.
         for(const side of [-1,1]){
           for(const dz of [-1,1]){
-            pool(11*side,10*dz,5.9,4.94,.34);
-            pool(6.2*side,6.2*dz,1.36,.96,.26);
-            lantern(8.68*side,10*dz+3.48);
-            lantern(12.57*side,10*dz+3.48);
-            outcrop(15.56*side,5.4*dz,1.04);
+            pool(11.5*side,10.5*dz,5.9,4.94,.32);
+            pool(24*side,12*dz,5.6,4.8,.30);
+            pool(13*side,24*dz,5.4,4.6,.30);
+            pool(6.2*side,6.2*dz,1.36,.96,.24);
+            lantern(8.6*side,10.5*dz+3.6);
+            lantern(19.2*side,12*dz+3.6);
+            lantern(13*side,19.4*dz);
+            lantern(29.2*side,5.2*dz);
+            outcrop(29.8*side,21.5*dz,1.18);
+            outcrop(21.5*side,29.6*dz,1.08);
           }
-          wood(side*15.28,-4.24,1.12,side===1?pine:pink,side===1?'pine':'plum',-side);
-          wood(side*14.88,5.08,.93,side===1?pink:pine,side===1?'plum':'pine',-side);
-          wood(side*5.23,-11.39,.77,side===1?pink:green,side===1?'plum':'willow',side);
-          wood(side*5.63,11.6,.77,side===1?green:pink,side===1?'willow':'plum',side);
-          for(let j=0;j<17;j++){
-            const X=side*r(14.8,16.7),Z=(j%2?1:-1)*r(3.68,13.04);
-            grass(X,Z,r(.41,.86),green,j%4===0);
+          wood(side*29.8,-6.2,1.22,side===1?pine:pink,side===1?'pine':'plum',-side);
+          wood(side*29.4,6.4,1.08,side===1?pink:pine,side===1?'plum':'pine',-side);
+          wood(side*6.2,-29.2,.96,side===1?pink:green,side===1?'plum':'willow',side);
+          wood(side*6.4,29.4,.96,side===1?green:pink,side===1?'willow':'plum',side);
+          wood(side*19.2,-19.8,.88,side===1?pink:pine,side===1?'plum':'pine',-side);
+          wood(side*19.2,19.8,.88,side===1?green:pink,side===1?'willow':'plum',-side);
+          for(let j=0;j<24;j++){
+            const X=side*r(28.5,31.8),Z=(j%2?1:-1)*r(5.2,27.5);
+            grass(X,Z,r(.42,.88),green,j%4===0);
           }
         }
       }else{

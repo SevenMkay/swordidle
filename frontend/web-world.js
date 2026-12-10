@@ -5288,6 +5288,110 @@
     playSwordChime('normal');
   }
 
+  function openTownTourOverlay(pageIdx = 0) {
+    const ov = $('#guide8-focus-overlay');
+    const stage = $('#guide8-focus-stage');
+    if (!ov || !stage) return;
+    const idx = Math.max(0, Math.min(2, Number(pageIdx || 0)));
+    const curStage = getCurrentRealmStage();
+    const terraces = BW()?.ASCENSION_TERRACES || [
+      { id: 'ascend_t1', tier: 1, name: '一阶·启灵升仙台', sub: '炼体 → 炼气', region: '青云仙镇', minStage: 0, maxStage: 0 },
+      { id: 'ascend_t2', tier: 2, name: '二阶·寒潭引雷台', sub: '炼气 → 筑基', region: '墨溪寒潭', minStage: 1, maxStage: 1 },
+      { id: 'ascend_t3', tier: 3, name: '三阶·剑冢太虚台', sub: '筑基 → 元婴', region: '古剑冢', minStage: 2, maxStage: 3 },
+      { id: 'ascend_t4', tier: 4, name: '四阶·九霄飞仙台', sub: '元婴 → 渡劫', region: '青莲秘境', minStage: 4, maxStage: 9 },
+    ];
+    const myTerrace = terraces.find((t) => curStage >= t.minStage && curStage <= t.maxStage) || terraces[0];
+
+    const pages = [
+      {
+        chop: '城坊 · 壹',
+        badge: '3倍扩建 · 青云十二坊',
+        title: '青云仙镇 · 十二坊市全览',
+        lore: '「青云仙镇已向四方扩建三倍（安全结界延展至 40 丈），内城试剑广场环列四阁，外城长街增设八座百艺与商贸坊阁，点击城中任意建筑即可直达对应功用！」',
+        bodyHtml: `
+          <div class="g8f-tour-grid">
+            <div class="g8f-tour-item"><strong>青云交易行（东南坊）</strong><span>灵金购入灵草/矿石/朱砂/丹符，寄售余材换金</span></div>
+            <div class="g8f-tour-item"><strong>百艺锻造坊 & 灵膳坊</strong><span>分别直达洞府【锻器】与【灵膳】工坊</span></div>
+            <div class="g8f-tour-item"><strong>灵药百草园 & 青云灵仓</strong><span>直达【采药仙田】与【百格灵仓】</span></div>
+            <div class="g8f-tour-item"><strong>剑令堂 · 藏经楼 · 演武台</strong><span>直达每日剑令悬赏、山海剑藏录与飞剑剑脉</span></div>
+          </div>
+        `,
+        ctaLabel: '下一卷 · 青云交易行 ›',
+        ctaAct: 'tour-next',
+        ctaVal: '1',
+      },
+      {
+        chop: '城坊 · 贰',
+        badge: '坊市买卖 · 灵金流通',
+        title: '青云交易行 · 买卖与寄售',
+        lore: '「行走山海难免偶缺灵材或急需鉴宝符。步入东南街的【青云交易行】（或打开行囊→交易行分页），随时以灵金速购紧缺灵材，亦可一键寄售行囊多余灵物变现！」',
+        bodyHtml: `
+          <div class="g8f-directive">
+            <span class="g8f-dir-lbl">坊市交易操作指引</span>
+            <p class="g8f-dir-txt">1. <strong>坊市购入</strong>：消耗灵金采购灵草、灵松木、赤铜/精铁矿、朱砂、青铜锭、鉴宝符与护器符。<br>2. <strong>寄售变现</strong>：行囊内未锁定灵物可在交易行一键出售换取灵金；珍稀灵物可先点「锁定」防误售。</p>
+          </div>
+        `,
+        ctaLabel: '立即前往 · 青云交易行',
+        ctaAct: 'tour-market',
+        ctaVal: 'market',
+      },
+      {
+        chop: '升仙 · 叁',
+        badge: '四阶分域 · 跨区渡劫',
+        title: '四阶山海升仙台 · 接引谱',
+        lore: '「大道登仙非一隅可成。随着境界精进，须前往山海不同疆域的对应升仙台引动九重天雷，方能破境飞升！」',
+        bodyHtml: `
+          <div class="g8f-terrace-list">
+            ${terraces.map((t) => {
+              const isMine = t.id === myTerrace.id;
+              return `
+                <div class="g8f-terrace-row ${isMine ? 'is-mine' : ''}">
+                  <div class="g8f-terrace-info">
+                    <strong>${esc(t.name)} ${isMine ? '<em>当前适用</em>' : ''}</strong>
+                    <span>${esc(t.region)} · ${esc(t.sub)}</span>
+                  </div>
+                  <button type="button" class="g8f-mini-warp" data-g8f-act="tour-terrace" data-g8f-val="${esc(t.id)}">御剑前往</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `,
+        ctaLabel: `前往当前阶位 · ${myTerrace.name}`,
+        ctaAct: 'tour-terrace',
+        ctaVal: myTerrace.id,
+      },
+    ];
+    const p = pages[idx];
+    const dotsHtml = [0, 1, 2].map((d) => `<span class="g8f-dot ${d === idx ? 'is-cur' : (d < idx ? 'is-done' : '')}"></span>`).join('');
+    state.guide8OverlayStepId = null;
+    stage.innerHTML = `
+      <div class="g8f-top">
+        <div class="g8f-eyebrow">
+          <span class="g8f-seal">${esc(p.chop)}</span>
+          <span class="g8f-chapter">${esc(p.badge)}</span>
+        </div>
+        <span class="g8f-reward">第 ${idx + 1} / 3 卷</span>
+      </div>
+      <h2 class="g8f-title">${esc(p.title)}</h2>
+      <p class="g8f-lore">${esc(p.lore)}</p>
+      ${p.bodyHtml}
+      <div class="g8f-prog-row">
+        <div class="g8f-dots" aria-hidden="true">${dotsHtml}</div>
+        <span class="g8f-status">${idx < 2 ? '可点击下方切换或直接体验' : '点击任意升仙台可直接御剑抵达'}</span>
+      </div>
+      <div class="g8f-acts">
+        <div class="g8f-sub-acts">
+          ${idx > 0 ? `<button type="button" class="g8f-link-btn" data-g8f-act="tour-next" data-g8f-val="${idx - 1}">‹ 上一卷</button>` : ''}
+          ${idx < 2 ? `<button type="button" class="g8f-link-btn" data-g8f-act="tour-next" data-g8f-val="${idx + 1}">翻阅下卷 ›</button>` : ''}
+          <button type="button" class="g8f-link-btn" data-g8f-act="later">关闭</button>
+        </div>
+        <button type="button" class="g8f-cta-btn" data-g8f-act="${esc(p.ctaAct)}" data-g8f-val="${esc(p.ctaVal)}">${esc(p.ctaLabel)}</button>
+      </div>
+    `;
+    ov.hidden = false;
+    playSwordChime('normal');
+  }
+
   function completeIntroStory(markBackend = true) {
     const modal = $('#intro-dialogue-modal');
     if (modal) modal.hidden = true;
@@ -5592,7 +5696,8 @@
           </div>
           <div class="xx-g8-foot">
             <span>八步总赏 <b>${fmtNum(g8.earned_reward || 0)}/${fmtNum(g8.total_reward || 500)}</b> 灵金</span>
-            <div style="display:inline-flex;gap:10px;align-items:center;">
+            <div style="display:inline-flex;gap:8px;align-items:center;">
+              <button type="button" class="xx-g8-skip-btn" data-g8-tour="0">城坊导览</button>
               <button type="button" class="xx-g8-skip-btn" data-g8-focus="1">黑幕指引</button>
               <button type="button" class="xx-g8-skip-btn" data-g8-skip="1">跳过入门</button>
             </div>
@@ -6734,27 +6839,31 @@
     });
   }
 
-  function flyToAscensionTerrace() {
+  function flyToAscensionTerrace(stageOrId = null) {
     if (state.moyuMode > 0) return;
     dismissOfflineBanner(true);
     if (state.autoRoam) setAutoRoam(false, false);
     const bw = BW();
+    const targetArg = (stageOrId !== null && stageOrId !== undefined) ? stageOrId : getCurrentRealmStage();
+    let landed = { x: 0, z: -39, name: '一阶·启灵升仙台' };
     if (bw && typeof bw.teleportToAscensionTerrace === 'function') {
-      bw.teleportToAscensionTerrace();
+      landed = bw.teleportToAscensionTerrace(targetArg) || landed;
     } else if (bw && typeof bw.teleportToLandmark === 'function') {
       bw.teleportToLandmark('ascension_terrace');
     } else if (bw && typeof bw.moveToWorldPoint === 'function') {
-      bw.moveToWorldPoint(0, -22);
+      bw.moveToWorldPoint(0, -39);
     }
+    const label = landed.name || '升仙台';
     triggerWarpFlash();
     playSwordChime('dash');
-    state.lastLandmarkName = '升仙台';
-    setTextIfChanged('web-landmark-txt', '升仙台');
-    setTextIfChanged('minimap-loc', formatMinimapLocLabel('升仙台'));
-    showRegionEntryBanner('升仙台', null, true);
+    state.lastLandmarkName = label;
+    setTextIfChanged('web-landmark-txt', label);
+    setTextIfChanged('minimap-loc', formatMinimapLocLabel(label));
+    showRegionEntryBanner(label, null, true);
     closeRegionPopover();
-    toast('御剑直抵【升仙台】· 聚气渡劫破境');
+    toast(`御剑直抵【${label}】${landed.sub ? `（${landed.sub}）` : ''}· 聚气渡劫破境`);
     renderMinimap();
+    return landed;
   }
 
   async function triggerAscension({ useElixir = false, useJindan = false } = {}) {
@@ -7095,14 +7204,28 @@
     const drawer = String(poi.drawer || '');
     const kind = String(poi.kind || poi.type || '');
 
-    if (drawer === 'ascend' || kind === 'ascension_terrace' || poi.id === 'ascension_terrace') {
+    if (drawer === 'ascend' || kind === 'town_ascend' || kind === 'ascension_terrace' || poi.id === 'ascension_terrace') {
+      const curStage = getCurrentRealmStage();
+      const minS = Number.isFinite(Number(poi.minStage)) ? Number(poi.minStage) : 0;
+      const maxS = Number.isFinite(Number(poi.maxStage)) ? Number(poi.maxStage) : 9;
+      if (curStage < minS || curStage > maxS) {
+        toast(`【${poiName}】对应 ${poi.sub || '高阶境界'}，已为你展开四阶升仙台接引谱！`);
+        openTownTourOverlay(2);
+        return;
+      }
       void triggerAscensionFromTerrace();
       return;
     }
 
     if (drawer === 'cultivate' || drawer === 'dongfu' || drawer === 'bag' || drawer === 'adventure' || drawer === 'settings') {
       closeRegionPopover();
+      const subTab = String(poi.subTab || '');
+      if (drawer === 'bag' && subTab) state.bagSeg = subTab;
+      if (drawer === 'dongfu' && subTab) state.dongfuSeg = subTab;
+      if (drawer === 'cultivate' && subTab) state.cultivateSeg = subTab;
+      if (drawer === 'adventure' && subTab) state.advSeg = subTab;
       if (!openDrawer(drawer)) return;
+      renderDrawer(true);
       playSwordChime('crit');
       toast(`步入【${poiName}】`);
       return;
@@ -7718,7 +7841,7 @@
   }
 
   const MINIMAP_WATER_POOLS = [
-    { id: 'brook',     x: -58,  z: 10,  rx: 10.5, rz: 8.5,  color: 'rgba(66, 134, 132, 0.34)', stroke: 'rgba(46, 104, 102, 0.44)' },
+    { id: 'brook',     x: -76,  z: 12,  rx: 10.5, rz: 8.5,  color: 'rgba(66, 134, 132, 0.34)', stroke: 'rgba(46, 104, 102, 0.44)' },
     { id: 'stream',    x: -126, z: 20,  rx: 13.0, rz: 10.5, color: 'rgba(54, 118, 136, 0.40)', stroke: 'rgba(38, 92, 112, 0.50)' },
     { id: 'lotus',     x: -134, z: 142, rx: 14.5, rz: 12.0, color: 'rgba(52, 130, 108, 0.38)', stroke: 'rgba(36, 98, 82, 0.48)' },
     { id: 'east_reef', x: 150,  z: 138, rx: 16.5, rz: 13.5, color: 'rgba(48, 116, 132, 0.38)', stroke: 'rgba(34, 88, 104, 0.48)' },
@@ -7943,6 +8066,29 @@
       ctx.lineTo(tx + 2.8, tY);
       ctx.lineTo(tx, tY + 2.8);
       ctx.lineTo(tx - 2.8, tY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 6B. 四阶山海分域升仙台金菱印（当前适用阶位带古金脉冲环）
+    const terraces = BW()?.ASCENSION_TERRACES || [];
+    for (const tr of terraces) {
+      const tp = toPx(tr.x, tr.z);
+      if (tp.x < -8 || tp.x > w + 8 || tp.y < -8 || tp.y > h + 8) continue;
+      const isCurTier = realmStage >= tr.minStage && realmStage <= tr.maxStage;
+      const r = isLocal ? (isCurTier ? 4.4 : 3.4) : (isCurTier ? 3.5 : 2.6);
+      ctx.save();
+      ctx.translate(tp.x, tp.y);
+      ctx.fillStyle = isCurTier ? '#d49a2a' : '#8e7346';
+      ctx.strokeStyle = '#faf6ec';
+      ctx.lineWidth = isCurTier ? 1.15 : 0.8;
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r, 0);
+      ctx.lineTo(0, r);
+      ctx.lineTo(-r, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -10074,15 +10220,16 @@
     const wh = xx.warehouse || { used: 0, max: 100, items: [] };
     const lifeSkills = xx.life_skills || {};
 
-    const seg = ['equip', 'inv', 'wh'].includes(state.bagSeg) ? state.bagSeg : 'equip';
+    const seg = ['equip', 'inv', 'wh', 'market'].includes(state.bagSeg) ? state.bagSeg : 'equip';
     state.bagSeg = seg;
     const appraiseTalCount = countXxItem(w, 'tal_appraise');
 
     const segBarHtml = `
-      <div class="web-seg-bar" role="tablist" aria-label="行囊分页">
+      <div class="web-seg-bar is-4" role="tablist" aria-label="行囊与交易分页">
         <button type="button" class="web-seg-btn ${seg === 'equip' ? 'is-active' : ''}" data-bag-seg="equip" role="tab" aria-selected="${seg === 'equip'}">穿戴装备</button>
-        <button type="button" class="web-seg-btn ${seg === 'inv' ? 'is-active' : ''}" data-bag-seg="inv" role="tab" aria-selected="${seg === 'inv'}">随身行囊 ${inv.used || 0}/${inv.max || 28}</button>
-        <button type="button" class="web-seg-btn ${seg === 'wh' ? 'is-active' : ''}" data-bag-seg="wh" role="tab" aria-selected="${seg === 'wh'}">洞府灵仓 ${wh.used || 0}/${wh.max || 100}</button>
+        <button type="button" class="web-seg-btn ${seg === 'inv' ? 'is-active' : ''}" data-bag-seg="inv" role="tab" aria-selected="${seg === 'inv'}">行囊 ${inv.used || 0}/${inv.max || 28}</button>
+        <button type="button" class="web-seg-btn ${seg === 'wh' ? 'is-active' : ''}" data-bag-seg="wh" role="tab" aria-selected="${seg === 'wh'}">灵仓 ${wh.used || 0}/${wh.max || 100}</button>
+        <button type="button" class="web-seg-btn ${seg === 'market' ? 'is-active' : ''}" data-bag-seg="market" role="tab" aria-selected="${seg === 'market'}">交易行</button>
       </div>
     `;
 
@@ -10433,6 +10580,70 @@
         </div>
       </section>
     `;
+    if (seg === 'market') {
+      const mGoods = Array.isArray(xx.market_goods) ? xx.market_goods : [];
+      const curGold = Number(v.currencies?.gold ?? w.currencies?.gold ?? w.self?.gold ?? w.gold ?? 0);
+      const sellableInv = (inv.items || []).filter((it) => !it.locked && Number(it.qty || 0) > 0);
+      body.innerHTML = `
+        ${segBarHtml}
+        <section class="web-core-card xx-card">
+          <div class="v-card-head">
+            <div class="v-card-title">青云交易行 · 坊市购入</div>
+            <div style="display:inline-flex;gap:6px;align-items:center;">
+              <span class="v-pill is-gold">灵金 ${fmtNum(curGold)}</span>
+              <button type="button" class="btn-ink btn-xs" data-open-town-tour="1">城坊导览</button>
+            </div>
+          </div>
+          <div class="xx-storage-list">
+            ${mGoods.length ? mGoods.map((g) => {
+              const p1 = Number(g.price || 0);
+              const p5 = p1 * 5;
+              return `
+                <div class="xx-storage-row">
+                  <div class="xx-storage-info">
+                    <div class="xx-storage-top">
+                      <span class="v-pill">${esc(g.cat || '灵材')}</span>
+                      <strong>${esc(g.name)}</strong>
+                      <span class="xx-qty">已有 ${fmtNum(g.owned || 0)}</span>
+                      <span class="xx-price">${fmtNum(p1)}金</span>
+                    </div>
+                    <div class="xx-storage-desc">${esc(g.desc || '')}</div>
+                  </div>
+                  <div class="xx-storage-acts">
+                    <button type="button" class="btn-ink ${curGold >= p1 ? 'is-primary' : ''} btn-xs" data-xx-market-buy="${esc(g.id)}" data-xx-qty="1" ${curGold >= p1 ? '' : 'disabled'}>买1</button>
+                    <button type="button" class="btn-ink btn-xs" data-xx-market-buy="${esc(g.id)}" data-xx-qty="5" ${curGold >= p5 ? '' : 'disabled'}>买5</button>
+                  </div>
+                </div>
+              `;
+            }).join('') : '<div class="bag-empty-hint">交易行货架暂未开启</div>'}
+          </div>
+        </section>
+        <section class="web-core-card xx-card">
+          <div class="v-card-head">
+            <div class="v-card-title">行囊寄售 · 变现灵金</div>
+            <span class="v-pill">${sellableInv.length} 类可售</span>
+          </div>
+          <div class="xx-storage-list">
+            ${sellableInv.length ? sellableInv.slice(0, 12).map((it) => `
+              <div class="xx-storage-row is-q-${esc(it.quality)}">
+                <div class="xx-storage-info">
+                  <div class="xx-storage-top">
+                    <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name || '凡品')}</span>
+                    <strong>${esc(it.name)}</strong>
+                    <span class="xx-qty">×${fmtNum(it.qty)}</span>
+                    <span class="xx-price">${fmtNum(it.sell_price)}金/件</span>
+                  </div>
+                </div>
+                <div class="xx-storage-acts">
+                  <button type="button" class="btn-ink btn-xs" data-xx-bag-sell="inventory|${esc(it.item_id)}|${esc(it.quality)}|1">售1</button>
+                  <button type="button" class="btn-ink is-primary btn-xs" data-xx-bag-sell="inventory|${esc(it.item_id)}|${esc(it.quality)}|${it.qty}">全售</button>
+                </div>
+              </div>
+            `).join('') : '<div class="bag-empty-hint">随身行囊暂无未锁定可售物品</div>'}
+          </div>
+        </section>
+      `;
+    }
     state.artifactTooltipMap = tipMap;
   }
 
@@ -13177,6 +13388,12 @@
         openGuide8FocusOverlay('g1_intro');
         return;
       }
+      const g8Tour = e.target.closest('[data-g8-tour]');
+      if (g8Tour) {
+        e.stopPropagation();
+        openTownTourOverlay(Number(g8Tour.dataset.g8Tour || 0));
+        return;
+      }
       const g8Focus = e.target.closest('[data-g8-focus]');
       if (g8Focus) {
         e.stopPropagation();
@@ -13322,6 +13539,23 @@
         navigateGuide8Step(stepId);
         const script = GUIDE8_STEP_SCRIPTS[stepId];
         if (script?.spotSelector) applyGuide8Spotlight(script.spotSelector);
+        return;
+      }
+      if (act === 'tour-next') {
+        openTownTourOverlay(Number(btn.dataset.g8fVal || 0));
+        return;
+      }
+      if (act === 'tour-market') {
+        closeGuide8FocusOverlay();
+        state.bagSeg = 'market';
+        openDrawer('bag');
+        renderDrawer(true);
+        return;
+      }
+      if (act === 'tour-terrace') {
+        closeGuide8FocusOverlay();
+        flyToAscensionTerrace(btn.dataset.g8fVal || null);
+        return;
       }
     });
 
@@ -13476,7 +13710,7 @@
       const bagSegBtn = e.target.closest('[data-bag-seg]');
       if (bagSegBtn) {
         const nextSeg = bagSegBtn.dataset.bagSeg;
-        if (['equip', 'inv', 'wh'].includes(nextSeg) && state.bagSeg !== nextSeg) {
+        if (['equip', 'inv', 'wh', 'market'].includes(nextSeg) && state.bagSeg !== nextSeg) {
           state.bagSeg = nextSeg;
           playSwordChime('normal');
           renderDrawer(true);
@@ -13801,6 +14035,20 @@
       if (meritBuyBtn && !meritBuyBtn.disabled) {
         const res = await doAction('xx_merit_buy', { shop_id: meritBuyBtn.dataset.xxMeritBuy });
         if (res) { triggerSpiritBurstFx(); playSwordChime('crit'); }
+        return;
+      }
+      const marketBuyBtn = e.target.closest('[data-xx-market-buy]');
+      if (marketBuyBtn && !marketBuyBtn.disabled) {
+        const res = await doAction('xx_market_buy', {
+          good_id: marketBuyBtn.dataset.xxMarketBuy,
+          qty: Number(marketBuyBtn.dataset.xxQty || 1),
+        });
+        if (res) { playSwordChime('crit'); renderDrawer(true); }
+        return;
+      }
+      const townTourBtn = e.target.closest('[data-open-town-tour]');
+      if (townTourBtn) {
+        openTownTourOverlay(Number(townTourBtn.dataset.openTownTour || 0));
         return;
       }
       const offModeBtn = e.target.closest('[data-xx-offline-mode]');

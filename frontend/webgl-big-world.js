@@ -18,8 +18,25 @@
      -------------------------------------------------------------------------- */
   const WORLD_RADIUS = 236;
   const GROUND_SIZE = 540;
-  const TOWN_SAFE_RADIUS = 23.0;
+  const TOWN_SAFE_RADIUS = 40.0;
   const MAX_MOBS = 46;
+
+  // 四阶分域升仙台网络：不同境界须赴对应山海升仙台渡劫飞升
+  const ASCENSION_TERRACES = [
+    { id: 'ascend_t1', tier: 1, name: '一阶·启灵升仙台', sub: '炼体 → 炼气', region: '青云仙镇', biomeId: 'sanctum', x: 0,    z: -39,  minStage: 0, maxStage: 0, pillars: 4, color: '#c89c3c', accent: '#2b6b5c', flameA: '#f5b841', flameB: '#4ad4a8' },
+    { id: 'ascend_t2', tier: 2, name: '二阶·寒潭引雷台', sub: '炼气 → 筑基', region: '墨溪寒潭', biomeId: 'stream',  x: -108, z: 6,    minStage: 1, maxStage: 1, pillars: 4, color: '#3a8fa8', accent: '#2f6587', flameA: '#64d8f5', flameB: '#4ad4a8' },
+    { id: 'ascend_t3', tier: 3, name: '三阶·剑冢太虚台', sub: '筑基 → 元婴', region: '古剑冢',   biomeId: 'tomb',    x: 16,   z: -112, minStage: 2, maxStage: 3, pillars: 6, color: '#c84b31', accent: '#9e3026', flameA: '#ff7043', flameB: '#f5b841' },
+    { id: 'ascend_t4', tier: 4, name: '四阶·九霄飞仙台', sub: '元婴 → 渡劫', region: '青莲秘境', biomeId: 'lotus',   x: -116, z: 124,  minStage: 4, maxStage: 9, pillars: 8, color: '#d9ae4c', accent: '#3b7a67', flameA: '#ffe078', flameB: '#5ce6bd' },
+  ];
+
+  function resolveAscensionTerraceForStage(stageOrId) {
+    if (typeof stageOrId === 'string' && stageOrId.trim()) {
+      const byId = ASCENSION_TERRACES.find((t) => t.id === stageOrId || t.biomeId === stageOrId);
+      if (byId) return byId;
+    }
+    const st = Number.isFinite(Number(stageOrId)) ? Math.max(0, Math.floor(Number(stageOrId))) : 0;
+    return ASCENSION_TERRACES.find((t) => st >= t.minStage && st <= t.maxStage) || ASCENSION_TERRACES[ASCENSION_TERRACES.length - 1];
+  }
 
   const PEER_ROLE_SPECS = {
     aoe:    { role: 'aoe',    roleLabel: '群剑', skillName: '青莲剑雨', color: '#2b6b5c', callout: '⚔ 青莲剑雨', badgeColor: '#2b6b5c' },
@@ -50,14 +67,14 @@
   ];
 
   const LANDMARKS = [
-    // Ring 0: 安全仙镇 (r <= 23)
-    { id: 'sanctum',  name: '青云仙镇', short: '仙镇', x: 0,    z: 0,    territoryR: 23, color: '#2b6b5c', isTown: true,  reqStage: 0, ring: 0, tierTag: '安全区',       desc: '青云坊市 · 剑修主城',                    palette: { ground: '#c9c2b2', rim: '#2b6b5c', wash: '#dfd8c8' } },
-    // Ring 1: 360° 环城新手历练圈 (r = 24..84, 全部 reqStage: 0)
-    { id: 'bamboo',   name: '幽篁竹海', short: '竹海', x: 58,   z: -10,  territoryR: 32, color: '#2d6e58', isTown: false, reqStage: 0, ring: 1, tierTag: '一阶 · 炼体', desc: '青竹山径 · 苔角灵鹿与翠刃螳出没',        palette: { ground: '#5e8570', rim: '#245c48', wash: '#8cb09a' } },
-    { id: 'brook',    name: '碧溪浅滩', short: '浅滩', x: -58,  z: 10,   territoryR: 32, color: '#397b84', isTown: false, reqStage: 0, ring: 1, tierTag: '一阶 · 炼体', desc: '浅溪苇荡 · 洄波锦鲤与寒芦鹭栖息',        palette: { ground: '#5c8c8e', rim: '#2b6970', wash: '#8ab4b6' } },
-    { id: 'grove',    name: '百草灵坡', short: '灵坡', x: 8,    z: 58,   territoryR: 32, color: '#4d7c4f', isTown: false, reqStage: 0, ring: 1, tierTag: '一阶 · 炼体', desc: '梯田药圃 · 茶山獾与灵鹿觅食',            palette: { ground: '#6d8c66', rim: '#3b663d', wash: '#97b38e' } },
-    { id: 'foothill', name: '青石古道', short: '古道', x: -8,   z: -58,  territoryR: 32, color: '#61705f', isTown: false, reqStage: 0, ring: 1, tierTag: '一阶 · 炼体', desc: '松林古道 · 翠刃螳与山林妖兽试剑',        palette: { ground: '#788072', rim: '#495447', wash: '#a2aa9c' } },
-    // Ring 2: 中圈修行境 (r = 90..158, 炼气 / 筑基 / 金丹)
+    // Ring 0: 3倍扩建安全仙镇 (r <= 40)
+    { id: 'sanctum',  name: '青云仙镇', short: '仙镇', x: 0,    z: 0,    territoryR: 40, color: '#2b6b5c', isTown: true,  reqStage: 0, ring: 0, tierTag: '安全区',       desc: '青云十二坊 · 剑修主城与交易坊市',          palette: { ground: '#c9c2b2', rim: '#2b6b5c', wash: '#dfd8c8' } },
+    // Ring 1: 360° 环城新手历练圈 (r = 42..96, 全部 reqStage: 0)
+    { id: 'bamboo',   name: '幽篁竹海', short: '竹海', x: 76,   z: -12,  territoryR: 32, color: '#2d6e58', isTown: false, reqStage: 0, ring: 1, tierTag: '一阶 · 炼体', desc: '青竹山径 · 苔角灵鹿与翠刃螳出没',        palette: { ground: '#5e8570', rim: '#245c48', wash: '#8cb09a' } },
+    { id: 'brook',    name: '碧溪浅滩', short: '浅滩', x: -76,  z: 12,   territoryR: 32, color: '#397b84', isTown: false, reqStage: 0, ring: 1, tierTag: '一阶 · 炼体', desc: '浅溪苇荡 · 洄波锦鲤与寒芦鹭栖息',        palette: { ground: '#5c8c8e', rim: '#2b6970', wash: '#8ab4b6' } },
+    { id: 'grove',    name: '百草灵坡', short: '灵坡', x: 12,   z: 76,   territoryR: 32, color: '#4d7c4f', isTown: false, reqStage: 0, ring: 1, tierTag: '一阶 · 炼体', desc: '梯田药圃 · 茶山獾与灵鹿觅食',            palette: { ground: '#6d8c66', rim: '#3b663d', wash: '#97b38e' } },
+    { id: 'foothill', name: '青石古道', short: '古道', x: -12,  z: -76,  territoryR: 32, color: '#61705f', isTown: false, reqStage: 0, ring: 1, tierTag: '一阶 · 炼体', desc: '松林古道 · 翠刃螳与山林妖兽试剑',        palette: { ground: '#788072', rim: '#495447', wash: '#a2aa9c' } },
+    // Ring 2: 中圈修行境 (r = 100..162, 炼气 / 筑基 / 金丹)
     { id: 'stream',   name: '墨溪寒潭', short: '寒潭', x: -126, z: 20,   territoryR: 38, color: '#2f6587', isTown: false, reqStage: 1, ring: 2, tierTag: '二阶 · 炼气', desc: '飞瀑寒潭 · 青岩河将与寒潭玄蛇盘踞',      palette: { ground: '#4a7280', rim: '#265470', wash: '#759ba8' } },
     { id: 'tomb',     name: '古剑冢',   short: '剑冢', x: 0,    z: -130, territoryR: 38, color: '#a83226', isTown: false, reqStage: 2, ring: 2, tierTag: '三阶 · 筑基', desc: '残剑碑林 · 衔骨鸦与引魂灯游荡',          palette: { ground: '#5e4942', rim: '#873326', wash: '#80645a' } },
     { id: 'pillars',  name: '太虚石阵', short: '石阵', x: 24,   z: 130,  territoryR: 38, color: '#6b3b94', isTown: false, reqStage: 3, ring: 2, tierTag: '四阶 · 金丹', desc: '八卦浮柱 · 盘角岩羊与铜甲兜虫镇守',      palette: { ground: '#706582', rim: '#543578', wash: '#968ba8' } },
@@ -67,22 +84,22 @@
     { id: 'lotus',    name: '青莲秘境', short: '秘境', x: -134, z: 142,  territoryR: 42, color: '#3b7a67', isTown: false, reqStage: 7, ring: 3, tierTag: '七阶 · 仙道', desc: '悬浮玉莲 · 碧翅莲蝶与莲蓬童子守境',      palette: { ground: '#4c8273', rim: '#276b58', wash: '#7aad9e' } },
   ];
 
-  // 放射状同心古道网：仙镇四门 -> 四大新手圈 -> 中圈三境 & 外圈三秘境 + 东海古剑礁（3D/2D/小地图共享单一真源）
+  // 放射状同心古道网：3倍扩建仙镇四门 (±33.5) -> 四大新手圈 -> 中圈三境 & 外圈三秘境 + 东海古剑礁
   const WORLD_ROADS = [
     // Ring 0 -> Ring 1（四方新手主道）
-    { biome: 'foothill',  from: [0.0,   -15.5], to: [-7.0,   -52.0], freq: 5.0, amp: 1.8, phase: 0.55, halfW: 1.80, isBranch: false },
-    { biome: 'bamboo',    from: [15.5,   -0.5], to: [51.0,    -9.0], freq: 5.2, amp: 1.9, phase: 1.72, halfW: 1.75, isBranch: false },
-    { biome: 'brook',     from: [-15.5,   0.5], to: [-51.0,    9.0], freq: 5.0, amp: 1.9, phase: 2.95, halfW: 1.75, isBranch: false },
-    { biome: 'grove',     from: [0.5,    15.5], to: [7.0,     52.0], freq: 5.4, amp: 1.8, phase: 4.15, halfW: 1.75, isBranch: false },
+    { biome: 'foothill',  from: [0.0,   -33.5], to: [-11.0,  -68.0], freq: 5.0, amp: 1.6, phase: 0.55, halfW: 1.85, isBranch: false },
+    { biome: 'bamboo',    from: [33.5,   -0.5], to: [68.0,   -11.0], freq: 5.2, amp: 1.7, phase: 1.72, halfW: 1.80, isBranch: false },
+    { biome: 'brook',     from: [-33.5,   0.5], to: [-68.0,   11.0], freq: 5.0, amp: 1.7, phase: 2.95, halfW: 1.80, isBranch: false },
+    { biome: 'grove',     from: [0.5,    33.5], to: [11.0,    68.0], freq: 5.4, amp: 1.6, phase: 4.15, halfW: 1.80, isBranch: false },
     // Ring 1 -> Ring 2（中圈纵深古道）
-    { biome: 'tomb',      from: [-7.0,  -64.0], to: [0.0,   -120.0], freq: 5.6, amp: 2.6, phase: 0.88, halfW: 1.70, isBranch: false },
-    { biome: 'stream',    from: [-64.0,  11.0], to: [-118.0,  19.0], freq: 5.2, amp: 2.5, phase: 2.34, halfW: 1.70, isBranch: false },
-    { biome: 'pillars',   from: [10.0,   64.0], to: [22.0,   120.0], freq: 5.4, amp: 2.5, phase: 3.92, halfW: 1.70, isBranch: false },
+    { biome: 'tomb',      from: [-10.0, -82.0], to: [0.0,   -120.0], freq: 5.6, amp: 2.4, phase: 0.88, halfW: 1.70, isBranch: false },
+    { biome: 'stream',    from: [-82.0,  13.0], to: [-118.0,  19.0], freq: 5.2, amp: 2.2, phase: 2.34, halfW: 1.70, isBranch: false },
+    { biome: 'pillars',   from: [14.0,   82.0], to: [22.0,   120.0], freq: 5.4, amp: 2.3, phase: 3.92, halfW: 1.70, isBranch: false },
     // Ring 1/2 -> Ring 3（外圈山麓秘径 + 东海古剑礁观景道）
-    { biome: 'crimson',   from: [64.0,  -16.0], to: [146.0, -118.0], freq: 6.0, amp: 3.2, phase: 0.92, halfW: 1.50, isBranch: true  },
-    { biome: 'frost',     from: [-16.0, -64.0], to: [-146.0,-116.0], freq: 5.8, amp: 3.2, phase: 2.18, halfW: 1.50, isBranch: true  },
-    { biome: 'lotus',     from: [-64.0,  20.0], to: [-126.0, 132.0], freq: 5.6, amp: 3.0, phase: 3.64, halfW: 1.50, isBranch: true  },
-    { biome: 'east_reef', from: [62.0,    2.0], to: [138.0,  124.0], freq: 5.5, amp: 3.1, phase: 4.82, halfW: 1.45, isBranch: true  },
+    { biome: 'crimson',   from: [82.0,  -18.0], to: [146.0, -118.0], freq: 6.0, amp: 3.0, phase: 0.92, halfW: 1.50, isBranch: true  },
+    { biome: 'frost',     from: [-20.0, -82.0], to: [-146.0,-116.0], freq: 5.8, amp: 3.0, phase: 2.18, halfW: 1.50, isBranch: true  },
+    { biome: 'lotus',     from: [-82.0,  22.0], to: [-126.0, 132.0], freq: 5.6, amp: 2.8, phase: 3.64, halfW: 1.50, isBranch: true  },
+    { biome: 'east_reef', from: [80.0,    4.0], to: [138.0,  124.0], freq: 5.5, amp: 2.9, phase: 4.82, halfW: 1.45, isBranch: true  },
   ];
   const MINIMAP_ROADS = WORLD_ROADS.map((rd) => ({
     from: rd.from,
@@ -163,26 +180,41 @@
 
   function createInitialExplorePois() {
     return [
-      { id: 'town_forge',         kind: 'town_forge',  name: '炼剑坊',     x: -11,  z: -10,  color: '#9e3026', ready: true, cooldown: 0, drawer: 'cultivate', isTownBuilding: true,  biome: 'sanctum'  },
-      { id: 'town_dongfu',        kind: 'town_dongfu', name: '丹药阁',     x: 11,   z: -10,  color: '#255d4f', ready: true, cooldown: 0, drawer: 'dongfu',    isTownBuilding: true,  biome: 'sanctum'  },
-      { id: 'town_bag',           kind: 'town_bag',    name: '藏宝楼',     x: -11,  z: 10,   color: '#8a611c', ready: true, cooldown: 0, drawer: 'bag',       isTownBuilding: true,  biome: 'sanctum'  },
-      { id: 'town_warp',          kind: 'town_warp',   name: '山海传送阵', x: 11,   z: 10,   color: '#2e5077', ready: true, cooldown: 0, drawer: 'warp',      isTownBuilding: true,  biome: 'sanctum'  },
-      { id: 'town_ascend',        kind: 'town_ascend', name: '升仙台',     x: 0,    z: -22,  color: '#9e3026', ready: true, cooldown: 0, drawer: 'ascend',    isTownBuilding: true,  biome: 'sanctum'  },
+      // 青云仙镇 · 内城四阁 (r ~ 15)
+      { id: 'town_forge',         kind: 'town_forge',     name: '炼剑坊',     x: -11.5, z: -10.5, color: '#9e3026', ready: true, cooldown: 0, drawer: 'cultivate', subTab: 'realm',       isTownBuilding: true,  biome: 'sanctum'  },
+      { id: 'town_dongfu',        kind: 'town_dongfu',    name: '丹药阁',     x: 11.5,  z: -10.5, color: '#255d4f', ready: true, cooldown: 0, drawer: 'dongfu',    subTab: 'alchemy',     isTownBuilding: true,  biome: 'sanctum'  },
+      { id: 'town_bag',           kind: 'town_bag',       name: '藏宝楼',     x: -11.5, z: 10.5,  color: '#8a611c', ready: true, cooldown: 0, drawer: 'bag',       subTab: 'equip',       isTownBuilding: true,  biome: 'sanctum'  },
+      { id: 'town_warp',          kind: 'town_warp',      name: '山海传送阵', x: 11.5,  z: 10.5,  color: '#2e5077', ready: true, cooldown: 0, drawer: 'warp',      subTab: null,          isTownBuilding: true,  biome: 'sanctum'  },
+      // 青云仙镇 · 外城八坊 (3倍扩建商业与百艺街区, r ~ 24..28)
+      { id: 'town_market',        kind: 'town_market',    name: '青云交易行', x: 24,    z: 12,    color: '#c4892a', ready: true, cooldown: 0, drawer: 'bag',       subTab: 'market',      isTownBuilding: true,  biome: 'sanctum'  },
+      { id: 'town_bounty',        kind: 'town_bounty',    name: '青云剑令堂', x: -24,   z: 12,    color: '#a33728', ready: true, cooldown: 0, drawer: 'adventure', subTab: 'commissions', isTownBuilding: true,  biome: 'sanctum'  },
+      { id: 'town_craft',         kind: 'town_craft',     name: '百艺锻造坊', x: 24,    z: -12,   color: '#9e4726', ready: true, cooldown: 0, drawer: 'dongfu',    subTab: 'forge',       isTownBuilding: true,  biome: 'sanctum'  },
+      { id: 'town_kitchen',       kind: 'town_kitchen',   name: '剑厨灵膳坊', x: -24,   z: -12,   color: '#2d7a5e', ready: true, cooldown: 0, drawer: 'dongfu',    subTab: 'cook',        isTownBuilding: true,  biome: 'sanctum'  },
+      { id: 'town_arena',         kind: 'town_arena',     name: '演武试剑台', x: 0,     z: 24,    color: '#34617a', ready: true, cooldown: 0, drawer: 'cultivate', subTab: 'elements',    isTownBuilding: true,  biome: 'sanctum'  },
+      { id: 'town_garden',        kind: 'town_garden',    name: '灵药百草园', x: 13,    z: -24,   color: '#3c7a4e', ready: true, cooldown: 0, drawer: 'dongfu',    subTab: 'gather',      isTownBuilding: true,  biome: 'sanctum'  },
+      { id: 'town_warehouse',     kind: 'town_warehouse', name: '青云灵仓阁', x: -13,   z: 24,    color: '#7a5a2c', ready: true, cooldown: 0, drawer: 'bag',       subTab: 'wh',          isTownBuilding: true,  biome: 'sanctum'  },
+      { id: 'town_codex',         kind: 'town_codex',     name: '问道藏经楼', x: -13,   z: -24,   color: '#524b78', ready: true, cooldown: 0, drawer: 'adventure', subTab: 'codex',       isTownBuilding: true,  biome: 'sanctum'  },
+      // 四阶分域升仙台（分布于青云仙镇 / 墨溪寒潭 / 古剑冢 / 青莲秘境）
+      ...ASCENSION_TERRACES.map((t) => ({
+        id: t.id, kind: 'town_ascend', name: t.name, sub: t.sub, x: t.x, z: t.z,
+        color: t.color, ready: true, cooldown: 0, drawer: 'ascend', isTownBuilding: true,
+        biome: t.biomeId, terraceTier: t.tier, minStage: t.minStage, maxStage: t.maxStage, region: t.region,
+      })),
       // Ring 1 新手四境探索奇遇点
-      { id: 'poi_stele_bamboo',   kind: 'stele',       name: '古剑碑',     x: 50,   z: -18,  color: '#2d6e58', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'bamboo'   },
-      { id: 'poi_spring_brook',   kind: 'spring',      name: '碧溪灵泉',   x: -50,  z: 18,   color: '#397b84', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'brook'    },
-      { id: 'poi_chest_grove',    kind: 'chest',       name: '药圃灵箱',   x: 16,   z: 52,   color: '#4d7c4f', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'grove'    },
-      { id: 'poi_stele_foothill', kind: 'stele',       name: '古道剑碑',   x: -16,  z: -52,  color: '#61705f', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'foothill' },
+      { id: 'poi_stele_bamboo',   kind: 'stele',          name: '古剑碑',     x: 68,    z: -22,   color: '#2d6e58', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'bamboo'   },
+      { id: 'poi_spring_brook',   kind: 'spring',         name: '碧溪灵泉',   x: -68,   z: 22,    color: '#397b84', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'brook'    },
+      { id: 'poi_chest_grove',    kind: 'chest',          name: '药圃灵箱',   x: 20,    z: 68,    color: '#4d7c4f', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'grove'    },
+      { id: 'poi_stele_foothill', kind: 'stele',          name: '古道剑碑',   x: -20,   z: -68,   color: '#61705f', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'foothill' },
       // Ring 2 中圈探索奇遇点
-      { id: 'poi_spring_stream',  kind: 'spring',      name: '聚灵灵泉',   x: -116, z: 10,   color: '#2f6587', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'stream'   },
-      { id: 'poi_stele_tomb',     kind: 'stele',       name: '古剑碑',     x: 10,   z: -120, color: '#a83226', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'tomb'     },
-      { id: 'poi_chest_tomb',     kind: 'chest',       name: '秘境古箱',   x: -12,  z: -138, color: '#a83226', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'tomb'     },
-      { id: 'poi_stele_pillars',  kind: 'stele',       name: '古剑碑',     x: 34,   z: 120,  color: '#6b3b94', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'pillars'  },
+      { id: 'poi_spring_stream',  kind: 'spring',         name: '聚灵灵泉',   x: -116,  z: 10,    color: '#2f6587', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'stream'   },
+      { id: 'poi_stele_tomb',     kind: 'stele',          name: '古剑碑',     x: 10,    z: -120,  color: '#a83226', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'tomb'     },
+      { id: 'poi_chest_tomb',     kind: 'chest',          name: '秘境古箱',   x: -12,   z: -138,  color: '#a83226', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'tomb'     },
+      { id: 'poi_stele_pillars',  kind: 'stele',          name: '古剑碑',     x: 34,    z: 120,   color: '#6b3b94', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'pillars'  },
       // Ring 3 外圈秘境探索奇遇点 + 东海古剑礁
-      { id: 'poi_chest_crimson',  kind: 'chest',       name: '秘境古箱',   x: 146,  z: -116, color: '#b5442b', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'crimson'  },
-      { id: 'poi_spring_frost',   kind: 'spring',      name: '聚灵灵泉',   x: -146, z: -114, color: '#476b8c', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'frost'    },
-      { id: 'poi_chest_lotus',    kind: 'chest',       name: '秘境古箱',   x: -124, z: 132,  color: '#3b7a67', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'lotus'    },
-      { id: 'poi_stele_reef',     kind: 'stele',       name: '望仙剑碑',   x: 138,  z: 126,  color: '#2e6b75', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'bamboo'   },
+      { id: 'poi_chest_crimson',  kind: 'chest',          name: '秘境古箱',   x: 146,   z: -116,  color: '#b5442b', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'crimson'  },
+      { id: 'poi_spring_frost',   kind: 'spring',         name: '聚灵灵泉',   x: -146,  z: -114,  color: '#476b8c', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'frost'    },
+      { id: 'poi_chest_lotus',    kind: 'chest',          name: '秘境古箱',   x: -124,  z: 132,   color: '#3b7a67', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'lotus'    },
+      { id: 'poi_stele_reef',     kind: 'stele',          name: '望仙剑碑',   x: 138,   z: 126,   color: '#2e6b75', ready: true, cooldown: 0, drawer: null,        isTownBuilding: false, biome: 'bamboo'   },
     ];
   }
 
@@ -387,7 +419,7 @@
     }
 
     // 0. 青云仙镇 (0, 0) 宽敞平坦坊市广场 + 北门外升仙台 (0, -22) 平整石基
-    const sanctumFlat = smoothstepJS(16.5, 26.0, r);
+    const sanctumFlat = smoothstepJS(35.0, 48.0, r);
     h *= sanctumFlat;
     const dAscend = Math.hypot(x, z + 22);
     if (dAscend < 9.2) {
@@ -482,11 +514,15 @@
 
   /* 升仙台三阶八角玉台落脚高程（主角走上/传送至升仙台时自然登阶而立） */
   function getAscensionStepHeight(x, z) {
-    const d = Math.hypot(x, z + 22);
-    if (d < 2.35) return 1.05;
-    if (d < 3.65) return 0.70;
-    if (d < 4.90) return 0.35;
-    return 0;
+    let best = 0;
+    for (let i = 0; i < ASCENSION_TERRACES.length; i++) {
+      const t = ASCENSION_TERRACES[i];
+      const d = Math.hypot(x - t.x, z - t.z);
+      if (d < 2.35) best = Math.max(best, 1.05);
+      else if (d < 3.65) best = Math.max(best, 0.70);
+      else if (d < 4.90) best = Math.max(best, 0.35);
+    }
+    return best;
   }
 
   /* --------------------------------------------------------------------------
@@ -601,7 +637,7 @@
       vec3 col = mix(paperBase, warmPaper, smoothstep(0.36, 0.78, splashSub) * 0.36);
 
       // 仅两层清透大写意泼墨（淡石绿青晕 + 坡麓花青松烟浓墨），附一道细腻水彩“墨晕水痕”
-      float townCalm = mix(0.12, 1.0, smoothstep(16.0, 30.0, rOrigin));
+      float townCalm = mix(0.12, 1.0, smoothstep(33.0, 48.0, rOrigin));
       float washField = splash * 0.66 + nMacro * 0.34;
       float broadCeladon = smoothstep(0.46, 0.76, washField) * townCalm;
       float broadAzurite = smoothstep(0.58, 0.84, washField + slope * 0.34) * townCalm;
@@ -623,18 +659,18 @@
       float feibaiLift = smoothstep(0.68, 0.92, feibaiStreak) * broadCeladon;
       col = mix(col, paperBase * 1.015, feibaiLift * 0.34);
 
-      // 1B. 十一道放射状同心青石古道（四门 -> 新手四境 -> 中圈三境 -> 外圈三秘境 + 东海古剑礁）
-      vec3 rdN1 = roadSample(xz, vec2(0.0, -15.5),    vec2(-7.0, -52.0),   5.0, 1.8, 0.55, 1.80);
-      vec3 rdE1 = roadSample(xz, vec2(15.5, -0.5),    vec2(51.0, -9.0),    5.2, 1.9, 1.72, 1.75);
-      vec3 rdW1 = roadSample(xz, vec2(-15.5, 0.5),    vec2(-51.0, 9.0),    5.0, 1.9, 2.95, 1.75);
-      vec3 rdS1 = roadSample(xz, vec2(0.5, 15.5),     vec2(7.0, 52.0),     5.4, 1.8, 4.15, 1.75);
-      vec3 rdN2 = roadSample(xz, vec2(-7.0, -64.0),   vec2(0.0, -120.0),   5.6, 2.6, 0.88, 1.70);
-      vec3 rdW2 = roadSample(xz, vec2(-64.0, 11.0),   vec2(-118.0, 19.0),  5.2, 2.5, 2.34, 1.70);
-      vec3 rdS2 = roadSample(xz, vec2(10.0, 64.0),    vec2(22.0, 120.0),   5.4, 2.5, 3.92, 1.70);
-      vec3 rdNE = roadSample(xz, vec2(64.0, -16.0),   vec2(146.0, -118.0), 6.0, 3.2, 0.92, 1.50);
-      vec3 rdNW = roadSample(xz, vec2(-16.0, -64.0),  vec2(-146.0, -116.0),5.8, 3.2, 2.18, 1.50);
-      vec3 rdSW = roadSample(xz, vec2(-64.0, 20.0),   vec2(-126.0, 132.0), 5.6, 3.0, 3.64, 1.50);
-      vec3 rdSE = roadSample(xz, vec2(62.0, 2.0),     vec2(138.0, 124.0),  5.5, 3.1, 4.82, 1.45);
+      // 1B. 十一道放射状同心青石古道（3倍仙镇四门 -> 新手四境 -> 中圈三境 -> 外圈三秘境 + 东海古剑礁）
+      vec3 rdN1 = roadSample(xz, vec2(0.0, -33.5),    vec2(-11.0, -68.0),  5.0, 1.6, 0.55, 1.85);
+      vec3 rdE1 = roadSample(xz, vec2(33.5, -0.5),    vec2(68.0, -11.0),   5.2, 1.7, 1.72, 1.80);
+      vec3 rdW1 = roadSample(xz, vec2(-33.5, 0.5),    vec2(-68.0, 11.0),   5.0, 1.7, 2.95, 1.80);
+      vec3 rdS1 = roadSample(xz, vec2(0.5, 33.5),     vec2(11.0, 68.0),    5.4, 1.6, 4.15, 1.80);
+      vec3 rdN2 = roadSample(xz, vec2(-10.0, -82.0),  vec2(0.0, -120.0),   5.6, 2.4, 0.88, 1.70);
+      vec3 rdW2 = roadSample(xz, vec2(-82.0, 13.0),   vec2(-118.0, 19.0),  5.2, 2.2, 2.34, 1.70);
+      vec3 rdS2 = roadSample(xz, vec2(14.0, 82.0),    vec2(22.0, 120.0),   5.4, 2.3, 3.92, 1.70);
+      vec3 rdNE = roadSample(xz, vec2(82.0, -18.0),   vec2(146.0, -118.0), 6.0, 3.0, 0.92, 1.50);
+      vec3 rdNW = roadSample(xz, vec2(-20.0, -82.0),  vec2(-146.0, -116.0),5.8, 3.0, 2.18, 1.50);
+      vec3 rdSW = roadSample(xz, vec2(-82.0, 22.0),   vec2(-126.0, 132.0), 5.6, 2.8, 3.64, 1.50);
+      vec3 rdSE = roadSample(xz, vec2(80.0, 4.0),     vec2(138.0, 124.0),  5.5, 2.9, 4.82, 1.45);
       vec3 rdBest = rdN1;
       if (rdE1.x > rdBest.x) rdBest = rdE1;
       if (rdW1.x > rdBest.x) rdBest = rdW1;
@@ -673,13 +709,13 @@
       // 2. 八大秘境清透泼墨设色（每域从明净宣纸直接晕出单一主色调，留白中心 + 舒展外围泼墨，绝不叠脏）
       float biomeMaskMax = 0.0;
 
-      // (a) 青云仙镇 (0, 0)：朗润素宣青石广坪 + 细雅柔石缝 + 极清雅太极墨环
-      if (rOrigin < 24.5) {
-        if (rOrigin < 19.2) {
+      // (a) 青云仙镇 (0, 0) · 3倍扩建青石城坊广坪（内城试剑广场 + 外城十二坊长街 + 环城青玉结界）
+      if (rOrigin < 42.5) {
+        if (rOrigin < 36.5) {
           vec2 plazaWarp = xz + (q - 0.5) * 0.65;
-          float townSq = smoothstep(17.5, 14.2, max(abs(plazaWarp.x), abs(plazaWarp.y)));
-          float aveX = smoothstep(2.7, 1.35, abs(xz.y + (q.x - 0.5) * 0.35)) * smoothstep(17.8, 14.8, abs(xz.x));
-          float aveZ = smoothstep(2.7, 1.35, abs(xz.x + (q.y - 0.5) * 0.35)) * smoothstep(17.8, 14.8, abs(xz.y));
+          float townSq = smoothstep(34.2, 30.6, max(abs(plazaWarp.x), abs(plazaWarp.y)));
+          float aveX = smoothstep(3.2, 1.55, abs(xz.y + (q.x - 0.5) * 0.35)) * smoothstep(35.0, 31.8, abs(xz.x));
+          float aveZ = smoothstep(3.2, 1.55, abs(xz.x + (q.y - 0.5) * 0.35)) * smoothstep(35.0, 31.8, abs(xz.y));
           float plazaMask = clamp(max(townSq, max(aveX, aveZ)), 0.0, 1.0);
           if (plazaMask > 0.008) {
             float plazaRim = smoothstep(0.02, 0.24, plazaMask) * smoothstep(0.56, 0.24, plazaMask);
@@ -701,20 +737,20 @@
             col = mix(col, flagCol, smoothstep(0.02, 0.78, plazaMask) * 0.88);
           }
 
-          if (rOrigin < 9.8) {
+          if (rOrigin < 11.2) {
             float ang = atan(xz.y, xz.x);
             float rWarp = rOrigin + (splashSub - 0.5) * 0.65 + sin(ang * 3.0 + 0.6) * 0.16;
-            float zenRing = smoothstep(0.36, 0.06, abs(rWarp - 6.2)) * (0.45 + 0.55 * splash);
-            float centerPaper = smoothstep(6.2, 1.6, rWarp);
+            float zenRing = smoothstep(0.36, 0.06, abs(rWarp - 6.6)) * (0.45 + 0.55 * splash);
+            float centerPaper = smoothstep(6.6, 1.6, rWarp);
             col = mix(col, paperBase * 1.015, centerPaper * 0.65);
             col = mix(col, pineInk, clamp(zenRing * 0.42, 0.0, 0.46));
           }
         }
         float townBorderR = rOrigin + (splashSub - 0.5) * 0.45;
-        float townPathRing = smoothstep(1.05, 0.18, abs(townBorderR - 20.2));
+        float townPathRing = smoothstep(1.15, 0.20, abs(townBorderR - 38.6));
         if (townPathRing > 0.01) {
           float townAng = atan(xz.y, xz.x);
-          float townDash = smoothstep(0.24, 0.76, sin(townAng * 32.0 + splash * 2.0) * 0.5 + 0.5);
+          float townDash = smoothstep(0.24, 0.76, sin(townAng * 44.0 + splash * 2.0) * 0.5 + 0.5);
           col = mix(col, vec3(0.30, 0.48, 0.42), townPathRing * (0.28 + 0.42 * townDash) * 0.42);
           biomeMaskMax = max(biomeMaskMax, townPathRing * 0.5);
         }
@@ -927,7 +963,7 @@
       // 3. 蜿蜒流淌墨溪 + 墨溪寒潭 (-126, 20) + 碧溪浅滩 (-58, 10) + 东海礁湾 (150, 138)
       float dStream = abs(xz.x - streamCenter(xz.y));
       float dPond = length(xz - vec2(-126.0, 20.0));
-      float dBrookWater = length(xz - vec2(-58.0, 10.0));
+      float dBrookWater = length(xz - vec2(-76.0, 12.0));
       float dReefBay = length(xz - vec2(150.0, 138.0));
       vec2 bankWarp = vec2(noise2(xz*.23+q),noise2(xz*.42-q));
       float bankFbm = (splash - 0.5) * 1.45 + dot(bankWarp-.5,vec2(3.4,1.45));
@@ -988,7 +1024,7 @@
       float pigment=fbm(brushRot*vec2(.23,.58)+.87*bankWarp+q);
       float bristle=noise2(brushRot*vec2(1.7,7.8)+pigment*3.1);
       float edgeInk=1.-smoothstep(.006,.056,abs(pigment-.47));
-      float freeField=(1.-waterMask)*mix(.16,1.,smoothstep(10.,25.,rOrigin))*(1.-.8*rdBest.x);
+      float freeField=(1.-waterMask)*mix(.16,1.,smoothstep(24.,42.,rOrigin))*(1.-.8*rdBest.x);
       float wash=smoothstep(.29,.81,pigment+.14*(bristle-.5));
       vec3 localInk=mix(col*vec3(.68,.77,.74),vec3(.25,.36,.33),.28);
       col=mix(col,localInk,freeField*(.32*wash+.078*edgeInk*bristle));
@@ -7062,8 +7098,10 @@
 
       const corners = [
         [-6.2, -6.2], [6.2, -6.2], [-6.2, 6.2], [6.2, 6.2],
-        [-2.8, -15.6], [2.8, -15.6], [-2.8, 15.6], [2.8, 15.6],
-        [15.6, -2.8], [15.6, 2.8], [-15.6, -2.8], [-15.6, 2.8],
+        [-3.2, -18.5], [3.2, -18.5], [-3.2, 18.5], [3.2, 18.5],
+        [18.5, -3.2], [18.5, 3.2], [-18.5, -3.2], [-18.5, 3.2],
+        [-3.2, -31.8], [3.2, -31.8], [-3.2, 31.8], [3.2, 31.8],
+        [31.8, -3.2], [31.8, 3.2], [-31.8, -3.2], [-31.8, 3.2],
       ];
       for (let i = 0; i < corners.length; i++) {
         const lx = corners[i][0];
@@ -7163,10 +7201,20 @@
       };
 
       const pavilions = [
-        { x: -11, z: -10, name: '炼剑坊',     sub: '淬剑 · 升阶', accent: '#9e2e1d', pillar: '#6e2c22', isWarp: false },
-        { x:  11, z: -10, name: '丹药阁',     sub: '洞府 · 炼丹', accent: '#2b594b', pillar: '#2c221d', isWarp: false },
-        { x: -11, z:  10, name: '藏宝楼',     sub: '百宝 · 灵囊', accent: '#9a7838', pillar: '#6e2c22', isWarp: false },
-        { x:  11, z:  10, name: '山海传送阵', sub: '御剑 · 跨界', accent: '#2d4e66', pillar: '#2c221d', isWarp: true  },
+        // 内城四阁 (核心试剑广场四周)
+        { x: -11.5, z: -10.5, name: '炼剑坊',     sub: '淬剑 · 升阶', accent: '#9e2e1d', pillar: '#6e2c22', isWarp: false, sc: 0.78 },
+        { x:  11.5, z: -10.5, name: '丹药阁',     sub: '洞府 · 炼丹', accent: '#2b594b', pillar: '#2c221d', isWarp: false, sc: 0.78 },
+        { x: -11.5, z:  10.5, name: '藏宝楼',     sub: '百宝 · 灵囊', accent: '#9a7838', pillar: '#6e2c22', isWarp: false, sc: 0.78 },
+        { x:  11.5, z:  10.5, name: '山海传送阵', sub: '御剑 · 跨界', accent: '#2d4e66', pillar: '#2c221d', isWarp: true,  sc: 0.78 },
+        // 外城八坊 (3倍扩建商业交易与百艺街区)
+        { x:  24.0, z:  12.0, name: '青云交易行', sub: '坊市 · 交易', accent: '#c4892a', pillar: '#6e2c22', isWarp: false, sc: 0.84 },
+        { x: -24.0, z:  12.0, name: '青云剑令堂', sub: '悬赏 · 剑功', accent: '#9e3026', pillar: '#6e2c22', isWarp: false, sc: 0.76 },
+        { x:  24.0, z: -12.0, name: '百艺锻造坊', sub: '熔炉 · 锻器', accent: '#a84e26', pillar: '#2c221d', isWarp: false, sc: 0.76 },
+        { x: -24.0, z: -12.0, name: '剑厨灵膳坊', sub: '灵膳 · 增益', accent: '#2d7a5e', pillar: '#2c221d', isWarp: false, sc: 0.74 },
+        { x:   0.0, z:  24.0, name: '演武试剑台', sub: '剑脉 · 法术', accent: '#2e5874', pillar: '#2c221d', isWarp: true,  sc: 0.74 },
+        { x:  13.0, z: -24.0, name: '灵药百草园', sub: '仙田 · 采药', accent: '#35744a', pillar: '#2c221d', isWarp: false, sc: 0.72 },
+        { x: -13.0, z:  24.0, name: '青云灵仓阁', sub: '百格 · 灵仓', accent: '#86622c', pillar: '#6e2c22', isWarp: false, sc: 0.74 },
+        { x: -13.0, z: -24.0, name: '问道藏经楼', sub: '山海 · 剑藏', accent: '#524b78', pillar: '#2c221d', isWarp: false, sc: 0.76 },
       ];
 
       for (let i = 0; i < pavilions.length; i++) {
@@ -7174,7 +7222,7 @@
         const py = terrainHeight(pv.x, pv.z);
         const pg = new THREE.Group();
         pg.position.set(pv.x, py, pv.z);
-        pg.scale.setScalar(0.78);
+        pg.scale.setScalar(pv.sc || 0.78);
 
         // 落地羽化墨晕柔影（令建筑基座自然融入宣纸大地，消除生硬矩形切边）
         addSoftGroundShadow(pg, 9.4, 8.4, 0.025);
@@ -7393,10 +7441,10 @@
       const gatePlaqueInnerGeo = markSharedGeo(new THREE.BoxGeometry(1.42, 0.44, 0.19));
 
       const townGates = [
-        { x: 0,   z: -16, rotY: 0 },
-        { x: 0,   z: 16,  rotY: 0 },
-        { x: 16,  z: 0,   rotY: Math.PI * 0.5 },
-        { x: -16, z: 0,   rotY: Math.PI * 0.5 },
+        { x: 0,   z: -33, rotY: 0 },
+        { x: 0,   z: 33,  rotY: 0 },
+        { x: 33,  z: 0,   rotY: Math.PI * 0.5 },
+        { x: -33, z: 0,   rotY: Math.PI * 0.5 },
       ];
       for (let i = 0; i < townGates.length; i++) {
         const gt = townGates[i];
@@ -7587,14 +7635,18 @@
       const wallCrestGeo = markSharedGeo(new THREE.BoxGeometry(10.95, 0.09, 0.14));
 
       const wallSegments = [
-        { x: -8.6, z: -15.8, rotY: 0 },
-        { x:  8.6, z: -15.8, rotY: 0 },
-        { x: -8.6, z:  15.8, rotY: 0 },
-        { x:  8.6, z:  15.8, rotY: 0 },
-        { x: -15.8, z: -8.6, rotY: Math.PI * 0.5 },
-        { x: -15.8, z:  8.6, rotY: Math.PI * 0.5 },
-        { x:  15.8, z: -8.6, rotY: Math.PI * 0.5 },
-        { x:  15.8, z:  8.6, rotY: Math.PI * 0.5 },
+        // 北城墙 (z = -32.8)
+        { x: -24.5, z: -32.8, rotY: 0 }, { x: -11.8, z: -32.8, rotY: 0 },
+        { x:  11.8, z: -32.8, rotY: 0 }, { x:  24.5, z: -32.8, rotY: 0 },
+        // 南城墙 (z = 32.8)
+        { x: -24.5, z:  32.8, rotY: 0 }, { x: -11.8, z:  32.8, rotY: 0 },
+        { x:  11.8, z:  32.8, rotY: 0 }, { x:  24.5, z:  32.8, rotY: 0 },
+        // 西城墙 (x = -32.8)
+        { x: -32.8, z: -24.5, rotY: Math.PI * 0.5 }, { x: -32.8, z: -11.8, rotY: Math.PI * 0.5 },
+        { x: -32.8, z:  11.8, rotY: Math.PI * 0.5 }, { x: -32.8, z:  24.5, rotY: Math.PI * 0.5 },
+        // 东城墙 (x = 32.8)
+        { x:  32.8, z: -24.5, rotY: Math.PI * 0.5 }, { x:  32.8, z: -11.8, rotY: Math.PI * 0.5 },
+        { x:  32.8, z:  11.8, rotY: Math.PI * 0.5 }, { x:  32.8, z:  24.5, rotY: Math.PI * 0.5 },
       ];
       for (let i = 0; i < wallSegments.length; i++) {
         const ws = wallSegments[i];
@@ -7627,7 +7679,7 @@
       const wtRoomGeo = markSharedGeo(new THREE.BoxGeometry(2.02, 1.42, 2.02));
       const wtEaveGeo = markSharedGeo(new THREE.BoxGeometry(2.75, 0.12, 2.75));
       const wtCorners = [
-        [-15.5, -15.5], [15.5, -15.5], [-15.5, 15.5], [15.5, 15.5],
+        [-32.5, -32.5], [32.5, -32.5], [-32.5, 32.5], [32.5, 32.5],
       ];
       for (let i = 0; i < wtCorners.length; i++) {
         const wx = wtCorners[i][0];
@@ -7664,127 +7716,139 @@
         scene.add(wt);
       }
 
-      // 6. 青玉墨韵安全区护镇结界光环 (r = 18.8，与青云仙镇青石广场/围墙严密对齐：城内禁武，出界即战)
+      // 6. 青玉墨韵安全区护镇结界光环 (r = 38.8，与3倍扩建青云仙镇城坊严密对齐：城内禁武，出界即战)
       const safeRingGroup = new THREE.Group();
       safeRingGroup.position.set(0, baseY + 0.08, 0);
       const safeOuter = new THREE.Mesh(
-        markSharedGeo(new THREE.RingGeometry(18.52, 19.10, 72)),
-        new THREE.MeshBasicMaterial({ color: inkHex('#255d4f'), transparent: true, opacity: 0.58, side: THREE.DoubleSide, depthWrite: false })
+        markSharedGeo(new THREE.RingGeometry(38.45, 39.15, 96)),
+        new THREE.MeshBasicMaterial({ color: inkHex('#255d4f'), transparent: true, opacity: 0.54, side: THREE.DoubleSide, depthWrite: false })
       );
       safeOuter.rotation.x = -Math.PI * 0.5;
       safeRingGroup.add(safeOuter);
       const safeInner = new THREE.Mesh(
-        markSharedGeo(new THREE.RingGeometry(18.14, 18.32, 72)),
-        new THREE.MeshBasicMaterial({ color: inkHex('#c49d4c'), transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
+        markSharedGeo(new THREE.RingGeometry(37.95, 38.18, 96)),
+        new THREE.MeshBasicMaterial({ color: inkHex('#c49d4c'), transparent: true, opacity: 0.40, side: THREE.DoubleSide, depthWrite: false })
       );
       safeInner.rotation.x = -Math.PI * 0.5;
       safeRingGroup.add(safeInner);
       scene.add(safeRingGroup);
       townSafeRingMesh = safeRingGroup;
 
-      // 7. 仙镇北门外神圣「升仙台」(0, -22)：石阶神道 + 三阶八角白玉墨台 + 四座镇雷石柱 + 悬空金墨八卦 + 渡劫匾额
-      const ascY = terrainHeight(0, -22);
-
-      // 7A. 连接北山门 (0, -16) 与升仙台 (0, -22) 的白玉青石神道阶梯
+      // 7. 四阶山海分域「升仙台」网络（一阶仙镇北门 / 二阶墨溪寒潭 / 三阶古剑冢 / 四阶青莲秘境）
       const stairGeo = markSharedGeo(new THREE.BoxGeometry(2.9, 0.14, 0.72));
-      const stairMat = warmStoneSlabMat;
-      const stairTrimMat = midInkStoneMat;
-      for (let s = 0; s < 5; s++) {
-        const sz = -16.65 - s * 0.74;
-        const step = new THREE.Mesh(stairGeo, s % 2 === 0 ? stairMat : stairTrimMat);
-        step.position.set(0, ascY + 0.06 + s * 0.035, sz);
-        scene.add(step);
-      }
-
-      // 7B. 三阶八角白玉墨边主台
-      const ascGroup = new THREE.Group();
-      ascGroup.position.set(0, ascY, -22);
-      addSoftGroundShadow(ascGroup, 13.0, 13.0, 0.025);
-
-      const t1 = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(4.6, 5.2, 0.35, 8)), midInkStoneMat);
-      t1.position.y = 0.175;
-      ascGroup.add(t1);
-      const t1Trim = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(4.68, 4.78, 0.08, 8)), darkInkStoneMat);
-      t1Trim.position.y = 0.36;
-      ascGroup.add(t1Trim);
-
-      const t2 = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(3.4, 3.9, 0.35, 8)), warmStoneSlabMat);
-      t2.position.y = 0.525;
-      ascGroup.add(t2);
-      const t2Trim = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(3.48, 3.58, 0.08, 8)), darkInkStoneMat);
-      t2Trim.position.y = 0.71;
-      ascGroup.add(t2Trim);
-
-      const t3 = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(2.2, 2.6, 0.35, 8)), inkWashWallMat);
-      t3.position.y = 0.875;
-      ascGroup.add(t3);
-      const t3Trim = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(2.26, 2.34, 0.07, 8)), getSharedEnvInkMat('#b58932', { baseAo: 0.15 }));
-      t3Trim.position.y = 1.06;
-      ascGroup.add(t3Trim);
-
-      // 7C. 四角玄墨雕刻「镇雷石柱」与琥珀/碧玉灵火盆
+      const t1Geo = markSharedGeo(new THREE.CylinderGeometry(4.6, 5.2, 0.35, 8));
+      const t1TrimGeo = markSharedGeo(new THREE.CylinderGeometry(4.68, 4.78, 0.08, 8));
+      const t2Geo = markSharedGeo(new THREE.CylinderGeometry(3.4, 3.9, 0.35, 8));
+      const t2TrimGeo = markSharedGeo(new THREE.CylinderGeometry(3.48, 3.58, 0.08, 8));
+      const t3Geo = markSharedGeo(new THREE.CylinderGeometry(2.2, 2.6, 0.35, 8));
+      const t3TrimGeo = markSharedGeo(new THREE.CylinderGeometry(2.26, 2.34, 0.07, 8));
       const tpBaseGeo = markSharedGeo(new THREE.CylinderGeometry(0.46, 0.56, 0.42, 8));
       const tpShaftGeo = markSharedGeo(new THREE.CylinderGeometry(0.27, 0.34, 3.35, 8));
       const tpBandGeo = markSharedGeo(new THREE.TorusGeometry(0.33, 0.05, 5, 12));
       const tpBowlGeo = markSharedGeo(new THREE.CylinderGeometry(0.44, 0.24, 0.28, 8));
       const tpFlameGeo = markSharedGeo(new THREE.OctahedronGeometry(0.24, 0));
-      const tpPos = [[-3.5, -3.5], [3.5, -3.5], [-3.5, 3.5], [3.5, 3.5]];
-      for (let i = 0; i < tpPos.length; i++) {
-        const px = tpPos[i][0];
-        const pz = tpPos[i][1];
-        const pg = new THREE.Group();
-        pg.position.set(px, 0, pz);
+      const baguaDiscGeo = markSharedGeo(new THREE.PlaneGeometry(4.4, 4.4));
 
-        const pBase = new THREE.Mesh(tpBaseGeo, darkInkStoneMat);
-        pBase.position.y = 0.21;
-        pg.add(pBase);
-        const pShaft = new THREE.Mesh(tpShaftGeo, getSharedEnvInkMat('#293034', { cunfaScale: 1.15, dryStrength: 0.38, rimWidth: 0.38, baseAo: 0.48 }));
-        pShaft.position.y = 2.08;
-        pg.add(pShaft);
-        const pBand = new THREE.Mesh(tpBandGeo, getSharedEnvInkMat('#c4963c', { baseAo: 0.14 }));
-        pBand.rotation.x = Math.PI * 0.5;
-        pBand.position.y = 2.85;
-        pg.add(pBand);
-        const pBowl = new THREE.Mesh(tpBowlGeo, getSharedEnvInkMat('#414747', { baseAo: 0.22 }));
-        pBowl.position.y = 3.86;
-        pg.add(pBowl);
-        const flameCol = i % 2 === 0 ? '#f5b841' : '#4ad4a8';
-        const pFlame = new THREE.Mesh(tpFlameGeo, getSharedBasicMat(flameCol, false, 0.96));
-        pFlame.position.y = 4.22;
-        pg.add(pFlame);
-        ascendBrazierOrbs.push({ mesh: pFlame, baseY: 4.22, phase: i * 1.57 });
-
-        ascGroup.add(pg);
+      // 连接仙镇北门 (0, -33.2) 与一阶启灵升仙台 (0, -39) 的白玉青石神道阶梯
+      const ascY0 = terrainHeight(0, -39);
+      for (let s = 0; s < 5; s++) {
+        const sz = -33.8 - s * 0.76;
+        const step = new THREE.Mesh(stairGeo, s % 2 === 0 ? warmStoneSlabMat : midInkStoneMat);
+        step.position.set(0, ascY0 + 0.06 + s * 0.035, sz);
+        scene.add(step);
       }
 
-      // 7D. 浮于顶台之上的旋转金墨八卦阵环
-      ascendBaguaMat = new THREE.ShaderMaterial({
-        vertexShader: getShader('SKY_VERT', FALLBACK_SIMPLE_VERT),
-        fragmentShader: SANCTUM_CALLIGRAPHY_FRAG,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        uniforms: {
-          uTime: { value: 0 },
-          uColor: { value: new THREE.Color(inkHex('#c89c3c')) },
-          uAccent: { value: new THREE.Color('#9e3026') },
-          uPulse: { value: 0.45 },
-        },
-      });
-      ascendBaguaMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(4.3, 4.3)), ascendBaguaMat);
-      ascendBaguaMesh.rotation.x = -Math.PI * 0.5;
-      ascendBaguaMesh.position.set(0, 1.24, 0);
-      ascGroup.add(ascendBaguaMesh);
+      for (let ti = 0; ti < ASCENSION_TERRACES.length; ti++) {
+        const spec = ASCENSION_TERRACES[ti];
+        const ty = terrainHeight(spec.x, spec.z);
+        const ascGroup = new THREE.Group();
+        ascGroup.position.set(spec.x, ty, spec.z);
+        addSoftGroundShadow(ascGroup, 13.4, 13.4, 0.025);
 
-      // 7E. 宣纸悬空匾额「升仙台 · 渡劫 · 飞升」
-      const ascPlaque = makeTownPlaqueSprite('升仙台', '渡劫 · 飞升', '#9e3026');
-      if (ascPlaque) {
-        ascPlaque.position.set(0, 4.95, 0);
-        ascPlaque.scale.set(3.2, 0.94, 1);
-        ascGroup.add(ascPlaque);
+        const t1 = new THREE.Mesh(t1Geo, midInkStoneMat);
+        t1.position.y = 0.175;
+        ascGroup.add(t1);
+        const t1Trim = new THREE.Mesh(t1TrimGeo, darkInkStoneMat);
+        t1Trim.position.y = 0.36;
+        ascGroup.add(t1Trim);
+
+        const t2 = new THREE.Mesh(t2Geo, warmStoneSlabMat);
+        t2.position.y = 0.525;
+        ascGroup.add(t2);
+        const t2Trim = new THREE.Mesh(t2TrimGeo, darkInkStoneMat);
+        t2Trim.position.y = 0.71;
+        ascGroup.add(t2Trim);
+
+        const t3 = new THREE.Mesh(t3Geo, inkWashWallMat);
+        t3.position.y = 0.875;
+        ascGroup.add(t3);
+        const t3Trim = new THREE.Mesh(t3TrimGeo, getSharedEnvInkMat(spec.color, { baseAo: 0.15 }));
+        t3Trim.position.y = 1.06;
+        ascGroup.add(t3Trim);
+
+        const pCount = spec.pillars || 4;
+        const pRad = pCount >= 8 ? 5.1 : (pCount >= 6 ? 4.95 : 4.85);
+        const pillarMat = getSharedEnvInkMat(spec.tier >= 3 ? '#2c2529' : '#293034', { cunfaScale: 1.15, dryStrength: 0.38, rimWidth: 0.38, baseAo: 0.48 });
+        const bandMat = getSharedEnvInkMat(spec.color, { baseAo: 0.14 });
+        const bowlMat = getSharedEnvInkMat('#414747', { baseAo: 0.22 });
+        const flameMatA = getSharedBasicMat(spec.flameA, false, 0.96);
+        const flameMatB = getSharedBasicMat(spec.flameB, false, 0.96);
+
+        for (let i = 0; i < pCount; i++) {
+          const ang = (Math.PI * 2 * i) / pCount + Math.PI * 0.25;
+          const pg = new THREE.Group();
+          pg.position.set(Math.cos(ang) * pRad, 0, Math.sin(ang) * pRad);
+          const pBase = new THREE.Mesh(tpBaseGeo, darkInkStoneMat);
+          pBase.position.y = 0.21;
+          pg.add(pBase);
+          const pShaft = new THREE.Mesh(tpShaftGeo, pillarMat);
+          pShaft.position.y = 2.08;
+          pg.add(pShaft);
+          const pBand = new THREE.Mesh(tpBandGeo, bandMat);
+          pBand.rotation.x = Math.PI * 0.5;
+          pBand.position.y = 2.85;
+          pg.add(pBand);
+          const pBowl = new THREE.Mesh(tpBowlGeo, bowlMat);
+          pBowl.position.y = 3.86;
+          pg.add(pBowl);
+          const pFlame = new THREE.Mesh(tpFlameGeo, i % 2 === 0 ? flameMatA : flameMatB);
+          pFlame.position.y = 4.22;
+          pg.add(pFlame);
+          ascendBrazierOrbs.push({ mesh: pFlame, baseY: 4.22, phase: i * 1.15 + ti * 0.9 });
+          ascGroup.add(pg);
+        }
+
+        const ringMat = new THREE.ShaderMaterial({
+          vertexShader: getShader('SKY_VERT', FALLBACK_SIMPLE_VERT),
+          fragmentShader: SANCTUM_CALLIGRAPHY_FRAG,
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          uniforms: {
+            uTime: { value: 0 },
+            uColor: { value: new THREE.Color(inkHex(spec.color)) },
+            uAccent: { value: new THREE.Color(spec.accent) },
+            uPulse: { value: 0.48 },
+          },
+        });
+        const ringMesh = new THREE.Mesh(baguaDiscGeo, ringMat);
+        ringMesh.rotation.x = -Math.PI * 0.5;
+        ringMesh.position.set(0, 1.24, 0);
+        ascGroup.add(ringMesh);
+        if (ti === 0) {
+          ascendBaguaMat = ringMat;
+          ascendBaguaMesh = ringMesh;
+        }
+        ascendBrazierOrbs.push({ isBaguaRing: true, mesh: ringMesh, mat: ringMat, phase: ti * 1.4 });
+
+        const ascPlaque = makeTownPlaqueSprite(spec.name, spec.sub, spec.accent);
+        if (ascPlaque) {
+          ascPlaque.position.set(0, 5.15, 0);
+          ascPlaque.scale.set(3.8, 1.02, 1);
+          ascGroup.add(ascPlaque);
+        }
+        scene.add(ascGroup);
       }
-
-      scene.add(ascGroup);
     }
 
     /* 地标 2：古剑冢 (0, -130) —— 泼墨风化剑峰 + 乱石冢基座倾插太古巨剑 + 断剑石门坊 + 6 盏幽蓝鬼灯 + 4 座裂纹古碑 + 墨赤雾海 */
@@ -10273,7 +10337,7 @@
       'bamboo_puppet', 'flame_fox', 'boar_demon', 'ink_toad', 'spider_demon',
       'moss_stag', 'jade_mantis', 'tea_badger', 'brocade_koi', 'reed_heron',
     ];
-    const HIGH_TIER_ORIGIN_MIN_R = 84.0;
+    const HIGH_TIER_ORIGIN_MIN_R = 96.0;
     const HIGH_TIER_LEASH_R = 38.0;
 
     // 5 尊中/外圈秘境常驻巡山「野外大妖王」（二阶段 50% HP 化形上古真身 + 45s 战败重生）
@@ -10321,12 +10385,14 @@
           pos.x = Math.cos(pushA) * TOWN_MIN_R;
           pos.z = Math.sin(pushA) * TOWN_MIN_R;
         }
-        const dAsc = Math.hypot(pos.x, pos.z + 22.0);
-        if (dAsc < ASC_MIN_R) {
-          // 若夹在城北门与升仙台之间，顺势推向升仙台以北/外侧
-          const pushAsc = dAsc > 0.05 ? Math.atan2(pos.z + 22.0, pos.x) : -Math.PI * 0.5;
-          pos.x = Math.cos(pushAsc) * ASC_MIN_R;
-          pos.z = -22.0 + Math.sin(pushAsc) * ASC_MIN_R;
+        for (let ti = 0; ti < ASCENSION_TERRACES.length; ti++) {
+          const tr = ASCENSION_TERRACES[ti];
+          const dAsc = Math.hypot(pos.x - tr.x, pos.z - tr.z);
+          if (dAsc < ASC_MIN_R) {
+            const pushAsc = dAsc > 0.05 ? Math.atan2(pos.z - tr.z, pos.x - tr.x) : -Math.PI * 0.5;
+            pos.x = tr.x + Math.cos(pushAsc) * ASC_MIN_R;
+            pos.z = tr.z + Math.sin(pushAsc) * ASC_MIN_R;
+          }
         }
       }
       const rFinal = Math.hypot(pos.x, pos.z);
@@ -12020,10 +12086,12 @@
       }
     }
 
-    function teleportToAscensionTerrace() {
-      if (!ready) return { x: 0, z: -22, name: '升仙台' };
-      const tx = 0;
-      const tz = -22;
+    function teleportToAscensionTerrace(stageOrId) {
+      const targetStage = (stageOrId !== undefined && stageOrId !== null) ? stageOrId : cfgRealmStage;
+      const spec = resolveAscensionTerraceForStage(targetStage);
+      if (!ready) return { ...spec };
+      const tx = spec.x;
+      const tz = spec.z;
       const ty = terrainHeight(tx, tz) + getAscensionStepHeight(tx, tz);
       heroPos.x = tx;
       heroPos.y = ty;
@@ -12051,11 +12119,11 @@
         cam2dZ = tz;
       }
 
-      spawn3DRing(tx, ty, tz, 4.6, '#c89c3c', 1.8);
-      spawn3DRing(tx, ty + 0.06, tz, 3.0, '#9e3026', 2.4);
-      spawnParticles(tx, ty + 0.95, tz, 14, '#f2d070', '#9e3026', 1.15, true);
+      spawn3DRing(tx, ty, tz, 4.8, spec.color || '#c89c3c', 1.8);
+      spawn3DRing(tx, ty + 0.06, tz, 3.2, spec.accent || '#9e3026', 2.4);
+      spawnParticles(tx, ty + 0.95, tz, 14, spec.flameA || '#f2d070', spec.accent || '#9e3026', 1.15, true);
 
-      return { x: 0, z: -22, name: '升仙台' };
+      return { ...spec };
     }
 
     const MANUAL_LOCK_MAX_DIST = 48.0;
@@ -16725,7 +16793,7 @@
       for (let i = 0; i < explorePois.length; i++) {
         const poi = explorePois[i];
         if (!poi.isTownBuilding && !poi.ready) continue;
-        const maxRad = poi.id === 'town_ascend' ? 5.2 : 3.6;
+        const maxRad = (poi.kind === 'town_ascend' || poi.id === 'town_ascend') ? 5.6 : 4.1;
         const d = Math.hypot(hit.x - poi.x, hit.z - poi.z);
         if (d <= maxRad && d < bestDist) {
           bestDist = d;
@@ -23971,6 +24039,12 @@
         }
         for (let i = 0; i < ascendBrazierOrbs.length; i++) {
           const bo = ascendBrazierOrbs[i];
+          if (bo.isBaguaRing) {
+            if (bo.mat?.uniforms?.uTime) bo.mat.uniforms.uTime.value = clockTime;
+            if (bo.mat?.uniforms?.uPulse) bo.mat.uniforms.uPulse.value = 0.45 + worldStormFactor * 0.75;
+            if (bo.mesh) bo.mesh.rotation.z = -clockTime * (0.45 + worldStormFactor * 1.45) + (bo.phase || 0);
+            continue;
+          }
           bo.mesh.position.y = bo.baseY + Math.sin(clockTime * 3.8 + bo.phase) * 0.12;
           bo.mesh.rotation.y = clockTime * 2.2 + bo.phase;
         }
@@ -25327,6 +25401,8 @@
     return {
       WORLD_RADIUS,
       LANDMARKS,
+      ASCENSION_TERRACES,
+      resolveAscensionTerraceForStage,
       terrainHeight,
       init,
       resize,

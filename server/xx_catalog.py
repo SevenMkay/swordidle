@@ -1021,6 +1021,21 @@ MERIT_SHOP: list[dict] = [
 
 MERIT_SHOP_MAP: dict[str, dict] = {m["id"]: m for m in MERIT_SHOP}
 
+# 青云交易行 · 坊市常备货架（灵金购入灵材、丹符与砂锭；购价严格高于售价，零刷金套利）
+TOWN_MARKET_GOODS: list[dict] = [
+    {"id": "mk_spirit_grass",  "item_id": "spirit_grass",  "name": "灵草",   "price": 18,  "cat": "灵材", "desc": "炼制聚气丹的基础灵草，急缺时可在交易行速购"},
+    {"id": "mk_pine_wood",     "item_id": "pine_wood",     "name": "灵松木", "price": 18,  "cat": "灵材", "desc": "锻造采集工具与起火炼炉常用良木"},
+    {"id": "mk_copper_ore",    "item_id": "copper_ore",    "name": "赤铜矿", "price": 22,  "cat": "矿石", "desc": "熔炼青铜锭的基础原矿"},
+    {"id": "mk_iron_ore",      "item_id": "iron_ore",      "name": "精铁矿", "price": 46,  "cat": "矿石", "desc": "炼气与筑基期锻剑炼甲所需精铁"},
+    {"id": "mk_spirit_crucian","item_id": "spirit_crucian","name": "灵鲫",   "price": 24,  "cat": "灵膳", "desc": "可入剑厨烹制灵膳，亦可替代灵草炼丹"},
+    {"id": "mk_cinnabar",      "item_id": "cinnabar",      "name": "朱砂",   "price": 48,  "cat": "符材", "desc": "制符必备朱砂，采矿亦偶有伴生"},
+    {"id": "mk_bronze_ingot",  "item_id": "bronze_ingot",  "name": "青铜锭", "price": 68,  "cat": "锻材", "desc": "已熔炼成形的青铜锭，可直接锻器或淬炼飞剑"},
+    {"id": "mk_sand_t1",       "item_id": "sand_t1",       "name": "淬火砂", "price": 55,  "cat": "强化", "desc": "用于强化初阶剑器与防具"},
+    {"id": "mk_tal_appraise",  "item_id": "tal_appraise",  "name": "鉴宝符", "price": 85,  "cat": "符箓", "desc": "鉴定法宝激发额外五行剑威或会心破甲灵纹"},
+    {"id": "mk_tal_protect",   "item_id": "tal_protect",   "name": "护器符", "price": 135, "cat": "符箓", "desc": "强化 +5 以上失败时保底不掉级"},
+]
+TOWN_MARKET_MAP: dict[str, dict] = {m["id"]: m for m in TOWN_MARKET_GOODS}
+
 OFFLINE_MODES: dict[str, dict] = {
     "wander":   {"id": "wander",   "name": "离线游历采掘", "desc": "按当前日程推进，静室吐纳时兼得游历采掘灵草与灵金"},
     "meditate": {"id": "meditate", "name": "闭关吐纳修心", "desc": "离线全程静室闭关吐纳，修为与功法熟练额外 +10%"},
