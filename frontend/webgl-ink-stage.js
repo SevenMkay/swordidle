@@ -5745,6 +5745,22 @@
 
     // 动态战斗对象池
     const horde = [];         // 3D 水墨妖潮
+    let nextMobId = 1;
+    let lockedMobId = null;
+    let lockReticleGroup = null;
+    let lockReticleOuter = null;
+    let lockReticleInner = null;
+    let lockReticleTicks = null;
+    const _projVec = new THREE.Vector3();
+    const _spellFromVec = new THREE.Vector3();
+    const _spellToVec = new THREE.Vector3();
+    const ELEMENT_VFX_COLORS = {
+      metal: ['#d8a938', '#fff4cc'],
+      wood:  ['#3aa868', '#c8f7d8'],
+      water: ['#3685c7', '#c4e6ff'],
+      fire:  ['#e04c2c', '#ffd07a'],
+      earth: ['#b58746', '#f2dcb4'],
+    };
     const slashFX = [];       // 3D 书法剑气弧
     const streaks = [];       // 3D 穿刺剑虹
     const rainSwords = [];    // 3D 万剑归宗/陨火天降
@@ -6832,9 +6848,11 @@
       );
       const hp = Math.max(48, Math.round(cfgBaseHp * 0.45), Math.round(refHit * 2.8));
       horde.push({
+        id: 'mob_' + (nextMobId++),
         mesh,
         species: 'mini',
         specialKind: null,
+        name: '裂魂分影',
         isMiniSplit: true,
         shieldHits: 0,
         shieldFlash: 0,
@@ -6930,9 +6948,11 @@
       const baseHpFloor = Math.round(cfgBaseHp * (cfgBossMode ? 4.5 : elite ? 1.85 : species === 'treasure' ? 1.35 : 1.0));
       const hp = Math.max(cfgBossMode ? 800 : 96, baseHpFloor, Math.round(refHit * hitCountTarget));
       horde.push({
+        id: 'mob_' + (nextMobId++),
         mesh,
         species,
         specialKind,
+        name: specialKind ? (SPECIAL_LABELS[specialKind] || cfgAreaName || '妖兽') : (cfgAreaName || '妖兽'),
         isBoss: Boolean(cfgBossMode),
         realmStage: cfgBossMode ? cfgBossRealmStage : Math.max(0, cfgRealmStage),
         realmName: cfgBossMode ? cfgBossRealmName : '',
@@ -6957,11 +6977,316 @@
     function removeMobAt(idx) {
       const m = horde[idx];
       if (!m) return;
+      if (lockedMobId && m.id === lockedMobId) {
+        lockedMobId = null;
+      }
       if (scene && m.mesh) {
         scene.remove(m.mesh);
         releaseDemonMesh(m.mesh);
       }
       horde.splice(idx, 1);
+    }
+
+    function ensureLockReticle() {
+      if (lockReticleGroup || !scene || !THREE) return lockReticleGroup;
+      lockReticleGroup = new THREE.Group();
+      lockReticleGroup.visible = false;
+
+      const outerGeo = new THREE.RingGeometry(0.76, 0.92, 32);
+      outerGeo.rotateX(-Math.PI * 0.5);
+      const outerMat = new THREE.MeshBasicMaterial({
+        color: '#d8432e',
+        transparent: true,
+        opacity: 0.90,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      lockReticleOuter = new THREE.Mesh(outerGeo, outerMat);
+      lockReticleGroup.add(lockReticleOuter);
+
+      const innerGeo = new THREE.RingGeometry(0.50, 0.60, 24);
+      innerGeo.rotateX(-Math.PI * 0.5);
+      const innerMat = new THREE.MeshBasicMaterial({
+        color: '#f2c24b',
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      lockReticleInner = new THREE.Mesh(innerGeo, innerMat);
+      lockReticleInner.position.y = 0.01;
+      lockReticleGroup.add(lockReticleInner);
+
+      lockReticleTicks = new THREE.Group();
+      const tickGeo = new THREE.BoxGeometry(0.28, 0.03, 0.085);
+      const tickMat = new THREE.MeshBasicMaterial({
+        color: '#f7d674',
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+      });
+      const dirs = [
+        [0.90, 0, 0],
+        [-0.90, 0, 0],
+        [0, 0.90, Math.PI * 0.5],
+        [0, -0.90, Math.PI * 0.5],
+      ];
+      for (let i = 0; i < dirs.length; i++) {
+        const t = new THREE.Mesh(tickGeo, tickMat);
+        t.position.set(dirs[i][0], 0.02, dirs[i][1]);
+        t.rotation.y = dirs[i][2];
+        lockReticleTicks.add(t);
+      }
+      lockReticleGroup.add(lockReticleTicks);
+      scene.add(lockReticleGroup);
+      return lockReticleGroup;
+    }
+
+    function projectWorldToCanvas(wx, wy, wz) {
+      if (!camera || !canvas) return { screenX: 0, screenY: 0, clientX: 0, clientY: 0 };
+      const rect = canvas.getBoundingClientRect();
+      _projVec.set(wx, wy, wz).project(camera);
+      const sx = (_projVec.x * 0.5 + 0.5) * rect.width;
+      const sy = (-_projVec.y * 0.5 + 0.5) * rect.height;
+      return { screenX: sx, screenY: sy, clientX: rect.left + sx, clientY: rect.top + sy };
+    }
+
+    function formatMobInfo(m) {
+      if (!m) return null;
+      if (m === 'boss') {
+        const bx = bossMesh ? bossMesh.position.x : 0;
+        const by = bossMesh ? bossMesh.position.y + 1.45 : 0.5;
+        const bz = bossMesh ? bossMesh.position.z : -3.1;
+        const pt = projectWorldToCanvas(bx, by, bz);
+        return {
+          id: 'boss',
+          name: cfgAreaName || '剑冢妖王',
+          hp: Math.max(1, Math.round(bossLife * 100)),
+          maxHp: 100,
+          elite: true,
+          isBoss: true,
+          species: 'boss',
+          screenX: pt.screenX,
+          screenY: pt.screenY,
+        };
+      }
+      const pt = projectWorldToCanvas(m.x, m.y + 0.85, m.z);
+      return {
+        id: m.id,
+        name: m.specialKind ? (SPECIAL_LABELS[m.specialKind] || m.name || cfgAreaName || '妖兽') : (cfgAreaName || m.name || '妖兽'),
+        hp: Math.max(0, Math.round(m.hp)),
+        maxHp: Math.max(1, Math.round(m.maxHp)),
+        elite: Boolean(m.elite),
+        isBoss: Boolean(m.isBoss),
+        species: m.species || 'wraith',
+        screenX: pt.screenX,
+        screenY: pt.screenY,
+      };
+    }
+
+    function findLockedMobObj() {
+      if (!lockedMobId) return null;
+      if (lockedMobId === 'boss') {
+        return (cfgBossMode && bossMesh && bossMesh.visible) ? 'boss' : null;
+      }
+      for (let i = 0; i < horde.length; i++) {
+        if (horde[i].id === lockedMobId) return horde[i];
+      }
+      return null;
+    }
+
+    function pickMobAtClientPoint(clientX, clientY) {
+      if (!ready || !camera || !canvas) return null;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      let best = null;
+      let bestDist = Infinity;
+
+      if (cfgBossMode && bossMesh && bossMesh.visible) {
+        const bPt = projectWorldToCanvas(bossMesh.position.x, bossMesh.position.y + 1.35, bossMesh.position.z);
+        const bd = Math.hypot(clientX - bPt.clientX, clientY - bPt.clientY);
+        if (bd <= 96) {
+          best = 'boss';
+          bestDist = bd;
+        }
+      }
+
+      for (let i = 0; i < horde.length; i++) {
+        const m = horde[i];
+        const pt = projectWorldToCanvas(m.x, m.y + 0.82, m.z);
+        const d = Math.hypot(clientX - pt.clientX, clientY - pt.clientY);
+        const hitR = m.elite ? 62 : 52;
+        if (d <= hitR && d < bestDist) {
+          best = m;
+          bestDist = d;
+        }
+      }
+      if (!best) return null;
+      if (best === 'boss') {
+        lockedMobId = 'boss';
+        if (bossMesh) spawn3DRing(bossMesh.position.x, STAGE_GROUND_Y, bossMesh.position.z, 2.2, '#f0c451');
+        return formatMobInfo('boss');
+      }
+      lockedMobId = best.id;
+      spawn3DRing(best.x, best.y, best.z, 1.55, '#f0c451');
+      return formatMobInfo(best);
+    }
+
+    function setLockedMob(id) {
+      if (!ready) return null;
+      if (!id) {
+        lockedMobId = null;
+        if (lockReticleGroup) lockReticleGroup.visible = false;
+        return null;
+      }
+      if (id === 'boss' && cfgBossMode && bossMesh && bossMesh.visible) {
+        lockedMobId = 'boss';
+        spawn3DRing(bossMesh.position.x, STAGE_GROUND_Y, bossMesh.position.z, 2.1, '#f0c451');
+        return formatMobInfo('boss');
+      }
+      if (id === 'next' || id === 'auto') {
+        if (horde.length === 0) {
+          if (cfgBossMode && bossMesh && bossMesh.visible) {
+            lockedMobId = 'boss';
+            return formatMobInfo('boss');
+          }
+          spawnHordeMob(true);
+        }
+        if (horde.length === 0) return null;
+        let pickIdx = 0;
+        if (lockedMobId) {
+          const curIdx = horde.findIndex((m) => m.id === lockedMobId);
+          if (curIdx >= 0) pickIdx = (curIdx + 1) % horde.length;
+        }
+        const m = horde[pickIdx];
+        lockedMobId = m.id;
+        spawn3DRing(m.x, m.y, m.z, 1.5, '#f0c451');
+        return formatMobInfo(m);
+      }
+      const found = horde.find((m) => m.id === id);
+      if (found) {
+        lockedMobId = found.id;
+        spawn3DRing(found.x, found.y, found.z, 1.5, '#f0c451');
+        return formatMobInfo(found);
+      }
+      return null;
+    }
+
+    function getLockedMobInfo() {
+      const obj = findLockedMobObj();
+      if (!obj) return null;
+      return formatMobInfo(obj);
+    }
+
+    function clearLockedMob() {
+      lockedMobId = null;
+      if (lockReticleGroup) lockReticleGroup.visible = false;
+    }
+
+    function castElementalSpellAtLocked(opts = {}) {
+      if (!ready || !scene) return { hit: false, killed: false, mobInfo: null };
+      const el = String(opts.element || 'metal');
+      const cols = ELEMENT_VFX_COLORS[el] || ELEMENT_VFX_COLORS.metal;
+      const c1 = opts.color || cols[0];
+      const c2 = cols[1];
+      const crit = Boolean(opts.crit);
+      const serverKilled = Boolean(opts.killed);
+
+      let target = findLockedMobObj();
+      if (!target && opts.autoChain !== false) {
+        if (cfgBossMode && bossMesh && bossMesh.visible) {
+          target = 'boss';
+          lockedMobId = 'boss';
+        } else {
+          if (horde.length === 0) spawnHordeMob(true);
+          if (horde.length > 0) {
+            let near = horde[0];
+            let nearD = Math.hypot(near.x, near.z);
+            for (let i = 1; i < horde.length; i++) {
+              const d = Math.hypot(horde[i].x, horde[i].z);
+              if (d < nearD) { near = horde[i]; nearD = d; }
+            }
+            target = near;
+            lockedMobId = near.id;
+          }
+        }
+      }
+      if (!target) return { hit: false, killed: false, mobInfo: null };
+
+      const tx = target === 'boss' ? (bossMesh ? bossMesh.position.x : 0) : target.x;
+      const ty = target === 'boss' ? (bossMesh ? bossMesh.position.y + 1.25 : 0.4) : (target.y + 0.78);
+      const tz = target === 'boss' ? (bossMesh ? bossMesh.position.z : -3.1) : target.z;
+
+      castTimer = Math.max(castTimer, 0.40);
+      slashSwing = Math.max(slashSwing, 0.78);
+      arrayPulse = Math.max(arrayPulse, crit ? 0.95 : 0.62);
+      shakeAmt = Math.max(shakeAmt, crit ? 0.22 : 0.08);
+      if (crit) hitstopSec = Math.max(hitstopSec, 0.028);
+
+      _spellFromVec.set(0, 0.35, 0.25);
+      _spellToVec.set(tx, ty, tz);
+      spawn3DStreak(_spellFromVec, _spellToVec, c1);
+      spawn3DStreak(
+        _spellFromVec.set(0.18, 0.48, 0.15),
+        _spellToVec.set(tx, ty + 0.06, tz),
+        c2
+      );
+      spawn3DRing(tx, STAGE_GROUND_Y + 0.05, tz, crit ? 2.15 : 1.55, c1);
+      spawn3DRing(tx, ty - 0.25, tz, crit ? 1.45 : 1.05, c2);
+
+      const pMat1 = getSharedBasicMat(c1, false, 0.92);
+      const pMat2 = getSharedBasicMat(c2, false, 0.92);
+      const pCount = crit ? 12 : 8;
+      for (let i = 0; i < pCount; i++) {
+        const p = new THREE.Mesh(sharedDropGeo, i % 2 === 0 ? pMat1 : pMat2);
+        p.position.set(tx, ty, tz);
+        const bs = (crit ? 0.95 : 0.72) + Math.random() * 0.45;
+        p.scale.setScalar(bs);
+        scene.add(p);
+        const a = (Math.PI * 2 * i) / pCount + Math.random() * 0.35;
+        const spd = 0.07 + Math.random() * 0.08;
+        particles.push({
+          mesh: p,
+          baseScale: bs,
+          vx: Math.cos(a) * spd,
+          vy: 0.06 + Math.random() * 0.08,
+          vz: Math.sin(a) * spd,
+          g: -0.0038,
+          life: 0.92,
+          spin: 0.20,
+        });
+      }
+
+      const pt = projectWorldToCanvas(tx, ty + 0.35, tz);
+      let visualKilled = false;
+      if (target !== 'boss') {
+        target.hitFlash = 1.0;
+        target.recoilFrames = Math.max(target.recoilFrames || 0, 10);
+        const dist = Math.hypot(target.x, target.z) || 1;
+        target.vx += (target.x / dist) * 0.08;
+        target.vz += (target.z / dist) * 0.08;
+        if (serverKilled) {
+          visualKilled = true;
+          const idx = horde.indexOf(target);
+          spawnDeathBurst(target, c1);
+          if (idx >= 0) removeMobAt(idx);
+          if (horde.length < 4) spawnHordeMob(false);
+        } else if (Number.isFinite(opts.mobHp) && Number.isFinite(opts.mobMaxHp) && opts.mobMaxHp > 0) {
+          target.maxHp = Math.max(1, Number(opts.mobMaxHp));
+          target.hp = Math.max(1, Number(opts.mobHp));
+        } else {
+          const dmgNum = Math.max(1, Number(opts.dmg) || 15);
+          target.hp = Math.max(1, target.hp - Math.min(dmgNum, Math.ceil(target.maxHp * 0.34)));
+        }
+      }
+      return {
+        hit: true,
+        targetId: target === 'boss' ? 'boss' : target.id,
+        killed: visualKilled,
+        screenX: pt.screenX,
+        screenY: pt.screenY,
+        mobInfo: visualKilled ? null : formatMobInfo(target),
+      };
     }
 
     /* 3D 书法剑气横扫弧（支持沿手势滑动弧角 swipeAngle 精准定向挥斩） */
@@ -10416,6 +10741,26 @@
         }
       }
 
+      // 锁定妖兽朱金旋转瞄准环更新
+      const lockedObj = findLockedMobObj();
+      if (lockedObj) {
+        ensureLockReticle();
+        if (lockReticleGroup) {
+          lockReticleGroup.visible = true;
+          const rx = lockedObj === 'boss' ? (bossMesh ? bossMesh.position.x : 0) : lockedObj.x;
+          const rz = lockedObj === 'boss' ? (bossMesh ? bossMesh.position.z : -3.1) : lockedObj.z;
+          const baseSc = lockedObj === 'boss' ? 1.85 : (lockedObj.elite ? 1.18 : 0.92);
+          const pulse = 1.0 + Math.sin(clockTime * 5.2) * 0.065;
+          lockReticleGroup.position.set(rx, STAGE_GROUND_Y + 0.055, rz);
+          lockReticleGroup.scale.setScalar(baseSc * pulse);
+          if (lockReticleOuter) lockReticleOuter.rotation.z = clockTime * 1.1;
+          if (lockReticleInner) lockReticleInner.rotation.z = -clockTime * 1.8;
+          if (lockReticleTicks) lockReticleTicks.rotation.y = clockTime * 1.45;
+        }
+      } else if (lockReticleGroup) {
+        lockReticleGroup.visible = false;
+      }
+
       // 移动端高台物理地面掉落、冲天稀有光柱与首领宝箱更新 + 6大剑道流派 3D 特效更新
       _stageLootTimeUniform.value = clockTime;
       updateStageDropsAndChests(dtNorm / 60);
@@ -10433,6 +10778,11 @@
       syncHordeConfig,
       syncConfig: syncHordeConfig,
       getActiveSpecialNotice,
+      pickMobAtClientPoint,
+      setLockedMob,
+      getLockedMobInfo,
+      clearLockedMob,
+      castElementalSpellAtLocked,
       cleaveHorde,
       triggerSlash: cleaveHorde,
       clearHordeWithWanJian,

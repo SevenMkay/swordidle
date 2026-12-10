@@ -1,16 +1,17 @@
-"""SwordIdle x xxidle.com Deep Replication Catalog (sw62).
+"""SwordIdle x xxidle.com Deep Replication Catalog (sw63).
 
 Pure Python standard library only. Single source of truth for:
 - 10-realm layer EXP & breakthrough pill efficacy table (REALM_BREAK_TABLE / REALM_EXP_TABLE)
-- Complete item catalog (ores, woods, herbs, fish, monster mats, essences, sands, ingots, tools, talismans, pastes, pills)
+- Complete item catalog (ores, woods, herbs, fish, monster mats, meats, foods, essences, sands, ingots, tools, talismans, pastes, pills)
 - Gathering nodes (mining, logging, herbalism, fishing)
-- Crafting recipes (smelting, alchemy, forging tools/gear/sands/pastes, talismans)
+- Crafting recipes (smelting, alchemy, forging tools/gear/sands/pastes, talismans, LingShan cooking)
 - Five-Element Flying Sword Meridians, 10 Root Combos, and 55 Flying Sword Spells
-- Heart-Method AI presets (steady / balanced / frugal) & 8-step novice guide (500 gold total)
+- Heart-Method AI presets (steady / balanced / frugal), 8-step novice guide (500 gold total),
+  Qingyun Daily Commissions (青云剑令), Active Chests & Merit Shop
 """
 from __future__ import annotations
 
-XX_VERSION = "sw62"
+XX_VERSION = "sw63"
 
 # ---------------------------------------------------------------------------
 # 1. Quality Tiers
@@ -260,10 +261,13 @@ ITEMS: dict[str, dict] = dict([
     _item("cinnabar",    "朱砂",     "mat", 2, 18, "采矿偶得的灵矿朱砂（1/40概率），制符与破境丹珍料"),
     _item("beast_bone",  "兽骨",     "mat", 1,  6, "低阶妖兽遗骨，可炼制淬火砂与锻造辅材"),
     _item("beast_hide",  "兽皮",     "mat", 1,  6, "韧性十足的妖兽皮，缝制道袍与护具"),
+    _item("beast_meat",  "兽肉",     "mat", 1,  6, "炼体期妖兽鲜肉，剑厨烹制灵膳增幅剑艺修习"),
     _item("hard_bone",   "坚兽骨",   "mat", 2, 15, "炼气期妖兽硬骨，蕴含灵力"),
     _item("hard_hide",   "坚兽皮",   "mat", 2, 15, "坚韧厚实的妖兽皮甲材料"),
+    _item("hard_meat",   "坚兽肉",   "mat", 2, 15, "炼气期妖兽精肉，可烹制二阶玄火灵肉炙"),
     _item("spirit_bone", "灵兽骨",   "mat", 3, 34, "筑基期灵兽骨骼，锻造高阶法器"),
     _item("spirit_hide", "灵兽皮",   "mat", 3, 34, "流转灵纹的灵兽皮"),
+    _item("spirit_meat", "灵兽肉",   "mat", 3, 34, "筑基以上灵兽宝肉，灵气充沛"),
     _item("jade_shard",  "玉简残片", "mat", 2, 22, "记载古剑修心得的玉简碎片，可悟道或交易"),
     # Five-Element Essences
     _item("ess_metal", "金精", "essence", 2, 16, "凝练锋锐金行之气的剑元", element="metal"),
@@ -294,6 +298,7 @@ ITEMS: dict[str, dict] = dict([
     _item("rod_dark",      "玄铁灵竿", "tool", 3, 160,"垂钓速度 +50%", tool_slot="fish", speed_bonus=0.50),
     # Talismans
     _item("talisman_paper", "符纸",   "talisman", 1,  8, "灵木制成的空白黄符纸，画符之基"),
+    _item("tal_appraise",   "鉴宝符", "talisman", 1, 28, "鉴定行囊或已穿戴装备，激发五行剑威/会心/气血/破甲稀有灵纹"),
     _item("tal_protect",    "护器符", "talisman", 2, 35, "装备强化 +5 以上失败时保底不掉级"),
     _item("tal_earth",      "厚土符", "talisman", 1, 22, "临时赋予护体厚土灵盾", element="earth"),
     _item("tal_wood",       "青木符", "talisman", 1, 22, "临时增强木系生机回春", element="wood"),
@@ -326,6 +331,12 @@ ITEMS: dict[str, dict] = dict([
     _item("pill_mp_t2", "赤芝回灵丹", "pill_mp", 2, 30, "回复剑意 +55（增加丹毒 +14）", mp_val=55, poison=14),
     _item("pill_hp_t3", "筑基回春丹", "pill_hp", 3, 68, "回复气血 +150（增加丹毒 +18）", hp_val=150, poison=18),
     _item("pill_mp_t3", "筑基回灵丹", "pill_mp", 3, 68, "回复剑意 +80（增加丹毒 +16）", mp_val=80, poison=16),
+    # LingShan Cooking Foods (零丹毒回血 / 30分钟剑艺与修为增益)
+    _item("food_hp_t1",     "清炖灵鲫羹", "food", 1, 22, "立即恢复 60 气血（零丹毒，不受丹毒闭脉影响）", food_type="hp", hp_val=60, poison=0),
+    _item("food_combat_t1", "炙烤妖兽肉", "food", 1, 24, "30分钟内实战五行剑艺经验 +18%", food_type="combat_xp", buff_pct=18, duration_sec=1800),
+    _item("food_qi_t1",     "青草养气汤", "food", 1, 24, "30分钟内吐纳与行中修修为 +15%", food_type="cult_exp", buff_pct=15, duration_sec=1800),
+    _item("food_hp_t2",     "云花灵鲤煲", "food", 2, 54, "立即恢复 150 气血（零丹毒，不受丹毒闭脉影响）", food_type="hp", hp_val=150, poison=0),
+    _item("food_combat_t2", "玄火灵肉炙", "food", 2, 58, "30分钟内实战五行剑艺经验 +25%", food_type="combat_xp", buff_pct=25, duration_sec=1800),
     # Junk / Dreg
     _item("pill_dreg", "丹渣", "junk", 1, 2, "炼丹残余药渣，可售给仙镇商号换取些许灵金"),
 ])
@@ -499,13 +510,21 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("gear_t3_robe",   "缝制灵兽剑袍", "forge", "forge", 28, 2, 6.8, 34, {"spirit_hide": 2, "dark_iron_ingot": 1},"gear_t3_robe",   gear_spec={"slot": "道袍", "gear_tier": 3, "name": "古冢灵兽袍"}, desc="锻造真实三阶道袍入行囊"),
 
     # --- Talismans (制符) ---
-    _recipe("tal_paper",   "裁制符纸",   "talisman", "talisman", 1, 0, 3.0,  4, {"pine_wood": 2},                      "talisman_paper", output_qty=2, desc="画制各类灵符的基础符纸"),
-    _recipe("tal_protect", "绘制护器符", "talisman", "talisman", 4, 0, 4.8, 12, {"talisman_paper": 2, "cinnabar": 1},  "tal_protect",    desc="装备强化 +5 以上失败保底不降级"),
-    _recipe("tal_metal",   "绘制锐金符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_metal": 1}, "tal_metal",      desc="增强金行飞剑威力"),
-    _recipe("tal_wood",    "绘制青木符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_wood": 1},  "tal_wood",       desc="增强木行续航回春"),
-    _recipe("tal_water",   "绘制玄水符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_water": 1}, "tal_water",      desc="增强水行剑意回复"),
-    _recipe("tal_fire",    "绘制烈火符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_fire": 1},  "tal_fire",       desc="增强火行烈焰爆发"),
-    _recipe("tal_earth",   "绘制厚土符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_earth": 1}, "tal_earth",      desc="增强土行护体灵盾"),
+    _recipe("tal_paper",    "裁制符纸",   "talisman", "talisman", 1, 0, 3.0,  4, {"pine_wood": 2},                      "talisman_paper", output_qty=2, desc="画制各类灵符的基础符纸"),
+    _recipe("tal_appraise", "绘制鉴宝符", "talisman", "talisman", 1, 0, 8.0, 10, {"talisman_paper": 2, "cinnabar": 1},  "tal_appraise",   desc="鉴定装备激发珍稀五行剑威/会心/气血/破甲灵纹"),
+    _recipe("tal_protect",  "绘制护器符", "talisman", "talisman", 4, 0, 4.8, 12, {"talisman_paper": 2, "cinnabar": 1},  "tal_protect",    desc="装备强化 +5 以上失败保底不降级"),
+    _recipe("tal_metal",    "绘制锐金符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_metal": 1}, "tal_metal",      desc="增强金行飞剑威力"),
+    _recipe("tal_wood",     "绘制青木符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_wood": 1},  "tal_wood",       desc="增强木行续航回春"),
+    _recipe("tal_water",    "绘制玄水符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_water": 1}, "tal_water",      desc="增强水行剑意回复"),
+    _recipe("tal_fire",     "绘制烈火符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_fire": 1},  "tal_fire",       desc="增强火行烈焰爆发"),
+    _recipe("tal_earth",    "绘制厚土符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_earth": 1}, "tal_earth",      desc="增强土行护体灵盾"),
+
+    # --- LingShan Cooking (剑厨灵膳) ---
+    _recipe("cook_hp_t1",     "烹制清炖灵鲫羹", "cook", "cook", 1,  0,  6.0,  8, {"spirit_crucian": 1, "spirit_grass": 1, "pine_wood": 1}, "food_hp_t1",     desc="立即恢复 60 气血（零丹毒）"),
+    _recipe("cook_combat_t1", "烹制炙烤妖兽肉", "cook", "cook", 1,  0,  8.0, 10, {"beast_meat": 2, "pine_wood": 1},                        "food_combat_t1", desc="30分钟内实战五行剑艺经验 +18%"),
+    _recipe("cook_qi_t1",     "烹制青草养气汤", "cook", "cook", 1,  0,  8.0, 10, {"spirit_grass": 3, "pine_wood": 2},                      "food_qi_t1",     desc="30分钟内吐纳与行中修修为 +15%"),
+    _recipe("cook_hp_t2",     "烹制云花灵鲤煲", "cook", "cook", 15, 1, 10.0, 18, {"spirit_carp": 1, "cloud_flower": 1, "birch_wood": 1},   "food_hp_t2",     desc="立即恢复 150 气血（零丹毒）"),
+    _recipe("cook_combat_t2", "烹制玄火灵肉炙", "cook", "cook", 15, 1, 12.0, 22, {"hard_meat": 2, "cloud_flower": 1, "birch_wood": 1},     "food_combat_t2", desc="30分钟内实战五行剑艺经验 +25%"),
 ]
 
 CRAFT_RECIPE_MAP: dict[str, dict] = {r["id"]: r for r in CRAFT_RECIPES}
@@ -708,7 +727,7 @@ SWORD_SPELL_MAP: dict[str, dict] = {s["id"]: s for s in SWORD_SPELLS}
 MIND_PRESETS: dict[str, dict] = {
     "steady": {
         "id": "steady",
-        "name": "稳",
+        "name": "稳剑守元",
         "desc": "稳健保命：早吃药、早休整、高血线撤退",
         "hp_pill_pct": 50,
         "mp_pill_pct": 40,
@@ -719,7 +738,7 @@ MIND_PRESETS: dict[str, dict] = {
     },
     "balanced": {
         "id": "balanced",
-        "name": "衡",
+        "name": "衡道均衡",
         "desc": "攻守平衡：兼顾效率与丹药消耗",
         "hp_pill_pct": 35,
         "mp_pill_pct": 30,
@@ -730,7 +749,7 @@ MIND_PRESETS: dict[str, dict] = {
     },
     "frugal": {
         "id": "frugal",
-        "name": "省丹",
+        "name": "省丹苦修",
         "desc": "节约丹药：压低服丹阈值，多靠吐纳与木剑续航",
         "hp_pill_pct": 22,
         "mp_pill_pct": 15,
@@ -742,9 +761,9 @@ MIND_PRESETS: dict[str, dict] = {
 }
 
 MIND_STRATEGIES: dict[str, dict] = {
-    "combo":   {"id": "combo",   "name": "相生连击", "desc": "优先触发主辅五行相生/相克反应"},
+    "combo":   {"id": "combo",   "name": "相生连斩", "desc": "优先触发主辅五行相生/相克反应"},
     "primary": {"id": "primary", "name": "主脉专精", "desc": "优先释放主剑脉高倍率绝技"},
-    "sustain": {"id": "sustain", "name": "续航护体", "desc": "优先护盾、回春与回灵剑诀"},
+    "sustain": {"id": "sustain", "name": "护体续航", "desc": "优先护盾、回春与回灵剑诀"},
 }
 
 # ---------------------------------------------------------------------------
@@ -853,6 +872,125 @@ LIFE_SKILLS_META: dict[str, dict] = {
     "alchemy":  {"id": "alchemy",  "name": "炼丹",     "has_tool": False},
     "forge":    {"id": "forge",    "name": "锻剑炼器", "has_tool": False},
     "talisman": {"id": "talisman", "name": "制符",     "has_tool": False},
+    "cook":     {"id": "cook",     "name": "剑厨灵膳", "has_tool": False},
+}
+
+# ---------------------------------------------------------------------------
+# 10. Qingyun Daily Commissions (青云剑令), Active Chests, Merit Shop & Offline Modes
+# ---------------------------------------------------------------------------
+
+DAILY_COMMISSIONS: list[dict] = [
+    {
+        "id": "c_gather",
+        "title": "洞府采掘",
+        "desc": "洞府采掘任意灵材 6 次",
+        "counter": "gather",
+        "target": 6,
+        "activity": 30,
+        "gold": 40,
+        "merit": 15,
+    },
+    {
+        "id": "c_craft",
+        "title": "丹器烹膳",
+        "desc": "洞府炼丹/锻剑/烹膳 2 次",
+        "counter": "craft",
+        "target": 2,
+        "activity": 30,
+        "gold": 50,
+        "merit": 20,
+    },
+    {
+        "id": "c_hunt",
+        "title": "出城斩妖",
+        "desc": "出城斩妖 10 只",
+        "counter": "hunt",
+        "target": 10,
+        "activity": 30,
+        "gold": 60,
+        "merit": 25,
+    },
+    {
+        "id": "c_meditate",
+        "title": "静室吐纳",
+        "desc": "静室吐纳或服丹修炼 1 次",
+        "counter": "meditate",
+        "target": 1,
+        "activity": 20,
+        "gold": 30,
+        "merit": 10,
+    },
+]
+
+DAILY_COMMISSION_MAP: dict[str, dict] = {c["id"]: c for c in DAILY_COMMISSIONS}
+
+DAILY_CHESTS: list[dict] = [
+    {
+        "at": 30,
+        "label": "30 活跃剑匣",
+        "gold": 60,
+        "items": [{"item_id": "sand_t1", "qty": 2}],
+        "reward_text": "灵金+60 · 淬火砂×2",
+    },
+    {
+        "at": 60,
+        "label": "60 活跃剑匣",
+        "gold": 100,
+        "items": [{"item_id": "tal_appraise", "qty": 1}, {"item_id": "pill_cult_t1", "qty": 2}],
+        "reward_text": "灵金+100 · 鉴宝符×1 · 聚气丹×2",
+    },
+    {
+        "at": 90,
+        "label": "90 活跃剑匣",
+        "gold": 160,
+        "items": [{"item_id": "tal_protect", "qty": 1}, {"item_id": "__stage_break_pill__", "qty": 2}],
+        "reward_text": "灵金+160 · 护器符×1 · 当前境晋阶丹×2",
+    },
+]
+
+DAILY_CHEST_MAP: dict[int, dict] = {int(c["at"]): c for c in DAILY_CHESTS}
+
+MERIT_SHOP: list[dict] = [
+    {
+        "id": "m_sand",
+        "name": "淬火砂×3",
+        "cost_merit": 20,
+        "item_id": "sand_t1",
+        "qty": 3,
+        "desc": "一阶装备与本命飞剑强化灵砂",
+    },
+    {
+        "id": "m_appraise",
+        "name": "鉴宝符×2",
+        "cost_merit": 30,
+        "item_id": "tal_appraise",
+        "qty": 2,
+        "desc": "鉴定装备额外激发五行剑威/会心破甲灵纹",
+    },
+    {
+        "id": "m_protect",
+        "name": "护器符×1",
+        "cost_merit": 45,
+        "item_id": "tal_protect",
+        "qty": 1,
+        "desc": "装备强化 +5 以上失败保底不掉级",
+    },
+    {
+        "id": "m_wh_expand",
+        "name": "洞府灵仓扩容券",
+        "cost_merit": 80,
+        "wh_expand": 10,
+        "max_extra": 100,
+        "desc": "永久扩充洞府灵仓上限 +10 格（最高 +100 格）",
+    },
+]
+
+MERIT_SHOP_MAP: dict[str, dict] = {m["id"]: m for m in MERIT_SHOP}
+
+OFFLINE_MODES: dict[str, dict] = {
+    "wander":   {"id": "wander",   "name": "离线游历采掘", "desc": "按当前日程推进，静室吐纳时兼得游历采掘灵草与灵金"},
+    "meditate": {"id": "meditate", "name": "闭关吐纳修心", "desc": "离线全程静室闭关吐纳，修为与功法熟练额外 +10%"},
+    "rest":     {"id": "rest",     "name": "静候不做事",   "desc": "离线静候养神，仅消散丹毒并恢复气血剑意，不推进日程"},
 }
 
 

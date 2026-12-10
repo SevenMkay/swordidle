@@ -1,15 +1,16 @@
-"""SwordIdle x xxidle.com Core Backend Engine (sw62).
+"""SwordIdle x xxidle.com Core Backend Engine (sw63).
 
 Pure Python standard library only. Loads sibling modules via importlib.util.
 Implements:
 - Single-thread schedule (meditate / hunt / gather / craft) with shelving & 6-slot queue + loop
-- Unified cultivation EXP/hr formula (1.0 / 0.8 / 0.5 / 0.4) with meditate-only art proficiency & epiphany
+- Unified cultivation EXP/hr formula (1.0 / 0.8 / 0.5 / 0.4) with meditate-only art proficiency, epiphany & food buffs
 - Manual small-layer breakthrough via breakthrough pills (preserving major-realm overflow EXP)
-- 28-slot inventory + 100-slot warehouse with auto-overflow, combined crafting pull, 95% NPC sell & locks
+- 28-slot inventory + expandable 100..200-slot warehouse with auto-overflow, combined crafting pull, 95% NPC sell & locks
 - 5-Element Natal Flying Sword meridians, 6-8 spell slots, 1.0s GCD, 6s Element Seal (generate/counter),
-  10 root combo passives, proportional combat elemental XP & skill points, and Zhujii+ refinement
+  10 root combo passives, server-authoritative single-target cast (`xx_cast_spell`), proportional combat elemental XP & skill points, and Zhujii+ refinement
 - Heart-Method combat AI (steady/balanced/frugal, dan poison decay/half/block, rest & safe retreat)
-- 8-step novice guide (500 gold total) & 24h equivalent offline settlement
+- LingShan cooking (0 dan_poison foods + 30min buffs), Talisman appraisal, Qingyun Daily Commissions + Chests + Merit Shop
+- Codex tracking with permanent mastery bonuses & 24h equivalent offline settlement (wander/meditate/rest)
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ import math
 import random
 import secrets
 import time
+from datetime import date
 from pathlib import Path
 
 _CAT_PATH = Path(__file__).resolve().with_name("xx_catalog.py")
@@ -86,6 +88,100 @@ def wh_used_slots(xx: dict) -> int:
     return sum(1 for v in wh.values() if int(v) > 0)
 
 
+def warehouse_max_slots(xx: dict) -> int:
+    comm = xx.get("commissions") or {}
+    extra = max(0, min(100, int(comm.get("wh_extra_slots", 0))))
+    return WAREHOUSE_MAX_SLOTS + extra
+
+
+def _record_codex_item(xx: dict, item_id: str) -> None:
+    if item_id not in CAT.ITEMS:
+        return
+    codex = xx.setdefault("codex", {"items": [], "mobs": [], "spells": []})
+    items = codex.setdefault("items", [])
+    if item_id not in items:
+        items.append(item_id)
+
+
+def _record_codex_mob(xx: dict, area_id: str) -> None:
+    if not area_id:
+        return
+    codex = xx.setdefault("codex", {"items": [], "mobs": [], "spells": []})
+    mobs = codex.setdefault("mobs", [])
+    if area_id not in mobs:
+        mobs.append(area_id)
+
+
+def _record_codex_spell(xx: dict, spell_id: str) -> None:
+    if spell_id not in CAT.SWORD_SPELL_MAP:
+        return
+    codex = xx.setdefault("codex", {"items": [], "mobs": [], "spells": []})
+    spells = codex.setdefault("spells", [])
+    if spell_id not in spells:
+        spells.append(spell_id)
+
+
+def calc_codex_bonuses(xx: dict) -> dict[str, float]:
+    codex = xx.get("codex") or {}
+    items = codex.get("items") or []
+    mobs = codex.get("mobs") or []
+    mat_cats = {"ore", "wood", "herb", "fish", "mat", "essence"}
+    collected_mats = 0
+    collected_pills_foods = 0
+    for iid in items:
+        spec = CAT.ITEMS.get(iid)
+        if not spec:
+            continue
+        c = str(spec.get("cat", ""))
+        if c in mat_cats:
+            collected_mats += 1
+        elif c.startswith("pill_") or c == "food":
+            collected_pills_foods += 1
+    gather_speed_pct = round(min(15.0, collected_mats * 0.5), 1)
+    alchemy_bonus_pct = round(min(8.0, collected_pills_foods * 0.5), 1)
+    mob_dmg_pct = round(min(15.0, len(mobs) * 1.0), 1)
+    return {
+        "gather_speed_pct": gather_speed_pct,
+        "alchemy_bonus_pct": alchemy_bonus_pct,
+        "mob_dmg_pct": mob_dmg_pct,
+    }
+
+
+def _refresh_daily_commissions(xx: dict) -> dict:
+    today = date.today().isoformat()
+    comm = xx.setdefault("commissions", {
+        "day": today,
+        "progress": {"gather": 0, "craft": 0, "hunt": 0, "meditate": 0},
+        "claimed": [],
+        "chests_claimed": [],
+        "activity": 0,
+        "merit": 0,
+        "wh_extra_slots": 0,
+    })
+    if str(comm.get("day") or "") != today:
+        comm["day"] = today
+        comm["progress"] = {"gather": 0, "craft": 0, "hunt": 0, "meditate": 0}
+        comm["claimed"] = []
+        comm["chests_claimed"] = []
+        comm["activity"] = 0
+    prog = comm.setdefault("progress", {})
+    for k in ("gather", "craft", "hunt", "meditate"):
+        prog.setdefault(k, 0)
+    comm.setdefault("claimed", [])
+    comm.setdefault("chests_claimed", [])
+    comm.setdefault("activity", 0)
+    comm.setdefault("merit", 0)
+    comm.setdefault("wh_extra_slots", 0)
+    return comm
+
+
+def _inc_commission(xx: dict, kind: str, amount: int = 1) -> None:
+    if amount <= 0 or kind not in ("gather", "craft", "hunt", "meditate"):
+        return
+    comm = _refresh_daily_commissions(xx)
+    comm["progress"][kind] = int(comm["progress"].get(kind, 0)) + int(amount)
+
+
 def add_item(
     xx: dict,
     stage: int,
@@ -98,12 +194,14 @@ def add_item(
     qty = max(0, int(qty))
     if qty <= 0 or item_id not in CAT.ITEMS:
         return {"to_inv": 0, "to_wh": 0, "overflowed": False}
+    _record_codex_item(xx, item_id)
     key = _ikey(item_id, quality)
     inv = xx.setdefault("inventory", {})
     wh = xx.setdefault("warehouse", {})
+    wh_cap = warehouse_max_slots(xx)
 
     if prefer_warehouse:
-        if key in wh or wh_used_slots(xx) < WAREHOUSE_MAX_SLOTS:
+        if key in wh or wh_used_slots(xx) < wh_cap:
             wh[key] = int(wh.get(key, 0)) + qty
             return {"to_inv": 0, "to_wh": qty, "overflowed": False}
         return {"to_inv": 0, "to_wh": 0, "overflowed": True}
@@ -127,7 +225,7 @@ def add_item(
     if can_inv > 0:
         inv[key] = cur_inv_qty + can_inv
     placed_wh = 0
-    if to_wh > 0 and (key in wh or wh_used_slots(xx) < WAREHOUSE_MAX_SLOTS):
+    if to_wh > 0 and (key in wh or wh_used_slots(xx) < wh_cap):
         wh[key] = int(wh.get(key, 0)) + to_wh
         placed_wh = to_wh
     return {"to_inv": can_inv, "to_wh": placed_wh, "overflowed": to_wh > 0}
@@ -283,7 +381,7 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
         "schedule": {
             "mode": "meditate",
             "target_id": "",
-            "label": "吐纳打坐",
+            "label": "静室吐纳",
             "progress": 0.0,
             "cycle_sec": 3.0,
             "remaining_count": 0,
@@ -305,6 +403,29 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
             "cult_pill_max": 150.0,
             "cap_notified_layer": "",
         },
+        "food_buffs": {
+            "combat_xp_pct": 0,
+            "combat_xp_until": 0.0,
+            "cult_exp_pct": 0,
+            "cult_exp_until": 0.0,
+        },
+        "commissions": {
+            "day": date.today().isoformat(),
+            "progress": {"gather": 0, "craft": 0, "hunt": 0, "meditate": 0},
+            "claimed": [],
+            "chests_claimed": [],
+            "activity": 0,
+            "merit": 0,
+            "wh_extra_slots": 0,
+        },
+        "codex": {
+            "items": ["pill_hp_t1", "pill_mp_t1", "pill_break_t0"],
+            "mobs": [],
+            "spells": ["metal_basic", "wood_basic", "water_basic", "fire_basic", "earth_basic"],
+        },
+        "offline_mode": "wander",
+        "spell_cooldowns": {},
+        "gcd_until": 0.0,
         "life_skills": life_skills,
         "tools": {"mine": None, "wood": None, "herb": None, "fish": None},
         "inventory": starter_inv,
@@ -377,6 +498,9 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
         # Existing progressed save gets gentle migration grace (no forced tutorial)
         if int(st.get("realm_stage", 0)) >= 1 or int(st.get("kills", 0)) >= 10:
             xx["guide8"]["ack"] = True
+        for mob_id in (st.get("codex_mobs") or []):
+            _record_codex_mob(xx, str(mob_id))
+        xx["spell_cooldowns"] = xx["sword_elements"]["cooldowns"]
         st["xx"] = xx
         return xx
 
@@ -388,7 +512,7 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
             else:
                 xx.setdefault(k, v)
     # Deep ensure nested dicts
-    for nest in ("schedule", "cult", "tools", "locks", "sword_elements", "combat", "guide8"):
+    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "locks", "sword_elements", "combat", "guide8"):
         sub_b = base[nest]
         sub_x = xx.setdefault(nest, {})
         for nk, nv in sub_b.items():
@@ -409,6 +533,32 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
         xx["guide8"]["counters"].setdefault(ck, cv)
     for mk, mv in base["combat"]["mind"].items():
         xx["combat"]["mind"].setdefault(mk, mv)
+    # Commissions day refresh & offline_mode validation
+    _refresh_daily_commissions(xx)
+    if str(xx.get("offline_mode") or "") not in ("wander", "meditate", "rest"):
+        xx["offline_mode"] = "wander"
+    # Keep top-level spell_cooldowns / gcd_until synced with sword_elements
+    se_cds = xx["sword_elements"].setdefault("cooldowns", {})
+    top_cds = xx.get("spell_cooldowns")
+    if isinstance(top_cds, dict) and top_cds is not se_cds:
+        for k, v in top_cds.items():
+            if float(v) > float(se_cds.get(k, 0.0)):
+                se_cds[k] = float(v)
+    xx["spell_cooldowns"] = se_cds
+    gcd_val = max(float(xx["sword_elements"].get("gcd_until", 0.0)), float(xx.get("gcd_until", 0.0)))
+    xx["sword_elements"]["gcd_until"] = gcd_val
+    xx["gcd_until"] = gcd_val
+    # Hydrate codex from existing inventory, warehouse, unlocked spells & legacy codex_mobs
+    for b in (xx.get("inventory") or {}, xx.get("warehouse") or {}):
+        for k, q in b.items():
+            if int(q) > 0:
+                iid, _ = _parse_ikey(k)
+                _record_codex_item(xx, iid)
+    for sid, rk in (xx["sword_elements"].get("unlocked_spells") or {}).items():
+        if int(rk) > 0:
+            _record_codex_spell(xx, str(sid))
+    for mob_id in (st.get("codex_mobs") or []):
+        _record_codex_mob(xx, str(mob_id))
     # Ensure active_slots length matches current realm unlock
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
     sub_l = max(1, int(st.get("sub_layer", 1)))
@@ -475,7 +625,13 @@ def calc_cult_exp_per_hr(st: dict, mode: str | None = None) -> tuple[float, floa
     cur_mode = str(mode or xx["schedule"].get("mode") or "meditate")
     act_factor = float(CAT.ACTIVITY_FACTORS.get(cur_mode, 1.0))
 
-    exp_hr = 12.0 * stage_mult * spirit_loc_mult * art_tier_mult * meridian_mult * (1.0 + art_prof_bonus) * act_factor
+    # Active LingShan food cultivation buff (青草养气汤等)
+    fb = xx.get("food_buffs") or {}
+    food_cult_mult = 1.0
+    if float(fb.get("cult_exp_until", 0.0)) > time.time() and int(fb.get("cult_exp_pct", 0)) > 0:
+        food_cult_mult += int(fb["cult_exp_pct"]) / 100.0
+
+    exp_hr = 12.0 * stage_mult * spirit_loc_mult * art_tier_mult * meridian_mult * (1.0 + art_prof_bonus) * act_factor * food_cult_mult
     return round(exp_hr, 2), act_factor
 
 
@@ -525,27 +681,39 @@ def _add_raw_exp_with_manual_cap(engine: object, st: dict, amount: int) -> int:
 
 def _schedule_label(mode: str, target_id: str) -> str:
     if mode == "meditate":
-        return "吐纳打坐"
+        return "静室吐纳"
     if mode == "gather":
         node = CAT.GATHER_NODE_MAP.get(target_id)
         if node:
-            sk_name = CAT.LIFE_SKILLS_META[node["skill"]]["name"]
             it_name = CAT.ITEMS[node["item_id"]]["name"]
-            return f"{sk_name}·{it_name}"
-        return "采集"
+            return f"洞府采掘·{it_name}"
+        return "洞府采掘"
     if mode == "craft":
         rec = CAT.CRAFT_RECIPE_MAP.get(target_id)
         if rec:
-            st_map = {"smelt": "熔炼", "alchemy": "炼丹", "forge": "锻造", "talisman": "制符"}
-            st_lbl = st_map.get(rec["station"], "加工")
-            return f"{st_lbl}·{rec['name'].replace('炼制', '').replace('熔炼', '').replace('锻造', '')}"
-        return "加工"
+            st_map = {
+                "smelt": "剑炉锻器",
+                "alchemy": "丹炉炼药",
+                "forge": "剑炉锻器",
+                "talisman": "符案画符",
+                "cook": "剑厨灵膳",
+            }
+            st_lbl = st_map.get(rec["station"], "剑炉锻器")
+            short_nm = (
+                rec["name"]
+                .replace("炼制", "")
+                .replace("熔炼", "")
+                .replace("锻造", "")
+                .replace("烹制", "")
+            )
+            return f"{st_lbl}·{short_nm}"
+        return "剑炉锻器"
     if mode == "hunt":
         area = BC.AREAS.get(target_id)
         if area:
-            return f"狩猎·{area['map']}"
-        return "历练狩猎"
-    return "吐纳打坐"
+            return f"出城斩妖·{area['map']}"
+        return "出城斩妖"
+    return "静室吐纳"
 
 
 def calc_gather_cycle_sec(xx: dict, node: dict) -> float:
@@ -554,7 +722,8 @@ def calc_gather_cycle_sec(xx: dict, node: dict) -> float:
     req_lv = int(node.get("req_lv", 1))
     tool_id = (xx.get("tools") or {}).get(sk)
     tool_bonus = float((CAT.ITEMS.get(tool_id) or {}).get("speed_bonus", 0.0)) if tool_id else 0.0
-    speed_mult = 1.0 + 0.005 * max(0, lv - req_lv) + tool_bonus
+    codex_bonus = calc_codex_bonuses(xx)["gather_speed_pct"] / 100.0
+    speed_mult = 1.0 + 0.005 * max(0, lv - req_lv) + tool_bonus + codex_bonus
     return round(max(0.8, float(node["cycle_sec"]) / speed_mult), 2)
 
 
@@ -643,7 +812,7 @@ def _advance_queue_or_meditate(engine: object, st: dict, xx: dict, reason: str =
 
     sched["mode"] = "meditate"
     sched["target_id"] = ""
-    sched["label"] = "吐纳打坐"
+    sched["label"] = "静室吐纳"
     sched["progress"] = 0.0
     sched["cycle_sec"] = 3.0
     sched["remaining_count"] = 0
@@ -855,11 +1024,16 @@ def _spell_mp_cost(xx: dict, sp: dict) -> int:
     return max(1, int(round(base_mp * max(0.35, mult))))
 
 
-def _award_element_xp(xx: dict, el: str, xp: int, engine: object | None = None) -> None:
+def _award_element_xp(xx: dict, el: str, xp: int, engine: object | None = None) -> int:
     if el not in CAT.ELEMENTS or xp <= 0:
-        return
+        return 0
+    # Active LingShan food combat XP buff (炙烤妖兽肉 / 玄火灵肉炙)
+    fb = xx.get("food_buffs") or {}
+    gain = int(xp)
+    if float(fb.get("combat_xp_until", 0.0)) > time.time() and int(fb.get("combat_xp_pct", 0)) > 0:
+        gain = max(1, int(round(gain * (1.0 + int(fb["combat_xp_pct"]) / 100.0))))
     rec = xx["sword_elements"]["levels"][el]
-    rec["xp"] = int(rec.get("xp", 0)) + int(xp)
+    rec["xp"] = int(rec.get("xp", 0)) + gain
     while rec["xp"] >= CAT.skill_xp_need(int(rec["lv"])):
         rec["xp"] -= CAT.skill_xp_need(int(rec["lv"]))
         rec["lv"] = int(rec["lv"]) + 1
@@ -868,17 +1042,18 @@ def _award_element_xp(xx: dict, el: str, xp: int, engine: object | None = None) 
             if engine is not None:
                 el_nm = CAT.ELEMENTS[el]["name"]
                 engine._log(f"✨ {el_nm}系剑艺升至 Lv.{rec['lv']}，领悟 {el_nm}系剑道点 +1！")
+    return gain
 
 
 def _drop_monster_mats(xx: dict, st: dict, area_id: str, beast_el: str, elite: bool) -> list[str]:
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
     drops: list[str] = []
     if r_stage == 0:
-        bone, hide = "beast_bone", "beast_hide"
+        bone, hide, meat = "beast_bone", "beast_hide", "beast_meat"
     elif r_stage == 1:
-        bone, hide = "hard_bone", "hard_hide"
+        bone, hide, meat = "hard_bone", "hard_hide", "hard_meat"
     else:
-        bone, hide = "spirit_bone", "spirit_hide"
+        bone, hide, meat = "spirit_bone", "spirit_hide", "spirit_meat"
 
     bonus = 0.15 if elite else 0.0
     if random.random() < 0.45 + bonus:
@@ -887,6 +1062,10 @@ def _drop_monster_mats(xx: dict, st: dict, area_id: str, beast_el: str, elite: b
     if random.random() < 0.45 + bonus:
         add_item(xx, r_stage, hide, 1, "common")
         drops.append(CAT.ITEMS[hide]["name"])
+    # Meat drops for LingShan cooking (1/6 at S0, +8% for elites)
+    if random.random() < (1.0 / 6.0) + (0.08 if elite else 0.0):
+        add_item(xx, r_stage, meat, 1, "common")
+        drops.append(CAT.ITEMS[meat]["name"])
     ess_id = CAT.ELEMENTS.get(beast_el, CAT.ELEMENTS["wood"])["essence_id"]
     if random.random() < 0.22 + bonus:
         add_item(xx, r_stage, ess_id, 1, "common")
@@ -895,6 +1074,248 @@ def _drop_monster_mats(xx: dict, st: dict, area_id: str, beast_el: str, elite: b
         add_item(xx, r_stage, "jade_shard", 1, "common")
         drops.append(CAT.ITEMS["jade_shard"]["name"])
     return drops
+
+
+def _worn_appraise_bonuses(st: dict, el: str) -> dict[str, float]:
+    el_dmg_pct = 0.0
+    crit_pct = 0.0
+    armor_pen_pct = 0.0
+    for item in (st.get("worn") or {}).values():
+        if not isinstance(item, dict) or not item.get("appraised"):
+            continue
+        aff = item.get("appraise_affix")
+        if not isinstance(aff, dict):
+            continue
+        kind = str(aff.get("kind") or "")
+        val = float(aff.get("value", 0.0))
+        if kind == "element_dmg" and aff.get("element") == el:
+            el_dmg_pct += val
+        elif kind == "crit_rate":
+            crit_pct += val
+        elif kind == "armor_pen":
+            armor_pen_pct += val
+    return {"el_dmg_pct": el_dmg_pct, "crit_pct": crit_pct, "armor_pen_pct": armor_pen_pct}
+
+
+def _resolve_single_spell_cast(
+    engine: object,
+    st: dict,
+    xx: dict,
+    stats: dict,
+    sp: dict,
+    area_id: str,
+    area: dict,
+    now: float,
+    is_basic: bool = False,
+    award_per_cast_xp: bool = False,
+) -> dict:
+    """Resolve one Flying Sword spell cast with 6s Seal, reactions, 10 combos, codex & appraised gear."""
+    se = xx["sword_elements"]
+    comb = xx["combat"]
+    r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
+    sub_l = max(1, int(st.get("sub_layer", 1)))
+    max_hp = max(1, int(stats["max_hp"]))
+    m_mp = max(1, max_mp_for(r_stage, sub_l))
+    beast_el = CAT.AREA_ELEMENTS.get(area_id, "wood")
+    primary = se.get("primary")
+    secondary = se.get("secondary")
+    combo = CAT.get_root_combo(primary, secondary)
+    combo_active = combo is not None
+
+    el = sp["element"]
+    mp_cost = 0 if is_basic else _spell_mp_cost(xx, sp)
+    cur_mp = int(round(float(comb.get("mp", m_mp))))
+    if cur_mp < mp_cost:
+        sp = CAT.SWORD_SPELL_MAP[f"{(primary or 'metal')}_basic"]
+        el = sp["element"]
+        mp_cost = 0
+        is_basic = True
+    comb["mp"] = max(0, cur_mp - mp_cost)
+
+    cds = se.setdefault("cooldowns", {})
+    cd_sec = 0.0 if (is_basic and sp.get("layer", 0) == 0) else float(sp["cd"])
+    if cd_sec > 0.0:
+        cds[sp["id"]] = now + cd_sec
+    xx["spell_cooldowns"] = cds
+    se["gcd_until"] = now + 1.0
+    xx["gcd_until"] = now + 1.0
+
+    # Base damage
+    raw_atk = random.uniform(float(stats["dc_min"]), float(stats["dc_max"]))
+    rank = max(1, int((se.get("unlocked_spells") or {}).get(sp["id"], 1)))
+    el_rec = se["levels"][el]
+    el_lv = int(el_rec.get("lv", 1))
+    pow_pts = int((el_rec.get("refine") or {}).get("power", 0))
+
+    dmg_mult = float(sp["mult"]) * (1.0 + 0.08 * (rank - 1))
+    dmg_mult *= (1.0 + 0.005 * el_lv + 0.03 * pow_pts)
+    if el == primary:
+        dmg_mult *= 1.20
+    elif el == secondary:
+        dmg_mult *= 1.10
+
+    # Permanent Codex mob damage mastery & worn appraised gear resonance
+    codex_mob_pct = calc_codex_bonuses(xx)["mob_dmg_pct"]
+    if codex_mob_pct > 0:
+        dmg_mult *= (1.0 + codex_mob_pct / 100.0)
+    appr = _worn_appraise_bonuses(st, el)
+    if appr["el_dmg_pct"] > 0:
+        dmg_mult *= (1.0 + appr["el_dmg_pct"] / 100.0)
+    if appr["armor_pen_pct"] > 0:
+        dmg_mult *= (1.0 + appr["armor_pen_pct"] * 0.006)
+
+    # L4 passives
+    unl = se.get("unlocked_spells") or {}
+    if el == "metal" and int(unl.get("metal_l4_b", 0)) > 0:
+        dmg_mult *= 1.12
+    if el == "fire" and int(unl.get("fire_l4_a", 0)) > 0:
+        dmg_mult *= 1.14
+
+    # Five-Element Seal (6s) reaction
+    seal = se.get("last_seal") or {}
+    seal_el = seal.get("element") if float(seal.get("expires_at", 0.0)) > now else None
+    effect_mult = 1.0
+    reaction_txt = ""
+    if seal_el and seal_el != el:
+        rel = CAT.get_element_relation(seal_el, el)
+        is_dual = bool(primary and secondary and {seal_el, el} == {primary, secondary})
+        if rel == "generate":
+            g_mult = 1.30 if is_dual else 1.25
+            dmg_mult *= g_mult
+            effect_mult = 2.0
+            c_tag = f"·{combo['name']}" if (is_dual and combo) else ""
+            reaction_txt = f"相生{c_tag}({CAT.ELEMENTS[seal_el]['name']}→{CAT.ELEMENTS[el]['name']} ×{g_mult:.2f})"
+        elif rel == "counter":
+            c_mult = 1.36 if is_dual else 1.30
+            dmg_mult *= c_mult
+            c_tag = f"·{combo['name']}" if (is_dual and combo) else ""
+            reaction_txt = f"相克{c_tag}({CAT.ELEMENTS[el]['name']}克{CAT.ELEMENTS[seal_el]['name']} ×{c_mult:.2f})"
+    se["last_seal"] = {"element": el, "expires_at": now + 6.0}
+    if reaction_txt:
+        se["last_reaction"] = reaction_txt
+
+    # Beast guard element counter
+    if CAT.ELEMENT_CTR.get(el) == beast_el:
+        dmg_mult *= 1.25
+    elif CAT.ELEMENT_CTR.get(beast_el) == el:
+        dmg_mult *= 0.85
+
+    # Armor break bonus on mob
+    debuff = se.setdefault("mob_debuff", {"armor_break": 0.0, "slow": 0.0, "burn_dmg": 0.0})
+    if float(debuff.get("armor_break", 0.0)) > 0:
+        dmg_mult *= (1.0 + min(0.45, float(debuff["armor_break"])))
+
+    # Crit roll
+    crit_rate = float(stats.get("crit_rate", 10.0)) + appr["crit_pct"]
+    if sp["effect_type"] == "crit_up":
+        crit_rate += float(sp["effect_val"]) * 100.0 * effect_mult
+    if el == "metal" and int(unl.get("metal_l4_a", 0)) > 0:
+        crit_rate += 10.0
+    if el == "fire" and int(unl.get("fire_l4_b", 0)) > 0:
+        crit_rate += 10.0
+    crit_dmg_pct = float(stats.get("crit_dmg", 150.0))
+    if combo_active and combo and combo["id"] == "metal_wood":
+        crit_dmg_pct += 18.0
+    is_crit = random.random() * 100.0 < min(85.0, crit_rate)
+    if is_crit:
+        dmg_mult *= (crit_dmg_pct / 100.0)
+
+    final_dmg = max(1, int(round(raw_atk * dmg_mult)))
+
+    # Apply spell effects (amplified 2x on 相生)
+    eff_t = sp["effect_type"]
+    eff_v = float(sp["effect_val"]) * effect_mult
+    if eff_t == "armor_break":
+        debuff["armor_break"] = min(0.45, max(float(debuff.get("armor_break", 0.0)), eff_v))
+    elif eff_t == "slow":
+        debuff["slow"] = min(0.55, max(float(debuff.get("slow", 0.0)), eff_v))
+    elif eff_t == "burn":
+        burn_bonus = 1.35 if (combo_active and combo and combo["id"] == "wood_fire") else 1.0
+        burn_hit = max(1, int(round(final_dmg * eff_v * burn_bonus * 0.4)))
+        final_dmg += burn_hit
+    elif eff_t == "lifesteal":
+        ls_bonus = 1.35 if (combo_active and combo and combo["id"] == "water_wood") else 1.0
+        heal_v = max(1, int(round(final_dmg * eff_v * ls_bonus)))
+        st["hp"] = min(max_hp, int(st.get("hp", max_hp)) + heal_v)
+    elif eff_t == "heal":
+        h_bonus = 1.15 if int(unl.get("wood_l4_a", 0)) > 0 else 1.0
+        heal_v = max(1, int(round(max_hp * eff_v * h_bonus)))
+        st["hp"] = min(max_hp, int(st.get("hp", max_hp)) + heal_v)
+        if sp["id"] == "wood_l2_b":
+            comb["dan_poison"] = max(0.0, float(comb.get("dan_poison", 0.0)) - 5.0)
+    elif eff_t == "shield":
+        sh_bonus = 1.20 if int(unl.get("earth_l4_b", 0)) > 0 else 1.0
+        if combo_active and combo and combo["id"] == "earth_metal":
+            sh_bonus *= 1.30
+        sh_v = max(1, int(round(max_hp * eff_v * sh_bonus)))
+        st["shield"] = min(max_hp, int(st.get("shield", 0)) + sh_v)
+    elif eff_t == "mp_restore":
+        comb["mp"] = min(m_mp, int(comb.get("mp", 0)) + int(round(eff_v)))
+
+    # Track elemental damage share for XP split
+    share = se.setdefault("dmg_share_acc", {})
+    share[el] = float(share.get(el, 0.0)) + float(final_dmg)
+
+    if award_per_cast_xp:
+        cast_xp = max(2, int(round((3 + r_stage * 2) * (1.25 if reaction_txt else 1.0))))
+        _award_element_xp(xx, el, cast_xp, engine=engine)
+
+    # Apply damage to active boss_battle or wild mob
+    killed = False
+    drops: list[str] = []
+    if st.get("boss_battle") and award_per_cast_xp:
+        bres = engine._deal_damage(final_dmg, is_ult=False)
+        killed = bool(bres.get("killed"))
+    else:
+        st["mob_hp"] = int(st.get("mob_hp", area["hp"])) - final_dmg
+        if st["mob_hp"] <= 0:
+            killed = True
+            st["kills"] = int(st.get("kills", 0)) + 1
+            st["gold"] = int(st.get("gold", 0)) + max(1, int(area["gold"]))
+            st["flying_sword"]["spirit"] = int(st["flying_sword"].get("spirit", 0)) + 6 + (4 if area["elite"] else 0)
+            engine._grant_sword_art_xp(4 + (3 if area["elite"] else 0))
+            engine._add_spirit_sense(3 if area["elite"] else 2)
+            engine._unlock_codex("codex_mobs", area_id)
+            _record_codex_mob(xx, area_id)
+            _inc_commission(xx, "hunt", 1)
+            engine._sync_spirit_tier()
+            engine._try_paced_idle_drop(elite=bool(area["elite"]))
+
+            # Split elemental combat XP proportionally
+            total_el_xp = 12 + r_stage * 8 + (6 if area["elite"] else 0)
+            tot_dmg = sum(float(v) for v in share.values())
+            if tot_dmg > 0:
+                for s_el, s_d in list(share.items()):
+                    xp_part = max(1, int(round(total_el_xp * (float(s_d) / tot_dmg))))
+                    _award_element_xp(xx, s_el, xp_part, engine=engine)
+            else:
+                _award_element_xp(xx, el, total_el_xp, engine=engine)
+            se["dmg_share_acc"] = {}
+            se["mob_debuff"] = {"armor_break": 0.0, "slow": 0.0, "burn_dmg": 0.0}
+            drops = _drop_monster_mats(xx, st, area_id, beast_el, bool(area["elite"]))
+            st["mob_hp"] = int(area["hp"])
+
+    return {
+        "spell_id": sp["id"],
+        "spell_name": sp["name"],
+        "element": el,
+        "dmg": final_dmg,
+        "crit": is_crit,
+        "is_basic": bool(is_basic or sp.get("layer", 0) == 0),
+        "reaction": reaction_txt,
+        "seal_element": el,
+        "seal_ttl": 6.0,
+        "mp_cost": mp_cost,
+        "mp": int(round(float(comb.get("mp", 0)))),
+        "max_mp": m_mp,
+        "hp": int(st.get("hp", max_hp)),
+        "max_hp": max_hp,
+        "killed": killed,
+        "cd_sec": cd_sec,
+        "drops": drops,
+        "mob_hp": int(st.get("mob_hp", area["hp"])),
+        "mob_max_hp": int(area["hp"]),
+    }
 
 
 def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: float, now: float) -> None:
@@ -926,7 +1347,7 @@ def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: floa
         comb["mp"] = cur_mp
         if (cur_hp * 100.0 / max_hp) >= float(mind.get("rest_target_pct", 90)):
             comb["resting_in_hunt"] = False
-            engine._log("🌿 调息完毕，继续御剑狩猎！")
+            engine._log("🌿 调息完毕，继续御剑斩妖！")
         return
 
     # 2) Heart-Method auto pills & retreat check
@@ -946,7 +1367,7 @@ def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: floa
     if hp_pct <= float(mind.get("retreat_hp_pct", 20)) or (
         bool(mind.get("retreat_no_pill", True)) and hp_pct <= float(mind.get("hp_pill_pct", 35)) and no_hp_pills
     ):
-        _advance_queue_or_meditate(engine, st, xx, reason="🏃 气血触及心法撤退线/丹药耗尽，自动撤回吐纳调息！")
+        _advance_queue_or_meditate(engine, st, xx, reason="🏃 气血触及心法撤退线/丹药耗尽，自动撤回静室吐纳！")
         return
 
     if int(st.get("mob_hp", area["hp"])) >= int(area["hp"]) and hp_pct <= float(mind.get("rest_hp_pct", 65)):
@@ -963,166 +1384,26 @@ def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: floa
     primary = se.get("primary")
     secondary = se.get("secondary")
     combo = CAT.get_root_combo(primary, secondary)
-    combo_active = combo is not None and (r_stage >= 1 and (r_stage >= 2 or sub_l >= 5) or True)
-    # Note: 10 combo passives fully empower primary/secondary resonance
+    combo_active = combo is not None
+    unl = se.get("unlocked_spells") or {}
 
     for _ in range(casts):
         sp = _select_ready_spell(xx, st, stats, now)
-        el = sp["element"]
-        mp_cost = _spell_mp_cost(xx, sp)
-        if int(comb.get("mp", 0)) < mp_cost:
-            sp = CAT.SWORD_SPELL_MAP[f"{(primary or 'metal')}_basic"]
-            el = sp["element"]
-            mp_cost = 0
-        comb["mp"] = max(0, int(comb.get("mp", 0)) - mp_cost)
-        se.setdefault("cooldowns", {})[sp["id"]] = now + float(sp["cd"])
-        se["gcd_until"] = now + 1.0
-
-        # Base damage
-        raw_atk = random.uniform(float(stats["dc_min"]), float(stats["dc_max"]))
-        rank = max(1, int((se.get("unlocked_spells") or {}).get(sp["id"], 1)))
-        el_rec = se["levels"][el]
-        el_lv = int(el_rec.get("lv", 1))
-        pow_pts = int((el_rec.get("refine") or {}).get("power", 0))
-
-        dmg_mult = float(sp["mult"]) * (1.0 + 0.08 * (rank - 1))
-        dmg_mult *= (1.0 + 0.005 * el_lv + 0.03 * pow_pts)
-        if el == primary:
-            dmg_mult *= 1.20
-        elif el == secondary:
-            dmg_mult *= 1.10
-
-        # L4 passives
-        unl = se.get("unlocked_spells") or {}
-        if el == "metal" and int(unl.get("metal_l4_b", 0)) > 0:
-            dmg_mult *= 1.12
-        if el == "fire" and int(unl.get("fire_l4_a", 0)) > 0:
-            dmg_mult *= 1.14
-
-        # Five-Element Seal (6s) reaction
-        seal = se.get("last_seal") or {}
-        seal_el = seal.get("element") if float(seal.get("expires_at", 0.0)) > now else None
-        effect_mult = 1.0
-        reaction_txt = ""
-        if seal_el and seal_el != el:
-            rel = CAT.get_element_relation(seal_el, el)
-            is_dual = bool(primary and secondary and {seal_el, el} == {primary, secondary})
-            if rel == "generate":
-                g_mult = 1.30 if is_dual else 1.25
-                dmg_mult *= g_mult
-                effect_mult = 2.0
-                c_tag = f"·{combo['name']}" if (is_dual and combo) else ""
-                reaction_txt = f"相生{c_tag}({CAT.ELEMENTS[seal_el]['name']}→{CAT.ELEMENTS[el]['name']} ×{g_mult:.2f})"
-            elif rel == "counter":
-                c_mult = 1.36 if is_dual else 1.30
-                dmg_mult *= c_mult
-                c_tag = f"·{combo['name']}" if (is_dual and combo) else ""
-                reaction_txt = f"相克{c_tag}({CAT.ELEMENTS[el]['name']}克{CAT.ELEMENTS[seal_el]['name']} ×{c_mult:.2f})"
-        se["last_seal"] = {"element": el, "expires_at": now + 6.0}
-        if reaction_txt:
-            se["last_reaction"] = reaction_txt
-
-        # Beast guard element counter
-        if CAT.ELEMENT_CTR.get(el) == beast_el:
-            dmg_mult *= 1.25
-        elif CAT.ELEMENT_CTR.get(beast_el) == el:
-            dmg_mult *= 0.85
-
-        # Armor break bonus on mob
-        debuff = se.setdefault("mob_debuff", {"armor_break": 0.0, "slow": 0.0, "burn_dmg": 0.0})
-        if float(debuff.get("armor_break", 0.0)) > 0:
-            dmg_mult *= (1.0 + min(0.45, float(debuff["armor_break"])))
-
-        # Crit roll
-        crit_rate = float(stats.get("crit_rate", 10.0))
-        if sp["effect_type"] == "crit_up":
-            crit_rate += float(sp["effect_val"]) * 100.0 * effect_mult
-        if el == "metal" and int(unl.get("metal_l4_a", 0)) > 0:
-            crit_rate += 10.0
-        if el == "fire" and int(unl.get("fire_l4_b", 0)) > 0:
-            crit_rate += 10.0
-        crit_dmg_pct = float(stats.get("crit_dmg", 150.0))
-        if combo_active and combo and combo["id"] == "metal_wood":
-            crit_dmg_pct += 18.0
-        is_crit = random.random() * 100.0 < min(85.0, crit_rate)
-        if is_crit:
-            dmg_mult *= (crit_dmg_pct / 100.0)
-
-        final_dmg = max(1, int(round(raw_atk * dmg_mult)))
-
-        # Apply spell effects (amplified 2x on相生!)
-        eff_t = sp["effect_type"]
-        eff_v = float(sp["effect_val"]) * effect_mult
-        if eff_t == "armor_break":
-            debuff["armor_break"] = min(0.45, max(float(debuff.get("armor_break", 0.0)), eff_v))
-        elif eff_t == "slow":
-            debuff["slow"] = min(0.55, max(float(debuff.get("slow", 0.0)), eff_v))
-        elif eff_t == "burn":
-            burn_bonus = 1.35 if (combo_active and combo and combo["id"] == "wood_fire") else 1.0
-            burn_hit = max(1, int(round(final_dmg * eff_v * burn_bonus * 0.4)))
-            final_dmg += burn_hit
-        elif eff_t == "lifesteal":
-            ls_bonus = 1.35 if (combo_active and combo and combo["id"] == "water_wood") else 1.0
-            heal_v = max(1, int(round(final_dmg * eff_v * ls_bonus)))
-            st["hp"] = min(max_hp, int(st["hp"]) + heal_v)
-        elif eff_t == "heal":
-            h_bonus = 1.15 if int(unl.get("wood_l4_a", 0)) > 0 else 1.0
-            heal_v = max(1, int(round(max_hp * eff_v * h_bonus)))
-            st["hp"] = min(max_hp, int(st["hp"]) + heal_v)
-            if sp["id"] == "wood_l2_b":
-                comb["dan_poison"] = max(0.0, float(comb.get("dan_poison", 0.0)) - 5.0)
-        elif eff_t == "shield":
-            sh_bonus = 1.20 if int(unl.get("earth_l4_b", 0)) > 0 else 1.0
-            if combo_active and combo and combo["id"] == "earth_metal":
-                sh_bonus *= 1.30
-            sh_v = max(1, int(round(max_hp * eff_v * sh_bonus)))
-            st["shield"] = min(max_hp, int(st.get("shield", 0)) + sh_v)
-        elif eff_t == "mp_restore":
-            comb["mp"] = min(m_mp, int(comb.get("mp", 0)) + int(round(eff_v)))
-
-        # Track elemental damage share for XP split
-        share = se.setdefault("dmg_share_acc", {})
-        share[el] = float(share.get(el, 0.0)) + float(final_dmg)
-
-        # Apply damage to mob
-        st["mob_hp"] = int(st.get("mob_hp", area["hp"])) - final_dmg
-        if st["mob_hp"] <= 0:
-            st["kills"] = int(st.get("kills", 0)) + 1
-            st["gold"] = int(st.get("gold", 0)) + max(1, int(area["gold"]))
-            st["flying_sword"]["spirit"] = int(st["flying_sword"].get("spirit", 0)) + 6 + (4 if area["elite"] else 0)
-            engine._grant_sword_art_xp(4 + (3 if area["elite"] else 0))
-            engine._add_spirit_sense(3 if area["elite"] else 2)
-            engine._unlock_codex("codex_mobs", area_id)
-            engine._sync_spirit_tier()
-            engine._try_paced_idle_drop(elite=bool(area["elite"]))
-
-            # Split elemental combat XP proportionally
-            total_el_xp = 12 + r_stage * 8 + (6 if area["elite"] else 0)
-            tot_dmg = sum(float(v) for v in share.values())
-            if tot_dmg > 0:
-                for s_el, s_d in list(share.items()):
-                    xp_part = max(1, int(round(total_el_xp * (float(s_d) / tot_dmg))))
-                    _award_element_xp(xx, s_el, xp_part, engine=engine)
-            else:
-                _award_element_xp(xx, el, total_el_xp, engine=engine)
-            se["dmg_share_acc"] = {}
-            se["mob_debuff"] = {"armor_break": 0.0, "slow": 0.0, "burn_dmg": 0.0}
-            _drop_monster_mats(xx, st, area_id, beast_el, bool(area["elite"]))
-
-            st["mob_hp"] = int(area["hp"])
+        res = _resolve_single_spell_cast(engine, st, xx, stats, sp, area_id, area, now, is_basic=(sp.get("layer", 0) == 0))
+        if res["killed"]:
             if int(sched.get("remaining_count", 0)) > 0:
                 sched["remaining_count"] = int(sched["remaining_count"]) - 1
                 if sched["remaining_count"] <= 0:
-                    _advance_queue_or_meditate(engine, st, xx, reason="✅ 狩猎目标已完成，转回吐纳打坐。")
+                    _advance_queue_or_meditate(engine, st, xx, reason="✅ 斩妖目标已完成，转回静室吐纳。")
                     return
             break
 
         # Surviving mob retaliates with 50/(50+DEF) + guard element mitigation
+        debuff = se.setdefault("mob_debuff", {"armor_break": 0.0, "slow": 0.0, "burn_dmg": 0.0})
         mob_atk = float(area.get("atk", 5))
         def_val = float(stats.get("ac_max", 4))
         k_def = max(50.0, float(BC.STAGE_ANCHORS[r_stage]["base_def"]) * 3.5)
         mit = k_def / (k_def + def_val)
-        # Guard element interaction (player primary meridian)
         g_mult = 1.0
         if primary:
             if CAT.ELEMENT_CTR.get(beast_el) == primary:
@@ -1153,7 +1434,7 @@ def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: floa
             _consume_combat_pill(engine, st, xx, stats, "hp", str(mind.get("hp_pill_id") or "pill_hp_t1"))
             hp_pct_after = (int(st["hp"]) * 100.0) / max_hp
         if hp_pct_after <= float(mind.get("retreat_hp_pct", 20)):
-            _advance_queue_or_meditate(engine, st, xx, reason="🏃 受创触及撤退线，已御剑安全撤离并转入吐纳！")
+            _advance_queue_or_meditate(engine, st, xx, reason="🏃 受创触及撤退线，已御剑安全撤离并转入静室吐纳！")
             return
 
 
@@ -1167,6 +1448,7 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
     """
     xx = ensure_xx_state(st, now=now)
     _refill_daily_quota(xx)
+    _refresh_daily_commissions(xx)
 
     dt_eff = max(0.0, min(300.0, float(dt)))
     xx["last_xx_tick"] = now
@@ -1221,7 +1503,11 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                     bonus = max(5, int(round(CAT.get_layer_exp(r_stage, sub_l) * 0.20)))
                     _add_raw_exp_with_manual_cap(engine, st, bonus)
                     engine._log(f"💡 吐纳顿悟！豁然开朗，修为激增 +{bonus}！")
-        sched["progress"] = (float(sched.get("progress", 0.0)) + dt_eff) % max(1.0, float(sched.get("cycle_sec", 3.0)))
+        cyc_m = max(1.0, float(sched.get("cycle_sec", 3.0)))
+        prog_m = float(sched.get("progress", 0.0)) + dt_eff
+        if int(prog_m // cyc_m) > 0:
+            _inc_commission(xx, "meditate", 1)
+        sched["progress"] = prog_m % cyc_m
         return False
 
     if mode == "gather":
@@ -1259,11 +1545,12 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                     xx["guide8"]["counters"]["herb_gathered"] += 1
                 elif node["item_id"] == "pine_wood":
                     xx["guide8"]["counters"]["wood_gathered"] += 1
+            _inc_commission(xx, "gather", max_cycles)
             if rem_cnt > 0:
                 sched["remaining_count"] = max(0, rem_cnt - max_cycles)
                 if sched["remaining_count"] <= 0:
                     sched["progress"] = 0.0
-                    _advance_queue_or_meditate(engine, st, xx, reason=f"✅ 「{sched['label']}」采集完毕，已转回吐纳。")
+                    _advance_queue_or_meditate(engine, st, xx, reason=f"✅ 「{sched['label']}」采掘完毕，已转回静室吐纳。")
                     return False
         sched["progress"] = rem_prog
         return False
@@ -1275,7 +1562,7 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
             _advance_queue_or_meditate(engine, st, xx)
             return False
         if _find_matching_ingredients(xx, recipe) is None:
-            _advance_queue_or_meditate(engine, st, xx, reason=f"⚠️ 「{recipe['name']}」材料不足，已切回吐纳打坐。")
+            _advance_queue_or_meditate(engine, st, xx, reason=f"⚠️ 「{recipe['name']}」材料不足，已切回静室吐纳。")
             return False
         cyc = calc_craft_cycle_sec(xx, recipe)
         sched["cycle_sec"] = cyc
@@ -1289,10 +1576,13 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                 max_cycles = min(max_cycles, rem_cnt)
             sk = recipe["skill"]
             done_cnt = 0
+            codex_alch_bonus = calc_codex_bonuses(xx)["alchemy_bonus_pct"] / 100.0
             for _ in range(max_cycles):
                 ing = _find_matching_ingredients(xx, recipe)
                 if ing is None:
-                    _advance_queue_or_meditate(engine, st, xx, reason=f"⚠️ 「{recipe['name']}」材料耗尽，已切回吐纳打坐。")
+                    if done_cnt > 0:
+                        _inc_commission(xx, "craft", done_cnt)
+                    _advance_queue_or_meditate(engine, st, xx, reason=f"⚠️ 「{recipe['name']}」材料耗尽，已切回静室吐纳。")
                     return False
                 for iid, r_qty in ing.items():
                     consume_item(xx, iid, int(r_qty), include_warehouse=True)
@@ -1306,7 +1596,7 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                     xx["guide8"]["counters"]["forged_once"] += 1
                     engine._log(f"⚒️ 锻造成功：获得【{gear['tier']}】{gear['name']}（攻+{gear['atk']} 防+{gear['def']} 血+{gear['hp']}）")
                 elif recipe["station"] == "alchemy":
-                    s_rate = min(0.98, float(recipe["success_rate"]) + 0.005 * max(0, sk_lv - int(recipe["req_lv"])))
+                    s_rate = min(0.99, float(recipe["success_rate"]) + 0.005 * max(0, sk_lv - int(recipe["req_lv"])) + codex_alch_bonus)
                     if random.random() < s_rate:
                         qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]))
                     else:
@@ -1320,11 +1610,13 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                     if sk == "forge":
                         xx["guide8"]["counters"]["forged_once"] += 1
 
+            if done_cnt > 0:
+                _inc_commission(xx, "craft", done_cnt)
             if rem_cnt > 0:
                 sched["remaining_count"] = max(0, rem_cnt - done_cnt)
                 if sched["remaining_count"] <= 0:
                     sched["progress"] = 0.0
-                    _advance_queue_or_meditate(engine, st, xx, reason=f"✅ 「{recipe['name']}」加工完成，已切回吐纳。")
+                    _advance_queue_or_meditate(engine, st, xx, reason=f"✅ 「{recipe['name']}」加工完成，已切回静室吐纳。")
                     return False
         sched["progress"] = rem_prog
         return False
@@ -1409,18 +1701,77 @@ def compute_hunt_preview(engine: object, st: dict, area_id: str) -> dict:
 
 
 def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float | None = None) -> dict:
-    """24h 100% equivalent offline simulation for current schedule + queue / wandering."""
+    """24h 100% equivalent offline simulation respecting offline_mode (wander / meditate / rest)."""
     ts = time.time() if now is None else float(now)
     xx = ensure_xx_state(st, now=ts)
     _refill_daily_quota(xx)
+    _refresh_daily_commissions(xx)
 
     elapsed = max(0.0, min(OFFLINE_CAP_SEC, float(offline_sec)))
     if elapsed < 60.0:
-        return {"elapsed_sec": int(elapsed), "minutes": 0, "exp": 0, "gold": 0, "kills": 0, "items": {}, "summary": "离线不足 1 分钟"}
+        return {"elapsed_sec": int(elapsed), "minutes": 0, "exp": 0, "gold": 0, "kills": 0, "items": [], "summary": "离线不足 1 分钟"}
 
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
+    sub_l = max(1, int(st.get("sub_layer", 1)))
+    off_mode = str(xx.get("offline_mode") or "wander")
     sched = xx["schedule"]
     start_mode = str(sched.get("mode") or "meditate")
+    mins = int(elapsed // 60)
+
+    # Mode 1: rest (静候不做事) — only decay dan_poison and recover HP/MP
+    if off_mode == "rest":
+        xx["combat"]["dan_poison"] = max(0.0, float(xx["combat"].get("dan_poison", 0.0)) - elapsed)
+        stats = engine._stats()
+        st["hp"] = int(stats["max_hp"])
+        xx["combat"]["mp"] = max_mp_for(r_stage, sub_l)
+        report = {
+            "elapsed_sec": int(elapsed),
+            "minutes": mins,
+            "mode": "rest",
+            "offline_mode": "rest",
+            "exp": 0,
+            "gold": 0,
+            "kills": 0,
+            "items": [],
+            "skills_xp": {},
+            "summary": f"离线 {mins} 分钟（静候不做事）：丹毒已散、气血剑意悉数回满",
+            "settled_at": ts,
+        }
+        xx["offline_last_report"] = report
+        st["last_offline_claim_ts"] = ts
+        engine._log("🌙 " + report["summary"])
+        return report
+
+    # Mode 2: meditate (闭关吐纳修心) — dedicated closed-door meditation (+10% EXP & art proficiency)
+    if off_mode == "meditate":
+        exp_hr, _ = calc_cult_exp_per_hr(st, mode="meditate")
+        tot_exp = _grant_xx_exp(engine, st, (exp_hr * 1.10 / 3600.0) * elapsed)
+        cult = xx["cult"]
+        cult["art_xp"] = float(cult.get("art_xp", 0.0)) + 2.2 * elapsed
+        while cult["art_xp"] >= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1)):
+            cult["art_xp"] -= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1))
+            cult["art_lv"] = int(cult["art_lv"]) + 1
+        _inc_commission(xx, "meditate", 1)
+        xx["combat"]["dan_poison"] = max(0.0, float(xx["combat"].get("dan_poison", 0.0)) - elapsed)
+        report = {
+            "elapsed_sec": int(elapsed),
+            "minutes": mins,
+            "mode": "meditate",
+            "offline_mode": "meditate",
+            "exp": int(tot_exp),
+            "gold": 0,
+            "kills": 0,
+            "items": [],
+            "skills_xp": {},
+            "summary": f"离线 {mins} 分钟（闭关吐纳修心 +10%）：修为 +{tot_exp} · 功法熟练 Lv.{cult['art_lv']}",
+            "settled_at": ts,
+        }
+        xx["offline_last_report"] = report
+        st["last_offline_claim_ts"] = ts
+        engine._log("🌙 " + report["summary"])
+        return report
+
+    # Mode 3: wander (离线游历采掘) — schedule + queue + wandering gather bonus
     rem_sec = elapsed
     tot_exp = 0
     tot_gold = 0
@@ -1445,7 +1796,6 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
             used_sec = do_n * cyc
             if do_n > 0:
                 sk = node["skill"]
-                sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
                 # Batch quality distribution for speed
                 add_item(xx, r_stage, node["item_id"], do_n, "common", prefer_warehouse=True)
                 items_gained[node["item_id"]] = items_gained.get(node["item_id"], 0) + do_n
@@ -1457,6 +1807,7 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
                 xp_g = do_n * int(node["xp"])
                 _award_life_xp(xx, sk, xp_g)
                 skills_xp[sk] = skills_xp.get(sk, 0) + xp_g
+                _inc_commission(xx, "gather", do_n)
                 if node["item_id"] == "spirit_grass":
                     xx["guide8"]["counters"]["herb_gathered"] += do_n
                 elif node["item_id"] == "pine_wood":
@@ -1500,6 +1851,7 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
                 xp_g = done_n * int(recipe["xp"])
                 _award_life_xp(xx, sk, xp_g)
                 skills_xp[sk] = skills_xp.get(sk, 0) + xp_g
+                _inc_commission(xx, "craft", done_n)
                 tot_exp += _grant_xx_exp(engine, st, (exp_hr / 3600.0) * used_sec)
                 rem_sec -= used_sec
             if rc > 0:
@@ -1527,28 +1879,35 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
                 tot_kills += kills
                 tot_gold += gold_g
                 tot_exp += _grant_xx_exp(engine, st, (exp_hr / 3600.0) * hunt_sec)
-                # Elemental XP & monster mats
+                # Elemental XP, codex, commission & monster mats + meat
                 p_el = xx["sword_elements"].get("primary") or "metal"
                 _award_element_xp(xx, p_el, kills * (10 + r_stage * 6))
                 if kills > 0:
+                    _record_codex_mob(xx, area_id)
+                    _inc_commission(xx, "hunt", kills)
                     bone = "beast_bone" if r_stage == 0 else ("hard_bone" if r_stage == 1 else "spirit_bone")
+                    meat = "beast_meat" if r_stage == 0 else ("hard_meat" if r_stage == 1 else "spirit_meat")
                     b_qty = max(1, int(round(kills * 0.40)))
                     add_item(xx, r_stage, bone, b_qty, "common", prefer_warehouse=True)
                     items_gained[bone] = items_gained.get(bone, 0) + b_qty
+                    m_qty = int(round(kills / 6.0))
+                    if m_qty > 0:
+                        add_item(xx, r_stage, meat, m_qty, "common", prefer_warehouse=True)
+                        items_gained[meat] = items_gained.get(meat, 0) + m_qty
                 rem_sec -= hunt_sec
             if rem_sec > 60.0:
                 _advance_queue_or_meditate(engine, st, xx)
                 continue
             break
 
-        # Meditate (or offline wandering bonus if idle)
+        # Meditate + offline wandering bonus if idle
         tot_exp += _grant_xx_exp(engine, st, (exp_hr / 3600.0) * rem_sec)
         cult = xx["cult"]
         cult["art_xp"] = float(cult.get("art_xp", 0.0)) + 2.0 * rem_sec
         while cult["art_xp"] >= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1)):
             cult["art_xp"] -= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1))
             cult["art_lv"] = int(cult["art_lv"]) + 1
-        # Offline wandering bonus when meditating >= 10 min
+        _inc_commission(xx, "meditate", 1)
         if rem_sec >= 600.0:
             wander_batches = int(rem_sec // 1200.0)
             if wander_batches > 0:
@@ -1561,11 +1920,11 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
         break
 
     xx["combat"]["dan_poison"] = max(0.0, float(xx["combat"].get("dan_poison", 0.0)) - elapsed)
-    mins = int(elapsed // 60)
     report = {
         "elapsed_sec": int(elapsed),
         "minutes": mins,
         "mode": start_mode,
+        "offline_mode": off_mode,
         "exp": int(tot_exp),
         "gold": int(tot_gold),
         "kills": int(tot_kills),
@@ -1674,6 +2033,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
     now = time.time()
     xx = ensure_xx_state(st, now=now)
     _refill_daily_quota(xx)
+    _refresh_daily_commissions(xx)
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
     sub_l = max(1, int(st.get("sub_layer", 1)))
     extra: dict = {}
@@ -1757,6 +2117,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         _sync_legacy_mode_flags(st, mode, target_id)
         if mode == "meditate":
             xx["guide8"]["counters"]["meditated"] += 1
+            _inc_commission(xx, "meditate", 1)
         engine._log(f"🗓️ 日程切换：「{label}」" + (f"（目标 {count} 次）" if count > 0 else "（持续进行）"))
         return True, f"已开始「{label}」", extra
 
@@ -1809,14 +2170,15 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             }
         sched["mode"] = "meditate"
         sched["target_id"] = ""
-        sched["label"] = "吐纳打坐"
+        sched["label"] = "静室吐纳"
         sched["progress"] = 0.0
         sched["cycle_sec"] = 3.0
         sched["remaining_count"] = 0
         sched["loop"] = False
         _sync_legacy_mode_flags(st, "meditate", "")
         xx["guide8"]["counters"]["meditated"] += 1
-        return True, "已暂停当前工作并切回【吐纳打坐】（原任务进度已自动搁置保留）", extra
+        _inc_commission(xx, "meditate", 1)
+        return True, "已暂停当前工作并切回【静室吐纳】（原任务进度已自动搁置保留）", extra
 
     # 4. xx_schedule_queue_del
     if act == "xx_schedule_queue_del":
@@ -1864,6 +2226,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
     if act == "xx_bag_deposit_all":
         inv = xx.setdefault("inventory", {})
         wh = xx.setdefault("warehouse", {})
+        wh_cap = warehouse_max_slots(xx)
         moved_types = 0
         moved_qty = 0
         for key, qty in list(inv.items()):
@@ -1871,7 +2234,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             if q <= 0:
                 inv.pop(key, None)
                 continue
-            if key in wh or wh_used_slots(xx) < WAREHOUSE_MAX_SLOTS:
+            if key in wh or wh_used_slots(xx) < wh_cap:
                 wh[key] = int(wh.get(key, 0)) + q
                 inv.pop(key, None)
                 moved_types += 1
@@ -1947,8 +2310,40 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             cult["cult_pill_used_today"] = round(float(cult.get("cult_pill_used_today", 0.0)) + total_quota, 2)
             gained = _add_raw_exp_with_manual_cap(engine, st, total_gain)
             xx["guide8"]["counters"]["consumed_cult_pill"] += qty
+            _inc_commission(xx, "meditate", 1)
             extra["exp_gain"] = gained
             return True, f"服用「{spec['name']}×{qty}」，修为 +{gained}（余每日额度 {cult['cult_pill_quota']:.1f}）", extra
+
+        if cat == "food":
+            taken = consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
+            q_used = taken[0][0]
+            q_m = float(CAT.QUALITIES[q_used]["mult"])
+            f_type = str(spec.get("food_type") or "")
+            if f_type == "hp":
+                max_hp = max(1, int(engine._stats()["max_hp"]))
+                val = max(1, int(round(float(spec.get("hp_val", 60)) * q_m)))
+                st["hp"] = min(max_hp, int(st.get("hp", max_hp)) + val)
+                extra["hp_healed"] = val
+                extra["dan_poison"] = float(xx["combat"].get("dan_poison", 0.0))
+                return True, f"享用灵膳「{spec['name']}」，气血 +{val}（零丹毒！）", extra
+            fb = xx.setdefault("food_buffs", {
+                "combat_xp_pct": 0, "combat_xp_until": 0.0,
+                "cult_exp_pct": 0, "cult_exp_until": 0.0,
+            })
+            dur = float(spec.get("duration_sec", 1800.0))
+            base_pct = float(spec.get("buff_pct", 15))
+            eff_pct = int(round(base_pct * (1.0 if q_m <= 1.0 else min(1.35, 1.0 + (q_m - 1.0) * 0.25))))
+            if f_type == "combat_xp":
+                fb["combat_xp_pct"] = eff_pct
+                fb["combat_xp_until"] = now + dur
+                extra["food_buff"] = {"type": "combat_xp", "pct": eff_pct, "minutes": int(dur // 60)}
+                return True, f"享用灵膳「{spec['name']}」，30分钟内实战五行剑艺经验 +{eff_pct}%！", extra
+            if f_type == "cult_exp":
+                fb["cult_exp_pct"] = eff_pct
+                fb["cult_exp_until"] = now + dur
+                extra["food_buff"] = {"type": "cult_exp", "pct": eff_pct, "minutes": int(dur // 60)}
+                return True, f"享用灵膳「{spec['name']}」，30分钟内吐纳与行中修修为 +{eff_pct}%！", extra
+            raise ValueError(f"「{spec['name']}」效果未定义")
 
         if cat in ("pill_hp", "pill_mp"):
             comb = xx["combat"]
@@ -2204,6 +2599,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             raise ValueError(f"{CAT.ELEMENTS[el]['name']}系剑道点不足（需 {cost_pts} 点，实战升 3 级剑艺获 1 点）")
         el_rec["pts"] = int(el_rec["pts"]) - cost_pts
         unl[sid] = cur_rank + 1
+        _record_codex_spell(xx, sid)
         # Auto-place newly unlocked active spell into first empty slot
         if cur_rank == 0 and not sp.get("passive"):
             slots = se["active_slots"]
@@ -2389,9 +2785,213 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         engine._add_spirit_sense(12)
         engine._sync_spirit_tier()
         xx["guide8"]["counters"]["forged_once"] += 1
+        _inc_commission(xx, "craft", 1)
         _award_life_xp(xx, "forge", 15, engine=engine)
         engine._log(f"🔥 以「{CAT.ITEMS[ingot_id]['name']}×{ingot_qty}」锻造本命飞剑升至 +{fs['forge_lv']}！剑脉共鸣大增！")
         return True, f"本命飞剑锻造成功！升至 +{fs['forge_lv']}", extra
+
+    # 25. xx_cast_spell — Server-authoritative single-target spell cast for click-to-lock & hotbar 1~6
+    if act == "xx_cast_spell":
+        se = xx["sword_elements"]
+        comb = xx["combat"]
+        stats = engine._stats()
+        area_id = str(st.get("area") or "0:稻草人")
+        if area_id not in BC.AREAS:
+            area_id = "0:稻草人"
+        area = BC.AREAS[area_id]
+        target_name = str(body.get("target_name") or area.get("name") or "").strip()
+        primary = se.get("primary") or "metal"
+        cds = se.setdefault("cooldowns", {})
+        unl = se.get("unlocked_spells") or {}
+        cur_mp = int(round(float(comb.get("mp", max_mp_for(r_stage, sub_l)))))
+
+        req_sid = str(body.get("spell_id") or "").strip()
+        req_slot = body.get("slot_idx")
+        chosen_sp: dict | None = None
+        is_basic = False
+
+        if req_sid:
+            sp_cand = CAT.SWORD_SPELL_MAP.get(req_sid)
+            if not sp_cand or sp_cand.get("passive"):
+                raise ValueError("无效的主动飞剑剑诀")
+            if sp_cand["layer"] > 0 and int(unl.get(req_sid, 0)) <= 0:
+                raise ValueError(f"尚未领悟剑诀「{sp_cand['name']}」")
+            chosen_sp = sp_cand
+        elif req_slot is not None:
+            s_idx = int(req_slot)
+            slots = se.get("active_slots") or []
+            if 0 <= s_idx < len(slots) and slots[s_idx] in CAT.SWORD_SPELL_MAP:
+                sp_cand = CAT.SWORD_SPELL_MAP[slots[s_idx]]
+                if not sp_cand.get("passive") and (sp_cand["layer"] == 0 or int(unl.get(sp_cand["id"], 0)) > 0):
+                    chosen_sp = sp_cand
+
+        if chosen_sp is None:
+            # Auto-select next ready affordable spell according to mind.strategy
+            chosen_sp = _select_ready_spell(xx, st, stats, now)
+
+        # Enforce cooldown & MP cost: fall back cleanly to 0-MP basic sword strike so continuous casting never stalls!
+        cd_rem = max(0.0, float(cds.get(chosen_sp["id"], 0.0)) - now)
+        need_mp = _spell_mp_cost(xx, chosen_sp)
+        if (chosen_sp["layer"] > 0 and cd_rem > 0.0) or cur_mp < need_mp:
+            chosen_sp = CAT.SWORD_SPELL_MAP[f"{primary}_basic"]
+            is_basic = True
+        elif chosen_sp["layer"] == 0:
+            is_basic = True
+
+        res = _resolve_single_spell_cast(
+            engine, st, xx, stats, chosen_sp, area_id, area, now,
+            is_basic=is_basic, award_per_cast_xp=True,
+        )
+        res["target_name"] = target_name or str(area.get("name") or "")
+        extra["cast_result"] = res
+        react_str = f" · {res['reaction']}" if res["reaction"] else ""
+        crit_str = " 暴击！" if res["crit"] else ""
+        kill_str = "（斩杀！）" if res["killed"] else ""
+        return True, f"御剑施放「{res['spell_name']}」造成 {res['dmg']} 伤害{crit_str}{react_str}{kill_str}", extra
+
+    # 26. xx_commission_claim — Claim daily Qingyun commission or active chest (30 / 60 / 90)
+    if act == "xx_commission_claim":
+        comm = _refresh_daily_commissions(xx)
+        cid = str(body.get("commission_id") or "").strip()
+        chest_at_raw = body.get("chest_at")
+
+        if cid:
+            spec = CAT.DAILY_COMMISSION_MAP.get(cid)
+            if not spec:
+                raise ValueError("未找到对应的青云剑令委托")
+            if cid in comm["claimed"]:
+                return True, f"「{spec['title']}」剑令赏赐今日已领取", extra
+            cur_v = int(comm["progress"].get(spec["counter"], 0))
+            if cur_v < int(spec["target"]):
+                raise ValueError(f"「{spec['title']}」尚未达成（{cur_v}/{spec['target']}）")
+            comm["claimed"].append(cid)
+            comm["activity"] = int(comm.get("activity", 0)) + int(spec["activity"])
+            comm["merit"] = int(comm.get("merit", 0)) + int(spec["merit"])
+            st["gold"] = int(st.get("gold", 0)) + int(spec["gold"])
+            extra["commission_reward"] = {
+                "id": cid, "activity": int(spec["activity"]),
+                "gold": int(spec["gold"]), "merit": int(spec["merit"]),
+            }
+            engine._log(f"📜 完成青云剑令「{spec['title']}」：活跃 +{spec['activity']} · 灵金 +{spec['gold']} · 剑功 +{spec['merit']}")
+            return True, f"已领取「{spec['title']}」：活跃 +{spec['activity']} · 灵金 +{spec['gold']} · 剑功 +{spec['merit']}", extra
+
+        if chest_at_raw is not None:
+            chest_at = int(chest_at_raw)
+            chest = CAT.DAILY_CHEST_MAP.get(chest_at)
+            if not chest:
+                raise ValueError("无效的活跃剑匣档位（30 / 60 / 90）")
+            if chest_at in comm["chests_claimed"]:
+                return True, f"{chest['label']}今日已领取", extra
+            if int(comm.get("activity", 0)) < chest_at:
+                raise ValueError(f"活跃度不足（需 {chest_at}，当前 {int(comm.get('activity', 0))}）")
+            comm["chests_claimed"].append(chest_at)
+            st["gold"] = int(st.get("gold", 0)) + int(chest["gold"])
+            granted_items: list[dict] = []
+            for it in chest["items"]:
+                raw_iid = str(it["item_id"])
+                resolved_iid = str(CAT.REALM_BREAK_TABLE[r_stage]["break_pill"]) if raw_iid == "__stage_break_pill__" else raw_iid
+                q_n = int(it["qty"])
+                add_item(xx, r_stage, resolved_iid, q_n, "common")
+                granted_items.append({"item_id": resolved_iid, "name": CAT.ITEMS[resolved_iid]["name"], "qty": q_n})
+            extra["chest_reward"] = {"at": chest_at, "gold": int(chest["gold"]), "items": granted_items}
+            it_str = " · ".join(f"{x['name']}×{x['qty']}" for x in granted_items)
+            engine._log(f"🎁 开启「{chest['label']}」：灵金 +{chest['gold']} · {it_str}")
+            return True, f"已开启「{chest['label']}」：灵金 +{chest['gold']} · {it_str}", extra
+
+        raise ValueError("请指定 commission_id 或 chest_at")
+
+    # 27. xx_merit_buy — Spend 剑功 in MERIT_SHOP (incl. +10 permanent warehouse slots up to +100)
+    if act == "xx_merit_buy":
+        comm = _refresh_daily_commissions(xx)
+        shop_id = str(body.get("shop_id") or "").strip()
+        spec = CAT.MERIT_SHOP_MAP.get(shop_id)
+        if not spec:
+            raise ValueError("未找到对应的剑功坊商品")
+        cost = int(spec["cost_merit"])
+        if int(comm.get("merit", 0)) < cost:
+            raise ValueError(f"剑功不足（需 {cost} 剑功，当前 {int(comm.get('merit', 0))}）")
+        if spec.get("wh_expand"):
+            max_ex = int(spec.get("max_extra", 100))
+            cur_ex = int(comm.get("wh_extra_slots", 0))
+            if cur_ex >= max_ex:
+                raise ValueError(f"洞府灵仓扩容已达上限（+{max_ex} 格）")
+            add_ex = min(int(spec["wh_expand"]), max_ex - cur_ex)
+            comm["merit"] = int(comm["merit"]) - cost
+            comm["wh_extra_slots"] = cur_ex + add_ex
+            new_cap = warehouse_max_slots(xx)
+            extra["warehouse_max"] = new_cap
+            engine._log(f"🏛️ 消耗 {cost} 剑功扩充洞府灵仓 +{add_ex} 格，当前上限 {new_cap} 格！")
+            return True, f"洞府灵仓扩容成功！上限提升至 {new_cap} 格", extra
+        comm["merit"] = int(comm["merit"]) - cost
+        add_item(xx, r_stage, str(spec["item_id"]), int(spec["qty"]), "common")
+        extra["bought"] = {"shop_id": shop_id, "item_id": spec["item_id"], "qty": int(spec["qty"])}
+        return True, f"消耗 {cost} 剑功兑换「{spec['name']}」成功！", extra
+
+    # 28. xx_item_appraise — Consume 1 tal_appraise (鉴宝符) to add prized resonance affix to gear
+    if act == "xx_item_appraise":
+        target = str(body.get("slot_or_id") or "").strip()
+        item = (st.get("worn") or {}).get(target)
+        if item is None:
+            item = next((x for x in (st.get("bag") or []) if str(x.get("id")) == target), None)
+        if not isinstance(item, dict):
+            raise ValueError("未找到要鉴定的装备")
+        if bool(item.get("appraised")):
+            raise ValueError(f"「{item.get('name', '装备')}」已完成鉴宝，灵纹已显现")
+        if count_item(xx, "tal_appraise", include_warehouse=True) < 1:
+            raise ValueError("缺少「鉴宝符」（可在洞府制符或青云剑令获取）")
+        consume_item(xx, "tal_appraise", qty=1, include_warehouse=True)
+
+        # Roll a prized elemental resonance or combat affix
+        se = xx["sword_elements"]
+        pool: list[tuple[str, str | None]] = [
+            ("element_dmg", "metal"),
+            ("element_dmg", "wood"),
+            ("element_dmg", "water"),
+            ("element_dmg", "fire"),
+            ("element_dmg", "earth"),
+            ("crit_rate", None),
+            ("hp_pct", None),
+            ("armor_pen", None),
+        ]
+        # Slight affinity bias toward player's chosen primary meridian if any
+        if se.get("primary") in CAT.ELEMENTS:
+            pool.append(("element_dmg", se["primary"]))
+        kind, el_key = random.choice(pool)
+        if kind == "element_dmg" and el_key is not None:
+            val = random.randint(6, 12)
+            label = f"{CAT.ELEMENTS[el_key]['name']}系剑威 +{val}%"
+        elif kind == "crit_rate":
+            val = random.randint(3, 6)
+            label = f"鉴宝会心 +{val}%"
+        elif kind == "hp_pct":
+            val = random.randint(6, 12)
+            label = f"鉴宝气血 +{val}%"
+            hp_add = max(4, int(round(max(10, int(item.get("hp", 20))) * (val / 100.0))))
+            item["hp"] = int(item.get("hp", 0)) + hp_add
+        else:
+            val = random.randint(6, 12)
+            label = f"鉴宝破甲 +{val}%"
+
+        affix_obj = {"kind": kind, "element": el_key, "value": val, "label": label}
+        item["appraised"] = True
+        item["appraise_affix"] = affix_obj
+        item["score"] = int(item.get("score", 10)) + val * 4
+        alist = item.get("affix_list")
+        if isinstance(alist, list):
+            alist.append({"key": "appraise", "label": "鉴宝灵纹", "value": label, "tone": "gold"})
+        extra["appraise_affix"] = affix_obj
+        extra["appraised_item"] = item
+        engine._log(f"🔍 鉴宝符生效！「{item['name']}」显现稀有灵纹：【{label}】！")
+        return True, f"鉴宝成功！「{item['name']}」激发灵纹【{label}】", extra
+
+    # 29. xx_offline_mode_set — Configure offline behavior (wander / meditate / rest)
+    if act == "xx_offline_mode_set":
+        off_mode = str(body.get("mode") or "").strip()
+        if off_mode not in CAT.OFFLINE_MODES:
+            raise ValueError("无效的离线模式（仅支持 wander / meditate / rest）")
+        xx["offline_mode"] = off_mode
+        meta = CAT.OFFLINE_MODES[off_mode]
+        return True, f"已将离线策略设为「{meta['name']}」", extra
 
     return False, "", {}
 
@@ -2428,7 +3028,7 @@ def _serialize_storage(bucket: dict, locked_set: set[str]) -> list[dict]:
             "sell_price": sell_p,
             "desc": spec["desc"],
             "locked": key in locked_set,
-            "usable": spec["cat"] in ("pill_cult", "pill_hp", "pill_mp") or (spec["cat"] == "talisman" and bool(spec.get("element"))),
+            "usable": spec["cat"] in ("pill_cult", "pill_hp", "pill_mp", "food") or (spec["cat"] == "talisman" and bool(spec.get("element"))),
             "is_tool": spec["cat"] == "tool",
             "tool_slot": spec.get("tool_slot"),
         })
@@ -2439,6 +3039,7 @@ def _serialize_storage(bucket: dict, locked_set: set[str]) -> list[dict]:
 def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict:
     xx = ensure_xx_state(st, now=now)
     _refill_daily_quota(xx)
+    _refresh_daily_commissions(xx)
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
     tbl = CAT.REALM_BREAK_TABLE[r_stage]
     max_l = int(tbl["layers"])
@@ -2574,6 +3175,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         })
 
     # Craft recipes (filtered to current + next realm)
+    codex_bon = calc_codex_bonuses(xx)
     craft_view: list[dict] = []
     for r in CAT.CRAFT_RECIPES:
         if int(r["req_stage"]) > r_stage + 1:
@@ -2588,7 +3190,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             }
             for iid, iq in r["ingredients"].items()
         ]
-        s_rate = min(0.98, float(r["success_rate"]) + 0.005 * max(0, sk_lv - int(r["req_lv"]))) if r["station"] == "alchemy" else 1.0
+        s_rate = min(0.99, float(r["success_rate"]) + 0.005 * max(0, sk_lv - int(r["req_lv"])) + codex_bon["alchemy_bonus_pct"] / 100.0) if r["station"] == "alchemy" else 1.0
         craft_view.append({
             "id": r["id"],
             "name": r["name"],
@@ -2620,6 +3222,127 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
 
     guide8_view = evaluate_guide8(st, xx)
 
+    # Active LingShan food buffs snapshot
+    fb = xx.get("food_buffs") or {}
+    c_xp_rem = max(0.0, float(fb.get("combat_xp_until", 0.0)) - now)
+    q_exp_rem = max(0.0, float(fb.get("cult_exp_until", 0.0)) - now)
+    food_buffs_view = {
+        "combat_xp_pct": int(fb.get("combat_xp_pct", 0)) if c_xp_rem > 0 else 0,
+        "combat_xp_rem_min": round(c_xp_rem / 60.0, 1) if c_xp_rem > 0 else 0.0,
+        "combat_xp_rem_sec": int(round(c_xp_rem)) if c_xp_rem > 0 else 0,
+        "cult_exp_pct": int(fb.get("cult_exp_pct", 0)) if q_exp_rem > 0 else 0,
+        "cult_exp_rem_min": round(q_exp_rem / 60.0, 1) if q_exp_rem > 0 else 0.0,
+        "cult_exp_rem_sec": int(round(q_exp_rem)) if q_exp_rem > 0 else 0,
+    }
+
+    # Qingyun Daily Commissions + Chests + Merit Shop snapshot
+    comm = _refresh_daily_commissions(xx)
+    comm_items_view: list[dict] = []
+    for c in CAT.DAILY_COMMISSIONS:
+        cur_p = int(comm["progress"].get(c["counter"], 0))
+        tgt = int(c["target"])
+        is_done = cur_p >= tgt
+        is_claimed = c["id"] in comm["claimed"]
+        comm_items_view.append({
+            "id": c["id"],
+            "title": c["title"],
+            "desc": c["desc"],
+            "counter": c["counter"],
+            "current": min(tgt, cur_p),
+            "target": tgt,
+            "done": is_done,
+            "claimed": is_claimed,
+            "can_claim": is_done and not is_claimed,
+            "activity": int(c["activity"]),
+            "gold": int(c["gold"]),
+            "merit": int(c["merit"]),
+        })
+    chests_view: list[dict] = []
+    for ch in CAT.DAILY_CHESTS:
+        at_v = int(ch["at"])
+        is_unl = int(comm.get("activity", 0)) >= at_v
+        is_clm = at_v in comm["chests_claimed"]
+        chests_view.append({
+            "at": at_v,
+            "label": ch["label"],
+            "reward_text": ch["reward_text"],
+            "gold": int(ch["gold"]),
+            "unlocked": is_unl,
+            "claimed": is_clm,
+            "can_claim": is_unl and not is_clm,
+        })
+    merit_shop_view: list[dict] = []
+    for sh in CAT.MERIT_SHOP:
+        can_b = int(comm.get("merit", 0)) >= int(sh["cost_merit"])
+        if sh.get("wh_expand") and int(comm.get("wh_extra_slots", 0)) >= int(sh.get("max_extra", 100)):
+            can_b = False
+        merit_shop_view.append({**sh, "can_buy": can_b})
+    commissions_view = {
+        "day": str(comm["day"]),
+        "activity": int(comm.get("activity", 0)),
+        "max_activity": 90,
+        "merit": int(comm.get("merit", 0)),
+        "wh_extra_slots": int(comm.get("wh_extra_slots", 0)),
+        "items": comm_items_view,
+        "chests": chests_view,
+        "shop": merit_shop_view,
+    }
+
+    # Codex mastery snapshot
+    codex_raw = xx.get("codex") or {"items": [], "mobs": [], "spells": []}
+    codex_view = {
+        "items": list(codex_raw.get("items") or []),
+        "mobs": list(codex_raw.get("mobs") or []),
+        "spells": list(codex_raw.get("spells") or []),
+        "counts": {
+            "items": len(codex_raw.get("items") or []),
+            "items_total": len(CAT.ITEMS),
+            "mobs": len(codex_raw.get("mobs") or []),
+            "mobs_total": len(BC.AREAS),
+            "spells": len(codex_raw.get("spells") or []),
+            "spells_total": len(CAT.SWORD_SPELLS),
+        },
+        "bonuses": dict(codex_bon),
+        "gather_speed_pct": codex_bon["gather_speed_pct"],
+        "alchemy_bonus_pct": codex_bon["alchemy_bonus_pct"],
+        "mob_dmg_pct": codex_bon["mob_dmg_pct"],
+    }
+
+    # Direct combat hotbar projection (6..8 slots)
+    cds = se.get("cooldowns") or {}
+    spell_bar_view: list[dict] = []
+    for s_idx, sid in enumerate(se.get("active_slots") or []):
+        sp = CAT.SWORD_SPELL_MAP.get(sid) if sid else None
+        if sp:
+            cd_rem = max(0.0, round(float(cds.get(sid, 0.0)) - now, 2))
+            mp_c = _spell_mp_cost(xx, sp)
+            is_unl = (int(sp["layer"]) == 0) or (int(unl.get(sid, 0)) > 0)
+            spell_bar_view.append({
+                "slot_idx": s_idx,
+                "spell_id": sid,
+                "name": sp["name"],
+                "element": sp["element"],
+                "color": CAT.ELEMENTS[sp["element"]]["color"],
+                "mp": mp_c,
+                "cd": float(sp["cd"]),
+                "cd_rem": cd_rem,
+                "ready": bool(is_unl and cd_rem <= 0.0 and cur_mp >= mp_c),
+                "unlocked": is_unl,
+            })
+        else:
+            spell_bar_view.append({
+                "slot_idx": s_idx,
+                "spell_id": None,
+                "name": "",
+                "element": None,
+                "color": "#6b665d",
+                "mp": 0,
+                "cd": 0.0,
+                "cd_rem": 0.0,
+                "ready": False,
+                "unlocked": False,
+            })
+
     return {
         "version": CAT.XX_VERSION,
         "schedule": {
@@ -2636,6 +3359,12 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "queue": [dict(x) for x in (sched.get("queue") or [])],
         },
         "guide8": guide8_view,
+        "food_buffs": food_buffs_view,
+        "commissions": commissions_view,
+        "codex": codex_view,
+        "offline_mode": str(xx.get("offline_mode") or "wander"),
+        "offline_modes_meta": CAT.OFFLINE_MODES,
+        "spell_bar": spell_bar_view,
         "breakthrough": {
             "stage": r_stage,
             "sub_layer": sub_l,
@@ -2699,7 +3428,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         },
         "warehouse": {
             "used": wh_used_slots(xx),
-            "max": WAREHOUSE_MAX_SLOTS,
+            "max": warehouse_max_slots(xx),
             "items": wh_items,
         },
         "sword_forge": {

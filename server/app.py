@@ -96,7 +96,7 @@ SID_LOGGED_OUT = "__logged_out__"
 
 BAG_MAX = 36
 SAVE_THROTTLE_SEC = 1.5
-HIGH_FREQ_ACTIONS = frozenset({"wave_sweep", "zone_hunt", "zone_target", "world_move", "slash"})
+HIGH_FREQ_ACTIONS = frozenset({"wave_sweep", "zone_hunt", "zone_target", "world_move", "slash", "xx_cast_spell"})
 PEER_TTL_SEC = 30.0
 
 _STATIC_CACHE: dict[str, tuple[float, bytes, bytes | None, str]] = {}
@@ -6249,7 +6249,9 @@ class SwordWorldEngine:
         if act.startswith("xx_"):
             handled, xx_issue, xx_extra = _XX_ENG.handle_xx_action(self, act, body)
             if handled:
-                self._save(force=True)
+                if xx_extra.get("cast_result", {}).get("killed"):
+                    force_save = True
+                self._save(force=force_save)
                 return self.snapshot(), xx_issue, xx_extra
 
         if act == "zone_area":
@@ -6302,8 +6304,9 @@ class SwordWorldEngine:
             _xx_st = _XX_ENG.ensure_xx_state(st)
             _xx_st["schedule"]["mode"] = "meditate"
             _xx_st["schedule"]["target_id"] = ""
-            _xx_st["schedule"]["label"] = "吐纳打坐"
+            _xx_st["schedule"]["label"] = "静室吐纳"
             _xx_st["guide8"]["counters"]["meditated"] += 1
+            _XX_ENG._inc_commission(_xx_st, "meditate", 1)
             issue = "已收剑闭关吐纳（行中修 1.0× 修为 + 功法熟练）"
         elif act == "zone_target":
             had_bb = bool(st.get("boss_battle"))

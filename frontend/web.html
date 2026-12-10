@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#d6d0c2">
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 山海大世界</title>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw62">
-  <link rel="stylesheet" href="./web-world.css?v=sw62">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw63">
+  <link rel="stylesheet" href="./web-world.css?v=sw63">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
   <style id="boss-key-dashboard-css">
     #boss-key-overlay {
@@ -488,6 +488,7 @@
             <div class="web-shield-fill" id="hud-shield-fill" style="width:0%"></div>
             <span class="web-hp-txt" id="hud-hp-txt">气血 100/100</span>
           </div>
+          <span class="web-mp-badge" id="hud-mp-badge" title="飞剑剑意 (法力)">意 <b id="hud-mp-txt">50/50</b></span>
           <span class="web-shield-badge" id="hud-shield-badge" hidden>🛡 +0</span>
         </div>
         <div class="web-hero-hover-tip" id="web-hero-hover-tip" role="tooltip"></div>
@@ -503,9 +504,9 @@
             <span class="web-landmark-warp-tag">▾</span>
           </button>
 
-          <button type="button" class="web-schedule-pill" id="web-schedule-pill" aria-expanded="false" aria-controls="web-schedule-popover" title="点击展开单线程日程快切">
+          <button type="button" class="web-schedule-pill" id="web-schedule-pill" aria-expanded="false" aria-controls="web-schedule-popover" title="点击展开今日日程快切">
             <span class="web-sched-dot is-meditate" id="web-sched-dot" aria-hidden="true"></span>
-            <span class="web-sched-lbl" id="web-sched-lbl">吐纳打坐</span>
+            <span class="web-sched-lbl" id="web-sched-lbl">静室吐纳</span>
             <span class="web-sched-pct" id="web-sched-pct">0%</span>
             <span class="web-sched-chev" aria-hidden="true">▾</span>
           </button>
@@ -632,18 +633,27 @@
         <div class="boss-time-track"><div class="boss-time-fill" id="boss-time-fill"></div></div>
       </div>
 
-      <!-- 野外目标妖物水墨血条（非安全区交战时浮现，首领战/安全区隐藏） -->
+      <!-- 野外目标妖物水墨血条（支持单点锁敌连放 + 五行剑印实时显示） -->
       <div class="web-target-bar" id="web-target-bar" hidden aria-label="目标妖物气血">
         <div class="web-target-head">
           <div class="web-target-title-wrap">
+            <span class="web-target-el" id="target-mob-el" hidden>木</span>
             <strong class="web-target-name" id="target-mob-name">枯木剑傀</strong>
             <span class="web-target-realm" id="target-mob-realm" hidden>炼体境·三层</span>
           </div>
-          <span class="web-target-tier" id="target-mob-tier">一阶·幽篁竹海</span>
+          <div class="web-target-head-r">
+            <span class="web-target-lock-pill" id="target-lock-pill" hidden>🎯 锁定施法中</span>
+            <span class="web-target-tier" id="target-mob-tier">一阶·幽篁竹海</span>
+            <button type="button" class="web-target-unlock-btn" id="btn-unlock-target" hidden title="解除目标锁定 (Esc)" aria-label="解除目标锁定">×</button>
+          </div>
         </div>
         <div class="web-ink-bar-frame is-target-hp">
           <div class="web-target-hp-fill" id="target-hp-fill" style="width:100%"></div>
           <span class="web-hp-txt" id="target-hp-txt">100 / 100</span>
+        </div>
+        <div class="web-target-foot" id="target-seal-row" hidden>
+          <span class="web-target-seal-badge" id="target-seal-badge" hidden>木印 5.0s</span>
+          <span class="web-target-status" id="target-cast-status" hidden>御剑靠近中...</span>
         </div>
       </div>
 
@@ -835,13 +845,15 @@
             <kbd class="web-keycap">R</kbd>
             <div class="web-skill-hover-tip" id="tip-skill-roam" role="tooltip"></div>
           </button>
+
+          <div class="web-xx-spell-strip" id="web-xx-spell-strip" role="group" aria-label="飞剑剑诀快捷栏" hidden></div>
         </div>
 
         <div class="web-controls-hint" tabindex="0" aria-label="查看键位说明">
           <span class="web-hint-pill-lbl">? 键位</span>
           <div class="web-controls-popover" role="tooltip">
             <div class="web-ctrl-pop-title">山海御剑键位</div>
-            <div class="web-ctrl-pop-line">WASD/单击 移步 · 双击/Space 剑斩 · Q 绝技 · E 万剑 · R 御敌 · F 开箱 · H/Esc 隐界面</div>
+            <div class="web-ctrl-pop-line">左键点怪 锁敌连放 · Tab 切敌 · WASD/点空地 移步 · Space 剑斩 · Q/E 绝技/万剑 · R 御敌 · Esc 解锁/老板键</div>
           </div>
         </div>
       </div>
@@ -1210,11 +1222,11 @@
   <script defer src="./ink-expansion.js?v=beast1"></script>
   <script defer src="./ink-bestiary.js?v=beast1"></script>
   <script defer src="./ink-mob-3d.js?v=beast1"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw60"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw63"></script>
   <script defer src="./webgl-ceremonies.js?v=sw54"></script>
   <script defer src="./tribulation-trial.js?v=sw54"></script>
-  <script defer src="./webgl-big-world.js?v=sw60"></script>
+  <script defer src="./webgl-big-world.js?v=sw63"></script>
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
-  <script defer src="./web-world.js?v=sw62"></script>
+  <script defer src="./web-world.js?v=sw63"></script>
 </body>
 </html>

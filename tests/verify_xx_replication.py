@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprehensive verification suite for SwordIdle x xxidle.com deep replication (sw62)."""
+"""Comprehensive verification suite for SwordIdle x xxidle.com deep replication (sw63)."""
 from __future__ import annotations
 
 import ast
@@ -45,11 +45,20 @@ def test_stdlib_and_clean_tokens() -> None:
                     check(a.name.split(".")[0] in stdlib, f"{fname}: non-stdlib import {a.name}")
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 check(node.module.split(".")[0] in stdlib, f"{fname}: non-stdlib from {node.module}")
+    check(CAT.XX_VERSION == "sw63", f"Expected XX_VERSION sw63, got {CAT.XX_VERSION}")
     check(len(CAT.REALM_BREAK_TABLE) == 10, "Expected 10 realms in REALM_BREAK_TABLE")
     check(len(CAT.ROOT_COMBOS) == 10, f"Expected 10 ROOT_COMBOS, got {len(CAT.ROOT_COMBOS)}")
     check(len(CAT.SWORD_SPELLS) == 55, f"Expected 55 SWORD_SPELLS, got {len(CAT.SWORD_SPELLS)}")
     check(sum(s["reward_gold"] for s in CAT.GUIDE8_STEPS) == 500, "GUIDE8 total reward must be 500 gold")
-    print("[PASS] Stdlib-only AST check, zero forbidden tokens, and catalog completeness")
+    check("cook" in CAT.LIFE_SKILLS_META and CAT.LIFE_SKILLS_META["cook"]["name"] == "剑厨灵膳", "Missing cook life skill")
+    for iid in ("beast_meat", "hard_meat", "spirit_meat", "food_hp_t1", "food_combat_t1", "food_qi_t1", "food_hp_t2", "food_combat_t2", "tal_appraise"):
+        check(iid in CAT.ITEMS, f"Missing sw63 item {iid}")
+    check(len(CAT.DAILY_COMMISSIONS) == 4, "Expected 4 daily commissions")
+    check([c["at"] for c in CAT.DAILY_CHESTS] == [30, 60, 90], "Expected 30/60/90 daily chests")
+    check(len(CAT.MERIT_SHOP) == 4, "Expected 4 merit shop entries")
+    check(CAT.MIND_PRESETS["steady"]["name"] == "稳剑守元", "Mind preset naming mismatch")
+    check(CAT.MIND_STRATEGIES["combo"]["name"] == "相生连斩", "Mind strategy naming mismatch")
+    print("[PASS] Stdlib-only AST check, zero forbidden tokens, and sw63 catalog completeness")
 
 
 def test_guide8_full_walkthrough() -> None:
@@ -355,9 +364,211 @@ def test_economy_gear_tools_fish_alt_and_offline() -> None:
             shutil.copy(legacy_src, legacy_dst)
             eng_leg = sa.SwordWorldEngine(account_id="leg_xx", save_path=legacy_dst, fresh=False)
             snap_leg = eng_leg.snapshot()
-            check("xx" in snap_leg["world"] and snap_leg["world"]["xx"]["version"] == "sw62", "Legacy save should gain xx state")
+            check("xx" in snap_leg["world"] and snap_leg["world"]["xx"]["version"] == "sw63", "Legacy save should gain sw63 xx state")
             check(legacy_src.read_bytes() == orig_bytes, "Real data/save.json must NEVER be modified!")
     print("[PASS] Economy (fish alt, real gear forge/enhance/repair/decompose, tools, lock/sell), 24h offline & legacy save")
+
+
+def test_lingshan_cooking_and_buffs() -> None:
+    with tempfile.TemporaryDirectory() as td:
+        eng = sa.SwordWorldEngine(account_id="cook1", save_path=Path(td) / "cook1.json", fresh=True)
+        xx = eng.state["xx"]
+        # Seed ingredients for 3 tier-1 LingShan dishes
+        ENG.add_item(xx, 0, "spirit_crucian", 2)
+        ENG.add_item(xx, 0, "spirit_grass", 6)
+        ENG.add_item(xx, 0, "pine_wood", 6)
+        ENG.add_item(xx, 0, "beast_meat", 3)
+
+        # Cook 清炖灵鲫羹
+        eng.action({"action": "xx_schedule_set", "mode": "craft", "target_id": "cook_hp_t1", "count": 1})
+        ENG.tick_xx(eng, eng.state, 7.0, time.time())
+        check(ENG.count_item(xx, "food_hp_t1") >= 1, "Failed to cook 清炖灵鲫羹")
+
+        # Cook 炙烤妖兽肉
+        eng.action({"action": "xx_schedule_set", "mode": "craft", "target_id": "cook_combat_t1", "count": 1})
+        ENG.tick_xx(eng, eng.state, 9.0, time.time())
+        check(ENG.count_item(xx, "food_combat_t1") >= 1, "Failed to cook 炙烤妖兽肉")
+
+        # Cook 青草养气汤
+        eng.action({"action": "xx_schedule_set", "mode": "craft", "target_id": "cook_qi_t1", "count": 1})
+        ENG.tick_xx(eng, eng.state, 9.0, time.time())
+        check(ENG.count_item(xx, "food_qi_t1") >= 1, "Failed to cook 青草养气汤")
+
+        # 1) 清炖灵鲫羹 heals immediately with ZERO dan_poison even when dan_poison == 100!
+        eng.state["hp"] = 10
+        xx["combat"]["dan_poison"] = 100.0
+        _, _, ex_hp = eng.action({"action": "xx_bag_use", "item_id": "food_hp_t1"})
+        check(eng.state["hp"] >= 70, f"清炖灵鲫羹 should heal >=60 HP, got {eng.state['hp']}")
+        check(ex_hp["dan_poison"] == 100.0 and xx["combat"]["dan_poison"] <= 100.0, f"清炖灵鲫羹 must add ZERO dan_poison, got {ex_hp['dan_poison']} / {xx['combat']['dan_poison']}")
+
+        # 2) 炙烤妖兽肉 boosts elemental XP by +18%
+        eng.action({"action": "xx_bag_use", "item_id": "food_combat_t1"})
+        snap = eng.snapshot()["world"]["xx"]
+        check(snap["food_buffs"]["combat_xp_pct"] >= 18, f"Expected >=18% combat_xp buff, got {snap['food_buffs']}")
+        check(snap["food_buffs"]["combat_xp_rem_min"] > 29.0, "Combat food buff should last 30 min")
+        gained_xp = ENG._award_element_xp(xx, "metal", 100)
+        check(gained_xp >= 118, f"Food combat buff should boost 100 xp to >=118, got {gained_xp}")
+
+        # 3) 青草养气汤 boosts cultivation EXP/hr by +15%
+        base_exp_hr, _ = ENG.calc_cult_exp_per_hr(eng.state, mode="meditate")
+        eng.action({"action": "xx_bag_use", "item_id": "food_qi_t1"})
+        buffed_exp_hr, _ = ENG.calc_cult_exp_per_hr(eng.state, mode="meditate")
+        check(buffed_exp_hr > base_exp_hr * 1.14, f"青草养气汤 should boost cult exp/hr +15%: {base_exp_hr} -> {buffed_exp_hr}")
+    print("[PASS] LingShan cooking (0 dan_poison heal, +18% combat XP buff, +15% cult EXP buff)")
+
+
+def test_cast_spell_and_spell_bar() -> None:
+    with tempfile.TemporaryDirectory() as td:
+        eng = sa.SwordWorldEngine(account_id="cast1", save_path=Path(td) / "cast1.json", fresh=True)
+        eng.action({"action": "xx_meridian_set", "primary": "wood", "secondary": "fire"})
+        eng.action({"action": "xx_spell_unlock", "spell_id": "wood_l1_a"})
+        eng.action({"action": "xx_spell_unlock", "spell_id": "fire_l1_a"})
+        eng.action({"action": "xx_spell_auto_setup"})
+
+        # 1) Cast wood_l1_a explicitly -> sets wood seal, deducts MP, sets cooldown
+        mp_before = int(eng.state["xx"]["combat"]["mp"])
+        snap1, _, extra1 = eng.action({"action": "xx_cast_spell", "spell_id": "wood_l1_a", "target_name": "稻草人"})
+        cr1 = extra1["cast_result"]
+        for k in ("spell_id", "spell_name", "element", "dmg", "crit", "is_basic", "reaction", "seal_element", "seal_ttl", "mp_cost", "mp", "max_mp", "hp", "max_hp", "killed", "cd_sec"):
+            check(k in cr1, f"cast_result missing key {k}")
+        check(cr1["spell_id"] == "wood_l1_a" and cr1["element"] == "wood" and cr1["dmg"] > 0, f"Bad cast 1: {cr1}")
+        check(cr1["mp"] < mp_before and cr1["mp_cost"] > 0, "Active spell should deduct MP")
+        check(cr1["seal_element"] == "wood" and cr1["seal_ttl"] == 6.0, "Wood seal should be set")
+
+        # Verify spell_bar projection shows cd_rem > 0 for wood_l1_a
+        sbar = snap1["world"]["xx"]["spell_bar"]
+        check(len(sbar) == 6, f"Expected 6 spell_bar slots at Stage 0, got {len(sbar)}")
+        w_slot = next((s for s in sbar if s["spell_id"] == "wood_l1_a"), None)
+        check(w_slot is not None and w_slot["cd_rem"] > 0 and w_slot["ready"] is False, f"wood_l1_a should show cd_rem>0 in spell_bar: {w_slot}")
+
+        # 2) Cast fire_l1_a onto wood seal -> triggers 相生·借木生火 reaction!
+        _, _, extra2 = eng.action({"action": "xx_cast_spell", "spell_id": "fire_l1_a"})
+        cr2 = extra2["cast_result"]
+        check(cr2["spell_id"] == "fire_l1_a" and "相生" in cr2["reaction"] and "借木生火" in cr2["reaction"], f"Expected 相生·借木生火 reaction: {cr2}")
+
+        # 3) Cast fire_l1_a again immediately while on CD -> cooldown enforced via basic fallback (never stalls!)
+        _, _, extra3 = eng.action({"action": "xx_cast_spell", "spell_id": "fire_l1_a"})
+        cr3 = extra3["cast_result"]
+        check(cr3["is_basic"] is True and cr3["mp_cost"] == 0 and cr3["dmg"] > 0, f"On-CD cast should fallback to basic: {cr3}")
+
+        # 4) Out of MP -> auto cast falls back cleanly to basic strike with 0 MP cost
+        eng.state["xx"]["combat"]["mp"] = 0
+        _, _, extra4 = eng.action({"action": "xx_cast_spell"})
+        cr4 = extra4["cast_result"]
+        check(cr4["is_basic"] is True and cr4["mp_cost"] == 0 and cr4["dmg"] > 0, f"0-MP cast must fallback to basic: {cr4}")
+
+        # 5) Keep casting until mob killed -> increments kills, commissions.hunt & codex.mobs
+        kills_before = eng.state["kills"]
+        killed_any = False
+        for _ in range(25):
+            _, _, ex_k = eng.action({"action": "xx_cast_spell"})
+            if ex_k["cast_result"]["killed"]:
+                killed_any = True
+                break
+        check(killed_any and eng.state["kills"] > kills_before, "Continuous xx_cast_spell should kill target mob")
+        check(eng.state["xx"]["commissions"]["progress"]["hunt"] >= 1, "Kill via xx_cast_spell should progress hunt commission")
+        check(eng.state["area"] in eng.state["xx"]["codex"]["mobs"], "Kill should record mob in xx codex")
+    print("[PASS] Server-authoritative xx_cast_spell (seals, reactions, CD/MP fallback, kills & spell_bar)")
+
+
+def test_commissions_chests_and_merit_shop() -> None:
+    with tempfile.TemporaryDirectory() as td:
+        eng = sa.SwordWorldEngine(account_id="comm1", save_path=Path(td) / "comm1.json", fresh=True)
+        xx = eng.state["xx"]
+        # Drive all 4 commission counters
+        ENG._inc_commission(xx, "gather", 6)
+        ENG._inc_commission(xx, "craft", 2)
+        ENG._inc_commission(xx, "hunt", 10)
+        ENG._inc_commission(xx, "meditate", 1)
+
+        gold0 = eng.state["gold"]
+        for cid in ("c_gather", "c_craft", "c_hunt", "c_meditate"):
+            eng.action({"action": "xx_commission_claim", "commission_id": cid})
+        comm = xx["commissions"]
+        check(comm["activity"] == 110, f"Expected 110 activity, got {comm['activity']}")
+        check(comm["merit"] == 70, f"Expected 70 merit, got {comm['merit']}")
+        check(eng.state["gold"] == gold0 + 180, f"Expected +180 gold from commissions, got {eng.state['gold'] - gold0}")
+
+        # Claim all 3 active chests (30 / 60 / 90)
+        eng.action({"action": "xx_commission_claim", "chest_at": 30})
+        eng.action({"action": "xx_commission_claim", "chest_at": 60})
+        eng.action({"action": "xx_commission_claim", "chest_at": 90})
+        check(ENG.count_item(xx, "sand_t1") >= 2, "30-chest should grant sand_t1 x2")
+        check(ENG.count_item(xx, "tal_appraise") >= 1, "60-chest should grant tal_appraise x1")
+        check(ENG.count_item(xx, "pill_cult_t1") >= 2, "60-chest should grant pill_cult_t1 x2")
+        check(ENG.count_item(xx, "tal_protect") >= 1, "90-chest should grant tal_protect x1")
+        check(ENG.count_item(xx, "pill_break_t0") >= 3, "90-chest should grant current-stage break pill x2 (+1 starter)")
+
+        # Merit shop: buy +10 warehouse expansion & sand
+        comm["merit"] = 100
+        eng.action({"action": "xx_merit_buy", "shop_id": "m_wh_expand"})
+        snap = eng.snapshot()["world"]["xx"]
+        check(snap["warehouse"]["max"] == 110, f"Expected warehouse max 110 after expand, got {snap['warehouse']['max']}")
+        check(snap["commissions"]["merit"] == 20, "Merit should deduct 80 for warehouse expansion")
+        eng.action({"action": "xx_merit_buy", "shop_id": "m_sand"})
+        check(ENG.count_item(xx, "sand_t1") >= 5, "m_sand should grant +3 sand_t1")
+    print("[PASS] Qingyun daily commissions, 30/60/90 active chests & merit shop (+10 warehouse slots)")
+
+
+def test_item_appraise_codex_and_offline_modes() -> None:
+    with tempfile.TemporaryDirectory() as td:
+        eng = sa.SwordWorldEngine(account_id="app1", save_path=Path(td) / "app1.json", fresh=True)
+        xx = eng.state["xx"]
+
+        # 1) Craft tal_appraise and appraise a forged weapon
+        ENG.add_item(xx, 0, "talisman_paper", 2)
+        ENG.add_item(xx, 0, "cinnabar", 1)
+        eng.action({"action": "xx_schedule_set", "mode": "craft", "target_id": "tal_appraise", "count": 1})
+        ENG.tick_xx(eng, eng.state, 9.0, time.time())
+        check(ENG.count_item(xx, "tal_appraise") >= 1, "Failed to craft tal_appraise")
+
+        ENG.add_item(xx, 0, "bronze_ingot", 2)
+        ENG.add_item(xx, 0, "pine_wood", 1)
+        eng.action({"action": "xx_schedule_set", "mode": "craft", "target_id": "gear_t1_weapon", "count": 1})
+        ENG.tick_xx(eng, eng.state, 6.0, time.time())
+        gear = eng.state["bag"][-1]
+        _, _, ex_ap = eng.action({"action": "xx_item_appraise", "slot_or_id": gear["id"]})
+        check(gear.get("appraised") is True and "appraise_affix" in gear, "Gear should be marked appraised with affix")
+        check(ex_ap["appraise_affix"]["label"], "Appraise affix label must be non-empty")
+        check(ENG.count_item(xx, "tal_appraise") == 0, "tal_appraise should be consumed")
+        # Double appraise must fail
+        dup_failed = False
+        try:
+            ENG.add_item(xx, 0, "tal_appraise", 1)
+            eng.action({"action": "xx_item_appraise", "slot_or_id": gear["id"]})
+        except ValueError:
+            dup_failed = True
+        check(dup_failed, "Re-appraising an already appraised item must fail")
+
+        # 2) Codex tracking & permanent mastery bonuses
+        cyc_before = ENG.calc_gather_cycle_sec(xx, CAT.GATHER_NODE_MAP["copper_ore"])
+        for mat in ("copper_ore", "tin_ore", "iron_ore", "dark_iron_ore", "spirit_silver_ore", "star_iron_ore",
+                    "birch_wood", "green_bamboo", "cloud_flower", "red_ganoderma", "spirit_carp", "silver_trout",
+                    "beast_meat", "beast_bone", "beast_hide", "ess_metal", "ess_wood", "ess_water"):
+            ENG.add_item(xx, 0, mat, 1)
+        ENG._record_codex_mob(xx, "0:稻草人")
+        ENG._record_codex_mob(xx, "0:蛤蟆")
+        snap_c = eng.snapshot()["world"]["xx"]["codex"]
+        check(snap_c["gather_speed_pct"] > 0 and snap_c["alchemy_bonus_pct"] > 0 and snap_c["mob_dmg_pct"] >= 2.0, f"Codex bonuses missing: {snap_c}")
+        cyc_after = ENG.calc_gather_cycle_sec(xx, CAT.GATHER_NODE_MAP["copper_ore"])
+        check(cyc_after < cyc_before, f"Codex gather_speed_pct should reduce gather cycle: {cyc_before} -> {cyc_after}")
+
+        # 3) Offline modes: rest / meditate / wander
+        eng.action({"action": "xx_offline_mode_set", "mode": "rest"})
+        check(eng.snapshot()["world"]["xx"]["offline_mode"] == "rest", "offline_mode should be rest")
+        xx["combat"]["dan_poison"] = 50.0
+        rep_rest = ENG.settle_offline_xx(eng, eng.state, 1800)
+        check(rep_rest["exp"] == 0 and rep_rest["gold"] == 0 and xx["combat"]["dan_poison"] == 0.0, f"Rest mode failed: {rep_rest}")
+
+        eng.action({"action": "xx_offline_mode_set", "mode": "meditate"})
+        rep_med = ENG.settle_offline_xx(eng, eng.state, 3600)
+        check(rep_med["exp"] > 0 and rep_med["gold"] == 0 and rep_med["mode"] == "meditate", f"Meditate mode failed: {rep_med}")
+
+        eng.action({"action": "xx_offline_mode_set", "mode": "wander"})
+        eng.action({"action": "xx_schedule_set", "mode": "meditate"})
+        rep_wan = ENG.settle_offline_xx(eng, eng.state, 3600)
+        check(rep_wan["exp"] > 0 and rep_wan["gold"] > 0 and len(rep_wan["items"]) > 0, f"Wander mode failed: {rep_wan}")
+    print("[PASS] Item appraisal (鉴宝符), codex permanent mastery bonuses & offline modes (wander/meditate/rest)")
 
 
 def main() -> None:
@@ -368,7 +579,11 @@ def main() -> None:
     test_five_element_spells_reactions_and_xp_split()
     test_heart_method_ai_dan_poison_and_preview()
     test_economy_gear_tools_fish_alt_and_offline()
-    print("\nALL XXIDLE DEEP REPLICATION (SW62) BACKEND TESTS PASSED!")
+    test_lingshan_cooking_and_buffs()
+    test_cast_spell_and_spell_bar()
+    test_commissions_chests_and_merit_shop()
+    test_item_appraise_codex_and_offline_modes()
+    print("\nALL XXIDLE DEEP REPLICATION (SW63) BACKEND TESTS PASSED!")
 
 
 if __name__ == "__main__":

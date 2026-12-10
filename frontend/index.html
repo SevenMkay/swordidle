@@ -18,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw62">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw63">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
 </head>
 <body data-game-platform="original" data-world-host="static">
@@ -76,7 +76,7 @@
       <div class="mobile-schedule-strip" id="mobile-schedule-strip" hidden>
         <div class="sched-strip-main" id="sched-strip-main" role="button" tabindex="0" title="前往当前日程所在页">
           <span class="sched-mode-ico" id="sched-mode-ico">吐</span>
-          <span class="sched-label" id="sched-label">吐纳打坐</span>
+          <span class="sched-label" id="sched-label">静室吐纳</span>
           <div class="sched-mini-track" aria-hidden="true"><div class="sched-mini-fill" id="sched-mini-fill"></div></div>
           <span class="sched-rate" id="sched-rate">+12修/时</span>
         </div>
@@ -261,8 +261,42 @@
           <div class="loot-compare-card" id="loot-compare-card" hidden></div>
         </div>
 
-        <!-- 底部拇指核心操作区（显眼修为渡劫条 + 三键控剑台） -->
+        <!-- 底部拇指核心操作区（锁定妖兽战况 + 气血剑意 + 飞剑法术快捷槽 + 修为条 + 三键控剑台） -->
         <div class="thumb-controls">
+          <!-- 锁定目标与气血/剑意紧凑栏 -->
+          <div class="mob-lock-combat-bar" id="mobile-lock-combat-bar" aria-label="锁敌施法与气血剑意">
+            <div class="mob-lock-row" id="mobile-lock-target-row" hidden>
+              <div class="mob-lock-meta">
+                <span class="mob-lock-dot" aria-hidden="true"></span>
+                <strong class="mob-lock-name" id="mob-lock-name">枯木剑傀</strong>
+                <span class="mob-lock-el" id="mob-lock-el">木</span>
+                <span class="mob-lock-seal" id="mob-lock-seal" hidden>木印 4.5s</span>
+              </div>
+              <div class="mob-lock-hp-wrap">
+                <div class="mob-lock-hp-track"><div class="mob-lock-hp-fill" id="mob-lock-hp-fill" style="width:100%"></div></div>
+                <span class="mob-lock-hp-txt" id="mob-lock-hp-txt">100/100</span>
+              </div>
+              <div class="mob-lock-acts">
+                <button type="button" class="mob-lock-btn" id="btn-mob-cycle-target" title="切换锁定妖兽">换怪</button>
+                <button type="button" class="mob-lock-btn is-stop" id="btn-mob-stop-cast" title="停止连续施法">停施×</button>
+              </div>
+            </div>
+            <div class="mob-vitals-dual" id="mobile-combat-vitals">
+              <div class="mob-vital-pill is-hp">
+                <span class="mob-vital-lbl">气血</span>
+                <div class="mob-vital-track"><div class="mob-vital-fill is-hp" id="mob-vital-hp-fill" style="width:100%"></div></div>
+                <b class="mob-vital-num" id="mob-vital-hp-txt">100/100</b>
+              </div>
+              <div class="mob-vital-pill is-mp">
+                <span class="mob-vital-lbl">剑意</span>
+                <div class="mob-vital-track"><div class="mob-vital-fill is-mp" id="mob-vital-mp-fill" style="width:100%"></div></div>
+                <b class="mob-vital-num" id="mob-vital-mp-txt">50/50</b>
+              </div>
+            </div>
+            <!-- 飞剑法术快捷槽（最多 6-8 槽横排点触即放） -->
+            <div class="mob-xx-spell-strip" id="mobile-xx-spell-strip" aria-label="飞剑法术快捷槽" hidden></div>
+          </div>
+
           <div class="cult-bar-box" id="mob-bottom-cult-bar" role="region" aria-label="修为进度与破境状态">
             <div class="cult-head">
               <div class="cult-realm-wrap">
@@ -477,10 +511,10 @@
   <script defer src="./ink-expansion.js?v=beast1"></script>
   <script defer src="./ink-bestiary.js?v=beast1"></script>
   <script defer src="./ink-mob-3d.js?v=beast1"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw60"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw63"></script>
   <script defer src="./webgl-ceremonies.js?v=sw54"></script>
   <script defer src="./tribulation-trial.js?v=sw54"></script>
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
-  <script defer src="./sword-idle.js?v=sw62"></script>
+  <script defer src="./sword-idle.js?v=sw63"></script>
 </body>
 </html>

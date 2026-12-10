@@ -1886,11 +1886,19 @@
     let lastHeroHitAt = -99;
     let lockedTargetMob = null;
     let lockedTargetTimer = 0;
+    let manualLockedMob = null;
+    let hoveredMob = null;
+    let _mobUidSeq = 0;
     let lastHitMob = null;
     let lastHitMobAt = -99;
     let focusedCombatMob = null;
     let targetLockSeal3d = null;
     let targetLockSealMat = null;
+    let lockedReticleGroup = null;
+    let lockedReticleOuter = null;
+    let lockedReticleInner = null;
+    let lockedReticleTicks = null;
+    let hoverReticleMesh = null;
     const windupRingPool3d = [];
     const _windupSlotMobs = [null, null, null, null];
     const _windupSlotScore = [Infinity, Infinity, Infinity, Infinity];
@@ -9463,6 +9471,7 @@
       );
       const hp = Math.max(800, Math.round(cfgBaseHp * 4.5), Math.round(refHit * 42));
       const bossMob = {
+        uid: 'mob_' + (++_mobUidSeq),
         mesh,
         species,
         specialKind: null,
@@ -9615,6 +9624,7 @@
       }
 
       mobs.push({
+        uid: 'mob_' + (++_mobUidSeq),
         mesh,
         species,
         specialKind,
@@ -9720,6 +9730,7 @@
       );
       const hp = Math.max(70, Math.round(cfgBaseHp * 0.55), Math.round(refHit * 3.2));
       mobs.push({
+        uid: 'mob_' + (++_mobUidSeq),
         mesh,
         species: 'mini',
         specialKind: null,
@@ -10711,6 +10722,12 @@
     function removeMobAt(idx) {
       const m = mobs[idx];
       if (!m) return;
+      if (manualLockedMob === m) {
+        manualLockedMob = null;
+      }
+      if (hoveredMob === m) {
+        hoveredMob = null;
+      }
       if (lockedTargetMob === m) {
         lockedTargetMob = null;
         lockedTargetTimer = 0;
@@ -10949,9 +10966,95 @@
       return { x: 0, z: -22, name: '升仙台' };
     }
 
+    const MANUAL_LOCK_MAX_DIST = 48.0;
+    const CAST_RANGE_DEFAULT = 11.5;
+
+    function ensureMobUid(m) {
+      if (!m) return '';
+      if (!m.uid) m.uid = 'mob_' + (++_mobUidSeq);
+      return m.uid;
+    }
+
+    function validateManualLockedMob() {
+      if (isPeacefulTownMode() || heroDeadTimer > 0) {
+        manualLockedMob = null;
+        hoveredMob = null;
+        return null;
+      }
+      if (hoveredMob && (hoveredMob.hp <= 0 || mobs.indexOf(hoveredMob) < 0)) {
+        hoveredMob = null;
+      }
+      if (!manualLockedMob) return null;
+      if (manualLockedMob.hp <= 0 || mobs.indexOf(manualLockedMob) < 0) {
+        manualLockedMob = null;
+        return null;
+      }
+      const d = Math.hypot(manualLockedMob.x - heroPos.x, manualLockedMob.z - heroPos.z);
+      if (d > MANUAL_LOCK_MAX_DIST) {
+        manualLockedMob = null;
+        return null;
+      }
+      return manualLockedMob;
+    }
+
+    function serializeTargetMob(m, forceLocked = null) {
+      if (!m) return null;
+      const d = Math.hypot(m.x - heroPos.x, m.z - heroPos.z);
+      const rStage = Number.isFinite(m.realmStage) ? m.realmStage : (m.reqStage || 0);
+      const rName = m.realmName || formatMobRealmLabel(rStage, Boolean(m.elite || m.isBoss));
+      const isLocked = forceLocked !== null ? Boolean(forceLocked) : Boolean(manualLockedMob && m === manualLockedMob);
+      return {
+        uid: ensureMobUid(m),
+        name: getMobDisplayName(m),
+        species: m.species,
+        hp: Math.max(0, Math.round(m.hp)),
+        maxHp: Math.max(1, Math.round(m.maxHp)),
+        elite: Boolean(m.elite),
+        isBoss: Boolean(m.isBoss),
+        realmStage: rStage,
+        realmName: rName,
+        tierTag: m.tierTag || '一阶 · 凡胎',
+        x: m.x,
+        z: m.z,
+        dist: Number(d.toFixed(1)),
+        inCastRange: d <= CAST_RANGE_DEFAULT,
+        locked: isLocked,
+      };
+    }
+
+    function projectWorldToScreen(wx, wy, wz) {
+      if (!canvas) return null;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      if (mode2D) {
+        const ppu = getPxPerUnit2D();
+        const p = w2s2D(wx, wz, wy, ppu);
+        return {
+          x: rect.left + p.x,
+          y: rect.top + p.y,
+          localX: p.x,
+          localY: p.y,
+          visible: p.x >= -120 && p.x <= rect.width + 120 && p.y >= -120 && p.y <= rect.height + 120,
+        };
+      }
+      if (!camera || !_v3) return null;
+      _v3.set(wx, wy, wz);
+      _v3.project(camera);
+      const lx = (_v3.x * 0.5 + 0.5) * rect.width;
+      const ly = (-_v3.y * 0.5 + 0.5) * rect.height;
+      const inFrustum = _v3.z >= -1 && _v3.z <= 1;
+      return {
+        x: rect.left + lx,
+        y: rect.top + ly,
+        localX: lx,
+        localY: ly,
+        visible: inFrustum && lx >= -120 && lx <= rect.width + 120 && ly >= -120 && ly <= rect.height + 120,
+      };
+    }
+
     function resolveTargetMob() {
-      let target = null;
-      if (lockedTargetMob && lockedTargetTimer > 0 && lockedTargetMob.hp > 0) {
+      let target = validateManualLockedMob();
+      if (!target && lockedTargetMob && lockedTargetTimer > 0 && lockedTargetMob.hp > 0) {
         const dLock = Math.hypot(lockedTargetMob.x - heroPos.x, lockedTargetMob.z - heroPos.z);
         const lockRange = lockedTargetMob.isBoss ? 38.0 : 18.0;
         if (dLock <= lockRange && mobs.indexOf(lockedTargetMob) >= 0) {
@@ -10975,23 +11078,13 @@
         }
       }
       if (!target) return null;
-      const rStage = Number.isFinite(target.realmStage) ? target.realmStage : (target.reqStage || 0);
-      const rName = target.realmName || formatMobRealmLabel(rStage, Boolean(target.elite || target.isBoss));
-      return {
-        name: getMobDisplayName(target),
-        species: target.species,
-        hp: Math.max(0, Math.round(target.hp)),
-        maxHp: Math.max(1, Math.round(target.maxHp)),
-        elite: Boolean(target.elite),
-        isBoss: Boolean(target.isBoss),
-        realmStage: rStage,
-        realmName: rName,
-        tierTag: target.tierTag || '一阶 · 凡胎',
-      };
+      return serializeTargetMob(target);
     }
 
     function resolveFocusedCombatMob() {
       if (isPeacefulTownMode() || heroDeadTimer > 0 || !mobs.length) return null;
+      const manual = validateManualLockedMob();
+      if (manual) return manual;
       const focusRange = 14.5;
       if (lastHitMob && lastHitMob.hp > 0 && (clockTime - lastHitMobAt) <= 4.5) {
         if (mobs.indexOf(lastHitMob) >= 0) {
@@ -11047,6 +11140,88 @@
         scene.add(targetLockSeal3d);
       }
 
+      // 1B. 主动点击锁敌 3D 朱砂鎏金双环 + 四方墨尖标尺（depthWrite: false，零每帧分配）
+      if (!lockedReticleGroup) {
+        lockedReticleGroup = new THREE.Group();
+        lockedReticleOuter = new THREE.Group();
+        lockedReticleInner = new THREE.Group();
+        lockedReticleTicks = new THREE.Group();
+
+        const outerMat = new THREE.MeshBasicMaterial({
+          color: '#c83b2b',
+          transparent: true,
+          opacity: 0.90,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        const arcGap = 0.22;
+        const arcLen = Math.PI * 0.5 - arcGap * 2;
+        for (let k = 0; k < 4; k++) {
+          const segGeo = new THREE.RingGeometry(0.92, 1.07, 12, 1, k * Math.PI * 0.5 + arcGap, arcLen);
+          const segMesh = new THREE.Mesh(segGeo, outerMat);
+          segMesh.rotation.x = -Math.PI * 0.5;
+          segMesh.renderOrder = 6;
+          lockedReticleOuter.add(segMesh);
+        }
+
+        const innerMat = new THREE.MeshBasicMaterial({
+          color: '#e8c468',
+          transparent: true,
+          opacity: 0.86,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        for (let k = 0; k < 2; k++) {
+          const inGeo = new THREE.RingGeometry(0.67, 0.75, 20, 1, k * Math.PI + 0.18, Math.PI - 0.36);
+          const inMesh = new THREE.Mesh(inGeo, innerMat);
+          inMesh.rotation.x = -Math.PI * 0.5;
+          inMesh.renderOrder = 6;
+          lockedReticleInner.add(inMesh);
+        }
+
+        const tickMat = new THREE.MeshBasicMaterial({
+          color: '#c83b2b',
+          transparent: true,
+          opacity: 0.95,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        const tickGeo = new THREE.PlaneGeometry(0.11, 0.34);
+        for (let k = 0; k < 4; k++) {
+          const holder = new THREE.Group();
+          holder.rotation.y = k * Math.PI * 0.5;
+          const tickMesh = new THREE.Mesh(tickGeo, tickMat);
+          tickMesh.rotation.x = -Math.PI * 0.5;
+          tickMesh.position.set(0, 0.005, -0.84);
+          tickMesh.renderOrder = 6;
+          holder.add(tickMesh);
+          lockedReticleTicks.add(holder);
+        }
+
+        lockedReticleGroup.add(lockedReticleOuter);
+        lockedReticleGroup.add(lockedReticleInner);
+        lockedReticleGroup.add(lockedReticleTicks);
+        lockedReticleGroup.visible = false;
+        scene.add(lockedReticleGroup);
+      }
+
+      // 1C. 鼠标悬停妖物青玉淡环（depthWrite: false）
+      if (!hoverReticleMesh) {
+        const hoverGeo = new THREE.RingGeometry(0.84, 0.96, 32);
+        const hoverMat = new THREE.MeshBasicMaterial({
+          color: '#3ea88e',
+          transparent: true,
+          opacity: 0.58,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        hoverReticleMesh = new THREE.Mesh(hoverGeo, hoverMat);
+        hoverReticleMesh.rotation.x = -Math.PI * 0.5;
+        hoverReticleMesh.renderOrder = 5;
+        hoverReticleMesh.visible = false;
+        scene.add(hoverReticleMesh);
+      }
+
       // 2. 4 个预分配可复用妖物出招蓄力预警朱砂墨环（零每帧分配）
       if (windupRingPool3d.length === 0) {
         for (let i = 0; i < 4; i++) {
@@ -11084,9 +11259,10 @@
 
     function updateCombatFeelVfx3D() {
       if (mode2D || !scene) return;
-      // 1. 脚下水墨朱砂锁敌环实时更新
+      const peaceful = isPeacefulTownMode();
+      // 1. 脚下水墨朱砂锁敌环实时更新（非主动锁敌焦点时显示柔和墨印，避免与主动选定环重叠）
       if (targetLockSeal3d && targetLockSealMat) {
-        if (focusedCombatMob && focusedCombatMob.hp > 0 && !isPeacefulTownMode()) {
+        if (focusedCombatMob && focusedCombatMob !== manualLockedMob && focusedCombatMob.hp > 0 && !peaceful) {
           const fm = focusedCombatMob;
           const sp = fm.species || 'bamboo_puppet';
           const baseRad = fm.isBoss ? 2.55 : (fm.elite ? 1.72 : (sp === 'mini' ? 1.05 : 1.38));
@@ -11100,6 +11276,39 @@
           targetLockSealMat.uniforms.uIsBoss.value = fm.isBoss ? 1.0 : 0.0;
         } else {
           targetLockSeal3d.visible = false;
+        }
+      }
+
+      // 1B. 主动点击锁敌 3D 朱砂鎏金选定环实时跟随与旋转呼吸
+      if (lockedReticleGroup) {
+        if (manualLockedMob && manualLockedMob.hp > 0 && !peaceful) {
+          const lm = manualLockedMob;
+          const baseScale = lm.isBoss ? 2.4 : (lm.elite ? 1.45 : 1.05);
+          const hitBoost = Math.min(0.18, (lm.hitFlash || 0) * 0.16);
+          const pulse = 1.0 + Math.sin(clockTime * 4.2) * 0.06 + hitBoost;
+          lockedReticleGroup.visible = true;
+          lockedReticleGroup.position.set(lm.x, terrainHeight(lm.x, lm.z) + 0.10, lm.z);
+          lockedReticleGroup.scale.setScalar(baseScale * pulse);
+          if (lockedReticleOuter) lockedReticleOuter.rotation.y = clockTime * 0.85;
+          if (lockedReticleInner) lockedReticleInner.rotation.y = -clockTime * 1.25;
+          if (lockedReticleTicks) lockedReticleTicks.rotation.y = clockTime * 0.85;
+        } else {
+          lockedReticleGroup.visible = false;
+        }
+      }
+
+      // 1C. 鼠标悬停妖物青玉淡环实时跟随
+      if (hoverReticleMesh) {
+        if (hoveredMob && hoveredMob !== manualLockedMob && hoveredMob.hp > 0 && !peaceful) {
+          const hm = hoveredMob;
+          const hScale = hm.isBoss ? 2.3 : (hm.elite ? 1.40 : 1.02);
+          const hPulse = 1.0 + Math.sin(clockTime * 5.0) * 0.05;
+          hoverReticleMesh.visible = true;
+          hoverReticleMesh.position.set(hm.x, terrainHeight(hm.x, hm.z) + 0.09, hm.z);
+          hoverReticleMesh.scale.setScalar(hScale * hPulse);
+          hoverReticleMesh.rotation.z = clockTime * 0.65;
+        } else {
+          hoverReticleMesh.visible = false;
         }
       }
 
@@ -14239,7 +14448,7 @@
       }
 
       lockedTargetMob = m;
-      lockedTargetTimer = 4.5;
+      lockedTargetTimer = (manualLockedMob === m) ? 999 : 4.5;
       lastHitMob = m;
       lastHitMobAt = clockTime;
 
@@ -14825,7 +15034,16 @@
       }
       autoSlashCd = 0.92;
       let aim = heroFacing;
-      let bestD2 = 169; // 13 单位内自动锁定最近妖物
+      let bestD2 = 169; // 13 单位内自动锁定最近妖物（优先主动选定目标）
+      const manualLock = validateManualLockedMob();
+      if (manualLock) {
+        const mdx = manualLock.x - heroPos.x;
+        const mdz = manualLock.z - heroPos.z;
+        if (mdx * mdx + mdz * mdz <= 169) {
+          aim = Math.atan2(mdz, mdx);
+          bestD2 = 0;
+        }
+      }
       for (let i = 0; i < mobs.length; i++) {
         const dx = mobs[i].x - heroPos.x;
         const dz = mobs[i].z - heroPos.z;
@@ -14836,6 +15054,317 @@
         }
       }
       return cleaveDirection(aim, dmg, crit, null, null, vfxOpts);
+    }
+
+    /* ----------------------------------------------------------------------
+       9B. 点击选怪锁敌、悬停侦测、自动御剑近身与定向五行飞剑法术施放
+       ---------------------------------------------------------------------- */
+    const ELEMENT_SPELL_COLORS = {
+      metal: { c1: '#d8a83c', c2: '#fff0b8' },
+      wood:  { c1: '#2f8a68', c2: '#9ef0cc' },
+      water: { c1: '#3688b8', c2: '#a8e2ff' },
+      fire:  { c1: '#d44828', c2: '#ffb870' },
+      earth: { c1: '#a87d3c', c2: '#ebd494' },
+    };
+
+    function findMobAtScreen(clientX, clientY) {
+      if (!ready || !canvas || !mobs.length || isPeacefulTownMode()) return null;
+      if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return null;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+
+      const lx = clientX - rect.left;
+      const ly = clientY - rect.top;
+      const groundHit = raycastScreenToGround(clientX, clientY);
+      const gx = groundHit ? groundHit.x : NaN;
+      const gz = groundHit ? groundHit.z : NaN;
+      const ppu = mode2D ? getPxPerUnit2D() : 0;
+
+      let bestMob = null;
+      let bestScore = Infinity;
+
+      for (let i = 0; i < mobs.length; i++) {
+        const m = mobs[i];
+        if (!m || m.hp <= 0) continue;
+        const heroDist = Math.hypot(m.x - heroPos.x, m.z - heroPos.z);
+        if (heroDist > MANUAL_LOCK_MAX_DIST) continue;
+
+        const centerY = m.y + (m.isBoss ? 1.8 : 1.0);
+        const pxRad = m.isBoss ? 72 : (m.elite ? 52 : 44);
+        const gRad = m.isBoss ? 4.8 : (m.elite ? 3.2 : 2.6);
+
+        let pxDist = Infinity;
+        if (mode2D) {
+          const p = w2s2D(m.x, m.z, centerY, ppu);
+          pxDist = Math.hypot(p.x - lx, p.y - ly);
+        } else if (camera && _v3) {
+          _v3.set(m.x, centerY, m.z);
+          _v3.project(camera);
+          if (_v3.z >= -1 && _v3.z <= 1) {
+            const sx = (_v3.x * 0.5 + 0.5) * rect.width;
+            const sy = (-_v3.y * 0.5 + 0.5) * rect.height;
+            pxDist = Math.hypot(sx - lx, sy - ly);
+          }
+        }
+
+        const gDist = Number.isFinite(gx) ? Math.hypot(m.x - gx, m.z - gz) : Infinity;
+        if (pxDist > pxRad && gDist > gRad) continue;
+
+        const normPx = pxDist / pxRad;
+        const normG = (gDist / gRad) + 0.08;
+        const score = Math.min(normPx, normG) + heroDist * 0.0005;
+        if (score < bestScore) {
+          bestScore = score;
+          bestMob = m;
+        }
+      }
+      return bestMob;
+    }
+
+    function pickMobAtScreen(clientX, clientY) {
+      const m = findMobAtScreen(clientX, clientY);
+      return m ? serializeTargetMob(m) : null;
+    }
+
+    function isHoveringMobAtScreen(clientX, clientY) {
+      hoveredMob = findMobAtScreen(clientX, clientY);
+      return Boolean(hoveredMob);
+    }
+
+    function lockManualTargetMob(mob) {
+      if (!mob || mob.hp <= 0 || isPeacefulTownMode()) return null;
+      manualLockedMob = mob;
+      lockedTargetMob = mob;
+      lockedTargetTimer = 999;
+      spawn3DRing(mob.x, mob.y + 0.1, mob.z, mob.isBoss ? 3.2 : 2.0, '#c83b2b', 3.4);
+      const dx = mob.x - heroPos.x;
+      const dz = mob.z - heroPos.z;
+      if (dx * dx + dz * dz > 0.0004) {
+        heroFacing = Math.atan2(dz, dx);
+        heroYaw = Math.atan2(Math.cos(heroFacing), Math.sin(heroFacing));
+      }
+      return serializeTargetMob(mob, true);
+    }
+
+    function selectTargetMobAtScreen(clientX, clientY) {
+      const mob = findMobAtScreen(clientX, clientY);
+      if (!mob) return null;
+      return lockManualTargetMob(mob);
+    }
+
+    function cycleNearestTarget() {
+      if (!ready || heroDeadTimer > 0 || isPeacefulTownMode() || !mobs.length) return null;
+      const curLock = validateManualLockedMob();
+      const within26 = [];
+      const within36 = [];
+      for (let i = 0; i < mobs.length; i++) {
+        const m = mobs[i];
+        if (!m || m.hp <= 0) continue;
+        const d = Math.hypot(m.x - heroPos.x, m.z - heroPos.z);
+        if (d <= 36.0) {
+          const entry = { m, d };
+          within36.push(entry);
+          if (d <= 26.0) within26.push(entry);
+        }
+      }
+      if (!within36.length) return null;
+      within26.sort((a, b) => a.d - b.d);
+      within36.sort((a, b) => a.d - b.d);
+
+      let chosen = null;
+      if (within26.length >= 2) {
+        const idx = curLock ? within26.findIndex((e) => e.m === curLock) : -1;
+        chosen = idx >= 0 ? within26[(idx + 1) % within26.length].m : within26[0].m;
+      } else if (within26.length === 1) {
+        if (curLock && curLock === within26[0].m && within36.length >= 2) {
+          chosen = within36[1].m;
+        } else {
+          chosen = within26[0].m;
+        }
+      } else {
+        const idx = curLock ? within36.findIndex((e) => e.m === curLock) : -1;
+        chosen = (idx >= 0 && within36.length > 1) ? within36[(idx + 1) % within36.length].m : within36[0].m;
+      }
+      return chosen ? lockManualTargetMob(chosen) : null;
+    }
+
+    function clearLockedTarget() {
+      manualLockedMob = null;
+      lockedTargetMob = null;
+      lockedTargetTimer = 0;
+    }
+
+    function getLockedTargetInfo() {
+      const m = validateManualLockedMob();
+      return m ? serializeTargetMob(m, true) : null;
+    }
+
+    function moveTowardsLockedTarget(stopDist = 9.5) {
+      const m = validateManualLockedMob();
+      if (!m || heroDeadTimer > 0 || isPeacefulTownMode()) {
+        return { moving: false, dist: Infinity, inRange: false };
+      }
+      const sDist = Math.max(2.0, Number(stopDist) || 9.5);
+      const dx = m.x - heroPos.x;
+      const dz = m.z - heroPos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= sDist) {
+        return { moving: false, dist: Number(dist.toFixed(1)), inRange: true };
+      }
+      const invD = 1 / Math.max(0.001, dist);
+      const approachOffset = sDist * 0.85;
+      let tx = m.x - dx * invD * approachOffset;
+      let tz = m.z - dz * invD * approachOffset;
+      const worldD = Math.hypot(tx, tz);
+      if (worldD > WORLD_RADIUS - 1.5) {
+        const sc = (WORLD_RADIUS - 1.5) / worldD;
+        tx *= sc;
+        tz *= sc;
+      }
+      if (rallyState.active) cancelRally();
+      moveTarget = { x: tx, z: tz };
+      manualFlightTimer = Math.max(manualFlightTimer, 1.4);
+      return { moving: true, dist: Number(dist.toFixed(1)), inRange: false };
+    }
+
+    function castElementalSpellAtLocked(opts = {}) {
+      const o = (opts && typeof opts === 'object') ? opts : {};
+      if (!ready || heroDeadTimer > 0 || isPeacefulTownMode()) {
+        return {
+          hit: false,
+          killed: false,
+          inSafeZone: isPeacefulTownMode(),
+          uid: null,
+          name: '',
+          hp: 0,
+          maxHp: 0,
+          screenX: null,
+          screenY: null,
+          dist: Infinity,
+        };
+      }
+
+      let target = validateManualLockedMob();
+      if (!target) {
+        let bestD = 16.0;
+        for (let i = 0; i < mobs.length; i++) {
+          const m = mobs[i];
+          if (!m || m.hp <= 0) continue;
+          const d = Math.hypot(m.x - heroPos.x, m.z - heroPos.z);
+          if (d < bestD) {
+            bestD = d;
+            target = m;
+          }
+        }
+      }
+      if (!target) {
+        return {
+          hit: false,
+          killed: false,
+          uid: null,
+          name: '',
+          hp: 0,
+          maxHp: 0,
+          screenX: null,
+          screenY: null,
+          dist: Infinity,
+        };
+      }
+
+      const dx = target.x - heroPos.x;
+      const dz = target.z - heroPos.z;
+      const dist = Math.hypot(dx, dz);
+      const aim = (dx * dx + dz * dz > 0.0004) ? Math.atan2(dz, dx) : heroFacing;
+
+      heroFacing = aim;
+      heroYaw = Math.atan2(Math.cos(aim), Math.sin(aim));
+      manualFlightTimer = Math.max(manualFlightTimer, 1.4);
+
+      const isBasic = Boolean(o.isBasic);
+      const crit = Boolean(o.crit);
+      const elKey = String(o.element || '').trim().toLowerCase();
+      const elPal = ELEMENT_SPELL_COLORS[elKey] || { c1: cfgPalette.vfx || '#3ea88e', c2: '#f5d784' };
+      const c1 = o.color1 || elPal.c1;
+      const c2 = o.color2 || elPal.c2;
+
+      slashSwing = 1.0;
+      slashTimer = Math.max(slashTimer, isBasic ? slashDuration * 0.85 : slashDuration);
+      if (!isBasic) castTimer = Math.max(castTimer, castDuration * 0.65);
+      arrayPulse = Math.max(arrayPulse, crit ? 1.0 : (isBasic ? 0.62 : 0.92));
+
+      // 从主角剑锋位置向目标中心激射飞剑掠影 + 五行灵气剑弧（3D/2D 自动适配）
+      const cosA = Math.cos(aim);
+      const sinA = Math.sin(aim);
+      const sx = heroPos.x + cosA * 0.65 - sinA * 0.32;
+      const sy = heroPos.y + 1.15;
+      const sz = heroPos.z + sinA * 0.65 + cosA * 0.32;
+      const tx = target.x;
+      const ty = target.y + 0.9;
+      const tz = target.z;
+
+      spawnFleetingSwordStrike(sx, heroPos.y, sz, tx, target.y, tz, c1, cfgSwordShape);
+      if (!isBasic || crit) {
+        const flankX = heroPos.x + cosA * 0.55 + sinA * 0.42;
+        const flankZ = heroPos.z + sinA * 0.55 - cosA * 0.42;
+        spawnFleetingSwordStrike(flankX, heroPos.y + 0.15, flankZ, tx, target.y + 0.1, tz, c2, cfgSwordShape);
+      }
+      spawnSchoolBolt(sx, sy, sz, tx, ty, tz, c2, c1, isBasic ? 0.95 : 1.35, isBasic ? 0.24 : 0.34, isBasic ? 0.32 : 0.62);
+      spawn3DSlash(
+        heroPos.x + cosA * 1.1,
+        heroPos.y + 1.05,
+        heroPos.z + sinA * 1.1,
+        aim,
+        c1,
+        c2,
+        isBasic ? 0.88 : 1.18,
+        (Math.random() - 0.5) * 0.28,
+        false
+      );
+      spawnDirectionalInkSparks(tx, ty, tz, aim, 0.85, isBasic ? (crit ? 7 : 4) : (crit ? 10 : 7), c1, c2, crit ? 1.35 : 1.12, 0.95);
+      spawn3DRing(target.x, target.y + 0.14, target.z, target.isBoss ? 2.8 : (isBasic ? 1.8 : 2.5), c1, 3.6);
+
+      if (o.reaction) {
+        const reactColor = (typeof o.reaction === 'object' && o.reaction.color) ? o.reaction.color : c2;
+        spawn3DRing(target.x, target.y + 0.22, target.z, target.isBoss ? 4.4 : 3.2, reactColor, 2.3);
+        spawn3DRing(target.x, target.y + 0.16, target.z, target.isBoss ? 3.2 : 2.3, c1, 2.9);
+        spawnParticles(target.x, target.y + 1.0, target.z, 12, reactColor, c1, 1.35, true);
+        shakeAmt = Math.max(shakeAmt, 0.28);
+        hitstopSec = Math.max(hitstopSec, 0.036);
+      }
+
+      // 伤害前投影目标头顶屏幕坐标，保证击杀瞬间也能在准确头顶位置弹出飘字与五行反应提示
+      const proj = projectWorldToScreen(target.x, target.y + 1.4, target.z);
+      const screenX = proj ? Math.round(proj.x) : null;
+      const screenY = proj ? Math.round(proj.y) : null;
+      const targetUid = ensureMobUid(target);
+      const targetName = getMobDisplayName(target);
+      const targetMaxHp = Math.max(1, Math.round(target.maxHp));
+
+      const invD = 1 / Math.max(0.5, dist);
+      const kb = target.isBoss ? (crit ? 1.6 : 0.8) : (crit ? 6.2 : 3.6);
+      target.vx += dx * invD * kb;
+      target.vz += dz * invD * kb;
+      shakeAmt = Math.max(shakeAmt, crit ? 0.24 : (isBasic ? 0.09 : 0.16));
+      hitstopSec = Math.max(hitstopSec, crit ? 0.032 : (isBasic ? 0.018 : 0.026));
+
+      const specialSlain = { treasure: 0, shield: 0, split: 0 };
+      const flags = { shieldBroken: false };
+      const dmgVal = Math.max(1, Number(o.dmg !== undefined ? o.dmg : o.damage) || 24);
+      const killed = applyDamageToMob(target, dmgVal, c1, specialSlain, flags, false, !isBasic);
+
+      return {
+        hit: true,
+        killed: Boolean(killed),
+        uid: targetUid,
+        name: targetName,
+        hp: killed ? 0 : Math.max(0, Math.round(target.hp)),
+        maxHp: targetMaxHp,
+        screenX,
+        screenY,
+        dist: Number(dist.toFixed(1)),
+        shieldBroken: Boolean(flags.shieldBroken),
+        specialSlain,
+      };
     }
 
     function spawnSpiritBurst(color) {
@@ -16898,6 +17427,11 @@
             camera = null;
             targetLockSeal3d = null;
             targetLockSealMat = null;
+            lockedReticleGroup = null;
+            lockedReticleOuter = null;
+            lockedReticleInner = null;
+            lockedReticleTicks = null;
+            hoverReticleMesh = null;
             windupRingPool3d.length = 0;
             slashMeshPool.length = 0;
             ringMeshPool.length = 0;
@@ -20826,8 +21360,59 @@
         ctx.closePath();
         ctx.stroke();
       }
-      // 脚下水墨朱砂锁敌印环（2D 回退与 3D 严格同步，安全区自动隐藏）
-      if (m === focusedCombatMob && !isPeacefulTownMode()) {
+      // 脚下悬停青玉淡环（2D 回退同步）
+      if (m === hoveredMob && m !== manualLockedMob && !isPeacefulTownMode()) {
+        const hR = sc * (m.isBoss ? 1.50 : (m.elite ? 1.28 : 1.14)) * (1.0 + Math.sin(clockTime * 5.0) * 0.05);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(62, 168, 142, 0.62)';
+        ctx.lineWidth = Math.max(1.4, 1.8 * ps);
+        ctx.beginPath();
+        ctx.arc(0, 0, hR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      // 主动点击锁敌旋转朱砂鎏金双环 + 四方墨尖标尺（2D 回退与 3D 严格同步，安全区自动隐藏）
+      if (m === manualLockedMob && !isPeacefulTownMode()) {
+        const hitBoost2d = Math.min(0.18, (m.hitFlash || 0) * 0.16);
+        const lockR = sc * (m.isBoss ? 1.66 : (m.elite ? 1.38 : 1.22)) * (1.0 + Math.sin(clockTime * 4.2) * 0.06 + hitBoost2d);
+        const rotOut = clockTime * 0.85;
+        const rotIn = -clockTime * 1.25;
+        ctx.save();
+        ctx.lineCap = 'round';
+        // 外圈 4 段旋转朱砂虚弧 (#c83b2b)
+        ctx.strokeStyle = 'rgba(200, 59, 43, 0.92)';
+        ctx.lineWidth = Math.max(2.2, (m.isBoss ? 3.2 : 2.4) * ps);
+        for (let k = 0; k < 4; k++) {
+          const a0 = rotOut + k * (Math.PI * 0.5) + 0.22;
+          const a1 = a0 + (Math.PI * 0.5 - 0.44);
+          ctx.beginPath();
+          ctx.arc(0, 0, lockR, a0, a1);
+          ctx.stroke();
+        }
+        // 内圈反向旋转鎏金双弧 (#e8c468)
+        ctx.strokeStyle = 'rgba(232, 196, 104, 0.88)';
+        ctx.lineWidth = Math.max(1.3, 1.7 * ps);
+        for (let k = 0; k < 2; k++) {
+          const a0 = rotIn + k * Math.PI + 0.18;
+          const a1 = a0 + (Math.PI - 0.36);
+          ctx.beginPath();
+          ctx.arc(0, 0, lockR * 0.72, a0, a1);
+          ctx.stroke();
+        }
+        // 四方内指朱砂墨尖
+        ctx.strokeStyle = (m.hitFlash > 0.2) ? 'rgba(255, 226, 146, 0.96)' : 'rgba(200, 59, 43, 0.94)';
+        ctx.lineWidth = Math.max(1.8, 2.2 * ps);
+        for (let k = 0; k < 4; k++) {
+          const ta = rotOut + k * (Math.PI * 0.5);
+          const ca = Math.cos(ta);
+          const sa = Math.sin(ta);
+          ctx.beginPath();
+          ctx.moveTo(ca * lockR * 1.02, sa * lockR * 1.02);
+          ctx.lineTo(ca * lockR * 0.68, sa * lockR * 0.68);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (m === focusedCombatMob && !isPeacefulTownMode()) {
         const hitBoost2d = Math.min(0.24, (m.hitFlash || 0) * 0.22);
         const sealR = sc * (m.isBoss ? 1.56 : (m.elite ? 1.32 : 1.18)) * (1.0 + Math.sin(clockTime * 4.4) * 0.065 + hitBoost2d);
         const rotA = clockTime * 0.90;
@@ -22277,8 +22862,11 @@
       if (heroHitFlash > 0) heroHitFlash = Math.max(0, heroHitFlash - dt);
       if (lockedTargetTimer > 0) {
         lockedTargetTimer = Math.max(0, lockedTargetTimer - dt);
-        if (lockedTargetTimer <= 0) lockedTargetMob = null;
+        if (lockedTargetTimer <= 0 && lockedTargetMob !== manualLockedMob) {
+          lockedTargetMob = null;
+        }
       }
+      validateManualLockedMob();
       if (heroDeadTimer > 0) {
         heroDeadTimer = Math.max(0, heroDeadTimer - dt);
         if (heroDeadTimer <= 0) {
@@ -22297,7 +22885,10 @@
           heroShieldTimer = 0;
           heroHitFlash = 0;
           lastHeroHitAt = -99;
+          manualLockedMob = null;
+          hoveredMob = null;
           lockedTargetMob = null;
+          lockedTargetTimer = 0;
           lastHitMob = null;
           lastHitMobAt = -99;
           focusedCombatMob = null;
@@ -23550,6 +24141,14 @@
       zoomBy,
       slash,
       castFlyingSwordAt,
+      pickMobAtScreen,
+      isHoveringMobAtScreen,
+      selectTargetMobAtScreen,
+      cycleNearestTarget,
+      clearLockedTarget,
+      getLockedTargetInfo,
+      moveTowardsLockedTarget,
+      castElementalSpellAtLocked,
       cleaveAtScreenPoint,
       cleaveHorde,
       clearHordeWithWanJian,

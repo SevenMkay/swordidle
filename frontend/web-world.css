@@ -15744,3 +15744,531 @@ body.web-world-body .web-schedule-pill.has-shelved {
 .xx-late-teaser b {
   color: #1c1a17;
 }
+
+/* ==========================================================================
+   sw63 · 点怪锁敌连放 + 飞剑剑诀快捷栏 + 灵膳/鉴宝/剑令/剑藏录/离线策略
+   (严格纯实底宣纸无衬线、单行底部技能排 combinedBottomH <= 80px)
+   ========================================================================== */
+
+/* 左上剑修卡：紧凑剑意(MP)徽章 */
+.web-mp-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(45, 104, 156, 0.12);
+  border: 1px solid rgba(45, 104, 156, 0.34);
+  color: #21527d;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1.45;
+}
+
+.web-mp-badge b {
+  font-weight: 800;
+}
+
+.web-mp-badge.is-low {
+  background: rgba(158, 48, 38, 0.12);
+  border-color: rgba(158, 48, 38, 0.42);
+  color: #9e3026;
+}
+
+/* 灵膳增益芯片 */
+.web-pill-buff-chip.is-food-buff {
+  border-color: rgba(138, 97, 28, 0.42);
+  background: rgba(248, 240, 224, 0.96);
+}
+
+.web-pill-buff-chip.is-food-buff .web-pill-buff-dot {
+  background: #b07219;
+}
+
+/* 顶部居中目标妖物血条（支持锁定施法态 + 五行属性 + 实时五行剑印 + 解除按钮） */
+.web-target-bar {
+  width: 376px;
+  max-width: 100%;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.web-target-bar.is-locked {
+  pointer-events: auto;
+  border-color: #9e3026;
+  box-shadow:
+    0 6px 18px rgba(158, 48, 38, 0.16),
+    inset 0 0 0 1px rgba(158, 48, 38, 0.28);
+}
+
+.web-target-el {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  color: #fffdf7;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.web-target-el[hidden] {
+  display: none;
+}
+
+.web-target-head-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.web-target-lock-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(28, 26, 23, 0.08);
+  border: 1px solid rgba(28, 26, 23, 0.24);
+  color: #3a362e;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.web-target-lock-pill.is-casting {
+  background: rgba(158, 48, 38, 0.13);
+  border-color: rgba(158, 48, 38, 0.45);
+  color: #9e3026;
+}
+
+.web-target-lock-pill[hidden],
+.web-target-tier[hidden],
+.web-target-unlock-btn[hidden],
+.web-target-foot[hidden],
+.web-target-seal-badge[hidden],
+.web-target-status[hidden] {
+  display: none;
+}
+
+.web-target-unlock-btn {
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(28, 26, 23, 0.34);
+  background: #f6f1e6;
+  color: #3a362e;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.web-target-unlock-btn:hover {
+  background: #9e3026;
+  border-color: #9e3026;
+  color: #fffdf7;
+}
+
+.web-target-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 16px;
+}
+
+.web-target-seal-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 3px;
+  color: #fffdf7;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.web-target-status {
+  font-size: 10px;
+  font-weight: 700;
+  color: #8a611c;
+  margin-left: auto;
+}
+
+/* 底部战斗排：严格单行 <= 36px，内联紧凑五行飞剑剑诀快捷栏，绝不换行破坏 combinedBottomH <= 80px */
+body.web-world-body .web-bottom-dock {
+  width: min(760px, calc(100vw - 160px));
+  max-width: min(760px, calc(100vw - 160px));
+}
+
+body.web-world-body.is-drawer-open .web-bottom-dock {
+  left: calc(50% - 210px);
+  width: min(630px, calc(100vw - 472px));
+  max-width: min(630px, calc(100vw - 472px));
+}
+
+body.web-world-body .web-bottom-dock .web-combat-row {
+  flex-wrap: nowrap;
+  height: 36px;
+  min-height: 36px;
+  max-height: 38px;
+}
+
+body.web-world-body .web-combat-row .web-act-btn {
+  min-width: 72px;
+}
+
+body.web-world-body .web-combat-row .web-act-btn.is-basic {
+  min-width: 88px;
+}
+
+body.web-world-body .web-combat-row .web-act-btn.is-roam {
+  min-width: 64px;
+  max-width: 84px;
+}
+
+.web-xx-spell-strip {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 3px;
+  height: 36px;
+  max-height: 36px;
+  flex: 0 0 auto;
+  padding-left: 4px;
+  margin-left: 2px;
+  border-left: 1px solid rgba(28, 26, 23, 0.22);
+}
+
+.web-xx-spell-strip[hidden] {
+  display: none;
+}
+
+.xx-hotbar-btn {
+  height: 36px;
+  min-width: 42px;
+  max-width: 52px;
+  padding: 2px 4px;
+  border-radius: 2px;
+  border: 1px solid rgba(20, 19, 17, 0.28);
+  border-top: 2.5px solid var(--el-col, #255d4f);
+  background: linear-gradient(180deg, rgba(251, 247, 238, 0.97) 0%, rgba(238, 231, 217, 0.96) 100%);
+  color: #1c1a17;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.05;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(16, 15, 13, 0.09);
+  transition: transform 0.1s ease, border-color 0.12s ease, opacity 0.12s ease;
+}
+
+.xx-hotbar-btn:hover {
+  border-color: var(--el-col, #1c1a17);
+  background: #fffdf7;
+  transform: translateY(-1px);
+}
+
+.xx-hotbar-btn:active {
+  transform: translateY(0);
+}
+
+.xx-hotbar-btn.is-cd {
+  opacity: 0.6;
+  background: #e5dfd2;
+}
+
+.xx-hotbar-btn.is-nomp .xx-hb-meta {
+  color: #9e3026;
+}
+
+.xx-hb-name {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--el-col, #1c1a17);
+  white-space: nowrap;
+}
+
+.xx-hb-meta {
+  font-size: 9px;
+  font-weight: 700;
+  color: #575248;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 洞府 5 分页紧凑栅格（404px 抽屉内绝不溢出） */
+.web-seg-bar.is-5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.web-seg-bar.is-5 .web-seg-btn {
+  padding: 5px 2px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 灵膳增益横幅 */
+.xx-food-buff-banner {
+  padding: 6px 8px;
+  border-radius: 3px;
+  background: rgba(250, 246, 237, 0.88);
+  border: 1px solid rgba(28, 26, 23, 0.16);
+  font-size: 10.5px;
+  color: #575248;
+  line-height: 1.4;
+}
+
+.xx-food-buff-banner.is-active {
+  background: rgba(138, 97, 28, 0.1);
+  border-color: rgba(138, 97, 28, 0.35);
+  color: #7c4f10;
+}
+
+/* 鉴宝徽章与灵纹行 */
+.xx-appraised-badge {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: rgba(138, 97, 28, 0.14);
+  border: 1px solid rgba(138, 97, 28, 0.36);
+  color: #8a611c;
+  font-size: 9.5px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.xx-appraise-affix-line {
+  padding: 4px 7px;
+  border-radius: 3px;
+  background: rgba(138, 97, 28, 0.08);
+  border: 1px dashed rgba(138, 97, 28, 0.34);
+  font-size: 10.5px;
+  color: #7c4f10;
+  margin-top: 4px;
+}
+
+.xx-appraise-affix-line b {
+  color: #8a611c;
+}
+
+/* 青云剑令：活跃剑匣 + 每日委托 + 剑功兑换坊 */
+.xx-chest-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.xx-chest-btn {
+  padding: 6px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(28, 26, 23, 0.22);
+  background: #faf6ed;
+  color: #1c1a17;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.xx-chest-btn strong {
+  font-size: 11px;
+}
+
+.xx-chest-btn small {
+  font-size: 9.5px;
+  color: #6b655a;
+  line-height: 1.25;
+}
+
+.xx-chest-btn.is-ready {
+  border-color: #9e3026;
+  background: rgba(158, 48, 38, 0.08);
+}
+
+.xx-chest-btn.is-ready small {
+  color: #9e3026;
+  font-weight: 700;
+}
+
+.xx-chest-btn.is-claimed {
+  opacity: 0.6;
+  border-color: #255d4f;
+}
+
+.xx-comm-card {
+  padding: 7px 8px;
+  border-radius: 3px;
+  background: #faf6ed;
+  border: 1px solid rgba(28, 26, 23, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.xx-comm-card.is-ready {
+  border-color: #9e3026;
+  background: rgba(158, 48, 38, 0.04);
+}
+
+.xx-comm-card.is-claimed {
+  opacity: 0.65;
+}
+
+.xx-merit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 3px;
+  background: #faf6ed;
+  border: 1px solid rgba(28, 26, 23, 0.16);
+}
+
+.xx-merit-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.xx-merit-info strong {
+  font-size: 11.5px;
+  color: #1c1a17;
+}
+
+.xx-merit-info small {
+  font-size: 10px;
+  color: #575248;
+}
+
+/* 山海剑藏录：永久精通条 & 徽章网格 */
+.xx-codex-bonuses {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.xx-codex-bon-cell {
+  padding: 6px 5px;
+  border-radius: 3px;
+  background: #faf6ed;
+  border: 1px solid rgba(28, 26, 23, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  color: #575248;
+}
+
+.xx-codex-bon-cell b {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.xx-codex-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.xx-codex-chip {
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: #faf6ed;
+  border: 1px solid rgba(28, 26, 23, 0.2);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #2b2823;
+}
+
+.xx-codex-chip.is-item  { border-left: 2.5px solid #8a611c; }
+.xx-codex-chip.is-mob   { border-left: 2.5px solid #9e3026; }
+.xx-codex-chip.is-spell { border-left: 2.5px solid #255d4f; }
+
+/* 设置抽屉：离线挂机策略选择器 */
+.xx-offline-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.xx-offline-opt {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 3px;
+  border: 1px solid rgba(28, 26, 23, 0.2);
+  background: #faf6ed;
+  color: #1c1a17;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.xx-offline-opt:hover {
+  border-color: #1c1a17;
+  background: #fffdf7;
+}
+
+.xx-offline-opt.is-active {
+  border-color: #255d4f;
+  background: #255d4f;
+  color: #faf6ed;
+  box-shadow: inset 2.5px 0 0 #d8a83c;
+}
+
+.xx-offline-opt.is-active strong {
+  color: #fffdf7;
+}
+
+.xx-offline-opt.is-active small {
+  color: rgba(250, 246, 237, 0.88);
+}
+
+.xx-offline-opt.is-active .v-pill {
+  background: rgba(255, 253, 247, 0.18);
+  border-color: rgba(255, 253, 247, 0.42);
+  color: #fffdf7;
+}
+
+.xx-offline-opt-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.xx-offline-opt strong {
+  font-size: 12px;
+}
+
+.xx-offline-opt small {
+  font-size: 10.5px;
+  color: #575248;
+  line-height: 1.35;
+}

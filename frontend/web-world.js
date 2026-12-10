@@ -1719,7 +1719,8 @@
     drawerOpen: false,
     drawerTab: 'cultivate',
     cultivateSeg: 'realm', // 'realm' | 'elements' | 'sword'
-    dongfuSeg: 'gather',   // 'gather' | 'alchemy' | 'forge' | 'talisman'
+    dongfuSeg: 'gather',   // 'gather' | 'alchemy' | 'forge' | 'cook' | 'talisman'
+    advSeg: 'hunt',        // 'hunt' | 'commission' | 'codex'
     gatherSkillFilter: 'herb', // 'herb' | 'wood' | 'mine' | 'fish'
     forgeSubFilter: 'all', // 'all' | 'smelt' | 'tool' | 'gear' | 'paste'
     bagSeg: 'equip',       // 'equip' | 'inv' | 'wh'
@@ -1731,6 +1732,15 @@
     selectedSpellSlotIdx: 0,
     schedulePopoverOpen: false,
     guide8Action: null,
+    targetLockCasting: false,
+    targetCastTimer: null,
+    castInFlight: false,
+    lockedTargetInfo: null,
+    lockedCastStatus: '',
+    localSpellCds: Object.create(null),
+    localSeal: { element: null, expiresAt: 0 },
+    mpCur: 50,
+    mpMax: 50,
     dongfuSelectedHerb: 'lingcao',
     dongfuScoutReadyAt: 0,
     adventureSeg: 'tomb',
@@ -3048,6 +3058,9 @@
       rdb.hidden = true;
     }
     state.offlineBannerDismissed = false;
+    stopContinuousTargetCast(true);
+    state.localSpellCds = Object.create(null);
+    state.localSeal = { element: null, expiresAt: 0 };
     state.heroHp = 0;
     state.heroMaxHp = 0;
     state.heroShield = 0;
@@ -3534,6 +3547,101 @@
         <div class="wst-desc">${esc(b.desc || '凝练剑锋劈斩近前妖物，三式收招触发断浪斩。')}</div>
       `);
     }
+    renderXxSpellStrip();
+  }
+
+  function countXxItem(w, itemId) {
+    const xx = w?.xx || {};
+    let total = 0;
+    for (const it of (xx.inventory?.items || [])) {
+      if (it && it.item_id === itemId) total += Number(it.qty || 0);
+    }
+    for (const it of (xx.warehouse?.items || [])) {
+      if (it && it.item_id === itemId) total += Number(it.qty || 0);
+    }
+    return total;
+  }
+
+  function updateHeroMpHud(mpVal = null, maxMpVal = null) {
+    const comb = state.world?.xx?.combat || null;
+    const maxMp = Math.max(1, Number(maxMpVal ?? comb?.max_mp ?? state.mpMax ?? 50));
+    const curMp = Math.max(0, Math.min(maxMp, Math.round(Number(mpVal ?? comb?.mp ?? state.mpCur ?? maxMp))));
+    state.mpCur = curMp;
+    state.mpMax = maxMp;
+    setTextIfChanged('hud-mp-txt', `${fmtNum(curMp)}/${fmtNum(maxMp)}`);
+    const badge = $('#hud-mp-badge');
+    if (badge) {
+      badge.classList.toggle('is-low', (curMp / maxMp) < 0.25);
+    }
+  }
+
+  function syncLocalSpellCdsFromWorld(w = state.world) {
+    const bar = w?.xx?.spell_bar;
+    if (!Array.isArray(bar)) return;
+    const now = Date.now();
+    for (const sl of bar) {
+      if (!sl || !sl.spell_id) continue;
+      const srvRemMs = Math.max(0, Number(sl.cd_rem || 0) * 1000);
+      if (srvRemMs > 0) {
+        state.localSpellCds[sl.spell_id] = Math.max(Number(state.localSpellCds[sl.spell_id] || 0), now + srvRemMs);
+      } else if (Number(state.localSpellCds[sl.spell_id] || 0) <= now) {
+        delete state.localSpellCds[sl.spell_id];
+      }
+    }
+    const srvSeal = w?.xx?.sword_elements?.last_seal || null;
+    if (srvSeal && srvSeal.element && Number(srvSeal.ttl || 0) > 0) {
+      const targetExp = now + Number(srvSeal.ttl) * 1000;
+      if (state.localSeal.element !== srvSeal.element || targetExp > state.localSeal.expiresAt) {
+        state.localSeal = { element: srvSeal.element, expiresAt: targetExp };
+      }
+    }
+  }
+
+  function renderXxSpellStrip() {
+    const strip = $('#web-xx-spell-strip');
+    if (!strip) return;
+    const bar = state.world?.xx?.spell_bar;
+    if (!Array.isArray(bar) || !bar.length) {
+      strip.hidden = true;
+      return;
+    }
+    const equipped = bar.filter((sl) => sl && sl.spell_id);
+    if (!equipped.length) {
+      strip.hidden = true;
+      return;
+    }
+    const now = Date.now();
+    const curMp = state.mpCur;
+    const visibleSlots = equipped.slice(0, 6);
+    const keyParts = visibleSlots.map((sl) => {
+      const cdMs = Math.max(0, Number(state.localSpellCds[sl.spell_id] || 0) - now);
+      const cdTxt = cdMs > 80 ? (cdMs / 1000).toFixed(1) : '';
+      const lowMp = Number(sl.mp || 0) > curMp;
+      return `${sl.slot_idx}:${sl.spell_id}:${cdTxt}:${lowMp ? 1 : 0}`;
+    });
+    const renderKey = keyParts.join('|');
+    strip.hidden = false;
+    if (state.hudCache.xxSpellStripKey === renderKey) return;
+    state.hudCache.xxSpellStripKey = renderKey;
+
+    strip.innerHTML = visibleSlots.map((sl) => {
+      const cdMs = Math.max(0, Number(state.localSpellCds[sl.spell_id] || 0) - now);
+      const onCd = cdMs > 80;
+      const lowMp = Number(sl.mp || 0) > curMp;
+      const shortName = String(sl.name || '剑诀').slice(0, 2);
+      const metaTxt = onCd ? `${(cdMs / 1000).toFixed(1)}s` : (Number(sl.mp || 0) > 0 ? `${sl.mp}意` : '0意');
+      const col = sl.color || XX_ELEMENTS_FALLBACK[sl.element]?.color || '#255d4f';
+      return `
+        <button type="button"
+          class="xx-hotbar-btn ${onCd ? 'is-cd' : ''} ${lowMp ? 'is-nomp' : ''}"
+          style="--el-col:${esc(col)};"
+          data-xx-cast-slot="${sl.slot_idx}"
+          title="${esc(sl.name)} · 耗剑意 ${sl.mp || 0} · 冷却 ${sl.cd || 0}s（点击向锁定目标施放）">
+          <span class="xx-hb-name">${esc(shortName)}</span>
+          <small class="xx-hb-meta">${esc(metaTxt)}</small>
+        </button>
+      `;
+    }).join('');
   }
 
   function renderIntentBar() {
@@ -3759,6 +3867,8 @@
     state.heroMaxHp = curMaxHp;
     state.heroHp = curHp;
     updateHeroHpHud(curHp, curMaxHp);
+    syncLocalSpellCdsFromWorld(w);
+    updateHeroMpHud();
 
     // 修为条 + 主屏直显修炼速率与破境预计时间
     const evo = w.sword_evolution || {};
@@ -4031,7 +4141,28 @@
     const bar = $('#web-pill-buffs-bar');
     if (!bar) return;
     const cp = readCombatPillsState(w);
-    const buffs = cp.active_buffs || [];
+    const buffs = [...(cp.active_buffs || [])];
+    const fb = w?.xx?.food_buffs || null;
+    if (fb) {
+      if (Number(fb.combat_xp_pct || 0) > 0 && Number(fb.combat_xp_rem_sec || 0) > 0) {
+        buffs.push({
+          id: 'food_combat_xp',
+          name: `灵膳·剑艺+${fb.combat_xp_pct}%`,
+          effect: `五行剑艺经验 +${fb.combat_xp_pct}%`,
+          remaining_min: Math.max(1, Math.ceil(Number(fb.combat_xp_rem_sec) / 60)),
+          isFood: true,
+        });
+      }
+      if (Number(fb.cult_exp_pct || 0) > 0 && Number(fb.cult_exp_rem_sec || 0) > 0) {
+        buffs.push({
+          id: 'food_cult_exp',
+          name: `灵膳·修为+${fb.cult_exp_pct}%`,
+          effect: `修炼速率 +${fb.cult_exp_pct}%`,
+          remaining_min: Math.max(1, Math.ceil(Number(fb.cult_exp_rem_sec) / 60)),
+          isFood: true,
+        });
+      }
+    }
     if (!buffs.length) {
       bar.hidden = true;
       if (state.hudCache.pillBuffsKey !== '') {
@@ -4045,7 +4176,7 @@
     if (state.hudCache.pillBuffsKey === key) return;
     state.hudCache.pillBuffsKey = key;
     bar.innerHTML = buffs.map((b) => `
-      <span class="web-pill-buff-chip" title="${esc(b.name)} · ${esc(b.effect)}">
+      <span class="web-pill-buff-chip ${b.isFood ? 'is-food-buff' : ''}" title="${esc(b.name)} · ${esc(b.effect)}">
         <span class="web-pill-buff-dot" aria-hidden="true"></span>
         <span>${esc(b.name)}</span>
         <b>${b.remaining_min}分</b>
@@ -4328,7 +4459,7 @@
       }
     }
 
-    // 顶部居中野外目标妖物血条
+    // 顶部居中野外目标妖物血条（优先显示手动锁定目标，含五行徽章、剑印与解除按钮）
     const bar = $('#web-target-bar');
     if (!bar) return;
     const inTown = Boolean(
@@ -4340,7 +4471,13 @@
         || snap.nearestLandmark === '升仙台'
       ))
     );
-    const tm = snap.targetMob || null;
+    if (inTown && state.targetLockCasting) {
+      stopContinuousTargetCast(true);
+    }
+    const lockedNow = (!inTown && !inBossOrTrial) ? (BW()?.getLockedTargetInfo?.() || null) : null;
+    if (lockedNow) state.lockedTargetInfo = lockedNow;
+    else if (!state.targetLockCasting) state.lockedTargetInfo = null;
+    const tm = lockedNow || snap.targetMob || null;
     const showTarget = Boolean(
       tm
       && !inBossOrTrial
@@ -4352,9 +4489,23 @@
     );
     if (!showTarget) {
       bar.hidden = true;
+      bar.classList.remove('is-locked');
       return;
     }
 
+    renderTargetBarContent(tm, dangerInfo, snap.nearestLandmark);
+  }
+
+  function resolveAreaElementKey() {
+    const aid = String(state.world?.zone?.area || '');
+    const prev = state.world?.xx?.combat?.area_previews?.[aid];
+    if (prev?.beast_element) return prev.beast_element;
+    return 'wood';
+  }
+
+  function renderTargetBarContent(tm, dangerInfo = null, nearestLandmark = '') {
+    const bar = $('#web-target-bar');
+    if (!bar || !tm) return;
     const mMax = Math.max(1, Number(tm.maxHp || tm.hp || 100));
     const mHp = Math.max(0, Math.min(mMax, Number(tm.hp ?? mMax)));
     const mPct = Math.max(0, Math.min(100, (mHp / mMax) * 100));
@@ -4367,7 +4518,19 @@
       || curTgt.realmName
       || ''
     ).trim();
-    const tierTag = tm.tierTag || dangerInfo.tierTag || snap.nearestLandmark || '山海野外';
+    const isLocked = Boolean(tm.locked || state.targetLockCasting);
+    const distNum = Number(tm.dist);
+    const hasDist = Number.isFinite(distNum) && distNum < 999;
+
+    const elKey = tm.element || resolveAreaElementKey();
+    const elMeta = XX_ELEMENTS_FALLBACK[elKey] || XX_ELEMENTS_FALLBACK.wood;
+    const elBadge = $('#target-mob-el');
+    if (elBadge && elMeta) {
+      elBadge.textContent = elMeta.name;
+      elBadge.style.background = elMeta.color;
+      elBadge.hidden = false;
+    }
+
     setTextIfChanged('target-mob-name', mName);
     const realmEl = $('#target-mob-realm');
     if (realmEl) {
@@ -4378,15 +4541,72 @@
         realmEl.hidden = true;
       }
     }
-    setTextIfChanged('target-mob-tier', tierTag);
-    setTextIfChanged('target-hp-txt', `${fmtNum(mHp)} / ${fmtNum(mMax)}`);
+
+    const lockPill = $('#target-lock-pill');
     const tierEl = $('#target-mob-tier');
-    if (tierEl) {
-      tierEl.classList.toggle('is-danger', dangerInfo.code === 'danger');
-      tierEl.classList.toggle('is-deadly', dangerInfo.code === 'deadly');
+    const unlockBtn = $('#btn-unlock-target');
+    if (lockPill) {
+      if (isLocked) {
+        const pillText = (state.targetLockCasting && tm.inCastRange === false)
+          ? `🎯 靠近中 ${hasDist ? `${distNum.toFixed(0)}m` : ''}`
+          : (state.targetLockCasting ? '🎯 锁定施法中' : '🎯 已锁定');
+        setTextIfChanged('target-lock-pill', pillText.trim());
+        lockPill.classList.toggle('is-casting', Boolean(state.targetLockCasting));
+        lockPill.hidden = false;
+      } else if (hasDist) {
+        setTextIfChanged('target-lock-pill', `距 ${distNum.toFixed(1)}m`);
+        lockPill.classList.remove('is-casting');
+        lockPill.hidden = false;
+      } else {
+        lockPill.hidden = true;
+      }
     }
+    if (tierEl) {
+      const tierTag = tm.tierTag || dangerInfo?.tierTag || nearestLandmark || '山海野外';
+      setTextIfChanged('target-mob-tier', tierTag);
+      tierEl.hidden = isLocked;
+      tierEl.classList.toggle('is-danger', dangerInfo?.code === 'danger');
+      tierEl.classList.toggle('is-deadly', dangerInfo?.code === 'deadly');
+    }
+    if (unlockBtn) {
+      unlockBtn.hidden = !isLocked;
+    }
+
+    setTextIfChanged('target-hp-txt', `${fmtNum(mHp)} / ${fmtNum(mMax)}`);
     const fill = $('#target-hp-fill');
     if (fill) fill.style.width = mPct.toFixed(1) + '%';
+
+    // Live 五行剑印 & approaching status
+    const now = Date.now();
+    const sealRemSec = Math.max(0, (Number(state.localSeal.expiresAt || 0) - now) / 1000);
+    const sealElKey = sealRemSec > 0.05 ? state.localSeal.element : null;
+    const sealMeta = sealElKey ? (XX_ELEMENTS_FALLBACK[sealElKey] || null) : null;
+    const sealRow = $('#target-seal-row');
+    const sealBadge = $('#target-seal-badge');
+    const statusEl = $('#target-cast-status');
+    const statusTxt = isLocked ? String(state.lockedCastStatus || '') : '';
+    if (sealBadge) {
+      if (sealMeta) {
+        setTextIfChanged('target-seal-badge', `${sealMeta.name}印 ${sealRemSec.toFixed(1)}s`);
+        sealBadge.style.background = sealMeta.color;
+        sealBadge.hidden = false;
+      } else {
+        sealBadge.hidden = true;
+      }
+    }
+    if (statusEl) {
+      if (statusTxt) {
+        setTextIfChanged('target-cast-status', statusTxt);
+        statusEl.hidden = false;
+      } else {
+        statusEl.hidden = true;
+      }
+    }
+    if (sealRow) {
+      sealRow.hidden = !sealMeta && !statusTxt;
+    }
+
+    bar.classList.toggle('is-locked', isLocked);
     bar.hidden = false;
   }
 
@@ -5763,6 +5983,7 @@
       closeRegionPopover();
       closeDrawer();
       stopForgeLoop();
+      stopContinuousTargetCast(true);
       clearMovementInputs();
       setAutoRoam(true, false);
       silenceAudioImmediately();
@@ -6042,6 +6263,178 @@
     document.body.classList.remove('is-sword-slashing');
   }
 
+  function stopContinuousTargetCast(clearEngineLock = false) {
+    state.targetLockCasting = false;
+    state.lockedCastStatus = '';
+    if (state.targetCastTimer) {
+      clearInterval(state.targetCastTimer);
+      state.targetCastTimer = null;
+    }
+    if (clearEngineLock) {
+      BW()?.clearLockedTarget?.();
+      state.lockedTargetInfo = null;
+      const bar = $('#web-target-bar');
+      if (bar) {
+        bar.hidden = true;
+        bar.classList.remove('is-locked');
+      }
+    } else if (state.lockedTargetInfo) {
+      renderTargetBarContent(state.lockedTargetInfo);
+    }
+  }
+
+  async function performLockedSpellCast(slotIdx = null, preInfo = null) {
+    if (state.castInFlight || state.moyuMode > 0 || isAnyModalOpen() || isHeroInTownPeaceZone()) return;
+    const bw = BW();
+    let info = preInfo || bw?.getLockedTargetInfo?.() || null;
+    if (!info) {
+      info = bw?.cycleNearestTarget?.() || null;
+      if (!info) {
+        if (slotIdx !== null && slotIdx !== undefined) {
+          toast('附近暂无可锁定妖物，请先御剑接近妖物');
+        }
+        return;
+      }
+      state.lockedTargetInfo = info;
+      if (!state.targetLockCasting) {
+        startContinuousTargetCast(info, true);
+      }
+    }
+    if (!info.inCastRange) {
+      bw?.moveTowardsLockedTarget?.(9.5);
+      state.lockedCastStatus = '御剑靠近中...';
+      renderTargetBarContent(info);
+      return;
+    }
+    state.lockedCastStatus = '';
+    state.castInFlight = true;
+    try {
+      const payload = { target_name: info.name || '' };
+      if (slotIdx !== null && slotIdx !== undefined) {
+        payload.slot_idx = Number(slotIdx);
+      }
+      const res = await doAction('xx_cast_spell', payload, true);
+      const cr = res?.cast_result || null;
+      if (!cr) return;
+
+      updateHeroMpHud(cr.mp, cr.max_mp);
+      if (cr.spell_id && Number(cr.cd_sec || 0) > 0) {
+        state.localSpellCds[cr.spell_id] = Date.now() + Number(cr.cd_sec) * 1000;
+      }
+      if (cr.seal_element && Number(cr.seal_ttl || 0) > 0) {
+        state.localSeal = {
+          element: cr.seal_element,
+          expiresAt: Date.now() + Number(cr.seal_ttl) * 1000,
+        };
+      }
+
+      const vis = bw?.castElementalSpellAtLocked?.({
+        dmg: cr.dmg,
+        crit: Boolean(cr.crit),
+        element: cr.element,
+        spellName: cr.spell_name,
+        isBasic: Boolean(cr.is_basic),
+        reaction: cr.reaction || '',
+      }) || null;
+
+      playSwordChime(cr.reaction ? 'victory' : (cr.crit ? 'crit' : 'normal'));
+      chargeIntent(cr.is_basic ? 8 : 14);
+      state.combatEngageUntil = Date.now() + 4500;
+
+      const sx = typeof vis?.screenX === 'number' ? vis.screenX : null;
+      const sy = typeof vis?.screenY === 'number' ? vis.screenY : null;
+      const spShort = cr.spell_name ? ` ${cr.spell_name}` : '';
+      spawnFloat(
+        `${cr.crit ? '暴击 ' : ''}-${fmtNum(cr.dmg)}${spShort}`,
+        cr.crit ? 'is-crit' : 'is-dmg',
+        0,
+        sx,
+        sy
+      );
+      if (cr.reaction) {
+        spawnFloat(
+          `⚡ ${cr.reaction}`,
+          'is-exp',
+          0,
+          sx,
+          sy !== null ? Math.max(48, sy - 26) : null
+        );
+      }
+      if (vis?.killed || cr.killed) {
+        addCombo(1);
+      }
+
+      const refreshed = bw?.getLockedTargetInfo?.() || null;
+      state.lockedTargetInfo = refreshed;
+      if (refreshed) {
+        renderTargetBarContent(refreshed);
+      }
+      renderXxSpellStrip();
+    } finally {
+      state.castInFlight = false;
+    }
+  }
+
+  function tickContinuousTargetCast() {
+    if (!state.targetLockCasting) {
+      stopContinuousTargetCast(false);
+      return;
+    }
+    if (document.hidden || state.moyuMode > 0 || isHeroInTownPeaceZone()) {
+      if (state.moyuMode > 0 || isHeroInTownPeaceZone()) {
+        stopContinuousTargetCast(true);
+      }
+      return;
+    }
+    if (isAnyModalOpen()) return;
+    const bw = BW();
+    let info = bw?.getLockedTargetInfo?.() || null;
+    if (!info) {
+      if (state.autoRoam || state.world?.xx?.schedule?.mode === 'hunt') {
+        info = bw?.cycleNearestTarget?.() || null;
+      }
+      if (!info) {
+        stopContinuousTargetCast(false);
+        return;
+      }
+    }
+    state.lockedTargetInfo = info;
+    if (!info.inCastRange) {
+      bw?.moveTowardsLockedTarget?.(9.5);
+      state.lockedCastStatus = '御剑靠近中...';
+      renderTargetBarContent(info);
+      return;
+    }
+    state.lockedCastStatus = '';
+    void performLockedSpellCast(null, info);
+  }
+
+  function startContinuousTargetCast(pickedInfo, skipImmediateCast = false) {
+    if (!pickedInfo || isHeroInTownPeaceZone() || state.moyuMode > 0) return;
+    if (state.targetCastTimer) {
+      clearInterval(state.targetCastTimer);
+      state.targetCastTimer = null;
+    }
+    state.targetLockCasting = true;
+    state.lockedTargetInfo = pickedInfo;
+    state.combatEngageUntil = Date.now() + 6000;
+    playSwordChime('normal');
+
+    if (!pickedInfo.inCastRange) {
+      BW()?.moveTowardsLockedTarget?.(9.5);
+      state.lockedCastStatus = '御剑靠近中...';
+      renderTargetBarContent(pickedInfo);
+    } else {
+      state.lockedCastStatus = '';
+      renderTargetBarContent(pickedInfo);
+      if (!skipImmediateCast) {
+        void performLockedSpellCast(null, pickedInfo);
+      }
+    }
+
+    state.targetCastTimer = setInterval(tickContinuousTargetCast, 850);
+  }
+
   function triggerWarpFlash() {
     const el = $('#web-warp-flash');
     if (!el || state.moyuMode > 0) return;
@@ -6272,7 +6665,7 @@
     }
     pill.hidden = false;
     const mode = String(sched.mode || 'meditate');
-    const label = String(sched.label || '吐纳打坐');
+    const label = String(sched.label || '静室吐纳');
     const pct = Math.max(0, Math.min(100, Number(sched.progress_pct || 0)));
     const expHr = Number(sched.exp_per_hr || 0);
     const remCnt = Number(sched.remaining_count || 0);
@@ -6297,7 +6690,7 @@
 
     pop.innerHTML = `
       <div class="web-sched-pop-head">
-        <strong>单线程日程 · ${esc(label)}</strong>
+        <strong>今日日程 · ${esc(label)}</strong>
         <span class="web-sched-exp-badge">+${expHr.toFixed(1)} 修/时</span>
       </div>
       <div class="web-sched-prog-row">
@@ -6311,7 +6704,7 @@
       ` : ''}
       ${qLen > 0 ? `<div class="web-sched-q-hint">队列待办：${qLen} 项（可在洞府管理）</div>` : ''}
       <div class="web-sched-pop-acts">
-        <button type="button" class="btn-ink ${mode === 'meditate' ? 'is-primary' : ''}" data-xx-sched-quick="meditate">吐纳打坐</button>
+        <button type="button" class="btn-ink ${mode === 'meditate' ? 'is-primary' : ''}" data-xx-sched-quick="meditate">静室吐纳</button>
         <button type="button" class="btn-ink" data-xx-sched-quick="resume" ${sh ? '' : 'disabled'}>恢复搁置</button>
         <button type="button" class="btn-ink" data-xx-sched-quick="dongfu">前往洞府</button>
         <button type="button" class="btn-ink" data-xx-sched-quick="adventure">前往历练</button>
@@ -8171,10 +8564,10 @@
         w.mir_skills?.idle_config?.auto_equip || '',
         w.flying_sword?.recycle_to_sword ? 1 : 0,
         js.count, js.gold_value, js.spirit_value, js.auto_sort ? 1 : 0,
-        Object.keys(worn).map((k) => `${k}:${worn[k]?.id || worn[k]?.name || ''}:${worn[k]?.score || 0}:${worn[k]?.enhance_lv || 0}:${worn[k]?.durability ?? ''}`).join(';'),
-        bagItems.map((it) => `${it?.id || ''}:${it?.score || 0}:${it?.enhance_lv || 0}`).join(';'),
+        Object.keys(worn).map((k) => `${k}:${worn[k]?.id || worn[k]?.name || ''}:${worn[k]?.score || 0}:${worn[k]?.enhance_lv || 0}:${worn[k]?.durability ?? ''}:${worn[k]?.appraised ? 1 : 0}`).join(';'),
+        bagItems.map((it) => `${it?.id || ''}:${it?.score || 0}:${it?.enhance_lv || 0}:${it?.appraised ? 1 : 0}`).join(';'),
         xx.inventory?.used || 0, (xx.inventory?.items || []).map((i) => `${i.key}:${i.qty}`).join(','),
-        xx.warehouse?.used || 0, (xx.warehouse?.items || []).map((i) => `${i.key}:${i.qty}:${i.locked ? 1 : 0}`).join(','),
+        xx.warehouse?.used || 0, xx.warehouse?.max || 100, (xx.warehouse?.items || []).map((i) => `${i.key}:${i.qty}:${i.locked ? 1 : 0}`).join(','),
         JSON.stringify(xx.life_skills ? Object.fromEntries(Object.entries(xx.life_skills).map(([k, val]) => [k, val?.tool || ''])) : {}),
       ].join('|');
     }
@@ -8197,6 +8590,7 @@
         w.dongfu?.pills?.jindan || 0,
         JSON.stringify(xx.breakthrough || {}),
         JSON.stringify(xx.sword_elements || {}),
+        JSON.stringify(xx.spell_bar || []),
         JSON.stringify(xx.sword_forge || {}),
         xx.schedule?.mode || '', xx.schedule?.exp_per_hr || 0,
       ].join('|');
@@ -8209,6 +8603,7 @@
         df.level || 1, df.pending_gold || 0,
         JSON.stringify(xx.schedule || {}),
         JSON.stringify(xx.life_skills || {}),
+        JSON.stringify(xx.food_buffs || {}),
         (xx.gather_nodes || []).map((n) => `${n.id}:${n.unlocked ? 1 : 0}:${n.eff_cycle_sec}`).join(','),
         (xx.craft_recipes || []).map((r) => `${r.id}:${r.can_craft ? 1 : 0}:${(r.ingredients || []).map((i) => i.owned).join('/')}`).join(','),
       ].join('|');
@@ -8220,7 +8615,7 @@
       const ul = readUnlocks();
       const xx = w.xx || {};
       return [
-        'adventure', state.adventureSeg, state.adventureMode || sq.mode || 'solo', state.squadTargetArea || sq.target_area || '',
+        'adventure', state.advSeg, state.adventureSeg, state.adventureMode || sq.mode || 'solo', state.squadTargetArea || sq.target_area || '',
         state.selectedTombLayer || 0, accKey, ab.power, getCurrentRealmStage(),
         ul.squad ? 1 : 0, ul.advanced ? 1 : 0, ul.short_tags?.squad || '', ul.hints?.advanced || '',
         w.zone?.area || '', sq.mode || 'solo', sq.room_code || '', sq.target_area || '', sq.synergy_exp_pct || 20,
@@ -8234,12 +8629,15 @@
         w.codex?.unlocked_count || 0, (w.party?.allies || []).map((a) => a.id).join(','),
         xx.schedule?.mode || '', xx.schedule?.target_id || '',
         JSON.stringify(xx.combat || {}),
+        JSON.stringify(xx.commissions || {}),
+        JSON.stringify(xx.codex || {}),
       ].join('|');
     }
     if (tab === 'settings') {
       return [
         'settings', ab.power, w.self?.name || '', w.ascension?.realm_name || '',
         state.soundOn ? 1 : 0, state.showFloatText ? 1 : 0, w.guide?.dismissed ? 1 : 0,
+        w.xx?.offline_mode || 'wander',
       ].join('|');
     }
     return tab + '|' + Date.now();
@@ -8289,7 +8687,7 @@
     const segBarHtml = `
       <div class="web-seg-bar" role="tablist" aria-label="修行分页">
         <button type="button" class="web-seg-btn ${seg === 'realm' ? 'is-active' : ''}" data-cult-seg="realm" role="tab" aria-selected="${seg === 'realm'}">境界破境${bt.can_break_layer || bt.can_tribulation ? ' ●' : ''}</button>
-        <button type="button" class="web-seg-btn ${seg === 'elements' ? 'is-active' : ''}" data-cult-seg="elements" role="tab" aria-selected="${seg === 'elements'}">五行剑脉${!se.chosen ? ' !' : ''}</button>
+        <button type="button" class="web-seg-btn ${seg === 'elements' ? 'is-active' : ''}" data-cult-seg="elements" role="tab" aria-selected="${seg === 'elements'}">本命剑脉${!se.chosen ? ' !' : ''}</button>
         <button type="button" class="web-seg-btn ${seg === 'sword' ? 'is-active' : ''}" data-cult-seg="sword" role="tab" aria-selected="${seg === 'sword'}">本命锻剑</button>
       </div>
     `;
@@ -8405,7 +8803,7 @@
           </div>
           <div class="xx-art-foot">
             <button type="button" class="btn-ink ${isMeditating ? '' : 'is-primary'}" style="flex:1;" data-xx-sched-set="meditate" ${isMeditating ? 'disabled' : ''}>
-              ${isMeditating ? '正在吐纳打坐（1.0×修为 · 功法熟练增长）' : '开始吐纳（1.0×修为 · 1%/时顿悟）'}
+              ${isMeditating ? '正在静室吐纳（1.0×修为 · 功法熟练增长）' : '静室吐纳（1.0×修为 · 1%/时顿悟）'}
             </button>
           </div>
           <div class="xx-quota-strip">
@@ -8546,7 +8944,7 @@
 
         <section class="web-core-card xx-card">
           <div class="v-card-head">
-            <div class="v-card-title">${uiIcoBox('sword', 'gold')}<span>双五行剑脉 · 共鸣 +${se.resonance_pct || 0}%</span></div>
+            <div class="v-card-title">${uiIcoBox('sword', 'gold')}<span>本命剑脉 · 共鸣 +${se.resonance_pct || 0}%</span></div>
             <button type="button" class="web-inline-chip" data-xx-meridian-repick="1">重设</button>
           </div>
           <div class="xx-mer-pair">
@@ -8567,7 +8965,7 @@
 
         <section class="web-core-card xx-card">
           <div class="v-card-head">
-            <div class="v-card-title">${uiIcoBox('bolt', 'jade')}<span>飞剑法术栏 (${maxSlots}槽 · 选槽 ${selSlot + 1})</span></div>
+            <div class="v-card-title">${uiIcoBox('bolt', 'jade')}<span>飞剑剑诀栏 (${maxSlots}槽 · 选槽 ${selSlot + 1})</span></div>
             <button type="button" class="btn-ink is-primary btn-xs" data-xx-spell-auto="1">一键推荐</button>
           </div>
           <div class="xx-spell-slots">
@@ -8850,7 +9248,7 @@
     const gatherNodes = Array.isArray(xx.gather_nodes) ? xx.gather_nodes : [];
     const craftRecipes = Array.isArray(xx.craft_recipes) ? xx.craft_recipes : [];
 
-    const validSegs = ['gather', 'alchemy', 'forge', 'talisman'];
+    const validSegs = ['gather', 'alchemy', 'forge', 'cook', 'talisman'];
     const legacySegMap = { herbs: 'gather', farm: 'gather', craft: 'forge', scripture: 'talisman' };
     let seg = legacySegMap[state.dongfuSeg] || state.dongfuSeg;
     if (!validSegs.includes(seg)) seg = 'gather';
@@ -9003,13 +9401,36 @@
       ];
       segPanelHtml = `
         ${renderSkillHeader('forge')}
-        <div class="xx-filter-chips" role="tablist" aria-label="锻造分类">
+        <div class="xx-filter-chips" role="tablist" aria-label="锻器分类">
           ${subTabs.map((t) => `<button type="button" class="xx-filter-chip ${fSub === t.id ? 'is-active' : ''}" data-xx-forge-filter="${t.id}">${t.label}</button>`).join('')}
         </div>
         <div class="xx-node-list">
           ${filtered.length
             ? filtered.map((r) => renderRecipeCard(r, '锻1次', '', '持续')).join('')
             : '<div class="bag-empty-hint">当前分类暂无配方</div>'}
+        </div>
+      `;
+    } else if (seg === 'cook') {
+      const recipes = craftRecipes.filter((r) => r.station === 'cook');
+      const fb = xx.food_buffs || {};
+      const activeFoodChips = [];
+      if (Number(fb.combat_xp_pct || 0) > 0 && Number(fb.combat_xp_rem_sec || 0) > 0) {
+        activeFoodChips.push(`剑艺经验 +${fb.combat_xp_pct}%（余 ${Math.max(1, Math.ceil(Number(fb.combat_xp_rem_sec) / 60))} 分）`);
+      }
+      if (Number(fb.cult_exp_pct || 0) > 0 && Number(fb.cult_exp_rem_sec || 0) > 0) {
+        activeFoodChips.push(`修为速率 +${fb.cult_exp_pct}%（余 ${Math.max(1, Math.ceil(Number(fb.cult_exp_rem_sec) / 60))} 分）`);
+      }
+      segPanelHtml = `
+        ${renderSkillHeader('cook')}
+        <div class="xx-food-buff-banner ${activeFoodChips.length ? 'is-active' : ''}">
+          ${activeFoodChips.length
+            ? `<strong>灵膳增益生效中：</strong><span>${esc(activeFoodChips.join(' · '))}</span>`
+            : '<span>剑厨灵膳零丹毒回血，并可获 30 分钟剑艺/修为增益（烹制后于行囊服用）</span>'}
+        </div>
+        <div class="xx-node-list">
+          ${recipes.length
+            ? recipes.map((r) => renderRecipeCard(r, '烹1份', '烹5份', '持续烹制')).join('')
+            : '<div class="bag-empty-hint">暂无可用灵膳配方</div>'}
         </div>
       `;
     } else {
@@ -9025,12 +9446,12 @@
     }
 
     body.innerHTML = `
-      <!-- 顶部紧凑单线程日程卡片 -->
+      <!-- 顶部紧凑今日日程卡片 -->
       <section class="web-core-card xx-sched-card">
         <div class="v-card-head">
           <div class="v-card-title">
             <span class="web-sched-dot is-${esc(schedMode)}" aria-hidden="true"></span>
-            <span>${esc(sched.label || '吐纳打坐')}</span>
+            <span>今日日程 · ${esc(sched.label || '静室吐纳')}</span>
           </div>
           <span class="v-pill is-jade">+${Number(sched.exp_per_hr || 0).toFixed(1)} 修/时</span>
         </div>
@@ -9062,12 +9483,13 @@
         ` : ''}
       </section>
 
-      <!-- 洞府百艺四分页：采集 | 炼丹 | 锻造剑器 | 制符 -->
+      <!-- 洞府百艺五分页：采集 | 炼丹 | 锻器 | 灵膳 | 制符 -->
       <section class="web-core-card xx-card">
-        <div class="web-seg-bar is-4" role="tablist" aria-label="洞府百艺分页">
+        <div class="web-seg-bar is-5" role="tablist" aria-label="洞府百艺分页">
           <button type="button" class="web-seg-btn ${seg === 'gather' ? 'is-active' : ''}" data-df-seg="gather" role="tab" aria-selected="${seg === 'gather'}">采集</button>
           <button type="button" class="web-seg-btn ${seg === 'alchemy' ? 'is-active' : ''}" data-df-seg="alchemy" role="tab" aria-selected="${seg === 'alchemy'}">炼丹</button>
-          <button type="button" class="web-seg-btn ${seg === 'forge' ? 'is-active' : ''}" data-df-seg="forge" role="tab" aria-selected="${seg === 'forge'}">锻造剑器</button>
+          <button type="button" class="web-seg-btn ${seg === 'forge' ? 'is-active' : ''}" data-df-seg="forge" role="tab" aria-selected="${seg === 'forge'}">锻器</button>
+          <button type="button" class="web-seg-btn ${seg === 'cook' ? 'is-active' : ''}" data-df-seg="cook" role="tab" aria-selected="${seg === 'cook'}">灵膳</button>
           <button type="button" class="web-seg-btn ${seg === 'talisman' ? 'is-active' : ''}" data-df-seg="talisman" role="tab" aria-selected="${seg === 'talisman'}">制符</button>
         </div>
         ${segPanelHtml}
@@ -9152,7 +9574,7 @@
         <div class="art-tip-head">
           <div class="art-tip-ico">${artifactIconSvg(item.slot || entry.slotLabel, tName, nm)}</div>
           <div class="art-tip-meta">
-            <div class="art-tip-name">${esc(nm)}</div>
+            <div class="art-tip-name">${esc(nm)}${item.appraised ? ' <span class="xx-appraised-badge">✨ 已鉴宝</span>' : ''}</div>
             <div class="art-tip-sub">
               <span class="art-tip-tier t${tIdx}">${esc(tName)}</span>
               <span>${esc(slotLbl)}</span>
@@ -9161,6 +9583,7 @@
             </div>
           </div>
         </div>
+        ${item.appraised && item.appraise_affix?.label ? `<div class="xx-appraise-affix-line">✨ 鉴宝灵纹：<b>${esc(item.appraise_affix.label)}</b></div>` : ''}
         ${renderItemEraAndSetBoxHtml(item, setsTip)}
         <div class="web-affix-grid" style="margin-top:6px;">
           ${affixes.length
@@ -9197,12 +9620,13 @@
 
     const seg = ['equip', 'inv', 'wh'].includes(state.bagSeg) ? state.bagSeg : 'equip';
     state.bagSeg = seg;
+    const appraiseTalCount = countXxItem(w, 'tal_appraise');
 
     const segBarHtml = `
       <div class="web-seg-bar" role="tablist" aria-label="行囊分页">
         <button type="button" class="web-seg-btn ${seg === 'equip' ? 'is-active' : ''}" data-bag-seg="equip" role="tab" aria-selected="${seg === 'equip'}">穿戴装备</button>
-        <button type="button" class="web-seg-btn ${seg === 'inv' ? 'is-active' : ''}" data-bag-seg="inv" role="tab" aria-selected="${seg === 'inv'}">行囊 ${inv.used || 0}/${inv.max || 28}</button>
-        <button type="button" class="web-seg-btn ${seg === 'wh' ? 'is-active' : ''}" data-bag-seg="wh" role="tab" aria-selected="${seg === 'wh'}">灵仓 ${wh.used || 0}/${wh.max || 100}</button>
+        <button type="button" class="web-seg-btn ${seg === 'inv' ? 'is-active' : ''}" data-bag-seg="inv" role="tab" aria-selected="${seg === 'inv'}">随身行囊 ${inv.used || 0}/${inv.max || 28}</button>
+        <button type="button" class="web-seg-btn ${seg === 'wh' ? 'is-active' : ''}" data-bag-seg="wh" role="tab" aria-selected="${seg === 'wh'}">洞府灵仓 ${wh.used || 0}/${wh.max || 100}</button>
       </div>
     `;
 
@@ -9242,7 +9666,7 @@
               </div>
               <div class="bag-insp-info">
                 <div class="bag-insp-head">
-                  <strong class="bag-insp-name">${esc(nm)}${enhLv > 0 ? ` +${enhLv}` : ''}</strong>
+                  <strong class="bag-insp-name">${esc(nm)}${enhLv > 0 ? ` +${enhLv}` : ''}${selectedItem.appraised ? ' <span class="xx-appraised-badge">✨ 已鉴宝</span>' : ''}</strong>
                   <span class="bag-insp-delta ${isUp ? 'up' : 'down'}">${isUp ? `+${fmtNum(delta)}` : delta === 0 ? '持平' : `${fmtNum(delta)}`}</span>
                 </div>
                 <div class="bag-insp-stats">
@@ -9251,6 +9675,7 @@
                 </div>
               </div>
             </div>
+            ${selectedItem.appraised && selectedItem.appraise_affix?.label ? `<div class="xx-appraise-affix-line">✨ 鉴宝灵纹：<b>${esc(selectedItem.appraise_affix.label)}</b></div>` : ''}
             ${renderItemEraAndSetBoxHtml(selectedItem, equipSets)}
             ${affixes.length ? `
               <div class="web-affix-grid" style="margin:6px 0 7px;">
@@ -9259,6 +9684,7 @@
             ` : ''}
             <div class="bag-insp-actions">
               <button type="button" class="btn-ink ${isUp ? 'is-primary' : ''}" data-equip-bag-item="${esc(selectedItem.id)}">装备</button>
+              ${!selectedItem.appraised ? `<button type="button" class="btn-ink" data-xx-appraise="${esc(selectedItem.id)}" ${appraiseTalCount > 0 ? '' : 'disabled'} title="消耗1张鉴宝符激发五行灵纹">鉴宝 (${appraiseTalCount})</button>` : ''}
               <button type="button" class="btn-ink" data-xx-gear-decompose="${esc(selectedItem.id)}">分解闲置</button>
               <button type="button" class="btn-ink" data-melt-bag-item="${esc(selectedItem.id)}">融剑 +${ms}灵</button>
             </div>
@@ -9368,12 +9794,14 @@
         wornActionHtml = `
           <div class="xx-worn-inspector">
             <div class="xx-worn-insp-head">
-              <strong>${esc(loreText(selWornItem.name || selWornItem.item_name))} ${enhLv > 0 ? `+${enhLv}` : ''}</strong>
+              <strong>${esc(loreText(selWornItem.name || selWornItem.item_name))} ${enhLv > 0 ? `+${enhLv}` : ''}${selWornItem.appraised ? ' <span class="xx-appraised-badge">✨ 已鉴宝</span>' : ''}</strong>
               <span class="xx-muted-txt">耐久 ${curDur}/${maxDur}</span>
             </div>
+            ${selWornItem.appraised && selWornItem.appraise_affix?.label ? `<div class="xx-appraise-affix-line">✨ 鉴宝灵纹：<b>${esc(selWornItem.appraise_affix.label)}</b></div>` : ''}
             <div class="xx-node-acts">
               <button type="button" class="btn-ink is-primary btn-xs" data-xx-gear-enhance="${esc(selWornKey)}" data-xx-protect="0">强化</button>
               <button type="button" class="btn-ink btn-xs" data-xx-gear-enhance="${esc(selWornKey)}" data-xx-protect="1">护器符强化</button>
+              ${!selWornItem.appraised ? `<button type="button" class="btn-ink btn-xs" data-xx-appraise="${esc(selWornKey)}" ${appraiseTalCount > 0 ? '' : 'disabled'} title="消耗1张鉴宝符激发五行灵纹">鉴宝 (${appraiseTalCount})</button>` : ''}
               <button type="button" class="btn-ink btn-xs" data-xx-gear-repair="${esc(selWornKey)}" ${curDur >= maxDur ? 'disabled' : ''}>维修</button>
             </div>
           </div>
@@ -9462,7 +9890,7 @@
                   <div class="xx-storage-desc">${esc(it.desc || '')}</div>
                 </div>
                 <div class="xx-storage-acts">
-                  ${it.usable ? `<button type="button" class="btn-ink is-primary btn-xs" data-xx-bag-use="${esc(it.item_id)}|${esc(it.quality)}">服用</button>` : ''}
+                  ${it.usable ? `<button type="button" class="btn-ink is-primary btn-xs" data-xx-bag-use="${esc(it.item_id)}|${esc(it.quality)}">${it.cat === 'food' ? '服用灵膳' : '服用'}</button>` : ''}
                   ${it.is_tool ? `<button type="button" class="btn-ink is-primary btn-xs" data-xx-equip-tool="${esc(it.tool_slot || '')}|${esc(it.item_id)}">装备</button>` : ''}
                   <button type="button" class="btn-ink btn-xs" data-xx-bag-sell="inventory|${esc(it.item_id)}|${esc(it.quality)}|${it.qty}">出售</button>
                 </div>
@@ -9496,18 +9924,19 @@
     const allWh = Array.isArray(wh.items) ? wh.items : [];
     const filteredWh = allWh.filter((it) => {
       if (wf === 'all') return true;
-      if (wf === 'pill') return String(it.cat || '').startsWith('pill_');
+      if (wf === 'pill') return String(it.cat || '').startsWith('pill_') || it.cat === 'food';
       if (wf === 'tool') return it.cat === 'tool' || it.cat === 'talisman';
-      return !String(it.cat || '').startsWith('pill_') && it.cat !== 'tool' && it.cat !== 'talisman';
+      return !String(it.cat || '').startsWith('pill_') && it.cat !== 'food' && it.cat !== 'tool' && it.cat !== 'talisman';
     });
     const invCount = Array.isArray(inv.items) ? inv.items.length : 0;
+    const whMaxCap = Number(wh.max || 100);
 
     body.innerHTML = `
       ${segBarHtml}
       <section class="web-core-card xx-card">
         <div class="v-card-head">
           <div class="v-card-title">${uiIcoBox('array_juling', 'jade')}<span>洞府灵仓 (加工自动取料)</span></div>
-          <span class="v-pill is-jade">${wh.used || 0} / ${wh.max || 100} 格</span>
+          <span class="v-pill is-jade">${wh.used || 0} / ${whMaxCap} 格${whMaxCap > 100 ? ` (+${whMaxCap - 100})` : ''}</span>
         </div>
 
         <div class="xx-storage-bar">
@@ -9518,7 +9947,7 @@
         <div class="xx-filter-chips" role="tablist" aria-label="灵仓筛选">
           ${[
             { id: 'all', label: '全部' },
-            { id: 'pill', label: '丹药' },
+            { id: 'pill', label: '丹药灵膳' },
             { id: 'mat', label: '矿草材' },
             { id: 'tool', label: '工具符' },
           ].map((t) => `<button type="button" class="xx-filter-chip ${wf === t.id ? 'is-active' : ''}" data-xx-wh-filter="${t.id}">${t.label}</button>`).join('')}
@@ -9537,7 +9966,7 @@
                 <div class="xx-storage-desc">${esc(it.desc || '')}</div>
               </div>
               <div class="xx-storage-acts">
-                ${it.usable ? `<button type="button" class="btn-ink is-primary btn-xs" data-xx-bag-use="${esc(it.item_id)}|${esc(it.quality)}">服用</button>` : ''}
+                ${it.usable ? `<button type="button" class="btn-ink is-primary btn-xs" data-xx-bag-use="${esc(it.item_id)}|${esc(it.quality)}">${it.cat === 'food' ? '服用灵膳' : '服用'}</button>` : ''}
                 ${it.is_tool ? `<button type="button" class="btn-ink is-primary btn-xs" data-xx-equip-tool="${esc(it.tool_slot || '')}|${esc(it.item_id)}">装备</button>` : ''}
                 <button type="button" class="btn-ink btn-xs" data-xx-bag-withdraw="${esc(it.item_id)}|${esc(it.quality)}|1">取出</button>
                 <button type="button" class="btn-ink btn-xs" data-xx-bag-lock="${esc(it.key)}">${it.locked ? '解锁' : '锁定'}</button>
@@ -9896,6 +10325,183 @@
       </section>
     `;
 
+    const advSeg = ['hunt', 'commission', 'codex'].includes(state.advSeg) ? state.advSeg : 'hunt';
+    state.advSeg = advSeg;
+    const xxComm = w.xx?.commissions || { activity: 0, max_activity: 90, merit: 0, items: [], chests: [], shop: [] };
+    const xxCodex = w.xx?.codex || { items: [], mobs: [], spells: [], counts: { items: 0, items_total: 1, mobs: 0, mobs_total: 1, spells: 0, spells_total: 1 }, gather_speed_pct: 0, alchemy_bonus_pct: 0, mob_dmg_pct: 0 };
+    const commReadyCnt = (Array.isArray(xxComm.items) ? xxComm.items.filter((c) => c.can_claim).length : 0)
+      + (Array.isArray(xxComm.chests) ? xxComm.chests.filter((ch) => ch.can_claim).length : 0);
+
+    const advSegBarHtml = `
+      <div class="web-seg-bar" role="tablist" aria-label="历练分页">
+        <button type="button" class="web-seg-btn ${advSeg === 'hunt' ? 'is-active' : ''}" data-adv-seg="hunt" role="tab" aria-selected="${advSeg === 'hunt'}">山海猎妖</button>
+        <button type="button" class="web-seg-btn ${advSeg === 'commission' ? 'is-active' : ''}" data-adv-seg="commission" role="tab" aria-selected="${advSeg === 'commission'}">青云剑令${commReadyCnt > 0 ? ' ●' : ''}</button>
+        <button type="button" class="web-seg-btn ${advSeg === 'codex' ? 'is-active' : ''}" data-adv-seg="codex" role="tab" aria-selected="${advSeg === 'codex'}">山海剑藏录</button>
+      </div>
+    `;
+
+    // ==================== TAB 2: 青云剑令 ====================
+    if (advSeg === 'commission') {
+      const actVal = Number(xxComm.activity || 0);
+      const actMax = Math.max(90, Number(xxComm.max_activity || 90));
+      const actPct = Math.max(0, Math.min(100, Math.round((actVal / actMax) * 100)));
+      const meritVal = Number(xxComm.merit || 0);
+      const commItems = Array.isArray(xxComm.items) ? xxComm.items : [];
+      const chests = Array.isArray(xxComm.chests) ? xxComm.chests : [];
+      const shop = Array.isArray(xxComm.shop) ? xxComm.shop : [];
+
+      body.innerHTML = `
+        ${advSegBarHtml}
+        <section class="web-core-card xx-card">
+          <div class="v-card-head">
+            <div class="v-card-title">${uiIcoBox('adventure', 'gold')}<span>青云剑令 · 今日活跃</span></div>
+            <span class="v-pill is-gold">剑功 ${fmtNum(meritVal)}</span>
+          </div>
+          <div class="xx-exp-head">
+            <span>今日活跃度 <b>${actVal}</b> / ${actMax}</span>
+            <span class="xx-muted-txt">${esc(xxComm.day || '今日')}</span>
+          </div>
+          <div class="v-prog-bar" style="margin:3px 0 6px;"><div class="v-prog-fill is-jade" style="width:${actPct}%"></div></div>
+          <div class="xx-chest-row">
+            ${chests.map((ch) => `
+              <button type="button"
+                class="xx-chest-btn ${ch.claimed ? 'is-claimed' : ch.can_claim ? 'is-ready' : ''}"
+                data-xx-comm-chest="${ch.at}"
+                ${ch.can_claim ? '' : 'disabled'}
+                title="${esc(ch.label)}：${esc(ch.reward_text || '')}">
+                <strong>${ch.at} 活跃匣</strong>
+                <small>${ch.claimed ? '已领取' : ch.can_claim ? '点击开启' : esc(ch.reward_text || '')}</small>
+              </button>
+            `).join('')}
+          </div>
+        </section>
+
+        <section class="web-core-card xx-card">
+          <div class="v-card-head">
+            <div class="v-card-title">${uiIcoBox('check', 'jade')}<span>每日剑令委托</span></div>
+            <span class="v-pill">${commItems.filter((c) => c.claimed).length}/${commItems.length} 完成</span>
+          </div>
+          <div class="xx-node-list">
+            ${commItems.map((c) => {
+              const cpct = Math.min(100, Math.round((Number(c.current || 0) / Math.max(1, Number(c.target || 1))) * 100));
+              return `
+                <div class="xx-comm-card ${c.claimed ? 'is-claimed' : c.can_claim ? 'is-ready' : ''}">
+                  <div class="xx-recipe-head">
+                    <div class="xx-recipe-title">
+                      <strong>${esc(c.title)}</strong>
+                      <span class="v-pill">${c.current}/${c.target}</span>
+                    </div>
+                    <button type="button" class="btn-ink ${c.can_claim ? 'is-primary' : ''} btn-xs" data-xx-comm-claim="${esc(c.id)}" ${c.can_claim ? '' : 'disabled'}>
+                      ${c.claimed ? '已领赏' : c.can_claim ? '领赏' : '进行中'}
+                    </button>
+                  </div>
+                  <div class="xx-recipe-desc">${esc(c.desc)} · 赏：活跃+${c.activity} · 灵金+${c.gold} · 剑功+${c.merit}</div>
+                  <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${cpct}%"></div></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+
+        <section class="web-core-card xx-card">
+          <div class="v-card-head">
+            <div class="v-card-title">${uiIcoBox('forge', 'gold')}<span>剑功兑换坊</span></div>
+            <span class="v-pill is-gold">持有 ${fmtNum(meritVal)} 剑功</span>
+          </div>
+          <div class="xx-node-list">
+            ${shop.map((sh) => `
+              <div class="xx-merit-row">
+                <div class="xx-merit-info">
+                  <strong>${esc(sh.name)}</strong>
+                  <small>${esc(sh.desc || '')}</small>
+                </div>
+                <button type="button" class="btn-ink ${sh.can_buy ? 'is-primary' : ''} btn-xs" data-xx-merit-buy="${esc(sh.id)}" ${sh.can_buy ? '' : 'disabled'}>
+                  ${sh.cost_merit} 剑功兑
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      `;
+      return;
+    }
+
+    // ==================== TAB 3: 山海剑藏录 ====================
+    if (advSeg === 'codex') {
+      const cnt = xxCodex.counts || {};
+      const itemNameMap = Object.create(null);
+      for (const n of (w.xx?.gather_nodes || [])) itemNameMap[n.item_id] = n.item_name;
+      for (const r of (w.xx?.craft_recipes || [])) itemNameMap[r.output_id] = r.name.replace(/^(炼制|熔炼|锻造|烹制|绘制)/, '');
+      for (const it of [...(w.xx?.inventory?.items || []), ...(w.xx?.warehouse?.items || [])]) itemNameMap[it.item_id] = it.name;
+      const fallbackItemNames = {
+        pill_hp_t1: '止血散', pill_mp_t1: '回气散', pill_break_t0: '炼体晋阶丹', pill_cult_t1: '引气丹',
+        spirit_grass: '灵草', pine_wood: '灵松木', copper_ore: '赤铜矿', tin_ore: '白锡矿', iron_ore: '精铁矿',
+        bronze_ingot: '青铜锭', iron_ingot: '铁锭', beast_meat: '兽肉', spirit_fish_t1: '灵鲫鱼',
+        tal_appraise: '鉴宝符', tal_protect: '护器符', sand_t1: '淬火砂',
+      };
+      const spellNameMap = Object.create(null);
+      for (const sp of (w.xx?.sword_elements?.spells_catalog || [])) spellNameMap[sp.id] = sp.name;
+      const fallbackSpellNames = {
+        metal_basic: '庚金剑斩', wood_basic: '青木剑斩', water_basic: '玄水剑斩', fire_basic: '离火剑斩', earth_basic: '厚土剑斩',
+      };
+      const discoveredItems = Array.isArray(xxCodex.items) ? xxCodex.items : [];
+      const slainMobs = Array.isArray(xxCodex.mobs) ? xxCodex.mobs : [];
+      const learnedSpells = Array.isArray(xxCodex.spells) ? xxCodex.spells : [];
+
+      body.innerHTML = `
+        ${advSegBarHtml}
+        <section class="web-core-card xx-card">
+          <div class="v-card-head">
+            <div class="v-card-title">${uiIcoBox('check', 'jade')}<span>山海剑藏录 · 永久精通加成</span></div>
+            <span class="v-pill is-jade">全图鉴生效</span>
+          </div>
+          <div class="xx-codex-bonuses">
+            <div class="xx-codex-bon-cell"><span>采掘速度</span><b class="web-num-jade">+${Number(xxCodex.gather_speed_pct || 0).toFixed(1)}%</b></div>
+            <div class="xx-codex-bon-cell"><span>炼丹成率</span><b class="web-num-gold">+${Number(xxCodex.alchemy_bonus_pct || 0).toFixed(1)}%</b></div>
+            <div class="xx-codex-bon-cell"><span>对妖伤害</span><b class="web-num-red">+${Number(xxCodex.mob_dmg_pct || 0).toFixed(1)}%</b></div>
+          </div>
+        </section>
+
+        <section class="web-core-card xx-card">
+          <div class="v-card-head">
+            <div class="v-card-title">${uiIcoBox('junk', 'gold')}<span>已收录奇珍灵材</span></div>
+            <span class="v-pill is-gold">${cnt.items ?? discoveredItems.length} / ${cnt.items_total ?? 40}</span>
+          </div>
+          <div class="xx-codex-grid">
+            ${discoveredItems.length
+              ? discoveredItems.map((iid) => `<span class="xx-codex-chip is-item">${esc(itemNameMap[iid] || fallbackItemNames[iid] || iid)}</span>`).join('')
+              : '<span class="xx-muted-txt">采集灵草矿石或炼丹后自动收录</span>'}
+          </div>
+        </section>
+
+        <section class="web-core-card xx-card">
+          <div class="v-card-head">
+            <div class="v-card-title">${uiIcoBox('tomb', 'red')}<span>已斩山海妖兽</span></div>
+            <span class="v-pill is-red">${cnt.mobs ?? slainMobs.length} / ${cnt.mobs_total ?? 15}</span>
+          </div>
+          <div class="xx-codex-grid">
+            ${slainMobs.length
+              ? slainMobs.map((mid) => `<span class="xx-codex-chip is-mob">${esc(loreText(String(mid).replace(/^\d+:/, '')))}</span>`).join('')
+              : '<span class="xx-muted-txt">出城斩杀山海妖兽后自动收录，每收录 1 种永久对妖伤害 +1%</span>'}
+          </div>
+        </section>
+
+        <section class="web-core-card xx-card">
+          <div class="v-card-head">
+            <div class="v-card-title">${uiIcoBox('bolt', 'jade')}<span>已悟飞剑剑诀</span></div>
+            <span class="v-pill is-jade">${cnt.spells ?? learnedSpells.length} / ${cnt.spells_total ?? 40}</span>
+          </div>
+          <div class="xx-codex-grid">
+            ${learnedSpells.length
+              ? learnedSpells.map((sid) => `<span class="xx-codex-chip is-spell">${esc(spellNameMap[sid] || fallbackSpellNames[sid] || sid)}</span>`).join('')
+              : '<span class="xx-muted-txt">测定本命剑脉并领悟飞剑剑诀后自动收录</span>'}
+          </div>
+        </section>
+      `;
+      return;
+    }
+
+    // ==================== TAB 1: 山海猎妖 ====================
     const nextLockedArea = areaList.find((z) => z.unlocked === false) || null;
     const visibleAreas = nextLockedArea ? [...unlockedAreas, nextLockedArea] : unlockedAreas;
     const xxComb = w.xx?.combat || {};
@@ -9909,7 +10515,7 @@
     const mindCardHtml = `
       <section class="web-core-card xx-mind-card" id="xx-mind-card">
         <div class="v-card-head">
-          <div class="v-card-title">${uiIcoBox('shield', 'jade')}<span>战斗心法 &amp; 丹毒</span></div>
+          <div class="v-card-title">${uiIcoBox('shield', 'jade')}<span>御剑心法 &amp; 丹毒</span></div>
           <span class="v-pill ${poisonVal >= 60 ? 'is-red' : 'is-jade'}">丹毒 ${poisonVal.toFixed(0)} · ${esc(poisonState)}</span>
         </div>
         <div class="xx-combat-vitals">
@@ -9918,20 +10524,22 @@
           ${xxComb.resting_in_hunt ? '<span class="v-pill is-gold">调息中</span>' : ''}
         </div>
         <div class="xx-mind-row">
-          <span class="xx-mind-lbl">预设</span>
+          <span class="xx-mind-lbl">心法</span>
           <div class="xx-mind-pills">
             ${[
-              { id: 'steady', name: '稳' },
-              { id: 'balanced', name: '衡' },
-              { id: 'frugal', name: '省丹' },
+              { id: 'steady', name: '稳剑守元' },
+              { id: 'balanced', name: '衡道均衡' },
+              { id: 'frugal', name: '省丹苦修' },
             ].map((p) => `<button type="button" class="xx-filter-chip ${mind.preset === p.id ? 'is-active' : ''}" data-xx-mind-preset="${p.id}">${p.name}</button>`).join('')}
           </div>
-          <span class="xx-mind-lbl">策</span>
+        </div>
+        <div class="xx-mind-row">
+          <span class="xx-mind-lbl">剑策</span>
           <div class="xx-mind-pills">
             ${[
-              { id: 'combo', name: '相生连击' },
+              { id: 'combo', name: '相生连斩' },
               { id: 'primary', name: '主脉专精' },
-              { id: 'sustain', name: '续航护体' },
+              { id: 'sustain', name: '护体续航' },
             ].map((s) => `<button type="button" class="xx-filter-chip ${mind.strategy === s.id ? 'is-active' : ''}" data-xx-mind-strategy="${s.id}">${s.name}</button>`).join('')}
           </div>
         </div>
@@ -10048,6 +10656,7 @@
     if (!advUnlocked) lateLockedParts.push('无尽试炼');
 
     body.innerHTML = `
+      ${advSegBarHtml}
       <!-- 卡 1：山海挂机地标（单刷历练 / 组队挂机 统一切换） -->
       <section class="web-core-card xx-card">
         <div class="v-card-head">
@@ -10160,6 +10769,13 @@
     const name = self.name || v.character || v.name || '无名剑修';
     const realm = w.ascension?.realm_name || realmByLevel(ab.lv);
     const accId = state.session?.account_id || state.session?.account || '';
+    const offMode = String(w.xx?.offline_mode || 'wander');
+    const offMeta = w.xx?.offline_modes_meta || {
+      wander:   { id: 'wander',   name: '离线游历采掘', desc: '按当前日程推进，静室吐纳时兼得游历采掘灵草与灵金' },
+      meditate: { id: 'meditate', name: '闭关吐纳修心', desc: '离线全程静室闭关吐纳，修为与功法熟练额外 +10%' },
+      rest:     { id: 'rest',     name: '静候不做事',   desc: '离线静候养神，仅消散丹毒并恢复气血剑意，不推进日程' },
+    };
+    const offModesList = ['wander', 'meditate', 'rest'].map((id) => offMeta[id] || { id, name: id, desc: '' });
 
     body.innerHTML = `
       <section class="web-core-card">
@@ -10225,26 +10841,47 @@
         </div>
       </section>
 
+      <section class="web-core-card xx-card">
+        <div class="v-card-head">
+          <div class="v-card-title">
+            ${uiIcoBox('realm', 'jade')}
+            <span>离线挂机策略</span>
+          </div>
+          <span class="v-pill is-jade">最高24时结算</span>
+        </div>
+        <div class="xx-offline-modes" role="radiogroup" aria-label="离线挂机策略">
+          ${offModesList.map((m) => `
+            <button type="button" class="xx-offline-opt ${offMode === m.id ? 'is-active' : ''}" data-xx-offline-mode="${esc(m.id)}" aria-pressed="${offMode === m.id ? 'true' : 'false'}">
+              <div class="xx-offline-opt-top">
+                <strong>${esc(m.name)}</strong>
+                ${offMode === m.id ? '<span class="v-pill is-jade">当前</span>' : ''}
+              </div>
+              <small>${esc(m.desc || '')}</small>
+            </button>
+          `).join('')}
+        </div>
+      </section>
+
       <section class="web-core-card">
         <div class="v-card-head">
           <div class="v-card-title">
             ${uiIcoBox('check', 'ink')}
             <span>快捷键</span>
           </div>
-          <span class="v-pill is-red">Esc 老板键</span>
+          <span class="v-pill is-red">Esc 解锁/老板键</span>
         </div>
 
         <div class="v-key-grid">
+          <div class="v-key-item"><kbd>左键点怪</kbd><span>锁敌连放</span></div>
+          <div class="v-key-item"><kbd>Tab</kbd><span>切换锁定</span></div>
           <div class="v-key-item"><kbd>WASD</kbd><span>御剑移动</span></div>
-          <div class="v-key-item"><kbd>右键</kbd><span>寻路飞行</span></div>
-          <div class="v-key-item"><kbd>左键/空格</kbd><span>挥剑斩妖</span></div>
-          <div class="v-key-item"><kbd>滚轮</kbd><span>缩放视角</span></div>
+          <div class="v-key-item"><kbd>右键/点地</kbd><span>寻路走位</span></div>
+          <div class="v-key-item"><kbd>空格</kbd><span>挥剑斩妖</span></div>
           <div class="v-key-item"><kbd>Q / E</kbd><span>绝技/万剑</span></div>
           <div class="v-key-item"><kbd>R</kbd><span>自动御敌</span></div>
           <div class="v-key-item"><kbd>1 ~ 5</kbd><span>切换卷宗</span></div>
           <div class="v-key-item"><kbd>H</kbd><span>隐/显UI</span></div>
-          <div class="v-key-item"><kbd>M</kbd><span>摸鱼条</span></div>
-          <div class="v-key-item is-accent"><kbd>Esc</kbd><span>全屏老板键</span></div>
+          <div class="v-key-item is-accent"><kbd>Esc</kbd><span>解锁/老板键</span></div>
         </div>
       </section>
     `;
@@ -11392,6 +12029,11 @@
             BW()?.moveToScreenPoint?.(e.clientX, e.clientY);
           }
         }
+      } else if (!state.rightHolding && !state.leftWalking && state.moyuMode === 0 && !isAnyModalOpen() && !isHeroInTownPeaceZone()) {
+        const overMob = BW()?.isHoveringMobAtScreen?.(e.clientX, e.clientY);
+        canvas.style.cursor = overMob ? 'crosshair' : '';
+      } else if (canvas.style.cursor) {
+        canvas.style.cursor = '';
       }
     });
 
@@ -11404,6 +12046,7 @@
         e.preventDefault();
         state.rightHolding = true;
         state.combatEngageUntil = 0;
+        if (state.targetLockCasting) stopContinuousTargetCast(false);
         state.lastRightDragAt = Date.now();
         if (state.autoRoam) setAutoRoam(false, false);
         BW()?.moveToScreenPoint?.(e.clientX, e.clientY);
@@ -11432,7 +12075,16 @@
           BW()?.moveToScreenPoint?.(e.clientX, e.clientY);
           return;
         }
-        // 2. 野外全境：双击(<=340ms 且 <48px) 或 战斗连击窗口内快速连点 -> 挥剑攻击施法！
+        // 1.5. 野外单点妖物：即时锁定目标 + 持续释放五行飞剑剑诀（无需长按或双击！）
+        const picked = BW()?.selectTargetMobAtScreen?.(e.clientX, e.clientY);
+        if (picked) {
+          e.preventDefault();
+          state.leftWalking = false;
+          stopLeftHoldSlash();
+          startContinuousTargetCast(picked);
+          return;
+        }
+        // 2. 野外空地双击(<=340ms 且 <48px) 或 战斗连击窗口内快速连点 -> 挥剑攻击施法！
         const clickDist = Math.hypot(e.clientX - state.lastCanvasClickX, e.clientY - state.lastCanvasClickY);
         const isDoubleClick = (now - state.lastCanvasClickAt <= 340) && (clickDist < 48);
         const isRapidFollowup = (now < state.combatEngageUntil) && (now - state.lastCanvasClickAt <= 550);
@@ -11456,7 +12108,8 @@
           }, 480);
           return;
         }
-        // 3. 野外单点/拖拽：纯粹走路移步（绝不误触挥剑或释放剑气！）
+        // 3. 野外空地单点/拖拽：暂停锁定连放并平滑走路移步（绝不误触挥剑！）
+        if (state.targetLockCasting) stopContinuousTargetCast(false);
         state.lastCanvasClickAt = now;
         state.lastCanvasClickX = e.clientX;
         state.lastCanvasClickY = e.clientY;
@@ -11513,6 +12166,11 @@
           closeDrawer();
           return;
         }
+        if ((state.targetLockCasting || BW()?.getLockedTargetInfo?.()) && !isHeroInTownPeaceZone()) {
+          stopContinuousTargetCast(true);
+          playSwordChime('normal');
+          return;
+        }
         setMoyuMode(2);
         return;
       }
@@ -11520,6 +12178,23 @@
       if (inEditable) return;
 
       if (state.moyuMode > 0) return;
+
+      // Tab：在野外循环切换锁定最近妖物并持续施放飞剑剑诀
+      if (e.code === 'Tab' && !inEditable) {
+        if (isAnyModalOpen()) return;
+        e.preventDefault();
+        if (isHeroInTownPeaceZone()) {
+          warnTownPeaceZone();
+          return;
+        }
+        const picked = BW()?.cycleNearestTarget?.();
+        if (picked) {
+          startContinuousTargetCast(picked);
+        } else {
+          toast('附近暂无可锁定妖物');
+        }
+        return;
+      }
 
       // H：隐藏/显示界面 HUD
       if (e.code === 'KeyH') {
@@ -11838,6 +12513,17 @@
     $('#btn-spirit-skill')?.addEventListener('click', () => void triggerSpiritAssistCast());
     $('#btn-ult')?.addEventListener('click', () => triggerUlt());
     $('#btn-auto-roam')?.addEventListener('click', () => setAutoRoam(!state.autoRoam, true));
+    $('#web-xx-spell-strip')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-xx-cast-slot]');
+      if (!btn) return;
+      e.stopPropagation();
+      void performLockedSpellCast(Number(btn.dataset.xxCastSlot || 0));
+    });
+    $('#btn-unlock-target')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stopContinuousTargetCast(true);
+      playSwordChime('normal');
+    });
 
     // 顶部御剑自动寻路道标浮条：瞬移 / 取消
     $('#btn-rally-instant')?.addEventListener('click', () => {
@@ -12452,6 +13138,12 @@
         if (res) { state.selectedBagItemId = null; playSwordChime('normal'); }
         return;
       }
+      const appraiseBtn = e.target.closest('[data-xx-appraise]');
+      if (appraiseBtn && !appraiseBtn.disabled) {
+        const res = await doAction('xx_item_appraise', { slot_or_id: appraiseBtn.dataset.xxAppraise });
+        if (res) { triggerSpiritBurstFx(); playSwordChime('victory'); }
+        return;
+      }
       const depBtn = e.target.closest('[data-xx-deposit-all]');
       if (depBtn && !depBtn.disabled) {
         const res = await doAction('xx_bag_deposit_all', {});
@@ -12512,11 +13204,48 @@
         return;
       }
 
-      // 洞府 4 大百艺分页切换（采集 | 炼丹 | 锻造剑器 | 制符）
+      // 历练 3 分页切换（山海猎妖 | 青云剑令 | 山海剑藏录）
+      const advSegBtn = e.target.closest('[data-adv-seg]');
+      if (advSegBtn) {
+        const nextSeg = advSegBtn.dataset.advSeg;
+        if (['hunt', 'commission', 'codex'].includes(nextSeg) && state.advSeg !== nextSeg) {
+          state.advSeg = nextSeg;
+          playSwordChime('normal');
+          renderDrawer(true);
+        }
+        return;
+      }
+      const commClaimBtn = e.target.closest('[data-xx-comm-claim]');
+      if (commClaimBtn && !commClaimBtn.disabled) {
+        const res = await doAction('xx_commission_claim', { commission_id: commClaimBtn.dataset.xxCommClaim });
+        if (res) { triggerSpiritBurstFx(); playSwordChime('victory'); }
+        return;
+      }
+      const commChestBtn = e.target.closest('[data-xx-comm-chest]');
+      if (commChestBtn && !commChestBtn.disabled) {
+        const res = await doAction('xx_commission_claim', { chest_at: Number(commChestBtn.dataset.xxCommChest || 30) });
+        if (res) { triggerSpiritBurstFx(); playSwordChime('victory'); }
+        return;
+      }
+      const meritBuyBtn = e.target.closest('[data-xx-merit-buy]');
+      if (meritBuyBtn && !meritBuyBtn.disabled) {
+        const res = await doAction('xx_merit_buy', { shop_id: meritBuyBtn.dataset.xxMeritBuy });
+        if (res) { triggerSpiritBurstFx(); playSwordChime('crit'); }
+        return;
+      }
+      const offModeBtn = e.target.closest('[data-xx-offline-mode]');
+      if (offModeBtn) {
+        const mode = offModeBtn.dataset.xxOfflineMode || 'wander';
+        const res = await doAction('xx_offline_mode_set', { mode });
+        if (res) playSwordChime('normal');
+        return;
+      }
+
+      // 洞府 5 大百艺分页切换（采集 | 炼丹 | 锻器 | 灵膳 | 制符）
       const dfSegBtn = e.target.closest('[data-df-seg]');
       if (dfSegBtn) {
         const nextSeg = dfSegBtn.dataset.dfSeg;
-        if (['gather', 'alchemy', 'forge', 'talisman', 'herbs', 'craft', 'scripture'].includes(nextSeg) && state.dongfuSeg !== nextSeg) {
+        if (['gather', 'alchemy', 'forge', 'cook', 'talisman', 'herbs', 'craft', 'scripture'].includes(nextSeg) && state.dongfuSeg !== nextSeg) {
           state.dongfuSeg = nextSeg;
           playSwordChime('normal');
           renderDrawer(true);
@@ -13603,6 +14332,7 @@
     state.autoSlashTimer = setInterval(() => {
       if (document.hidden || state.tribulating || state.moyuMode === 2 || !state.world) return;
       if (isHeroInTownPeaceZone()) return;
+      if (state.targetLockCasting) return;
       const bw = BW();
       const inBossOrTrial = !!(state.world.sword_tomb?.active_battle || state.world.endless_trial?.active);
       const snapHero = bw?.getWorldState?.()?.hero || null;
@@ -13720,6 +14450,16 @@
       }
       if (state.world?.spirit_bond?.active_skill) {
         updateSpiritSkillButton();
+      }
+      if (state.world?.xx?.spell_bar) {
+        renderXxSpellStrip();
+      }
+      if (state.lockedTargetInfo && !state.drawerOpen && !state.hudHidden && state.moyuMode === 0) {
+        const liveLocked = BW()?.getLockedTargetInfo?.() || null;
+        if (liveLocked) {
+          state.lockedTargetInfo = liveLocked;
+          renderTargetBarContent(liveLocked);
+        }
       }
       if (state.dongfuScoutReadyAt > 0) {
         if (state.drawerOpen && state.drawerTab === 'dongfu' && state.dongfuSeg === 'explore') {
