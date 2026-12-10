@@ -523,78 +523,50 @@
       vec2 xz = vWorldPos.xz;
       float rOrigin = length(xz);
 
-      // 1. 宋元泼墨山水色盘：温润陈宣留白 (#ece4d3) / 淡茶赭 / 石绿竹青 / 花青积墨 (#1e3336) / 松烟焦墨 (#14191e)
-      vec3 paperBase    = mix(vec3(0.925, 0.894, 0.827), vec3(0.68, 0.58, 0.52), uDanger * 0.44);
-      vec3 ochreTea     = mix(vec3(0.758, 0.696, 0.598), vec3(0.54, 0.39, 0.34), uDanger * 0.46);
-      vec3 mineralJade  = mix(vec3(0.412, 0.545, 0.486), vec3(0.38, 0.28, 0.27), uDanger * 0.52);
-      vec3 mineralCyan  = mix(vec3(0.242, 0.392, 0.412), vec3(0.30, 0.21, 0.22), uDanger * 0.52);
-      vec3 splashIndigo = mix(vec3(0.118, 0.200, 0.212), vec3(0.16, 0.11, 0.12), uDanger * 0.52);
-      vec3 inkDark      = vec3(0.078, 0.098, 0.118);
+      // 1. 清润宋元泼墨山水色盘（以明净温润生宣留白为底，石绿/花青/松烟清透分层，绝不混泥发脏）
+      vec3 paperBase    = mix(vec3(0.948, 0.928, 0.880), vec3(0.76, 0.68, 0.63), uDanger * 0.40);
+      vec3 warmPaper    = mix(vec3(0.906, 0.878, 0.822), vec3(0.70, 0.60, 0.56), uDanger * 0.40);
+      vec3 celadonWash  = mix(vec3(0.605, 0.722, 0.678), vec3(0.52, 0.44, 0.42), uDanger * 0.46);
+      vec3 azuriteWash  = mix(vec3(0.415, 0.562, 0.592), vec3(0.40, 0.34, 0.36), uDanger * 0.46);
+      vec3 pineInk      = mix(vec3(0.175, 0.252, 0.278), vec3(0.22, 0.17, 0.19), uDanger * 0.46);
+      vec3 inkDark      = vec3(0.112, 0.145, 0.168);
 
-      // 域扭曲泼墨场（2-octave 轻量 FBM，零额外采样，大幅拉升松烟泼墨浓淡与陈宣留白对比）
-      vec2 q = vec2(fbm(xz * 0.052), fbm(xz * 0.052 + vec2(5.2, 1.3)));
-      float splash = fbm(xz * 0.082 + q * 2.35);
-      float splashSub = noise2(xz * 0.148 - q * 1.55 + vec2(3.4, -2.9));
+      // 大笔舒展低频域扭曲泼墨场（大块流动墨韵，彻底告别高频噪点与泥泞斑块）
+      vec2 q = vec2(fbm(xz * 0.024), fbm(xz * 0.024 + vec2(4.7, 1.9)));
+      float splash = fbm(xz * 0.036 + q * 1.95);
+      float splashSub = noise2(xz * 0.062 - q * 1.25 + vec2(3.1, -2.6));
       float nMacro = (q.x + q.y) * 0.5;
       vec3 N = normalize(vNormalW);
       float slope = clamp(1.0 - N.y, 0.0, 1.0);
       float ndl = dot(N, normalize(vec3(-0.46, 0.78, 0.48))) * 0.5 + 0.5;
 
-      // 明朗陈宣留白基底 + 轻淡茶赭润底
-      vec3 col = mix(paperBase, ochreTea, smoothstep(0.32, 0.74, splashSub) * 0.38);
+      // 65% 明净宣纸留白基底，仅在舒展大笔处落清透水墨晕染
+      vec3 col = mix(paperBase, warmPaper, smoothstep(0.36, 0.78, splashSub) * 0.36);
 
-      // 大写意泼墨分层积墨 + 清晰水彩颜料“墨晕水痕边” (wet-watercolor pigment rim)
-      float jadePool = smoothstep(0.38, 0.74, splash);
-      float cyanPool = smoothstep(0.48, 0.80, splash + (nMacro - 0.5) * 0.30);
-      float inkPool  = smoothstep(0.54, 0.84, splash * 0.78 + slope * 0.54 + (splashSub - 0.5) * 0.24);
-      float slopeInk = smoothstep(0.08, 0.36, slope) * smoothstep(0.28, 0.74, splash);
+      // 仅两层清透大写意泼墨（淡石绿青晕 + 坡麓花青松烟浓墨），附一道细腻水彩“墨晕水痕”
+      float townCalm = mix(0.12, 1.0, smoothstep(16.0, 30.0, rOrigin));
+      float washField = splash * 0.66 + nMacro * 0.34;
+      float broadCeladon = smoothstep(0.46, 0.76, washField) * townCalm;
+      float broadAzurite = smoothstep(0.58, 0.84, washField + slope * 0.34) * townCalm;
+      float slopeInk     = smoothstep(0.14, 0.44, slope) * smoothstep(0.34, 0.74, splash);
+      float wetRim       = smoothstep(0.44, 0.485, washField) * smoothstep(0.545, 0.485, washField) * townCalm;
 
-      float wetRimJade = smoothstep(0.34, 0.41, splash) * smoothstep(0.49, 0.41, splash);
-      float wetRimCyan = smoothstep(0.45, 0.52, splash) * smoothstep(0.60, 0.52, splash);
+      col = mix(col, celadonWash, clamp(broadCeladon * 0.42, 0.0, 0.46));
+      col = mix(col, azuriteWash, clamp(broadAzurite * 0.44, 0.0, 0.48));
+      col = mix(col, pineInk,     clamp(slopeInk * 0.52 + broadAzurite * broadAzurite * 0.22, 0.0, 0.56));
+      col = mix(col, mix(azuriteWash, pineInk, 0.42), wetRim * 0.24);
 
-      float elevTint = smoothstep(-0.08, 1.25, vElev + (q.x - 0.5) * 1.05);
-      col = mix(col, mineralJade, clamp(jadePool * 0.54 + elevTint * 0.24, 0.0, 0.68));
-      col = mix(col, mineralCyan, clamp(cyanPool * 0.56, 0.0, 0.66));
-      col = mix(col, splashIndigo, clamp(inkPool * 0.82 + wetRimCyan * 0.38, 0.0, 0.86));
-      col = mix(col, inkDark, clamp(slopeInk * 0.62 + wetRimCyan * 0.28, 0.0, 0.68));
-      col = mix(col, mix(splashIndigo, inkDark, 0.45), wetRimJade * 0.42);
+      // 舒朗大片宣纸“留白”呼吸带（保持整体明澈雅致）
+      float liubaiPocket = smoothstep(0.50, 0.22, washField);
+      col = mix(col, paperBase * 1.015, liubaiPocket * 0.62);
 
-      // 舒朗陈宣“留白”呼吸空坪（强明度反差，令立体墨兽剪影一眼清晰）
-      float liubaiPocket = smoothstep(0.45, 0.16, splash) * smoothstep(0.58, 0.24, splashSub);
-      col = mix(col, paperBase * 1.028, liubaiPocket * 0.76);
-
-      // 大胆斜向干笔飞白、折带皴擦笔势 + 宋画「焦墨苔点三五聚散」
+      // 极轻盈长笔势方向肌理（仅顺坡微现，绝不在平地产生脏噪点）
       vec2 brushRot = vec2(xz.x * 0.82 + xz.y * 0.57, -xz.x * 0.57 + xz.y * 0.82);
-      float feibaiStreak = noise2(vec2(brushRot.x * 0.34 + q.x * 1.65, brushRot.y * 2.25 + q.y * 2.9));
-      float dryBristle = smoothstep(0.50, 0.83, feibaiStreak) * (0.24 + slope * 0.50 + wetRimJade * 0.42);
-      col = mix(col, inkDark, clamp(dryBristle * 0.42, 0.0, 0.50));
+      float feibaiStreak = noise2(vec2(brushRot.x * 0.18 + q.x * 1.2, brushRot.y * 0.85 + q.y * 1.6));
+      float feibaiLift = smoothstep(0.68, 0.92, feibaiStreak) * broadCeladon;
+      col = mix(col, paperBase * 1.015, feibaiLift * 0.34);
 
-      // 三五聚散焦墨苔点（复用高频 noise2，零额外 FBM，紧贴泼墨水痕边与山坡落笔）
-      float mossCluster = smoothstep(0.52, 0.74, splashSub) * clamp(wetRimJade * 1.35 + wetRimCyan * 1.35 + slope * 1.85, 0.0, 1.0);
-      float mossDot = smoothstep(0.76, 0.90, noise2(xz * 2.35 + q * 2.2));
-      float mossDot2 = smoothstep(0.79, 0.92, noise2(xz * 4.10 - q * 1.6 + vec2(7.3, -4.1)));
-      col = mix(col, inkDark, clamp((mossDot * 0.72 + mossDot2 * 0.54) * mossCluster, 0.0, 0.84));
-
-      // sw55 泼墨大团 + 浓重墨晕水痕环 + 墨团内干笔宣白飞白（全部复用 splash / nMacro / splashSub / feibaiStreak）
-      float townCalm = mix(0.28, 1.0, smoothstep(14.5, 25.5, rOrigin));
-      float blotField = splash * 0.58 + nMacro * 0.42 + (splashSub - 0.5) * 0.18;
-      float poMo = smoothstep(0.545, 0.675, blotField);
-      float poMoCore = smoothstep(0.675, 0.835, blotField);
-      float moYun = smoothstep(0.525, 0.568, blotField) * smoothstep(0.625, 0.568, blotField) * (0.58 + 0.42 * splashSub);
-      vec3 poMoInk = mix(splashIndigo, inkDark, 0.50 + 0.40 * poMoCore);
-      col = mix(col, poMoInk, clamp(poMo * (0.38 + poMoCore * 0.24) * townCalm, 0.0, 0.62));
-      col = mix(col, inkDark, clamp(moYun * 0.56 * townCalm, 0.0, 0.56));
-      float feibaiWhite = smoothstep(0.71, 0.91, feibaiStreak) * poMo;
-      col = mix(col, paperBase * 1.03, feibaiWhite * 0.54);
-
-      // 宋画焦墨等高皴晕（沿缓坡与秘境台地自然勾勒写意山石等高墨韵）
-      float contourWave = fract((vElev + (q.x - 0.5) * 0.44 + (splashSub - 0.5) * 0.22) * 1.55);
-      float contourStroke = smoothstep(0.05, 0.12, contourWave) * smoothstep(0.25, 0.12, contourWave);
-      float gentleSlope = smoothstep(0.014, 0.095, slope) * smoothstep(0.45, 0.16, slope);
-      float contourWash = contourStroke * gentleSlope * (0.48 + 0.52 * splashSub);
-      col = mix(col, inkDark, clamp(contourWash * 0.42, 0.0, 0.46));
-
-      // 1B. 七道磨亮青石古道（以明度和疏密引路，呈现陈宣亮色旧石道与茶墨石缝）
+      // 1B. 七道清润青石古道（温润浅石板 + 柔雅淡灰石缝，以明度自然引路）
       vec3 rdN  = roadSample(xz, vec2(0.0, -15.5),   vec2(0.0, -74.0),   5.6, 2.4, 0.55, 1.75);
       vec3 rdE  = roadSample(xz, vec2(15.5, -0.5),   vec2(62.0, -12.0),  5.2, 2.3, 1.72, 1.70);
       vec3 rdW  = roadSample(xz, vec2(-15.5, 0.5),   vec2(-66.0, 12.0),  5.0, 2.3, 2.95, 1.70);
@@ -611,290 +583,262 @@
       if (rdSW.x > rdBest.x) rdBest = rdSW;
 
       if (rdBest.x > 0.01) {
-        // 路肩浓墨青苔压边（令明亮旧石路在泼墨大地中一眼可循）
-        float shoulder = smoothstep(0.01, 0.30, rdBest.x) * smoothstep(0.72, 0.24, rdBest.x);
-        col = mix(col, mix(inkDark, splashIndigo, 0.45), shoulder * 0.44);
+        float shoulder = smoothstep(0.01, 0.28, rdBest.x) * smoothstep(0.70, 0.24, rdBest.x);
+        col = mix(col, mix(celadonWash * 0.88, azuriteWash * 0.92, splash), shoulder * 0.24);
 
-        float stoneWear = noise2(xz * 1.8 + q * 0.7);
-        float rowCoord = rdBest.y * 0.74 + (stoneWear - 0.5) * 0.14;
+        float stoneWear = noise2(xz * 1.4 + q * 0.6);
+        float rowCoord = rdBest.y * 0.74 + (stoneWear - 0.5) * 0.10;
         float rowId = floor(rowCoord);
         float rowF = fract(rowCoord);
-        float colCoord = rdBest.z * 0.66 + mod(rowId, 2.0) * 0.48 + (stoneWear - 0.5) * 0.12;
+        float colCoord = rdBest.z * 0.66 + mod(rowId, 2.0) * 0.48 + (stoneWear - 0.5) * 0.10;
         float colId = floor(colCoord);
         float colF = fract(colCoord);
         float slabRand = hash21(vec2(rowId + 17.3, colId + 31.7));
-        float gapW = 0.085 + 0.045 * stoneWear;
+        float gapW = 0.065 + 0.028 * stoneWear;
         float slabInside = smoothstep(0.0, gapW, min(rowF, 1.0 - rowF))
                          * smoothstep(0.0, gapW * 1.15, min(colF, 1.0 - colF));
-        float brokenMask = smoothstep(0.14, 0.46, slabRand + rdBest.x * 0.48);
-        vec3 slabLight = mix(vec3(0.865, 0.835, 0.768), vec3(0.742, 0.718, 0.658), slabRand);
-        vec3 mortarCol = mix(vec3(0.24, 0.26, 0.25), vec3(0.34, 0.33, 0.30), splash);
-        vec3 roadCol = mix(mortarCol, slabLight, slabInside * brokenMask);
-        float roadFade = smoothstep(0.10, 0.76, rdBest.x) * (0.80 + 0.14 * (1.0 - stoneWear));
+        float brokenMask = smoothstep(0.12, 0.42, slabRand + rdBest.x * 0.52);
+        vec3 slabLight = mix(vec3(0.920, 0.896, 0.844), vec3(0.842, 0.822, 0.774), slabRand);
+        vec3 mortarCol = vec3(0.64, 0.63, 0.58);
+        vec3 roadCol = mix(mortarCol, slabLight, mix(0.45, 1.0, slabInside * brokenMask));
+        float roadFade = smoothstep(0.10, 0.74, rdBest.x) * 0.84;
         col = mix(col, roadCol, roadFade);
       }
 
-      // 2. 八大秘境泼墨气韵（紧扣《一剑问道》美术设定：外围泼墨积染 + 中心留白交战空坪 + 疆界湿墨笔触）
+      // 2. 八大秘境清透泼墨设色（每域从明净宣纸直接晕出单一主色调，留白中心 + 舒展外围泼墨，绝不叠脏）
       float biomeMaskMax = 0.0;
 
-      // (a) 青云仙镇 (0, 0)：磨白暖灰石阶、茶褐墨缝、庭院外缘浓墨压影与清朗市坪
+      // (a) 青云仙镇 (0, 0)：朗润素宣青石广坪 + 细雅柔石缝 + 极清雅太极墨环
       if (rOrigin < 24.5) {
         if (rOrigin < 19.2) {
-          vec2 plazaWarp = xz + (q - 0.5) * 0.85;
+          vec2 plazaWarp = xz + (q - 0.5) * 0.65;
           float townSq = smoothstep(17.5, 14.2, max(abs(plazaWarp.x), abs(plazaWarp.y)));
-          float aveX = smoothstep(2.7, 1.35, abs(xz.y + (q.x - 0.5) * 0.40)) * smoothstep(17.8, 14.8, abs(xz.x));
-          float aveZ = smoothstep(2.7, 1.35, abs(xz.x + (q.y - 0.5) * 0.40)) * smoothstep(17.8, 14.8, abs(xz.y));
+          float aveX = smoothstep(2.7, 1.35, abs(xz.y + (q.x - 0.5) * 0.35)) * smoothstep(17.8, 14.8, abs(xz.x));
+          float aveZ = smoothstep(2.7, 1.35, abs(xz.x + (q.y - 0.5) * 0.35)) * smoothstep(17.8, 14.8, abs(xz.y));
           float plazaMask = clamp(max(townSq, max(aveX, aveZ)), 0.0, 1.0);
           if (plazaMask > 0.008) {
-            // 庭院围墙外缘深墨阴影过渡
-            float plazaRim = smoothstep(0.02, 0.26, plazaMask) * smoothstep(0.62, 0.26, plazaMask) * (0.55 + 0.45 * splashSub);
-            col = mix(col, mix(inkDark, vec3(0.26, 0.22, 0.18), 0.45), plazaRim * 0.42);
+            float plazaRim = smoothstep(0.02, 0.24, plazaMask) * smoothstep(0.56, 0.24, plazaMask);
+            col = mix(col, vec3(0.68, 0.66, 0.60), plazaRim * 0.22);
 
-            vec2 pCoord = xz * 0.44 + (q - 0.5) * 0.12 + (splashSub - 0.5) * 0.05;
+            vec2 pCoord = xz * 0.44 + (q - 0.5) * 0.06;
             float plazaRowId = floor(pCoord.y);
             pCoord.x += mod(plazaRowId, 2.0) * 0.5;
             vec2 tileId = floor(pCoord);
             vec2 tileF = fract(pCoord);
             float tileRand = hash21(tileId + vec2(11.3, 27.9));
-            float mortarSoft = 0.088 + 0.032 * splashSub;
-            float seam = smoothstep(0.0, mortarSoft, min(tileF.x, 1.0 - tileF.x))
-                       * smoothstep(0.0, mortarSoft, min(tileF.y, 1.0 - tileF.y));
-            float softSeam = mix(0.24, 1.0, seam);
-            vec3 paperStone = vec3(0.862, 0.832, 0.764);
-            vec3 stoneVar = mix(paperStone * 0.91, paperStone * 1.035, tileRand * 0.65 + splashSub * 0.35);
-            vec3 teaMortar = mix(vec3(0.32, 0.28, 0.24), vec3(0.44, 0.39, 0.33), splash * 0.5);
-            vec3 flagCol = mix(teaMortar, stoneVar, softSeam);
-            col = mix(col, flagCol, smoothstep(0.02, 0.80, plazaMask) * 0.78);
+            float seam = smoothstep(0.0, 0.055, min(tileF.x, 1.0 - tileF.x))
+                       * smoothstep(0.0, 0.055, min(tileF.y, 1.0 - tileF.y));
+            float softSeam = mix(0.72, 1.0, seam);
+            vec3 paperStone = vec3(0.935, 0.914, 0.866);
+            vec3 stoneVar = mix(paperStone * 0.955, paperStone * 1.015, tileRand * 0.7 + splashSub * 0.3);
+            vec3 softMortar = vec3(0.76, 0.74, 0.68);
+            vec3 flagCol = mix(softMortar, stoneVar, softSeam);
+            col = mix(col, flagCol, smoothstep(0.02, 0.78, plazaMask) * 0.88);
           }
 
           if (rOrigin < 9.8) {
             float ang = atan(xz.y, xz.x);
-            float rWarp = rOrigin + (splashSub - 0.5) * 0.88 + sin(ang * 3.0 + 0.6) * 0.20;
-            float zenRing = smoothstep(0.44, 0.07, abs(rWarp - 6.2)) * (0.42 + 0.58 * splash);
+            float rWarp = rOrigin + (splashSub - 0.5) * 0.65 + sin(ang * 3.0 + 0.6) * 0.16;
+            float zenRing = smoothstep(0.36, 0.06, abs(rWarp - 6.2)) * (0.45 + 0.55 * splash);
             float centerPaper = smoothstep(6.2, 1.6, rWarp);
-            col = mix(col, paperBase * 1.03, centerPaper * 0.58);
-            col = mix(col, inkDark, clamp(zenRing * 0.68, 0.0, 0.72));
+            col = mix(col, paperBase * 1.015, centerPaper * 0.65);
+            col = mix(col, pineInk, clamp(zenRing * 0.42, 0.0, 0.46));
           }
         }
-        float townBorderR = rOrigin + (splashSub - 0.5) * 0.58;
-        float townPathRing = smoothstep(1.15, 0.18, abs(townBorderR - 20.2));
+        float townBorderR = rOrigin + (splashSub - 0.5) * 0.45;
+        float townPathRing = smoothstep(1.05, 0.18, abs(townBorderR - 20.2));
         if (townPathRing > 0.01) {
           float townAng = atan(xz.y, xz.x);
-          float townDash = smoothstep(0.22, 0.76, sin(townAng * 32.0 + splash * 2.0) * 0.5 + 0.5);
-          col = mix(col, vec3(0.76, 0.75, 0.68), townPathRing * 0.38);
-          col = mix(col, vec3(0.12, 0.30, 0.25), townPathRing * (0.36 + 0.46 * townDash) * 0.62);
-          biomeMaskMax = max(biomeMaskMax, townPathRing * 0.6);
+          float townDash = smoothstep(0.24, 0.76, sin(townAng * 32.0 + splash * 2.0) * 0.5 + 0.5);
+          col = mix(col, vec3(0.30, 0.48, 0.42), townPathRing * (0.28 + 0.42 * townDash) * 0.42);
+          biomeMaskMax = max(biomeMaskMax, townPathRing * 0.5);
         }
       }
 
-      // (b) 古剑冢 (0, -86)：铁灰与枯赭泼墨重染 + 碑前风化裂石交战空坪
+      // (b) 古剑冢 (0, -86)：清冷黛青铁墨大笔扫晕 + 素宣留白空坪（清寂剑意，绝无棕泥发脏）
       vec2 vTomb = xz - vec2(0.0, -86.0);
       float dTomb = length(vTomb);
       if (dTomb < 40.0) {
-        float tombMask = smoothstep(38.0, 10.5, dTomb + (splash - 0.5) * 6.5);
-        float tombClearing = smoothstep(13.5, 4.5, dTomb + (splashSub - 0.5) * 3.2);
-        float tombEdge = smoothstep(0.04, 0.26, tombMask) * smoothstep(0.56, 0.26, tombMask) * (0.50 + 0.50 * splashSub);
-        vec3 ironAsh = vec3(0.185, 0.195, 0.210);
-        vec3 witherOchre = vec3(0.455, 0.315, 0.235);
-        vec3 tombCol = mix(ironAsh, witherOchre, smoothstep(0.28, 0.78, splashSub));
-        vec3 tombClearCol = mix(vec3(0.79, 0.76, 0.70), vec3(0.65, 0.62, 0.58), splashSub * 0.45);
-        col = mix(col, inkDark, tombEdge * 0.44);
-        col = mix(col, tombCol, tombMask * (1.0 - tombClearing * 0.68) * 0.76);
-        col = mix(col, tombClearCol, tombClearing * 0.66);
-        // 碑前风化干笔石纹与残剑铁锈暗晕（绝无周期网格点）
-        float tombDryVein = smoothstep(0.68, 0.92, feibaiStreak) * smoothstep(0.35, 0.78, splash) * tombMask;
-        float tombCragRim = smoothstep(0.46, 0.54, splashSub) * smoothstep(0.62, 0.54, splashSub) * tombMask;
-        col = mix(col, inkDark, clamp(tombDryVein * 0.34 + tombCragRim * 0.28, 0.0, 0.42));
+        float tombMask = smoothstep(38.0, 11.0, dTomb + (splash - 0.5) * 7.0);
+        float tombClearing = smoothstep(11.0, 3.8, dTomb + (splashSub - 0.5) * 4.5);
+        vec3 tombPaper = vec3(0.936, 0.922, 0.888);
+        vec3 slateMist = vec3(0.565, 0.625, 0.665);
+        vec3 ironInk   = vec3(0.245, 0.315, 0.365);
+        float tombSweep = smoothstep(0.24, 0.66, splash * 0.68 + nMacro * 0.32);
+        float tombDeep  = smoothstep(0.52, 0.82, splash * 0.68 + nMacro * 0.32);
+        float tombEdge  = smoothstep(0.42, 0.47, splash) * smoothstep(0.54, 0.47, splash);
+        vec3 tombCol = mix(tombPaper, slateMist, tombSweep * 0.72);
+        tombCol = mix(tombCol, ironInk, tombDeep * 0.68);
+        tombCol = mix(tombCol, ironInk * 0.88, tombEdge * 0.24);
+        tombCol = mix(tombCol, tombPaper, tombClearing * 0.54);
+        col = mix(col, tombCol, tombMask * 0.88);
         float tombRing = frontierStroke(vTomb, dTomb, 34.2, splash, splashSub);
-        col = mix(col, vec3(0.24, 0.14, 0.12), tombRing * 0.48);
+        col = mix(col, ironInk, tombRing * 0.28);
         biomeMaskMax = max(biomeMaskMax, tombMask);
       }
 
-      // (c) 幽篁竹海 (72, -14)：林缘松烟焦墨与竹青泼墨积染 + 中心淡赭宣白空坪 + 顺风散落墨竹叶点
+      // (c) 幽篁竹海 (72, -14)：明净生宣留白 + 清润石绿竹青大写意泼墨（张大千式清透翠墨山水）
       vec2 vBamboo = xz - vec2(72.0, -14.0);
       float dBamboo = length(vBamboo);
       if (dBamboo < 40.5) {
-        float bmMask = smoothstep(38.5, 10.5, dBamboo + (splash - 0.5) * 6.8);
-        float bmClearing = smoothstep(13.8, 5.2, dBamboo + (splashSub - 0.5) * 3.6);
-        float bmEdge = smoothstep(0.04, 0.26, bmMask) * smoothstep(0.56, 0.26, bmMask) * (0.50 + 0.50 * splashSub);
-        vec3 bmBorderCol = mix(vec3(0.11, 0.18, 0.16), vec3(0.22, 0.44, 0.34), smoothstep(0.24, 0.78, splash));
-        vec3 bmClearCol = mix(vec3(0.88, 0.85, 0.76), vec3(0.75, 0.71, 0.60), splashSub * 0.45);
-        col = mix(col, inkDark, bmEdge * 0.42);
-        col = mix(col, bmBorderCol, bmMask * (1.0 - bmClearing * 0.74) * 0.76);
-        col = mix(col, bmClearCol, bmClearing * 0.70);
-        // 同向风吹散落深墨竹叶小笔点
-        vec2 leafUv = vec2(brushRot.x * 0.95, brushRot.y * 3.4);
-        float leafFleck = smoothstep(0.83, 0.93, noise2(leafUv + q * 1.4)) * bmMask;
-        col = mix(col, vec3(0.10, 0.16, 0.14), leafFleck * 0.55);
+        float bmMask = smoothstep(38.5, 11.0, dBamboo + (splash - 0.5) * 7.2);
+        float bmClearing = smoothstep(10.8, 3.8, dBamboo + (splashSub - 0.5) * 4.6);
+        vec3 bmPaper = vec3(0.946, 0.932, 0.886);
+        vec3 bmJadeLite = vec3(0.585, 0.742, 0.662);
+        vec3 bmJadeDeep = vec3(0.225, 0.435, 0.365);
+        float bmSweep = smoothstep(0.22, 0.64, splash * 0.66 + nMacro * 0.34);
+        float bmDeep  = smoothstep(0.50, 0.80, splash * 0.66 + nMacro * 0.34);
+        float bmRim   = smoothstep(0.42, 0.475, splash) * smoothstep(0.54, 0.475, splash);
+        vec3 bmCol = mix(bmPaper, bmJadeLite, bmSweep * 0.76);
+        bmCol = mix(bmCol, bmJadeDeep, bmDeep * 0.70);
+        bmCol = mix(bmCol, bmJadeDeep * 0.84, bmRim * 0.26);
+        bmCol = mix(bmCol, bmPaper, bmClearing * 0.52);
+        col = mix(col, bmCol, bmMask * 0.88);
         float bmRing = frontierStroke(vBamboo, dBamboo, 34.2, splash, splashSub);
-        col = mix(col, vec3(0.11, 0.25, 0.19), bmRing * 0.46);
+        col = mix(col, bmJadeDeep, bmRing * 0.26);
         biomeMaskMax = max(biomeMaskMax, bmMask);
       }
 
-      // (d) 墨溪寒潭 (-76, 14)：花青积墨冷潭与退水浅滩宣纸白 + 由密转疏湿卵石点
+      // (d) 墨溪寒潭 (-76, 14)：月白浅滩宣纸透底 + 清澈花青潭域水彩晕染
       vec2 vStream = xz - vec2(-76.0, 14.0);
       float dStreamReg = length(vStream);
       if (dStreamReg < 40.0) {
-        float stMask = smoothstep(38.0, 10.0, dStreamReg + (splash - 0.5) * 6.5);
-        float stEdge = smoothstep(0.04, 0.26, stMask) * smoothstep(0.56, 0.26, stMask) * (0.50 + 0.50 * splashSub);
-        float shoalBand = smoothstep(18.0, 9.0, dStreamReg) * smoothstep(5.5, 11.0, dStreamReg);
-        vec3 stCol = mix(vec3(0.16, 0.30, 0.38), vec3(0.32, 0.49, 0.55), splashSub);
-        col = mix(col, inkDark, stEdge * 0.42);
-        col = mix(col, stCol, stMask * 0.64);
-        // 退水浅滩透纸白 + 贴岸高低水线与自然零星湿石（无规则网格斑点）
-        col = mix(col, paperBase * 1.03, shoalBand * (0.56 + 0.28 * (1.0 - splash)));
-        float oldWaterLine = smoothstep(0.55, 0.10, abs(dStreamReg - 12.6 + (splash - 0.5) * 2.8)) * (0.45 + 0.55 * splashSub);
-        float pebbleCluster = smoothstep(14.0, 7.2, dStreamReg) * smoothstep(0.54, 0.88, splashSub)
-                            * smoothstep(0.84, 0.95, noise2(xz * 1.85 + q * 4.2));
-        col = mix(col, vec3(0.14, 0.22, 0.26), clamp(oldWaterLine * 0.34 + pebbleCluster * 0.46, 0.0, 0.52) * stMask);
+        float stMask = smoothstep(38.0, 10.5, dStreamReg + (splash - 0.5) * 6.8);
+        float shoalBand = smoothstep(19.0, 9.0, dStreamReg) * smoothstep(5.8, 11.5, dStreamReg);
+        vec3 stPaper = vec3(0.945, 0.935, 0.902);
+        vec3 stCyanLite = vec3(0.610, 0.745, 0.785);
+        vec3 stCyanDeep = vec3(0.260, 0.440, 0.515);
+        vec3 stCol = mix(stPaper, stCyanLite, smoothstep(0.30, 0.72, splash) * 0.72);
+        stCol = mix(stCol, stCyanDeep, smoothstep(0.58, 0.85, splash) * 0.58);
+        stCol = mix(stCol, stPaper, shoalBand * 0.74);
+        float oldWaterLine = smoothstep(0.45, 0.08, abs(dStreamReg - 12.8 + (splash - 0.5) * 2.4));
+        stCol = mix(stCol, stCyanDeep, oldWaterLine * 0.20);
+        col = mix(col, stCol, stMask * 0.84);
         float stRing = frontierStroke(vStream, dStreamReg, 34.2, splash, splashSub);
-        col = mix(col, vec3(0.11, 0.24, 0.32), stRing * 0.46);
+        col = mix(col, stCyanDeep, stRing * 0.26);
         biomeMaskMax = max(biomeMaskMax, stMask);
       }
 
-      // (e) 太虚石阵 (16, 84)：灰紫与墨褐裂纹石台泼染，画心留无纹浅岩空坪（拒绝通屏发光阵纹）
+      // (e) 太虚石阵 (16, 84)：清雅烟紫淡墨外环 + 纯净无纹素白石坪
       vec2 vPillars = xz - vec2(16.0, 84.0);
       float dPillars = length(vPillars);
       if (dPillars < 40.0) {
-        float pWarp = dPillars + (splashSub - 0.5) * 3.2;
-        float pMask = smoothstep(37.6, 10.0, pWarp);
-        float pClearing = smoothstep(12.2, 4.8, pWarp);
-        float pEdge = smoothstep(0.04, 0.26, pMask) * smoothstep(0.56, 0.26, pMask) * (0.50 + 0.50 * splash);
-        float pTerraceInk = smoothstep(0.65, 0.08, abs(pWarp - 14.5)) * (0.45 + 0.55 * splash);
-        vec3 ashViolet = vec3(0.33, 0.29, 0.41);
-        vec3 inkUmber  = vec3(0.24, 0.21, 0.22);
-        vec3 pCol = mix(inkUmber, ashViolet, splashSub);
-        vec3 paleRock = vec3(0.84, 0.81, 0.75);
-        col = mix(col, inkDark, pEdge * 0.44);
-        col = mix(col, pCol, pMask * (1.0 - pClearing * 0.76) * 0.74);
-        col = mix(col, paleRock, pClearing * 0.72);
-        col = mix(col, inkDark, clamp(pTerraceInk * 0.48, 0.0, 0.52));
+        float pWarp = dPillars + (splashSub - 0.5) * 3.0;
+        float pMask = smoothstep(37.6, 10.5, pWarp);
+        float pClearing = smoothstep(14.5, 5.5, pWarp);
+        float pTerraceInk = smoothstep(0.55, 0.08, abs(pWarp - 15.2)) * (0.45 + 0.55 * splash);
+        vec3 pPaper = vec3(0.942, 0.926, 0.892);
+        vec3 violetMist = vec3(0.675, 0.655, 0.765);
+        vec3 violetInk  = vec3(0.355, 0.335, 0.475);
+        vec3 pCol = mix(pPaper, violetMist, smoothstep(0.30, 0.70, splash) * 0.70);
+        pCol = mix(pCol, violetInk, smoothstep(0.58, 0.85, splash) * 0.56);
+        pCol = mix(pCol, pPaper, pClearing * 0.84);
+        pCol = mix(pCol, violetInk, pTerraceInk * 0.28);
+        col = mix(col, pCol, pMask * 0.84);
         float pRing = frontierStroke(vPillars, dPillars, 34.2, splash, splashSub);
-        col = mix(col, vec3(0.22, 0.16, 0.30), pRing * 0.48);
+        col = mix(col, violetInk, pRing * 0.26);
         biomeMaskMax = max(biomeMaskMax, pMask);
       }
 
-      // (f) 落霞赤谷 (88, -76)：风推焦炭墨灰偏向一侧 + 赭石薄染 + 浅灰战斗谷底（绝不整屏红光）
+      // (f) 落霞赤谷 (88, -76)：明润暖宣谷底 + 清透落霞朱赭外崖泼染（清雅不脏）
       vec2 vCrimson = xz - vec2(88.0, -76.0);
       float dCrimson = length(vCrimson);
       if (dCrimson < 40.0) {
-        float crMask = smoothstep(38.0, 10.0, dCrimson + (splash - 0.5) * 6.4);
-        float crClearing = smoothstep(14.0, 5.0, dCrimson + (splashSub - 0.5) * 3.0);
-        float crEdge = smoothstep(0.04, 0.26, crMask) * smoothstep(0.56, 0.26, crMask) * (0.50 + 0.50 * splashSub);
-        // 焦灰偏向东南一侧堆积
-        float ashDrift = smoothstep(-6.0, 14.0, vCrimson.x * 0.78 - vCrimson.y * 0.62 + (splash - 0.5) * 14.0);
-        vec3 burntOchre = vec3(0.54, 0.30, 0.21);
-        vec3 charAsh = vec3(0.14, 0.13, 0.14);
-        vec3 paleAshFloor = vec3(0.80, 0.77, 0.72);
-        vec3 crCol = mix(burntOchre, charAsh, ashDrift * 0.72 + (1.0 - splashSub) * 0.22);
-        col = mix(col, inkDark, crEdge * 0.46);
-        col = mix(col, crCol, crMask * (1.0 - crClearing * 0.62) * 0.76);
-        col = mix(col, paleAshFloor, crClearing * 0.68);
+        float crMask = smoothstep(38.0, 10.5, dCrimson + (splash - 0.5) * 6.6);
+        float crClearing = smoothstep(16.0, 5.5, dCrimson + (splashSub - 0.5) * 3.4);
+        vec3 crPaper = vec3(0.948, 0.916, 0.862);
+        vec3 apricotWash = vec3(0.835, 0.620, 0.505);
+        vec3 cinnabarInk = vec3(0.585, 0.305, 0.235);
+        vec3 crCol = mix(crPaper, apricotWash, smoothstep(0.30, 0.70, splash) * 0.70);
+        crCol = mix(crCol, cinnabarInk, smoothstep(0.58, 0.86, splash) * 0.60);
+        crCol = mix(crCol, crPaper, crClearing * 0.80);
+        col = mix(col, crCol, crMask * 0.84);
         float crRing = frontierStroke(vCrimson, dCrimson, 34.2, splash, splashSub);
-        col = mix(col, vec3(0.36, 0.16, 0.12), crRing * 0.48);
+        col = mix(col, cinnabarInk, crRing * 0.26);
         biomeMaskMax = max(biomeMaskMax, crMask);
       }
 
-      // (g) 玄霜雪峰 (-86, -74)：陈宣纸色雪脊层层让白（绝不过曝）+ 利落浅蓝灰墨影与硬岩骨
+      // (g) 玄霜雪峰 (-86, -74)：清冽月白宣雪 + 澄净冰青长影
       vec2 vFrost = xz - vec2(-86.0, -74.0);
       float dFrost = length(vFrost);
       if (dFrost < 40.5) {
-        float frMask = smoothstep(38.5, 10.0, dFrost + (splash - 0.5) * 6.2);
-        float frEdge = smoothstep(0.04, 0.26, frMask) * smoothstep(0.56, 0.26, frMask) * (0.50 + 0.50 * splashSub);
-        vec3 xuanSnow = vec3(0.895, 0.885, 0.855);
-        vec3 blueInkShadow = vec3(0.34, 0.46, 0.56);
-        float shadowCast = smoothstep(0.42, 0.74, splash * 0.65 + slope * 0.85 + (1.0 - ndl) * 0.45);
-        float rockRib = smoothstep(0.22, 0.42, slope) * smoothstep(0.52, 0.82, feibaiStreak);
-        vec3 frCol = mix(xuanSnow, blueInkShadow, shadowCast * 0.72);
-        frCol = mix(frCol, inkDark, rockRib * 0.68);
-        col = mix(col, vec3(0.24, 0.34, 0.44), frEdge * 0.42);
-        col = mix(col, frCol, frMask * 0.82);
+        float frMask = smoothstep(38.5, 10.5, dFrost + (splash - 0.5) * 6.4);
+        vec3 xuanSnow = vec3(0.955, 0.950, 0.930);
+        vec3 iceBlue  = vec3(0.640, 0.760, 0.845);
+        vec3 slateIce = vec3(0.360, 0.490, 0.595);
+        float shadowCast = smoothstep(0.44, 0.78, splash * 0.72 + slope * 0.75);
+        vec3 frCol = mix(xuanSnow, iceBlue, shadowCast * 0.62);
+        frCol = mix(frCol, slateIce, smoothstep(0.24, 0.46, slope) * 0.54);
+        col = mix(col, frCol, frMask * 0.88);
         float frRing = frontierStroke(vFrost, dFrost, 34.2, splash, splashSub);
-        col = mix(col, vec3(0.18, 0.31, 0.44), frRing * 0.46);
+        col = mix(col, slateIce, frRing * 0.26);
         biomeMaskMax = max(biomeMaskMax, frMask);
       }
 
-      // (h) 青莲秘境 (-74, 82)：青碧与月白浅水池 + 退水莲台环形泥痕与断续石埂
+      // (h) 青莲秘境 (-74, 82)：碧玉清泉与月白倒影（空灵通透）
       vec2 vLotus = xz - vec2(-74.0, 82.0);
       float dLotus = length(vLotus);
       if (dLotus < 40.0) {
-        float ltMask = smoothstep(38.0, 10.0, dLotus + (splash - 0.5) * 6.2);
-        float ltEdge = smoothstep(0.04, 0.26, ltMask) * smoothstep(0.56, 0.26, ltMask) * (0.50 + 0.50 * splashSub);
-        vec3 jadePoolCol = vec3(0.15, 0.39, 0.34);
-        vec3 moonWhite = vec3(0.86, 0.89, 0.85);
-        float shallowMask = smoothstep(14.0, 5.5, dLotus + (splashSub - 0.5) * 3.5);
-        vec3 ltCol = mix(jadePoolCol, moonWhite, shallowMask * 0.64 + (1.0 - splash) * 0.26);
-        // 退水环形泥痕
-        float mudRing = smoothstep(0.55, 0.08, abs(dLotus - 10.4 + (splashSub - 0.5) * 1.4)) * 0.55
-                      + smoothstep(0.50, 0.08, abs(dLotus - 16.2 + (splash - 0.5) * 1.8)) * 0.40;
-        ltCol = mix(ltCol, vec3(0.30, 0.34, 0.30), clamp(mudRing, 0.0, 0.65));
-        col = mix(col, inkDark, ltEdge * 0.40);
-        col = mix(col, ltCol, ltMask * 0.74);
+        float ltMask = smoothstep(38.0, 10.5, dLotus + (splash - 0.5) * 6.4);
+        float shallowMask = smoothstep(15.5, 5.8, dLotus + (splashSub - 0.5) * 3.5);
+        vec3 moonWhite = vec3(0.935, 0.945, 0.918);
+        vec3 jadeLite  = vec3(0.555, 0.768, 0.715);
+        vec3 jadeDeep  = vec3(0.235, 0.495, 0.445);
+        vec3 ltCol = mix(moonWhite, jadeLite, smoothstep(0.28, 0.70, splash) * 0.74);
+        ltCol = mix(ltCol, jadeDeep, smoothstep(0.58, 0.86, splash) * 0.58);
+        ltCol = mix(ltCol, moonWhite, shallowMask * 0.74);
+        float mudRing = smoothstep(0.42, 0.08, abs(dLotus - 10.6 + (splashSub - 0.5) * 1.2));
+        ltCol = mix(ltCol, jadeDeep, mudRing * 0.22);
+        col = mix(col, ltCol, ltMask * 0.84);
         float ltRing = frontierStroke(vLotus, dLotus, 34.2, splash, splashSub);
-        col = mix(col, vec3(0.10, 0.30, 0.26), ltRing * 0.46);
+        col = mix(col, jadeDeep, ltRing * 0.26);
         biomeMaskMax = max(biomeMaskMax, ltMask);
       }
 
-      // 3. 蜿蜒流淌墨溪 + 墨溪寒潭 (-76, 14)：花青积墨深泓 + 浅滩透纸白 + 焦墨岸线 + 断弧水纹
+      // 3. 蜿蜒流淌墨溪 + 墨溪寒潭 (-76, 14)：澄净花青潭水 + 浅滩宣白留白 + 一笔清隽墨岸
       float dStream = abs(xz.x - streamCenter(xz.y));
       float dPond = length(xz - vec2(-76.0, 14.0));
-      float bankFbm = (splash - 0.5) * 1.55;
+      float bankFbm = (splash - 0.5) * 1.45;
       float streamWidth = 2.65 + sin(xz.y * 0.14) * 0.48;
-      float streamField = smoothstep(streamWidth + 1.65, streamWidth - 0.65, dStream + bankFbm);
-      float pondField = smoothstep(9.2, 4.8, dPond + bankFbm * 0.90);
+      float streamField = smoothstep(streamWidth + 1.55, streamWidth - 0.65, dStream + bankFbm);
+      float pondField = smoothstep(9.2, 4.8, dPond + bankFbm * 0.85);
       float waterMask = clamp(max(streamField, pondField), 0.0, 1.0);
 
       if (waterMask > 0.004) {
-        float bankBleed = smoothstep(0.01, 0.34, waterMask) * smoothstep(0.76, 0.16, waterMask);
-        float bankCrisp = smoothstep(0.02, 0.14, waterMask) * smoothstep(0.32, 0.13, waterMask) * (0.68 + 0.32 * splashSub);
-        col = mix(col, mix(splashIndigo * 0.72, inkDark, 0.50), bankBleed * 0.64);
-        col = mix(col, inkDark, clamp(bankCrisp * 0.78, 0.0, 0.82));
+        float bankCrisp = smoothstep(0.02, 0.14, waterMask) * smoothstep(0.30, 0.13, waterMask) * (0.65 + 0.35 * splashSub);
+        col = mix(col, pineInk, clamp(bankCrisp * 0.52, 0.0, 0.55));
 
-        vec2 flowUv = vec2(xz.x * 0.48 + q.x * 0.4, xz.y * 0.36 - uTime * 0.48);
-        float rip1 = noise2(flowUv * 2.1);
-        float rip2 = noise2(vec2(xz.x * 0.80 + uTime * 0.18, xz.y * 0.76 - uTime * 0.36));
-        float ripple = smoothstep(0.56, 0.88, rip1 * 0.58 + rip2 * 0.42);
-        // 寒潭断弧水纹（三圈残弧暗示水下有物）
+        vec2 flowUv = vec2(xz.x * 0.42 + q.x * 0.35, xz.y * 0.32 - uTime * 0.44);
+        float rip1 = noise2(flowUv * 1.85);
+        float rip2 = noise2(vec2(xz.x * 0.70 + uTime * 0.16, xz.y * 0.66 - uTime * 0.32));
+        float ripple = smoothstep(0.58, 0.90, rip1 * 0.58 + rip2 * 0.42);
         float pondAng = atan(xz.y - 14.0, xz.x + 76.0);
-        float brokenArc = smoothstep(0.15, 0.62, sin(pondAng * 3.0 + dPond * 0.45 + 0.8));
-        float pondWave = sin(dPond * 2.5 - uTime * 1.55 + q.y * 2.1) * 0.5 + 0.5;
-        float pondSheen = smoothstep(0.76, 0.96, pondWave) * pondField * brokenArc * 0.55;
+        float brokenArc = smoothstep(0.18, 0.64, sin(pondAng * 3.0 + dPond * 0.45 + 0.8));
+        float pondWave = sin(dPond * 2.4 - uTime * 1.45 + q.y * 1.8) * 0.5 + 0.5;
+        float pondSheen = smoothstep(0.76, 0.96, pondWave) * pondField * brokenArc * 0.52;
 
-        vec3 waterDeep = mix(vec3(0.095, 0.188, 0.238), vec3(0.18, 0.18, 0.21), uDanger * 0.48);
-        vec3 waterLite = mix(vec3(0.320, 0.470, 0.510), vec3(0.42, 0.40, 0.43), uDanger * 0.42);
-        vec3 liubaiCol = paperBase * 1.035;
+        vec3 waterDeep = mix(vec3(0.165, 0.305, 0.375), vec3(0.24, 0.24, 0.28), uDanger * 0.44);
+        vec3 waterLite = mix(vec3(0.455, 0.625, 0.675), vec3(0.50, 0.48, 0.52), uDanger * 0.40);
+        vec3 liubaiCol = paperBase * 1.015;
 
-        vec3 wCol = mix(waterDeep, waterLite, clamp(ripple * 0.58 + pondSheen, 0.0, 1.0));
-        // 浅滩透纸白
-        float shoreLiubai = smoothstep(0.08, 0.30, waterMask) * smoothstep(0.58, 0.24, waterMask) * (0.48 + 0.52 * rip1);
-        wCol = mix(wCol, liubaiCol, clamp(shoreLiubai * 0.74 + pondSheen * 0.45 + ripple * 0.18, 0.0, 0.82));
-        col = mix(col, wCol, smoothstep(0.07, 0.52, waterMask) * 0.94);
+        vec3 wCol = mix(waterDeep, waterLite, clamp(ripple * 0.55 + pondSheen, 0.0, 1.0));
+        float shoreLiubai = smoothstep(0.08, 0.28, waterMask) * smoothstep(0.56, 0.24, waterMask) * (0.50 + 0.50 * rip1);
+        wCol = mix(wCol, liubaiCol, clamp(shoreLiubai * 0.72 + pondSheen * 0.44 + ripple * 0.16, 0.0, 0.80));
+        col = mix(col, wCol, smoothstep(0.06, 0.48, waterMask) * 0.92);
       }
 
-      // sw55 保留丰沛宋画矿物设色与浓墨张力（大幅减轻灰化漂白，告别发虚）
-      float inkLuma = dot(col, vec3(0.299, 0.587, 0.114));
-      vec3 inkGray = vec3(inkLuma * 1.015, inkLuma, inkLuma * 0.955);
-      float inkDesat = mix(0.20, 0.09, clamp(biomeMaskMax, 0.0, 1.0));
-      col = mix(col, inkGray, inkDesat * (1.0 - uDanger * 0.45));
-
-      // 4. 山脚云气雾带（战斗核心区 r < 95 保持极淡清透 <= 0.14，外围山脚 r > 95 舒展宋画断山云带）
+      // 4. 远山空灵白岚云带（战斗区清澈零灰雾，仅外围山脚 r > 72 舒展洁净素白流云）
       float distFromHero = length(vWorldPos.xz - uHeroPos.xz);
-      vec2 mistUv1 = xz * 0.052 + vec2(uTime * 0.022, -uTime * 0.014);
+      vec2 mistUv1 = xz * 0.036 + vec2(uTime * 0.018, -uTime * 0.012);
       float mistW = noise2(mistUv1);
-      float cloudStream = fbm(xz * 0.068 + (q * 0.9 + vec2(mistW, 1.0 - mistW) * 0.85) + vec2(uTime * 0.016, 0.0));
-      float outerMistZone = smoothstep(56.0, 108.0, rOrigin);
-      float lowPool = smoothstep(0.42, -0.50, vElev) * smoothstep(0.48, 0.80, cloudStream) * (1.0 - waterMask * 0.55);
-      float midVeil = smoothstep(0.58, 0.86, cloudStream) * smoothstep(24.0, 96.0, rOrigin);
-      float arenaMistCap = mix(0.13, 0.48, outerMistZone);
-      vec3 mistCol = mix(uFogColor * 1.01, paperBase * 1.02, 0.34);
-      col = mix(col, mistCol, clamp((lowPool * 0.24 + midVeil * 0.28) * mix(0.45, 1.15, outerMistZone), 0.0, arenaMistCap));
+      float cloudStream = fbm(xz * 0.048 + (q * 0.75 + vec2(mistW, 1.0 - mistW) * 0.65) + vec2(uTime * 0.014, 0.0));
+      float outerMistZone = smoothstep(66.0, 114.0, rOrigin);
+      float mistBand = smoothstep(0.52, 0.84, cloudStream) * outerMistZone;
+      vec3 cloudWhite = mix(paperBase * 1.02, vec3(0.965, 0.948, 0.908), 0.55);
+      col = mix(col, cloudWhite, clamp(mistBand * 0.44, 0.0, 0.46));
 
-      // 宋画斜光体量 + 生宣纤维织纹肌理（与 InkMob3D 同源光向）
-      float nearGrainFade = 1.0 - smoothstep(40.0, 86.0, distFromHero) * 0.40;
-      col *= (0.93 + 0.11 * ndl);
-      float xuanGrain = sin(vWorldPos.x * 11.3 + vWorldPos.z * 3.7) * sin(vWorldPos.z * 12.1 - vWorldPos.x * 2.9) * 0.018;
-      float fiber = (noise2(gl_FragCoord.xy * vec2(0.36, 0.18)) - 0.5) * 0.028;
-      col += vec3(xuanGrain * 1.04, xuanGrain * 0.99, xuanGrain * 0.91) * nearGrainFade + fiber;
+      // 柔和宋画斜阳微立体感（彻底移除高频噪点颗粒，保持宣纸洁净雅致）
+      col *= (0.955 + 0.075 * ndl);
 
       // 摸鱼低对比护眼滤镜
       if (uStealth > 0.01) {
@@ -1231,19 +1175,19 @@
       float cunfa = noise3(vec3(sp.x * 2.65, sp.y * 0.92, sp.z * 2.45) + pools * 1.65);
       float fibre = noise3(vec3(sp.x * 5.20, sp.y * 1.85, sp.z * 4.85) + pools * 1.15);
 
-      // 三阶宋画水墨明暗色阶（迎光暖宣 -> 中景本色 -> 背阴松烟积墨）
-      float d = dot(N, sunDir) + 0.25 * pools + 0.13 * (cunfa - 0.5);
-      float light = 0.44
-        + 0.20 * smoothstep(-0.26, -0.06, d)
-        + 0.24 * smoothstep(0.14, 0.28, d)
-        + 0.18 * smoothstep(0.56, 0.72, d);
+      // 三阶宋画水墨明暗色阶（清润明澈，迎光暖宣 -> 中景本色 -> 背阴青墨，绝不焦黑发脏）
+      float d = dot(N, sunDir) + 0.18 * pools + 0.08 * (cunfa - 0.5);
+      float light = 0.56
+        + 0.16 * smoothstep(-0.24, -0.04, d)
+        + 0.20 * smoothstep(0.16, 0.30, d)
+        + 0.14 * smoothstep(0.56, 0.72, d);
 
-      vec3 col = mix(uInkColor, uColor * light, 0.90) + uRimColor * max(d, 0.0) * 0.12;
-      col += pools * 0.115 + (cunfa - 0.5) * 0.072;
+      vec3 col = mix(uInkColor, uColor * light, 0.92) + uRimColor * max(d, 0.0) * 0.11;
+      col += pools * 0.055 + (cunfa - 0.5) * 0.036;
 
-      // 背光面干笔折带皴焦墨重笔
-      float dryMask = smoothstep(0.56, 0.86, cunfa) * uParams.y * (1.0 - max(0.0, d) * 0.72);
-      col = mix(col, uInkColor, clamp(dryMask, 0.0, 0.65));
+      // 背光面轻雅干笔折带皴
+      float dryMask = smoothstep(0.62, 0.88, cunfa) * uParams.y * 0.52 * (1.0 - max(0.0, d) * 0.78);
+      col = mix(col, uInkColor, clamp(dryMask, 0.0, 0.34));
 
       // 迎光脊线宣纸飞白留白微提亮
       float litFiber = smoothstep(0.66, 0.92, fibre) * 0.20 * max(0.0, d);
@@ -1847,11 +1791,11 @@
     const _groundPlane = THREE ? new THREE.Plane(new THREE.Vector3(0, 1, 0), 0) : null;
     const _rayHit = THREE ? new THREE.Vector3() : null;
     const _raycaster = THREE ? new THREE.Raycaster() : null;
-    const _fogPeace = THREE ? new THREE.Color('#d5cfc1') : null;
+    const _fogPeace = THREE ? new THREE.Color('#ece5d6') : null;
     const _fogDanger = THREE ? new THREE.Color('#5f524c') : null;
     const _fogStealth = THREE ? new THREE.Color('#d3cec2') : null;
     const _fogStorm = THREE ? new THREE.Color('#272e38') : null;
-    const _fogCol = THREE ? new THREE.Color('#d5cfc1') : null;
+    const _fogCol = THREE ? new THREE.Color('#ece5d6') : null;
     const _envFogRange = THREE ? new THREE.Vector2(133.5, 283.5) : null;
     const _envMood = THREE ? new THREE.Vector3(0, 0, 0) : null;
     const _flashColor = THREE ? new THREE.Color('#d4b46c') : null;
@@ -5428,11 +5372,11 @@
       if (!THREE || typeof document === 'undefined') return getInkShadowBlotMat();
 
       const presets = {
-        pine:     { main: [20, 27, 30],   accent: [34, 54, 52],   rim: [12, 16, 20],   seed: 1307, a: 0.42 },
-        jade:     { main: [22, 46, 38],   accent: [42, 76, 60],   rim: [14, 24, 22],   seed: 2917, a: 0.40 },
-        indigo:   { main: [18, 36, 48],   accent: [34, 62, 76],   rim: [12, 20, 28],   seed: 4481, a: 0.40 },
-        ochre:    { main: [56, 40, 32],   accent: [98, 56, 38],   rim: [22, 18, 18],   seed: 6151, a: 0.38 },
-        charcoal: { main: [24, 24, 28],   accent: [52, 46, 62],   rim: [13, 15, 19],   seed: 7823, a: 0.42 },
+        pine:     { main: [46, 66, 68],   accent: [76, 106, 98],  rim: [34, 52, 56],   seed: 1307, a: 0.18 },
+        jade:     { main: [54, 96, 82],   accent: [92, 134, 114], rim: [36, 72, 62],   seed: 2917, a: 0.18 },
+        indigo:   { main: [44, 78, 96],   accent: [82, 118, 134], rim: [30, 58, 74],   seed: 4481, a: 0.18 },
+        ochre:    { main: [108, 88, 74],  accent: [148, 112, 90], rim: [74, 62, 56],   seed: 6151, a: 0.16 },
+        charcoal: { main: [62, 68, 82],   accent: [96, 98, 118],  rim: [42, 48, 60],   seed: 7823, a: 0.17 },
       };
       const pr = presets[key] || presets.pine;
       const S = 256;
@@ -5451,18 +5395,18 @@
       const cx = S * 0.5;
       const cy = S * 0.5;
 
-      // 1. 多重有机泼墨主晕 + 水彩颜料边缘凝结“墨晕水痕”
-      for (let i = 0; i < 9; i++) {
-        const ang = (Math.PI * 2 * i) / 9 + (rnd() - 0.5) * 0.55;
-        const dist = (i === 0 ? 0.03 : (0.09 + rnd() * 0.21)) * S;
+      // 1. 清透淡雅水彩晕染底气（绝无脏黑油污感，柔润衬托建筑与崖石）
+      for (let i = 0; i < 6; i++) {
+        const ang = (Math.PI * 2 * i) / 6 + (rnd() - 0.5) * 0.5;
+        const dist = (i === 0 ? 0.02 : (0.08 + rnd() * 0.18)) * S;
         const lx = cx + Math.cos(ang) * dist;
         const ly = cy + Math.sin(ang) * dist * 0.88;
-        const lr = S * (0.16 + rnd() * 0.16);
-        const col = i % 3 === 0 ? pr.accent : pr.main;
-        const g = ctx.createRadialGradient(lx, ly, lr * 0.06, lx, ly, lr);
-        g.addColorStop(0.0, `rgba(${col[0]},${col[1]},${col[2]},${(pr.a * (0.70 + rnd() * 0.35)).toFixed(3)})`);
-        g.addColorStop(0.62, `rgba(${col[0]},${col[1]},${col[2]},${(pr.a * 0.46).toFixed(3)})`);
-        g.addColorStop(0.84, `rgba(${pr.rim[0]},${pr.rim[1]},${pr.rim[2]},${(pr.a * 0.58).toFixed(3)})`);
+        const lr = S * (0.20 + rnd() * 0.15);
+        const col = i % 2 === 0 ? pr.accent : pr.main;
+        const g = ctx.createRadialGradient(lx, ly, lr * 0.08, lx, ly, lr);
+        g.addColorStop(0.0, `rgba(${col[0]},${col[1]},${col[2]},${(pr.a * (0.62 + rnd() * 0.25)).toFixed(3)})`);
+        g.addColorStop(0.66, `rgba(${col[0]},${col[1]},${col[2]},${(pr.a * 0.34).toFixed(3)})`);
+        g.addColorStop(0.86, `rgba(${pr.rim[0]},${pr.rim[1]},${pr.rim[2]},${(pr.a * 0.42).toFixed(3)})`);
         g.addColorStop(1.0, `rgba(${col[0]},${col[1]},${col[2]},0)`);
         ctx.fillStyle = g;
         ctx.beginPath();
@@ -5470,19 +5414,18 @@
         ctx.fill();
       }
 
-      // 2. 宋画「焦墨苔点三五聚散」簇落于泼墨边缘与根脚
-      for (let gIdx = 0; gIdx < 5; gIdx++) {
+      // 2. 极克制的清墨小苔点（仅 2 组轻点，保持画卷呼吸与留白）
+      for (let gIdx = 0; gIdx < 2; gIdx++) {
         const ga = rnd() * Math.PI * 2;
-        const gd = S * (0.20 + rnd() * 0.18);
+        const gd = S * (0.22 + rnd() * 0.14);
         const gx = cx + Math.cos(ga) * gd;
         const gy = cy + Math.sin(ga) * gd * 0.86;
-        const dots = 3 + (gIdx % 3);
-        for (let d = 0; d < dots; d++) {
-          const dx = gx + (rnd() - 0.5) * 20;
-          const dy = gy + (rnd() - 0.5) * 16;
-          const rx = 2.6 + rnd() * 4.4;
-          const ry = rx * (0.58 + rnd() * 0.34);
-          ctx.fillStyle = `rgba(${pr.rim[0]},${pr.rim[1]},${pr.rim[2]},${(0.56 + rnd() * 0.30).toFixed(3)})`;
+        for (let d = 0; d < 3; d++) {
+          const dx = gx + (rnd() - 0.5) * 14;
+          const dy = gy + (rnd() - 0.5) * 12;
+          const rx = 2.0 + rnd() * 2.4;
+          const ry = rx * (0.6 + rnd() * 0.3);
+          ctx.fillStyle = `rgba(${pr.rim[0]},${pr.rim[1]},${pr.rim[2]},${(0.28 + rnd() * 0.16).toFixed(3)})`;
           ctx.beginPath();
           ctx.ellipse(dx, dy, rx, ry, rnd() * Math.PI, 0, Math.PI * 2);
           ctx.fill();
@@ -5497,7 +5440,7 @@
         map: tex,
         transparent: true,
         depthWrite: false,
-        opacity: 0.92,
+        opacity: 0.72,
       });
       mat.userData = { _sharedMat: true };
       _groundSplashDecalMats[key] = mat;
@@ -16897,7 +16840,7 @@
             }
 
             scene = new THREE.Scene();
-            scene.fog = new THREE.Fog('#d5cfc1', camDist + 76, camDist + 226);
+            scene.fog = new THREE.Fog('#ece5d6', camDist + 76, camDist + 226);
             camera = new THREE.PerspectiveCamera(26, 16 / 9, 0.5, 760);
             camPos.set(0, camDist * 0.78, camDist * 0.62);
             camLook.set(0, 0.55, 0);

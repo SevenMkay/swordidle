@@ -81,9 +81,9 @@ EXPECTED_WEB_HTML_ASSETS = (
     "./cultivation-analytics.js?v=sw54",
     "./ink-bestiary.js?v=sw55",
     "./ink-mob-3d.js?v=sw55",
-    "./webgl-ink-stage.js?v=sw55",
+    "./webgl-ink-stage.js?v=sw57",
     "./webgl-ceremonies.js?v=sw54",
-    "./webgl-big-world.js?v=sw55",
+    "./webgl-big-world.js?v=sw57",
     "./sword-spirit-art.js?v=sw54",
     "./web-world.js?v=sw56",
 )

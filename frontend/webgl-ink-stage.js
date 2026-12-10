@@ -581,62 +581,46 @@
       float feibai = noise(vec2(vWorldPos.x * 5.4 + vWorldPos.y * 2.4, vWorldPos.y * 10.5 + vWorldPos.z * 3.4));
       float topFeibai = noise(vec2(vWorldPos.x * 8.5 + vWorldPos.z * 3.2, vWorldPos.z * 2.1 - vWorldPos.x * 1.8));
 
-      vec3 pineSoot  = mix(vec3(0.068, 0.082, 0.098), vec3(0.12, 0.055, 0.06), uDanger);
-      vec3 indigoInk = mix(vec3(0.135, 0.225, 0.285), vec3(0.28, 0.12, 0.12), uDanger);
-      vec3 jadeWash  = mix(vec3(0.185, 0.385, 0.335), vec3(0.46, 0.20, 0.16), uDanger);
-      vec3 agedPaper = mix(vec3(0.882, 0.848, 0.776), vec3(0.62, 0.42, 0.34), uDanger);
-      vec3 warmTea   = mix(vec3(0.795, 0.752, 0.672), vec3(0.48, 0.28, 0.23), uDanger);
-      vec3 paperMist = mix(vec3(0.868, 0.842, 0.780), vec3(0.54, 0.34, 0.28), uDanger);
+      vec3 pineSoot  = mix(vec3(0.145, 0.215, 0.248), vec3(0.18, 0.09, 0.10), uDanger);
+      vec3 indigoInk = mix(vec3(0.285, 0.425, 0.478), vec3(0.36, 0.17, 0.17), uDanger);
+      vec3 jadeWash  = mix(vec3(0.455, 0.635, 0.585), vec3(0.52, 0.28, 0.22), uDanger);
+      vec3 agedPaper = mix(vec3(0.945, 0.922, 0.872), vec3(0.70, 0.50, 0.42), uDanger);
+      vec3 warmTea   = mix(vec3(0.892, 0.862, 0.802), vec3(0.58, 0.38, 0.32), uDanger);
+      vec3 paperMist = mix(vec3(0.922, 0.898, 0.848), vec3(0.60, 0.40, 0.34), uDanger);
 
-      // 1. 泼墨崖体基底（松烟浓墨 -> 花青 -> 石绿积染 + 墨晕水痕收边）
-      vec3 rockCol = mix(pineSoot, indigoInk, smoothstep(0.24, 0.68, splash));
-      rockCol = mix(rockCol, jadeWash, smoothstep(0.46, 0.82, splash) * (0.48 + 0.42 * topMask));
-      float cliffPigmentRing = smoothstep(0.34, 0.45, splash) * smoothstep(0.56, 0.45, splash);
-      rockCol = mix(rockCol, pineSoot * 0.82, cliffPigmentRing * 0.48);
+      // 1. 清透泼墨崖体（青黛花青与石绿流晕，明澈不发脏）
+      vec3 rockCol = mix(pineSoot, indigoInk, smoothstep(0.22, 0.68, splash));
+      rockCol = mix(rockCol, jadeWash, smoothstep(0.42, 0.80, splash) * (0.55 + 0.38 * topMask));
+      float cliffPigmentRing = smoothstep(0.38, 0.46, splash) * smoothstep(0.55, 0.46, splash);
+      rockCol = mix(rockCol, pineSoot * 0.88, cliffPigmentRing * 0.28);
 
-      // 2. 崖顶中央陈年宣纸战斗主坪（由内向外以泼墨与墨晕水痕自然围框）
-      float rimNoise = (splash - 0.5) * 1.15 + (splashDetail - 0.5) * 0.42;
+      // 2. 崖顶明净生宣战斗主坪 + 舒展清润泼墨围边
+      float rimNoise = (splash - 0.5) * 1.05 + (splashDetail - 0.5) * 0.30;
       float rWarped = radial + rimNoise;
-      float paperArena = topMask * smoothstep(2.68, 1.42, rWarped);
-      float inkFrameBand = topMask * smoothstep(1.38, 2.55, rWarped);
-      float watercolorRing = topMask * smoothstep(1.52, 2.08, rWarped) * smoothstep(2.64, 2.08, rWarped);
+      float paperArena = topMask * smoothstep(2.85, 1.48, rWarped);
+      float inkFrameBand = topMask * smoothstep(1.52, 2.72, rWarped);
+      float watercolorRing = topMask * smoothstep(1.66, 2.16, rWarped) * smoothstep(2.68, 2.16, rWarped);
 
-      // 中央宣纸微含茶渍纸韵与宣纸纤维，托举黑墨妖兽与湿墨脚影
-      float teaWash = fbm(vWorldPos.xz * 0.82 + vec2(1.9, -2.4));
-      vec3 arenaPaper = mix(agedPaper, warmTea, smoothstep(0.32, 0.82, teaWash) * 0.34);
-      vec3 col = mix(rockCol, arenaPaper, paperArena * 0.94);
+      float teaWash = fbm(vWorldPos.xz * 0.58 + vec2(1.9, -2.4));
+      vec3 arenaPaper = mix(agedPaper, warmTea, smoothstep(0.38, 0.84, teaWash) * 0.22);
+      vec3 col = mix(rockCol, arenaPaper, paperArena * 0.96);
 
-      // 外圈泼墨围合（松烟浓墨 + 花青石绿积染，增强画卷实体感）
-      vec3 frameTint = mix(indigoInk, jadeWash, smoothstep(0.38, 0.78, splashDetail));
-      frameTint = mix(frameTint, pineSoot, smoothstep(0.54, 0.86, splash) * 0.62);
-      col = mix(col, frameTint, inkFrameBand * 0.64);
-      // 湿墨渗宣水痕环（墨晕水痕）
-      col = mix(col, mix(pineSoot, indigoInk, 0.45), watercolorRing * (0.34 + 0.24 * splashDetail));
+      vec3 frameTint = mix(jadeWash, indigoInk, smoothstep(0.38, 0.78, splashDetail));
+      frameTint = mix(frameTint, pineSoot, smoothstep(0.60, 0.88, splash) * 0.44);
+      col = mix(col, frameTint, inkFrameBand * 0.52);
+      col = mix(col, mix(pineSoot, indigoInk, 0.55), watercolorRing * 0.24);
 
-      // 3. 干笔飞白拉丝（崖壁纵皴 + 墨框斜飞白）
-      float wallFeibai = smoothstep(0.68, 0.94, feibai) * (1.0 - topMask * 0.55);
-      float rimFeibai = smoothstep(0.72, 0.95, topFeibai) * inkFrameBand;
-      col = mix(col, agedPaper, clamp(wallFeibai * 0.36 + rimFeibai * 0.28, 0.0, 0.46));
+      // 3. 崖壁轻逸宣白飞白（仅留崖侧，绝不污染台面）
+      float wallFeibai = smoothstep(0.72, 0.94, feibai) * (1.0 - topMask * 0.72);
+      col = mix(col, agedPaper, clamp(wallFeibai * 0.28, 0.0, 0.32));
 
-      // 4. 焦墨苔点（聚簇点苔于墨框与崖肩石隙，锚定厚重山水根基）
-      vec2 mossUv = vWorldPos.xz * 3.8;
-      vec2 mCell = floor(mossUv);
-      vec2 mLoc = fract(mossUv) - 0.5;
-      float mRand = hash(mCell);
-      float mCluster = smoothstep(0.45, 0.74, noise(mCell * 0.32 + vec2(3.1, 7.4)));
-      float mZone = smoothstep(1.35, 2.05, rWarped) * smoothstep(3.85, 2.75, radial) * smoothstep(0.15, 0.65, N.y);
-      float mossDot = step(0.60, mRand) * mCluster * mZone
-                    * smoothstep(0.28, 0.08, length(mLoc * vec2(1.0, 1.25)));
-      col = mix(col, pineSoot * 0.72, mossDot * 0.78);
-
-      // 5. 崖脚与极外缘轻雾收敛（不侵入中央战斗区）
-      float mistDrift = fbm(vec2(vWorldPos.x * 0.55 + uTime * 0.08, vWorldPos.y * 0.85 + vWorldPos.z * 0.45));
+      // 4. 崖脚与极外缘清雅白岚收敛
+      float mistDrift = fbm(vec2(vWorldPos.x * 0.48 + uTime * 0.08, vWorldPos.y * 0.78 + vWorldPos.z * 0.42));
       float bottomFade = smoothstep(-3.05, -2.05, vWorldPos.y + (mistDrift - 0.5) * 0.65);
       float rimMist = smoothstep(3.15, 4.35, radial + (mistDrift - 0.5) * 0.75);
       float mistCover = clamp((1.0 - bottomFade) * 0.88 + rimMist * 0.62, 0.0, 0.96);
 
       vec3 finalCol = mix(col, paperMist, mistCover);
-      finalCol += (noise(gl_FragCoord.xy * 0.34) - 0.5) * 0.022;
 
       // 战斗主台坚实不虚，仅外缘与崖底自然羽化溶入宣纸云海
       float radialAlpha = smoothstep(4.45, 3.35, radial + (mistDrift - 0.5) * 0.70);
