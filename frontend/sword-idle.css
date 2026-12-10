@@ -16971,3 +16971,57 @@ body:not(.web-world-body) .bag-socket[data-gear-tier="7"] {
   color: #255d4f;
   font-weight: 700;
 }
+
+/* sw67: 三环同心域徽章 & 剑冢妖王半血真身化形印签（390px 安全零溢出，零 backdrop-filter） */
+.area-ring-tag {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  max-width: 100%;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(28, 28, 26, 0.24);
+  background: #f4efe3;
+  color: #2c2924;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.area-ring-tag.is-ring-1 {
+  background: #e9f3ee;
+  border-color: rgba(43, 107, 92, 0.45);
+  color: #21594b;
+}
+
+.area-ring-tag.is-ring-2 {
+  background: #f8efd9;
+  border-color: rgba(168, 121, 36, 0.52);
+  color: #7c5412;
+}
+
+.area-ring-tag.is-ring-3 {
+  background: #f6e4e1;
+  border-color: rgba(169, 54, 41, 0.52);
+  color: #8f291e;
+}
+
+.boss-true-form-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #fbf0d3, #f3dc9f);
+  border: 1px solid rgba(176, 122, 24, 0.62);
+  color: #6b4308;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

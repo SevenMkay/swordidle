@@ -11,7 +11,7 @@ Pure Python standard library only. Single source of truth for:
 """
 from __future__ import annotations
 
-XX_VERSION = "sw66"
+XX_VERSION = "sw67"
 
 # ---------------------------------------------------------------------------
 # 1. Quality Tiers
@@ -596,24 +596,58 @@ def get_element_relation(prev_el: str | None, cur_el: str | None) -> str:
     return "none"
 
 
-# Area beast guard element mapping for all 15 zones
+# Area beast guard element mapping for all 24 zones across 3 concentric rings (sw67)
 AREA_ELEMENTS: dict[str, str] = {
+    # Ring 1 (近城新手环 · 炼体境 S0)
     "0:稻草人":       "wood",
     "0:稻草人(精英)": "wood",
     "0:蛤蟆":         "water",
-    "0:多钩猫":       "wood",
+    "0:寒芦鹭":       "water",
+    "0:多钩猫":       "earth",
     "0:钉耙猫(精英)": "fire",
-    "0:毒蜘蛛":       "earth",
-    "1:黑风妖卒":     "metal",
-    "2:古冢剑骨":     "earth",
-    "3:阴煞尸傀":     "water",
+    "0:毒蜘蛛":       "metal",
+    # Ring 2 (中环历练 · 炼气/筑基/金丹 S1~S3)
+    "1:黑风妖卒":     "water",
+    "1:潭蛇精":       "water",
+    "2:古冢剑骨":     "metal",
+    "2:引魂灯":       "fire",
+    "2:赤耳夜蝠":     "earth",
+    "3:阴煞尸傀":     "earth",
+    "3:铜甲兜虫":     "metal",
+    "3:负印龟":       "earth",
+    # Ring 3 (外环绝域 · 元婴~渡劫 S4~S9)
     "4:赤炎古魔":     "fire",
-    "5:太虚石魔":     "earth",
-    "6:鸿蒙妖龙":     "metal",
-    "7:九霄雷灵":     "fire",
-    "8:太虚神傀":     "metal",
-    "9:鸿蒙道影":     "earth",
+    "4:焦尾蝎":       "fire",
+    "4:赤羽鸢":       "fire",
+    "5:太虚石魔":     "metal",
+    "5:望月枭":       "water",
+    "6:鸿蒙妖龙":     "water",
+    "7:九霄雷灵":     "wood",
+    "8:太虚神傀":     "wood",
+    "9:鸿蒙道影":     "wood",
 }
+
+BIOME_DEFAULT_ELEMENTS: dict[str, str] = {
+    "bamboo":   "wood",
+    "brook":    "water",
+    "grove":    "wood",
+    "foothill": "earth",
+    "stream":   "water",
+    "tomb":     "metal",
+    "pillars":  "earth",
+    "crimson":  "fire",
+    "frost":    "water",
+    "lotus":    "wood",
+}
+
+
+def area_beast_element(area_id: str, biome_id: str = "") -> str:
+    """Resolve balanced guard element for any of the 24 areas (with biome fallback)."""
+    if area_id in AREA_ELEMENTS:
+        return AREA_ELEMENTS[area_id]
+    if biome_id and biome_id in BIOME_DEFAULT_ELEMENTS:
+        return BIOME_DEFAULT_ELEMENTS[biome_id]
+    return "wood"
 
 # ---------------------------------------------------------------------------
 # 7. Flying Sword 5-Element Spell Roster (5 elements x 11 spells = 55)

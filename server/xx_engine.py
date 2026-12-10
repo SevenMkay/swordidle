@@ -1051,6 +1051,12 @@ def _award_element_xp(xx: dict, el: str, xp: int, engine: object | None = None) 
     return gain
 
 
+def area_beast_element(area_id: str) -> str:
+    """Resolve balanced guard element for any area across all 24 zones & 3 rings."""
+    area = BC.AREAS.get(area_id) or {}
+    return CAT.area_beast_element(area_id, str(area.get("biome_id") or ""))
+
+
 def _drop_monster_mats(xx: dict, st: dict, area_id: str, beast_el: str, elite: bool) -> list[str]:
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
     drops: list[str] = []
@@ -1122,7 +1128,7 @@ def _resolve_single_spell_cast(
     sub_l = max(1, int(st.get("sub_layer", 1)))
     max_hp = max(1, int(stats["max_hp"]))
     m_mp = max(1, max_mp_for(r_stage, sub_l))
-    beast_el = CAT.AREA_ELEMENTS.get(area_id, "wood")
+    beast_el = area_beast_element(area_id)
     primary = se.get("primary")
     secondary = se.get("secondary")
     combo = CAT.get_root_combo(primary, secondary)
@@ -1386,7 +1392,7 @@ def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: floa
     if now < gcd_until:
         return
     casts = max(1, min(6, int(max(1.0, dt) // 1.0)))
-    beast_el = CAT.AREA_ELEMENTS.get(area_id, "wood")
+    beast_el = area_beast_element(area_id)
     primary = se.get("primary")
     secondary = se.get("secondary")
     combo = CAT.get_root_combo(primary, secondary)
@@ -1647,7 +1653,7 @@ def compute_hunt_preview(engine: object, st: dict, area_id: str) -> dict:
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
     se = xx["sword_elements"]
     primary = se.get("primary")
-    beast_el = CAT.AREA_ELEMENTS.get(area_id, "wood")
+    beast_el = area_beast_element(area_id)
 
     avg_atk = (float(stats["dc_min"]) + float(stats["dc_max"])) * 0.5
     el_mult = 1.25 if (primary and CAT.ELEMENT_CTR.get(primary) == beast_el) else (

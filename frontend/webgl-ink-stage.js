@@ -5606,11 +5606,42 @@
     let bossMesh = null;
     let bossLife = 1;
     let bossView = 0;
+    let bossPhaseTransformed = false;
+
+    function isBossTrueFormSpecies(sp) {
+      if (!sp || !Array.isArray(root.InkExpansion?.pairs)) return false;
+      for (let i = 0; i < root.InkExpansion.pairs.length; i++) {
+        if (root.InkExpansion.pairs[i]?.[1]?.[0] === sp) return true;
+      }
+      return false;
+    }
+
+    function resolveBossTargetSpecies() {
+      if (!root.InkExpansion) return 'boss';
+      const rawBossSp = String(cfgBossSpecies || '').trim().toLowerCase();
+      if (rawBossSp && root.InkExpansion.bosses?.[rawBossSp]) {
+        if (bossLife <= 0.5 && Array.isArray(root.InkExpansion.pairs)) {
+          for (let i = 0; i < root.InkExpansion.pairs.length; i++) {
+            const pair = root.InkExpansion.pairs[i];
+            if (pair?.[0]?.[0] === rawBossSp && pair?.[1]?.[0]) {
+              return pair[1][0];
+            }
+          }
+        }
+        return rawBossSp;
+      }
+      const formStage = cfgBossFormStage >= 2
+        ? cfgBossFormStage
+        : (cfgBossRealmStage >= 2 ? cfgBossRealmStage : Math.max(2, cfgBossRealmStage + 1));
+      return root.InkExpansion.form(formStage, bossLife);
+    }
+
     // Keep the stage shell, hit uniform and contact shadow. Only the articulated mesh changes.
-    function syncGiantForm() {
+    function syncGiantForm(allowShockwave = true) {
       const ud = bossMesh?.userData;
       if (!ud?.volume || !root.InkExpansion) return;
-      const species = root.InkExpansion.form(cfgBossRealmStage,bossLife);
+      const species = resolveBossTargetSpecies();
+      const isTrueForm = isBossTrueFormSpecies(species);
       if (ud.volume.id === species) return;
       const next = root.InkMob3D.create(species);
       const material = ud.volume.material;
@@ -5620,7 +5651,30 @@
       bossMesh.remove(ud.volume.group);
       bossMesh.add(next.group);
       ud.volume = next;
+      ud.species = species;
       ud.shBaseScale = 1.45 * next.ratio;
+      if (ud.sh) ud.sh.scale.setScalar(ud.shBaseScale);
+
+      // Dramatic golden ink shockwave when transforming into Phase-2 Mythical True Form (<= 50% HP)
+      if (allowShockwave && cfgBossMode && bossMesh.visible && isTrueForm && !bossPhaseTransformed) {
+        bossPhaseTransformed = true;
+        const bx = bossMesh.position.x;
+        const by = bossMesh.position.y;
+        const bz = bossMesh.position.z;
+        spawn3DRing(bx, STAGE_GROUND_Y + 0.06, bz, 4.4, '#f2c258');
+        spawn3DRing(bx, STAGE_GROUND_Y + 0.14, bz, 3.2, '#ffe896');
+        spawn3DRing(bx, STAGE_GROUND_Y + 0.22, bz, 2.3, '#c83b2b');
+        spawn3DRing(bx, by + 1.15, bz, 3.0, '#d8a650');
+        spawnStageParticles(bx, by + 1.25, bz, 24, '#f2c258', '#1b1815', 1.45, false);
+        spawnStageParticles(bx, by + 1.45, bz, 14, '#ffe896', '#c83b2b', 1.25, true);
+        spawnStagePillar(bx, STAGE_GROUND_Y, bz, '#f2c258', 1.55);
+        shakeAmt = Math.max(shakeAmt, 0.34);
+        flashColor.set('#f4d27c');
+        flashVal = Math.max(flashVal, 0.42);
+        if (material?.uniforms?.uHitFlash) {
+          material.uniforms.uHitFlash.value = 1.0;
+        }
+      }
     }
     let wheelGroup = null;
     let ambientPoints = null;
@@ -5651,6 +5705,8 @@
     let cfgEliteWave = false;
     let cfgBossMode = false;
     let cfgBossRealmStage = 2;
+    let cfgBossFormStage = 0;
+    let cfgBossSpecies = '';
     let cfgBossRealmName = '易筋境·圆满';
     let cfgTrialMode = false;
     let cfgArcUnlocked = false;
@@ -5674,6 +5730,7 @@
     const _stageRealmCoolMistColor = new THREE.Color('#6e8580');
     let cfgAreaId = '';
     let cfgAreaName = '';
+    let cfgAreaSpecies = '';
     let cfgOnSpecialSpawn = null;
     let activeSpecialNotice = null;
 
@@ -6795,10 +6852,36 @@
     const SPECIAL_KINDS = ['treasure', 'shield', 'split'];
 
     const ORDINARY_ROSTER = ['fox', 'spider', 'boar', 'serpent', 'sword_ghost', 'golem', 'wraith', 'lotus'];
+    const KNOWN_BESTIARY_SPECIES = new Set([
+      'flame_fox', 'bamboo_puppet', 'ink_toad', 'spider_demon', 'boar_demon',
+      'serpent_demon', 'sword_ghost', 'golem', 'frost_wraith', 'lotus_demon',
+    ]);
+
+    function isKnownStageMobSpecies(sp) {
+      if (!sp) return false;
+      if (root.InkExpansion?.small && root.InkExpansion.small[sp]) return true;
+      if (KNOWN_BESTIARY_SPECIES.has(sp)) return true;
+      if (root.InkBestiary && typeof root.InkBestiary.has === 'function' && root.InkBestiary.has(sp)) return true;
+      return false;
+    }
 
     function pickOrdinarySpecies() {
       const zoneStr = `${cfgAreaName || ''} ${cfgAreaId || ''}`;
-      if (root.InkExpansion && Math.random()<.5) return root.InkExpansion.pick(zoneStr);
+      if (cfgAreaSpecies && isKnownStageMobSpecies(cfgAreaSpecies)) {
+        if (Math.random() < 0.80) return cfgAreaSpecies;
+        if (root.InkExpansion) {
+          const pools = root.InkExpansion.pools || {};
+          for (const key in pools) {
+            if (Array.isArray(pools[key]) && pools[key].includes(cfgAreaSpecies)) {
+              const pool = pools[key];
+              return pool[Math.floor(Math.random() * pool.length)];
+            }
+          }
+          return root.InkExpansion.pick(zoneStr);
+        }
+        return cfgAreaSpecies;
+      }
+      if (root.InkExpansion && Math.random() < 0.65) return root.InkExpansion.pick(zoneStr);
       const r = Math.random();
       if (/蛛|毒母|蝎|寒烟|古谷|蜘蛛/i.test(zoneStr)) {
         return r < 0.38 ? 'spider' : r < 0.62 ? 'serpent' : r < 0.82 ? 'lotus' : 'wraith';
@@ -9485,13 +9568,27 @@
         const stageFallback = Math.round(25 * Math.pow(1.42, stg));
         cfgHeroDmgRef = Math.max(cfgHeroDmgRef, 20, powerFallback, stageFallback);
       }
+      const prevAreaId = cfgAreaId;
+      const prevAreaSpecies = cfgAreaSpecies;
       if (opts.elite !== undefined) cfgEliteWave = Boolean(opts.elite);
       if (opts.eliteWave !== undefined) cfgEliteWave = Boolean(opts.eliteWave);
       if (opts.bossMode !== undefined) cfgBossMode = Boolean(opts.bossMode);
-      if (!cfgBossMode) bossLife = 1;
-      else if (Number.isFinite(opts.bossLife)) bossLife = opts.bossLife;
+      if (!cfgBossMode) {
+        bossLife = 1;
+        cfgBossSpecies = '';
+        bossPhaseTransformed = false;
+      } else {
+        if (Number.isFinite(opts.bossLife)) bossLife = Math.max(0, Math.min(1, opts.bossLife));
+        if (bossLife > 0.5) bossPhaseTransformed = false;
+      }
       if (opts.bossRealmStage !== undefined) {
         cfgBossRealmStage = Math.max(0, Math.min(9, Math.round(Number(opts.bossRealmStage) || 0)));
+      }
+      if (opts.bossFormStage !== undefined) {
+        cfgBossFormStage = Math.max(0, Math.min(9, Math.round(Number(opts.bossFormStage) || 0)));
+      }
+      if (opts.bossSpecies !== undefined) {
+        cfgBossSpecies = String(opts.bossSpecies || '').trim().toLowerCase();
       }
       if (opts.bossRealmName !== undefined && String(opts.bossRealmName).trim()) {
         cfgBossRealmName = String(opts.bossRealmName).trim();
@@ -9520,6 +9617,7 @@
       }
       if (opts.areaId !== undefined) cfgAreaId = String(opts.areaId || '');
       if (opts.areaName !== undefined) cfgAreaName = String(opts.areaName || '');
+      if (opts.areaSpecies !== undefined) cfgAreaSpecies = String(opts.areaSpecies || '').trim().toLowerCase();
       if (opts.onSpecialSpawn !== undefined) {
         cfgOnSpecialSpawn = typeof opts.onSpecialSpawn === 'function' ? opts.onSpecialSpawn : null;
       }
@@ -9538,8 +9636,25 @@
         rebuildPartySwords();
         if (wheelGroup) wheelGroup.visible = cfgWheelEnabled;
         if (bossMesh) {
-          if (cfgBossMode) syncGiantForm();
           bossMesh.visible = cfgBossMode;
+          if (cfgBossMode) syncGiantForm(true);
+        }
+        // Immediately refresh stage horde when switching hunting areas/species in Mobile
+        const areaChanged = !cfgBossMode && !cfgTrialMode && (
+          (prevAreaId && cfgAreaId && prevAreaId !== cfgAreaId)
+          || (prevAreaSpecies && cfgAreaSpecies && prevAreaSpecies !== cfgAreaSpecies)
+        );
+        if (areaChanged && scene) {
+          for (let i = horde.length - 1; i >= 0; i--) {
+            const oldMob = horde[i];
+            if (oldMob && oldMob.mesh) {
+              scene.remove(oldMob.mesh);
+              releaseDemonMesh(oldMob.mesh);
+            }
+          }
+          horde.length = 0;
+          lockedMobId = null;
+          for (let i = 0; i < 4; i++) spawnHordeMob(true);
         }
       }
     }

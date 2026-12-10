@@ -709,7 +709,11 @@
     const rawBiome = String(areaObj?.biome_id || '').trim().toLowerCase();
     const rawSet = String(areaObj?.set_id || '').trim().toLowerCase();
     const rawTier = Number(areaObj?.gear_tier || 0);
-    let cat = (rawSet && GEAR_ERA_BY_SET[rawSet]) || (rawBiome && GEAR_ERA_BY_SET[rawBiome]) || (rawTier >= 1 && rawTier <= 7 ? GEAR_ERA_CATALOG[rawTier] : null);
+    const starterRing1Biome = (rawBiome === 'brook' || rawBiome === 'grove' || rawBiome === 'foothill');
+    let cat = (rawSet && GEAR_ERA_BY_SET[rawSet])
+      || (rawBiome && GEAR_ERA_BY_SET[rawBiome])
+      || (starterRing1Biome ? GEAR_ERA_CATALOG[1] : null)
+      || (rawTier >= 1 && rawTier <= 7 ? GEAR_ERA_CATALOG[rawTier] : null);
     if (!cat) {
       const hay = `${areaObj?.map || ''} ${areaObj?.name || ''} ${areaObj?.id || ''}`;
       if (/青莲|秘境/.test(hay)) cat = GEAR_ERA_CATALOG[7];
@@ -718,7 +722,7 @@
       else if (/太虚|石阵/.test(hay)) cat = GEAR_ERA_CATALOG[4];
       else if (/剑冢|古冢|荒冢/.test(hay)) cat = GEAR_ERA_CATALOG[3];
       else if (/寒潭|墨溪|碧水|毒/.test(hay)) cat = GEAR_ERA_CATALOG[2];
-      else if (/竹|山径|青竹|稻草|蛤蟆/.test(hay)) cat = GEAR_ERA_CATALOG[1];
+      else if (/竹|山径|青竹|稻草|蛤蟆|碧溪|浅滩|百草|灵坡|青石|古道/.test(hay)) cat = GEAR_ERA_CATALOG[1];
       else cat = GEAR_ERA_CATALOG[Math.max(1, Math.min(7, Math.floor(idx / 2) + 1))];
     }
     return {
@@ -9459,8 +9463,9 @@
     if (activeBattle) {
       banner.hidden = false;
       banner.classList.remove('is-trial');
-      if (badgeEl) badgeEl.textContent = '剑冢妖王';
-      if (nameEl) nameEl.textContent = `${activeBattle.name} · 第${activeBattle.layer}重`;
+      const isPhase2 = Number(activeBattle.phase || 1) >= 2 && Boolean(activeBattle.true_form_name);
+      if (badgeEl) badgeEl.textContent = isPhase2 ? '真身化形' : '剑冢妖王';
+      if (nameEl) nameEl.textContent = `${isPhase2 ? activeBattle.true_form_name : activeBattle.name} · 第${activeBattle.layer}重`;
       if (suppressEl) {
         const bosses = Array.isArray(state.world?.sword_tomb?.bosses) ? state.world.sword_tomb.bosses : [];
         const matched = bosses.find((b) => b.id === activeBattle.boss_id) || null;
@@ -9631,11 +9636,16 @@
     const stgEl = $('#sword-stage');
     if (stgEl) stgEl.classList.toggle('is-boss-mode', !!tgt.boss || !!activeTrial);
 
+    const zoneAreas = Array.isArray(zone.areas) ? zone.areas : [];
+    const curAreaObj = zoneAreas.find((a) => String(a.id) === String(zone.area || '')) || null;
     const tombBosses = Array.isArray(w.sword_tomb?.bosses) ? w.sword_tomb.bosses : [];
     const matchedActiveBoss = activeBoss ? (tombBosses.find((b) => b.id === activeBoss.boss_id) || null) : null;
     const bossRealmStage = activeBoss
       ? Number(activeBoss.realm_stage ?? matchedActiveBoss?.realm_stage ?? inferBossRealmStage(activeBoss))
       : 2;
+    const bossFormStage = activeBoss
+      ? Number(activeBoss.boss_form_stage ?? matchedActiveBoss?.boss_form_stage ?? (bossRealmStage + 1))
+      : 0;
     const bossRealmName = activeBoss
       ? String(activeBoss.realm_name || matchedActiveBoss?.realm_name || getBossRealmName(activeBoss))
       : '';
@@ -9645,12 +9655,15 @@
       spriteUrl: mobSprite,
       areaId: zone.area,
       areaName: tgt.name,
+      areaSpecies: w.target?.species || curAreaObj?.species || '',
       realmStage: rStage,
       onSpecialSpawn: handleSpecialSpawnNotice,
       eliteWave: !!zone.elite_wave || tgt.elite || !!activeTrial,
       bossMode: !!activeBoss || !!tgt.boss,
-      bossLife: Number(activeBoss?.hp ?? tgt.hp) / Math.max(1,Number(activeBoss?.max_hp ?? tgt.maxHp)),
+      bossLife: Number(activeBoss?.hp ?? tgt.hp) / Math.max(1, Number(activeBoss?.max_hp ?? tgt.maxHp)),
       bossRealmStage,
+      bossFormStage,
+      bossSpecies: activeBoss?.species || '',
       bossRealmName,
       trialMode: !!activeTrial,
       baseHp: tgt.boss ? Math.max(40, Math.round(tgt.maxHp * 0.16)) : Math.max(tgt.maxHp, Math.round((readAbility()?.dcMax || 18) * 4.8)),
@@ -11765,6 +11778,14 @@
       </div>
     `;
 
+    const resolveAreaRingMeta = (z) => {
+      const r = Number(z?.ring || 0);
+      if (r === 1) return { label: '近城内环', cls: 'is-ring-1' };
+      if (r === 2) return { label: '中环历练', cls: 'is-ring-2' };
+      if (r === 3) return { label: '外环绝域', cls: 'is-ring-3' };
+      return null;
+    };
+
     const huntModeBodyHtml = advMode === 'squad'
       ? `
         <div class="squad-board">
@@ -11796,6 +11817,7 @@
               const dispName = loreText(z.name || String(z.id || '').replace(/^\d+:/, ''));
               const dispMap = loreText(z.map || dispName);
               const mobRealm = resolveAreaMobRealm(z, idx);
+              const ringMeta = resolveAreaRingMeta(z);
               const expRate = Number(z.exp || 0);
               const isSel = String(z.id) === String(defaultSquadArea);
               const drop = resolveAreaGearDrop(z, idx);
@@ -11805,7 +11827,7 @@
                     <span class="squad-area-chip-name">${esc(dispMap)}</span>
                     <span class="squad-area-chip-exp">${expRate > 0 ? `+${fmtNum(Math.round(expRate * (1 + squadBonusPct / 100)))}修` : `阶${idx + 1}`}</span>
                   </div>
-                  <div class="squad-area-chip-mob">${esc(dispName)}${mobRealm ? ` · ${esc(mobRealm)}` : ''}</div>
+                  <div class="squad-area-chip-mob">${ringMeta ? `<span class="area-ring-tag ${ringMeta.cls}">${esc(ringMeta.label)}</span> ` : ''}${esc(dispName)}${mobRealm ? ` · ${esc(mobRealm)}` : ''}</div>
                   <div class="area-set-drop" style="--set-color:${esc(drop.color)};">
                     <span class="area-set-drop-chop">${esc(drop.seal)}</span>
                     <span>${esc(drop.code)} · ${esc(drop.set_name)}</span>
@@ -11826,6 +11848,7 @@
             const dispName = loreText(z.name || String(z.id || '').replace(/^\d+:/, ''));
             const dispMap = loreText(z.map || '秘境');
             const mobRealm = resolveAreaMobRealm(z, idx);
+            const ringMeta = resolveAreaRingMeta(z);
             const lvNum = typeof z.lv === 'number' ? z.lv : 0;
             const recPower = Number(z.rec_power || (lvNum > 0 ? lvNum * 120 : 0));
             const expRate = Number(z.exp || 0);
@@ -11842,6 +11865,7 @@
                   ${pv ? `<span class="v-pill ${riskCls}">${esc(pv.risk_level)}</span>` : `<span class="v-pill ${active ? 'is-jade' : 'is-gold'}">${expRate > 0 ? `${fmtNum(expRate)}修` : (recPower > 0 ? `战${fmtNum(recPower)}` : esc(dispMap))}</span>`}
                 </div>
                 <div class="v-tile-mob-line">
+                  ${ringMeta ? `<span class="area-ring-tag ${ringMeta.cls}">${esc(ringMeta.label)}</span>` : ''}
                   ${mobRealm ? `<span class="mob-realm-pill">${esc(mobRealm)}</span>` : ''}
                   ${pv?.beast_element_name ? `<span class="xx-el-mini">${esc(pv.beast_element_name)}系</span>` : ''}
                   <span class="v-tile-sub">${esc(dispMap)}</span>
@@ -12201,6 +12225,7 @@
                       <div class="v-boss-realm-row">
                         ${bossRealmTxt ? `<span class="boss-realm-chip">${esc(bossRealmTxt)}</span>` : ''}
                         <span class="boss-cmp-pill ${bossCmp.cls}">${esc(bossCmp.label)}</span>
+                        ${b.true_form_name ? `<span class="boss-true-form-pill">半血真身·${esc(b.true_form_name)}</span>` : ''}
                       </div>
                       <div class="v-boss-chips">
                         <span class="tomb-chip">血 ${fmtNum(b.hp)}</span>

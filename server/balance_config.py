@@ -501,6 +501,8 @@ def _area_entry(
     set_id: str,
     set_name: str,
     biome_id: str,
+    species: str,
+    ring: int,
 ) -> tuple[str, dict]:
     """Compute area mob HP/ATK/EXP/Gold directly from STAGE_ANCHORS (Single Source of Truth)."""
     anc = STAGE_ANCHORS[stage]
@@ -528,27 +530,41 @@ def _area_entry(
         "set_id": set_id,
         "set_name": set_name,
         "biome_id": biome_id,
+        "species": species,
+        "ring": ring,
     }
 
 
 # Retain legacy area keys so all 3D biome regexes, saves, and frontends match seamlessly,
-# while gating Stage 0 smoothly by sub-layer and anchoring every stage 0..9!
+# while integrating all 20 InkExpansion beasts across 3 concentric difficulty rings (sw67)!
 AREAS: dict[str, dict] = dict([
-    _area_entry("0:稻草人",       "枯木剑傀",       "青竹山径", "炼体初阶", "炼体境·一层", 0, 1, 0.80, False, 1, "bamboo_body",     "青竹锻体套", "bamboo"),
-    _area_entry("0:稻草人(精英)", "百年槐灵(精英)", "青竹山径", "炼体三层", "炼体境·三层", 0, 3, 0.95, True,  1, "bamboo_body",     "青竹锻体套", "bamboo"),
-    _area_entry("0:蛤蟆",         "碧潭吞雾蟾",     "墨溪浅滩", "炼体四层", "炼体境·四层", 0, 4, 1.05, False, 1, "bamboo_body",     "青竹锻体套", "bamboo"),
-    _area_entry("0:多钩猫",       "幽影灵狸",       "幽篁竹海", "炼体六层", "炼体境·六层", 0, 6, 1.18, False, 1, "bamboo_body",     "青竹锻体套", "bamboo"),
-    _area_entry("0:钉耙猫(精英)", "赤爪山魈(精英)", "幽篁深处", "炼体七层", "炼体境·七层", 0, 7, 1.28, True,  1, "bamboo_body",     "青竹锻体套", "bamboo"),
-    _area_entry("0:毒蜘蛛",       "蚀骨玄蛛",       "寒烟古谷", "炼体圆满", "炼体境·九层", 0, 8, 1.38, False, 1, "bamboo_body",     "青竹锻体套", "bamboo"),
-    _area_entry("1:黑风妖卒",     "黑风妖卒",       "落霞山坡", "炼气境",   "炼气境·五层", 1, 1, 1.00, False, 2, "creek_edge",      "寒潭砺锋套", "stream"),
-    _area_entry("2:古冢剑骨",     "古冢剑骨",       "残剑古冢", "筑基境",   "筑基境·五层", 2, 1, 1.00, False, 3, "tomb_intent",     "古冢剑意套", "tomb"),
-    _area_entry("3:阴煞尸傀",     "阴煞尸傀",       "寒渊禁地", "金丹境",   "金丹境·六层", 3, 1, 1.00, False, 4, "void_array",      "太虚镇灵套", "pillars"),
-    _area_entry("4:赤炎古魔",     "赤炎古魔",       "焚天剑池", "元婴境",   "元婴境·七层", 4, 1, 1.05, True,  5, "crimson_burn",    "赤霄焚天套", "crimson"),
-    _area_entry("5:太虚石魔",     "太虚石魔",       "太虚裂隙", "化神境",   "化神境·八层", 5, 1, 1.00, False, 6, "frost_sovereign", "玄霜御极套", "frost"),
-    _area_entry("6:鸿蒙妖龙",     "鸿蒙妖龙",       "鸿蒙剑墟", "炼虚境",   "炼虚境·九层", 6, 1, 1.05, True,  6, "frost_sovereign", "玄霜御极套", "frost"),
-    _area_entry("7:九霄雷灵",     "九霄雷灵",       "九霄雷池", "合体境",   "合体境·九层", 7, 1, 1.00, False, 7, "lotus_dao",       "青莲大道套", "lotus"),
-    _area_entry("8:太虚神傀",     "太虚神傀",       "太虚星海", "大乘境",   "大乘境·九层", 8, 1, 1.00, False, 7, "lotus_dao",       "青莲大道套", "lotus"),
-    _area_entry("9:鸿蒙道影",     "鸿蒙道影",       "鸿蒙天门", "渡劫境",   "渡劫境·五层", 9, 1, 1.08, True,  7, "lotus_dao",       "青莲大道套", "lotus"),
+    # Ring 1 (近城新手环 · 炼体境 S0, 4 concentric beginner biomes around town)
+    _area_entry("0:稻草人",       "苔角灵鹿",       "幽篁竹海", "炼体初阶", "炼体境·一层", 0,  1, 0.78, False, 1, "bamboo_body",     "青竹锻体套", "bamboo",   "moss_stag",     1),
+    _area_entry("0:稻草人(精英)", "翠刃螳(精英)",   "幽篁竹海", "炼体三层", "炼体境·三层", 0,  3, 0.95, True,  1, "bamboo_body",     "青竹锻体套", "bamboo",   "jade_mantis",   1),
+    _area_entry("0:蛤蟆",         "洄波锦鲤",       "碧溪浅滩", "炼体二层", "炼体境·二层", 0,  2, 0.88, False, 1, "bamboo_body",     "青竹锻体套", "brook",    "brocade_koi",   1),
+    _area_entry("0:寒芦鹭",       "寒芦鹭",         "碧溪浅滩", "炼体四层", "炼体境·四层", 0,  4, 1.02, False, 1, "bamboo_body",     "青竹锻体套", "brook",    "reed_heron",    1),
+    _area_entry("0:多钩猫",       "茶山獾",         "百草灵坡", "炼体五层", "炼体境·五层", 0,  5, 1.12, False, 1, "bamboo_body",     "青竹锻体套", "grove",    "tea_badger",    1),
+    _area_entry("0:钉耙猫(精英)", "赤狐妖(精英)",   "百草灵坡", "炼体七层", "炼体境·七层", 0,  7, 1.26, True,  1, "bamboo_body",     "青竹锻体套", "grove",    "flame_fox",     1),
+    _area_entry("0:毒蜘蛛",       "蚀骨玄蛛",       "青石古道", "炼体圆满", "炼体境·八层", 0,  8, 1.36, False, 1, "bamboo_body",     "青竹锻体套", "foothill", "spider_demon",  1),
+    # Ring 2 (中环历练 · 炼气/筑基/金丹 S1~S3)
+    _area_entry("1:黑风妖卒",     "青岩河将",       "墨溪寒潭", "炼气初阶", "炼气境·二层", 1,  1, 1.00, False, 2, "creek_edge",      "寒潭砺锋套", "stream",   "river_crab",    2),
+    _area_entry("1:潭蛇精",       "寒潭玄蛇(精英)", "墨溪寒潭", "炼气中阶", "炼气境·五层", 1,  5, 1.18, True,  2, "creek_edge",      "寒潭砺锋套", "stream",   "serpent_demon", 2),
+    _area_entry("2:古冢剑骨",     "衔骨鸦",         "古剑冢",   "筑基初阶", "筑基境·二层", 2,  1, 1.00, False, 3, "tomb_intent",     "古冢剑意套", "tomb",     "grave_raven",   2),
+    _area_entry("2:引魂灯",       "引魂灯",         "古剑冢",   "筑基中阶", "筑基境·四层", 2,  4, 1.10, False, 3, "tomb_intent",     "古冢剑意套", "tomb",     "soul_lamp",     2),
+    _area_entry("2:赤耳夜蝠",     "赤耳夜蝠(精英)", "古剑冢",   "筑基高阶", "筑基境·七层", 2,  7, 1.22, True,  3, "tomb_intent",     "古冢剑意套", "tomb",     "cave_bat",      2),
+    _area_entry("3:阴煞尸傀",     "盘角岩羊",       "太虚石阵", "金丹初阶", "金丹境·二层", 3,  1, 1.00, False, 4, "void_array",      "太虚镇灵套", "pillars",  "stone_ram",     2),
+    _area_entry("3:铜甲兜虫",     "铜甲兜虫",       "太虚石阵", "金丹中阶", "金丹境·五层", 3,  5, 1.10, False, 4, "void_array",      "太虚镇灵套", "pillars",  "bronze_beetle", 2),
+    _area_entry("3:负印龟",       "负印龟(精英)",   "太虚石阵", "金丹高阶", "金丹境·九层", 3,  9, 1.22, True,  4, "void_array",      "太虚镇灵套", "pillars",  "seal_turtle",   2),
+    # Ring 3 (外环绝域 · 元婴~渡劫 S4~S9)
+    _area_entry("4:赤炎古魔",     "火纹蜥",         "落霞赤谷", "元婴初阶", "元婴境·二层", 4,  1, 1.00, False, 5, "crimson_burn",    "赤霄焚天套", "crimson",  "ember_newt",    3),
+    _area_entry("4:焦尾蝎",       "焦尾蝎",         "落霞赤谷", "元婴中阶", "元婴境·六层", 4,  6, 1.10, False, 5, "crimson_burn",    "赤霄焚天套", "crimson",  "ash_scorpion",  3),
+    _area_entry("4:赤羽鸢",       "赤羽鸢(精英)",   "落霞赤谷", "元婴高阶", "元婴境·十层", 4, 10, 1.22, True,  5, "crimson_burn",    "赤霄焚天套", "crimson",  "sun_kite",      3),
+    _area_entry("5:太虚石魔",     "踏雪狼",         "玄霜雪峰", "化神初阶", "化神境·三层", 5,  1, 1.00, False, 6, "frost_sovereign", "玄霜御极套", "frost",    "snow_wolf",     3),
+    _area_entry("5:望月枭",       "望月枭(精英)",   "玄霜雪峰", "化神高阶", "化神境·九层", 5,  9, 1.18, True,  6, "frost_sovereign", "玄霜御极套", "frost",    "moon_owl",      3),
+    _area_entry("6:鸿蒙妖龙",     "霜耳玉兔(精英)", "玄霜雪峰", "炼虚境",   "炼虚境·六层", 6,  1, 1.08, True,  6, "frost_sovereign", "玄霜御极套", "frost",    "ice_hare",      3),
+    _area_entry("7:九霄雷灵",     "碧翅莲蝶",       "青莲秘境", "合体境",   "合体境·六层", 7,  1, 1.00, False, 7, "lotus_dao",       "青莲大道套", "lotus",    "lotus_moth",    3),
+    _area_entry("8:太虚神傀",     "莲蓬童子",       "青莲秘境", "大乘境",   "大乘境·六层", 8,  1, 1.00, False, 7, "lotus_dao",       "青莲大道套", "lotus",    "pod_imp",       3),
+    _area_entry("9:鸿蒙道影",     "妖莲魔将(绝巅)", "青莲秘境", "渡劫境",   "渡劫境·五层", 9,  1, 1.12, True,  7, "lotus_dao",       "青莲大道套", "lotus",    "lotus_demon",   3),
 ])
 
 
@@ -562,6 +578,9 @@ def _boss_entry(
     desc: str,
     time_limit: int,
     guaranteed_tier: int,
+    species_p1: str,
+    species_p2: str,
+    true_form_name: str,
 ) -> dict:
     anc = STAGE_ANCHORS[stage]
     r_name = f"{REALMS[stage]['name']}·圆满"
@@ -583,6 +602,9 @@ def _boss_entry(
         "title": title,
         "realm_stage": stage,
         "boss_form_stage": form_stage,  # 2..6 preserved for 3D InkExpansion.form()
+        "species_p1": species_p1,
+        "species_p2": species_p2,
+        "true_form_name": true_form_name,
         "realm_name": r_name,
         "desc": desc,
         "hp": hp,
@@ -596,16 +618,31 @@ def _boss_entry(
 
 
 SWORD_TOMB_BOSSES: list[dict] = [
-    _boss_entry(1, "tomb_1", "千年枯槐妖王", "剑冢外围 · 一重妖王", 1, 2,
-                "扎根残剑坡千年的古槐精魅，以枯枝缠绕万千断剑。", 90, 2),
-    _boss_entry(2, "tomb_2", "幽冥剑骨王", "残剑深谷 · 二重妖王", 2, 3,
-                "陨落剑修执念所化白骨妖王，挥斩幽冥寒剑。", 100, 2),
-    _boss_entry(3, "tomb_3", "霜甲玄猿王", "寒渊剑冢 · 三重妖王", 3, 4,
-                "身披玄冰重甲的上古巨猿，双拳震碎剑气。", 110, 3),
-    _boss_entry(4, "tomb_4", "赤焰天狐王", "赤谷剑墟 · 四重妖王", 4, 5,
-                "九尾燃焚天业火的妖王，幻象与烈焰交织。", 120, 3),
-    _boss_entry(5, "tomb_5", "太古墨蛟王", "鸿蒙剑渊 · 五重妖王", 5, 6,
-                "盘踞鸿蒙剑墟的太古墨蛟，鳞片如墨玉，呼风唤雷。", 135, 4),
+    _boss_entry(
+        1, "tomb_1", "千年枯槐妖王", "剑冢外围 · 一重妖王", 1, 2,
+        "扎根残剑坡千年的古槐精魅，半血以下显露上古「苍木麒麟」真身。", 90, 2,
+        "old_huai", "jade_qilin", "苍木麒麟",
+    ),
+    _boss_entry(
+        2, "tomb_2", "幽冥剑骨王", "残剑深谷 · 二重妖王", 2, 3,
+        "陨落剑修执念所化白骨妖王，半血以下化作「九泽三首蛇」真身。", 100, 2,
+        "bone_regent", "nine_marsh", "九泽三首蛇",
+    ),
+    _boss_entry(
+        3, "tomb_3", "霜甲玄猿王", "寒渊剑冢 · 三重妖王", 3, 4,
+        "身披玄冰重甲的上古巨猿，半血以下觉醒「凛天白虎」真身。", 110, 3,
+        "rime_ape", "west_tiger", "凛天白虎",
+    ),
+    _boss_entry(
+        4, "tomb_4", "赤炎古魔尊", "赤谷剑墟 · 四重妖王", 4, 5,
+        "执掌焚天业火的赤谷古魔尊，半血以下浴火重生为「焚天丹凰」真身。", 120, 3,
+        "cinder_lord", "dawn_feng", "焚天丹凰",
+    ),
+    _boss_entry(
+        5, "tomb_5", "太虚玄墨蛟龙", "鸿蒙剑渊 · 五重妖王", 5, 6,
+        "盘踞鸿蒙剑墟的太虚玄墨蛟龙，半血以下蜕鳞化作「应天金鳞龙」真身。", 135, 4,
+        "ink_jiao", "storm_long", "应天金鳞龙",
+    ),
 ]
 
 

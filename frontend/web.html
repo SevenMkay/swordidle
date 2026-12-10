@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#d6d0c2">
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 山海大世界</title>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw66">
-  <link rel="stylesheet" href="./web-world.css?v=sw66">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw67">
+  <link rel="stylesheet" href="./web-world.css?v=sw67">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
   <style id="boss-key-dashboard-css">
     #boss-key-overlay {
@@ -496,7 +496,7 @@
 
       <div class="web-hero-pills">
         <div class="web-pills-row">
-          <button type="button" class="web-landmark-pill" id="web-landmark-pill" aria-expanded="false" aria-controls="web-region-popover" title="点击展开山海八域御剑传送">
+          <button type="button" class="web-landmark-pill" id="web-landmark-pill" aria-expanded="false" aria-controls="web-region-popover" title="点击展开山海十一域御剑传送">
             <span class="web-landmark-dot" aria-hidden="true"></span>
             <span id="web-landmark-txt">青云仙镇</span>
             <span class="web-landmark-sep" aria-hidden="true">·</span>
@@ -514,10 +514,10 @@
 
         <div class="web-schedule-popover" id="web-schedule-popover" hidden role="dialog" aria-label="单线程日程快切"></div>
 
-        <div class="web-region-popover" id="web-region-popover" hidden role="dialog" aria-label="山海八域御剑传送">
+        <div class="web-region-popover" id="web-region-popover" hidden role="dialog" aria-label="山海十一域御剑传送">
           <div class="web-region-pop-head">
-            <span class="web-region-pop-title">山海八域 · 御剑传送</span>
-            <span class="web-region-pop-hint">按境界择域瞬抵</span>
+            <span class="web-region-pop-title">山海十一域 · 御剑传送</span>
+            <span class="web-region-pop-hint">同心三环 · 择域瞬抵</span>
           </div>
           <button type="button" class="web-terrace-warp-btn" id="btn-warp-terrace" data-teleport-landmark="ascension_terrace">
             <span class="web-terrace-seal" aria-hidden="true">仙</span>
@@ -528,29 +528,38 @@
             <span class="web-terrace-go">登台 ›</span>
           </button>
           <div class="web-region-grid" id="web-region-grid">
-            <button type="button" class="web-region-btn" data-region-id="sanctum" data-region-name="青云仙镇" data-region-tier="0">
-              <strong>青云仙镇</strong><small class="web-region-tier is-safe">安全区 · 休整</small>
+            <button type="button" class="web-region-btn is-ring-0" data-region-id="sanctum" data-region-name="青云仙镇" data-region-tier="0" data-ring-tag="安全区">
+              <strong>青云仙镇</strong><small class="web-region-tier is-safe">安全区 · 休整净土</small>
             </button>
-            <button type="button" class="web-region-btn" data-region-id="bamboo" data-region-name="幽篁竹海" data-region-tier="1">
-              <strong>幽篁竹海</strong><small class="web-region-tier is-fair">一阶 · 青竹锻体套</small>
+            <button type="button" class="web-region-btn is-ring-1" data-region-id="bamboo" data-region-name="幽篁竹海" data-region-tier="1" data-ring-tag="内环·炼体">
+              <strong>幽篁竹海</strong><small class="web-region-tier is-fair">内环·炼体 · 适宜</small>
             </button>
-            <button type="button" class="web-region-btn" data-region-id="stream" data-region-name="墨溪寒潭" data-region-tier="2">
-              <strong>墨溪寒潭</strong><small class="web-region-tier is-fair">二阶 · 寒潭砺锋套</small>
+            <button type="button" class="web-region-btn is-ring-1" data-region-id="brook" data-region-name="碧溪浅滩" data-region-tier="1" data-ring-tag="内环·炼体">
+              <strong>碧溪浅滩</strong><small class="web-region-tier is-fair">内环·炼体 · 适宜</small>
             </button>
-            <button type="button" class="web-region-btn" data-region-id="tomb" data-region-name="古剑冢" data-region-tier="3">
-              <strong>古剑冢</strong><small class="web-region-tier is-danger">三阶 · 古冢剑意套</small>
+            <button type="button" class="web-region-btn is-ring-1" data-region-id="grove" data-region-name="百草灵坡" data-region-tier="1" data-ring-tag="内环·炼体">
+              <strong>百草灵坡</strong><small class="web-region-tier is-fair">内环·炼体 · 适宜</small>
             </button>
-            <button type="button" class="web-region-btn" data-region-id="pillars" data-region-name="太虚石阵" data-region-tier="4">
-              <strong>太虚石阵</strong><small class="web-region-tier is-danger">四阶 · 太虚镇灵套</small>
+            <button type="button" class="web-region-btn is-ring-1" data-region-id="foothill" data-region-name="青石古道" data-region-tier="1" data-ring-tag="内环·炼体">
+              <strong>青石古道</strong><small class="web-region-tier is-fair">内环·炼体 · 适宜</small>
             </button>
-            <button type="button" class="web-region-btn" data-region-id="crimson" data-region-name="落霞赤谷" data-region-tier="5">
-              <strong>落霞赤谷</strong><small class="web-region-tier is-deadly">五阶 · 赤霄焚天套</small>
+            <button type="button" class="web-region-btn is-ring-2" data-region-id="stream" data-region-name="墨溪寒潭" data-region-tier="2" data-ring-tag="中环·炼气">
+              <strong>墨溪寒潭</strong><small class="web-region-tier is-fair">中环·炼气 · 二阶</small>
             </button>
-            <button type="button" class="web-region-btn" data-region-id="frost" data-region-name="玄霜雪峰" data-region-tier="6">
-              <strong>玄霜雪峰</strong><small class="web-region-tier is-deadly">六阶 · 玄霜御极套</small>
+            <button type="button" class="web-region-btn is-ring-2" data-region-id="tomb" data-region-name="古剑冢" data-region-tier="3" data-ring-tag="中环·筑基">
+              <strong>古剑冢</strong><small class="web-region-tier is-danger">中环·筑基 · 三阶</small>
             </button>
-            <button type="button" class="web-region-btn" data-region-id="lotus" data-region-name="青莲秘境" data-region-tier="7">
-              <strong>青莲秘境</strong><small class="web-region-tier is-deadly">七阶 · 青莲大道套</small>
+            <button type="button" class="web-region-btn is-ring-2" data-region-id="pillars" data-region-name="太虚石阵" data-region-tier="4" data-ring-tag="中环·金丹">
+              <strong>太虚石阵</strong><small class="web-region-tier is-danger">中环·金丹 · 四阶</small>
+            </button>
+            <button type="button" class="web-region-btn is-ring-3" data-region-id="crimson" data-region-name="落霞赤谷" data-region-tier="5" data-ring-tag="外环·元婴">
+              <strong>落霞赤谷</strong><small class="web-region-tier is-deadly">外环·元婴 · 五阶</small>
+            </button>
+            <button type="button" class="web-region-btn is-ring-3" data-region-id="frost" data-region-name="玄霜雪峰" data-region-tier="6" data-ring-tag="外环·化神">
+              <strong>玄霜雪峰</strong><small class="web-region-tier is-deadly">外环·化神 · 六阶</small>
+            </button>
+            <button type="button" class="web-region-btn is-ring-3" data-region-id="lotus" data-region-name="青莲秘境" data-region-tier="7" data-ring-tag="外环·仙道">
+              <strong>青莲秘境</strong><small class="web-region-tier is-deadly">外环·仙道 · 七阶</small>
             </button>
           </div>
         </div>
@@ -1255,11 +1264,11 @@
   <script defer src="./ink-expansion.js?v=beast1"></script>
   <script defer src="./ink-bestiary.js?v=beast1"></script>
   <script defer src="./ink-mob-3d.js?v=beast1"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw63"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw67"></script>
   <script defer src="./webgl-ceremonies.js?v=sw54"></script>
   <script defer src="./tribulation-trial.js?v=sw54"></script>
-  <script defer src="./webgl-big-world.js?v=sw63"></script>
+  <script defer src="./webgl-big-world.js?v=sw67"></script>
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
-  <script defer src="./web-world.js?v=sw66"></script>
+  <script defer src="./web-world.js?v=sw67"></script>
 </body>
 </html>

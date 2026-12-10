@@ -917,14 +917,17 @@
   ];
 
   const WORLD_MAP_REGIONS_META = [
-    { id: 'sanctum', name: '青云仙镇', tierLabel: '安全区', realm: '安全休整', realmSub: '安全区 · 休整净土', x: 0,   z: 0,   territoryR: 22, isTown: true,  swatch: '#bfa774', gearTier: 0 },
-    { id: 'bamboo',  name: '幽篁竹海', tierLabel: '一阶',   realm: '炼体境',   realmSub: '一阶 · 青竹锻体套', x: 72,  z: -14, territoryR: 34, isTown: false, swatch: '#3a8060', spiritRealm: '青竹灵境', gearTier: 1, setId: 'bamboo',  setName: '青竹锻体套', setSeal: '竹', setColor: '#2b6b5c' },
-    { id: 'stream',  name: '墨溪寒潭', tierLabel: '二阶',   realm: '炼气境',   realmSub: '二阶 · 寒潭砺锋套', x: -76, z: 14,  territoryR: 34, isTown: false, swatch: '#367292', spiritRealm: '寒渊灵境', gearTier: 2, setId: 'stream',  setName: '寒潭砺锋套', setSeal: '潭', setColor: '#2e567a' },
-    { id: 'tomb',    name: '古剑冢',   tierLabel: '三阶',   realm: '筑基境',   realmSub: '三阶 · 古冢剑意套', x: 0,   z: -86, territoryR: 34, isTown: false, swatch: '#9c3e30', gearTier: 3, setId: 'tomb',    setName: '古冢剑意套', setSeal: '冢', setColor: '#9e3026' },
-    { id: 'pillars', name: '太虚石阵', tierLabel: '四阶',   realm: '金丹境',   realmSub: '四阶 · 太虚镇灵套', x: 16,  z: 84,  territoryR: 34, isTown: false, swatch: '#684894', spiritRealm: '太虚灵境', gearTier: 4, setId: 'pillars', setName: '太虚镇灵套', setSeal: '虚', setColor: '#64378c' },
-    { id: 'crimson', name: '落霞赤谷', tierLabel: '五阶',   realm: '元婴境',   realmSub: '五阶 · 赤霄焚天套', x: 88,  z: -76, territoryR: 34, isTown: false, swatch: '#b04a2e', gearTier: 5, setId: 'crimson', setName: '赤霄焚天套', setSeal: '赤', setColor: '#b04a2e' },
-    { id: 'frost',   name: '玄霜雪峰', tierLabel: '六阶',   realm: '化神境',   realmSub: '六阶 · 玄霜御极套', x: -86, z: -74, territoryR: 34, isTown: false, swatch: '#5c86aa', gearTier: 6, setId: 'frost',   setName: '玄霜御极套', setSeal: '霜', setColor: '#3e668a' },
-    { id: 'lotus',   name: '青莲秘境', tierLabel: '七阶',   realm: '合体·渡劫', realmSub: '七阶 · 青莲大道套', x: -74, z: 82,  territoryR: 34, isTown: false, swatch: '#2c806c', gearTier: 7, setId: 'lotus',   setName: '青莲大道套', setSeal: '莲', setColor: '#226655' },
+    { id: 'sanctum',  name: '青云仙镇', short: '仙镇', ring: 0, reqStage: 0, tierLabel: '安全区',    ringTag: '安全区',    realm: '安全休整', realmSub: '安全区 · 休整净土',       x: 0,    z: 0,    territoryR: 23, isTown: true,  swatch: '#bfa774', gearTier: 0 },
+    { id: 'bamboo',   name: '幽篁竹海', short: '竹海', ring: 1, reqStage: 0, tierLabel: '内环·炼体', ringTag: '内环·炼体', realm: '炼体境',   realmSub: '内环·炼体 · 青竹锻体套', x: 58,   z: -10,  territoryR: 32, isTown: false, swatch: '#2d6e58', spiritRealm: '青竹灵境', gearTier: 1, setId: 'bamboo',  setName: '青竹锻体套', setSeal: '竹', setColor: '#2d6e58' },
+    { id: 'brook',    name: '碧溪浅滩', short: '浅滩', ring: 1, reqStage: 0, tierLabel: '内环·炼体', ringTag: '内环·炼体', realm: '炼体境',   realmSub: '内环·炼体 · 洄波苇荡',   x: -58,  z: 10,   territoryR: 32, isTown: false, swatch: '#357a82', gearTier: 1, setId: 'bamboo',  setName: '青竹锻体套', setSeal: '溪', setColor: '#357a82' },
+    { id: 'grove',    name: '百草灵坡', short: '灵坡', ring: 1, reqStage: 0, tierLabel: '内环·炼体', ringTag: '内环·炼体', realm: '炼体境',   realmSub: '内环·炼体 · 药圃灵坡',   x: 8,    z: 58,   territoryR: 32, isTown: false, swatch: '#4d8552', gearTier: 1, setId: 'bamboo',  setName: '青竹锻体套', setSeal: '草', setColor: '#4d8552' },
+    { id: 'foothill', name: '青石古道', short: '古道', ring: 1, reqStage: 0, tierLabel: '内环·炼体', ringTag: '内环·炼体', realm: '炼体境',   realmSub: '内环·炼体 · 松林古道',   x: -8,   z: -58,  territoryR: 32, isTown: false, swatch: '#707c58', gearTier: 1, setId: 'bamboo',  setName: '青竹锻体套', setSeal: '道', setColor: '#707c58' },
+    { id: 'stream',   name: '墨溪寒潭', short: '寒潭', ring: 2, reqStage: 1, tierLabel: '中环·炼气', ringTag: '中环·炼气', realm: '炼气境',   realmSub: '中环·炼气 · 寒潭砺锋套', x: -126, z: 20,   territoryR: 38, isTown: false, swatch: '#2f6587', spiritRealm: '寒渊灵境', gearTier: 2, setId: 'stream',  setName: '寒潭砺锋套', setSeal: '潭', setColor: '#2f6587' },
+    { id: 'tomb',     name: '古剑冢',   short: '剑冢', ring: 2, reqStage: 2, tierLabel: '中环·筑基', ringTag: '中环·筑基', realm: '筑基境',   realmSub: '中环·筑基 · 古冢剑意套', x: 0,    z: -130, territoryR: 38, isTown: false, swatch: '#a83226', gearTier: 3, setId: 'tomb',    setName: '古冢剑意套', setSeal: '冢', setColor: '#a83226' },
+    { id: 'pillars',  name: '太虚石阵', short: '石阵', ring: 2, reqStage: 3, tierLabel: '中环·金丹', ringTag: '中环·金丹', realm: '金丹境',   realmSub: '中环·金丹 · 太虚镇灵套', x: 24,   z: 130,  territoryR: 38, isTown: false, swatch: '#6b3b94', spiritRealm: '太虚灵境', gearTier: 4, setId: 'pillars', setName: '太虚镇灵套', setSeal: '虚', setColor: '#6b3b94' },
+    { id: 'crimson',  name: '落霞赤谷', short: '赤谷', ring: 3, reqStage: 4, tierLabel: '外环·元婴', ringTag: '外环·元婴', realm: '元婴境',   realmSub: '外环·元婴 · 赤霄焚天套', x: 156,  z: -126, territoryR: 42, isTown: false, swatch: '#b5442b', gearTier: 5, setId: 'crimson', setName: '赤霄焚天套', setSeal: '赤', setColor: '#b5442b' },
+    { id: 'frost',    name: '玄霜雪峰', short: '雪峰', ring: 3, reqStage: 5, tierLabel: '外环·化神', ringTag: '外环·化神', realm: '化神境',   realmSub: '外环·化神 · 玄霜御极套', x: -156, z: -124, territoryR: 42, isTown: false, swatch: '#476b8c', gearTier: 6, setId: 'frost',   setName: '玄霜御极套', setSeal: '霜', setColor: '#476b8c' },
+    { id: 'lotus',    name: '青莲秘境', short: '秘境', ring: 3, reqStage: 7, tierLabel: '外环·仙道', ringTag: '外环·仙道', realm: '渡劫·仙道', realmSub: '外环·仙道 · 青莲大道套', x: -134, z: 142,  territoryR: 42, isTown: false, swatch: '#3b7a67', gearTier: 7, setId: 'lotus',   setName: '青莲大道套', setSeal: '莲', setColor: '#3b7a67' },
   ];
 
   // 七阶装备代际与区域套装目录（与后端 EQUIP_SETS / 装备代际完全契合，缺省兜底）
@@ -1046,8 +1049,8 @@
       else if (/落霞|赤谷|赤霄|熔/.test(hay)) cat = GEAR_ERA_CATALOG[5];
       else if (/太虚|石阵/.test(hay)) cat = GEAR_ERA_CATALOG[4];
       else if (/剑冢|古冢|荒冢/.test(hay)) cat = GEAR_ERA_CATALOG[3];
-      else if (/寒潭|墨溪|碧水|毒/.test(hay)) cat = GEAR_ERA_CATALOG[2];
-      else if (/竹|山径|青竹|稻草|蛤蟆/.test(hay)) cat = GEAR_ERA_CATALOG[1];
+      else if (/寒潭|墨溪|碧水/.test(hay)) cat = GEAR_ERA_CATALOG[2];
+      else if (/竹|山径|青竹|碧溪|浅滩|百草|灵坡|青石古道|松林|稻草|蛤蟆/.test(hay) || rawBiome === 'brook' || rawBiome === 'grove' || rawBiome === 'foothill') cat = GEAR_ERA_CATALOG[1];
       else cat = GEAR_ERA_CATALOG[Math.max(1, Math.min(7, Math.floor(idx / 2) + 1))];
     }
     return {
@@ -1126,14 +1129,17 @@
   }
 
   const BIOME_MAP_PALETTES = {
-    sanctum: { rgb: '198, 174, 122', fillAlpha: 0.24, border: 'rgba(128, 96, 42, 0.56)', accent: '#7c5d27', hex: '#c6ae7a' },
-    bamboo:  { rgb: '58, 128, 96',   fillAlpha: 0.25, border: 'rgba(42, 102, 74, 0.52)', accent: '#255d4f', hex: '#3a8060' },
-    stream:  { rgb: '54, 114, 146',  fillAlpha: 0.25, border: 'rgba(40, 88, 116, 0.52)', accent: '#2b5d7a', hex: '#367292' },
-    tomb:    { rgb: '156, 62, 48',   fillAlpha: 0.23, border: 'rgba(132, 48, 36, 0.50)', accent: '#8f3427', hex: '#9c3e30' },
-    pillars: { rgb: '104, 72, 148',  fillAlpha: 0.23, border: 'rgba(84, 56, 124, 0.50)', accent: '#5a3d82', hex: '#684894' },
-    crimson: { rgb: '176, 74, 46',   fillAlpha: 0.25, border: 'rgba(148, 56, 34, 0.52)', accent: '#9e3b22', hex: '#b04a2e' },
-    frost:   { rgb: '92, 134, 170',  fillAlpha: 0.25, border: 'rgba(66, 102, 136, 0.52)', accent: '#3e668a', hex: '#5c86aa' },
-    lotus:   { rgb: '44, 128, 108',  fillAlpha: 0.25, border: 'rgba(32, 104, 86, 0.52)', accent: '#226655', hex: '#2c806c' },
+    sanctum:  { rgb: '198, 174, 122', fillAlpha: 0.24, border: 'rgba(128, 96, 42, 0.56)', accent: '#7c5d27', hex: '#c6ae7a' },
+    bamboo:   { rgb: '45, 110, 88',   fillAlpha: 0.25, border: 'rgba(36, 92, 72, 0.52)',  accent: '#2d6e58', hex: '#2d6e58' },
+    brook:    { rgb: '53, 122, 130',  fillAlpha: 0.24, border: 'rgba(42, 100, 108, 0.52)', accent: '#357a82', hex: '#357a82' },
+    grove:    { rgb: '77, 133, 82',   fillAlpha: 0.24, border: 'rgba(58, 106, 62, 0.52)',  accent: '#4d8552', hex: '#4d8552' },
+    foothill: { rgb: '112, 124, 88',  fillAlpha: 0.23, border: 'rgba(86, 98, 66, 0.50)',   accent: '#707c58', hex: '#707c58' },
+    stream:   { rgb: '47, 101, 135',  fillAlpha: 0.25, border: 'rgba(38, 84, 112, 0.52)',  accent: '#2f6587', hex: '#2f6587' },
+    tomb:     { rgb: '168, 50, 38',   fillAlpha: 0.23, border: 'rgba(135, 42, 32, 0.50)',  accent: '#a83226', hex: '#a83226' },
+    pillars:  { rgb: '107, 59, 148',  fillAlpha: 0.23, border: 'rgba(84, 48, 120, 0.50)',  accent: '#6b3b94', hex: '#6b3b94' },
+    crimson:  { rgb: '181, 68, 43',   fillAlpha: 0.25, border: 'rgba(150, 54, 34, 0.52)',  accent: '#b5442b', hex: '#b5442b' },
+    frost:    { rgb: '71, 107, 140',  fillAlpha: 0.25, border: 'rgba(56, 86, 114, 0.52)',  accent: '#476b8c', hex: '#476b8c' },
+    lotus:    { rgb: '59, 122, 103',  fillAlpha: 0.25, border: 'rgba(42, 100, 82, 0.52)',  accent: '#3b7a67', hex: '#3b7a67' },
   };
 
   function resolveRegionCanonicalId(idOrName, lm = null) {
@@ -1141,6 +1147,9 @@
     const rawName = String(lm?.name || idOrName || '').trim();
     if (BIOME_MAP_PALETTES[rawId]) return rawId;
     if (rawId === 'town' || rawId === 'qingyun' || rawId === 'arena' || rawId === 'ascension_terrace') return 'sanctum';
+    if (rawId === 'shallow' || rawId === 'bixi') return 'brook';
+    if (rawId === 'herb' || rawId === 'herbs' || rawId === 'baicao') return 'grove';
+    if (rawId === 'road' || rawId === 'path' || rawId === 'qingshi') return 'foothill';
     if (rawId === 'stones') return 'pillars';
     if (rawId === 'canyon' || rawId === 'valley' || rawId === 'chigu') return 'crimson';
     if (rawId === 'snow' || rawId === 'peak' || rawId === 'snowpeak') return 'frost';
@@ -1198,14 +1207,17 @@
   }
 
   const DEFAULT_LANDMARKS = [
-    { id: 'sanctum', name: '青云仙镇', short: '仙镇', x: 0,   z: 0,   territoryR: 22, type: 'town',    isTown: true },
-    { id: 'bamboo',  name: '幽篁竹海', short: '竹海', x: 72,  z: -14, territoryR: 34, type: 'bamboo',  isTown: false },
-    { id: 'stream',  name: '墨溪寒潭', short: '寒潭', x: -76, z: 14,  territoryR: 34, type: 'stream',  isTown: false },
-    { id: 'tomb',    name: '古剑冢',   short: '剑冢', x: 0,   z: -86, territoryR: 34, type: 'tomb',    isTown: false },
-    { id: 'pillars', name: '太虚石阵', short: '石阵', x: 16,  z: 84,  territoryR: 34, type: 'pillars', isTown: false },
-    { id: 'crimson', name: '落霞赤谷', short: '赤谷', x: 88,  z: -76, territoryR: 34, type: 'crimson', isTown: false },
-    { id: 'frost',   name: '玄霜雪峰', short: '雪峰', x: -86, z: -74, territoryR: 34, type: 'frost',   isTown: false },
-    { id: 'lotus',   name: '青莲秘境', short: '秘境', x: -74, z: 82,  territoryR: 34, type: 'lotus',   isTown: false },
+    { id: 'sanctum',  name: '青云仙镇', short: '仙镇', x: 0,    z: 0,    territoryR: 23, ring: 0, reqStage: 0, type: 'town',     isTown: true },
+    { id: 'bamboo',   name: '幽篁竹海', short: '竹海', x: 58,   z: -10,  territoryR: 32, ring: 1, reqStage: 0, type: 'bamboo',   isTown: false },
+    { id: 'brook',    name: '碧溪浅滩', short: '浅滩', x: -58,  z: 10,   territoryR: 32, ring: 1, reqStage: 0, type: 'brook',    isTown: false },
+    { id: 'grove',    name: '百草灵坡', short: '灵坡', x: 8,    z: 58,   territoryR: 32, ring: 1, reqStage: 0, type: 'grove',    isTown: false },
+    { id: 'foothill', name: '青石古道', short: '古道', x: -8,   z: -58,  territoryR: 32, ring: 1, reqStage: 0, type: 'foothill', isTown: false },
+    { id: 'stream',   name: '墨溪寒潭', short: '寒潭', x: -126, z: 20,   territoryR: 38, ring: 2, reqStage: 1, type: 'stream',   isTown: false },
+    { id: 'tomb',     name: '古剑冢',   short: '剑冢', x: 0,    z: -130, territoryR: 38, ring: 2, reqStage: 2, type: 'tomb',     isTown: false },
+    { id: 'pillars',  name: '太虚石阵', short: '石阵', x: 24,   z: 130,  territoryR: 38, ring: 2, reqStage: 3, type: 'pillars',  isTown: false },
+    { id: 'crimson',  name: '落霞赤谷', short: '赤谷', x: 156,  z: -126, territoryR: 42, ring: 3, reqStage: 4, type: 'crimson',  isTown: false },
+    { id: 'frost',    name: '玄霜雪峰', short: '雪峰', x: -156, z: -124, territoryR: 42, ring: 3, reqStage: 5, type: 'frost',    isTown: false },
+    { id: 'lotus',    name: '青莲秘境', short: '秘境', x: -134, z: 142,  territoryR: 42, ring: 3, reqStage: 7, type: 'lotus',    isTown: false },
   ];
 
   const LANDMARK_SHORT_MAP = {
@@ -1215,6 +1227,9 @@
     arena: '仙镇',
     tomb: '剑冢',
     bamboo: '竹海',
+    brook: '浅滩',
+    grove: '灵坡',
+    foothill: '古道',
     stream: '寒潭',
     pillars: '石阵',
     stones: '石阵',
@@ -1237,6 +1252,9 @@
     '试剑台': '仙镇',
     '升仙台': '仙台',
     '幽篁竹海': '竹海',
+    '碧溪浅滩': '浅滩',
+    '百草灵坡': '灵坡',
+    '青石古道': '古道',
     '古剑冢': '剑冢',
     '墨溪寒潭': '寒潭',
     '太虚石阵': '石阵',
@@ -1247,26 +1265,32 @@
 
   const TIER_CN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
   const REGION_TIERS = {
-    sanctum: { tier: 0, reqStage: 0, isTown: true, name: '青云仙镇' },
-    town:    { tier: 0, reqStage: 0, isTown: true, name: '青云仙镇' },
-    qingyun: { tier: 0, reqStage: 0, isTown: true, name: '青云仙镇' },
-    bamboo:  { tier: 1, reqStage: 0, isTown: false, name: '幽篁竹海' },
-    stream:  { tier: 2, reqStage: 1, isTown: false, name: '墨溪寒潭' },
-    tomb:    { tier: 3, reqStage: 2, isTown: false, name: '古剑冢' },
-    pillars: { tier: 4, reqStage: 3, isTown: false, name: '太虚石阵' },
-    stones:  { tier: 4, reqStage: 3, isTown: false, name: '太虚石阵' },
-    crimson: { tier: 5, reqStage: 4, isTown: false, name: '落霞赤谷' },
-    canyon:  { tier: 5, reqStage: 4, isTown: false, name: '落霞赤谷' },
-    frost:   { tier: 6, reqStage: 5, isTown: false, name: '玄霜雪峰' },
-    snow:    { tier: 6, reqStage: 5, isTown: false, name: '玄霜雪峰' },
-    lotus:   { tier: 7, reqStage: 6, isTown: false, name: '青莲秘境' },
-    ascension_terrace: { tier: 0, reqStage: 0, isTown: true, name: '升仙台' },
+    sanctum:  { tier: 0, reqStage: 0, ring: 0, ringTag: '安全区',    isTown: true,  name: '青云仙镇' },
+    town:     { tier: 0, reqStage: 0, ring: 0, ringTag: '安全区',    isTown: true,  name: '青云仙镇' },
+    qingyun:  { tier: 0, reqStage: 0, ring: 0, ringTag: '安全区',    isTown: true,  name: '青云仙镇' },
+    bamboo:   { tier: 1, reqStage: 0, ring: 1, ringTag: '内环·炼体', isTown: false, name: '幽篁竹海' },
+    brook:    { tier: 1, reqStage: 0, ring: 1, ringTag: '内环·炼体', isTown: false, name: '碧溪浅滩' },
+    grove:    { tier: 1, reqStage: 0, ring: 1, ringTag: '内环·炼体', isTown: false, name: '百草灵坡' },
+    foothill: { tier: 1, reqStage: 0, ring: 1, ringTag: '内环·炼体', isTown: false, name: '青石古道' },
+    stream:   { tier: 2, reqStage: 1, ring: 2, ringTag: '中环·炼气', isTown: false, name: '墨溪寒潭' },
+    tomb:     { tier: 3, reqStage: 2, ring: 2, ringTag: '中环·筑基', isTown: false, name: '古剑冢' },
+    pillars:  { tier: 4, reqStage: 3, ring: 2, ringTag: '中环·金丹', isTown: false, name: '太虚石阵' },
+    stones:   { tier: 4, reqStage: 3, ring: 2, ringTag: '中环·金丹', isTown: false, name: '太虚石阵' },
+    crimson:  { tier: 5, reqStage: 4, ring: 3, ringTag: '外环·元婴', isTown: false, name: '落霞赤谷' },
+    canyon:   { tier: 5, reqStage: 4, ring: 3, ringTag: '外环·元婴', isTown: false, name: '落霞赤谷' },
+    frost:    { tier: 6, reqStage: 5, ring: 3, ringTag: '外环·化神', isTown: false, name: '玄霜雪峰' },
+    snow:     { tier: 6, reqStage: 5, ring: 3, ringTag: '外环·化神', isTown: false, name: '玄霜雪峰' },
+    lotus:    { tier: 7, reqStage: 7, ring: 3, ringTag: '外环·仙道', isTown: false, name: '青莲秘境' },
+    ascension_terrace: { tier: 0, reqStage: 0, ring: 0, ringTag: '安全区', isTown: true, name: '升仙台' },
   };
   const REGION_NAME_ID_MAP = {
     '青云仙镇': 'sanctum',
     '试剑台': 'sanctum',
     '升仙台': 'ascension_terrace',
     '幽篁竹海': 'bamboo',
+    '碧溪浅滩': 'brook',
+    '百草灵坡': 'grove',
+    '青石古道': 'foothill',
     '墨溪寒潭': 'stream',
     '古剑冢': 'tomb',
     '太虚石阵': 'pillars',
@@ -1284,24 +1308,25 @@
     const key = REGION_TIERS[regionIdOrName]
       ? regionIdOrName
       : (REGION_NAME_ID_MAP[regionIdOrName] || '');
-    const meta = REGION_TIERS[key] || { tier: 0, reqStage: 0, isTown: false, name: String(regionIdOrName || '青云仙镇') };
+    const meta = REGION_TIERS[key] || { tier: 0, reqStage: 0, ring: 0, ringTag: '安全区', isTown: false, name: String(regionIdOrName || '青云仙镇') };
     const isTown = engineLm?.isTown !== undefined ? Boolean(engineLm.isTown) : meta.isTown;
     const tier = engineLm?.tier !== undefined ? Number(engineLm.tier) : meta.tier;
-    const reqStage = engineLm?.reqStage !== undefined ? Number(engineLm.reqStage) : (tier > 0 ? Math.max(0, tier - 1) : meta.reqStage);
+    const reqStage = engineLm?.reqStage !== undefined ? Number(engineLm.reqStage) : Number(meta.reqStage ?? Math.max(0, tier - 1));
     const name = String(engineLm?.name || meta.name || regionIdOrName || '青云仙镇');
+    const ringTag = meta.ringTag || (isTown ? '安全区' : '');
 
     if (isTown || tier <= 0) {
-      return { code: 'safe', pill: '安全区', short: '安全区', tier: 0, tierTag: name, name };
+      return { code: 'safe', pill: '安全区', short: '安全区', ringTag: '安全区', tier: 0, tierTag: name, name };
     }
     const cn = TIER_CN[tier] || String(tier);
     const diff = reqStage - realmStage;
     if (diff <= 0) {
-      return { code: 'fair', pill: '适宜', short: `${cn}阶·适宜`, tier, tierTag: `${cn}阶·${name}`, name };
+      return { code: 'fair', pill: '适宜', short: `${cn}阶·适宜`, ringTag, tier, tierTag: `${cn}阶·${name}`, name };
     }
     if (diff === 1) {
-      return { code: 'danger', pill: '⚠ 凶险', short: `${cn}阶·凶险`, tier, tierTag: `${cn}阶·${name}`, name };
+      return { code: 'danger', pill: '⚠ 凶险', short: `${cn}阶·凶险`, ringTag, tier, tierTag: `${cn}阶·${name}`, name };
     }
-    return { code: 'deadly', pill: '☠ 绝境', short: `${cn}阶·绝境`, tier, tierTag: `${cn}阶·${name}`, name };
+    return { code: 'deadly', pill: '☠ 绝境', short: `${cn}阶·绝境`, ringTag, tier, tierTag: `${cn}阶·${name}`, name };
   }
 
   const PAGE_TITLES = {
@@ -3428,10 +3453,15 @@
       state.heroHp = Math.max(1, Math.round(ab.maxHp * ratio));
     }
 
+    const zoneAreas = Array.isArray(zone.areas) ? zone.areas : XIANXIA_AREAS;
+    const curAreaObj = zoneAreas.find((a) => String(a.id) === String(zone.area || '')) || null;
+    const areaSpecies = state.world?.target?.species || curAreaObj?.species || '';
+
     const cfg = {
       spriteUrl: mobSpriteUrl(tgt.name),
       areaId: zone.area,
       areaName: tgt.name,
+      areaSpecies,
       realmStage: rStage,
       swordStage: rStage,
       stage: rStage,
@@ -4374,16 +4404,36 @@
     if (el) el.hidden = true;
   }
 
+  function resolveBiomeIdForArea(areaObjOrId = null, fallbackName = '') {
+    let areaObj = (areaObjOrId && typeof areaObjOrId === 'object') ? areaObjOrId : null;
+    const areaIdStr = areaObj ? String(areaObj.id || '') : String(areaObjOrId || '');
+    if (!areaObj && areaIdStr) {
+      const areas = Array.isArray(state.world?.zone?.areas) ? state.world.zone.areas : [];
+      areaObj = areas.find((a) => String(a.id) === areaIdStr) || null;
+    }
+    const directBiome = String(areaObj?.biome_id || '').trim().toLowerCase();
+    if (directBiome && BIOME_MAP_PALETTES[directBiome]) return directBiome;
+
+    const hay = `${areaIdStr} ${areaObj?.map || ''} ${areaObj?.name || ''} ${fallbackName || ''} ${loreText(areaObj?.name || fallbackName || areaIdStr)}`;
+    if (/碧溪|浅滩|锦鲤|芦鹭/.test(hay)) return 'brook';
+    if (/百草|灵坡|茶山獾|赤狐/.test(hay)) return 'grove';
+    if (/青石古道|松林|玄蛛|妖彘/.test(hay)) return 'foothill';
+    if (/鸿蒙|青莲|妖龙|剑墟|莲蝶|莲蓬|6:/.test(hay)) return 'lotus';
+    if (/太虚|石阵|石魔|裂隙|岩羊|兜虫|5:/.test(hay)) return 'pillars';
+    if (/焚天|赤炎|古魔|落霞|黑风|火纹蜥|焦尾蝎|赤羽鸢|4:|1:/.test(hay)) return 'crimson';
+    if (/玄霜|雪峰|冰|阴煞|尸傀|踏雪狼|望月枭|玉兔|3:/.test(hay)) return 'frost';
+    if (/古冢|剑骨|剑冢|衔骨鸦|引魂灯|2:/.test(hay)) return 'tomb';
+    if (/墨溪|寒潭|蟾|蛤蟆|河将|玄蛇|寒烟/.test(hay)) return 'stream';
+    if (/幽篁|青竹|稻草人|枯木|槐灵|多钩猫|钉耙猫|灵鹿|翠刃螳|0:/.test(hay)) return 'bamboo';
+    return 'bamboo';
+  }
+
   function resolveActiveWildRegionId() {
     const areaRaw = String(state.world?.zone?.area || '');
+    const areas = Array.isArray(state.world?.zone?.areas) ? state.world.zone.areas : [];
+    const curAreaObj = areas.find((a) => String(a.id) === areaRaw) || null;
     const areaName = loreText(String(state.world?.zone?.area_name || areaRaw).replace(/^\d+:/, ''));
-    if (/蟾|寒潭|墨溪/.test(areaName)) return 'stream';
-    if (/蛛|骨|冢/.test(areaName)) return 'tomb';
-    if (/石阵|太虚/.test(areaName)) return 'pillars';
-    if (/赤|炎|火/.test(areaName)) return 'crimson';
-    if (/霜|雪/.test(areaName)) return 'frost';
-    if (/莲/.test(areaName)) return 'lotus';
-    return 'bamboo';
+    return resolveBiomeIdForArea(curAreaObj || areaRaw, areaName);
   }
 
   function renderOfflineBanner() {
@@ -6240,15 +6290,7 @@
   }
 
   function mapAreaIdToRegionId(areaId = '', areaName = '') {
-    const raw = `${areaId || ''} ${areaName || ''}`;
-    if (/鸿蒙|青莲|妖龙|剑墟|6:/.test(raw)) return 'lotus';
-    if (/太虚|石魔|裂隙|5:/.test(raw)) return 'pillars';
-    if (/焚天|赤炎|古魔|落霞|黑风|4:|1:/.test(raw)) return 'crimson';
-    if (/寒渊|雪峰|阴煞|尸傀|3:/.test(raw)) return 'frost';
-    if (/古冢|剑骨|剑冢|2:/.test(raw)) return 'tomb';
-    if (/墨溪|寒潭|浅滩|蛤蟆|毒蜘蛛|寒烟/.test(raw)) return 'stream';
-    if (/幽篁|青竹|稻草人|多钩猫|钉耙猫|槐灵|0:/.test(raw)) return 'bamboo';
-    return 'bamboo';
+    return resolveBiomeIdForArea(areaId, areaName);
   }
 
   async function performManualSlash(screenX = state.lastMouseX, screenY = state.lastMouseY) {
@@ -6524,7 +6566,10 @@
       const info = computeRegionDanger(rId || rName, rStage, liveLm);
       const sub = btn.querySelector('small');
       if (sub) {
-        sub.textContent = info.short;
+        const ringTag = btn.dataset.ringTag || info.ringTag || '';
+        sub.textContent = info.code === 'safe'
+          ? '安全区 · 休整净土'
+          : (ringTag ? `${ringTag} · ${info.pill}` : info.short);
         sub.className = 'web-region-tier is-' + info.code;
       }
     });
@@ -7192,8 +7237,8 @@
 
     if (!raw) {
       return {
-        worldRadius: 148,
-        townSafeRadius: 21.5,
+        worldRadius: 236,
+        townSafeRadius: 23,
         streamPoints: null,
         roads: null,
         player: { x: 0, z: 0, yaw: 0 },
@@ -7225,10 +7270,10 @@
     const allies = Array.isArray(raw.allies) ? raw.allies
       : Array.isArray(raw.party) ? raw.party : [];
     const peers = Array.isArray(raw.peers) ? raw.peers : [];
-    const worldRadius = Math.max(20, Number(raw.worldRadius ?? raw.radius ?? raw.mapRadius ?? 148));
+    const worldRadius = Math.max(20, Number(raw.worldRadius ?? raw.radius ?? raw.mapRadius ?? 236));
     const townSafeRadius = Number.isFinite(Number(raw.townSafeRadius))
       ? Math.max(8, Number(raw.townSafeRadius))
-      : 21.5;
+      : 23;
     const streamPoints = (Array.isArray(raw.streamPoints) && raw.streamPoints.length >= 2)
       ? raw.streamPoints
       : null;
@@ -7345,6 +7390,60 @@
       ctx.moveTo(0.0, -3.6); ctx.lineTo(3.4, -5.4);
       ctx.moveTo(4.6, -1.8); ctx.lineTo(7.4, -3.2);
       ctx.stroke();
+    } else if (cid === 'brook') {
+      // 碧溪浅滩：青碧水波 + 芦苇双穗
+      ctx.fillStyle = 'rgba(53, 122, 130, 0.30)';
+      ctx.beginPath();
+      ctx.ellipse(0, 1.8, 7.4, 3.6, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(38, 102, 110, 0.84)';
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      ctx.moveTo(-5.8, 1.6); ctx.quadraticCurveTo(-2.6, 0.1, 0.2, 1.6); ctx.quadraticCurveTo(3.0, 3.0, 5.8, 1.4);
+      ctx.moveTo(-4.0, 3.6); ctx.quadraticCurveTo(-4.6, -0.8, -3.2, -5.2);
+      ctx.moveTo(3.8, 3.4); ctx.quadraticCurveTo(4.4, -0.6, 3.0, -4.6);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(136, 98, 52, 0.85)';
+      ctx.beginPath();
+      ctx.ellipse(-3.2, -4.6, 1.1, 2.2, 0.15, 0, Math.PI * 2);
+      ctx.ellipse(3.0, -4.0, 1.0, 1.9, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (cid === 'grove') {
+      // 百草灵坡：叠翠药坡 + 灵草嫩芽
+      ctx.fillStyle = 'rgba(77, 133, 82, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(0, 3.6, 7.6, 3.0, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(54, 108, 58, 0.86)';
+      ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      ctx.moveTo(-6.2, 3.4); ctx.quadraticCurveTo(-1.0, 0.4, 6.2, 3.4);
+      ctx.moveTo(-3.2, 2.0); ctx.lineTo(-3.2, -3.4);
+      ctx.moveTo(0.2, 1.4); ctx.lineTo(0.2, -4.8);
+      ctx.moveTo(3.4, 2.2); ctx.lineTo(3.4, -2.8);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(77, 133, 82, 0.88)';
+      ctx.beginPath();
+      ctx.ellipse(-4.6, -2.6, 1.8, 0.9, -0.45, 0, Math.PI * 2);
+      ctx.ellipse(1.6, -3.8, 1.9, 0.95, 0.45, 0, Math.PI * 2);
+      ctx.ellipse(4.6, -2.0, 1.6, 0.85, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (cid === 'foothill') {
+      // 青石古道：石阶曲径 + 苍松微影
+      ctx.strokeStyle = 'rgba(84, 96, 66, 0.78)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-4.8, 5.2); ctx.quadraticCurveTo(0.4, 1.4, -1.0, -4.6);
+      ctx.moveTo(3.6, 4.6); ctx.lineTo(3.6, -3.8);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(92, 106, 72, 0.82)';
+      ctx.beginPath();
+      ctx.moveTo(3.6, -5.6); ctx.lineTo(0.4, -1.2); ctx.lineTo(6.8, -1.2); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(128, 122, 106, 0.82)';
+      ctx.fillRect(-5.4, 2.6, 2.8, 1.4);
+      ctx.fillRect(-3.6, 0.0, 2.8, 1.4);
+      ctx.fillRect(-2.4, -2.6, 2.6, 1.3);
     } else if (cid === 'stream') {
       // 墨溪寒潭：幽碧潭心 + 两重柔水涟漪
       ctx.fillStyle = 'rgba(46, 108, 138, 0.34)';
@@ -7512,54 +7611,65 @@
     drawRimMountains(mapR - 1.5, mapR * 0.095, 7, 0.4, 'rgba(72, 64, 52, 0.075)');
     drawRimMountains(mapR - 0.5, mapR * 0.055, 11, 1.9, 'rgba(46, 40, 32, 0.065)');
 
-    // 淡雅同心罗盘纬环
-    ctx.strokeStyle = 'rgba(66, 54, 38, 0.085)';
-    ctx.lineWidth = 0.7;
+    // 同心三环淡墨虚线界环：r = 82 (内环·炼体新手环) & r = 158 (中环·炼气至金丹)
+    const rRing1 = Math.min(mapR - 3, 82 * scale);
+    const rRing2 = Math.min(mapR - 2, 158 * scale);
+    ctx.save();
+    ctx.setLineDash([3, 3.2]);
+    ctx.strokeStyle = 'rgba(45, 110, 88, 0.34)';
+    ctx.lineWidth = 0.85;
     ctx.beginPath();
-    ctx.arc(cx, cy, mapR * 0.44, 0, Math.PI * 2);
+    ctx.arc(cx, cy, rRing1, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(138, 97, 28, 0.30)';
+    ctx.lineWidth = 0.85;
+    ctx.setLineDash([3.5, 3.5]);
     ctx.beginPath();
-    ctx.arc(cx, cy, mapR * 0.80, 0, Math.PI * 2);
+    ctx.arc(cx, cy, rRing2, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
 
-    // 整理八域节点
-    const townR = Math.max(13.5, Math.min(mapR * 0.24, snap.townSafeRadius * scale));
+    // 整理十一域节点
+    const townR = Math.max(11.5, Math.min(mapR * 0.19, snap.townSafeRadius * scale));
     const outerRegions = [];
     let townRegion = null;
     for (const lm of snap.landmarks) {
       const cid = resolveRegionCanonicalId(lm.id || lm.name, lm);
       const meta = WORLD_MAP_REGIONS_META.find((r) => r.id === cid) || null;
       const pt = toBase(lm.x, lm.z);
-      const terWorld = Number(lm.territoryR || meta?.territoryR || (cid === 'sanctum' ? 22 : 34));
+      const terWorld = Number(lm.territoryR || meta?.territoryR || (cid === 'sanctum' ? 23 : 34));
       const item = {
         lm,
         cid,
         meta,
+        ring: Number(lm.ring ?? meta?.ring ?? (cid === 'sanctum' ? 0 : 2)),
         name: meta?.name || lm.name || '山海秘境',
+        short: meta?.short || LANDMARK_SHORT_MAP[cid] || (meta?.name || lm.name || '').slice(0, 2),
         x: pt.x,
         y: pt.y,
-        terR: Math.max(13, terWorld * scale),
+        terR: Math.max(10, terWorld * scale),
         pal: BIOME_MAP_PALETTES[cid] || BIOME_MAP_PALETTES.sanctum,
       };
       if (cid === 'sanctum') townRegion = item;
       else outerRegions.push(item);
     }
 
-    // 3. 外七域微淡放射状疆界分线（让七域分区清晰分明）
-    if (outerRegions.length >= 2) {
-      const sortedAngles = outerRegions
+    // 3. 外环微淡放射状疆界分线（中/外环方向区隔，保持同心层次清朗）
+    const outerDivRegs = outerRegions.filter((r) => r.ring >= 2);
+    if (outerDivRegs.length >= 2) {
+      const sortedAngles = outerDivRegs
         .map((r) => Math.atan2(r.y - cy, r.x - cx))
         .sort((a, b) => a - b);
       ctx.save();
-      ctx.strokeStyle = 'rgba(72, 60, 44, 0.14)';
-      ctx.lineWidth = 0.75;
+      ctx.strokeStyle = 'rgba(72, 60, 44, 0.12)';
+      ctx.lineWidth = 0.7;
       ctx.setLineDash([2.5, 4]);
       for (let i = 0; i < sortedAngles.length; i++) {
         const a1 = sortedAngles[i];
         const a2 = i + 1 < sortedAngles.length ? sortedAngles[i + 1] : sortedAngles[0] + Math.PI * 2;
         const mid = (a1 + a2) * 0.5;
         ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(mid) * (townR + 3), cy + Math.sin(mid) * (townR + 3));
+        ctx.moveTo(cx + Math.cos(mid) * (rRing1 + 2), cy + Math.sin(mid) * (rRing1 + 2));
         ctx.lineTo(cx + Math.cos(mid) * (mapR - 6), cy + Math.sin(mid) * (mapR - 6));
         ctx.stroke();
       }
@@ -7652,10 +7762,10 @@
       ctx.restore();
     }
 
-    // 7. 七大外域手绘微缩山水意象
-    const motifScale = cssSize >= 180 ? 0.96 : 0.82;
+    // 7. 十外域手绘微缩山水意象
+    const motifScale = cssSize >= 180 ? 0.86 : 0.74;
     for (const reg of outerRegions) {
-      drawPaintedBiomeMotif(ctx, reg.cid, reg.x, reg.y - 3.5, motifScale);
+      drawPaintedBiomeMotif(ctx, reg.cid, reg.x, reg.y - 2.8, reg.ring === 1 ? motifScale * 0.88 : motifScale);
     }
 
     // 8. 中心「青云仙镇」安全区城池（暖宣净地 + 青墨双城墙 + 四门 + 太极心 + 北升仙台金菱）
@@ -7742,9 +7852,9 @@
     drawMistWisp(cx + mapR * 0.34, cy + mapR * 0.32, mapR * 0.24, mapR * 0.065, 0.28);
     drawMistWisp(cx - mapR * 0.14, cy + mapR * 0.44, mapR * 0.20, mapR * 0.055, -0.18);
 
-    // 10. 清晰八域全名标签（宣纸描边光晕 + 险度色点，零重叠零裁切）
-    const fontOuter = cssSize >= 180 ? 9.5 : 8.5;
-    const fontTown = cssSize >= 180 ? 10 : 9;
+    // 10. 清晰十一域标签（宣纸描边光晕 + 险度色点，小画幅内环用短名防拥挤）
+    const fontOuter = cssSize >= 180 ? 8.6 : 7.6;
+    const fontTown = cssSize >= 180 ? 9.2 : 8.2;
     const sansStack = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
     const dangerDotColors = { safe: '#255d4f', fair: '#255d4f', danger: '#b27a1c', deadly: '#9e3026' };
 
@@ -7790,11 +7900,13 @@
 
     for (const reg of outerRegions) {
       const danger = computeRegionDanger(reg.cid, realmStage, reg.lm);
+      const useShort = cssSize < 176 || reg.ring === 1;
+      const lbl = useShort ? (reg.short || reg.name) : reg.name;
       const nearBottom = reg.y > cy + mapR * 0.48;
-      const lblY = nearBottom ? (reg.y + 8.5) : (reg.y + 9.2);
-      drawRegionLabel(reg.name, reg.x, lblY, false, danger.code);
+      const lblY = nearBottom ? (reg.y + 7.2) : (reg.y + 8.0);
+      drawRegionLabel(lbl, reg.x, lblY, false, danger.code);
     }
-    drawRegionLabel('青云仙镇', tx, ty + wallHalf + 6.8, true, 'safe');
+    drawRegionLabel(cssSize < 176 ? '青云镇' : '青云仙镇', tx, ty + wallHalf + 6.0, true, 'safe');
 
     ctx.restore();
   }
@@ -8209,6 +8321,32 @@
         <path d="M-7 -5 L-14 -8 M-7 -1 L-2 -5 M0 -7 L7 -10 M8 -3 L14 -6" fill="none" stroke="#3a8060" stroke-width="1.4" stroke-linecap="round"/>
       `;
     }
+    if (id === 'brook') {
+      return `
+        <ellipse cx="0" cy="3" rx="14" ry="6.2" fill="#357a82" fill-opacity="0.26" stroke="#2c676e" stroke-width="1.1"/>
+        <path d="M-10 3 Q-4 0 1 3 T10 2.5" fill="none" stroke="#2c676e" stroke-width="1.25" stroke-linecap="round"/>
+        <path d="M-7 6 Q-8 -2 -6 -10 M7 5 Q8 -2 6 -9" fill="none" stroke="#357a82" stroke-width="1.5" stroke-linecap="round"/>
+        <ellipse cx="-6" cy="-9" rx="1.8" ry="3.4" fill="#8b6238"/>
+        <ellipse cx="6" cy="-8" rx="1.7" ry="3.0" fill="#8b6238"/>
+      `;
+    }
+    if (id === 'grove') {
+      return `
+        <path d="M-14 8 Q0 -1 14 8 Z" fill="#4d8552" fill-opacity="0.34" stroke="#3d6e41" stroke-width="1.05"/>
+        <path d="M-6 5 L-6 -7 M0 3 L0 -10 M6 5 L6 -6" fill="none" stroke="#3d6e41" stroke-width="1.6" stroke-linecap="round"/>
+        <ellipse cx="-9" cy="-5" rx="3.4" ry="1.6" transform="rotate(-24 -9 -5)" fill="#4d8552"/>
+        <ellipse cx="3" cy="-8" rx="3.6" ry="1.7" transform="rotate(24 3 -8)" fill="#4d8552"/>
+        <ellipse cx="9" cy="-4" rx="3.1" ry="1.5" transform="rotate(22 9 -4)" fill="#5c9661"/>
+      `;
+    }
+    if (id === 'foothill') {
+      return `
+        <path d="M-9 10 Q1 2 -2 -9" fill="none" stroke="#707c58" stroke-width="2" stroke-dasharray="3.2 2.2" stroke-linecap="round"/>
+        <path d="M7 9 L7 -8" stroke="#535d40" stroke-width="1.8" stroke-linecap="round"/>
+        <polygon points="7,-12 1,-3 13,-3" fill="#707c58" fill-opacity="0.88"/>
+        <polygon points="7,-7 2,1 12,1" fill="#5e6b48" fill-opacity="0.82"/>
+      `;
+    }
     if (id === 'stream') {
       return `
         <ellipse cx="0" cy="1" rx="16" ry="8.5" fill="#367292" fill-opacity="0.28" stroke="#2b5d7a" stroke-width="1.2"/>
@@ -8267,7 +8405,7 @@
     const w = state.world || {};
     const realmStage = getCurrentRealmStage();
     const squadActive = isSquadActive(w);
-    const worldR = Math.max(40, Number(snap.worldRadius || 148));
+    const worldR = Math.max(40, Number(snap.worldRadius || 236));
     const curCid = resolveRegionCanonicalId(snap.landmark?.id || snap.nearestLandmark, snap.landmark);
 
     const W = 760;
@@ -8290,7 +8428,7 @@
       const eng = engLmById[r.id] || null;
       const rx = eng?.x !== undefined ? Number(eng.x) : r.x;
       const rz = eng?.z !== undefined ? Number(eng.z) : r.z;
-      const terR = Number(eng?.territoryR || r.territoryR || (r.isTown ? 22 : 34));
+      const terR = Number(eng?.territoryR || r.territoryR || (r.isTown ? 23 : 34));
       const danger = computeRegionDanger(r.id, realmStage, eng);
       const pal = BIOME_MAP_PALETTES[r.id] || BIOME_MAP_PALETTES.sanctum;
       return {
@@ -8317,7 +8455,7 @@
       .map((pt, i) => `${i === 0 ? 'M' : 'L'}${mapX(pt.x).toFixed(1)} ${mapY(pt.z).toFixed(1)}`)
       .join(' ');
 
-    // 青云仙镇向七大外域的蜿蜒石道
+    // 青云仙镇向十外域的蜿蜒石道
     const townReg = regions.find((r) => r.isTown) || { sx: CX, sy: CY };
     const outerRegs = regions.filter((r) => !r.isTown);
     const roadPaths = outerRegs.map((r, i) => {
@@ -8326,33 +8464,37 @@
       const dx = r.sx - townReg.sx;
       const dy = r.sy - townReg.sy;
       const len = Math.max(1, Math.hypot(dx, dy));
-      const bend = (i % 2 === 0 ? 1 : -1) * Math.min(22, len * 0.14);
+      const bend = (i % 2 === 0 ? 1 : -1) * Math.min(20, len * 0.13);
       const qx = mx - (dy / len) * bend;
       const qy = my + (dx / len) * bend;
       return `M${townReg.sx.toFixed(1)} ${townReg.sy.toFixed(1)} Q${qx.toFixed(1)} ${qy.toFixed(1)} ${r.sx.toFixed(1)} ${r.sy.toFixed(1)}`;
     });
 
-    // 外七域放射状分界淡线
-    const sortedAngles = outerRegs
+    // 中/外环放射状分界淡线
+    const outerDivRegs = outerRegs.filter((r) => Number(r.ring || 0) >= 2);
+    const sortedAngles = outerDivRegs
       .map((r) => Math.atan2(r.sy - CY, r.sx - CX))
       .sort((a, b) => a - b);
+    const ring1Rx = 82 * scaleX;
+    const ring1Ry = 82 * scaleY;
+    const ring2Rx = 158 * scaleX;
+    const ring2Ry = 158 * scaleY;
     const dividerLines = sortedAngles.map((a1, i) => {
       const a2 = i + 1 < sortedAngles.length ? sortedAngles[i + 1] : sortedAngles[0] + Math.PI * 2;
       const mid = (a1 + a2) * 0.5;
       return {
-        x1: CX + Math.cos(mid) * 56,
-        y1: CY + Math.sin(mid) * 38,
+        x1: CX + Math.cos(mid) * (ring1Rx + 4),
+        y1: CY + Math.sin(mid) * (ring1Ry + 4),
         x2: CX + Math.cos(mid) * 336,
         y2: CY + Math.sin(mid) * 212,
       };
     });
 
-    // 灵境微标（适配扩容坐标，零遮挡）
-    const srRatio = worldR / 148;
+    // 灵境微标（适配 236 同心世界坐标，零遮挡）
     const spiritMarkers = [
-      { name: '青竹灵境', x: 88 * srRatio,  z: 6 * srRatio,  align: 'left' },
-      { name: '寒渊灵境', x: -88 * srRatio, z: 36 * srRatio, align: 'right' },
-      { name: '太虚灵境', x: 34 * srRatio,  z: 96 * srRatio, align: 'left' },
+      { name: '青竹灵境', x: 96,   z: 16,  align: 'left' },
+      { name: '寒渊灵境', x: -158, z: 54,  align: 'right' },
+      { name: '太虚灵境', x: 64,   z: 152, align: 'left' },
     ].map((m) => ({ ...m, sx: mapX(m.x), sy: mapY(m.z) }));
 
     const dangerColors = {
@@ -8362,10 +8504,10 @@
       deadly: '#9e3026',
     };
 
-    const terraceSy = mapY(-24 * srRatio);
+    const terraceSy = mapY(-24);
 
     const svgHtml = `
-      <svg class="world-map-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="山海九州舆图宋画全卷">
+      <svg class="world-map-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="山海九州同心舆图宋画全卷">
         <defs>
           <radialGradient id="wm-paper-grad" cx="50%" cy="46%" r="64%">
             <stop offset="0%" stop-color="#fbf7ee"/>
@@ -8391,16 +8533,18 @@
         <path d="M18 112 Q98 46 184 96 T364 68 T556 90 T742 58 L742 146 L18 146 Z" fill="#3a3329" fill-opacity="0.048"/>
         <path d="M18 416 Q138 358 268 398 T516 372 T742 406 L742 462 L18 462 Z" fill="#3a3329" fill-opacity="0.052"/>
 
-        <!-- 外七域微淡放射状分界线 -->
+        <!-- 中/外环微淡放射状分界线 -->
         ${dividerLines.map((ln) => `
-          <line x1="${ln.x1.toFixed(1)}" y1="${ln.y1.toFixed(1)}" x2="${ln.x2.toFixed(1)}" y2="${ln.y2.toFixed(1)}" stroke="#4a3e2e" stroke-opacity="0.14" stroke-width="0.9" stroke-dasharray="4 6"/>
+          <line x1="${ln.x1.toFixed(1)}" y1="${ln.y1.toFixed(1)}" x2="${ln.x2.toFixed(1)}" y2="${ln.y2.toFixed(1)}" stroke="#4a3e2e" stroke-opacity="0.13" stroke-width="0.9" stroke-dasharray="4 6"/>
         `).join('')}
 
-        <!-- 九州大环与中环淡墨纬圈 -->
-        <ellipse cx="${CX}" cy="${CY}" rx="314" ry="202" fill="none" stroke="#3c3326" stroke-opacity="0.11" stroke-width="1" stroke-dasharray="5 6"/>
-        <ellipse cx="${CX}" cy="${CY}" rx="184" ry="118" fill="none" stroke="#3c3326" stroke-opacity="0.10" stroke-width="0.9" stroke-dasharray="4 5"/>
+        <!-- 同心三环淡墨虚线界环：r = 82 (内环·炼体新手环) & r = 158 (中环·炼气至金丹) -->
+        <ellipse cx="${CX}" cy="${CY}" rx="${ring2Rx.toFixed(1)}" ry="${ring2Ry.toFixed(1)}" fill="none" stroke="#8a611c" stroke-opacity="0.34" stroke-width="1.15" stroke-dasharray="6 5"/>
+        <ellipse cx="${CX}" cy="${CY}" rx="${ring1Rx.toFixed(1)}" ry="${ring1Ry.toFixed(1)}" fill="none" stroke="#2d6e58" stroke-opacity="0.38" stroke-width="1.15" stroke-dasharray="5 4"/>
+        <text x="${(CX + ring1Rx * 0.72).toFixed(1)}" y="${(CY - ring1Ry * 0.74).toFixed(1)}" font-size="8.8" fill="#2d6e58" fill-opacity="0.85" font-weight="700">内环 · 炼体新手环</text>
+        <text x="${(CX + ring2Rx * 0.72).toFixed(1)}" y="${(CY - ring2Ry * 0.74).toFixed(1)}" font-size="8.8" fill="#8a611c" fill-opacity="0.85" font-weight="700">中环 · 炼气至金丹</text>
 
-        <!-- 八域矿物色泼墨疆域与虚墨疆界环 -->
+        <!-- 十一域矿物色泼墨疆域与虚墨疆界环 -->
         ${regions.map((r) => `
           <g class="wm-zone-area">
             <ellipse cx="${r.sx.toFixed(1)}" cy="${r.sy.toFixed(1)}" rx="${(r.rxPx * 1.18).toFixed(1)}" ry="${(r.ryPx * 1.18).toFixed(1)}" fill="url(#wm-zone-${esc(r.id)})"/>
@@ -8449,19 +8593,21 @@
           `;
         }).join('')}
 
-        <!-- 八域手绘微缩地景与清晰无遮挡宣纸名牌 -->
+        <!-- 十一域手绘微缩地景与清晰无遮挡宣纸名牌 -->
         ${regions.map((r) => {
           const col = dangerColors[r.danger.code] || '#1d1b18';
-          const badgeTxt = r.isTown ? '安全区' : r.danger.short;
-          const plaqueY = r.isTown ? 21 : 17;
-          const plaqueW = r.isTown ? 104 : 96;
+          const badgeTxt = r.isTown ? '安全区' : `${r.ringTag || r.tierLabel}`;
+          const plaqueAbove = r.id === 'tomb' || r.id === 'foothill';
+          const plaqueX = r.id === 'bamboo' ? 12 : r.id === 'brook' ? -12 : r.id === 'stream' ? -8 : 0;
+          const plaqueY = plaqueAbove ? -36 : (r.isTown ? 15 : 13);
+          const plaqueW = r.isTown ? 82 : 84;
           return `
             <g class="wm-node" transform="translate(${r.sx.toFixed(1)},${r.sy.toFixed(1)})">
               ${buildWorldMapMotifSvg(r.id)}
-              <g transform="translate(0,${plaqueY})">
-                <rect x="${(-plaqueW / 2).toFixed(1)}" y="0" width="${plaqueW}" height="31" rx="2" fill="#faf5ea" fill-opacity="0.93" stroke="${r.isCurrent ? '#8a611c' : '#2d261e'}" stroke-opacity="${r.isCurrent ? '0.78' : '0.26'}" stroke-width="${r.isCurrent ? '1.3' : '0.95'}"/>
-                <text x="0" y="13" text-anchor="middle" font-size="${r.isTown ? 12 : 11.5}" fill="#1b1915" font-weight="700">${esc(r.name)}</text>
-                <text x="0" y="25.5" text-anchor="middle" font-size="9.2" fill="${col}" font-weight="600">${esc(r.realm)} · ${esc(badgeTxt)}</text>
+              <g transform="translate(${plaqueX},${plaqueY})">
+                <rect x="${(-plaqueW / 2).toFixed(1)}" y="0" width="${plaqueW}" height="26" rx="2" fill="#faf5ea" fill-opacity="0.93" stroke="${r.isCurrent ? '#8a611c' : '#2d261e'}" stroke-opacity="${r.isCurrent ? '0.78' : '0.26'}" stroke-width="${r.isCurrent ? '1.3' : '0.95'}"/>
+                <text x="0" y="11.5" text-anchor="middle" font-size="${r.isTown ? 11 : 10.5}" fill="#1b1915" font-weight="700">${esc(r.name)}</text>
+                <text x="0" y="22.2" text-anchor="middle" font-size="8.4" fill="${col}" font-weight="600">${esc(badgeTxt)} · ${esc(r.isTown ? '休整' : r.danger.pill)}</text>
               </g>
             </g>
           `;
@@ -8522,7 +8668,7 @@
         </div>
       </div>
 
-      <div class="wm-legend-grid" aria-label="山海八域疆域一览">
+      <div class="wm-legend-grid" aria-label="山海十一域疆域一览">
         ${regions.map((r) => `
           <div class="wm-legend-item is-${esc(r.danger.code)}${r.isCurrent ? ' is-current' : ''}${state.wmFocusedRegion === r.id ? ' is-focused' : ''}" data-wm-focus="${esc(r.id)}" role="button" tabindex="0" title="点击聚焦【${esc(r.name)}】">
             <div class="wm-legend-top">
@@ -8546,7 +8692,7 @@
       </div>
 
       <div class="wm-foot">
-        <p class="wm-foot-note">九州八域交互舆图 · 滚轮缩放拖拽观览，寻路请往【历练】</p>
+        <p class="wm-foot-note">九州十一域同心交互舆图 · 滚轮缩放拖拽观览，寻路请往【历练】</p>
         <button type="button" class="btn-ink is-primary wm-go-adv-btn" data-world-map-go="adventure">历练</button>
       </div>
     `;
@@ -10193,6 +10339,7 @@
       const pwrReady = ab.power >= recPwr;
       const bossRealmTxt = getBossRealmName(selBoss);
       const bossCmp = getBossRealmCompare(selBoss, playerStage, false);
+      const trueFormName = String(selBoss.true_form_name || '').trim();
       bossHeroHtml = `
         <div class="v-boss-hero">
           <div class="v-boss-top">
@@ -10210,6 +10357,12 @@
                 ${bossRealmTxt ? `<span class="boss-realm-chip">${esc(bossRealmTxt)}</span>` : ''}
                 <span class="boss-cmp-pill ${bossCmp.cls}">${esc(bossCmp.label)}</span>
               </div>
+              ${trueFormName ? `
+                <div class="boss-true-form-pill" title="妖王气血跌破半数将显化真身二阶段">
+                  <span class="boss-tf-label">半血真身</span>
+                  <strong class="boss-tf-name">${esc(trueFormName)}</strong>
+                </div>
+              ` : ''}
               <div style="display:flex;flex-wrap:wrap;gap:4px;">
                 <span class="tomb-chip">血 ${fmtNum(selBoss.hp)}</span>
                 <span class="tomb-chip">${selBoss.time_limit || 90}s</span>
@@ -10643,6 +10796,18 @@
       </section>
     `;
 
+    const resolveAreaRingMeta = (z, idx = 0) => {
+      let ringNum = Number(z?.ring);
+      if (!Number.isFinite(ringNum) || ringNum < 1) {
+        const bid = resolveBiomeIdForArea(z);
+        const reg = WORLD_MAP_REGIONS_META.find((r) => r.id === bid);
+        ringNum = Number(reg?.ring || (idx < 4 ? 1 : idx < 7 ? 2 : 3));
+      }
+      if (ringNum === 1) return { ring: 1, label: '近城内环', cls: 'is-ring-1' };
+      if (ringNum === 2) return { ring: 2, label: '中环历练', cls: 'is-ring-2' };
+      return { ring: 3, label: '外环绝域', cls: 'is-ring-3' };
+    };
+
     const huntModeBodyHtml = advMode === 'squad'
       ? `
         <div class="squad-board">
@@ -10674,6 +10839,7 @@
               const dispName = loreText(z.name || String(z.id || '').replace(/^\d+:/, ''));
               const dispMap = loreText(z.map || dispName);
               const mobRealm = resolveAreaMobRealm(z, idx);
+              const ringMeta = resolveAreaRingMeta(z, idx);
               const expPerKill = Number(z.exp || z.exp_gain || 0);
               const isSel = String(z.id) === String(defaultSquadArea);
               const drop = resolveAreaGearDrop(z, idx);
@@ -10681,9 +10847,9 @@
                 <button type="button" class="squad-area-chip ${isSel ? 'is-selected' : ''}" data-squad-area="${esc(z.id)}" data-squad-name="${esc(dispName)}" aria-pressed="${isSel ? 'true' : 'false'}">
                   <div class="squad-area-chip-top">
                     <span class="squad-area-chip-name">${esc(dispMap)}</span>
-                    <span class="squad-area-chip-exp">${expPerKill > 0 ? `+${fmtNum(Math.round(expPerKill * (1 + squadBonusPct / 100)))}修` : `阶${idx + 1}`}</span>
+                    <span class="area-ring-tag ${ringMeta.cls}">${ringMeta.label}</span>
                   </div>
-                  <div class="squad-area-chip-mob">${esc(dispName)}${mobRealm ? ` · ${esc(mobRealm)}` : ''}</div>
+                  <div class="squad-area-chip-mob">${esc(dispName)}${mobRealm ? ` · ${esc(mobRealm)}` : ''}${expPerKill > 0 ? ` · +${fmtNum(Math.round(expPerKill * (1 + squadBonusPct / 100)))}修` : ''}</div>
                   <div class="area-set-drop" style="--set-color:${esc(drop.color)};margin-top:3px;">
                     <span class="area-set-drop-chop">${esc(drop.seal)}</span>
                     <span>${esc(drop.code)} · ${esc(drop.set_name)}</span>
@@ -10704,6 +10870,7 @@
             const dispName = loreText(z.name || String(z.id || '').replace(/^\d+:/, ''));
             const dispMap = loreText(z.map || '山海秘境');
             const mobRealm = resolveAreaMobRealm(z, idx);
+            const ringMeta = resolveAreaRingMeta(z, idx);
             const unlocked = z.unlocked !== false;
             const active = !activeBattle && !squadActive && ((isHuntSched && schedTarget === z.id) || (!isHuntSched && curArea === z.id));
             const prev = unlocked ? areaPreviews[z.id] : null;
@@ -10714,6 +10881,7 @@
                 <div class="xx-area-head">
                   <div class="xx-area-title">
                     <strong>${esc(dispMap)} · ${esc(dispName)}</strong>
+                    <span class="area-ring-tag ${ringMeta.cls}">${ringMeta.label}</span>
                     ${mobRealm ? `<span class="mob-realm-pill">${esc(mobRealm)}</span>` : ''}
                   </div>
                   <div class="xx-area-badges">
@@ -10786,7 +10954,7 @@
               const isSel = selBoss && Number(selBoss.layer) === Number(b.layer);
               const cls = `${b.cleared ? 'is-done' : isCur ? 'is-cur' : ''} ${isSel ? 'is-selected' : ''}`;
               return `
-                <button type="button" class="v-step ${cls}" data-select-tomb-layer="${b.layer}" title="第${b.layer}重 · ${esc(b.name)} · ${esc(getBossRealmName(b))}">
+                <button type="button" class="v-step ${cls}" data-select-tomb-layer="${b.layer}" title="第${b.layer}重 · ${esc(b.name)} · ${esc(getBossRealmName(b))}${b.true_form_name ? ` · 半血真身：${esc(b.true_form_name)}` : ''}">
                   <span class="v-step-node">${b.cleared ? '✓' : b.unlocked ? '⚔' : b.layer}</span>
                   <span class="v-step-lbl">${b.layer}重</span>
                 </button>

@@ -2657,6 +2657,9 @@ class SwordWorldEngine:
                 "realm_stage": int(a.get("mob_realm_stage", a.get("req_stage", 0))),
                 "sub": f"{a['map']} · {a.get('mob_realm', a.get('lv', ''))}" + (" · 精英" if a["elite"] else ""),
                 "map": a["map"],
+                "biome_id": str(a.get("biome_id", "bamboo")),
+                "species": str(a.get("species", "moss_stag")),
+                "ring": int(a.get("ring", 1)),
                 "elite": bool(a["elite"]),
                 "boss": False,
                 "unlocked": area_id in unlocked_mobs,
@@ -2671,6 +2674,9 @@ class SwordWorldEngine:
                 "title": b["title"],
                 "desc": b["desc"],
                 "layer": int(b["layer"]),
+                "species_p1": str(b.get("species_p1", "old_huai")),
+                "species_p2": str(b.get("species_p2", "jade_qilin")),
+                "true_form_name": str(b.get("true_form_name", b["name"])),
                 "elite": False,
                 "boss": True,
                 "unlocked": b["id"] in unlocked_mobs,
@@ -6652,6 +6658,10 @@ class SwordWorldEngine:
                 "title": spec["title"],
                 "realm_stage": b_stage,
                 "realm_name": b_realm_name,
+                "boss_form_stage": int(spec.get("boss_form_stage", b_stage + 1)),
+                "species_p1": str(spec.get("species_p1", "old_huai")),
+                "species_p2": str(spec.get("species_p2", "jade_qilin")),
+                "true_form_name": str(spec.get("true_form_name", spec["name"])),
                 "hp": spec["hp"],
                 "max_hp": spec["hp"],
                 "started_at": now,
@@ -8902,26 +8912,41 @@ class SwordWorldEngine:
         bb = st.get("boss_battle")
         boss_view = None
         if bb:
+            spec_b = self._get_boss_spec(str(bb.get("boss_id") or "")) or SWORD_TOMB_BOSSES[0]
             if "realm_stage" not in bb or "realm_name" not in bb:
-                spec_b = self._get_boss_spec(str(bb.get("boss_id") or "")) or SWORD_TOMB_BOSSES[0]
                 bb.setdefault("realm_stage", int(spec_b.get("realm_stage", 2)))
                 bb.setdefault("realm_name", str(spec_b.get("realm_name", "")))
             rem = max(0.0, float(bb["expires_at"]) - now)
             b_stage = int(bb.get("realm_stage", 2))
             b_realm_name = str(bb.get("realm_name") or f"{REALMS[max(0, min(len(REALMS) - 1, b_stage))]['name']}·圆满")
             r_diff, sup_lbl, r_crush = self._boss_realm_status(b_stage)
+            b_hp = max(1, int(bb["hp"]))
+            b_max_hp = max(1, int(bb["max_hp"]))
+            b_is_p2 = (b_hp * 2 <= b_max_hp)
+            b_species_p1 = str(bb.get("species_p1") or spec_b.get("species_p1") or "old_huai")
+            b_species_p2 = str(bb.get("species_p2") or spec_b.get("species_p2") or "jade_qilin")
+            b_true_form = str(bb.get("true_form_name") or spec_b.get("true_form_name") or bb["name"])
+            b_species = b_species_p2 if b_is_p2 else b_species_p1
+            b_phase = 2 if b_is_p2 else 1
+            b_form_stage = int(bb.get("boss_form_stage") or spec_b.get("boss_form_stage") or (b_stage + 1))
             boss_view = {
                 "boss_id": bb["boss_id"],
                 "layer": bb["layer"],
                 "name": bb["name"],
                 "title": bb["title"],
                 "realm_stage": b_stage,
+                "boss_form_stage": b_form_stage,
+                "species": b_species,
+                "species_p1": b_species_p1,
+                "species_p2": b_species_p2,
+                "true_form_name": b_true_form,
+                "phase": b_phase,
                 "realm_name": b_realm_name,
                 "realm_diff": r_diff,
                 "suppress_label": sup_lbl,
                 "realm_crush": r_crush,
-                "hp": max(1, int(bb["hp"])),
-                "max_hp": int(bb["max_hp"]),
+                "hp": b_hp,
+                "max_hp": b_max_hp,
                 "remain_sec": round(rem, 1),
                 "time_limit": int(bb["time_limit"]),
                 "started_at": float(bb.get("started_at", now)),
@@ -8929,15 +8954,21 @@ class SwordWorldEngine:
             }
             field_mob = {
                 "id": bb["boss_id"],
-                "name": bb["name"],
+                "name": b_true_form if b_is_p2 else bb["name"],
+                "species": b_species,
+                "species_p1": b_species_p1,
+                "species_p2": b_species_p2,
+                "true_form_name": b_true_form,
+                "phase": b_phase,
+                "boss_form_stage": b_form_stage,
                 "realm_stage": b_stage,
                 "realm_name": b_realm_name,
                 "mob_realm": b_realm_name,
                 "realm_diff": r_diff,
                 "suppress_label": sup_lbl,
                 "realm_crush": r_crush,
-                "hp": max(1, int(bb["hp"])),
-                "max_hp": int(bb["max_hp"]),
+                "hp": b_hp,
+                "max_hp": b_max_hp,
                 "elite": False,
                 "boss": True,
                 "title": bb["title"],
@@ -8948,6 +8979,9 @@ class SwordWorldEngine:
             field_mob = {
                 "id": "endless-trial",
                 "name": f"{area['name']}·妖潮",
+                "species": str(area.get("species", "moss_stag")),
+                "ring": int(area.get("ring", 1)),
+                "biome_id": str(area.get("biome_id", "bamboo")),
                 "realm_stage": cur_st_stage,
                 "realm_name": et_realm_name,
                 "mob_realm": et_realm_name,
@@ -8963,6 +8997,9 @@ class SwordWorldEngine:
             field_mob = {
                 "id": "mob-1",
                 "name": area["name"],
+                "species": str(area.get("species", "moss_stag")),
+                "ring": int(area.get("ring", 1)),
+                "biome_id": str(area.get("biome_id", "bamboo")),
                 "realm_stage": m_stage,
                 "realm_name": m_realm,
                 "mob_realm": m_realm,
@@ -8983,6 +9020,9 @@ class SwordWorldEngine:
                 **b,
                 "realm_stage": b_stage,
                 "realm_name": str(b.get("realm_name", "")),
+                "species_p1": str(b.get("species_p1", "old_huai")),
+                "species_p2": str(b.get("species_p2", "jade_qilin")),
+                "true_form_name": str(b.get("true_form_name", b["name"])),
                 "realm_diff": r_diff,
                 "suppress_label": sup_lbl,
                 "realm_crush": r_crush,
@@ -9038,6 +9078,8 @@ class SwordWorldEngine:
                 "set_id": str(a.get("set_id", a_gt["set_id"])),
                 "set_name": str(a.get("set_name", EQUIP_SETS[str(a_gt["set_id"])]["name"])),
                 "biome_id": str(a.get("biome_id", a_gt["biome_id"])),
+                "species": str(a.get("species", "moss_stag")),
+                "ring": int(a.get("ring", 1 if a_req_stage == 0 else (2 if a_req_stage <= 3 else 3))),
                 "unlocked": (r_stage > a_req_stage) or (r_stage == a_req_stage and cur_sub_layer >= a_req_sub),
             })
         kills_per_min = float(analytics_view["kills_per_min"]) if (st["hunting"] and not bb and not st.get("resting")) else 0.0
@@ -9216,6 +9258,9 @@ class SwordWorldEngine:
                 "zone": {
                     "area": st["area"],
                     "area_name": bb["title"] if bb else area["map"],
+                    "biome_id": str(area.get("biome_id", "bamboo")),
+                    "ring": int(area.get("ring", 1)),
+                    "species": str(field_mob.get("species", area.get("species", "moss_stag"))),
                     "hunting": bool(st["hunting"]) or bool(bb) or bool(st.get("endless_active")),
                     "kills": st["kills"],
                     "wave_no": int(st.get("wave_no", 1)),

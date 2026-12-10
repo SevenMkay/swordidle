@@ -25,6 +25,11 @@ assert _ENG_SPEC and _ENG_SPEC.loader
 ENG = importlib.util.module_from_spec(_ENG_SPEC)
 _ENG_SPEC.loader.exec_module(ENG)
 
+_BC_SPEC = importlib.util.spec_from_file_location("test_xx_bc", ROOT / "server" / "balance_config.py")
+assert _BC_SPEC and _BC_SPEC.loader
+BC = importlib.util.module_from_spec(_BC_SPEC)
+_BC_SPEC.loader.exec_module(BC)
+
 
 def check(cond: bool, msg: str) -> None:
     if not cond:
@@ -34,7 +39,7 @@ def check(cond: bool, msg: str) -> None:
 def test_stdlib_and_clean_tokens() -> None:
     stdlib = set(sys.stdlib_module_names) | {"__future__", "builtins"}
     forbidden = "\U0001fab7"
-    for fname in ("xx_catalog.py", "xx_engine.py", "app.py"):
+    for fname in ("balance_config.py", "xx_catalog.py", "xx_engine.py", "app.py"):
         path = ROOT / "server" / fname
         src = path.read_text(encoding="utf-8")
         check(forbidden not in src, f"{fname}: contains forbidden emoji token!")
@@ -45,7 +50,7 @@ def test_stdlib_and_clean_tokens() -> None:
                     check(a.name.split(".")[0] in stdlib, f"{fname}: non-stdlib import {a.name}")
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 check(node.module.split(".")[0] in stdlib, f"{fname}: non-stdlib from {node.module}")
-    check(CAT.XX_VERSION == "sw66", f"Expected XX_VERSION sw66, got {CAT.XX_VERSION}")
+    check(CAT.XX_VERSION == "sw67", f"Expected XX_VERSION sw67, got {CAT.XX_VERSION}")
     check(len(CAT.REALM_BREAK_TABLE) == 10, "Expected 10 realms in REALM_BREAK_TABLE")
     check(len(CAT.ROOT_COMBOS) == 10, f"Expected 10 ROOT_COMBOS, got {len(CAT.ROOT_COMBOS)}")
     check(len(CAT.SWORD_SPELLS) == 55, f"Expected 55 SWORD_SPELLS, got {len(CAT.SWORD_SPELLS)}")
@@ -610,6 +615,91 @@ def test_skill_progression_unlocks() -> None:
     print("[PASS] Progressive skill unlocks integrated with realm ascension (S0L1 -> Meridians -> S0L6 Q -> S1 E)")
 
 
+def test_ink_expansion_bestiary_rings_and_boss_phases() -> None:
+    expected_20_species = {
+        "moss_stag", "jade_mantis", "tea_badger",
+        "brocade_koi", "river_crab", "reed_heron",
+        "grave_raven", "soul_lamp", "cave_bat",
+        "stone_ram", "bronze_beetle", "seal_turtle",
+        "ember_newt", "ash_scorpion", "sun_kite",
+        "snow_wolf", "moon_owl", "ice_hare",
+        "lotus_moth", "pod_imp",
+    }
+    legacy_keys = {
+        "0:稻草人", "0:稻草人(精英)", "0:蛤蟆", "0:多钩猫", "0:钉耙猫(精英)", "0:毒蜘蛛",
+        "1:黑风妖卒", "2:古冢剑骨", "3:阴煞尸傀", "4:赤炎古魔", "5:太虚石魔",
+        "6:鸿蒙妖龙", "7:九霄雷灵", "8:太虚神傀", "9:鸿蒙道影",
+    }
+    check(len(BC.AREAS) == 24, f"Expected 24 areas in BC.AREAS, got {len(BC.AREAS)}")
+    check(legacy_keys.issubset(set(BC.AREAS.keys())), "Missing legacy area keys in BC.AREAS")
+
+    found_species = {str(a.get("species") or "") for a in BC.AREAS.values()}
+    missing_sp = expected_20_species - found_species
+    check(not missing_sp, f"Missing InkExpansion small beast species in BC.AREAS: {sorted(missing_sp)}")
+
+    ring1_biomes: set[str] = set()
+    el_counts: dict[str, int] = {e: 0 for e in CAT.ELEMENTS}
+    for aid, a in BC.AREAS.items():
+        ring = int(a.get("ring", 0))
+        req_stage = int(a.get("req_stage", -1))
+        check(ring in (1, 2, 3), f"Invalid ring {ring} for {aid}")
+        if ring == 1:
+            check(req_stage == 0, f"Ring 1 area {aid} must have req_stage == 0, got {req_stage}")
+            ring1_biomes.add(str(a.get("biome_id") or ""))
+        elif ring == 2:
+            check(1 <= req_stage <= 3, f"Ring 2 area {aid} must have req_stage in 1..3, got {req_stage}")
+        else:
+            check(req_stage >= 4, f"Ring 3 area {aid} must have req_stage >= 4, got {req_stage}")
+        el = ENG.area_beast_element(aid)
+        check(el in CAT.ELEMENTS, f"Invalid beast element '{el}' for {aid}")
+        el_counts[el] += 1
+    check(ring1_biomes == {"bamboo", "brook", "grove", "foothill"}, f"Ring 1 biomes mismatch: {ring1_biomes}")
+    check(all(c >= 3 for c in el_counts.values()), f"Elements must be balanced across 24 areas: {el_counts}")
+
+    expected_boss_pairs = [
+        ("tomb_1", "千年枯槐妖王", "old_huai",    "jade_qilin", "苍木麒麟"),
+        ("tomb_2", "幽冥剑骨王",   "bone_regent", "nine_marsh", "九泽三首蛇"),
+        ("tomb_3", "霜甲玄猿王",   "rime_ape",    "west_tiger", "凛天白虎"),
+        ("tomb_4", "赤炎古魔尊",   "cinder_lord", "dawn_feng",  "焚天丹凰"),
+        ("tomb_5", "太虚玄墨蛟龙", "ink_jiao",    "storm_long", "应天金鳞龙"),
+    ]
+    check(len(BC.SWORD_TOMB_BOSSES) == 5, f"Expected 5 tomb bosses, got {len(BC.SWORD_TOMB_BOSSES)}")
+    for b, (bid, bname, p1, p2, tf) in zip(BC.SWORD_TOMB_BOSSES, expected_boss_pairs):
+        check(
+            b["id"] == bid and b["name"] == bname and b["species_p1"] == p1
+            and b["species_p2"] == p2 and b["true_form_name"] == tf,
+            f"Boss mismatch for {bid}: {b}",
+        )
+
+    with tempfile.TemporaryDirectory() as td:
+        eng = sa.SwordWorldEngine(account_id="sw67b", save_path=Path(td) / "sw67b.json", fresh=True)
+        w = eng.snapshot()["world"]
+        check(w["zone"]["area"] == "0:稻草人", "Default starter area must remain 0:稻草人")
+        check(w["target"]["name"] == "苔角灵鹿" and w["target"]["species"] == "moss_stag", f"Bad starter target: {w['target']}")
+        check(len(w["zone"]["areas"]) == 24, f"Expected 24 serialized areas, got {len(w['zone']['areas'])}")
+        for a in w["zone"]["areas"]:
+            check(a.get("species") and a.get("ring") in (1, 2, 3) and a.get("biome_id"), f"Missing metadata on area {a}")
+        for b in w["sword_tomb"]["bosses"]:
+            check(b.get("species_p1") and b.get("species_p2") and b.get("true_form_name"), f"Missing boss phase metadata: {b}")
+
+        # Test dynamic Phase-1 -> Phase-2 species transition at <= 50% HP
+        eng.state["realm_stage"] = 1
+        eng.state["sub_layer"] = 1
+        eng.state["level"] = BC.cumulative_level(1, 1)
+        eng.action({"action": "boss_challenge", "boss_id": "tomb_1"})
+        w_p1 = eng.snapshot()["world"]
+        ab1 = w_p1["sword_tomb"]["active_battle"]
+        check(ab1 is not None and ab1["species"] == "old_huai" and ab1["phase"] == 1, f"Expected P1 old_huai, got {ab1}")
+        check(w_p1["target"]["species"] == "old_huai", f"Expected target P1 old_huai, got {w_p1['target']}")
+
+        eng.state["boss_battle"]["hp"] = max(1, int(eng.state["boss_battle"]["max_hp"] * 0.5))
+        w_p2 = eng.snapshot()["world"]
+        ab2 = w_p2["sword_tomb"]["active_battle"]
+        check(ab2 is not None and ab2["species"] == "jade_qilin" and ab2["phase"] == 2, f"Expected P2 jade_qilin at <=50% HP, got {ab2}")
+        check(w_p2["target"]["species"] == "jade_qilin" and w_p2["target"]["name"] == "苍木麒麟", f"Expected target P2 jade_qilin, got {w_p2['target']}")
+    print("[PASS] sw67 InkExpansion 20 beasts, 3 concentric rings, 5 two-phase bosses & dynamic <=50% HP form shift")
+
+
 def main() -> None:
     test_stdlib_and_clean_tokens()
     test_guide8_full_walkthrough()
@@ -623,7 +713,8 @@ def main() -> None:
     test_commissions_chests_and_merit_shop()
     test_item_appraise_codex_and_offline_modes()
     test_skill_progression_unlocks()
-    print("\nALL XXIDLE DEEP REPLICATION (SW66) BACKEND TESTS PASSED!")
+    test_ink_expansion_bestiary_rings_and_boss_phases()
+    print("\nALL XXIDLE DEEP REPLICATION (SW67) BACKEND TESTS PASSED!")
 
 
 if __name__ == "__main__":
