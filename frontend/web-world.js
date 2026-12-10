@@ -3597,6 +3597,23 @@
     }
   }
 
+  function inkElementSpellSvg(el) {
+    switch (String(el || '')) {
+      case 'metal':
+        return '<svg viewBox="0 0 24 24" fill="none"><path d="M5 19L19 5M14 5H19V10" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 11.5L12.5 16.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="17.5" cy="6.5" r="1.3" fill="currentColor"/></svg>';
+      case 'wood':
+        return '<svg viewBox="0 0 24 24" fill="none"><path d="M12 20V5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><path d="M12 14C7.6 13.4 5.8 9.8 6.8 6.4C10.2 6.8 12.2 9.4 12 14Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 16.5C15.8 15.8 18 12.8 17.5 9.6C14.5 10 12.5 12.4 12 16.5Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/></svg>';
+      case 'water':
+        return '<svg viewBox="0 0 24 24" fill="none"><path d="M12 4.2C9.2 8.4 6.6 11.2 6.6 14.3A5.4 5.4 0 0 0 17.4 14.3C17.4 11.2 14.8 8.4 12 4.2Z" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M9.6 15.2C10.2 16.6 11.6 17.3 13 17" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+      case 'fire':
+        return '<svg viewBox="0 0 24 24" fill="none"><path d="M12.4 3.8C13.8 7.4 17.6 9.5 17.6 14A5.6 5.6 0 0 1 6.4 14C6.4 11.1 8.1 8.8 9.8 7.2C9.7 9.1 10.6 10.3 11.6 10.6C11.1 8.1 11.4 5.9 12.4 3.8Z" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M12 17.6C10.8 17.6 10 16.5 10.2 15.2C11.3 15.6 12.2 14.9 12.6 13.8C13.6 14.8 13.8 17.6 12 17.6Z" fill="currentColor" opacity="0.65"/></svg>';
+      case 'earth':
+        return '<svg viewBox="0 0 24 24" fill="none"><path d="M3.8 18.2L9.4 8.2L13.5 14.4L16.2 10.6L20.4 18.2H3.8Z" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M6.4 20.6H17.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+      default:
+        return '<svg viewBox="0 0 24 24" fill="none"><path d="M12 4V20M8 9L12 4L16 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    }
+  }
+
   function renderXxSpellStrip() {
     const strip = $('#web-xx-spell-strip');
     if (!strip) return;
@@ -3624,21 +3641,32 @@
     if (state.hudCache.xxSpellStripKey === renderKey) return;
     state.hudCache.xxSpellStripKey = renderKey;
 
+    const EL_CHAR = { metal: '金', wood: '木', water: '水', fire: '火', earth: '土' };
     strip.innerHTML = visibleSlots.map((sl) => {
       const cdMs = Math.max(0, Number(state.localSpellCds[sl.spell_id] || 0) - now);
       const onCd = cdMs > 80;
       const lowMp = Number(sl.mp || 0) > curMp;
       const shortName = String(sl.name || '剑诀').slice(0, 2);
-      const metaTxt = onCd ? `${(cdMs / 1000).toFixed(1)}s` : (Number(sl.mp || 0) > 0 ? `${sl.mp}意` : '0意');
+      const elChar = EL_CHAR[sl.element] || '剑';
+      const mpVal = Number(sl.mp || 0);
       const col = sl.color || XX_ELEMENTS_FALLBACK[sl.element]?.color || '#255d4f';
+      const cdLabel = `${(cdMs / 1000).toFixed(1)}s`;
       return `
         <button type="button"
-          class="xx-hotbar-btn ${onCd ? 'is-cd' : ''} ${lowMp ? 'is-nomp' : ''}"
+          class="xx-hotbar-btn is-el-${esc(sl.element || 'metal')} ${onCd ? 'is-cd' : ''} ${lowMp ? 'is-nomp' : ''}"
           style="--el-col:${esc(col)};"
           data-xx-cast-slot="${sl.slot_idx}"
-          title="${esc(sl.name)} · 耗剑意 ${sl.mp || 0} · 冷却 ${sl.cd || 0}s（点击向锁定目标施放）">
+          aria-label="${esc(sl.name)}">
+          <span class="xx-hb-seal" aria-hidden="true">${elChar}</span>
+          <span class="xx-hb-mp" aria-hidden="true">${mpVal > 0 ? `${mpVal}` : '0'}</span>
+          <span class="xx-hb-ico" aria-hidden="true">${inkElementSpellSvg(sl.element)}</span>
           <span class="xx-hb-name">${esc(shortName)}</span>
-          <small class="xx-hb-meta">${esc(metaTxt)}</small>
+          ${onCd ? `<span class="xx-hb-cd-veil" aria-hidden="true"><b>${esc(cdLabel)}</b></span>` : ''}
+          <div class="web-skill-hover-tip" role="tooltip">
+            <div class="wst-head"><strong>${esc(sl.name)}</strong><span class="wst-key" style="background:${esc(col)}">${elChar}系</span></div>
+            <div class="wst-sub">耗剑意 ${mpVal} · 冷却 ${sl.cd || 0}s · 飞剑槽 ${Number(sl.slot_idx || 0) + 1}</div>
+            <div class="wst-desc">${esc(sl.desc || '点击立即向当前锁定妖兽御剑施法，触发五行剑印相生相克。')}</div>
+          </div>
         </button>
       `;
     }).join('');

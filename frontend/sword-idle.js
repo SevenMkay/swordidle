@@ -8522,7 +8522,7 @@
       }
     }
 
-    // 3. 水平飞剑法术快捷槽 (#mobile-xx-spell-strip)
+    // 3. 水平水墨方印飞剑法术快捷槽 (#mobile-xx-spell-strip)
     const strip = $('#mobile-xx-spell-strip');
     if (strip) {
       const rawBar = Array.isArray(xx.spell_bar) ? xx.spell_bar : [];
@@ -8531,6 +8531,17 @@
         strip.hidden = true;
       } else {
         strip.hidden = false;
+        const EL_CHAR = { metal: '金', wood: '木', water: '水', fire: '火', earth: '土' };
+        const elSvg = (el) => {
+          switch (String(el || '')) {
+            case 'metal': return '<svg viewBox="0 0 24 24" fill="none"><path d="M5 19L19 5M14 5H19V10" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 11.5L12.5 16.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+            case 'wood': return '<svg viewBox="0 0 24 24" fill="none"><path d="M12 20V5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><path d="M12 14C7.6 13.4 5.8 9.8 6.8 6.4C10.2 6.8 12.2 9.4 12 14Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 16.5C15.8 15.8 18 12.8 17.5 9.6C14.5 10 12.5 12.4 12 16.5Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/></svg>';
+            case 'water': return '<svg viewBox="0 0 24 24" fill="none"><path d="M12 4.2C9.2 8.4 6.6 11.2 6.6 14.3A5.4 5.4 0 0 0 17.4 14.3C17.4 11.2 14.8 8.4 12 4.2Z" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M9.6 15.2C10.2 16.6 11.6 17.3 13 17" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+            case 'fire': return '<svg viewBox="0 0 24 24" fill="none"><path d="M12.4 3.8C13.8 7.4 17.6 9.5 17.6 14A5.6 5.6 0 0 1 6.4 14C6.4 11.1 8.1 8.8 9.8 7.2C9.7 9.1 10.6 10.3 11.6 10.6C11.1 8.1 11.4 5.9 12.4 3.8Z" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/></svg>';
+            case 'earth': return '<svg viewBox="0 0 24 24" fill="none"><path d="M3.8 18.2L9.4 8.2L13.5 14.4L16.2 10.6L20.4 18.2H3.8Z" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M6.4 20.6H17.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+            default: return '<svg viewBox="0 0 24 24" fill="none"><path d="M12 4V20M8 9L12 4L16 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          }
+        };
         const html = activeSlots.map((s) => {
           const localExp = Number(state.mobileSpellCooldowns[s.spell_id] || 0);
           const localCd = Math.max(0, (localExp - nowMs) / 1000);
@@ -8540,11 +8551,14 @@
           const onCd = cdRem > 0.08;
           const isReady = !onCd && !lackMp;
           const shortNm = String(s.name || '剑诀').slice(0, 2);
-          const subTxt = onCd ? `${cdRem.toFixed(1)}s` : (needMp > 0 ? `${needMp}意` : '0意');
+          const elChar = EL_CHAR[s.element] || '剑';
           return `
-            <button type="button" class="mob-xx-spell-btn ${isReady ? 'is-ready' : ''} ${onCd ? 'is-cd' : ''} ${lackMp ? 'is-nomp' : ''}" data-xx-cast-slot="${s.slot_idx}" style="--el-color:${esc(s.color || '#c99a2e')};" title="${esc(s.name || '')}">
+            <button type="button" class="mob-xx-spell-btn is-ink-seal ${isReady ? 'is-ready' : ''} ${onCd ? 'is-cd' : ''} ${lackMp ? 'is-nomp' : ''}" data-xx-cast-slot="${s.slot_idx}" style="--el-color:${esc(s.color || '#c99a2e')};" title="${esc(s.name || '')}">
+              <span class="mxs-seal" aria-hidden="true">${elChar}</span>
+              <span class="mxs-mp" aria-hidden="true">${needMp}</span>
+              <span class="mxs-ico" aria-hidden="true">${elSvg(s.element)}</span>
               <span class="mxs-name">${esc(shortNm)}</span>
-              <span class="mxs-sub">${esc(subTxt)}</span>
+              ${onCd ? `<span class="mxs-cd-veil" aria-hidden="true"><b>${cdRem.toFixed(1)}s</b></span>` : ''}
             </button>
           `;
         }).join('');
@@ -9795,7 +9809,7 @@
     setTextIfChanged('mob-basic-name', basicName);
     setTextIfChanged('mob-basic-tag', basicTag);
     setTextIfChanged('mob-slash-name', basicName);
-    setTextIfChanged('mob-slash-sub', state.mobileLockCasting ? '锁敌连施中' : '点击锁敌出剑');
+    setTextIfChanged('mob-slash-sub', state.mobileLockCasting ? '连施中' : '点怪锁敌');
 
     syncMobileSpellStateFromWorld(w);
     renderMobileLockCombatBar();

@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#d6d0c2">
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 山海大世界</title>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw63">
-  <link rel="stylesheet" href="./web-world.css?v=sw63">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw64">
+  <link rel="stylesheet" href="./web-world.css?v=sw64">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
   <style id="boss-key-dashboard-css">
     #boss-key-overlay {
@@ -805,9 +805,17 @@
       </button>
 
       <div class="web-dock-skills-wrap">
-        <!-- 独立战斗技能排（极简36px · 悬停展开宋纸详情） -->
-        <div class="web-combat-row" id="web-combat-row" data-vfx-style="ink_steel" role="toolbar" aria-label="战斗技能栏">
+        <!-- 水墨画卷·方印技能栏（50px 宣纸墨轴底座 + 焦墨飞白方印槽 + 悬停宋纸详情） -->
+        <div class="web-combat-row is-ink-scroll-bar" id="web-combat-row" data-vfx-style="ink_steel" role="toolbar" aria-label="战斗技能栏">
           <button type="button" class="web-act-btn is-basic" id="btn-skill-basic" data-school-vfx="ink_steel">
+            <span class="ink-slot-ico" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <path d="M5.5 22.5C9.5 16.5 15.2 10.6 23 4.8" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+                <path d="M16.5 5.4L23.2 4.6L21.8 11.2" stroke="#e2b552" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M4.2 15.2C8.4 13.8 13.8 15.6 18.8 21.8" stroke="rgba(226,181,82,0.72)" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="2 2"/>
+                <circle cx="8.2" cy="19.8" r="1.4" fill="#e2b552"/>
+              </svg>
+            </span>
             <span class="act-slot-body">
               <strong class="web-act-main" id="web-basic-name">淬锋剑斩</strong>
               <span class="web-combo-beads" id="web-combo-beads" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -817,6 +825,15 @@
           </button>
 
           <button type="button" class="web-act-btn is-skill is-spirit" id="btn-spirit-skill" aria-label="释放流派绝技">
+            <span class="ink-slot-ico" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <circle cx="14" cy="14" r="9.2" stroke="currentColor" stroke-width="1.45" stroke-dasharray="4 2.2" opacity="0.65"/>
+                <path d="M14 4.2V23.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+                <path d="M10.4 9.5L14 4.2L17.6 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M9.6 17.4H18.4" stroke="#8a611c" stroke-width="1.65" stroke-linecap="round"/>
+                <circle cx="14" cy="14" r="2.2" fill="#255d4f"/>
+              </svg>
+            </span>
             <span class="act-slot-body">
               <strong class="web-act-main" id="web-skill-name">古胚震岳</strong>
               <small class="web-act-meta" id="web-skill-cd">就绪</small>
@@ -829,6 +846,14 @@
             <span class="web-ult-clip" aria-hidden="true">
               <span class="ult-prog web-ult-prog" id="intent-fill"></span>
             </span>
+            <span class="ink-slot-ico" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <path d="M14 3.6V22.8M11.4 8.2L14 3.6L16.6 8.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M6.4 8.2L9.4 20.6M4.8 11.6L6.4 8.2L9.2 10.6" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" opacity="0.82"/>
+                <path d="M21.6 8.2L18.6 20.6M18.8 10.6L21.6 8.2L23.2 11.6" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" opacity="0.82"/>
+                <path d="M9.2 22.8H18.8" stroke="#c8963e" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </span>
             <span class="act-slot-body">
               <strong class="web-act-main" id="web-ult-name">万剑归宗</strong>
               <small class="web-act-meta" id="web-ult-pct">0%</small>
@@ -837,7 +862,17 @@
             <div class="web-skill-hover-tip" id="tip-skill-ult" role="tooltip"></div>
           </button>
 
+          <div class="web-xx-spell-strip" id="web-xx-spell-strip" role="group" aria-label="飞剑剑诀快捷栏" hidden></div>
+
+          <span class="web-bar-ink-sep" aria-hidden="true"></span>
+
           <button type="button" class="web-act-btn is-roam" id="btn-auto-roam" aria-pressed="false">
+            <span class="ink-slot-ico" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <path d="M6.5 21.5L21.2 6.8M16.5 6.8H21.2V11.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M21.5 21.5L6.8 6.8M6.8 11.5V6.8H11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+              </svg>
+            </span>
             <span class="act-slot-body">
               <strong class="web-act-main" id="web-roam-lbl">御敌</strong>
               <small class="web-act-meta" id="web-roam-sub">关</small>
@@ -845,12 +880,10 @@
             <kbd class="web-keycap">R</kbd>
             <div class="web-skill-hover-tip" id="tip-skill-roam" role="tooltip"></div>
           </button>
-
-          <div class="web-xx-spell-strip" id="web-xx-spell-strip" role="group" aria-label="飞剑剑诀快捷栏" hidden></div>
         </div>
 
         <div class="web-controls-hint" tabindex="0" aria-label="查看键位说明">
-          <span class="web-hint-pill-lbl">? 键位</span>
+          <span class="web-hint-pill-lbl">诀</span>
           <div class="web-controls-popover" role="tooltip">
             <div class="web-ctrl-pop-title">山海御剑键位</div>
             <div class="web-ctrl-pop-line">左键点怪 锁敌连放 · Tab 切敌 · WASD/点空地 移步 · Space 剑斩 · Q/E 绝技/万剑 · R 御敌 · Esc 解锁/老板键</div>
@@ -1227,6 +1260,6 @@
   <script defer src="./tribulation-trial.js?v=sw54"></script>
   <script defer src="./webgl-big-world.js?v=sw63"></script>
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
-  <script defer src="./web-world.js?v=sw63"></script>
+  <script defer src="./web-world.js?v=sw64"></script>
 </body>
 </html>

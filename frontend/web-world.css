@@ -16256,6 +16256,466 @@ body.web-world-body .web-combat-row .web-act-btn.is-roam {
   color: #fffdf7;
 }
 
+/* ==========================================================================
+   sw64: 水墨画卷 · 方印技能栏（宣纸墨轴底座 + 46×46 焦墨飞白方印槽）
+   严格控制单行高度 52px，结合 4px 间距与 20px 修为条 => combinedBottomH <= 76px
+   ========================================================================== */
+body.web-world-body .web-bottom-dock {
+  gap: 4px;
+}
+
+body.web-world-body .web-dock-skills-wrap {
+  width: auto;
+  max-width: 100%;
+  gap: 8px;
+}
+
+body.web-world-body .web-bottom-dock .web-combat-row.is-ink-scroll-bar {
+  position: relative;
+  flex: 0 0 auto;
+  width: auto;
+  height: 52px;
+  min-height: 52px;
+  max-height: 52px;
+  padding: 3px 10px;
+  gap: 5px;
+  border-radius: 3px;
+  border: 1.5px solid #26221d;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 252, 244, 0.85) 0%, rgba(242, 234, 217, 0.96) 62%, rgba(226, 215, 193, 0.98) 100%);
+  box-shadow:
+    0 6px 18px rgba(18, 16, 13, 0.24),
+    inset 0 0 0 1px rgba(186, 150, 82, 0.42),
+    inset 0 1px 0 rgba(255, 252, 245, 0.9);
+  overflow: visible;
+}
+
+/* 画卷左右乌木鎏金卷轴端头 */
+body.web-world-body .web-bottom-dock .web-combat-row.is-ink-scroll-bar::before,
+body.web-world-body .web-bottom-dock .web-combat-row.is-ink-scroll-bar::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 6px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #c89b44 0%, #c89b44 12%, #24201c 14%, #3c362e 50%, #1c1916 86%, #c89b44 88%, #c89b44 100%);
+  box-shadow: 0 2px 6px rgba(16, 14, 11, 0.35);
+  pointer-events: none;
+}
+
+body.web-world-body .web-bottom-dock .web-combat-row.is-ink-scroll-bar::before {
+  left: -5px;
+}
+
+body.web-world-body .web-bottom-dock .web-combat-row.is-ink-scroll-bar::after {
+  right: -5px;
+}
+
+/* 去除旧版按钮间横排伪分隔线，改用真实方印槽 */
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn + .web-act-btn::before {
+  display: none !important;
+}
+
+.web-bar-ink-sep {
+  display: inline-block;
+  width: 1px;
+  height: 32px;
+  margin: 0 2px;
+  flex: 0 0 auto;
+  background: linear-gradient(180deg, rgba(38, 34, 29, 0) 0%, rgba(38, 34, 29, 0.38) 50%, rgba(38, 34, 29, 0) 100%);
+}
+
+/* 方正水墨方印技能格（48×44px） */
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn {
+  position: relative;
+  flex: 0 0 auto;
+  width: 48px;
+  min-width: 48px;
+  max-width: 48px;
+  height: 44px;
+  padding: 2px 2px 3px;
+  gap: 0;
+  border-radius: 3px;
+  border: 1.5px solid rgba(28, 25, 21, 0.44);
+  background:
+    radial-gradient(circle at 50% 34%, rgba(255, 253, 248, 0.96) 0%, rgba(240, 232, 214, 0.98) 72%, rgba(226, 216, 196, 1) 100%);
+  box-shadow:
+    0 2px 5px rgba(18, 16, 13, 0.14),
+    inset 0 0 0 1px rgba(255, 252, 245, 0.72);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  color: #1c1a17;
+  transition: transform 0.12s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #1c1a17;
+  box-shadow:
+    0 5px 12px rgba(18, 16, 13, 0.22),
+    inset 0 0 0 1px rgba(212, 174, 96, 0.7);
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+/* 槽内手绘水墨 SVG 图标 */
+.web-combat-row.is-ink-scroll-bar .ink-slot-ico {
+  position: relative;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: -1px;
+  pointer-events: none;
+}
+
+.web-combat-row.is-ink-scroll-bar .ink-slot-ico svg {
+  width: 23px;
+  height: 23px;
+  display: block;
+}
+
+/* 底部紧凑题字 */
+.web-combat-row.is-ink-scroll-bar .act-slot-body {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  line-height: 1;
+}
+
+.web-combat-row.is-ink-scroll-bar .act-slot-body .web-act-main {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  max-width: 44px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+}
+
+.web-combat-row.is-ink-scroll-bar .act-slot-body .web-act-meta {
+  position: absolute;
+  top: -27px;
+  right: 1px;
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 0 2.5px;
+  border-radius: 2px;
+  line-height: 1.25;
+  background: rgba(248, 243, 232, 0.92);
+  color: #255d4f;
+  border: 1px solid rgba(37, 93, 79, 0.28);
+  pointer-events: none;
+}
+
+/* 左上角精巧墨印键帽 */
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn .web-keycap {
+  position: absolute;
+  top: 1.5px;
+  left: 1.5px;
+  z-index: 3;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 2.5px;
+  border-radius: 2px;
+  background: rgba(28, 26, 23, 0.86);
+  border: 1px solid rgba(210, 174, 102, 0.52);
+  color: #f6efe0;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none;
+}
+
+/* ① 普攻·淬锋剑斩：焦墨漆底 + 鎏金连击珠 */
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-basic {
+  width: 50px;
+  min-width: 50px;
+  max-width: 50px;
+  border-color: #141210;
+  background:
+    radial-gradient(circle at 50% 30%, #342f29 0%, #1d1a17 70%, #12100e 100%);
+  color: #f6efe0;
+  box-shadow:
+    0 3px 9px rgba(14, 12, 10, 0.34),
+    inset 0 0 0 1px rgba(216, 176, 94, 0.42);
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-basic .web-act-main {
+  display: none;
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-basic .ink-slot-ico {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 1px;
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-basic .ink-slot-ico svg {
+  width: 26px;
+  height: 26px;
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-combo-beads {
+  margin-top: 0;
+  gap: 3px;
+}
+
+/* ② 绝技 (Q)：青玉墨光 */
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-skill.is-ready {
+  border-color: #255d4f;
+  background:
+    radial-gradient(circle at 50% 32%, #f4fbf8 0%, #dfeee8 75%, #cbe2da 100%);
+  color: #19473c;
+  box-shadow:
+    0 2px 8px rgba(37, 93, 79, 0.24),
+    inset 0 0 0 1px rgba(37, 93, 79, 0.32);
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-skill.is-ready::after {
+  display: none;
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-skill.is-cd {
+  opacity: 0.72;
+  background: #e3dcd0;
+  color: #5b554b;
+}
+
+/* ③ 奥义·万剑归宗 (E)：朱砂鎏金蓄势槽 */
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-ult {
+  border-color: rgba(158, 48, 38, 0.55);
+  background:
+    radial-gradient(circle at 50% 32%, #fcf6ef 0%, #f1e3d3 76%, #e7d4be 100%);
+  color: #6b221b;
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-ult .web-ult-prog {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, rgba(158, 48, 38, 0.16) 0%, rgba(206, 134, 52, 0.34) 100%);
+  transition: width 0.22s ease;
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-ult .web-act-meta {
+  color: #9e3026;
+  border-color: rgba(158, 48, 38, 0.32);
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-ult.is-ready {
+  border-color: #9e3026;
+  background:
+    radial-gradient(circle at 50% 28%, #b83a2d 0%, #8f261d 72%, #6e1a13 100%);
+  color: #fff8eb;
+  box-shadow:
+    0 3px 12px rgba(158, 48, 38, 0.42),
+    inset 0 0 0 1px rgba(242, 206, 120, 0.7);
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-ult.is-ready::after {
+  display: none;
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-ult.is-ready .web-act-main {
+  color: #fff8eb;
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-ult.is-ready .web-act-meta {
+  background: #e2b552;
+  color: #2b1608;
+  border-color: #fff4d4;
+}
+
+/* ④ 御敌 (R)：方印开关 */
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-roam {
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-roam.is-active,
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-roam[aria-pressed="true"] {
+  border-color: #1f5346;
+  background:
+    radial-gradient(circle at 50% 30%, #2f7261 0%, #215447 75%, #194137 100%);
+  color: #f6efe0;
+  box-shadow:
+    0 3px 10px rgba(37, 93, 79, 0.36),
+    inset 0 0 0 1px rgba(196, 232, 218, 0.42);
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-roam.is-active .web-act-meta,
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-roam[aria-pressed="true"] .web-act-meta {
+  background: #e2b552;
+  color: #1f1b15;
+  border-color: #fff4d4;
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-roam.is-active::after,
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn.is-roam[aria-pressed="true"]::after {
+  display: none;
+}
+
+/* ⑤ 五行飞剑法术方印快捷栏（与主技能格同高 44×44px，水墨矿物色晕染） */
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-xx-spell-strip {
+  height: 44px;
+  max-height: 44px;
+  padding-left: 6px;
+  margin-left: 1px;
+  gap: 4px;
+  border-left: 1px solid rgba(38, 34, 29, 0.26);
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .xx-hotbar-btn {
+  position: relative;
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  height: 44px;
+  padding: 2px 2px 3px;
+  border-radius: 3px;
+  border: 1.5px solid var(--el-col, #255d4f);
+  background:
+    radial-gradient(circle at 50% 34%, rgba(255, 253, 248, 0.96) 0%, rgba(244, 237, 222, 0.96) 72%, rgba(230, 220, 200, 1) 100%);
+  box-shadow:
+    0 2px 5px rgba(18, 16, 13, 0.14),
+    inset 0 0 0 1px rgba(255, 252, 245, 0.72),
+    inset 0 -8px 14px -8px var(--el-col, #255d4f);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: visible;
+  transition: transform 0.12s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .xx-hotbar-btn:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 5px 12px rgba(18, 16, 13, 0.22),
+    0 0 0 1px var(--el-col, #255d4f);
+}
+
+.xx-hotbar-btn:hover .web-skill-hover-tip,
+.xx-hotbar-btn:focus-visible .web-skill-hover-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+.xx-hb-seal {
+  position: absolute;
+  top: 1.5px;
+  left: 1.5px;
+  width: 13px;
+  height: 13px;
+  border-radius: 2px;
+  background: var(--el-col, #255d4f);
+  color: #fffdf7;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.xx-hb-mp {
+  position: absolute;
+  top: 1.5px;
+  right: 2px;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #5b554b;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.xx-hotbar-btn.is-nomp .xx-hb-mp {
+  color: #9e3026;
+}
+
+.xx-hb-ico {
+  width: 21px;
+  height: 21px;
+  color: var(--el-col, #255d4f);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0;
+  pointer-events: none;
+}
+
+.xx-hb-ico svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+body.web-world-body .web-combat-row.is-ink-scroll-bar .xx-hb-name {
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.05;
+  color: #1c1a17;
+}
+
+.xx-hb-cd-veil {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: rgba(24, 22, 19, 0.68);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.xx-hb-cd-veil b {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff6e0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ⑥ 右侧「诀」朱墨小印键位标 */
+body.web-world-body .web-bottom-dock .web-controls-hint {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1.5px solid rgba(158, 48, 38, 0.65);
+  background: linear-gradient(180deg, #faf4e6 0%, #ede3ce 100%);
+  color: #9e3026;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 3px 8px rgba(18, 16, 13, 0.16), inset 0 0 0 1px rgba(158, 48, 38, 0.18);
+}
+
+body.web-world-body .web-bottom-dock .web-controls-hint:hover,
+body.web-world-body .web-bottom-dock .web-controls-hint:focus-within {
+  background: #9e3026;
+  border-color: #7c221a;
+  color: #fffdf7;
+}
+
 .xx-offline-opt-top {
   display: flex;
   align-items: center;
