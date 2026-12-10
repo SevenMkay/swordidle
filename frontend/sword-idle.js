@@ -9284,6 +9284,239 @@
       </svg>`;
   }
 
+  const ACTIVITY_CENTER_BTN_META = {
+    hunt: { name: '挥剑', sub: '斩妖', toast: '' },
+    meditate: { name: '吐纳', sub: '聚气', toast: '吐纳聚气，灵韵流转' },
+    'gather-herb': { name: '采撷', sub: '灵草', toast: '' },
+    'gather-wood': { name: '挥斧', sub: '伐木', toast: '' },
+    'gather-mine': { name: '执镐', sub: '采矿', toast: '' },
+    'gather-fish': { name: '起竿', sub: '垂钓', toast: '' },
+    'craft-alchemy': { name: '控火', sub: '炼丹', toast: '' },
+    'craft-forge': { name: '锻锤', sub: '淬火', toast: '' },
+    'craft-cook': { name: '掌勺', sub: '烹膳', toast: '' },
+    'craft-talisman': { name: '落笔', sub: '制符', toast: '' },
+  };
+
+  const ACTIVITY_LEFT_BTN_LABELS = {
+    meditate: '吐纳中 ▾',
+    'gather-herb': '采药中 ▾',
+    'gather-wood': '伐木中 ▾',
+    'gather-mine': '采矿中 ▾',
+    'gather-fish': '垂钓中 ▾',
+    'craft-alchemy': '炼丹中 ▾',
+    'craft-forge': '锻器中 ▾',
+    'craft-cook': '烹膳中 ▾',
+    'craft-talisman': '制符中 ▾',
+  };
+
+  let lastActivityPulseToastAt = 0;
+  let slashPulseTimer = null;
+
+  function triggerActivityPulse(spec) {
+    const s = spec || resolveActivitySceneSpec(state.world);
+    root.WebGLInkStage?.pulseActivityAction?.();
+    playSwordChime('normal');
+    const btn = $('#btn-slash-main');
+    if (btn) {
+      btn.classList.remove('is-pulsing');
+      void btn.offsetWidth;
+      btn.classList.add('is-pulsing');
+      clearTimeout(slashPulseTimer);
+      slashPulseTimer = setTimeout(() => btn.classList.remove('is-pulsing'), 180);
+    }
+    const meta = ACTIVITY_CENTER_BTN_META[s.key] || null;
+    if (meta && meta.toast && Date.now() - lastActivityPulseToastAt >= 2200) {
+      lastActivityPulseToastAt = Date.now();
+      toast(meta.toast);
+    }
+  }
+
+  function findFirstUnlockedGatherNode(w, skill) {
+    const list = Array.isArray(w?.xx?.gather_nodes) ? w.xx.gather_nodes : [];
+    const unlocked = list.find((n) => n && n.skill === skill && n.unlocked !== false);
+    if (unlocked) return unlocked;
+    return list.find((n) => n && n.skill === skill) || null;
+  }
+
+  function syncDaoActionDeckButtons(w, spec) {
+    const s = spec || resolveActivitySceneSpec(w);
+    const hunting = !!w?.zone?.hunting;
+    const btnMeta = ACTIVITY_CENTER_BTN_META[s.key] || ACTIVITY_CENTER_BTN_META.hunt;
+    if (s.mode === 'hunt') {
+      setTextIfChanged('mob-slash-name', btnMeta.name);
+      setTextIfChanged('mob-slash-sub', state.mobileLockCasting ? '连斩中' : btnMeta.sub);
+    } else {
+      setTextIfChanged('mob-slash-name', btnMeta.name);
+      setTextIfChanged('mob-slash-sub', btnMeta.sub);
+    }
+    const autoBtn = $('#btn-auto-hunt');
+    if (autoBtn) {
+      const popOpen = !$('#mob-state-switcher')?.hidden;
+      autoBtn.classList.toggle('is-on', popOpen || (s.mode === 'hunt' && hunting));
+      autoBtn.setAttribute('aria-expanded', popOpen ? 'true' : 'false');
+      const mainLbl = s.mode === 'hunt'
+        ? (hunting ? '御敌中 ▾' : '野外斩妖 ▾')
+        : (ACTIVITY_LEFT_BTN_LABELS[s.key] || '切境中 ▾');
+      const subLbl = s.mode === 'hunt'
+        ? (hunting ? '切境 · 挂机' : '切境 · 待命')
+        : '切境换事';
+      const nextAutoHtml = `${mainLbl}<small>${subLbl}</small>`;
+      if (state.hudCache.autoBtnHtml !== nextAutoHtml) {
+        state.hudCache.autoBtnHtml = nextAutoHtml;
+        autoBtn.innerHTML = nextAutoHtml;
+      }
+    }
+  }
+
+  function renderMobileStateSwitcher(w) {
+    const pop = $('#mob-state-switcher');
+    if (!pop) return;
+    const world = w || state.world || {};
+    const spec = resolveActivitySceneSpec(world);
+    const hunting = !!world.zone?.hunting;
+    const herbNode = findFirstUnlockedGatherNode(world, 'herb');
+    const woodNode = findFirstUnlockedGatherNode(world, 'wood');
+    const mineNode = findFirstUnlockedGatherNode(world, 'mine');
+    const fishNode = findFirstUnlockedGatherNode(world, 'fish');
+    const shelved = world.xx?.schedule?.shelved || null;
+    const hasShelvedCraft = !!(shelved && shelved.mode === 'craft');
+    const craftSub = hasShelvedCraft
+      ? `续炼 · ${shelved.label || '搁置工单'}`
+      : '丹房炼丹 / 锻器';
+    const areaName = String(world.area || '青石古道').replace(/^\d+:/, '');
+
+    pop.innerHTML = `
+      <div class="mob-sw-head">
+        <div class="mob-sw-title"><span class="mob-sw-seal">境</span>切境换事</div>
+        <button type="button" class="mob-sw-close" data-sw-close="1" aria-label="关闭切境浮窗">×</button>
+      </div>
+      <div class="mob-sw-grid">
+        <div class="mob-sw-item is-wide ${spec.mode === 'hunt' ? 'is-active' : ''}" role="button" tabindex="0" data-sw-act="hunt">
+          <div class="mob-sw-item-main">
+            <span class="mob-sw-item-name">野外斩妖</span>
+            <span class="mob-sw-item-sub">${esc(areaName)} · 历练斩妖</span>
+          </div>
+          <button type="button" class="mob-sw-autochip ${hunting ? 'is-on' : ''}" data-sw-toggle-auto="1">自动御敌: ${hunting ? '开' : '关'}</button>
+        </div>
+        <button type="button" class="mob-sw-item ${spec.key === 'meditate' ? 'is-active' : ''}" data-sw-act="meditate">
+          <div class="mob-sw-item-main">
+            <span class="mob-sw-item-name">静室吐纳</span>
+            <span class="mob-sw-item-sub">蒲团聚气修心</span>
+          </div>
+          <span class="mob-sw-tag">${spec.key === 'meditate' ? '当前' : '静修'}</span>
+        </button>
+        <button type="button" class="mob-sw-item ${spec.key === 'gather-herb' ? 'is-active' : ''}" data-sw-act="gather-herb">
+          <div class="mob-sw-item-main">
+            <span class="mob-sw-item-name">百草采药</span>
+            <span class="mob-sw-item-sub">${esc(herbNode?.name || '采撷灵草')}</span>
+          </div>
+          <span class="mob-sw-tag">${spec.key === 'gather-herb' ? '当前' : '采集'}</span>
+        </button>
+        <button type="button" class="mob-sw-item ${spec.key === 'gather-wood' ? 'is-active' : ''}" data-sw-act="gather-wood">
+          <div class="mob-sw-item-main">
+            <span class="mob-sw-item-name">林海伐木</span>
+            <span class="mob-sw-item-sub">${esc(woodNode?.name || '采伐灵木')}</span>
+          </div>
+          <span class="mob-sw-tag">${spec.key === 'gather-wood' ? '当前' : '采集'}</span>
+        </button>
+        <button type="button" class="mob-sw-item ${spec.key === 'gather-mine' ? 'is-active' : ''}" data-sw-act="gather-mine">
+          <div class="mob-sw-item-main">
+            <span class="mob-sw-item-name">青石采矿</span>
+            <span class="mob-sw-item-sub">${esc(mineNode?.name || '开采灵矿')}</span>
+          </div>
+          <span class="mob-sw-tag">${spec.key === 'gather-mine' ? '当前' : '采集'}</span>
+        </button>
+        <button type="button" class="mob-sw-item ${spec.key === 'gather-fish' ? 'is-active' : ''}" data-sw-act="gather-fish">
+          <div class="mob-sw-item-main">
+            <span class="mob-sw-item-name">寒潭垂钓</span>
+            <span class="mob-sw-item-sub">${esc(fishNode?.name || '寒潭垂钓')}</span>
+          </div>
+          <span class="mob-sw-tag">${spec.key === 'gather-fish' ? '当前' : '采集'}</span>
+        </button>
+        <button type="button" class="mob-sw-item ${spec.mode === 'craft' ? 'is-active' : ''}" data-sw-act="craft">
+          <div class="mob-sw-item-main">
+            <span class="mob-sw-item-name">洞府炼制</span>
+            <span class="mob-sw-item-sub">${esc(craftSub)}</span>
+          </div>
+          <span class="mob-sw-tag">${hasShelvedCraft ? '续炼' : (spec.mode === 'craft' ? '当前' : '前往')}</span>
+        </button>
+      </div>
+    `;
+  }
+
+  function closeMobileStateSwitcher() {
+    const pop = $('#mob-state-switcher');
+    if (pop && !pop.hidden) {
+      pop.hidden = true;
+      syncDaoActionDeckButtons(state.world);
+    }
+  }
+
+  function toggleMobileStateSwitcher(forceOpen) {
+    const pop = $('#mob-state-switcher');
+    if (!pop) return;
+    const nextOpen = typeof forceOpen === 'boolean' ? forceOpen : pop.hidden;
+    pop.hidden = !nextOpen;
+    if (nextOpen) {
+      renderMobileStateSwitcher(state.world);
+    }
+    syncDaoActionDeckButtons(state.world);
+  }
+
+  async function handleMobileStateSwitch(act) {
+    const world = state.world || {};
+    closeMobileStateSwitcher();
+    playSwordChime('normal');
+    if (act === 'hunt') {
+      state.hudCache.webglActivityKey = 'hunt';
+      root.WebGLInkStage?.setActivityMode?.('hunt');
+      await doAction('xx_schedule_set', {
+        mode: 'hunt',
+        target_id: world.area || '0:稻草人',
+        count: 0,
+        loop: true,
+      });
+      return;
+    }
+    if (act === 'meditate') {
+      state.hudCache.webglActivityKey = 'meditate';
+      root.WebGLInkStage?.setActivityMode?.('meditate');
+      await doAction('xx_schedule_set', { mode: 'meditate' });
+      return;
+    }
+    if (act.startsWith('gather-')) {
+      const skill = act.slice('gather-'.length);
+      const node = findFirstUnlockedGatherNode(world, skill);
+      if (!node) {
+        toast('尚未解锁该采集灵脉，前往洞府查看');
+        state.dongfuSeg = 'gather';
+        state.gatherFilter = skill;
+        switchTab('dongfu');
+        renderDongfuTab();
+        return;
+      }
+      state.hudCache.webglActivityKey = act;
+      root.WebGLInkStage?.setActivityMode?.(act);
+      await doAction('xx_schedule_set', {
+        mode: 'gather',
+        target_id: node.id,
+        count: 0,
+        loop: true,
+      });
+      return;
+    }
+    if (act === 'craft') {
+      const shelved = world.xx?.schedule?.shelved || null;
+      if (shelved && shelved.mode === 'craft') {
+        await doAction('xx_schedule_resume', {});
+      } else {
+        state.dongfuSeg = 'alchemy';
+        switchTab('dongfu');
+        renderDongfuTab();
+      }
+    }
+  }
+
   function renderDaoActivityStage(w) {
     const paneDao = $('#pane-dao');
     const stage = $('#sword-stage');
@@ -9292,6 +9525,19 @@
     const spec = resolveActivitySceneSpec(w);
     paneDao.dataset.activityMode = spec.mode;
     stage.dataset.activity = spec.key;
+
+    // 始终同步 3D WebGL 活动景别（包含 'hunt'）
+    if (state.hudCache.webglActivityKey !== spec.key) {
+      state.hudCache.webglActivityKey = spec.key;
+      root.WebGLInkStage?.setActivityMode?.(spec.key);
+    }
+
+    syncDaoActionDeckButtons(w, spec);
+
+    const switcherPop = $('#mob-state-switcher');
+    if (switcherPop && !switcherPop.hidden) {
+      renderMobileStateSwitcher(w);
+    }
 
     if (spec.mode === 'hunt') {
       sceneEl.hidden = true;
@@ -9307,6 +9553,7 @@
     const rem = Number(sch.remaining_count || 0);
     const actTxt = spec.action + (rem > 0 ? ` · 余${rem}` : '');
 
+    // 仅保留顶部浮匾与底部修为微条，中央全透明透显 2.5D/3D WebGL 宋画水墨舞台
     if (state.hudCache.activitySceneKey !== spec.key) {
       state.hudCache.activitySceneKey = spec.key;
       sceneEl.innerHTML = `
@@ -9314,7 +9561,6 @@
           <span class="act-loc-dot"></span>
           <strong id="act-loc-txt">${esc(spec.loc)}</strong>
         </div>
-        <div class="act-scene-canvas">${buildActivitySceneSvg(spec.key)}</div>
         <div class="act-status-foot">
           <div class="act-status-row">
             <strong id="act-action-txt">${esc(actTxt)}</strong>
@@ -9330,10 +9576,6 @@
       const pf = $('#act-prog-fill');
       if (pf) pf.style.width = pct + '%';
     }
-
-    // Update center thumb button cleanly for non-hunt modes (crisp 2-char seal text)
-    setTextIfChanged('mob-slash-name', '斩妖');
-    setTextIfChanged('mob-slash-sub', '出城历练');
   }
 
   function syncMobileInboxBadge(w) {
@@ -10334,23 +10576,10 @@
     const basicTag = sch.skills.basic?.tag || '稳健挥斩';
     setTextIfChanged('mob-basic-name', basicName);
     setTextIfChanged('mob-basic-tag', basicTag);
-    if (state.world?.xx?.schedule?.mode === 'hunt' || state.world?.boss_battle || state.world?.endless_active) {
-      setTextIfChanged('mob-slash-name', basicName);
-      setTextIfChanged('mob-slash-sub', state.mobileLockCasting ? '连施中' : '点怪锁敌');
-    }
+    syncDaoActionDeckButtons(w);
 
     syncMobileSpellStateFromWorld(w);
     renderMobileLockCombatBar();
-
-    const autoBtn = $('#btn-auto-hunt');
-    if (autoBtn) {
-      autoBtn.classList.toggle('is-on', hunting);
-      const nextAutoHtml = hunting ? '御敌中<small>点击暂停</small>' : '自动御敌<small>轻松挂机</small>';
-      if (state.hudCache.autoBtnHtml !== nextAutoHtml) {
-        state.hudCache.autoBtnHtml = nextAutoHtml;
-        autoBtn.innerHTML = nextAutoHtml;
-      }
-    }
     updateSpiritSkillButton();
     renderIntentBar();
   }
@@ -13028,7 +13257,10 @@
       settingsBtn.setAttribute('aria-pressed', next === 'settings' ? 'true' : 'false');
     }
     root.WebGLInkStage?.setPaused?.(document.hidden || next !== 'dao');
-    if (next !== 'dao') SwipeTrail.clear();
+    if (next !== 'dao') {
+      SwipeTrail.clear();
+      closeMobileStateSwitcher();
+    }
     hideArtifactTooltip(true);
     renderAll();
     if (next === 'dao') {
@@ -13160,6 +13392,12 @@
       slashBtn.addEventListener('contextmenu', (e) => e.preventDefault());
       slashBtn.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
+        const curSpec = resolveActivitySceneSpec(state.world);
+        if (curSpec.mode !== 'hunt') {
+          suppressSlashClickAt = Date.now();
+          triggerActivityPulse(curSpec);
+          return;
+        }
         stopSlashHold();
         slashHoldActive = true;
         slashHoldPointerId = e.pointerId;
@@ -13200,15 +13438,9 @@
           e.preventDefault();
           return;
         }
-        const curSchMode = String(state.world?.xx?.schedule?.mode || 'meditate');
-        if (curSchMode !== 'hunt' && !state.world?.boss_battle && !state.world?.endless_active) {
-          void doAction('xx_schedule_set', {
-            mode: 'hunt',
-            target_id: state.world?.area || '0:稻草人',
-            count: 0,
-            loop: true,
-          });
-          playSwordChime('normal');
+        const curSpec = resolveActivitySceneSpec(state.world);
+        if (curSpec.mode !== 'hunt') {
+          triggerActivityPulse(curSpec);
           return;
         }
         if (!state.mobileLockCasting) {
@@ -13295,8 +13527,39 @@
       void triggerSpiritAssistCast();
     });
 
-    $('#btn-auto-hunt')?.addEventListener('click', () => {
-      void toggleAutoHunt();
+    $('#btn-auto-hunt')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleMobileStateSwitcher();
+    });
+
+    $('#mob-state-switcher')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const closeBtn = e.target.closest('[data-sw-close]');
+      if (closeBtn) {
+        closeMobileStateSwitcher();
+        return;
+      }
+      const autoChip = e.target.closest('[data-sw-toggle-auto]');
+      if (autoChip) {
+        playSwordChime('normal');
+        void toggleAutoHunt().then(() => {
+          renderMobileStateSwitcher(state.world);
+          syncDaoActionDeckButtons(state.world);
+        });
+        return;
+      }
+      const actEl = e.target.closest('[data-sw-act]');
+      if (actEl) {
+        const act = String(actEl.dataset.swAct || '');
+        if (act) void handleMobileStateSwitch(act);
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      const pop = $('#mob-state-switcher');
+      if (!pop || pop.hidden) return;
+      if (pop.contains(e.target) || e.target.closest('#btn-auto-hunt')) return;
+      closeMobileStateSwitcher();
     });
 
     $('#btn-recommend-gear')?.addEventListener('click', async () => {

@@ -17477,18 +17477,18 @@ body:not(.web-world-body) #pane-dao .action-deck {
   gap: 6px;
 }
 
-/* 4. 中央动态活动场景与人物姿势 (meditate / gather / craft) */
+/* 4. 中央动态活动场景（3D WebGL 舞台常驻透出，仅叠加透明顶部牌匾与底部进度微条） (sw76) */
 body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]) #foe-panel,
 body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]) #sword-center,
 body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]) #spirit-companion,
 body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]) #combo-badge,
-body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]) #float-layer,
-body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]) canvas {
+body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]) #float-layer {
   display: none !important;
 }
 
 .activity-stage-scene {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 6;
   width: 100%;
   height: 100%;
@@ -17496,9 +17496,10 @@ body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 14px 16px;
+  padding: 12px 12px 12px;
   box-sizing: border-box;
-  background: radial-gradient(circle at 50% 42%, #faf6ec 0%, #eee7d7 68%, #e2d9c6 100%);
+  background: transparent;
+  pointer-events: none;
 }
 
 .activity-stage-scene[hidden] {
@@ -17832,3 +17833,175 @@ body:not(.web-world-body) #pane-dao .slash-main-btn span {
 .act-ribbon { transform-origin: 134px 96px; animation: actRibbonWave 2.8s ease-in-out infinite; }
 .act-sword-hover { animation: actSwordHover 3.4s ease-in-out infinite; }
 .act-arm-work { transform-origin: 126px 124px; animation: actArmWork 1.4s ease-in-out infinite; }
+
+/* ==========================================================================
+   sw76 · 3D WebGL 活动舞台透显 + 底部状态感知三键 + 「切境换事」快捷浮窗
+   ========================================================================== */
+body:not(.web-world-body) #pane-dao .thumb-controls {
+  position: relative;
+}
+
+.mob-state-switcher {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 72px;
+  z-index: 42;
+  padding: 10px 10px 11px;
+  border-radius: 12px;
+  background: #f7f2e6;
+  border: 1.5px solid rgba(42, 34, 24, 0.28);
+  box-shadow: 0 -6px 24px rgba(24, 20, 14, 0.18), 0 2px 6px rgba(24, 20, 14, 0.08);
+  box-sizing: border-box;
+  max-width: calc(100% - 20px);
+}
+
+.mob-state-switcher[hidden] {
+  display: none !important;
+}
+
+.mob-sw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(42, 34, 24, 0.16);
+}
+
+.mob-sw-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1f1b16;
+  letter-spacing: 0.04em;
+}
+
+.mob-sw-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: #a93629;
+  color: #fbf7ee;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mob-sw-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 99px;
+  border: 1px solid rgba(42, 34, 24, 0.2);
+  background: rgba(255, 252, 245, 0.9);
+  color: #4a4035;
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.mob-sw-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mob-sw-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(42, 34, 24, 0.18);
+  background: #fbf8f0;
+  color: #201c17;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.mob-sw-item:active {
+  transform: scale(0.98);
+}
+
+.mob-sw-item.is-wide {
+  grid-column: 1 / -1;
+}
+
+.mob-sw-item.is-active {
+  border-color: #255d4f;
+  background: #e9f2ee;
+  box-shadow: inset 0 0 0 1px rgba(37, 93, 79, 0.16);
+}
+
+.mob-sw-item-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.mob-sw-item-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1f1b16;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mob-sw-item-sub {
+  font-size: 10px;
+  color: #6c6152;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mob-sw-tag {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: rgba(37, 93, 79, 0.12);
+  color: #255d4f;
+}
+
+.mob-sw-item.is-active .mob-sw-tag {
+  background: #255d4f;
+  color: #faf6ec;
+}
+
+.mob-sw-autochip {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 99px;
+  border: 1px solid rgba(42, 34, 24, 0.24);
+  background: #f2ebdc;
+  color: #4b4136;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mob-sw-autochip.is-on {
+  border-color: #255d4f;
+  background: #255d4f;
+  color: #faf6ec;
+}
+
+#btn-slash-main.is-pulsing {
+  transform: scale(0.93);
+  box-shadow: 0 0 0 4px rgba(43, 107, 92, 0.26), 0 4px 14px rgba(32, 26, 18, 0.22);
+}

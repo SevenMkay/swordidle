@@ -18,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw75">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw76">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
 </head>
 <body data-game-platform="original" data-world-host="static">
@@ -283,11 +283,14 @@
             </div>
           </div>
 
+          <!-- 切境换事快捷浮窗（锚定于底部三键上方） -->
+          <div class="mob-state-switcher" id="mob-state-switcher" role="dialog" aria-label="切境换事" hidden></div>
+
           <div class="action-deck">
-            <button type="button" class="side-act-btn" id="btn-auto-hunt">自动御敌<small>挂机</small></button>
+            <button type="button" class="side-act-btn" id="btn-auto-hunt" aria-haspopup="dialog" aria-expanded="false">御敌中 ▾<small>切境</small></button>
             <button type="button" class="slash-main-btn" id="btn-slash-main">
               <strong id="mob-slash-name">挥剑</strong>
-              <span id="mob-slash-sub">出剑</span>
+              <span id="mob-slash-sub">斩妖</span>
             </button>
             <button type="button" class="side-act-btn" id="btn-quick-equip">行囊<small>0件</small></button>
           </div>
@@ -526,10 +529,10 @@
   <script defer src="./ink-expansion.js?v=beast1"></script>
   <script defer src="./ink-bestiary.js?v=beast1"></script>
   <script defer src="./ink-mob-3d.js?v=beast1"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw67"></script>
+  <script defer src="./webgl-ink-stage.js?v=sw76"></script>
   <script defer src="./webgl-ceremonies.js?v=sw54"></script>
   <script defer src="./tribulation-trial.js?v=sw54"></script>
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
-  <script defer src="./sword-idle.js?v=sw75"></script>
+  <script defer src="./sword-idle.js?v=sw76"></script>
 </body>
 </html>

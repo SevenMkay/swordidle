@@ -5849,6 +5849,29 @@
     let flashColor = new THREE.Color('#f4d27c');
     let arrayPulse = 0;
 
+    // 非战斗 2.5D/3D 宋画水墨技艺/打坐场景状态（零每帧分配、按需懒构建）
+    const VALID_ACTIVITY_MODES = new Set([
+      'hunt',
+      'meditate',
+      'gather-herb',
+      'gather-wood',
+      'gather-mine',
+      'gather-fish',
+      'craft-alchemy',
+      'craft-forge',
+      'craft-cook',
+      'craft-talisman',
+    ]);
+    let activityMode = 'hunt';
+    let activityDioramaGroup = null;
+    const activityScenes = Object.create(null);
+    let activityToolsRoot = null;
+    let activityToolsOwner = null;
+    const activityToolsByKind = Object.create(null);
+    let activityPulse = 0;
+    let activityAmbientCd = 0;
+    let activityStrikeLatch = false;
+
     // 共享轻量几何体与预分配战斗 VFX 材质池（零战斗中材质创建/销毁与着色器卡顿）
     let sharedSlashGeo = null;
     let sharedDropGeo = null;
@@ -6817,6 +6840,9 @@
       flyingSwordGroup = null;
       incarnateSilkGroup = null;
       incarnateSilkMats = [];
+      activityToolsRoot = null;
+      activityToolsOwner = null;
+      for (const k in activityToolsByKind) delete activityToolsByKind[k];
 
       // 主角剑修全阶段常驻显现（早期持剑境：单手主剑；后期御剑境：脚踏唯一本命飞剑）
       swordsmanGroup = build3DSwordsman(cfgPalette, cfgRealmStage, {
@@ -6828,6 +6854,9 @@
       swordsmanGroup.rotation.y = Math.PI + 0.16;
       swordsmanGroup.position.set(0, 0, 0);
       heroAnchor.add(swordsmanGroup);
+      if (activityMode !== 'hunt') {
+        ensureActivityToolsAttached();
+      }
     }
 
     function rebuildPartySwords() {
@@ -7030,6 +7059,7 @@
 
       const baseHpFloor = Math.round(cfgBaseHp * (cfgBossMode ? 4.5 : elite ? 1.85 : species === 'treasure' ? 1.35 : 1.0));
       const hp = Math.max(cfgBossMode ? 800 : 96, baseHpFloor, Math.round(refHit * hitCountTarget));
+      mesh.visible = (activityMode === 'hunt');
       horde.push({
         id: 'mob_' + (nextMobId++),
         mesh,
@@ -9505,6 +9535,7 @@
 
         for (let i = 0; i < 6; i++) spawnHordeMob(true);
         ready = true;
+        applyActivityVisibility();
         if (!paused && !document.hidden) {
           loop();
         }
@@ -9634,10 +9665,10 @@
         rebuildHeroModel();
         syncStageRealmHaloAppearance();
         rebuildPartySwords();
-        if (wheelGroup) wheelGroup.visible = cfgWheelEnabled;
+        if (wheelGroup) wheelGroup.visible = (activityMode === 'hunt') && cfgWheelEnabled;
         if (bossMesh) {
-          bossMesh.visible = cfgBossMode;
-          if (cfgBossMode) syncGiantForm(true);
+          bossMesh.visible = (activityMode === 'hunt') && cfgBossMode;
+          if (activityMode === 'hunt' && cfgBossMode) syncGiantForm(true);
         }
         // Immediately refresh stage horde when switching hunting areas/species in Mobile
         const areaChanged = !cfgBossMode && !cfgTrialMode && (
@@ -10238,6 +10269,1161 @@
     }
 
     /* --------------------------------------------------------------------------
+       4b. 非战斗 2.5D/3D 宋画水墨技艺与打坐场景（9 大懒构建微缩画境 + 触觉脉冲）
+       -------------------------------------------------------------------------- */
+    function ensureActivityDioramaGroup() {
+      if (!scene) return null;
+      if (!activityDioramaGroup) {
+        activityDioramaGroup = new THREE.Group();
+        activityDioramaGroup.position.set(0, STAGE_GROUND_Y, 0);
+        activityDioramaGroup.visible = false;
+        scene.add(activityDioramaGroup);
+      }
+      return activityDioramaGroup;
+    }
+
+    function ensureActivityToolsAttached() {
+      if (!swordsmanGroup || !swordsmanGroup.userData || !swordsmanGroup.userData.rightArm) return null;
+      const rightArm = swordsmanGroup.userData.rightArm;
+      if (activityToolsRoot && activityToolsOwner === swordsmanGroup) return activityToolsRoot;
+
+      activityToolsRoot = new THREE.Group();
+      activityToolsRoot.position.set(0.018, -0.53, 0.052);
+      activityToolsRoot.visible = false;
+      rightArm.add(activityToolsRoot);
+      activityToolsOwner = swordsmanGroup;
+      for (const k in activityToolsByKind) delete activityToolsByKind[k];
+
+      const woodOpts = { lit: '#a9855a', mid: '#6e5032', shadow: '#352414', rim: '#d9bc92', rimStrength: 0.30 };
+      const ironOpts = { lit: '#7c878d', mid: '#3a4246', shadow: '#191d20', rim: '#bdd0d6', rimStrength: 0.45 };
+      const bronzeOpts = { lit: '#d4b46c', mid: '#8b6d34', shadow: '#3d2e14', rim: '#f0dc9e', rimStrength: 0.50 };
+      const bambooOpts = { lit: '#96b37d', mid: '#567848', shadow: '#263a20', rim: '#c7dec0', rimStrength: 0.35 };
+
+      // 1. 伐木青铜墨斧 (axe)
+      const axe = new THREE.Group();
+      const axeHaft = makeOutlinedMesh(new THREE.CylinderGeometry(0.024, 0.028, 0.92, 8), woodOpts, 0.008);
+      axeHaft.position.set(0, 0.30, 0.16);
+      axeHaft.rotation.x = Math.PI * 0.44;
+      axe.add(axeHaft);
+      const axeHead = makeOutlinedMesh(new THREE.BoxGeometry(0.06, 0.24, 0.32), bronzeOpts, 0.010);
+      axeHead.position.set(0, 0.14, 0.60);
+      axeHead.rotation.x = Math.PI * 0.44;
+      axe.add(axeHead);
+      const axeEdge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.025, 0.26, 0.08),
+        getSharedBasicMat('#e6d9b8', false, 0.95)
+      );
+      axeEdge.position.set(0, 0.02, 0.66);
+      axeEdge.rotation.x = Math.PI * 0.44;
+      axe.add(axeEdge);
+      axe.visible = false;
+      activityToolsRoot.add(axe);
+      activityToolsByKind.axe = axe;
+
+      // 2. 采矿玄铁镐 (pickaxe)
+      const pick = new THREE.Group();
+      const pickHaft = makeOutlinedMesh(new THREE.CylinderGeometry(0.023, 0.027, 0.96, 8), woodOpts, 0.008);
+      pickHaft.position.set(0, 0.28, 0.18);
+      pickHaft.rotation.x = Math.PI * 0.44;
+      pick.add(pickHaft);
+      const pickBar = makeOutlinedMesh(new THREE.CylinderGeometry(0.018, 0.045, 0.34, 6), ironOpts, 0.009);
+      pickBar.position.set(0, 0.02, 0.62);
+      pickBar.rotation.x = -0.22;
+      pick.add(pickBar);
+      const pickBack = makeOutlinedMesh(new THREE.CylinderGeometry(0.042, 0.016, 0.28, 6), ironOpts, 0.009);
+      pickBack.position.set(0, 0.26, 0.56);
+      pickBack.rotation.x = 0.25;
+      pick.add(pickBack);
+      pick.visible = false;
+      activityToolsRoot.add(pick);
+      activityToolsByKind.pickaxe = pick;
+
+      // 3. 垂钓青竹鱼竿 + 丝线 (rod)
+      const rod = new THREE.Group();
+      const rodCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0.14, 0.65),
+        new THREE.Vector3(0, 0.26, 1.38),
+        new THREE.Vector3(0, 0.16, 2.02),
+      ]);
+      const rodMesh = makeOutlinedMesh(
+        new THREE.TubeGeometry(rodCurve, 14, 0.018, 6, false),
+        bambooOpts,
+        0.006
+      );
+      rod.add(rodMesh);
+      const silkLine = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.004, 0.004, 1.48, 4),
+        getSharedBasicMat('#eef4ef', false, 0.72)
+      );
+      silkLine.position.set(0, -0.58, 2.02);
+      rod.add(silkLine);
+      rod.userData.silkLine = silkLine;
+      rod.visible = false;
+      activityToolsRoot.add(rod);
+      activityToolsByKind.rod = rod;
+
+      // 4. 铸剑玄铁锻锤 (hammer)
+      const hammer = new THREE.Group();
+      const hamHaft = makeOutlinedMesh(new THREE.CylinderGeometry(0.024, 0.028, 0.66, 8), woodOpts, 0.008);
+      hamHaft.position.set(0, 0.18, 0.16);
+      hamHaft.rotation.x = Math.PI * 0.42;
+      hammer.add(hamHaft);
+      const hamHead = makeOutlinedMesh(new THREE.BoxGeometry(0.14, 0.16, 0.28), ironOpts, 0.011);
+      hamHead.position.set(0, 0.12, 0.46);
+      hamHead.rotation.x = Math.PI * 0.42;
+      hammer.add(hamHead);
+      hammer.visible = false;
+      activityToolsRoot.add(hammer);
+      activityToolsByKind.hammer = hammer;
+
+      // 5. 烹饪青木长勺 (ladle)
+      const ladle = new THREE.Group();
+      const ladleHaft = makeOutlinedMesh(new THREE.CylinderGeometry(0.016, 0.020, 0.86, 7), woodOpts, 0.006);
+      ladleHaft.position.set(0, 0.14, 0.24);
+      ladleHaft.rotation.x = Math.PI * 0.46;
+      ladle.add(ladleHaft);
+      const ladleScoop = makeOutlinedMesh(
+        new THREE.SphereGeometry(0.10, 10, 8, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55),
+        woodOpts,
+        0.007
+      );
+      ladleScoop.position.set(0, 0.04, 0.66);
+      ladle.add(ladleScoop);
+      ladle.visible = false;
+      activityToolsRoot.add(ladle);
+      activityToolsByKind.ladle = ladle;
+
+      // 6. 制符狼毫朱砂笔 (brush)
+      const brush = new THREE.Group();
+      const brushShaft = makeOutlinedMesh(new THREE.CylinderGeometry(0.012, 0.015, 0.58, 7), bambooOpts, 0.005);
+      brushShaft.position.set(0, 0.08, 0.14);
+      brushShaft.rotation.x = Math.PI * 0.52;
+      brush.add(brushShaft);
+      const brushTip = new THREE.Mesh(
+        new THREE.ConeGeometry(0.024, 0.11, 8),
+        getSharedBasicMat('#c83b2b', false, 0.96)
+      );
+      brushTip.position.set(0, 0.05, 0.46);
+      brushTip.rotation.x = Math.PI * 0.52;
+      brush.add(brushTip);
+      brush.visible = false;
+      activityToolsRoot.add(brush);
+      activityToolsByKind.brush = brush;
+
+      return activityToolsRoot;
+    }
+
+    function setActiveActivityTool(kind) {
+      if (!swordsmanGroup) return;
+      const rootTool = ensureActivityToolsAttached();
+      if (!rootTool) return;
+      if (!kind) {
+        rootTool.visible = false;
+        return;
+      }
+      rootTool.visible = true;
+      for (const k in activityToolsByKind) {
+        activityToolsByKind[k].visible = (k === kind);
+      }
+    }
+
+    function buildActivityDiorama(modeKey) {
+      if (activityScenes[modeKey]) return activityScenes[modeKey];
+      const parent = ensureActivityDioramaGroup();
+      if (!parent) return null;
+
+      const g = new THREE.Group();
+      g.visible = false;
+      const ud = g.userData;
+
+      const inkRockOpts = { lit: '#5f6b6c', mid: '#364042', shadow: '#192022', rim: '#99b8b0', rimStrength: 0.36, cunfa: 0.45 };
+      const jadeLeafOpts = { lit: '#5ca384', mid: '#2d6650', shadow: '#16362a', rim: '#9ee0c4', rimStrength: 0.42, windAmp: 0.05 };
+      const strawOpts = { lit: '#ecdcb5', mid: '#c6ab72', shadow: '#6f5a35', rim: '#f8eccd', rimStrength: 0.32 };
+      const woodOpts = { lit: '#9e764d', mid: '#63462a', shadow: '#2d1e12', rim: '#cfa97c', rimStrength: 0.28, cunfa: 0.25 };
+      const bronzeOpts = { lit: '#cbb178', mid: '#7d6638', shadow: '#352915', rim: '#f0d998', rimStrength: 0.52, cunfa: 0.18 };
+
+      if (modeKey === 'meditate') {
+        // 1. 中心草编蒲团
+        const matBase = makeOutlinedMesh(new THREE.CylinderGeometry(0.68, 0.74, 0.16, 20), strawOpts, 0.014);
+        matBase.position.set(0, 0.08, 0.28);
+        g.add(matBase);
+        const matRim = makeOutlinedMesh(new THREE.TorusGeometry(0.66, 0.075, 8, 24), strawOpts, 0.010);
+        matRim.rotation.x = Math.PI * 0.5;
+        matRim.position.set(0, 0.11, 0.28);
+        g.add(matRim);
+
+        // 2. 双层旋转八卦太极灵环 (#255d4f & #c9922b)
+        const outerRingGrp = new THREE.Group();
+        outerRingGrp.position.set(0, 0.035, 0.28);
+        const jadeRingMat = getSharedBasicMat('#255d4f', true, 0.78);
+        const goldRingMat = getSharedBasicMat('#c9922b', true, 0.82);
+        const outerRing = new THREE.Mesh(new THREE.RingGeometry(1.38, 1.50, 48), jadeRingMat);
+        outerRing.rotation.x = -Math.PI * 0.5;
+        outerRingGrp.add(outerRing);
+        const baguaBarGeo = new THREE.BoxGeometry(0.28, 0.015, 0.045);
+        for (let i = 0; i < 8; i++) {
+          const ang = (Math.PI * 2 * i) / 8;
+          const bar = new THREE.Mesh(baguaBarGeo, i % 2 === 0 ? jadeRingMat : goldRingMat);
+          bar.position.set(Math.cos(ang) * 1.24, 0.01, Math.sin(ang) * 1.24);
+          bar.rotation.y = -ang + Math.PI * 0.5;
+          outerRingGrp.add(bar);
+        }
+        g.add(outerRingGrp);
+
+        const innerRingGrp = new THREE.Group();
+        innerRingGrp.position.set(0, 0.042, 0.28);
+        const innerRing = new THREE.Mesh(new THREE.RingGeometry(0.94, 1.04, 40), goldRingMat);
+        innerRing.rotation.x = -Math.PI * 0.5;
+        innerRingGrp.add(innerRing);
+        const innerDotGeo = new THREE.CircleGeometry(0.065, 12);
+        for (let i = 0; i < 2; i++) {
+          const dot = new THREE.Mesh(innerDotGeo, i === 0 ? jadeRingMat : goldRingMat);
+          dot.rotation.x = -Math.PI * 0.5;
+          dot.position.set(i === 0 ? 0.52 : -0.52, 0.01, 0);
+          innerRingGrp.add(dot);
+        }
+        g.add(innerRingGrp);
+
+        // 3. 背后宋画月洞门 + 青瓦檐 + 墨竹
+        const gateGrp = new THREE.Group();
+        gateGrp.position.set(0, 0, -2.10);
+        const plasterOpts = { lit: '#f2ece0', mid: '#ddd4c2', shadow: '#8c8679', rim: '#faf6ec', rimStrength: 0.25, cunfa: 0.12 };
+        const tileOpts = { lit: '#4e5b5c', mid: '#2b3436', shadow: '#14191a', rim: '#8fa8a4', rimStrength: 0.35 };
+        const moonArch = makeOutlinedMesh(new THREE.TorusGeometry(1.52, 0.20, 10, 32), plasterOpts, 0.018);
+        moonArch.position.set(0, 1.52, 0);
+        gateGrp.add(moonArch);
+        const gateCap = makeOutlinedMesh(new THREE.BoxGeometry(3.85, 0.16, 0.42), tileOpts, 0.016);
+        gateCap.position.set(0, 3.10, 0);
+        gateGrp.add(gateCap);
+        for (const side of [-1, 1]) {
+          const pillar = makeOutlinedMesh(new THREE.BoxGeometry(0.46, 2.95, 0.26), plasterOpts, 0.015);
+          pillar.position.set(side * 1.72, 1.48, 0);
+          gateGrp.add(pillar);
+          // 墨竹竹竿与竹叶
+          const stalk = makeOutlinedMesh(new THREE.CylinderGeometry(0.042, 0.056, 3.15, 7), jadeLeafOpts, 0.010);
+          stalk.position.set(side * 2.18, 1.55, 0.28);
+          stalk.rotation.z = side * -0.07;
+          gateGrp.add(stalk);
+          for (let j = 0; j < 3; j++) {
+            const leaf = makeOutlinedMesh(new THREE.ConeGeometry(0.14, 0.62, 4), jadeLeafOpts, 0.008);
+            leaf.position.set(side * (2.02 - j * 0.10), 1.45 + j * 0.58, 0.34);
+            leaf.rotation.z = side * (0.95 + j * 0.18);
+            gateGrp.add(leaf);
+          }
+        }
+        g.add(gateGrp);
+
+        // 4. 水平环绕本命飞剑 + 8 颗升腾青玉灵尘
+        const orbitSwordPivot = new THREE.Group();
+        orbitSwordPivot.position.set(0, 1.12, 0.28);
+        const miniSword = new THREE.Group();
+        const blade = makeOutlinedMesh(
+          createBeveledBladeGeo(1.18, 0.13, 0.042, 0.26),
+          { lit: '#f4fbf8', mid: '#3a8872', shadow: '#193b32', rim: '#92f0d4', rimStrength: 0.78 },
+          0.012
+        );
+        blade.rotation.x = Math.PI * 0.5;
+        blade.position.z = 0.25;
+        miniSword.add(blade);
+        const guard = makeOutlinedMesh(new THREE.BoxGeometry(0.32, 0.05, 0.07), bronzeOpts, 0.008);
+        guard.position.z = -0.32;
+        miniSword.add(guard);
+        const hilt = makeOutlinedMesh(new THREE.CylinderGeometry(0.025, 0.028, 0.30, 7), woodOpts, 0.006);
+        hilt.rotation.x = Math.PI * 0.5;
+        hilt.position.z = -0.48;
+        miniSword.add(hilt);
+        miniSword.position.set(1.26, 0, 0);
+        orbitSwordPivot.add(miniSword);
+        g.add(orbitSwordPivot);
+
+        const motes = [];
+        const moteGeo = new THREE.OctahedronGeometry(0.055, 0);
+        const moteMatA = getSharedBasicMat('#4bc29e', false, 0.85);
+        const moteMatB = getSharedBasicMat('#e6be60', false, 0.85);
+        for (let i = 0; i < 8; i++) {
+          const m = new THREE.Mesh(moteGeo, i % 2 === 0 ? moteMatA : moteMatB);
+          g.add(m);
+          motes.push({ mesh: m, angle: (Math.PI * 2 * i) / 8, radius: 0.72 + (i % 3) * 0.28, phase: i * 0.85 });
+        }
+
+        ud.outerRingGrp = outerRingGrp;
+        ud.innerRingGrp = innerRingGrp;
+        ud.orbitSwordPivot = orbitSwordPivot;
+        ud.miniSword = miniSword;
+        ud.motes = motes;
+      } else if (modeKey === 'gather-herb') {
+        // 1. 青苔灵草土丘
+        const mossOpts = { lit: '#6ca378', mid: '#3a6e4c', shadow: '#1b3826', rim: '#a8dec0', rimStrength: 0.36, cunfa: 0.32 };
+        const knoll = makeOutlinedMesh(new THREE.SphereGeometry(1.12, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), mossOpts, 0.016);
+        knoll.scale.set(1.25, 0.52, 0.95);
+        knoll.position.set(1.05, -0.04, -0.25);
+        g.add(knoll);
+        const sideStone = makeOutlinedMesh(new THREE.DodecahedronGeometry(0.32, 0), inkRockOpts, 0.012);
+        sideStone.scale.set(1.2, 0.6, 0.9);
+        sideStone.position.set(0.35, 0.10, 0.35);
+        g.add(sideStone);
+
+        // 2. 发光青玉灵草簇 (4) + 赤炎花 (3)
+        const herbClusters = [];
+        const jadeGlowMat = getSharedBasicMat('#4ad4a4', true, 0.90);
+        const flameFlowerMat = getSharedBasicMat('#e04c2c', true, 0.94);
+        const stamenMat = getSharedBasicMat('#f7d56e', false, 0.96);
+        const leafGeo = new THREE.ConeGeometry(0.08, 0.48, 4);
+        const herbPositions = [
+          [0.72, 0.36, -0.10], [1.20, 0.46, -0.35], [1.52, 0.32, 0.05], [0.95, 0.42, -0.62],
+        ];
+        herbPositions.forEach((pos, idx) => {
+          const cluster = new THREE.Group();
+          cluster.position.set(pos[0], pos[1], pos[2]);
+          for (let b = 0; b < 4; b++) {
+            const blade = new THREE.Mesh(leafGeo, jadeGlowMat);
+            const ang = (Math.PI * 2 * b) / 4 + idx * 0.4;
+            blade.position.set(Math.cos(ang) * 0.06, 0.20, Math.sin(ang) * 0.06);
+            blade.rotation.set(Math.sin(ang) * 0.38, ang, -Math.cos(ang) * 0.38);
+            cluster.add(blade);
+          }
+          g.add(cluster);
+          herbClusters.push({ group: cluster, baseY: pos[1], phase: idx * 1.3 });
+        });
+
+        const flowerPositions = [[0.92, 0.48, -0.16], [1.38, 0.38, -0.48], [0.68, 0.30, -0.50]];
+        flowerPositions.forEach((pos, idx) => {
+          const fl = new THREE.Group();
+          fl.position.set(pos[0], pos[1], pos[2]);
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.36, 5), jadeGlowMat);
+          stem.position.y = 0.16;
+          fl.add(stem);
+          for (let p = 0; p < 5; p++) {
+            const pa = (Math.PI * 2 * p) / 5;
+            const pet = new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 5), flameFlowerMat);
+            pet.scale.set(1.2, 0.42, 0.72);
+            pet.position.set(Math.cos(pa) * 0.09, 0.36, Math.sin(pa) * 0.09);
+            pet.rotation.y = -pa;
+            fl.add(pet);
+          }
+          const core = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), stamenMat);
+          core.position.y = 0.38;
+          fl.add(core);
+          g.add(fl);
+          herbClusters.push({ group: fl, baseY: pos[1], phase: idx * 1.9 + 0.7 });
+        });
+
+        // 3. 竹编药篓 + 篓中鲜草
+        const basket = new THREE.Group();
+        basket.position.set(-1.12, 0, 0.32);
+        const bBody = makeOutlinedMesh(new THREE.CylinderGeometry(0.32, 0.22, 0.44, 12), strawOpts, 0.012);
+        bBody.position.y = 0.22;
+        basket.add(bBody);
+        const bHandle = makeOutlinedMesh(new THREE.TorusGeometry(0.28, 0.024, 6, 16, Math.PI), strawOpts, 0.008);
+        bHandle.position.y = 0.44;
+        basket.add(bHandle);
+        const bHerb = new THREE.Mesh(leafGeo, jadeGlowMat);
+        bHerb.position.set(0.06, 0.50, 0);
+        bHerb.rotation.z = -0.35;
+        basket.add(bHerb);
+        g.add(basket);
+
+        // 4. 漂浮花粉灵尘
+        const motes = [];
+        const mGeo = new THREE.OctahedronGeometry(0.042, 0);
+        for (let i = 0; i < 8; i++) {
+          const m = new THREE.Mesh(mGeo, i % 2 === 0 ? stamenMat : jadeGlowMat);
+          g.add(m);
+          motes.push({ mesh: m, bx: 0.75 + (i % 4) * 0.24, bz: -0.55 + Math.floor(i / 4) * 0.55, phase: i * 0.9 });
+        }
+
+        ud.herbClusters = herbClusters;
+        ud.motes = motes;
+      } else if (modeKey === 'gather-wood') {
+        // 1. 高耸宋画墨松 + 翠竹林
+        const treeTarget = new THREE.Group();
+        treeTarget.position.set(1.08, 0, -0.22);
+        const trunk = makeOutlinedMesh(new THREE.CylinderGeometry(0.16, 0.24, 2.55, 9), woodOpts, 0.015);
+        trunk.position.y = 1.25;
+        treeTarget.add(trunk);
+        const canopySpecs = [
+          { y: 1.95, r: 0.92, h: 0.65 },
+          { y: 2.48, r: 0.76, h: 0.58 },
+          { y: 2.94, r: 0.52, h: 0.48 },
+        ];
+        canopySpecs.forEach((c) => {
+          const cone = makeOutlinedMesh(new THREE.ConeGeometry(c.r, c.h, 9), jadeLeafOpts, 0.014);
+          cone.position.y = c.y;
+          treeTarget.add(cone);
+        });
+        g.add(treeTarget);
+
+        // 后方伴松与竹林
+        const bgTree = new THREE.Group();
+        bgTree.position.set(2.05, 0, -1.25);
+        const bgTrunk = makeOutlinedMesh(new THREE.CylinderGeometry(0.12, 0.18, 2.85, 8), woodOpts, 0.013);
+        bgTrunk.position.y = 1.40;
+        bgTree.add(bgTrunk);
+        const bgCanopy = makeOutlinedMesh(new THREE.ConeGeometry(0.86, 1.25, 9), jadeLeafOpts, 0.014);
+        bgCanopy.position.y = 2.65;
+        bgTree.add(bgCanopy);
+        g.add(bgTree);
+
+        for (let i = 0; i < 4; i++) {
+          const bk = makeOutlinedMesh(new THREE.CylinderGeometry(0.042, 0.052, 2.7 + (i % 2) * 0.5, 6), jadeLeafOpts, 0.009);
+          bk.position.set(1.55 + i * 0.28, 1.35, -1.65 - (i % 2) * 0.35);
+          bk.rotation.z = (i - 1.5) * 0.04;
+          g.add(bk);
+        }
+
+        // 左侧堆叠原木
+        const logGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.85, 8);
+        const logPos = [[-1.25, 0.12, -0.35], [-1.02, 0.12, -0.35], [-1.14, 0.32, -0.35]];
+        logPos.forEach((p) => {
+          const lg = makeOutlinedMesh(logGeo, woodOpts, 0.010);
+          lg.rotation.x = Math.PI * 0.5;
+          lg.rotation.z = 0.24;
+          lg.position.set(p[0], p[1], p[2]);
+          g.add(lg);
+        });
+
+        ud.treeTarget = treeTarget;
+      } else if (modeKey === 'gather-mine') {
+        // 1. 棱面墨石矿脉巨岩
+        const boulderGrp = new THREE.Group();
+        boulderGrp.position.set(1.08, 0, -0.22);
+        const mainRock = makeOutlinedMesh(new THREE.DodecahedronGeometry(0.82, 0), inkRockOpts, 0.018);
+        mainRock.scale.set(1.18, 0.92, 0.96);
+        mainRock.position.set(0, 0.58, 0);
+        boulderGrp.add(mainRock);
+        const subRock = makeOutlinedMesh(new THREE.DodecahedronGeometry(0.46, 0), inkRockOpts, 0.014);
+        subRock.position.set(0.68, 0.32, 0.26);
+        boulderGrp.add(subRock);
+
+        // 2. 发光赤金 & 青碧晶脉 (7 枚棱晶)
+        const crystals = [];
+        const goldCrysMat = getSharedBasicMat('#f0c451', false, 0.95);
+        const cyanCrysMat = getSharedBasicMat('#56d6c8', false, 0.94);
+        const crysGeo = new THREE.CylinderGeometry(0.01, 0.10, 0.48, 5);
+        const crysSpecs = [
+          { x: -0.32, y: 0.95, z: 0.24, rx: 0.4, rz: 0.45, gold: true },
+          { x: 0.12, y: 1.18, z: 0.06, rx: 0.15, rz: -0.22, gold: false },
+          { x: 0.42, y: 0.92, z: -0.18, rx: -0.3, rz: -0.52, gold: true },
+          { x: -0.48, y: 0.64, z: -0.12, rx: -0.2, rz: 0.72, gold: false },
+          { x: 0.22, y: 0.74, z: 0.48, rx: 0.65, rz: -0.15, gold: true },
+          { x: 0.72, y: 0.58, z: 0.28, rx: 0.2, rz: -0.35, gold: false },
+          { x: -0.10, y: 0.55, z: 0.58, rx: 0.85, rz: 0.12, gold: true },
+        ];
+        crysSpecs.forEach((sp, idx) => {
+          const cm = new THREE.Mesh(crysGeo, sp.gold ? goldCrysMat : cyanCrysMat);
+          cm.position.set(sp.x, sp.y, sp.z);
+          cm.rotation.set(sp.rx, idx * 0.7, sp.rz);
+          boulderGrp.add(cm);
+          crystals.push({ mesh: cm, baseScale: 0.85 + (idx % 3) * 0.18, phase: idx * 1.1 });
+        });
+        g.add(boulderGrp);
+
+        // 左侧矿石木箱
+        const crate = makeOutlinedMesh(new THREE.BoxGeometry(0.56, 0.36, 0.46), woodOpts, 0.012);
+        crate.position.set(-1.18, 0.18, 0.25);
+        crate.rotation.y = 0.28;
+        g.add(crate);
+        const oreChunk = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), goldCrysMat);
+        oreChunk.position.set(-1.14, 0.40, 0.24);
+        g.add(oreChunk);
+
+        ud.boulderGrp = boulderGrp;
+        ud.crystals = crystals;
+      } else if (modeKey === 'gather-fish') {
+        // 1. 青瓷碧玉水池平面
+        const pondMat = getSharedBasicMat('#3f7f70', true, 0.76);
+        const pond = new THREE.Mesh(new THREE.CircleGeometry(1.68, 32), pondMat);
+        pond.rotation.x = -Math.PI * 0.5;
+        pond.scale.set(1.25, 0.86, 1.0);
+        pond.position.set(0.88, 0.035, -0.35);
+        g.add(pond);
+
+        const pondRim = new THREE.Mesh(
+          new THREE.RingGeometry(1.56, 1.72, 32),
+          getSharedBasicMat('#9cc8b9', true, 0.45)
+        );
+        pondRim.rotation.x = -Math.PI * 0.5;
+        pondRim.scale.set(1.25, 0.86, 1.0);
+        pondRim.position.set(0.88, 0.042, -0.35);
+        g.add(pondRim);
+
+        // 2. 浮漂 + 3 道同心扩散水波涟漪
+        const bobber = new THREE.Mesh(
+          new THREE.SphereGeometry(0.06, 8, 8),
+          getSharedBasicMat('#d9422b', false, 0.96)
+        );
+        bobber.position.set(1.06, 0.06, -0.10);
+        g.add(bobber);
+
+        const ripples = [];
+        for (let i = 0; i < 3; i++) {
+          const rMat = new THREE.MeshBasicMaterial({
+            color: '#d8f0e6',
+            transparent: true,
+            opacity: 0.55,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          });
+          const rMesh = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.19, 28), rMat);
+          rMesh.rotation.x = -Math.PI * 0.5;
+          rMesh.position.set(1.06, 0.052, -0.10);
+          g.add(rMesh);
+          ripples.push({ mesh: rMesh, mat: rMat, offset: i / 3 });
+        }
+
+        // 3. 岸边坐石 + 垂柳
+        const seatRock = makeOutlinedMesh(new THREE.DodecahedronGeometry(0.56, 0), inkRockOpts, 0.015);
+        seatRock.scale.set(1.28, 0.62, 1.05);
+        seatRock.position.set(-0.78, 0.22, 0.34);
+        g.add(seatRock);
+
+        const willowGrp = new THREE.Group();
+        willowGrp.position.set(-1.72, 0, -0.78);
+        const wTrunk = makeOutlinedMesh(new THREE.CylinderGeometry(0.10, 0.17, 2.35, 8), woodOpts, 0.013);
+        wTrunk.position.set(0.18, 1.12, 0);
+        wTrunk.rotation.z = -0.24;
+        willowGrp.add(wTrunk);
+        const willowFronds = [];
+        const frondGeo = new THREE.CylinderGeometry(0.012, 0.032, 1.18, 5);
+        for (let i = 0; i < 5; i++) {
+          const frond = makeOutlinedMesh(frondGeo, jadeLeafOpts, 0.006);
+          frond.position.set(0.32 + i * 0.24, 1.65 - i * 0.06, -0.15 + (i % 2) * 0.34);
+          willowGrp.add(frond);
+          willowFronds.push({ mesh: frond, phase: i * 1.1 });
+        }
+        g.add(willowGrp);
+
+        ud.bobber = bobber;
+        ud.ripples = ripples;
+        ud.willowFronds = willowFronds;
+      } else if (modeKey === 'craft-alchemy') {
+        // 1. 三足八卦青铜丹炉
+        const furnace = new THREE.Group();
+        furnace.position.set(0.92, 0, -0.22);
+        const plinth = makeOutlinedMesh(new THREE.CylinderGeometry(0.76, 0.84, 0.12, 12), inkRockOpts, 0.013);
+        plinth.position.y = 0.06;
+        furnace.add(plinth);
+        for (let i = 0; i < 3; i++) {
+          const a = (Math.PI * 2 * i) / 3 + 0.3;
+          const leg = makeOutlinedMesh(new THREE.CylinderGeometry(0.06, 0.085, 0.44, 7), bronzeOpts, 0.010);
+          leg.position.set(Math.cos(a) * 0.36, 0.30, Math.sin(a) * 0.36);
+          leg.rotation.z = -Math.cos(a) * 0.16;
+          leg.rotation.x = Math.sin(a) * 0.16;
+          furnace.add(leg);
+        }
+        const belly = makeOutlinedMesh(new THREE.SphereGeometry(0.54, 16, 12), bronzeOpts, 0.016);
+        belly.scale.set(1.06, 0.86, 1.06);
+        belly.position.y = 0.82;
+        furnace.add(belly);
+        const goldBand = new THREE.Mesh(
+          new THREE.TorusGeometry(0.56, 0.036, 8, 24),
+          getSharedBasicMat('#e6be58', false, 0.94)
+        );
+        goldBand.rotation.x = Math.PI * 0.5;
+        goldBand.position.y = 0.84;
+        furnace.add(goldBand);
+        for (const side of [-1, 1]) {
+          const ear = makeOutlinedMesh(new THREE.TorusGeometry(0.14, 0.032, 6, 12), bronzeOpts, 0.009);
+          ear.position.set(side * 0.56, 1.04, 0);
+          furnace.add(ear);
+        }
+        const lid = new THREE.Group();
+        lid.position.y = 1.24;
+        const lidDome = makeOutlinedMesh(new THREE.ConeGeometry(0.42, 0.28, 12), bronzeOpts, 0.012);
+        lidDome.position.y = 0.12;
+        lid.add(lidDome);
+        const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), getSharedBasicMat('#e6be58', false, 0.96));
+        finial.position.y = 0.32;
+        lid.add(finial);
+        furnace.add(lid);
+
+        // 2. 炉底赤焰炭火 (4 朵火舌)
+        const flames = [];
+        const flameMatA = getSharedBasicMat('#eb5e28', true, 0.92);
+        const flameMatB = getSharedBasicMat('#f7c952', true, 0.90);
+        const flameGeo = new THREE.ConeGeometry(0.11, 0.34, 6);
+        for (let i = 0; i < 4; i++) {
+          const a = (Math.PI * 2 * i) / 4;
+          const fl = new THREE.Mesh(flameGeo, i % 2 === 0 ? flameMatA : flameMatB);
+          fl.position.set(Math.cos(a) * 0.14, 0.26, Math.sin(a) * 0.14);
+          furnace.add(fl);
+          flames.push({ mesh: fl, phase: i * 1.4 });
+        }
+
+        // 3. 炉顶螺旋青玉丹雾 (6 颗)
+        const mistWisps = [];
+        const mistGeo = new THREE.TorusGeometry(0.16, 0.025, 6, 16);
+        const mistMat = getSharedBasicMat('#58c8a2', true, 0.56);
+        for (let i = 0; i < 6; i++) {
+          const w = new THREE.Mesh(mistGeo, mistMat);
+          w.rotation.x = Math.PI * 0.5;
+          furnace.add(w);
+          mistWisps.push({ mesh: w, offset: i / 6 });
+        }
+        g.add(furnace);
+
+        // 4. 剑修掌心与丹炉间飞旋灵火珠 (2)
+        const spiritOrbs = [];
+        const orbGeo = new THREE.SphereGeometry(0.085, 10, 8);
+        for (let i = 0; i < 2; i++) {
+          const o = new THREE.Mesh(orbGeo, i === 0 ? flameMatA : flameMatB);
+          g.add(o);
+          spiritOrbs.push({ mesh: o, phase: i * Math.PI });
+        }
+
+        ud.furnace = furnace;
+        ud.lid = lid;
+        ud.flames = flames;
+        ud.mistWisps = mistWisps;
+        ud.spiritOrbs = spiritOrbs;
+      } else if (modeKey === 'craft-forge') {
+        // 1. 粗木墩 + 玄铁锻砧
+        const anvilGrp = new THREE.Group();
+        anvilGrp.position.set(0.88, 0, -0.15);
+        const stump = makeOutlinedMesh(new THREE.CylinderGeometry(0.42, 0.48, 0.56, 10), woodOpts, 0.014);
+        stump.position.y = 0.28;
+        anvilGrp.add(stump);
+        const ironOpts = { lit: '#6d777c', mid: '#32383d', shadow: '#16191c', rim: '#b4c6cc', rimStrength: 0.42, cunfa: 0.25 };
+        const anvilBase = makeOutlinedMesh(new THREE.BoxGeometry(0.56, 0.22, 0.34), ironOpts, 0.013);
+        anvilBase.position.y = 0.66;
+        anvilGrp.add(anvilBase);
+        const anvilTop = makeOutlinedMesh(new THREE.BoxGeometry(0.82, 0.18, 0.36), ironOpts, 0.014);
+        anvilTop.position.y = 0.84;
+        anvilGrp.add(anvilTop);
+        const anvilHorn = makeOutlinedMesh(new THREE.ConeGeometry(0.14, 0.36, 7), ironOpts, 0.011);
+        anvilHorn.rotation.z = -Math.PI * 0.5;
+        anvilHorn.position.set(0.55, 0.85, 0);
+        anvilGrp.add(anvilHorn);
+
+        // 2. 烧红飞剑剑胚
+        const hotBladeMat = new THREE.MeshBasicMaterial({ color: '#ff6426' });
+        const hotBlade = new THREE.Mesh(createBeveledBladeGeo(1.02, 0.14, 0.04, 0.26), hotBladeMat);
+        hotBlade.rotation.x = Math.PI * 0.5;
+        hotBlade.rotation.z = 0.35;
+        hotBlade.position.set(0.04, 0.96, 0.02);
+        anvilGrp.add(hotBlade);
+        g.add(anvilGrp);
+
+        // 3. 后方暖红锻炉
+        const hearth = new THREE.Group();
+        hearth.position.set(1.88, 0, -1.10);
+        const hBody = makeOutlinedMesh(new THREE.BoxGeometry(0.95, 1.05, 0.78), inkRockOpts, 0.016);
+        hBody.position.y = 0.52;
+        hearth.add(hBody);
+        const coalGlow = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), getSharedBasicMat('#ff5c24', false, 0.94));
+        coalGlow.scale.set(1.2, 0.6, 0.8);
+        coalGlow.position.set(-0.22, 0.58, 0.28);
+        hearth.add(coalGlow);
+        const hFlame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.45, 6), getSharedBasicMat('#ffb842', true, 0.88));
+        hFlame.position.set(-0.22, 0.82, 0.28);
+        hearth.add(hFlame);
+        g.add(hearth);
+
+        ud.anvilGrp = anvilGrp;
+        ud.hotBladeMat = hotBladeMat;
+        ud.hFlame = hFlame;
+      } else if (modeKey === 'craft-cook') {
+        // 1. 青石灶台 + 灵膳瓦釜
+        const stove = new THREE.Group();
+        stove.position.set(0.92, 0, -0.22);
+        const sBase = makeOutlinedMesh(new THREE.CylinderGeometry(0.68, 0.76, 0.62, 12), inkRockOpts, 0.015);
+        sBase.position.y = 0.31;
+        stove.add(sBase);
+        const fireBox = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), getSharedBasicMat('#f06428', false, 0.94));
+        fireBox.position.set(-0.46, 0.22, 0.32);
+        stove.add(fireBox);
+
+        const clayOpts = { lit: '#c98e6a', mid: '#8e543a', shadow: '#442316', rim: '#ebbfa0', rimStrength: 0.38 };
+        const pot = makeOutlinedMesh(new THREE.SphereGeometry(0.52, 16, 12, 0, Math.PI * 2, Math.PI * 0.22, Math.PI * 0.78), clayOpts, 0.015);
+        pot.position.y = 0.84;
+        stove.add(pot);
+        const broth = new THREE.Mesh(
+          new THREE.CircleGeometry(0.42, 18),
+          getSharedBasicMat('#deb85c', true, 0.90)
+        );
+        broth.rotation.x = -Math.PI * 0.5;
+        broth.position.y = 1.04;
+        stove.add(broth);
+
+        // 2. 升腾蒸汽环 (4)
+        const steamRings = [];
+        for (let i = 0; i < 4; i++) {
+          const stMat = new THREE.MeshBasicMaterial({
+            color: '#f2ece0',
+            transparent: true,
+            opacity: 0.55,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          });
+          const stMesh = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.032, 6, 18), stMat);
+          stMesh.rotation.x = Math.PI * 0.5;
+          stove.add(stMesh);
+          steamRings.push({ mesh: stMesh, mat: stMat, offset: i / 4 });
+        }
+        g.add(stove);
+
+        ud.stove = stove;
+        ud.fireBox = fireBox;
+        ud.steamRings = steamRings;
+      } else if (modeKey === 'craft-talisman') {
+        // 1. 花梨木书案
+        const desk = new THREE.Group();
+        desk.position.set(0.86, 0, -0.16);
+        const roseOpts = { lit: '#7c4334', mid: '#4d261d', shadow: '#24100b', rim: '#b87a68', rimStrength: 0.32 };
+        const top = makeOutlinedMesh(new THREE.BoxGeometry(1.28, 0.10, 0.82), roseOpts, 0.014);
+        top.position.y = 0.78;
+        desk.add(top);
+        for (const sx of [-0.54, 0.54]) {
+          for (const sz of [-0.32, 0.32]) {
+            const leg = makeOutlinedMesh(new THREE.BoxGeometry(0.08, 0.78, 0.08), roseOpts, 0.009);
+            leg.position.set(sx, 0.39, sz);
+            desk.add(leg);
+          }
+        }
+        // 砚台 + 朱砂印泥盒
+        const inkstone = makeOutlinedMesh(new THREE.BoxGeometry(0.20, 0.05, 0.26), inkRockOpts, 0.007);
+        inkstone.position.set(0.42, 0.85, -0.18);
+        desk.add(inkstone);
+        const sealBox = makeOutlinedMesh(
+          new THREE.CylinderGeometry(0.09, 0.09, 0.06, 12),
+          { lit: '#d64c38', mid: '#9e2a1c', shadow: '#4c120c', rim: '#f08c78', rimStrength: 0.40 },
+          0.007
+        );
+        sealBox.position.set(0.40, 0.86, 0.18);
+        desk.add(sealBox);
+
+        // 2. 黄裱灵符卷轴
+        const scrollMat = getSharedBasicMat('#ebd27a', true, 0.96);
+        const scroll = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.44), scrollMat);
+        scroll.rotation.x = -Math.PI * 0.5;
+        scroll.rotation.z = 0.14;
+        scroll.position.set(-0.08, 0.84, 0.02);
+        desk.add(scroll);
+        for (const sx of [-0.46, 0.30]) {
+          const roller = makeOutlinedMesh(new THREE.CylinderGeometry(0.028, 0.028, 0.50, 8), woodOpts, 0.006);
+          roller.rotation.x = Math.PI * 0.5;
+          roller.rotation.z = 0.14;
+          roller.position.set(sx, 0.85, 0.02);
+          desk.add(roller);
+        }
+
+        // 3. 悬浮发光朱砂灵符 (5)
+        const runes = [];
+        const runeGeo = new THREE.BoxGeometry(0.14, 0.24, 0.018);
+        const runeMatA = getSharedBasicMat('#d43824', true, 0.90);
+        const runeMatB = getSharedBasicMat('#f0c451', true, 0.90);
+        for (let i = 0; i < 5; i++) {
+          const r = new THREE.Mesh(runeGeo, i % 2 === 0 ? runeMatA : runeMatB);
+          desk.add(r);
+          runes.push({ mesh: r, angle: (Math.PI * 2 * i) / 5, baseY: 1.18 + (i % 2) * 0.22, phase: i * 1.1 });
+        }
+        g.add(desk);
+
+        ud.desk = desk;
+        ud.runes = runes;
+      }
+
+      parent.add(g);
+      activityScenes[modeKey] = g;
+      return g;
+    }
+
+    function applyActivityVisibility() {
+      if (!ready) return;
+      const isHunt = (activityMode === 'hunt');
+
+      // 1. 妖潮、妖王、剑轮、队友、锁定环显隐切换
+      for (let i = 0; i < horde.length; i++) {
+        if (horde[i] && horde[i].mesh) horde[i].mesh.visible = isHunt;
+      }
+      if (bossMesh) bossMesh.visible = isHunt && cfgBossMode;
+      if (wheelGroup) wheelGroup.visible = isHunt && cfgWheelEnabled;
+      if (partyGroup) partyGroup.visible = isHunt;
+      if (arrayMesh) arrayMesh.visible = isHunt;
+      if (qiHaloGroup) qiHaloGroup.visible = isHunt || activityMode === 'meditate';
+      if (lockReticleGroup && !isHunt) lockReticleGroup.visible = false;
+
+      // 2. 微缩活动画境切换
+      if (isHunt) {
+        if (activityDioramaGroup) activityDioramaGroup.visible = false;
+        setActiveActivityTool(null);
+        if (swordsmanGroup) {
+          swordsmanGroup.position.set(0, 0, 0);
+          swordsmanGroup.rotation.set(0, Math.PI + 0.16, 0);
+          swordsmanGroup.scale.setScalar(0.88);
+        }
+      } else {
+        const grp = ensureActivityDioramaGroup();
+        if (grp) grp.visible = true;
+        const activeScene = buildActivityDiorama(activityMode);
+        for (const k in activityScenes) {
+          activityScenes[k].visible = (k === activityMode);
+        }
+        if (activeScene) activeScene.visible = true;
+        ensureActivityToolsAttached();
+      }
+    }
+
+    function setActivityMode(modeKey) {
+      const next = VALID_ACTIVITY_MODES.has(modeKey) ? modeKey : 'hunt';
+      if (next === activityMode && ready) {
+        applyActivityVisibility();
+        return activityMode;
+      }
+      activityMode = next;
+      activityPulse = next !== 'hunt' ? 0.45 : 0;
+      activityAmbientCd = 0;
+      activityStrikeLatch = false;
+      if (ready) {
+        applyActivityVisibility();
+      }
+      return activityMode;
+    }
+
+    function pulseActivityAction() {
+      if (!ready || !scene) return;
+      activityPulse = 1.0;
+      arrayPulse = Math.max(arrayPulse, 0.72);
+      const gy = STAGE_GROUND_Y;
+
+      if (activityMode === 'meditate') {
+        spawn3DRing(0, gy + 0.08, 0.28, 2.35, '#255d4f');
+        spawn3DRing(0, gy + 0.16, 0.28, 1.75, '#c9922b');
+        spawnStageParticles(0, gy + 1.15, 0.28, 12, '#4bc29e', '#e6be60', 0.95, false);
+      } else if (activityMode === 'gather-herb') {
+        spawn3DRing(1.05, gy + 0.28, -0.25, 1.45, '#3a8c62');
+        spawnStageParticles(1.05, gy + 0.65, -0.25, 12, '#4ad4a4', '#e04c2c', 0.92, true);
+      } else if (activityMode === 'gather-wood') {
+        spawn3DRing(1.08, gy + 0.55, -0.22, 1.35, '#7c5a38');
+        spawnStageParticles(0.95, gy + 0.85, -0.15, 12, '#9e764d', '#3e735c', 1.05, true);
+        shakeAmt = Math.max(shakeAmt, 0.06);
+      } else if (activityMode === 'gather-mine') {
+        spawn3DRing(1.02, gy + 0.55, -0.20, 1.50, '#f0c451');
+        spawnStageParticles(0.92, gy + 0.78, -0.12, 14, '#f0c451', '#56d6c8', 1.15, false);
+        shakeAmt = Math.max(shakeAmt, 0.08);
+      } else if (activityMode === 'gather-fish') {
+        spawn3DRing(1.06, gy + 0.06, -0.10, 1.65, '#78c4b0');
+        spawn3DRing(1.06, gy + 0.08, -0.10, 1.10, '#eef7f3');
+        spawnStageParticles(1.06, gy + 0.18, -0.10, 10, '#a4ded0', '#f4faf7', 0.85, false);
+      } else if (activityMode === 'craft-alchemy') {
+        spawn3DRing(0.92, gy + 0.85, -0.22, 1.70, '#48b892');
+        spawn3DRing(0.92, gy + 0.24, -0.22, 1.35, '#eb5e28');
+        spawnStageParticles(0.92, gy + 1.35, -0.22, 14, '#eb5e28', '#58c8a2', 1.0, false);
+      } else if (activityMode === 'craft-forge') {
+        spawn3DRing(0.88, gy + 0.96, -0.15, 1.55, '#ffb842');
+        spawnStageParticles(0.88, gy + 1.02, -0.15, 16, '#ff7a2e', '#ffe078', 1.25, false);
+        shakeAmt = Math.max(shakeAmt, 0.09);
+      } else if (activityMode === 'craft-cook') {
+        spawn3DRing(0.92, gy + 1.06, -0.22, 1.45, '#deb85c');
+        spawnStageParticles(0.92, gy + 1.18, -0.22, 12, '#f2ece0', '#78bfa4', 0.88, false);
+      } else if (activityMode === 'craft-talisman') {
+        spawn3DRing(0.86, gy + 0.92, -0.16, 1.65, '#c83b2b');
+        spawn3DRing(0.86, gy + 1.06, -0.16, 1.20, '#e8b84b');
+        spawnStageParticles(0.86, gy + 1.15, -0.16, 14, '#d43824', '#f5c85c', 0.95, true);
+      } else {
+        spawn3DRing(0, gy + 0.08, 0.25, 1.60, cfgPalette.vfx || '#2b6b5c');
+      }
+    }
+
+    function updateActivityDiorama(dt, dtNorm) {
+      if (activityPulse > 0) activityPulse = Math.max(0, activityPulse - dt * 1.9);
+      activityAmbientCd -= dt;
+      const t = clockTime;
+      const pulse = activityPulse;
+      const sceneGrp = activityScenes[activityMode];
+      const sud = sceneGrp ? sceneGrp.userData : null;
+
+      // 1. 驱动主角剑修在当前技艺中的姿态与手持工具
+      if (swordsmanGroup && swordsmanGroup.userData) {
+        _heroAnimState.mode = 'idle';
+        _heroAnimState.time = t;
+        _heroAnimState.speed = 0;
+        _heroAnimState.slashProgress = 0;
+        _heroAnimState.castProgress = 0;
+        _heroAnimState.dashProgress = 0;
+        _heroAnimState.isYujian = false;
+        animate3DSwordsman(swordsmanGroup, _heroAnimState);
+
+        const ud = swordsmanGroup.userData;
+        if (ud.heldSwordAnchor) ud.heldSwordAnchor.visible = false;
+        if (ud.rideSwordAnchor) ud.rideSwordAnchor.visible = false;
+        if (ud.swordSealRight) ud.swordSealRight.visible = false;
+        swordsmanGroup.scale.setScalar(0.88);
+
+        const bp = ud.bodyPivot;
+        const torso = ud.torsoGroup;
+        const head = ud.headGroup;
+        const lArm = ud.leftArm;
+        const rArm = ud.rightArm;
+        const lLeg = ud.leftLeg;
+        const rLeg = ud.rightLeg;
+
+        if (activityMode === 'meditate') {
+          setActiveActivityTool(null);
+          const levitate = 0.06 + Math.sin(t * 2.0) * 0.065 + pulse * 0.14;
+          swordsmanGroup.position.set(0, -0.22 + levitate, -0.07);
+          swordsmanGroup.rotation.set(0, 0.18 + Math.sin(t * 0.45) * 0.05, 0);
+          if (bp) bp.position.set(0, -0.24, 0);
+          if (lLeg) lLeg.rotation.set(-1.38, 0.46, -0.45);
+          if (rLeg) rLeg.rotation.set(-1.38, -0.46, 0.45);
+          if (torso) torso.rotation.set(0.04, 0, 0);
+          if (head) head.rotation.set(0.08 + Math.sin(t * 1.4) * 0.03, 0, 0);
+          if (lArm) lArm.rotation.set(-0.78, 0.42, 0.36);
+          if (rArm) rArm.rotation.set(-0.78, -0.42, -0.36);
+        } else if (activityMode === 'gather-herb') {
+          setActiveActivityTool(null);
+          const sway = Math.sin(t * 2.8);
+          const reach = Math.sin(t * 3.6) * 0.25 + pulse * 0.35;
+          swordsmanGroup.position.set(-0.32, 0, -0.18);
+          swordsmanGroup.rotation.set(0, 1.18, 0);
+          if (torso) torso.rotation.set(0.36 + sway * 0.08 + pulse * 0.10, sway * 0.08, 0);
+          if (head) head.rotation.set(0.24, 0, 0);
+          if (rArm) rArm.rotation.set(-1.05 - reach, -0.15, -0.14);
+          if (lArm) lArm.rotation.set(-0.55 + sway * 0.12, 0.22, 0.18);
+        } else if (activityMode === 'gather-wood') {
+          setActiveActivityTool('axe');
+          const cycle = (t * 2.4) % (Math.PI * 2);
+          const swing = Math.sin(cycle);
+          const strike = Math.max(0, Math.sin(cycle - 0.9)) + pulse * 0.8;
+          swordsmanGroup.position.set(-0.22, 0, -0.12);
+          swordsmanGroup.rotation.set(0, 1.32, 0);
+          if (torso) torso.rotation.set(0.14 + strike * 0.16, -0.22 + swing * 0.28, 0);
+          if (rArm) rArm.rotation.set(-1.35 + swing * 0.92 + pulse * 0.45, -0.18, -0.22);
+          if (lArm) lArm.rotation.set(-0.85 + swing * 0.52, 0.28, 0.18);
+          if (sud && sud.treeTarget) {
+            const jiggle = (strike > 0.82 ? Math.sin(t * 48) * 0.045 : 0) + pulse * Math.sin(t * 42) * 0.055;
+            sud.treeTarget.rotation.z = jiggle;
+          }
+        } else if (activityMode === 'gather-mine') {
+          setActiveActivityTool('pickaxe');
+          const cycle = (t * 2.65) % (Math.PI * 2);
+          const swing = Math.sin(cycle);
+          const downHit = Math.sin(cycle) > 0.88;
+          swordsmanGroup.position.set(-0.22, 0, -0.12);
+          swordsmanGroup.rotation.set(0, 1.32, 0);
+          if (torso) torso.rotation.set(0.16 + Math.max(0, swing) * 0.24 + pulse * 0.14, -0.12 + swing * 0.18, 0);
+          if (rArm) rArm.rotation.set(-1.75 + swing * 1.15 + pulse * 0.40, -0.10, -0.12);
+          if (lArm) lArm.rotation.set(-1.15 + swing * 0.70, 0.24, 0.16);
+          if (downHit && !activityStrikeLatch) {
+            activityStrikeLatch = true;
+            spawnStageParticles(0.86, STAGE_GROUND_Y + 0.72, -0.14, 5, '#f0c451', '#56d6c8', 0.82, false);
+          } else if (!downHit) {
+            activityStrikeLatch = false;
+          }
+        } else if (activityMode === 'gather-fish') {
+          setActiveActivityTool('rod');
+          const tug = Math.sin(t * 1.8) * 0.06 - pulse * 0.36;
+          swordsmanGroup.position.set(-0.76, -0.02, 0.02);
+          swordsmanGroup.rotation.set(0, 1.24, 0);
+          if (bp) bp.position.set(0, -0.14, 0);
+          if (lLeg) lLeg.rotation.set(-1.15, 0.14, -0.08);
+          if (rLeg) rLeg.rotation.set(-1.15, -0.14, 0.08);
+          if (torso) torso.rotation.set(0.10, 0, 0);
+          if (rArm) rArm.rotation.set(-0.92 + tug, -0.06, -0.10);
+          if (lArm) lArm.rotation.set(-0.48, 0.18, 0.14);
+        } else if (activityMode === 'craft-alchemy') {
+          setActiveActivityTool(null);
+          const channel = Math.sin(t * 2.4) * 0.12;
+          swordsmanGroup.position.set(-0.42, 0, -0.10);
+          swordsmanGroup.rotation.set(0, 1.22, 0);
+          if (torso) torso.rotation.set(0.08, Math.sin(t * 1.2) * 0.06, 0);
+          if (rArm) rArm.rotation.set(-1.18 + channel - pulse * 0.22, -0.22, -0.26);
+          if (lArm) lArm.rotation.set(-1.18 - channel - pulse * 0.22, 0.22, 0.26);
+        } else if (activityMode === 'craft-forge') {
+          setActiveActivityTool('hammer');
+          const cycle = (t * 3.1) % (Math.PI * 2);
+          const swing = Math.sin(cycle);
+          const downHit = swing > 0.88;
+          swordsmanGroup.position.set(-0.28, 0, -0.14);
+          swordsmanGroup.rotation.set(0, 1.34, 0);
+          if (torso) torso.rotation.set(0.16 + Math.max(0, swing) * 0.18 + pulse * 0.12, -0.15 + swing * 0.18, 0);
+          if (rArm) rArm.rotation.set(-1.68 + swing * 1.08 + pulse * 0.35, -0.10, -0.14);
+          if (lArm) lArm.rotation.set(-0.78, 0.25, 0.18);
+          if (downHit && !activityStrikeLatch) {
+            activityStrikeLatch = true;
+            spawnStageParticles(0.88, STAGE_GROUND_Y + 0.98, -0.15, 6, '#ff7a2e', '#ffe078', 0.95, false);
+          } else if (!downHit) {
+            activityStrikeLatch = false;
+          }
+        } else if (activityMode === 'craft-cook') {
+          setActiveActivityTool('ladle');
+          const stir = t * 2.9;
+          swordsmanGroup.position.set(-0.34, 0, -0.12);
+          swordsmanGroup.rotation.set(0, 1.26, 0);
+          if (torso) torso.rotation.set(0.22 + Math.sin(stir) * 0.04, Math.cos(stir) * 0.08, 0);
+          if (rArm) rArm.rotation.set(-0.96 + Math.sin(stir) * 0.16 - pulse * 0.18, -0.10 + Math.cos(stir) * 0.22, -0.14);
+          if (lArm) lArm.rotation.set(-0.42, 0.18, 0.16);
+        } else if (activityMode === 'craft-talisman') {
+          setActiveActivityTool('brush');
+          const stroke = t * 2.6;
+          swordsmanGroup.position.set(-0.34, 0, -0.14);
+          swordsmanGroup.rotation.set(0, 1.24, 0);
+          if (torso) torso.rotation.set(0.26, Math.sin(stroke * 0.5) * 0.08, 0);
+          if (head) head.rotation.set(0.22, 0, 0);
+          if (rArm) rArm.rotation.set(-0.88 + Math.sin(stroke * 2.0) * 0.12 - pulse * 0.15, -0.06 + Math.cos(stroke) * 0.24, -0.12);
+          if (lArm) lArm.rotation.set(-0.56, 0.22, 0.18);
+        }
+      }
+
+      // 2. 驱动各微缩画境专属 3D 动效（零每帧分配）
+      if (!sud) return;
+      if (activityMode === 'meditate') {
+        if (sud.outerRingGrp) {
+          sud.outerRingGrp.rotation.y = t * 0.42;
+          sud.outerRingGrp.scale.setScalar(1.0 + Math.sin(t * 2.0) * 0.03 + pulse * 0.14);
+        }
+        if (sud.innerRingGrp) {
+          sud.innerRingGrp.rotation.y = -t * 0.72;
+          sud.innerRingGrp.scale.setScalar(1.0 + Math.cos(t * 2.4) * 0.04 + pulse * 0.12);
+        }
+        if (sud.orbitSwordPivot) {
+          sud.orbitSwordPivot.rotation.y = t * 1.15;
+          sud.orbitSwordPivot.position.y = 1.08 + Math.sin(t * 2.2) * 0.10 + pulse * 0.15;
+          if (sud.miniSword) sud.miniSword.rotation.z = Math.sin(t * 2.5) * 0.14;
+        }
+        if (sud.motes) {
+          for (let i = 0; i < sud.motes.length; i++) {
+            const mt = sud.motes[i];
+            const prog = (t * 0.36 + mt.phase) % 1.0;
+            const ang = mt.angle + t * 0.65;
+            mt.mesh.position.set(
+              Math.cos(ang) * mt.radius,
+              0.22 + prog * 1.95,
+              0.28 + Math.sin(ang) * mt.radius
+            );
+            mt.mesh.scale.setScalar(Math.sin(prog * Math.PI) * (0.9 + pulse * 0.5));
+          }
+        }
+      } else if (activityMode === 'gather-herb') {
+        if (sud.herbClusters) {
+          for (let i = 0; i < sud.herbClusters.length; i++) {
+            const hc = sud.herbClusters[i];
+            hc.group.rotation.z = Math.sin(t * 2.2 + hc.phase) * 0.10;
+            hc.group.scale.setScalar(1.0 + Math.sin(t * 3.0 + hc.phase) * 0.05 + pulse * 0.14);
+          }
+        }
+        if (sud.motes) {
+          for (let i = 0; i < sud.motes.length; i++) {
+            const mt = sud.motes[i];
+            const prog = (t * 0.32 + mt.phase) % 1.0;
+            mt.mesh.position.set(mt.bx + Math.sin(t * 2.0 + mt.phase) * 0.14, 0.42 + prog * 1.25, mt.bz);
+            mt.mesh.scale.setScalar(Math.sin(prog * Math.PI) * 0.95);
+          }
+        }
+      } else if (activityMode === 'gather-mine') {
+        if (sud.crystals) {
+          for (let i = 0; i < sud.crystals.length; i++) {
+            const c = sud.crystals[i];
+            const sc = c.baseScale * (0.96 + Math.sin(t * 3.8 + c.phase) * 0.06 + pulse * 0.18);
+            c.mesh.scale.setScalar(sc);
+          }
+        }
+      } else if (activityMode === 'gather-fish') {
+        if (sud.bobber) {
+          sud.bobber.position.y = 0.055 + Math.sin(t * 3.2) * 0.025 - pulse * 0.06;
+        }
+        if (sud.ripples) {
+          for (let i = 0; i < sud.ripples.length; i++) {
+            const rp = sud.ripples[i];
+            const prog = (t * 0.52 + rp.offset) % 1.0;
+            rp.mesh.scale.setScalar(0.55 + prog * (3.2 + pulse * 1.4));
+            rp.mat.opacity = (1.0 - prog) * 0.58;
+          }
+        }
+        if (sud.willowFronds) {
+          for (let i = 0; i < sud.willowFronds.length; i++) {
+            const wf = sud.willowFronds[i];
+            wf.mesh.rotation.z = Math.sin(t * 1.5 + wf.phase) * 0.12;
+          }
+        }
+      } else if (activityMode === 'craft-alchemy') {
+        if (sud.lid) {
+          sud.lid.position.y = 1.24 + Math.max(0, Math.sin(t * 4.5)) * 0.03 + pulse * 0.14;
+        }
+        if (sud.flames) {
+          for (let i = 0; i < sud.flames.length; i++) {
+            const fl = sud.flames[i];
+            const fSc = 0.82 + Math.sin(t * 11.0 + fl.phase) * 0.24 + pulse * 0.45;
+            fl.mesh.scale.set(0.9 + pulse * 0.2, fSc, 0.9 + pulse * 0.2);
+          }
+        }
+        if (sud.mistWisps) {
+          for (let i = 0; i < sud.mistWisps.length; i++) {
+            const mw = sud.mistWisps[i];
+            const prog = (t * 0.45 + mw.offset) % 1.0;
+            const ang = prog * Math.PI * 2.4 + t * 1.5;
+            mw.mesh.position.set(Math.cos(ang) * (0.10 + prog * 0.26), 1.46 + prog * 1.15, Math.sin(ang) * (0.10 + prog * 0.26));
+            mw.mesh.scale.setScalar(0.55 + prog * (1.25 + pulse * 0.4));
+          }
+        }
+        if (sud.spiritOrbs) {
+          for (let i = 0; i < sud.spiritOrbs.length; i++) {
+            const so = sud.spiritOrbs[i];
+            const ang = t * 2.8 + so.phase;
+            so.mesh.position.set(0.24 + Math.cos(ang) * 0.42, 0.98 + Math.sin(ang * 1.5) * 0.18, -0.14 + Math.sin(ang) * 0.24);
+            so.mesh.scale.setScalar(0.85 + pulse * 0.45);
+          }
+        }
+      } else if (activityMode === 'craft-forge') {
+        if (sud.hotBladeMat) {
+          const heat = 0.5 + 0.5 * Math.sin(t * 5.0);
+          sud.hotBladeMat.color.setRGB(1.0, 0.34 + heat * 0.18 + pulse * 0.35, 0.12 + pulse * 0.28);
+        }
+        if (sud.hFlame) {
+          sud.hFlame.scale.set(1.0, 0.85 + Math.sin(t * 12.0) * 0.25 + pulse * 0.35, 1.0);
+        }
+      } else if (activityMode === 'craft-cook') {
+        if (sud.fireBox) {
+          const glow = 0.92 + Math.sin(t * 9.5) * 0.14 + pulse * 0.25;
+          sud.fireBox.scale.setScalar(glow);
+        }
+        if (sud.steamRings) {
+          for (let i = 0; i < sud.steamRings.length; i++) {
+            const sr = sud.steamRings[i];
+            const prog = (t * 0.42 + sr.offset) % 1.0;
+            sr.mesh.position.set(Math.sin(t * 2.0 + i) * 0.08, 1.12 + prog * 1.05, 0);
+            sr.mesh.scale.setScalar(0.70 + prog * (1.35 + pulse * 0.35));
+            sr.mat.opacity = Math.sin(prog * Math.PI) * 0.52;
+          }
+        }
+      } else if (activityMode === 'craft-talisman') {
+        if (sud.runes) {
+          for (let i = 0; i < sud.runes.length; i++) {
+            const rn = sud.runes[i];
+            const ang = rn.angle + t * 0.85;
+            rn.mesh.position.set(
+              Math.cos(ang) * 0.44,
+              rn.baseY + Math.sin(t * 2.6 + rn.phase) * 0.12 + pulse * 0.16,
+              Math.sin(ang) * 0.30
+            );
+            rn.mesh.rotation.y = -ang + t * 0.6;
+            rn.mesh.scale.setScalar(0.92 + Math.sin(t * 3.5 + rn.phase) * 0.08 + pulse * 0.28);
+          }
+        }
+      }
+
+      // 3. 轻量周期性水墨氛围微粒（每 ~1.6s 一小簇，零卡顿）
+      if (activityAmbientCd <= 0) {
+        activityAmbientCd = 1.65;
+        const gy = STAGE_GROUND_Y;
+        if (activityMode === 'meditate') {
+          spawnStageParticles(0, gy + 0.95, 0.28, 3, '#4bc29e', '#e6be60', 0.55, false);
+        } else if (activityMode === 'gather-herb') {
+          spawnStageParticles(1.05, gy + 0.58, -0.25, 3, '#4ad4a4', '#e04c2c', 0.50, true);
+        } else if (activityMode === 'gather-wood') {
+          spawnStageParticles(1.10, gy + 1.85, -0.22, 3, '#3e735c', '#9e764d', 0.45, true);
+        } else if (activityMode === 'craft-alchemy') {
+          spawnStageParticles(0.92, gy + 1.38, -0.22, 3, '#58c8a2', '#f7c952', 0.52, false);
+        } else if (activityMode === 'craft-cook') {
+          spawnStageParticles(0.92, gy + 1.15, -0.22, 3, '#f2ece0', '#deb85c', 0.48, false);
+        } else if (activityMode === 'craft-talisman') {
+          spawnStageParticles(0.86, gy + 1.18, -0.16, 3, '#d43824', '#f5c85c', 0.52, true);
+        }
+      }
+    }
+
+    /* --------------------------------------------------------------------------
        5. 60fps 主渲染与动画循环（零全场景树遍历、零每帧分配、隐屏零耗电）
        -------------------------------------------------------------------------- */
     function loop() {
@@ -10266,7 +11452,8 @@
       clockTime += dt;
 
       // 更新全局着色器时间与危险氛围平滑过渡
-      const targetDanger = (cfgBossMode || cfgTrialMode) ? 1.0 : 0.0;
+      const inActivity = (activityMode !== 'hunt');
+      const targetDanger = (!inActivity && (cfgBossMode || cfgTrialMode)) ? 1.0 : 0.0;
       dangerLerp += (targetDanger - dangerLerp) * (1 - Math.pow(1 - 0.05, dtNorm));
       flashVal = Math.max(0, flashVal - 0.022 * dtNorm);
       arrayPulse = Math.max(0, arrayPulse - 0.025 * dtNorm);
@@ -10365,7 +11552,9 @@
       if (slashSwing > 0) slashSwing = Math.max(0, slashSwing - 0.060 * dtNorm);
       if (castTimer > 0) castTimer = Math.max(0, castTimer - dt);
 
-      if (swordsmanGroup) {
+      if (inActivity) {
+        updateActivityDiorama(dt, dtNorm);
+      } else if (swordsmanGroup) {
         const yujian = isHeroYujianMode();
         let mode = 'idle';
         let sp = 0;
@@ -10511,7 +11700,8 @@
         }
       }
 
-      // 妖潮补怪与推进
+      // 妖潮补怪与推进（仅 hunt 战斗态执行）
+      if (!inActivity) {
       if (partyFreezeFrames > 0) partyFreezeFrames = Math.max(0, partyFreezeFrames - dtNorm);
       if (mobSlowFrames > 0) mobSlowFrames = Math.max(0, mobSlowFrames - dtNorm);
       const maxMobs = cfgBossMode ? 4 : cfgTrialMode ? 13 : 8;
@@ -10760,6 +11950,7 @@
           }
         }
       }
+      } // end if (!inActivity)
 
       // 3D 剑气弧更新（归还着色器材质池）
       for (let i = slashFX.length - 1; i >= 0; i--) {
@@ -10857,7 +12048,7 @@
       }
 
       // 锁定妖兽朱金旋转瞄准环更新
-      const lockedObj = findLockedMobObj();
+      const lockedObj = inActivity ? null : findLockedMobObj();
       if (lockedObj) {
         ensureLockReticle();
         if (lockReticleGroup) {
@@ -10889,6 +12080,9 @@
       resize,
       isReady: () => ready,
       setPaused,
+      setActivityMode,
+      getActivityMode: () => activityMode,
+      pulseActivityAction,
       syncHeroVisual,
       syncHordeConfig,
       syncConfig: syncHordeConfig,
