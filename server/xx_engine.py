@@ -309,13 +309,36 @@ def _roll_gather_quality(skill_lv: int) -> str:
     return "common"
 
 
-def _roll_craft_quality(skill_lv: int, req_lv: int) -> str:
+def _roll_craft_quality(skill_lv: int, req_lv: int, avg_mat_rank: float = 1.0) -> str:
+    """Roll crafted output quality using skill advantage + weighted input material quality rank (1..5)."""
     diff = max(0, int(skill_lv) - int(req_lv))
+    rank = max(1.0, min(5.0, float(avg_mat_rank)))
     r = random.random()
-    p_leg = min(0.035, 0.002 + diff * 0.0004)
-    p_epic = min(0.10, 0.015 + diff * 0.0012)
-    p_rare = min(0.22, 0.060 + diff * 0.0025)
-    p_unc = min(0.35, 0.160 + diff * 0.0035)
+    if rank >= 4.5:
+        p_leg = min(0.75, 0.52 + diff * 0.008)
+        p_epic = min(0.95 - p_leg, 0.42)
+        p_rare = max(0.0, 1.0 - p_leg - p_epic)
+        p_unc = 0.0
+    elif rank >= 3.5:
+        p_leg = min(0.32, 0.16 + diff * 0.005)
+        p_epic = min(0.62, 0.50 + diff * 0.004)
+        p_rare = 0.28
+        p_unc = 0.04
+    elif rank >= 2.5:
+        p_leg = min(0.14, 0.06 + diff * 0.003)
+        p_epic = min(0.34, 0.24 + diff * 0.004)
+        p_rare = 0.46
+        p_unc = 0.20
+    elif rank >= 1.5:
+        p_leg = min(0.06, 0.02 + diff * 0.0015)
+        p_epic = min(0.16, 0.10 + diff * 0.0025)
+        p_rare = 0.28
+        p_unc = 0.46
+    else:
+        p_leg = min(0.035, 0.002 + diff * 0.0004)
+        p_epic = min(0.10, 0.015 + diff * 0.0012)
+        p_rare = min(0.22, 0.060 + diff * 0.0025)
+        p_unc = min(0.35, 0.160 + diff * 0.0035)
     if r < p_leg:
         return "legendary"
     if r < p_leg + p_epic:
@@ -325,6 +348,48 @@ def _roll_craft_quality(skill_lv: int, req_lv: int) -> str:
     if r < p_leg + p_epic + p_rare + p_unc:
         return "uncommon"
     return "common"
+
+
+CRAFT_QUALITY_PREFS = ("low", "high", "common", "uncommon", "rare", "epic", "legendary")
+
+
+def _normalize_craft_pref(pref: str | None) -> str:
+    p = str(pref or "low").strip().lower()
+    return p if p in CRAFT_QUALITY_PREFS else "low"
+
+
+def _consume_item_by_pref(xx: dict, item_id: str, qty: int, pref: str) -> list[tuple[str, int]]:
+    """Consume qty of item_id respecting craft_quality_pref ('low', 'high', or exact quality)."""
+    p = _normalize_craft_pref(pref)
+    if p in CAT.QUALITIES:
+        return consume_item(xx, item_id, qty=qty, quality=p, include_warehouse=True)
+    if p == "low":
+        return consume_item(xx, item_id, qty=qty, quality=None, include_warehouse=True)
+    # p == "high": highest quality first (legendary -> epic -> rare -> uncommon -> common -> inferior)
+    need = max(0, int(qty))
+    if need <= 0 or count_item(xx, item_id, include_warehouse=True) < need:
+        return []
+    taken: list[tuple[str, int]] = []
+    buckets = [xx.setdefault("inventory", {}), xx.setdefault("warehouse", {})]
+    for q in reversed(CAT.QUALITY_ORDER):
+        if need <= 0:
+            break
+        key = _ikey(item_id, q)
+        for b in buckets:
+            if need <= 0:
+                break
+            have = max(0, int(b.get(key, 0)))
+            if have <= 0:
+                continue
+            take = min(have, need)
+            rem = have - take
+            if rem <= 0:
+                b.pop(key, None)
+            else:
+                b[key] = rem
+            need -= take
+            taken.append((q, take))
+    return taken
 
 
 # ---------------------------------------------------------------------------
@@ -424,6 +489,7 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
             "spells": [],
         },
         "offline_mode": "wander",
+        "craft_quality_pref": "low",
         "spell_cooldowns": {},
         "gcd_until": 0.0,
         "life_skills": life_skills,
@@ -548,6 +614,7 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
     _refresh_daily_commissions(xx)
     if str(xx.get("offline_mode") or "") not in ("wander", "meditate", "rest"):
         xx["offline_mode"] = "wander"
+    xx["craft_quality_pref"] = _normalize_craft_pref(xx.get("craft_quality_pref"))
     # Keep top-level spell_cooldowns / gcd_until synced with sword_elements
     se_cds = xx["sword_elements"].setdefault("cooldowns", {})
     top_cds = xx.get("spell_cooldowns")
@@ -768,13 +835,15 @@ def _award_life_xp(xx: dict, skill: str, xp: int, engine: object | None = None) 
     return leveled
 
 
-def _find_matching_ingredients(xx: dict, recipe: dict) -> dict[str, int] | None:
-    """Return usable ingredient dict (primary or alt_ingredients) across inventory + warehouse."""
+def _find_matching_ingredients(xx: dict, recipe: dict, pref: str | None = None) -> dict[str, int] | None:
+    """Return usable ingredient dict (primary or alt_ingredients) across inventory + warehouse respecting quality pref."""
+    p = _normalize_craft_pref(pref if pref is not None else xx.get("craft_quality_pref"))
+    exact_q = p if p in CAT.QUALITIES else None
     candidates = [recipe["ingredients"]] + list(recipe.get("alt_ingredients") or [])
     for cand in candidates:
         ok = True
         for iid, req_qty in cand.items():
-            if count_item(xx, iid, include_warehouse=True) < int(req_qty):
+            if count_item(xx, iid, quality=exact_q, include_warehouse=True) < int(req_qty):
                 ok = False
                 break
         if ok:
@@ -1605,34 +1674,42 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
             done_cnt = 0
             codex_alch_bonus = calc_codex_bonuses(xx)["alchemy_bonus_pct"] / 100.0
             for _ in range(max_cycles):
-                ing = _find_matching_ingredients(xx, recipe)
+                pref = _normalize_craft_pref(xx.get("craft_quality_pref"))
+                ing = _find_matching_ingredients(xx, recipe, pref=pref)
                 if ing is None:
                     if done_cnt > 0:
                         _inc_commission(xx, "craft", done_cnt)
-                    _advance_queue_or_meditate(engine, st, xx, reason=f"⚠️ 「{recipe['name']}」材料耗尽，已切回静室吐纳。")
+                    _advance_queue_or_meditate(engine, st, xx, reason=f"⚠️ 「{recipe['name']}」指定品质材料耗尽，已切回静室吐纳。")
                     return False
+                tot_rank = 0.0
+                tot_mat_qty = 0
                 for iid, r_qty in ing.items():
-                    consume_item(xx, iid, int(r_qty), include_warehouse=True)
+                    taken = _consume_item_by_pref(xx, iid, int(r_qty), pref)
+                    for t_q, t_c in taken:
+                        tot_rank += float(CAT.QUALITIES.get(t_q, CAT.QUALITIES["common"]).get("rank", 1)) * int(t_c)
+                        tot_mat_qty += int(t_c)
+                avg_mat_rank = (tot_rank / tot_mat_qty) if tot_mat_qty > 0 else 1.0
+                mat_bonus = max(0.0, avg_mat_rank - 1.0)
                 sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
                 _award_life_xp(xx, sk, int(recipe["xp"]), engine=engine)
                 done_cnt += 1
 
                 if recipe.get("gear_spec"):
-                    qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]))
+                    qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_mat_rank)
                     gear = _craft_real_equipment(engine, st, recipe, qual)
                     xx["guide8"]["counters"]["forged_once"] += 1
                     engine._log(f"⚒️ 锻造成功：获得【{gear['tier']}】{gear['name']}（攻+{gear['atk']} 防+{gear['def']} 血+{gear['hp']}）")
                 elif recipe["station"] == "alchemy":
-                    s_rate = min(0.99, float(recipe["success_rate"]) + 0.005 * max(0, sk_lv - int(recipe["req_lv"])) + codex_alch_bonus)
+                    s_rate = min(0.99, float(recipe["success_rate"]) + 0.005 * max(0, sk_lv - int(recipe["req_lv"])) + codex_alch_bonus + 0.04 * mat_bonus)
                     if random.random() < s_rate:
-                        qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]))
+                        qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_mat_rank)
                     else:
                         qual = "inferior" if recipe.get("inferior_ok") else "common"
                     add_item(xx, r_stage, recipe["output_id"], int(recipe["output_qty"]), qual)
                     if recipe["output_id"] == "pill_cult_t1":
                         xx["guide8"]["counters"]["crafted_cult_pill"] += 1
                 else:
-                    qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]))
+                    qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_mat_rank)
                     add_item(xx, r_stage, recipe["output_id"], int(recipe["output_qty"]), qual)
                     if sk == "forge":
                         xx["guide8"]["counters"]["forged_once"] += 1
@@ -2089,6 +2166,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 raise ValueError(f"技能等级不足（需 Lv.{node['req_lv']}，当前 Lv.{sk_lv}）")
             cycle_sec = calc_gather_cycle_sec(xx, node)
         elif mode == "craft":
+            if body.get("mat_quality") is not None:
+                xx["craft_quality_pref"] = _normalize_craft_pref(body.get("mat_quality"))
             rec = CAT.CRAFT_RECIPE_MAP.get(target_id)
             if not rec:
                 raise ValueError("未找到对应的加工配方")
@@ -2098,7 +2177,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             if sk_lv < int(rec["req_lv"]):
                 raise ValueError(f"技能等级不足（需 Lv.{rec['req_lv']}，当前 Lv.{sk_lv}）")
             if not as_queue and _find_matching_ingredients(xx, rec) is None:
-                raise ValueError(f"材料不足，无法开始「{rec['name']}」")
+                raise ValueError(f"所选品质材料不足，无法开始「{rec['name']}」")
             cycle_sec = calc_craft_cycle_sec(xx, rec)
         elif mode == "hunt":
             if not target_id:
@@ -3041,6 +3120,22 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         meta = CAT.OFFLINE_MODES[off_mode]
         return True, f"已将离线策略设为「{meta['name']}」", extra
 
+    # 29B. xx_craft_quality_set — Select crafting input material quality preference (low / high / exact quality)
+    if act == "xx_craft_quality_set":
+        pref = _normalize_craft_pref(body.get("pref") or body.get("quality"))
+        xx["craft_quality_pref"] = pref
+        PREF_LABELS = {
+            "low": "优先低品（省高材）",
+            "high": "优先高品（冲极品）",
+            "common": "指定 · 普通",
+            "uncommon": "指定 · 精良",
+            "rare": "指定 · 珍稀",
+            "epic": "指定 · 极品",
+            "legendary": "指定 · 绝品",
+        }
+        extra["craft_quality_pref"] = pref
+        return True, f"已将投料品质设为「{PREF_LABELS.get(pref, pref)}」", extra
+
     # 30. xx_bagua_unlock — Light or upgrade a node on the concentric Taiji-Bagua Talent Wheel (sw72)
     if act == "xx_bagua_unlock":
         node_id = str(body.get("node_id") or "").strip()
@@ -3432,20 +3527,28 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
 
     # Craft recipes (filtered to current + next realm)
     codex_bon = calc_codex_bonuses(xx)
+    craft_pref = _normalize_craft_pref(xx.get("craft_quality_pref"))
+    exact_q_pref = craft_pref if craft_pref in CAT.QUALITIES else None
     craft_view: list[dict] = []
     for r in CAT.CRAFT_RECIPES:
         if int(r["req_stage"]) > r_stage + 1:
             continue
         sk_lv = int(xx["life_skills"][r["skill"]]["lv"])
-        ing_info = [
-            {
+        ing_info = []
+        for iid, iq in r["ingredients"].items():
+            by_q = {
+                q: count_item(xx, iid, quality=q, include_warehouse=True)
+                for q in ("common", "uncommon", "rare", "epic", "legendary")
+            }
+            by_q_nonzero = {q: c for q, c in by_q.items() if c > 0}
+            ing_info.append({
                 "item_id": iid,
                 "name": CAT.ITEMS[iid]["name"],
                 "need": int(iq),
-                "owned": count_item(xx, iid, include_warehouse=True),
-            }
-            for iid, iq in r["ingredients"].items()
-        ]
+                "owned": count_item(xx, iid, quality=exact_q_pref, include_warehouse=True),
+                "owned_total": count_item(xx, iid, include_warehouse=True),
+                "by_quality": by_q_nonzero,
+            })
         s_rate = min(0.99, float(r["success_rate"]) + 0.005 * max(0, sk_lv - int(r["req_lv"])) + codex_bon["alchemy_bonus_pct"] / 100.0) if r["station"] == "alchemy" else 1.0
         craft_view.append({
             "id": r["id"],
@@ -3463,7 +3566,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "has_alt": bool(r.get("alt_ingredients")),
             "success_rate_pct": int(round(s_rate * 100)),
             "unlocked": r_stage >= int(r["req_stage"]) and sk_lv >= int(r["req_lv"]),
-            "can_craft": _find_matching_ingredients(xx, r) is not None,
+            "can_craft": _find_matching_ingredients(xx, r, pref=craft_pref) is not None,
             "desc": r["desc"],
         })
 
@@ -3725,6 +3828,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         },
         "life_skills": life_view,
         "gather_nodes": gather_view,
+        "craft_quality_pref": craft_pref,
         "craft_recipes": craft_view,
         "inventory": {
             "used": inv_used_slots(xx, r_stage),

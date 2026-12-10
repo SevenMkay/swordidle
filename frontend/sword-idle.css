@@ -17155,110 +17155,82 @@ body:not(.web-world-body) .mob-skill-next-hint {
   color: #1e1b17;
 }
 
-/* 6. 手机端圆形太极八卦剑盘 (sw73) */
-.bagua-status-bar {
+/* 6. 手机端八角太极八卦剑盘 & 流线型交互 (V2) */
+.bagua-flow-stepper {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 6px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 3px 5px;
+  border-radius: 6px;
+  background: rgba(240, 233, 216, 0.72);
+  border: 1px solid rgba(162, 138, 94, 0.34);
+  margin-bottom: 5px;
 }
 
-.bagua-pill {
+.bg-flow-step {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 2px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #7c715e;
   font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 99px;
-  background: rgba(120, 108, 86, 0.11);
-  border: 1px solid rgba(120, 108, 86, 0.28);
-  color: #2c261e;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
-.bagua-pill.is-yang {
-  background: rgba(201, 146, 43, 0.16);
-  border-color: rgba(201, 146, 43, 0.45);
-  color: #7c4810;
+.bg-flow-step.is-done { color: #215749; }
+.bg-flow-step.is-avail:not(.is-cur) { color: #9e3026; }
+.bg-flow-step.is-cur {
+  background: linear-gradient(180deg, #fffdf7 0%, #f4ebd4 100%);
+  border-color: rgba(182, 140, 62, 0.68);
+  color: #5b3b0f;
 }
+.bg-flow-arr { font-size: 9px; color: #a49478; flex-shrink: 0; }
 
-.bagua-pill.is-yin {
-  background: rgba(31, 77, 65, 0.14);
-  border-color: rgba(31, 77, 65, 0.42);
-  color: #1c473b;
-}
-
-.bagua-pill.is-jade {
-  background: rgba(37, 93, 79, 0.14);
-  border-color: rgba(37, 93, 79, 0.42);
-  color: #21594b;
-}
-
-.bagua-bonus-strip {
+.bagua-summary-line {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 6px;
+  gap: 3px 8px;
+  margin-bottom: 5px;
+  font-size: 10.5px;
+  color: #5c5243;
 }
+.bagua-sum-stats b { color: #6b460e; font-weight: 700; }
+.bagua-sum-meta { font-size: 10px; color: #255d4f; font-weight: 700; }
 
 .bagua-bon-chip {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1.5px 5px;
   border-radius: 4px;
-  background: rgba(138, 97, 28, 0.10);
-  border: 1px solid rgba(138, 97, 28, 0.28);
-  color: #6d4a11;
+  background: linear-gradient(180deg, #f6eedc, #ece0c6);
+  border: 1px solid rgba(168, 134, 72, 0.42);
+  color: #5e4112;
 }
 
 .bagua-soul-chip {
+  display: inline-block;
+  margin-top: 3px;
   font-size: 10px;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(37, 93, 79, 0.10);
-  border: 1px solid rgba(37, 93, 79, 0.30);
-  color: #1f5345;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #437668 0%, #2d584d 100%);
+  border: 1px solid #b89858;
+  color: #f8f2e2;
 }
 
 .bagua-wheel-wrap {
   position: relative;
   width: 100%;
-  padding: 12px 4px 6px;
-  border-radius: 9px;
-  background:
-    radial-gradient(circle at 26% 42%, rgba(230, 192, 112, 0.15), transparent 52%),
-    radial-gradient(circle at 74% 58%, rgba(45, 98, 86, 0.13), transparent 52%),
-    linear-gradient(180deg, rgba(248, 243, 231, 0.92), rgba(238, 230, 212, 0.88));
-  border: 1px solid rgba(156, 126, 76, 0.30);
-  margin-bottom: 7px;
-}
-
-.bagua-corner-badges {
-  position: absolute;
-  top: 6px;
-  left: 8px;
-  right: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.bagua-hemi-tag {
-  font-size: 9.5px;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 99px;
-}
-
-.bagua-hemi-tag.is-yang {
-  color: #80480e;
-  background: rgba(253, 245, 224, 0.9);
-  border: 1px solid rgba(196, 144, 48, 0.45);
-}
-
-.bagua-hemi-tag.is-yin {
-  color: #1b4b3f;
-  background: rgba(234, 243, 239, 0.9);
-  border: 1px solid rgba(42, 102, 88, 0.40);
+  padding: 2px 0 4px;
+  margin-bottom: 6px;
 }
 
 .bagua-wheel-svg {
@@ -17283,71 +17255,79 @@ body:not(.web-world-body) .mob-skill-next-hint {
 }
 
 .bagua-wheel-svg .bg-edge-glow { stroke-width: 5.5; stroke-opacity: 0.24; stroke-linecap: round; pointer-events: none; }
-.bagua-wheel-svg .bg-edge { stroke-width: 1.35; stroke-linecap: round; }
-.bagua-wheel-svg .bg-edge.is-dim { stroke-opacity: 0.26; stroke-dasharray: 2.5 3; }
-.bagua-wheel-svg .bg-edge.is-avail { stroke-opacity: 0.82; stroke-width: 1.9; stroke-dasharray: 5 3; }
-.bagua-wheel-svg .bg-edge.is-lit { stroke-opacity: 0.95; stroke-width: 2.4; }
+.bagua-wheel-svg .bg-edge { stroke-width: 1.3; stroke-linecap: round; }
+.bagua-wheel-svg .bg-edge.is-dim { stroke-opacity: 0.45; stroke-dasharray: 2.5 2.5; }
+.bagua-wheel-svg .bg-edge.is-avail { stroke-opacity: 0.85; stroke-width: 1.9; stroke-dasharray: 5 3; }
+.bagua-wheel-svg .bg-edge.is-lit { stroke-opacity: 0.96; stroke-width: 2.3; }
 .bagua-wheel-svg .bg-node { cursor: pointer; }
-.bagua-wheel-svg .bg-node.is-locked { opacity: 0.78; }
-.bagua-wheel-svg .bg-sel-halo { fill: none; stroke: #a62c22; stroke-width: 2.2; stroke-dasharray: 4.5 2.5; }
-.bagua-wheel-svg .bg-avail-pulse { fill: none; stroke: #c88d26; stroke-width: 2.1; opacity: 0.88; }
+.bagua-wheel-svg .bg-node.is-locked { opacity: 0.86; }
+.bagua-wheel-svg .bg-sel-halo { fill: none; stroke: #b53226; stroke-width: 2.3; stroke-dasharray: 4.5 2.5; }
+.bagua-wheel-svg .bg-avail-pulse { fill: none; stroke: #d9a032; stroke-width: 2.1; opacity: 0.9; }
 
-.bagua-inspector {
-  padding: 11px 12px;
+.bagua-dock {
+  padding: 8px 10px;
   border-radius: 7px;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M1 13V4Q1 1 4 1h9' fill='none' stroke='%23b59352' stroke-width='1.2'/%3E%3C/svg%3E") top 4px left 4px / 11px 11px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M13 13V4Q13 1 10 1H1' fill='none' stroke='%23b59352' stroke-width='1.2'/%3E%3C/svg%3E") top 4px right 4px / 11px 11px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M1 1v9q0 3 3 3h9' fill='none' stroke='%23b59352' stroke-width='1.2'/%3E%3C/svg%3E") bottom 4px left 4px / 11px 11px no-repeat,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M13 1v9q0 3-3 3H1' fill='none' stroke='%23b59352' stroke-width='1.2'/%3E%3C/svg%3E") bottom 4px right 4px / 11px 11px no-repeat,
-    linear-gradient(180deg, #fcf9f0 0%, #f4eddc 100%);
+  background: linear-gradient(180deg, #fcf9f0 0%, #f3ecda 100%);
   border: 1px solid rgba(164, 134, 82, 0.52);
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.bagua-insp-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.bagua-dock-row1 { display: flex; align-items: center; gap: 8px; }
+.bagua-dock-glyph {
+  width: 30px; height: 30px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800; color: #fffaf0; flex-shrink: 0;
+  border: 1.5px solid #e2be6c;
 }
+.bagua-dock-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bagua-dock-name-line { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.bagua-dock-name-line strong { font-size: 12.5px; color: #1f1a14; }
+.bagua-dock-ring { font-size: 9.5px; color: #776b58; }
+.bagua-dock-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; }
+.bagua-detail-btn {
+  margin-left: auto; padding: 1px 5px; border-radius: 4px;
+  border: 1px solid rgba(154, 134, 98, 0.4); background: rgba(255, 253, 246, 0.72);
+  color: #6b5f4c; font-size: 9.5px; font-weight: 700; cursor: pointer;
+}
+.bagua-dock-row2 {
+  display: flex; align-items: center; justify-content: space-between; gap: 7px;
+  padding-top: 5px; border-top: 1px dashed rgba(164, 134, 82, 0.3);
+}
+.bagua-dock-brief {
+  flex: 1; min-width: 0; font-size: 10.5px; color: #4a4236;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bagua-dock-cta {
+  flex-shrink: 0; padding: 4px 10px; font-size: 11px; font-weight: 800;
+  background: linear-gradient(180deg, #2b2721 0%, #191714 100%);
+  border-color: #b5914b; color: #f4dfae;
+}
+.bagua-dock-status {
+  flex-shrink: 0; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700;
+  background: rgba(132, 116, 88, 0.14); color: #655947;
+}
+.bagua-dock-drawer {
+  padding-top: 5px; border-top: 1px dashed rgba(164, 134, 82, 0.3);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.bagua-insp-desc { font-size: 10.5px; color: #2c261e; line-height: 1.45; }
 
-.bagua-insp-glyph {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12.5px;
-  font-weight: 800;
-  color: #faf5e8;
-  flex-shrink: 0;
-  border: 1.5px solid rgba(28, 24, 18, 0.35);
+.xx-spell-row.is-one-line {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 5px 7px;
 }
-
-.bagua-insp-titles {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
+.xx-spell-inline {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px;
+  white-space: nowrap; overflow: hidden;
 }
-
-.bagua-insp-titles strong { font-size: 12.5px; color: #1e1b17; line-height: 1.25; }
-.bagua-insp-titles small { font-size: 10px; color: #6b6356; }
-.bagua-insp-poem { font-size: 10.5px; color: #7c4e18; font-style: italic; padding-left: 6px; border-left: 2px solid rgba(138, 97, 28, 0.45); }
-.bagua-insp-desc { font-size: 11px; color: #2c261e; line-height: 1.45; }
-.bagua-insp-stats { display: flex; flex-wrap: wrap; gap: 4px; }
-.bagua-lock-note {
-  font-size: 10.5px;
-  text-align: center;
-  padding: 5px 8px;
-  border-radius: 5px;
-  background: rgba(120, 108, 86, 0.11);
-  border: 1px dashed rgba(120, 108, 86, 0.35);
-  color: #6b6356;
+.xx-spell-inline strong { font-size: 11px; color: #1f1a14; flex-shrink: 0; }
+.xx-layer-tag {
+  font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px;
+  background: rgba(140, 122, 92, 0.14); color: #554b3c; flex-shrink: 0;
 }
+.xx-spell-tag-brief { font-size: 10px; color: #655b4b; overflow: hidden; text-overflow: ellipsis; }
 
 /* ==========================================================================
    sw74 · 手机端极简顶底重构 + 统一「消息」弹卷 + 动态活动场景与人物动作
@@ -17833,6 +17813,70 @@ body:not(.web-world-body) #pane-dao .slash-main-btn span {
 .act-ribbon { transform-origin: 134px 96px; animation: actRibbonWave 2.8s ease-in-out infinite; }
 .act-sword-hover { animation: actSwordHover 3.4s ease-in-out infinite; }
 .act-arm-work { transform-origin: 126px 124px; animation: actArmWork 1.4s ease-in-out infinite; }
+
+/* sw78 · 洞府炼制「投料品质」快捷与指定选择条（双端共用） */
+.xx-craft-qual-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  margin-bottom: 8px;
+  border-radius: 7px;
+  background: rgba(242, 236, 222, 0.92);
+  border: 1px solid rgba(42, 34, 24, 0.16);
+}
+
+.xx-cq-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: #3a3329;
+}
+
+.xx-cq-head strong {
+  color: #1f1b16;
+}
+
+.xx-cq-hint {
+  font-size: 10px;
+  color: #6b6254;
+}
+
+.xx-cq-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.xx-cq-chip {
+  padding: 2px 7px;
+  border-radius: 99px;
+  border: 1px solid rgba(42, 34, 24, 0.24);
+  background: #faf5ea;
+  color: #3a3329;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.45;
+}
+
+.xx-cq-chip.is-q-uncommon { color: #256847; border-color: rgba(37, 104, 71, 0.42); }
+.xx-cq-chip.is-q-rare { color: #2b5d8f; border-color: rgba(43, 93, 143, 0.42); }
+.xx-cq-chip.is-q-epic { color: #6e3b8c; border-color: rgba(110, 59, 140, 0.42); }
+.xx-cq-chip.is-q-legendary { color: #a65c14; border-color: rgba(166, 92, 20, 0.52); }
+
+.xx-cq-chip.is-active {
+  background: #23201b;
+  color: #faf5ea;
+  border-color: #23201b;
+}
+
+.xx-cq-chip.is-q-uncommon.is-active { background: #256847; border-color: #256847; }
+.xx-cq-chip.is-q-rare.is-active { background: #2b5d8f; border-color: #2b5d8f; }
+.xx-cq-chip.is-q-epic.is-active { background: #6e3b8c; border-color: #6e3b8c; }
+.xx-cq-chip.is-q-legendary.is-active { background: #9e4b16; border-color: #9e4b16; }
 
 /* ==========================================================================
    sw76 · 3D WebGL 活动舞台透显 + 底部状态感知三键 + 「切境换事」快捷浮窗

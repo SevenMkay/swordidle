@@ -11904,10 +11904,41 @@
           }).join('') : '<p class="xx-muted-tip">当前境界暂无可采集节点。</p>'}
         </div>
       `;
-    } else if (seg === 'alchemy') {
+    }
+    const craftQualPref = String(xx.craft_quality_pref || 'low');
+    const CRAFT_QUAL_HINTS = {
+      low: '自动优先消耗低品材料，节省珍材',
+      high: '自动优先消耗高品材料，冲刺极品/绝品',
+      common: '仅用普通材料（稳产普通~精良）',
+      uncommon: '仅用精良材料（成品质级显著提升）',
+      rare: '仅用珍稀材料（主产珍稀~极品，成率+8%）',
+      epic: '仅用极品材料（主产极品~绝品，成率+12%）',
+      legendary: '仅用绝品材料（极高概率绝品，成率+16%）',
+    };
+    const renderCraftQualBar = () => `
+      <div class="xx-craft-qual-bar" role="group" aria-label="投料品质选择">
+        <div class="xx-cq-head">
+          <strong>投料品质</strong>
+          <span class="xx-cq-hint">${esc(CRAFT_QUAL_HINTS[craftQualPref] || '')}</span>
+        </div>
+        <div class="xx-cq-row">
+          ${[
+            { id: 'low', lbl: '优先低品' },
+            { id: 'high', lbl: '优先高品' },
+            { id: 'common', lbl: '普通' },
+            { id: 'uncommon', lbl: '精良' },
+            { id: 'rare', lbl: '珍稀' },
+            { id: 'epic', lbl: '极品' },
+            { id: 'legendary', lbl: '绝品' },
+          ].map((opt) => `<button type="button" class="xx-cq-chip is-q-${opt.id} ${craftQualPref === opt.id ? 'is-active' : ''}" data-xx-craft-qual="${opt.id}">${opt.lbl}</button>`).join('')}
+        </div>
+      </div>
+    `;
+    if (seg === 'alchemy') {
       const recipes = craftRecipes.filter((r) => r.station === 'alchemy');
       segBodyHtml = `
         ${renderSkillHeader('alchemy')}
+        ${renderCraftQualBar()}
         <div class="xx-node-list">
           ${recipes.length ? recipes.map((r) => renderRecipeCard(r, '炼1炉', '炼5炉')).join('') : '<p class="xx-muted-tip">暂无丹方。</p>'}
         </div>
@@ -11932,6 +11963,7 @@
           ].map((f) => `<button type="button" class="xx-filter-chip ${ff === f.id ? 'is-active' : ''}" data-xx-forge-filter="${f.id}">${f.label}</button>`).join('')}
         </div>
         ${renderSkillHeader('forge')}
+        ${renderCraftQualBar()}
         <div class="xx-node-list">
           ${filtered.length ? filtered.map((r) => renderRecipeCard(r, '锻1次', '')).join('') : '<p class="xx-muted-tip">当前分类暂无配方。</p>'}
         </div>
@@ -11942,6 +11974,7 @@
       const hasCultBuff = Number(foodBuffs.cult_exp_pct || 0) > 0 && Number(foodBuffs.cult_exp_rem_sec || 0) > 0;
       segBodyHtml = `
         ${renderSkillHeader('cook')}
+        ${renderCraftQualBar()}
         <div class="xx-food-buff-bar">
           ${hasCombatBuff ? `<span class="v-pill is-gold">⚔ 剑艺经验 +${foodBuffs.combat_xp_pct}% (${foodBuffs.combat_xp_rem_min}分)</span>` : ''}
           ${hasCultBuff ? `<span class="v-pill is-jade">✦ 吐纳修为 +${foodBuffs.cult_exp_pct}% (${foodBuffs.cult_exp_rem_min}分)</span>` : ''}
@@ -11951,10 +11984,11 @@
           ${recipes.length ? recipes.map((r) => renderRecipeCard(r, '烹1份', '烹5份')).join('') : '<p class="xx-muted-tip">暂无灵膳食谱。</p>'}
         </div>
       `;
-    } else {
+    } else if (seg !== 'gather') {
       const recipes = craftRecipes.filter((r) => r.station === 'talisman');
       segBodyHtml = `
         ${renderSkillHeader('talisman')}
+        ${renderCraftQualBar()}
         <div class="xx-node-list">
           ${recipes.length ? recipes.map((r) => renderRecipeCard(r, '制1张', '制5张')).join('') : '<p class="xx-muted-tip">暂无符箓配方。</p>'}
         </div>
@@ -14792,6 +14826,17 @@
         const nextF = gFilterBtn.dataset.xxGatherFilter;
         if (nextF && ['herb', 'wood', 'mine', 'fish'].includes(nextF) && state.gatherFilter !== nextF) {
           state.gatherFilter = nextF;
+          playSwordChime('normal');
+          renderDongfuTab();
+        }
+        return;
+      }
+
+      const cqBtn = e.target.closest('[data-xx-craft-qual]');
+      if (cqBtn) {
+        const pref = cqBtn.dataset.xxCraftQual || 'low';
+        const res = await doAction('xx_craft_quality_set', { pref });
+        if (res) {
           playSwordChime('normal');
           renderDongfuTab();
         }
