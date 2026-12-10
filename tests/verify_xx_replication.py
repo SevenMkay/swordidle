@@ -127,7 +127,7 @@ def test_guide8_full_walkthrough() -> None:
         eng.action({"action": "xx_schedule_set", "mode": "craft", "target_id": "smelt_bronze_ingot", "count": 1})
         ENG.tick_xx(eng, eng.state, 5.0, time.time())
         eng.action({"action": "xx_sword_forge_xx"})
-        check(eng.state["flying_sword"]["forge_lv"] == 1, "xx_sword_forge_xx should upgrade forge_lv to 1")
+        check(eng.state["flying_sword"].get("temper_exp", 0) >= 10 or eng.state["flying_sword"]["forge_lv"] >= 1, "xx_sword_forge_xx should grant temper_exp or upgrade forge_lv")
         gold_before_8 = eng.state["gold"]
         eng.action({"action": "xx_guide8_claim", "step_id": "g8_forge_hunt"})
         check(eng.state["gold"] == gold_before_8 + 120, "Step 8 should grant 120 gold")

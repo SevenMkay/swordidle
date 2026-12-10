@@ -11431,11 +11431,19 @@
         `;
       }
 
+      const swRankTitle = sf?.rank_title || '凡阶剑胚';
+      const swTemperExp = Number(sf?.temper_exp || 0);
+      const swTemperNeed = Math.max(1, Number(sf?.temper_need || 100));
+      const swTemperPct = Math.min(100, Number(sf?.temper_pct || 0));
+      const swBaguaAmp = Number(sf?.bagua_amp_pct ?? (forgeLv * 5));
+      const swSoulEff = Number(sf?.soul_eff_pct ?? Math.min(150, 75 + forgeLv * 3));
+      const swQualPref = String(xx.craft_quality_pref || 'low');
+
       bodyHtml = `
         <div class="ink-card cult-zen-altar">
           <div class="cult-zen-sword-stage">
             <div class="cult-zen-sword-head">
-              <strong class="cult-zen-sword-name">${esc(swordDisplayName)} <em>+${forgeLv}</em></strong>
+              <strong class="cult-zen-sword-name">${esc(swordDisplayName)} <em>+${forgeLv}</em> <span class="v-pill is-gold">${esc(swRankTitle)}</span></strong>
               <button type="button" class="cult-zen-mini-btn" data-open-sword-studio="1">塑形</button>
             </div>
             <div class="cult-zen-sword-svg" title="${esc(swordDisplayName)} +${forgeLv}">
@@ -11443,39 +11451,52 @@
             </div>
           </div>
 
-          <!-- 矿锭锻剑 -->
+          <!-- 统一「以剑载道」双核增益（彻底取代旧剑意4切与旧剑灵双轨加成） -->
+          <div class="bagua-bonus-strip" style="margin:6px 0;">
+            <span class="bagua-bon-chip">八卦盘全属性 <b>×${(1 + swBaguaAmp / 100).toFixed(2)}</b> (+5%/级)</span>
+            <span class="bagua-soul-chip">剑魂代劳效率 <b>${swSoulEff}%</b> (+3%/级)</span>
+          </div>
+
+          <!-- 慢热铸剑灵韵进度条 + 投料品质选择 -->
           <div class="xx-break-box">
+            <div class="v-prog-wrap" style="margin-bottom:4px;">
+              <div class="v-prog-meta">
+                <span>铸剑灵韵 (+${forgeLv} → +${forgeLv + 1})</span>
+                <b class="num-gold">${fmtNum(swTemperExp)} / ${fmtNum(swTemperNeed)} (${swTemperPct}%)</b>
+              </div>
+              <div class="v-prog-bar"><div class="v-prog-fill is-gold" style="width:${swTemperPct}%"></div></div>
+            </div>
+
+            <div class="xx-cq-row" style="margin:4px 0;">
+              ${[
+                { id: 'low', lbl: '优先低品' },
+                { id: 'high', lbl: '优先高品' },
+                { id: 'common', lbl: '凡品+10' },
+                { id: 'uncommon', lbl: '良品+16' },
+                { id: 'rare', lbl: '珍品+26' },
+                { id: 'epic', lbl: '宝品+44' },
+                { id: 'legendary', lbl: '仙品+80' },
+              ].map((opt) => `<button type="button" class="xx-cq-chip is-q-${opt.id} ${swQualPref === opt.id ? 'is-active' : ''}" data-xx-craft-qual="${opt.id}">${opt.lbl}</button>`).join('')}
+            </div>
+
             <div class="xx-break-row">
-              <span class="xx-break-k">矿锭锻剑 → +${forgeLv + 1}</span>
               <span class="v-pill ${ownedIngot >= needIngot ? 'is-jade' : 'is-red'}">${esc(needIngotName)} ${ownedIngot}/${needIngot}</span>
               <span class="v-pill ${gold >= needGold ? 'is-gold' : 'is-red'}">${fmtNum(needGold)}灵金</span>
             </div>
             <div class="xx-btn-pair">
               <button type="button" class="btn-ink is-primary" data-xx-sword-forge="1" ${canForgeXx ? '' : 'disabled'}>
-                矿锭锻剑 +${forgeLv + 1}
+                投料铸剑 (消耗1锭)
               </button>
               <button type="button" class="btn-ink" data-go-dongfu="forge">洞府熔炼</button>
             </div>
           </div>
 
-          <div class="xx-btn-pair">
-            <button type="button" class="btn-ink" data-open-forge="1">铸剑炉淬火</button>
-            <button type="button" class="btn-ink" data-open-sword-studio="1">水墨自由塑形</button>
-          </div>
-
-          <div class="cult-intent-row cult-zen-intent-row" role="group" aria-label="剑意切换">
-            ${INTENT_COMPACT.map((it) => `
-              <button type="button" class="cult-intent-btn ${curIntent === it.id ? 'is-active' : ''} ${it.id === 'dao' ? 'is-dao' : ''}" data-sw-intent="${it.id}">${it.label}</button>
-            `).join('')}
-          </div>
-
-          <div class="morph-strip">
+          <div class="morph-strip" style="margin-top:6px;">
             ${Object.entries(MORPH_PALETTES).map(([id, pal]) => `
               <button type="button" class="btn-ink btn-xs ${curMorph === id ? 'is-primary' : ''}" data-sw-morph="${id}">${esc(pal.name)}</button>
             `).join('')}
           </div>
         </div>
-        ${bondCardHtml}
       `;
     }
 
@@ -14533,6 +14554,13 @@
       if (e.target.closest('[data-bagua-detail-toggle]')) {
         state.baguaDetailOpen = !state.baguaDetailOpen;
         renderCultivateTab();
+        return;
+      }
+      const cqCultBtn = e.target.closest('[data-xx-craft-qual]');
+      if (cqCultBtn) {
+        const pref = cqCultBtn.dataset.xxCraftQual || 'low';
+        const res = await doAction('xx_craft_quality_set', { pref });
+        if (res) { playSwordChime('normal'); renderCultivateTab(); }
         return;
       }
       const bgSel = e.target.closest('[data-bagua-select]');

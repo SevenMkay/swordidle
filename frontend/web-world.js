@@ -9145,6 +9145,7 @@
         state.baguaDetailOpen ? 1 : 0,
         JSON.stringify(xx.spell_bar || []),
         JSON.stringify(xx.sword_forge || {}),
+        xx.craft_quality_pref || 'low',
         xx.schedule?.mode || '', xx.schedule?.exp_per_hr || 0,
       ].join('|');
     }
@@ -9961,12 +9962,20 @@
       `;
     }
 
+    const swRankTitle = sf.rank_title || '凡阶剑胚';
+    const swTemperExp = Number(sf.temper_exp || 0);
+    const swTemperNeed = Math.max(1, Number(sf.temper_need || 100));
+    const swTemperPct = Math.min(100, Number(sf.temper_pct || 0));
+    const swBaguaAmp = Number(sf.bagua_amp_pct ?? (forgeLv * 5));
+    const swSoulEff = Number(sf.soul_eff_pct ?? Math.min(150, 75 + forgeLv * 3));
+    const swQualPref = String(xx.craft_quality_pref || 'low');
+
     body.innerHTML = `
       ${segBarHtml}
       <section class="web-core-card cult-zen-altar xx-card">
         <div class="cult-zen-sword-stage">
           <div class="cult-zen-sword-head">
-            <strong class="cult-zen-sword-name">${esc(swordTitle)} <em>+${forgeLv}</em></strong>
+            <strong class="cult-zen-sword-name">${esc(swordTitle)} <em>+${forgeLv}</em> <span class="v-pill is-gold">${esc(swRankTitle)}</span></strong>
             <div style="display:inline-flex;gap:4px;">
               <button type="button" class="cult-zen-mini-btn" data-open-sword-studio="1" title="自定义本命剑形制与名称">塑形</button>
               <button type="button" class="cult-zen-mini-btn" data-open-forge="1" title="手打淬火">淬火</button>
@@ -9977,10 +9986,27 @@
           </div>
         </div>
 
+        <div class="bagua-bonus-strip" style="margin:6px 0;">
+          <span class="bagua-bon-chip">八卦盘全属性 <b>×${(1 + swBaguaAmp / 100).toFixed(2)}</b> (+5%/级)</span>
+          <span class="bagua-soul-chip">剑魂代劳效率 <b>${swSoulEff}%</b> (+3%/级)</span>
+        </div>
+
         <div class="xx-forge-box">
           <div class="xx-forge-row">
-            <span>矿锭锻剑 (+${forgeLv} → +${forgeLv + 1})</span>
-            <span class="v-pill is-gold">剑脉共鸣 +${se.resonance_pct || 0}%</span>
+            <span>铸剑灵韵 (+${forgeLv} → +${forgeLv + 1})</span>
+            <b class="web-num-gold">${fmtNum(swTemperExp)} / ${fmtNum(swTemperNeed)} (${swTemperPct}%)</b>
+          </div>
+          <div class="v-prog-bar" style="margin:4px 0 6px;"><div class="v-prog-fill is-gold" style="width:${swTemperPct}%"></div></div>
+          <div class="xx-cq-row" style="margin-bottom:6px;">
+            ${[
+              { id: 'low', lbl: '优先低品' },
+              { id: 'high', lbl: '优先高品' },
+              { id: 'common', lbl: '凡品+10' },
+              { id: 'uncommon', lbl: '良品+16' },
+              { id: 'rare', lbl: '珍品+26' },
+              { id: 'epic', lbl: '宝品+44' },
+              { id: 'legendary', lbl: '仙品+80' },
+            ].map((opt) => `<button type="button" class="xx-cq-chip is-q-${opt.id} ${swQualPref === opt.id ? 'is-active' : ''}" data-xx-craft-qual="${opt.id}">${opt.lbl}</button>`).join('')}
           </div>
           <div class="xx-forge-mats">
             <span class="xx-ing-chip ${ownedIngot >= needIngot ? 'is-ok' : 'is-lack'}">${esc(needIngotName)} ${ownedIngot}/${needIngot}</span>
@@ -9988,19 +10014,12 @@
           </div>
           <div class="xx-break-acts">
             <button type="button" class="btn-ink ${canForgeXx ? 'is-primary' : ''}" style="flex:1;" data-xx-sword-forge="1" ${canForgeXx ? '' : 'disabled'}>
-              矿锭锻剑 · 升至 +${forgeLv + 1}
+              投料铸剑 · 消耗 1 矿锭
             </button>
             <button type="button" class="btn-ink" data-xx-jump-dongfu="forge">去熔炼矿锭</button>
           </div>
         </div>
-
-        <div class="v-intent-row cult-zen-intent-row" role="group" aria-label="剑意切换">
-          ${INTENT_COMPACT.map((it) => `
-            <button type="button" class="v-intent-btn ${curIntent === it.id ? 'is-active' : ''}" data-sw-intent="${it.id}">${it.label}</button>
-          `).join('')}
-        </div>
       </section>
-      ${bondHtml}
     `;
   }
 

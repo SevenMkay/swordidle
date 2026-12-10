@@ -704,15 +704,13 @@ def calc_cult_exp_per_hr(st: dict, mode: str | None = None) -> tuple[float, floa
     art_lv = max(1, int(cult.get("art_lv", 1)))
     art_prof_bonus = min(0.80, (art_lv - 1) * 0.04)
 
-    # Meridian resonance multiplier (primary 1.25x * secondary 1.10x + forge resonance)
+    # Meridian resonance multiplier (primary 1.25x * secondary 1.10x; forge_lv now amplifies Bagua wheel uniformly)
     se = xx["sword_elements"]
     meridian_mult = 1.0
     if se.get("primary"):
         meridian_mult *= 1.25
     if se.get("secondary"):
         meridian_mult *= 1.10
-    forge_lv = max(0, int((st.get("flying_sword") or {}).get("forge_lv", 0)))
-    meridian_mult *= (1.0 + min(0.40, forge_lv * 0.015))
 
     cur_mode = str(mode or xx["schedule"].get("mode") or "meditate")
     act_factor = float(CAT.ACTIVITY_FACTORS.get(cur_mode, 1.0))
@@ -722,7 +720,7 @@ def calc_cult_exp_per_hr(st: dict, mode: str | None = None) -> tuple[float, floa
     food_cult_mult = 1.0
     if float(fb.get("cult_exp_until", 0.0)) > time.time() and int(fb.get("cult_exp_pct", 0)) > 0:
         food_cult_mult += int(fb["cult_exp_pct"]) / 100.0
-    bg_bon = _calc_bagua_bonuses(xx)
+    bg_bon = _calc_bagua_bonuses(xx, forge_lv=int((st.get("flying_sword") or {}).get("forge_lv", 0)))
     bagua_cult_mult = 1.0 + (float(bg_bon.get("cult_pct", 0.0)) / 100.0)
 
     exp_hr = 12.0 * stage_mult * spirit_loc_mult * art_tier_mult * meridian_mult * (1.0 + art_prof_bonus) * act_factor * food_cult_mult * bagua_cult_mult
@@ -1307,8 +1305,8 @@ def _resolve_single_spell_cast(
     if float(debuff.get("armor_break", 0.0)) > 0:
         dmg_mult *= (1.0 + min(0.45, float(debuff["armor_break"])))
 
-    # Crit roll & Bagua talent bonuses
-    bg_bon = _calc_bagua_bonuses(xx)
+    # Crit roll & Bagua talent bonuses (amplified by Natal Sword forge_lv)
+    bg_bon = _calc_bagua_bonuses(xx, forge_lv=int((st.get("flying_sword") or {}).get("forge_lv", 0)))
     dmg_mult *= (1.0 + (float(bg_bon.get("atk_pct", 0.0)) + float(bg_bon.get("spell_pct", 0.0))) / 100.0)
     crit_rate = float(stats.get("crit_rate", 10.0)) + appr["crit_pct"] + float(bg_bon.get("crit_pct", 0.0))
     if sp["effect_type"] == "crit_up":
@@ -1588,15 +1586,16 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
     exp_hr, _ = calc_cult_exp_per_hr(st, mode=mode)
     _grant_xx_exp(engine, st, (exp_hr / 3600.0) * dt_eff)
 
-    # 3B) Parallel Sword Soul life-skill worker (unlocks at 炼气境 realm_stage >= 1, 75% efficiency)
+    # 3B) Parallel Sword Soul life-skill worker (unlocks at 炼气境 realm_stage >= 1, efficiency scales with forge_lv)
     sw = xx.get("soul_worker") or {}
     sw_mode = str(sw.get("mode") or "idle")
+    sw_eff = _sword_soul_eff(int((st.get("flying_sword") or {}).get("forge_lv", 0)))
     if r_stage >= 1 and sw_mode in ("gather", "craft"):
         sw_tid = str(sw.get("target_id") or "")
         if sw_mode == "gather":
             sw_node = CAT.GATHER_NODE_MAP.get(sw_tid)
             if sw_node and r_stage >= int(sw_node["req_stage"]):
-                sw_cyc = max(1.0, calc_gather_cycle_sec(xx, sw_node) / 0.75)
+                sw_cyc = max(1.0, calc_gather_cycle_sec(xx, sw_node) / sw_eff)
                 sw["cycle_sec"] = sw_cyc
                 sw_prog = float(sw.get("progress", 0.0)) + dt_eff
                 sw_done = min(40, int(sw_prog // sw_cyc))
@@ -1622,7 +1621,7 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
             sw_rec = CAT.CRAFT_RECIPE_MAP.get(sw_tid)
             sw_pref = _normalize_craft_pref(xx.get("craft_quality_pref"))
             if sw_rec and _find_matching_ingredients(xx, sw_rec, pref=sw_pref) is not None:
-                sw_cyc = max(1.0, calc_craft_cycle_sec(xx, sw_rec) / 0.75)
+                sw_cyc = max(1.0, calc_craft_cycle_sec(xx, sw_rec) / sw_eff)
                 sw["cycle_sec"] = sw_cyc
                 sw_prog = float(sw.get("progress", 0.0)) + dt_eff
                 sw_done_raw = min(40, int(sw_prog // sw_cyc))
@@ -2967,27 +2966,47 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         extra["overflow_exp"] = st["exp"]
         return True, f"破境成功！晋升至【{r_name}】", extra
 
-    # 24. xx_sword_forge_xx
+    # 24. xx_sword_forge_xx — Slow-burn quality-weighted Natal Sword tempering (+1/+2 = weighty milestone!)
     if act == "xx_sword_forge_xx":
         fs = st["flying_sword"]
-        lv = int(fs.get("forge_lv", 0))
-        ingot_id, ingot_qty, gold_cost = CAT.sword_forge_ingot_for_lv(lv)
-        if count_item(xx, ingot_id, include_warehouse=True) < ingot_qty:
-            raise ValueError(f"矿锭不足（需 {CAT.ITEMS[ingot_id]['name']}×{ingot_qty}）")
+        lv = max(0, int(fs.get("forge_lv", 0)))
+        ingot_id, _, _ = CAT.sword_forge_ingot_for_lv(lv)
+        ingot_qty = 1
+        gold_cost = max(30, int(round(40 * (1.28 ** lv))))
+        pref = _normalize_craft_pref(xx.get("craft_quality_pref"))
+        exact_q = pref if pref in CAT.QUALITIES else None
+        if count_item(xx, ingot_id, quality=exact_q, include_warehouse=True) < ingot_qty:
+            raise ValueError(f"所选品质矿锭不足（需 {CAT.ITEMS[ingot_id]['name']}×{ingot_qty}）")
         if int(st.get("gold", 0)) < gold_cost:
             raise ValueError(f"灵金不足（需 {gold_cost} 灵金）")
-        consume_item(xx, ingot_id, qty=ingot_qty, include_warehouse=True)
+        taken = _consume_item_by_pref(xx, ingot_id, ingot_qty, pref)
+        used_q = taken[0][0] if taken else "common"
+        q_name = str(CAT.QUALITIES.get(used_q, CAT.QUALITIES["common"]).get("name", "凡品"))
+        gain_exp = int(SWORD_TEMPER_EXP_BY_QUAL.get(used_q, 10))
         st["gold"] = int(st.get("gold", 0)) - gold_cost
-        fs["forge_lv"] = lv + 1
-        fs["spirit"] = int(fs.get("spirit", 0)) + 32 + r_stage * 18
-        engine._grant_sword_art_xp(30 + r_stage * 12)
-        engine._add_spirit_sense(12)
+
+        cur_exp = max(0, int(fs.get("temper_exp", 0))) + gain_exp
+        leveled = 0
+        while cur_exp >= _sword_temper_need(lv):
+            cur_exp -= _sword_temper_need(lv)
+            lv += 1
+            leveled += 1
+        fs["forge_lv"] = lv
+        fs["temper_exp"] = cur_exp
+        fs["spirit"] = int(fs.get("spirit", 0)) + 16 + gain_exp // 2 + r_stage * 10
+        engine._grant_sword_art_xp(20 + gain_exp // 2 + r_stage * 8)
+        engine._add_spirit_sense(8 + (12 if leveled else 0))
         engine._sync_spirit_tier()
         xx["guide8"]["counters"]["forged_once"] += 1
         _inc_commission(xx, "craft", 1)
-        _award_life_xp(xx, "forge", 15, engine=engine)
-        engine._log(f"🔥 以「{CAT.ITEMS[ingot_id]['name']}×{ingot_qty}」锻造本命飞剑升至 +{fs['forge_lv']}！剑脉共鸣大增！")
-        return True, f"本命飞剑锻造成功！升至 +{fs['forge_lv']}", extra
+        _award_life_xp(xx, "forge", 12 + gain_exp // 4, engine=engine)
+        if leveled > 0:
+            r_title = _sword_rank_title(lv)
+            engine._log(f"🔥 投入【{q_name}】{CAT.ITEMS[ingot_id]['name']}（+{gain_exp}灵韵），本命飞剑铸阶突破至 +{lv}（{r_title}）！八卦剑盘全属性增幅至 ×{_sword_bagua_amp(lv):.2f}！")
+            return True, f"本命飞剑铸阶突破！升至 +{lv}（八卦盘 ×{_sword_bagua_amp(lv):.2f}）", extra
+        need_now = _sword_temper_need(lv)
+        engine._log(f"⚒️ 投入【{q_name}】{CAT.ITEMS[ingot_id]['name']}，本命剑胚灵韵 +{gain_exp}（{cur_exp}/{need_now}）")
+        return True, f"铸剑灵韵 +{gain_exp}（{cur_exp}/{need_now}）", extra
 
     # 25. xx_cast_spell — Server-authoritative single-target spell cast for click-to-lock & hotbar 1~6
     if act == "xx_cast_spell":
@@ -3384,10 +3403,46 @@ def _serialize_storage(bucket: dict, locked_set: set[str]) -> list[dict]:
     return out
 
 
-def _calc_bagua_bonuses(xx: dict) -> dict[str, float]:
-    """Sum all passive stat bonuses from unlocked Taiji-Bagua nodes."""
+SWORD_TEMPER_EXP_BY_QUAL: dict[str, int] = {
+    "inferior": 6,
+    "common": 10,
+    "uncommon": 16,
+    "rare": 26,
+    "epic": 44,
+    "legendary": 80,
+}
+
+
+def _sword_temper_need(lv: int) -> int:
+    return int(round(100.0 * (1.55 ** max(0, int(lv)))))
+
+
+def _sword_rank_title(lv: int) -> str:
+    n = max(0, int(lv))
+    if n >= 20:
+        return "仙阶道剑"
+    if n >= 15:
+        return "宝阶玄剑"
+    if n >= 10:
+        return "珍阶宝剑"
+    if n >= 5:
+        return "良阶灵剑"
+    return "凡阶剑胚"
+
+
+def _sword_bagua_amp(lv: int) -> float:
+    return round(1.0 + max(0, int(lv)) * 0.05, 2)
+
+
+def _sword_soul_eff(lv: int) -> float:
+    return min(1.50, round(0.75 + max(0, int(lv)) * 0.03, 2))
+
+
+def _calc_bagua_bonuses(xx: dict, forge_lv: int = 0) -> dict[str, float]:
+    """Sum all passive stat bonuses from unlocked Taiji-Bagua nodes, amplified by Natal Sword forge_lv (+5%/lv)."""
     bg = xx.get("bagua") or {}
     nodes = bg.get("nodes") or {"taiji_core": 1}
+    amp = _sword_bagua_amp(forge_lv)
     totals: dict[str, float] = {
         "atk_pct": 0.0,
         "hp_pct": 0.0,
@@ -3407,7 +3462,7 @@ def _calc_bagua_bonuses(xx: dict) -> dict[str, float]:
             continue
         for k, v in (spec.get("stats") or {}).items():
             if k in totals:
-                totals[k] = round(totals[k] + float(v) * lv, 2)
+                totals[k] = round(totals[k] + float(v) * lv * amp, 2)
     return totals
 
 
@@ -3516,7 +3571,8 @@ def _compute_bagua_view(st: dict, xx: dict) -> dict:
         "xiang_label": xiang_label,
         "cross_unlocked": cross_unlocked,
         "active_hexagrams": active_hexagrams,
-        "bonuses": _calc_bagua_bonuses(xx),
+        "bonuses": _calc_bagua_bonuses(xx, forge_lv=int((st.get("flying_sword") or {}).get("forge_lv", 0))),
+        "forge_amp_pct": max(0, int((st.get("flying_sword") or {}).get("forge_lv", 0))) * 5,
         "nodes": nodes_view,
     }
 
@@ -3708,10 +3764,14 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
     inv_items = _serialize_storage(xx["inventory"], set())
     wh_items = _serialize_storage(xx["warehouse"], set(xx["locks"].get("warehouse") or []))
 
-    # Sword forge xx view
-    f_lv = int((st.get("flying_sword") or {}).get("forge_lv", 0))
-    f_ingot, f_iq, f_gold = CAT.sword_forge_ingot_for_lv(f_lv)
-    owned_ingot = count_item(xx, f_ingot, include_warehouse=True)
+    # Sword forge xx view (slow-burn quality-weighted tempering)
+    f_lv = max(0, int((st.get("flying_sword") or {}).get("forge_lv", 0)))
+    f_temper_exp = max(0, int((st.get("flying_sword") or {}).get("temper_exp", 0)))
+    f_temper_need = _sword_temper_need(f_lv)
+    f_ingot, _, _ = CAT.sword_forge_ingot_for_lv(f_lv)
+    f_iq = 1
+    f_gold = max(30, int(round(40 * (1.28 ** f_lv))))
+    owned_ingot = count_item(xx, f_ingot, quality=exact_q_pref, include_warehouse=True)
 
     guide8_view = evaluate_guide8(st, xx)
 
@@ -3973,7 +4033,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "progress_pct": int(max(0, min(100, round(
                 (float((xx.get("soul_worker") or {}).get("progress", 0.0)) / max(1.0, float((xx.get("soul_worker") or {}).get("cycle_sec", 6.0)))) * 100.0
             )))) if str((xx.get("soul_worker") or {}).get("mode") or "idle") != "idle" else 0,
-            "efficiency_pct": 75,
+            "efficiency_pct": int(round(_sword_soul_eff(f_lv) * 100)),
             "total_done": int((xx.get("soul_worker") or {}).get("total_done", 0)),
         },
         "inventory": {
@@ -3988,12 +4048,19 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         },
         "sword_forge": {
             "lv": f_lv,
+            "rank_title": _sword_rank_title(f_lv),
+            "temper_exp": f_temper_exp,
+            "temper_need": f_temper_need,
+            "temper_pct": int(max(0, min(100, round((f_temper_exp / max(1, f_temper_need)) * 100.0)))),
+            "bagua_amp_pct": f_lv * 5,
+            "soul_eff_pct": int(round(_sword_soul_eff(f_lv) * 100)),
             "need_ingot_id": f_ingot,
             "need_ingot_name": CAT.ITEMS[f_ingot]["name"],
             "need_ingot_qty": f_iq,
             "owned_ingot_qty": owned_ingot,
             "need_gold": f_gold,
             "can_forge": owned_ingot >= f_iq and int(st.get("gold", 0)) >= f_gold,
+            "exp_by_qual": dict(SWORD_TEMPER_EXP_BY_QUAL),
         },
         "market_goods": [
             {
