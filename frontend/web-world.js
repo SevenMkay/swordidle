@@ -9341,8 +9341,11 @@
 
         <section class="web-core-card xx-card">
           <div class="v-card-head">
-            <div class="v-card-title">${uiIcoBox('realm', 'jade')}<span>吐纳功法 &amp; 行中修</span></div>
-            <span class="v-pill is-jade">+${expPerHr.toFixed(1)} 修/时</span>
+            <div class="v-card-title">${uiIcoBox('realm', 'jade')}<span>吐纳功法</span></div>
+            <div style="display:inline-flex;align-items:center;gap:5px;">
+              <span class="v-pill is-jade">+${expPerHr.toFixed(1)} 修/时</span>
+              <button type="button" class="ink-help-btn" data-help-topic="realm" title="查看境界与吐纳说明">?</button>
+            </div>
           </div>
           <div class="xx-art-row">
             <div class="xx-art-meta">
@@ -9356,7 +9359,7 @@
           </div>
           <div class="xx-art-foot">
             <button type="button" class="btn-ink ${isMeditating ? '' : 'is-primary'}" style="flex:1;" data-xx-sched-set="meditate" ${isMeditating ? 'disabled' : ''}>
-              ${isMeditating ? '正在静室吐纳（1.0×修为 · 功法熟练增长）' : '静室吐纳（1.0×修为 · 1%/时顿悟）'}
+              ${isMeditating ? '静室吐纳中 (1.0×)' : '开始静室吐纳 (1.0×)'}
             </button>
           </div>
           <div class="xx-quota-strip">
@@ -9550,7 +9553,10 @@
         <section class="web-core-card xx-card bagua-card">
           <div class="v-card-head">
             <div class="v-card-title">${uiIcoBox('rune', 'gold')}<span>太极八卦剑盘</span></div>
-            <span class="v-pill ${Number(bg.points_avail || 0) > 0 ? 'is-jade' : ''}">可用卦点 <b>${bg.points_avail || 0}</b></span>
+            <div style="display:inline-flex;align-items:center;gap:5px;">
+              <span class="v-pill ${Number(bg.points_avail || 0) > 0 ? 'is-jade' : ''}">可用卦点 <b>${bg.points_avail || 0}</b></span>
+              <button type="button" class="ink-help-btn" data-help-topic="bagua" title="查看太极八卦说明">?</button>
+            </div>
           </div>
 
           <div class="bagua-status-bar">
@@ -10524,7 +10530,7 @@
             </div>
             <div class="eq-col">${PAPERDOLL_RIGHT_SLOTS.map(renderEquipSocket).join('')}</div>
           </div>
-          ${wornActionHtml || '<div class="xx-muted-tip">点选上方已穿装备可进行强化、护器符保底强化与耐久维修</div>'}
+          ${wornActionHtml || ''}
           <div class="eq-stat-strip" aria-label="法器聚合战斗属性">
             <div class="eq-stat-cell"><span>攻</span><b class="is-gold">${fmtNum(ab.dcMax)}</b></div>
             <div class="eq-stat-cell"><span>血</span><b class="is-jade">${fmtNum(ab.maxHp)}</b></div>
@@ -15509,6 +15515,51 @@
         console.warn('[WebWorld] WebGLBigWorld.init failed:', err);
       }
     }
+
+    const PC_HELP_TOPICS = {
+      realm: {
+        title: '境界破境与吐纳说明',
+        items: [
+          '<b>行中修</b>：静室吐纳获 1.0× 修为（且增长功法熟练，每小时 1% 顿悟），猎妖 0.8×、采集 0.5×、炼制 0.4×。',
+          '<b>手动晋阶</b>：小层修为满后需服晋阶丹突破（普通=1效，劣丹=0.5效）；大境界满层需渡天劫，溢出修为保留。',
+          '<b>每日丹额</b>：每日补充 50 剂修为丹额度，上限累积 150 剂。',
+        ],
+      },
+      bagua: {
+        title: '太极八卦剑盘规则',
+        items: [
+          '<b>五环同心</b>：圆心太极 → 第一环黑白两仪（爆发阳/持续阴）→ 第二环四象流派 → 第三环先天八卦（Lv.1-5）→ 第四环十二重卦。',
+          '<b>固定流派</b>：选定黑白两仪与四象核心流派后即固定不可随意洗点。',
+          '<b>元婴跨黑白</b>：突破至【元婴境】开启太极鱼眼，方可跨阴阳兼修对立卦脉与阴阳合璧重卦。',
+          '<b>卦点来源</b>：初始赠 1 点，每破 1 小层 +1 点，每渡劫 1 大境界 +3 点。',
+        ],
+      },
+    };
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-help-topic]');
+      if (btn) {
+        e.stopPropagation();
+        const modal = $('#ink-help-modal');
+        const body = $('#ink-help-body');
+        const spec = PC_HELP_TOPICS[btn.getAttribute('data-help-topic')] || PC_HELP_TOPICS.realm;
+        if (modal && body && spec) {
+          body.innerHTML = `
+            <div class="ink-help-head">
+              <h3>${esc(spec.title)}</h3>
+              <button type="button" class="icon-btn-sm" data-help-close="1" aria-label="关闭说明">×</button>
+            </div>
+            <ul class="ink-help-list">${spec.items.map((it) => `<li>${it}</li>`).join('')}</ul>
+            <button type="button" class="btn-ink is-primary" style="width:100%;" data-help-close="1">明白了</button>
+          `;
+          modal.hidden = false;
+        }
+        return;
+      }
+      if (e.target.closest('[data-help-close]') || e.target?.id === 'ink-help-modal') {
+        const modal = $('#ink-help-modal');
+        if (modal) modal.hidden = true;
+      }
+    });
 
     root.addEventListener('resize', () => {
       if (state.moyuMode < 2) BW()?.resize?.();

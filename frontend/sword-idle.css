@@ -17025,3 +17025,269 @@ body:not(.web-world-body) .bag-socket[data-gear-tier="7"] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ==========================================================================
+   sw73 · 手机端全分页防遮挡重构 + 精简顶栏 + ?说明浮窗 + 圆形太极八卦剑盘
+   ========================================================================== */
+
+/* 1. 根治手机端所有非问道分页卡片被 flex-shrink 压缩及多层嵌套滚动条 */
+body:not(.web-world-body) .tab-pane:not(#pane-dao) {
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 12px 26px;
+  -webkit-overflow-scrolling: touch;
+}
+
+body:not(.web-world-body) .tab-pane:not(#pane-dao) > * {
+  flex: 0 0 auto;
+}
+
+body:not(.web-world-body) .tab-pane:not(#pane-dao) .xx-card,
+body:not(.web-world-body) .tab-pane:not(#pane-dao) .ink-card {
+  flex: 0 0 auto;
+  overflow-x: clip;
+  overflow-y: visible;
+  min-height: auto;
+}
+
+/* 2. 精简手机端顶部 HUD（回收约 55px 纵向视野，消除新手引导长文截断） */
+body:not(.web-world-body) .top-hud {
+  padding: calc(5px + var(--safe-top)) 10px 5px;
+  gap: 3px;
+}
+
+body:not(.web-world-body) .mobile-prog-strip {
+  padding: 3px 8px 4px;
+}
+
+body:not(.web-world-body) .mobile-guide-strip {
+  padding: 4px 8px;
+}
+
+body:not(.web-world-body) #guide-step-desc {
+  display: none !important;
+}
+
+body:not(.web-world-body) .mobile-schedule-strip {
+  padding: 3px 8px;
+  min-height: 26px;
+}
+
+/* 3. 修复问道页底部技能提示左右截断 */
+body:not(.web-world-body) .mob-skill-next-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 10px;
+  line-height: 1.2;
+  padding: 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+/* 4. 修复山海猎妖卡片在 390px 窄屏下的指标换行拥挤 */
+@media (max-width: 430px) {
+  body:not(.web-world-body) .xx-area-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 5. 统一「?」说明按需查看按钮与水墨说明弹卷 */
+.ink-help-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid rgba(42, 34, 24, 0.32);
+  background: #f6f0e2;
+  color: #5a4f40;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.ink-help-btn:active {
+  transform: scale(0.94);
+  background: #ebe2ce;
+}
+
+.ink-help-card {
+  max-width: min(360px, calc(100vw - 28px));
+  padding: 14px 15px 13px;
+  text-align: left;
+}
+
+.ink-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 9px;
+  border-bottom: 1px solid rgba(42, 34, 24, 0.16);
+}
+
+.ink-help-head h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-1, #1e1b17);
+}
+
+.ink-help-list {
+  margin: 0 0 12px;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2, #383229);
+}
+
+.ink-help-list b {
+  color: #1e1b17;
+}
+
+/* 6. 手机端圆形太极八卦剑盘 (sw73) */
+.bagua-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.bagua-pill {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: rgba(120, 108, 86, 0.11);
+  border: 1px solid rgba(120, 108, 86, 0.28);
+  color: #2c261e;
+}
+
+.bagua-pill.is-yang {
+  background: rgba(201, 146, 43, 0.16);
+  border-color: rgba(201, 146, 43, 0.45);
+  color: #7c4810;
+}
+
+.bagua-pill.is-yin {
+  background: rgba(31, 77, 65, 0.14);
+  border-color: rgba(31, 77, 65, 0.42);
+  color: #1c473b;
+}
+
+.bagua-pill.is-jade {
+  background: rgba(37, 93, 79, 0.14);
+  border-color: rgba(37, 93, 79, 0.42);
+  color: #21594b;
+}
+
+.bagua-bonus-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.bagua-bon-chip {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(138, 97, 28, 0.10);
+  border: 1px solid rgba(138, 97, 28, 0.28);
+  color: #6d4a11;
+}
+
+.bagua-soul-chip {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(37, 93, 79, 0.10);
+  border: 1px solid rgba(37, 93, 79, 0.30);
+  color: #1f5345;
+}
+
+.bagua-wheel-wrap {
+  width: 100%;
+  padding: 2px 0 6px;
+}
+
+.bagua-wheel-svg {
+  display: block;
+  width: 100%;
+  max-width: 344px;
+  height: auto;
+  margin: 0 auto;
+  user-select: none;
+}
+
+.bagua-wheel-svg .bg-edge { stroke-width: 1.4; }
+.bagua-wheel-svg .bg-edge.is-dim { stroke-opacity: 0.28; stroke-dasharray: 2.5 2.5; }
+.bagua-wheel-svg .bg-edge.is-avail { stroke-opacity: 0.72; stroke-width: 1.8; stroke-dasharray: 4 2; }
+.bagua-wheel-svg .bg-edge.is-lit { stroke-opacity: 0.92; stroke-width: 2.2; }
+.bagua-wheel-svg .bg-node { cursor: pointer; }
+.bagua-wheel-svg .bg-node.is-locked { opacity: 0.62; }
+.bagua-wheel-svg .bg-sel-halo { fill: none; stroke: #9e3026; stroke-width: 2.2; stroke-dasharray: 4 2; }
+.bagua-wheel-svg .bg-avail-pulse { fill: none; stroke: #c9922b; stroke-width: 2; opacity: 0.85; }
+
+.bagua-inspector {
+  padding: 9px 10px;
+  border-radius: 7px;
+  background: #f0ebe0;
+  border: 1px solid rgba(28, 26, 22, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bagua-insp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bagua-insp-glyph {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #faf5e8;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(28, 24, 18, 0.35);
+}
+
+.bagua-insp-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.bagua-insp-titles strong { font-size: 12.5px; color: #1e1b17; line-height: 1.25; }
+.bagua-insp-titles small { font-size: 10px; color: #6b6356; }
+.bagua-insp-poem { font-size: 10.5px; color: #7c4e18; font-style: italic; padding-left: 6px; border-left: 2px solid rgba(138, 97, 28, 0.45); }
+.bagua-insp-desc { font-size: 11px; color: #2c261e; line-height: 1.45; }
+.bagua-insp-stats { display: flex; flex-wrap: wrap; gap: 4px; }
+.bagua-lock-note {
+  font-size: 10.5px;
+  text-align: center;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(120, 108, 86, 0.11);
+  border: 1px dashed rgba(120, 108, 86, 0.35);
+  color: #6b6356;
+}
