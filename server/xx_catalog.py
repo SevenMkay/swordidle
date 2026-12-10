@@ -1,0 +1,870 @@
+"""SwordIdle x xxidle.com Deep Replication Catalog (sw62).
+
+Pure Python standard library only. Single source of truth for:
+- 10-realm layer EXP & breakthrough pill efficacy table (REALM_BREAK_TABLE / REALM_EXP_TABLE)
+- Complete item catalog (ores, woods, herbs, fish, monster mats, essences, sands, ingots, tools, talismans, pastes, pills)
+- Gathering nodes (mining, logging, herbalism, fishing)
+- Crafting recipes (smelting, alchemy, forging tools/gear/sands/pastes, talismans)
+- Five-Element Flying Sword Meridians, 10 Root Combos, and 55 Flying Sword Spells
+- Heart-Method AI presets (steady / balanced / frugal) & 8-step novice guide (500 gold total)
+"""
+from __future__ import annotations
+
+XX_VERSION = "sw62"
+
+# ---------------------------------------------------------------------------
+# 1. Quality Tiers
+# ---------------------------------------------------------------------------
+
+QUALITIES: dict[str, dict] = {
+    "inferior":  {"id": "inferior",  "name": "劣品", "pill_name": "劣丹", "mult": 0.5, "price_mult": 0.35, "color": "#8b8579", "rank": 0},
+    "common":    {"id": "common",    "name": "凡品", "pill_name": "凡丹", "mult": 1.0, "price_mult": 1.00, "color": "#3d352e", "rank": 1},
+    "uncommon":  {"id": "uncommon",  "name": "良品", "pill_name": "良丹", "mult": 1.2, "price_mult": 1.45, "color": "#2f7d4f", "rank": 2},
+    "rare":      {"id": "rare",      "name": "珍品", "pill_name": "珍丹", "mult": 1.5, "price_mult": 2.30, "color": "#2d689c", "rank": 3},
+    "epic":      {"id": "epic",      "name": "宝品", "pill_name": "宝丹", "mult": 2.0, "price_mult": 4.20, "color": "#7b3fa0", "rank": 4},
+    "legendary": {"id": "legendary", "name": "仙品", "pill_name": "仙丹", "mult": 3.0, "price_mult": 8.50, "color": "#c97a16", "rank": 5},
+}
+
+QUALITY_ORDER: list[str] = ["inferior", "common", "uncommon", "rare", "epic", "legendary"]
+
+# ---------------------------------------------------------------------------
+# 2. 10-Realm Breakthrough Table (Manual Layer Breakthrough + Major Tribulation)
+# ---------------------------------------------------------------------------
+
+
+def _curve(layers: int, start: int, end: int, step_round: int) -> list[int]:
+    if layers <= 1:
+        return [start]
+    ratio = (float(end) / float(start)) ** (1.0 / float(layers - 1))
+    out: list[int] = []
+    for i in range(layers):
+        val = start * (ratio ** i)
+        rounded = int(round(val / float(step_round)) * step_round)
+        if out and rounded <= out[-1]:
+            rounded = out[-1] + step_round
+        out.append(rounded)
+    out[0] = start
+    out[-1] = end
+    return out
+
+
+REALM_BREAK_TABLE: dict[int, dict] = {
+    0: {
+        "stage": 0,
+        "name": "炼体境",
+        "layers": 9,
+        "exps": [60, 90, 120, 160, 220, 300, 420, 580, 780],
+        "efficacy": [1, 1, 1, 2, 2, 2, 3, 3, 0],  # 0 => major tribulation
+        "break_pill": "pill_break_t0",
+        "trib_pill": "pill_trib_t1",
+        "stage_mult": 1.0,
+        "base_mp": 50,
+        "layer_mp": 5,
+        "stack_pill_cap": 10,
+    },
+    1: {
+        "stage": 1,
+        "name": "炼气境",
+        "layers": 9,
+        "exps": [100, 150, 200, 300, 450, 650, 900, 1200, 1600],
+        "efficacy": [1, 1, 2, 2, 3, 3, 4, 4, 0],
+        "break_pill": "pill_break_t1",
+        "trib_pill": "pill_trib_t2",
+        "stage_mult": 1.6,
+        "base_mp": 90,
+        "layer_mp": 8,
+        "stack_pill_cap": 10,
+    },
+    2: {
+        "stage": 2,
+        "name": "筑基境",
+        "layers": 9,
+        "exps": [2450, 2650, 2880, 3120, 3380, 3670, 3980, 4310, 4670],
+        "efficacy": [1, 1, 4, 1, 1, 5, 1, 1, 0],
+        "break_pill": "pill_break_t2",
+        "trib_pill": "pill_trib_t3",
+        "stage_mult": 4.2,
+        "base_mp": 180,
+        "layer_mp": 14,
+        "stack_pill_cap": 30,
+    },
+    3: {
+        "stage": 3,
+        "name": "金丹境",
+        "layers": 12,
+        "exps": _curve(12, 37300, 69000, 100),
+        "efficacy": [1, 1, 2, 4, 1, 1, 2, 5, 1, 1, 3, 0],
+        "break_pill": "pill_break_t3",
+        "trib_pill": "pill_trib_t4",
+        "stage_mult": 14.0,
+        "base_mp": 340,
+        "layer_mp": 22,
+        "stack_pill_cap": 60,
+    },
+    4: {
+        "stage": 4,
+        "name": "元婴境",
+        "layers": 15,
+        "exps": _curve(15, 443500, 821600, 100),
+        "efficacy": [1, 1, 2, 2, 4, 1, 1, 2, 2, 5, 1, 1, 2, 3, 0],
+        "break_pill": "pill_break_t3",
+        "trib_pill": "pill_trib_t4",
+        "stage_mult": 45.0,
+        "base_mp": 620,
+        "layer_mp": 32,
+        "stack_pill_cap": 90,
+    },
+    5: {
+        "stage": 5,
+        "name": "化神境",
+        "layers": 18,
+        "exps": _curve(18, 2200000, 4600000, 1000),
+        "efficacy": [1, 1, 2, 2, 3, 4, 1, 1, 2, 2, 3, 5, 1, 1, 2, 2, 4, 0],
+        "break_pill": "pill_break_t3",
+        "trib_pill": "pill_trib_t4",
+        "stage_mult": 135.0,
+        "base_mp": 1100,
+        "layer_mp": 48,
+        "stack_pill_cap": 90,
+    },
+    6: {
+        "stage": 6,
+        "name": "炼虚境",
+        "layers": 18,
+        "exps": _curve(18, 9500000, 21000000, 5000),
+        "efficacy": [1, 1, 2, 2, 3, 4, 1, 1, 2, 2, 3, 5, 1, 1, 2, 2, 4, 0],
+        "break_pill": "pill_break_t3",
+        "trib_pill": "pill_trib_t4",
+        "stage_mult": 390.0,
+        "base_mp": 1950,
+        "layer_mp": 72,
+        "stack_pill_cap": 90,
+    },
+    7: {
+        "stage": 7,
+        "name": "合体境",
+        "layers": 18,
+        "exps": _curve(18, 42000000, 92000000, 10000),
+        "efficacy": [1, 1, 2, 2, 3, 4, 1, 1, 2, 2, 3, 5, 1, 1, 2, 2, 4, 0],
+        "break_pill": "pill_break_t3",
+        "trib_pill": "pill_trib_t4",
+        "stage_mult": 1100.0,
+        "base_mp": 3400,
+        "layer_mp": 110,
+        "stack_pill_cap": 90,
+    },
+    8: {
+        "stage": 8,
+        "name": "大乘境",
+        "layers": 18,
+        "exps": _curve(18, 170000000, 360000000, 50000),
+        "efficacy": [1, 1, 2, 2, 3, 4, 1, 1, 2, 2, 3, 5, 1, 1, 2, 2, 4, 0],
+        "break_pill": "pill_break_t3",
+        "trib_pill": "pill_trib_t4",
+        "stage_mult": 3100.0,
+        "base_mp": 5900,
+        "layer_mp": 170,
+        "stack_pill_cap": 90,
+    },
+    9: {
+        "stage": 9,
+        "name": "渡劫境",
+        "layers": 9,
+        "exps": _curve(9, 650000000, 1300000000, 100000),
+        "efficacy": [2, 2, 3, 3, 4, 4, 5, 6, 0],
+        "break_pill": "pill_break_t3",
+        "trib_pill": "pill_trib_t4",
+        "stage_mult": 8800.0,
+        "base_mp": 10000,
+        "layer_mp": 320,
+        "stack_pill_cap": 90,
+    },
+}
+
+# Alias matching blueprint name
+REALM_EXP_TABLE = REALM_BREAK_TABLE
+
+
+def get_layer_exp(stage: int, sub_layer: int) -> int:
+    s = max(0, min(9, int(stage)))
+    exps = REALM_BREAK_TABLE[s]["exps"]
+    idx = max(0, min(len(exps) - 1, int(sub_layer) - 1))
+    return int(exps[idx])
+
+
+def get_layer_efficacy(stage: int, sub_layer: int) -> int:
+    s = max(0, min(9, int(stage)))
+    effs = REALM_BREAK_TABLE[s]["efficacy"]
+    idx = max(0, min(len(effs) - 1, int(sub_layer) - 1))
+    return int(effs[idx])
+
+
+def get_remaining_realm_exp(stage: int, sub_layer: int) -> int:
+    """Maximum overflow EXP retained within the current major realm."""
+    s = max(0, min(9, int(stage)))
+    exps = REALM_BREAK_TABLE[s]["exps"]
+    idx = max(0, min(len(exps) - 1, int(sub_layer) - 1))
+    return int(sum(exps[idx:]))
+
+
+# ---------------------------------------------------------------------------
+# 3. Full Item Catalog
+# ---------------------------------------------------------------------------
+
+def _item(
+    iid: str,
+    name: str,
+    cat: str,
+    tier: int,
+    price: int,
+    desc: str,
+    **extra: object,
+) -> tuple[str, dict]:
+    d: dict = {
+        "id": iid,
+        "name": name,
+        "cat": cat,
+        "tier": tier,
+        "price": price,
+        "desc": desc,
+    }
+    d.update(extra)
+    return iid, d
+
+
+ITEMS: dict[str, dict] = dict([
+    # Ores
+    _item("copper_ore",        "赤铜矿",   "ore", 1,  4, "青云山脉常见的赤铜矿石，可熔炼青铜锭"),
+    _item("tin_ore",           "白锡矿",   "ore", 1,  5, "润泽洁白的锡矿石，与赤铜合炼成青铜锭"),
+    _item("iron_ore",          "精铁矿",   "ore", 2, 10, "质地坚韧的精铁矿，锻造铁器与飞剑之基"),
+    _item("dark_iron_ore",     "玄铁矿石", "ore", 3, 22, "蕴含寒煞灵气的玄铁矿，铸造高阶剑器"),
+    _item("spirit_silver_ore", "秘银矿",   "ore", 4, 42, "通体流转灵光的秘银矿石，筑基以上珍材"),
+    _item("star_iron_ore",     "星辰铁",   "ore", 5, 78, "天外陨星所化奇铁，炼制仙品剑器的极品矿料"),
+    # Woods
+    _item("pine_wood",          "灵松木", "wood", 1,  4, "林间轻灵松木，炼丹柴火与制符良材"),
+    _item("birch_wood",         "灵桦木", "wood", 2, 10, "纹理细密的灵桦木，适合温火炼丹与工具柄"),
+    _item("green_bamboo",       "青竹",   "wood", 3, 20, "幽篁灵竹，清气逼人，炼制高阶丹药与法器"),
+    _item("ancient_sandalwood", "古檀木", "wood", 4, 40, "百年灵檀古木，异香凝神"),
+    _item("thunder_wood",       "雷击木", "wood", 5, 75, "历经九霄天雷淬炼的奇木，蕴含辟邪雷意"),
+    # Herbs
+    _item("spirit_grass",      "灵草",   "herb", 1,  4, "天地灵气滋养的基础药草，炼制聚气丹与回春丹"),
+    _item("cloud_flower",      "云花",   "herb", 2, 11, "生于云雾崖畔的素白灵花，炼气期主药"),
+    _item("red_ganoderma",     "赤芝",   "herb", 3, 24, "赤红如霞的灵芝，炼制筑基丹药与回春大丹"),
+    _item("nine_leaf_ginseng", "九叶参", "herb", 4, 48, "九叶舒展的千年灵参，金丹元婴期炼丹要药"),
+    _item("heaven_lotus",      "天灵芝", "herb", 5, 90, "采日月精华而成的灵芝奇珍，可入结婴宝丹"),
+    # Fish (can substitute herbs for breakthrough pills)
+    _item("spirit_crucian", "灵鲫", "fish", 1,  5, "墨溪浅滩的灵鱼，可替代灵草炼制晋阶丹"),
+    _item("spirit_carp",    "灵鲤", "fish", 2, 13, "鳞泛金纹的灵鲤，可入炼气/筑基晋阶丹"),
+    _item("silver_trout",   "银鳟", "fish", 3, 26, "寒潭深处的灵鱼，灵气充沛可替高阶药草"),
+    # Special & Monster materials
+    _item("cinnabar",    "朱砂",     "mat", 2, 18, "采矿偶得的灵矿朱砂（1/40概率），制符与破境丹珍料"),
+    _item("beast_bone",  "兽骨",     "mat", 1,  6, "低阶妖兽遗骨，可炼制淬火砂与锻造辅材"),
+    _item("beast_hide",  "兽皮",     "mat", 1,  6, "韧性十足的妖兽皮，缝制道袍与护具"),
+    _item("hard_bone",   "坚兽骨",   "mat", 2, 15, "炼气期妖兽硬骨，蕴含灵力"),
+    _item("hard_hide",   "坚兽皮",   "mat", 2, 15, "坚韧厚实的妖兽皮甲材料"),
+    _item("spirit_bone", "灵兽骨",   "mat", 3, 34, "筑基期灵兽骨骼，锻造高阶法器"),
+    _item("spirit_hide", "灵兽皮",   "mat", 3, 34, "流转灵纹的灵兽皮"),
+    _item("jade_shard",  "玉简残片", "mat", 2, 22, "记载古剑修心得的玉简碎片，可悟道或交易"),
+    # Five-Element Essences
+    _item("ess_metal", "金精", "essence", 2, 16, "凝练锋锐金行之气的剑元", element="metal"),
+    _item("ess_wood",  "木灵", "essence", 2, 16, "蕴含生机木行之气的剑元", element="wood"),
+    _item("ess_water", "水魄", "essence", 2, 16, "澄澈寒冽水行之气的剑元", element="water"),
+    _item("ess_fire",  "火晶", "essence", 2, 16, "炽烈焚焰火行之气的剑元", element="fire"),
+    _item("ess_earth", "土髓", "essence", 2, 16, "厚重沉凝土行之气的剑元", element="earth"),
+    # Enhancement Sands
+    _item("sand_t1", "淬火砂", "sand", 1, 14, "强化一阶装备与本命飞剑的灵砂", enhance_tier=1),
+    _item("sand_t2", "精钢砂", "sand", 2, 32, "强化二阶装备与高阶飞剑的精砂", enhance_tier=2),
+    _item("sand_t3", "玄晶砂", "sand", 3, 68, "强化三阶以上装备的玄晶灵砂", enhance_tier=3),
+    # Ingots
+    _item("bronze_ingot",    "青铜锭", "ingot", 1, 16, "赤铜与白锡熔铸而成，可锻造本命飞剑与青铜工具"),
+    _item("iron_ingot",      "铁锭",   "ingot", 2, 36, "百炼精铁锭，用于中阶锻剑与炼器"),
+    _item("dark_iron_ingot", "玄铁锭", "ingot", 3, 76, "玄铁熔铸而成的重锭，筑基期锻造神兵必备"),
+    # Gathering Tools (12)
+    _item("pick_bronze",   "青铜矿镐", "tool", 1, 30, "采矿速度 +15%", tool_slot="mine", speed_bonus=0.15),
+    _item("pick_iron",     "精铁矿镐", "tool", 2, 75, "采矿速度 +30%", tool_slot="mine", speed_bonus=0.30),
+    _item("pick_dark",     "玄铁矿镐", "tool", 3, 160,"采矿速度 +50%", tool_slot="mine", speed_bonus=0.50),
+    _item("axe_bronze",    "青铜灵斧", "tool", 1, 30, "伐木速度 +15%", tool_slot="wood", speed_bonus=0.15),
+    _item("axe_iron",      "精铁灵斧", "tool", 2, 75, "伐木速度 +30%", tool_slot="wood", speed_bonus=0.30),
+    _item("axe_dark",      "玄铁灵斧", "tool", 3, 160,"伐木速度 +50%", tool_slot="wood", speed_bonus=0.50),
+    _item("sickle_bronze", "青铜药镰", "tool", 1, 30, "采药速度 +15%", tool_slot="herb", speed_bonus=0.15),
+    _item("sickle_iron",   "精铁药镰", "tool", 2, 75, "采药速度 +30%", tool_slot="herb", speed_bonus=0.30),
+    _item("sickle_dark",   "玄铁药镰", "tool", 3, 160,"采药速度 +50%", tool_slot="herb", speed_bonus=0.50),
+    _item("rod_bronze",    "青铜灵竿", "tool", 1, 30, "垂钓速度 +15%", tool_slot="fish", speed_bonus=0.15),
+    _item("rod_iron",      "精铁灵竿", "tool", 2, 75, "垂钓速度 +30%", tool_slot="fish", speed_bonus=0.30),
+    _item("rod_dark",      "玄铁灵竿", "tool", 3, 160,"垂钓速度 +50%", tool_slot="fish", speed_bonus=0.50),
+    # Talismans
+    _item("talisman_paper", "符纸",   "talisman", 1,  8, "灵木制成的空白黄符纸，画符之基"),
+    _item("tal_protect",    "护器符", "talisman", 2, 35, "装备强化 +5 以上失败时保底不掉级"),
+    _item("tal_earth",      "厚土符", "talisman", 1, 22, "临时赋予护体厚土灵盾", element="earth"),
+    _item("tal_wood",       "青木符", "talisman", 1, 22, "临时增强木系生机回春", element="wood"),
+    _item("tal_metal",      "锐金符", "talisman", 1, 22, "临时增强金系飞剑锋芒", element="metal"),
+    _item("tal_water",      "玄水符", "talisman", 1, 22, "临时增强水系剑意回复", element="water"),
+    _item("tal_fire",       "烈火符", "talisman", 1, 22, "临时增强火系爆发伤害", element="fire"),
+    # Repair Pastes
+    _item("repair_paste_t1", "养器膏",     "repair", 1, 18, "修复装备耐久 +40", repair_val=40),
+    _item("repair_paste_t2", "精炼养器膏", "repair", 2, 42, "修复装备耐久 +75", repair_val=75),
+    _item("repair_paste_t3", "玄灵养器膏", "repair", 3, 85, "修复装备耐久 +100（满修）", repair_val=100),
+    # Cultivation Pills (daily quota)
+    _item("pill_cult_t1", "聚气丹", "pill_cult", 1, 14, "服用增加修为 +10（消耗每日额度 1 剂）", exp_val=10),
+    _item("pill_cult_t2", "养元丹", "pill_cult", 2, 36, "服用增加修为 +30（消耗每日额度 1 剂）", exp_val=30),
+    _item("pill_cult_t3", "凝元丹", "pill_cult", 3, 95, "服用增加修为 +90（消耗每日额度 1 剂）", exp_val=90),
+    _item("pill_cult_t4", "养婴丹", "pill_cult", 4, 240,"服用增加修为 +270（消耗每日额度 1 剂）", exp_val=270),
+    # Layer Breakthrough Pills
+    _item("pill_break_t0", "炼体晋阶丹", "pill_break", 1, 20, "炼体境小层突破专用丹（凡丹=1效力，劣丹=0.5）", for_stage=0),
+    _item("pill_break_t1", "炼气晋阶丹", "pill_break", 2, 42, "炼气境小层突破专用丹（凡丹=1效力，劣丹=0.5）", for_stage=1),
+    _item("pill_break_t2", "筑基晋阶丹", "pill_break", 3, 98, "筑基境小层突破专用丹（凡丹=1效力，劣丹=0.5）", for_stage=2),
+    _item("pill_break_t3", "金丹晋阶丹", "pill_break", 4, 210,"金丹及以上小层突破专用丹", for_stage=3),
+    # Major Tribulation Pills
+    _item("pill_trib_t1", "引气破境丹", "pill_trib", 1,  85, "炼体九层渡「引气入剑劫」晋升炼气境必备破境丹", for_next_stage=1),
+    _item("pill_trib_t2", "筑基丹",     "pill_trib", 2, 180, "炼气九层渡「筑基化剑劫」晋升筑基境必备破境丹", for_next_stage=2),
+    _item("pill_trib_t3", "金液还丹",   "pill_trib", 3, 420, "筑基九层渡「九转剑丹劫」晋升金丹境必备破境丹", for_next_stage=3),
+    _item("pill_trib_t4", "结婴丹",     "pill_trib", 4, 920, "金丹圆满渡「剑婴出窍劫」晋升元婴境必备破境丹", for_next_stage=4),
+    # Combat Recovery Pills
+    _item("pill_hp_t1", "回春丹",     "pill_hp", 1, 12, "回复气血 +40（增加丹毒 +14）", hp_val=40, poison=14),
+    _item("pill_mp_t1", "回灵丹",     "pill_mp", 1, 12, "回复剑意 +30（增加丹毒 +12）", mp_val=30, poison=12),
+    _item("pill_hp_t2", "赤芝回春丹", "pill_hp", 2, 30, "回复气血 +100（增加丹毒 +16）", hp_val=100, poison=16),
+    _item("pill_mp_t2", "赤芝回灵丹", "pill_mp", 2, 30, "回复剑意 +55（增加丹毒 +14）", mp_val=55, poison=14),
+    _item("pill_hp_t3", "筑基回春丹", "pill_hp", 3, 68, "回复气血 +150（增加丹毒 +18）", hp_val=150, poison=18),
+    _item("pill_mp_t3", "筑基回灵丹", "pill_mp", 3, 68, "回复剑意 +80（增加丹毒 +16）", mp_val=80, poison=16),
+    # Junk / Dreg
+    _item("pill_dreg", "丹渣", "junk", 1, 2, "炼丹残余药渣，可售给仙镇商号换取些许灵金"),
+])
+
+# ---------------------------------------------------------------------------
+# 4. Gathering Nodes (mine / wood / herb / fish)
+# ---------------------------------------------------------------------------
+
+GATHER_NODES: list[dict] = [
+    # Mining (all have 1/40 cinnabar bonus)
+    {"id": "copper_ore",        "skill": "mine", "name": "赤铜矿脉", "req_lv": 1,  "req_stage": 0, "cycle_sec": 3.0, "xp": 2,  "item_id": "copper_ore",        "bonus_item_id": "cinnabar", "bonus_chance": 0.025},
+    {"id": "tin_ore",           "skill": "mine", "name": "白锡矿脉", "req_lv": 1,  "req_stage": 0, "cycle_sec": 3.0, "xp": 3,  "item_id": "tin_ore",           "bonus_item_id": "cinnabar", "bonus_chance": 0.025},
+    {"id": "iron_ore",          "skill": "mine", "name": "精铁矿脉", "req_lv": 15, "req_stage": 0, "cycle_sec": 3.6, "xp": 5,  "item_id": "iron_ore",          "bonus_item_id": "cinnabar", "bonus_chance": 0.025},
+    {"id": "dark_iron_ore",     "skill": "mine", "name": "玄铁矿脉", "req_lv": 30, "req_stage": 1, "cycle_sec": 4.2, "xp": 9,  "item_id": "dark_iron_ore",     "bonus_item_id": "cinnabar", "bonus_chance": 0.025},
+    {"id": "spirit_silver_ore", "skill": "mine", "name": "秘银矿脉", "req_lv": 45, "req_stage": 2, "cycle_sec": 4.8, "xp": 14, "item_id": "spirit_silver_ore", "bonus_item_id": "cinnabar", "bonus_chance": 0.025},
+    {"id": "star_iron_ore",     "skill": "mine", "name": "星辰铁脉", "req_lv": 60, "req_stage": 3, "cycle_sec": 5.4, "xp": 20, "item_id": "star_iron_ore",     "bonus_item_id": "cinnabar", "bonus_chance": 0.025},
+    # Logging
+    {"id": "pine_wood",          "skill": "wood", "name": "灵松林",   "req_lv": 1,  "req_stage": 0, "cycle_sec": 3.0, "xp": 2,  "item_id": "pine_wood",          "bonus_item_id": None, "bonus_chance": 0.0},
+    {"id": "birch_wood",         "skill": "wood", "name": "灵桦林",   "req_lv": 15, "req_stage": 0, "cycle_sec": 3.6, "xp": 5,  "item_id": "birch_wood",         "bonus_item_id": None, "bonus_chance": 0.0},
+    {"id": "green_bamboo",       "skill": "wood", "name": "幽篁青竹", "req_lv": 30, "req_stage": 1, "cycle_sec": 4.2, "xp": 9,  "item_id": "green_bamboo",       "bonus_item_id": None, "bonus_chance": 0.0},
+    {"id": "ancient_sandalwood", "skill": "wood", "name": "古檀秘林", "req_lv": 45, "req_stage": 2, "cycle_sec": 4.8, "xp": 14, "item_id": "ancient_sandalwood", "bonus_item_id": None, "bonus_chance": 0.0},
+    {"id": "thunder_wood",       "skill": "wood", "name": "雷击枯林", "req_lv": 60, "req_stage": 3, "cycle_sec": 5.4, "xp": 20, "item_id": "thunder_wood",       "bonus_item_id": None, "bonus_chance": 0.0},
+    # Herbalism
+    {"id": "spirit_grass",      "skill": "herb", "name": "灵草坡",   "req_lv": 1,  "req_stage": 0, "cycle_sec": 3.0, "xp": 2,  "item_id": "spirit_grass",      "bonus_item_id": None, "bonus_chance": 0.0},
+    {"id": "cloud_flower",      "skill": "herb", "name": "云花崖",   "req_lv": 15, "req_stage": 0, "cycle_sec": 3.6, "xp": 5,  "item_id": "cloud_flower",      "bonus_item_id": None, "bonus_chance": 0.0},
+    {"id": "red_ganoderma",     "skill": "herb", "name": "赤芝谷",   "req_lv": 30, "req_stage": 1, "cycle_sec": 4.2, "xp": 9,  "item_id": "red_ganoderma",     "bonus_item_id": None, "bonus_chance": 0.0},
+    {"id": "nine_leaf_ginseng", "skill": "herb", "name": "九叶参田", "req_lv": 45, "req_stage": 2, "cycle_sec": 4.8, "xp": 14, "item_id": "nine_leaf_ginseng", "bonus_item_id": None, "bonus_chance": 0.0},
+    {"id": "heaven_lotus",      "skill": "herb", "name": "天灵芝圃", "req_lv": 60, "req_stage": 3, "cycle_sec": 5.4, "xp": 20, "item_id": "heaven_lotus",      "bonus_item_id": None, "bonus_chance": 0.0},
+    # Fishing
+    {"id": "spirit_crucian", "skill": "fish", "name": "墨溪浅滩", "req_lv": 1,  "req_stage": 0, "cycle_sec": 3.0, "xp": 2,  "item_id": "spirit_crucian", "bonus_item_id": None, "bonus_chance": 0.0},
+    {"id": "spirit_carp",    "skill": "fish", "name": "云雾灵潭", "req_lv": 15, "req_stage": 0, "cycle_sec": 3.6, "xp": 6,  "item_id": "spirit_carp",    "bonus_item_id": None, "bonus_chance": 0.0},
+    {"id": "silver_trout",   "skill": "fish", "name": "寒渊深水", "req_lv": 30, "req_stage": 1, "cycle_sec": 4.2, "xp": 11, "item_id": "silver_trout",   "bonus_item_id": None, "bonus_chance": 0.0},
+]
+
+GATHER_NODE_MAP: dict[str, dict] = {n["id"]: n for n in GATHER_NODES}
+
+# ---------------------------------------------------------------------------
+# 5. Crafting Recipes (Smelting, Alchemy, Forging Tools/Gear/Sands, Talismans)
+# ---------------------------------------------------------------------------
+
+def _recipe(
+    rid: str,
+    name: str,
+    skill: str,
+    station: str,
+    req_lv: int,
+    req_stage: int,
+    cycle_sec: float,
+    xp: int,
+    ingredients: dict[str, int],
+    output_id: str,
+    output_qty: int = 1,
+    success_rate: float = 1.0,
+    inferior_ok: bool = False,
+    alt_ingredients: list[dict[str, int]] | None = None,
+    gear_spec: dict | None = None,
+    desc: str = "",
+) -> dict:
+    return {
+        "id": rid,
+        "name": name,
+        "skill": skill,
+        "station": station,
+        "req_lv": req_lv,
+        "req_stage": req_stage,
+        "cycle_sec": cycle_sec,
+        "xp": xp,
+        "ingredients": ingredients,
+        "alt_ingredients": alt_ingredients or [],
+        "output_id": output_id,
+        "output_qty": output_qty,
+        "success_rate": success_rate,
+        "inferior_ok": inferior_ok,
+        "gear_spec": gear_spec,
+        "desc": desc,
+    }
+
+
+CRAFT_RECIPES: list[dict] = [
+    # --- Smelting (熔炼) ---
+    _recipe("smelt_bronze_ingot",    "熔炼青铜锭", "forge", "smelt", 1,  0, 3.6,  5, {"copper_ore": 1, "tin_ore": 1, "pine_wood": 1}, "bronze_ingot", desc="锻造本命剑与一阶器具基础矿锭"),
+    _recipe("smelt_iron_ingot",      "熔炼铁锭",   "forge", "smelt", 12, 0, 4.4, 10, {"iron_ore": 2, "birch_wood": 1},                "iron_ingot",   desc="炼气期常用精铁矿锭"),
+    _recipe("smelt_dark_iron_ingot", "熔炼玄铁锭", "forge", "smelt", 26, 1, 5.2, 18, {"dark_iron_ore": 2, "green_bamboo": 1},         "dark_iron_ingot", desc="筑基期锻造神兵核心矿锭"),
+    _recipe("smelt_ess_metal", "提炼金精", "forge", "smelt", 5, 0, 4.0, 7, {"copper_ore": 2, "tin_ore": 1},          "ess_metal", desc="由赤铜白锡提炼金行剑元"),
+    _recipe("smelt_ess_wood",  "提炼木灵", "forge", "smelt", 5, 0, 4.0, 7, {"pine_wood": 2, "spirit_grass": 1},      "ess_wood",  desc="由灵松灵草提炼木行剑元"),
+    _recipe("smelt_ess_water", "提炼水魄", "forge", "smelt", 5, 0, 4.0, 7, {"spirit_crucian": 2, "spirit_grass": 1}, "ess_water", desc="由灵鱼草露提炼水行剑元"),
+    _recipe("smelt_ess_fire",  "提炼火晶", "forge", "smelt", 5, 0, 4.0, 7, {"cinnabar": 1, "pine_wood": 2},          "ess_fire",  desc="由朱砂灵松提炼火行剑元"),
+    _recipe("smelt_ess_earth", "提炼土髓", "forge", "smelt", 5, 0, 4.0, 7, {"copper_ore": 2, "beast_bone": 1},       "ess_earth", desc="由矿石兽骨提炼土行剑元"),
+
+    # --- Alchemy (炼丹) ---
+    _recipe("alch_pill_cult_t1", "炼制聚气丹", "alchemy", "alchemy", 1,  0, 3.6,  6, {"spirit_grass": 2, "pine_wood": 1},                  "pill_cult_t1", success_rate=0.90, inferior_ok=True, desc="服用修为 +10（每日额度）"),
+    _recipe("alch_pill_cult_t2", "炼制养元丹", "alchemy", "alchemy", 14, 1, 4.5, 14, {"cloud_flower": 2, "birch_wood": 1},                 "pill_cult_t2", success_rate=0.90, inferior_ok=True, desc="服用修为 +30（每日额度）"),
+    _recipe("alch_pill_cult_t3", "炼制凝元丹", "alchemy", "alchemy", 28, 2, 5.5, 24, {"red_ganoderma": 2, "green_bamboo": 1},              "pill_cult_t3", success_rate=0.90, inferior_ok=True, desc="服用修为 +90（每日额度）"),
+    _recipe("alch_pill_cult_t4", "炼制养婴丹", "alchemy", "alchemy", 42, 3, 6.5, 40, {"nine_leaf_ginseng": 2, "ancient_sandalwood": 1},    "pill_cult_t4", success_rate=0.90, inferior_ok=True, desc="服用修为 +270（每日额度）"),
+
+    _recipe(
+        "alch_pill_break_t0", "炼制炼体晋阶丹", "alchemy", "alchemy", 1, 0, 4.0, 8,
+        {"spirit_grass": 2, "pine_wood": 1}, "pill_break_t0",
+        success_rate=0.90, inferior_ok=True,
+        alt_ingredients=[{"spirit_crucian": 2, "pine_wood": 1}],
+        desc="炼体境手动突破小层必备（可用灵鲫替代灵草）",
+    ),
+    _recipe(
+        "alch_pill_break_t1", "炼制炼气晋阶丹", "alchemy", "alchemy", 10, 1, 4.8, 13,
+        {"spirit_grass": 3, "cloud_flower": 1}, "pill_break_t1",
+        success_rate=0.90, inferior_ok=True,
+        alt_ingredients=[{"spirit_crucian": 2, "spirit_carp": 1}],
+        desc="炼气境手动突破小层必备（可用灵鱼替代灵草）",
+    ),
+    _recipe(
+        "alch_pill_break_t2", "炼制筑基晋阶丹", "alchemy", "alchemy", 24, 2, 5.6, 22,
+        {"cloud_flower": 3, "red_ganoderma": 1}, "pill_break_t2",
+        success_rate=0.90, inferior_ok=True,
+        alt_ingredients=[{"spirit_carp": 2, "silver_trout": 1}],
+        desc="筑基境手动突破小层必备（可用灵鱼替代药草）",
+    ),
+    _recipe(
+        "alch_pill_break_t3", "炼制金丹晋阶丹", "alchemy", "alchemy", 38, 3, 6.5, 36,
+        {"red_ganoderma": 3, "nine_leaf_ginseng": 1}, "pill_break_t3",
+        success_rate=0.90, inferior_ok=True,
+        alt_ingredients=[{"silver_trout": 3}],
+        desc="金丹及以上小层突破必备（可用银鳟替代药草）",
+    ),
+
+    _recipe("alch_pill_trib_t1", "炼指引气破境丹", "alchemy", "alchemy", 6,  0, 5.5, 18, {"spirit_grass": 4, "cinnabar": 1},                        "pill_trib_t1", success_rate=0.90, inferior_ok=True, desc="炼体九层渡劫破入炼气境"),
+    _recipe("alch_pill_trib_t2", "炼制筑基丹",     "alchemy", "alchemy", 20, 1, 7.0, 35, {"cloud_flower": 4, "red_ganoderma": 2, "cinnabar": 1},    "pill_trib_t2", success_rate=0.90, inferior_ok=True, desc="炼气九层渡劫破入筑基境"),
+    _recipe("alch_pill_trib_t3", "炼制金液还丹",   "alchemy", "alchemy", 36, 2, 8.5, 60, {"red_ganoderma": 4, "nine_leaf_ginseng": 2, "cinnabar": 2},"pill_trib_t3", success_rate=0.90, inferior_ok=True, desc="筑基九层渡劫凝结金丹"),
+    _recipe("alch_pill_trib_t4", "炼制结婴丹",     "alchemy", "alchemy", 50, 3, 10.0,95, {"nine_leaf_ginseng": 4, "heaven_lotus": 2, "cinnabar": 3}, "pill_trib_t4", success_rate=0.90, inferior_ok=True, desc="金丹圆满渡劫结成元婴"),
+
+    _recipe("alch_pill_hp_t1", "炼制回春丹",     "alchemy", "alchemy", 1,  0, 3.2,  5, {"spirit_grass": 2},                      "pill_hp_t1", success_rate=0.92, inferior_ok=True, desc="战斗回复气血 +40"),
+    _recipe("alch_pill_mp_t1", "炼制回灵丹",     "alchemy", "alchemy", 1,  0, 3.2,  5, {"spirit_grass": 1, "pine_wood": 1},      "pill_mp_t1", success_rate=0.92, inferior_ok=True, desc="战斗回复剑意 +30"),
+    _recipe("alch_pill_hp_t2", "炼制赤芝回春丹", "alchemy", "alchemy", 16, 1, 4.2, 14, {"cloud_flower": 2, "red_ganoderma": 1},  "pill_hp_t2", success_rate=0.90, inferior_ok=True, desc="战斗回复气血 +100"),
+    _recipe("alch_pill_mp_t2", "炼制赤芝回灵丹", "alchemy", "alchemy", 16, 1, 4.2, 14, {"cloud_flower": 1, "red_ganoderma": 1},  "pill_mp_t2", success_rate=0.90, inferior_ok=True, desc="战斗回复剑意 +55"),
+    _recipe("alch_pill_hp_t3", "炼制筑基回春丹", "alchemy", "alchemy", 30, 2, 5.2, 24, {"red_ganoderma": 2, "nine_leaf_ginseng": 1}, "pill_hp_t3", success_rate=0.90, inferior_ok=True, desc="战斗回复气血 +150"),
+    _recipe("alch_pill_mp_t3", "炼制筑基回灵丹", "alchemy", "alchemy", 30, 2, 5.2, 24, {"red_ganoderma": 2, "green_bamboo": 1},      "pill_mp_t3", success_rate=0.90, inferior_ok=True, desc="战斗回复剑意 +80"),
+
+    # --- Forging Tools, Sands & Repair Paste (锻造器具) ---
+    _recipe("forge_pick_bronze",   "锻造青铜矿镐", "forge", "forge", 1,  0, 4.2,  8, {"bronze_ingot": 1, "pine_wood": 1},    "pick_bronze",   desc="采矿速度 +15%"),
+    _recipe("forge_axe_bronze",    "锻造青铜灵斧", "forge", "forge", 1,  0, 4.2,  8, {"bronze_ingot": 1, "pine_wood": 1},    "axe_bronze",    desc="伐木速度 +15%"),
+    _recipe("forge_sickle_bronze", "锻造青铜药镰", "forge", "forge", 1,  0, 4.2,  8, {"bronze_ingot": 1, "pine_wood": 1},    "sickle_bronze", desc="采药速度 +15%"),
+    _recipe("forge_rod_bronze",    "制作青铜灵竿", "forge", "forge", 1,  0, 4.2,  8, {"bronze_ingot": 1, "pine_wood": 2},    "rod_bronze",    desc="垂钓速度 +15%"),
+    _recipe("forge_pick_iron",     "锻造精铁矿镐", "forge", "forge", 14, 1, 5.2, 16, {"iron_ingot": 2, "birch_wood": 1},     "pick_iron",     desc="采矿速度 +30%"),
+    _recipe("forge_axe_iron",      "锻造精铁灵斧", "forge", "forge", 14, 1, 5.2, 16, {"iron_ingot": 2, "birch_wood": 1},     "axe_iron",      desc="伐木速度 +30%"),
+    _recipe("forge_sickle_iron",   "锻造精铁药镰", "forge", "forge", 14, 1, 5.2, 16, {"iron_ingot": 2, "birch_wood": 1},     "sickle_iron",   desc="采药速度 +30%"),
+    _recipe("forge_rod_iron",      "制作精铁灵竿", "forge", "forge", 14, 1, 5.2, 16, {"iron_ingot": 2, "birch_wood": 2},     "rod_iron",      desc="垂钓速度 +30%"),
+    _recipe("forge_pick_dark",     "锻造玄铁矿镐", "forge", "forge", 28, 2, 6.2, 28, {"dark_iron_ingot": 2, "green_bamboo": 1}, "pick_dark",  desc="采矿速度 +50%"),
+    _recipe("forge_axe_dark",      "锻造玄铁灵斧", "forge", "forge", 28, 2, 6.2, 28, {"dark_iron_ingot": 2, "green_bamboo": 1}, "axe_dark",   desc="伐木速度 +50%"),
+    _recipe("forge_sickle_dark",   "锻造玄铁药镰", "forge", "forge", 28, 2, 6.2, 28, {"dark_iron_ingot": 2, "green_bamboo": 1}, "sickle_dark",desc="采药速度 +50%"),
+    _recipe("forge_rod_dark",      "制作玄铁灵竿", "forge", "forge", 28, 2, 6.2, 28, {"dark_iron_ingot": 2, "green_bamboo": 2}, "rod_dark",   desc="垂钓速度 +50%"),
+
+    _recipe("forge_sand_t1", "研磨淬火砂", "forge", "forge", 1,  0, 3.6,  6, {"copper_ore": 2, "beast_bone": 1},      "sand_t1", output_qty=2, desc="一阶装备与飞剑强化砂"),
+    _recipe("forge_sand_t2", "研磨精钢砂", "forge", "forge", 15, 1, 4.5, 14, {"iron_ore": 2, "hard_bone": 1},         "sand_t2", output_qty=2, desc="二阶装备强化砂"),
+    _recipe("forge_sand_t3", "研磨玄晶砂", "forge", "forge", 28, 2, 5.4, 24, {"dark_iron_ore": 2, "spirit_bone": 1},  "sand_t3", output_qty=2, desc="三阶装备强化砂"),
+
+    _recipe("forge_repair_t1", "调制养器膏",     "forge", "forge", 1,  0, 3.5,  6, {"copper_ore": 1, "spirit_grass": 1},        "repair_paste_t1", desc="恢复装备耐久 +40"),
+    _recipe("forge_repair_t2", "调制精炼养器膏", "forge", "forge", 15, 1, 4.4, 14, {"iron_ore": 1, "cloud_flower": 1},          "repair_paste_t2", desc="恢复装备耐久 +75"),
+    _recipe("forge_repair_t3", "调制玄灵养器膏", "forge", "forge", 28, 2, 5.4, 24, {"dark_iron_ore": 1, "red_ganoderma": 1},    "repair_paste_t3", desc="恢复装备耐久 +100"),
+
+    # --- Forging Real Equipment directly into st["bag"] (T1-T3) ---
+    _recipe("gear_t1_weapon", "锻造青铜剑",   "forge", "forge", 1,  0, 4.8, 10, {"bronze_ingot": 2, "pine_wood": 1},     "gear_t1_weapon", gear_spec={"slot": "武器", "gear_tier": 1, "name": "青铜淬锋剑"}, desc="锻造真实一阶武器入行囊"),
+    _recipe("gear_t1_robe",   "缝制兽皮道袍", "forge", "forge", 1,  0, 4.8, 10, {"beast_hide": 2, "pine_wood": 1},       "gear_t1_robe",   gear_spec={"slot": "道袍", "gear_tier": 1, "name": "青竹兽皮袍"}, desc="锻造真实一阶道袍入行囊"),
+    _recipe("gear_t1_crown",  "锻造青铜剑冠", "forge", "forge", 3,  0, 4.8, 11, {"bronze_ingot": 1, "beast_bone": 1},    "gear_t1_crown",  gear_spec={"slot": "剑冠", "gear_tier": 1, "name": "青铜凝神冠"}, desc="锻造真实一阶剑冠入行囊"),
+    _recipe("gear_t1_boots",  "缝制行云剑履", "forge", "forge", 3,  0, 4.8, 11, {"beast_hide": 2, "spirit_grass": 1},    "gear_t1_boots",  gear_spec={"slot": "剑履", "gear_tier": 1, "name": "青竹行云履"}, desc="锻造真实一阶剑履入行囊"),
+    _recipe("gear_t1_jade",   "雕琢静心玉佩", "forge", "forge", 5,  0, 5.0, 12, {"bronze_ingot": 1, "jade_shard": 1},    "gear_t1_jade",   gear_spec={"slot": "玉佩", "gear_tier": 1, "name": "青云灵纹佩"}, desc="锻造真实一阶玉佩入行囊"),
+
+    _recipe("gear_t2_weapon", "锻造寒铁灵剑", "forge", "forge", 14, 1, 5.8, 20, {"iron_ingot": 2, "hard_bone": 1},       "gear_t2_weapon", gear_spec={"slot": "武器", "gear_tier": 2, "name": "寒潭精铁剑"}, desc="锻造真实二阶武器入行囊"),
+    _recipe("gear_t2_robe",   "缝制玄鳞道袍", "forge", "forge", 14, 1, 5.8, 20, {"hard_hide": 2, "iron_ingot": 1},       "gear_t2_robe",   gear_spec={"slot": "道袍", "gear_tier": 2, "name": "寒潭玄鳞袍"}, desc="锻造真实二阶道袍入行囊"),
+    _recipe("gear_t2_bracer", "锻造碧鳞护腕", "forge", "forge", 16, 1, 5.8, 22, {"iron_ingot": 2, "hard_hide": 1},       "gear_t2_bracer", gear_spec={"slot": "护腕", "gear_tier": 2, "name": "寒潭碧鳞腕"}, desc="锻造真实二阶护腕入行囊"),
+
+    _recipe("gear_t3_weapon", "锻造玄铁断虹剑","forge", "forge", 28, 2, 6.8, 34, {"dark_iron_ingot": 2, "spirit_bone": 1},"gear_t3_weapon", gear_spec={"slot": "武器", "gear_tier": 3, "name": "玄铁断虹剑"}, desc="锻造真实三阶武器入行囊"),
+    _recipe("gear_t3_robe",   "缝制灵兽剑袍", "forge", "forge", 28, 2, 6.8, 34, {"spirit_hide": 2, "dark_iron_ingot": 1},"gear_t3_robe",   gear_spec={"slot": "道袍", "gear_tier": 3, "name": "古冢灵兽袍"}, desc="锻造真实三阶道袍入行囊"),
+
+    # --- Talismans (制符) ---
+    _recipe("tal_paper",   "裁制符纸",   "talisman", "talisman", 1, 0, 3.0,  4, {"pine_wood": 2},                      "talisman_paper", output_qty=2, desc="画制各类灵符的基础符纸"),
+    _recipe("tal_protect", "绘制护器符", "talisman", "talisman", 4, 0, 4.8, 12, {"talisman_paper": 2, "cinnabar": 1},  "tal_protect",    desc="装备强化 +5 以上失败保底不降级"),
+    _recipe("tal_metal",   "绘制锐金符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_metal": 1}, "tal_metal",      desc="增强金行飞剑威力"),
+    _recipe("tal_wood",    "绘制青木符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_wood": 1},  "tal_wood",       desc="增强木行续航回春"),
+    _recipe("tal_water",   "绘制玄水符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_water": 1}, "tal_water",      desc="增强水行剑意回复"),
+    _recipe("tal_fire",    "绘制烈火符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_fire": 1},  "tal_fire",       desc="增强火行烈焰爆发"),
+    _recipe("tal_earth",   "绘制厚土符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_earth": 1}, "tal_earth",      desc="增强土行护体灵盾"),
+]
+
+CRAFT_RECIPE_MAP: dict[str, dict] = {r["id"]: r for r in CRAFT_RECIPES}
+
+# ---------------------------------------------------------------------------
+# 6. Five-Element Flying Sword Meridians, Generation/Counter & 10 Root Combos
+# ---------------------------------------------------------------------------
+
+ELEMENTS: dict[str, dict] = {
+    "metal": {"id": "metal", "name": "金", "title": "庚金剑脉", "color": "#c99a2e", "style": "破防暴击", "essence_id": "ess_metal"},
+    "wood":  {"id": "wood",  "name": "木", "title": "青木剑脉", "color": "#2f7d4f", "style": "生机续航", "essence_id": "ess_wood"},
+    "water": {"id": "water", "name": "水", "title": "玄水剑脉", "color": "#2d689c", "style": "寒滞控场", "essence_id": "ess_water"},
+    "fire":  {"id": "fire",  "name": "火", "title": "离火剑脉", "color": "#c4452b", "style": "烈焰灼烧", "essence_id": "ess_fire"},
+    "earth": {"id": "earth", "name": "土", "title": "厚土剑脉", "color": "#8b693c", "style": "护盾减伤", "essence_id": "ess_earth"},
+}
+
+ELEMENT_ORDER: list[str] = ["metal", "wood", "water", "fire", "earth"]
+
+# Generation (相生): 金→水→木→火→土→金
+ELEMENT_GEN: dict[str, str] = {
+    "metal": "water",
+    "water": "wood",
+    "wood":  "fire",
+    "fire":  "earth",
+    "earth": "metal",
+}
+
+# Counter (相克): 金→木→土→水→火→金
+ELEMENT_CTR: dict[str, str] = {
+    "metal": "wood",
+    "wood":  "earth",
+    "earth": "water",
+    "water": "fire",
+    "fire":  "metal",
+}
+
+# 10 Double-Meridian Combo Passives (unlocks at 炼气 5层 or active preview before)
+ROOT_COMBOS: dict[tuple[str, str], dict] = {
+    # 5 Generating Pairs
+    ("fire", "wood"):   {"id": "wood_fire",   "name": "借木生火", "relation": "generate", "desc": "木生火相生伤害 ×1.30，火系灼烧效果 +35%", "bonus": {"gen_mult": 1.30, "burn_pct": 35}},
+    ("earth", "metal"): {"id": "earth_metal", "name": "厚土藏锋", "relation": "generate", "desc": "土生金相生伤害 ×1.30，护盾转化与破防 +30%", "bonus": {"gen_mult": 1.30, "shield_pct": 30}},
+    ("metal", "water"): {"id": "metal_water", "name": "金寒水冷", "relation": "generate", "desc": "金生水相生伤害 ×1.30，寒滞减攻效果 +25%", "bonus": {"gen_mult": 1.30, "slow_pct": 25}},
+    ("water", "wood"):  {"id": "water_wood",  "name": "润物生根", "relation": "generate", "desc": "水生木相生伤害 ×1.30，木系吸血回春 +35%", "bonus": {"gen_mult": 1.30, "heal_pct": 35}},
+    ("earth", "fire"):  {"id": "fire_earth",  "name": "焚土成岩", "relation": "generate", "desc": "火生土相生伤害 ×1.30，护体承伤减免 +10%", "bonus": {"gen_mult": 1.30, "dr_pct": 10}},
+    # 5 Countering Pairs
+    ("metal", "wood"):  {"id": "metal_wood",  "name": "断木", "relation": "counter", "desc": "金克木相克伤害 ×1.36，暴击伤害 +18%", "bonus": {"ctr_mult": 1.36, "crit_dmg_pct": 18}},
+    ("earth", "wood"):  {"id": "wood_earth",  "name": "盘根", "relation": "counter", "desc": "木克土相克伤害 ×1.36，普攻与剑诀吸血 +4%", "bonus": {"ctr_mult": 1.36, "lifesteal_pct": 4}},
+    ("earth", "water"): {"id": "earth_water", "name": "筑堤", "relation": "counter", "desc": "土克水相克伤害 ×1.36，受击获得 12% 护盾", "bonus": {"ctr_mult": 1.36, "shield_on_hit": 12}},
+    ("fire", "water"):  {"id": "water_fire",  "name": "灭焰", "relation": "counter", "desc": "水克火相克伤害 ×1.36，全部剑诀耗剑意 -12%", "bonus": {"ctr_mult": 1.36, "mp_save_pct": 12}},
+    ("fire", "metal"):  {"id": "fire_metal",  "name": "熔金", "relation": "counter", "desc": "火克金相克伤害 ×1.36，无视目标护甲 +15%", "bonus": {"ctr_mult": 1.36, "armor_pen_pct": 15}},
+}
+
+
+def get_root_combo(el_a: str | None, el_b: str | None) -> dict | None:
+    if not el_a or not el_b or el_a == el_b:
+        return None
+    pair = tuple(sorted((str(el_a), str(el_b))))
+    return ROOT_COMBOS.get(pair)
+
+
+def get_element_relation(prev_el: str | None, cur_el: str | None) -> str:
+    """Return 'generate', 'counter', or 'none' for casting cur_el onto prev_el seal."""
+    if not prev_el or not cur_el or prev_el == cur_el:
+        return "none"
+    if ELEMENT_GEN.get(prev_el) == cur_el:
+        return "generate"
+    if ELEMENT_CTR.get(cur_el) == prev_el or ELEMENT_CTR.get(prev_el) == cur_el:
+        return "counter"
+    return "none"
+
+
+# Area beast guard element mapping for all 15 zones
+AREA_ELEMENTS: dict[str, str] = {
+    "0:稻草人":       "wood",
+    "0:稻草人(精英)": "wood",
+    "0:蛤蟆":         "water",
+    "0:多钩猫":       "wood",
+    "0:钉耙猫(精英)": "fire",
+    "0:毒蜘蛛":       "earth",
+    "1:黑风妖卒":     "metal",
+    "2:古冢剑骨":     "earth",
+    "3:阴煞尸傀":     "water",
+    "4:赤炎古魔":     "fire",
+    "5:太虚石魔":     "earth",
+    "6:鸿蒙妖龙":     "metal",
+    "7:九霄雷灵":     "fire",
+    "8:太虚神傀":     "metal",
+    "9:鸿蒙道影":     "earth",
+}
+
+# ---------------------------------------------------------------------------
+# 7. Flying Sword 5-Element Spell Roster (5 elements x 11 spells = 55)
+# ---------------------------------------------------------------------------
+
+def _sp(
+    sid: str,
+    el: str,
+    layer: int,
+    req_stage: int,
+    name: str,
+    cd: float,
+    mp: int,
+    mult: float,
+    effect_type: str,
+    effect_val: float,
+    desc: str,
+    passive: bool = False,
+    cost_pts: int = 1,
+) -> dict:
+    return {
+        "id": sid,
+        "element": el,
+        "layer": layer,
+        "req_stage": req_stage,
+        "name": name,
+        "cd": cd,
+        "mp": mp,
+        "mult": mult,
+        "effect_type": effect_type,
+        "effect_val": effect_val,
+        "passive": passive,
+        "cost_pts": cost_pts,
+        "desc": desc,
+    }
+
+
+SWORD_SPELLS: list[dict] = [
+    # --- Metal (庚金) ---
+    _sp("metal_basic",  "metal", 0, 0, "庚金剑气",   1.2,  0, 1.05, "armor_break", 0.08, "基础金系飞剑突刺，留「金印」并削弱护甲 8%", cost_pts=0),
+    _sp("metal_l1_a",   "metal", 1, 0, "断金斩",     3.5,  8, 1.48, "armor_break", 0.16, "凝锐金剑意斩下，破甲 16%"),
+    _sp("metal_l1_b",   "metal", 1, 0, "飞针剑雨",   4.0,  9, 1.38, "crit_up",     0.15, "分化三道金芒剑针，本击暴击率 +15%"),
+    _sp("metal_l2_a",   "metal", 2, 0, "裂空剑诀",   5.5, 14, 1.82, "armor_break", 0.22, "破空疾斩，对带有土印目标触发厚土生金重创"),
+    _sp("metal_l2_b",   "metal", 2, 0, "金锋护身",   7.0, 12, 1.25, "shield",      0.16, "召金剑环身，造成伤害并获 16% 气血护盾"),
+    _sp("metal_l3_a",   "metal", 3, 1, "七杀庚金剑", 7.5, 18, 2.25, "crit_up",     0.22, "主脉三层：七道杀剑齐出，高暴击斩杀"),
+    _sp("metal_l3_b",   "metal", 3, 1, "斩妖金锁",   8.0, 16, 1.95, "armor_break", 0.30, "主脉三层：金链锁妖，大幅削弱妖兽防御"),
+    _sp("metal_l4_a",   "metal", 4, 2, "剑意通玄",   0.0,  0, 0.00, "passive_crit",0.10, "主脉四层被动：金系剑诀暴击率 +10%", passive=True),
+    _sp("metal_l4_b",   "metal", 4, 2, "锐锋无匹",   0.0,  0, 0.00, "passive_dmg", 0.12, "主脉四层被动：金系剑诀伤害 +12%", passive=True),
+    _sp("metal_l5_a",   "metal", 5, 2, "太白裂星剑",10.0, 26, 2.85, "armor_break", 0.35, "主脉五层：引太白星芒化剑，破甲斩灭"),
+    _sp("metal_divine", "metal", 6, 3, "万剑诛仙阵",16.0, 38, 3.80, "crit_up",     0.35, "本命金剑神通：万道庚金神剑倾泻而下", cost_pts=2),
+
+    # --- Wood (青木) ---
+    _sp("wood_basic",   "wood",  0, 0, "青木灵剑",   1.2,  0, 1.00, "lifesteal",   0.10, "基础木系飞剑，留「木印」并汲取 10% 伤害为气血", cost_pts=0),
+    _sp("wood_l1_a",    "wood",  1, 0, "青藤缠剑",   3.8,  8, 1.38, "lifesteal",   0.18, "青藤剑光缠绕妖物，吸血 18%"),
+    _sp("wood_l1_b",    "wood",  1, 0, "回春剑露",   5.5, 10, 0.90, "heal",        0.16, "剑锋洒下生机剑露，回复 16% 最大气血"),
+    _sp("wood_l2_a",    "wood",  2, 0, "苍松落叶斩", 5.5, 13, 1.72, "lifesteal",   0.22, "连绵剑意如松针倾落，对水印目标触发双倍回春"),
+    _sp("wood_l2_b",    "wood",  2, 0, "枯木逢春",   7.5, 14, 1.10, "heal",        0.24, "化剑意为生机，回复 24% 气血并涤荡 5 点丹毒"),
+    _sp("wood_l3_a",    "wood",  3, 1, "青帝长生剑", 8.0, 18, 2.05, "lifesteal",   0.28, "主脉三层：长生剑意生生不息，攻守兼备"),
+    _sp("wood_l3_b",    "wood",  3, 1, "万木森罗",   8.5, 17, 1.88, "poison_dot",  0.30, "主脉三层：森罗木毒剑气持续侵蚀妖躯"),
+    _sp("wood_l4_a",    "wood",  4, 2, "生机绵长",   0.0,  0, 0.00, "passive_heal",0.15, "主脉四层被动：木系回复与吸血效果 +15%", passive=True),
+    _sp("wood_l4_b",    "wood",  4, 2, "灵木护心",   0.0,  0, 0.00, "passive_dr",  0.08, "主脉四层被动：受到妖兽攻击减伤 +8%", passive=True),
+    _sp("wood_l5_a",    "wood",  5, 2, "建木通天剑",10.5, 25, 2.60, "lifesteal",   0.35, "主脉五层：上古建木剑影镇压，汲取海量气血"),
+    _sp("wood_divine",  "wood",  6, 3, "青莲造化剑",16.0, 36, 3.45, "heal",        0.35, "本命木剑神通：青莲剑阵绽放，重创敌酋并回春 35%", cost_pts=2),
+
+    # --- Water (玄水) ---
+    _sp("water_basic",  "water", 0, 0, "玄水剑波",   1.2,  0, 1.02, "slow",        0.10, "基础水系飞剑，留「水印」并寒滞敌攻 10%", cost_pts=0),
+    _sp("water_l1_a",   "water", 1, 0, "寒冰刺",     3.5,  8, 1.44, "slow",        0.18, "凝玄冰剑刺破敌，降低妖兽反击伤害 18%"),
+    _sp("water_l1_b",   "water", 1, 0, "流云回澜",   5.0,  6, 1.22, "mp_restore", 14.0,  "以柔克刚借势回灵，恢复 14 点剑意"),
+    _sp("water_l2_a",   "water", 2, 0, "玄霜漫天",   5.8, 13, 1.76, "slow",        0.24, "剑气化霜雪，对金印目标触发金生水双倍寒滞"),
+    _sp("water_l2_b",   "water", 2, 0, "沧澜镜影",   7.0, 12, 1.35, "shield",      0.18, "玄水凝镜护体，造成伤害并获得 18% 护盾"),
+    _sp("water_l3_a",   "water", 3, 1, "北冥寒剑诀", 7.8, 17, 2.15, "slow",        0.30, "主脉三层：北冥玄寒剑意冻结妖兽攻势"),
+    _sp("water_l3_b",   "water", 3, 1, "潮汐连剑",   7.2, 15, 1.98, "mp_restore", 20.0,  "主脉三层：潮汐连斩，击中返还 20 点剑意"),
+    _sp("water_l4_a",   "water", 4, 2, "水润剑心",   0.0,  0, 0.00, "passive_mp",  0.15, "主脉四层被动：水系剑诀消耗剑意 -15%", passive=True),
+    _sp("water_l4_b",   "water", 4, 2, "玄冰领域",   0.0,  0, 0.00, "passive_dr",  0.08, "主脉四层被动：寒气护体减伤 +8%", passive=True),
+    _sp("water_l5_a",   "water", 5, 2, "弱水倾天剑",10.0, 24, 2.72, "slow",        0.35, "主脉五层：弱水化剑河倾泻，重伤并深寒滞敌"),
+    _sp("water_divine", "water", 6, 3, "沧溟灭世斩",16.0, 36, 3.65, "slow",        0.45, "本命水剑神通：沧溟冰海剑域降临", cost_pts=2),
+
+    # --- Fire (离火) ---
+    _sp("fire_basic",   "fire",  0, 0, "离火剑芒",   1.2,  0, 1.08, "burn",        0.15, "基础火系飞剑，留「火印」并附加 15% 灼烧", cost_pts=0),
+    _sp("fire_l1_a",    "fire",  1, 0, "赤焰连斩",   3.5,  9, 1.54, "burn",        0.24, "烈焰缠剑疾斩，附加高额灼烧伤害"),
+    _sp("fire_l1_b",    "fire",  1, 0, "炎爆剑轮",   4.5, 11, 1.66, "burn",        0.20, "火轮飞剑旋转炸裂，瞬间高爆发"),
+    _sp("fire_l2_a",    "fire",  2, 0, "焚天剑意",   5.8, 15, 1.92, "burn",        0.32, "烈火燎原，对木印目标触发借木生火双倍灼烧"),
+    _sp("fire_l2_b",    "fire",  2, 0, "朱雀羽剑",   6.5, 14, 1.80, "crit_up",     0.18, "化朱雀炎羽齐射，暴击率 +18%"),
+    _sp("fire_l3_a",    "fire",  3, 1, "南明离火剑", 7.8, 20, 2.38, "burn",        0.40, "主脉三层：南明离火焚邪，极致火系伤害"),
+    _sp("fire_l3_b",    "fire",  3, 1, "熔岩剑瀑",   8.2, 18, 2.18, "armor_break", 0.25, "主脉三层：熔火剑瀑融甲破防"),
+    _sp("fire_l4_a",    "fire",  4, 2, "炽焰焚心",   0.0,  0, 0.00, "passive_dmg", 0.14, "主脉四层被动：火系剑诀伤害 +14%", passive=True),
+    _sp("fire_l4_b",    "fire",  4, 2, "炎阳烈势",   0.0,  0, 0.00, "passive_crit",0.10, "主脉四层被动：火系剑诀暴击率 +10%", passive=True),
+    _sp("fire_l5_a",    "fire",  5, 2, "大日焚穹剑",10.5, 28, 3.00, "burn",        0.50, "主脉五层：化大日金乌剑光焚尽妖邪"),
+    _sp("fire_divine",  "fire",  6, 3, "赤霄灭魔劫",16.0, 40, 4.05, "burn",        0.65, "本命火剑神通：引九天赤霄炎劫斩落", cost_pts=2),
+
+    # --- Earth (厚土) ---
+    _sp("earth_basic",  "earth", 0, 0, "厚土重剑",   1.2,  0, 1.02, "shield",      0.08, "基础土系重剑，留「土印」并获 8% 气血护盾", cost_pts=0),
+    _sp("earth_l1_a",   "earth", 1, 0, "裂石斩",     3.6,  8, 1.44, "shield",      0.14, "重剑崩石，造成伤害并凝 14% 护盾"),
+    _sp("earth_l1_b",   "earth", 1, 0, "玄岩剑壁",   5.5, 10, 1.05, "shield",      0.26, "御剑布玄岩盾壁，获得 26% 最大气血护盾"),
+    _sp("earth_l2_a",   "earth", 2, 0, "山岳镇剑",   6.0, 14, 1.78, "shield",      0.22, "剑势如岳，对火印目标触发火生土双倍护盾"),
+    _sp("earth_l2_b",   "earth", 2, 0, "地脉震荡",   6.5, 13, 1.65, "slow",        0.20, "剑插地脉震荡妖足，减攻 20%"),
+    _sp("earth_l3_a",   "earth", 3, 1, "昆仑镇岳剑", 8.0, 18, 2.18, "shield",      0.30, "主脉三层：昆仑山影化剑镇压，护盾厚重"),
+    _sp("earth_l3_b",   "earth", 3, 1, "玄黄剑罡",   8.5, 16, 1.85, "shield",      0.35, "主脉三层：玄黄之气化罡护主"),
+    _sp("earth_l4_a",   "earth", 4, 2, "不动如山",   0.0,  0, 0.00, "passive_dr",  0.12, "主脉四层被动：常驻承伤减免 +12%", passive=True),
+    _sp("earth_l4_b",   "earth", 4, 2, "厚德载剑",   0.0,  0, 0.00, "passive_shd", 0.20, "主脉四层被动：土系护盾量 +20%", passive=True),
+    _sp("earth_l5_a",   "earth", 5, 2, "戊土崩天剑",10.5, 25, 2.68, "shield",      0.38, "主脉五层：戊土巨剑崩天裂地"),
+    _sp("earth_divine", "earth", 6, 3, "不周镇仙碑",16.0, 36, 3.55, "shield",      0.50, "本命土剑神通：化不周神山镇杀妖邪并得半血神盾", cost_pts=2),
+]
+
+SWORD_SPELL_MAP: dict[str, dict] = {s["id"]: s for s in SWORD_SPELLS}
+
+# ---------------------------------------------------------------------------
+# 8. Combat Heart-Method AI Presets
+# ---------------------------------------------------------------------------
+
+MIND_PRESETS: dict[str, dict] = {
+    "steady": {
+        "id": "steady",
+        "name": "稳",
+        "desc": "稳健保命：早吃药、早休整、高血线撤退",
+        "hp_pill_pct": 50,
+        "mp_pill_pct": 40,
+        "rest_hp_pct": 75,
+        "rest_target_pct": 95,
+        "retreat_hp_pct": 30,
+        "retreat_no_pill": True,
+    },
+    "balanced": {
+        "id": "balanced",
+        "name": "衡",
+        "desc": "攻守平衡：兼顾效率与丹药消耗",
+        "hp_pill_pct": 35,
+        "mp_pill_pct": 30,
+        "rest_hp_pct": 65,
+        "rest_target_pct": 90,
+        "retreat_hp_pct": 20,
+        "retreat_no_pill": True,
+    },
+    "frugal": {
+        "id": "frugal",
+        "name": "省丹",
+        "desc": "节约丹药：压低服丹阈值，多靠吐纳与木剑续航",
+        "hp_pill_pct": 22,
+        "mp_pill_pct": 15,
+        "rest_hp_pct": 55,
+        "rest_target_pct": 88,
+        "retreat_hp_pct": 15,
+        "retreat_no_pill": True,
+    },
+}
+
+MIND_STRATEGIES: dict[str, dict] = {
+    "combo":   {"id": "combo",   "name": "相生连击", "desc": "优先触发主辅五行相生/相克反应"},
+    "primary": {"id": "primary", "name": "主脉专精", "desc": "优先释放主剑脉高倍率绝技"},
+    "sustain": {"id": "sustain", "name": "续航护体", "desc": "优先护盾、回春与回灵剑诀"},
+}
+
+# ---------------------------------------------------------------------------
+# 9. Novice 8-Step Onboarding Guide (500 Gold Total)
+# ---------------------------------------------------------------------------
+
+GUIDE8_STEPS: list[dict] = [
+    {
+        "id": "g1_intro",
+        "no": 1,
+        "title": "踏入剑途",
+        "desc": "点击「开始入门」，了解单线程日程、行中修吐纳与服丹晋阶之道",
+        "target": "ack",
+        "target_tab": "cultivate",
+        "reward_gold": 0,
+        "goal": 1,
+    },
+    {
+        "id": "g2_herb",
+        "no": 2,
+        "title": "洞府采药",
+        "desc": "前往【洞府】采集「灵草 ×2」，为开炉炼丹备齐药材",
+        "target": "dongfu_gather_herb",
+        "target_tab": "dongfu",
+        "reward_gold": 50,
+        "goal": 2,
+    },
+    {
+        "id": "g3_wood",
+        "no": 3,
+        "title": "采伐灵松木",
+        "desc": "在【洞府】伐木采伐「灵松木 ×2」，用作丹炉灵火与锻造辅材",
+        "target": "dongfu_gather_wood",
+        "target_tab": "dongfu",
+        "reward_gold": 50,
+        "goal": 2,
+    },
+    {
+        "id": "g4_deposit",
+        "no": 4,
+        "title": "存入洞府灵仓",
+        "desc": "打开【行囊】点击「一键全部存入灵仓」，加工时可自动联动取料",
+        "target": "bag_deposit",
+        "target_tab": "bag",
+        "reward_gold": 50,
+        "goal": 1,
+    },
+    {
+        "id": "g5_alchemy",
+        "no": 5,
+        "title": "开炉炼制聚气丹",
+        "desc": "在【洞府】炼丹炉炼制「聚气丹 ×1」（劣丹亦算完成）",
+        "target": "dongfu_craft_cult_pill",
+        "target_tab": "dongfu",
+        "reward_gold": 50,
+        "goal": 1,
+    },
+    {
+        "id": "g6_meditate",
+        "no": 6,
+        "title": "服丹吐纳修心",
+        "desc": "服用 1 颗「聚气丹」并在【修行】开启「吐纳」日程积累修为与功法熟练",
+        "target": "meditate_pill",
+        "target_tab": "cultivate",
+        "reward_gold": 80,
+        "goal": 1,
+    },
+    {
+        "id": "g7_meridian",
+        "no": 7,
+        "title": "觉醒本命剑脉",
+        "desc": "前往【修行 → 本命飞剑】测定主/辅五行剑脉，解锁六槽飞剑法术",
+        "target": "meridian_set",
+        "target_tab": "cultivate",
+        "reward_gold": 100,
+        "goal": 1,
+    },
+    {
+        "id": "g8_forge_hunt",
+        "no": 8,
+        "title": "锻剑试锋",
+        "desc": "在洞府熔炼/锻造 1 次（或锻造本命飞剑），或前往【历练】出城斩妖 3 只",
+        "target": "forge_or_hunt",
+        "target_tab": "adventure_solo",
+        "reward_gold": 120,
+        "goal": 1,
+    },
+]
+
+GUIDE8_MAP: dict[str, dict] = {s["id"]: s for s in GUIDE8_STEPS}
+
+# Cultivation activity factors (行中修)
+ACTIVITY_FACTORS: dict[str, float] = {
+    "meditate": 1.0,
+    "hunt":     0.8,
+    "gather":   0.5,
+    "craft":    0.4,
+}
+
+# Life skills display metadata
+LIFE_SKILLS_META: dict[str, dict] = {
+    "mine":     {"id": "mine",     "name": "采矿",     "has_tool": True},
+    "wood":     {"id": "wood",     "name": "伐木",     "has_tool": True},
+    "herb":     {"id": "herb",     "name": "采药",     "has_tool": True},
+    "fish":     {"id": "fish",     "name": "垂钓",     "has_tool": True},
+    "alchemy":  {"id": "alchemy",  "name": "炼丹",     "has_tool": False},
+    "forge":    {"id": "forge",    "name": "锻剑炼器", "has_tool": False},
+    "talisman": {"id": "talisman", "name": "制符",     "has_tool": False},
+}
+
+
+def skill_xp_need(lv: int) -> int:
+    return int(round(100 * (1.12 ** max(0, int(lv) - 1))))
+
+
+def sword_forge_ingot_for_lv(forge_lv: int) -> tuple[str, int, int]:
+    """Return (ingot_id, ingot_qty, gold_cost) for forging natal sword via xx_sword_forge_xx."""
+    lv = max(0, int(forge_lv))
+    if lv < 5:
+        return ("bronze_ingot", 1 + (lv // 2), 60 + lv * 35)
+    if lv < 12:
+        return ("iron_ingot", 1 + ((lv - 5) // 2), 180 + (lv - 5) * 65)
+    return ("dark_iron_ingot", 1 + ((lv - 12) // 2), 450 + (lv - 12) * 120)

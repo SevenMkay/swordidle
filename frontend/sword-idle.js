@@ -77,13 +77,39 @@
   }
 
   const XIANXIA_AREAS = [
-    { id: '0:稻草人', name: '枯木剑傀', map: '青竹山径', lv: '炼体初阶', mob_realm: '淬皮境一层', desc: '竹林灵气凝成的试剑木傀，适合初试剑锋' },
-    { id: '0:稻草人(精英)', name: '百年槐灵(精英)', map: '青竹山径', lv: '炼体中阶', mob_realm: '淬皮境五层', desc: '吞吐百年晨露的古槐精怪，掉落灵韵法宝' },
-    { id: '0:蛤蟆', name: '碧潭吞雾蟾', map: '墨溪浅滩', lv: '炼体高阶', mob_realm: '淬皮境八层', desc: '潜伏水墨碧潭的寒雾灵蟾，修为与灵金均衡' },
-    { id: '0:多钩猫', name: '幽影灵狸', map: '幽篁竹海', lv: '炼气初阶', mob_realm: '易筋境二层', desc: '穿梭竹海的迅捷妖狸，淬炼剑意效率极高' },
-    { id: '0:钉耙猫(精英)', name: '赤爪山魈(精英)', map: '幽篁深处', lv: '炼气中阶', mob_realm: '易筋境六层', desc: '盘踞古竹洞府的山林大妖，掉落稀有法宝' },
-    { id: '0:毒蜘蛛', name: '蚀骨玄蛛', map: '寒烟古谷', lv: '筑基前夕', mob_realm: '锻骨境一层', desc: '织就墨丝寒网的幽谷妖蛛，丰厚修为助破境' },
+    { id: '0:稻草人', name: '枯木剑傀', map: '青竹山径', lv: '炼体初阶', mob_realm: '炼体境一层', desc: '竹林灵气凝成的试剑木傀，适合初试剑锋' },
+    { id: '0:稻草人(精英)', name: '百年槐灵(精英)', map: '青竹山径', lv: '炼体中阶', mob_realm: '炼体境五层', desc: '吞吐百年晨露的古槐精怪，掉落灵韵法宝' },
+    { id: '0:蛤蟆', name: '碧潭吞雾蟾', map: '墨溪浅滩', lv: '炼体高阶', mob_realm: '炼体境八层', desc: '潜伏水墨碧潭的寒雾灵蟾，修为与灵金均衡' },
+    { id: '0:多钩猫', name: '幽影灵狸', map: '幽篁竹海', lv: '炼气初阶', mob_realm: '炼气境二层', desc: '穿梭竹海的迅捷妖狸，淬炼剑意效率极高' },
+    { id: '0:钉耙猫(精英)', name: '赤爪山魈(精英)', map: '幽篁深处', lv: '炼气中阶', mob_realm: '炼气境六层', desc: '盘踞古竹洞府的山林大妖，掉落稀有法宝' },
+    { id: '0:毒蜘蛛', name: '蚀骨玄蛛', map: '寒烟古谷', lv: '筑基前夕', mob_realm: '筑基境一层', desc: '织就墨丝寒网的幽谷妖蛛，丰厚修为助破境' },
   ];
+
+  const XX_ELEMENT_ORDER = ['metal', 'wood', 'water', 'fire', 'earth'];
+  const XX_ELEMENTS_META = {
+    metal: { id: 'metal', name: '金', title: '庚金剑脉', color: '#b8861e', style: '破防暴击' },
+    wood:  { id: 'wood',  name: '木', title: '青木剑脉', color: '#2b6b5c', style: '生机续航' },
+    water: { id: 'water', name: '水', title: '玄水剑脉', color: '#2d689c', style: '寒滞控场' },
+    fire:  { id: 'fire',  name: '火', title: '离火剑脉', color: '#b53b28', style: '烈焰灼烧' },
+    earth: { id: 'earth', name: '土', title: '厚土剑脉', color: '#866236', style: '护盾减伤' },
+  };
+  const XX_ROOT_COMBOS = {
+    'fire:wood':   { name: '借木生火', relation: 'generate', desc: '木生火相生伤害 ×1.30，火系灼烧 +35%' },
+    'earth:metal': { name: '厚土藏锋', relation: 'generate', desc: '土生金相生伤害 ×1.30，护盾与破防 +30%' },
+    'metal:water': { name: '金寒水冷', relation: 'generate', desc: '金生水相生伤害 ×1.30，寒滞减攻 +25%' },
+    'water:wood':  { name: '润物生根', relation: 'generate', desc: '水生木相生伤害 ×1.30，木系吸血回春 +35%' },
+    'earth:fire':  { name: '焚土成岩', relation: 'generate', desc: '火生土相生伤害 ×1.30，护体减伤 +10%' },
+    'metal:wood':  { name: '断木',     relation: 'counter',  desc: '金克木相克伤害 ×1.36，暴击伤害 +18%' },
+    'earth:wood':  { name: '盘根',     relation: 'counter',  desc: '木克土相克伤害 ×1.36，剑诀吸血 +4%' },
+    'earth:water': { name: '筑堤',     relation: 'counter',  desc: '土克水相克伤害 ×1.36，受击获 12% 护盾' },
+    'fire:water':  { name: '灭焰',     relation: 'counter',  desc: '水克火相克伤害 ×1.36，剑诀耗意 -12%' },
+    'fire:metal':  { name: '熔金',     relation: 'counter',  desc: '火克金相克伤害 ×1.36，无视护甲 +15%' },
+  };
+  function xxGetRootCombo(elA, elB) {
+    if (!elA || !elB || elA === elB) return null;
+    const key = [String(elA), String(elB)].sort().join(':');
+    return XX_ROOT_COMBOS[key] || null;
+  }
 
   const MOB_SPRITES = [
     [/枯槐妖王|妖莲|莲|花|藤/, './assets/pixel-atlas/mobs/plant.png'],
@@ -5354,7 +5380,19 @@
     adventureSubTab: 'tomb',
     adventureMode: null, // 'solo' | 'squad'
     squadTargetArea: '',
-    dongfuSeg: 'herbs',
+    cultivateSeg: 'realm', // 'realm' | 'elements' | 'sword'
+    meridianDraftPrimary: 'metal',
+    meridianDraftSecondary: 'water',
+    meridianEditing: false,
+    selectedSpellSlot: 0,
+    selectedBreakPillQuality: '',
+    dongfuSeg: 'gather', // 'gather' | 'alchemy' | 'forge' | 'talisman'
+    gatherFilter: 'herb', // 'herb' | 'wood' | 'mine' | 'fish'
+    forgeFilter: 'smelt', // 'smelt' | 'tool' | 'gear' | 'sand'
+    bagSeg: 'equip', // 'equip' | 'inv' | 'wh'
+    whFilter: 'all', // 'all' | 'pill' | 'mat' | 'tool'
+    selectedWornSlot: null,
+    useProtectOnEnhance: false,
     dongfuSelectedHerb: 'lingcao',
     dongfuScoutReadyAt: 0,
     lastNonSettingsTab: 'dao',
@@ -5535,7 +5573,7 @@
     if (fs.name) return String(fs.name);
     if (eqWeapon?.name) return String(eqWeapon.name);
     const rStage = Number(w.sword_evolution?.realm_stage ?? w.ascension?.stage ?? 0);
-    return ['引仙古剑', '青锋灵剑', '寒霜灵剑', '洗髓古剑', '太虚灵剑', '青莲仙剑', '金芒神剑', '赤霄古剑', '鸿蒙道剑', '合道玄剑'][Math.max(0, Math.min(9, rStage))] || '引仙古剑';
+    return ['引仙古剑', '青锋灵剑', '寒霜灵剑', '玄霜古剑', '太虚灵剑', '青莲仙剑', '金芒神剑', '赤霄古剑', '鸿蒙道剑', '合道玄剑'][Math.max(0, Math.min(9, rStage))] || '引仙古剑';
   }
 
   function isSquadActive(w = state.world) {
@@ -6563,7 +6601,7 @@
         </div>
         <div class="intro-story-lines">
           <p class="intro-story-p">「……醒了？此地乃山海边缘的<strong>青云仙镇</strong>，城内禁武安宁，可静气修整。」</p>
-          <p class="intro-story-p">「你如今尚在<strong>淬皮凡境</strong>，连引气都未入门。欲重铸剑骨、登临合道，须先出城历练、锻体塑锋！」</p>
+          <p class="intro-story-p">「你如今尚在<strong>炼体初境</strong>，连引气都未入门。欲重铸剑骨、登临合道，须先吐纳修心、采药炼丹与出城试锋！」</p>
         </div>
       `;
     } else {
@@ -6589,7 +6627,7 @@
             <span class="intro-stamp-num is-jade">贰</span>
             <div class="intro-stamp-body">
               <div class="intro-stamp-title">锻体塑剑</div>
-              <div class="intro-stamp-desc">历经<strong>淬皮至洗髓</strong>，进铸剑台亲手锻打本命飞剑。</div>
+              <div class="intro-stamp-desc">历经<strong>炼体至炼气</strong>，觉醒五行剑脉，亲手锻打本命飞剑。</div>
             </div>
           </div>
           <div class="intro-stamp-card">
@@ -7466,32 +7504,32 @@
   }
 
   const UNLOCK_FALLBACK_HINTS = {
-    cultivate: '出城斩妖 3 只解锁【修行】',
-    dongfu: '突破至锻骨境开启【洞府】',
-    dongfu_farm: '突破至锻骨境开启【洞府灵田】',
-    dongfu_alchemy: '突破至易筋境开启【洞府炼丹】',
-    dongfu_craft: '突破至易筋境开启【洞府制作】',
-    dongfu_library: '突破至洗髓境开启【洞府藏经阁】',
-    sword_tomb: '突破至锻骨境开启【剑冢妖王】',
-    spirit_realms: '突破至洗髓境开启【山海灵境】',
+    cultivate: '踏入剑途即开【修行】',
+    dongfu: '踏入剑途即开【洞府】',
+    dongfu_farm: '踏入剑途即开【洞府采集】',
+    dongfu_alchemy: '踏入剑途即开【洞府炼丹】',
+    dongfu_craft: '踏入剑途即开【洞府锻造】',
+    dongfu_library: '突破至炼气境开启【洞府藏经阁】',
+    sword_tomb: '突破至炼气境开启【剑冢妖王】',
+    spirit_realms: '突破至筑基境开启【山海灵境】',
     sword_school: '突破至炼气境开启【剑道六流】',
     squad: '突破至炼气境开启【组队挂机】',
     spirit_bond: '突破至筑基境开启【剑灵伴身】',
-    advanced: '突破至锻骨境开启【剑冢妖王 · 无尽试炼】',
+    advanced: '突破至炼气境开启【剑冢妖王 · 无尽试炼】',
   };
   const UNLOCK_FALLBACK_TAGS = {
-    cultivate: '3斩解',
-    dongfu: '锻骨启',
-    dongfu_farm: '锻骨启',
-    dongfu_alchemy: '易筋启',
-    dongfu_craft: '易筋启',
-    dongfu_library: '洗髓启',
-    sword_tomb: '锻骨启',
-    spirit_realms: '洗髓启',
+    cultivate: '已启',
+    dongfu: '已启',
+    dongfu_farm: '已启',
+    dongfu_alchemy: '已启',
+    dongfu_craft: '已启',
+    dongfu_library: '炼气启',
+    sword_tomb: '炼气启',
+    spirit_realms: '筑基启',
     sword_school: '炼气启',
     squad: '炼气启',
     spirit_bond: '筑基启',
-    advanced: '锻骨启',
+    advanced: '炼气启',
   };
   const UNLOCK_CELEBRATE_TEXT = {
     cultivate: '✨ 新玩法解锁：【修行】已开启，可淬炼本命飞剑与引雷破境！',
@@ -8308,6 +8346,66 @@
       }
     }
     renderMobileGuideStrip();
+    renderMobileScheduleStrip();
+  }
+
+  function renderMobileScheduleStrip() {
+    const strip = $('#mobile-schedule-strip');
+    const w = state.world;
+    if (!strip || !w) return;
+    const sch = w.xx?.schedule;
+    if (!sch || typeof sch !== 'object') {
+      strip.hidden = true;
+      return;
+    }
+    strip.hidden = false;
+    const mode = String(sch.mode || 'meditate');
+    const MODE_GLYPH = { meditate: '吐', hunt: '猎', gather: '采', craft: '工' };
+    const glyph = MODE_GLYPH[mode] || '吐';
+    const icoEl = $('#sched-mode-ico');
+    if (icoEl && state.hudCache.schedMode !== mode) {
+      state.hudCache.schedMode = mode;
+      icoEl.textContent = glyph;
+      icoEl.className = 'sched-mode-ico is-mode-' + mode;
+    }
+    const rem = Number(sch.remaining_count || 0);
+    const lblTxt = String(sch.label || '吐纳打坐') + (rem > 0 ? ` ×${rem}` : '');
+    setTextIfChanged('sched-label', lblTxt);
+
+    const fillEl = $('#sched-mini-fill');
+    if (fillEl) {
+      const pct = mode === 'meditate'
+        ? Math.max(8, Number(w.xx?.breakthrough?.cult_art_pct || 25))
+        : Math.max(0, Math.min(100, Number(sch.progress_pct || 0)));
+      fillEl.style.width = pct + '%';
+      fillEl.className = 'sched-mini-fill is-mode-' + mode;
+    }
+
+    const expHr = Number(sch.exp_per_hr || 0);
+    const rateTxt = `+${expHr >= 100 ? fmtNum(expHr) : expHr.toFixed(1).replace(/\.0$/, '')}修/时`;
+    setTextIfChanged('sched-rate', rateTxt);
+
+    const quickBtn = $('#btn-sched-quick');
+    if (quickBtn) {
+      const isMed = mode === 'meditate';
+      quickBtn.classList.toggle('is-active', isMed);
+      quickBtn.dataset.schedMode = mode;
+      const qLbl = isMed ? '吐纳中' : '吐纳';
+      if (state.hudCache.schedQuickLbl !== qLbl) {
+        state.hudCache.schedQuickLbl = qLbl;
+        quickBtn.textContent = qLbl;
+      }
+      quickBtn.disabled = isMed;
+    }
+
+    const resumeBtn = $('#btn-sched-resume');
+    if (resumeBtn) {
+      const hasShelved = Boolean(sch.shelved && sch.shelved.mode);
+      resumeBtn.hidden = !hasShelved;
+      if (hasShelved) {
+        resumeBtn.title = `恢复搁置：${sch.shelved.label || sch.shelved.mode}`;
+      }
+    }
   }
 
   async function copyInviteText(text) {
@@ -8473,13 +8571,78 @@
     const strip = $('#mobile-guide-strip');
     if (!strip || !state.world) return;
     const w = state.world;
+
+    // 1. 最高优先级：《新手问道 · 八步入门》（w.xx.guide8）
+    const g8 = w.xx?.guide8 || null;
+    if (g8 && g8.active && !g8.dismissed && state.guideLocalDismissed !== true) {
+      strip.hidden = false;
+      strip.classList.remove('is-charter');
+      strip.classList.add('is-guide8');
+      const steps = Array.isArray(g8.steps) ? g8.steps : [];
+      const step = g8.current_step || steps.find((s) => !s.claimed) || steps[0];
+      if (step) {
+        const total = Number(g8.total || steps.length || 8);
+        const stepNo = Number(step.no || 1);
+        const routeTxt = `入门 ${stepNo}/${total}`;
+        const routeEl = $('#guide-route-pill');
+        if (routeEl && state.hudCache.guideRoute !== routeTxt) {
+          state.hudCache.guideRoute = routeTxt;
+          routeEl.textContent = routeTxt;
+          routeEl.classList.add('is-dual');
+          routeEl.classList.remove('is-realm');
+        }
+        setTextIfChanged('guide-step-title', String(step.title || '新手入门'));
+        setTextIfChanged('guide-step-prog', String(step.progress_text || `${stepNo}/${total}`));
+
+        const rewGold = Math.max(0, Number(step.reward_gold || 0));
+        const rewardEl = $('#guide-reward-pill');
+        if (rewardEl) {
+          if (rewGold > 0) {
+            rewardEl.hidden = false;
+            setTextIfChanged('guide-reward-pill', `+${fmtNum(rewGold)}金`);
+          } else {
+            rewardEl.hidden = true;
+          }
+        }
+
+        const descEl = $('#guide-step-desc');
+        if (descEl) {
+          if (step.desc) {
+            descEl.hidden = false;
+            setTextIfChanged('guide-step-desc', String(step.desc));
+          } else {
+            descEl.hidden = true;
+          }
+        }
+
+        const goBtn = $('#btn-guide-go');
+        if (goBtn) {
+          delete goBtn.dataset.charterAction;
+          goBtn.dataset.guideTarget = 'guide8';
+          const isAck = step.id === 'g1_intro' && !step.done;
+          const canClaim = Boolean(step.can_claim);
+          goBtn.dataset.guide8Mode = isAck ? 'ack' : (canClaim ? 'claim' : 'go');
+          goBtn.dataset.guide8StepId = String(step.id || '');
+          goBtn.dataset.guide8Target = String(step.target || '');
+          goBtn.classList.toggle('is-claimable', isAck || canClaim);
+          const goLbl = isAck ? '开始入门' : (canClaim ? '领赏' : '前往');
+          if (state.hudCache.guideGoLbl !== goLbl) {
+            state.hudCache.guideGoLbl = goLbl;
+            goBtn.textContent = goLbl;
+          }
+        }
+        return;
+      }
+    }
+
+    strip.classList.remove('is-guide8');
     const g = readGuideState();
     if (g.dismissed) {
       strip.hidden = true;
       return;
     }
 
-    // 优先展示紧凑单行「问道章程」目标条（w.chapter_charter）
+    // 2. 八步入门完成后，展示紧凑单行「问道章程」目标条（w.chapter_charter）
     const cc = w.chapter_charter || null;
     if (cc && typeof cc === 'object' && Array.isArray(cc.goals) && cc.goals.length) {
       strip.hidden = false;
@@ -8864,13 +9027,14 @@
     updateBossCountdown();
     updateSpiritSkillButton();
 
-    // 奇遇浮动卷轴入口
+    // 奇遇浮动卷轴入口（炼体期隐藏，避免 390px 早期遮挡与拥挤）
+    const rStageEarly = Number(w.sword_evolution?.realm_stage ?? w.ascension?.stage ?? 0);
     const advInfo = w.adventures || {};
     const advBtn = $('#btn-adventure-pill');
     const advCnt = $('#adv-pill-cnt');
     if (advBtn && advCnt) {
       const hasAdv = (Number(advInfo.charges || 0) > 0) || !!advInfo.active;
-      advBtn.hidden = !hasAdv || !!activeBoss || !!activeTrial;
+      advBtn.hidden = (rStageEarly < 1) || !hasAdv || !!activeBoss || !!activeTrial;
       advCnt.textContent = advInfo.active ? '!' : String(advInfo.charges || 0);
     }
 
@@ -9086,56 +9250,75 @@
       if (capEl) capEl.innerHTML = captionHtml;
     }
 
-    // 修为条（显眼毛笔修为条 + 渡劫破境状态直显）
+    // 修为条（显眼毛笔修为条 + 手动服丹破小层 / 渡劫破大境直显）
     const ab = readAbility();
     const asc = w.ascension || {};
+    const bt = w.xx?.breakthrough || null;
     const prev = w.next_realm_preview || null;
     const nxt = asc.next || null;
-    const exp = Number(self.exp ?? state.view?.saved_ability?.exp ?? 0);
-    const maxExp = Math.max(1, Number(self.max_exp ?? state.view?.saved_ability?.max_exp ?? 100));
+    const exp = Number(bt?.exp ?? self.exp ?? state.view?.saved_ability?.exp ?? 0);
+    const maxExp = Math.max(1, Number(bt?.max_exp ?? self.max_exp ?? state.view?.saved_ability?.max_exp ?? 100));
     const isMaxed = Boolean(prev?.is_max_realm ?? asc.maxed ?? (!nxt && !prev?.next_name));
-    const canAscend = !isMaxed && Boolean(prev?.can_breakthrough ?? prev?.can_attempt ?? asc.can_attempt);
+    const canBreakLayer = Boolean(bt && !bt.is_major_bottleneck && bt.can_break_layer);
+    const expReadyManual = Boolean(bt && !bt.is_major_bottleneck && bt.exp_ready);
+    const canAscend = !isMaxed && Boolean((bt ? bt.can_tribulation : false) || prev?.can_breakthrough || prev?.can_attempt || asc.can_attempt);
     const rawPct = Math.max(0, Math.min(100, (exp / maxExp) * 100));
-    const pct = (isMaxed || canAscend) ? 100 : rawPct;
-    const subLayer = Number(evo.sub_layer ?? asc.sub_layer ?? 1);
-    const expPerMin = Math.max(0, Math.round(expPerHr / 60));
+    const pct = (isMaxed || canAscend || expReadyManual) ? 100 : rawPct;
+    const subLayer = Number(bt?.sub_layer ?? evo.sub_layer ?? asc.sub_layer ?? 1);
+    const maxLayer = Number(bt?.max_layer ?? 9);
+    const xxExpHr = Number(w.xx?.schedule?.exp_per_hr || expPerHr || 0);
+    const expPerMin = Math.max(0, Math.round(xxExpHr / 60));
     const nextName = isMaxed ? '合道圆满' : String(prev?.next_name || nxt?.name || '下境');
 
-    setTextIfChanged('cult-realm-lbl', `${asc.realm_name || realmByLevel(ab.lv)}`);
+    setTextIfChanged('cult-realm-lbl', `${bt?.realm_name || asc.realm_name || realmByLevel(ab.lv)}`);
     const barTxt = isMaxed
       ? '合道圆满 · 问鼎山海'
       : canAscend
-        ? `修为已圆满 · 可登台渡劫${expPerMin > 0 ? ` · +${fmtNum(expPerMin)}/分` : ''}`
-        : `修为 ${fmtNum(exp)}/${fmtNum(maxExp)} (${pct.toFixed(1)}%)${expPerMin > 0 ? ` · +${fmtNum(expPerMin)}/分` : ''}`;
+        ? '修为已圆满 · 可登台渡劫'
+        : expReadyManual
+          ? (canBreakLayer ? '修为已满 · 可服丹晋阶' : `修为已满 · 需${bt.need_pill_name}`)
+          : `修为 ${fmtNum(exp)}/${fmtNum(maxExp)} (${pct.toFixed(1)}%)${xxExpHr > 0 ? ` · +${xxExpHr >= 100 ? fmtNum(xxExpHr) : xxExpHr.toFixed(1).replace(/\.0$/, '')}/时` : ''}`;
     setTextIfChanged('cult-pct', barTxt);
 
     const fillEl = $('#cult-fill');
     if (fillEl) {
       fillEl.style.width = pct.toFixed(1) + '%';
-      fillEl.classList.toggle('is-ready', canAscend);
-      fillEl.classList.toggle('is-near', !canAscend && pct >= 85);
+      fillEl.classList.toggle('is-ready', canAscend || canBreakLayer);
+      fillEl.classList.toggle('is-near', !canAscend && !canBreakLayer && (expReadyManual || pct >= 85));
     }
     const mobBarBox = $('#mob-bottom-cult-bar');
     if (mobBarBox) {
-      mobBarBox.classList.toggle('is-ascend-ready', canAscend);
+      mobBarBox.classList.toggle('is-ascend-ready', canAscend || canBreakLayer);
       const trackEl = mobBarBox.querySelector('.cult-track');
-      if (trackEl) trackEl.classList.toggle('is-high-fill', canAscend || pct >= 55);
+      if (trackEl) trackEl.classList.toggle('is-high-fill', canAscend || expReadyManual || pct >= 55);
     }
     const mobAscBtn = $('#btn-mob-cult-ascend');
     if (mobAscBtn) {
-      mobAscBtn.classList.toggle('is-ready', canAscend);
+      mobAscBtn.classList.toggle('is-ready', canAscend || canBreakLayer);
       mobAscBtn.dataset.canAscend = canAscend ? '1' : '0';
-      const btnLbl = isMaxed ? '合道圆满' : canAscend ? '登台渡劫 ›' : `下境·${nextName} 进度`;
+      mobAscBtn.dataset.canBreakLayer = canBreakLayer ? '1' : '0';
+      const btnLbl = isMaxed
+        ? '合道圆满'
+        : canAscend
+          ? '登台渡劫 ›'
+          : canBreakLayer
+            ? '服丹晋阶 ›'
+            : expReadyManual
+              ? '前往破境 ›'
+              : `下境·${nextName}`;
       setTextIfChanged('btn-mob-cult-ascend', btnLbl);
     }
-    if (subLayer >= 10) {
-      setTextIfChanged('cult-eta', canAscend ? '圆满可破' : '十层圆满');
-    } else if (expPerHr > 0 && exp < maxExp) {
-      const mins = Math.max(1, Math.ceil(((maxExp - exp) / expPerHr) * 60));
+    if (subLayer >= maxLayer) {
+      setTextIfChanged('cult-eta', canAscend ? '圆满可破' : `${maxLayer}层圆满`);
+    } else if (expReadyManual) {
+      setTextIfChanged('cult-eta', '待服丹');
+    } else if (xxExpHr > 0 && exp < maxExp) {
+      const mins = Math.max(1, Math.ceil(((maxExp - exp) / xxExpHr) * 60));
       setTextIfChanged('cult-eta', mins >= 60 ? `约${(mins / 60).toFixed(1)}时` : `约${mins}分`);
     } else {
-      setTextIfChanged('cult-eta', `差${10 - subLayer}层`);
+      setTextIfChanged('cult-eta', `${subLayer}/${maxLayer}层`);
     }
+    renderMobileScheduleStrip();
 
     const skillCluster = $('#stage-skill-cluster');
     if (skillCluster) {
@@ -9298,369 +9481,505 @@
     const asc = w.ascension || {};
     const nxt = asc.next || null;
     const fs = w.flying_sword || {};
-    const sp = currentSpiritStage();
-    const runes = Array.isArray(fs.runes) ? fs.runes : [];
-    const curIntent = fs.intent || 'slay';
-    const curMorph = fs.morph || 'qing';
-    const activeForm = activeSpiritFormId();
-    const unlockedForms = Array.isArray(fs.unlocked_forms) ? fs.unlocked_forms : [activeForm];
-    const viewFormId = state.previewForm || activeForm;
-    const artList = root.SwordSpiritArt?.list?.() || [];
-    const viewArt = root.SwordSpiritArt?.get?.(viewFormId) || { id: activeForm, name: sp.name, title: '剑灵化形', desc: '', needSpirit: 0, svg: '' };
-    const isUnlocked = unlockedForms.includes(viewArt.id);
-    const isActive = activeForm === viewArt.id;
+    const xx = w.xx || {};
+    const bt = xx.breakthrough || null;
+    const sched = xx.schedule || {};
+    const se = xx.sword_elements || {};
+    const sf = xx.sword_forge || null;
 
-    const gold = Number(v.currencies?.gold ?? growth.gold ?? self.gold ?? 0);
-    const lingfu = Number(growth.lingfu ?? v.currencies?.lingfu ?? self.lingfu ?? 0);
-    const spiritNow = Number(fs.spirit || 0);
-    const nextNeed = Math.max(1, Number(fs.next_spirit_need || 180));
-
-    const cf = w.combat_form || { mode: 'mortal', incarnate_unlocked: false, label: '持剑境' };
-    const evo = w.sword_evolution || {};
-    const rStage = Number(evo.realm_stage ?? asc.stage ?? 0);
-    const subNow = Number(asc.sub_layer ?? evo.sub_layer ?? 1);
-    const evoSkills = Array.isArray(evo.skills) ? evo.skills : [];
-    const sense = evo.spirit_sense || { active: false, current: 0, target: 300, awakened: rStage >= 3 };
-    const sensePct = Math.min(100, Math.round(((sense.current || 0) / Math.max(1, sense.target || 300)) * 100));
-    const assistSec = ((evo.embryo_assist?.interval_ms || 3800) / 1000).toFixed(1);
-
-    const bond = w.spirit_bond || null;
-    const bondAff = Number(bond?.affinity || 0);
-    const bondNext = Math.max(1, Number(bond?.next_affinity || 40));
-    const bondPct = bond ? (bondAff >= bondNext ? 100 : Math.min(100, Math.round((bondAff / bondNext) * 100))) : 0;
-    const bondGifts = Array.isArray(bond?.gifts) ? bond.gifts : [];
-    const bondStories = Array.isArray(bond?.stories) ? bond.stories : [];
-    const storiesClaimable = bondStories.filter((s) => s.unlocked && !s.claimed).length;
-    const activeSkill = bond?.active_skill || null;
-
-    const curSpec = w.class_talent?.current || null;
-    const sch = getActiveSchool(w);
-    const schoolUnlocked = isSchoolUnlocked(w);
-    const hasChosenSchool = Boolean(curSpec && curSpec.id);
-    const schoolDisplayName = hasChosenSchool ? sch.school_name : '凡胎淬剑';
-    const forgeLv = Number(fs.forge_lv || 0);
-    const forgeCost = Number(fs.forge_cost ?? (180 + forgeLv * 120));
-    const canForge = gold >= forgeCost;
-    const feedCost = Number(fs.feed_cost ?? 200);
-    const tombCleared = Number(w.sword_tomb?.cleared || 0);
-    const incarnate = isIncarnateMode();
-    const customSword = fs.custom_sword || null;
-    const swordDisplayName = customSword?.custom_name || fs.name || (curSpec ? curSpec.sword_title : '引仙剑');
-
-    const st = w.stage_task || w.progression?.stage_task || null;
-    const taskReady = !!(st && (st.ready || st.can_claim));
-    const taskPct = st ? Math.min(100, Math.round((Number(st.current || 0) / Math.max(1, Number(st.target || 1))) * 100)) : 0;
-    const idle = w.idle_combat || w.zone?.idle_reward || null;
-    const idleExp = Number(idle?.exp || 0);
-    const idleMins = Number(idle?.minutes || 0);
-    const realmNames = Array.isArray(w.realms) && w.realms.length === 10
-      ? w.realms.map((r) => String(r.name || '').replace(/境$/, ''))
-      : ['炼体', '炼气', '筑基', '金丹', '元婴', '化神', '炼虚', '合体', '大乘', '渡劫'];
-    const swordArt = fs.sword_art || null;
-    const srvAn = w.analytics || null;
-    const curStage = Number(asc.stage || 0);
-    const needSense = Number(nxt?.req_sense || 0) > 0;
-    const elixirCost = Number(asc.elixir_cost || 15);
-    const baseRate = Math.max(0, Math.min(100, Number(asc.base_rate || 75)));
-    const dfPills = w.dongfu?.pills || {};
-    const jindanCnt = Number(w.combat_pills?.bag?.jindan || 0) + Number(dfPills.jindan || 0);
-
-    const INTENT_COMPACT = [
-      { id: 'slay', label: '斩妖' },
-      { id: 'guard', label: '护体' },
-      { id: 'fortune', label: '寻宝' },
-      { id: 'dao', label: '悟道+15%' },
-    ];
-
-    const expNow = Math.max(0, Number(self.exp ?? v.saved_ability?.exp ?? 0));
-    const expMax = Math.max(1, Number(self.max_exp ?? v.saved_ability?.max_exp ?? 100));
-    const expPct = (!nxt || asc.can_attempt) ? 100 : Math.max(0, Math.min(100, Math.round((expNow / expMax) * 100)));
+    const rStage = Number(bt?.stage ?? w.sword_evolution?.realm_stage ?? asc.stage ?? 0);
+    const subNow = Number(bt?.sub_layer ?? asc.sub_layer ?? 1);
+    const maxLayer = Number(bt?.max_layer ?? 9);
+    const curRealmName = bt?.realm_name || asc.realm_name || realmByLevel(ab.lv);
     const nextRealmName = nxt ? String(nxt.name || '下境') : '合道圆满';
-    const curRealmName = asc.realm_name || realmByLevel(ab.lv);
-    const schoolTip = `${schoolDisplayName}：普攻·${sch.skills.basic.name} / 绝技·${(sch.id !== 'body_temper' && sch.skills.skill?.name) ? sch.skills.skill.name : (activeSkill?.name || sch.skills.skill.name)} / 万剑·${sch.skills.ult.name}`;
+    const curStage = Number(asc.stage ?? rStage);
+    const baseRate = Math.max(0, Math.min(100, Number(asc.base_rate || 75)));
+    const lingfu = Number(growth.lingfu ?? v.currencies?.lingfu ?? self.lingfu ?? 0);
+    const elixirCost = Number(asc.elixir_cost || 15);
+    const gold = Number(v.currencies?.gold ?? growth.gold ?? self.gold ?? 0);
 
-    let mobAscSub = `成率 ${baseRate}%`;
-    if (nxt && !asc.can_attempt) {
-      if (!nxt.lv_ok) mobAscSub = `差 ${Math.max(1, (nxt.req_sub_layer || evo.max_layer || 9) - subNow)}层`;
-      else if (!nxt.power_ok) mobAscSub = `差战力 ${fmtNum(Math.max(1, Number(nxt.req_power || 0) - ab.power))}`;
-      else if (!nxt.tomb_ok) mobAscSub = `差剑冢${nxt.req_tomb}重`;
-      else if (needSense && !nxt.sense_ok) mobAscSub = `差剑识 ${fmtNum(Math.max(1, Number(nxt.req_sense || 0) - Number(nxt.sense_now || 0)))}`;
-      else mobAscSub = '条件未齐';
-    }
+    const validSegs = ['realm', 'elements', 'sword'];
+    const seg = validSegs.includes(state.cultivateSeg) ? state.cultivateSeg : 'realm';
+    state.cultivateSeg = seg;
 
-    const extraDetailsHtml = `
-      ${swordArt ? `
+    // 快捷查找行囊/灵仓中的修为丹（方便新手第6步直接服用）
+    const allStorageItems = [
+      ...(Array.isArray(xx.inventory?.items) ? xx.inventory.items : []),
+      ...(Array.isArray(xx.warehouse?.items) ? xx.warehouse.items : []),
+    ];
+    const ownedCultPill = allStorageItems.find((it) => it && it.cat === 'pill_cult' && Number(it.qty || 0) > 0) || null;
+
+    let bodyHtml = '';
+
+    if (seg === 'realm') {
+      const expNow = Math.max(0, Number(bt?.exp ?? self.exp ?? 0));
+      const expMax = Math.max(1, Number(bt?.max_exp ?? self.max_exp ?? 100));
+      const expReady = Boolean(bt?.exp_ready ?? (expNow >= expMax));
+      const isMajor = Boolean(bt?.is_major_bottleneck ?? (subNow >= maxLayer));
+      const expPct = expReady ? 100 : Math.max(0, Math.min(100, Math.round((expNow / expMax) * 100)));
+      const needPillName = String(bt?.need_pill_name || '炼体晋阶丹');
+      const needEff = Number(bt?.need_efficacy ?? 1);
+      const ownedEff = Number(bt?.owned_efficacy ?? 0);
+      const pillBreakdown = Array.isArray(bt?.pill_breakdown) ? bt.pill_breakdown : [];
+      const canBreakLayer = Boolean(bt?.can_break_layer);
+      const canTrib = Boolean(bt?.can_tribulation || asc.can_attempt);
+      const isMeditating = String(sched.mode || 'meditate') === 'meditate';
+      const expHr = Number(sched.exp_per_hr || 0);
+      const realmNames = Array.isArray(w.realms) && w.realms.length === 10
+        ? w.realms.map((r) => String(r.name || '').replace(/境$/, ''))
+        : ['炼体', '炼气', '筑基', '金丹', '元婴', '化神', '炼虚', '合体', '大乘', '渡劫'];
+      const idle = w.idle_combat || w.zone?.idle_reward || null;
+      const idleExp = Number(idle?.exp || 0);
+      const idleMins = Number(idle?.minutes || 0);
+      const cf = w.combat_form || { mode: 'mortal', incarnate_unlocked: false };
+      const incarnate = isIncarnateMode();
+
+      const realmExtraHtml = `
+        ${root.CultivationAnalytics ? `<div class="cult-extra-block">${root.CultivationAnalytics.renderCardHtml({ world: w, view: v })}</div>` : ''}
         <div class="cult-extra-block">
-          <div class="v-prog-wrap" style="margin-bottom:0;">
-            <div class="v-prog-meta">
-              <span>${uiIco('sword', 'gold', 'is-sm')}本命飞剑功法 · ${esc(swordArt.tier_name || '凡品剑诀')}</span>
-              <b class="num-jade">Lv.${swordArt.level || 1} · 威×${Number(swordArt.skill_mult || 1).toFixed(2)}</b>
-            </div>
-            <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${Math.min(100, Math.round((Number(swordArt.xp || 0) / Math.max(1, Number(swordArt.next_xp || 80))) * 100))}%"></div></div>
-            <div class="v-prog-meta" style="margin-top:3px;"><span>${esc(swordArt.desc || '')}</span><span>${fmtNum(swordArt.xp || 0)}/${fmtNum(swordArt.next_xp || 80)}</span></div>
-          </div>
-        </div>
-      ` : ''}
-      ${srvAn ? `
-        <div class="cult-extra-block">
-          <div class="v-card-head" style="margin-bottom:4px;padding-bottom:4px;">
-            <span class="v-card-title">${uiIco('shield', 'jade', 'is-sm')}<span>战况续航 · ${esc(srvAn.risk_label || '安稳无损')}</span></span>
-            <span class="v-pill">减伤 ${srvAn.mitigation_pct || 0}% · 耗丹 ${srvAn.est_pills_per_hr || 0}/时</span>
-          </div>
-          <div style="font-size:11px;color:var(--ink-muted);line-height:1.45;">${esc(srvAn.formulas?.cultivation || '')}</div>
-        </div>
-      ` : ''}
-      ${root.CultivationAnalytics ? `<div class="cult-extra-block">${root.CultivationAnalytics.renderCardHtml({ world: w, view: v })}</div>` : ''}
-
-      ${rStage === 1 ? `
-        <div class="cult-extra-block">
-          <div class="v-prog-wrap" style="margin-bottom:0;">
-            <div class="v-prog-meta"><span>${uiIco('soul', 'jade', 'is-sm')}剑识蕴养</span><b class="num-jade">${sense.current || 0}/${sense.target || 120}</b></div>
-            <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${sensePct}%"></div></div>
-          </div>
-        </div>
-      ` : ''}
-
-      <div class="cult-extra-block">
-        <div class="v-card-head" style="margin-bottom:7px;padding-bottom:5px;">
-          <span class="v-card-title">${uiIco('rune', 'gold', 'is-sm')}<span>铭文 · 剑色 · 十境</span></span>
-          <div style="display:flex;gap:4px;">
-            <button type="button" class="btn-ink btn-xs" data-sw-act="sword_commune">共鸣</button>
-            <button type="button" class="btn-ink btn-xs" data-sw-act="sword_refine">洗炼</button>
-          </div>
-        </div>
-        ${runes.length ? `
-          <div class="v-tile-grid" style="margin-bottom:7px;">
-            ${runes.map((r) => `
-              <div class="v-tile ${r.unlocked ? 'is-active' : 'is-locked'}">
-                <div class="v-tile-top">
-                  <span class="v-tile-name">${uiIco('rune', r.unlocked ? 'gold' : 'muted', 'is-sm')}<span>${esc(r.unlocked ? (r.name || r.slot_name) : (r.slot_name || '铭文'))}</span></span>
-                  <span class="v-pill ${r.unlocked ? 'is-gold' : ''}">${r.unlocked ? '已启' : '待解'}</span>
-                </div>
-                <span class="v-tile-sub">${esc(loreText(r.unlocked ? (r.desc || '属性加持') : (r.unlock_hint || '待解锁')))}</span>
-              </div>
+          <div class="v-stepper steps-10" style="margin:0;">
+            ${realmNames.map((nm, idx) => `
+              <div class="v-step ${idx < curStage ? 'is-done' : idx === curStage ? 'is-cur' : ''}"><strong>${nm}</strong></div>
             `).join('')}
           </div>
-        ` : ''}
-        <div class="morph-strip">
-          ${Object.entries(MORPH_PALETTES).map(([id, pal]) => `
-            <button type="button" class="btn-ink btn-xs ${curMorph === id ? 'is-primary' : ''}" data-sw-morph="${id}">${esc(pal.name)}</button>
-          `).join('')}
         </div>
-        <div class="v-stepper steps-10" style="margin-top:7px;margin-bottom:0;">
-          ${realmNames.map((nm, idx) => `
-            <div class="v-step ${idx < curStage ? 'is-done' : idx === curStage ? 'is-cur' : ''}"><strong>${nm}</strong></div>
-          `).join('')}
+        <div class="util-link-row" style="margin-top:6px;">
+          ${cf.incarnate_unlocked ? `<button type="button" class="util-link-btn" data-form-mode="${cf.mode === 'incarnate' ? 'mortal' : 'incarnate'}">${incarnate ? '持剑态' : '御剑态'}</button>` : ''}
+          <button type="button" class="util-link-btn" data-rl-act="claim_idle_combat">离线${idleExp > 0 ? ` +${fmtNum(idleExp)}` : (idleMins > 0 ? ` ${idleMins}分` : '')}</button>
+          <button type="button" class="util-link-btn" data-replay-draw="1">拔剑</button>
+          <button type="button" class="util-link-btn is-danger" data-reincarnate="1">${state.confirmReincarnate ? '确认重修?' : '重修'}</button>
         </div>
-      </div>
+      `;
 
-      <div class="cult-extra-block">
-        <div class="v-card-head" style="margin-bottom:7px;padding-bottom:5px;">
-          <span class="v-card-title">${uiIco('soul', 'jade', 'is-sm')}<span>剑灵伴身 · 外观与羁绊</span></span>
-          <span class="v-pill is-jade">${bond ? `Lv.${bond.affinity_lv || 1} 攻+${bond.atk_bonus_pct || 0}%` : esc(sp.name)}</span>
-        </div>
-        <div class="sp-stage-row" style="margin-bottom:7px;">
-          <div class="sp-portrait-frame ${(sense.awakened && isUnlocked) ? '' : 'is-locked'}">${viewArt.svg || ''}</div>
-          <div class="sp-info">
-            <h4 style="margin:0 0 2px;font-size:13px;">${esc(viewArt.name)}</h4>
-            <div class="sp-sub">${esc(viewArt.title)} · <b class="num-jade">${fmtNum(spiritNow)}/${fmtNum(nextNeed)}</b></div>
-            <div style="margin-top:5px;">
-              ${!sense.awakened
-                ? `<button class="btn-ink btn-xs" style="width:100%;" disabled>筑基解锁</button>`
-                : isActive
-                  ? `<button class="btn-ink btn-xs is-primary" style="width:100%;" disabled>伴身中</button>`
-                  : isUnlocked
-                    ? `<button class="btn-ink btn-xs is-primary" style="width:100%;" data-sp-morph="${esc(viewArt.id)}">切换</button>`
-                    : `<button class="btn-ink btn-xs" style="width:100%;" disabled>需${fmtNum(viewArt.needSpirit)}灵</button>`
-              }
+      bodyHtml = `
+        <!-- 卡 1：境界进度与手动服丹破境 -->
+        <div class="ink-card xx-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('bolt', 'jade', 'is-sm')}<span>${esc(curRealmName)}</span></span>
+            <span class="v-pill ${expReady ? 'is-red' : 'is-jade'}">${isMajor ? `${subNow}/${maxLayer}层 · 瓶颈` : `${subNow}/${maxLayer}层`}</span>
+          </div>
+
+          <div class="cult-zen-ink-bar" aria-label="修为进度">
+            <div class="cult-zen-ink-fill ${expReady ? 'is-ready' : ''}" style="width:${expPct}%"></div>
+            <span class="cult-zen-ink-pct">${expReady ? (isMajor ? '圆满 · 可渡劫破境' : '修为已满 · 请服丹晋阶') : `${fmtNum(expNow)} / ${fmtNum(expMax)} (${expPct}%)`}</span>
+          </div>
+
+          <div class="xx-break-box">
+            <div class="xx-break-row">
+              <span class="xx-break-k">${isMajor ? '渡劫破境丹' : '小层晋阶丹'}</span>
+              <strong class="xx-break-v">${esc(needPillName)}</strong>
+              <span class="v-pill ${ownedEff + 1e-6 >= needEff ? 'is-jade' : 'is-red'}">效力 ${ownedEff.toFixed(1).replace(/\.0$/, '')}/${needEff.toFixed(1).replace(/\.0$/, '')}</span>
+            </div>
+
+            ${pillBreakdown.length ? `
+              <div class="xx-pill-chips" role="group" aria-label="优先消耗丹品">
+                ${pillBreakdown.map((p) => {
+                  const sel = state.selectedBreakPillQuality === p.quality;
+                  return `<button type="button" class="xx-q-chip is-q-${esc(p.quality)} ${sel ? 'is-selected' : ''}" data-xx-break-qual="${esc(p.quality)}">${esc(p.quality_name)}×${p.qty} <small>(${p.unit_efficacy}效)</small></button>`;
+                }).join('')}
+              </div>
+            ` : `<div class="xx-muted-tip">暂未持有「${esc(needPillName)}」，可前往【洞府 → 炼丹】炼制（普通=1效，劣丹=0.5效）。</div>`}
+
+            <div class="xx-btn-pair">
+              ${isMajor ? `
+                <button type="button" class="btn-ink is-primary ${canTrib ? 'is-ascend-ready' : ''}" data-rl-act="ascension_start" ${canTrib ? '' : 'disabled'}>
+                  渡劫破境 → ${esc(nextRealmName)} (${baseRate}%)
+                </button>
+                ${canTrib && lingfu >= elixirCost ? `<button type="button" class="btn-ink" data-rl-act="ascension_elixir">灵符稳破 (${elixirCost}灵)</button>` : `<button type="button" class="btn-ink" data-go-dongfu="alchemy">洞府炼丹</button>`}
+              ` : `
+                <button type="button" class="btn-ink is-primary ${canBreakLayer ? 'is-ascend-ready' : ''}" data-xx-break-layer="1" ${canBreakLayer ? '' : 'disabled'}>
+                  ${canBreakLayer ? `服丹晋阶 → ${subNow + 1}层` : (!expReady ? '修为未满' : '晋阶丹不足')}
+                </button>
+                <button type="button" class="btn-ink" data-go-dongfu="alchemy">前往炼丹</button>
+              `}
             </div>
           </div>
         </div>
-        <div class="sp-gallery" style="margin-bottom:7px;">
-          ${artList.map((f) => {
-            const unl = sense.awakened && unlockedForms.includes(f.id);
-            const sel = viewArt.id === f.id;
-            return `<button type="button" class="sp-form-btn ${sel ? 'is-active' : ''} ${unl ? '' : 'is-locked'}" data-sp-preview="${esc(f.id)}">
-              <span class="sp-form-thumb">${f.svg}</span>
-              <span>${esc(f.name.slice(0, 4))}</span>
-            </button>`;
-          }).join('')}
-        </div>
-        ${bond ? (isFeatureUnlocked('spirit_bond') ? `
-          <div class="v-prog-wrap">
-            <div class="v-prog-meta"><span>好感 Lv.${bond.affinity_lv || 1}</span><b class="num-jade">${fmtNum(bondAff)}/${fmtNum(bondNext)}</b></div>
-            <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${bondPct}%"></div></div>
+
+        <!-- 卡 2：吐纳功法与每日修为丹额度 -->
+        <div class="ink-card xx-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('soul', 'jade', 'is-sm')}<span>${esc(bt?.cult_art_name || '青云吐纳诀')} · Lv.${bt?.cult_art_lv || 1}</span></span>
+            <span class="v-pill is-gold">${esc(bt?.cult_art_tier || '黄阶')}</span>
           </div>
-          <div class="v-tile-grid">
-            ${bondGifts.map((g) => {
-              const cnt = Number(g.count || 0);
-              const costUnit = (g.cost_type === 'lingfu' || g.cost_type === 'jade') ? '灵' : '金';
-              return `
-                <button type="button" class="v-tile ${cnt > 0 ? 'is-active' : ''}" data-gift-id="${esc(g.id)}" style="text-align:left;cursor:pointer;">
+          <div class="v-prog-wrap" style="margin-bottom:8px;">
+            <div class="v-prog-meta">
+              <span>功法熟练度（吐纳时增长·1%/时顿悟）</span>
+              <b class="num-jade">${bt?.cult_art_pct || 0}% · +${expHr >= 100 ? fmtNum(expHr) : expHr.toFixed(1).replace(/\.0$/, '')}修/时</b>
+            </div>
+            <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${Math.min(100, Number(bt?.cult_art_pct || 0))}%"></div></div>
+          </div>
+
+          <div class="xx-btn-pair" style="margin-bottom:8px;">
+            <button type="button" class="btn-ink ${isMeditating ? '' : 'is-primary'}" data-xx-sched-mode="meditate" ${isMeditating ? 'disabled' : ''}>
+              ${isMeditating ? '正在吐纳打坐' : '开始吐纳（1.0×修为）'}
+            </button>
+            ${ownedCultPill ? `
+              <button type="button" class="btn-ink is-primary" data-xx-quick-cult-pill="${esc(ownedCultPill.item_id)}" data-xx-pill-qual="${esc(ownedCultPill.quality || 'common')}">
+                服${esc(ownedCultPill.name)} (×${ownedCultPill.qty})
+              </button>
+            ` : `
+              <button type="button" class="btn-ink" data-go-dongfu="alchemy">炼制聚气丹</button>
+            `}
+          </div>
+
+          <div class="xx-quota-strip">
+            <span>每日修为丹额度</span>
+            <b>余 ${Number(bt?.daily_cult_pill_quota ?? 50).toFixed(1).replace(/\.0$/, '')} / ${Number(bt?.daily_cult_pill_max ?? 150).toFixed(0)} 剂</b>
+            <small>今日已服 ${Number(bt?.daily_cult_pill_used ?? 0).toFixed(1).replace(/\.0$/, '')}</small>
+          </div>
+        </div>
+
+        ${renderAccordion('acc-cult-realm-more', '十境阶梯 · 效率分析 · 离线', '', realmExtraHtml)}
+      `;
+    } else if (seg === 'elements') {
+      const chosen = Boolean(se.chosen) && !state.meridianEditing;
+      const elMetaMap = se.elements_meta || XX_ELEMENTS_META;
+      if (!chosen) {
+        let dp = state.meridianDraftPrimary || se.primary || 'metal';
+        let ds = state.meridianDraftSecondary || se.secondary || 'water';
+        if (dp === ds) {
+          ds = XX_ELEMENT_ORDER.find((e) => e !== dp) || 'water';
+        }
+        state.meridianDraftPrimary = dp;
+        state.meridianDraftSecondary = ds;
+        const pMeta = elMetaMap[dp] || XX_ELEMENTS_META[dp];
+        const sMeta = elMetaMap[ds] || XX_ELEMENTS_META[ds];
+        const comboPrev = xxGetRootCombo(dp, ds);
+
+        bodyHtml = `
+          <div class="ink-card xx-card">
+            <div class="v-card-head">
+              <span class="v-card-title">${uiIco('sword', 'gold', 'is-sm')}<span>测定本命双剑脉</span></span>
+              <span class="v-pill is-jade">筑基前免费重设 1 次</span>
+            </div>
+            <p class="xx-muted-tip" style="margin:0 0 8px;">主剑脉享全 5 层剑诀、威+20%、耗-20%、吐纳×1.25；辅剑脉享前 2 层、威+10%、耗-10%、吐纳×1.10。</p>
+
+            <div class="xx-mer-label">选择主剑脉</div>
+            <div class="xx-meridian-grid">
+              ${XX_ELEMENT_ORDER.map((eid) => {
+                const m = elMetaMap[eid] || XX_ELEMENTS_META[eid];
+                const isSel = dp === eid;
+                return `<button type="button" class="xx-el-btn ${isSel ? 'is-selected' : ''}" style="--el-color:${esc(m.color)};" data-xx-pick-primary="${eid}">
+                  <strong>${esc(m.name)}</strong>
+                  <small>${esc(m.style.slice(0, 2))}</small>
+                </button>`;
+              }).join('')}
+            </div>
+
+            <div class="xx-mer-label" style="margin-top:8px;">选择辅剑脉</div>
+            <div class="xx-meridian-grid">
+              ${XX_ELEMENT_ORDER.map((eid) => {
+                const m = elMetaMap[eid] || XX_ELEMENTS_META[eid];
+                const isSel = ds === eid;
+                const isDis = dp === eid;
+                return `<button type="button" class="xx-el-btn ${isSel ? 'is-selected' : ''} ${isDis ? 'is-disabled' : ''}" style="--el-color:${esc(m.color)};" data-xx-pick-secondary="${eid}" ${isDis ? 'disabled' : ''}>
+                  <strong>${esc(m.name)}</strong>
+                  <small>${esc(m.style.slice(0, 2))}</small>
+                </button>`;
+              }).join('')}
+            </div>
+
+            <div class="xx-combo-preview">
+              <div class="xx-combo-head">
+                <span>主 <b style="color:${esc(pMeta.color)}">${esc(pMeta.title)}</b> + 辅 <b style="color:${esc(sMeta.color)}">${esc(sMeta.title)}</b></span>
+                ${comboPrev ? `<span class="v-pill ${comboPrev.relation === 'generate' ? 'is-jade' : 'is-red'}">${comboPrev.relation === 'generate' ? '相生' : '相克'}</span>` : ''}
+              </div>
+              ${comboPrev ? `<div class="xx-combo-desc"><strong>合击 · ${esc(comboPrev.name)}</strong>：${esc(comboPrev.desc)}</div>` : ''}
+            </div>
+
+            <div class="xx-btn-pair" style="margin-top:8px;">
+              <button type="button" class="btn-ink is-primary" data-xx-meridian-submit="1">确认觉醒双剑脉</button>
+              ${se.chosen ? `<button type="button" class="btn-ink" data-xx-meridian-cancel="1">取消重设</button>` : ''}
+            </div>
+          </div>
+        `;
+      } else {
+        const pId = se.primary || 'metal';
+        const sId = se.secondary || 'water';
+        const pLv = se.levels?.[pId] || { lv: 1, xp: 0, next_xp: 100, pts: 0, dmg_pct: 0.5, refine: { power: 0, save: 0, guard: 0 } };
+        const sLv = se.levels?.[sId] || { lv: 1, xp: 0, next_xp: 100, pts: 0, dmg_pct: 0.5, refine: { power: 0, save: 0, guard: 0 } };
+        const pMeta = elMetaMap[pId] || XX_ELEMENTS_META[pId];
+        const sMeta = elMetaMap[sId] || XX_ELEMENTS_META[sId];
+        const slots = Array.isArray(se.active_slots) ? se.active_slots : [];
+        const maxSlots = Math.max(6, Number(se.max_slots || slots.length || 6));
+        const catalog = Array.isArray(se.spells_catalog) ? se.spells_catalog : [];
+        const spellById = Object.fromEntries(catalog.map((sp) => [sp.id, sp]));
+        const selSlot = Math.max(0, Math.min(maxSlots - 1, Number(state.selectedSpellSlot || 0)));
+        state.selectedSpellSlot = selSlot;
+        const combo = se.combo_passive || xxGetRootCombo(pId, sId);
+        const relLabel = se.relation === 'generate' ? '相生 ×1.30' : (se.relation === 'counter' ? '相克 ×1.36' : '五行双脉');
+
+        bodyHtml = `
+          <!-- 主辅剑脉概览 -->
+          <div class="ink-card xx-card">
+            <div class="v-card-head">
+              <span class="v-card-title">${uiIco('sword', 'jade', 'is-sm')}<span>本命双剑脉 · 共鸣 +${se.resonance_pct || 0}%</span></span>
+              <button type="button" class="btn-ink btn-xs" data-xx-meridian-edit="1">重设</button>
+            </div>
+            <div class="xx-mer-stat-grid">
+              <div class="xx-mer-stat-box" style="--el-color:${esc(pMeta.color)};">
+                <div class="xx-mer-stat-top"><strong>主 · ${esc(pMeta.title)}</strong><span class="v-pill is-gold">Lv.${pLv.lv}</span></div>
+                <div class="xx-mer-stat-sub">威+${pLv.dmg_pct}% · 剑道点 <b>${pLv.pts}</b></div>
+                <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${Math.min(100, Math.round((pLv.xp / Math.max(1, pLv.next_xp)) * 100))}%"></div></div>
+              </div>
+              <div class="xx-mer-stat-box" style="--el-color:${esc(sMeta.color)};">
+                <div class="xx-mer-stat-top"><strong>辅 · ${esc(sMeta.title)}</strong><span class="v-pill">Lv.${sLv.lv}</span></div>
+                <div class="xx-mer-stat-sub">威+${sLv.dmg_pct}% · 剑道点 <b>${sLv.pts}</b></div>
+                <div class="v-prog-bar"><div class="v-prog-fill is-gold" style="width:${Math.min(100, Math.round((sLv.xp / Math.max(1, sLv.next_xp)) * 100))}%"></div></div>
+              </div>
+            </div>
+            ${combo ? `
+              <div class="xx-combo-banner">
+                <span class="v-pill ${combo.relation === 'generate' ? 'is-jade' : 'is-red'}">${esc(relLabel)}</span>
+                <span><strong>${esc(combo.name)}</strong> · ${esc(combo.desc)}</span>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- 6~8 槽飞剑法术栏 -->
+          <div class="ink-card xx-card">
+            <div class="v-card-head">
+              <span class="v-card-title">${uiIco('bolt', 'gold', 'is-sm')}<span>飞剑法术栏 (${slots.filter(Boolean).length}/${maxSlots}槽)</span></span>
+              <button type="button" class="btn-ink btn-xs is-primary" data-xx-spell-auto="1">一键推荐</button>
+            </div>
+            <div class="xx-spell-bar">
+              ${Array.from({ length: maxSlots }, (_, idx) => {
+                const sid = slots[idx] || null;
+                const sp = sid ? spellById[sid] : null;
+                const elM = sp ? (elMetaMap[sp.element] || XX_ELEMENTS_META[sp.element]) : null;
+                const isSel = selSlot === idx;
+                return `
+                  <div class="xx-spell-slot ${isSel ? 'is-selected' : ''} ${sp ? 'is-filled' : ''}" style="${elM ? `--el-color:${esc(elM.color)};` : ''}" data-xx-select-slot="${idx}" role="button" tabindex="0">
+                    <span class="xx-slot-idx">槽${idx + 1}</span>
+                    ${sp ? `
+                      <strong class="xx-slot-name">${esc(sp.name)}</strong>
+                      <small class="xx-slot-meta">${esc(elM?.name || '')} · ${sp.mp_actual}意</small>
+                      <button type="button" class="xx-slot-clear" data-xx-clear-slot="${idx}" title="卸下">×</button>
+                    ` : `<span class="xx-slot-empty">点选装配</span>`}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="xx-muted-tip" style="margin-top:5px;">当前选中：<b>第 ${selSlot + 1} 号槽</b>，点击下方已学剑诀的「装配」即可放入。</div>
+          </div>
+
+          <!-- 筑基+ 飞剑精研（威 / 省 / 御） -->
+          ${rStage >= 2 ? `
+            <div class="ink-card xx-card">
+              <div class="v-card-head">
+                <span class="v-card-title">${uiIco('rune', 'gold', 'is-sm')}<span>飞剑精研（威·省·御）</span></span>
+                <span class="v-pill is-jade">筑基专精</span>
+              </div>
+              ${[pId, sId].map((eid) => {
+                const rec = se.levels?.[eid] || { pts: 0, refine: { power: 0, save: 0, guard: 0 } };
+                const m = elMetaMap[eid] || XX_ELEMENTS_META[eid];
+                return `
+                  <div class="xx-refine-row">
+                    <span class="xx-refine-el" style="color:${esc(m.color)};">${esc(m.name)}系 (${rec.pts}点)</span>
+                    <button type="button" class="btn-ink btn-xs" data-xx-refine-el="${eid}" data-xx-refine-stat="power" ${rec.pts > 0 ? '' : 'disabled'}>威 Lv.${rec.refine?.power || 0}</button>
+                    <button type="button" class="btn-ink btn-xs" data-xx-refine-el="${eid}" data-xx-refine-stat="save" ${rec.pts > 0 ? '' : 'disabled'}>省 Lv.${rec.refine?.save || 0}</button>
+                    <button type="button" class="btn-ink btn-xs" data-xx-refine-el="${eid}" data-xx-refine-stat="guard" ${rec.pts > 0 ? '' : 'disabled'}>御 Lv.${rec.refine?.guard || 0}</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+
+          <!-- 剑诀研习列表 -->
+          <div class="ink-card xx-card">
+            <div class="v-card-head">
+              <span class="v-card-title">${uiIco('scripture', 'ink', 'is-sm')}<span>主辅剑诀 (${catalog.length}招)</span></span>
+              <span class="v-pill">满阶 5 阶</span>
+            </div>
+            <div class="xx-spell-list">
+              ${catalog.map((sp) => {
+                const m = elMetaMap[sp.element] || XX_ELEMENTS_META[sp.element] || { name: '剑', color: '#2b6b5c' };
+                const layerTag = sp.layer === 0 ? '基础' : sp.layer === 6 ? '神通' : `${sp.layer}层`;
+                const needPts = sp.rank === 0 ? (sp.cost_pts || 1) : 1;
+                return `
+                  <div class="xx-spell-row ${sp.equipped ? 'is-equipped' : ''}">
+                    <div class="xx-spell-info">
+                      <div class="xx-spell-head">
+                        <span class="xx-el-dot" style="background:${esc(m.color)};">${esc(m.name)}</span>
+                        <strong>${esc(sp.name)}</strong>
+                        <span class="v-pill">${layerTag}</span>
+                        ${sp.rank > 0 ? `<span class="v-pill is-gold">${sp.rank}阶</span>` : ''}
+                        ${sp.passive ? `<span class="v-pill is-jade">被动</span>` : ''}
+                      </div>
+                      <div class="xx-spell-sub">${sp.passive ? esc(sp.desc) : `威×${Number(sp.mult || 1).toFixed(2)} · ${sp.mp_actual}意 · CD ${sp.cd}s · ${esc(sp.desc)}`}</div>
+                    </div>
+                    <div class="xx-spell-acts">
+                      ${sp.layer > 0 && sp.rank < 5 ? `
+                        <button type="button" class="btn-ink btn-xs ${sp.can_learn ? 'is-primary' : ''}" data-xx-spell-unlock="${esc(sp.id)}" ${sp.can_learn ? '' : 'disabled'}>
+                          ${sp.rank === 0 ? `习得(${needPts}点)` : '升阶'}
+                        </button>
+                      ` : ''}
+                      ${!sp.passive && sp.unlocked ? `
+                        <button type="button" class="btn-ink btn-xs ${sp.equipped ? '' : 'is-primary'}" data-xx-spell-equip="${esc(sp.id)}">
+                          ${sp.equipped ? '已装' : `装槽${selSlot + 1}`}
+                        </button>
+                      ` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+    } else {
+      // seg === 'sword' (本命锻剑)
+      const forgeLv = Number(sf?.lv ?? fs.forge_lv ?? 0);
+      const curSpec = w.class_talent?.current || null;
+      const customSword = fs.custom_sword || null;
+      const swordDisplayName = customSword?.custom_name || fs.name || (curSpec ? curSpec.sword_title : '引仙剑');
+      const curIntent = fs.intent || 'slay';
+      const curMorph = fs.morph || 'qing';
+      const INTENT_COMPACT = [
+        { id: 'slay', label: '斩妖' },
+        { id: 'guard', label: '护体' },
+        { id: 'fortune', label: '寻宝' },
+        { id: 'dao', label: '悟道+15%' },
+      ];
+      const needIngotName = sf?.need_ingot_name || '青铜锭';
+      const ownedIngot = Number(sf?.owned_ingot_qty || 0);
+      const needIngot = Number(sf?.need_ingot_qty || 1);
+      const needGold = Number(sf?.need_gold || 60);
+      const canForgeXx = Boolean(sf?.can_forge);
+
+      // 剑灵羁绊：严格仅在筑基境解锁 spirit_bond 后才展示！
+      const showBond = isFeatureUnlocked('spirit_bond');
+      const bond = showBond ? (w.spirit_bond || null) : null;
+      let bondCardHtml = '';
+      if (showBond && bond) {
+        const sp = currentSpiritStage();
+        const activeForm = activeSpiritFormId();
+        const unlockedForms = Array.isArray(fs.unlocked_forms) ? fs.unlocked_forms : [activeForm];
+        const viewFormId = state.previewForm || activeForm;
+        const artList = root.SwordSpiritArt?.list?.() || [];
+        const viewArt = root.SwordSpiritArt?.get?.(viewFormId) || { id: activeForm, name: sp.name, title: '剑灵化形', needSpirit: 0, svg: '' };
+        const isUnlocked = unlockedForms.includes(viewArt.id);
+        const isActive = activeForm === viewArt.id;
+        const bondAff = Number(bond.affinity || 0);
+        const bondNext = Math.max(1, Number(bond.next_affinity || 40));
+        const bondPct = bondAff >= bondNext ? 100 : Math.min(100, Math.round((bondAff / bondNext) * 100));
+        const bondGifts = Array.isArray(bond.gifts) ? bond.gifts : [];
+        const bondStories = Array.isArray(bond.stories) ? bond.stories : [];
+        const spiritNow = Number(fs.spirit || 0);
+        const nextNeed = Math.max(1, Number(fs.next_spirit_need || 180));
+
+        bondCardHtml = `
+          <div class="ink-card xx-card">
+            <div class="v-card-head">
+              <span class="v-card-title">${uiIco('soul', 'jade', 'is-sm')}<span>剑灵羁绊</span></span>
+              <span class="v-pill is-jade">Lv.${bond.affinity_lv || 1} 攻+${bond.atk_bonus_pct || 0}%</span>
+            </div>
+            <div class="sp-stage-row" style="margin-bottom:7px;">
+              <div class="sp-portrait-frame ${isUnlocked ? '' : 'is-locked'}">${viewArt.svg || ''}</div>
+              <div class="sp-info">
+                <h4 style="margin:0 0 2px;font-size:13px;">${esc(viewArt.name)}</h4>
+                <div class="sp-sub">${esc(viewArt.title)} · <b class="num-jade">${fmtNum(spiritNow)}/${fmtNum(nextNeed)}</b></div>
+                <div style="margin-top:5px;">
+                  ${isActive
+                    ? `<button class="btn-ink btn-xs is-primary" style="width:100%;" disabled>伴身中</button>`
+                    : isUnlocked
+                      ? `<button class="btn-ink btn-xs is-primary" style="width:100%;" data-sp-morph="${esc(viewArt.id)}">切换化形</button>`
+                      : `<button class="btn-ink btn-xs" style="width:100%;" disabled>需${fmtNum(viewArt.needSpirit)}灵</button>`}
+                </div>
+              </div>
+            </div>
+            <div class="sp-gallery" style="margin-bottom:7px;">
+              ${artList.map((f) => {
+                const unl = unlockedForms.includes(f.id);
+                const sel = viewArt.id === f.id;
+                return `<button type="button" class="sp-form-btn ${sel ? 'is-active' : ''} ${unl ? '' : 'is-locked'}" data-sp-preview="${esc(f.id)}">
+                  <span class="sp-form-thumb">${f.svg}</span>
+                  <span>${esc(f.name.slice(0, 4))}</span>
+                </button>`;
+              }).join('')}
+            </div>
+            <div class="v-prog-wrap">
+              <div class="v-prog-meta"><span>好感 Lv.${bond.affinity_lv || 1}</span><b class="num-jade">${fmtNum(bondAff)}/${fmtNum(bondNext)}</b></div>
+              <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${bondPct}%"></div></div>
+            </div>
+            <div class="v-tile-grid">
+              ${bondGifts.map((g) => {
+                const cnt = Number(g.count || 0);
+                const costUnit = (g.cost_type === 'lingfu' || g.cost_type === 'jade') ? '灵' : '金';
+                return `<button type="button" class="v-tile ${cnt > 0 ? 'is-active' : ''}" data-gift-id="${esc(g.id)}" style="text-align:left;cursor:pointer;">
                   <div class="v-tile-top">
                     <span class="v-tile-name"><img src="${esc(giftIconUrl(g.id))}" alt="" style="width:15px;height:15px;image-rendering:pixelated;flex-shrink:0;"><span>${esc(g.name)}</span></span>
                     <span class="v-pill ${cnt > 0 ? 'is-jade' : 'is-gold'}">${cnt > 0 ? `×${cnt}` : `${fmtNum(g.cost || 0)}${costUnit}`}</span>
                   </div>
                   <span class="v-tile-sub">+${g.aff || 0}好感 · +${g.spirit || 0}灵</span>
-                </button>
-              `;
-            }).join('')}
-          </div>
-          ${bondStories.length ? `
-            <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:7px;">
-              ${bondStories.map((ch, idx) => {
-                const unlocked = !!ch.unlocked;
-                const claimed = !!ch.claimed;
-                return `<button type="button" class="btn-ink ${unlocked && !claimed ? 'is-primary' : ''}" style="padding:4px 2px;font-size:10px;" ${unlocked ? `data-read-story="${esc(ch.id)}"` : 'disabled'} title="${esc(ch.title)}">
-                  ${idx + 1}章${unlocked && !claimed ? '·领' : ''}
                 </button>`;
               }).join('')}
             </div>
-          ` : ''}
-        ` : `
-          <div class="feat-locked-strip" role="button" tabindex="0" data-locked-feat="spirit_bond">
-            <span class="feat-lock-tag">${esc(getUnlockShortTag('spirit_bond'))}</span>
-            <span class="feat-locked-txt"><strong>剑灵伴身 · 羁绊</strong> — ${esc(getUnlockHint('spirit_bond'))}</span>
+            ${bondStories.length ? `
+              <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:7px;">
+                ${bondStories.map((ch, idx) => `<button type="button" class="btn-ink ${ch.unlocked && !ch.claimed ? 'is-primary' : ''}" style="padding:4px 2px;font-size:10px;" ${ch.unlocked ? `data-read-story="${esc(ch.id)}"` : 'disabled'}>${idx + 1}章${ch.unlocked && !ch.claimed ? '·领' : ''}</button>`).join('')}
+              </div>
+            ` : ''}
           </div>
-        `) : ''}
-      </div>
+        `;
+      }
 
-      ${st ? `
-        <div class="cult-extra-block">
-          <div class="v-prog-wrap" style="margin-bottom:6px;">
-            <div class="v-prog-meta">
-              <span>${uiIco('check', taskReady ? 'red' : 'jade', 'is-sm')}${esc(loreText(st.title || st.name || '阶段目标'))}</span>
-              <b class="${taskReady ? 'num-red' : 'num-jade'}">${esc(st.progress_text || `${st.index || 1}/${st.total || 10}`)}</b>
+      bodyHtml = `
+        <div class="ink-card cult-zen-altar">
+          <div class="cult-zen-sword-stage">
+            <div class="cult-zen-sword-head">
+              <strong class="cult-zen-sword-name">${esc(swordDisplayName)} <em>+${forgeLv}</em></strong>
+              <button type="button" class="cult-zen-mini-btn" data-open-sword-studio="1">塑形</button>
             </div>
-            <div class="v-prog-bar"><div class="v-prog-fill ${taskReady ? 'is-red' : 'is-jade'}" style="width:${taskPct}%"></div></div>
+            <div class="cult-zen-sword-svg" title="${esc(swordDisplayName)} +${forgeLv}">
+              ${customSwordSvgHtml(customSword, 'card', swordDisplayName)}
+            </div>
           </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <span class="v-tile-sub" style="color:var(--gold);font-weight:700;">${esc(st.reward_text || '')}</span>
-            <button type="button" class="btn-ink btn-xs ${taskReady ? 'is-primary' : ''}" data-rl-act="stage_task_claim" ${taskReady ? '' : 'disabled'}>${taskReady ? '领赏' : '进行中'}</button>
+
+          <!-- 矿锭锻剑 -->
+          <div class="xx-break-box">
+            <div class="xx-break-row">
+              <span class="xx-break-k">矿锭锻剑 → +${forgeLv + 1}</span>
+              <span class="v-pill ${ownedIngot >= needIngot ? 'is-jade' : 'is-red'}">${esc(needIngotName)} ${ownedIngot}/${needIngot}</span>
+              <span class="v-pill ${gold >= needGold ? 'is-gold' : 'is-red'}">${fmtNum(needGold)}灵金</span>
+            </div>
+            <div class="xx-btn-pair">
+              <button type="button" class="btn-ink is-primary" data-xx-sword-forge="1" ${canForgeXx ? '' : 'disabled'}>
+                矿锭锻剑 +${forgeLv + 1}
+              </button>
+              <button type="button" class="btn-ink" data-go-dongfu="forge">洞府熔炼</button>
+            </div>
+          </div>
+
+          <div class="xx-btn-pair">
+            <button type="button" class="btn-ink" data-open-forge="1">铸剑炉淬火</button>
+            <button type="button" class="btn-ink" data-open-sword-studio="1">水墨自由塑形</button>
+          </div>
+
+          <div class="cult-intent-row cult-zen-intent-row" role="group" aria-label="剑意切换">
+            ${INTENT_COMPACT.map((it) => `
+              <button type="button" class="cult-intent-btn ${curIntent === it.id ? 'is-active' : ''} ${it.id === 'dao' ? 'is-dao' : ''}" data-sw-intent="${it.id}">${it.label}</button>
+            `).join('')}
+          </div>
+
+          <div class="morph-strip">
+            ${Object.entries(MORPH_PALETTES).map(([id, pal]) => `
+              <button type="button" class="btn-ink btn-xs ${curMorph === id ? 'is-primary' : ''}" data-sw-morph="${id}">${esc(pal.name)}</button>
+            `).join('')}
           </div>
         </div>
-      ` : ''}
-
-      <div class="util-link-row" style="margin-top:6px;">
-        ${cf.incarnate_unlocked ? `<button type="button" class="util-link-btn" data-form-mode="${cf.mode === 'incarnate' ? 'mortal' : 'incarnate'}">${incarnate ? '持剑态' : '御剑态'}</button>` : ''}
-        <button type="button" class="util-link-btn" data-rl-act="claim_idle_combat">离线${idleExp > 0 ? ` +${fmtNum(idleExp)}` : (idleMins > 0 ? ` ${idleMins}分` : '')}</button>
-        <button type="button" class="util-link-btn" data-replay-draw="1">拔剑</button>
-        <button type="button" class="util-link-btn is-danger" data-reincarnate="1">${state.confirmReincarnate ? '确认重修?' : '重修'}</button>
-      </div>
-    `;
+        ${bondCardHtml}
+      `;
+    }
 
     const html = `
-      <!-- 极简修行台：一把剑 · 当前境 → 下境 · 几个大按钮 -->
-      <div class="ink-card cult-zen-altar">
-        <div class="cult-zen-sword-stage">
-          <div class="cult-zen-sword-head">
-            <strong class="cult-zen-sword-name">${esc(swordDisplayName)} <em>+${forgeLv}</em></strong>
-            <button type="button" class="cult-zen-mini-btn" data-open-sword-studio="1">塑形</button>
-          </div>
-          <div class="cult-zen-sword-svg" title="${esc(swordDisplayName)} +${forgeLv}">
-            ${customSwordSvgHtml(customSword, 'card', swordDisplayName)}
-          </div>
-        </div>
-
-        <div class="cult-zen-realm-box">
-          <div class="cult-zen-realm-pair">
-            <div class="cult-zen-realm-col">
-              <span class="cult-zen-k">当前境界</span>
-              <strong class="cult-zen-v">${esc(curRealmName)}</strong>
-            </div>
-            <span class="cult-zen-arrow" aria-hidden="true">⟶</span>
-            <div class="cult-zen-realm-col is-next">
-              <span class="cult-zen-k">${nxt ? `下境 · 成率 ${baseRate}%` : '仙途绝巅'}</span>
-              <strong class="cult-zen-v ${asc.can_attempt ? 'is-ready' : ''}">${esc(nextRealmName)}</strong>
-            </div>
-          </div>
-
-          <div class="cult-zen-ink-bar" aria-label="修为进度">
-            <div class="cult-zen-ink-fill ${asc.can_attempt ? 'is-ready' : ''}" style="width:${expPct}%"></div>
-            <span class="cult-zen-ink-pct">${!nxt ? '圆满' : asc.can_attempt ? '可破境' : `${expPct}%`}</span>
-          </div>
-
-          ${nxt ? `
-            <div class="v-check-row cult-zen-checks ${needSense ? 'cols-4' : (Number(nxt.req_tomb || 0) <= 0 ? 'cols-2' : '')}">
-              <div class="v-check-chip ${nxt.lv_ok ? 'is-ok' : ''}"><b>${nxt.lv_ok ? '✓' : '○'} ${subNow}/${nxt.req_sub_layer || 10}层</b></div>
-              <div class="v-check-chip ${nxt.power_ok ? 'is-ok' : ''}"><b>${nxt.power_ok ? '✓ 战力' : `○ 战${fmtNum(nxt.req_power)}`}</b></div>
-              ${Number(nxt.req_tomb || 0) > 0 ? `<div class="v-check-chip ${nxt.tomb_ok ? 'is-ok' : ''}"><b>${nxt.tomb_ok ? '✓' : '○'} 剑冢${tombCleared}/${nxt.req_tomb}</b></div>` : ''}
-              ${needSense ? `<div class="v-check-chip ${nxt.sense_ok ? 'is-ok' : ''}"><b>${nxt.sense_ok ? '✓' : '○'} 灵识${nxt.sense_now || 0}/${nxt.req_sense}</b></div>` : ''}
-            </div>
-          ` : ''}
-        </div>
-
-        ${fs.unlocked === false ? `
-          <button type="button" class="btn-ink is-primary cult-zen-big-btn" data-sw-act="sword_intro_ack">滴血认主 · 唤醒本命剑</button>
-        ` : ''}
-
-        <!-- 核心大按钮区：锻剑 + 破境/打坐 -->
-        <div class="cult-zen-big-grid">
-          <button type="button" class="btn-ink is-primary cult-zen-big-btn is-forge" data-sw-act="sword_forge" ${canForge ? '' : 'disabled'}>
-            <span class="czb-main">锻剑 +${forgeLv + 1}</span>
-            <span class="czb-sub">${fmtNum(forgeCost)} 灵金</span>
-          </button>
-
-          ${nxt ? (asc.can_attempt
-            ? `<button type="button" class="btn-ink is-primary is-ascend-ready cult-zen-big-btn is-ascend" data-rl-act="ascension_start">
-                <span class="czb-main">渡劫破境</span>
-                <span class="czb-sub">成率 ${baseRate}%</span>
-              </button>`
-            : `<button type="button" class="btn-ink cult-zen-big-btn is-ascend" data-sw-act="sword_commune">
-                <span class="czb-main">聚灵打坐</span>
-                <span class="czb-sub">${esc(mobAscSub)}</span>
-              </button>`
-          ) : `
-            <button type="button" class="btn-ink is-primary cult-zen-big-btn" data-sw-act="sword_commune">
-              <span class="czb-main">聚灵打坐</span>
-              <span class="czb-sub">合道绝巅</span>
-            </button>
-          `}
-        </div>
-
-        <!-- 快捷大操作行：喂剑 / 淬火 / 流派 / 护体丹或稳破 -->
-        <div class="cult-zen-act-grid">
-          <button type="button" class="btn-ink cult-zen-act-btn" data-sw-act="sword_feed">
-            <strong>喂剑</strong>
-            <small>${fmtNum(feedCost)}金</small>
-          </button>
-          <button type="button" class="btn-ink cult-zen-act-btn" data-open-forge="1">
-            <strong>淬火</strong>
-            <small>铸剑炉</small>
-          </button>
-          ${schoolUnlocked
-            ? `<button type="button" class="btn-ink cult-zen-act-btn" data-open-talent="1" title="${esc(schoolTip)}">
-                <strong>流派</strong>
-                <small>${esc(hasChosenSchool ? schoolDisplayName.slice(0, 4) : '择派')}</small>
-              </button>`
-            : `<button type="button" class="btn-ink cult-zen-act-btn is-feat-locked" data-locked-feat="sword_school" title="${esc(getUnlockHint('sword_school'))}">
-                <strong>流派</strong>
-                <small>${esc(getUnlockShortTag('sword_school'))}</small>
-              </button>`
-          }
-          ${jindanCnt > 0
-            ? `<button type="button" class="btn-ink cult-zen-act-btn" data-df-quick-use="jindan"><strong>护体丹</strong><small>×${jindanCnt}</small></button>`
-            : (nxt && asc.can_attempt && lingfu >= elixirCost)
-              ? `<button type="button" class="btn-ink cult-zen-act-btn" data-rl-act="ascension_elixir"><strong>灵符破</strong><small>${elixirCost}符</small></button>`
-              : `<button type="button" class="btn-ink cult-zen-act-btn" data-go-dongfu="alchemy"><strong>炼丹</strong><small>护体丹</small></button>`
-          }
-        </div>
-
-        <!-- 剑意单行切换 -->
-        <div class="cult-intent-row cult-zen-intent-row" role="group" aria-label="剑意切换">
-          ${INTENT_COMPACT.map((it) => `
-            <button type="button" class="cult-intent-btn ${curIntent === it.id ? 'is-active' : ''} ${it.id === 'dao' ? 'is-dao' : ''}" data-sw-intent="${it.id}">${it.label}</button>
-          `).join('')}
-        </div>
+      <div class="seg-switch cols-3 xx-top-seg" role="tablist" aria-label="修行分页">
+        <button type="button" class="seg-btn ${seg === 'realm' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'realm' ? 'true' : 'false'}" data-cult-seg="realm">境界破境</button>
+        <button type="button" class="seg-btn ${seg === 'elements' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'elements' ? 'true' : 'false'}" data-cult-seg="elements">五行剑脉${!se.chosen ? '·定' : ''}</button>
+        <button type="button" class="seg-btn ${seg === 'sword' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'sword' ? 'true' : 'false'}" data-cult-seg="sword">本命锻剑</button>
       </div>
-
-      <!-- 折叠区：更多 · 效率 · 铭文 · 剑灵 -->
-      ${renderAccordion(
-        'acc-cultivate-extra',
-        '更多 · 效率 · 铭文 · 剑灵',
-        `${storiesClaimable > 0 ? `<span class="acc-ready-pill">${storiesClaimable}章</span>` : ''}${taskReady ? `<span class="acc-ready-pill">领赏</span>` : ''}`,
-        extraDetailsHtml
-      )}
+      ${bodyHtml}
     `;
     setPaneHtmlIfChanged('cultivate', pane, html);
   }
@@ -9952,14 +10271,14 @@
 
   const DONGFU_DEFAULT_WINGS = [
     { id: 'library', name: '藏经阁', status: '探索中',   progress_pct: 38, short_benefit: '剑诀悟道 · 绝技增威' },
-    { id: 'spring',  name: '灵泉池', status: '迷雾封锁', progress_pct: 16, short_benefit: '洗髓伐毛 · 渡劫抗性' },
+    { id: 'spring',  name: '灵泉池', status: '迷雾封锁', progress_pct: 16, short_benefit: '净体淬元 · 渡劫抗性' },
     { id: 'forge',   name: '炼器坊', status: '待寻踪迹', progress_pct: 5,  short_benefit: '天火重铸 · 法宝升品' },
     { id: 'beast',   name: '灵兽园', status: '待寻踪迹', progress_pct: 0,  short_benefit: '驯养灵兽 · 随行护道' },
   ];
 
   const DONGFU_WING_BENEFITS = {
     library: '剑诀悟道 · 绝技增威',
-    spring: '洗髓伐毛 · 渡劫抗性',
+    spring: '净体淬元 · 渡劫抗性',
     forge: '天火重铸 · 法宝升品',
     beast: '驯养灵兽 · 随行护道',
     beasts: '驯养灵兽 · 随行护道',
@@ -9969,414 +10288,195 @@
     const pane = $('#pane-dongfu');
     const w = state.world;
     if (!pane || !w) return;
-    const v = state.view || {};
-    const df = w.dongfu || {};
-    const souls = df.souls || { count: 0, max: 5, next_cost_spirit: 60, next_cost_gold: 400, can_split: false, list: [] };
-    const soulList = Array.isArray(souls.list) ? souls.list : [];
-    const soulCount = Number(souls.count ?? soulList.length);
-    const soulMax = Math.max(1, Number(souls.max || 5));
+    const xx = w.xx || {};
+    const sched = xx.schedule || { mode: 'meditate', label: '吐纳打坐', progress_pct: 0, remaining_count: 0, exp_per_hr: 12, shelved: null, queue: [] };
+    const lifeSkills = xx.life_skills || {};
+    const gatherNodes = Array.isArray(xx.gather_nodes) ? xx.gather_nodes : [];
+    const craftRecipes = Array.isArray(xx.craft_recipes) ? xx.craft_recipes : [];
 
-    const life = readDongfuLife(w);
-    const cp = readCombatPillsState(w);
-    const totalCombatPills = cp.recipes.reduce((acc, p) => acc + Number(p.stock || 0), 0);
-    const herbsNow = life.total_herb_bag;
-    const goldNow = Number(v.currencies?.gold ?? w.growth?.gold ?? w.self?.gold ?? 0);
-    const pHerbs = Number(df.pending_herbs || 0);
-    const pGold = Number(df.pending_gold || 0);
-    const pExp = Number(df.pending_exp || 0);
-    const pSpirit = Number(df.pending_spirit || 0);
-    const pPills = Number(df.pending_pills || 0);
-    const idleExp = Number(w.idle_combat?.exp || w.zone?.idle_reward?.exp || 0);
-    const pendingSumExp = pExp + idleExp;
-    const pendingCount = (pHerbs > 0 ? 1 : 0) + (pGold > 0 ? 1 : 0) + (pendingSumExp > 0 ? 1 : 0) + (pSpirit > 0 ? 1 : 0) + (pPills > 0 ? 1 : 0);
-    const totalPending = Number(df.total_pending_items || 0) || pendingCount;
-
-    const herbById = Object.create(null);
-    for (const h of life.herb_catalog) herbById[h.id] = h;
-    // 严格保留玩家手动选择的灵草，绝不自动切换
-    let selectedHerb = String(state.dongfuSelectedHerb || life.herbs_queue.target_id || 'lingcao');
-    if (!herbById[selectedHerb] && life.herb_catalog[0]) {
-      selectedHerb = life.herb_catalog[0].id;
-      state.dongfuSelectedHerb = selectedHerb;
-    }
-    const selHerbObj = herbById[selectedHerb] || life.herb_catalog[0];
-
-    const segMap = { farm: 'herbs', array: 'herbs', explore: 'scripture' };
-    const normalizedSeg = segMap[state.dongfuSeg] || state.dongfuSeg;
-    const validSegs = ['herbs', 'alchemy', 'craft', 'scripture'];
-    const segFeatMap = {
-      herbs: 'dongfu_farm',
-      alchemy: 'dongfu_alchemy',
-      craft: 'dongfu_craft',
-      scripture: 'dongfu_library',
-    };
-    let seg = validSegs.includes(normalizedSeg) ? normalizedSeg : 'herbs';
-    if (!isFeatureUnlocked(segFeatMap[seg])) {
-      seg = validSegs.find((s) => isFeatureUnlocked(segFeatMap[s])) || 'herbs';
-    }
+    const segMap = { herbs: 'gather', farm: 'gather', array: 'gather', craft: 'forge', scripture: 'talisman', explore: 'gather' };
+    const rawSeg = segMap[state.dongfuSeg] || state.dongfuSeg;
+    const validSegs = ['gather', 'alchemy', 'forge', 'talisman'];
+    const seg = validSegs.includes(rawSeg) ? rawSeg : 'gather';
     state.dongfuSeg = seg;
 
-    const renderSceneBanner = (subTab, sceneOpts, caption) => {
-      const svg = root.InkIcons?.dongfuSceneSvg?.(subTab, sceneOpts) || '';
+    const mode = String(sched.mode || 'meditate');
+    const isMed = mode === 'meditate';
+    const remCnt = Number(sched.remaining_count || 0);
+    const expHr = Number(sched.exp_per_hr || 0);
+    const shelved = sched.shelved && sched.shelved.mode ? sched.shelved : null;
+    const queue = Array.isArray(sched.queue) ? sched.queue : [];
+
+    const renderSkillHeader = (skKey) => {
+      const sk = lifeSkills[skKey] || { name: skKey, lv: 1, xp: 0, next_xp: 100, speed_bonus_pct: 0, tool_name: null };
+      const xpPct = Math.min(100, Math.round((Number(sk.xp || 0) / Math.max(1, Number(sk.next_xp || 100))) * 100));
       return `
-        <div class="df-scene-banner is-${esc(subTab)}">
-          ${svg}
-          ${caption ? `<span class="df-scene-caption">${esc(caption)}</span>` : ''}
+        <div class="xx-skill-bar">
+          <div class="xx-skill-top">
+            <strong>${esc(sk.name)} · Lv.${sk.lv}</strong>
+            <div class="xx-skill-pills">
+              ${sk.speed_bonus_pct > 0 ? `<span class="v-pill is-jade">提速+${sk.speed_bonus_pct}%</span>` : ''}
+              ${sk.tool_name !== undefined ? `<span class="v-pill ${sk.tool_name ? 'is-gold' : ''}">${esc(sk.tool_name || '徒手')}</span>` : ''}
+            </div>
+          </div>
+          <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${xpPct}%"></div></div>
+          <div class="xx-skill-sub"><span>技艺经验 ${fmtNum(sk.xp)}/${fmtNum(sk.next_xp)}</span><span>${xpPct}%</span></div>
         </div>
       `;
     };
 
-    const activeQueuePill = life.active_count > 0
-      ? `${life.active_count}/4 运转`
-      : '静置';
-
-    let segBodyHtml = '';
-    if (seg === 'herbs') {
-      const hq = life.herbs_queue;
-      const isHerbsRunning = Boolean(hq.running);
-      const activeHerbName = herbById[hq.target_id]?.name || hq.target_name || '灵叶草';
-      const activeHerbCycle = Math.round(Number(hq.eff_cycle_sec || hq.cycle_sec || selHerbObj?.cycle_sec || 45));
-      const isSelectedRunning = isHerbsRunning && hq.target_id === selectedHerb;
-
-      segBodyHtml = `
-        ${renderSceneBanner('farm', {}, `青云药圃 · 存${fmtNum(herbsNow)}`)}
-        <div class="life-queue-bar ${isHerbsRunning ? 'is-running' : ''}">
-          <div class="life-queue-top">
-            <span class="life-queue-status">
-              ${isHerbsRunning
-                ? `培育中 · <b>${esc(activeHerbName)}</b> ${activeHerbCycle}s`
-                : `<b>${esc(selHerbObj?.name || '灵叶草')}</b> · ${selHerbObj?.cycle_sec || 45}s/轮`}
-            </span>
+    const renderRecipeCard = (r, modeLabel1 = '炼1炉', modeLabel5 = '炼5炉') => {
+      const isActive = mode === 'craft' && sched.target_id === r.id;
+      const unlocked = r.unlocked !== false;
+      const canCraft = unlocked && r.can_craft !== false;
+      const ings = Array.isArray(r.ingredients) ? r.ingredients : [];
+      return `
+        <div class="xx-node-card ${isActive ? 'is-running' : ''} ${unlocked ? '' : 'is-locked'}">
+          <div class="xx-node-head">
+            <strong class="xx-node-name">${esc(r.name)}</strong>
+            <div class="xx-node-pills">
+              ${r.station === 'alchemy' ? `<span class="v-pill is-gold">成率${r.success_rate_pct || 90}%</span>` : ''}
+              <span class="v-pill">${Number(r.eff_cycle_sec || 3.5).toFixed(1).replace(/\.0$/, '')}s</span>
+              ${!unlocked ? `<span class="v-pill is-red">需Lv.${r.req_lv}</span>` : ''}
+            </div>
           </div>
-          ${isHerbsRunning ? `
-            <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${Math.round(Number(hq.progress_pct || 0))}%"></div></div>
-          ` : ''}
-          <div class="life-queue-acts">
-            ${isSelectedRunning
-              ? `<button type="button" class="btn-ink btn-xs is-danger" data-life-queue-stop="herbs">暂停</button>`
-              : `<button type="button" class="btn-ink btn-xs is-primary" data-life-queue-set="herbs" data-life-target="${esc(selectedHerb)}" data-life-name="${esc(selHerbObj?.name || '')}">
-                  ${isHerbsRunning ? `改育 · ${esc(selHerbObj?.name || '')}` : `培育 · ${esc(selHerbObj?.name || '')}`}
-                </button>`}
-            ${isHerbsRunning && !isSelectedRunning
-              ? `<button type="button" class="btn-ink btn-xs" data-life-queue-stop="herbs">暂停</button>`
-              : ''}
+          <div class="xx-node-desc">${esc(r.desc || '')}${r.has_alt ? ' <em>(可用灵鱼替代)</em>' : ''}</div>
+          <div class="xx-ing-row">
+            ${ings.map((ing) => {
+              const ok = Number(ing.owned || 0) >= Number(ing.need || 1);
+              return `<span class="xx-ing-chip ${ok ? 'is-ok' : 'is-short'}">${esc(ing.name)} ${ing.owned}/${ing.need}</span>`;
+            }).join('')}
+          </div>
+          <div class="xx-node-acts">
+            <button type="button" class="btn-ink btn-xs ${canCraft ? 'is-primary' : ''}" data-xx-sched-craft="${esc(r.id)}" data-xx-count="1" ${canCraft ? '' : 'disabled'}>${esc(modeLabel1)}</button>
+            ${modeLabel5 ? `<button type="button" class="btn-ink btn-xs" data-xx-sched-craft="${esc(r.id)}" data-xx-count="5" ${canCraft ? '' : 'disabled'}>${esc(modeLabel5)}</button>` : ''}
+            <button type="button" class="btn-ink btn-xs" data-xx-sched-craft="${esc(r.id)}" data-xx-count="0" data-xx-loop="1" ${canCraft ? '' : 'disabled'}>${isActive ? '进行中' : '持续'}</button>
+            <button type="button" class="btn-ink btn-xs" data-xx-sched-craft="${esc(r.id)}" data-xx-count="1" data-xx-queue="1" ${unlocked ? '' : 'disabled'}>+队</button>
           </div>
         </div>
+      `;
+    };
 
-        <div class="df-seed-strip" role="radiogroup" aria-label="择种灵草">
-          ${life.herb_catalog.map((h) => {
-            const isSelected = selectedHerb === h.id;
-            const isActiveGrowing = isHerbsRunning && hq.target_id === h.id;
-            const herbIcon = root.InkIcons?.herbSvg?.(h.svg_id, 'mature') || uiIco('farm', 'jade', 'is-sm');
+    let segBodyHtml = '';
+    if (seg === 'gather') {
+      const gf = ['herb', 'wood', 'mine', 'fish'].includes(state.gatherFilter) ? state.gatherFilter : 'herb';
+      state.gatherFilter = gf;
+      const nodes = gatherNodes.filter((n) => n.skill === gf);
+      segBodyHtml = `
+        <div class="xx-filter-row" role="tablist" aria-label="采集技艺分类">
+          ${[
+            { id: 'herb', label: '采药' },
+            { id: 'wood', label: '伐木' },
+            { id: 'mine', label: '采矿' },
+            { id: 'fish', label: '垂钓' },
+          ].map((f) => `<button type="button" class="xx-filter-chip ${gf === f.id ? 'is-active' : ''}" data-xx-gather-filter="${f.id}">${f.label}</button>`).join('')}
+        </div>
+        ${renderSkillHeader(gf)}
+        <div class="xx-node-list">
+          ${nodes.length ? nodes.map((n) => {
+            const isActive = mode === 'gather' && sched.target_id === n.id;
+            const unlocked = n.unlocked !== false;
             return `
-              <button type="button"
-                class="df-seed-chip ${isSelected ? 'is-selected' : ''} ${isActiveGrowing ? 'is-running-chip' : ''}"
-                data-df-select-herb="${esc(h.id)}"
-                data-df-herb-name="${esc(h.name)}"
-                aria-checked="${isSelected ? 'true' : 'false'}"
-                role="radio">
-                <span class="df-seed-ico">${herbIcon}</span>
-                <span class="df-seed-meta">
-                  <strong class="df-seed-name">${esc(h.name)}${isActiveGrowing ? ' · 育' : ''}</strong>
-                  <span class="df-seed-tag is-jade">${h.cycle_sec}s · 存${fmtNum(h.stock)}</span>
-                </span>
-              </button>
+              <div class="xx-node-card ${isActive ? 'is-running' : ''} ${unlocked ? '' : 'is-locked'}">
+                <div class="xx-node-head">
+                  <strong class="xx-node-name">${esc(n.name)} <small>→ ${esc(n.item_name || n.item_id)}</small></strong>
+                  <div class="xx-node-pills">
+                    <span class="v-pill">${Number(n.eff_cycle_sec || n.cycle_sec || 3).toFixed(1).replace(/\.0$/, '')}s</span>
+                    <span class="v-pill is-jade">+${n.xp || 2}XP</span>
+                    ${!unlocked ? `<span class="v-pill is-red">需Lv.${n.req_lv}</span>` : ''}
+                  </div>
+                </div>
+                ${n.skill === 'mine' ? `<div class="xx-node-desc">采矿附带 1/40 概率产出「朱砂」（制符/破境丹珍材）</div>` : ''}
+                <div class="xx-node-acts">
+                  <button type="button" class="btn-ink btn-xs ${unlocked && !isActive ? 'is-primary' : ''}" data-xx-sched-gather="${esc(n.id)}" data-xx-count="0" data-xx-loop="1" ${unlocked ? '' : 'disabled'}>${isActive ? '采集中' : '开始'}</button>
+                  <button type="button" class="btn-ink btn-xs" data-xx-sched-gather="${esc(n.id)}" data-xx-count="5" ${unlocked ? '' : 'disabled'}>×5</button>
+                  <button type="button" class="btn-ink btn-xs" data-xx-sched-gather="${esc(n.id)}" data-xx-count="5" data-xx-queue="1" ${unlocked ? '' : 'disabled'}>+队</button>
+                </div>
+              </div>
             `;
-          }).join('')}
+          }).join('') : '<p class="xx-muted-tip">当前境界暂无可采集节点。</p>'}
         </div>
       `;
     } else if (seg === 'alchemy') {
-      const aq = life.alchemy_queue;
-      const isAlchRunning = Boolean(aq.running);
-      const activePillObj = cp.recipes.find((p) => p.id === aq.target_id) || null;
-      const strat = cp.strategy;
-
+      const recipes = craftRecipes.filter((r) => r.station === 'alchemy');
       segBodyHtml = `
-        ${renderSceneBanner('alchemy', {}, `三昧丹炉 · 存${fmtNum(totalCombatPills)}`)}
-        ${isAlchRunning ? `
-          <div class="life-queue-bar is-running">
-            <div class="life-queue-top">
-              <span class="life-queue-status">
-                炼制中 · <b>${esc(activePillObj?.name || aq.target_name || aq.target_id)}</b> ${Math.round(Number(aq.eff_cycle_sec || aq.cycle_sec || 60))}s
-              </span>
-              <button type="button" class="btn-ink btn-xs" data-life-queue-stop="alchemy">暂停</button>
-            </div>
-            <div class="v-prog-bar"><div class="v-prog-fill is-gold" style="width:${Math.round(Number(aq.progress_pct || 0))}%"></div></div>
-          </div>
-        ` : ''}
-
-        <div class="life-recipe-list">
-          ${cp.recipes.map((p) => {
-            const isThisRunning = isAlchRunning && aq.target_id === p.id;
-            const kindLabel = p.kind === 'hp' ? '回血' : p.kind === 'mp' ? '聚气' : '增益';
-            const kindTone = p.kind === 'hp' ? 'is-red' : p.kind === 'mp' ? 'is-jade' : 'is-gold';
-            return `
-              <div class="life-recipe-card ${isThisRunning ? 'is-running' : ''}">
-                <div class="life-recipe-head">
-                  <span class="v-tile-name">${uiIco('pill', p.kind === 'hp' ? 'red' : p.kind === 'mp' ? 'jade' : 'gold', 'is-sm')}<strong>${esc(p.name)}</strong></span>
-                  <div class="life-recipe-pills">
-                    <span class="v-pill ${kindTone}">${esc(kindLabel)}</span>
-                    <span class="v-pill ${p.stock > 0 ? 'is-gold' : ''}">存${fmtNum(p.stock)}</span>
-                  </div>
-                </div>
-                <div class="life-recipe-meta">
-                  <span class="life-recipe-eff">${esc(p.effect)}</span>
-                  <span class="life-recipe-cost">${esc(p.herb_cost_text)} · ${p.cycle_sec}s</span>
-                </div>
-                <div class="life-recipe-acts">
-                  ${isThisRunning
-                    ? `<button type="button" class="btn-ink btn-xs is-danger" data-life-queue-stop="alchemy">暂停</button>`
-                    : `<button type="button" class="btn-ink btn-xs is-primary" data-life-queue-set="alchemy" data-life-target="${esc(p.id)}" data-life-name="${esc(p.name)}">炼制</button>`}
-                  <button type="button" class="btn-ink btn-xs" data-pill-consume="${esc(p.id)}" data-pill-name="${esc(p.name)}" ${p.stock > 0 ? '' : 'disabled'}>服用</button>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-
-        <div class="pill-strategy-card" id="pill-strategy-card">
-          <div class="pill-strategy-head">
-            <strong>挂机吃药策略</strong>
-            <span class="v-pill is-jade">自动</span>
-          </div>
-
-          ${cp.active_buffs.length ? `
-            <div class="pill-active-buffs" aria-label="当前生效丹药">
-              ${cp.active_buffs.map((b) => `
-                <span class="pill-buff-tag">
-                  <b>${esc(b.name)}</b> ${esc(b.effect)} · ${b.remaining_min}分
-                </span>
-              `).join('')}
-            </div>
-          ` : ''}
-
-          <div class="pill-strat-row">
-            <label class="pill-strat-chk">
-              <input type="checkbox" data-pill-strategy="auto_hp_enabled" ${strat.auto_hp_enabled ? 'checked' : ''}>
-              <span>血 &lt;</span>
-            </label>
-            <select class="pill-strat-sel" data-pill-strategy="hp_threshold_pct" aria-label="气血自动吃药阈值">
-              ${[30, 40, 50, 60, 70].map((vPct) => `<option value="${vPct}" ${Number(strat.hp_threshold_pct) === vPct ? 'selected' : ''}>${vPct}%</option>`).join('')}
-            </select>
-            <span class="pill-strat-txt">服</span>
-            <select class="pill-strat-sel" data-pill-strategy="hp_pill_id" aria-label="自动服用回血丹">
-              <option value="hp_small" ${strat.hp_pill_id === 'hp_small' ? 'selected' : ''}>止血散</option>
-              <option value="hp_mid" ${strat.hp_pill_id === 'hp_mid' ? 'selected' : ''}>回春丹</option>
-            </select>
-          </div>
-
-          <div class="pill-strat-row">
-            <label class="pill-strat-chk">
-              <input type="checkbox" data-pill-strategy="auto_mp_enabled" ${strat.auto_mp_enabled ? 'checked' : ''}>
-              <span>意 &lt;</span>
-            </label>
-            <select class="pill-strat-sel" data-pill-strategy="mp_threshold_pct" aria-label="剑意自动吃药阈值">
-              ${[20, 30, 40, 50, 70].map((vPct) => `<option value="${vPct}" ${Number(strat.mp_threshold_pct) === vPct ? 'selected' : ''}>${vPct}%</option>`).join('')}
-            </select>
-            <span class="pill-strat-txt">服</span>
-            <select class="pill-strat-sel" data-pill-strategy="mp_pill_id" aria-label="自动服用聚气丹">
-              <option value="mp_spirit" ${strat.mp_pill_id === 'mp_spirit' ? 'selected' : ''}>聚气散</option>
-            </select>
-          </div>
-
-          <div class="pill-strat-buffs" aria-label="自动续服增益丹">
-            <label class="pill-buff-chk">
-              <input type="checkbox" data-pill-strategy="auto_buff_atk" ${strat.auto_buff_atk ? 'checked' : ''}>
-              <span>破甲+15%</span>
-            </label>
-            <label class="pill-buff-chk">
-              <input type="checkbox" data-pill-strategy="auto_buff_def" ${strat.auto_buff_def ? 'checked' : ''}>
-              <span>金刚+18%</span>
-            </label>
-            <label class="pill-buff-chk">
-              <input type="checkbox" data-pill-strategy="auto_buff_exp" ${strat.auto_buff_exp ? 'checked' : ''}>
-              <span>聚灵+20%</span>
-            </label>
-          </div>
+        ${renderSkillHeader('alchemy')}
+        <div class="xx-node-list">
+          ${recipes.length ? recipes.map((r) => renderRecipeCard(r, '炼1炉', '炼5炉')).join('') : '<p class="xx-muted-tip">暂无丹方。</p>'}
         </div>
       `;
-    } else if (seg === 'craft') {
-      const cq = life.craft_queue;
-      const isCraftRunning = Boolean(cq.running);
-      const activeCraftObj = life.craft_catalog.find((r) => r.id === cq.target_id) || null;
-      const craftEmblem = root.InkIcons?.uiSvg?.('craft', 'ink') || uiIco('forge', 'ink');
-
+    } else if (seg === 'forge') {
+      const ff = ['smelt', 'tool', 'gear', 'sand'].includes(state.forgeFilter) ? state.forgeFilter : 'smelt';
+      state.forgeFilter = ff;
+      const forgeAll = craftRecipes.filter((r) => r.station === 'smelt' || r.station === 'forge');
+      const filtered = forgeAll.filter((r) => {
+        if (ff === 'smelt') return r.station === 'smelt';
+        if (ff === 'tool') return r.station === 'forge' && /^forge_(pick|axe|sickle|rod)_/.test(r.id);
+        if (ff === 'gear') return r.station === 'forge' && Boolean(r.is_gear);
+        return r.station === 'forge' && /^forge_(sand|repair)_/.test(r.id);
+      });
       segBodyHtml = `
-        <div class="life-pillar-banner">
-          <span class="life-pillar-emblem" aria-hidden="true">${craftEmblem}</span>
-          <div class="life-pillar-meta">
-            <strong>炼器工坊</strong>
-          </div>
+        <div class="xx-filter-row" role="tablist" aria-label="锻造分类">
+          ${[
+            { id: 'smelt', label: '熔炉' },
+            { id: 'tool', label: '工具' },
+            { id: 'gear', label: '剑器防具' },
+            { id: 'sand', label: '砂膏' },
+          ].map((f) => `<button type="button" class="xx-filter-chip ${ff === f.id ? 'is-active' : ''}" data-xx-forge-filter="${f.id}">${f.label}</button>`).join('')}
         </div>
-
-        ${isCraftRunning ? `
-          <div class="life-queue-bar is-running">
-            <div class="life-queue-top">
-              <span class="life-queue-status">
-                锻造中 · <b>${esc(activeCraftObj?.name || cq.target_name || cq.target_id)}</b> ${Math.round(Number(cq.eff_cycle_sec || cq.cycle_sec || 60))}s
-              </span>
-              <button type="button" class="btn-ink btn-xs" data-life-queue-stop="craft">暂停</button>
-            </div>
-            <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${Math.round(Number(cq.progress_pct || 0))}%"></div></div>
-          </div>
-        ` : ''}
-
-        <div class="life-recipe-list">
-          ${life.craft_catalog.map((r) => {
-            const isThisRunning = isCraftRunning && cq.target_id === r.id;
-            return `
-              <div class="life-recipe-card ${isThisRunning ? 'is-running' : ''}">
-                <div class="life-recipe-head">
-                  <span class="v-tile-name">${uiIco('craft', 'ink', 'is-sm')}<strong>${esc(r.name)}</strong></span>
-                  <div class="life-recipe-pills">
-                    <span class="v-pill">${r.cycle_sec}s</span>
-                    <span class="v-pill ${r.stock > 0 ? 'is-gold' : ''}">存${fmtNum(r.stock)}</span>
-                  </div>
-                </div>
-                <div class="life-recipe-meta">
-                  <span class="life-recipe-eff">${esc(r.effect)}</span>
-                </div>
-                <div class="life-recipe-acts">
-                  ${isThisRunning
-                    ? `<button type="button" class="btn-ink btn-xs is-danger" data-life-queue-stop="craft">暂停</button>`
-                    : `<button type="button" class="btn-ink btn-xs is-primary" data-life-queue-set="craft" data-life-target="${esc(r.id)}" data-life-name="${esc(r.name)}">锻造</button>`}
-                  <button type="button" class="btn-ink btn-xs" data-craft-use="${esc(r.id)}" data-craft-name="${esc(r.name)}" ${r.stock > 0 ? '' : 'disabled'}>使用</button>
-                </div>
-              </div>
-            `;
-          }).join('')}
+        ${renderSkillHeader('forge')}
+        <div class="xx-node-list">
+          ${filtered.length ? filtered.map((r) => renderRecipeCard(r, '锻1次', '')).join('') : '<p class="xx-muted-tip">当前分类暂无配方。</p>'}
         </div>
       `;
     } else {
-      const sq = life.scripture_queue;
-      const isStudyRunning = Boolean(sq.running);
-      const activeScriptObj = life.scripture_catalog.find((s) => s.id === sq.target_id) || null;
-      const scriptureEmblem = root.InkIcons?.uiSvg?.('scripture', 'ink') || uiIco('adventure', 'ink');
-
+      const recipes = craftRecipes.filter((r) => r.station === 'talisman');
       segBodyHtml = `
-        <div class="life-pillar-banner">
-          <span class="life-pillar-emblem" aria-hidden="true">${scriptureEmblem}</span>
-          <div class="life-pillar-meta">
-            <strong>藏经阁</strong>
-          </div>
-        </div>
-
-        ${isStudyRunning ? `
-          <div class="life-queue-bar is-running">
-            <div class="life-queue-top">
-              <span class="life-queue-status">
-                研读中 · <b>${esc(activeScriptObj?.title || sq.target_name || sq.target_id)}</b> Lv.${Number(sq.level || 0)} · ${Math.round(Number(sq.progress_pct || 0))}%
-              </span>
-              <button type="button" class="btn-ink btn-xs" data-life-queue-stop="scripture">暂停</button>
-            </div>
-            <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${Math.round(Number(sq.progress_pct || 0))}%"></div></div>
-          </div>
-        ` : ''}
-
-        <div class="scripture-list">
-          ${life.scripture_catalog.map((s) => {
-            const isMax = s.level >= s.max_lv;
-            return `
-              <div class="scripture-card ${s.is_studying ? 'is-running' : ''}">
-                <div class="scripture-head">
-                  <span class="v-tile-name">${uiIco('scripture', s.is_studying ? 'jade' : 'ink', 'is-sm')}<strong>${esc(s.title)}</strong></span>
-                  <div class="life-recipe-pills">
-                    <span class="v-pill">Lv.${s.level}/${s.max_lv}</span>
-                    <span class="v-pill is-jade">${esc(s.per_lv_text)}</span>
-                  </div>
-                </div>
-                <div class="scripture-meta">
-                  <span class="scripture-total">${esc(s.total_bonus_text)}</span>
-                  <span class="scripture-pct">${isMax ? '已圆满' : `${s.progress_pct}%`}</span>
-                </div>
-                <div class="v-prog-bar"><div class="v-prog-fill ${s.is_studying ? 'is-jade' : 'is-gold'}" style="width:${s.progress_pct}%"></div></div>
-                <div class="life-recipe-acts" style="margin-top:6px;">
-                  ${isMax
-                    ? `<button type="button" class="btn-ink btn-xs" style="width:100%;" disabled>已圆满</button>`
-                    : s.is_studying
-                      ? `<button type="button" class="btn-ink btn-xs is-danger" style="width:100%;" data-life-queue-stop="scripture">暂停</button>`
-                      : `<button type="button" class="btn-ink btn-xs is-primary" style="width:100%;" data-life-queue-set="scripture" data-life-target="${esc(s.id)}" data-life-name="${esc(s.title)}">研读</button>`}
-                </div>
-              </div>
-            `;
-          }).join('')}
+        ${renderSkillHeader('talisman')}
+        <div class="xx-node-list">
+          ${recipes.length ? recipes.map((r) => renderRecipeCard(r, '制1张', '制5张')).join('') : '<p class="xx-muted-tip">暂无符箓配方。</p>'}
         </div>
       `;
     }
 
-    const soulsCompactBody = `
-      <div class="v-soul-list" style="margin-top:4px;">
-        ${soulList.map((s) => {
-          const rawR = String(s.role || 'herbs');
-          const role = rawR === 'farm' ? 'herbs' : (rawR === 'array' ? 'scripture' : rawR);
-          return `
-            <div class="v-soul-row">
-              <span class="v-soul-id">${uiIco('soul', 'jade', 'is-sm')}<strong>${esc(s.name || '分魂')}</strong></span>
-              <div class="v-soul-roles" role="group" aria-label="分魂职司">
-                <button type="button" class="v-role-btn ${role === 'herbs' ? 'is-active' : ''}" data-df-soul="${esc(s.id)}" data-df-next-role="herbs">种药</button>
-                <button type="button" class="v-role-btn ${role === 'alchemy' ? 'is-active' : ''}" data-df-soul="${esc(s.id)}" data-df-next-role="alchemy">炼丹</button>
-                <button type="button" class="v-role-btn ${role === 'craft' ? 'is-active' : ''}" data-df-soul="${esc(s.id)}" data-df-next-role="craft">工坊</button>
-                <button type="button" class="v-role-btn ${role === 'scripture' ? 'is-active' : ''}" data-df-soul="${esc(s.id)}" data-df-next-role="scripture">藏经</button>
-              </div>
-              <span class="v-soul-bonus">+15%</span>
-            </div>
-          `;
-        }).join('')}
-        ${soulCount < soulMax ? `
-          <button type="button" class="btn-ink btn-xs ${souls.can_split ? 'is-primary' : ''}" id="btn-dongfu-split-soul" data-df-act="split_soul" style="width:100%;margin-top:4px;">
-            + 分魂 (${fmtNum(souls.next_cost_spirit || 0)}灵 · ${fmtNum(souls.next_cost_gold || 0)}金)
-          </button>
-        ` : ''}
-      </div>
-    `;
-
     const html = `
-      <!-- 洞府顶部资源 + 折叠剑灵分魂 -->
-      <div class="ink-card" id="dongfu-header-card">
+      <!-- 顶部单线程日程卡 -->
+      <div class="ink-card xx-card xx-sched-card" id="dongfu-schedule-card">
         <div class="v-card-head">
-          <span class="v-card-title">${uiIco('array_juling', 'jade')}<span>${esc(df.name || '青云剑府')}</span></span>
-          <span class="v-pill ${life.active_count > 0 ? 'is-jade' : ''}">${esc(activeQueuePill)}</span>
+          <span class="v-card-title">${uiIco('array_juling', 'jade', 'is-sm')}<span>单线程日程 · ${esc(sched.label || '吐纳打坐')}</span></span>
+          <span class="v-pill is-jade">+${expHr >= 100 ? fmtNum(expHr) : expHr.toFixed(1).replace(/\.0$/, '')}修/时</span>
         </div>
-        <div class="v-stat-pills">
-          <div class="v-stat-pill">
-            <span class="v-stat-pill-top">${uiIco('farm', 'jade', 'is-sm')}灵草</span>
-            <b class="num-jade">${fmtNum(herbsNow)}</b>
-          </div>
-          <div class="v-stat-pill">
-            <span class="v-stat-pill-top">${uiIco('pill', 'gold', 'is-sm')}战丹</span>
-            <b class="num-gold">${fmtNum(totalCombatPills)}</b>
-          </div>
-          <div class="v-stat-pill">
-            <span class="v-stat-pill-top">${uiIco('array_shengjin', 'gold', 'is-sm')}灵金</span>
-            <b class="num-gold">${fmtNum(goldNow)}</b>
-          </div>
-          <div class="v-stat-pill">
-            <span class="v-stat-pill-top">${uiIco('soul', 'jade', 'is-sm')}分魂</span>
-            <b class="num-jade">${soulCount}/${soulMax}</b>
+        <div class="v-prog-bar" style="margin-bottom:6px;">
+          <div class="v-prog-fill ${isMed ? 'is-jade' : 'is-gold'}" style="width:${isMed ? Math.max(12, Number(xx.breakthrough?.cult_art_pct || 25)) : Math.min(100, Number(sched.progress_pct || 0))}%"></div>
+        </div>
+        <div class="xx-sched-meta">
+          <span>${isMed ? '行中修 1.0× · 功法熟练增长中' : (remCnt > 0 ? `剩余 ${remCnt} 次 · 进度 ${sched.progress_pct || 0}%` : `持续进行 · 进度 ${sched.progress_pct || 0}%`)}</span>
+          <div class="xx-sched-acts">
+            ${!isMed ? `<button type="button" class="btn-ink btn-xs" data-xx-sched-stop="1">停止切吐纳</button>` : ''}
+            ${shelved ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-sched-resume="1">恢复·${esc(String(shelved.label || '').slice(0, 6))}</button>` : ''}
           </div>
         </div>
-        ${totalPending > 0 ? `
-          <button type="button" class="btn-ink is-primary df-harvest-cta" id="btn-dongfu-harvest" data-df-act="harvest_all">
-            剑灵总收 (${totalPending})
-          </button>
+        ${queue.length ? `
+          <div class="xx-queue-list">
+            ${queue.map((q, idx) => `
+              <div class="xx-queue-item">
+                <span>#${idx + 1} ${esc(q.label || q.target_id || q.mode)}${q.count > 0 ? ` ×${q.count}` : ' (持续)'}</span>
+                <button type="button" class="xx-queue-del" data-xx-queue-del="${idx}" aria-label="移出队列">×</button>
+              </div>
+            `).join('')}
+          </div>
         ` : ''}
-        <div style="margin-top:7px;">
-          ${renderAccordion('acc-df-souls', '剑灵分魂', `${soulCount}/${soulMax} · ×${life.life_speed_mult.toFixed(2)}`, soulsCompactBody)}
-        </div>
       </div>
 
-      <!-- 洞府四大生活技艺：种药 | 炼丹 | 制作 | 藏经阁 -->
-      <div class="ink-card" id="dongfu-main-card">
-        <div class="seg-switch cols-4" role="tablist" aria-label="洞府四大生活技艺">
+      <!-- 洞府四大百艺：采集 | 炼丹 | 锻造 | 制符 -->
+      <div class="ink-card xx-card" id="dongfu-main-card">
+        <div class="seg-switch cols-4" role="tablist" aria-label="洞府百艺">
           ${[
-            { id: 'herbs', label: '种药', feat: 'dongfu_farm' },
-            { id: 'alchemy', label: '炼丹', feat: 'dongfu_alchemy' },
-            { id: 'craft', label: '制作', feat: 'dongfu_craft' },
-            { id: 'scripture', label: '藏经阁', feat: 'dongfu_library' },
-          ].map((t) => {
-            const unl = isFeatureUnlocked(t.feat);
-            return `<button type="button" class="seg-btn ${seg === t.id ? 'is-active' : ''} ${unl ? '' : 'is-feat-locked'}" role="tab" aria-selected="${seg === t.id ? 'true' : 'false'}" aria-disabled="${unl ? 'false' : 'true'}" data-df-seg="${t.id}" title="${unl ? esc(t.label) : esc(getUnlockHint(t.feat))}">${esc(t.label)}${unl ? '' : `<span class="feat-lock-tag">${esc(getUnlockShortTag(t.feat))}</span>`}</button>`;
-          }).join('')}
+            { id: 'gather', label: '采集' },
+            { id: 'alchemy', label: '炼丹' },
+            { id: 'forge', label: '锻造' },
+            { id: 'talisman', label: '制符' },
+          ].map((t) => `<button type="button" class="seg-btn ${seg === t.id ? 'is-active' : ''}" role="tab" aria-selected="${seg === t.id ? 'true' : 'false'}" data-df-seg="${t.id}">${t.label}</button>`).join('')}
         </div>
         ${segBodyHtml}
       </div>
@@ -10480,6 +10580,13 @@
     const w = state.world;
     if (!pane || !w) return;
     const v = state.view || {};
+    const xx = w.xx || {};
+    const inv = xx.inventory || { used: 0, max: 28, items: [] };
+    const wh = xx.warehouse || { used: 0, max: 100, items: [] };
+    const lifeSkills = xx.life_skills || {};
+    const invItems = Array.isArray(inv.items) ? inv.items : [];
+    const whItems = Array.isArray(wh.items) ? wh.items : [];
+
     const wornMap = normalizeWornMap(w.equipment || v.equipment || w.worn || {});
     const bag = readBagItems(w, v);
     const junk = readJunkSummary(w, v);
@@ -10495,7 +10602,11 @@
     const swordDisplayName = curSpec ? curSpec.sword_title : (fs.name || '引仙剑');
     const realmDisplay = asc.realm_name || realmByLevel(ab.lv);
 
-    // 保持选中项状态（若该法宝已不在背包则清空）
+    const validSegs = ['equip', 'inv', 'wh'];
+    const seg = validSegs.includes(state.bagSeg) ? state.bagSeg : 'equip';
+    state.bagSeg = seg;
+
+    // 保持选中项状态
     if (state.selectedBagItemId !== null) {
       const stillInBag = bag.some((it) => String(it?.id) === String(state.selectedBagItemId));
       if (!stillInBag) state.selectedBagItemId = null;
@@ -10508,193 +10619,280 @@
     const wornScore = EQUIP_SLOTS_8.reduce((acc, s) => acc + Number(findWornBySlot(wornMap, s)?.score || 0), 0);
     const equipSets = readEquipSets(w, wornMap);
 
-    const SLOT_BY_KEY = Object.fromEntries(EQUIP_SLOTS_8.map((s) => [s.key, s]));
-    const SLOT_GLYPH = {
-      '武器': '剑',
-      '道袍': '袍',
-      '护腕': '腕',
-      '剑履': '履',
-      '剑冠': '冠',
-      '项链': '佩',
-      '腰带': '带',
-      '玉戒': '戒',
-    };
-    const LEFT_KEYS = ['武器', '道袍', '护腕', '剑履'];
-    const RIGHT_KEYS = ['剑冠', '项链', '腰带', '玉戒'];
+    let bodyHtml = '';
 
-    const renderEqSocket = (slotKey) => {
-      const s = SLOT_BY_KEY[slotKey] || { key: slotKey, label: slotKey, aliases: [slotKey] };
-      const item = findWornBySlot(wornMap, s);
-      const tInfo = item ? resolveItemTier(item) : { idx: 0, name: '凡品', seal: '凡' };
-      const nm = item ? loreText(item.name || item.item_name) : s.label;
-      const slotSvg = artifactSvgHtml(item?.slot || s.key, tInfo.name, nm);
-      const glyph = SLOT_GLYPH[slotKey] || s.label.slice(0, 1);
-      const scoreTxt = item ? fmtSocketScore(item.score || 0) : '空';
-      const meta = item ? resolveItemGearMeta(item) : null;
-      return `
-        <div class="eq-socket ${item ? 'tier-' + tInfo.idx : 'is-empty'}" ${meta ? `data-gear-tier="${meta.gear_tier}"` : ''} ${item ? `data-artifact-kind="worn" data-artifact-slot="${esc(s.key)}"` : ''} role="${item ? 'button' : 'presentation'}" ${item ? 'tabindex="0"' : ''} title="${esc(item ? `${nm} (${meta.gear_tier_code}·${meta.set_name} · 评分${scoreTxt})` : `${s.label} · 空缺`)}">
-          ${item ? `<span class="eq-tier-seal t${tInfo.idx}">${esc(tInfo.seal)}</span>` : ''}
-          ${meta ? `<span class="eq-era-badge">${esc(meta.gear_tier_code)}</span>` : ''}
-          ${meta ? `<span class="eq-set-chop" style="--set-color:${esc(meta.set_color)};" title="${esc(meta.set_name)}">${esc(meta.set_seal)}</span>` : ''}
-          <span class="eq-slot-glyph">${esc(glyph)}</span>
-          <span class="eq-socket-ico">${slotSvg}</span>
-          <span class="eq-socket-score">${esc(scoreTxt)}</span>
+    if (seg === 'equip') {
+      const SLOT_BY_KEY = Object.fromEntries(EQUIP_SLOTS_8.map((s) => [s.key, s]));
+      const SLOT_GLYPH = { '武器': '剑', '道袍': '袍', '护腕': '腕', '剑履': '履', '剑冠': '冠', '项链': '佩', '腰带': '带', '玉戒': '戒' };
+      const LEFT_KEYS = ['武器', '道袍', '护腕', '剑履'];
+      const RIGHT_KEYS = ['剑冠', '项链', '腰带', '玉戒'];
+
+      const renderEqSocket = (slotKey) => {
+        const s = SLOT_BY_KEY[slotKey] || { key: slotKey, label: slotKey, aliases: [slotKey] };
+        const item = findWornBySlot(wornMap, s);
+        const tInfo = item ? resolveItemTier(item) : { idx: 0, name: '凡品', seal: '凡' };
+        const nm = item ? loreText(item.name || item.item_name) : s.label;
+        const slotSvg = artifactSvgHtml(item?.slot || s.key, tInfo.name, nm);
+        const glyph = SLOT_GLYPH[slotKey] || s.label.slice(0, 1);
+        const scoreTxt = item ? fmtSocketScore(item.score || 0) : '空';
+        const meta = item ? resolveItemGearMeta(item) : null;
+        const isSelWorn = state.selectedWornSlot === s.key;
+        const enhLv = Number(item?.enhance_lv || 0);
+        return `
+          <div class="eq-socket ${item ? 'tier-' + tInfo.idx : 'is-empty'} ${isSelWorn ? 'is-selected' : ''}" ${meta ? `data-gear-tier="${meta.gear_tier}"` : ''} ${item ? `data-artifact-kind="worn" data-artifact-slot="${esc(s.key)}"` : ''} role="${item ? 'button' : 'presentation'}" ${item ? 'tabindex="0"' : ''} title="${esc(item ? `${nm}${enhLv > 0 ? ` +${enhLv}` : ''} (评分${scoreTxt})` : `${s.label} · 空缺`)}">
+            ${item ? `<span class="eq-tier-seal t${tInfo.idx}">${esc(tInfo.seal)}</span>` : ''}
+            ${meta ? `<span class="eq-era-badge">${enhLv > 0 ? `+${enhLv}` : esc(meta.gear_tier_code)}</span>` : ''}
+            ${meta ? `<span class="eq-set-chop" style="--set-color:${esc(meta.set_color)};" title="${esc(meta.set_name)}">${esc(meta.set_seal)}</span>` : ''}
+            <span class="eq-slot-glyph">${esc(glyph)}</span>
+            <span class="eq-socket-ico">${slotSvg}</span>
+            <span class="eq-socket-score">${esc(scoreTxt)}</span>
+          </div>
+        `;
+      };
+
+      const figureSvg = root.InkIcons?.cultivatorFigureSvg?.(rStage, swordDisplayName) || fallbackCultivatorFigureSvg(rStage);
+      const selWornDef = state.selectedWornSlot ? SLOT_BY_KEY[state.selectedWornSlot] : null;
+      const selWornItem = selWornDef ? findWornBySlot(wornMap, selWornDef) : null;
+      const selWornKey = selWornItem ? (selWornItem.slot || selWornDef.key) : '';
+
+      const TOOL_SLOTS = [
+        { key: 'mine', label: '矿镐' },
+        { key: 'wood', label: '灵斧' },
+        { key: 'herb', label: '药镰' },
+        { key: 'fish', label: '灵竿' },
+      ];
+
+      bodyHtml = `
+        <div class="ink-card equip-stage-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('forge', 'ink')}<span>法器装备</span></span>
+            <span class="v-pill is-gold">已穿 ${wornCount}/8 · 评 ${fmtNum(wornScore)}</span>
+          </div>
+
+          ${renderEquippedSetsStripHtml(equipSets)}
+
+          <div class="eq-paperdoll" id="bag-equip-grid">
+            <div class="eq-col eq-col-left">${LEFT_KEYS.map(renderEqSocket).join('')}</div>
+            <div class="eq-figure-stage">
+              <div class="eq-figure-halo" aria-hidden="true"></div>
+              <div class="eq-figure-art">${figureSvg}</div>
+              <div class="eq-figure-pedestal">
+                <span class="eq-realm-badge">${esc(realmDisplay)}</span>
+                <div class="eq-power-readout">战力 <b>${fmtNum(ab.power)}</b></div>
+              </div>
+            </div>
+            <div class="eq-col eq-col-right">${RIGHT_KEYS.map(renderEqSocket).join('')}</div>
+          </div>
+
+          ${selWornItem ? `
+            <div class="xx-worn-inspector">
+              <div class="xx-worn-head">
+                <strong>${esc(loreText(selWornItem.name || selWornItem.item_name))} ${Number(selWornItem.enhance_lv || 0) > 0 ? `+${selWornItem.enhance_lv}` : ''}</strong>
+                <span class="v-pill">耐久 ${selWornItem.durability ?? 100}/${selWornItem.max_durability ?? 100}</span>
+              </div>
+              <div class="xx-worn-acts">
+                <button type="button" class="btn-ink btn-xs is-primary" data-xx-gear-enhance="${esc(selWornKey)}">强化 +${Number(selWornItem.enhance_lv || 0) + 1}</button>
+                <button type="button" class="btn-ink btn-xs" data-xx-gear-repair="${esc(selWornKey)}">维修</button>
+                <label class="xx-protect-chk"><input type="checkbox" data-xx-toggle-protect="1" ${state.useProtectOnEnhance ? 'checked' : ''}><span>护器符</span></label>
+              </div>
+            </div>
+          ` : `<div class="xx-muted-tip" style="margin-top:6px;">点选已穿法器可进行【强化】或【维修】（+1~+4 稳升不掉级）。</div>`}
+
+          <div class="eq-stat-strip" id="bag-affix-summary" aria-label="法器综合战斗词条">
+            <div class="eq-stat-cell"><span>攻</span><b class="num-gold">${fmtNum(totals.atk)}</b></div>
+            <div class="eq-stat-cell"><span>血</span><b class="num-jade">${fmtNum(totals.maxHp)}</b></div>
+            <div class="eq-stat-cell"><span>暴</span><b class="num-red">${totals.critRate.toFixed(0)}%</b></div>
+            <div class="eq-stat-cell"><span>伤</span><b class="num-red">${Math.round(totals.critDmg)}%</b></div>
+            <div class="eq-stat-cell"><span>速</span><b class="num-jade">+${Math.round(totals.atkSpeed)}%</b></div>
+          </div>
+        </div>
+
+        <!-- 4 采集工具槽 -->
+        <div class="ink-card xx-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('craft', 'jade', 'is-sm')}<span>四艺采集工具槽</span></span>
+            <button type="button" class="btn-ink btn-xs" data-go-dongfu="forge">去锻造</button>
+          </div>
+          <div class="xx-tool-grid">
+            ${TOOL_SLOTS.map((ts) => {
+              const sk = lifeSkills[ts.key] || {};
+              return `
+                <div class="xx-tool-slot ${sk.tool_name ? 'is-equipped' : ''}">
+                  <span class="xx-tool-lbl">${ts.label}</span>
+                  <strong>${esc(sk.tool_name || '未装备')}</strong>
+                  <small>${sk.speed_bonus_pct > 0 ? `提速 +${sk.speed_bonus_pct}%` : '洞府锻造后在行囊装配'}</small>
+                </div>
+              `;
+            }).join('')}
+          </div>
         </div>
       `;
-    };
-
-    const figureSvg = root.InkIcons?.cultivatorFigureSvg?.(rStage, swordDisplayName) || fallbackCultivatorFigureSvg(rStage);
-
-    let inspectorHtml = '';
-    if (selectedItem) {
-      const tInfo = resolveItemTier(selectedItem);
-      const nm = loreText(selectedItem.name || selectedItem.item_name || '灵物');
-      const slotLbl = loreText(selectedItem.slot || '法器');
-      const wornCur = findWornForItemSlot(wornMap, selectedItem.slot);
-      const score = Number(selectedItem.score || 0);
-      const delta = selectedItem.score_delta !== undefined
-        ? Number(selectedItem.score_delta)
-        : (score - Number(wornCur?.score || 0));
-      const isUp = selectedItem.is_upgrade !== undefined ? !!selectedItem.is_upgrade : delta > 0;
-      const ms = Number(selectedItem.melt_spirit || 24);
-      const affixes = extractItemAffixes(selectedItem);
-
-      inspectorHtml = `
-        <div class="bag-inspector tier-${tInfo.idx}">
-          <div class="bag-insp-top">
-            <div class="bag-insp-ico tier-${tInfo.idx}">
-              ${artifactSvgHtml(selectedItem.slot, tInfo.name, nm)}
+    } else if (seg === 'inv') {
+      let inspectorHtml = '';
+      if (selectedItem) {
+        const tInfo = resolveItemTier(selectedItem);
+        const nm = loreText(selectedItem.name || selectedItem.item_name || '灵物');
+        const slotLbl = loreText(selectedItem.slot || '法器');
+        const wornCur = findWornForItemSlot(wornMap, selectedItem.slot);
+        const score = Number(selectedItem.score || 0);
+        const delta = selectedItem.score_delta !== undefined ? Number(selectedItem.score_delta) : (score - Number(wornCur?.score || 0));
+        const isUp = selectedItem.is_upgrade !== undefined ? !!selectedItem.is_upgrade : delta > 0;
+        const affixes = extractItemAffixes(selectedItem);
+        inspectorHtml = `
+          <div class="bag-inspector tier-${tInfo.idx}">
+            <div class="bag-insp-top">
+              <div class="bag-insp-ico tier-${tInfo.idx}">${artifactSvgHtml(selectedItem.slot, tInfo.name, nm)}</div>
+              <div class="bag-insp-info">
+                <div class="bag-insp-head">
+                  <strong class="bag-insp-name tier-txt-${tInfo.idx}">${esc(nm)}${Number(selectedItem.enhance_lv || 0) > 0 ? ` +${selectedItem.enhance_lv}` : ''}</strong>
+                  <span class="bag-insp-delta ${isUp ? 'up' : 'down'}">${isUp ? `+${fmtNum(delta)} 战力` : delta === 0 ? '持平' : `${fmtNum(delta)}`}</span>
+                </div>
+                <div class="bag-insp-stats">
+                  <span class="lc-badge t${tInfo.idx}">${esc(tInfo.name)}</span>
+                  ${esc(slotLbl)} · 评<b class="num-gold">${fmtNum(score)}</b> · 耐久 ${selectedItem.durability ?? 100}/${selectedItem.max_durability ?? 100}
+                </div>
+                <div class="bag-insp-affixes">
+                  ${affixes.map((a) => `<span class="affix-chip tone-${esc(a.tone)}">${esc(a.label)} <b>${esc(a.value)}</b></span>`).join('')}
+                </div>
+              </div>
             </div>
-            <div class="bag-insp-info">
-              <div class="bag-insp-head">
-                <strong class="bag-insp-name tier-txt-${tInfo.idx}">${esc(nm)}</strong>
-                <span class="bag-insp-delta ${isUp ? 'up' : 'down'}">${isUp ? `+${fmtNum(delta)} 战力` : delta === 0 ? '持平' : `${fmtNum(delta)}`}</span>
-              </div>
-              <div class="bag-insp-stats">
-                <span class="lc-badge t${tInfo.idx}">${esc(tInfo.name)}</span>
-                ${esc(slotLbl)} · 评<b class="num-gold">${fmtNum(score)}</b>
-              </div>
-              <div class="bag-insp-affixes">
-                ${affixes.map((a) => `<span class="affix-chip tone-${esc(a.tone)}">${esc(a.label)} <b>${esc(a.value)}</b></span>`).join('')}
-              </div>
+            <div class="xx-insp-btn-row">
+              <button type="button" class="btn-ink btn-xs ${isUp ? 'is-primary' : ''}" data-equip-bag-item="${esc(selectedItem.id)}">装备</button>
+              <button type="button" class="btn-ink btn-xs" data-xx-gear-enhance="${esc(selectedItem.id)}">强化</button>
+              <button type="button" class="btn-ink btn-xs" data-xx-gear-repair="${esc(selectedItem.id)}">维修</button>
+              <button type="button" class="btn-ink btn-xs" data-xx-gear-decompose="${esc(selectedItem.id)}">分解</button>
             </div>
           </div>
-          ${renderItemEraAndSetBoxHtml(selectedItem, equipSets)}
-          <div class="bag-insp-actions" style="margin-top:6px;">
-            <button type="button" class="btn-ink ${isUp ? 'is-primary' : ''}" data-equip-bag-item="${esc(selectedItem.id)}">装备此件</button>
-            <button type="button" class="btn-ink" data-melt-bag-item="${esc(selectedItem.id)}">熔炼 (+${ms}灵)</button>
+        `;
+      }
+
+      bodyHtml = `
+        <!-- 28格行囊主卡 -->
+        <div class="ink-card xx-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('bolt', 'jade', 'is-sm')}<span>随身行囊 (${inv.used}/${inv.max} 格)</span></span>
+            <button type="button" class="btn-ink btn-xs is-primary" data-xx-deposit-all="1" ${invItems.length > 0 ? '' : 'disabled'}>全部存入灵仓</button>
+          </div>
+          <div class="xx-storage-list">
+            ${invItems.length ? invItems.map((it) => `
+              <div class="xx-item-row">
+                <div class="xx-item-info">
+                  <div class="xx-item-head">
+                    <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name)}</span>
+                    <strong>${esc(it.name)}</strong>
+                    <span class="xx-item-qty">×${fmtNum(it.qty)}</span>
+                  </div>
+                  <div class="xx-item-desc">${esc(it.desc || '')}</div>
+                </div>
+                <div class="xx-item-acts">
+                  ${it.usable ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}">服用</button>` : ''}
+                  ${it.is_tool ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-equip-tool="${esc(it.item_id)}" data-xx-tool-slot="${esc(it.tool_slot || '')}">装工具</button>` : ''}
+                  <button type="button" class="btn-ink btn-xs" data-xx-bag-sell="inventory" data-xx-item="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-qty="1">卖(${it.sell_price}金)</button>
+                </div>
+              </div>
+            `).join('') : '<p class="xx-muted-tip">随身行囊清朗空余，采集与炼丹所得将存放于此，可一键存入百格灵仓。</p>'}
+          </div>
+        </div>
+
+        <!-- 随身法器装备袋 -->
+        <div class="ink-card bag-inv-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('forge', 'ink', 'is-sm')}<span>法器袋 (${bag.length}件)</span></span>
+            <div class="bag-head-right">
+              <button type="button" class="btn-ink btn-xs is-primary" data-bag-act="bag_equip_recommended">一键换强装${rec.count > 0 ? `×${rec.count}` : ''}</button>
+              <button type="button" class="btn-ink btn-xs" data-bag-act="bag_sort">整理</button>
+            </div>
+          </div>
+          <div class="bag-tool-toggles" style="margin-bottom:6px;">
+            <button type="button" class="bag-opt-pill ${recycleOn ? 'is-active' : ''}" data-bag-act="toggle_auto_melt">自动熔炼:${recycleOn ? '开' : '关'}</button>
+            <button type="button" class="bag-opt-pill ${autoEqOn ? 'is-active' : ''}" data-bag-act="toggle_auto_eq">自动换装:${autoEqOn ? '开' : '关'}</button>
+            ${junk.count > 0 ? `<button type="button" class="btn-ink btn-xs is-primary" data-bag-act="bag_reclaim_junk">清废宝(${junk.count})</button>` : ''}
+          </div>
+          ${inspectorHtml}
+          <div class="bag-socket-grid">
+            ${bag.length ? bag.map((item) => {
+              const nm = loreText(item.name || item.item_name || '灵物');
+              const tInfo = resolveItemTier(item);
+              const score = Number(item.score || 0);
+              const wornCur = findWornForItemSlot(wornMap, item.slot);
+              const delta = item.score_delta !== undefined ? Number(item.score_delta) : (score - Number(wornCur?.score || 0));
+              const isUp = item.is_upgrade !== undefined ? !!item.is_upgrade : delta > 0;
+              const sel = String(item.id) === String(state.selectedBagItemId);
+              const scoreTxt = score > 0 ? fmtSocketScore(score) : tInfo.name;
+              const meta = resolveItemGearMeta(item);
+              return `
+                <button type="button" class="bag-socket tier-${tInfo.idx} ${sel ? 'is-selected' : ''} ${isUp ? 'is-upgrade' : ''}" data-gear-tier="${meta.gear_tier}" data-select-bag-item="${esc(item.id)}" data-artifact-kind="bag">
+                  <span class="eq-tier-seal t${tInfo.idx}">${esc(tInfo.seal)}</span>
+                  <span class="eq-era-badge">${esc(meta.gear_tier_code)}</span>
+                  <span class="eq-set-chop" style="--set-color:${esc(meta.set_color)};">${esc(meta.set_seal)}</span>
+                  ${isUp ? '<span class="bag-up-arrow" aria-label="可提升">▲</span>' : ''}
+                  <span class="bag-socket-ico">${artifactSvgHtml(item.slot, tInfo.name, nm)}</span>
+                  <span class="bag-socket-score">${esc(scoreTxt)}</span>
+                </button>
+              `;
+            }).join('') : '<p class="bag-empty-hint">暂无闲置法器</p>'}
+          </div>
+        </div>
+      `;
+    } else {
+      // seg === 'wh' (100格灵仓)
+      const wf = ['all', 'pill', 'mat', 'tool'].includes(state.whFilter) ? state.whFilter : 'all';
+      state.whFilter = wf;
+      const filteredWh = whItems.filter((it) => {
+        if (wf === 'all') return true;
+        if (wf === 'pill') return String(it.cat || '').startsWith('pill_') || it.cat === 'talisman';
+        if (wf === 'tool') return it.cat === 'tool';
+        return !String(it.cat || '').startsWith('pill_') && it.cat !== 'talisman' && it.cat !== 'tool';
+      });
+
+      bodyHtml = `
+        <div class="ink-card xx-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('array_shengjin', 'gold', 'is-sm')}<span>洞府灵仓 (${wh.used}/${wh.max} 格)</span></span>
+            <button type="button" class="btn-ink btn-xs" data-xx-sell-batch-low="1">批量售劣丹</button>
+          </div>
+          <div class="xx-filter-row" role="tablist" aria-label="灵仓筛选">
+            ${[
+              { id: 'all', label: '全部' },
+              { id: 'pill', label: '丹药' },
+              { id: 'mat', label: '材料' },
+              { id: 'tool', label: '工具' },
+            ].map((f) => `<button type="button" class="xx-filter-chip ${wf === f.id ? 'is-active' : ''}" data-xx-wh-filter="${f.id}">${f.label}</button>`).join('')}
+          </div>
+          <div class="xx-muted-tip" style="margin-bottom:6px;">炼丹、锻造与服丹晋阶会自动联动灵仓取料，支持锁定防误售（NPC 95% 收购）。</div>
+          <div class="xx-storage-list">
+            ${filteredWh.length ? filteredWh.map((it) => `
+              <div class="xx-item-row ${it.locked ? 'is-locked-item' : ''}">
+                <div class="xx-item-info">
+                  <div class="xx-item-head">
+                    <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name)}</span>
+                    <strong>${esc(it.name)}</strong>
+                    <span class="xx-item-qty">×${fmtNum(it.qty)}</span>
+                    ${it.locked ? '<span class="v-pill is-gold">已锁</span>' : ''}
+                  </div>
+                  <div class="xx-item-desc">${esc(it.desc || '')}</div>
+                </div>
+                <div class="xx-item-acts">
+                  <button type="button" class="btn-ink btn-xs" data-xx-withdraw="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-qty="${Math.min(Number(it.qty || 1), 5)}">取出</button>
+                  ${it.usable ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}">服用</button>` : ''}
+                  ${it.is_tool ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-equip-tool="${esc(it.item_id)}" data-xx-tool-slot="${esc(it.tool_slot || '')}">装工具</button>` : ''}
+                  <button type="button" class="btn-ink btn-xs" data-xx-bag-lock="${esc(it.key)}">${it.locked ? '解锁' : '锁'}</button>
+                  <button type="button" class="btn-ink btn-xs" data-xx-bag-sell="warehouse" data-xx-item="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-qty="${it.qty}" ${it.locked ? 'disabled' : ''}>售</button>
+                </div>
+              </div>
+            `).join('') : '<p class="xx-muted-tip">该分类下暂无存货。</p>'}
           </div>
         </div>
       `;
     }
 
     const html = `
-      <!-- 卡 1：剑修法相 · 已激活套装条 + 三列八方装备台 -->
-      <div class="ink-card equip-stage-card">
-        <div class="v-card-head">
-          <span class="v-card-title">${uiIco('forge', 'ink')}<span>法器装备</span></span>
-          <span class="v-pill is-gold">已穿 ${wornCount}/8 · 总评分 ${fmtNum(wornScore)}</span>
-        </div>
-
-        ${renderEquippedSetsStripHtml(equipSets)}
-
-        <div class="eq-paperdoll" id="bag-equip-grid">
-          <div class="eq-col eq-col-left">
-            ${LEFT_KEYS.map(renderEqSocket).join('')}
-          </div>
-
-          <div class="eq-figure-stage">
-            <div class="eq-figure-halo" aria-hidden="true"></div>
-            <div class="eq-figure-art">${figureSvg}</div>
-            <div class="eq-figure-pedestal">
-              <span class="eq-realm-badge">${esc(realmDisplay)}</span>
-              <div class="eq-power-readout">战力 <b>${fmtNum(ab.power)}</b></div>
-            </div>
-          </div>
-
-          <div class="eq-col eq-col-right">
-            ${RIGHT_KEYS.map(renderEqSocket).join('')}
-          </div>
-        </div>
-
-        <div class="eq-stat-strip" id="bag-affix-summary" aria-label="法器综合战斗词条">
-          <div class="eq-stat-cell"><span>攻</span><b class="num-gold">${fmtNum(totals.atk)}</b></div>
-          <div class="eq-stat-cell"><span>血</span><b class="num-jade">${fmtNum(totals.maxHp)}</b></div>
-          <div class="eq-stat-cell"><span>暴</span><b class="num-red">${totals.critRate.toFixed(0)}%</b></div>
-          <div class="eq-stat-cell"><span>伤</span><b class="num-red">${Math.round(totals.critDmg)}%</b></div>
-          <div class="eq-stat-cell"><span>速</span><b class="num-jade">+${Math.round(totals.atkSpeed)}%</b></div>
-        </div>
+      <div class="seg-switch cols-3 xx-top-seg" role="tablist" aria-label="行囊分页">
+        <button type="button" class="seg-btn ${seg === 'equip' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'equip' ? 'true' : 'false'}" data-bag-seg="equip">装备</button>
+        <button type="button" class="seg-btn ${seg === 'inv' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'inv' ? 'true' : 'false'}" data-bag-seg="inv">行囊 ${inv.used}/${inv.max}</button>
+        <button type="button" class="seg-btn ${seg === 'wh' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'wh' ? 'true' : 'false'}" data-bag-seg="wh">灵仓 ${wh.used}/${wh.max}</button>
       </div>
-
-      <!-- 卡 2：废宝自动分拣极简条 -->
-      <div class="bag-junk-bin" id="bag-junk-bin">
-        <div class="bag-junk-left">
-          ${uiIco('junk', 'gold', 'is-sm')}
-          <span class="bag-junk-inline">废宝 <b class="num-gold">${fmtNum(junk.count)}件</b> <small class="bag-junk-val">(+${fmtNum(junk.gold_value)}金${junk.spirit_value > 0 ? ` · +${fmtNum(junk.spirit_value)}灵` : ''})</small></span>
-        </div>
-        <div class="bag-junk-acts">
-          <button type="button" class="bag-opt-pill ${junk.auto_sort ? 'is-active' : ''}" id="btn-bag-auto-sort" data-bag-act="bag_toggle_auto_sort">分拣:${junk.auto_sort ? '开' : '关'}</button>
-          <button type="button" class="btn-ink btn-xs ${junk.count > 0 ? 'is-primary' : ''}" id="btn-bag-reclaim-junk" data-bag-act="bag_reclaim_junk" ${junk.count > 0 ? '' : 'disabled'}>熔炼</button>
-        </div>
-      </div>
-
-      <!-- 卡 3：行囊法器（5列水墨印章格） -->
-      <div class="ink-card bag-inv-card">
-        <div class="v-card-head">
-          <span class="v-card-title">${uiIco('bolt', 'ink')}<span>行囊法器</span></span>
-          <div class="bag-head-right">
-            <button type="button" class="bag-opt-pill bag-junk-drop-toggle ${readHideJunkDrops(w) ? 'is-active' : ''}" id="btn-mob-toggle-junk-drops" data-bag-act="toggle_hide_junk_drops" aria-pressed="${readHideJunkDrops(w) ? 'true' : 'false'}" title="切换是否隐藏地面杂物掉落">${readHideJunkDrops(w) ? '隐杂物' : '显杂物'}</button>
-            <span class="v-pill">${bag.length}/${rec.bag_max || 36}</span>
-          </div>
-        </div>
-
-        <div class="bag-toolbar">
-          <div class="bag-tool-primary">
-            <button type="button" class="btn-ink btn-xs is-primary" data-bag-act="bag_equip_recommended">
-              一键换强装${rec.count > 0 ? ` ×${rec.count}` : ''}
-            </button>
-            <button type="button" class="btn-ink btn-xs" data-bag-act="bag_melt_inferior">熔炼低阶</button>
-            <button type="button" class="btn-ink btn-xs bag-sort-btn" data-bag-act="bag_sort">整理</button>
-          </div>
-          <div class="bag-tool-toggles">
-            <button type="button" class="bag-opt-pill ${recycleOn ? 'is-active' : ''}" data-bag-act="toggle_auto_melt">
-              自动熔炼:${recycleOn ? '开' : '关'}
-            </button>
-            <button type="button" class="bag-opt-pill ${autoEqOn ? 'is-active' : ''}" data-bag-act="toggle_auto_eq">
-              自动换装:${autoEqOn ? '开' : '关'}
-            </button>
-          </div>
-        </div>
-
-        ${inspectorHtml}
-
-        <div class="bag-socket-grid">
-          ${bag.length ? bag.map((item) => {
-            const nm = loreText(item.name || item.item_name || '灵物');
-            const tInfo = resolveItemTier(item);
-            const score = Number(item.score || 0);
-            const wornCur = findWornForItemSlot(wornMap, item.slot);
-            const delta = item.score_delta !== undefined
-              ? Number(item.score_delta)
-              : (score - Number(wornCur?.score || 0));
-            const isUp = item.is_upgrade !== undefined ? !!item.is_upgrade : delta > 0;
-            const sel = String(item.id) === String(state.selectedBagItemId);
-            const cnt = Number(item.count || item.qty || 1);
-            const scoreTxt = score > 0 ? fmtSocketScore(score) : (cnt > 1 ? '×' + cnt : tInfo.name);
-            const meta = resolveItemGearMeta(item);
-            return `
-              <button type="button" class="bag-socket tier-${tInfo.idx} ${sel ? 'is-selected' : ''} ${isUp ? 'is-upgrade' : ''}" data-gear-tier="${meta.gear_tier}" data-select-bag-item="${esc(item.id)}" data-artifact-kind="bag" title="${esc(`${nm} (${meta.gear_tier_code}·${meta.set_name} · 评分${scoreTxt})`)}">
-                <span class="eq-tier-seal t${tInfo.idx}">${esc(tInfo.seal)}</span>
-                <span class="eq-era-badge">${esc(meta.gear_tier_code)}</span>
-                <span class="eq-set-chop" style="--set-color:${esc(meta.set_color)};" title="${esc(meta.set_name)}">${esc(meta.set_seal)}</span>
-                ${isUp ? '<span class="bag-up-arrow" aria-label="可提升">▲</span>' : ''}
-                <span class="bag-socket-ico">${artifactSvgHtml(item.slot, tInfo.name, nm)}</span>
-                <span class="bag-socket-score">${esc(scoreTxt)}</span>
-              </button>
-            `;
-          }).join('') : '<p class="bag-empty-hint">暂无闲置法器</p>'}
-        </div>
-      </div>
+      ${bodyHtml}
     `;
     setPaneHtmlIfChanged('bag', pane, html);
   }
@@ -11038,24 +11236,36 @@
             const recPower = Number(z.rec_power || (lvNum > 0 ? lvNum * 120 : 0));
             const expRate = Number(z.exp || 0);
             const unlocked = z.unlocked !== false;
-            const active = !activeBattle && curArea === z.id && !squadActive;
+            const schedHunt = w.xx?.schedule?.mode === 'hunt' && w.xx?.schedule?.target_id === z.id;
+            const active = !activeBattle && (schedHunt || (curArea === z.id && w.zone?.hunting)) && !squadActive;
             const drop = resolveAreaGearDrop(z, idx);
+            const pv = (w.xx?.combat?.area_previews && w.xx.combat.area_previews[z.id]) || null;
+            const riskCls = pv?.risk_level === '凶险' ? 'is-red' : pv?.risk_level === '可控' ? 'is-gold' : 'is-jade';
             return `
               <div class="v-tile ${active ? 'is-active' : ''} ${unlocked ? '' : 'is-locked'}">
                 <div class="v-tile-top">
                   <span class="v-tile-name">${uiIco('map', active ? 'jade' : unlocked ? 'ink' : 'muted', 'is-sm')}<span>${esc(dispName)}</span></span>
-                  <span class="v-pill ${active ? 'is-jade' : 'is-gold'}">${expRate > 0 ? `${fmtNum(expRate)}修` : (recPower > 0 ? `战${fmtNum(recPower)}` : esc(dispMap))}</span>
+                  ${pv ? `<span class="v-pill ${riskCls}">${esc(pv.risk_level)}</span>` : `<span class="v-pill ${active ? 'is-jade' : 'is-gold'}">${expRate > 0 ? `${fmtNum(expRate)}修` : (recPower > 0 ? `战${fmtNum(recPower)}` : esc(dispMap))}</span>`}
                 </div>
                 <div class="v-tile-mob-line">
                   ${mobRealm ? `<span class="mob-realm-pill">${esc(mobRealm)}</span>` : ''}
+                  ${pv?.beast_element_name ? `<span class="xx-el-mini">${esc(pv.beast_element_name)}系</span>` : ''}
                   <span class="v-tile-sub">${esc(dispMap)}</span>
                 </div>
-                <div class="area-set-drop" style="--set-color:${esc(drop.color)};">
-                  <span class="area-set-drop-chop">${esc(drop.seal)}</span>
-                  <span>${esc(drop.code)} · ${esc(drop.set_name)}</span>
-                </div>
+                ${pv ? `
+                  <div class="xx-area-metrics">
+                    <span>${pv.kills_per_hr}斩/时</span>
+                    <span>+${fmtNum(pv.exp_per_hr)}修/时</span>
+                    <span>丹${pv.pills_per_hr}/时</span>
+                  </div>
+                ` : `
+                  <div class="area-set-drop" style="--set-color:${esc(drop.color)};">
+                    <span class="area-set-drop-chop">${esc(drop.seal)}</span>
+                    <span>${esc(drop.code)} · ${esc(drop.set_name)}</span>
+                  </div>
+                `}
                 <div class="v-tile-acts">
-                  <button type="button" class="btn-ink btn-xs ${!unlocked ? '' : active ? '' : 'is-primary'}" data-go-area="${esc(z.id)}" data-go-name="${esc(dispName)}" ${unlocked ? '' : 'disabled'}>${!unlocked ? '未解' : active ? '挂机中' : '前往'}</button>
+                  <button type="button" class="btn-ink btn-xs ${!unlocked ? '' : active ? '' : 'is-primary'}" data-go-area="${esc(z.id)}" data-go-name="${esc(dispName)}" ${unlocked ? '' : 'disabled'}>${!unlocked ? '未解' : active ? '狩猎中' : '前往'}</button>
                 </div>
               </div>
             `;
@@ -11063,8 +11273,99 @@
         </div>
       `;
 
+    // 战斗心法与丹毒控制卡（w.xx.combat）
+    const cb = w.xx?.combat || {};
+    const mind = cb.mind || { preset: 'balanced', strategy: 'combo', hp_pill_pct: 35, mp_pill_pct: 30, rest_hp_pct: 65, retreat_hp_pct: 20 };
+    const hpCur = Number(cb.hp ?? ab.hp ?? 100);
+    const hpMax = Math.max(1, Number(cb.max_hp ?? ab.maxHp ?? 100));
+    const mpCur = Number(cb.mp ?? 50);
+    const mpMax = Math.max(1, Number(cb.max_mp ?? 50));
+    const poisonVal = Number(cb.dan_poison ?? 0);
+    const poisonState = String(cb.dan_poison_state || '清澄');
+    const poisonCls = poisonVal >= 100 ? 'is-red' : poisonVal >= 60 ? 'is-gold' : 'is-jade';
+
+    const mindCardHtml = `
+      <div class="ink-card xx-card xx-mind-card" id="adv-mind-card">
+        <div class="v-card-head">
+          <span class="v-card-title">${uiIco('shield', 'jade', 'is-sm')}<span>心法与丹毒</span></span>
+          <span class="v-pill ${poisonCls}">丹毒 ${Math.round(poisonVal)} · ${esc(poisonState)}</span>
+        </div>
+        <div class="xx-vitals-row">
+          <div class="xx-vital-item">
+            <span>气血 <b>${fmtNum(hpCur)}/${fmtNum(hpMax)}</b></span>
+            <div class="v-prog-bar"><div class="v-prog-fill is-red" style="width:${Math.min(100, Math.round((hpCur / hpMax) * 100))}%"></div></div>
+          </div>
+          <div class="xx-vital-item">
+            <span>剑意 <b>${fmtNum(mpCur)}/${fmtNum(mpMax)}</b></span>
+            <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${Math.min(100, Math.round((mpCur / mpMax) * 100))}%"></div></div>
+          </div>
+        </div>
+        <div class="xx-mind-pills-row">
+          <span class="xx-mind-lbl">预设</span>
+          <div class="xx-mind-pills" role="group" aria-label="心法预设">
+            ${[
+              { id: 'steady', label: '稳' },
+              { id: 'balanced', label: '衡' },
+              { id: 'frugal', label: '省丹' },
+            ].map((p) => `<button type="button" class="xx-filter-chip ${mind.preset === p.id ? 'is-active' : ''}" data-xx-mind-preset="${p.id}">${p.label}</button>`).join('')}
+          </div>
+        </div>
+        <div class="xx-mind-pills-row">
+          <span class="xx-mind-lbl">出招</span>
+          <div class="xx-mind-pills" role="group" aria-label="剑诀策略">
+            ${[
+              { id: 'combo', label: '相生连击' },
+              { id: 'primary', label: '主脉专精' },
+              { id: 'sustain', label: '续航护体' },
+            ].map((s) => `<button type="button" class="xx-filter-chip ${mind.strategy === s.id ? 'is-active' : ''}" data-xx-mind-strategy="${s.id}">${s.label}</button>`).join('')}
+          </div>
+        </div>
+        <div class="xx-mind-thresh-grid">
+          <label class="xx-thresh-cell">
+            <span>血药&lt;</span>
+            <select data-xx-mind-field="hp_pill_pct" aria-label="气血吃药阈值">
+              ${[15, 22, 30, 35, 45, 50, 60].map((n) => `<option value="${n}" ${Number(mind.hp_pill_pct) === n ? 'selected' : ''}>${n}%</option>`).join('')}
+            </select>
+          </label>
+          <label class="xx-thresh-cell">
+            <span>意药&lt;</span>
+            <select data-xx-mind-field="mp_pill_pct" aria-label="剑意吃药阈值">
+              ${[10, 15, 20, 30, 40, 50].map((n) => `<option value="${n}" ${Number(mind.mp_pill_pct) === n ? 'selected' : ''}>${n}%</option>`).join('')}
+            </select>
+          </label>
+          <label class="xx-thresh-cell">
+            <span>休整&lt;</span>
+            <select data-xx-mind-field="rest_hp_pct" aria-label="休整气血阈值">
+              ${[45, 55, 65, 75, 85].map((n) => `<option value="${n}" ${Number(mind.rest_hp_pct) === n ? 'selected' : ''}>${n}%</option>`).join('')}
+            </select>
+          </label>
+          <label class="xx-thresh-cell">
+            <span>撤退&lt;</span>
+            <select data-xx-mind-field="retreat_hp_pct" aria-label="撤退气血阈值">
+              ${[10, 15, 20, 25, 30, 40].map((n) => `<option value="${n}" ${Number(mind.retreat_hp_pct) === n ? 'selected' : ''}>${n}%</option>`).join('')}
+            </select>
+          </label>
+        </div>
+      </div>
+    `;
+
+    // 将未解锁的后期玩法折叠为单行预告（零锁墙轰炸）
+    const lockedNames = [];
+    if (!spiritRealmsUnlocked) lockedNames.push('山海灵境');
+    if (!tombUnlocked) lockedNames.push('剑冢妖王');
+    if (!advUnlocked) lockedNames.push('无尽试炼');
+    const lockedTeaserHtml = lockedNames.length ? `
+      <div class="feat-locked-strip xx-locked-teaser" role="button" tabindex="0" data-locked-feat="${!tombUnlocked ? 'sword_tomb' : (!spiritRealmsUnlocked ? 'spirit_realms' : 'advanced')}">
+        <span class="feat-lock-tag">高阶</span>
+        <span class="feat-locked-txt"><strong>${esc(lockedNames.join(' · '))}</strong> — 随境界突破渐次开启</span>
+      </div>
+    ` : '';
+
     const html = `
-      <!-- 卡 1：山海挂机地标（单刷历练 / 组队挂机 统一切换） -->
+      <!-- 卡 1：心法与丹毒 -->
+      ${mindCardHtml}
+
+      <!-- 卡 2：山海挂机地标（单刷历练 / 组队挂机 统一切换） -->
       <div class="ink-card adv-zones-card">
         <div class="v-card-head">
           <span class="v-card-title">${uiIco('map', 'jade')}<span>${advMode === 'squad' ? '剑队挂机' : '山海历练'}</span></span>
@@ -11077,15 +11378,10 @@
         ${huntModeBodyHtml}
       </div>
 
-      ${spiritRealmsUnlocked ? spiritRealmsCardHtml : `
-      <div class="feat-locked-strip" role="button" tabindex="0" data-locked-feat="spirit_realms">
-        <span class="feat-lock-tag">${esc(getUnlockShortTag('spirit_realms'))}</span>
-        <span class="feat-locked-txt"><strong>山海灵境</strong> — ${esc(getUnlockHint('spirit_realms'))}</span>
-      </div>
-      `}
+      ${spiritRealmsUnlocked ? spiritRealmsCardHtml : ''}
 
       ${tombUnlocked ? `
-      <!-- 卡 2：剑冢妖王（5重封印进度 + 战力比进度条） -->
+      <!-- 卡 3：剑冢妖王（5重封印进度 + 战力比进度条） -->
       <div class="ink-card adv-dungeon-card">
         <div class="v-card-head">
           <span class="v-card-title">${uiIco('tomb', 'red')}<span>剑冢妖王</span></span>
@@ -11138,15 +11434,10 @@
           }).join('')}
         </div>
       </div>
-      ` : `
-      <div class="feat-locked-strip" role="button" tabindex="0" data-locked-feat="sword_tomb">
-        <span class="feat-lock-tag">${esc(getUnlockShortTag('sword_tomb'))}</span>
-        <span class="feat-locked-txt"><strong>剑冢妖王</strong> — ${esc(getUnlockHint('sword_tomb'))}</span>
-      </div>
-      `}
+      ` : ''}
 
       ${advUnlocked ? `
-      <!-- 卡 3：无尽试炼 & 山海奇遇（2瓦片极简行） -->
+      <!-- 卡 4：无尽试炼 & 山海奇遇（2瓦片极简行） -->
       <div class="ink-card" style="padding:9px 10px;">
         <div class="v-tile-grid">
           <div class="v-tile ${w.endless_trial?.active ? 'is-active' : ''}">
@@ -11179,12 +11470,9 @@
         `${cxClaimable > 0 ? `<span class="acc-ready-pill">图鉴 ${cxClaimable}</span>` : ''}图鉴 ${cxUnlocked}/${cxTotal} · ${party.count || 1}/${party.max || 5}人`,
         extraAdventureHtml
       )}
-      ` : `
-      <div class="feat-locked-strip" role="button" tabindex="0" data-locked-feat="advanced">
-        <span class="feat-locked-ico" aria-hidden="true">🔒</span>
-        <span class="feat-locked-txt"><strong>剑冢妖王 · 无尽试炼</strong> — ${esc(getUnlockHint('advanced'))}</span>
-      </div>
-      `}
+      ` : ''}
+
+      ${lockedTeaserHtml}
     `;
     setPaneHtmlIfChanged('adventure', pane, html);
   }
@@ -11309,8 +11597,15 @@
       const goDfBtn = e.target.closest('[data-go-dongfu]');
       if (goDfBtn) {
         const seg = goDfBtn.dataset.goDongfu;
-        if (seg && ['array', 'farm', 'alchemy', 'explore'].includes(seg)) {
+        if (seg && ['gather', 'alchemy', 'forge', 'talisman'].includes(seg)) {
           state.dongfuSeg = seg;
+        } else if (seg && ['herb', 'wood', 'mine', 'fish'].includes(seg)) {
+          state.dongfuSeg = 'gather';
+          state.gatherFilter = seg;
+        } else if (seg === 'farm' || seg === 'herbs') {
+          state.dongfuSeg = 'gather';
+        } else if (seg === 'craft') {
+          state.dongfuSeg = 'forge';
         }
         playSwordChime('normal');
         switchTab('dongfu');
@@ -11795,6 +12090,15 @@
     // 移动端底部修为渡劫条按钮交互
     $('#btn-mob-cult-ascend')?.addEventListener('click', async () => {
       const btn = $('#btn-mob-cult-ascend');
+      if (btn?.dataset.canBreakLayer === '1' && state.world?.xx?.breakthrough?.can_break_layer) {
+        const res = await doAction('xx_break_layer', { pill_quality: state.selectedBreakPillQuality || '' });
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('victory');
+          renderAll();
+        }
+        return;
+      }
       if (btn?.dataset.canAscend === '1' || state.world?.ascension?.can_attempt) {
         const launched = await triggerAscension({ useElixir: false });
         if (!launched) {
@@ -11802,12 +12106,108 @@
         }
         return;
       }
+      state.cultivateSeg = 'realm';
       if (switchTab('cultivate')) playSwordChime('normal');
     });
 
-    // 问道章程 / 六步渐进问道指引条：章程 CTA / 领赏 / 一键前往对应系统 / 收起引导
+    // 单线程日程条快捷交互（点击主区域跳往对应页签 / 吐纳 / 恢复搁置）
+    $('#sched-strip-main')?.addEventListener('click', () => {
+      const mode = state.world?.xx?.schedule?.mode || 'meditate';
+      playSwordChime('normal');
+      if (mode === 'gather' || mode === 'craft') {
+        switchTab('dongfu');
+      } else if (mode === 'hunt') {
+        switchTab('adventure');
+      } else {
+        state.cultivateSeg = 'realm';
+        switchTab('cultivate');
+      }
+    });
+    $('#btn-sched-quick')?.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const res = await doAction('xx_schedule_set', { mode: 'meditate' });
+      if (res) {
+        playSwordChime('normal');
+        renderMobileScheduleStrip();
+      }
+    });
+    $('#btn-sched-resume')?.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const res = await doAction('xx_schedule_resume', {});
+      if (res) {
+        playSwordChime('crit');
+        renderMobileScheduleStrip();
+      }
+    });
+
+    // 八步入门 / 问道章程 / 旧引导条：开始入门 / 领赏 / 一键直达对应系统与分页
     $('#btn-guide-go')?.addEventListener('click', async () => {
       const btn = $('#btn-guide-go');
+      if (btn?.dataset.guideTarget === 'guide8') {
+        const gMode = btn.dataset.guide8Mode || 'go';
+        const stepId = btn.dataset.guide8StepId || '';
+        const gTarget = btn.dataset.guide8Target || '';
+        if (gMode === 'ack') {
+          const res = await doAction('xx_guide8_ack', {});
+          if (res) {
+            InkVfx.spawnSpiritBurst();
+            playSwordChime('victory');
+            state.hudCache.guideRoute = '';
+            state.hudCache.guideGoLbl = '';
+            renderMobileGuideStrip();
+          }
+          return;
+        }
+        if (gMode === 'claim' && stepId) {
+          const res = await doAction('xx_guide8_claim', { step_id: stepId });
+          if (res) {
+            InkVfx.spawnSpiritBurst();
+            playSwordChime('victory');
+            state.hudCache.guideRoute = '';
+            state.hudCache.guideGoLbl = '';
+            renderMobileGuideStrip();
+          }
+          return;
+        }
+        playSwordChime('normal');
+        if (stepId === 'g2_herb' || gTarget === 'dongfu_gather_herb') {
+          state.dongfuSeg = 'gather';
+          state.gatherFilter = 'herb';
+          switchTab('dongfu');
+          renderDongfuTab();
+        } else if (stepId === 'g3_wood' || gTarget === 'dongfu_gather_wood') {
+          state.dongfuSeg = 'gather';
+          state.gatherFilter = 'wood';
+          switchTab('dongfu');
+          renderDongfuTab();
+        } else if (stepId === 'g4_deposit' || gTarget === 'bag_deposit') {
+          state.bagSeg = 'inv';
+          switchTab('bag');
+          renderBagTab();
+        } else if (stepId === 'g5_alchemy' || gTarget === 'dongfu_craft_cult_pill') {
+          state.dongfuSeg = 'alchemy';
+          switchTab('dongfu');
+          renderDongfuTab();
+        } else if (stepId === 'g6_meditate' || gTarget === 'meditate_pill') {
+          state.cultivateSeg = 'realm';
+          switchTab('cultivate');
+          renderCultivateTab();
+        } else if (stepId === 'g7_meridian' || gTarget === 'meridian_set') {
+          state.cultivateSeg = 'elements';
+          switchTab('cultivate');
+          renderCultivateTab();
+        } else if (stepId === 'g8_forge_hunt' || gTarget === 'forge_or_hunt') {
+          state.adventureMode = 'solo';
+          switchTab('adventure');
+          renderAdventureTab();
+        } else {
+          state.dongfuSeg = 'forge';
+          switchTab('dongfu');
+          renderDongfuTab();
+        }
+        return;
+      }
+
       const charterAct = btn?.dataset.charterAction || '';
       if (charterAct) {
         handleMobileCharterAction(charterAct);
@@ -11900,7 +12300,11 @@
     $('#btn-guide-dismiss')?.addEventListener('click', async () => {
       state.guideLocalDismissed = true;
       renderMobileGuideStrip();
-      await doAction('guide_dismiss', { dismissed: true }, true);
+      if (state.world?.xx?.guide8?.active) {
+        await doAction('xx_guide8_skip', { dismissed: true }, true);
+      } else {
+        await doAction('guide_dismiss', { dismissed: true }, true);
+      }
       toast('已收起新手引导，可在「设置」中随时重看');
     });
 
@@ -12087,13 +12491,15 @@
 
       if (act === 'replay_guide') {
         state.guideLocalDismissed = false;
+        await doAction('xx_guide8_skip', { dismissed: false }, true);
         const res = await doAction('guide_dismiss', { dismissed: false }, true);
         if (res && state.world?.guide) state.world.guide.dismissed = false;
         state.hudCache.guideRoute = '';
+        state.hudCache.guideGoLbl = '';
         renderMobileGuideStrip();
         playSwordChime('normal');
         switchTab('dao');
-        toast('已重新开启双线新手引导');
+        toast('已重新开启八步新手入门引导');
         return;
       }
 
@@ -12123,6 +12529,170 @@
     });
 
     $('#pane-cultivate')?.addEventListener('click', async (e) => {
+      const cultSegBtn = e.target.closest('[data-cult-seg]');
+      if (cultSegBtn) {
+        const nextSeg = cultSegBtn.dataset.cultSeg;
+        if (nextSeg && ['realm', 'elements', 'sword'].includes(nextSeg) && state.cultivateSeg !== nextSeg) {
+          state.cultivateSeg = nextSeg;
+          playSwordChime('normal');
+          renderCultivateTab();
+        }
+        return;
+      }
+      const breakQualBtn = e.target.closest('[data-xx-break-qual]');
+      if (breakQualBtn) {
+        const q = breakQualBtn.dataset.xxBreakQual || '';
+        state.selectedBreakPillQuality = state.selectedBreakPillQuality === q ? '' : q;
+        playSwordChime('normal');
+        renderCultivateTab();
+        return;
+      }
+      if (e.target.closest('[data-xx-break-layer]')) {
+        const res = await doAction('xx_break_layer', { pill_quality: state.selectedBreakPillQuality || '' });
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('victory');
+          renderAll();
+        }
+        return;
+      }
+      const schedModeBtn = e.target.closest('[data-xx-sched-mode]');
+      if (schedModeBtn) {
+        const mode = schedModeBtn.dataset.xxSchedMode || 'meditate';
+        const res = await doAction('xx_schedule_set', { mode });
+        if (res) {
+          playSwordChime('normal');
+          renderAll();
+        }
+        return;
+      }
+      const quickCultPillBtn = e.target.closest('[data-xx-quick-cult-pill]');
+      if (quickCultPillBtn) {
+        const item_id = quickCultPillBtn.dataset.xxQuickCultPill || '';
+        const quality = quickCultPillBtn.dataset.xxPillQual || 'common';
+        const res = await doAction('xx_bag_use', { item_id, quality, qty: 1 });
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('victory');
+          renderAll();
+        }
+        return;
+      }
+      const pickPrim = e.target.closest('[data-xx-pick-primary]')?.dataset.xxPickPrimary;
+      if (pickPrim) {
+        state.meridianDraftPrimary = pickPrim;
+        if (state.meridianDraftSecondary === pickPrim) {
+          state.meridianDraftSecondary = XX_ELEMENT_ORDER.find((x) => x !== pickPrim) || 'water';
+        }
+        playSwordChime('normal');
+        renderCultivateTab();
+        return;
+      }
+      const pickSec = e.target.closest('[data-xx-pick-secondary]')?.dataset.xxPickSecondary;
+      if (pickSec && pickSec !== state.meridianDraftPrimary) {
+        state.meridianDraftSecondary = pickSec;
+        playSwordChime('normal');
+        renderCultivateTab();
+        return;
+      }
+      if (e.target.closest('[data-xx-meridian-submit]')) {
+        const primary = state.meridianDraftPrimary || 'metal';
+        const secondary = state.meridianDraftSecondary || 'water';
+        const res = await doAction('xx_meridian_set', { primary, secondary });
+        if (res) {
+          state.meridianEditing = false;
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('victory');
+          renderAll();
+        }
+        return;
+      }
+      if (e.target.closest('[data-xx-meridian-edit]')) {
+        const seCur = state.world?.xx?.sword_elements || {};
+        state.meridianDraftPrimary = seCur.primary || 'metal';
+        state.meridianDraftSecondary = seCur.secondary || 'water';
+        state.meridianEditing = true;
+        playSwordChime('normal');
+        renderCultivateTab();
+        return;
+      }
+      if (e.target.closest('[data-xx-meridian-cancel]')) {
+        state.meridianEditing = false;
+        playSwordChime('normal');
+        renderCultivateTab();
+        return;
+      }
+      if (e.target.closest('[data-xx-spell-auto]')) {
+        const res = await doAction('xx_spell_auto_setup', {});
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('victory');
+          renderCultivateTab();
+        }
+        return;
+      }
+      const clearSlotBtn = e.target.closest('[data-xx-clear-slot]');
+      if (clearSlotBtn) {
+        e.stopPropagation();
+        const slot_idx = Number(clearSlotBtn.dataset.xxClearSlot || 0);
+        const res = await doAction('xx_spell_equip', { slot_idx, spell_id: null });
+        if (res) {
+          playSwordChime('normal');
+          renderCultivateTab();
+        }
+        return;
+      }
+      const selSlotEl = e.target.closest('[data-xx-select-slot]');
+      if (selSlotEl) {
+        state.selectedSpellSlot = Number(selSlotEl.dataset.xxSelectSlot || 0);
+        playSwordChime('normal');
+        renderCultivateTab();
+        return;
+      }
+      const unlockSpellBtn = e.target.closest('[data-xx-spell-unlock]');
+      if (unlockSpellBtn && !unlockSpellBtn.disabled) {
+        const spell_id = unlockSpellBtn.dataset.xxSpellUnlock || '';
+        const res = await doAction('xx_spell_unlock', { spell_id });
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('crit');
+          renderCultivateTab();
+        }
+        return;
+      }
+      const equipSpellBtn = e.target.closest('[data-xx-spell-equip]');
+      if (equipSpellBtn) {
+        const spell_id = equipSpellBtn.dataset.xxSpellEquip || '';
+        const slot_idx = Number(state.selectedSpellSlot || 0);
+        const res = await doAction('xx_spell_equip', { slot_idx, spell_id });
+        if (res) {
+          playSwordChime('normal');
+          renderCultivateTab();
+        }
+        return;
+      }
+      const refBtn = e.target.closest('[data-xx-refine-el]');
+      if (refBtn && !refBtn.disabled) {
+        const element = refBtn.dataset.xxRefineEl || '';
+        const stat = refBtn.dataset.xxRefineStat || 'power';
+        const res = await doAction('xx_spell_refine', { element, stat });
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('crit');
+          renderCultivateTab();
+        }
+        return;
+      }
+      if (e.target.closest('[data-xx-sword-forge]')) {
+        const res = await doAction('xx_sword_forge_xx', {});
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('victory');
+          renderAll();
+        }
+        return;
+      }
+
       const lockedFeatEl = e.target.closest('[data-locked-feat]');
       if (lockedFeatEl) {
         const fk = lockedFeatEl.dataset.lockedFeat || 'cultivate';
@@ -12293,20 +12863,87 @@
       const segBtn = e.target.closest('[data-df-seg]');
       if (segBtn) {
         const nextSeg = segBtn.dataset.dfSeg;
-        const dfFeatMap = {
-          herbs: 'dongfu_farm',
-          alchemy: 'dongfu_alchemy',
-          craft: 'dongfu_craft',
-          scripture: 'dongfu_library',
-        };
-        const reqFeat = dfFeatMap[nextSeg];
-        if (reqFeat && !isFeatureUnlocked(reqFeat)) {
-          playSwordChime('normal');
-          toast(getUnlockHint(reqFeat));
-          return;
-        }
-        if (nextSeg && ['herbs', 'alchemy', 'craft', 'scripture'].includes(nextSeg) && state.dongfuSeg !== nextSeg) {
+        if (nextSeg && ['gather', 'alchemy', 'forge', 'talisman'].includes(nextSeg) && state.dongfuSeg !== nextSeg) {
           state.dongfuSeg = nextSeg;
+          playSwordChime('normal');
+          renderDongfuTab();
+        }
+        return;
+      }
+
+      const gFilterBtn = e.target.closest('[data-xx-gather-filter]');
+      if (gFilterBtn) {
+        const nextF = gFilterBtn.dataset.xxGatherFilter;
+        if (nextF && ['herb', 'wood', 'mine', 'fish'].includes(nextF) && state.gatherFilter !== nextF) {
+          state.gatherFilter = nextF;
+          playSwordChime('normal');
+          renderDongfuTab();
+        }
+        return;
+      }
+
+      const fFilterBtn = e.target.closest('[data-xx-forge-filter]');
+      if (fFilterBtn) {
+        const nextF = fFilterBtn.dataset.xxForgeFilter;
+        if (nextF && ['smelt', 'tool', 'gear', 'sand'].includes(nextF) && state.forgeFilter !== nextF) {
+          state.forgeFilter = nextF;
+          playSwordChime('normal');
+          renderDongfuTab();
+        }
+        return;
+      }
+
+      const gatherBtn = e.target.closest('[data-xx-sched-gather]');
+      if (gatherBtn && !gatherBtn.disabled) {
+        const target_id = gatherBtn.dataset.xxSchedGather || '';
+        const count = Number(gatherBtn.dataset.xxCount || 0);
+        const loop = gatherBtn.dataset.xxLoop === '1';
+        const queue = gatherBtn.dataset.xxQueue === '1';
+        const res = await doAction('xx_schedule_set', { mode: 'gather', target_id, count, loop, queue });
+        if (res) {
+          playSwordChime('normal');
+          renderAll();
+        }
+        return;
+      }
+
+      const craftBtn = e.target.closest('[data-xx-sched-craft]');
+      if (craftBtn && !craftBtn.disabled) {
+        const target_id = craftBtn.dataset.xxSchedCraft || '';
+        const count = Number(craftBtn.dataset.xxCount || 0);
+        const loop = craftBtn.dataset.xxLoop === '1';
+        const queue = craftBtn.dataset.xxQueue === '1';
+        const res = await doAction('xx_schedule_set', { mode: 'craft', target_id, count, loop, queue });
+        if (res) {
+          playSwordChime('crit');
+          renderAll();
+        }
+        return;
+      }
+
+      if (e.target.closest('[data-xx-sched-stop]')) {
+        const res = await doAction('xx_schedule_stop', {});
+        if (res) {
+          playSwordChime('normal');
+          renderAll();
+        }
+        return;
+      }
+
+      if (e.target.closest('[data-xx-sched-resume]')) {
+        const res = await doAction('xx_schedule_resume', {});
+        if (res) {
+          playSwordChime('crit');
+          renderAll();
+        }
+        return;
+      }
+
+      const qDelBtn = e.target.closest('[data-xx-queue-del]');
+      if (qDelBtn) {
+        const index = Number(qDelBtn.dataset.xxQueueDel ?? -1);
+        const res = await doAction('xx_schedule_queue_del', { index });
+        if (res) {
           playSwordChime('normal');
           renderDongfuTab();
         }
@@ -12618,7 +13255,144 @@
       }
     });
 
+    $('#pane-bag')?.addEventListener('change', (e) => {
+      const protChk = e.target.closest('[data-xx-toggle-protect]');
+      if (protChk) {
+        state.useProtectOnEnhance = Boolean(protChk.checked);
+      }
+    });
+
     $('#pane-bag')?.addEventListener('click', async (e) => {
+      const bagSegBtn = e.target.closest('[data-bag-seg]');
+      if (bagSegBtn) {
+        const nextSeg = bagSegBtn.dataset.bagSeg;
+        if (nextSeg && ['equip', 'inv', 'wh'].includes(nextSeg) && state.bagSeg !== nextSeg) {
+          state.bagSeg = nextSeg;
+          hideArtifactTooltip(true);
+          playSwordChime('normal');
+          renderBagTab();
+        }
+        return;
+      }
+      const whFilterBtn = e.target.closest('[data-xx-wh-filter]');
+      if (whFilterBtn) {
+        const nextF = whFilterBtn.dataset.xxWhFilter;
+        if (nextF && ['all', 'pill', 'mat', 'tool'].includes(nextF) && state.whFilter !== nextF) {
+          state.whFilter = nextF;
+          playSwordChime('normal');
+          renderBagTab();
+        }
+        return;
+      }
+      if (e.target.closest('[data-xx-deposit-all]')) {
+        const res = await doAction('xx_bag_deposit_all', {});
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('victory');
+          renderAll();
+        }
+        return;
+      }
+      const useBtn = e.target.closest('[data-xx-bag-use]');
+      if (useBtn) {
+        const item_id = useBtn.dataset.xxBagUse || '';
+        const quality = useBtn.dataset.xxQual || 'common';
+        const res = await doAction('xx_bag_use', { item_id, quality, qty: 1 });
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('victory');
+          renderAll();
+        }
+        return;
+      }
+      const toolBtn = e.target.closest('[data-xx-equip-tool]');
+      if (toolBtn) {
+        const item_id = toolBtn.dataset.xxEquipTool || '';
+        const tool_slot = toolBtn.dataset.xxToolSlot || '';
+        const res = await doAction('xx_equip_tool', { tool_slot, item_id });
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('crit');
+          renderAll();
+        }
+        return;
+      }
+      const sellBtn = e.target.closest('[data-xx-bag-sell]');
+      if (sellBtn && !sellBtn.disabled) {
+        const source = sellBtn.dataset.xxBagSell || 'warehouse';
+        const item_id = sellBtn.dataset.xxItem || '';
+        const quality = sellBtn.dataset.xxQual || 'common';
+        const qty = Number(sellBtn.dataset.xxQty || 1);
+        const res = await doAction('xx_bag_sell', { source, item_id, quality, qty });
+        if (res) {
+          playSwordChime('normal');
+          renderAll();
+        }
+        return;
+      }
+      if (e.target.closest('[data-xx-sell-batch-low]')) {
+        const res = await doAction('xx_bag_sell', { source: 'warehouse', batch_low: true });
+        if (res) {
+          playSwordChime('victory');
+          renderAll();
+        }
+        return;
+      }
+      const wdBtn = e.target.closest('[data-xx-withdraw]');
+      if (wdBtn) {
+        const item_id = wdBtn.dataset.xxWithdraw || '';
+        const quality = wdBtn.dataset.xxQual || 'common';
+        const qty = Number(wdBtn.dataset.xxQty || 1);
+        const res = await doAction('xx_bag_withdraw', { item_id, quality, qty });
+        if (res) {
+          playSwordChime('normal');
+          renderBagTab();
+        }
+        return;
+      }
+      const lockBtn = e.target.closest('[data-xx-bag-lock]');
+      if (lockBtn) {
+        const key = lockBtn.dataset.xxBagLock || '';
+        const res = await doAction('xx_bag_lock', { source: 'warehouse', key });
+        if (res) {
+          playSwordChime('normal');
+          renderBagTab();
+        }
+        return;
+      }
+      const enhBtn = e.target.closest('[data-xx-gear-enhance]');
+      if (enhBtn) {
+        const slot_or_id = enhBtn.dataset.xxGearEnhance || '';
+        const res = await doAction('xx_gear_enhance', { slot_or_id, use_protect: Boolean(state.useProtectOnEnhance) });
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('crit');
+          renderAll();
+        }
+        return;
+      }
+      const repBtn = e.target.closest('[data-xx-gear-repair]');
+      if (repBtn) {
+        const slot_or_id = repBtn.dataset.xxGearRepair || '';
+        const res = await doAction('xx_gear_repair', { slot_or_id });
+        if (res) {
+          playSwordChime('normal');
+          renderAll();
+        }
+        return;
+      }
+      const decBtn = e.target.closest('[data-xx-gear-decompose]');
+      if (decBtn) {
+        const item_id = decBtn.dataset.xxGearDecompose || '';
+        const res = await doAction('xx_gear_decompose', { item_id });
+        if (res) {
+          state.selectedBagItemId = null;
+          playSwordChime('normal');
+          renderAll();
+        }
+        return;
+      }
+
       if (e.target.closest('[data-open-codex]')) {
         playSwordChime('normal');
         openCodexModal(state.codexTab || 'mobs');
@@ -12626,21 +13400,11 @@
       }
       const wornSlotEl = e.target.closest('[data-artifact-kind="worn"]');
       if (wornSlotEl) {
-        const found = lookupArtifactFromEl(wornSlotEl);
-        if (found) {
-          if (state.activeTipPinned && state.activeTipKey === found.tipKey) {
-            hideArtifactTooltip(true);
-          } else {
-            hideArtifactTooltip(true);
-            wornSlotEl.classList.add('is-active-tip');
-            showArtifactTooltip(found.item, found.wornCur, wornSlotEl, {
-              isWorn: true,
-              tipKey: found.tipKey,
-              pinned: true,
-            });
-            playSwordChime('normal');
-          }
-        }
+        const slotKey = wornSlotEl.dataset.artifactSlot || '';
+        state.selectedWornSlot = state.selectedWornSlot === slotKey ? null : slotKey;
+        hideArtifactTooltip(true);
+        playSwordChime('normal');
+        renderBagTab();
         return;
       }
       const selItem = e.target.closest('[data-select-bag-item]')?.dataset.selectBagItem;
@@ -12725,7 +13489,38 @@
       }
     });
 
+    $('#pane-adventure')?.addEventListener('change', async (e) => {
+      const sel = e.target.closest('[data-xx-mind-field]');
+      if (!sel) return;
+      const field = sel.dataset.xxMindField || '';
+      const val = Number(sel.value || 30);
+      if (field) {
+        const res = await doAction('xx_mind_set', { [field]: val });
+        if (res) playSwordChime('normal');
+      }
+    });
+
     $('#pane-adventure')?.addEventListener('click', async (e) => {
+      const presetBtn = e.target.closest('[data-xx-mind-preset]');
+      if (presetBtn) {
+        const preset = presetBtn.dataset.xxMindPreset || 'balanced';
+        const res = await doAction('xx_mind_set', { preset });
+        if (res) {
+          playSwordChime('normal');
+          renderAdventureTab();
+        }
+        return;
+      }
+      const stratBtn = e.target.closest('[data-xx-mind-strategy]');
+      if (stratBtn) {
+        const strategy = stratBtn.dataset.xxMindStrategy || 'combo';
+        const res = await doAction('xx_mind_set', { strategy });
+        if (res) {
+          playSwordChime('normal');
+          renderAdventureTab();
+        }
+        return;
+      }
       const learnFormBtn = e.target.closest('[data-learn-formation]');
       if (learnFormBtn && !learnFormBtn.disabled) {
         const formationId = learnFormBtn.dataset.learnFormation || '';
@@ -12893,11 +13688,10 @@
       if (state.adventureMode === 'solo' || state.world?.squad_idle?.mode === 'squad') {
         await doAction('squad_set_mode', { mode: 'solo', area }, true);
       }
-      const resArea = await doAction('zone_area', { area });
-      if (!resArea) return;
-      await doAction('zone_hunt', { skill_id: primarySkillId() }, true);
-      toast('已御剑抵达 · ' + name);
-      spiritSay('前方乃是「' + name + '」，主人小心！');
+      const resSched = await doAction('xx_schedule_set', { mode: 'hunt', target_id: area, count: 0, loop: true });
+      if (!resSched) return;
+      toast('已开启狩猎日程 · ' + name);
+      spiritSay('前方乃是「' + name + '」，飞剑护道！');
       switchTab('dao');
     });
   }

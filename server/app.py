@@ -39,6 +39,18 @@ assert _BC_SPEC is not None and _BC_SPEC.loader is not None
 _BC = importlib.util.module_from_spec(_BC_SPEC)
 _BC_SPEC.loader.exec_module(_BC)
 
+_XX_CAT_PATH = Path(__file__).resolve().with_name("xx_catalog.py")
+_XX_CAT_SPEC = importlib.util.spec_from_file_location("swordidle_xx_catalog", _XX_CAT_PATH)
+assert _XX_CAT_SPEC is not None and _XX_CAT_SPEC.loader is not None
+_XX_CAT = importlib.util.module_from_spec(_XX_CAT_SPEC)
+_XX_CAT_SPEC.loader.exec_module(_XX_CAT)
+
+_XX_ENG_PATH = Path(__file__).resolve().with_name("xx_engine.py")
+_XX_ENG_SPEC = importlib.util.spec_from_file_location("swordidle_xx_engine", _XX_ENG_PATH)
+assert _XX_ENG_SPEC is not None and _XX_ENG_SPEC.loader is not None
+_XX_ENG = importlib.util.module_from_spec(_XX_ENG_SPEC)
+_XX_ENG_SPEC.loader.exec_module(_XX_ENG)
+
 BALANCE_VERSION = _BC.BALANCE_VERSION
 CN_NUMS = _BC.CN_NUMS
 STAGE_ANCHORS = _BC.STAGE_ANCHORS
@@ -1607,7 +1619,7 @@ class SwordWorldEngine:
             self.state = self._load()
 
     def _default_state(self) -> dict:
-        return {
+        st = {
             "save_version": BALANCE_VERSION,
             "epoch": secrets.token_hex(12),
             "name": f"剑修{random.randint(1000, 9999)}",
@@ -1753,6 +1765,8 @@ class SwordWorldEngine:
                 "last_run_at": {r["id"]: 0.0 for r in SPIRIT_REALMS},
             },
         }
+        _XX_ENG.ensure_xx_state(st)
+        return st
 
     def _load(self) -> dict:
         if self.save_path.exists():
@@ -1919,6 +1933,14 @@ class SwordWorldEngine:
                 for _item in (st.get("bag") or []):
                     if isinstance(_item, dict):
                         _ensure_item_affixes(_item, fallback_stage=r_st)
+                had_xx = isinstance(st.get("xx"), dict)
+                _XX_ENG.ensure_xx_state(st)
+                if had_xx:
+                    last_xx = float((st.get("xx") or {}).get("last_xx_tick", time.time()))
+                    gap = time.time() - last_xx
+                    if gap >= 300.0:
+                        self.state = st
+                        _XX_ENG.settle_offline_xx(self, st, gap, now=time.time())
                 return st
             except Exception:
                 pass
@@ -2028,7 +2050,7 @@ class SwordWorldEngine:
     def _max_exp(self, lv: int | None = None) -> int:
         r_stage = max(0, min(len(REALMS) - 1, int(self.state.get("realm_stage", 0))))
         sub = max(1, min(_BC.realm_layers(r_stage), int(self.state.get("sub_layer", 1))))
-        return _BC.max_exp_for(r_stage, sub)
+        return _XX_CAT.get_layer_exp(r_stage, sub)
 
     def _realm_spec(self, stage: int | None = None) -> dict:
         idx = int(self.state.get("realm_stage", 0)) if stage is None else int(stage)
@@ -2896,25 +2918,36 @@ class SwordWorldEngine:
     def _feature_unlocks(self, st: dict | None = None, df: dict | None = None) -> dict:
         target = st if st is not None else self.state
         r_stage = max(0, min(len(REALMS) - 1, int(target.get("realm_stage", 0))))
+        sub_layer = max(1, int(target.get("sub_layer", 1)))
+        kills = max(int(target.get("kills", 0)), int((target.get("zone") or {}).get("kills", 0)))
+        forge_lv = int((target.get("flying_sword") or {}).get("forge_lv", 0))
+        bag_done = bool(target.get("guide_bag_done", False)) or len(target.get("worn") or {}) >= 3
         tomb_cleared = max(int(target.get("tomb_cleared", 0)), int((target.get("sword_tomb") or {}).get("cleared", 0)))
         dongfu_done = bool(target.get("guide_dongfu_done", False))
         rallied_once = bool((target.get("squad_idle") or {}).get("rallied_once", False))
         party_cnt = len(target.get("party_allies") or []) + 1
         has_school = bool(target.get("class_spec"))
 
-        sword_tomb = bool(r_stage >= 1 or tomb_cleared >= 1)
-        dongfu = True  # 炼体境即可开启基础洞府种药与炼丹，支撑真承伤续航闭环
+        # Progressive Disclosure aligned with Guide8 (xxidle Minute-0 onboarding):
+        # 1) Start (炼体1层): 修行(本命飞剑/吐纳/剑脉) + 洞府(采药/伐木/采矿/炼丹/锻造) + 行囊(行囊+灵仓) + 历练 + 设置 ALL unlocked!
+        # 2) 炼气境 (Stage 1): 解锁【六大飞剑道统功法】+【剑冢妖王】+【山海灵境】
+        # 3) 筑基境 (Stage 2): 解锁【剑灵化形/羁绊/人剑合一】+【藏经阁/分魂】+【同门组队】+【无尽试炼】
+        cultivate = True
+        sword_forge = True
+        dongfu = True
         dongfu_farm = True
         dongfu_alchemy = True
-        dongfu_craft = bool(r_stage >= 1)
-        dongfu_library = bool(r_stage >= 2)
+        dongfu_craft = True
+        sword_tomb = bool(r_stage >= 1 or tomb_cleared >= 1)
         spirit_realms = bool(r_stage >= 1)
         sword_school = bool(r_stage >= SCHOOL_UNLOCK_STAGE or has_school)
-        squad = bool(r_stage >= 2 or rallied_once or party_cnt >= 2)
+        dongfu_library = bool(r_stage >= INCARNATE_UNLOCK_STAGE)
+        squad = bool(r_stage >= INCARNATE_UNLOCK_STAGE or rallied_once or party_cnt >= 2)
         spirit_bond = bool(r_stage >= INCARNATE_UNLOCK_STAGE)
         advanced = bool(r_stage >= INCARNATE_UNLOCK_STAGE)
         all_unlocked = bool(
-            sword_tomb
+            cultivate
+            and sword_tomb
             and dongfu
             and dongfu_farm
             and dongfu_alchemy
@@ -2931,8 +2964,8 @@ class SwordWorldEngine:
             "adventure_solo": True,
             "bag": True,
             "settings": True,
-            "sword_forge": True,
-            "cultivate": True,
+            "sword_forge": sword_forge,
+            "cultivate": cultivate,
             "sword_tomb": sword_tomb,
             "dongfu": dongfu,
             "dongfu_farm": dongfu_farm,
@@ -2946,25 +2979,26 @@ class SwordWorldEngine:
             "advanced": advanced,
             "all_unlocked": all_unlocked,
             "hints": {
-                "cultivate": "炼体境已开启【修行】本命淬剑与飞剑功法总览",
-                "sword_forge": "炼体境已开启【本命淬剑】铸剑塑形与功法精进",
-                "dongfu": "炼体境已开启【洞府】种药与炼丹续航闭环",
-                "dongfu_farm": "炼体境已开启【仙田种药】灵药栽培",
-                "dongfu_alchemy": "炼体境已开启【丹房炼丹】回血/聚气/晋阶丹炼制",
+                "cultivate": "先在【历练】斩妖 3 只或穿戴首件法器，即可开启【修行】本命飞剑！",
+                "sword_forge": "斩妖 3 只或穿戴法器后开启【本命淬剑】",
+                "dongfu": "将本命飞剑淬炼至 +1（或炼体四层），即可开辟【洞府】种药炼丹！",
+                "dongfu_farm": "淬剑 +1 或炼体四层解锁【仙田种药】",
+                "dongfu_alchemy": "淬剑 +1 或炼体四层解锁【丹房炼丹】",
                 "sword_tomb": "突破至【炼气境】解锁【剑冢妖王】限时挑战",
                 "dongfu_craft": "突破至【炼气境】解锁【炼器工坊】灵材锻造",
                 "spirit_realms": "突破至【炼气境】解锁【山海灵境】秘境副本",
                 "sword_school": "突破至【炼气境】解锁【六大飞剑道统功法】",
-                "dongfu_library": "突破至【筑基境】解锁【藏经阁】典籍悟道",
+                "dongfu_library": "突破至【筑基境】解锁【藏经阁】与【剑灵分魂】",
                 "squad": "突破至【筑基境】解锁【同门剑阵】共战妖潮",
                 "spirit_bond": "突破至【筑基境】解锁【剑灵化形】与人剑合一",
-                "advanced": "突破至【筑基境】解锁全部高阶系统",
+                "advanced": "突破至【筑基境】解锁【无尽试炼】与全部高阶系统",
             },
             "short_tags": {
+                "cultivate": "3斩启",
+                "dongfu": "淬剑启",
+                "dongfu_farm": "淬剑启",
+                "dongfu_alchemy": "淬剑启",
                 "sword_tomb": "炼气启",
-                "dongfu": "已开启",
-                "dongfu_farm": "已开启",
-                "dongfu_alchemy": "已开启",
                 "dongfu_craft": "炼气启",
                 "spirit_realms": "炼气启",
                 "sword_school": "炼气启",
@@ -5024,28 +5058,26 @@ class SwordWorldEngine:
         )
         mult = 1.0 + exp_bonus_pct / 100.0
         gain = max(1, int(round(amount * mult)))
-        st["exp"] += gain
         r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
         max_l = _BC.realm_layers(r_stage)
         sub = max(1, min(max_l, int(st.get("sub_layer", 1))))
-        while sub < max_l and st["exp"] >= self._max_exp():
-            st["exp"] -= self._max_exp()
-            sub += 1
-            st["sub_layer"] = sub
-            st["level"] = _BC.cumulative_level(r_stage, sub)
-            st["lingfu"] += 3
-            r_name = self._realm_display_name()
-            if r_stage == 0 and sub in (4, 7):
-                sk_nm = "青霜弧斩" if sub == 4 else "游龙穿刺"
-                self._log(f"✨ 突破至【{r_name}】！本命剑胚领悟「{sk_nm}」，灵元 +3。")
-            else:
-                self._log(f"✨ 修为精进，突破至【{r_name}】！灵元 +3。")
-        if sub >= max_l:
-            cap = self._max_exp() * 2
-            if st["exp"] > cap:
-                st["exp"] = cap
+        # sw62 manual layer breakthrough: NEVER auto-jump sub-layers; preserve overflow up to current major realm cap!
+        rem_cap = _XX_CAT.get_remaining_realm_exp(r_stage, sub)
+        layer_need = _XX_CAT.get_layer_exp(r_stage, sub)
+        prev_exp = int(st.get("exp", 0))
+        st["exp"] = min(rem_cap, prev_exp + gain)
         st["level"] = _BC.cumulative_level(r_stage, sub)
-        return gain
+        xx = _XX_ENG.ensure_xx_state(st)
+        layer_tag = f"{r_stage}:{sub}"
+        if prev_exp < layer_need <= st["exp"] and xx["cult"].get("cap_notified_layer") != layer_tag:
+            xx["cult"]["cap_notified_layer"] = layer_tag
+            if sub < max_l:
+                pill_id = _XX_CAT.REALM_BREAK_TABLE[r_stage]["break_pill"]
+                pill_name = _XX_CAT.ITEMS[pill_id]["name"]
+                self._log(f"✨ 当前层修为已圆满！请前往【修行】服「{pill_name}」手动破境晋阶（溢出修为已保留）")
+            else:
+                self._log("⚡ 当前大境修为已圆满！请备妥破境丹前往升仙台渡劫破境！")
+        return st["exp"] - prev_exp
 
     def _sync_spirit_tier(self) -> None:
         fs = self.state["flying_sword"]
@@ -6119,6 +6151,7 @@ class SwordWorldEngine:
         # 自动补服限时增益丹 & 推进洞府四系生活持续队列（含分魂加速）
         self._tick_combat_pills(now=now)
         self._tick_life_queues(now=now)
+        xx_handled_hunt = _XX_ENG.tick_xx(self, st, dt, now)
 
         # 检查剑冢妖王是否超时
         if st.get("boss_battle"):
@@ -6141,17 +6174,17 @@ class SwordWorldEngine:
         is_resting = bool(st.get("resting", False))
         active_fight = (bool(st.get("hunting")) and not is_resting) or bool(st.get("boss_battle")) or bool(st.get("endless_active"))
 
-        if (is_resting or not active_fight) and dt >= 0.5:
-            # Regenerate HP during calm meditation / resting
+        if is_resting and dt >= 0.5:
+            # Regenerate HP during emergency combat resting
             if cur_hp < max_hp:
                 regen = max(1, int(round(max_hp * (REST_REGEN_PCT_PER_SEC / 100.0) * dt)))
                 cur_hp = min(max_hp, cur_hp + regen)
                 st["hp"] = cur_hp
-            if is_resting and (cur_hp / max_hp) >= REST_EXIT_HP_RATIO:
+            if (cur_hp / max_hp) >= REST_EXIT_HP_RATIO:
                 st["resting"] = False
                 is_resting = False
                 self._log("🌿 气血已调息充盈（≥85%），自动重返历练御剑斩妖！")
-            # Calm meditation cultivation EXP (slow-burn xxidle style)
+            # Calm resting recovery EXP
             r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
             med_exp_per_sec = (STAGE_ANCHORS[r_stage]["exp_per_hr"] * MEDITATE_EXP_MULT) / 3600.0
             st["_med_exp_acc"] = float(st.get("_med_exp_acc", 0.0)) + med_exp_per_sec * dt
@@ -6160,7 +6193,7 @@ class SwordWorldEngine:
                 st["_med_exp_acc"] -= whole_med
                 self._grant_exp(whole_med)
 
-        if (not active_fight or is_resting) and not force_hit:
+        if (not active_fight or is_resting or xx_handled_hunt) and not force_hit:
             return
 
         if int(st.get("realm_stage", 0)) >= 1:
@@ -6213,6 +6246,12 @@ class SwordWorldEngine:
         extra: dict = {}
         force_save = act not in HIGH_FREQ_ACTIONS
 
+        if act.startswith("xx_"):
+            handled, xx_issue, xx_extra = _XX_ENG.handle_xx_action(self, act, body)
+            if handled:
+                self._save(force=True)
+                return self.snapshot(), xx_issue, xx_extra
+
         if act == "zone_area":
             area_id = str(body.get("area") or "0:稻草人")
             if area_id not in AREAS:
@@ -6235,6 +6274,10 @@ class SwordWorldEngine:
             st["mob_hp"] = area_spec["hp"]
             sq = self._ensure_squad_idle(st)
             sq["target_area"] = area_id
+            _xx_sa = _XX_ENG.ensure_xx_state(st)["schedule"]
+            if _xx_sa.get("mode") == "hunt":
+                _xx_sa["target_id"] = area_id
+                _xx_sa["label"] = _XX_ENG._schedule_label("hunt", area_id)
             self._unlock_codex("codex_mobs", st["area"])
             issue = f"已御剑抵达 {area_spec['map']}·{area_spec['name']}"
         elif act == "zone_hunt":
@@ -6244,6 +6287,11 @@ class SwordWorldEngine:
                 st["resting"] = False
             st["meditating"] = False
             st["hunting"] = True
+            if not had_bb:
+                _xx_s = _XX_ENG.ensure_xx_state(st)["schedule"]
+                _xx_s["mode"] = "hunt"
+                _xx_s["target_id"] = st["area"]
+                _xx_s["label"] = _XX_ENG._schedule_label("hunt", st["area"])
             self.tick(force_hit=True)
             if had_bb and not st.get("boss_battle") and (st.get("last_boss_outcome") or {}).get("boss_chest"):
                 extra["boss_chest"] = st["last_boss_outcome"]["boss_chest"]
@@ -6251,7 +6299,12 @@ class SwordWorldEngine:
         elif act in ("zone_stop", "zone_meditate"):
             st["hunting"] = False
             st["meditating"] = True
-            issue = "已收剑闭关吐纳（1.15× 稳健修为 + 快速回血）"
+            _xx_st = _XX_ENG.ensure_xx_state(st)
+            _xx_st["schedule"]["mode"] = "meditate"
+            _xx_st["schedule"]["target_id"] = ""
+            _xx_st["schedule"]["label"] = "吐纳打坐"
+            _xx_st["guide8"]["counters"]["meditated"] += 1
+            issue = "已收剑闭关吐纳（行中修 1.0× 修为 + 功法熟练）"
         elif act == "zone_target":
             had_bb = bool(st.get("boss_battle"))
             self.tick(force_hit=True)
@@ -7180,6 +7233,7 @@ class SwordWorldEngine:
                     runes[2]["name"] = "灵犀剑心"
                     runes[2]["desc"] = "御剑攻速 +8%"
             self._sync_spirit_tier()
+            _XX_ENG.ensure_xx_state(st)["guide8"]["counters"]["forged_once"] += 1
             extra["forge_result"] = {
                 "grade": grade,
                 "forge_lv": fs["forge_lv"],
@@ -8942,6 +8996,8 @@ class SwordWorldEngine:
         equip_sets_view = self._active_set_bonuses()
         peers_view = self._build_peers(now)
         guide_view = self._guide_info()
+        xx_view = _XX_ENG.build_xx_snapshot(self, st, stats, now)
+        guide_view = _XX_ENG.project_guide_for_legacy(xx_view, guide_view)
         df_raw = self._ensure_dongfu(st)
         unlocks_view = self._unlocks_info(st, df_raw)
         squad_idle_view = self._squad_idle_info(unlocks_view)
@@ -9114,6 +9170,8 @@ class SwordWorldEngine:
                 ],
                 "analytics": analytics_view,
                 "balance_version": BALANCE_VERSION,
+                "xx_version": _XX_CAT.XX_VERSION,
+                "xx": xx_view,
                 "sword_evolution": self._evolution_info(),
                 "sword_drawn": bool(st.get("sword_drawn", True)),
                 "adventures": {

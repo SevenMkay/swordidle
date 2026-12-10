@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#d6d0c2">
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 山海大世界</title>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw56">
-  <link rel="stylesheet" href="./web-world.css?v=sw54">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw62">
+  <link rel="stylesheet" href="./web-world.css?v=sw62">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
   <style id="boss-key-dashboard-css">
     #boss-key-overlay {
@@ -494,13 +494,24 @@
       </div>
 
       <div class="web-hero-pills">
-        <button type="button" class="web-landmark-pill" id="web-landmark-pill" aria-expanded="false" aria-controls="web-region-popover" title="点击展开山海八域御剑传送">
-          <span class="web-landmark-dot" aria-hidden="true"></span>
-          <span id="web-landmark-txt">青云仙镇</span>
-          <span class="web-landmark-sep" aria-hidden="true">·</span>
-          <span class="web-danger-pill is-safe" id="web-danger-pill">安全区</span>
-          <span class="web-landmark-warp-tag">▾</span>
-        </button>
+        <div class="web-pills-row">
+          <button type="button" class="web-landmark-pill" id="web-landmark-pill" aria-expanded="false" aria-controls="web-region-popover" title="点击展开山海八域御剑传送">
+            <span class="web-landmark-dot" aria-hidden="true"></span>
+            <span id="web-landmark-txt">青云仙镇</span>
+            <span class="web-landmark-sep" aria-hidden="true">·</span>
+            <span class="web-danger-pill is-safe" id="web-danger-pill">安全区</span>
+            <span class="web-landmark-warp-tag">▾</span>
+          </button>
+
+          <button type="button" class="web-schedule-pill" id="web-schedule-pill" aria-expanded="false" aria-controls="web-schedule-popover" title="点击展开单线程日程快切">
+            <span class="web-sched-dot is-meditate" id="web-sched-dot" aria-hidden="true"></span>
+            <span class="web-sched-lbl" id="web-sched-lbl">吐纳打坐</span>
+            <span class="web-sched-pct" id="web-sched-pct">0%</span>
+            <span class="web-sched-chev" aria-hidden="true">▾</span>
+          </button>
+        </div>
+
+        <div class="web-schedule-popover" id="web-schedule-popover" hidden role="dialog" aria-label="单线程日程快切"></div>
 
         <div class="web-region-popover" id="web-region-popover" hidden role="dialog" aria-label="山海八域御剑传送">
           <div class="web-region-pop-head">
@@ -604,7 +615,7 @@
           <div class="boss-banner-title">
             <span class="boss-badge" id="boss-badge">剑冢妖王</span>
             <strong id="boss-banner-name">千年枯槐妖王</strong>
-            <span class="boss-realm-pill" id="boss-banner-realm" hidden>易筋境·圆满</span>
+            <span class="boss-realm-pill" id="boss-banner-realm" hidden>炼气境·圆满</span>
             <span class="boss-suppress-tag" id="boss-suppress-tag" hidden>同境死斗</span>
           </div>
           <div class="boss-banner-right">
@@ -626,7 +637,7 @@
         <div class="web-target-head">
           <div class="web-target-title-wrap">
             <strong class="web-target-name" id="target-mob-name">枯木剑傀</strong>
-            <span class="web-target-realm" id="target-mob-realm" hidden>淬皮境·三层</span>
+            <span class="web-target-realm" id="target-mob-realm" hidden>炼体境·三层</span>
           </div>
           <span class="web-target-tier" id="target-mob-tier">一阶·幽篁竹海</span>
         </div>
@@ -844,7 +855,7 @@
           <span class="web-bbar-ticks" aria-hidden="true"></span>
           <span class="web-bbar-text" id="web-bbar-text">0%</span>
         </div>
-        <button type="button" class="web-bbar-ascend-btn" id="web-bbar-ascend-btn">锻骨</button>
+        <button type="button" class="web-bbar-ascend-btn" id="web-bbar-ascend-btn">炼气</button>
         <div class="web-bbar-hover-tip" id="web-bbar-hover-tip" role="tooltip"></div>
       </div>
     </footer>
@@ -903,9 +914,9 @@
                 <span>项目阶段（境界与修为）</span>
                 <span class="bk-kpi-tag">STAGE</span>
               </div>
-              <div class="bk-kpi-primary" id="bk-realm">淬皮境·一层</div>
+              <div class="bk-kpi-primary" id="bk-realm">炼体境·一层</div>
               <div class="bk-kpi-line">综合战力 <b id="bk-power">0</b></div>
-              <div class="bk-kpi-line is-muted" id="bk-exp-meta">下境 锻骨境 · 0% · 预计 测算中</div>
+              <div class="bk-kpi-line is-muted" id="bk-exp-meta">下境 炼气境 · 0% · 预计 测算中</div>
               <div class="bk-bar-track"><div class="bk-bar-fill" id="bk-exp-fill"></div></div>
             </article>
 
@@ -1204,6 +1215,6 @@
   <script defer src="./tribulation-trial.js?v=sw54"></script>
   <script defer src="./webgl-big-world.js?v=sw60"></script>
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
-  <script defer src="./web-world.js?v=sw60"></script>
+  <script defer src="./web-world.js?v=sw62"></script>
 </body>
 </html>

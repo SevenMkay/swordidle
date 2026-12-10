@@ -18,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw56">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw62">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
 </head>
 <body data-game-platform="original" data-world-host="static">
@@ -55,14 +55,14 @@
         <span class="quest-txt" id="quest-txt">挥剑斩妖积攒修为，淬炼本命引仙剑</span>
         <span class="quest-cta" id="quest-cta">领取 ›</span>
       </div>
-      <!-- 六步问道新手引导条（可领赏 / 一键前往对应系统 / 收起） -->
+      <!-- 新手问道引导条（可领赏 / 一键前往对应系统 / 收起） -->
       <div class="mobile-guide-strip" id="mobile-guide-strip" hidden>
         <div class="guide-strip-main">
           <div class="guide-strip-top">
-            <span class="guide-route-pill" id="guide-route-pill">历练</span>
-            <strong class="guide-step-title" id="guide-step-title">① 出城斩妖 3 只</strong>
-            <span class="guide-step-prog" id="guide-step-prog">1/6</span>
-            <span class="guide-reward-pill" id="guide-reward-pill" hidden>+180金</span>
+            <span class="guide-route-pill" id="guide-route-pill">入门</span>
+            <strong class="guide-step-title" id="guide-step-title">踏入剑途</strong>
+            <span class="guide-step-prog" id="guide-step-prog">1/8</span>
+            <span class="guide-reward-pill" id="guide-reward-pill" hidden>+50金</span>
           </div>
           <div class="guide-strip-desc" id="guide-step-desc" hidden></div>
         </div>
@@ -70,6 +70,19 @@
           <button type="button" class="guide-intro-btn" id="btn-guide-intro" title="重温初临青云问道序章">序章</button>
           <button type="button" class="guide-go-btn" id="btn-guide-go">前往</button>
           <button type="button" class="guide-dismiss-btn" id="btn-guide-dismiss" aria-label="收起新手引导" title="收起新手引导">×</button>
+        </div>
+      </div>
+      <!-- 单线程日程状态条（当前主活动 / 进度 / 行中修速率 / 快捷吐纳或恢复） -->
+      <div class="mobile-schedule-strip" id="mobile-schedule-strip" hidden>
+        <div class="sched-strip-main" id="sched-strip-main" role="button" tabindex="0" title="前往当前日程所在页">
+          <span class="sched-mode-ico" id="sched-mode-ico">吐</span>
+          <span class="sched-label" id="sched-label">吐纳打坐</span>
+          <div class="sched-mini-track" aria-hidden="true"><div class="sched-mini-fill" id="sched-mini-fill"></div></div>
+          <span class="sched-rate" id="sched-rate">+12修/时</span>
+        </div>
+        <div class="sched-strip-acts">
+          <button type="button" class="sched-pill-btn" id="btn-sched-quick">吐纳</button>
+          <button type="button" class="sched-pill-btn is-resume" id="btn-sched-resume" hidden>恢复</button>
         </div>
       </div>
     </header>
@@ -124,7 +137,7 @@
               <div class="foe-head">
                 <div class="foe-title-group">
                   <span class="foe-name" id="foe-name">枯木剑傀</span>
-                  <span class="foe-realm-badge" id="foe-realm" hidden>淬皮境·一层</span>
+                  <span class="foe-realm-badge" id="foe-realm" hidden>炼体境·一层</span>
                 </div>
                 <span class="foe-tag" id="foe-tag">妖傀</span>
               </div>
@@ -253,10 +266,10 @@
           <div class="cult-bar-box" id="mob-bottom-cult-bar" role="region" aria-label="修为进度与破境状态">
             <div class="cult-head">
               <div class="cult-realm-wrap">
-                <b id="cult-realm-lbl">淬皮境·一层</b>
+                <b id="cult-realm-lbl">炼体境·一层</b>
                 <span class="cult-eta" id="cult-eta"></span>
               </div>
-              <button type="button" class="cult-ascend-btn" id="btn-mob-cult-ascend">下境·锻骨境</button>
+              <button type="button" class="cult-ascend-btn" id="btn-mob-cult-ascend">下境·炼气境</button>
             </div>
             <div class="cult-track">
               <div class="cult-fill" id="cult-fill"></div>
@@ -333,7 +346,7 @@
           <input id="auth-username" name="username" placeholder="输入道号（新建或载入存档）" maxlength="12" autocomplete="username">
           <button class="btn-ink is-primary" type="submit" id="btn-auth-login">踏入仙途</button>
         </form>
-        <button type="button" class="btn-ink is-danger auth-fresh-btn" id="btn-auth-fresh">从头开始测试（凡胎一层新号）</button>
+        <button type="button" class="btn-ink is-danger auth-fresh-btn" id="btn-auth-fresh">从头开始测试（炼体一层新号）</button>
         <button type="button" class="btn-ink auth-resume-btn" id="btn-auth-resume" hidden>返回当前存档</button>
         <div id="auth-body"></div>
       </div>
@@ -419,7 +432,7 @@
         <div class="trib-header">
           <span class="trib-pill" id="trib-pill">升仙台 · 天劫破境</span>
           <h2 class="trib-title" id="trib-title">三道玄雷劫</h2>
-          <p class="trib-sub" id="trib-sub">凡胎境 → 炼体境</p>
+          <p class="trib-sub" id="trib-sub">炼体境 → 炼气境</p>
         </div>
         <div class="trib-center" id="trib-center">
           <div class="trib-array-ring"></div>
@@ -468,6 +481,6 @@
   <script defer src="./webgl-ceremonies.js?v=sw54"></script>
   <script defer src="./tribulation-trial.js?v=sw54"></script>
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
-  <script defer src="./sword-idle.js?v=sw60"></script>
+  <script defer src="./sword-idle.js?v=sw62"></script>
 </body>
 </html>
