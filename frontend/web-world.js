@@ -1954,6 +1954,10 @@
 
   function playSwordChime(mode = 'normal') {
     if (!state.soundOn || state.moyuMode > 0 || document.hidden) return;
+    if (root.InkAudio && typeof root.InkAudio.play === 'function') {
+      try { root.InkAudio.play(mode); } catch (_) {}
+      return;
+    }
     try {
       const AC = root.AudioContext || root.webkitAudioContext;
       if (!AC) return;
@@ -10428,7 +10432,14 @@
             return `<div class="xx-soul-strip is-locked"><div class="xx-soul-strip-l"><span class="xx-soul-tag">一缕剑魂</span><span>炼气境解锁 · 可边斩妖边代劳百艺</span></div></div>`;
           }
           const busy = sw.mode && sw.mode !== 'idle';
-          return `<div class="xx-soul-strip"><div class="xx-soul-strip-l"><span class="xx-soul-tag">剑魂代劳</span><span>${busy ? `<b>${esc(sw.label)}</b> · ${sw.progress_pct || 0}%` : '待命 · 点下方「遣魂」后台采炼'}</span></div>${busy ? `<button type="button" class="btn-ink btn-xs" data-xx-soul-stop="1">召回</button>` : ''}</div>`;
+          const swPct = Math.max(0, Math.min(100, Number(sw.progress_pct || 0)));
+          return `<div class="xx-soul-strip">
+            <div class="xx-soul-strip-top">
+              <div class="xx-soul-strip-l"><span class="xx-soul-tag">剑魂代劳</span><span>${busy ? `<b>${esc(sw.label)}</b> · ${swPct}%` : '待命 · 点下方「遣魂」后台采炼'}</span></div>
+              ${busy ? `<button type="button" class="btn-ink btn-xs" data-xx-soul-stop="1">召回</button>` : ''}
+            </div>
+            ${busy ? `<div class="xx-soul-prog-track"><div class="xx-soul-prog-fill" style="width:${swPct}%"></div></div>` : ''}
+          </div>`;
         })()}
 
         ${shelved ? `

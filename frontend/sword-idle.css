@@ -17881,16 +17881,37 @@ body:not(.web-world-body) #pane-dao .slash-main-btn span {
 /* sw80 · 炼气境「一缕剑魂 · 百艺代劳」极简紧凑状态条（双端共用） */
 .xx-soul-strip {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  flex-direction: column;
+  gap: 4px;
   margin-top: 6px;
-  padding: 5px 8px;
+  padding: 6px 8px;
   border-radius: 6px;
   background: rgba(37, 93, 79, 0.08);
   border: 1px solid rgba(37, 93, 79, 0.28);
   font-size: 11px;
   color: #1f4d41;
+}
+
+.xx-soul-strip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.xx-soul-prog-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(37, 93, 79, 0.16);
+  overflow: hidden;
+}
+
+.xx-soul-prog-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #255d4f, #4c9178);
+  transition: width 0.25s linear;
 }
 
 .xx-soul-strip.is-locked {
