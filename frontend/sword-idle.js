@@ -11131,7 +11131,7 @@
           const t = String(sp.desc || '').replace(/^主脉[^：]+：\s*/, '').split(/[，。]/)[0];
           return t.length > 12 ? `${t.slice(0, 11)}…` : t;
         }
-        return `威×${Number(sp.mult || 1).toFixed(1)} · ${sp.mp_actual}意 · ${sp.cd}s`;
+        return `威×${Number(sp.mult || 1).toFixed(1)} · ${sp.mp_actual}灵 · ${sp.cd}s`;
       };
 
       const slots = Array.isArray(se.active_slots) ? se.active_slots : [];
@@ -12921,7 +12921,7 @@
             <div class="v-prog-bar"><div class="v-prog-fill is-red" style="width:${Math.min(100, Math.round((hpCur / hpMax) * 100))}%"></div></div>
           </div>
           <div class="xx-vital-item">
-            <span>剑意 <b>${fmtNum(mpCur)}/${fmtNum(mpMax)}</b></span>
+            <span>灵力 <b>${fmtNum(mpCur)}/${fmtNum(mpMax)}</b></span>
             <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${Math.min(100, Math.round((mpCur / mpMax) * 100))}%"></div></div>
           </div>
         </div>
@@ -12954,7 +12954,7 @@
           </label>
           <label class="xx-thresh-cell">
             <span>意药&lt;</span>
-            <select data-xx-mind-field="mp_pill_pct" aria-label="剑意吃药阈值">
+            <select data-xx-mind-field="mp_pill_pct" aria-label="灵力吃药阈值">
               ${[10, 15, 20, 30, 40, 50].map((n) => `<option value="${n}" ${Number(mind.mp_pill_pct) === n ? 'selected' : ''}>${n}%</option>`).join('')}
             </select>
           </label>
@@ -13325,7 +13325,7 @@
     const offModes = [
       { id: 'wander', name: '离线游历采掘', desc: '按当前日程推进，静室吐纳时兼得采掘灵草与灵金' },
       { id: 'meditate', name: '闭关吐纳修心', desc: '离线全程静室闭关吐纳，修为与功法熟练额外 +10%' },
-      { id: 'rest', name: '静候不做事', desc: '离线静候养神，仅消散丹毒并回满气血与剑意' },
+      { id: 'rest', name: '静候不做事', desc: '离线静候养神，仅消散丹毒并回满气血与灵力' },
     ];
 
     const html = `

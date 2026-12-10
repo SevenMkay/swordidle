@@ -303,7 +303,7 @@ ITEMS: dict[str, dict] = dict([
     _item("tal_earth",      "厚土符", "talisman", 1, 22, "临时赋予护体厚土灵盾", element="earth"),
     _item("tal_wood",       "青木符", "talisman", 1, 22, "临时增强木系生机回春", element="wood"),
     _item("tal_metal",      "锐金符", "talisman", 1, 22, "临时增强金系飞剑锋芒", element="metal"),
-    _item("tal_water",      "玄水符", "talisman", 1, 22, "临时增强水系剑意回复", element="water"),
+    _item("tal_water",      "玄水符", "talisman", 1, 22, "临时增强水系灵力回复", element="water"),
     _item("tal_fire",       "烈火符", "talisman", 1, 22, "临时增强火系爆发伤害", element="fire"),
     # Repair Pastes
     _item("repair_paste_t1", "养器膏",     "repair", 1, 18, "修复装备耐久 +40", repair_val=40),
@@ -520,7 +520,7 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("tal_protect",  "绘制护器符", "talisman", "talisman", 4, 0, 4.8, 12, {"talisman_paper": 2, "cinnabar": 1},  "tal_protect",    desc="装备强化 +5 以上失败保底不降级"),
     _recipe("tal_metal",    "绘制锐金符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_metal": 1}, "tal_metal",      desc="增强金行飞剑威力"),
     _recipe("tal_wood",     "绘制青木符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_wood": 1},  "tal_wood",       desc="增强木行续航回春"),
-    _recipe("tal_water",    "绘制玄水符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_water": 1}, "tal_water",      desc="增强水行剑意回复"),
+    _recipe("tal_water",    "绘制玄水符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_water": 1}, "tal_water",      desc="增强水行灵力回复"),
     _recipe("tal_fire",     "绘制烈火符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_fire": 1},  "tal_fire",       desc="增强火行烈焰爆发"),
     _recipe("tal_earth",    "绘制厚土符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_earth": 1}, "tal_earth",      desc="增强土行护体灵盾"),
 
@@ -578,7 +578,7 @@ ROOT_COMBOS: dict[tuple[str, str], dict] = {
     ("metal", "wood"):  {"id": "metal_wood",  "name": "断木", "relation": "counter", "desc": "金克木相克伤害 ×1.36，暴击伤害 +18%", "bonus": {"ctr_mult": 1.36, "crit_dmg_pct": 18}},
     ("earth", "wood"):  {"id": "wood_earth",  "name": "盘根", "relation": "counter", "desc": "木克土相克伤害 ×1.36，普攻与剑诀吸血 +4%", "bonus": {"ctr_mult": 1.36, "lifesteal_pct": 4}},
     ("earth", "water"): {"id": "earth_water", "name": "筑堤", "relation": "counter", "desc": "土克水相克伤害 ×1.36，受击获得 12% 护盾", "bonus": {"ctr_mult": 1.36, "shield_on_hit": 12}},
-    ("fire", "water"):  {"id": "water_fire",  "name": "灭焰", "relation": "counter", "desc": "水克火相克伤害 ×1.36，全部剑诀耗剑意 -12%", "bonus": {"ctr_mult": 1.36, "mp_save_pct": 12}},
+    ("fire", "water"):  {"id": "water_fire",  "name": "灭焰", "relation": "counter", "desc": "水克火相克伤害 ×1.36，全部剑诀耗灵力 -12%", "bonus": {"ctr_mult": 1.36, "mp_save_pct": 12}},
     ("fire", "metal"):  {"id": "fire_metal",  "name": "熔金", "relation": "counter", "desc": "火克金相克伤害 ×1.36，无视目标护甲 +15%", "bonus": {"ctr_mult": 1.36, "armor_pen_pct": 15}},
 }
 
@@ -725,7 +725,7 @@ SWORD_SPELLS: list[dict] = [
     _sp("water_l2_b",   "water", 2, 0, "沧澜镜影",   7.0, 12, 1.35, "shield",      0.18, "玄水凝镜护体，造成伤害并获得 18% 护盾"),
     _sp("water_l3_a",   "water", 3, 1, "北冥寒剑诀", 7.8, 17, 2.15, "slow",        0.30, "主脉三层：北冥玄寒剑意冻结妖兽攻势"),
     _sp("water_l3_b",   "water", 3, 1, "潮汐连剑",   7.2, 15, 1.98, "mp_restore", 20.0,  "主脉三层：潮汐连斩，击中返还 20 点剑意"),
-    _sp("water_l4_a",   "water", 4, 2, "水润剑心",   0.0,  0, 0.00, "passive_mp",  0.15, "主脉四层被动：水系剑诀消耗剑意 -15%", passive=True),
+    _sp("water_l4_a",   "water", 4, 2, "水润剑心",   0.0,  0, 0.00, "passive_mp",  0.15, "主脉四层被动：水系剑诀消耗灵力 -15%", passive=True),
     _sp("water_l4_b",   "water", 4, 2, "玄冰领域",   0.0,  0, 0.00, "passive_dr",  0.08, "主脉四层被动：寒气护体减伤 +8%", passive=True),
     _sp("water_l5_a",   "water", 5, 2, "弱水倾天剑",10.0, 24, 2.72, "slow",        0.35, "主脉五层：弱水化剑河倾泻，重伤并深寒滞敌"),
     _sp("water_divine", "water", 6, 3, "沧溟灭世斩",16.0, 36, 3.65, "slow",        0.45, "本命水剑神通：沧溟冰海剑域降临", cost_pts=2),

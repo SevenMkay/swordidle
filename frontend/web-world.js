@@ -132,7 +132,7 @@
     'metal|wood':  { name: '断木',     relation: 'counter',  mult: '×1.36', desc: '金克木相克伤害 ×1.36，暴击伤害 +18%' },
     'earth|wood':  { name: '盘根',     relation: 'counter',  mult: '×1.36', desc: '木克土相克伤害 ×1.36，普攻与剑诀吸血 +4%' },
     'earth|water': { name: '筑堤',     relation: 'counter',  mult: '×1.36', desc: '土克水相克伤害 ×1.36，受击获得 12% 护盾' },
-    'fire|water':  { name: '灭焰',     relation: 'counter',  mult: '×1.36', desc: '水克火相克伤害 ×1.36，全部剑诀耗剑意 -12%' },
+    'fire|water':  { name: '灭焰',     relation: 'counter',  mult: '×1.36', desc: '水克火相克伤害 ×1.36，全部剑诀耗灵力 -12%' },
     'fire|metal':  { name: '熔金',     relation: 'counter',  mult: '×1.36', desc: '火克金相克伤害 ×1.36，无视目标护甲 +15%' },
   };
   function previewRootCombo(a, b) {
@@ -3736,7 +3736,7 @@
           ${onCd ? `<span class="xx-hb-cd-veil" aria-hidden="true"><b>${esc(cdLabel)}</b></span>` : ''}
           <div class="web-skill-hover-tip" role="tooltip">
             <div class="wst-head"><strong>${esc(sl.name)}</strong><span class="wst-key" style="background:${esc(col)}">${elChar}系</span></div>
-            <div class="wst-sub">耗剑意 ${mpVal} · 冷却 ${sl.cd || 0}s · 飞剑槽 ${Number(sl.slot_idx || 0) + 1}</div>
+            <div class="wst-sub">耗灵力 ${mpVal} · 冷却 ${sl.cd || 0}s · 飞剑槽 ${Number(sl.slot_idx || 0) + 1}</div>
             <div class="wst-desc">${esc(sl.desc || '点击立即向当前锁定妖兽御剑施法，触发五行剑印相生相克。')}</div>
           </div>
         </button>
@@ -9670,7 +9670,7 @@
           const t = String(sp.desc || '').replace(/^主脉[^：]+：\s*/, '').split(/[，。]/)[0];
           return t.length > 14 ? `${t.slice(0, 13)}…` : t;
         }
-        return `威×${Number(sp.mult || 1).toFixed(1)} · ${sp.mp_actual || 0}意 · ${sp.cd}s`;
+        return `威×${Number(sp.mult || 1).toFixed(1)} · ${sp.mp_actual || 0}灵 · ${sp.cd}s`;
       };
 
       // Flying Sword Spell Bar
@@ -11588,7 +11588,7 @@
         </div>
         <div class="xx-combat-vitals">
           <span>气血 <b>${fmtNum(xxComb.hp ?? ab.maxHp)}/${fmtNum(xxComb.max_hp ?? ab.maxHp)}</b></span>
-          <span>剑意 <b>${fmtNum(xxComb.mp ?? 50)}/${fmtNum(xxComb.max_mp ?? 50)}</b></span>
+          <span>灵力 <b>${fmtNum(xxComb.mp ?? 50)}/${fmtNum(xxComb.max_mp ?? 50)}</b></span>
           ${xxComb.resting_in_hunt ? '<span class="v-pill is-gold">调息中</span>' : ''}
         </div>
         <div class="xx-mind-row">
