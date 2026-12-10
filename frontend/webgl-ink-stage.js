@@ -6690,7 +6690,7 @@
       });
       arrayMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 4.5), arrayMat);
       arrayMesh.rotation.x = -Math.PI * 0.5;
-      arrayMesh.position.set(0, -1.40, 0.2);
+      arrayMesh.position.set(0, -1.40, 2.65);
       arrayMesh.renderOrder = -1;
       scene.add(arrayMesh);
 
@@ -6796,7 +6796,7 @@
 
       // 回旋剑轮（炼体七层/运剑解锁后显现）
       wheelGroup = new THREE.Group();
-      wheelGroup.position.set(0, -0.45, 0.2);
+      wheelGroup.position.set(0, -0.45, 2.65);
       for (let i = 0; i < 4; i++) {
         const ang = (Math.PI * 2 * i) / 4;
         const mini = new THREE.Mesh(
@@ -6962,6 +6962,8 @@
       horde.push({
         id: 'mob_' + (nextMobId++),
         mesh,
+        slotX,
+        slotZ,
         species: 'mini',
         specialKind: null,
         name: '裂魂分影',
@@ -7004,30 +7006,24 @@
 
       const mesh = acquireDemonMesh(species, elite);
 
-      // 从崖壁左、右、后方云海涌出，留出中间主角视觉重心
-      const side = Math.floor(Math.random() * 3);
+      // 手机端正面迎敌阵型：所有妖兽统一从正前方（-Z）云海列阵涌来，杜绝绕后与串位 (sw79)
       let x, z;
       let scurryDir = 0;
+      const laneIdx = nextMobId % 5;
+      const laneXs = [-2.55, -1.28, 0.0, 1.28, 2.55];
+      const slotX = laneXs[laneIdx] + (Math.random() - 0.5) * 0.48;
+      const slotZ = -0.55 - (nextMobId % 3) * 0.72 + (Math.random() - 0.5) * 0.28;
       if (species === 'treasure') {
-        // 金墨聚宝蟾自崖侧窜出，横向疾掠崖台
         const fromLeft = Math.random() < 0.5;
-        x = fromLeft ? -4.5 : 4.5;
-        z = -1.65 - Math.random() * 1.55;
+        x = fromLeft ? -3.8 : 3.8;
+        z = -1.9 - Math.random() * 1.4;
         scurryDir = fromLeft ? 1 : -1;
       } else if (initial) {
-        const ang = (Math.random() - 0.5) * Math.PI * 1.15 - Math.PI * 0.5;
-        const r = 2.5 + Math.random() * 2.6;
-        x = Math.cos(ang) * r;
-        z = Math.sin(ang) * r - 0.8;
-      } else if (side === 0) {
-        x = -4.6 - Math.random() * 1.2;
-        z = -1.2 - Math.random() * 3.4;
-      } else if (side === 1) {
-        x = 4.6 + Math.random() * 1.2;
-        z = -1.2 - Math.random() * 3.4;
+        x = slotX;
+        z = slotZ - 0.8 - Math.random() * 1.2;
       } else {
-        x = (Math.random() - 0.5) * 6.4;
-        z = -5.4 - Math.random() * 1.5;
+        x = slotX + (Math.random() - 0.5) * 1.2;
+        z = -4.8 - Math.random() * 1.5;
       }
 
       const y = -1.35;
@@ -7063,6 +7059,8 @@
       horde.push({
         id: 'mob_' + (nextMobId++),
         mesh,
+        slotX,
+        slotZ,
         species,
         specialKind,
         name: specialKind ? (SPECIAL_LABELS[specialKind] || cfgAreaName || '妖兽') : (cfgAreaName || '妖兽'),
@@ -11525,13 +11523,14 @@
         sy = (Math.random() - 0.5) * shakeAmt;
         shakeAmt *= Math.pow(0.84, dtNorm);
       }
-      camera.position.x = Math.sin(clockTime * 0.35) * 0.16 + sx;
-      camera.position.y = 2.08 + Math.sin(clockTime * 0.52) * 0.05 + sy;
+      camera.position.x = Math.sin(clockTime * 0.35) * 0.14 + sx;
+      const inHuntCam = !inActivity;
+      camera.position.y = (inHuntCam ? 2.38 : 2.08) + Math.sin(clockTime * 0.52) * 0.05 + sy;
       const giant = bossMesh?.visible && bossMesh.userData.volume?.ratio > 1;
       const extent = giant ? bossMesh.userData.volume.top * bossMesh.userData.baseScale : 0;
       bossView += ((giant ? Math.max(8,extent) : 0) - bossView) * (1-Math.exp(-6*dt));
-      camera.position.z = 13.8 + bossView * 1.24;
-      camera.lookAt(0, .30 + bossView*.34, -.50);
+      camera.position.z = (inHuntCam ? 12.6 : 13.8) + bossView * 1.24;
+      camera.lookAt(0, (inHuntCam ? 0.22 : 0.30) + bossView * 0.34, inHuntCam ? -0.85 : -0.50);
 
       // 扁平化批量同步所有已追踪水墨/描边材质的 uTime 与雾色（零场景遍历）
       _fogCol.copy(FOG_PEACE).lerp(FOG_DANGER, dangerLerp);
@@ -11575,11 +11574,11 @@
         _heroAnimState.dashProgress = 0;
         _heroAnimState.isYujian = yujian;
         animate3DSwordsman(swordsmanGroup, _heroAnimState);
-        // 手机端：背向玩家、面向前方妖敌（-Z）的 3/4 仙侠背影立姿，挥剑时向前方妖潮突进
+        // 手机端：背靠玩家镜头（前景 z=+2.65）、正面面向前方妖兽阵线（-Z），挥剑时向前方突进 (sw79)
         const slashLunge = slashSwing > 0.001 ? Math.sin(sp * Math.PI) : 0;
-        const castLunge = castTimer > 0.001 ? Math.sin(cp * Math.PI) * 0.14 : 0;
-        swordsmanGroup.rotation.y = Math.PI + 0.16 + Math.sin(clockTime * 0.75) * 0.05;
-        swordsmanGroup.position.z = -slashLunge * 0.34 - castLunge;
+        const castLunge = castTimer > 0.001 ? Math.sin(cp * Math.PI) * 0.16 : 0;
+        swordsmanGroup.rotation.y = Math.PI + 0.10 + Math.sin(clockTime * 0.75) * 0.04;
+        swordsmanGroup.position.z = 2.65 - slashLunge * 0.42 - castLunge;
       }
       updateStageRealmHalo3D(clockTime);
 
@@ -11732,27 +11731,43 @@
             else if (m.x < -4.25) m.scurryDir = 1;
             m.z = Math.max(-3.6, Math.min(-0.85, m.z));
           } else {
-            const dx = 0 - m.x;
-            const dz = 0.1 - m.z;
-            const dist = Math.hypot(dx, dz) || 1;
+            // 妖兽朝分配好的正面战线阵位推进，就位后定身迎敌，不再绕圈串位 (sw79)
+            const tgtX = Number.isFinite(m.slotX) ? m.slotX : 0;
+            const tgtZ = Number.isFinite(m.slotZ) ? m.slotZ : -1.0;
+            const dx = tgtX - m.x;
+            const dz = tgtZ - m.z;
+            const dist = Math.hypot(dx, dz) || 0.001;
+            const hDx = 0 - m.x;
+            const hDz = 2.65 - m.z;
+            const hDist = Math.hypot(hDx, hDz) || 1;
             if (m.atkWindup > 0) {
               m.atkWindup = Math.max(0, m.atkWindup - dt);
               if (m.atkWindup <= 0) {
                 m.atkCd = 2.2 + Math.random() * 0.7;
                 m.atkLunge = 0.22;
-                m.vx += (dx / dist) * 0.14;
-                m.vz += (dz / dist) * 0.14;
+                m.vx += (hDx / hDist) * 0.12;
+                m.vz += (hDz / hDist) * 0.12;
               }
-            } else if (dist > 1.85) {
+            } else if (dist > 0.32) {
               m.x += (dx / dist) * m.speed * slowMult * dtNorm;
               m.z += (dz / dist) * m.speed * slowMult * dtNorm;
             } else {
-              const tang = Math.atan2(dz, dx) + Math.PI * 0.5;
-              m.x += Math.cos(tang) * m.speed * 0.42 * slowMult * dtNorm;
-              m.z += Math.sin(tang) * m.speed * 0.42 * slowMult * dtNorm;
               if (m.atkCd <= 0) {
                 m.atkWindup = 0.36;
                 spawn3DRing(m.x, m.y + 0.08, m.z, 1.15, '#c83b2b');
+              }
+            }
+            // 同伴防重叠推斥：保持正面横排清晰队列
+            for (let hj = 0; hj < horde.length; hj++) {
+              if (hj === hi) continue;
+              const o = horde[hj];
+              const sdx = m.x - o.x;
+              const sdz = m.z - o.z;
+              const sd = Math.hypot(sdx, sdz);
+              if (sd > 0.001 && sd < 1.18) {
+                const push = (1.18 - sd) * 0.05 * dtNorm;
+                m.x += (sdx / sd) * push;
+                m.z += (sdz / sd) * push * 0.5;
               }
             }
           }
@@ -11761,8 +11776,9 @@
         }
         m.x += m.vx * dtNorm; m.z += m.vz * dtNorm;
         m.vx *= damp; m.vz *= damp;
-        m.x = Math.max(-4.8, Math.min(4.8, m.x));
-        m.z = Math.max(-5.8, Math.min(1.6, m.z));
+        m.x = Math.max(-3.8, Math.min(3.8, m.x));
+        // 严守前线边界（z <= -0.15），绝不越过或绕到前景主角（z = +2.65）身后！
+        m.z = Math.max(-6.2, Math.min(-0.15, m.z));
 
         // 全系山海异兽差异化律动（零场景遍历、零每帧分配）
         let bob = 0;
