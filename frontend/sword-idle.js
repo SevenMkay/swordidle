@@ -12206,7 +12206,7 @@
     const swordDisplayName = curSpec ? curSpec.sword_title : (fs.name || '引仙剑');
     const realmDisplay = asc.realm_name || realmByLevel(ab.lv);
 
-    const validSegs = ['equip', 'inv', 'wh'];
+    const validSegs = ['equip', 'inv', 'wh', 'market'];
     const seg = validSegs.includes(state.bagSeg) ? state.bagSeg : 'equip';
     state.bagSeg = seg;
 
@@ -12446,6 +12446,75 @@
           </div>
         </div>
       `;
+    } else if (seg === 'market') {
+      // seg === 'market' (青云交易行 · 买单购入 / 卖单寄售)
+      const mSub = state.marketSubTab === 'sell' ? 'sell' : 'buy';
+      state.marketSubTab = mSub;
+      const curGold = Number(w.currencies?.gold ?? w.self?.gold ?? w.gold ?? 0);
+      const goods = Array.isArray(xx.market_goods) ? xx.market_goods : [];
+      const sellable = [
+        ...invItems.map((it) => ({ ...it, _bucket: 'inventory' })),
+        ...whItems.filter((it) => !it.locked).map((it) => ({ ...it, _bucket: 'warehouse' })),
+      ];
+      bodyHtml = `
+        <div class="ink-card xx-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('array_shengjin', 'gold', 'is-sm')}<span>青云交易行</span></span>
+            <span class="v-pill is-gold">灵金 ${fmtNum(curGold)}</span>
+          </div>
+          <div class="xx-filter-row" role="tablist" aria-label="交易行买卖单">
+            <button type="button" class="xx-filter-chip ${mSub === 'buy' ? 'is-active' : ''}" data-xx-market-sub="buy">买单 · 购入补给</button>
+            <button type="button" class="xx-filter-chip ${mSub === 'sell' ? 'is-active' : ''}" data-xx-market-sub="sell">卖单 · 寄售出货</button>
+          </div>
+          ${mSub === 'buy' ? `
+            <div class="xx-storage-list">
+              ${goods.length ? goods.map((g) => {
+                const p1 = Number(g.price || 10);
+                const p5 = p1 * 5;
+                return `
+                  <div class="xx-item-row">
+                    <div class="xx-item-info">
+                      <div class="xx-item-head">
+                        <strong>${esc(g.name)}</strong>
+                        <span class="v-pill">持有 ${fmtNum(g.owned || 0)}</span>
+                        <span class="v-pill is-gold">${fmtNum(p1)}金</span>
+                      </div>
+                      <div class="xx-item-desc">${esc(g.desc || '')}</div>
+                    </div>
+                    <div class="xx-item-acts">
+                      <button type="button" class="btn-ink btn-xs ${curGold >= p1 ? 'is-primary' : ''}" data-xx-market-buy="${esc(g.id)}" data-xx-qty="1" ${curGold >= p1 ? '' : 'disabled'}>买1</button>
+                      <button type="button" class="btn-ink btn-xs" data-xx-market-buy="${esc(g.id)}" data-xx-qty="5" ${curGold >= p5 ? '' : 'disabled'}>买5</button>
+                    </div>
+                  </div>
+                `;
+              }).join('') : '<p class="xx-muted-tip">商行货架整理中...</p>'}
+            </div>
+          ` : `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span class="xx-muted-tip" style="margin:0;">商行 95% 回收未锁定物品</span>
+              <button type="button" class="btn-ink btn-xs" data-xx-sell-batch-low="1">一键清劣丹</button>
+            </div>
+            <div class="xx-storage-list">
+              ${sellable.length ? sellable.map((it) => `
+                <div class="xx-item-row">
+                  <div class="xx-item-info">
+                    <div class="xx-item-head">
+                      <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name)}</span>
+                      <strong>${esc(it.name)}</strong>
+                      <span class="xx-item-qty">×${fmtNum(it.qty)}</span>
+                      <span class="v-pill is-gold">${fmtNum(it.sell_price)}金/个</span>
+                    </div>
+                  </div>
+                  <div class="xx-item-acts">
+                    <button type="button" class="btn-ink btn-xs" data-xx-bag-sell="${esc(it._bucket)}" data-xx-item="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-qty="1">售1</button>
+                    ${Number(it.qty || 1) > 1 ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-bag-sell="${esc(it._bucket)}" data-xx-item="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-qty="${Number(it.qty)}">全售</button>` : ''}
+                  </div>
+                </div>
+              `).join('') : '<p class="xx-muted-tip">暂无可寄售的未锁定物品。</p>'}
+            </div>
+          `}
+        </div>
+      `;
     } else {
       // seg === 'wh' (100格灵仓)
       const wf = ['all', 'pill', 'mat', 'tool'].includes(state.whFilter) ? state.whFilter : 'all';
@@ -12501,10 +12570,11 @@
     }
 
     const html = `
-      <div class="seg-switch cols-3 xx-top-seg" role="tablist" aria-label="行囊分页">
+      <div class="seg-switch cols-4 xx-top-seg" role="tablist" aria-label="行囊分页">
         <button type="button" class="seg-btn ${seg === 'equip' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'equip' ? 'true' : 'false'}" data-bag-seg="equip">装备</button>
         <button type="button" class="seg-btn ${seg === 'inv' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'inv' ? 'true' : 'false'}" data-bag-seg="inv">行囊 ${inv.used}/${inv.max}</button>
         <button type="button" class="seg-btn ${seg === 'wh' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'wh' ? 'true' : 'false'}" data-bag-seg="wh">灵仓 ${wh.used}/${wh.max}</button>
+        <button type="button" class="seg-btn ${seg === 'market' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'market' ? 'true' : 'false'}" data-bag-seg="market">商行</button>
       </div>
       ${bodyHtml}
     `;
@@ -15296,10 +15366,30 @@
       const bagSegBtn = e.target.closest('[data-bag-seg]');
       if (bagSegBtn) {
         const nextSeg = bagSegBtn.dataset.bagSeg;
-        if (nextSeg && ['equip', 'inv', 'wh'].includes(nextSeg) && state.bagSeg !== nextSeg) {
+        if (nextSeg && ['equip', 'inv', 'wh', 'market'].includes(nextSeg) && state.bagSeg !== nextSeg) {
           state.bagSeg = nextSeg;
           hideArtifactTooltip(true);
           playSwordChime('normal');
+          renderBagTab();
+        }
+        return;
+      }
+
+      const mSubBtn = e.target.closest('[data-xx-market-sub]');
+      if (mSubBtn) {
+        state.marketSubTab = mSubBtn.dataset.xxMarketSub === 'sell' ? 'sell' : 'buy';
+        playSwordChime('normal');
+        renderBagTab();
+        return;
+      }
+
+      const mBuyBtn = e.target.closest('[data-xx-market-buy]');
+      if (mBuyBtn && !mBuyBtn.disabled) {
+        const good_id = mBuyBtn.dataset.xxMarketBuy;
+        const qty = Number(mBuyBtn.dataset.xxQty || 1);
+        const res = await doAction('xx_market_buy', { good_id, qty });
+        if (res) {
+          playSwordChime('coin');
           renderBagTab();
         }
         return;

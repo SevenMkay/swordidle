@@ -1173,6 +1173,13 @@ def _drop_monster_mats(xx: dict, st: dict, area_id: str, beast_el: str, elite: b
     if random.random() < 0.08 + bonus * 0.5:
         add_item(xx, r_stage, "jade_shard", 1, "common")
         drops.append(CAT.ITEMS["jade_shard"]["name"])
+    # 以战养战：仅低概率掉落最基础的凡品止血散/回气散维持续航，绝不掉高品/破境/增伤丹药，保护炼丹与灵草生态 (sw86)
+    if random.random() < (0.45 if elite else 0.16):
+        add_item(xx, r_stage, "pill_hp_t1", 1, "common")
+        drops.append("凡品止血散")
+    if random.random() < (0.35 if elite else 0.12):
+        add_item(xx, r_stage, "pill_mp_t1", 1, "common")
+        drops.append("凡品回气散")
     return drops
 
 
