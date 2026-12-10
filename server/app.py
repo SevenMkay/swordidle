@@ -3167,7 +3167,7 @@ class SwordWorldEngine:
                     "learned_formations": list(rec.get("learned_formations") or ["liangyi", "sancai"]),
                     "is_live": True,
                 })
-                if len(live_peers) >= 4:
+                if len(live_peers) >= 16:
                     break
 
         # Unified Party Model: live online peers first, then player's recruited party_allies,
@@ -7534,7 +7534,7 @@ class SwordWorldEngine:
             )
         elif act == "world_move":
             now = time.time()
-            def _safe_coord(v: object, limit: float = 120.0) -> float:
+            def _safe_coord(v: object, limit: float = 240.0) -> float:
                 try:
                     f = float(v)
                     if not math.isfinite(f):
@@ -7542,8 +7542,8 @@ class SwordWorldEngine:
                     return round(max(-limit, min(limit, f)), 2)
                 except (TypeError, ValueError):
                     return 0.0
-            x = _safe_coord(body.get("x", 0.0), 120.0)
-            z = _safe_coord(body.get("z", 0.0), 120.0)
+            x = _safe_coord(body.get("x", 0.0), 240.0)
+            z = _safe_coord(body.get("z", 0.0), 240.0)
             facing = _safe_coord(body.get("facing", 0.0), 6.29)
             slashing = bool(body.get("slashing", False))
             r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))

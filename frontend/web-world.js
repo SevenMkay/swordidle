@@ -2866,30 +2866,43 @@
     }, 3200);
   }
 
+  function selectVisiblePeers(w) {
+    const raw = Array.isArray(w?.peers) ? w.peers : [];
+    if (!raw.length) return [];
+    if (isSquadActive(w)) return raw;
+    return raw.filter((p) => p && p.is_live);
+  }
+
   function spawnFloat(text, cls = '', offsetX = 0, screenX = null, screenY = null) {
     if (!state.showFloatText || state.moyuMode > 0 || state.hudHidden) return;
     const layer = $('#float-layer');
     if (!layer) return;
     const nums = $$('.float-num', layer);
-    while (nums.length >= 4) nums.shift().remove();
+    while (nums.length >= 8) nums.shift().remove();
     const div = document.createElement('div');
-    div.className = 'float-num ' + cls;
-    div.textContent = text;
+    const cStr = String(cls || '');
+    const isCrit = cStr.includes('crit') || String(text).includes('暴');
+    const isHeroDmg = cStr.includes('hero-dmg');
+    const isHeal = cStr.includes('heal') || String(text).startsWith('+');
+    div.className = `float-num is-ink-float ${cStr}${isCrit ? ' is-crit' : ''}`;
+    const brushColor = isCrit ? '#a6261a' : (isHeroDmg ? '#8f2218' : (isHeal ? '#2b7a62' : '#23201c'));
+    const brushSvg = `<svg class="float-ink-brush" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><path d="M8 21 Q28 7 62 15 T114 14 Q96 29 58 24 T10 25 Z" fill="${brushColor}" fill-opacity="${isCrit ? '0.26' : '0.16'}"/><circle cx="104" cy="9" r="${isCrit ? '3.2' : '1.8'}" fill="${brushColor}" fill-opacity="${isCrit ? '0.52' : '0.24'}"/><circle cx="16" cy="26" r="${isCrit ? '2.4' : '1.3'}" fill="${brushColor}" fill-opacity="0.32"/></svg>`;
+    div.innerHTML = `${brushSvg}<span class="float-ink-txt">${esc(String(text || ''))}</span>`;
     if (typeof screenX === 'number' && typeof screenY === 'number') {
-      const jitterX = Math.round((Math.random() - 0.5) * 32);
-      const jitterY = Math.round((Math.random() - 0.5) * 18);
+      const jitterX = Math.round((Math.random() - 0.5) * 38);
+      const jitterY = Math.round((Math.random() - 0.5) * 20);
       div.style.left = Math.max(80, Math.min((root.innerWidth || 1280) - 80, screenX + jitterX)) + 'px';
-      div.style.top = Math.max(90, Math.min((root.innerHeight || 720) - 120, screenY - 24 + jitterY)) + 'px';
+      div.style.top = Math.max(90, Math.min((root.innerHeight || 720) - 120, screenY - 28 + jitterY)) + 'px';
     } else {
-      const lane = state.floatLane % 2;
-      state.floatLane = (state.floatLane + 1) % 2;
-      div.style.top = lane === 0 ? '36%' : '42%';
-      const clampedOffset = Math.max(-44, Math.min(44, Number(offsetX || 0)));
-      const jitter = Math.round((Math.random() - 0.5) * 36) + clampedOffset;
+      const lane = state.floatLane % 3;
+      state.floatLane = (state.floatLane + 1) % 3;
+      div.style.top = (34 + lane * 4.5) + '%';
+      const clampedOffset = Math.max(-48, Math.min(48, Number(offsetX || 0)));
+      const jitter = Math.round((Math.random() - 0.5) * 42) + clampedOffset;
       div.style.left = `calc(50% + ${jitter}px)`;
     }
     layer.appendChild(div);
-    setTimeout(() => div.remove(), 980);
+    setTimeout(() => div.remove(), isCrit ? 1120 : 940);
   }
 
   function spawnSpecialFloat(text, cls = 'is-special-gold') {
@@ -3511,7 +3524,7 @@
     if (typeof bw.syncConfig === 'function') bw.syncConfig(cfg);
     else if (typeof bw.syncHordeConfig === 'function') bw.syncHordeConfig(cfg);
     if (typeof bw.syncPeers === 'function') {
-      bw.syncPeers(isSquadActive(w) && Array.isArray(w.peers) ? w.peers : []);
+      bw.syncPeers(selectVisiblePeers(w));
     }
     if (typeof bw.syncHeroVisual === 'function') {
       bw.syncHeroVisual({
@@ -8784,7 +8797,7 @@
     const pPt = worldToMap(snap.player?.x || 0, snap.player?.z || 0);
     const px = pPt.x;
     const py = pPt.y;
-    const peers = squadActive && Array.isArray(snap.peers) ? snap.peers : [];
+    const peers = selectVisiblePeers(w);
 
     // 层次分明的蜿蜒山海古道（仙镇 -> 内环 -> 中环 -> 外环，绝不横穿文字）
     const roadPairs = [
@@ -15340,17 +15353,19 @@
     // 4. 实时 2D 水墨小地图刷新 (140ms，隐身/切页自动跳过)
     state.minimapTimer = setInterval(renderMinimap, 140);
 
-    // 5. 同屏在线位置轻量同步（每 2.5s 仅在主角移动 >= 0.8 单位时上报 world_move）
-    state.moveSyncTimer = setInterval(async () => {
+    // 5. 同屏在线玩家实时同步（移动 >= 0.4 或每 6s 保活心跳上报 world_move，确保所有在线道友互见）
+    const sendLivePresence = async (force = false) => {
       if (document.hidden || state.moyuMode === 2 || state.busy || !state.world?.epoch) return;
       const bw = BW();
       const hs = bw?.getHeroState?.();
       if (!hs || !Number.isFinite(hs.x) || !Number.isFinite(hs.z)) return;
-      const moved = Math.hypot(hs.x - state.lastMoveSentX, hs.z - state.lastMoveSentZ);
-      if (moved < 0.8) return;
+      const nowMs = Date.now();
+      const moved = Math.hypot(hs.x - (state.lastMoveSentX || 0), hs.z - (state.lastMoveSentZ || 0));
+      const stale = (nowMs - (state.lastMoveSentAt || 0)) >= 5800;
+      if (!force && moved < 0.4 && !stale) return;
       state.lastMoveSentX = hs.x;
       state.lastMoveSentZ = hs.z;
-      state.lastMoveSentAt = Date.now();
+      state.lastMoveSentAt = nowMs;
       try {
         const res = await api('world/action', {
           action: 'world_move',
@@ -15363,10 +15378,12 @@
         });
         if (Array.isArray(res?.world?.peers)) {
           state.world.peers = res.world.peers;
-          bw?.syncPeers?.(isSquadActive(state.world) ? res.world.peers : []);
+          bw?.syncPeers?.(selectVisiblePeers(state.world));
         }
       } catch {}
-    }, 2500);
+    };
+    setTimeout(() => { void sendLivePresence(true); }, 900);
+    state.moveSyncTimer = setInterval(() => { void sendLivePresence(false); }, 2000);
   }
 
   /* ==========================================================================

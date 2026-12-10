@@ -5019,7 +5019,7 @@
         mobHpFrameGeo: markSharedGeo(new THREE.PlaneGeometry(1.39, 0.125)),
         mobHpBgGeo: markSharedGeo(new THREE.PlaneGeometry(1.35, 0.088)),
         mobHpFillGeo: markSharedGeo(new THREE.PlaneGeometry(1.34, 0.075)),
-        mobNameplateGeo: markSharedGeo(new THREE.PlaneGeometry(3.05, 0.52)),
+        mobNameplateGeo: markSharedGeo(new THREE.PlaneGeometry(4.65, 0.86)),
       };
       mobSharedGeos.shadow.rotateX(-Math.PI * 0.5);
       mobSharedGeos.auraRing.rotateX(-Math.PI * 0.5);
@@ -5037,60 +5037,62 @@
       if (_mobNameplateCanvasCache[key]) return _mobNameplateCanvasCache[key];
 
       const c = document.createElement('canvas');
-      c.width = 256;
-      c.height = 44;
+      c.width = 384;
+      c.height = 72;
       const ctx = c.getContext('2d');
       if (!ctx) return null;
 
-      ctx.clearRect(0, 0, 256, 44);
+      ctx.clearRect(0, 0, 384, 72);
       const sepText = safeRealm ? ' · ' : '';
-      let nameFontPx = 21;
-      let realmFontPx = 16;
+      let nameFontPx = 33;
+      let realmFontPx = 24;
       const fontFamily = INK_CALLIGRAPHY_FONT;
 
-      ctx.font = `italic 700 ${nameFontPx}px ${fontFamily}`;
+      ctx.font = `700 ${nameFontPx}px ${fontFamily}`;
       let nameW = ctx.measureText(safeName).width;
-      ctx.font = `italic 600 ${realmFontPx}px ${fontFamily}`;
+      ctx.font = `600 ${realmFontPx}px ${fontFamily}`;
       let sepW = sepText ? ctx.measureText(sepText).width : 0;
       let realmW = safeRealm ? ctx.measureText(safeRealm).width : 0;
       let totalW = nameW + sepW + realmW;
 
-      if (totalW > 224) {
-        const shrink = Math.max(0.68, 224 / totalW);
-        nameFontPx = Math.max(13, Math.floor(nameFontPx * shrink));
-        realmFontPx = Math.max(12, Math.floor(realmFontPx * shrink));
-        ctx.font = `italic 700 ${nameFontPx}px ${fontFamily}`;
+      if (totalW > 348) {
+        const shrink = Math.max(0.68, 348 / totalW);
+        nameFontPx = Math.max(20, Math.floor(nameFontPx * shrink));
+        realmFontPx = Math.max(16, Math.floor(realmFontPx * shrink));
+        ctx.font = `700 ${nameFontPx}px ${fontFamily}`;
         nameW = ctx.measureText(safeName).width;
-        ctx.font = `italic 600 ${realmFontPx}px ${fontFamily}`;
+        ctx.font = `600 ${realmFontPx}px ${fontFamily}`;
         sepW = sepText ? ctx.measureText(sepText).width : 0;
         realmW = safeRealm ? ctx.measureText(safeRealm).width : 0;
         totalW = nameW + sepW + realmW;
       }
 
-      // 飘逸行草纯墨题款（无硬框，微斜笔势 + 双遍暖宣纸墨晕光环）
+      // 高清宣纸厚描边 + 浓墨朱砂题款，俯视远距清晰可辨
       const textStartX = -totalW * 0.5;
       ctx.save();
-      ctx.translate(128, 23);
-      ctx.transform(1, 0, -0.07, 1, 0, 0);
+      ctx.translate(192, 37);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.shadowColor = 'rgba(244, 239, 228, 0.98)';
-      ctx.shadowBlur = 9;
-      ctx.shadowOffsetX = 0;
-      ctx.shadowOffsetY = 0;
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
 
-      for (let pass = 0; pass < 2; pass++) {
-        ctx.font = `italic 700 ${nameFontPx}px ${fontFamily}`;
-        ctx.fillStyle = '#141311';
-        ctx.fillText(safeName, textStartX, 0);
+      ctx.font = `700 ${nameFontPx}px ${fontFamily}`;
+      ctx.lineWidth = 6.5;
+      ctx.strokeStyle = 'rgba(250, 246, 236, 0.96)';
+      ctx.strokeText(safeName, textStartX, 0);
+      ctx.fillStyle = specFlag ? '#7a1f16' : '#141311';
+      ctx.fillText(safeName, textStartX, 0);
 
-        if (safeRealm) {
-          ctx.font = `italic 600 ${realmFontPx}px ${fontFamily}`;
-          ctx.fillStyle = '#6e685e';
-          ctx.fillText(sepText, textStartX + nameW, 0);
-          ctx.fillStyle = specFlag ? '#9e2e1d' : '#4c4740';
-          ctx.fillText(safeRealm, textStartX + nameW + sepW, 0);
-        }
+      if (safeRealm) {
+        ctx.font = `600 ${realmFontPx}px ${fontFamily}`;
+        ctx.lineWidth = 5.2;
+        ctx.strokeStyle = 'rgba(250, 246, 236, 0.96)';
+        ctx.strokeText(sepText, textStartX + nameW, 0);
+        ctx.fillStyle = '#5c554b';
+        ctx.fillText(sepText, textStartX + nameW, 0);
+        ctx.strokeText(safeRealm, textStartX + nameW + sepW, 0);
+        ctx.fillStyle = specFlag ? '#a82c1c' : '#324a42';
+        ctx.fillText(safeRealm, textStartX + nameW + sepW, 0);
       }
       ctx.restore();
 
@@ -5430,7 +5432,7 @@
       hpBarGroup.add(hpFill);
 
       const nameplateMesh = new THREE.Mesh(geo.mobNameplateGeo, getSharedBasicMat('#f6f1e8', true, 0.0));
-      nameplateMesh.position.set(0, 0.28, 0.02);
+      nameplateMesh.position.set(0, 0.42, 0.02);
       nameplateMesh.renderOrder = 23;
       nameplateMesh.visible = false;
       hpBarGroup.add(nameplateMesh);
@@ -6121,18 +6123,18 @@
     function makeTownPlaqueSprite(title, sub, accentColor) {
       if (!THREE || typeof document === 'undefined') return null;
       const c = document.createElement('canvas');
-      c.width = 256;
-      c.height = 76;
+      c.width = 384;
+      c.height = 116;
       const ctx = inkify2D(c.getContext('2d'));
       if (!ctx) return null;
 
-      ctx.clearRect(0, 0, 256, 76);
-      const bx = 14, by = 10, bw = 228, bh = 54, r = 14;
-      // 柔和宣纸水墨晕底（破除僵硬方框感）
-      const bgWash = ctx.createRadialGradient(128, 38, 12, 128, 38, 122);
-      bgWash.addColorStop(0.0, 'rgba(248, 243, 234, 0.94)');
-      bgWash.addColorStop(0.76, 'rgba(240, 234, 222, 0.86)');
-      bgWash.addColorStop(1.0, 'rgba(226, 218, 204, 0.45)');
+      ctx.clearRect(0, 0, 384, 116);
+      const bx = 14, by = 10, bw = 356, bh = 94, r = 16;
+      // 柔和宣纸水墨匾额底色（高对比清晰可辨）
+      const bgWash = ctx.createRadialGradient(192, 57, 16, 192, 57, 186);
+      bgWash.addColorStop(0.0, 'rgba(252, 248, 238, 0.97)');
+      bgWash.addColorStop(0.80, 'rgba(244, 237, 223, 0.94)');
+      bgWash.addColorStop(1.0, 'rgba(232, 222, 204, 0.88)');
       ctx.fillStyle = bgWash;
       ctx.beginPath();
       ctx.moveTo(bx + r, by);
@@ -6147,39 +6149,39 @@
       ctx.closePath();
       ctx.fill();
 
-      // 淡墨柔晕细描边
+      // 清晰乌墨金韵边框
       ctx.save();
-      ctx.globalAlpha = 0.52;
+      ctx.globalAlpha = 0.78;
       ctx.strokeStyle = accentColor || '#2b6b5c';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 3.2;
       ctx.stroke();
       ctx.restore();
 
-      // 左侧柔和朱印水墨竖条
-      const sealG = ctx.createLinearGradient(0, by + 10, 0, by + bh - 10);
-      sealG.addColorStop(0, 'rgba(158, 46, 29, 0.25)');
-      sealG.addColorStop(0.25, accentColor || '#2b6b5c');
-      sealG.addColorStop(0.75, accentColor || '#2b6b5c');
-      sealG.addColorStop(1, 'rgba(158, 46, 29, 0.25)');
-      ctx.fillStyle = sealG;
-      ctx.fillRect(bx + 10, by + 10, 4.5, bh - 20);
+      // 左侧朱印水墨竖条
+      ctx.fillStyle = accentColor || '#2b6b5c';
+      ctx.fillRect(bx + 14, by + 16, 7, bh - 32);
 
-      ctx.fillStyle = '#1b1a18';
-      ctx.font = `italic 700 24px ${INK_CALLIGRAPHY_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(title || ''), 132, by + 21);
+      ctx.lineJoin = 'round';
 
-      ctx.fillStyle = '#5a564f';
-      ctx.font = `italic 600 14px ${INK_CALLIGRAPHY_FONT}`;
-      ctx.fillText(String(sub || ''), 132, by + 42);
+      ctx.font = `800 38px ${INK_CALLIGRAPHY_FONT}`;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(252, 248, 238, 0.95)';
+      ctx.strokeText(String(title || ''), 198, by + 35);
+      ctx.fillStyle = '#151412';
+      ctx.fillText(String(title || ''), 198, by + 35);
+
+      ctx.font = `700 22px ${INK_CALLIGRAPHY_FONT}`;
+      ctx.fillStyle = '#4a4339';
+      ctx.fillText(String(sub || ''), 198, by + 72);
 
       const tex = new THREE.CanvasTexture(c);
       tex.minFilter = THREE.LinearFilter;
       tex.magFilter = THREE.LinearFilter;
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
       const spr = new THREE.Sprite(mat);
-      spr.scale.set(2.85, 0.84, 1);
+      spr.scale.set(4.85, 1.46, 1);
       return spr;
     }
 
@@ -7843,8 +7845,8 @@
 
         const ascPlaque = makeTownPlaqueSprite(spec.name, spec.sub, spec.accent);
         if (ascPlaque) {
-          ascPlaque.position.set(0, 5.15, 0);
-          ascPlaque.scale.set(3.8, 1.02, 1);
+          ascPlaque.position.set(0, 5.45, 0);
+          ascPlaque.scale.set(5.4, 1.62, 1);
           ascGroup.add(ascPlaque);
         }
         scene.add(ascGroup);
@@ -24197,11 +24199,12 @@
         dashTimer = Math.max(0, dashTimer - dt);
         wishX = dashDirX;
         wishZ = dashDirZ;
-        moveFactor = 3.4;
+        moveFactor = 3.85;
         dashTrailAcc += dt;
-        if (dashTrailAcc >= 0.045) {
+        if (dashTrailAcc >= 0.038) {
           dashTrailAcc = 0;
-          spawn3DRing(heroPos.x, heroPos.y, heroPos.z, 1.85, cfgPalette.vfx || '#3ea88e', 3.6);
+          spawn3DRing(heroPos.x, heroPos.y, heroPos.z, 2.05, cfgPalette.vfx || '#3ea88e', 3.8);
+          spawnParticles(heroPos.x, heroPos.y + 0.35, heroPos.z, 2, '#d9e8e2', '#2b6b5c', 0.55, false);
           if (mode2D) {
             dashGhosts2d.push({
               x: heroPos.x, y: heroPos.y, z: heroPos.z,
@@ -24214,7 +24217,10 @@
         if (manualLenNow > 0.04) {
           wishX = inputVx / Math.max(1, manualLenNow);
           wishZ = inputVz / Math.max(1, manualLenNow);
-          moveFactor = Math.min(1.0, manualLenNow);
+          moveFactor = Math.min(1.14, manualLenNow * 1.14);
+          if ((frameCounter & 11) === 0) {
+            spawnParticles(heroPos.x, heroPos.y + 0.14, heroPos.z, 1, '#dfd6c4', '#7a7368', 0.38, false);
+          }
         } else if (rallyState.active) {
           const rdx = rallyState.x - heroPos.x;
           const rdz = rallyState.z - heroPos.z;
@@ -24280,7 +24286,8 @@
 
       const targetVx = wishX * baseMoveSpeed * moveFactor;
       const targetVz = wishZ * baseMoveSpeed * moveFactor;
-      const velBlend = 1 - Math.exp(-(dashTimer > 0 ? 28 : 13) * dt);
+      const velRate = dashTimer > 0 ? 32 : (manualLenNow > 0.04 ? 24 : (moveFactor < 0.02 ? 20 : 15));
+      const velBlend = 1 - Math.exp(-velRate * dt);
       heroVel.x += (targetVx - heroVel.x) * velBlend;
       heroVel.z += (targetVz - heroVel.z) * velBlend;
 
@@ -24735,47 +24742,56 @@
               spawnParticles(m.x, m.y + 0.55, m.z, 1, '#ffe47a', '#d9a12b', 0.45, false);
             }
           } else if (distH < (m.isFieldBoss ? 24.0 : (m.isBoss ? 32.0 : 12.5)) && sp !== 'treasure' && ((m.isBoss && !m.isFieldBoss) || (!dangerState.inTown && highTierCanChase)) && heroDeadTimer <= 0) {
-            // 12.5 单位内按 8 大妖种独特生态追击（Boss 32 单位内持续压迫追击；高阶妖物严守领地牵引）
-            if (distH > (m.isBoss ? 3.2 : 2.3)) {
+            // 索敌接战：逼近至近战停步圈后稳立固定迎敌（带迟滞区间，彻底消除绕圈打转）
+            const engageDist = m.isBoss ? 3.55 : 2.35;
+            const reChaseDist = engageDist + 1.05;
+            if (distH <= engageDist) m.combatLocked = true;
+            else if (distH > reChaseDist) m.combatLocked = false;
+
+            if (!m.combatLocked && distH > engageDist) {
               const baseAng = Math.atan2(dzH, dxH);
+              const weaveFade = Math.max(0, Math.min(1, (distH - engageDist) / 4.2));
               let moveAng = baseAng;
               let spdMult = 1.0;
               if (sp === 'bamboo_puppet') {
-                // 百年枯槐树妖：稳重根须步进与枝干突袭
-                spdMult = Math.sin(clockTime * 3.0 + m.phase) > 0.65 ? 1.55 : 0.78;
+                spdMult = Math.sin(clockTime * 3.0 + m.phase) > 0.65 ? 1.45 : 0.82;
               } else if (sp === 'flame_fox') {
-                // 九尾赤狐：高速蛇形侧翼包抄
-                moveAng += Math.sin(clockTime * 5.2 + m.phase) * 0.64;
+                moveAng += Math.sin(clockTime * 4.2 + m.phase) * 0.28 * weaveFade;
                 spdMult = 1.12;
               } else if (sp === 'ink_toad') {
-                // 吞雾巨蟾：随跳跃节奏冲跃
-                spdMult = Math.abs(Math.sin(clockTime * 4.8 + m.phase)) > 0.25 ? 1.28 : 0.35;
+                spdMult = Math.abs(Math.sin(clockTime * 4.8 + m.phase)) > 0.25 ? 1.25 : 0.42;
               } else if (sp === 'spider_demon') {
-                // 蚀骨玄蛛：疾速斜掠爬行
-                moveAng += Math.sin(clockTime * 6.4 + m.phase) * 0.38;
-                spdMult = 1.18;
+                moveAng += Math.sin(clockTime * 5.0 + m.phase) * 0.20 * weaveFade;
+                spdMult = 1.15;
               } else if (sp === 'boar_demon') {
-                // 黑风妖彘：间歇蛮牛猛冲
-                spdMult = Math.sin(clockTime * 2.8 + m.phase) > 0.55 ? 1.85 : 0.82;
+                spdMult = Math.sin(clockTime * 2.8 + m.phase) > 0.55 ? 1.75 : 0.85;
               } else if (sp === 'serpent_demon') {
-                // 寒渊玄蛟：S 形蜿蜒滑行
-                moveAng += Math.sin(clockTime * 4.4 + m.phase) * 0.46;
+                moveAng += Math.sin(clockTime * 3.8 + m.phase) * 0.24 * weaveFade;
                 spdMult = 1.06;
               } else if (sp === 'golem') {
-                spdMult = 0.85;
+                spdMult = 0.88;
               }
               const mxDir = Math.cos(moveAng);
               const mzDir = Math.sin(moveAng);
-              m.x += mxDir * m.speed * spdMult * slowMult * dt;
-              m.z += mzDir * m.speed * spdMult * slowMult * dt;
-              lookX = m.x + mxDir * 2.0;
-              lookZ = m.z + mzDir * 2.0;
+              const step = Math.min(distH - engageDist * 0.92, m.speed * spdMult * slowMult * dt);
+              if (step > 0) {
+                m.x += mxDir * step;
+                m.z += mzDir * step;
+              }
+              lookX = heroPos.x;
+              lookZ = heroPos.z;
             } else {
-              const tang = Math.atan2(dzH, dxH) + Math.PI * 0.5 * m.patrolDir;
-              m.x += Math.cos(tang) * m.speed * 0.52 * slowMult * dt;
-              m.z += Math.sin(tang) * m.speed * 0.52 * slowMult * dt;
+              // 接战稳立：原地正对主角出招，绝不绕圈；仅在过近重叠时微退半步
+              if (distH < (m.isBoss ? 2.05 : 1.35)) {
+                const sep = m.speed * 0.32 * dt;
+                m.x -= (dxH / distH) * sep;
+                m.z -= (dzH / distH) * sep;
+              }
+              lookX = heroPos.x;
+              lookZ = heroPos.z;
             }
           } else {
+            m.combatLocked = false;
             // 地标周边悠闲巡逻
             m.patrolAng += m.patrolDir * 0.28 * dt;
             const px = m.homeX + Math.cos(m.patrolAng) * m.patrolRad;
