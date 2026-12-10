@@ -8979,158 +8979,308 @@
   }
 
   function buildActivitySceneSvg(key) {
-    const bgMount = `<path d="M12,174 Q64,126 118,154 T218,140 Q248,148 268,174 Z" fill="#dcd4c2" opacity="0.58"/><line x1="20" y1="174" x2="260" y2="174" stroke="#8d826f" stroke-width="1.3" opacity="0.55"/>`;
+    // 统一宋画水墨渐变定义 + 青绿远山墨雾背景 + 高精度主角「水墨小剑修」局部组件（严格对齐 #mortal-hero-svg 风格，绝非简笔画）
+    const defs = `
+      <defs>
+        <linearGradient id="siSky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f7f1e3"/><stop offset="100%" stop-color="#e8dec9"/>
+        </linearGradient>
+        <linearGradient id="siMtnFar" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#8fa399" stop-opacity="0.48"/><stop offset="100%" stop-color="#d7d0be" stop-opacity="0.18"/>
+        </linearGradient>
+        <linearGradient id="siMtnNear" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#536b61" stop-opacity="0.58"/><stop offset="100%" stop-color="#c4baa4" stop-opacity="0.25"/>
+        </linearGradient>
+        <linearGradient id="siRobe" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fbf8ef"/><stop offset="65%" stop-color="#e8efe9"/><stop offset="100%" stop-color="#cfdcd5"/>
+        </linearGradient>
+        <linearGradient id="siBronze" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#9e7f4e"/><stop offset="55%" stop-color="#695232"/><stop offset="100%" stop-color="#3f311d"/>
+        </linearGradient>
+        <linearGradient id="siWater" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#88aba2" stop-opacity="0.72"/><stop offset="100%" stop-color="#456e65" stop-opacity="0.86"/>
+        </linearGradient>
+        <radialGradient id="siGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#e8b85a" stop-opacity="0.45"/><stop offset="100%" stop-color="#e8b85a" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="siFireGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#e66b2e" stop-opacity="0.62"/><stop offset="100%" stop-color="#e66b2e" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+    `;
+    const bgLandscape = `
+      <rect x="0" y="0" width="320" height="230" rx="12" fill="url(#siSky)"/>
+      <circle cx="256" cy="46" r="24" fill="#efe4c9" opacity="0.75"/>
+      <path d="M0,168 Q56,104 122,138 T242,118 Q284,126 320,158 L320,230 L0,230 Z" fill="url(#siMtnFar)"/>
+      <path d="M0,186 Q74,140 148,166 T278,150 L320,170 L320,230 L0,230 Z" fill="url(#siMtnNear)"/>
+      <path d="M18,196 Q160,188 302,196" fill="none" stroke="#6f6554" stroke-width="1.2" opacity="0.45"/>
+    `;
+    // 精致宋画主角头像组件（高束墨发 + 玉簪 + 朱砂飘带 + 眉眼）
+    const heroHead = (cx, cy, eyesClosed = false, flip = false) => `
+      <g transform="translate(${cx},${cy})${flip ? ' scale(-1,1)' : ''}">
+        <path class="act-ribbon" d="M-10,-8 Q-32,-12 -46,2 Q-34,1 -22,6" fill="none" stroke="#a93629" stroke-width="3.2" stroke-linecap="round"/>
+        <path class="act-ribbon" d="M-12,-4 Q-30,-2 -40,12" fill="none" stroke="#c84839" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="0" cy="0" r="15.5" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
+        <path d="M-15.5,-2 Q-14,-19 1,-18 Q16,-17 15.5,-2 Q8,-10 -1,-9 Q-10,-9 -15.5,-2 Z" fill="#201c17"/>
+        <circle cx="-1" cy="-21" r="6.5" fill="#201c17"/>
+        <line x1="-13" y1="-21" x2="12" y2="-23" stroke="#d4a140" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="12" cy="-23" r="2.2" fill="#2b6b5c" stroke="#201c17" stroke-width="0.8"/>
+        ${eyesClosed
+          ? `<path d="M-5,0 Q-2.5,2.5 0,0 M5,0 Q7.5,2.5 10,0" fill="none" stroke="#201c17" stroke-width="1.6" stroke-linecap="round"/>`
+          : `<path d="M-4,-2 L0,-3 M5,-3 L10,-2" stroke="#201c17" stroke-width="1.5" stroke-linecap="round"/><circle cx="-1.5" cy="1.8" r="1.6" fill="#201c17"/><circle cx="7.5" cy="1.8" r="1.6" fill="#201c17"/>`}
+      </g>
+    `;
+    // 精致站姿/微倾道袍身躯组件（供采药/伐木/采矿/炼丹/锻器/烹膳/制符共用）
+    const heroStanding = (x, y, leanDeg = 0) => `
+      <g transform="translate(${x},${y}) rotate(${leanDeg})">
+        <ellipse cx="0" cy="64" rx="28" ry="6.5" fill="rgba(32,28,23,0.16)"/>
+        <path d="M-16,4 L-26,60 Q0,67 24,58 L14,4 Z" fill="url(#siRobe)" stroke="#201c17" stroke-width="1.9" stroke-linejoin="round"/>
+        <path d="M-12,6 L-18,60 Q-6,64 2,63 L3,6 Z" fill="#d8e5df" opacity="0.72"/>
+        <path d="M-10,3 L2,22 L12,3" fill="none" stroke="#2b6b5c" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="-15" y="22" width="30" height="6.5" rx="3" fill="#2b6b5c" stroke="#201c17" stroke-width="1.3"/>
+        <circle cx="0" cy="25.2" r="2.8" fill="#e2b552" stroke="#201c17" stroke-width="0.9"/>
+        ${heroHead(0, -14, false, false)}
+      </g>
+    `;
+
+    // 1. 青云静室 · 蒲团吐纳（月洞门 + 墨竹窗影 + 双环八卦灵阵 + 盘膝结印 + 悬空引仙剑）
     if (key === 'meditate') {
       return `
-        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
-          ${bgMount}
-          <g class="act-anim-spin" opacity="0.42">
-            <circle cx="140" cy="136" r="56" fill="none" stroke="#255d4f" stroke-width="1.3" stroke-dasharray="6 4"/>
-            <circle cx="140" cy="136" r="44" fill="none" stroke="#8a611c" stroke-width="1" stroke-dasharray="2 4"/>
+        <svg class="act-scene-svg" viewBox="0 0 320 230" aria-hidden="true">
+          ${defs}${bgLandscape}
+          <!-- 静室月洞门与窗外墨竹 -->
+          <circle cx="160" cy="98" r="74" fill="#f5efe0" stroke="#7d6e58" stroke-width="2.4" opacity="0.88"/>
+          <circle cx="160" cy="98" r="69" fill="none" stroke="#a69880" stroke-width="1" stroke-dasharray="4 3"/>
+          <path d="M112,158 Q116,112 108,58 M116,114 L96,104 M114,92 L130,82 M206,158 Q202,118 210,64 M204,108 L222,96" fill="none" stroke="#3b6354" stroke-width="2" stroke-linecap="round" opacity="0.52"/>
+          <!-- 地面八卦灵阵 -->
+          <g class="act-anim-spin" style="transform-origin:160px 180px;" opacity="0.46">
+            <ellipse cx="160" cy="180" rx="88" ry="20" fill="none" stroke="#255d4f" stroke-width="1.4" stroke-dasharray="8 4"/>
+            <ellipse cx="160" cy="180" rx="68" ry="15" fill="none" stroke="#9b6a1e" stroke-width="1.1" stroke-dasharray="3 4"/>
           </g>
-          <ellipse cx="140" cy="166" rx="46" ry="11" fill="#c7bba2" stroke="#5f5546" stroke-width="1.4"/>
-          <g class="act-anim-float">
-            <polygon points="94,142 186,142 180,147 100,147" fill="#dce8e4" stroke="#255d4f" stroke-width="1.5"/>
-            <rect x="82" y="140" width="12" height="9" rx="2" fill="#9b6a1e" stroke="#201c17" stroke-width="1.1"/>
+          <circle cx="160" cy="128" r="56" fill="url(#siGlow)"/>
+          <!-- 蒲团 -->
+          <ellipse cx="160" cy="182" rx="52" ry="13" fill="#c7b694" stroke="#5c4d38" stroke-width="1.6"/>
+          <ellipse cx="160" cy="179" rx="46" ry="9" fill="#d9cba8" stroke="#857358" stroke-width="1"/>
+          <!-- 盘膝打坐小剑修 -->
+          <g transform="translate(160,126)">
+            <path d="M-38,48 Q0,60 38,48 Q30,24 14,16 L-14,16 Q-30,24 -38,48 Z" fill="url(#siRobe)" stroke="#201c17" stroke-width="1.9" stroke-linejoin="round"/>
+            <path d="M-16,16 L-22,48 Q0,54 22,48 L16,16 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.7"/>
+            <path d="M-12,16 L0,34 L12,16" fill="none" stroke="#2b6b5c" stroke-width="2.8" stroke-linejoin="round"/>
+            <rect x="-16" y="34" width="32" height="6" rx="3" fill="#2b6b5c" stroke="#201c17" stroke-width="1.2"/>
+            <circle cx="0" cy="37" r="2.8" fill="#e2b552" stroke="#201c17" stroke-width="0.9"/>
+            <!-- 结印双手 -->
+            <path d="M-20,30 Q-10,44 0,43 Q10,44 20,30" fill="none" stroke="#201c17" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="0" cy="43" r="4" fill="#fdf6e9" stroke="#201c17" stroke-width="1.3"/>
+            ${heroHead(0, -2, true, false)}
           </g>
-          <path d="M114,158 Q140,167 166,158 L156,118 Q140,113 124,118 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
-          <path d="M126,118 L140,136 L154,118" fill="none" stroke="#255d4f" stroke-width="2.5"/>
-          <circle cx="140" cy="96" r="14" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
-          <path d="M126,95 Q128,80 140,80 Q152,80 154,95 Q146,87 134,88 Z" fill="#201c17"/>
-          <circle cx="140" cy="77" r="5.5" fill="#201c17"/>
-          <line x1="130" y1="77" x2="150" y2="76" stroke="#c99535" stroke-width="2"/>
-          <path d="M134,97 Q136,99 138,97 M142,97 Q144,99 146,97" fill="none" stroke="#201c17" stroke-width="1.5" stroke-linecap="round"/>
-          <circle class="act-anim-steam" cx="98" cy="92" r="3" fill="#255d4f" opacity="0.65"/>
-          <circle class="act-anim-steam" cx="182" cy="86" r="2.6" fill="#c9922b" opacity="0.65"/>
+          <!-- 悬空温养本命飞剑 -->
+          <g class="act-sword-hover">
+            <polygon points="104,160 218,160 228,164 218,168 104,168" fill="#dce8e4" stroke="#2b6b5c" stroke-width="1.7" stroke-linejoin="round"/>
+            <line x1="110" y1="164" x2="218" y2="164" stroke="#201c17" stroke-width="1" opacity="0.45"/>
+            <path d="M100,154 Q106,164 100,174 L107,171 Q110,164 107,157 Z" fill="#b3822c" stroke="#201c17" stroke-width="1.2"/>
+            <rect x="85" y="161" width="16" height="6" rx="1.5" fill="#3a3026"/>
+            <circle cx="83" cy="164" r="3.4" fill="#a93629" stroke="#201c17" stroke-width="1"/>
+          </g>
+          <circle class="act-anim-steam" cx="104" cy="108" r="3" fill="#2b6b5c"/>
+          <circle class="act-anim-steam" cx="218" cy="96" r="2.6" fill="#c9922b"/>
+          <circle class="act-anim-steam" cx="160" cy="56" r="2.4" fill="#2b6b5c"/>
         </svg>`;
     }
+
+    // 2. 百草灵坡 · 俯身采药
     if (key === 'gather-herb') {
       return `
-        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
-          ${bgMount}
-          <g transform="translate(178,128)">
-            <path d="M12,44 Q4,22 -6,12 M12,44 Q16,20 26,8 M12,44 Q12,24 10,6" fill="none" stroke="#2f6b43" stroke-width="2.6" stroke-linecap="round"/>
-            <circle cx="-6" cy="12" r="4" fill="#5da66b"/><circle cx="26" cy="8" r="4.2" fill="#c9922b"/><circle cx="10" cy="6" r="3.5" fill="#4f9960"/>
+        <svg class="act-scene-svg" viewBox="0 0 320 230" aria-hidden="true">
+          ${defs}${bgLandscape}
+          <path d="M18,200 Q120,174 214,186 T304,198 L304,224 L18,224 Z" fill="#89a68b" opacity="0.42"/>
+          <!-- 竹编药篓 -->
+          <g transform="translate(56,158)">
+            <path d="M4,8 L34,8 L30,38 L8,38 Z" fill="#c4a26d" stroke="#523d22" stroke-width="1.6"/>
+            <path d="M6,16 L32,16 M7,25 L31,25 M14,8 L14,38 M24,8 L24,38" stroke="#7d5c32" stroke-width="1" opacity="0.7"/>
+            <path d="M8,8 Q14,-4 19,6 Q24,-6 30,8" fill="#4f9460" stroke="#234d30" stroke-width="1.3"/>
           </g>
-          <rect x="66" y="144" width="26" height="22" rx="4" fill="#b89868" stroke="#4a3a26" stroke-width="1.5"/>
-          <path d="M70,144 Q79,132 88,144" fill="none" stroke="#2f6b43" stroke-width="2.2"/>
-          <path d="M110,168 L118,126 Q134,116 148,128 L142,168 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
-          <circle cx="144" cy="108" r="13" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
-          <circle cx="139" cy="92" r="5" fill="#201c17"/>
-          <g class="act-anim-swing">
-            <path d="M144,126 Q164,132 178,144" fill="none" stroke="#201c17" stroke-width="2.4" stroke-linecap="round"/>
+          <!-- 灵草丛与赤炎花 -->
+          <g transform="translate(216,144)">
+            <circle cx="14" cy="24" r="34" fill="url(#siGlow)"/>
+            <path d="M14,50 Q2,24 -12,12 M14,50 Q18,22 32,8 M14,50 Q12,26 10,4 M14,50 Q26,34 38,26" fill="none" stroke="#2b6b45" stroke-width="2.8" stroke-linecap="round"/>
+            <ellipse cx="-12" cy="12" rx="6" ry="3.5" transform="rotate(-30 -12 12)" fill="#58a66b" stroke="#234d30" stroke-width="1"/>
+            <ellipse cx="32" cy="8" rx="6" ry="3.5" transform="rotate(24 32 8)" fill="#58a66b" stroke="#234d30" stroke-width="1"/>
+            <circle cx="10" cy="4" r="5" fill="#c84839" stroke="#782016" stroke-width="1.1"/>
+            <circle cx="10" cy="4" r="2" fill="#f0c75e"/>
+          </g>
+          ${heroStanding(134, 134, 10)}
+          <g class="act-arm-work" style="transform-origin:146px 146px;">
+            <path d="M144,142 Q174,148 202,164" fill="none" stroke="#f7f3e8" stroke-width="9" stroke-linecap="round"/>
+            <path d="M144,142 Q174,148 202,164" fill="none" stroke="#201c17" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="204" cy="165" r="4.2" fill="#fdf6e9" stroke="#201c17" stroke-width="1.3"/>
           </g>
         </svg>`;
     }
+
+    // 3. 幽篁林海 · 挥斧伐木
     if (key === 'gather-wood') {
       return `
-        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
-          ${bgMount}
-          <rect x="184" y="66" width="14" height="108" fill="#6b5139" stroke="#2b2118" stroke-width="1.6"/>
-          <path d="M191,34 L154,94 L228,94 Z M191,62 L160,118 L222,118 Z" fill="#2d5a47" stroke="#1c382c" stroke-width="1.5"/>
-          <path d="M104,172 L112,116 L136,116 L142,172 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
-          <circle cx="124" cy="96" r="13" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
-          <circle cx="122" cy="79" r="5" fill="#201c17"/>
-          <g class="act-anim-swing">
-            <line x1="132" y1="122" x2="178" y2="112" stroke="#5a3f28" stroke-width="3.2" stroke-linecap="round"/>
-            <path d="M174,104 L188,112 L176,124 Z" fill="#c7d0cc" stroke="#201c17" stroke-width="1.5"/>
+        <svg class="act-scene-svg" viewBox="0 0 320 230" aria-hidden="true">
+          ${defs}${bgLandscape}
+          <!-- 墨松与翠竹 -->
+          <g opacity="0.55">
+            <line x1="56" y1="200" x2="58" y2="48" stroke="#3c6b58" stroke-width="5" stroke-linecap="round"/>
+            <line x1="74" y1="200" x2="72" y2="66" stroke="#4f806b" stroke-width="3.5" stroke-linecap="round"/>
           </g>
+          <g transform="translate(210,32)">
+            <rect x="14" y="54" width="18" height="114" rx="3" fill="#6b4e34" stroke="#2b1e12" stroke-width="1.8"/>
+            <path d="M14,132 L26,138 L14,144 Z" fill="#f0d9b5"/>
+            <path d="M23,2 L-22,74 L68,74 Z" fill="#2f5e4b" stroke="#1b382c" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M23,34 L-16,104 L62,104 Z" fill="#3a705a" stroke="#1b382c" stroke-width="1.6" stroke-linejoin="round"/>
+          </g>
+          ${heroStanding(122, 134, 4)}
+          <g class="act-arm-work" style="transform-origin:132px 144px;">
+            <path d="M132,144 Q152,142 166,136" fill="none" stroke="#f7f3e8" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="M132,144 Q152,142 166,136" fill="none" stroke="#201c17" stroke-width="1.7" stroke-linecap="round"/>
+            <line x1="158" y1="142" x2="210" y2="124" stroke="#63452a" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M202,114 L222,122 L208,138 Q202,126 202,114 Z" fill="#cdd6d2" stroke="#201c17" stroke-width="1.6"/>
+          </g>
+          <path class="act-anim-steam" d="M206,154 L214,146 M218,162 L226,156" stroke="#b89362" stroke-width="2.2" stroke-linecap="round"/>
         </svg>`;
     }
+
+    // 4. 青石矿脉 · 执镐采矿
     if (key === 'gather-mine') {
       return `
-        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
-          ${bgMount}
-          <polygon points="168,174 184,104 226,96 248,174" fill="#6f6a61" stroke="#2c2823" stroke-width="1.8"/>
-          <polygon points="196,126 208,112 216,130" fill="#d9a841" stroke="#6b4b12" stroke-width="1.2"/>
-          <polygon points="214,148 228,136 232,154" fill="#d9a841" stroke="#6b4b12" stroke-width="1.2"/>
-          <path d="M98,172 L106,116 L130,116 L136,172 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
-          <circle cx="118" cy="96" r="13" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
-          <circle cx="116" cy="79" r="5" fill="#201c17"/>
-          <g class="act-anim-swing">
-            <line x1="126" y1="122" x2="176" y2="116" stroke="#5a3f28" stroke-width="3" stroke-linecap="round"/>
-            <path d="M170,104 Q182,116 172,130" fill="none" stroke="#36383a" stroke-width="4" stroke-linecap="round"/>
+        <svg class="act-scene-svg" viewBox="0 0 320 230" aria-hidden="true">
+          ${defs}${bgLandscape}
+          <g transform="translate(184,84)">
+            <polygon points="8,116 28,28 84,18 114,116" fill="#635e56" stroke="#292520" stroke-width="2" stroke-linejoin="round"/>
+            <polygon points="28,28 56,58 46,116 8,116" fill="#7c766c" opacity="0.72"/>
+            <polygon points="44,58 58,40 68,62 52,70" fill="#e0ad42" stroke="#755212" stroke-width="1.3"/>
+            <polygon points="68,84 86,68 92,90 74,94" fill="#64b8a6" stroke="#255d4f" stroke-width="1.3"/>
           </g>
+          ${heroStanding(116, 134, 6)}
+          <g class="act-arm-work" style="transform-origin:128px 142px;">
+            <path d="M126,142 Q148,136 164,132" fill="none" stroke="#f7f3e8" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="M126,142 Q148,136 164,132" fill="none" stroke="#201c17" stroke-width="1.7" stroke-linecap="round"/>
+            <line x1="156" y1="138" x2="212" y2="128" stroke="#5e4126" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="M204,112 Q220,128 206,146" fill="none" stroke="#34383b" stroke-width="4.5" stroke-linecap="round"/>
+          </g>
+          <circle class="act-anim-steam" cx="218" cy="134" r="3" fill="#f0c252"/>
+          <circle class="act-anim-steam" cx="228" cy="122" r="2.4" fill="#e67e35"/>
         </svg>`;
     }
+
+    // 5. 墨溪寒潭 · 临水垂钓
     if (key === 'gather-fish') {
       return `
-        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
-          ${bgMount}
-          <path d="M138,162 Q196,154 256,162 L256,184 L138,184 Z" fill="#bdd0cb" opacity="0.72"/>
-          <ellipse class="act-anim-ripple" cx="204" cy="166" rx="18" ry="5" fill="none" stroke="#2b6b5c" stroke-width="1.4"/>
-          <path d="M62,174 Q74,142 120,148 L128,174 Z" fill="#7d7669" stroke="#3a352e" stroke-width="1.6"/>
-          <path d="M84,152 L92,114 L112,114 L118,152 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.8"/>
-          <circle cx="102" cy="96" r="12.5" fill="#fdf6e9" stroke="#201c17" stroke-width="1.7"/>
-          <circle cx="100" cy="80" r="4.8" fill="#201c17"/>
-          <path d="M110,124 Q162,84 206,94" fill="none" stroke="#7d5c34" stroke-width="2.2" stroke-linecap="round"/>
-          <line x1="205" y1="94" x2="204" y2="165" stroke="#3a352e" stroke-width="1" stroke-dasharray="2 2"/>
+        <svg class="act-scene-svg" viewBox="0 0 320 230" aria-hidden="true">
+          ${defs}${bgLandscape}
+          <!-- 垂柳丝 -->
+          <path d="M24,18 Q52,44 46,96 M40,14 Q68,46 60,104 M58,12 Q84,38 78,86" fill="none" stroke="#46735c" stroke-width="1.8" stroke-linecap="round" opacity="0.62"/>
+          <!-- 寒潭碧水 -->
+          <path d="M148,176 Q230,168 320,178 L320,230 L132,230 Z" fill="url(#siWater)"/>
+          <ellipse class="act-anim-ripple" style="transform-origin:244px 190px;" cx="244" cy="190" rx="22" ry="6" fill="none" stroke="#e9f3ee" stroke-width="1.5"/>
+          <ellipse cx="244" cy="190" rx="10" ry="3" fill="none" stroke="#255d4f" stroke-width="1.2"/>
+          <!-- 岸边青石 -->
+          <path d="M36,210 Q56,158 134,166 L152,212 Z" fill="#7c7568" stroke="#36312a" stroke-width="1.8"/>
+          <path d="M46,204 Q76,174 128,176" fill="none" stroke="#9e9687" stroke-width="2" opacity="0.6"/>
+          <!-- 坐姿垂钓剑修 -->
+          <g transform="translate(96,124)">
+            <path d="M-16,6 L-24,48 Q0,54 22,46 L14,6 Z" fill="url(#siRobe)" stroke="#201c17" stroke-width="1.8"/>
+            <path d="M-10,6 L2,22 L12,6" fill="none" stroke="#2b6b5c" stroke-width="2.6"/>
+            <rect x="-14" y="22" width="28" height="5.5" rx="2.5" fill="#2b6b5c" stroke="#201c17" stroke-width="1.2"/>
+            ${heroHead(0, -12, false, false)}
+            <path d="M10,20 Q24,22 32,16" fill="none" stroke="#201c17" stroke-width="1.8" stroke-linecap="round"/>
+          </g>
+          <!-- 竹钓竿与丝线 -->
+          <path d="M126,142 Q186,88 248,104" fill="none" stroke="#7d5e36" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="246" y1="104" x2="244" y2="188" stroke="#3a352e" stroke-width="1" stroke-dasharray="3 2"/>
+          <circle cx="244" cy="186" r="2.8" fill="#c84839"/>
         </svg>`;
     }
+
+    // 6. 青云炼剑坊 · 淬火锻器
     if (key === 'craft-forge') {
       return `
-        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
-          ${bgMount}
-          <path d="M164,174 L172,146 L224,146 L232,174 Z" fill="#46423d" stroke="#1e1b17" stroke-width="1.8"/>
-          <rect x="174" y="138" width="44" height="7" rx="2" fill="#e06d38" stroke="#8a2818" stroke-width="1.2"/>
-          <path d="M96,172 L104,114 L128,114 L134,172 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
-          <circle cx="116" cy="94" r="13" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
-          <circle cx="114" cy="77" r="5" fill="#201c17"/>
-          <g class="act-anim-swing">
-            <line x1="124" y1="120" x2="178" y2="122" stroke="#5a3f28" stroke-width="3.2" stroke-linecap="round"/>
-            <rect x="174" y="112" width="14" height="18" rx="2" fill="#3a3836" stroke="#1c1a17" stroke-width="1.4"/>
+        <svg class="act-scene-svg" viewBox="0 0 320 230" aria-hidden="true">
+          ${defs}${bgLandscape}
+          <circle cx="222" cy="162" r="54" fill="url(#siFireGlow)"/>
+          <!-- 铁砧与赤红剑胚 -->
+          <path d="M178,200 L188,162 L254,162 L264,200 Z" fill="#47433e" stroke="#1e1b17" stroke-width="2" stroke-linejoin="round"/>
+          <rect x="190" y="153" width="58" height="8" rx="2" fill="#e67335" stroke="#8a2614" stroke-width="1.4"/>
+          ${heroStanding(112, 134, 5)}
+          <g class="act-arm-work" style="transform-origin:124px 142px;">
+            <path d="M122,142 Q144,138 160,132" fill="none" stroke="#f7f3e8" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="M122,142 Q144,138 160,132" fill="none" stroke="#201c17" stroke-width="1.7" stroke-linecap="round"/>
+            <line x1="154" y1="138" x2="212" y2="136" stroke="#5a3f28" stroke-width="3.6" stroke-linecap="round"/>
+            <rect x="206" y="124" width="18" height="22" rx="3" fill="#3a3836" stroke="#1c1a17" stroke-width="1.6"/>
           </g>
-          <circle class="act-anim-steam" cx="194" cy="128" r="2.6" fill="#e69d35"/>
-          <circle class="act-anim-steam" cx="206" cy="120" r="2.2" fill="#c84839"/>
+          <circle class="act-anim-steam" cx="218" cy="144" r="3" fill="#f5c351"/>
+          <circle class="act-anim-steam" cx="234" cy="136" r="2.6" fill="#d9532b"/>
+          <circle class="act-anim-steam" cx="206" cy="134" r="2.2" fill="#f5c351"/>
         </svg>`;
     }
+
+    // 7. 青云灵膳堂 · 烹制灵膳
     if (key === 'craft-cook') {
       return `
-        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
-          ${bgMount}
-          <ellipse cx="194" cy="154" rx="30" ry="18" fill="#5e4b3a" stroke="#261e16" stroke-width="1.8"/>
-          <path d="M180,172 Q194,160 208,172" fill="#d96b27" opacity="0.85"/>
-          <path class="act-anim-steam" d="M184,132 Q180,116 188,104 M200,130 Q206,114 198,100" fill="none" stroke="#7d8f86" stroke-width="2.2" stroke-linecap="round"/>
-          <path d="M98,172 L106,114 L130,114 L136,172 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
-          <circle cx="118" cy="94" r="13" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
-          <circle cx="116" cy="77" r="5" fill="#201c17"/>
-          <g class="act-anim-swing">
-            <line x1="126" y1="124" x2="188" y2="142" stroke="#7a5832" stroke-width="2.6" stroke-linecap="round"/>
+        <svg class="act-scene-svg" viewBox="0 0 320 230" aria-hidden="true">
+          ${defs}${bgLandscape}
+          <circle cx="220" cy="176" r="44" fill="url(#siFireGlow)"/>
+          <ellipse cx="220" cy="168" rx="36" ry="22" fill="url(#siBronze)" stroke="#261e16" stroke-width="1.9"/>
+          <ellipse cx="220" cy="150" rx="28" ry="7" fill="#c7b28b" stroke="#261e16" stroke-width="1.4"/>
+          <path d="M202,192 Q220,174 238,192 Z" fill="#e06526" opacity="0.88"/>
+          <path class="act-anim-steam" d="M208,140 Q200,118 212,102 M224,138 Q232,116 220,98 M236,142 Q242,124 234,110" fill="none" stroke="#6f877d" stroke-width="2.2" stroke-linecap="round"/>
+          ${heroStanding(116, 134, 4)}
+          <g class="act-arm-work" style="transform-origin:128px 144px;">
+            <path d="M126,144 Q152,148 172,146" fill="none" stroke="#f7f3e8" stroke-width="8" stroke-linecap="round"/>
+            <path d="M126,144 Q152,148 172,146" fill="none" stroke="#201c17" stroke-width="1.7" stroke-linecap="round"/>
+            <line x1="168" y1="146" x2="220" y2="152" stroke="#7a5832" stroke-width="3" stroke-linecap="round"/>
           </g>
         </svg>`;
     }
+
+    // 8. 青云画符案 · 挥毫制符
     if (key === 'craft-talisman') {
       return `
-        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
-          ${bgMount}
-          <rect x="156" y="136" width="76" height="10" rx="2" fill="#7c5d3a" stroke="#2b2014" stroke-width="1.6"/>
-          <line x1="166" y1="146" x2="166" y2="174" stroke="#5a4126" stroke-width="4"/>
-          <line x1="222" y1="146" x2="222" y2="174" stroke="#5a4126" stroke-width="4"/>
-          <rect x="176" y="128" width="26" height="8" rx="1" fill="#f5d87e" stroke="#9e3026" stroke-width="1.2"/>
-          <path d="M98,172 L106,114 L130,114 L136,172 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
-          <circle cx="118" cy="94" r="13" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
-          <circle cx="116" cy="77" r="5" fill="#201c17"/>
-          <g class="act-anim-swing">
-            <line x1="128" y1="122" x2="184" y2="128" stroke="#2b241c" stroke-width="2.4" stroke-linecap="round"/>
-            <circle cx="186" cy="128" r="2.6" fill="#a93629"/>
+        <svg class="act-scene-svg" viewBox="0 0 320 230" aria-hidden="true">
+          ${defs}${bgLandscape}
+          <!-- 红木画符案与灵符 -->
+          <rect x="172" y="150" width="98" height="12" rx="2" fill="#7c5a36" stroke="#2b1e12" stroke-width="1.8"/>
+          <line x1="184" y1="162" x2="184" y2="202" stroke="#593f24" stroke-width="5"/>
+          <line x1="258" y1="162" x2="258" y2="202" stroke="#593f24" stroke-width="5"/>
+          <rect x="196" y="140" width="34" height="10" rx="1.5" fill="#f5d87e" stroke="#9e3026" stroke-width="1.3"/>
+          <ellipse cx="248" cy="146" rx="8" ry="4" fill="#2c2824"/>
+          <circle cx="213" cy="144" r="24" fill="url(#siGlow)"/>
+          ${heroStanding(116, 134, 7)}
+          <g class="act-arm-work" style="transform-origin:128px 142px;">
+            <path d="M128,142 Q154,142 178,142" fill="none" stroke="#f7f3e8" stroke-width="8" stroke-linecap="round"/>
+            <path d="M128,142 Q154,142 178,142" fill="none" stroke="#201c17" stroke-width="1.7" stroke-linecap="round"/>
+            <line x1="176" y1="142" x2="210" y2="144" stroke="#2b241c" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="212" cy="144" r="3" fill="#b83326"/>
           </g>
         </svg>`;
     }
-    // Default craft-alchemy (青云丹房 · 控火炼丹)
+
+    // 9. 青云丹房 · 控火炼丹（三足八卦青铜丹炉 + 剑指控火 + 青翠丹雾）
     return `
-      <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
-        ${bgMount}
-        <ellipse cx="192" cy="148" rx="28" ry="22" fill="#6b5638" stroke="#261f16" stroke-width="1.9"/>
-        <ellipse cx="192" cy="128" rx="20" ry="6" fill="#9a7d4e" stroke="#261f16" stroke-width="1.5"/>
-        <line x1="172" y1="162" x2="168" y2="176" stroke="#3b2f20" stroke-width="4"/>
-        <line x1="212" y1="162" x2="216" y2="176" stroke="#3b2f20" stroke-width="4"/>
-        <path d="M180,174 Q192,160 204,174" fill="#d95b26" opacity="0.88"/>
-        <path class="act-anim-steam" d="M186,120 Q180,100 192,86 Q204,100 198,120" fill="none" stroke="#2b6b5c" stroke-width="2.4" stroke-linecap="round"/>
-        <path d="M96,172 L104,114 L128,114 L134,172 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
-        <circle cx="116" cy="94" r="13" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
-        <circle cx="114" cy="77" r="5" fill="#201c17"/>
-        <path d="M126,124 Q146,126 160,136" fill="none" stroke="#201c17" stroke-width="2.4" stroke-linecap="round"/>
-        <circle class="act-anim-float" cx="163" cy="136" r="4" fill="#d96b27" opacity="0.82"/>
+      <svg class="act-scene-svg" viewBox="0 0 320 230" aria-hidden="true">
+        ${defs}${bgLandscape}
+        <circle cx="218" cy="166" r="56" fill="url(#siFireGlow)"/>
+        <!-- 三足八卦青铜丹炉 -->
+        <g transform="translate(182,118)">
+          <line x1="16" y1="58" x2="10" y2="82" stroke="#3b2f20" stroke-width="5.5" stroke-linecap="round"/>
+          <line x1="56" y1="58" x2="62" y2="82" stroke="#3b2f20" stroke-width="5.5" stroke-linecap="round"/>
+          <line x1="36" y1="62" x2="36" y2="80" stroke="#2b2216" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M18,78 Q36,56 54,78 Z" fill="#e66726" opacity="0.9"/>
+          <ellipse cx="36" cy="40" rx="34" ry="26" fill="url(#siBronze)" stroke="#261f16" stroke-width="2"/>
+          <ellipse cx="36" cy="18" rx="22" ry="7" fill="#b89862" stroke="#261f16" stroke-width="1.6"/>
+          <circle cx="36" cy="40" r="10" fill="none" stroke="#e2b552" stroke-width="1.3" stroke-dasharray="3 2"/>
+          <path class="act-anim-steam" d="M28,8 Q20,-14 34,-28 Q48,-14 42,8" fill="none" stroke="#2b6b5c" stroke-width="2.6" stroke-linecap="round"/>
+        </g>
+        ${heroStanding(110, 134, 3)}
+        <!-- 剑指控火手势 + 灵火团 -->
+        <path d="M122,146 Q146,144 166,154" fill="none" stroke="#f7f3e8" stroke-width="8.5" stroke-linecap="round"/>
+        <path d="M122,146 Q146,144 166,154" fill="none" stroke="#201c17" stroke-width="1.7" stroke-linecap="round"/>
+        <circle cx="168" cy="155" r="4" fill="#fdf6e9" stroke="#201c17" stroke-width="1.3"/>
+        <circle class="act-sword-hover" cx="176" cy="154" r="5.5" fill="#e66b2e" opacity="0.88"/>
       </svg>`;
   }
 
@@ -10527,14 +10677,50 @@
       const selNode = nodeMap[selId] || bgNodes[0] || null;
 
       const CX = 230, CY = 230;
-      const RING_R = [0, 58, 106, 144, 176];
-      const NODE_R = [25, 19.5, 17, 15, 13];
+      const RING_R = [0, 58, 106, 148, 188];
+      const NODE_R = [25, 20, 17, 15.5, 13.5];
       const posOf = (n) => {
         const r = RING_R[Number(n.ring || 0)] || 0;
         if (r === 0) return { x: CX, y: CY };
         const rad = ((Number(n.angle || 0) - 90) * Math.PI) / 180;
         return { x: +(CX + r * Math.cos(rad)).toFixed(1), y: +(CY + r * Math.sin(rad)).toFixed(1) };
       };
+
+      const ticksSvg = [];
+      for (let i = 0; i < 72; i++) {
+        const deg = i * 5;
+        const rad = ((deg - 90) * Math.PI) / 180;
+        const isMajor = i % 6 === 0;
+        const rIn = isMajor ? 198 : 202;
+        const rOut = 207.5;
+        const x1 = +(CX + rIn * Math.cos(rad)).toFixed(1);
+        const y1 = +(CY + rIn * Math.sin(rad)).toFixed(1);
+        const x2 = +(CX + rOut * Math.cos(rad)).toFixed(1);
+        const y2 = +(CY + rOut * Math.sin(rad)).toFixed(1);
+        ticksSvg.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${isMajor ? '#8e6d32' : 'rgba(130,104,58,0.52)'}" stroke-width="${isMajor ? 1.25 : 0.7}" />`);
+      }
+      const cardinalFinialsSvg = [0, 90, 180, 270].map((deg) => `
+        <g transform="rotate(${deg} ${CX} ${CY})">
+          <path d="M ${CX},${CY - 227} L ${CX + 5.2},${CY - 214} L ${CX + 9},${CY - 210.5} L ${CX + 4.4},${CY - 207} L ${CX},${CY - 200.5} L ${CX - 4.4},${CY - 207} L ${CX - 9},${CY - 210.5} L ${CX - 5.2},${CY - 214} Z" fill="url(#mobBgBronzeBezel)" stroke="#6d5124" stroke-width="1" />
+          <line x1="${CX}" y1="${CY - 224}" x2="${CX}" y2="${CY - 203.5}" stroke="#f6e3b0" stroke-width="0.9" opacity="0.85" />
+          <circle cx="${CX}" cy="${CY - 210.5}" r="1.9" fill="#fdf2cf" stroke="#7c5d2a" stroke-width="0.7" />
+        </g>
+      `).join('');
+      const diagStudsSvg = [45, 135, 225, 315].map((deg) => `
+        <g transform="rotate(${deg} ${CX} ${CY})">
+          <path d="M ${CX},${CY - 221} L ${CX + 4.8},${CY - 213.5} L ${CX},${CY - 208} L ${CX - 4.8},${CY - 213.5} Z" fill="url(#mobBgBronzeBezel)" stroke="#755829" stroke-width="0.85" />
+        </g>
+      `).join('');
+      const spokesSvg = [];
+      for (let i = 0; i < 8; i++) {
+        const deg = i * 45 + 22.5;
+        const rad = ((deg - 90) * Math.PI) / 180;
+        const x1 = +(CX + 38 * Math.cos(rad)).toFixed(1);
+        const y1 = +(CY + 38 * Math.sin(rad)).toFixed(1);
+        const x2 = +(CX + 198 * Math.cos(rad)).toFixed(1);
+        const y2 = +(CY + 198 * Math.sin(rad)).toFixed(1);
+        spokesSvg.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${deg > 0 && deg < 180 ? 'rgba(218,194,132,0.16)' : 'rgba(138,108,58,0.16)'}" stroke-width="0.75" />`);
+      }
 
       const edgesSvg = [];
       for (const n of bgNodes) {
@@ -10545,8 +10731,11 @@
           const p1 = posOf(pn);
           const bothLit = Boolean(pn.unlocked && n.unlocked);
           const canLit = Boolean(pn.unlocked && n.can_unlock);
+          const isYinSide = n.polarity === 'yin' || (n.polarity === 'both' && Number(n.angle || 0) > 0);
           const cls = bothLit ? 'bg-edge is-lit' : (canLit ? 'bg-edge is-avail' : 'bg-edge is-dim');
-          const strokeCol = bothLit ? (n.color || '#b88228') : (canLit ? '#a63226' : '#8f826c');
+          const strokeCol = bothLit
+            ? (isYinSide ? '#e2c074' : (n.color || '#b88228'))
+            : (canLit ? (isYinSide ? '#e8a855' : '#a63226') : (isYinSide ? 'rgba(214,194,142,0.44)' : 'rgba(136,110,68,0.48)'));
           if (bothLit) {
             edgesSvg.push(`<line class="bg-edge-glow" x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${esc(strokeCol)}" />`);
           }
@@ -10562,51 +10751,57 @@
         const isLit = Boolean(n.unlocked);
         const isAvail = Boolean(n.can_unlock);
         const isCross = n.polarity === 'both';
+        const onYinHalf = x > CX + 2;
         const cls = ['bg-node', `is-ring-${ring}`, isLit ? 'is-lit' : (isAvail ? 'is-avail' : 'is-locked'), isSel ? 'is-selected' : ''].filter(Boolean).join(' ');
 
         if (ring === 0) {
           return `
             <g class="${cls}" data-bagua-select="${esc(n.id)}" transform="translate(${x},${y})" role="button" tabindex="0">
               <circle class="bg-taiji-orbit" r="${nr + 6.5}" fill="none" stroke="url(#mobBgGoldRim)" stroke-width="1.35" stroke-dasharray="4 3 1.5 3" />
-              ${isSel ? `<circle class="bg-sel-halo" r="${nr + 9}" />` : ''}
-              <circle r="${nr + 2.2}" fill="none" stroke="url(#mobBgGoldRim)" stroke-width="2.2" />
+              ${isSel ? `<circle class="bg-sel-halo" r="${nr + 9.5}" />` : ''}
+              <circle r="${nr + 2.6}" fill="none" stroke="url(#mobBgGoldRim)" stroke-width="2.4" />
               <g class="bg-taiji-disc" filter="url(#mobBgNodeShadow)">
                 <circle r="${nr}" fill="url(#mobBgYangJade)" stroke="#2b2319" stroke-width="1.2" />
                 <path d="M 0,-${nr} A ${nr},${nr} 0 0,1 0,${nr} A ${nr / 2},${nr / 2} 0 0,1 0,0 A ${nr / 2},${nr / 2} 0 0,0 0,-${nr} Z" fill="url(#mobBgYinObsidian)" />
                 <circle cx="0" cy="${-nr / 2}" r="4.1" fill="#faf4e4" stroke="rgba(168,128,54,0.45)" stroke-width="0.6" />
                 <circle cx="0" cy="${nr / 2}" r="4.1" fill="#1a1c1a" stroke="rgba(224,196,132,0.45)" stroke-width="0.6" />
               </g>
-              <circle r="${nr}" fill="none" stroke="rgba(214,174,96,0.72)" stroke-width="1.1" />
+              <circle r="${nr}" fill="none" stroke="rgba(224,186,104,0.85)" stroke-width="1.2" />
             </g>
           `;
         }
 
-        let fillCol = 'url(#mobBgLockedYang)', txtCol = '#6c6253', strokeCol = '#afa189', innerRingCol = 'rgba(255,250,238,0.45)';
+        let fillCol = onYinHalf ? 'url(#mobBgLockedYin)' : 'url(#mobBgLockedYang)';
+        let txtCol = onYinHalf ? '#dfd2b0' : '#4a3f2f';
+        let strokeCol = onYinHalf ? '#b89b62' : '#9c8356';
+        let innerRingCol = onYinHalf ? 'rgba(232,202,130,0.34)' : 'rgba(255,250,238,0.65)';
         if (isLit) {
           if (ring === 1 && n.polarity === 'yang') { fillCol = 'url(#mobBgYangLit)'; txtCol = '#7a3f0a'; strokeCol = '#c88d26'; innerRingCol = 'rgba(255,244,210,0.92)'; }
-          else if (ring === 1 && n.polarity === 'yin') { fillCol = 'url(#mobBgYinLit)'; txtCol = '#f3e9d2'; strokeCol = '#3b8d79'; innerRingCol = 'rgba(130,214,192,0.42)'; }
-          else { fillCol = n.color || '#9a6b20'; txtCol = '#fffaf0'; strokeCol = '#dfbe74'; innerRingCol = 'rgba(255,246,220,0.42)'; }
+          else if (ring === 1 && n.polarity === 'yin') { fillCol = 'url(#mobBgYinLit)'; txtCol = '#f7ebd0'; strokeCol = '#d7b46a'; innerRingCol = 'rgba(232,198,122,0.45)'; }
+          else if (onYinHalf) { fillCol = 'url(#mobBgYinNodeLit)'; txtCol = '#fff6df'; strokeCol = '#e5c476'; innerRingCol = 'rgba(244,218,150,0.48)'; }
+          else { fillCol = n.color || '#a67422'; txtCol = '#fffaf0'; strokeCol = '#ebd08b'; innerRingCol = 'rgba(255,246,220,0.48)'; }
         } else if (isAvail) {
-          fillCol = n.polarity === 'yin' ? 'url(#mobBgAvailYin)' : 'url(#mobBgAvailYang)'; txtCol = '#261e16'; strokeCol = '#a63226'; innerRingCol = 'rgba(255,250,238,0.8)';
-        } else {
-          fillCol = n.polarity === 'yin' ? 'url(#mobBgLockedYin)' : 'url(#mobBgLockedYang)'; txtCol = '#6c6253'; strokeCol = '#afa189';
+          fillCol = onYinHalf ? 'url(#mobBgAvailYin)' : 'url(#mobBgAvailYang)';
+          txtCol = onYinHalf ? '#fdf3d6' : '#2b1e12';
+          strokeCol = onYinHalf ? '#ebb352' : '#b23326';
+          innerRingCol = onYinHalf ? 'rgba(250,224,154,0.6)' : 'rgba(255,250,238,0.85)';
         }
 
-        const fontSize = ring === 1 ? 15 : (ring === 2 ? 10 : (ring === 3 ? 12.5 : 8.5));
+        const fontSize = ring === 1 ? 15.5 : (ring === 2 ? 10 : (ring === 3 ? 13 : 8.8));
         const lvBadge = (Number(n.max_lv || 1) > 1 && isLit)
-          ? `<g transform="translate(0,${nr + 5})"><rect x="-11.5" y="-5" width="23" height="10" rx="4.5" fill="#1e1a15" stroke="#c99b44" stroke-width="0.7" /><text text-anchor="middle" y="2.7" font-size="7.2" fill="#f5da91" font-weight="700">${n.lv}/${n.max_lv}</text></g>`
+          ? `<g transform="translate(0,${nr + 5})"><rect x="-11.5" y="-5" width="23" height="10" rx="4.5" fill="#1b1814" stroke="#d4aa54" stroke-width="0.75" /><text text-anchor="middle" y="2.7" font-size="7.2" fill="#f7de96" font-weight="700">${n.lv}/${n.max_lv}</text></g>`
           : '';
         const subLbl = ring === 1
-          ? `<g transform="translate(0,${nr + 11})"><rect x="-24" y="-6.5" width="48" height="12.5" rx="6" fill="${n.polarity === 'yang' ? 'rgba(252,244,224,0.92)' : 'rgba(232,240,236,0.92)'}" stroke="${n.polarity === 'yang' ? 'rgba(196,142,48,0.55)' : 'rgba(42,102,88,0.48)'}" stroke-width="0.8" /><text text-anchor="middle" y="2.4" font-size="7.8" fill="${n.polarity === 'yang' ? '#7d440e' : '#1b4a3e'}" font-weight="700">${n.polarity === 'yang' ? '炽白·爆发' : '玄黑·持续'}</text></g>`
-          : (ring === 3 ? `<text class="bg-gua-sub" text-anchor="middle" y="${nr + (isLit ? 15.5 : 9.5)}" font-size="7.8" fill="${isLit ? '#2c2318' : '#574e41'}" font-weight="700">${esc(String(n.short || '').replace(/^[☰☱☲☳☴☵☶☷]/, ''))}</text>` : '');
+          ? `<text text-anchor="middle" y="${nr + 12}" font-size="8.5" fill="${n.polarity === 'yang' ? '#7d440e' : '#dfebd9'}" font-weight="700">${n.polarity === 'yang' ? '炽白·爆发' : '玄黑·持续'}</text>`
+          : (ring === 3 ? `<text class="bg-gua-sub" text-anchor="middle" y="${nr + (isLit ? 15.5 : 10)}" font-size="8.2" fill="${onYinHalf ? '#e8dcc0' : '#433829'}" font-weight="700">${esc(String(n.short || '').replace(/^[☰☱☲☳☴☵☶☷]/, ''))}</text>` : '');
 
         return `
           <g class="${cls}" data-bagua-select="${esc(n.id)}" transform="translate(${x},${y})" role="button" tabindex="0">
-            ${isLit ? `<circle class="bg-lit-aura" r="${nr + 3.8}" fill="${esc(n.color || '#c88d26')}" opacity="0.22" />` : ''}
+            ${isLit ? `<circle class="bg-lit-aura" r="${nr + 4.2}" fill="${onYinHalf ? '#d8b462' : esc(n.color || '#c88d26')}" opacity="0.26" />` : ''}
             ${isSel ? `<circle class="bg-sel-halo" r="${nr + 5}" />` : ''}
             ${isAvail && !isLit ? `<circle class="bg-avail-pulse" r="${nr + 3.2}" />` : ''}
-            ${isCross ? `<circle r="${nr + 2.4}" fill="none" stroke="#b5832a" stroke-width="1.05" stroke-dasharray="2.5 2" />` : ''}
-            <circle r="${nr}" fill="${esc(fillCol)}" stroke="${esc(strokeCol)}" stroke-width="${isLit ? 2 : (isAvail ? 1.8 : 1.15)}" ${isLit || isAvail ? 'filter="url(#mobBgNodeShadow)"' : ''} />
+            ${isCross ? `<circle r="${nr + 2.5}" fill="none" stroke="#d8b25c" stroke-width="1.1" stroke-dasharray="2.5 2" />` : ''}
+            <circle r="${nr}" fill="${esc(fillCol)}" stroke="${esc(strokeCol)}" stroke-width="${isLit ? 2 : (isAvail ? 1.85 : 1.2)}" ${isLit || isAvail || ring === 1 ? 'filter="url(#mobBgNodeShadow)"' : ''} />
             <circle r="${Math.max(4, nr - 2.4)}" fill="none" stroke="${innerRingCol}" stroke-width="0.85" />
             <text text-anchor="middle" dominant-baseline="central" font-size="${fontSize}" fill="${esc(txtCol)}" font-weight="800">${esc(n.glyph || n.short || '')}</text>
             ${lvBadge}
@@ -10656,11 +10851,27 @@
             </div>
             <svg class="bagua-wheel-svg" viewBox="0 0 460 460" aria-label="太极八卦剑盘">
               <defs>
-                <linearGradient id="mobBgGoldRim" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#e7c677" />
-                  <stop offset="50%" stop-color="#a87624" />
-                  <stop offset="100%" stop-color="#e2be6c" />
+                <linearGradient id="mobBgBronzeBezel" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#e5c882" />
+                  <stop offset="32%" stop-color="#b48f4c" />
+                  <stop offset="68%" stop-color="#d8b66c" />
+                  <stop offset="100%" stop-color="#8b6b33" />
                 </linearGradient>
+                <linearGradient id="mobBgGoldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ecd084" />
+                  <stop offset="50%" stop-color="#a87928" />
+                  <stop offset="100%" stop-color="#e6c474" />
+                </linearGradient>
+                <radialGradient id="mobBgYangHalfGrad" cx="38%" cy="46%" r="68%">
+                  <stop offset="0%" stop-color="#fdf9ec" />
+                  <stop offset="62%" stop-color="#f5ebd0" />
+                  <stop offset="100%" stop-color="#e3d2ab" />
+                </radialGradient>
+                <radialGradient id="mobBgYinHalfGrad" cx="62%" cy="50%" r="68%">
+                  <stop offset="0%" stop-color="#3c544e" />
+                  <stop offset="58%" stop-color="#263934" />
+                  <stop offset="100%" stop-color="#172420" />
+                </radialGradient>
                 <radialGradient id="mobBgYangJade" cx="35%" cy="30%" r="72%">
                   <stop offset="0%" stop-color="#fffdf6" />
                   <stop offset="100%" stop-color="#e8dcc0" />
@@ -10670,35 +10881,58 @@
                   <stop offset="100%" stop-color="#141614" />
                 </radialGradient>
                 <radialGradient id="mobBgYangLit" cx="32%" cy="28%" r="74%">
-                  <stop offset="0%" stop-color="#fffcf0" />
-                  <stop offset="68%" stop-color="#f5e3b6" />
-                  <stop offset="100%" stop-color="#e4c37b" />
+                  <stop offset="0%" stop-color="#fffdf2" />
+                  <stop offset="68%" stop-color="#f7e5b8" />
+                  <stop offset="100%" stop-color="#e3be72" />
                 </radialGradient>
                 <radialGradient id="mobBgYinLit" cx="32%" cy="28%" r="74%">
-                  <stop offset="0%" stop-color="#2f413c" />
-                  <stop offset="100%" stop-color="#17201d" />
+                  <stop offset="0%" stop-color="#2f433d" />
+                  <stop offset="100%" stop-color="#141e1b" />
+                </radialGradient>
+                <radialGradient id="mobBgYinNodeLit" cx="32%" cy="28%" r="74%">
+                  <stop offset="0%" stop-color="#3b5f55" />
+                  <stop offset="100%" stop-color="#1d332d" />
                 </radialGradient>
                 <radialGradient id="mobBgAvailYang" cx="35%" cy="30%" r="72%">
-                  <stop offset="0%" stop-color="#fffbf0" />
-                  <stop offset="100%" stop-color="#f2e4c4" />
+                  <stop offset="0%" stop-color="#fffcf2" />
+                  <stop offset="100%" stop-color="#f2e2be" />
                 </radialGradient>
                 <radialGradient id="mobBgAvailYin" cx="35%" cy="30%" r="72%">
-                  <stop offset="0%" stop-color="#f2f7f4" />
-                  <stop offset="100%" stop-color="#d7e4de" />
+                  <stop offset="0%" stop-color="#354d46" />
+                  <stop offset="100%" stop-color="#20302b" />
                 </radialGradient>
                 <radialGradient id="mobBgLockedYang" cx="35%" cy="30%" r="72%">
-                  <stop offset="0%" stop-color="rgba(248,242,228,0.92)" />
-                  <stop offset="100%" stop-color="rgba(232,223,202,0.88)" />
+                  <stop offset="0%" stop-color="#f7f1e0" />
+                  <stop offset="100%" stop-color="#e4d6b6" />
                 </radialGradient>
                 <radialGradient id="mobBgLockedYin" cx="35%" cy="30%" r="72%">
-                  <stop offset="0%" stop-color="rgba(238,241,236,0.92)" />
-                  <stop offset="100%" stop-color="rgba(218,224,217,0.88)" />
+                  <stop offset="0%" stop-color="#2b3d38" />
+                  <stop offset="100%" stop-color="#1c2a26" />
                 </radialGradient>
+                <clipPath id="mobBgDiscClip"><circle cx="${CX}" cy="${CY}" r="198" /></clipPath>
                 <filter id="mobBgNodeShadow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feDropShadow dx="0" dy="1.8" stdDeviation="2.1" flood-color="#2a2012" flood-opacity="0.24" />
+                  <feDropShadow dx="0" dy="1.8" stdDeviation="2.2" flood-color="#181209" flood-opacity="0.30" />
                 </filter>
               </defs>
-              <image class="bagua-compass-art" href="assets/cultivation/bagua-compass-bg.webp" x="0" y="0" width="460" height="460" preserveAspectRatio="xMidYMid meet" />
+              <circle cx="${CX}" cy="${CY}" r="221" fill="none" stroke="rgba(164,132,74,0.28)" stroke-width="0.9" />
+              <circle cx="${CX}" cy="${CY}" r="214.5" fill="url(#mobBgBronzeBezel)" stroke="#6f5324" stroke-width="1.3" />
+              <circle cx="${CX}" cy="${CY}" r="208" fill="#efe7d4" stroke="#856530" stroke-width="1" />
+              <g clip-path="url(#mobBgDiscClip)">
+                <path d="M ${CX},${CY - 199} A 199,199 0 0,0 ${CX},${CY + 199} Z" fill="url(#mobBgYangHalfGrad)" />
+                <path d="M ${CX},${CY - 199} A 199,199 0 0,1 ${CX},${CY + 199} Z" fill="url(#mobBgYinHalfGrad)" />
+                <path d="M 80,148 Q 134,112 178,144 T 218,196" fill="none" stroke="rgba(222,184,102,0.34)" stroke-width="9" stroke-linecap="round" />
+                <path d="M 244,122 Q 292,158 274,218 T 324,316" fill="none" stroke="rgba(232,202,126,0.22)" stroke-width="2.2" stroke-linecap="round" />
+                <path d="M 288,108 Q 354,152 342,228 T 274,344" fill="none" stroke="rgba(148,198,184,0.16)" stroke-width="14" stroke-linecap="round" />
+                ${spokesSvg.join('')}
+                <line x1="${CX}" y1="${CY - 198}" x2="${CX}" y2="${CY + 198}" stroke="url(#mobBgGoldRim)" stroke-width="1.15" opacity="0.72" />
+                <circle cx="${CX}" cy="${CY}" r="58" fill="none" stroke="rgba(196,158,82,0.56)" stroke-width="1.1" />
+                <circle cx="${CX}" cy="${CY}" r="106" fill="none" stroke="rgba(196,158,82,0.48)" stroke-width="1.05" />
+                <circle cx="${CX}" cy="${CY}" r="148" fill="none" stroke="rgba(196,158,82,0.44)" stroke-width="1.0" />
+                <circle cx="${CX}" cy="${CY}" r="188" fill="none" stroke="rgba(196,158,82,0.52)" stroke-width="1.05" />
+              </g>
+              <circle cx="${CX}" cy="${CY}" r="198" fill="none" stroke="#8f6e34" stroke-width="1.35" />
+              <g class="bagua-ticks" pointer-events="none">${ticksSvg.join('')}</g>
+              <g class="bagua-ornaments" pointer-events="none">${diagStudsSvg}${cardinalFinialsSvg}</g>
               <g class="bagua-edges">${edgesSvg.join('')}</g>
               <g class="bagua-nodes">${nodesSvg}</g>
             </svg>

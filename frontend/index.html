@@ -18,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw74">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw75">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
 </head>
 <body data-game-platform="original" data-world-host="static">
@@ -225,85 +225,71 @@
           <div class="loot-compare-card" id="loot-compare-card" hidden></div>
         </div>
 
-        <!-- 底部拇指核心操作区（锁定妖兽战况 + 气血剑意 + 飞剑法术快捷槽 + 修为条 + 三键控剑台） -->
+        <!-- 底部统一控剑台：将气血/剑意/修为破境整合为 1 条状态微栏，法术/绝技整合为 1 条技能横排 (sw75) -->
         <div class="thumb-controls">
-          <!-- 锁定目标与气血/剑意紧凑栏 -->
-          <div class="mob-lock-combat-bar" id="mobile-lock-combat-bar" aria-label="锁敌施法与气血剑意">
-            <div class="mob-lock-row" id="mobile-lock-target-row" hidden>
-              <div class="mob-lock-meta">
-                <span class="mob-lock-dot" aria-hidden="true"></span>
-                <strong class="mob-lock-name" id="mob-lock-name">枯木剑傀</strong>
-                <span class="mob-lock-el" id="mob-lock-el">木</span>
-                <span class="mob-lock-seal" id="mob-lock-seal" hidden>木印 4.5s</span>
-              </div>
-              <div class="mob-lock-hp-wrap">
-                <div class="mob-lock-hp-track"><div class="mob-lock-hp-fill" id="mob-lock-hp-fill" style="width:100%"></div></div>
-                <span class="mob-lock-hp-txt" id="mob-lock-hp-txt">100/100</span>
-              </div>
-              <div class="mob-lock-acts">
-                <button type="button" class="mob-lock-btn" id="btn-mob-cycle-target" title="切换锁定妖兽">换怪</button>
-                <button type="button" class="mob-lock-btn is-stop" id="btn-mob-stop-cast" title="停止连续施法">停施×</button>
-              </div>
-            </div>
+          <div class="mob-unified-status-row" id="mob-unified-status-row">
             <div class="mob-vitals-dual" id="mobile-combat-vitals">
               <div class="mob-vital-pill is-hp">
-                <span class="mob-vital-lbl">气血</span>
+                <span class="mob-vital-lbl">血</span>
                 <div class="mob-vital-track"><div class="mob-vital-fill is-hp" id="mob-vital-hp-fill" style="width:100%"></div></div>
                 <b class="mob-vital-num" id="mob-vital-hp-txt">100/100</b>
               </div>
               <div class="mob-vital-pill is-mp">
-                <span class="mob-vital-lbl">剑意</span>
+                <span class="mob-vital-lbl">意</span>
                 <div class="mob-vital-track"><div class="mob-vital-fill is-mp" id="mob-vital-mp-fill" style="width:100%"></div></div>
                 <b class="mob-vital-num" id="mob-vital-mp-txt">50/50</b>
               </div>
             </div>
-            <!-- 飞剑法术快捷槽（最多 6-8 槽横排点触即放） -->
-            <div class="mob-xx-spell-strip" id="mobile-xx-spell-strip" aria-label="飞剑法术快捷槽" hidden></div>
-          </div>
-
-          <div class="cult-bar-box" id="mob-bottom-cult-bar" role="region" aria-label="修为进度与破境状态">
-            <div class="cult-head">
-              <div class="cult-realm-wrap">
-                <b id="cult-realm-lbl">炼体境·一层</b>
-                <span class="cult-eta" id="cult-eta"></span>
+            <div class="cult-bar-box" id="mob-bottom-cult-bar" role="region" aria-label="修为进度与破境状态">
+              <div class="cult-head">
+                <div class="cult-realm-wrap">
+                  <b id="cult-realm-lbl">炼体一层</b>
+                  <span class="cult-eta" id="cult-eta"></span>
+                </div>
+                <button type="button" class="cult-ascend-btn" id="btn-mob-cult-ascend">破境</button>
               </div>
-              <button type="button" class="cult-ascend-btn" id="btn-mob-cult-ascend">下境·炼气境</button>
-            </div>
-            <div class="cult-track">
-              <div class="cult-fill" id="cult-fill"></div>
-              <span class="cult-track-txt" id="cult-pct">0.0%</span>
+              <div class="cult-track">
+                <div class="cult-fill" id="cult-fill"></div>
+                <span class="cult-track-txt" id="cult-pct">0%</span>
+              </div>
             </div>
           </div>
 
-          <!-- 独立战斗技能横排（流派普攻 + 流派绝技 + 万剑绝学，零遮挡零溢出） -->
-          <div class="stage-skill-cluster mobile-skill-bar" id="stage-skill-cluster" data-vfx-style="ink_steel" aria-label="流派战斗技能">
-            <button type="button" class="mob-basic-skill-btn" id="btn-mob-basic-tag" aria-label="流派普攻">
-              <span class="sk-ico">普</span>
-              <span class="sk-txt">
-                <strong id="mob-basic-name">淬锋剑斩</strong>
-                <small id="mob-basic-tag">稳健挥斩</small>
-              </span>
-            </button>
-            <button type="button" class="spirit-skill-btn" id="btn-spirit-skill" aria-label="释放流派绝技">
-              <span class="sk-ico">技</span>
-              <span class="sk-txt">
-                <strong id="spirit-skill-name">古胚震岳</strong>
-                <small id="spirit-skill-cd">就绪</small>
-              </span>
-            </button>
-            <button type="button" class="stage-ult-btn" id="btn-ult" aria-label="释放万剑绝学">
-              <span class="ult-prog" id="intent-fill"></span>
-              <span class="ult-lbl" id="ult-lbl">万剑归宗 0%</span>
-            </button>
+          <!-- 统一技能横排（飞剑法术 + 绝技 + 万剑归宗整合为单条卷轴，零重复堆叠） -->
+          <div class="mob-lock-combat-bar mob-unified-skill-dock" id="mobile-lock-combat-bar" aria-label="飞剑法术与绝技">
+            <div class="mob-lock-row" id="mobile-lock-target-row" hidden>
+              <strong id="mob-lock-name"></strong><span id="mob-lock-el"></span><span id="mob-lock-seal" hidden></span>
+              <div id="mob-lock-hp-fill"></div><span id="mob-lock-hp-txt"></span>
+              <button type="button" id="btn-mob-cycle-target" hidden></button>
+              <button type="button" id="btn-mob-stop-cast" hidden></button>
+            </div>
+            <div class="mob-xx-spell-strip" id="mobile-xx-spell-strip" aria-label="飞剑法术快捷槽" hidden></div>
+            <div class="stage-skill-cluster mobile-skill-bar" id="stage-skill-cluster" data-vfx-style="ink_steel" aria-label="流派绝技">
+              <button type="button" class="mob-basic-skill-btn" id="btn-mob-basic-tag" hidden aria-label="流派普攻">
+                <span class="sk-ico">普</span>
+                <span class="sk-txt"><strong id="mob-basic-name">淬锋剑斩</strong><small id="mob-basic-tag">挥斩</small></span>
+              </button>
+              <button type="button" class="spirit-skill-btn" id="btn-spirit-skill" aria-label="释放流派绝技">
+                <span class="sk-ico">技</span>
+                <span class="sk-txt">
+                  <strong id="spirit-skill-name">古胚震岳</strong>
+                  <small id="spirit-skill-cd">就绪</small>
+                </span>
+              </button>
+              <button type="button" class="stage-ult-btn" id="btn-ult" aria-label="释放万剑绝学">
+                <span class="ult-prog" id="intent-fill"></span>
+                <span class="ult-lbl" id="ult-lbl">万剑 0%</span>
+              </button>
+            </div>
           </div>
 
           <div class="action-deck">
-            <button type="button" class="side-act-btn" id="btn-auto-hunt">自动御敌<small>轻松挂机</small></button>
+            <button type="button" class="side-act-btn" id="btn-auto-hunt">自动御敌<small>挂机</small></button>
             <button type="button" class="slash-main-btn" id="btn-slash-main">
-              <strong id="mob-slash-name">淬锋剑斩</strong>
-              <span id="mob-slash-sub">点击出剑</span>
+              <strong id="mob-slash-name">挥剑</strong>
+              <span id="mob-slash-sub">出剑</span>
             </button>
-            <button type="button" class="side-act-btn" id="btn-quick-equip">行囊<small>0 件</small></button>
+            <button type="button" class="side-act-btn" id="btn-quick-equip">行囊<small>0件</small></button>
           </div>
         </div>
       </section>
@@ -544,6 +530,6 @@
   <script defer src="./webgl-ceremonies.js?v=sw54"></script>
   <script defer src="./tribulation-trial.js?v=sw54"></script>
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
-  <script defer src="./sword-idle.js?v=sw74"></script>
+  <script defer src="./sword-idle.js?v=sw75"></script>
 </body>
 </html>

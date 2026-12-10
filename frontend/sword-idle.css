@@ -17293,14 +17293,15 @@ body:not(.web-world-body) .mob-skill-next-hint {
 .bagua-wheel-svg .bg-avail-pulse { fill: none; stroke: #c88d26; stroke-width: 2.1; opacity: 0.88; }
 
 .bagua-inspector {
-  padding: 10px 11px;
-  border-radius: 8px;
-  background-image:
-    linear-gradient(96deg, rgba(252, 248, 239, 0.95) 0%, rgba(248, 243, 231, 0.88) 62%, rgba(244, 238, 224, 0.72) 100%),
-    url('assets/cultivation/cult-scroll-banner.webp');
-  background-size: cover;
-  background-position: right center;
-  border: 1px solid rgba(154, 122, 72, 0.42);
+  padding: 11px 12px;
+  border-radius: 7px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M1 13V4Q1 1 4 1h9' fill='none' stroke='%23b59352' stroke-width='1.2'/%3E%3C/svg%3E") top 4px left 4px / 11px 11px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M13 13V4Q13 1 10 1H1' fill='none' stroke='%23b59352' stroke-width='1.2'/%3E%3C/svg%3E") top 4px right 4px / 11px 11px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M1 1v9q0 3 3 3h9' fill='none' stroke='%23b59352' stroke-width='1.2'/%3E%3C/svg%3E") bottom 4px left 4px / 11px 11px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M13 1v9q0 3-3 3H1' fill='none' stroke='%23b59352' stroke-width='1.2'/%3E%3C/svg%3E") bottom 4px right 4px / 11px 11px no-repeat,
+    linear-gradient(180deg, #fcf9f0 0%, #f4eddc 100%);
+  border: 1px solid rgba(164, 134, 82, 0.52);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -17626,3 +17627,208 @@ body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]
 .act-anim-swing { transform-origin: 122px 118px; animation: actToolSwing 1.35s ease-in-out infinite; }
 .act-anim-steam { animation: actSteamRise 2.4s ease-in-out infinite; }
 .act-anim-ripple { transform-origin: 185px 156px; animation: actRipple 2.2s ease-out infinite; }
+
+/* ==========================================================================
+   sw75 · 手机端战斗底部深度整合（7层压缩为2层）+ 极简顶栏 + 宋画水墨动态插画
+   ========================================================================== */
+
+/* 1. 顶部再精简：隐去第二行战力，单行 40px 极简宣纸卷首 */
+body:not(.web-world-body) .top-hud .hero-power {
+  display: none !important;
+}
+
+body:not(.web-world-body) .top-hud {
+  padding: calc(5px + var(--safe-top)) 10px 5px;
+}
+
+/* 2. 底部整合条 1：血 / 意 + 修为进度 & 破境 合并成单行紧凑条 */
+body:not(.web-world-body) #pane-dao .thumb-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 5px 10px 7px;
+}
+
+.mob-unified-status-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: rgba(246, 240, 226, 0.94);
+  border: 1px solid rgba(42, 34, 24, 0.18);
+}
+
+.mob-unified-status-row #mobile-combat-vitals {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 50%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+body:not(.web-world-body) #pane-dao[data-activity-mode]:not([data-activity-mode="hunt"]) .mob-unified-status-row #mobile-combat-vitals {
+  display: none !important;
+}
+
+.mob-unified-status-row .mob-vital-pill {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 2px 4px;
+  gap: 3px;
+}
+
+.mob-unified-status-row .mob-vital-num {
+  font-size: 9.5px;
+}
+
+.mob-unified-status-row #mob-bottom-cult-bar {
+  flex: 1 1 50%;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.mob-unified-status-row .cult-head {
+  margin-bottom: 2px;
+  gap: 4px;
+}
+
+.mob-unified-status-row #cult-realm-lbl {
+  font-size: 10.5px;
+}
+
+.mob-unified-status-row .cult-eta {
+  display: none !important;
+}
+
+.mob-unified-status-row .cult-ascend-btn {
+  padding: 1px 6px;
+  font-size: 10px;
+  min-height: 18px;
+}
+
+.mob-unified-status-row .cult-track {
+  height: 7px;
+}
+
+.mob-unified-status-row .cult-track-txt {
+  font-size: 8.5px;
+  line-height: 7px;
+}
+
+/* 3. 底部整合条 2：飞剑法术 + 绝技 + 万剑 合并为单条紧凑横排技能卷轴 */
+.mob-unified-skill-dock {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px !important;
+  margin: 0 !important;
+  border-radius: 7px;
+  background: rgba(246, 240, 226, 0.94);
+  border: 1px solid rgba(42, 34, 24, 0.18);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.mob-unified-skill-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.mob-unified-skill-dock #mobile-lock-target-row,
+.mob-unified-skill-dock #btn-mob-basic-tag,
+.mob-unified-skill-dock #mob-skill-next-hint {
+  display: none !important;
+}
+
+.mob-unified-skill-dock #mobile-xx-spell-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+}
+
+.mob-unified-skill-dock #stage-skill-cluster {
+  display: flex !important;
+  flex-direction: row !important;
+  flex: 0 0 auto;
+  gap: 4px;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+/* 非战斗状态隐藏整个技能横排 */
+body:not(.web-world-body) #pane-dao[data-activity-mode]:not([data-activity-mode="hunt"]) .mob-unified-skill-dock {
+  display: none !important;
+}
+
+/* 4. 底部三键动作栏更紧凑利落 */
+body:not(.web-world-body) #pane-dao .action-deck {
+  gap: 8px;
+  align-items: center;
+}
+
+body:not(.web-world-body) #pane-dao .side-act-btn {
+  min-height: 40px;
+  padding: 5px 8px;
+}
+
+body:not(.web-world-body) #pane-dao .slash-main-btn {
+  width: 58px;
+  height: 58px;
+  min-width: 58px;
+  padding: 2px;
+}
+
+body:not(.web-world-body) #pane-dao .slash-main-btn strong {
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+body:not(.web-world-body) #pane-dao .slash-main-btn span {
+  font-size: 9.5px;
+  line-height: 1.1;
+}
+
+/* 5. 宋画水墨动态插画舞台增强 */
+.act-scene-canvas {
+  max-width: 340px;
+  min-height: 230px;
+}
+
+.act-scene-svg {
+  max-width: 320px;
+  filter: drop-shadow(0 3px 10px rgba(32, 26, 18, 0.08));
+}
+
+@keyframes actRibbonWave {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  50% { transform: rotate(-4deg) translateY(-2px); }
+}
+
+@keyframes actSwordHover {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes actArmWork {
+  0%, 100% { transform: rotate(-12deg); }
+  45% { transform: rotate(18deg); }
+}
+
+.act-ribbon { transform-origin: 134px 96px; animation: actRibbonWave 2.8s ease-in-out infinite; }
+.act-sword-hover { animation: actSwordHover 3.4s ease-in-out infinite; }
+.act-arm-work { transform-origin: 126px 124px; animation: actArmWork 1.4s ease-in-out infinite; }
