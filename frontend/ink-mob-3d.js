@@ -9,9 +9,12 @@
   const vertexShader=`
     precision highp float;
     attribute vec3 pigment;
+    uniform vec3 uPlayer;
+    varying vec3 vPlayer;
     varying vec3 vBase,vNormalInk,vPoint,vView;
     void main(){
       vec4 mv=modelViewMatrix*vec4(position,1.);
+      vPlayer=(viewMatrix*vec4(uPlayer,1.)).xyz;
       vPoint=position;
       vBase=pigment;
       vNormalInk=normalMatrix*normal;
@@ -22,6 +25,8 @@
     precision highp float;
     varying vec3 vBase,vNormalInk,vPoint,vView;
     uniform float uHitFlash;
+    uniform float uOcclusion;
+    varying vec3 vPlayer;
     float hash(vec3 p){
       p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);
     }
@@ -33,6 +38,12 @@
                      mix(hash(k+vec3(0,1,1)),hash(k+vec3(1,1,1)),f.x),f.y),f.z);
     }
     void main(){
+      // Feather only the part of a giant between the camera and the player.
+      if(uOcclusion>0. && -vView.z>vPlayer.z-1.){
+        vec2 separation=vView.xy+vPlayer.xy*vView.z/max(.01,-vPlayer.z);
+        float coverage=smoothstep(.78,1.63,length(separation*vec2(1.13,.84)));
+        if(coverage<1. && fract(dot(floor(gl_FragCoord.xy),vec2(.75488,.56984)))>coverage)discard;
+      }
       vec3 N=normalize(vNormalInk), V=normalize(vView);
       if(!gl_FrontFacing) N=-N;
       float pools=noise3(vPoint*8.)-.5;
@@ -111,7 +122,9 @@
       oval(ink,x+side*size*.47,y+.004,z+size*1.38,size*.22,size*.54,size*.31);
     }
     bone('core');
-    if(id==='flame_fox'||id==='boar_demon'){
+    if(root.InkExpansion?.names[id]){
+      root.InkExpansion.sculpt(id,{T,bone,add,oval,crag,stroke,points,both,eye,ink,slate,pale,jade,moss,gold,red,rust,frost,blue});
+    }else if(id==='flame_fox'||id==='boar_demon'){
       const fox=id==='flame_fox',fur=fox?rust:0x604739;
       oval(fur,0,.79,0,fox?.33:.5,fox?.37:.54,.79,-.06);
       oval(fur,0,.84,.39,fox?.36:.53,fox?.43:.61,.48);
@@ -353,7 +366,7 @@
       stroke(red,[[.28,1.04,.291],[.397,.844,.537],[.42,.49,.588]],[.053,.102,.024],.45);
       points(gold,[.385,.909,.599],[.419,.664,.624],.021,.009);
     }
-    return parts.map(p=>{
+    return parts.filter(p=>p.points.length).map(p=>{
       const geo=new T.BufferGeometry();
       for(const [name,data] of [['position',p.points],['normal',p.normals],['pigment',p.pigments]])
         geo.setAttribute(name,new T.Float32BufferAttribute(data,3));
@@ -362,13 +375,21 @@
       return {geo,name:p.name,pivot:p.pivot};
     });
   }
+  function dimensions(group){
+    const bounds=new T.Box3().setFromObject(group,true);
+    const size=bounds.getSize(new T.Vector3());
+    return {span:Math.max(size.x,size.y,size.z),top:bounds.max.y,bottom:bounds.min.y};
+  }
+  let oldSpan;
   function create(id,elite=false){
     const safeId=(typeof id==='string'&&id)?id:'wraith';
     const isElite=Boolean(elite);
     const key=safeId+'-'+isElite;
     if(!templates.has(key))templates.set(key,build(safeId,isElite));
     const group=new T.Group();
-    const material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,uniforms:{uHitFlash:{value:0}}});
+    const material=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,uniforms:{
+      uHitFlash:{value:0},uPlayer:{value:new T.Vector3()},uOcclusion:{value:0}
+    }});
     for(const part of templates.get(key)){
       const mesh=new T.Mesh(part.geo,material);
       mesh.name=part.name;mesh.position.copy(part.pivot);
@@ -376,7 +397,21 @@
     }
     if(safeId==='mini')group.scale.setScalar(.81);
     if(safeId==='boss')group.scale.setScalar(.93);
-    return {group,material,id:safeId};
+    const spec=root.InkExpansion?.bosses[safeId];
+    let floor=0,top=2.1;
+    if(spec){
+      if(!oldSpan){
+        const old=create('boss');
+        oldSpan=dimensions(old.group).span;
+        old.material.dispose();
+      }
+      const dims=dimensions(group),k=spec.scale*oldSpan/dims.span;
+      group.scale.setScalar(k);
+      floor=-dims.bottom*k;
+      group.position.y=floor;
+      top=(dims.top-dims.bottom)*k;
+    }
+    return {group,material,id:safeId,top,floor,ratio:spec?.scale||1};
   }
   function animate(model,m,time,frozen,mobile=false){
     if(frozen)return;
@@ -399,11 +434,22 @@
         const side=n.endsWith('-1')?-1:1;
         p.rotation.x=step*.26*side+.52*charge-1.14*attack;
         p.rotation.z=side*(.08*breath+.27*charge);
+      }else if(n.startsWith('crest')){
+        const side=Number(n.slice(5));
+        p.rotation.z=.085*Math.sin(t*2.2+side*1.42);
+        p.rotation.y=.12*Math.sin(t*1.8+side*2.1);
+        p.rotation.x=.33*lean-.05*breath;
       }else if(n==='head'){p.rotation.x=.061*breath+.323*charge-.245*attack;p.rotation.y=.122*Math.sin(t*2);}
       else if(n==='tail'){p.rotation.y=.41*Math.sin(t*4.7);p.rotation.x=.11*breath+.25*lean;}
       else if(n==='neck'){p.rotation.z=.155*breath;p.rotation.x=.48*lean;}
       else if(n==='throat')p.scale.setScalar(1+.087*breath+.21*charge-.11*attack);
-      else if(n==='wing1'||n==='wing-1')p.rotation.y=(n==='wing1'?1:-1)*(.72*Math.sin(t*9)+.62*charge);
+      else if(n==='wing1'||n==='wing-1'){
+        const side=n==='wing1'?1:-1;
+        const folded=['reed_heron','moon_owl'].includes(model.id);
+        const flap=Math.sin(t*(model.id==='dawn_feng'?4.3:9));
+        p.rotation.z=side*((folded?.06:.42)*flap+.32*charge-.28*attack);
+        p.rotation.y=side*(.12*breath+.22*charge);
+      }
       else if(n==='petal')p.scale.set(1+.065*breath+.25*lean,1-.26*lean,1+.065*breath+.25*lean);
       else if(n==='seal')p.rotation.z=.28*breath;
     }

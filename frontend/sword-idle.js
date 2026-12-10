@@ -5479,12 +5479,19 @@
   }
 
   function realmByLevel(lv) {
-    const n = Math.max(1, Math.min(100, Number(lv) || 1));
-    const cn = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
-    const realms = ['淬皮', '锻骨', '易筋', '洗髓', '炼气', '筑基', '凝丹', '元婴', '化神', '合道'];
-    const stage = Math.min(realms.length - 1, Math.floor((n - 1) / 10));
-    const sub = Math.min(9, (n - 1) % 10);
-    return realms[stage] + cn[sub] + '层';
+    const n = Math.max(1, Number(lv) || 1);
+    const cn = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八'];
+    const realms = ['炼体', '炼气', '筑基', '金丹', '元婴', '化神', '炼虚', '合体', '大乘', '渡劫'];
+    const layers = [9, 9, 9, 12, 15, 18, 18, 18, 18, 9];
+    let rem = n;
+    for (let i = 0; i < realms.length; i += 1) {
+      if (rem <= layers[i] || i === realms.length - 1) {
+        const sub = Math.max(0, Math.min(cn.length - 1, rem - 1));
+        return realms[i] + cn[sub] + '层';
+      }
+      rem -= layers[i];
+    }
+    return '炼体一层';
   }
 
   function primarySkillId() {
@@ -7760,8 +7767,8 @@
   }
 
   const REALM_STAGE_NAMES_FALLBACK = [
-    '凡胎境', '淬皮境', '易筋境', '锻骨境', '洗髓境',
-    '炼气境', '筑基境', '金丹境', '元婴境', '化神境',
+    '炼体境', '炼气境', '筑基境', '金丹境', '元婴境',
+    '化神境', '炼虚境', '合体境', '大乘境', '渡劫境',
   ];
 
   function getCurrentRealmStage() {
@@ -7770,13 +7777,12 @@
   }
 
   function inferBossRealmStage(boss) {
-    if (!boss) return 2;
+    if (!boss) return 1;
     if (boss.realm_stage !== undefined && boss.realm_stage !== null) {
       return Number(boss.realm_stage);
     }
     const layer = Math.max(1, Number(boss.layer || 1));
-    const fallbackMap = { 1: 2, 2: 4, 3: 6, 4: 7, 5: 8 };
-    return fallbackMap[layer] ?? Math.min(9, layer + 1);
+    return Math.min(9, layer);
   }
 
   function getBossRealmName(boss) {
@@ -8933,7 +8939,8 @@
       realmStage: rStage,
       onSpecialSpawn: handleSpecialSpawnNotice,
       eliteWave: !!zone.elite_wave || tgt.elite || !!activeTrial,
-      bossMode: !!tgt.boss,
+      bossMode: !!activeBoss || !!tgt.boss,
+      bossLife: Number(activeBoss?.hp ?? tgt.hp) / Math.max(1,Number(activeBoss?.max_hp ?? tgt.maxHp)),
       bossRealmStage,
       bossRealmName,
       trialMode: !!activeTrial,
@@ -9346,13 +9353,17 @@
     const idle = w.idle_combat || w.zone?.idle_reward || null;
     const idleExp = Number(idle?.exp || 0);
     const idleMins = Number(idle?.minutes || 0);
-    const realmNames = ['淬皮', '锻骨', '易筋', '洗髓', '炼气', '筑基', '凝丹', '元婴', '化神', '合道'];
+    const realmNames = Array.isArray(w.realms) && w.realms.length === 10
+      ? w.realms.map((r) => String(r.name || '').replace(/境$/, ''))
+      : ['炼体', '炼气', '筑基', '金丹', '元婴', '化神', '炼虚', '合体', '大乘', '渡劫'];
+    const swordArt = fs.sword_art || null;
+    const srvAn = w.analytics || null;
     const curStage = Number(asc.stage || 0);
     const needSense = Number(nxt?.req_sense || 0) > 0;
     const elixirCost = Number(asc.elixir_cost || 15);
     const baseRate = Math.max(0, Math.min(100, Number(asc.base_rate || 75)));
     const dfPills = w.dongfu?.pills || {};
-    const jindanCnt = Number(dfPills.jindan || 0);
+    const jindanCnt = Number(w.combat_pills?.bag?.jindan || 0) + Number(dfPills.jindan || 0);
 
     const INTENT_COMPACT = [
       { id: 'slay', label: '斩妖' },
@@ -9370,20 +9381,41 @@
 
     let mobAscSub = `成率 ${baseRate}%`;
     if (nxt && !asc.can_attempt) {
-      if (!nxt.lv_ok) mobAscSub = `差 ${Math.max(1, (nxt.req_sub_layer || 10) - subNow)}层`;
+      if (!nxt.lv_ok) mobAscSub = `差 ${Math.max(1, (nxt.req_sub_layer || evo.max_layer || 9) - subNow)}层`;
       else if (!nxt.power_ok) mobAscSub = `差战力 ${fmtNum(Math.max(1, Number(nxt.req_power || 0) - ab.power))}`;
       else if (!nxt.tomb_ok) mobAscSub = `差剑冢${nxt.req_tomb}重`;
-      else if (needSense && !nxt.sense_ok) mobAscSub = `差灵识 ${fmtNum(Math.max(1, Number(nxt.req_sense || 0) - Number(nxt.sense_now || 0)))}`;
+      else if (needSense && !nxt.sense_ok) mobAscSub = `差剑识 ${fmtNum(Math.max(1, Number(nxt.req_sense || 0) - Number(nxt.sense_now || 0)))}`;
       else mobAscSub = '条件未齐';
     }
 
     const extraDetailsHtml = `
-      ${root.CultivationAnalytics ? `<div class="cult-extra-block">${root.CultivationAnalytics.renderCardHtml({ world: w, view: v })}</div>` : ''}
-
-      ${rStage === 2 ? `
+      ${swordArt ? `
         <div class="cult-extra-block">
           <div class="v-prog-wrap" style="margin-bottom:0;">
-            <div class="v-prog-meta"><span>${uiIco('soul', 'jade', 'is-sm')}灵识蕴养</span><b class="num-jade">${sense.current || 0}/${sense.target || 300}</b></div>
+            <div class="v-prog-meta">
+              <span>${uiIco('sword', 'gold', 'is-sm')}本命飞剑功法 · ${esc(swordArt.tier_name || '凡品剑诀')}</span>
+              <b class="num-jade">Lv.${swordArt.level || 1} · 威×${Number(swordArt.skill_mult || 1).toFixed(2)}</b>
+            </div>
+            <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${Math.min(100, Math.round((Number(swordArt.xp || 0) / Math.max(1, Number(swordArt.next_xp || 80))) * 100))}%"></div></div>
+            <div class="v-prog-meta" style="margin-top:3px;"><span>${esc(swordArt.desc || '')}</span><span>${fmtNum(swordArt.xp || 0)}/${fmtNum(swordArt.next_xp || 80)}</span></div>
+          </div>
+        </div>
+      ` : ''}
+      ${srvAn ? `
+        <div class="cult-extra-block">
+          <div class="v-card-head" style="margin-bottom:4px;padding-bottom:4px;">
+            <span class="v-card-title">${uiIco('shield', 'jade', 'is-sm')}<span>战况续航 · ${esc(srvAn.risk_label || '安稳无损')}</span></span>
+            <span class="v-pill">减伤 ${srvAn.mitigation_pct || 0}% · 耗丹 ${srvAn.est_pills_per_hr || 0}/时</span>
+          </div>
+          <div style="font-size:11px;color:var(--ink-muted);line-height:1.45;">${esc(srvAn.formulas?.cultivation || '')}</div>
+        </div>
+      ` : ''}
+      ${root.CultivationAnalytics ? `<div class="cult-extra-block">${root.CultivationAnalytics.renderCardHtml({ world: w, view: v })}</div>` : ''}
+
+      ${rStage === 1 ? `
+        <div class="cult-extra-block">
+          <div class="v-prog-wrap" style="margin-bottom:0;">
+            <div class="v-prog-meta"><span>${uiIco('soul', 'jade', 'is-sm')}剑识蕴养</span><b class="num-jade">${sense.current || 0}/${sense.target || 120}</b></div>
             <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${sensePct}%"></div></div>
           </div>
         </div>
@@ -10275,16 +10307,18 @@
     const soulsCompactBody = `
       <div class="v-soul-list" style="margin-top:4px;">
         ${soulList.map((s) => {
-          const role = String(s.role || 'farm');
+          const rawR = String(s.role || 'herbs');
+          const role = rawR === 'farm' ? 'herbs' : (rawR === 'array' ? 'scripture' : rawR);
           return `
             <div class="v-soul-row">
               <span class="v-soul-id">${uiIco('soul', 'jade', 'is-sm')}<strong>${esc(s.name || '分魂')}</strong></span>
               <div class="v-soul-roles" role="group" aria-label="分魂职司">
-                <button type="button" class="v-role-btn ${role === 'farm' ? 'is-active' : ''}" data-df-soul="${esc(s.id)}" data-df-next-role="farm">种药</button>
+                <button type="button" class="v-role-btn ${role === 'herbs' ? 'is-active' : ''}" data-df-soul="${esc(s.id)}" data-df-next-role="herbs">种药</button>
                 <button type="button" class="v-role-btn ${role === 'alchemy' ? 'is-active' : ''}" data-df-soul="${esc(s.id)}" data-df-next-role="alchemy">炼丹</button>
-                <button type="button" class="v-role-btn ${role === 'array' ? 'is-active' : ''}" data-df-soul="${esc(s.id)}" data-df-next-role="array">制作</button>
+                <button type="button" class="v-role-btn ${role === 'craft' ? 'is-active' : ''}" data-df-soul="${esc(s.id)}" data-df-next-role="craft">工坊</button>
+                <button type="button" class="v-role-btn ${role === 'scripture' ? 'is-active' : ''}" data-df-soul="${esc(s.id)}" data-df-next-role="scripture">藏经</button>
               </div>
-              <span class="v-soul-bonus">+25%</span>
+              <span class="v-soul-bonus">+15%</span>
             </div>
           `;
         }).join('')}

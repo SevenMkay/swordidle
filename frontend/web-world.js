@@ -667,15 +667,21 @@
   };
 
   const DONGFU_ROLE_CYCLE = {
+    herbs: 'alchemy',
+    alchemy: 'craft',
+    craft: 'scripture',
+    scripture: 'herbs',
     farm: 'alchemy',
-    alchemy: 'array',
-    array: 'farm',
+    array: 'herbs',
   };
 
   const DONGFU_ROLE_LABELS = {
-    farm: '仙田',
-    alchemy: '炼药',
-    array: '护阵',
+    herbs: '种药',
+    alchemy: '炼丹',
+    craft: '工坊',
+    scripture: '藏经',
+    farm: '种药',
+    array: '藏经',
   };
 
   const DONGFU_ARRAY_SHORT = {
@@ -764,12 +770,14 @@
   };
 
   const DONGFU_COMBAT_PILLS_DEFAULT = [
-    { id: 'hp_small',  name: '止血散', type: 'hp',   desc: '回血 35%',      herbs: { lingcao: 2 },              craft_sec: 45 },
-    { id: 'hp_mid',    name: '回春丹', type: 'hp',   desc: '回血 65%',      herbs: { qinglian: 2, lingzhi: 1 }, craft_sec: 75 },
-    { id: 'mp_spirit', name: '聚气散', type: 'mp',   desc: '剑意 +50%',     herbs: { ninglu: 2 },               craft_sec: 55 },
-    { id: 'buff_atk',  name: '破甲丹', type: 'buff', desc: '攻+15% · 15分', herbs: { chiyan: 2, lingcao: 2 },   craft_sec: 90 },
-    { id: 'buff_def',  name: '金刚丹', type: 'buff', desc: '血+18% · 15分', herbs: { lingzhi: 2, xuanbing: 1 }, craft_sec: 90 },
-    { id: 'buff_exp',  name: '聚灵丹', type: 'buff', desc: '修+20% · 20分', herbs: { qinglian: 2, ninglu: 2 },  craft_sec: 105 },
+    { id: 'hp_small',   name: '止血散',     type: 'hp',          desc: '回血 35%',        herbs: { lingcao: 2 },              craft_sec: 45 },
+    { id: 'hp_mid',     name: '回春丹',     type: 'hp',          desc: '回血 65%',        herbs: { qinglian: 2, lingzhi: 1 }, craft_sec: 75 },
+    { id: 'mp_spirit',  name: '聚气散',     type: 'mp',          desc: '剑意 +50%',       herbs: { ninglu: 2 },               craft_sec: 55 },
+    { id: 'buff_atk',   name: '破甲丹',     type: 'buff',        desc: '攻+15% · 15分',   herbs: { chiyan: 2, lingcao: 2 },   craft_sec: 90 },
+    { id: 'buff_def',   name: '金刚丹',     type: 'buff',        desc: '血+18% · 15分',   herbs: { lingzhi: 2, xuanbing: 1 }, craft_sec: 90 },
+    { id: 'buff_exp',   name: '聚灵丹',     type: 'buff',        desc: '修+20% · 20分',   herbs: { qinglian: 2, ninglu: 2 },  craft_sec: 105 },
+    { id: 'break_pill', name: '聚气晋阶丹', type: 'cultivation', desc: '+15分修为(10/日)', herbs: { lingcao: 3, ninglu: 2 },   craft_sec: 120 },
+    { id: 'jindan',     name: '护体金丹',   type: 'tribulation', desc: '下次渡劫 100%',    herbs: { qinglian: 3, lingzhi: 2, xuanbing: 1 }, craft_sec: 240 },
   ];
 
   const COMBAT_PILL_SHORT_DESC = {
@@ -779,6 +787,8 @@
     buff_atk: '攻+15% · 15分',
     buff_def: '血+18% · 15分',
     buff_exp: '修+20% · 20分',
+    break_pill: '+15分修为(10/日)',
+    jindan: '渡劫 100%',
   };
 
   const DONGFU_CRAFT_RECIPES_DEFAULT = [
@@ -835,9 +845,9 @@
     g1_solo: '① 出城斩妖 3 只',
     g2_bag: '② 行囊穿戴法器',
     g3_forge: '③ 修行淬炼剑锋',
-    g4_dongfu: '④ 洞府灵田炼丹',
-    g5_squad: '⑤ 历练结阵组队',
-    g6_ascend: '⑥ 登升仙台破境',
+    g4_dongfu: '④ 洞府种药炼丹',
+    g5_squad: '⑤ 渡劫炼气择道统',
+    g6_ascend: '⑥ 剑冢妖王 · 筑基',
   };
 
   const SPIRIT_REALMS_DEFAULT = [
@@ -846,42 +856,42 @@
       name: '青竹灵境',
       rec_realm: '炼气境',
       boss_name: '青竹剑灵傀',
-      boss_realm_name: '炼气境·圆满',
-      rec_power: 8000,
-      min_power: 2000,
-      drop_preview: '两仪微尘阵图 / 三才剑阵图 / 碧叶青莲种',
+      boss_realm_name: '炼气境·五层',
+      rec_power: 760,
+      min_power: 340,
+      drop_preview: '两仪微尘阵图 / 三才剑阵图 / 碧叶青莲',
     },
     {
       id: 'frost_realm',
       name: '寒渊灵境',
       rec_realm: '筑基境',
       boss_name: '玄霜阵魔',
-      boss_realm_name: '筑基境·圆满',
-      rec_power: 65000,
-      min_power: 18000,
-      drop_preview: '四象护天阵图 / 五行聚灵阵图 / 寒髓冰花种',
+      boss_realm_name: '筑基境·五层',
+      rec_power: 1720,
+      min_power: 770,
+      drop_preview: '四象护天阵图 / 五行聚灵阵图 / 寒髓冰花',
     },
     {
       id: 'taixu_realm',
       name: '太虚灵境',
-      rec_realm: '凝丹境',
+      rec_realm: '金丹境',
       boss_name: '太虚阵尊',
-      boss_realm_name: '金丹境·圆满',
-      rec_power: 220000,
-      min_power: 75000,
-      drop_preview: '北斗七星阵图 / 极品重铸石 / 稀缺传世装',
+      boss_realm_name: '金丹境·五层',
+      rec_power: 3580,
+      min_power: 1610,
+      drop_preview: '北斗七星阵图 / 装备重铸石 / 稀缺传世装',
     },
   ];
 
   const WORLD_MAP_REGIONS_META = [
     { id: 'sanctum', name: '青云仙镇', tierLabel: '安全区', realm: '安全休整', realmSub: '安全区 · 休整净土', x: 0,   z: 0,   territoryR: 22, isTown: true,  swatch: '#bfa774', gearTier: 0 },
-    { id: 'bamboo',  name: '幽篁竹海', tierLabel: '一阶',   realm: '凡胎境',   realmSub: '一阶 · 青竹锻体套', x: 72,  z: -14, territoryR: 34, isTown: false, swatch: '#3a8060', spiritRealm: '青竹灵境', gearTier: 1, setId: 'bamboo',  setName: '青竹锻体套', setSeal: '竹', setColor: '#2b6b5c' },
-    { id: 'stream',  name: '墨溪寒潭', tierLabel: '二阶',   realm: '炼体境',   realmSub: '二阶 · 寒潭砺锋套', x: -76, z: 14,  territoryR: 34, isTown: false, swatch: '#367292', spiritRealm: '寒渊灵境', gearTier: 2, setId: 'stream',  setName: '寒潭砺锋套', setSeal: '潭', setColor: '#2e567a' },
-    { id: 'tomb',    name: '古剑冢',   tierLabel: '三阶',   realm: '炼气境',   realmSub: '三阶 · 古冢剑意套', x: 0,   z: -86, territoryR: 34, isTown: false, swatch: '#9c3e30', gearTier: 3, setId: 'tomb',    setName: '古冢剑意套', setSeal: '冢', setColor: '#9e3026' },
-    { id: 'pillars', name: '太虚石阵', tierLabel: '四阶',   realm: '筑基境',   realmSub: '四阶 · 太虚镇灵套', x: 16,  z: 84,  territoryR: 34, isTown: false, swatch: '#684894', spiritRealm: '太虚灵境', gearTier: 4, setId: 'pillars', setName: '太虚镇灵套', setSeal: '虚', setColor: '#64378c' },
-    { id: 'crimson', name: '落霞赤谷', tierLabel: '五阶',   realm: '凝丹境',   realmSub: '五阶 · 赤霄焚天套', x: 88,  z: -76, territoryR: 34, isTown: false, swatch: '#b04a2e', gearTier: 5, setId: 'crimson', setName: '赤霄焚天套', setSeal: '赤', setColor: '#b04a2e' },
-    { id: 'frost',   name: '玄霜雪峰', tierLabel: '六阶',   realm: '元婴境',   realmSub: '六阶 · 玄霜御极套', x: -86, z: -74, territoryR: 34, isTown: false, swatch: '#5c86aa', gearTier: 6, setId: 'frost',   setName: '玄霜御极套', setSeal: '霜', setColor: '#3e668a' },
-    { id: 'lotus',   name: '青莲秘境', tierLabel: '七阶',   realm: '化神境',   realmSub: '七阶 · 青莲大道套', x: -74, z: 82,  territoryR: 34, isTown: false, swatch: '#2c806c', gearTier: 7, setId: 'lotus',   setName: '青莲大道套', setSeal: '莲', setColor: '#226655' },
+    { id: 'bamboo',  name: '幽篁竹海', tierLabel: '一阶',   realm: '炼体境',   realmSub: '一阶 · 青竹锻体套', x: 72,  z: -14, territoryR: 34, isTown: false, swatch: '#3a8060', spiritRealm: '青竹灵境', gearTier: 1, setId: 'bamboo',  setName: '青竹锻体套', setSeal: '竹', setColor: '#2b6b5c' },
+    { id: 'stream',  name: '墨溪寒潭', tierLabel: '二阶',   realm: '炼气境',   realmSub: '二阶 · 寒潭砺锋套', x: -76, z: 14,  territoryR: 34, isTown: false, swatch: '#367292', spiritRealm: '寒渊灵境', gearTier: 2, setId: 'stream',  setName: '寒潭砺锋套', setSeal: '潭', setColor: '#2e567a' },
+    { id: 'tomb',    name: '古剑冢',   tierLabel: '三阶',   realm: '筑基境',   realmSub: '三阶 · 古冢剑意套', x: 0,   z: -86, territoryR: 34, isTown: false, swatch: '#9c3e30', gearTier: 3, setId: 'tomb',    setName: '古冢剑意套', setSeal: '冢', setColor: '#9e3026' },
+    { id: 'pillars', name: '太虚石阵', tierLabel: '四阶',   realm: '金丹境',   realmSub: '四阶 · 太虚镇灵套', x: 16,  z: 84,  territoryR: 34, isTown: false, swatch: '#684894', spiritRealm: '太虚灵境', gearTier: 4, setId: 'pillars', setName: '太虚镇灵套', setSeal: '虚', setColor: '#64378c' },
+    { id: 'crimson', name: '落霞赤谷', tierLabel: '五阶',   realm: '元婴境',   realmSub: '五阶 · 赤霄焚天套', x: 88,  z: -76, territoryR: 34, isTown: false, swatch: '#b04a2e', gearTier: 5, setId: 'crimson', setName: '赤霄焚天套', setSeal: '赤', setColor: '#b04a2e' },
+    { id: 'frost',   name: '玄霜雪峰', tierLabel: '六阶',   realm: '化神境',   realmSub: '六阶 · 玄霜御极套', x: -86, z: -74, territoryR: 34, isTown: false, swatch: '#5c86aa', gearTier: 6, setId: 'frost',   setName: '玄霜御极套', setSeal: '霜', setColor: '#3e668a' },
+    { id: 'lotus',   name: '青莲秘境', tierLabel: '七阶',   realm: '合体·渡劫', realmSub: '七阶 · 青莲大道套', x: -74, z: 82,  territoryR: 34, isTown: false, swatch: '#2c806c', gearTier: 7, setId: 'lotus',   setName: '青莲大道套', setSeal: '莲', setColor: '#226655' },
   ];
 
   // 七阶装备代际与区域套装目录（与后端 EQUIP_SETS / 装备代际完全契合，缺省兜底）
@@ -2438,12 +2448,19 @@
   }
 
   function realmByLevel(lv) {
-    const n = Math.max(1, Math.min(100, Number(lv) || 1));
-    const cn = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
-    const realms = ['淬皮', '锻骨', '易筋', '洗髓', '炼气', '筑基', '凝丹', '元婴', '化神', '合道'];
-    const stage = Math.min(realms.length - 1, Math.floor((n - 1) / 10));
-    const sub = Math.min(9, (n - 1) % 10);
-    return realms[stage] + cn[sub] + '层';
+    const n = Math.max(1, Number(lv) || 1);
+    const cn = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八'];
+    const realms = ['炼体', '炼气', '筑基', '金丹', '元婴', '化神', '炼虚', '合体', '大乘', '渡劫'];
+    const layers = [9, 9, 9, 12, 15, 18, 18, 18, 18, 9];
+    let rem = n;
+    for (let i = 0; i < realms.length; i += 1) {
+      if (rem <= layers[i] || i === realms.length - 1) {
+        const sub = Math.max(0, Math.min(cn.length - 1, rem - 1));
+        return realms[i] + cn[sub] + '层';
+      }
+      rem -= layers[i];
+    }
+    return '炼体一层';
   }
 
   function primarySkillId() {
@@ -2480,18 +2497,17 @@
   }
 
   const REALM_STAGE_NAMES_FALLBACK = [
-    '凡胎境', '淬皮境', '易筋境', '锻骨境', '洗髓境',
-    '炼气境', '筑基境', '金丹境', '元婴境', '化神境',
+    '炼体境', '炼气境', '筑基境', '金丹境', '元婴境',
+    '化神境', '炼虚境', '合体境', '大乘境', '渡劫境',
   ];
 
   function inferBossRealmStage(boss) {
-    if (!boss) return 2;
+    if (!boss) return 1;
     if (boss.realm_stage !== undefined && boss.realm_stage !== null) {
       return Number(boss.realm_stage);
     }
     const layer = Math.max(1, Number(boss.layer || 1));
-    const fallbackMap = { 1: 2, 2: 4, 3: 6, 4: 7, 5: 8 };
-    return fallbackMap[layer] ?? Math.min(9, layer + 1);
+    return Math.min(9, layer);
   }
 
   function getBossRealmName(boss) {
@@ -3370,6 +3386,7 @@
       onPeerSkill: handlePeerSkill,
       eliteWave: !!zone.elite_wave || tgt.elite || !!activeTrial,
       bossMode: !!activeBoss || !!tgt.boss,
+      bossLife: Number(activeBoss?.hp ?? tgt.hp) / Math.max(1,Number(activeBoss?.max_hp ?? tgt.maxHp)),
       bossRealmStage,
       bossRealmName,
       trialMode: !!activeTrial,
@@ -7953,9 +7970,11 @@
     const elixirCost = Number(asc.elixir_cost || 15);
     const canElixir = Boolean(asc.can_attempt && lingfu >= elixirCost);
     const df = w.dongfu || null;
-    const jindanStock = Number(df?.pills?.jindan || 0);
+    const jindanStock = Number(w.combat_pills?.bag?.jindan || 0) + Number(df?.pills?.jindan || 0);
     const jindanProtected = Boolean(
-      asc.jindan_active
+      asc.dongfu_jindan_buff
+      || df?.jindan_buff
+      || asc.jindan_active
       || asc.jindan_protected
       || asc.has_jindan
       || asc.has_jindan_buff
@@ -7968,10 +7987,10 @@
 
     let ascBtnLabel = `渡劫破境 · ${ascRate}%`;
     if (nxt && !asc.can_attempt) {
-      if (!nxt.lv_ok) ascBtnLabel = `差 ${Math.max(1, (nxt.req_sub_layer || 10) - subNow)}层`;
+      if (!nxt.lv_ok) ascBtnLabel = `差 ${Math.max(1, (nxt.req_sub_layer || evo.max_layer || 9) - subNow)}层`;
       else if (!nxt.power_ok) ascBtnLabel = `差战力 ${fmtNum(Math.max(1, Number(nxt.req_power || 0) - ab.power))}`;
       else if (!nxt.tomb_ok) ascBtnLabel = `差剑冢${nxt.req_tomb}重`;
-      else if (needSense && !nxt.sense_ok) ascBtnLabel = `差灵识 ${fmtNum(Math.max(1, Number(nxt.req_sense || 0) - Number(nxt.sense_now || 0)))}`;
+      else if (needSense && !nxt.sense_ok) ascBtnLabel = `差剑识 ${fmtNum(Math.max(1, Number(nxt.req_sense || 0) - Number(nxt.sense_now || 0)))}`;
       else ascBtnLabel = '条件未齐';
     }
 
@@ -8020,7 +8039,11 @@
     const bondStories = Array.isArray(bond?.stories) ? bond.stories : [];
     const storiesClaimable = bondStories.filter((s) => s.unlocked && !s.claimed).length;
 
-    const realmNames = ['淬皮', '锻骨', '易筋', '洗髓', '炼气', '筑基', '凝丹', '元婴', '化神', '合道'];
+    const realmNames = Array.isArray(w.realms) && w.realms.length === 10
+      ? w.realms.map((r) => String(r.name || '').replace(/境$/, ''))
+      : ['炼体', '炼气', '筑基', '金丹', '元婴', '化神', '炼虚', '合体', '大乘', '渡劫'];
+    const swordArt = fs.sword_art || null;
+    const srvAn = w.analytics || null;
     const curStage = Number(asc.stage || 0);
     const taskReady = !!(st && (st.ready || st.can_claim));
     const taskPct = st ? Math.min(100, Math.round((Number(st.current || 0) / Math.max(1, Number(st.target || 1))) * 100)) : 0;
@@ -8050,6 +8073,30 @@
     const schoolTip = `${schoolDisplayName}：普攻·${sch.skills.basic.name} / 绝技·${(sch.id !== 'body_temper' && sch.skills.skill?.name) ? sch.skills.skill.name : (ask?.name || sch.skills.skill.name)} / 万剑·${sch.skills.ult.name}`;
 
     const extraBodyHtml = `
+      ${swordArt ? `
+        <div class="web-acc-sec">
+          <div class="web-acc-sec-title">
+            <span>${uiIcoBox('sword', 'gold', 'is-sm')} 本命飞剑功法 · ${esc(swordArt.tier_name || '凡品剑诀')}</span>
+            <span class="v-pill is-jade">Lv.${swordArt.level || 1} · 威×${Number(swordArt.skill_mult || 1).toFixed(2)}</span>
+          </div>
+          <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${Math.min(100, Math.round((Number(swordArt.xp || 0) / Math.max(1, Number(swordArt.next_xp || 80))) * 100))}%"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--ink-muted);margin-top:3px;">
+            <span>${esc(swordArt.desc || '')}</span>
+            <span>${fmtNum(swordArt.xp || 0)}/${fmtNum(swordArt.next_xp || 80)}</span>
+          </div>
+        </div>
+      ` : ''}
+      ${srvAn ? `
+        <div class="web-acc-sec">
+          <div class="web-acc-sec-title">
+            <span>${uiIcoBox('shield', 'jade', 'is-sm')} 战况续航 · ${esc(srvAn.risk_label || '安稳无损')}</span>
+            <span class="v-pill">减伤 ${srvAn.mitigation_pct || 0}% · 耗丹 ${srvAn.est_pills_per_hr || 0}/时</span>
+          </div>
+          <div style="font-size:10.5px;color:var(--ink-muted);line-height:1.45;">
+            ${esc(srvAn.formulas?.cultivation || '')}
+          </div>
+        </div>
+      ` : ''}
       ${root.CultivationAnalytics ? `<div class="web-acc-sec">${root.CultivationAnalytics.renderCardHtml({ world: w, view: v })}</div>` : ''}
 
       <div class="web-acc-sec">
@@ -8772,18 +8819,20 @@
     const soulsCompactBody = `
       <div class="v-soul-list" style="margin-top:4px;">
         ${soulList.map((s) => {
-          const curRole = DONGFU_ROLE_LABELS[s.role] ? s.role : 'farm';
+          const rawR = String(s.role || 'herbs');
+          const curRole = rawR === 'farm' ? 'herbs' : (rawR === 'array' ? 'scripture' : rawR);
           return `
             <div class="v-soul-row">
               <div class="v-soul-id">
                 ${uiIcoBox('soul', 'jade', 'is-sm')}
                 <span>${esc(s.name || '分魂')}</span>
-                <span class="v-soul-bonus">+25%</span>
+                <span class="v-soul-bonus">+15%</span>
               </div>
               <div class="v-role-group" role="group" aria-label="${esc(s.name || '分魂')}岗位">
-                <button type="button" class="v-role-btn ${curRole === 'farm' ? 'is-active' : ''}" data-df-assign-soul="${esc(s.id)}" data-df-next-role="farm">种药</button>
+                <button type="button" class="v-role-btn ${curRole === 'herbs' ? 'is-active' : ''}" data-df-assign-soul="${esc(s.id)}" data-df-next-role="herbs">种药</button>
                 <button type="button" class="v-role-btn ${curRole === 'alchemy' ? 'is-active' : ''}" data-df-assign-soul="${esc(s.id)}" data-df-next-role="alchemy">炼丹</button>
-                <button type="button" class="v-role-btn ${curRole === 'array' ? 'is-active' : ''}" data-df-assign-soul="${esc(s.id)}" data-df-next-role="array">制作</button>
+                <button type="button" class="v-role-btn ${curRole === 'craft' ? 'is-active' : ''}" data-df-assign-soul="${esc(s.id)}" data-df-next-role="craft">工坊</button>
+                <button type="button" class="v-role-btn ${curRole === 'scripture' ? 'is-active' : ''}" data-df-assign-soul="${esc(s.id)}" data-df-next-role="scripture">藏经</button>
               </div>
             </div>
           `;

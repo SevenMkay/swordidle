@@ -10,37 +10,48 @@
   var STYLE_ID = "cultivation-analytics-style";
 
   var REALM_NAMES = [
-    "淬皮境",
-    "锻骨境",
-    "易筋境",
-    "洗髓境",
+    "炼体境",
     "炼气境",
     "筑基境",
-    "凝丹境",
+    "金丹境",
     "元婴境",
     "化神境",
-    "合道境",
+    "炼虚境",
+    "合体境",
+    "大乘境",
+    "渡劫境",
   ];
 
-  var LAYER_CN = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+  var REALM_LAYERS = [9, 9, 9, 12, 15, 18, 18, 18, 18, 9];
 
-  // Mirrors server/app.py AREAS for resilient fallback when world.zone.areas is omitted
+  var LAYER_CN = [
+    "一", "二", "三", "四", "五", "六", "七", "八", "九", "十",
+    "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八",
+  ];
+
+  var EARLY_LAYER_EXPS = {
+    0: [60, 90, 120, 160, 210, 260, 320, 380, 400],
+    1: [100, 150, 200, 300, 450, 650, 900, 1200, 1600],
+    2: [1200, 1600, 2100, 2700, 3400, 4200, 5000, 5400, 5500],
+  };
+
+  // Mirrors server/balance_config.py AREAS for resilient fallback when world.zone.areas is omitted
   var AREAS_FALLBACK = {
-    "0:稻草人": { id: "0:稻草人", name: "枯木剑傀", map: "青竹山径", mob_realm: "淬皮境·一层", mob_realm_stage: 0, hp: 72, exp: 170, gold: 95, elite: false, req_stage: 0 },
-    "0:稻草人(精英)": { id: "0:稻草人(精英)", name: "百年槐灵(精英)", map: "青竹山径", mob_realm: "淬皮境·三层", mob_realm_stage: 0, hp: 120, exp: 440, gold: 250, elite: true, req_stage: 0 },
-    "0:蛤蟆": { id: "0:蛤蟆", name: "碧潭吞雾蟾", map: "墨溪浅滩", mob_realm: "淬皮境·五层", mob_realm_stage: 0, hp: 160, exp: 720, gold: 400, elite: false, req_stage: 0 },
-    "0:多钩猫": { id: "0:多钩猫", name: "幽影灵狸", map: "幽篁竹海", mob_realm: "淬皮境·七层", mob_realm_stage: 0, hp: 260, exp: 1150, gold: 640, elite: false, req_stage: 0 },
-    "0:钉耙猫(精英)": { id: "0:钉耙猫(精英)", name: "赤爪山魈(精英)", map: "幽篁深处", mob_realm: "淬皮境·九层", mob_realm_stage: 0, hp: 420, exp: 1950, gold: 1100, elite: true, req_stage: 0 },
-    "0:毒蜘蛛": { id: "0:毒蜘蛛", name: "蚀骨玄蛛", map: "寒烟古谷", mob_realm: "淬皮境·圆满", mob_realm_stage: 0, hp: 620, exp: 2900, gold: 1680, elite: false, req_stage: 0 },
-    "1:黑风妖卒": { id: "1:黑风妖卒", name: "黑风妖卒", map: "落霞山坡", mob_realm: "锻骨境·五层", mob_realm_stage: 1, hp: 1800, exp: 4200, gold: 3000, elite: false, req_stage: 1 },
-    "2:古冢剑骨": { id: "2:古冢剑骨", name: "古冢剑骨", map: "残剑古冢", mob_realm: "易筋境·五层", mob_realm_stage: 2, hp: 5200, exp: 9600, gold: 7800, elite: false, req_stage: 2 },
-    "3:阴煞尸傀": { id: "3:阴煞尸傀", name: "阴煞尸傀", map: "寒渊禁地", mob_realm: "洗髓境·五层", mob_realm_stage: 3, hp: 14000, exp: 21500, gold: 19200, elite: false, req_stage: 3 },
-    "4:赤炎古魔": { id: "4:赤炎古魔", name: "赤炎古魔", map: "焚天剑池", mob_realm: "炼气境·五层", mob_realm_stage: 4, hp: 34000, exp: 46500, gold: 44500, elite: true, req_stage: 4 },
-    "5:太虚石魔": { id: "5:太虚石魔", name: "太虚石魔", map: "太虚裂隙", mob_realm: "筑基境·五层", mob_realm_stage: 5, hp: 82000, exp: 98000, gold: 96000, elite: false, req_stage: 5 },
-    "6:鸿蒙妖龙": { id: "6:鸿蒙妖龙", name: "鸿蒙妖龙", map: "鸿蒙剑墟", mob_realm: "凝丹境·五层", mob_realm_stage: 6, hp: 170000, exp: 208000, gold: 200000, elite: true, req_stage: 6 },
-    "7:九霄雷灵": { id: "7:九霄雷灵", name: "九霄雷灵", map: "九霄雷池", mob_realm: "元婴境·五层", mob_realm_stage: 7, hp: 320000, exp: 438000, gold: 400000, elite: false, req_stage: 7 },
-    "8:太虚神傀": { id: "8:太虚神傀", name: "太虚神傀", map: "太虚星海", mob_realm: "化神境·五层", mob_realm_stage: 8, hp: 580000, exp: 910000, gold: 800000, elite: false, req_stage: 8 },
-    "9:鸿蒙道影": { id: "9:鸿蒙道影", name: "鸿蒙道影", map: "鸿蒙天门", mob_realm: "合道境·五层", mob_realm_stage: 9, hp: 1050000, exp: 1900000, gold: 1560000, elite: true, req_stage: 9 },
+    "0:稻草人": { id: "0:稻草人", name: "枯木剑傀", map: "青竹山径", mob_realm: "炼体境·一层", mob_realm_stage: 0, hp: 59, exp: 1, gold: 1, elite: false, req_stage: 0 },
+    "0:稻草人(精英)": { id: "0:稻草人(精英)", name: "百年槐灵(精英)", map: "青竹山径", mob_realm: "炼体境·三层", mob_realm_stage: 0, hp: 114, exp: 1, gold: 1, elite: true, req_stage: 0 },
+    "0:蛤蟆": { id: "0:蛤蟆", name: "碧潭吞雾蟾", map: "墨溪浅滩", mob_realm: "炼体境·四层", mob_realm_stage: 0, hp: 77, exp: 1, gold: 1, elite: false, req_stage: 0 },
+    "0:多钩猫": { id: "0:多钩猫", name: "幽影灵狸", map: "幽篁竹海", mob_realm: "炼体境·六层", mob_realm_stage: 0, hp: 87, exp: 1, gold: 1, elite: false, req_stage: 0 },
+    "0:钉耙猫(精英)": { id: "0:钉耙猫(精英)", name: "赤爪山魈(精英)", map: "幽篁深处", mob_realm: "炼体境·七层", mob_realm_stage: 0, hp: 154, exp: 1, gold: 1, elite: true, req_stage: 0 },
+    "0:毒蜘蛛": { id: "0:毒蜘蛛", name: "蚀骨玄蛛", map: "寒烟古谷", mob_realm: "炼体境·九层", mob_realm_stage: 0, hp: 102, exp: 1, gold: 1, elite: false, req_stage: 0 },
+    "1:黑风妖卒": { id: "1:黑风妖卒", name: "黑风妖卒", map: "落霞山坡", mob_realm: "炼气境·五层", mob_realm_stage: 1, hp: 189, exp: 1, gold: 1, elite: false, req_stage: 1 },
+    "2:古冢剑骨": { id: "2:古冢剑骨", name: "古冢剑骨", map: "残剑古冢", mob_realm: "筑基境·五层", mob_realm_stage: 2, hp: 447, exp: 3, gold: 3, elite: false, req_stage: 2 },
+    "3:阴煞尸傀": { id: "3:阴煞尸傀", name: "阴煞尸傀", map: "寒渊禁地", mob_realm: "金丹境·六层", mob_realm_stage: 3, hp: 993, exp: 9, gold: 7, elite: false, req_stage: 3 },
+    "4:赤炎古魔": { id: "4:赤炎古魔", name: "赤炎古魔", map: "焚天剑池", mob_realm: "元婴境·七层", mob_realm_stage: 4, hp: 3686, exp: 39, gold: 24, elite: true, req_stage: 4 },
+    "5:太虚石魔": { id: "5:太虚石魔", name: "太虚石魔", map: "太虚裂隙", mob_realm: "化神境·八层", mob_realm_stage: 5, hp: 4536, exp: 96, gold: 45, elite: false, req_stage: 5 },
+    "6:鸿蒙妖龙": { id: "6:鸿蒙妖龙", name: "鸿蒙妖龙", map: "鸿蒙剑墟", mob_realm: "炼虚境·九层", mob_realm_stage: 6, hp: 15649, exp: 396, gold: 154, elite: true, req_stage: 6 },
+    "7:九霄雷灵": { id: "7:九霄雷灵", name: "九霄雷灵", map: "九霄雷池", mob_realm: "合体境·九层", mob_realm_stage: 7, hp: 17852, exp: 885, gold: 273, elite: false, req_stage: 7 },
+    "8:太虚神傀": { id: "8:太虚神傀", name: "太虚神傀", map: "太虚星海", mob_realm: "大乘境·九层", mob_realm_stage: 8, hp: 34132, exp: 2634, gold: 645, elite: false, req_stage: 8 },
+    "9:鸿蒙道影": { id: "9:鸿蒙道影", name: "鸿蒙道影", map: "鸿蒙天门", mob_realm: "渡劫境·五层", mob_realm_stage: 9, hp: 113497, exp: 10752, gold: 2145, elite: true, req_stage: 9 },
   };
 
   var STAGE_DEFAULT_AREA = [
@@ -82,17 +93,23 @@
       .replace(/'/g, "&#39;");
   }
 
-  // Exact backend formula (sw42): int(round(16000.0 * (2.30 ** r_stage) * (1.32 ** (sub - 1))))
+  // Mirrors server/balance_config.py (sw60) slow-burn layer EXP
   function calcExpNeed(realmStage, subLayer) {
     var st = clampInt(realmStage, 0, REALM_NAMES.length - 1);
-    var sub = clampInt(subLayer, 1, 10);
-    return Math.max(1, Math.round(16000 * Math.pow(2.30, st) * Math.pow(1.32, sub - 1)));
+    var maxL = REALM_LAYERS[st] || 9;
+    var sub = clampInt(subLayer, 1, maxL);
+    if (EARLY_LAYER_EXPS[st]) {
+      return EARLY_LAYER_EXPS[st][Math.min(EARLY_LAYER_EXPS[st].length - 1, sub - 1)];
+    }
+    var stageTotals = [2000, 5550, 31100, 180000, 960000, 4800000, 22000000, 95000000, 380000000, 1200000000];
+    var total = stageTotals[st] || 180000;
+    return Math.max(10, Math.round((total / maxL) * Math.pow(1.16, sub - Math.ceil(maxL / 2))));
   }
 
-  // Exact backend formula: int(180 + lv * 160 + (lv ** 2) * 18)
+  // Mirrors server/balance_config.py calc_forge_cost
   function calcForgeCost(forgeLv) {
     var lv = Math.max(0, Math.floor(toNum(forgeLv, 0)));
-    return Math.floor(180 + lv * 160 + lv * lv * 18);
+    return Math.round(45 * Math.pow(1.16, Math.min(lv, 60)) + lv * 22);
   }
 
   function formatNum(n) {
@@ -495,16 +512,17 @@
       0,
       REALM_NAMES.length - 1
     );
+    var maxLayerForStage = REALM_LAYERS[realmStage] || 9;
     var realmLayer = clampInt(
       asc.sub_layer != null ? asc.sub_layer
         : (w.realm_layer != null ? w.realm_layer
           : (w.sub_layer != null ? w.sub_layer
             : (selfObj.sub_layer != null ? selfObj.sub_layer : derivedLayer))),
       1,
-      10
+      maxLayerForStage
     );
 
-    var realmName = REALM_NAMES[realmStage] || "淬皮境";
+    var realmName = REALM_NAMES[realmStage] || "炼体境";
     var realmDisplay = String(asc.realm_name || (realmName + "·" + (LAYER_CN[realmLayer - 1] || "一") + "层"));
 
     // EXP & Need
@@ -692,9 +710,19 @@
     var dongfuPassiveGoldPerMin = dfStats.passiveGoldPerMin;
     var goldPerMin = Math.max(0, combatGoldPerMin + dongfuPassiveGoldPerMin);
 
-    // Progression ETA: next layer & full realm (Layer 10 圆满)
-    var isMaxedRealm = Boolean(asc.maxed) || (realmStage >= REALM_NAMES.length - 1 && realmLayer >= 10 && exp >= expNeed);
-    var isAscensionReady = !isMaxedRealm && (Boolean(asc.ready) || (realmLayer >= 10 && exp >= expNeed));
+    // Prefer Single Source of Truth backend analytics (world.analytics) when available
+    var srvAn = (w.analytics && typeof w.analytics === "object") ? w.analytics : null;
+    if (srvAn && toNum(srvAn.exp_per_hr, 0) > 0) {
+      expPerMinRaw = toNum(srvAn.exp_per_hr, 0) / 60;
+      expPerMin = Math.max(1, Math.round(expPerMinRaw));
+      expPerMinForEta = expPerMinRaw;
+      goldPerMin = toNum(srvAn.gold_per_hr, 0) / 60;
+      killsPerMin = toNum(srvAn.kills_per_min, killsPerMin);
+    }
+
+    // Progression ETA: next layer & full realm (dynamic layers per realm)
+    var isMaxedRealm = Boolean(asc.maxed) || (realmStage >= REALM_NAMES.length - 1 && realmLayer >= maxLayerForStage && exp >= expNeed);
+    var isAscensionReady = !isMaxedRealm && (Boolean(asc.ready) || (realmLayer >= maxLayerForStage));
 
     var nextLayerRemainingExp = Math.max(0, Math.ceil(expNeed - exp));
     var nextLayerEtaSec = null;
@@ -708,6 +736,9 @@
       nextLayerRemainingExp = 0;
       nextLayerEtaSec = 0;
       nextLayerEtaText = "已圆满 · 可渡劫破境";
+    } else if (srvAn && toNum(srvAn.eta_layer_sec, 0) > 0) {
+      nextLayerEtaSec = Math.round(toNum(srvAn.eta_layer_sec, 0));
+      nextLayerEtaText = formatEta(nextLayerEtaSec);
     } else if (nextLayerRemainingExp <= 0) {
       nextLayerEtaSec = 0;
       nextLayerEtaText = "即将突破";
@@ -720,8 +751,8 @@
     }
 
     var fullRealmRemainingExp = nextLayerRemainingExp;
-    if (!isMaxedRealm && !isAscensionReady && realmLayer < 10) {
-      for (var l = realmLayer + 1; l <= 10; l++) {
+    if (!isMaxedRealm && !isAscensionReady && realmLayer < maxLayerForStage) {
+      for (var l = realmLayer + 1; l < maxLayerForStage; l++) {
         fullRealmRemainingExp += calcExpNeed(realmStage, l);
       }
     }
@@ -735,6 +766,9 @@
       fullRealmRemainingExp = 0;
       fullRealmEtaSec = 0;
       fullRealmEtaText = "已圆满 · 可渡劫破境";
+    } else if (srvAn && toNum(srvAn.eta_realm_sec, 0) > 0) {
+      fullRealmEtaSec = Math.round(toNum(srvAn.eta_realm_sec, 0));
+      fullRealmEtaText = formatEta(fullRealmEtaSec);
     } else if (expPerMinForEta > 0) {
       fullRealmEtaSec = Math.max(1, Math.ceil((fullRealmRemainingExp / expPerMinForEta) * 60));
       fullRealmEtaText = formatEta(fullRealmEtaSec);

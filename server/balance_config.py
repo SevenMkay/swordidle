@@ -1,0 +1,827 @@
+"""Single Source of Truth for SwordIdle v2 (sw60) slow-burn balance & progression.
+
+Pure Python standard library only.
+Design principles:
+- 10 Major Realms: 炼体 (0) + xxidle-aligned 炼气/筑基/金丹/元婴/化神/炼虚/合体/大乘/渡劫 (1..9)
+- Compact, readable small-number stats (炼体1层 ~80 HP / 8 ATK -> 元婴15层 ~2,600 HP / 260 ATK)
+- Every gameplay system (wild mobs, tomb bosses, spirit realms, endless trial, offline idle,
+  tasks, forging, feeding, pills) is anchored to the stage's base EXP/hr and Gold/hr.
+- Natal Flying Sword (本命飞剑) is the core "Five Elements & Spells" combat engine:
+  forging, bonding, and combat grow Sword Art Mastery (飞剑功法), unlocking 5 martial tiers
+  and empowering the 6 Flying Sword Daos (六大飞剑道统) unlocked at 炼气境 (Stage 1).
+"""
+
+from __future__ import annotations
+
+import math
+
+BALANCE_VERSION = "sw60"
+
+# ---------------------------------------------------------------------------
+# 1. Core Realms (0: 炼体 + 1..9: xxidle-aligned realms)
+# ---------------------------------------------------------------------------
+
+CN_NUMS = [
+    "一", "二", "三", "四", "五", "六", "七", "八", "九", "十",
+    "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八",
+]
+
+
+def _make_layer_exps(layers: int, total_exp: int, ratio: float) -> list[int]:
+    """Generate smooth monotonically increasing layer EXP thresholds summing close to total_exp."""
+    weights = [ratio ** i for i in range(layers)]
+    w_sum = sum(weights)
+    raw = [total_exp * (w / w_sum) for w in weights]
+    out: list[int] = []
+    for v in raw:
+        if v < 200:
+            rounded = max(10, int(round(v / 10.0) * 10))
+        elif v < 2000:
+            rounded = int(round(v / 50.0) * 50)
+        elif v < 20000:
+            rounded = int(round(v / 100.0) * 100)
+        elif v < 200000:
+            rounded = int(round(v / 500.0) * 500)
+        else:
+            rounded = int(round(v / 1000.0) * 1000)
+        if out and rounded < out[-1]:
+            rounded = out[-1]
+        out.append(rounded)
+    return out
+
+
+# Hand-tuned early realms matching xxidle slow-burn feel, smooth curves for higher realms
+STAGE_LAYER_EXPS: dict[int, list[int]] = {
+    0: [60, 90, 120, 160, 210, 260, 320, 380, 400],                     # 炼体 9层 (total 2,000)
+    1: [100, 150, 200, 300, 450, 650, 900, 1200, 1600],                 # 炼气 9层 (total 5,550, exact xxidle)
+    2: [1200, 1600, 2100, 2700, 3400, 4200, 5000, 5400, 5500],          # 筑基 9层 (total 31,100, exact xxidle)
+    3: _make_layer_exps(12, 180_000, 1.24),                             # 金丹 12层
+    4: _make_layer_exps(15, 960_000, 1.20),                             # 元婴 15层
+    5: _make_layer_exps(18, 4_800_000, 1.16),                           # 化神 18层
+    6: _make_layer_exps(18, 22_000_000, 1.16),                          # 炼虚 18层
+    7: _make_layer_exps(18, 95_000_000, 1.16),                          # 合体 18层
+    8: _make_layer_exps(18, 380_000_000, 1.16),                         # 大乘 18层
+    9: _make_layer_exps(9, 1_200_000_000, 1.25),                        # 渡劫 9层
+}
+
+# Single Source of Truth rate anchors per stage (online standard hunting pace)
+# Meditation (吐纳) = 1.15x exp_per_hr; Offline (up to 24h) = 0.85x hunting rate.
+STAGE_ANCHORS: dict[int, dict] = {
+    0: {"exp_per_hr": 240,       "gold_per_hr": 180,     "base_hp": 80,    "base_atk": 8,    "base_def": 4,    "l_hp": 10,   "l_atk": 1.0,  "l_def": 0.5,  "kpm": 7.5},
+    1: {"exp_per_hr": 360,       "gold_per_hr": 420,     "base_hp": 180,   "base_atk": 18,   "base_def": 9,    "l_hp": 16,   "l_atk": 2.0,  "l_def": 1.0,  "kpm": 7.5},
+    2: {"exp_per_hr": 1_080,     "gold_per_hr": 1_100,   "base_hp": 380,   "base_atk": 38,   "base_def": 19,   "l_hp": 32,   "l_atk": 3.5,  "l_def": 1.8,  "kpm": 7.2},
+    3: {"exp_per_hr": 3_600,     "gold_per_hr": 2_800,   "base_hp": 780,   "base_atk": 76,   "base_def": 38,   "l_hp": 52,   "l_atk": 5.2,  "l_def": 2.6,  "kpm": 7.0},
+    4: {"exp_per_hr": 12_000,    "gold_per_hr": 7_200,   "base_hp": 1_550, "base_atk": 150,  "base_def": 75,   "l_hp": 78,   "l_atk": 7.8,  "l_def": 3.9,  "kpm": 6.8},
+    5: {"exp_per_hr": 38_000,    "gold_per_hr": 18_000,  "base_hp": 3_000, "base_atk": 290,  "base_def": 145,  "l_hp": 130,  "l_atk": 13.0, "l_def": 6.5,  "kpm": 6.6},
+    6: {"exp_per_hr": 115_000,   "gold_per_hr": 44_000,  "base_hp": 5_600, "base_atk": 540,  "base_def": 270,  "l_hp": 230,  "l_atk": 23.0, "l_def": 11.5, "kpm": 6.5},
+    7: {"exp_per_hr": 340_000,   "gold_per_hr": 105_000, "base_hp": 10_200,"base_atk": 980,  "base_def": 490,  "l_hp": 410,  "l_atk": 41.0, "l_def": 20.5, "kpm": 6.4},
+    8: {"exp_per_hr": 980_000,   "gold_per_hr": 240_000, "base_hp": 18_200,"base_atk": 1_750,"base_def": 875,  "l_hp": 720,  "l_atk": 72.0, "l_def": 36.0, "kpm": 6.2},
+    9: {"exp_per_hr": 2_800_000, "gold_per_hr": 550_000, "base_hp": 32_000,"base_atk": 3_100,"base_def": 1_550,"l_hp": 1_600,"l_atk": 160.0,"l_def": 80.0, "kpm": 6.0},
+}
+
+# Pacing constants (slow-burn grounded combat: ~6-9 kills/min, ~6.5-10s per monster)
+MOB_BASE_INTERVAL = 2.0
+MOB_ENGAGE_SEC = 3.2
+MIN_SEC_PER_KILL = 5.5
+MAX_KILLS_PER_MIN = 11.0
+OFFLINE_MIN_SEC = 300.0
+OFFLINE_MAX_SEC = 24.0 * 3600.0
+OFFLINE_EFFICIENCY = 0.85
+MEDITATE_EXP_MULT = 1.15
+REST_ENTER_HP_RATIO = 0.16
+REST_EXIT_HP_RATIO = 0.85
+REST_REGEN_PCT_PER_SEC = 10.0
+
+SCHOOL_UNLOCK_STAGE = 1  # 炼气境即开六大飞剑道统功法!
+INCARNATE_UNLOCK_STAGE = 2  # 筑基境人剑合一 + 剑灵化形出世!
+
+REALMS: list[dict] = [
+    {
+        "stage": 0,
+        "name": "炼体境",
+        "layers": 9,
+        "trib_name": "古冢得胚",
+        "bolts": 0,
+        "req_sub_layer": 1,
+        "req_power": 0,
+        "req_tomb": 0,
+        "req_sense": 0,
+        "bonus_atk": 0,
+        "bonus_hp": 0,
+        "reward_spirit": 0,
+        "reward_lingfu": 0,
+        "is_body_temper": True,
+        "desc": "古剑冢得蒙尘剑胚，以凡胎淬体养剑，修习《凡胎淬剑诀》，层层夯实根基。",
+    },
+    {
+        "stage": 1,
+        "name": "炼气境",
+        "layers": 9,
+        "trib_name": "引气入剑劫",
+        "bolts": 3,
+        "req_sub_layer": 9,
+        "req_power": 420,
+        "req_tomb": 0,
+        "req_sense": 0,
+        "bonus_atk": 10,
+        "bonus_hp": 100,
+        "reward_spirit": 90,
+        "reward_lingfu": 15,
+        "is_body_temper": False,
+        "desc": "脱胎炼体引天地灵气入剑！正式择定「六大飞剑道统功法」，开启剑冢与工坊。",
+    },
+    {
+        "stage": 2,
+        "name": "筑基境",
+        "layers": 9,
+        "trib_name": "筑基化剑劫",
+        "is_sword_incarnation": True,
+        "bolts": 5,
+        "req_sub_layer": 9,
+        "req_power": 980,
+        "req_tomb": 1,
+        "req_sense": 120,
+        "bonus_atk": 20,
+        "bonus_hp": 200,
+        "reward_spirit": 180,
+        "reward_lingfu": 25,
+        "is_body_temper": False,
+        "desc": "飞剑功法圆满，剑灵正式化形出世！肉身化剑光步入「人剑合一」，洞府全开。",
+    },
+    {
+        "stage": 3,
+        "name": "金丹境",
+        "layers": 12,
+        "trib_name": "九转剑丹劫",
+        "bolts": 6,
+        "req_sub_layer": 9,
+        "req_power": 2_200,
+        "req_tomb": 2,
+        "req_sense": 0,
+        "bonus_atk": 38,
+        "bonus_hp": 400,
+        "reward_spirit": 320,
+        "reward_lingfu": 38,
+        "is_body_temper": False,
+        "desc": "剑意凝成九转无垢剑丹，御剑千里，开山裂海。",
+    },
+    {
+        "stage": 4,
+        "name": "元婴境",
+        "layers": 15,
+        "trib_name": "剑婴出窍劫",
+        "bolts": 7,
+        "req_sub_layer": 12,
+        "req_power": 4_600,
+        "req_tomb": 3,
+        "req_sense": 0,
+        "bonus_atk": 74,
+        "bonus_hp": 770,
+        "reward_spirit": 520,
+        "reward_lingfu": 55,
+        "is_body_temper": False,
+        "desc": "碎丹成婴，本命飞剑与剑婴神念合一，神通威能倍增。",
+    },
+    {
+        "stage": 5,
+        "name": "化神境",
+        "layers": 18,
+        "trib_name": "太虚化神劫",
+        "bolts": 8,
+        "req_sub_layer": 15,
+        "req_power": 9_400,
+        "req_tomb": 4,
+        "req_sense": 0,
+        "bonus_atk": 140,
+        "bonus_hp": 1_450,
+        "reward_spirit": 850,
+        "reward_lingfu": 80,
+        "is_body_temper": False,
+        "desc": "元神合于天地剑道，青莲秘境洞开，剑意贯通山海。",
+    },
+    {
+        "stage": 6,
+        "name": "炼虚境",
+        "layers": 18,
+        "trib_name": "太虚破界劫",
+        "bolts": 9,
+        "req_sub_layer": 18,
+        "req_power": 18_500,
+        "req_tomb": 5,
+        "req_sense": 0,
+        "bonus_atk": 250,
+        "bonus_hp": 2_600,
+        "reward_spirit": 1_300,
+        "reward_lingfu": 110,
+        "is_body_temper": False,
+        "desc": "炼假成真，剑光破开虚空星海，举手投足皆带法则之力。",
+    },
+    {
+        "stage": 7,
+        "name": "合体境",
+        "layers": 18,
+        "trib_name": "剑体合一劫",
+        "bolts": 9,
+        "req_sub_layer": 18,
+        "req_power": 35_000,
+        "req_tomb": 5,
+        "req_sense": 0,
+        "bonus_atk": 440,
+        "bonus_hp": 4_600,
+        "reward_spirit": 2_000,
+        "reward_lingfu": 150,
+        "is_body_temper": False,
+        "desc": "元神肉身与本命飞剑彻底合体，引九霄雷池淬炼仙剑。",
+    },
+    {
+        "stage": 8,
+        "name": "大乘境",
+        "layers": 18,
+        "trib_name": "大乘问鼎劫",
+        "bolts": 9,
+        "req_sub_layer": 18,
+        "req_power": 66_000,
+        "req_tomb": 5,
+        "req_sense": 0,
+        "bonus_atk": 770,
+        "bonus_hp": 8_000,
+        "reward_spirit": 3_000,
+        "reward_lingfu": 200,
+        "is_body_temper": False,
+        "desc": "剑道大成，执掌鸿蒙剑墟法则，只待最后渡劫成仙。",
+    },
+    {
+        "stage": 9,
+        "name": "渡劫境",
+        "layers": 9,
+        "trib_name": "万劫成仙劫",
+        "bolts": 9,
+        "req_sub_layer": 18,
+        "req_power": 120_000,
+        "req_tomb": 5,
+        "req_sense": 0,
+        "bonus_atk": 1_350,
+        "bonus_hp": 13_800,
+        "reward_spirit": 4_500,
+        "reward_lingfu": 280,
+        "is_body_temper": False,
+        "desc": "直面九霄仙劫，一剑开天门，成就万古无上剑仙。",
+    },
+]
+
+NEXT_REALM_UNLOCK_NOTES: dict[int, str] = {
+    1: "引气入剑 · 开启六大飞剑道统功法、剑冢妖王与炼器工坊",
+    2: "人剑合一 · 唤醒剑灵化形、洞府藏经阁与山海灵境",
+    3: "九转剑丹 · 解锁三阶古冢/四阶太虚装与高阶剑诀",
+    4: "剑婴出窍 · 开启赤谷/玄霜高阶灵境与神通突破",
+    5: "化神归真 · 青莲秘境与五重妖王绝巅挑战",
+    6: "炼虚破界 · 踏入太虚星海，领悟虚空剑道",
+    7: "剑体合一 · 九霄雷池淬剑，剑威震古烁今",
+    8: "大乘问鼎 · 鸿蒙剑墟登峰，万剑朝宗",
+    9: "万劫成仙 · 一剑开天门，圆满飞升大道",
+}
+MAX_REALM_UNLOCK_NOTE = "剑仙大圆满 · 傲视山海九域"
+
+NEXT_REALM_GAIN_PCT: dict[int, tuple[int, int]] = {
+    1: (48, 42),
+    2: (52, 46),
+    3: (48, 44),
+    4: (46, 42),
+    5: (48, 44),
+    6: (46, 42),
+    7: (45, 42),
+    8: (45, 42),
+    9: (50, 48),
+}
+
+
+def realm_layers(stage: int) -> int:
+    s = max(0, min(len(REALMS) - 1, int(stage)))
+    return int(REALMS[s].get("layers", 9))
+
+
+def layer_cn(layer: int) -> str:
+    idx = max(1, min(len(CN_NUMS), int(layer))) - 1
+    return CN_NUMS[idx]
+
+
+def max_exp_for(stage: int, sub_layer: int) -> int:
+    s = max(0, min(len(REALMS) - 1, int(stage)))
+    exps = STAGE_LAYER_EXPS[s]
+    idx = max(0, min(len(exps) - 1, int(sub_layer) - 1))
+    return int(exps[idx])
+
+
+def cumulative_level(stage: int, sub_layer: int) -> int:
+    s = max(0, min(len(REALMS) - 1, int(stage)))
+    total = sum(realm_layers(i) for i in range(s))
+    return total + max(1, min(realm_layers(s), int(sub_layer)))
+
+
+def stage_base_stats(stage: int, sub_layer: int) -> tuple[int, int, int]:
+    """Return (base_hp, base_atk, base_def) for (stage, sub_layer) in compact xxidle scale."""
+    s = max(0, min(len(REALMS) - 1, int(stage)))
+    sub = max(1, min(realm_layers(s), int(sub_layer)))
+    anc = STAGE_ANCHORS[s]
+    hp = int(round(anc["base_hp"] + (sub - 1) * anc["l_hp"]))
+    atk = int(round(anc["base_atk"] + (sub - 1) * anc["l_atk"]))
+    defense = int(round(anc["base_def"] + (sub - 1) * anc["l_def"]))
+    return hp, atk, defense
+
+
+def defense_mitigation(defense: float, stage: int = 0) -> float:
+    """xxidle-style defense mitigation: K / (K + DEF). Early realms K=50."""
+    s = max(0, min(len(REALMS) - 1, int(stage)))
+    k = max(50.0, float(STAGE_ANCHORS[s]["base_def"]) * 3.5)
+    d = max(0.0, float(defense))
+    return k / (k + d)
+
+
+def sword_art_tier_info(art_lv: int) -> dict:
+    """5-tier Sword Art Mastery progression (replaces xxidle's Five-Element skill tiers)."""
+    lv = max(1, int(art_lv))
+    tiers = [
+        (1,  "凡品剑诀", "凡品", 1.00, 0.0, "初窥剑理，普攻稳健蓄意"),
+        (10, "灵品剑诀", "灵品", 1.12, 0.8, "飞剑引灵，绝技冷却 -0.8s，剑气破防 +8%"),
+        (20, "玄品剑诀", "玄品", 1.26, 1.5, "剑意流转，绝技冷却 -1.5s，五行剑鸣增伤 +12%"),
+        (35, "地品剑诀", "地品", 1.44, 2.2, "人剑共鸣，绝技冷却 -2.2s，普攻附带回气与会心"),
+        (50, "天品剑诀", "天品", 1.65, 3.0, "剑道大成，绝技冷却 -3.0s，万剑终结技威力跃升"),
+    ]
+    cur = tiers[0]
+    nxt = None
+    for idx, t in enumerate(tiers):
+        if lv >= t[0]:
+            cur = t
+            nxt = tiers[idx + 1] if idx + 1 < len(tiers) else None
+    return {
+        "level": lv,
+        "tier_name": cur[1],
+        "tier_short": cur[2],
+        "skill_mult": round(cur[3] + (lv - cur[0]) * 0.012, 3),
+        "cd_red_sec": cur[4],
+        "desc": cur[5],
+        "next_lv": nxt[0] if nxt else None,
+        "next_tier_name": nxt[1] if nxt else "剑诀大圆满",
+    }
+
+
+def sword_art_xp_need(art_lv: int) -> int:
+    lv = max(1, int(art_lv))
+    return int(round(80 * (1.14 ** (lv - 1))))
+
+
+# ---------------------------------------------------------------------------
+# 2. Gear Tiers, Regional Sets & Cultivation Chapters
+# ---------------------------------------------------------------------------
+
+GEAR_TIERS: dict[int, dict] = {
+    1: {"tier": 1, "code": "一阶", "era_name": "凡铁炼体装", "min_stage": 0, "max_stage": 0, "min_q": 0, "max_q": 1, "power_mult": 1.00, "set_id": "bamboo_body",     "biome_id": "bamboo",  "biome_name": "幽篁竹海"},
+    2: {"tier": 2, "code": "二阶", "era_name": "寒潭炼气装", "min_stage": 1, "max_stage": 1, "min_q": 0, "max_q": 2, "power_mult": 1.85, "set_id": "creek_edge",      "biome_id": "stream",  "biome_name": "墨溪寒潭"},
+    3: {"tier": 3, "code": "三阶", "era_name": "古冢筑基装", "min_stage": 2, "max_stage": 2, "min_q": 1, "max_q": 3, "power_mult": 3.40, "set_id": "tomb_intent",     "biome_id": "tomb",    "biome_name": "古剑冢"},
+    4: {"tier": 4, "code": "四阶", "era_name": "太虚金丹装", "min_stage": 3, "max_stage": 3, "min_q": 1, "max_q": 3, "power_mult": 6.20, "set_id": "void_array",      "biome_id": "pillars", "biome_name": "太虚石阵"},
+    5: {"tier": 5, "code": "五阶", "era_name": "赤炎元婴装", "min_stage": 4, "max_stage": 4, "min_q": 2, "max_q": 4, "power_mult": 11.5, "set_id": "crimson_burn",    "biome_id": "crimson", "biome_name": "落霞赤谷"},
+    6: {"tier": 6, "code": "六阶", "era_name": "玄霜化神装", "min_stage": 5, "max_stage": 6, "min_q": 2, "max_q": 4, "power_mult": 22.0, "set_id": "frost_sovereign", "biome_id": "frost",   "biome_name": "玄霜雪峰"},
+    7: {"tier": 7, "code": "七阶", "era_name": "青莲仙道装", "min_stage": 7, "max_stage": 9, "min_q": 3, "max_q": 5, "power_mult": 48.0, "set_id": "lotus_dao",       "biome_id": "lotus",   "biome_name": "青莲秘境"},
+}
+
+EQUIP_SETS: dict[str, dict] = {
+    "bamboo_body": {
+        "id": "bamboo_body", "name": "青竹锻体套", "seal": "竹", "gear_tier": 1,
+        "biome_id": "bamboo", "biome_name": "幽篁竹海", "color": "#2d6e58",
+        "bonus_2": {"hp_pct": 12, "desc": "气血 +12%"},
+        "bonus_4": {"lifesteal_pct": 4, "desc": "出剑吸血 +4%"},
+    },
+    "creek_edge": {
+        "id": "creek_edge", "name": "寒潭砺锋套", "seal": "潭", "gear_tier": 2,
+        "biome_id": "stream", "biome_name": "墨溪寒潭", "color": "#2f6587",
+        "bonus_2": {"crit_pct": 6, "desc": "暴击率 +6%"},
+        "bonus_4": {"skill_cd_red": 1.2, "desc": "飞剑绝技冷却 -1.2秒"},
+    },
+    "tomb_intent": {
+        "id": "tomb_intent", "name": "古冢剑意套", "seal": "冢", "gear_tier": 3,
+        "biome_id": "tomb", "biome_name": "古剑冢", "color": "#a83226",
+        "bonus_2": {"intent_gain_pct": 20, "desc": "剑意蓄积 +20%"},
+        "bonus_4": {"basic_dmg_pct": 22, "desc": "飞剑普攻伤害 +22%"},
+    },
+    "void_array": {
+        "id": "void_array", "name": "太虚镇灵套", "seal": "虚", "gear_tier": 4,
+        "biome_id": "pillars", "biome_name": "太虚石阵", "color": "#6b3b94",
+        "bonus_2": {"skill_dmg_pct": 20, "desc": "飞剑绝技伤害 +20%"},
+        "bonus_4": {"skill_shield_pct": 12, "atk_pct": 8, "desc": "攻击 +8% · 绝技护盾 +12%"},
+    },
+    "crimson_burn": {
+        "id": "crimson_burn", "name": "赤霄焚天套", "seal": "赤", "gear_tier": 5,
+        "biome_id": "crimson", "biome_name": "落霞赤谷", "color": "#b5442b",
+        "bonus_2": {"crit_dmg_pct": 25, "desc": "暴击伤害 +25%"},
+        "bonus_4": {"ult_dmg_pct": 28, "desc": "万剑归宗伤害 +28%"},
+    },
+    "frost_sovereign": {
+        "id": "frost_sovereign", "name": "玄霜御极套", "seal": "霜", "gear_tier": 6,
+        "biome_id": "frost", "biome_name": "玄霜雪峰", "color": "#476b8c",
+        "bonus_2": {"hp_pct": 16, "dr_pct": 8, "desc": "气血 +16% · 减伤 +8%"},
+        "bonus_4": {"boss_dmg_pct": 20, "desc": "对妖王伤害 +20%"},
+    },
+    "lotus_dao": {
+        "id": "lotus_dao", "name": "青莲大道套", "seal": "莲", "gear_tier": 7,
+        "biome_id": "lotus", "biome_name": "青莲秘境", "color": "#2b6b5c",
+        "bonus_2": {"atk_pct": 15, "hp_pct": 15, "desc": "全攻血 +15%"},
+        "bonus_4": {"ult_reset_skill": True, "ult_heal_pct": 18, "desc": "释放万剑重置绝技冷却并回春 18%"},
+    },
+}
+
+CULTIVATION_CHAPTERS: list[dict] = [
+    {
+        "chapter_no": 1,
+        "name": "第一篇 · 炼体引气",
+        "stages": [0, 1],
+        "realm_range": "炼体 → 炼气",
+        "theme": "淬体养剑 · 引气择定飞剑道统",
+        "target_set_id": "bamboo_body",
+        "target_set_by_stage": {0: "bamboo_body", 1: "creek_edge"},
+    },
+    {
+        "chapter_no": 2,
+        "name": "第二篇 · 筑基金丹",
+        "stages": [2, 3],
+        "realm_range": "筑基 → 金丹",
+        "theme": "人剑合一 · 剑灵出世凝丹",
+        "target_set_id": "tomb_intent",
+        "target_set_by_stage": {2: "tomb_intent", 3: "void_array"},
+    },
+    {
+        "chapter_no": 3,
+        "name": "第三篇 · 元婴化神",
+        "stages": [4, 5],
+        "realm_range": "元婴 → 化神",
+        "theme": "剑婴神通 · 纵横赤谷雪峰",
+        "target_set_id": "crimson_burn",
+        "target_set_by_stage": {4: "crimson_burn", 5: "frost_sovereign"},
+    },
+    {
+        "chapter_no": 4,
+        "name": "第四篇 · 炼虚渡劫",
+        "stages": [6, 7, 8, 9],
+        "realm_range": "炼虚 → 渡劫",
+        "theme": "青莲仙器 · 万劫归宗成仙",
+        "target_set_id": "lotus_dao",
+        "target_set_by_stage": {6: "frost_sovereign", 7: "lotus_dao", 8: "lotus_dao", 9: "lotus_dao"},
+    },
+]
+
+NEXT_UNLOCK_ROADMAP: dict[int, dict] = {
+    0: {"stage": 1, "realm_name": "炼气境", "title": "开启飞剑六道功法 · 剑冢 · 工坊", "desc": "突破至炼气境择定六大飞剑道统，开启剑冢妖王与炼器工坊"},
+    1: {"stage": 2, "realm_name": "筑基境", "title": "人剑合一 · 剑灵化形 · 藏经阁", "desc": "突破至筑基境唤醒剑灵羁绊、藏经阁悟道、山海灵境与同门剑阵"},
+    2: {"stage": 3, "realm_name": "金丹境", "title": "凝结剑丹 · 四阶太虚套装", "desc": "突破至金丹境开启太虚灵境与高阶玄品/地品剑诀"},
+    3: {"stage": 4, "realm_name": "元婴境", "title": "剑婴出窍 · 赤谷元婴神通", "desc": "突破至元婴境征战落霞赤谷，铸就赤霄焚天套装"},
+    4: {"stage": 5, "realm_name": "化神境", "title": "化神归真 · 青莲大道终试", "desc": "突破至化神境挑战五重妖帝与玄霜雪峰"},
+}
+ALL_UNLOCKED_ROADMAP: dict = {
+    "stage": 9,
+    "realm_name": "渡劫境",
+    "title": "全系统已开启 · 冲刺渡劫成仙",
+    "desc": "全部核心系统已开放，精进飞剑功法与高阶仙装问鼎渡劫飞升",
+}
+
+
+# ---------------------------------------------------------------------------
+# 3. Anchored Areas, Tomb Bosses, Spirit Realms & Forging Formulas
+# ---------------------------------------------------------------------------
+
+def _area_entry(
+    key: str,
+    name: str,
+    map_name: str,
+    lv_label: str,
+    mob_realm: str,
+    stage: int,
+    req_sub: int,
+    tier_mult: float,
+    elite: bool,
+    gear_tier: int,
+    set_id: str,
+    set_name: str,
+    biome_id: str,
+) -> tuple[str, dict]:
+    """Compute area mob HP/ATK/EXP/Gold directly from STAGE_ANCHORS (Single Source of Truth)."""
+    anc = STAGE_ANCHORS[stage]
+    kpm = anc["kpm"]
+    # Geared player mid-stage ATK is ~2.5x-3.2x base_atk; target 3.5-5.5 hits normal, 6-8 elite
+    stage_scale = 1.0 + stage * 0.14
+    hp_base = anc["base_atk"] * (15.0 if elite else 9.2) * tier_mult * stage_scale
+    atk_base = anc["base_atk"] * (0.48 if elite else 0.24) * tier_mult * stage_scale
+    exp_per_kill = (anc["exp_per_hr"] / (60.0 * kpm)) * tier_mult * (1.28 if elite else 1.0)
+    gold_per_kill = (anc["gold_per_hr"] / (60.0 * kpm)) * tier_mult * (1.30 if elite else 1.0)
+    return key, {
+        "name": name,
+        "map": map_name,
+        "lv": lv_label,
+        "mob_realm": mob_realm,
+        "mob_realm_stage": stage,
+        "hp": max(32, int(round(hp_base))),
+        "atk": max(2, int(round(atk_base))),
+        "exp": max(1, int(round(exp_per_kill))),
+        "gold": max(1, int(round(gold_per_kill))),
+        "elite": elite,
+        "req_stage": stage,
+        "req_sub_layer": req_sub,
+        "gear_tier": gear_tier,
+        "set_id": set_id,
+        "set_name": set_name,
+        "biome_id": biome_id,
+    }
+
+
+# Retain legacy area keys so all 3D biome regexes, saves, and frontends match seamlessly,
+# while gating Stage 0 smoothly by sub-layer and anchoring every stage 0..9!
+AREAS: dict[str, dict] = dict([
+    _area_entry("0:稻草人",       "枯木剑傀",       "青竹山径", "炼体初阶", "炼体境·一层", 0, 1, 0.80, False, 1, "bamboo_body",     "青竹锻体套", "bamboo"),
+    _area_entry("0:稻草人(精英)", "百年槐灵(精英)", "青竹山径", "炼体三层", "炼体境·三层", 0, 3, 0.95, True,  1, "bamboo_body",     "青竹锻体套", "bamboo"),
+    _area_entry("0:蛤蟆",         "碧潭吞雾蟾",     "墨溪浅滩", "炼体四层", "炼体境·四层", 0, 4, 1.05, False, 1, "bamboo_body",     "青竹锻体套", "bamboo"),
+    _area_entry("0:多钩猫",       "幽影灵狸",       "幽篁竹海", "炼体六层", "炼体境·六层", 0, 6, 1.18, False, 1, "bamboo_body",     "青竹锻体套", "bamboo"),
+    _area_entry("0:钉耙猫(精英)", "赤爪山魈(精英)", "幽篁深处", "炼体七层", "炼体境·七层", 0, 7, 1.28, True,  1, "bamboo_body",     "青竹锻体套", "bamboo"),
+    _area_entry("0:毒蜘蛛",       "蚀骨玄蛛",       "寒烟古谷", "炼体圆满", "炼体境·九层", 0, 8, 1.38, False, 1, "bamboo_body",     "青竹锻体套", "bamboo"),
+    _area_entry("1:黑风妖卒",     "黑风妖卒",       "落霞山坡", "炼气境",   "炼气境·五层", 1, 1, 1.00, False, 2, "creek_edge",      "寒潭砺锋套", "stream"),
+    _area_entry("2:古冢剑骨",     "古冢剑骨",       "残剑古冢", "筑基境",   "筑基境·五层", 2, 1, 1.00, False, 3, "tomb_intent",     "古冢剑意套", "tomb"),
+    _area_entry("3:阴煞尸傀",     "阴煞尸傀",       "寒渊禁地", "金丹境",   "金丹境·六层", 3, 1, 1.00, False, 4, "void_array",      "太虚镇灵套", "pillars"),
+    _area_entry("4:赤炎古魔",     "赤炎古魔",       "焚天剑池", "元婴境",   "元婴境·七层", 4, 1, 1.05, True,  5, "crimson_burn",    "赤霄焚天套", "crimson"),
+    _area_entry("5:太虚石魔",     "太虚石魔",       "太虚裂隙", "化神境",   "化神境·八层", 5, 1, 1.00, False, 6, "frost_sovereign", "玄霜御极套", "frost"),
+    _area_entry("6:鸿蒙妖龙",     "鸿蒙妖龙",       "鸿蒙剑墟", "炼虚境",   "炼虚境·九层", 6, 1, 1.05, True,  6, "frost_sovereign", "玄霜御极套", "frost"),
+    _area_entry("7:九霄雷灵",     "九霄雷灵",       "九霄雷池", "合体境",   "合体境·九层", 7, 1, 1.00, False, 7, "lotus_dao",       "青莲大道套", "lotus"),
+    _area_entry("8:太虚神傀",     "太虚神傀",       "太虚星海", "大乘境",   "大乘境·九层", 8, 1, 1.00, False, 7, "lotus_dao",       "青莲大道套", "lotus"),
+    _area_entry("9:鸿蒙道影",     "鸿蒙道影",       "鸿蒙天门", "渡劫境",   "渡劫境·五层", 9, 1, 1.08, True,  7, "lotus_dao",       "青莲大道套", "lotus"),
+])
+
+
+def _boss_entry(
+    layer: int,
+    boss_id: str,
+    name: str,
+    title: str,
+    stage: int,
+    form_stage: int,
+    desc: str,
+    time_limit: int,
+    guaranteed_tier: int,
+) -> dict:
+    anc = STAGE_ANCHORS[stage]
+    r_name = f"{REALMS[stage]['name']}·圆满"
+    # Anchored HP: ~45-65 hits at late-stage ATK (real damage, no 2.6% hard-cap!)
+    stage_scale = 1.0 + stage * 0.14
+    hp = int(round(anc["base_atk"] * 170.0 * stage_scale))
+    atk = max(6, int(round(anc["base_atk"] * 0.65 * stage_scale)))
+    # Anchored rewards: 25 min hunting EXP + 35 min hunting Gold (first clear gets 1.5x!)
+    exp_rew = max(40, int(round(anc["exp_per_hr"] * (25.0 / 60.0))))
+    gold_rew = max(40, int(round(anc["gold_per_hr"] * (35.0 / 60.0))))
+    spirit_rew = int(90 + stage * 85)
+    lingfu_rew = int(15 + stage * 12)
+    req_lv = cumulative_level(stage, 1)
+    rec_power = int(round(REALMS[min(len(REALMS) - 1, stage + 1)]["req_power"] * 0.85))
+    return {
+        "layer": layer,
+        "id": boss_id,
+        "name": name,
+        "title": title,
+        "realm_stage": stage,
+        "boss_form_stage": form_stage,  # 2..6 preserved for 3D InkExpansion.form()
+        "realm_name": r_name,
+        "desc": desc,
+        "hp": hp,
+        "atk": atk,
+        "time_limit": time_limit,
+        "req_lv": req_lv,
+        "rec_power": rec_power,
+        "guaranteed_tier": guaranteed_tier,
+        "rewards": {"gold": gold_rew, "spirit": spirit_rew, "lingfu": lingfu_rew, "exp": exp_rew},
+    }
+
+
+SWORD_TOMB_BOSSES: list[dict] = [
+    _boss_entry(1, "tomb_1", "千年枯槐妖王", "剑冢外围 · 一重妖王", 1, 2,
+                "扎根残剑坡千年的古槐精魅，以枯枝缠绕万千断剑。", 90, 2),
+    _boss_entry(2, "tomb_2", "幽冥剑骨王", "残剑深谷 · 二重妖王", 2, 3,
+                "陨落剑修执念所化白骨妖王，挥斩幽冥寒剑。", 100, 2),
+    _boss_entry(3, "tomb_3", "霜甲玄猿王", "寒渊剑冢 · 三重妖王", 3, 4,
+                "身披玄冰重甲的上古巨猿，双拳震碎剑气。", 110, 3),
+    _boss_entry(4, "tomb_4", "赤焰天狐王", "赤谷剑墟 · 四重妖王", 4, 5,
+                "九尾燃焚天业火的妖王，幻象与烈焰交织。", 120, 3),
+    _boss_entry(5, "tomb_5", "太古墨蛟王", "鸿蒙剑渊 · 五重妖王", 5, 6,
+                "盘踞鸿蒙剑墟的太古墨蛟，鳞片如墨玉，呼风唤雷。", 135, 4),
+]
+
+
+def _spirit_realm_entry(
+    rid: str,
+    name: str,
+    stage: int,
+    boss_name: str,
+    desc: str,
+    cooldown_sec: int,
+    scroll_pool: list[str],
+    herb_drops: dict[str, int],
+    craft_drops: dict[str, int],
+    drop_preview: str,
+    rare_gear_chance: float,
+    min_gear_tier: int,
+) -> dict:
+    anc = STAGE_ANCHORS[stage]
+    rec_power = int(round(REALMS[min(len(REALMS) - 1, stage + 1)]["req_power"] * 0.78))
+    min_power = int(round(rec_power * 0.45))
+    exp_rew = max(60, int(round(anc["exp_per_hr"] * (28.0 / 60.0))))
+    gold_rew = max(60, int(round(anc["gold_per_hr"] * (38.0 / 60.0))))
+    spirit_rew = int(110 + stage * 90)
+    return {
+        "id": rid,
+        "name": name,
+        "rec_realm": REALMS[stage]["name"],
+        "rec_power": rec_power,
+        "min_power": min_power,
+        "boss_name": boss_name,
+        "boss_realm_stage": stage,
+        "boss_realm_name": f"{REALMS[stage]['name']}·五层",
+        "desc": desc,
+        "cooldown_sec": cooldown_sec,
+        "scroll_pool": scroll_pool,
+        "herb_drops": herb_drops,
+        "craft_drops": craft_drops,
+        "drop_preview": drop_preview,
+        "rare_gear_chance": rare_gear_chance,
+        "min_gear_tier": min_gear_tier,
+        "rewards": {"gold": gold_rew, "spirit": spirit_rew, "exp": exp_rew},
+    }
+
+
+SPIRIT_REALMS: list[dict] = [
+    _spirit_realm_entry(
+        "bamboo_realm", "青竹灵境", 1, "青竹剑灵傀",
+        "青竹深谷中的上古阵眼秘境，镇守两仪微尘阵、三才剑阵残图与碧叶青莲。",
+        45, ["liangyi", "sancai"], {"qinglian": 3, "lingcao": 4}, {"xuantie": 1},
+        "两仪微尘阵图 / 三才剑阵图 / 碧叶青莲", 0.45, 2,
+    ),
+    _spirit_realm_entry(
+        "frost_realm", "寒渊灵境", 2, "玄霜阵魔",
+        "玄冰深渊下的古剑阵遗迹，产出四象护天阵、五行聚灵阵图录与寒髓冰花。",
+        60, ["sixiang", "wuxing"], {"xuanbing": 3, "lingzhi": 3}, {"ward_talisman": 1, "recast_stone": 1},
+        "四象护天阵图 / 五行聚灵阵图 / 寒髓冰花", 0.55, 3,
+    ),
+    _spirit_realm_entry(
+        "taixu_realm", "太虚灵境", 3, "太虚阵尊",
+        "九霄太虚裂隙中的绝世阵殿，镇压北斗七星阵图、重铸石与稀缺传世装。",
+        90, ["beidou"], {"xuanbing": 4, "lingzhi": 4, "chiyan": 4}, {"recast_stone": 2, "array_jade": 1},
+        "北斗七星阵图 / 装备重铸石 / 稀缺传世装", 0.65, 4,
+    ),
+]
+
+
+def calc_forge_cost(forge_lv: int) -> int:
+    """Anchored compact gold cost: grows cleanly with forge level without hyperinflation."""
+    lv = max(0, int(forge_lv))
+    return int(round(45 * (1.16 ** min(lv, 60)) + lv * 22))
+
+
+def calc_forge_base_atk(forge_lv: int, realm_stage: int) -> float:
+    """Flying sword base ATK scales with BOTH forge level AND current realm anchor so forging never falls off."""
+    lv = max(0, int(forge_lv))
+    s = max(0, min(len(REALMS) - 1, int(realm_stage)))
+    anc_atk = float(STAGE_ANCHORS[s]["base_atk"])
+    # Each forge level adds ~3.2% of stage base ATK (diminishing softly beyond +15 per stage)
+    per_lv = max(1.2, anc_atk * 0.032)
+    return round(lv * per_lv, 1)
+
+
+def calc_temper_cost(temper_hits: int, realm_stage: int) -> int:
+    """Tempering (千锤锻打) has real gold cost & per-realm cap to prevent free spam."""
+    s = max(0, min(len(REALMS) - 1, int(realm_stage)))
+    hits = max(0, int(temper_hits))
+    base = max(15, int(round(STAGE_ANCHORS[s]["gold_per_hr"] * 0.06)))
+    return int(round(base * (1.0 + hits * 0.04)))
+
+
+def max_temper_hits_for_stage(realm_stage: int) -> int:
+    s = max(0, min(len(REALMS) - 1, int(realm_stage)))
+    return min(100, (s + 1) * 10)
+
+
+def calc_feed_cost(realm_stage: int, tier: int) -> int:
+    s = max(0, min(len(REALMS) - 1, int(realm_stage)))
+    t = max(1, int(tier))
+    return max(40, int(round(STAGE_ANCHORS[s]["gold_per_hr"] * 0.25 * (1.0 + (t - 1) * 0.25))))
+
+
+def calc_feed_spirit(realm_stage: int, tier: int) -> int:
+    s = max(0, min(len(REALMS) - 1, int(realm_stage)))
+    t = max(1, int(tier))
+    return int(45 + s * 35 + (t - 1) * 25)
+
+
+def calc_refine_cost(realm_stage: int) -> int:
+    s = max(0, min(len(REALMS) - 1, int(realm_stage)))
+    return max(35, int(round(STAGE_ANCHORS[s]["gold_per_hr"] * 0.20)))
+
+
+def calc_forge_rewards(realm_stage: int) -> dict:
+    s = max(0, min(len(REALMS) - 1, int(realm_stage)))
+    scale = 1.0 + s * 0.35
+    return {
+        "normal": {"spirit": int(round(28 * scale)), "lingfu": 0, "art_xp": int(round(25 * scale))},
+        "great": {"spirit": int(round(45 * scale)), "lingfu": 2 + s, "art_xp": int(round(42 * scale))},
+        "perfect": {"spirit": int(round(68 * scale)), "lingfu": 6 + s * 2, "art_xp": int(round(65 * scale))},
+    }
+
+
+def calc_endless_rewards(stage: int, kills: int) -> dict:
+    s = max(0, min(len(REALMS) - 1, int(stage)))
+    k = max(0, int(kills))
+    anc = STAGE_ANCHORS[s]
+    # 20 kills in 30s ~= 8 minutes of hunting EXP + 10 minutes of Gold
+    exp_per_kill = (anc["exp_per_hr"] / 60.0) * 0.40
+    gold_per_kill = (anc["gold_per_hr"] / 60.0) * 0.50
+    return {
+        "exp": max(0, int(round(k * exp_per_kill))),
+        "gold": max(0, int(round(k * gold_per_kill))),
+        "spirit": k * (6 + s * 4),
+    }
+
+
+def calc_offline_rewards_base(stage: int, elapsed_sec: float, area_exp_ratio: float = 1.0) -> dict:
+    """24h equivalent slow-burn offline rewards anchored at 85% online rate."""
+    s = max(0, min(len(REALMS) - 1, int(stage)))
+    elapsed = max(OFFLINE_MIN_SEC, min(OFFLINE_MAX_SEC, float(elapsed_sec)))
+    hours = elapsed / 3600.0
+    anc = STAGE_ANCHORS[s]
+    ratio = max(0.75, min(1.35, float(area_exp_ratio)))
+    return {
+        "elapsed_sec": int(elapsed),
+        "minutes": int(elapsed // 60),
+        "exp": max(1, int(round(anc["exp_per_hr"] * hours * OFFLINE_EFFICIENCY * ratio))),
+        "gold": max(1, int(round(anc["gold_per_hr"] * hours * OFFLINE_EFFICIENCY * ratio))),
+        "spirit": max(1, int(round((28 + s * 18) * hours * OFFLINE_EFFICIENCY))),
+        "art_xp": max(1, int(round((35 + s * 22) * hours * OFFLINE_EFFICIENCY))),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 4. Chronological Stage Tasks (zero prerequisite deadlocks!)
+# ---------------------------------------------------------------------------
+
+STAGE_TASKS: list[dict] = [
+    {
+        "id": "task_1", "title": "初试剑锋",
+        "desc": "挥剑斩杀 3 只山海妖物，开启慢热修仙问道之旅",
+        "metric": "kills", "target": 3,
+        "reward": {"gold": 45, "spirit": 30, "lingfu": 5},
+    },
+    {
+        "id": "task_2", "title": "淬炼本命剑",
+        "desc": "前往「修行」将本命飞剑铸剑升阶至 +1，精进飞剑功法",
+        "metric": "forge_lv", "target": 1,
+        "reward": {"gold": 65, "spirit": 45, "lingfu": 8},
+    },
+    {
+        "id": "task_3", "title": "洞府起炉",
+        "desc": "前往「洞府」开启种药或炼丹持续队列，备齐续航丹药",
+        "metric": "dongfu_started", "target": 1,
+        "reward": {"gold": 90, "spirit": 60, "lingfu": 10},
+    },
+    {
+        "id": "task_4", "title": "引气破炼气",
+        "desc": "炼体九层圆满后登升仙台，渡「引气入剑劫」晋入炼气境并择定飞剑道统",
+        "metric": "realm_stage", "target": 1,
+        "reward": {"gold": 180, "spirit": 100, "lingfu": 15},
+    },
+    {
+        "id": "task_5", "title": "万剑初鸣",
+        "desc": "蓄满剑意并累计释放 2 次「万剑归宗」流派终结技",
+        "metric": "ult_casts", "target": 2,
+        "reward": {"gold": 220, "spirit": 120, "lingfu": 18},
+    },
+    {
+        "id": "task_6", "title": "剑冢首战",
+        "desc": "前往「历练」剑冢秘境，斩杀一重妖王「千年枯槐妖王」",
+        "metric": "tomb_cleared", "target": 1,
+        "reward": {"gold": 320, "spirit": 160, "lingfu": 22},
+    },
+    {
+        "id": "task_7", "title": "人剑合一 · 问道筑基",
+        "desc": "炼气九层圆满并渡「筑基化剑劫」晋入筑基境，唤醒剑灵化形",
+        "metric": "realm_stage", "target": 2,
+        "reward": {"gold": 580, "spirit": 260, "lingfu": 30},
+    },
+    {
+        "id": "task_8", "title": "镇压残剑古冢",
+        "desc": "挑战并斩杀剑冢二重妖王「幽冥剑骨王」",
+        "metric": "tomb_cleared", "target": 2,
+        "reward": {"gold": 900, "spirit": 380, "lingfu": 40},
+    },
+    {
+        "id": "task_9", "title": "九转结金丹",
+        "desc": "筑基圆满渡「九转剑丹劫」晋入「金丹境」",
+        "metric": "realm_stage", "target": 3,
+        "reward": {"gold": 1_800, "spirit": 600, "lingfu": 55},
+    },
+    {
+        "id": "task_10", "title": "寒渊斩猿王",
+        "desc": "挑战并斩杀剑冢三重妖王「霜甲玄猿王」",
+        "metric": "tomb_cleared", "target": 3,
+        "reward": {"gold": 3_200, "spirit": 900, "lingfu": 75},
+    },
+]

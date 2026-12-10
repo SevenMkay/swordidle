@@ -51,13 +51,13 @@
 
   const LANDMARKS = [
     { id: 'sanctum', name: '青云仙镇', short: '仙镇', x: 0,   z: 0,   territoryR: 22, color: '#2b6b5c', isTown: true,  reqStage: 0, tierTag: '安全区',       desc: '青云坊市 · 剑修主城', palette: { ground: '#c9c2b2', rim: '#2b6b5c', wash: '#dfd8c8' } },
-    { id: 'bamboo',  name: '幽篁竹海', short: '竹海', x: 72,  z: -14, territoryR: 34, color: '#2d6e58', isTown: false, reqStage: 0, tierTag: '一阶 · 凡胎', desc: '竹林剑傀与赤狐出没',   palette: { ground: '#5e8570', rim: '#245c48', wash: '#8cb09a' } },
-    { id: 'tomb',    name: '古剑冢',   short: '剑冢', x: 0,   z: -86, territoryR: 34, color: '#a83226', isTown: false, reqStage: 2, tierTag: '三阶 · 炼气', desc: '剑冢白骨与剑灵残魂',   palette: { ground: '#5e4942', rim: '#873326', wash: '#80645a' } },
-    { id: 'stream',  name: '墨溪寒潭', short: '寒潭', x: -76, z: 14,  territoryR: 34, color: '#2f6587', isTown: false, reqStage: 1, tierTag: '二阶 · 炼体', desc: '墨潭巨蟾与水雾妖灵',   palette: { ground: '#4a7280', rim: '#265470', wash: '#759ba8' } },
-    { id: 'pillars', name: '太虚石阵', short: '石阵', x: 16,  z: 84,  territoryR: 34, color: '#6b3b94', isTown: false, reqStage: 3, tierTag: '四阶 · 筑基', desc: '玄甲石傀镇守古阵',     palette: { ground: '#706582', rim: '#543578', wash: '#968ba8' } },
-    { id: 'crimson', name: '落霞赤谷', short: '赤谷', x: 88,  z: -76, territoryR: 34, color: '#b5442b', isTown: false, reqStage: 4, tierTag: '五阶 · 凝丹', desc: '赤炎妖狐与焚天妖将',   palette: { ground: '#8f4c3a', rim: '#a13823', wash: '#b06d58' } },
-    { id: 'frost',   name: '玄霜雪峰', short: '雪峰', x: -86, z: -74, territoryR: 34, color: '#476b8c', isTown: false, reqStage: 5, tierTag: '六阶 · 元婴', desc: '玄霜冰灵与寒渊妖魔',   palette: { ground: '#b6c9d6', rim: '#3f6282', wash: '#d5e2eb' } },
-    { id: 'lotus',   name: '青莲秘境', short: '秘境', x: -74, z: 82,  territoryR: 34, color: '#3b7a67', isTown: false, reqStage: 6, tierTag: '七阶 · 化神', desc: '聚宝金蝉与妖莲守卫',   palette: { ground: '#4c8273', rim: '#276b58', wash: '#7aad9e' } },
+    { id: 'bamboo',  name: '幽篁竹海', short: '竹海', x: 72,  z: -14, territoryR: 34, color: '#2d6e58', isTown: false, reqStage: 0, tierTag: '一阶 · 炼体', desc: '竹林剑傀与赤狐出没',   palette: { ground: '#5e8570', rim: '#245c48', wash: '#8cb09a' } },
+    { id: 'stream',  name: '墨溪寒潭', short: '寒潭', x: -76, z: 14,  territoryR: 34, color: '#2f6587', isTown: false, reqStage: 1, tierTag: '二阶 · 炼气', desc: '墨潭巨蟾与水雾妖灵',   palette: { ground: '#4a7280', rim: '#265470', wash: '#759ba8' } },
+    { id: 'tomb',    name: '古剑冢',   short: '剑冢', x: 0,   z: -86, territoryR: 34, color: '#a83226', isTown: false, reqStage: 2, tierTag: '三阶 · 筑基', desc: '剑冢白骨与剑灵残魂',   palette: { ground: '#5e4942', rim: '#873326', wash: '#80645a' } },
+    { id: 'pillars', name: '太虚石阵', short: '石阵', x: 16,  z: 84,  territoryR: 34, color: '#6b3b94', isTown: false, reqStage: 3, tierTag: '四阶 · 金丹', desc: '玄甲石傀镇守古阵',     palette: { ground: '#706582', rim: '#543578', wash: '#968ba8' } },
+    { id: 'crimson', name: '落霞赤谷', short: '赤谷', x: 88,  z: -76, territoryR: 34, color: '#b5442b', isTown: false, reqStage: 4, tierTag: '五阶 · 元婴', desc: '赤炎妖狐与焚天妖将',   palette: { ground: '#8f4c3a', rim: '#a13823', wash: '#b06d58' } },
+    { id: 'frost',   name: '玄霜雪峰', short: '雪峰', x: -86, z: -74, territoryR: 34, color: '#476b8c', isTown: false, reqStage: 5, tierTag: '六阶 · 化神', desc: '玄霜冰灵与寒渊妖魔',   palette: { ground: '#b6c9d6', rim: '#3f6282', wash: '#d5e2eb' } },
+    { id: 'lotus',   name: '青莲秘境', short: '秘境', x: -74, z: 82,  territoryR: 34, color: '#3b7a67', isTown: false, reqStage: 7, tierTag: '七阶 · 仙道', desc: '聚宝金蝉与妖莲守卫',   palette: { ground: '#4c8273', rim: '#276b58', wash: '#7aad9e' } },
   ];
 
   // 七条连接青云仙镇与七大野外秘境的青石古道与山麓支径（3D/2D/小地图共享单一真源）
@@ -106,24 +106,24 @@
   ];
 
   const REALM_STAGE_NAMES = [
-    '淬皮', '锻骨', '易筋', '洗髓', '炼气',
-    '筑基', '凝丹', '元婴', '化神', '合道',
+    '炼体', '炼气', '筑基', '金丹', '元婴',
+    '化神', '炼虚', '合体', '大乘', '渡劫',
   ];
 
   const BIOME_REALM_PRESETS = {
-    sanctum: { stage: 0, normal: '淬皮三层', elite: '淬皮圆满', mini: '淬皮二层' },
-    bamboo:  { stage: 0, normal: '淬皮三层', elite: '淬皮圆满', mini: '淬皮二层' },
-    stream:  { stage: 1, normal: '锻骨四层', elite: '锻骨圆满', mini: '锻骨三层' },
-    tomb:    { stage: 2, normal: '易筋六层', elite: '易筋圆满', mini: '易筋四层' },
-    pillars: { stage: 3, normal: '洗髓七层', elite: '洗髓圆满', mini: '洗髓五层' },
-    crimson: { stage: 4, normal: '炼气六层', elite: '炼气圆满', mini: '炼气四层' },
-    frost:   { stage: 5, normal: '筑基七层', elite: '筑基圆满', mini: '筑基五层' },
-    lotus:   { stage: 6, normal: '凝丹八层', elite: '凝丹圆满', mini: '凝丹六层' },
+    sanctum: { stage: 0, normal: '炼体三层', elite: '炼体圆满', mini: '炼体二层' },
+    bamboo:  { stage: 0, normal: '炼体三层', elite: '炼体圆满', mini: '炼体二层' },
+    stream:  { stage: 1, normal: '炼气四层', elite: '炼气圆满', mini: '炼气三层' },
+    tomb:    { stage: 2, normal: '筑基五层', elite: '筑基圆满', mini: '筑基三层' },
+    pillars: { stage: 3, normal: '金丹六层', elite: '金丹圆满', mini: '金丹四层' },
+    crimson: { stage: 4, normal: '元婴七层', elite: '元婴圆满', mini: '元婴五层' },
+    frost:   { stage: 5, normal: '化神八层', elite: '化神圆满', mini: '化神五层' },
+    lotus:   { stage: 7, normal: '合体九层', elite: '合体圆满', mini: '合体六层' },
   };
 
   function formatMobRealmLabel(stage, isEliteOrBoss) {
     const idx = Math.max(0, Math.min(REALM_STAGE_NAMES.length - 1, Math.round(Number(stage) || 0)));
-    const base = REALM_STAGE_NAMES[idx] || '淬皮';
+    const base = REALM_STAGE_NAMES[idx] || '炼体';
     if (isEliteOrBoss) return `${base}圆满`;
     const sub = idx === 0 ? '三层' : idx === 1 ? '四层' : idx === 2 ? '六层' : idx === 3 ? '七层' : idx === 4 ? '六层' : idx === 5 ? '七层' : '八层';
     return `${base}${sub}`;
@@ -2187,6 +2187,7 @@
     let cfgBossRealmStage = 2;
     let cfgBossRealmName = '易筋境·圆满';
     let cfgBossName = '';
+    let bossLife = 1;
     let cfgTrialMode = false;
     let cfgEliteWave = false;
     let cfgBladeColor = '#2b6b5c';
@@ -2372,6 +2373,8 @@
     ]);
 
     function normalizeCanonicalSpecies(species, isBoss = false) {
+      if (isBoss && root.InkExpansion?.bosses[species]) return species;
+      if (!isBoss && root.InkExpansion?.small[species]) return species;
       if (isBoss) return 'boss';
       const raw = String(species || '').trim().toLowerCase();
       if (CANONICAL_MOB_SPECIES.has(raw)) return raw;
@@ -2683,10 +2686,10 @@
         if (Number.isFinite(ch) && ch >= 1 && ch <= 4) return ch;
       }
       const st = Math.max(0, Math.min(9, Math.round(Number(stage) || 0)));
-      if (st <= 3) return 1; // 凡胎炼体: 淬皮 / 锻骨 / 易筋 / 洗髓
-      if (st <= 5) return 2; // 引气入道: 炼气 / 筑基
-      if (st <= 7) return 3; // 结丹问婴: 凝丹 / 元婴
-      return 4;              // 化神合道: 化神 / 合道
+      if (st <= 1) return 1; // 炼体引气: 炼体 / 炼气
+      if (st <= 3) return 2; // 筑基金丹: 筑基 / 金丹
+      if (st <= 5) return 3; // 元婴化神: 元婴 / 化神
+      return 4;              // 炼虚渡劫: 炼虚 / 合体 / 大乘 / 渡劫
     }
 
     function getRealmSchoolTintHex() {
@@ -5196,7 +5199,7 @@
       const isHeavyOrElite = Boolean(isBoss || elite || canonSp === 'golem' || canonSp === 'shield' || canonSp === 'lotus_demon' || canonSp === 'sword_ghost');
       const isSpecialFill = Boolean(!isBoss && (elite || canonSp === 'treasure' || canonSp === 'shield' || canonSp === 'split' || canonSp === 'lotus_demon'));
       const hpBarGroup = new THREE.Group();
-      hpBarGroup.position.set(0, isBoss ? 2.58 : (isHeavyOrElite ? 2.34 : 2.16), 0);
+      hpBarGroup.position.set(0, isBoss ? Math.max(2.58,(ud.volume?.top || 0)+.38) : (isHeavyOrElite ? 2.34 : 2.16), 0);
       hpBarGroup.scale.setScalar((isBoss ? 1.28 : (elite ? 1.10 : 1.02)) / sc);
 
       const hpFrame = new THREE.Mesh(geo.mobHpFrameGeo, getSharedBasicMat('#181715', true, 0.78));
@@ -9313,7 +9316,7 @@
       return 'boar_demon';
     }
 
-    const STARTER_SAFE_SPECIES = ['bamboo_puppet', 'flame_fox', 'boar_demon', 'ink_toad'];
+    const STARTER_SAFE_SPECIES = ['bamboo_puppet', 'flame_fox', 'boar_demon', 'ink_toad', ...(root.InkExpansion?.pools.bamboo || [])];
     const HIGH_TIER_ORIGIN_MIN_R = 44.0;
     const HIGH_TIER_BAMBOO_X = 72.0;
     const HIGH_TIER_BAMBOO_Z = -14.0;
@@ -9387,6 +9390,26 @@
       return null;
     }
 
+    function refreshBossForm(m) {
+      const id = root.InkExpansion?.form(cfgBossRealmStage, Math.min(bossLife,m.hp/m.maxHp));
+      if (!id || !m.isBoss) return;
+      if (m.species !== id) {
+        if (m.mesh) {
+          const old = m.mesh;
+          m.mesh = acquireDemonMesh(id,true,true);
+          m.mesh.position.copy(old.position);
+          m.mesh.quaternion.copy(old.quaternion);
+          scene.add(m.mesh);
+          scene.remove(old);
+          releaseDemonMesh(old);
+        }
+        m.species = id;
+        m._inkPose = null;
+      }
+      m.name = root.InkExpansion.names[id] || cfgBossName || '镇域妖王';
+      applyMobNameplate3D(m.mesh,m.name,m.realmName,true);
+    }
+
     function spawnBossMob(customPos = null) {
       if (!scene && !mode2D) return null;
       const existing = findActiveBossMob();
@@ -9394,8 +9417,7 @@
         existing.realmStage = cfgBossRealmStage;
         existing.realmName = cfgBossRealmName || formatMobRealmLabel(cfgBossRealmStage, true);
         existing.tierTag = existing.realmName;
-        if (cfgBossName) existing.name = cfgBossName;
-        applyMobNameplate3D(existing.mesh, existing.name, existing.realmName, true);
+        refreshBossForm(existing);
         return existing;
       }
 
@@ -9416,8 +9438,8 @@
       }
 
       const y = terrainHeight(x, z);
-      const species = 'lotus_demon';
-      const bossName = cfgBossName || '镇域妖王';
+      const species = root.InkExpansion?.form(cfgBossRealmStage,bossLife) || 'boss';
+      const bossName = root.InkExpansion?.names[species] || cfgBossName || '镇域妖王';
       const realmInfo = resolveMobRealmInfo(null, {
         isBoss: true,
         bossRealmStage: cfgBossRealmStage,
@@ -9517,6 +9539,9 @@
         specialKind = species;
         if (species === 'shield') elite = true;
       }
+      if (!forcedSpecial && !specialKind && root.InkExpansion?.pools[lm.id] && Math.random()<.5) {
+        species = root.InkExpansion.pick(lm.id);
+      }
       species = normalizeCanonicalSpecies(species, false);
 
       let x, z;
@@ -9573,7 +9598,7 @@
 
       const baseHpFloor = Math.round(cfgBaseHp * (elite ? 2.2 : species === 'treasure' ? 1.5 : 1.0));
       const hp = Math.max(120, baseHpFloor, Math.round(refHit * hitCountTarget));
-      const mobName = SPECIES_NAMES[species] || SPECIAL_LABELS[specialKind] || '山海妖兽';
+      const mobName = root.InkExpansion?.small[species] || SPECIES_NAMES[species] || SPECIAL_LABELS[specialKind] || '山海妖兽';
       const realmInfo = resolveMobRealmInfo(mobLm, {
         elite,
         specialKind,
@@ -14240,6 +14265,7 @@
         }
       } else {
         m.hp -= cappedDmg;
+        if (m.isBoss && m.hp>0 && m.hp<=m.maxHp*.5 && m.hp+cappedDmg>m.maxHp*.5) refreshBossForm(m);
         m.hitFlash = 1.0;
         m.hitRecoil = 1.0;
         m.recoilTimer = Math.max(m.recoilTimer || 0, 0.24);
@@ -15535,6 +15561,8 @@
         if (heroShield > heroMaxShield) heroShield = heroMaxShield;
       }
       if (opts.bossMode !== undefined) cfgBossMode = Boolean(opts.bossMode);
+      if (!cfgBossMode || !prevBossMode) bossLife = 1;
+      if (cfgBossMode && Number.isFinite(opts.bossLife)) bossLife = opts.bossLife;
       if (opts.bossRealmStage !== undefined) {
         cfgBossRealmStage = Math.max(0, Math.min(9, Math.round(Number(opts.bossRealmStage) || 0)));
       }
@@ -15651,8 +15679,7 @@
               activeBoss.realmStage = cfgBossRealmStage;
               activeBoss.realmName = cfgBossRealmName || formatMobRealmLabel(cfgBossRealmStage, true);
               activeBoss.tierTag = activeBoss.realmName;
-              if (cfgBossName) activeBoss.name = cfgBossName;
-              applyMobNameplate3D(activeBoss.mesh, activeBoss.name, activeBoss.realmName, true);
+              refreshBossForm(activeBoss);
             }
           }
         } else if (prevBossMode) {
@@ -20930,7 +20957,8 @@
       const paintedCanvas = root.InkBestiary
         ? root.InkBestiary.sample(m, sp, clockTime, frozen).canvas
         : getPaintedInkMobCanvas(sp, Boolean(m.elite), Boolean(m.isBoss));
-      const drawSz = sc * (m.isBoss ? 2.52 : 2.34);
+      const bossScale = root.InkExpansion?.bosses[sp]?.scale || 1;
+      const drawSz = sc * (m.isBoss ? 2.52 * bossScale : 2.34);
       const coilTilt2d = m.windupTimer > 0
         ? (wProg2d < 0.72 ? -(wProg2d / 0.72) * 0.20 : -0.20 + ((wProg2d - 0.72) / 0.28) * 0.34) * faceDir
         : 0;
@@ -20993,7 +21021,7 @@
       const isSpecialOrBoss = Boolean(m.isBoss || m.elite || m.specialKind || sp === 'treasure' || sp === 'shield' || sp === 'split' || sp === 'lotus_demon');
       const bw = Math.max(m.isBoss ? 52 : 34, sc * (m.isBoss ? 1.56 : 1.38));
       const bh = Math.max(m.isBoss ? 3.8 : 2.8, (m.isBoss ? 4.2 : 3.2) * ps);
-      const by = -sc * (m.isBoss ? 2.46 : (sp === 'shield' || sp === 'golem' || sp === 'sword_ghost' || m.elite ? 2.18 : 1.88));
+      const by = -sc * (m.isBoss ? 2.32 * bossScale : (sp === 'shield' || sp === 'golem' || sp === 'sword_ghost' || m.elite ? 2.18 : 1.88));
       ctx.fillStyle = 'rgba(24, 23, 21, 0.78)';
       ctx.fillRect(-bw * 0.5 - 0.9, by - 0.9, bw + 1.8, bh + 1.8);
       ctx.fillStyle = '#ebe4d5';
@@ -23063,13 +23091,18 @@
             const groundOffsetY = -(bob + windupLift) / Math.max(0.45, baseSc);
             if (ud.contactShadow) {
               ud.contactShadow.position.y = groundOffsetY + 0.032;
-              const shBase = m.isBoss ? 1.32 : (m.elite ? 1.14 : 1.04);
+              const shBase = m.isBoss ? 1.32 * ud.volume.ratio : (m.elite ? 1.14 : 1.04);
               ud.contactShadow.scale.setScalar(shBase * Math.max(0.72, 1.0 - (bob + windupLift) * 0.24));
             }
             if (ud.demonAura) {
               ud.demonAura.position.y = groundOffsetY + 0.048;
             }
             root.InkMob3D.animate(ud.volume, m, clockTime, frozen);
+            if (m.isBoss) {
+              const uniforms=ud.volume.material.uniforms;
+              uniforms.uPlayer.value.set(heroPos.x,heroPos.y+1.05,heroPos.z);
+              uniforms.uOcclusion.value=1;
+            }
           } else {
             if (!frozen) {
               const breath = Math.sin(clockTime * 3.1 + m.phase) * 0.042;
@@ -23423,13 +23456,14 @@
         skyDome.position.set(heroPos.x, heroPos.y, heroPos.z);
       }
       const camLerp = 1 - Math.exp(-7.8 * dt);
+      const viewDist = cfgBossMode ? Math.max(camDist,72) : camDist;
       const shakeX = shakeAmt > 0.005 ? (Math.random() - 0.5) * shakeAmt * 0.9 : 0;
       const shakeY = shakeAmt > 0.005 ? (Math.random() - 0.5) * shakeAmt * 0.6 : 0;
 
       _v4.set(
         heroPos.x + heroVel.x * 0.10 + shakeX,
-        heroPos.y + camDist * 0.78 + shakeY,
-        heroPos.z + camDist * 0.62 + heroVel.z * 0.10
+        heroPos.y + viewDist * 0.78 + shakeY,
+        heroPos.z + viewDist * 0.62 + heroVel.z * 0.10
       );
       camPos.lerp(_v4, camLerp);
       camera.position.copy(camPos);

@@ -610,6 +610,34 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
             check_true(trib_res and trib_res.get("ok"), f"Repeated Tribulation WebGL ceremony failed: {trib_res}")
             print("[PASS] Repeated Tomb Draw & Tribulation ceremonies (start -> stop -> start) with pooled WebGL")
 
+            # Stage-only previews never start a server challenge.
+            await cdp.eval_js("document.querySelector('.nav-item[data-tab=dao]')?.click()")
+            forms = await cdp.eval_js("""(async () => {
+                const stage=WebGLInkStage, book=InkMob3D, seen=new Set(), animate=book.animate;
+                // Live idle-game updates can clear the synthetic encounter between frames.
+                const sync=stage.syncHordeConfig, configure=stage.syncConfig;
+                let encounter;
+                stage.syncConfig=stage.syncHordeConfig=opts=>sync({...opts,...encounter});
+                book.animate=function(model,...args){
+                    if(InkExpansion.bosses[model.id])seen.add(model.id);
+                    animate(model,...args);
+                };
+                try {
+                    for(let i=2;i<=6;i++)for(const life of [1,.5]){
+                        encounter={bossMode:true,bossRealmStage:i,bossLife:life};
+                        sync(encounter);
+                        for(let j=0;j<12&&!seen.has(InkExpansion.form(i,life));j++)
+                            await new Promise(requestAnimationFrame);
+                    }
+                    return [...seen];
+                } finally {
+                    book.animate=animate; stage.syncHordeConfig=sync; stage.syncConfig=configure;
+                    sync({bossMode:false});
+                }
+            })()""")
+            check_true(len(forms)==10, f"Missing mobile boss forms: {forms}")
+            print("[PASS] Ten animated mobile boss forms")
+
             # 6. Final check: zero runtime console/page/HTTP errors
             check_true(not cdp.console_errors, "Console errors detected:\n  " + "\n  ".join(cdp.console_errors))
             check_true(not cdp.page_errors, "Page/WebGL exceptions detected:\n  " + "\n  ".join(cdp.page_errors))

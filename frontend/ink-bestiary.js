@@ -7,6 +7,7 @@
     frost_wraith:'霜灵', lotus_demon:'莲妖', shield:'玄甲魔将', treasure:'聚宝蟾',
     split:'裂魂墨影', mini:'子影', boss:'剑冢妖王'
   };
+  Object.assign(names,root.InkExpansion?.names);
   const K='#191d23', D='#343a40', W='#fff2d1', G='#d9ab58', R='#b33e28', J='#427869', B='#557388';
   const mirror = 'translate(200 0) scale(-1 1)';
   // All paths use local 200-unit coordinates. Pivots are in parent space.
@@ -303,9 +304,11 @@
         case 'lotus_demon':lotus();break;
         case 'mini':case 'split':moth(id==='mini');break;
         case 'boss':case 'sword_ghost':case 'frost_wraith':spirit(id==='boss',id==='frost_wraith');break;
-        default: throw new Error('Unknown ink species '+id);
+        default:
+          if(!root.InkExpansion?.names[id])throw new Error('Unknown ink species '+id);
+          root.InkExpansion.vector(id,{joint,path,ink,line,oval,eye,pair,w,s,c,a,h});
       }
-      if(elite && id!=='boss') {
+      if(elite && id!=='boss' && !root.InkExpansion?.bosses[id]) {
         joint('elite-seal',136,87,w*9,()=>{
           path('M134 80L150 76L159 112L149 106L143 117Z',R,G,2);
           line('M141 85L148 89L143 95L151 98',W,2);
@@ -366,7 +369,7 @@
     const key=id+'|'+mode+'|'+index+'|'+Number(elite);
     if(frames.has(key)) return frames.get(key);
     const canvas=document.createElement('canvas');
-    const size=canvas.width=canvas.height=id==='boss'?320:mode==='idle'&&index===0?256:128;
+    const size=canvas.width=canvas.height=id==='boss'||root.InkExpansion?.bosses[id]?320:mode==='idle'&&index===0?256:128;
     const ctx=canvas.getContext('2d');
     const washes=brush(ctx);
     ctx.scale(size/220,size/220);ctx.translate(210,10);ctx.scale(-1,1);
@@ -409,7 +412,7 @@
     }
     m._inkX=m.x; m._inkZ=m.z;
     const index=Math.min(modes[mode]-1,Math.max(0,Math.floor(progress*modes[mode])));
-    return m._inkPose=frame(m.isBoss?'boss':id,mode,index,Boolean(m.elite&&!m.isBoss));
+    return m._inkPose=frame(m.isBoss&&!root.InkExpansion?.bosses[id]?'boss':id,mode,index,Boolean(m.elite&&!m.isBoss));
   }
   root.InkBestiary={names,modes,svg,frame,texture,sample};
 })(window);

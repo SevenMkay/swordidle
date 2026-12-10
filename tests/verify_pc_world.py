@@ -78,14 +78,15 @@ EXPECTED_WEB_HTML_ASSETS = (
     "./web-world.css?v=sw54",
     "./vendor/three.min.js?v=r147",
     "./ink-icons.js?v=sw54",
-    "./cultivation-analytics.js?v=sw54",
-    "./ink-bestiary.js?v=sw55",
-    "./ink-mob-3d.js?v=sw55",
-    "./webgl-ink-stage.js?v=sw57",
+    "./cultivation-analytics.js?v=sw60",
+    "./ink-expansion.js?v=beast1",
+    "./ink-bestiary.js?v=beast1",
+    "./ink-mob-3d.js?v=beast1",
+    "./webgl-ink-stage.js?v=sw60",
     "./webgl-ceremonies.js?v=sw54",
-    "./webgl-big-world.js?v=sw57",
+    "./webgl-big-world.js?v=sw60",
     "./sword-spirit-art.js?v=sw54",
-    "./web-world.js?v=sw56",
+    "./web-world.js?v=sw60",
 )
 
 VIEWPORT_W = 1280
@@ -1074,6 +1075,34 @@ async def verify_pc_launch(
             if screenshot_dir is not None:
                 await cdp.capture_screenshot(screenshot_dir / f"{prefix}_bamboo.png")
             print(f"[PASS] {mode_tag} animated monster poses in bamboo ({bamboo_stats})")
+
+            # Exercise every transformation without mutating server progression.
+            forms = await cdp.eval_js("""(async () => {
+              const world = window.WebGLBigWorld, ids = [];
+              const sync=world.syncConfig;
+              let encounter;
+              world.syncConfig=opts=>sync({...opts,...encounter});
+              window.finishBossPreview=()=>{world.syncConfig=sync;sync({bossMode:false})};
+              for (let stage=2;stage<=6;stage++) {
+                sync({bossMode:false});
+                for (const life of [1,.5]) {
+                  encounter={bossMode:true,bossRealmStage:stage,bossLife:life};
+                  sync(encounter);
+                  await new Promise(requestAnimationFrame);
+                  await new Promise(requestAnimationFrame);
+                  const list = world.getMinimapData().mobs.filter(m=>m.isBoss);
+                  if (list.length!==1 || list[0].species!==InkExpansion.form(stage,life)) return ids;
+                  ids.push(list[0].species);
+                }
+              }
+              return ids;
+            })()""")
+            check_true(len(set(forms)) == 10, f"[{mode_tag}] Boss forms: {forms}")
+            await asyncio.sleep(.42)
+            if screenshot_dir is not None:
+                await cdp.capture_screenshot(screenshot_dir / f"{prefix}_giant.png")
+            await cdp.eval_js("window.finishBossPreview()")
+            print(f"[PASS] {mode_tag} ten distinct boss forms")
 
             # Final error assertions (including WebGL shader compilation / runtime errors)
             shader_errs = [e for e in cdp.console_errors if "shader" in e.lower() or "webgl" in e.lower() or "glsl" in e.lower()]

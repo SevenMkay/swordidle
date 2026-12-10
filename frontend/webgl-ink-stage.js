@@ -4536,6 +4536,7 @@
 
   function normalizeSumiSpecies(species) {
     const raw = String(species || 'split').trim().toLowerCase();
+    if (root.InkExpansion?.names[raw]) return raw;
     if (raw === 'fox' || raw === 'beast' || raw === 'flame_fox') return 'flame_fox';
     if (raw === 'puppet' || raw === 'bamboo_puppet') return 'bamboo_puppet';
     if (raw === 'toad' || raw === 'ink_toad') return 'ink_toad';
@@ -5603,6 +5604,24 @@
     let incarnateSilkMats = [];
     let partyGroup = null;
     let bossMesh = null;
+    let bossLife = 1;
+    let bossView = 0;
+    // Keep the stage shell, hit uniform and contact shadow. Only the articulated mesh changes.
+    function syncGiantForm() {
+      const ud = bossMesh?.userData;
+      if (!ud?.volume || !root.InkExpansion) return;
+      const species = root.InkExpansion.form(cfgBossRealmStage,bossLife);
+      if (ud.volume.id === species) return;
+      const next = root.InkMob3D.create(species);
+      const material = ud.volume.material;
+      next.material.dispose();
+      next.material = material;
+      for (const part of next.group.children) part.material = material;
+      bossMesh.remove(ud.volume.group);
+      bossMesh.add(next.group);
+      ud.volume = next;
+      ud.shBaseScale = 1.45 * next.ratio;
+    }
     let wheelGroup = null;
     let ambientPoints = null;
     let ambientPos = null;
@@ -6699,6 +6718,7 @@
 
       // 剑冢妖王 3D 巨型魔影（仅 Boss 模式显现）
       bossMesh = build3DInkDemon('boss');
+      syncGiantForm();
       bossMesh.position.set(0, -0.95, -4.4);
       bossMesh.visible = false;
       scene.add(bossMesh);
@@ -6762,6 +6782,7 @@
 
     function pickOrdinarySpecies() {
       const zoneStr = `${cfgAreaName || ''} ${cfgAreaId || ''}`;
+      if (root.InkExpansion && Math.random()<.5) return root.InkExpansion.pick(zoneStr);
       const r = Math.random();
       if (/蛛|毒母|蝎|寒烟|古谷|蜘蛛/i.test(zoneStr)) {
         return r < 0.38 ? 'spider' : r < 0.62 ? 'serpent' : r < 0.82 ? 'lotus' : 'wraith';
@@ -7780,10 +7801,10 @@
         if (Number.isFinite(ch) && ch >= 1 && ch <= 4) return ch;
       }
       const st = Math.max(0, Math.min(9, Math.round(Number(stage) || 0)));
-      if (st <= 3) return 1; // 凡胎炼体: 淬皮 / 锻骨 / 易筋 / 洗髓
-      if (st <= 5) return 2; // 引气入道: 炼气 / 筑基
-      if (st <= 7) return 3; // 结丹问婴: 凝丹 / 元婴
-      return 4;              // 化神合道: 化神 / 合道
+      if (st <= 1) return 1; // 炼体引气: 炼体 / 炼气
+      if (st <= 3) return 2; // 筑基金丹: 筑基 / 金丹
+      if (st <= 5) return 3; // 元婴化神: 元婴 / 化神
+      return 4;              // 炼虚渡劫: 炼虚 / 合体 / 大乘 / 渡劫
     }
 
     function getStageRealmSchoolTintHex() {
@@ -9142,6 +9163,8 @@
       if (opts.elite !== undefined) cfgEliteWave = Boolean(opts.elite);
       if (opts.eliteWave !== undefined) cfgEliteWave = Boolean(opts.eliteWave);
       if (opts.bossMode !== undefined) cfgBossMode = Boolean(opts.bossMode);
+      if (!cfgBossMode) bossLife = 1;
+      else if (Number.isFinite(opts.bossLife)) bossLife = opts.bossLife;
       if (opts.bossRealmStage !== undefined) {
         cfgBossRealmStage = Math.max(0, Math.min(9, Math.round(Number(opts.bossRealmStage) || 0)));
       }
@@ -9189,7 +9212,10 @@
         syncStageRealmHaloAppearance();
         rebuildPartySwords();
         if (wheelGroup) wheelGroup.visible = cfgWheelEnabled;
-        if (bossMesh) bossMesh.visible = cfgBossMode;
+        if (bossMesh) {
+          if (cfgBossMode) syncGiantForm();
+          bossMesh.visible = cfgBossMode;
+        }
       }
     }
 
@@ -9874,8 +9900,11 @@
       }
       camera.position.x = Math.sin(clockTime * 0.35) * 0.16 + sx;
       camera.position.y = 2.08 + Math.sin(clockTime * 0.52) * 0.05 + sy;
-      camera.position.z = 13.8;
-      camera.lookAt(0, 0.30, -0.50);
+      const giant = bossMesh?.visible && bossMesh.userData.volume?.ratio > 1;
+      const extent = giant ? bossMesh.userData.volume.top * bossMesh.userData.baseScale : 0;
+      bossView += ((giant ? Math.max(8,extent) : 0) - bossView) * (1-Math.exp(-6*dt));
+      camera.position.z = 13.8 + bossView * 1.24;
+      camera.lookAt(0, .30 + bossView*.34, -.50);
 
       // 扁平化批量同步所有已追踪水墨/描边材质的 uTime 与雾色（零场景遍历）
       _fogCol.copy(FOG_PEACE).lerp(FOG_DANGER, dangerLerp);
