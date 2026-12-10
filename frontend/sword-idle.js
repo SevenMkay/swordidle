@@ -11911,13 +11911,13 @@
     }
     const craftQualPref = String(xx.craft_quality_pref || 'low');
     const CRAFT_QUAL_HINTS = {
-      low: '自动优先消耗低品材料，节省珍材',
-      high: '自动优先消耗高品材料，冲刺极品/绝品',
-      common: '仅用普通材料（稳产普通~精良）',
-      uncommon: '仅用精良材料（成品质级显著提升）',
-      rare: '仅用珍稀材料（主产珍稀~极品，成率+8%）',
-      epic: '仅用极品材料（主产极品~绝品，成率+12%）',
-      legendary: '仅用绝品材料（极高概率绝品，成率+16%）',
+      low: '自动优先消耗低品材料，节省高品珍材',
+      high: '自动优先消耗高品材料，冲刺宝品/仙品',
+      common: '仅用凡品材料（稳产凡品~良品）',
+      uncommon: '仅用良品材料（成品质级显著提升）',
+      rare: '仅用珍品材料（主产珍品~宝品，成率+8%）',
+      epic: '仅用宝品材料（主产宝品~仙品，成率+12%）',
+      legendary: '仅用仙品材料（极高概率仙品，成率+16%）',
     };
     const renderCraftQualBar = () => `
       <div class="xx-craft-qual-bar" role="group" aria-label="投料品质选择">
@@ -11929,11 +11929,11 @@
           ${[
             { id: 'low', lbl: '优先低品' },
             { id: 'high', lbl: '优先高品' },
-            { id: 'common', lbl: '普通' },
-            { id: 'uncommon', lbl: '精良' },
-            { id: 'rare', lbl: '珍稀' },
-            { id: 'epic', lbl: '极品' },
-            { id: 'legendary', lbl: '绝品' },
+            { id: 'common', lbl: '凡品' },
+            { id: 'uncommon', lbl: '良品' },
+            { id: 'rare', lbl: '珍品' },
+            { id: 'epic', lbl: '宝品' },
+            { id: 'legendary', lbl: '仙品' },
           ].map((opt) => `<button type="button" class="xx-cq-chip is-q-${opt.id} ${craftQualPref === opt.id ? 'is-active' : ''}" data-xx-craft-qual="${opt.id}">${opt.lbl}</button>`).join('')}
         </div>
       </div>

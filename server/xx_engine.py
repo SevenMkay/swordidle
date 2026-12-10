@@ -3215,12 +3215,12 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         xx["craft_quality_pref"] = pref
         PREF_LABELS = {
             "low": "优先低品（省高材）",
-            "high": "优先高品（冲极品）",
-            "common": "指定 · 普通",
-            "uncommon": "指定 · 精良",
-            "rare": "指定 · 珍稀",
-            "epic": "指定 · 极品",
-            "legendary": "指定 · 绝品",
+            "high": "优先高品（冲仙品）",
+            "common": "指定 · 凡品",
+            "uncommon": "指定 · 良品",
+            "rare": "指定 · 珍品",
+            "epic": "指定 · 宝品",
+            "legendary": "指定 · 仙品",
         }
         extra["craft_quality_pref"] = pref
         return True, f"已将投料品质设为「{PREF_LABELS.get(pref, pref)}」", extra
