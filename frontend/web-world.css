@@ -17607,3 +17607,225 @@ body.web-world-body .web-region-btn.is-ring-3 {
 .world-map-card .wm-legend-item {
   padding: 5px 8px;
 }
+
+/* ==================== 太极八卦剑盘 (sw72) ==================== */
+.bagua-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bagua-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.bagua-pill {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(120, 108, 86, 0.11);
+  border: 1px solid rgba(120, 108, 86, 0.28);
+  color: var(--web-ink-text);
+}
+
+.bagua-pill.is-yang {
+  background: rgba(201, 146, 43, 0.15);
+  border-color: rgba(201, 146, 43, 0.45);
+  color: #7c4810;
+}
+
+.bagua-pill.is-yin {
+  background: rgba(31, 77, 65, 0.14);
+  border-color: rgba(31, 77, 65, 0.42);
+  color: #1c473b;
+}
+
+.bagua-pill.is-jade {
+  background: rgba(37, 93, 79, 0.14);
+  border-color: rgba(37, 93, 79, 0.42);
+  color: var(--web-accent-jade);
+}
+
+.bagua-pill.is-muted {
+  color: var(--web-ink-muted);
+}
+
+.bagua-bonus-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.bagua-bon-chip {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(138, 97, 28, 0.10);
+  border: 1px solid rgba(138, 97, 28, 0.28);
+  color: #6d4a11;
+}
+
+.bagua-soul-chip {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(37, 93, 79, 0.10);
+  border: 1px solid rgba(37, 93, 79, 0.30);
+  color: #1f5345;
+}
+
+.bagua-wheel-wrap {
+  position: relative;
+  width: 100%;
+  padding: 4px 0 2px;
+}
+
+.bagua-wheel-svg {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin: 0 auto;
+  user-select: none;
+  filter: drop-shadow(0 2px 6px rgba(32, 26, 18, 0.10));
+}
+
+.bagua-wheel-svg .bg-edge {
+  stroke-width: 1.4;
+  transition: stroke-opacity 0.16s ease, stroke-width 0.16s ease;
+}
+
+.bagua-wheel-svg .bg-edge.is-dim {
+  stroke-opacity: 0.28;
+  stroke-dasharray: 2.5 2.5;
+}
+
+.bagua-wheel-svg .bg-edge.is-avail {
+  stroke-opacity: 0.72;
+  stroke-width: 1.8;
+  stroke-dasharray: 4 2;
+}
+
+.bagua-wheel-svg .bg-edge.is-lit {
+  stroke-opacity: 0.92;
+  stroke-width: 2.2;
+}
+
+.bagua-wheel-svg .bg-node {
+  cursor: pointer;
+  transition: opacity 0.16s ease;
+}
+
+.bagua-wheel-svg .bg-node.is-locked {
+  opacity: 0.62;
+}
+
+.bagua-wheel-svg .bg-node:hover {
+  opacity: 1;
+}
+
+.bagua-wheel-svg .bg-sel-halo {
+  fill: none;
+  stroke: #9e3026;
+  stroke-width: 2.2;
+  stroke-dasharray: 4 2;
+}
+
+.bagua-wheel-svg .bg-avail-pulse {
+  fill: none;
+  stroke: #c9922b;
+  stroke-width: 2;
+  opacity: 0.85;
+  animation: baguaPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes baguaPulse {
+  0%, 100% { stroke-opacity: 0.9; stroke-width: 2.2; }
+  50% { stroke-opacity: 0.25; stroke-width: 1.1; }
+}
+
+.bagua-inspector {
+  padding: 10px 11px;
+  border-radius: 7px;
+  background: var(--web-paper-slot);
+  border: 1px solid var(--web-ink-line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bagua-insp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bagua-insp-glyph {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #faf5e8;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(28, 24, 18, 0.35);
+}
+
+.bagua-insp-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.bagua-insp-titles strong {
+  font-size: 13px;
+  color: var(--web-ink-text);
+  line-height: 1.25;
+}
+
+.bagua-insp-titles small {
+  font-size: 10.5px;
+  color: var(--web-ink-muted);
+}
+
+.bagua-insp-poem {
+  font-size: 11px;
+  color: #7c4e18;
+  font-style: italic;
+  padding-left: 7px;
+  border-left: 2px solid rgba(138, 97, 28, 0.45);
+}
+
+.bagua-insp-desc {
+  font-size: 11.5px;
+  color: var(--web-ink-text);
+  line-height: 1.48;
+}
+
+.bagua-insp-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.bagua-insp-act {
+  margin-top: 2px;
+}
+
+.bagua-lock-note {
+  font-size: 11px;
+  text-align: center;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: rgba(120, 108, 86, 0.11);
+  border: 1px dashed rgba(120, 108, 86, 0.35);
+  color: var(--web-ink-muted);
+}

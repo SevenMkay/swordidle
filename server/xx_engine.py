@@ -452,6 +452,11 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
             "mob_debuff": {"armor_break": 0.0, "slow": 0.0, "burn_dmg": 0.0},
             "dmg_share_acc": {},
         },
+        "bagua": {
+            "nodes": {"taiji_core": 1},
+            "polarity": None,
+            "xiang": None,
+        },
         "combat": {
             "mp": m_mp,
             "dan_poison": 0.0,
@@ -512,12 +517,18 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
             else:
                 xx.setdefault(k, v)
     # Deep ensure nested dicts
-    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "locks", "sword_elements", "combat", "guide8"):
+    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "locks", "sword_elements", "bagua", "combat", "guide8"):
         sub_b = base[nest]
         sub_x = xx.setdefault(nest, {})
         for nk, nv in sub_b.items():
             if nk not in sub_x:
                 sub_x[nk] = nv
+    bg_nodes = xx["bagua"].setdefault("nodes", {})
+    if not isinstance(bg_nodes, dict):
+        bg_nodes = {}
+        xx["bagua"]["nodes"] = bg_nodes
+    if int(bg_nodes.get("taiji_core", 0)) < 1:
+        bg_nodes["taiji_core"] = 1
     for sk, sv in base["life_skills"].items():
         xx["life_skills"].setdefault(sk, dict(sv))
     for el, ev in base["sword_elements"]["levels"].items():
@@ -631,13 +642,15 @@ def calc_cult_exp_per_hr(st: dict, mode: str | None = None) -> tuple[float, floa
     cur_mode = str(mode or xx["schedule"].get("mode") or "meditate")
     act_factor = float(CAT.ACTIVITY_FACTORS.get(cur_mode, 1.0))
 
-    # Active LingShan food cultivation buff (青草养气汤等)
+    # Active LingShan food cultivation buff (青草养气汤等) & Bagua cult_pct bonus
     fb = xx.get("food_buffs") or {}
     food_cult_mult = 1.0
     if float(fb.get("cult_exp_until", 0.0)) > time.time() and int(fb.get("cult_exp_pct", 0)) > 0:
         food_cult_mult += int(fb["cult_exp_pct"]) / 100.0
+    bg_bon = _calc_bagua_bonuses(xx)
+    bagua_cult_mult = 1.0 + (float(bg_bon.get("cult_pct", 0.0)) / 100.0)
 
-    exp_hr = 12.0 * stage_mult * spirit_loc_mult * art_tier_mult * meridian_mult * (1.0 + art_prof_bonus) * act_factor * food_cult_mult
+    exp_hr = 12.0 * stage_mult * spirit_loc_mult * art_tier_mult * meridian_mult * (1.0 + art_prof_bonus) * act_factor * food_cult_mult * bagua_cult_mult
     return round(exp_hr, 2), act_factor
 
 
@@ -1217,15 +1230,17 @@ def _resolve_single_spell_cast(
     if float(debuff.get("armor_break", 0.0)) > 0:
         dmg_mult *= (1.0 + min(0.45, float(debuff["armor_break"])))
 
-    # Crit roll
-    crit_rate = float(stats.get("crit_rate", 10.0)) + appr["crit_pct"]
+    # Crit roll & Bagua talent bonuses
+    bg_bon = _calc_bagua_bonuses(xx)
+    dmg_mult *= (1.0 + (float(bg_bon.get("atk_pct", 0.0)) + float(bg_bon.get("spell_pct", 0.0))) / 100.0)
+    crit_rate = float(stats.get("crit_rate", 10.0)) + appr["crit_pct"] + float(bg_bon.get("crit_pct", 0.0))
     if sp["effect_type"] == "crit_up":
         crit_rate += float(sp["effect_val"]) * 100.0 * effect_mult
     if el == "metal" and int(unl.get("metal_l4_a", 0)) > 0:
         crit_rate += 10.0
     if el == "fire" and int(unl.get("fire_l4_b", 0)) > 0:
         crit_rate += 10.0
-    crit_dmg_pct = float(stats.get("crit_dmg", 150.0))
+    crit_dmg_pct = float(stats.get("crit_dmg", 150.0)) + float(bg_bon.get("crit_dmg_pct", 0.0))
     if combo_active and combo and combo["id"] == "metal_wood":
         crit_dmg_pct += 18.0
     is_crit = random.random() * 100.0 < min(85.0, crit_rate)
@@ -1993,7 +2008,9 @@ def evaluate_guide8(st: dict, xx: dict) -> dict:
             med_ok = int(cnt.get("meditated", 0)) >= 1 or xx["schedule"].get("mode") == "meditate"
             cur, goal = (1 if (pill_ok and med_ok) else 0), 1
         elif sid == "g7_meridian":
-            cur, goal = (1 if (se.get("chosen") and se.get("primary") and se.get("secondary")) else 0), 1
+            bg_pol = (xx.get("bagua") or {}).get("polarity")
+            mer_done = bool(bg_pol) or bool(se.get("chosen") and se.get("primary") and se.get("secondary"))
+            cur, goal = (1 if mer_done else 0), 1
         else:  # g8_forge_hunt
             done8 = int(cnt.get("forged_once", 0)) >= 1 or forge_lv >= 1 or kills >= 3
             cur, goal = (1 if done8 else 0), 1
@@ -3024,6 +3041,77 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         meta = CAT.OFFLINE_MODES[off_mode]
         return True, f"已将离线策略设为「{meta['name']}」", extra
 
+    # 30. xx_bagua_unlock — Light or upgrade a node on the concentric Taiji-Bagua Talent Wheel (sw72)
+    if act == "xx_bagua_unlock":
+        node_id = str(body.get("node_id") or "").strip()
+        spec = CAT.BAGUA_NODE_MAP.get(node_id)
+        if not spec:
+            raise ValueError("未找到对应的太极八卦命盘节点")
+        view = _compute_bagua_view(st, xx)
+        n_state = next((x for x in view["nodes"] if x["id"] == node_id), None)
+        if not n_state:
+            raise ValueError("命盘节点状态异常")
+        if not n_state["can_unlock"]:
+            raise ValueError(n_state.get("lock_reason") or "当前尚不可参悟此节点")
+
+        bg = xx["bagua"]
+        nodes_map = bg.setdefault("nodes", {"taiji_core": 1})
+        new_lv = int(nodes_map.get(node_id, 0)) + 1
+        nodes_map[node_id] = new_lv
+
+        # Record committed polarity (Ring 1) & core Xiang class (Ring 2)
+        ring = int(spec["ring"])
+        if ring == 1 and not bg.get("polarity"):
+            bg["polarity"] = spec["polarity"]
+        elif ring == 2 and not bg.get("xiang"):
+            bg["xiang"] = node_id
+
+        # Auto-awaken matching flying-sword element & equip basic spell into bottom skill bar
+        el_map = spec.get("element_map")
+        if el_map in CAT.ELEMENTS:
+            se = xx["sword_elements"]
+            se["chosen"] = True
+            if not se.get("primary"):
+                se["primary"] = el_map
+            elif not se.get("secondary") and se["primary"] != el_map:
+                se["secondary"] = el_map
+            # Equip basic spell if not already in active_slots
+            basic_sid = f"{el_map}_basic"
+            se.setdefault("unlocked_spells", {})[basic_sid] = max(1, int(se.get("unlocked_spells", {}).get(basic_sid, 0)))
+            _record_codex_spell(xx, basic_sid)
+            slots = list(se.get("active_slots") or [])
+            want_slots = max_spell_slots_for(r_stage, sub_l)
+            while len(slots) < want_slots:
+                slots.append(None)
+            if basic_sid not in slots:
+                for idx in range(len(slots)):
+                    if slots[idx] is None:
+                        slots[idx] = basic_sid
+                        break
+            se["active_slots"] = slots[:want_slots]
+            # If Ring 1 chosen (yang/yin), auto-awaken starter element so bottom hotbar immediately lights up
+        elif ring == 1:
+            se = xx["sword_elements"]
+            if not se.get("chosen"):
+                starter_el = "fire" if spec["polarity"] == "yang" else "water"
+                se["chosen"] = True
+                se["primary"] = starter_el
+                basic_sid = f"{starter_el}_basic"
+                se.setdefault("unlocked_spells", {})[basic_sid] = 1
+                _record_codex_spell(xx, basic_sid)
+                slots = list(se.get("active_slots") or [])
+                want_slots = max_spell_slots_for(r_stage, sub_l)
+                while len(slots) < want_slots:
+                    slots.append(None)
+                if basic_sid not in slots:
+                    slots[0] = basic_sid
+                se["active_slots"] = slots[:want_slots]
+
+        extra["bagua_node"] = {"id": node_id, "name": spec["name"], "lv": new_lv, "max_lv": int(spec["max_lv"])}
+        lv_txt = f" Lv.{new_lv}/{spec['max_lv']}" if int(spec["max_lv"]) > 1 else ""
+        engine._log(f"☯ 参悟太极八卦盘：点亮「{spec['name']}」{lv_txt}！")
+        return True, f"已点亮「{spec['name']}」{lv_txt}！", extra
+
     return False, "", {}
 
 
@@ -3065,6 +3153,143 @@ def _serialize_storage(bucket: dict, locked_set: set[str]) -> list[dict]:
         })
     out.sort(key=lambda x: (x["cat"], x["tier"], -CAT.QUALITIES[x["quality"]]["rank"], x["item_id"]))
     return out
+
+
+def _calc_bagua_bonuses(xx: dict) -> dict[str, float]:
+    """Sum all passive stat bonuses from unlocked Taiji-Bagua nodes."""
+    bg = xx.get("bagua") or {}
+    nodes = bg.get("nodes") or {"taiji_core": 1}
+    totals: dict[str, float] = {
+        "atk_pct": 0.0,
+        "hp_pct": 0.0,
+        "def_pct": 0.0,
+        "crit_pct": 0.0,
+        "crit_dmg_pct": 0.0,
+        "spell_pct": 0.0,
+        "cult_pct": 0.0,
+        "drop_pct": 0.0,
+    }
+    for nid, lv_raw in nodes.items():
+        lv = max(0, int(lv_raw or 0))
+        if lv <= 0:
+            continue
+        spec = CAT.BAGUA_NODE_MAP.get(nid)
+        if not spec:
+            continue
+        for k, v in (spec.get("stats") or {}).items():
+            if k in totals:
+                totals[k] = round(totals[k] + float(v) * lv, 2)
+    return totals
+
+
+def _compute_bagua_view(st: dict, xx: dict) -> dict:
+    """Compute concentric 5-ring Taiji-Bagua Talent Wheel state for snapshot & unlock validation."""
+    r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
+    sub_l = max(1, int(st.get("sub_layer", 1)))
+    bg = xx.setdefault("bagua", {"nodes": {"taiji_core": 1}, "polarity": None, "xiang": None})
+    nodes_map = bg.setdefault("nodes", {"taiji_core": 1})
+    if int(nodes_map.get("taiji_core", 0)) < 1:
+        nodes_map["taiji_core"] = 1
+
+    points_total = 1 + r_stage * 3 + max(0, sub_l - 1)
+    points_spent = sum(max(0, int(lv or 0)) for nid, lv in nodes_map.items() if nid != "taiji_core")
+    points_avail = max(0, points_total - points_spent)
+    polarity = bg.get("polarity")  # None | "yang" | "yin"
+    xiang = bg.get("xiang")        # None | "xiang_taiyang" | ...
+    cross_unlocked = r_stage >= 4  # 元婴境解锁太极鱼眼跨黑白
+
+    realm_names = {int(k): str(v.get("name", f"第{k}境")) for k, v in CAT.REALM_BREAK_TABLE.items()}
+    nodes_view: list[dict] = []
+    active_hexagrams: list[str] = []
+
+    for spec in CAT.BAGUA_NODES:
+        nid = spec["id"]
+        ring = int(spec["ring"])
+        lv = max(0, int(nodes_map.get(nid, 0)))
+        max_lv = int(spec["max_lv"])
+        req_stage = int(spec["req_stage"])
+        n_pol = spec["polarity"]
+        parents = list(spec.get("parents") or [])
+        pmode = str(spec.get("parent_mode") or "any")
+
+        if ring == 4 and lv > 0:
+            active_hexagrams.append(spec["name"])
+
+        can_unlock = True
+        lock_reason = ""
+
+        if lv >= max_lv:
+            can_unlock = False
+            lock_reason = "已参悟圆满"
+        elif r_stage < req_stage:
+            can_unlock = False
+            req_r_name = realm_names.get(req_stage, f"第{req_stage}境")
+            lock_reason = f"需达到「{req_r_name}」方可参悟"
+        elif ring == 1 and polarity and n_pol != polarity and not cross_unlocked:
+            can_unlock = False
+            lock_reason = "两仪已定，须至「元婴境」借太极鱼眼跨黑白参悟"
+        elif ring == 2:
+            if xiang and xiang != nid:
+                if n_pol == polarity:
+                    can_unlock = False
+                    lock_reason = "核心流派已定，大道专精不可轻改"
+                elif not cross_unlocked:
+                    can_unlock = False
+                    lock_reason = "对立两仪流派须至「元婴境」方可跨界兼修"
+            elif polarity and n_pol != polarity and not cross_unlocked:
+                can_unlock = False
+                lock_reason = "须至「元婴境」方可跨黑白参悟对立流派"
+        elif ring in (3, 4):
+            if n_pol == "both" and not cross_unlocked:
+                can_unlock = False
+                lock_reason = "阴阳合璧重卦须至「元婴境」解锁太极鱼眼"
+            elif polarity and n_pol in ("yang", "yin") and n_pol != polarity and not cross_unlocked:
+                can_unlock = False
+                lock_reason = "须至「元婴境」方可跨黑白参悟对立卦脉"
+
+        if can_unlock and parents:
+            if pmode == "all":
+                missing = [CAT.BAGUA_NODE_MAP[p]["short"] for p in parents if int(nodes_map.get(p, 0)) <= 0 and p in CAT.BAGUA_NODE_MAP]
+                if missing:
+                    can_unlock = False
+                    lock_reason = f"需先点亮前置：{' + '.join(missing)}"
+            else:
+                if not any(int(nodes_map.get(p, 0)) > 0 for p in parents):
+                    p_names = [CAT.BAGUA_NODE_MAP[p]["short"] for p in parents if p in CAT.BAGUA_NODE_MAP]
+                    can_unlock = False
+                    lock_reason = f"需先点亮前置：{' 或 '.join(p_names)}"
+
+        if can_unlock and points_avail <= 0:
+            can_unlock = False
+            lock_reason = "卦点不足（突破境界小层或大境渡劫可获卦点）"
+
+        nodes_view.append({
+            **spec,
+            "lv": lv,
+            "unlocked": lv > 0,
+            "maxed": lv >= max_lv,
+            "can_unlock": can_unlock,
+            "lock_reason": lock_reason,
+            "req_realm_name": realm_names.get(req_stage, ""),
+        })
+
+    pol_label = "炽白 · 阳道（爆发）" if polarity == "yang" else ("玄黑 · 阴道（持续）" if polarity == "yin" else "未定两仪")
+    xiang_spec = CAT.BAGUA_NODE_MAP.get(str(xiang or ""))
+    xiang_label = xiang_spec["name"] if xiang_spec else "未定四象流派"
+
+    return {
+        "points_total": points_total,
+        "points_spent": points_spent,
+        "points_avail": points_avail,
+        "polarity": polarity,
+        "polarity_label": pol_label,
+        "xiang": xiang,
+        "xiang_label": xiang_label,
+        "cross_unlocked": cross_unlocked,
+        "active_hexagrams": active_hexagrams,
+        "bonuses": _calc_bagua_bonuses(xx),
+        "nodes": nodes_view,
+    }
 
 
 def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict:
@@ -3466,6 +3691,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "last_seal": {"element": seal.get("element") if seal_ttl > 0 else None, "ttl": seal_ttl},
             "last_reaction": str(se.get("last_reaction") or ""),
         },
+        "bagua": _compute_bagua_view(st, xx),
         "combat": {
             "hp": int(st.get("hp", stats["max_hp"])),
             "max_hp": int(stats["max_hp"]),
