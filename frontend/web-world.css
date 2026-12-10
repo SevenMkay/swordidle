@@ -16382,9 +16382,9 @@ body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn:active:not(:d
   display: block;
 }
 
-/* 底部紧凑题字 */
+/* 底部紧凑题字（position: static 让角标直接定位到 48×44 方印四角，绝不遮挡中心图标） */
 .web-combat-row.is-ink-scroll-bar .act-slot-body {
-  position: relative;
+  position: static;
   z-index: 2;
   width: 100%;
   display: flex;
@@ -16396,9 +16396,11 @@ body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn:active:not(:d
 }
 
 .web-combat-row.is-ink-scroll-bar .act-slot-body .web-act-main {
-  font-size: 9.5px;
+  position: relative;
+  z-index: 2;
+  font-size: 9px;
   font-weight: 800;
-  letter-spacing: 0.2px;
+  letter-spacing: 0.1px;
   max-width: 44px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -16408,31 +16410,43 @@ body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn:active:not(:d
 
 .web-combat-row.is-ink-scroll-bar .act-slot-body .web-act-meta {
   position: absolute;
-  top: -27px;
-  right: 1px;
-  font-size: 8.5px;
+  top: 2px;
+  right: 2px;
+  left: auto;
+  z-index: 3;
+  font-size: 8px;
   font-weight: 800;
-  padding: 0 2.5px;
+  padding: 0 2px;
   border-radius: 2px;
   line-height: 1.25;
-  background: rgba(248, 243, 232, 0.92);
+  background: rgba(250, 245, 234, 0.94);
   color: #255d4f;
   border: 1px solid rgba(37, 93, 79, 0.28);
   pointer-events: none;
 }
 
-/* 左上角精巧墨印键帽 */
+/* 绝技就绪时隐藏「就绪」角标（青玉墨框已表就绪），彻底还图标以清爽留白 */
+.web-combat-row.is-ink-scroll-bar .web-act-btn.is-skill.is-ready .web-act-meta {
+  display: none;
+}
+
+/* 左上角精巧墨印键帽（必须重置 right: auto，彻底修复被旧样式拉伸横跨整格遮挡图标！） */
 body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn .web-keycap {
   position: absolute;
-  top: 1.5px;
-  left: 1.5px;
-  z-index: 3;
+  top: 2px;
+  left: 2px;
+  right: auto !important;
+  bottom: auto;
+  width: auto !important;
   min-width: 13px;
+  max-width: 18px;
   height: 13px;
+  z-index: 3;
   padding: 0 2.5px;
+  margin: 0;
   border-radius: 2px;
-  background: rgba(28, 26, 23, 0.86);
-  border: 1px solid rgba(210, 174, 102, 0.52);
+  background: rgba(28, 26, 23, 0.88);
+  border: 1px solid rgba(210, 174, 102, 0.56);
   color: #f6efe0;
   font-size: 8.5px;
   font-weight: 800;
@@ -16441,6 +16455,7 @@ body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn .web-keycap {
   align-items: center;
   justify-content: center;
   box-shadow: none;
+  pointer-events: none;
 }
 
 /* ① 普攻·淬锋剑斩：焦墨漆底 + 鎏金连击珠 */
@@ -16714,6 +16729,50 @@ body.web-world-body .web-bottom-dock .web-controls-hint:focus-within {
   background: #9e3026;
   border-color: #7c221a;
   color: #fffdf7;
+}
+
+/* ⑦ 推荐新装浮标：侧挂于修为条左上方空隙，彻底移出技能栏正上方，零遮挡悬停弹卷与3D视野 */
+body.web-world-body .web-bottom-dock .web-rec-float-pill {
+  position: absolute;
+  left: 0;
+  bottom: 30px;
+  margin: 0;
+  z-index: 26;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 3px;
+  border: 1px solid rgba(37, 93, 79, 0.52);
+  background: linear-gradient(180deg, rgba(250, 246, 237, 0.96) 0%, rgba(236, 228, 211, 0.96) 100%);
+  box-shadow: 0 2px 8px rgba(18, 16, 13, 0.16);
+  font-size: 10.5px;
+}
+
+body.web-world-body.is-drawer-open .web-bottom-dock .web-rec-float-pill {
+  bottom: calc(100% + 4px);
+}
+
+/* ⑧ 技能宋纸悬停弹卷置顶层级（绝不被推荐新装或卷轴端头遮挡） */
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-skill-hover-tip {
+  bottom: calc(100% + 10px);
+  z-index: 70;
+}
+
+/* ⑨ 抽屉展开时底栏自动微缩，避免与右侧 404px 抽屉或修为条拥挤 */
+body.web-world-body.is-drawer-open .web-bottom-dock .web-combat-row.is-ink-scroll-bar {
+  padding: 3px 8px;
+  gap: 4px;
+}
+
+body.web-world-body.is-drawer-open .web-combat-row.is-ink-scroll-bar .web-act-btn {
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+}
+
+body.web-world-body.is-drawer-open .web-combat-row.is-ink-scroll-bar .xx-hotbar-btn {
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
 }
 
 .xx-offline-opt-top {

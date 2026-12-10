@@ -74,8 +74,8 @@ PRESERVED_FILES = (
 )
 
 EXPECTED_WEB_HTML_ASSETS = (
-    "./sword-idle.css?v=sw64",
-    "./web-world.css?v=sw64",
+    "./sword-idle.css?v=sw65",
+    "./web-world.css?v=sw65",
     "./vendor/three.min.js?v=r147",
     "./ink-icons.js?v=sw54",
     "./cultivation-analytics.js?v=sw60",
