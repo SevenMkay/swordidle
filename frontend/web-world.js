@@ -3614,9 +3614,32 @@
     }
   }
 
+  function readSkillUnlocks() {
+    const su = state.world?.xx?.skill_unlocks;
+    if (su && typeof su === 'object') return su;
+    const rStage = Number(state.world?.ascension?.stage ?? 0);
+    const subL = Number(state.world?.ascension?.sub_layer ?? 1);
+    return {
+      basic_slash: true,
+      element_spells: Boolean(state.world?.xx?.sword_elements?.chosen),
+      spirit_skill_q: rStage >= 1 || subL >= 6,
+      ult_wanjian_e: rStage >= 1,
+      hints: {
+        element_spells: '在【修行 → 本命剑脉】测定主/辅五行剑脉，习得飞剑五行法术！',
+        spirit_skill_q: '突破至【炼体六层】即可领悟剑气绝技 (Q)！',
+        ult_wanjian_e: '渡劫晋入【炼气境】即可领悟终极奥义【万剑归宗】(E)！',
+      },
+    };
+  }
+
   function renderXxSpellStrip() {
     const strip = $('#web-xx-spell-strip');
     if (!strip) return;
+    if (!readSkillUnlocks().element_spells) {
+      strip.hidden = true;
+      state.hudCache.xxSpellStripKey = 'locked';
+      return;
+    }
     const bar = state.world?.xx?.spell_bar;
     if (!Array.isArray(bar) || !bar.length) {
       strip.hidden = true;
@@ -3679,6 +3702,11 @@
     const btn = $('#btn-ult');
     const lbl = $('#web-ult-name') || $('#ult-lbl');
     const pct = $('#web-ult-pct') || $('#ult-pct');
+    const su = readSkillUnlocks();
+    if (btn) {
+      btn.hidden = !su.ult_wanjian_e;
+      if (!su.ult_wanjian_e) return;
+    }
     if (fill) fill.style.width = state.intentCharge + '%';
     if (btn) {
       const ready = state.intentCharge >= 100;
@@ -3695,6 +3723,7 @@
   }
 
   function chargeIntent(amount) {
+    if (!readSkillUnlocks().ult_wanjian_e) return;
     state.intentCharge = Math.min(100, state.intentCharge + amount);
     renderIntentBar();
     if (isHeroInTownPeaceZone()) return;
@@ -3712,6 +3741,11 @@
     const nameEl = $('#web-skill-name') || $('#spirit-skill-name');
     const cdEl = $('#web-skill-cd') || $('#spirit-skill-cd');
     if (!btn) return;
+    const su = readSkillUnlocks();
+    if (!su.spirit_skill_q) {
+      btn.hidden = true;
+      return;
+    }
     const ask = state.world?.spirit_bond?.active_skill || null;
     btn.hidden = false;
     const form = ask?.form || activeSpiritFormId();
@@ -6910,6 +6944,11 @@
   }
 
   function triggerUlt() {
+    const su = readSkillUnlocks();
+    if (!su.ult_wanjian_e) {
+      toast(su.hints?.ult_wanjian_e || '渡劫晋入【炼气境】即可领悟终极奥义【万剑归宗】(E)！');
+      return;
+    }
     if (isHeroInTownPeaceZone()) {
       warnTownPeaceZone();
       return;
@@ -6929,6 +6968,7 @@
   }
 
   async function triggerWanJianUlt() {
+    if (!readSkillUnlocks().ult_wanjian_e) return;
     if (isHeroInTownPeaceZone()) return;
     if (state.intentCharge < 100) return;
     if (Date.now() - state.lastUltAt < 1400) return;
@@ -7000,6 +7040,11 @@
   }
 
   async function triggerSpiritAssistCast() {
+    const su = readSkillUnlocks();
+    if (!su.spirit_skill_q) {
+      toast(su.hints?.spirit_skill_q || '突破至【炼体六层】即可领悟剑气绝技 (Q)！');
+      return;
+    }
     if (isHeroInTownPeaceZone()) {
       warnTownPeaceZone();
       return;
@@ -8837,6 +8882,24 @@
           <div class="xx-quota-strip">
             <span>每日修为丹额度</span>
             <b>已服 ${bt.daily_cult_pill_used ?? 0} · 余 ${bt.daily_cult_pill_quota ?? 50} / 上限 ${bt.daily_cult_pill_max ?? 150} 剂</b>
+          </div>
+        </section>
+
+        <section class="web-core-card xx-card">
+          <div class="v-card-head">
+            <div class="v-card-title">${uiIcoBox('sword', 'jade')}<span>晋升悟技路标</span></div>
+            <span class="v-pill">随境渐悟</span>
+          </div>
+          <div class="xx-skill-roadmap">
+            ${(Array.isArray(bt.skill_milestones) ? bt.skill_milestones : []).map((m) => `
+              <div class="xx-skill-mile ${m.unlocked ? 'is-done' : ''}">
+                <div class="xx-skill-mile-top">
+                  <span class="xx-skill-mile-key">${esc(m.key)}</span>
+                  <strong>${esc(m.name)}</strong>
+                </div>
+                <span class="xx-skill-mile-req">${m.unlocked ? '✓ 已悟' : esc(m.req)}</span>
+              </div>
+            `).join('')}
           </div>
         </section>
 

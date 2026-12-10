@@ -16775,6 +16775,75 @@ body.web-world-body.is-drawer-open .web-combat-row.is-ink-scroll-bar .xx-hotbar-
   max-width: 40px;
 }
 
+/* sw66: 技能随境界晋升渐进显隐 & 晋升悟技路标 */
+body.web-world-body .web-combat-row.is-ink-scroll-bar .web-act-btn[hidden] {
+  display: none !important;
+}
+
+.xx-skill-roadmap {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.xx-skill-mile {
+  padding: 5px 6px;
+  border-radius: 3px;
+  border: 1px solid rgba(28, 26, 23, 0.16);
+  background: #f6f1e6;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.xx-skill-mile.is-done {
+  border-color: rgba(37, 93, 79, 0.45);
+  background: #edf5f1;
+}
+
+.xx-skill-mile-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.xx-skill-mile-key {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgba(28, 26, 23, 0.82);
+  color: #f6efe0;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 14px;
+}
+
+.xx-skill-mile.is-done .xx-skill-mile-key {
+  background: #255d4f;
+}
+
+.xx-skill-mile-top strong {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #1c1a17;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xx-skill-mile-req {
+  font-size: 9.5px;
+  color: #6b655a;
+}
+
+.xx-skill-mile.is-done .xx-skill-mile-req {
+  color: #255d4f;
+  font-weight: 700;
+}
+
 .xx-offline-opt-top {
   display: flex;
   align-items: center;

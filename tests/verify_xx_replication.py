@@ -45,7 +45,7 @@ def test_stdlib_and_clean_tokens() -> None:
                     check(a.name.split(".")[0] in stdlib, f"{fname}: non-stdlib import {a.name}")
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 check(node.module.split(".")[0] in stdlib, f"{fname}: non-stdlib from {node.module}")
-    check(CAT.XX_VERSION == "sw63", f"Expected XX_VERSION sw63, got {CAT.XX_VERSION}")
+    check(CAT.XX_VERSION == "sw66", f"Expected XX_VERSION sw66, got {CAT.XX_VERSION}")
     check(len(CAT.REALM_BREAK_TABLE) == 10, "Expected 10 realms in REALM_BREAK_TABLE")
     check(len(CAT.ROOT_COMBOS) == 10, f"Expected 10 ROOT_COMBOS, got {len(CAT.ROOT_COMBOS)}")
     check(len(CAT.SWORD_SPELLS) == 55, f"Expected 55 SWORD_SPELLS, got {len(CAT.SWORD_SPELLS)}")
@@ -364,7 +364,7 @@ def test_economy_gear_tools_fish_alt_and_offline() -> None:
             shutil.copy(legacy_src, legacy_dst)
             eng_leg = sa.SwordWorldEngine(account_id="leg_xx", save_path=legacy_dst, fresh=False)
             snap_leg = eng_leg.snapshot()
-            check("xx" in snap_leg["world"] and snap_leg["world"]["xx"]["version"] == "sw63", "Legacy save should gain sw63 xx state")
+            check("xx" in snap_leg["world"] and snap_leg["world"]["xx"]["version"] == CAT.XX_VERSION, f"Legacy save should gain {CAT.XX_VERSION} xx state")
             check(legacy_src.read_bytes() == orig_bytes, "Real data/save.json must NEVER be modified!")
     print("[PASS] Economy (fish alt, real gear forge/enhance/repair/decompose, tools, lock/sell), 24h offline & legacy save")
 
@@ -571,6 +571,45 @@ def test_item_appraise_codex_and_offline_modes() -> None:
     print("[PASS] Item appraisal (鉴宝符), codex permanent mastery bonuses & offline modes (wander/meditate/rest)")
 
 
+def test_skill_progression_unlocks() -> None:
+    with tempfile.TemporaryDirectory() as td:
+        eng = sa.SwordWorldEngine(account_id="skprog", save_path=Path(td) / "skprog.json", fresh=True)
+        snap = eng.snapshot()
+        xx = snap["world"]["xx"]
+        su = xx["skill_unlocks"]
+        check(su["basic_slash"] is True, "Basic slash must be unlocked at S0L1")
+        check(su["element_spells"] is False, "Element spells must be locked before meridian awakening")
+        check(su["spirit_skill_q"] is False, "Spirit skill Q must be locked at S0L1")
+        check(su["ult_wanjian_e"] is False, "Ult E must be locked at S0L1")
+        check(all(sl["spell_id"] is None for sl in xx["spell_bar"]), "Fresh spell_bar must have zero equipped spells")
+        check(len(xx["breakthrough"]["skill_milestones"]) == 6, "Expected 6 skill milestones")
+
+        blocked = False
+        try:
+            eng.action({"action": "spirit_assist_cast"})
+        except ValueError:
+            blocked = True
+        check(blocked, "spirit_assist_cast must be rejected before 炼体六层")
+
+        eng.action({"action": "xx_meridian_set", "primary": "wood", "secondary": "fire"})
+        xx2 = eng.snapshot()["world"]["xx"]
+        check(xx2["skill_unlocks"]["element_spells"] is True, "Meridian awakening must unlock element_spells")
+        check(xx2["skill_unlocks"]["spirit_skill_q"] is False, "Q stays locked at S0L1 after awakening")
+        equipped_ids = [sl["spell_id"] for sl in xx2["spell_bar"] if sl["spell_id"]]
+        check(equipped_ids == ["wood_basic", "fire_basic"], f"Expected wood+fire basics, got {equipped_ids}")
+
+        eng.state["sub_layer"] = 6
+        xx3 = eng.snapshot()["world"]["xx"]
+        check(xx3["skill_unlocks"]["spirit_skill_q"] is True, "S0L6 must unlock Q skill")
+        check(xx3["skill_unlocks"]["ult_wanjian_e"] is False, "Ult E stays locked before 炼气境")
+
+        eng.state["realm_stage"] = 1
+        eng.state["sub_layer"] = 1
+        xx4 = eng.snapshot()["world"]["xx"]
+        check(xx4["skill_unlocks"]["ult_wanjian_e"] is True, "S1 炼气境 must unlock E WanJian ult")
+    print("[PASS] Progressive skill unlocks integrated with realm ascension (S0L1 -> Meridians -> S0L6 Q -> S1 E)")
+
+
 def main() -> None:
     test_stdlib_and_clean_tokens()
     test_guide8_full_walkthrough()
@@ -583,7 +622,8 @@ def main() -> None:
     test_cast_spell_and_spell_bar()
     test_commissions_chests_and_merit_shop()
     test_item_appraise_codex_and_offline_modes()
-    print("\nALL XXIDLE DEEP REPLICATION (SW63) BACKEND TESTS PASSED!")
+    test_skill_progression_unlocks()
+    print("\nALL XXIDLE DEEP REPLICATION (SW66) BACKEND TESTS PASSED!")
 
 
 if __name__ == "__main__":

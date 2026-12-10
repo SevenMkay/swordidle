@@ -8205,7 +8205,30 @@
     }
   }
 
+  function readSkillUnlocks() {
+    const su = state.world?.xx?.skill_unlocks;
+    if (su && typeof su === 'object') return su;
+    const rStage = Number(state.world?.ascension?.stage ?? 0);
+    const subL = Number(state.world?.ascension?.sub_layer ?? 1);
+    return {
+      basic_slash: true,
+      element_spells: Boolean(state.world?.xx?.sword_elements?.chosen),
+      spirit_skill_q: rStage >= 1 || subL >= 6,
+      ult_wanjian_e: rStage >= 1,
+      hints: {
+        element_spells: '在【修行 → 本命剑脉】测定主/辅五行剑脉，习得飞剑五行法术！',
+        spirit_skill_q: '突破至【炼体六层】即可领悟剑气绝技！',
+        ult_wanjian_e: '渡劫晋入【炼气境】即可领悟终极奥义【万剑归宗】！',
+      },
+    };
+  }
+
   function triggerUlt() {
+    const su = readSkillUnlocks();
+    if (!su.ult_wanjian_e) {
+      toast(su.hints?.ult_wanjian_e || '渡劫晋入【炼气境】即可领悟终极奥义【万剑归宗】！');
+      return;
+    }
     const sch = getActiveSchool(state.world);
     const ultName = sch.skills.ult?.name || '万剑归宗';
     if (state.intentCharge >= 100) void triggerWanJianUlt();
@@ -8224,6 +8247,7 @@
   }
 
   function chargeIntent(amount) {
+    if (!readSkillUnlocks().ult_wanjian_e) return;
     state.intentCharge = Math.min(100, state.intentCharge + amount);
     renderIntentBar();
     if (state.intentCharge >= 100 && state.tab === 'dao' && Date.now() - state.lastUltAt >= 1400) {
@@ -8237,7 +8261,16 @@
     const fill = $('#intent-fill');
     const btn = $('#btn-ult');
     const lbl = $('#ult-lbl');
+    const su = readSkillUnlocks();
+    if (btn) {
+      btn.hidden = !su.ult_wanjian_e;
+      if (!su.ult_wanjian_e) {
+        syncMobileSkillNextHint(su);
+        return;
+      }
+    }
     if (fill) fill.style.width = state.intentCharge + '%';
+    syncMobileSkillNextHint(su);
     if (btn) {
       const ready = state.intentCharge >= 100;
       btn.classList.toggle('is-ready', ready);
@@ -8249,6 +8282,7 @@
   }
 
   async function triggerWanJianUlt() {
+    if (!readSkillUnlocks().ult_wanjian_e) return;
     if (state.intentCharge < 100) return;
     if (Date.now() - state.lastUltAt < 1400) return;
     state.lastUltAt = Date.now();
@@ -8526,7 +8560,7 @@
     const strip = $('#mobile-xx-spell-strip');
     if (strip) {
       const rawBar = Array.isArray(xx.spell_bar) ? xx.spell_bar : [];
-      const activeSlots = rawBar.filter((s) => s && s.spell_id);
+      const activeSlots = readSkillUnlocks().element_spells ? rawBar.filter((s) => s && s.spell_id) : [];
       if (activeSlots.length === 0) {
         strip.hidden = true;
       } else {
@@ -9246,6 +9280,28 @@
     }
   }
 
+  function syncMobileSkillNextHint(su) {
+    const cluster = $('#stage-skill-cluster');
+    if (!cluster) return;
+    let hintEl = $('#mob-skill-next-hint');
+    const parts = [];
+    if (!su.spirit_skill_q) parts.push('炼体六层悟绝技');
+    if (!su.ult_wanjian_e) parts.push('炼气境悟万剑');
+    if (!parts.length) {
+      if (hintEl) hintEl.hidden = true;
+      return;
+    }
+    if (!hintEl) {
+      hintEl = document.createElement('span');
+      hintEl.id = 'mob-skill-next-hint';
+      hintEl.className = 'mob-skill-next-hint';
+      cluster.appendChild(hintEl);
+    }
+    hintEl.hidden = false;
+    const txt = parts.join(' · ');
+    if (hintEl.textContent !== txt) hintEl.textContent = txt;
+  }
+
   function updateSpiritSkillButton() {
     const sch = getActiveSchool(state.world);
     const skDef = sch.skills.skill;
@@ -9253,8 +9309,15 @@
     const nameEl = $('#spirit-skill-name');
     const cdEl = $('#spirit-skill-cd');
     if (!btn) return;
+    const su = readSkillUnlocks();
+    if (!su.spirit_skill_q) {
+      btn.hidden = true;
+      syncMobileSkillNextHint(su);
+      return;
+    }
     const ask = state.world?.spirit_bond?.active_skill || null;
     btn.hidden = false;
+    syncMobileSkillNextHint(su);
     const form = ask?.form || activeSpiritFormId();
     const remMs = Math.max(0, state.spiritSkillReadyAt - Date.now());
     const remSec = remMs / 1000;
@@ -9273,6 +9336,11 @@
   }
 
   async function triggerSpiritAssistCast() {
+    const su = readSkillUnlocks();
+    if (!su.spirit_skill_q) {
+      toast(su.hints?.spirit_skill_q || '突破至【炼体六层】即可领悟剑气绝技！');
+      return;
+    }
     const ask = state.world?.spirit_bond?.active_skill || null;
     if (!ask) return;
     if (state.spiritSkillReadyAt > Date.now() + 80) return;
@@ -10107,6 +10175,24 @@
             <span>每日修为丹额度</span>
             <b>余 ${Number(bt?.daily_cult_pill_quota ?? 50).toFixed(1).replace(/\.0$/, '')} / ${Number(bt?.daily_cult_pill_max ?? 150).toFixed(0)} 剂</b>
             <small>今日已服 ${Number(bt?.daily_cult_pill_used ?? 0).toFixed(1).replace(/\.0$/, '')}</small>
+          </div>
+        </div>
+
+        <div class="ink-card xx-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('sword', 'jade')}<span>晋升悟技路标</span></span>
+            <span class="v-pill">随境渐悟</span>
+          </div>
+          <div class="xx-skill-roadmap">
+            ${(Array.isArray(bt?.skill_milestones) ? bt.skill_milestones : []).map((m) => `
+              <div class="xx-skill-mile ${m.unlocked ? 'is-done' : ''}">
+                <div class="xx-skill-mile-top">
+                  <span class="xx-skill-mile-key">${esc(m.key)}</span>
+                  <strong>${esc(m.name)}</strong>
+                </div>
+                <span class="xx-skill-mile-req">${m.unlocked ? '✓ 已悟' : esc(m.req)}</span>
+              </div>
+            `).join('')}
           </div>
         </div>
 

@@ -421,7 +421,7 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
         "codex": {
             "items": ["pill_hp_t1", "pill_mp_t1", "pill_break_t0"],
             "mobs": [],
-            "spells": ["metal_basic", "wood_basic", "water_basic", "fire_basic", "earth_basic"],
+            "spells": [],
         },
         "offline_mode": "wander",
         "spell_cooldowns": {},
@@ -437,7 +437,7 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
             "secondary": None,
             "resets_used": 0,
             "levels": el_levels,
-            "active_slots": ["metal_basic", None, None, None, None, None],
+            "active_slots": [None, None, None, None, None, None],
             "unlocked_spells": {
                 "metal_basic": 1,
                 "wood_basic": 1,
@@ -554,19 +554,25 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
             if int(q) > 0:
                 iid, _ = _parse_ikey(k)
                 _record_codex_item(xx, iid)
-    for sid, rk in (xx["sword_elements"].get("unlocked_spells") or {}).items():
-        if int(rk) > 0:
-            _record_codex_spell(xx, str(sid))
+    if xx["sword_elements"].get("chosen"):
+        for sid, rk in (xx["sword_elements"].get("unlocked_spells") or {}).items():
+            if int(rk) > 0:
+                sp_el = (CAT.SWORD_SPELL_MAP.get(str(sid)) or {}).get("element")
+                if sp_el in (xx["sword_elements"].get("primary"), xx["sword_elements"].get("secondary")):
+                    _record_codex_spell(xx, str(sid))
     for mob_id in (st.get("codex_mobs") or []):
         _record_codex_mob(xx, str(mob_id))
-    # Ensure active_slots length matches current realm unlock
+    # Ensure active_slots length matches current realm unlock; keep empty until meridians are awakened
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
     sub_l = max(1, int(st.get("sub_layer", 1)))
     want_slots = max_spell_slots_for(r_stage, sub_l)
-    slots = list(xx["sword_elements"].get("active_slots") or [])
-    while len(slots) < want_slots:
-        slots.append(None)
-    xx["sword_elements"]["active_slots"] = slots[:want_slots]
+    if not xx["sword_elements"].get("chosen"):
+        xx["sword_elements"]["active_slots"] = [None] * want_slots
+    else:
+        slots = list(xx["sword_elements"].get("active_slots") or [])
+        while len(slots) < want_slots:
+            slots.append(None)
+        xx["sword_elements"]["active_slots"] = slots[:want_slots]
     xx["version"] = CAT.XX_VERSION
     return xx
 
@@ -2561,11 +2567,13 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         se["chosen"] = True
         se["primary"] = primary
         se["secondary"] = secondary
-        # Auto-equip primary & secondary basics into slots 0 & 1
+        # Auto-equip primary & secondary basics into slots 0 & 1 and record in codex
         slots = se["active_slots"]
         slots[0] = f"{primary}_basic"
+        _record_codex_spell(xx, f"{primary}_basic")
         if len(slots) > 1:
             slots[1] = f"{secondary}_basic"
+            _record_codex_spell(xx, f"{secondary}_basic")
         combo = CAT.get_root_combo(primary, secondary)
         c_nm = f" · 合击「{combo['name']}」" if combo else ""
         engine._log(f"⚔️ 觉醒本命剑脉：主【{CAT.ELEMENTS[primary]['title']}】+ 辅【{CAT.ELEMENTS[secondary]['title']}】{c_nm}")
@@ -3308,11 +3316,12 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         "mob_dmg_pct": codex_bon["mob_dmg_pct"],
     }
 
-    # Direct combat hotbar projection (6..8 slots)
+    # Direct combat hotbar projection (6..8 slots; empty until meridians are chosen)
     cds = se.get("cooldowns") or {}
     spell_bar_view: list[dict] = []
+    se_chosen = bool(se.get("chosen", False))
     for s_idx, sid in enumerate(se.get("active_slots") or []):
-        sp = CAT.SWORD_SPELL_MAP.get(sid) if sid else None
+        sp = CAT.SWORD_SPELL_MAP.get(sid) if (se_chosen and sid) else None
         if sp:
             cd_rem = max(0.0, round(float(cds.get(sid, 0.0)) - now, 2))
             mp_c = _spell_mp_cost(xx, sp)
@@ -3343,6 +3352,33 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
                 "unlocked": False,
             })
 
+    # Progressive combat skill unlocks tied directly to realm ascension & meridian awakening
+    q_unlocked = bool(r_stage >= 1 or sub_l >= 6)
+    e_unlocked = bool(r_stage >= 1)
+    slot7_unlocked = bool(r_stage >= 3 or (r_stage == 2 and sub_l >= 4))
+    slot8_unlocked = bool(r_stage >= 3)
+    skill_unlocks_view = {
+        "basic_slash": True,
+        "element_spells": se_chosen,
+        "spirit_skill_q": q_unlocked,
+        "ult_wanjian_e": e_unlocked,
+        "slot_7": slot7_unlocked,
+        "slot_8": slot8_unlocked,
+        "hints": {
+            "element_spells": "在【修行 → 本命剑脉】测定主/辅五行剑脉，习得飞剑五行法术！",
+            "spirit_skill_q": "突破至【炼体六层】即可领悟剑气绝技 (Q)！",
+            "ult_wanjian_e": "渡劫晋入【炼气境】即可领悟终极奥义【万剑归宗】(E)！",
+        },
+    }
+    skill_milestones_view = [
+        {"id": "basic", "req": "炼体一层", "name": "淬锋剑斩", "key": "␣", "unlocked": True},
+        {"id": "elements", "req": "测定剑脉", "name": "五行剑诀", "key": "剑脉", "unlocked": se_chosen},
+        {"id": "spirit_q", "req": "炼体六层", "name": "剑气绝技", "key": "Q", "unlocked": q_unlocked},
+        {"id": "ult_e", "req": "炼气一层", "name": "万剑归宗", "key": "E", "unlocked": e_unlocked},
+        {"id": "slot7", "req": "筑基四层", "name": "七槽·精研", "key": "7槽", "unlocked": slot7_unlocked},
+        {"id": "slot8", "req": "金丹一层", "name": "八槽·绝学", "key": "8槽", "unlocked": slot8_unlocked},
+    ]
+
     return {
         "version": CAT.XX_VERSION,
         "schedule": {
@@ -3365,6 +3401,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         "offline_mode": str(xx.get("offline_mode") or "wander"),
         "offline_modes_meta": CAT.OFFLINE_MODES,
         "spell_bar": spell_bar_view,
+        "skill_unlocks": skill_unlocks_view,
         "breakthrough": {
             "stage": r_stage,
             "sub_layer": sub_l,
@@ -3383,6 +3420,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "can_tribulation": is_major and (cur_exp >= max_exp),
             "daily_cult_pill_used": round(float(cult.get("cult_pill_used_today", 0.0)), 1),
             "daily_cult_pill_quota": round(float(cult.get("cult_pill_quota", 50.0)), 1),
+            "skill_milestones": skill_milestones_view,
             "daily_cult_pill_max": round(float(cult.get("cult_pill_max", 150.0)), 1),
             "cult_art_name": str(cult.get("art_name", "青云吐纳诀")),
             "cult_art_tier": str(cult.get("art_tier", "黄阶")),

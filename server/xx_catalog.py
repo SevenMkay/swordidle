@@ -11,7 +11,7 @@ Pure Python standard library only. Single source of truth for:
 """
 from __future__ import annotations
 
-XX_VERSION = "sw63"
+XX_VERSION = "sw66"
 
 # ---------------------------------------------------------------------------
 # 1. Quality Tiers

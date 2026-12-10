@@ -6972,6 +6972,10 @@ class SwordWorldEngine:
             issue = f"剑灵轶事「{spec['title']}」领奖成功：{spec['reward_text']}"
             self._log("📖 " + issue)
         elif act == "spirit_assist_cast":
+            r_stage_q = int(st.get("realm_stage", 0))
+            sub_l_q = max(1, int(st.get("sub_layer", 1)))
+            if r_stage_q < 1 and sub_l_q < 6:
+                raise ValueError("突破至【炼体六层】即可领悟剑气绝技 (Q)！")
             now = time.time()
             school = self._active_school()
             skill = school["skills"]["skill"]

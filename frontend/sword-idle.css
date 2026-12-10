@@ -16859,6 +16859,8 @@ body:not(.web-world-body) .bag-socket[data-gear-tier="7"] {
 }
 
 .stage-skill-cluster.mobile-skill-bar {
+  display: flex;
+  align-items: stretch;
   padding: 3px 4px;
   gap: 4px;
   border-radius: 4px;
@@ -16870,6 +16872,8 @@ body:not(.web-world-body) .bag-socket[data-gear-tier="7"] {
 .stage-skill-cluster.mobile-skill-bar .mob-basic-skill-btn,
 .stage-skill-cluster.mobile-skill-bar .spirit-skill-btn,
 .stage-skill-cluster.mobile-skill-bar .stage-ult-btn {
+  flex: 1 1 0;
+  min-width: 0;
   border-radius: 3px;
   border: 1px solid rgba(38, 34, 29, 0.32);
   background: linear-gradient(180deg, #fdfaf2 0%, #efe6d4 100%);
@@ -16879,4 +16883,91 @@ body:not(.web-world-body) .bag-socket[data-gear-tier="7"] {
 .stage-skill-cluster.mobile-skill-bar .spirit-skill-btn.is-ready {
   border-color: #255d4f;
   background: linear-gradient(180deg, #f3faf7 0%, #dfeee8 100%);
+}
+
+/* sw66 移动端技能渐进解锁 & 晋升悟技路标 */
+.stage-skill-cluster.mobile-skill-bar [hidden] {
+  display: none !important;
+}
+
+.mob-skill-next-hint {
+  flex: 1.8 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border-radius: 3px;
+  border: 1px dashed rgba(38, 34, 29, 0.24);
+  background: rgba(250, 246, 237, 0.62);
+  color: #6b655a;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xx-skill-roadmap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.xx-skill-mile {
+  padding: 5px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(28, 26, 23, 0.16);
+  background: #f6f1e6;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.xx-skill-mile.is-done {
+  border-color: rgba(37, 93, 79, 0.45);
+  background: #edf5f1;
+}
+
+.xx-skill-mile-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.xx-skill-mile-key {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgba(28, 26, 23, 0.82);
+  color: #f6efe0;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 14px;
+}
+
+.xx-skill-mile.is-done .xx-skill-mile-key {
+  background: #255d4f;
+}
+
+.xx-skill-mile-top strong {
+  font-size: 11px;
+  font-weight: 800;
+  color: #1c1a17;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xx-skill-mile-req {
+  font-size: 9.5px;
+  color: #6b655a;
+}
+
+.xx-skill-mile.is-done .xx-skill-mile-req {
+  color: #255d4f;
+  font-weight: 700;
 }
