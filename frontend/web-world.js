@@ -8488,8 +8488,8 @@
     openWorldMapModal();
   }
 
-  const WM_SVG_W = 760;
-  const WM_SVG_H = 480;
+  const WM_SVG_W = 820;
+  const WM_SVG_H = 500;
   const WM_ZOOM_MIN = 1.0;
   const WM_ZOOM_MAX = 2.6;
 
@@ -8692,6 +8692,25 @@
     return '';
   }
 
+  // 山海九州舆图 · 手工精排宋画堪舆坐标（严格保持方位与同心层次，彻底杜绝任何图标与名牌重叠）
+  const WM_LAYOUT_POS = {
+    sanctum:   { sx: 410, sy: 252, lblPos: 'below' },
+    // 内环 · 炼体新手四境（错落排布，避开南北主轴中环节点）
+    foothill:  { sx: 332, sy: 158, lblPos: 'left'  },
+    bamboo:    { sx: 556, sy: 224, lblPos: 'right' },
+    brook:     { sx: 274, sy: 276, lblPos: 'below' },
+    grove:     { sx: 478, sy: 342, lblPos: 'right' },
+    // 中环 · 炼气/筑基/金丹三境
+    tomb:      { sx: 432, sy: 74,  lblPos: 'right' },
+    stream:    { sx: 136, sy: 248, lblPos: 'below' },
+    pillars:   { sx: 382, sy: 426, lblPos: 'below' },
+    // 外环 · 元婴/化神/仙道秘境 + 东海古剑礁
+    frost:     { sx: 152, sy: 102, lblPos: 'below' },
+    crimson:   { sx: 676, sy: 104, lblPos: 'below' },
+    lotus:     { sx: 170, sy: 398, lblPos: 'below' },
+    east_reef: { sx: 672, sy: 394, lblPos: 'below' },
+  };
+
   function renderWorldMapModal() {
     const card = $('#world-map-card');
     if (!card) return;
@@ -8702,14 +8721,10 @@
     const worldR = Math.max(40, Number(snap.worldRadius || 236));
     const curCid = resolveRegionCanonicalId(snap.landmark?.id || snap.nearestLandmark, snap.landmark);
 
-    const W = 760;
-    const H = 480;
-    const CX = 380;
-    const CY = 240;
-    const scaleX = 290 / worldR;
-    const scaleY = 186 / worldR;
-    const mapX = (wx) => CX + Math.max(-worldR, Math.min(worldR, Number(wx || 0))) * scaleX;
-    const mapY = (wz) => CY + Math.max(-worldR, Math.min(worldR, Number(wz || 0))) * scaleY;
+    const W = WM_SVG_W;
+    const H = WM_SVG_H;
+    const CX = 410;
+    const CY = 252;
 
     const engLmById = Object.create(null);
     for (const lm of (snap.landmarks || [])) {
@@ -8722,96 +8737,112 @@
       const eng = engLmById[r.id] || null;
       const rx = eng?.x !== undefined ? Number(eng.x) : r.x;
       const rz = eng?.z !== undefined ? Number(eng.z) : r.z;
-      const terR = Number(eng?.territoryR || r.territoryR || (r.isTown ? 23 : 34));
+      const layout = WM_LAYOUT_POS[r.id] || {
+        sx: CX + (rx / worldR) * 310,
+        sy: CY + (rz / worldR) * 190,
+        lblPos: 'below',
+      };
       const danger = computeRegionDanger(r.id, realmStage, eng);
       const pal = BIOME_MAP_PALETTES[r.id] || BIOME_MAP_PALETTES.sanctum;
       return {
         ...r,
         x: rx,
         z: rz,
-        sx: mapX(rx),
-        sy: mapY(rz),
-        rxPx: terR * scaleX,
-        ryPx: terR * scaleY,
+        sx: layout.sx,
+        sy: layout.sy,
+        lblPos: layout.lblPos || 'below',
         danger,
         pal,
         isCurrent: r.id === curCid,
       };
     });
+    const regById = Object.create(null);
+    for (const r of regions) regById[r.id] = r;
 
-    const px = mapX(snap.player?.x || 0);
-    const py = mapY(snap.player?.z || 0);
+    // 玩家与同道坐标映射到堪舆画卷（按最近地标平滑插值，始终贴合所在区域）
+    const worldToMap = (wx, wz) => {
+      let best = regions[0];
+      let bestD = Infinity;
+      for (const r of regions) {
+        const d = Math.hypot((wx || 0) - r.x, (wz || 0) - r.z);
+        if (d < bestD) { bestD = d; best = r; }
+      }
+      if (best && bestD < 46) {
+        const dx = ((wx || 0) - best.x) * 0.85;
+        const dz = ((wz || 0) - best.z) * 0.72;
+        return {
+          x: Math.max(40, Math.min(W - 40, best.sx + dx)),
+          y: Math.max(40, Math.min(H - 40, best.sy + dz)),
+        };
+      }
+      return {
+        x: Math.max(40, Math.min(W - 40, CX + ((wx || 0) / worldR) * 310)),
+        y: Math.max(40, Math.min(H - 40, CY + ((wz || 0) / worldR) * 190)),
+      };
+    };
+
+    const pPt = worldToMap(snap.player?.x || 0, snap.player?.z || 0);
+    const px = pPt.x;
+    const py = pPt.y;
     const peers = squadActive && Array.isArray(snap.peers) ? snap.peers : [];
 
-    // 蜿蜒墨溪 SVG 路径（动态随 streamPoints / 世界半径生成）
-    const streamPts = resolveStreamPoints(snap);
-    const streamPathD = streamPts
-      .map((pt, i) => `${i === 0 ? 'M' : 'L'}${mapX(pt.x).toFixed(1)} ${mapY(pt.z).toFixed(1)}`)
-      .join(' ');
-
-    // 青云仙镇向十外域的蜿蜒石道
-    const townReg = regions.find((r) => r.isTown) || { sx: CX, sy: CY };
-    const outerRegs = regions.filter((r) => !r.isTown);
-    const roadPaths = outerRegs.map((r, i) => {
-      const mx = (townReg.sx + r.sx) * 0.5;
-      const my = (townReg.sy + r.sy) * 0.5;
-      const dx = r.sx - townReg.sx;
-      const dy = r.sy - townReg.sy;
+    // 层次分明的蜿蜒山海古道（仙镇 -> 内环 -> 中环 -> 外环，绝不横穿文字）
+    const roadPairs = [
+      ['sanctum', 'foothill'], ['sanctum', 'bamboo'], ['sanctum', 'brook'], ['sanctum', 'grove'],
+      ['foothill', 'tomb'], ['foothill', 'frost'],
+      ['brook', 'stream'], ['brook', 'lotus'],
+      ['grove', 'pillars'],
+      ['bamboo', 'crimson'], ['bamboo', 'east_reef'],
+    ];
+    const roadPaths = roadPairs.map(([aId, bId], i) => {
+      const a = regById[aId] || WM_LAYOUT_POS[aId];
+      const b = regById[bId] || WM_LAYOUT_POS[bId];
+      if (!a || !b) return '';
+      const mx = (a.sx + b.sx) * 0.5;
+      const my = (a.sy + b.sy) * 0.5;
+      const dx = b.sx - a.sx;
+      const dy = b.sy - a.sy;
       const len = Math.max(1, Math.hypot(dx, dy));
-      const bend = (i % 2 === 0 ? 1 : -1) * Math.min(20, len * 0.13);
-      const qx = mx - (dy / len) * bend;
-      const qy = my + (dx / len) * bend;
-      return `M${townReg.sx.toFixed(1)} ${townReg.sy.toFixed(1)} Q${qx.toFixed(1)} ${qy.toFixed(1)} ${r.sx.toFixed(1)} ${r.sy.toFixed(1)}`;
-    });
+      const bend = (i % 2 === 0 ? 1 : -1) * Math.min(16, len * 0.10);
+      return `M${a.sx} ${a.sy} Q${(mx - (dy / len) * bend).toFixed(1)} ${(my + (dx / len) * bend).toFixed(1)} ${b.sx} ${b.sy}`;
+    }).filter(Boolean);
 
-    // 中/外环放射状分界淡线
-    const outerDivRegs = outerRegs.filter((r) => Number(r.ring || 0) >= 2);
-    const sortedAngles = outerDivRegs
-      .map((r) => Math.atan2(r.sy - CY, r.sx - CX))
-      .sort((a, b) => a - b);
-    const ring1Rx = 82 * scaleX;
-    const ring1Ry = 82 * scaleY;
-    const ring2Rx = 158 * scaleX;
-    const ring2Ry = 158 * scaleY;
-    const dividerLines = sortedAngles.map((a1, i) => {
-      const a2 = i + 1 < sortedAngles.length ? sortedAngles[i + 1] : sortedAngles[0] + Math.PI * 2;
-      const mid = (a1 + a2) * 0.5;
-      return {
-        x1: CX + Math.cos(mid) * (ring1Rx + 4),
-        y1: CY + Math.sin(mid) * (ring1Ry + 4),
-        x2: CX + Math.cos(mid) * 336,
-        y2: CY + Math.sin(mid) * 212,
-      };
-    });
+    // 蜿蜒墨溪青绿河道（串联雪峰西麓 -> 寒潭 -> 青莲秘境）
+    const streamPathD = 'M116 42 C104 114 148 176 136 248 C124 316 154 358 170 408 C178 434 166 458 158 474';
 
-    // 灵境微标（适配 236 同心世界坐标，零遮挡）
-    const spiritMarkers = [
-      { name: '青竹灵境', x: 96,   z: 16,  align: 'left' },
-      { name: '寒渊灵境', x: -158, z: 54,  align: 'right' },
-      { name: '太虚灵境', x: 64,   z: 152, align: 'left' },
-    ].map((m) => ({ ...m, sx: mapX(m.x), sy: mapY(m.z) }));
+    // 四阶分域升仙台清晰金菱坐标（紧邻各自所在域，零重叠，支持一键御剑直达）
+    const terracePins = [
+      { id: 'ascend_t1', label: '一阶升仙台', sx: 410, sy: 204, minStage: 0, maxStage: 0 },
+      { id: 'ascend_t2', label: '二阶升仙台', sx: 186, sy: 212, minStage: 1, maxStage: 1 },
+      { id: 'ascend_t3', label: '三阶升仙台', sx: 492, sy: 102, minStage: 2, maxStage: 3 },
+      { id: 'ascend_t4', label: '四阶升仙台', sx: 224, sy: 372, minStage: 4, maxStage: 9 },
+    ];
 
     const dangerColors = {
       safe: '#255d4f',
-      fair: '#2b6150',
-      danger: '#966517',
-      deadly: '#9e3026',
+      fair: '#2b6b58',
+      danger: '#a66b18',
+      deadly: '#a63428',
     };
 
-    const terraceSy = mapY(-24);
+    const compactTier = (r) => {
+      if (r.isTown) return '安全区';
+      const raw = String(r.tierLabel || r.ringTag || '').replace(/^.*·\s*/, '').trim();
+      return raw || '历练';
+    };
 
     const svgHtml = `
-      <svg class="world-map-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="山海九州同心舆图宋画全卷">
+      <svg class="world-map-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="山海九州宋画堪舆全图">
         <defs>
-          <radialGradient id="wm-paper-grad" cx="50%" cy="46%" r="64%">
-            <stop offset="0%" stop-color="#fbf7ee"/>
-            <stop offset="64%" stop-color="#f1e8d6"/>
-            <stop offset="100%" stop-color="#e1d3b8"/>
+          <radialGradient id="wm-paper-grad" cx="50%" cy="48%" r="68%">
+            <stop offset="0%" stop-color="#fcf9f1"/>
+            <stop offset="68%" stop-color="#f3ecdc"/>
+            <stop offset="100%" stop-color="#e5dac2"/>
           </radialGradient>
           ${regions.map((r) => `
-            <radialGradient id="wm-zone-${esc(r.id)}" cx="50%" cy="50%" r="54%">
-              <stop offset="0%" stop-color="${esc(r.pal.hex)}" stop-opacity="${r.isTown ? '0.24' : '0.28'}"/>
-              <stop offset="65%" stop-color="${esc(r.pal.hex)}" stop-opacity="${r.isTown ? '0.12' : '0.15'}"/>
+            <radialGradient id="wm-zone-${esc(r.id)}" cx="50%" cy="50%" r="55%">
+              <stop offset="0%" stop-color="${esc(r.pal.hex)}" stop-opacity="${r.isTown ? '0.16' : '0.20'}"/>
+              <stop offset="62%" stop-color="${esc(r.pal.hex)}" stop-opacity="0.07"/>
               <stop offset="100%" stop-color="${esc(r.pal.hex)}" stop-opacity="0"/>
             </radialGradient>
           `).join('')}
@@ -8819,112 +8850,103 @@
 
         <rect x="0" y="0" width="${W}" height="${H}" fill="url(#wm-paper-grad)"/>
 
-        <!-- 宋画双框栏线与四角书角纹 -->
-        <rect x="10" y="10" width="${W - 20}" height="${H - 20}" fill="none" stroke="#1d1b18" stroke-opacity="0.26" stroke-width="1.2"/>
-        <rect x="16" y="16" width="${W - 32}" height="${H - 32}" fill="none" stroke="#8a611c" stroke-opacity="0.24" stroke-width="0.85"/>
+        <!-- 宋画双框栏线 -->
+        <rect x="10" y="10" width="${W - 20}" height="${H - 20}" fill="none" stroke="#1d1b18" stroke-opacity="0.22" stroke-width="1.1"/>
+        <rect x="15" y="15" width="${W - 30}" height="${H - 30}" fill="none" stroke="#8a611c" stroke-opacity="0.20" stroke-width="0.8"/>
 
-        <!-- 远山泼墨剪影（北峰与南岭） -->
-        <path d="M18 112 Q98 46 184 96 T364 68 T556 90 T742 58 L742 146 L18 146 Z" fill="#3a3329" fill-opacity="0.048"/>
-        <path d="M18 416 Q138 358 268 398 T516 372 T742 406 L742 462 L18 462 Z" fill="#3a3329" fill-opacity="0.052"/>
+        <!-- 远岫淡墨山影（北峰与南岭，留白通透） -->
+        <path d="M16 98 Q104 42 204 86 T410 56 T620 82 T804 52 L804 128 L16 128 Z" fill="#3a3329" fill-opacity="0.042"/>
+        <path d="M16 436 Q152 384 304 418 T572 392 T804 424 L804 484 L16 484 Z" fill="#3a3329" fill-opacity="0.045"/>
 
-        <!-- 中/外环微淡放射状分界线 -->
-        ${dividerLines.map((ln) => `
-          <line x1="${ln.x1.toFixed(1)}" y1="${ln.y1.toFixed(1)}" x2="${ln.x2.toFixed(1)}" y2="${ln.y2.toFixed(1)}" stroke="#4a3e2e" stroke-opacity="0.13" stroke-width="0.9" stroke-dasharray="4 6"/>
-        `).join('')}
+        <!-- 极轻同心两道淡墨弧（示意内环/中环，不喧宾夺主） -->
+        <ellipse cx="${CX}" cy="${CY}" rx="154" ry="102" fill="none" stroke="#2d6e58" stroke-opacity="0.16" stroke-width="0.95" stroke-dasharray="4 6"/>
+        <ellipse cx="${CX}" cy="${CY}" rx="276" ry="176" fill="none" stroke="#8a611c" stroke-opacity="0.16" stroke-width="0.95" stroke-dasharray="5 7"/>
 
-        <!-- 同心三环淡墨虚线界环：r = 82 (内环·炼体新手环) & r = 158 (中环·炼气至金丹) -->
-        <ellipse cx="${CX}" cy="${CY}" rx="${ring2Rx.toFixed(1)}" ry="${ring2Ry.toFixed(1)}" fill="none" stroke="#8a611c" stroke-opacity="0.34" stroke-width="1.15" stroke-dasharray="6 5"/>
-        <ellipse cx="${CX}" cy="${CY}" rx="${ring1Rx.toFixed(1)}" ry="${ring1Ry.toFixed(1)}" fill="none" stroke="#2d6e58" stroke-opacity="0.38" stroke-width="1.15" stroke-dasharray="5 4"/>
-        <text x="${(CX + ring1Rx * 0.72).toFixed(1)}" y="${(CY - ring1Ry * 0.74).toFixed(1)}" font-size="8.8" fill="#2d6e58" fill-opacity="0.85" font-weight="700">内环 · 炼体新手环</text>
-        <text x="${(CX + ring2Rx * 0.72).toFixed(1)}" y="${(CY - ring2Ry * 0.74).toFixed(1)}" font-size="8.8" fill="#8a611c" fill-opacity="0.85" font-weight="700">中环 · 炼气至金丹</text>
-
-        <!-- 十一域矿物色泼墨疆域与虚墨疆界环 -->
+        <!-- 柔雅矿物色水墨晕染（彻底去除 11 个杂乱虚线圆） -->
         ${regions.map((r) => `
-          <g class="wm-zone-area">
-            <ellipse cx="${r.sx.toFixed(1)}" cy="${r.sy.toFixed(1)}" rx="${(r.rxPx * 1.18).toFixed(1)}" ry="${(r.ryPx * 1.18).toFixed(1)}" fill="url(#wm-zone-${esc(r.id)})"/>
-            <ellipse cx="${r.sx.toFixed(1)}" cy="${r.sy.toFixed(1)}" rx="${(r.rxPx * 0.96).toFixed(1)}" ry="${(r.ryPx * 0.96).toFixed(1)}" fill="none" stroke="${esc(r.pal.hex)}" stroke-opacity="${r.isCurrent ? '0.72' : '0.46'}" stroke-width="${r.isCurrent ? '1.6' : '1.15'}" stroke-dasharray="5 4"/>
-          </g>
+          <ellipse cx="${r.sx}" cy="${r.sy}" rx="${r.isTown ? 58 : 48}" ry="${r.isTown ? 42 : 34}" fill="url(#wm-zone-${esc(r.id)})"/>
         `).join('')}
 
-        <!-- 青云仙镇通往七域的蜿蜒石道 -->
+        <!-- 蜿蜒墨溪青绿河道与东海湾 -->
+        <path d="${streamPathD}" fill="none" stroke="#5393a8" stroke-opacity="0.20" stroke-width="11" stroke-linecap="round"/>
+        <path d="${streamPathD}" fill="none" stroke="#2d6c85" stroke-opacity="0.44" stroke-width="4.0" stroke-linecap="round"/>
+        <path d="${streamPathD}" fill="none" stroke="#fbf7ee" stroke-opacity="0.62" stroke-width="1.1" stroke-linecap="round"/>
+        <ellipse cx="672" cy="394" rx="34" ry="19" fill="#3a7c8c" fill-opacity="0.15"/>
+
+        <!-- 层次分明的山海石道 -->
         ${roadPaths.map((d) => `
-          <path d="${d}" fill="none" stroke="#967442" stroke-opacity="0.22" stroke-width="4.2" stroke-linecap="round"/>
-          <path d="${d}" fill="none" stroke="#6c502a" stroke-opacity="0.30" stroke-width="1.15" stroke-dasharray="4 4" stroke-linecap="round"/>
+          <path d="${d}" fill="none" stroke="#a08354" stroke-opacity="0.22" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="${d}" fill="none" stroke="#785d34" stroke-opacity="0.28" stroke-width="0.95" stroke-dasharray="3.5 4.5" stroke-linecap="round"/>
         `).join('')}
 
-        <!-- 蜿蜒墨溪三层水墨河道 -->
-        <path d="${streamPathD}" fill="none" stroke="#4c8ca6" stroke-opacity="0.22" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="${streamPathD}" fill="none" stroke="#2d6684" stroke-opacity="0.42" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="${streamPathD}" fill="none" stroke="#faf5ea" stroke-opacity="0.54" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- 极简四向方位微印 -->
+        <text x="${CX}" y="31" text-anchor="middle" font-size="11" fill="#8f2c22" font-weight="700" letter-spacing="2">北</text>
+        <text x="${CX}" y="${H - 21}" text-anchor="middle" font-size="10.5" fill="#6b6152" font-weight="700" letter-spacing="2">南</text>
+        <text x="27" y="${CY + 4}" text-anchor="start" font-size="10.5" fill="#6b6152" font-weight="700">西</text>
+        <text x="${W - 27}" y="${CY + 4}" text-anchor="end" font-size="10.5" fill="#6b6152" font-weight="700">东</text>
 
-        <!-- 留白云气 -->
-        <ellipse cx="272" cy="196" rx="46" ry="12" fill="#fcf8ee" fill-opacity="0.48" transform="rotate(-14 272 196)"/>
-        <ellipse cx="486" cy="296" rx="52" ry="13" fill="#fcf8ee" fill-opacity="0.44" transform="rotate(12 486 296)"/>
-
-        <!-- 四象方位印 -->
-        <text x="${CX}" y="34" text-anchor="middle" font-size="11.5" fill="#7c281f" font-weight="700" letter-spacing="1.2">北 · 剑冢雪原</text>
-        <text x="${CX}" y="${H - 22}" text-anchor="middle" font-size="11.5" fill="#5a5042" font-weight="700" letter-spacing="1.2">南 · 太虚青莲</text>
-        <text x="28" y="${CY + 4}" text-anchor="start" font-size="11.5" fill="#5a5042" font-weight="700">西</text>
-        <text x="${W - 28}" y="${CY + 4}" text-anchor="end" font-size="11.5" fill="#5a5042" font-weight="700">东</text>
-
-        <!-- 升仙台微标 -->
-        <g transform="translate(${CX},${terraceSy.toFixed(1)})">
-          <polygon points="0,-6.5 6.5,0 0,6.5 -6.5,0" fill="#c99535" fill-opacity="0.32" stroke="#8a611c" stroke-width="1.2"/>
-          <circle cx="0" cy="0" r="1.8" fill="#8a611c"/>
-          <text x="10" y="3.5" font-size="10" fill="#8a611c" font-weight="700">升仙台</text>
+        <!-- 东南角「东海古剑礁」观景小印 -->
+        <g transform="translate(672,394)" opacity="0.82">
+          <path d="M-12 6 L-5 -8 L2 2 L8 -6 L14 6 Z" fill="#2c4e59" fill-opacity="0.72"/>
+          <path d="M-2 -11 L3 4" stroke="#9e3026" stroke-width="1.6" stroke-linecap="round"/>
+          <text x="0" y="20" text-anchor="middle" font-size="9.5" fill="#3a5962" font-weight="600">东海古剑礁</text>
         </g>
 
-        <!-- 山海灵境入口微标 -->
-        ${spiritMarkers.map((m) => {
-          const tx = m.align === 'right' ? -11 : 11;
-          const anchor = m.align === 'right' ? 'end' : 'start';
+        <!-- 四阶分域升仙台（金菱微标，可一键御剑前往） -->
+        ${terracePins.map((t) => {
+          const isMine = realmStage >= t.minStage && realmStage <= t.maxStage;
           return `
-            <g class="wm-spirit-pin" transform="translate(${m.sx.toFixed(1)},${m.sy.toFixed(1)})">
-              <rect x="-4.8" y="-4.8" width="9.6" height="9.6" rx="1.2" transform="rotate(45)" fill="#faf5ea" stroke="#255d4f" stroke-width="1.35"/>
-              <circle cx="0" cy="0" r="1.8" fill="#255d4f"/>
-              <text x="${tx}" y="3.5" text-anchor="${anchor}" font-size="9.5" fill="#255d4f" font-weight="700">${esc(m.name)}</text>
+            <g class="wm-terrace-pin ${isMine ? 'is-mine' : ''}" data-wm-terrace="${esc(t.id)}" transform="translate(${t.sx},${t.sy})" style="cursor:pointer;">
+              ${isMine ? '<circle cx="0" cy="0" r="10" fill="#d49a2a" fill-opacity="0.16" stroke="#c48a20" stroke-width="1" stroke-dasharray="2.5 2"/>' : ''}
+              <polygon points="0,-5.8 5.8,0 0,5.8 -5.8,0" fill="${isMine ? '#d49a2a' : '#f7f1e2'}" stroke="#8a611c" stroke-width="1.25"/>
+              <circle cx="0" cy="0" r="1.6" fill="${isMine ? '#faf6ec' : '#8a611c'}"/>
+              <text x="9" y="3.2" font-size="9" fill="${isMine ? '#8a5612' : '#7b6848'}" font-weight="700">${esc(t.label)}</text>
             </g>
           `;
         }).join('')}
 
-        <!-- 十一域手绘微缩地景与清晰无遮挡宣纸名牌 -->
+        <!-- 十一域水墨地景与清爽无重叠印签（点击即可御剑直达） -->
         ${regions.map((r) => {
-          const col = dangerColors[r.danger.code] || '#1d1b18';
-          const badgeTxt = r.isTown ? '安全区' : `${r.ringTag || r.tierLabel}`;
-          const plaqueAbove = r.id === 'tomb' || r.id === 'foothill';
-          const plaqueX = r.id === 'bamboo' ? 12 : r.id === 'brook' ? -12 : r.id === 'stream' ? -8 : 0;
-          const plaqueY = plaqueAbove ? -36 : (r.isTown ? 15 : 13);
-          const plaqueW = r.isTown ? 82 : 84;
+          const col = dangerColors[r.danger.code] || '#255d4f';
+          const tierTxt = compactTier(r);
+          const subTxt = r.isTown ? '十二坊 · 安全' : `${tierTxt} · ${r.danger.pill}`;
+          const pw = r.isTown ? 78 : 76;
+          let lx = 0;
+          let ly = 16;
+          if (r.lblPos === 'right') { lx = pw * 0.5 + 18; ly = -11; }
+          else if (r.lblPos === 'left') { lx = -(pw * 0.5 + 18); ly = -11; }
+          else if (r.lblPos === 'above') { lx = 0; ly = -38; }
+          else { lx = 0; ly = r.isTown ? 20 : 15; }
           return `
-            <g class="wm-node" transform="translate(${r.sx.toFixed(1)},${r.sy.toFixed(1)})">
+            <g class="wm-node ${r.isCurrent ? 'is-current' : ''}" data-wm-warp="${esc(r.id)}" transform="translate(${r.sx},${r.sy})" style="cursor:pointer;">
               ${buildWorldMapMotifSvg(r.id)}
-              <g transform="translate(${plaqueX},${plaqueY})">
-                <rect x="${(-plaqueW / 2).toFixed(1)}" y="0" width="${plaqueW}" height="26" rx="2" fill="#faf5ea" fill-opacity="0.93" stroke="${r.isCurrent ? '#8a611c' : '#2d261e'}" stroke-opacity="${r.isCurrent ? '0.78' : '0.26'}" stroke-width="${r.isCurrent ? '1.3' : '0.95'}"/>
-                <text x="0" y="11.5" text-anchor="middle" font-size="${r.isTown ? 11 : 10.5}" fill="#1b1915" font-weight="700">${esc(r.name)}</text>
-                <text x="0" y="22.2" text-anchor="middle" font-size="8.4" fill="${col}" font-weight="600">${esc(badgeTxt)} · ${esc(r.isTown ? '休整' : r.danger.pill)}</text>
+              <g transform="translate(${lx.toFixed(1)},${ly.toFixed(1)})">
+                <rect x="${(-pw / 2).toFixed(1)}" y="0" width="${pw}" height="24" rx="3" fill="#fbf7ee" fill-opacity="0.94" stroke="${r.isCurrent ? '#9e3026' : '#3a3126'}" stroke-opacity="${r.isCurrent ? '0.78' : '0.24'}" stroke-width="${r.isCurrent ? '1.35' : '0.9'}"/>
+                <circle cx="${(-pw / 2 + 8).toFixed(1)}" cy="9.5" r="2.6" fill="${col}"/>
+                <text x="4" y="10.8" text-anchor="middle" font-size="${r.isTown ? 10.5 : 10}" fill="#1d1a15" font-weight="700">${esc(r.name)}</text>
+                <text x="0" y="20.4" text-anchor="middle" font-size="8.0" fill="${col}" font-weight="600">${esc(subTxt)}</text>
               </g>
             </g>
           `;
         }).join('')}
 
-        <!-- 活跃同道队标（仅组队挂机时显示） -->
+        <!-- 活跃同道队标 -->
         ${peers.map((p) => {
-          const sx = mapX(p.x);
-          const sy = mapY(p.z);
+          const pt = worldToMap(p.x, p.z);
           const nm = String(p.name || '同').slice(0, 1);
           return `
-            <g class="wm-peer-pin" transform="translate(${sx.toFixed(1)},${sy.toFixed(1)})">
-              <circle cx="0" cy="0" r="7" fill="#255d4f" stroke="#faf5ea" stroke-width="1.6"/>
-              <text x="0" y="3.2" text-anchor="middle" font-size="9" fill="#faf5ea" font-weight="700">${esc(nm)}</text>
+            <g class="wm-peer-pin" transform="translate(${pt.x.toFixed(1)},${pt.y.toFixed(1)})">
+              <circle cx="0" cy="0" r="6.5" fill="#255d4f" stroke="#faf5ea" stroke-width="1.5"/>
+              <text x="0" y="3.0" text-anchor="middle" font-size="8.5" fill="#faf5ea" font-weight="700">${esc(nm)}</text>
             </g>
           `;
         }).join('')}
 
         <!-- 玩家实时朱砂坐标印（你） -->
         <g class="wm-player-pin" transform="translate(${px.toFixed(1)},${py.toFixed(1)})">
-          <circle class="wm-player-pulse" cx="0" cy="0" r="14" fill="#9e3026" fill-opacity="0.18" stroke="#9e3026" stroke-width="1.2" stroke-dasharray="3 2"/>
-          <circle cx="0" cy="0" r="8.2" fill="#9e3026" stroke="#faf5ea" stroke-width="1.8"/>
-          <text x="0" y="3.4" text-anchor="middle" font-size="10" fill="#faf5ea" font-weight="800">你</text>
+          <circle class="wm-player-pulse" cx="0" cy="0" r="13" fill="#9e3026" fill-opacity="0.16" stroke="#9e3026" stroke-width="1.1" stroke-dasharray="3 2"/>
+          <circle cx="0" cy="0" r="7.5" fill="#9e3026" stroke="#fbf7ee" stroke-width="1.8"/>
+          <text x="0" y="3.2" text-anchor="middle" font-size="9.5" fill="#fbf7ee" font-weight="800">你</text>
         </g>
       </svg>
     `;
@@ -8986,7 +9008,7 @@
       </div>
 
       <div class="wm-foot">
-        <p class="wm-foot-note">九州十一域同心交互舆图 · 滚轮缩放拖拽观览，寻路请往【历练】</p>
+        <p class="wm-foot-note">九州十一域宋画堪舆全图 · 点击任意疆域或升仙台即可御剑直达，滚轮缩放拖拽观览</p>
         <button type="button" class="btn-ink is-primary wm-go-adv-btn" data-world-map-go="adventure">历练</button>
       </div>
     `;
@@ -13145,6 +13167,20 @@
         playSwordChime('normal');
         return;
       }
+      const wmWarp = e.target.closest('[data-wm-warp]');
+      if (wmWarp) {
+        const rid = wmWarp.dataset.wmWarp;
+        closeWorldMapModal();
+        if (rid) teleportToRegion(rid);
+        return;
+      }
+      const wmTerrace = e.target.closest('[data-wm-terrace]');
+      if (wmTerrace) {
+        const tid = wmTerrace.dataset.wmTerrace;
+        closeWorldMapModal();
+        if (tid) flyToAscensionTerrace(tid);
+        return;
+      }
       const focusCard = e.target.closest('[data-wm-focus]');
       if (focusCard) {
         focusWorldMapRegion(focusCard.dataset.wmFocus);
@@ -13158,6 +13194,20 @@
     });
     wmModalEl?.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
+      const wmWarp = e.target.closest('[data-wm-warp]');
+      if (wmWarp) {
+        const rid = wmWarp.dataset.wmWarp;
+        closeWorldMapModal();
+        if (rid) teleportToRegion(rid);
+        return;
+      }
+      const wmTerrace = e.target.closest('[data-wm-terrace]');
+      if (wmTerrace) {
+        const tid = wmTerrace.dataset.wmTerrace;
+        closeWorldMapModal();
+        if (tid) flyToAscensionTerrace(tid);
+        return;
+      }
       const focusCard = e.target.closest('[data-wm-focus]');
       if (focusCard) {
         e.preventDefault();
