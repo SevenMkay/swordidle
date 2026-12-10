@@ -303,9 +303,16 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
 
             check_true(
                 bool(ready_info and ready_info["glReady"]),
-                f"App or WebGLInkStage failed to become ready within {timeout}s: {ready_info}",
+                f"App or WebGLInkStage failed to become ready within {timeout}s: {ready_info} {cdp.page_errors} {cdp.console_errors}",
             )
             print(f"[PASS] App hydrated at 460x840 & WebGLInkStage.isReady() === true (power={ready_info['powerText']})")
+
+            await cdp.eval_js("document.querySelector('#btn-open-settings').click()")
+            await asyncio.sleep(0.2)
+            robe = await cdp.eval_js(Path(__file__).with_name("check_hero_wardrobe.js").read_text(encoding="utf8"))
+            check_true(robe == "ok", f"Hero wardrobe: {robe}")
+            print("[PASS] All five wardrobe selections updated the live hero and local storage")
+            await cdp.eval_js("document.querySelector('#btn-open-settings').click()")
 
             # 1. Active combat on Tab 1 + 60+ requestAnimationFrame timestamps
             for _ in range(5):
@@ -616,6 +623,8 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
                 const stage=WebGLInkStage, book=InkMob3D, seen=new Set(), animate=book.animate;
                 // Live idle-game updates can clear the synthetic encounter between frames.
                 const sync=stage.syncHordeConfig, configure=stage.syncConfig;
+                const previousMode=stage.getActivityMode();
+                stage.setActivityMode("hunt");
                 let encounter;
                 stage.syncConfig=stage.syncHordeConfig=opts=>sync({...opts,...encounter});
                 book.animate=function(model,...args){
@@ -624,7 +633,7 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
                 };
                 try {
                     for(let i=2;i<=6;i++)for(const life of [1,.5]){
-                        encounter={bossMode:true,bossRealmStage:i,bossLife:life};
+                        encounter={bossMode:true,bossRealmStage:i,bossFormStage:i,bossSpecies:"",bossLife:life};
                         sync(encounter);
                         for(let j=0;j<12&&!seen.has(InkExpansion.form(i,life));j++)
                             await new Promise(requestAnimationFrame);
@@ -633,9 +642,10 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
                 } finally {
                     book.animate=animate; stage.syncHordeConfig=sync; stage.syncConfig=configure;
                     sync({bossMode:false});
+                    stage.setActivityMode(previousMode);
                 }
             })()""")
-            check_true(len(forms)==10, f"Missing mobile boss forms: {forms}")
+            check_true(len(forms)==10, f"Missing mobile boss forms: {forms} {cdp.page_errors} {cdp.console_errors}")
             print("[PASS] Ten animated mobile boss forms")
 
             # 6. Final check: zero runtime console/page/HTTP errors

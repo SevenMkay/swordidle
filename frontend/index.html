@@ -20,30 +20,36 @@
   </script>
   <link rel="stylesheet" href="./sword-idle.css?v=sw84">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
+  <link rel="stylesheet" href="./hero-wardrobe.css?v=robe1">
+  <link rel="stylesheet" href="./song-ui-v2.css?v=sw88-ink">
 </head>
 <body data-game-platform="original" data-world-host="static">
   <div id="app-shell">
-    <!-- 顶部紧凑修仙状态栏 -->
-    <header class="top-hud">
+    <!-- 顶部极简宋刻状态栏（V2 · 图1风貌 · 零截断） -->
+    <header class="top-hud v2-top-hud">
       <div class="top-row">
         <div class="hero-badge">
           <div class="seal-avatar" id="hud-seal">剑</div>
           <div class="hero-meta">
             <div class="hero-name-row">
               <span class="hero-name" id="hud-name">无名剑修</span>
-              <span class="realm-pill" id="hud-realm">炼体一层</span>
             </div>
-            <div class="hero-power">战力 <b id="hud-power">0</b></div>
+            <div class="v2-hero-sub">
+              <span class="realm-pill" id="hud-realm">炼体一层</span>
+              <span class="hero-power">战 <b id="hud-power">0</b></span>
+            </div>
           </div>
         </div>
-        <div class="currency-bar">
-          <span class="cur-chip is-gold">金 <b id="hud-gold">0</b></span>
-          <span class="cur-chip is-jade">灵 <b id="hud-jade">0</b></span>
+        <div class="currency-bar v2-top-right">
+          <div class="v2-top-res-box" aria-label="灵金与灵符">
+            <span class="cur-chip is-gold"><svg class="v2-cur-svg" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M2.5 11.2 C3.2 14.5 6 16.2 10 16.2 C14 16.2 16.8 14.5 17.5 11.2 L16.2 8.2 C14.5 9.6 12.6 10.2 10 10.2 C7.4 10.2 5.5 9.6 3.8 8.2 Z" fill="#dfa944" stroke="#6d4912" stroke-width="1.2" stroke-linejoin="round"/><ellipse cx="10" cy="8.2" rx="4.2" ry="2.1" fill="#f9e6a8" stroke="#7d5516" stroke-width="1"/></svg><b id="hud-gold">0</b></span>
+            <span class="cur-chip is-jade"><svg class="v2-cur-svg" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><circle cx="10" cy="10" r="7.3" fill="#469982" stroke="#1a4a3d" stroke-width="1.2"/><rect x="7.8" y="7.8" width="4.4" height="4.4" rx="0.6" transform="rotate(45 10 10)" fill="#f6f1e4" stroke="#1e5749" stroke-width="1"/></svg><b id="hud-jade">0</b></span>
+          </div>
           <button type="button" class="mob-inbox-btn" id="btn-mobile-inbox" aria-label="消息与日程" title="消息与日程">
             <span>消息</span>
             <span class="mob-inbox-badge" id="mobile-inbox-badge" hidden>0</span>
           </button>
-          <button type="button" class="icon-btn-sm top-settings-btn" id="btn-open-settings" aria-label="设置" title="设置">⚙</button>
+          <button type="button" class="icon-btn-sm top-settings-btn" id="btn-open-settings" aria-label="设置" title="设置"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="2.7"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4"/></svg></button>
         </div>
       </div>
     </header>
@@ -313,13 +319,70 @@
       <section class="tab-pane" id="pane-settings" aria-label="设置"></section>
     </main>
 
-    <!-- 底部 5 格水墨极简导航 -->
-    <nav class="bottom-nav" id="bottom-nav" aria-label="主导航">
-      <button type="button" class="nav-item is-active" data-tab="dao"><span class="nav-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.3 8.5A8 8 0 1 1 15.5 4.7"/><path d="M9.6 12.8L17.5 4.8L20 4L19.2 6.5L11.2 14.4Z"/><path d="M7.6 11.4L12.6 16.4"/><path d="M9.5 14.5L6.2 17.8"/><circle cx="5.2" cy="18.8" r="1.2"/></svg></span>问道</button>
-      <button type="button" class="nav-item" data-tab="cultivate"><span class="nav-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5L14.2 6.2V14.2H9.8V6.2L12 2.5Z"/><path d="M12 5.8V14.2"/><path d="M7.8 14.4Q12 12.8 16.2 14.4"/><path d="M12 14.2V18.2"/><path d="M12 21C9.2 21 6.8 19.3 6.2 16.8C8.3 17.2 10 18.2 11 19.8"/><path d="M12 21C14.8 21 17.2 19.3 17.8 16.8C15.7 17.2 14 18.2 13 19.8"/></svg></span>修行</button>
-      <button type="button" class="nav-item" data-tab="dongfu"><span class="nav-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 19.5H20.5"/><path d="M4.8 19.5L7.6 10.2L12 5.2L16.4 10.2L19.2 19.5"/><path d="M5.5 9.2Q12 4.6 18.5 9.2"/><path d="M9.4 19.5V14.4A2.6 2.6 0 0 1 14.6 14.4V19.5"/><circle cx="12" cy="14.2" r="1.05"/></svg></span>洞府<span class="nav-badge" id="dongfu-nav-badge" hidden>0</span></button>
-      <button type="button" class="nav-item" data-tab="bag"><span class="nav-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.5V5.2A3 3 0 0 1 15 5.2V6.5"/><rect x="3.5" y="6.5" width="17" height="13" rx="2.2"/><path d="M3.5 11.2H9.8M14.2 11.2H20.5"/><rect x="9.8" y="9.4" width="4.4" height="3.8" rx="0.9"/><path d="M7.2 6.5V19.5M16.8 6.5V19.5"/></svg></span>行囊<span class="nav-badge" id="bag-nav-badge" hidden>0</span></button>
-      <button type="button" class="nav-item" data-tab="adventure"><span class="nav-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="4.5" width="2.8" height="15" rx="1.4"/><rect x="18.4" y="4.5" width="2.8" height="15" rx="1.4"/><path d="M5.6 6H18.4M5.6 18H18.4"/><path d="M7.4 14.2L10.3 9.8L12.6 12.6L14.5 10.6L16.6 14.2"/><path d="M7.4 15.9Q9.7 14.9 12 15.9T16.6 15.9"/></svg></span>历练</button>
+    <!-- 底部 5 格宋画水墨导航（V2 · 图2风貌 · 纯矢量青瓷墨韵图标） -->
+    <nav class="bottom-nav v2-bottom-nav" id="bottom-nav" aria-label="主导航">
+      <button type="button" class="nav-item is-active" data-tab="dao">
+        <span class="nav-ico">
+          <svg viewBox="0 0 28 28" aria-hidden="true">
+            <path d="M5 20.5 Q14 23.5 23 20.5" fill="none" stroke="#85a89b" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M9 19 L18.8 6.5 L21.5 5.2 L20.4 8.2 L11.5 20.4 Z" fill="#cde3da" stroke="#224f44" stroke-width="1.35" stroke-linejoin="round"/>
+            <path d="M7.6 15.8 L14 20.8" stroke="#9e7432" stroke-width="2" stroke-linecap="round"/>
+            <path d="M8.5 18.8 L5.6 22.2" stroke="#473a2b" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="5" cy="22.8" r="1.4" fill="#a83226"/>
+          </svg>
+          <span class="v2-nav-seal" aria-hidden="true">问道</span>
+        </span>
+        <span>问道</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="cultivate">
+        <span class="nav-ico">
+          <svg viewBox="0 0 28 28" aria-hidden="true">
+            <path d="M6.5 18.5 C5 12.5 8 7.5 14 7.5 C20 7.5 23 12.5 21.5 18.5" fill="none" stroke="#8eb8a9" stroke-width="1.3" stroke-linecap="round" opacity="0.8"/>
+            <circle cx="14" cy="9.4" r="2.6" fill="#5e877a" stroke="#22433a" stroke-width="1.25"/>
+            <path d="M9.6 18.5 C9.8 14.2 11.4 12.5 14 12.5 C16.6 12.5 18.2 14.2 18.4 18.5 Z" fill="#4f7c6f" stroke="#22433a" stroke-width="1.25" stroke-linejoin="round"/>
+            <path d="M6.5 20.8 C8.8 18.8 11.5 18.6 14 19.6 C16.5 18.6 19.2 18.8 21.5 20.8 C19.5 22.8 8.5 22.8 6.5 20.8 Z" fill="#6b9687" stroke="#22433a" stroke-width="1.25" stroke-linejoin="round"/>
+          </svg>
+          <span class="v2-nav-seal" aria-hidden="true">修行</span>
+        </span>
+        <span>修行</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="dongfu">
+        <span class="nav-ico">
+          <svg viewBox="0 0 28 28" aria-hidden="true">
+            <path d="M4.5 12.6 Q14 6.2 23.5 12.6 L21.2 14.2 H6.8 Z" fill="#5a8c7c" stroke="#23443a" stroke-width="1.25" stroke-linejoin="round"/>
+            <rect x="7.5" y="14.2" width="13" height="8.2" fill="#e6dec9" stroke="#3c3328" stroke-width="1.25"/>
+            <path d="M11.4 22.4 V17.8 A2.6 2.6 0 0 1 16.6 17.8 V22.4 Z" fill="#7aa899" stroke="#23443a" stroke-width="1.15"/>
+            <path d="M5 22.4 H23" stroke="#7d643d" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <span class="v2-nav-seal" aria-hidden="true">洞府</span>
+        </span>
+        <span>洞府</span>
+        <span class="nav-badge" id="dongfu-nav-badge" hidden>0</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="bag">
+        <span class="nav-ico">
+          <svg viewBox="0 0 28 28" aria-hidden="true">
+            <path d="M10.5 8.5 L8.8 6.2 Q12.5 5 16.2 6.2 L14.5 8.5 Z" fill="#b99c74" stroke="#473724" stroke-width="1.2" stroke-linejoin="round"/>
+            <path d="M9.6 9.2 C6.2 11.4 5.5 16.8 6.8 20.6 C8 22.6 15.8 22.6 17 20.6 C18.3 16.8 17.6 11.4 14.4 9.2 Z" fill="#cbb28b" stroke="#473724" stroke-width="1.25"/>
+            <path d="M9.2 9.4 H15" stroke="#8a5a26" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M18.2 14.8 C16.5 16.2 16.2 19.6 17.6 21.6 C18.8 22.5 21.8 22.5 22.8 21.6 C24.2 19.6 23.8 16.2 22.2 14.8 L21.6 13 H18.8 Z" fill="#639a88" stroke="#20473c" stroke-width="1.2" stroke-linejoin="round"/>
+          </svg>
+          <span class="v2-nav-seal" aria-hidden="true">行囊</span>
+        </span>
+        <span>行囊</span>
+        <span class="nav-badge" id="bag-nav-badge" hidden>0</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="adventure">
+        <span class="nav-ico">
+          <svg viewBox="0 0 28 28" aria-hidden="true">
+            <path d="M4.5 20.2 L10.2 10.6 L14.2 15.6 L18 11.2 L23.2 20.2 Z" fill="#5e9382" stroke="#21493e" stroke-width="1.25" stroke-linejoin="round"/>
+            <path d="M13.5 16.8 L19.8 6.4 L21.4 7.4 L15.2 17.8 Z" fill="#2f6657" stroke="#1b3d33" stroke-width="1.1" stroke-linejoin="round"/>
+            <path d="M5 22.4 Q10 20.6 14.5 22.2 T23.5 21.8" fill="none" stroke="#366c5d" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span class="v2-nav-seal" aria-hidden="true">历练</span>
+        </span>
+        <span>历练</span>
+      </button>
     </nav>
 
     <!-- 水墨登录 / 切换存档 / 从头测试覆层 -->
@@ -529,11 +592,13 @@
   <script defer src="./ink-expansion.js?v=beast1"></script>
   <script defer src="./ink-bestiary.js?v=beast1"></script>
   <script defer src="./ink-mob-3d.js?v=beast1"></script>
-  <script defer src="./webgl-ink-stage.js?v=sw79"></script>
+  <script defer src="./hero-wardrobe.js?v=veil4"></script>
+  <script defer src="./webgl-ink-stage.js?v=veil4"></script>
   <script defer src="./webgl-ceremonies.js?v=sw54"></script>
   <script defer src="./tribulation-trial.js?v=sw54"></script>
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
   <script defer src="./ink-audio.js?v=sw84"></script>
-  <script defer src="./sword-idle.js?v=sw87"></script></script></script>
+  <script defer src="./song-ui-v2.js?v=v2"></script>
+  <script defer src="./sword-idle.js?v=sw88-v2"></script>
 </body>
 </html>

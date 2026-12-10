@@ -1175,11 +1175,12 @@
   }
 
   // 扁平化追踪所有水墨/描边材质，避免每帧全场景树遍历
-  const trackedMats = [];
+  // 电脑端复用建模器但不运行手机舞台循环，换装时必须立即解除引用。
+  const trackedMats = new Set();
   function trackShaderMat(mat) {
     mat._disposed = false;
-    mat.addEventListener('dispose', () => { mat._disposed = true; });
-    trackedMats.push(mat);
+    mat.addEventListener('dispose', () => { mat._disposed = true; trackedMats.delete(mat); });
+    trackedMats.add(mat);
     return mat;
   }
 
@@ -2381,6 +2382,7 @@
     if (o.lite) {
       return build3DPeerSwordsman(pal, realmStage, o);
     }
+    const skin = root.HeroWardrobe?.resolve(o.skinId);
     const isLite = false;
     const swordShape = String(o.swordShape || 'classic');
     const isYujian = Boolean(o.isYujian);
@@ -2888,17 +2890,22 @@
       inkLine
     );
     neck.position.y = 0.05;
+    if (skin) neck.scale.set(.83,1,.87);
     headGroup.add(neck);
 
-    const head = makeOutlinedMesh(
-      G.headGeo,
-      { lit: '#faf2e5', mid: '#e2d2ba', shadow: '#9c8a76', rim: '#fff8ec', rimStrength: 0.28 },
-      0.009,
-      inkLine
-    );
-    head.scale.set(0.90, 1.07, 0.93);
-    head.position.y = 0.20;
-    headGroup.add(head);
+    if (skin) {
+      headGroup.add(root.HeroWardrobe.buildFace(skin.id));
+    } else {
+      const head = makeOutlinedMesh(
+        G.headGeo,
+        { lit: '#faf2e5', mid: '#e2d2ba', shadow: '#9c8a76', rim: '#fff8ec', rimStrength: 0.28 },
+        0.009,
+        inkLine
+      );
+      head.scale.set(0.90, 1.07, 0.93);
+      head.position.y = 0.20;
+      headGroup.add(head);
+    }
 
     const hairCap = makeOutlinedMesh(
       G.hairCapGeo,
@@ -2908,172 +2915,177 @@
     );
     hairCap.scale.set(0.94, 1.06, 1.00);
     hairCap.position.set(0, 0.22, -0.015);
-    hairCap.rotation.x = -0.18;
+    hairCap.rotation.x = skin ? -0.8 : -0.65;
     headGroup.add(hairCap);
 
-    // 5 缕青丝垂腰墨发（背向视角极具仙风飘逸层次）
-    const hairPos = [
-      { x:  0.00, y: 0.18, z: -0.135, amp: 0.21 },
-      { x: -0.09, y: 0.16, z: -0.115, amp: 0.25 },
-      { x:  0.09, y: 0.16, z: -0.115, amp: 0.24 },
-      { x: -0.13, y: 0.14, z: -0.065, amp: 0.22 },
-      { x:  0.13, y: 0.14, z: -0.065, amp: 0.22 },
-    ];
-    const lockCount = isLite ? 3 : hairPos.length;
-    for (let i = 0; i < lockCount; i++) {
-      const hpSpec = hairPos[i];
-      const lock = makeOutlinedMesh(
-        G.hairLockGeos[i],
-        { lit: '#363942', mid: '#1d1f25', shadow: '#101114', rim: '#82aea7', rimStrength: 0.40, windAmp: hpSpec.amp, doubleSide: true },
-        0
-      );
-      lock.position.set(hpSpec.x, hpSpec.y, hpSpec.z);
-      headGroup.add(lock);
-    }
-
-    // 朱砂/素金抹额
-    const headband = makeOutlinedMesh(
-      G.headbandGeo,
-      { lit: '#e47260', mid: '#ad3e30', shadow: '#541c15', rim: '#f7aba0' },
-      0
-    );
-    headband.rotation.x = Math.PI * 0.5 + 0.12;
-    headband.position.set(0, 0.26, 0.0);
-    headGroup.add(headband);
-
-    if (rStage <= 1) {
-      // Stage 0/1：飘逸垂纱青竹斗笠（宽檐微弧 + 半透轻纱帷幔 + 双垂笠带，背视与俯视辨识度拉满）
-      const hatGroup = new THREE.Group();
-      hatGroup.position.set(0, 0.37, 0.015);
-      hatGroup.rotation.set(0.14, 0.03, -0.06);
-
-      const hat = makeOutlinedMesh(
-        G.hatGeo,
-        { lit: '#7d705c', mid: '#4b4135', shadow: '#262019', rim: '#ded0b0', rimStrength: 0.46, cunfa: 0.42, ink: inkLine },
-        0.010,
-        inkLine
-      );
-      hatGroup.add(hat);
-
-      const hatRimGold = makeOutlinedMesh(
-        G.hatRimGeo,
-        { lit: '#ecd59a', mid: '#b08535', shadow: '#4a3513' },
-        0
-      );
-      hatRimGold.rotation.x = Math.PI * 0.5;
-      hatRimGold.position.y = -0.106;
-      hatGroup.add(hatRimGold);
-
-      const hatTop = makeOutlinedMesh(
-        G.hatTopGeo,
-        { lit: '#ecd494', mid: '#a87d30', shadow: '#443012' },
-        0.005,
-        inkLine
-      );
-      hatTop.position.y = 0.108;
-      hatGroup.add(hatTop);
-
-      // 半透白宣垂纱（后侧与双侧若隐若现仙气帷纱）
-      const hatGauze = makeOutlinedMesh(
-        G.hatGauzeGeo,
-        { lit: '#f6f2e8', mid: '#e2e6e0', shadow: '#9aaea8', rim: '#ffffff', rimStrength: 0.52, windAmp: 0.14, opacity: 0.40, doubleSide: true },
-        0
-      );
-      hatGauze.position.y = -0.22;
-      hatGroup.add(hatGauze);
-
-      // 双条背垂丝质笠带
-      if (!isLite) {
-        const hatTieL = makeOutlinedMesh(
-          G.hatTieLGeo,
-          { lit: '#f2ece0', mid: '#c6d6cf', shadow: '#5e7a72', windAmp: 0.24, doubleSide: true },
+    if (!skin) {
+      // 5 缕青丝垂腰墨发（背向视角极具仙风飘逸层次）
+      const hairPos = [
+        { x:  0.00, y: 0.18, z: -0.135, amp: 0.21 },
+        { x: -0.09, y: 0.16, z: -0.115, amp: 0.25 },
+        { x:  0.09, y: 0.16, z: -0.115, amp: 0.24 },
+        { x: -0.13, y: 0.14, z: -0.065, amp: 0.22 },
+        { x:  0.13, y: 0.14, z: -0.065, amp: 0.22 },
+      ];
+      const lockCount = isLite ? 3 : hairPos.length;
+      for (let i = 0; i < lockCount; i++) {
+        const hpSpec = hairPos[i];
+        const lock = makeOutlinedMesh(
+          G.hairLockGeos[i],
+          { lit: '#363942', mid: '#1d1f25', shadow: '#101114', rim: '#82aea7', rimStrength: 0.40, windAmp: hpSpec.amp, doubleSide: true },
           0
         );
-        hatTieL.position.set(-0.18, -0.10, -0.18);
-        hatGroup.add(hatTieL);
-
-        const hatTieR = makeOutlinedMesh(
-          G.hatTieRGeo,
-          { lit: '#f2ece0', mid: '#c6d6cf', shadow: '#5e7a72', windAmp: 0.24, doubleSide: true },
-          0
-        );
-        hatTieR.position.set(0.18, -0.10, -0.18);
-        hatGroup.add(hatTieR);
+        lock.position.set(hpSpec.x, hpSpec.y, hpSpec.z);
+        headGroup.add(lock);
       }
 
-      headGroup.add(hatGroup);
-    } else {
-      // Stage 2+：雕塑级白玉莲冠（六瓣白玉莲座 + 鎏金托环 + 横贯碧玉云簪 + 高束青丝垂腰）
-      const topknot = makeOutlinedMesh(
-        G.topknotGeo,
-        { lit: '#363840', mid: '#1c1e22', shadow: '#101114', rim: '#82aba4' },
-        0.006,
-        inkLine
+      // 朱砂/素金抹额
+      const headband = makeOutlinedMesh(
+        G.headbandGeo,
+        { lit: '#e47260', mid: '#ad3e30', shadow: '#541c15', rim: '#f7aba0' },
+        0
       );
-      topknot.position.set(0, 0.43, -0.02);
-      headGroup.add(topknot);
+      headband.scale.set(.94,.96,.42);
+      headband.rotation.x = Math.PI * 0.5 + 0.03;
+      headband.position.set(0, 0.281, 0.0);
+      headGroup.add(headband);
 
-      const crownBase = makeOutlinedMesh(
-        G.lotusCrownBaseGeo,
-        { lit: '#f6e4ae', mid: '#c49336', shadow: '#4b3512', rim: '#fff8dc', rimStrength: 0.68 },
-        0.005,
-        inkLine
-      );
-      crownBase.position.set(0, 0.375, -0.02);
-      headGroup.add(crownBase);
+      if (rStage <= 1) {
+        // Stage 0/1：飘逸垂纱青竹斗笠（宽檐微弧 + 半透轻纱帷幔 + 双垂笠带，背视与俯视辨识度拉满）
+        const hatGroup = new THREE.Group();
+        hatGroup.position.set(0, 0.402, 0.015);
+        hatGroup.rotation.set(-0.045, 0.03, -0.075);
+        hatGroup.scale.set(.89, 1, .89);
 
-      // 六瓣环绕白玉莲冠
-      const petalCount = isLite ? 4 : 6;
-      for (let pi = 0; pi < petalCount; pi++) {
-        const ang = (pi / petalCount) * Math.PI * 2;
-        const petal = makeOutlinedMesh(
-          G.lotusPetalGeo,
-          { lit: '#fbf9f2', mid: '#e8ede9', shadow: '#8ca8a0', rim: '#ffffff', rimStrength: 0.64 },
-          0.004,
+        const hat = makeOutlinedMesh(
+          G.hatGeo,
+          { lit: '#7d705c', mid: '#4b4135', shadow: '#262019', rim: '#ded0b0', rimStrength: 0.46, cunfa: 0.42, ink: inkLine },
+          0.010,
           inkLine
         );
-        petal.position.set(Math.sin(ang) * 0.068, 0.435, -0.02 + Math.cos(ang) * 0.068);
-        petal.rotation.y = ang;
-        petal.rotation.x = 0.24;
-        headGroup.add(petal);
-      }
+        hatGroup.add(hat);
 
-      const crownJewel = makeOutlinedMesh(
-        G.crownJewelGeo,
-        { lit: '#d4fff2', mid: '#4ec09e', shadow: '#194d3f', rim: '#ffffff' },
-        0
-      );
-      crownJewel.position.set(0, 0.425, 0.062);
-      headGroup.add(crownJewel);
-
-      // 横贯青玉簪与云珠簪首
-      const hairpin = makeOutlinedMesh(
-        G.hairpinGeo,
-        { lit: '#d6fff2', mid: '#56be9e', shadow: '#1c4d3e', rim: '#ffffff' },
-        0
-      );
-      hairpin.rotation.z = Math.PI * 0.5 + 0.09;
-      hairpin.position.set(0, 0.435, -0.02);
-      headGroup.add(hairpin);
-
-      for (const sgn of [-1, 1]) {
-        const tip = makeOutlinedMesh(
-          G.hairpinTipGeo,
-          { lit: '#f6e6b4', mid: '#c8983c', shadow: '#4b3512' },
+        const hatRimGold = makeOutlinedMesh(
+          G.hatRimGeo,
+          { lit: '#ecd59a', mid: '#b08535', shadow: '#4a3513' },
           0
         );
-        tip.position.set(sgn * 0.19, 0.435 + sgn * 0.017, -0.02);
-        headGroup.add(tip);
+        hatRimGold.rotation.x = Math.PI * 0.5;
+        hatRimGold.position.y = -0.106;
+        hatGroup.add(hatRimGold);
+
+        const hatTop = makeOutlinedMesh(
+          G.hatTopGeo,
+          { lit: '#ecd494', mid: '#a87d30', shadow: '#443012' },
+          0.005,
+          inkLine
+        );
+        hatTop.position.y = 0.108;
+        hatGroup.add(hatTop);
+
+        // 半透白宣垂纱（后侧与双侧若隐若现仙气帷纱）
+        const hatGauze = makeOutlinedMesh(
+          G.hatGauzeGeo,
+          { lit: '#f6f2e8', mid: '#e2e6e0', shadow: '#9aaea8', rim: '#ffffff', rimStrength: 0.52, windAmp: 0.14, opacity: 0.40, doubleSide: true },
+          0
+        );
+        hatGauze.position.y = -0.22;
+        hatGroup.add(hatGauze);
+
+        // 双条背垂丝质笠带
+        if (!isLite) {
+          const hatTieL = makeOutlinedMesh(
+            G.hatTieLGeo,
+            { lit: '#f2ece0', mid: '#c6d6cf', shadow: '#5e7a72', windAmp: 0.24, doubleSide: true },
+            0
+          );
+          hatTieL.position.set(-0.18, -0.10, -0.18);
+          hatGroup.add(hatTieL);
+
+          const hatTieR = makeOutlinedMesh(
+            G.hatTieRGeo,
+            { lit: '#f2ece0', mid: '#c6d6cf', shadow: '#5e7a72', windAmp: 0.24, doubleSide: true },
+            0
+          );
+          hatTieR.position.set(0.18, -0.10, -0.18);
+          hatGroup.add(hatTieR);
+        }
+
+        headGroup.add(hatGroup);
+      } else {
+        // Stage 2+：雕塑级白玉莲冠（六瓣白玉莲座 + 鎏金托环 + 横贯碧玉云簪 + 高束青丝垂腰）
+        const topknot = makeOutlinedMesh(
+          G.topknotGeo,
+          { lit: '#363840', mid: '#1c1e22', shadow: '#101114', rim: '#82aba4' },
+          0.006,
+          inkLine
+        );
+        topknot.position.set(0, 0.43, -0.02);
+        headGroup.add(topknot);
+
+        const crownBase = makeOutlinedMesh(
+          G.lotusCrownBaseGeo,
+          { lit: '#f6e4ae', mid: '#c49336', shadow: '#4b3512', rim: '#fff8dc', rimStrength: 0.68 },
+          0.005,
+          inkLine
+        );
+        crownBase.position.set(0, 0.375, -0.02);
+        headGroup.add(crownBase);
+
+        // 六瓣环绕白玉莲冠
+        const petalCount = isLite ? 4 : 6;
+        for (let pi = 0; pi < petalCount; pi++) {
+          const ang = (pi / petalCount) * Math.PI * 2;
+          const petal = makeOutlinedMesh(
+            G.lotusPetalGeo,
+            { lit: '#fbf9f2', mid: '#e8ede9', shadow: '#8ca8a0', rim: '#ffffff', rimStrength: 0.64 },
+            0.004,
+            inkLine
+          );
+          petal.position.set(Math.sin(ang) * 0.068, 0.435, -0.02 + Math.cos(ang) * 0.068);
+          petal.rotation.y = ang;
+          petal.rotation.x = 0.24;
+          headGroup.add(petal);
+        }
+
+        const crownJewel = makeOutlinedMesh(
+          G.crownJewelGeo,
+          { lit: '#d4fff2', mid: '#4ec09e', shadow: '#194d3f', rim: '#ffffff' },
+          0
+        );
+        crownJewel.position.set(0, 0.425, 0.062);
+        headGroup.add(crownJewel);
+
+        // 横贯青玉簪与云珠簪首
+        const hairpin = makeOutlinedMesh(
+          G.hairpinGeo,
+          { lit: '#d6fff2', mid: '#56be9e', shadow: '#1c4d3e', rim: '#ffffff' },
+          0
+        );
+        hairpin.rotation.z = Math.PI * 0.5 + 0.09;
+        hairpin.position.set(0, 0.435, -0.02);
+        headGroup.add(hairpin);
+
+        for (const sgn of [-1, 1]) {
+          const tip = makeOutlinedMesh(
+            G.hairpinTipGeo,
+            { lit: '#f6e6b4', mid: '#c8983c', shadow: '#4b3512' },
+            0
+          );
+          tip.position.set(sgn * 0.19, 0.435 + sgn * 0.017, -0.02);
+          headGroup.add(tip);
+        }
+
+        // 高束飞瀑墨发马尾
+        const highPonytail = makeOutlinedMesh(
+          G.highPonytailGeo,
+          { lit: '#373a42', mid: '#1c1e24', shadow: '#101114', rim: '#88bdb4', rimStrength: 0.48, windAmp: 0.28, doubleSide: true },
+          0
+        );
+        highPonytail.position.set(0, 0.495, -0.065);
+        headGroup.add(highPonytail);
       }
 
-      // 高束飞瀑墨发马尾
-      const highPonytail = makeOutlinedMesh(
-        G.highPonytailGeo,
-        { lit: '#373a42', mid: '#1c1e24', shadow: '#101114', rim: '#88bdb4', rimStrength: 0.48, windAmp: 0.28, doubleSide: true },
-        0
-      );
-      highPonytail.position.set(0, 0.495, -0.065);
-      headGroup.add(highPonytail);
     }
 
     // 8. 左臂 leftArm（精雅瘦削肩枢 (-0.265, 0.68, 0.01)，飘逸广袖渐染 + 剑诀手）
@@ -3291,6 +3303,7 @@
     rootG.userData.realmStage = rStage;
     rootG.userData.isLite = isLite;
 
+    if (skin) root.HeroWardrobe.dress(rootG, skin, G, makeInkMat);
     // 初始归位至标准待机姿态
     animate3DSwordsman(rootG, { mode: 'idle', time: 0, isYujian });
     return rootG;
@@ -3830,6 +3843,11 @@
       if (piboArch) piboArch.position.y = 0.02 + Math.sin(t * 2.3) * 0.024;
       if (piboTailL) piboTailL.rotation.set(0.14 + Math.sin(t * 2.2) * 0.10, 0, 0.14 + Math.cos(t * 1.9) * 0.08);
       if (piboTailR) piboTailR.rotation.set(0.14 + Math.cos(t * 2.1) * 0.10, 0, -0.14 - Math.sin(t * 1.8) * 0.08);
+    }
+
+    if (ud.costumeLayers) {
+      const strike = mode.startsWith('slash') ? Math.sin(Math.PI * sp) : 0;
+      root.HeroWardrobe.animateFabric(ud.costumeLayers, t, mode, spd, strike);
     }
 
     // 脚下施法符环显隐与律动（仅在 cast 施法状态显现）
@@ -6827,7 +6845,8 @@
       if (!heroAnchor) return;
       const yujian = isHeroYujianMode();
       const headTier = cfgRealmStage <= 1 ? 'hat' : 'crown';
-      const sig = `${yujian ? 'yujian' : 'hold'}|${headTier}|${cfgSwordShape}|${cfgPalette.edge || ''}|${cfgPalette.blade || ''}`;
+      const skinId = root.HeroWardrobe?.current.id;
+      const sig = `${skinId}|${yujian ? 'yujian' : 'hold'}|${headTier}|${cfgSwordShape}|${cfgPalette.edge || ''}|${cfgPalette.blade || ''}`;
       if (sig === cfgHeroSig) return;
       cfgHeroSig = sig;
 
@@ -6846,6 +6865,7 @@
 
       // 主角剑修全阶段常驻显现（早期持剑境：单手主剑；后期御剑境：脚踏唯一本命飞剑）
       swordsmanGroup = build3DSwordsman(cfgPalette, cfgRealmStage, {
+        skinId,
         swordShape: cfgSwordShape,
         isYujian: yujian,
       });
@@ -9529,6 +9549,7 @@
         buildEnvironment();
         resize();
         root.addEventListener('resize', resize);
+        root.addEventListener('hero-skin-change', rebuildHeroModel);
         document.addEventListener('visibilitychange', handleVisibilityChange);
 
         for (let i = 0; i < 6; i++) spawnHordeMob(true);
@@ -11534,13 +11555,7 @@
 
       // 扁平化批量同步所有已追踪水墨/描边材质的 uTime 与雾色（零场景遍历）
       _fogCol.copy(FOG_PEACE).lerp(FOG_DANGER, dangerLerp);
-      for (let i = trackedMats.length - 1; i >= 0; i--) {
-        const m = trackedMats[i];
-        if (!m || m._disposed) {
-          trackedMats[i] = trackedMats[trackedMats.length - 1];
-          trackedMats.pop();
-          continue;
-        }
+      for (const m of trackedMats) {
         const u = m.uniforms;
         if (u.uTime) u.uTime.value = clockTime;
         if (u.uFogColor) u.uFogColor.value.copy(_fogCol);
@@ -12098,6 +12113,7 @@
       setPaused,
       setActivityMode,
       getActivityMode: () => activityMode,
+      getHeroSkin: () => swordsmanGroup?.userData.skinId,
       pulseActivityAction,
       syncHeroVisual,
       syncHordeConfig,

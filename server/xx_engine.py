@@ -3861,8 +3861,24 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         sid: str((CAT.SWORD_SPELL_MAP.get(sid) or {}).get("name") or sid)
         for sid in codex_spells_list
     }
+    _tomb_boss_names = {
+        str(b.get("id")): str(b.get("name") or b.get("id"))
+        for b in (getattr(BC, "SWORD_TOMB_BOSSES", None) or [])
+        if b.get("id")
+    }
+    _realm_boss_names = {
+        str(r.get("id")): str(r.get("boss_name") or r.get("name") or r.get("id"))
+        for r in (getattr(BC, "SPIRIT_REALMS", None) or [])
+        if r.get("id")
+    }
     codex_mob_names = {
-        mid: str((BC.AREAS.get(mid) or {}).get("mob_name") or (BC.AREAS.get(mid) or {}).get("name") or str(mid).split(":", 1)[-1])
+        mid: str(
+            (BC.AREAS.get(mid) or {}).get("mob_name")
+            or (BC.AREAS.get(mid) or {}).get("name")
+            or _tomb_boss_names.get(mid)
+            or _realm_boss_names.get(mid)
+            or str(mid).split(":", 1)[-1]
+        )
         for mid in codex_mobs_list
     }
     codex_view = {

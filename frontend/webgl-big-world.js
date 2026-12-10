@@ -9994,7 +9994,8 @@
       if (mode2D || !heroRoot) return;
       const baseYujian = Boolean(cfgIsIncarnate || cfgRealmStage >= 2);
       const stageTag = `${baseYujian ? 'yujian' : 'chijian'}_${Math.min(2, Math.max(0, cfgRealmStage | 0))}`;
-      const sig = `${stageTag}|${cfgSwordShape}|${cfgPalette.edge || ''}|${cfgPalette.blade || ''}|${cfgPalette.guard || ''}|${cfgPalette.vfx || ''}`;
+      const skinId = root.HeroWardrobe?.current.id;
+      const sig = `${skinId}|${stageTag}|${cfgSwordShape}|${cfgPalette.edge || ''}|${cfgPalette.blade || ''}|${cfgPalette.guard || ''}|${cfgPalette.vfx || ''}`;
       if (sig === cfgHeroSig && heroModel) {
         applyHeroCustomSwordScale();
         return;
@@ -10015,6 +10016,7 @@
 
       // 主角永远以完整可动仙侠剑修姿态现身，始终预置脚踏飞剑锚点，手动御剑时零重建瞬时现形！
       heroModel = buildSwordsmanSafe(cfgPalette, cfgRealmStage, {
+        skinId,
         swordShape: cfgSwordShape,
         isYujian: true,
       });
@@ -11868,6 +11870,7 @@
         z: heroPos.z,
         facing: heroFacing,
         slashing: slashTimer > 0,
+        skinId: heroModel?.userData.skinId,
       };
     }
 
@@ -18622,6 +18625,7 @@
             for (let i = 0; i < coopPeers.length; i++) ensurePeer3DMesh(coopPeers[i]);
             resize();
             attachWindowListeners();
+            root.addEventListener('hero-skin-change', rebuildHeroModel);
 
             ready = true;
             if (stealthMode < 2 && !document.hidden) {

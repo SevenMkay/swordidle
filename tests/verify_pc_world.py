@@ -74,20 +74,22 @@ PRESERVED_FILES = (
 )
 
 EXPECTED_WEB_HTML_ASSETS = (
-    "./sword-idle.css?v=sw67",
-    "./web-world.css?v=sw71",
+    "./sword-idle.css?v=sw84",
+    "./web-world.css?v=sw88-v2",
     "./vendor/three.min.js?v=r147",
     "./ink-icons.js?v=sw68",
     "./cultivation-analytics.js?v=sw60",
     "./ink-expansion.js?v=beast1",
     "./ink-bestiary.js?v=beast1",
     "./ink-mob-3d.js?v=beast1",
-    "./webgl-ink-stage.js?v=sw67",
+    "./hero-wardrobe.css?v=robe1",
+    "./hero-wardrobe.js?v=veil4",
+    "./webgl-ink-stage.js?v=veil4",
     "./webgl-ceremonies.js?v=sw54",
     "./ink-landscape.js?v=sw69",
-    "./webgl-big-world.js?v=sw71",
+    "./webgl-big-world.js?v=robe1",
     "./sword-spirit-art.js?v=sw54",
-    "./web-world.js?v=sw71",
+    "./web-world.js?v=sw88-v2",
 )
 
 VIEWPORT_W = 1280
@@ -920,6 +922,10 @@ async def verify_pc_launch(
                     not any(ov.values()),
                     f"[{mode_tag}] HUD/Drawer/Dock overlap with drawer {tab_id} open: overlaps={ov}, rects={d_info['rects']}",
                 )
+                if tab_id == "settings" and not expect_2d_fallback:
+                    robe = await cdp.eval_js(Path(__file__).with_name("check_hero_wardrobe.js").read_text(encoding="utf8"))
+                    check_true(robe == "ok", f"Hero wardrobe: {robe}")
+                    print("[PASS] All five wardrobe selections updated the live hero and local storage")
                 if idx == 1 and screenshot_dir is not None:
                     await cdp.capture_screenshot(screenshot_dir / f"{prefix}_drawer.png")
 
