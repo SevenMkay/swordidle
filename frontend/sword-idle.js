@@ -12014,12 +12014,19 @@
         </div>
       `;
     } else if (seg !== 'gather') {
-      const recipes = craftRecipes.filter((r) => r.station === 'talisman');
+      const tf = ['jewelry', 'talisman'].includes(state.talismanFilter) ? state.talismanFilter : 'jewelry';
+      state.talismanFilter = tf;
+      const allTal = craftRecipes.filter((r) => r.station === 'talisman');
+      const recipes = allTal.filter((r) => (tf === 'jewelry' ? Boolean(r.is_gear) : !r.is_gear));
       segBodyHtml = `
+        <div class="xx-filter-row" role="tablist" aria-label="炼金分类">
+          <button type="button" class="xx-filter-chip ${tf === 'jewelry' ? 'is-active' : ''}" data-xx-talisman-filter="jewelry">灵饰首饰</button>
+          <button type="button" class="xx-filter-chip ${tf === 'talisman' ? 'is-active' : ''}" data-xx-talisman-filter="talisman">灵符</button>
+        </div>
         ${renderSkillHeader('talisman')}
         ${renderCraftQualBar()}
         <div class="xx-node-list">
-          ${recipes.length ? recipes.map((r) => renderRecipeCard(r, '炼1次', '炼5次')).join('') : '<p class="xx-muted-tip">暂无炼金配方。</p>'}
+          ${recipes.length ? recipes.map((r) => renderRecipeCard(r, tf === 'jewelry' ? '炼1件' : '制1张', tf === 'jewelry' ? '' : '制5张')).join('') : '<p class="xx-muted-tip">当前分类暂无配方。</p>'}
         </div>
       `;
     }
@@ -14979,6 +14986,17 @@
       if (e.target.closest('[data-xx-soul-stop]')) {
         const res = await doAction('xx_soul_worker_set', { mode: 'idle', target_id: '' });
         if (res) { playSwordChime('normal'); renderDongfuTab(); }
+        return;
+      }
+
+      const tFilterBtn = e.target.closest('[data-xx-talisman-filter]');
+      if (tFilterBtn) {
+        const nextT = tFilterBtn.dataset.xxTalismanFilter;
+        if (nextT && ['jewelry', 'talisman'].includes(nextT) && state.talismanFilter !== nextT) {
+          state.talismanFilter = nextT;
+          playSwordChime('normal');
+          renderDongfuTab();
+        }
         return;
       }
 

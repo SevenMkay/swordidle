@@ -9157,7 +9157,7 @@
       const df = w.dongfu || {};
       const xx = w.xx || {};
       return [
-        'dongfu', state.dongfuSeg, state.gatherSkillFilter, state.forgeSubFilter, accKey, gold, w.flying_sword?.spirit || 0,
+        'dongfu', state.dongfuSeg, state.gatherSkillFilter, state.forgeSubFilter, state.talismanSubFilter || 'jewelry', accKey, gold, w.flying_sword?.spirit || 0,
         df.level || 1, df.pending_gold || 0,
         JSON.stringify(xx.schedule || {}),
         JSON.stringify(xx.life_skills || {}),
@@ -10382,15 +10382,22 @@
         </div>
       `;
     } else if (seg !== 'gather') {
-      const recipes = craftRecipes.filter((r) => r.station === 'talisman');
+      const tSub = ['jewelry', 'talisman'].includes(state.talismanSubFilter) ? state.talismanSubFilter : 'jewelry';
+      state.talismanSubFilter = tSub;
+      const allTal = craftRecipes.filter((r) => r.station === 'talisman');
+      const recipes = allTal.filter((r) => (tSub === 'jewelry' ? Boolean(r.is_gear) : !r.is_gear));
       segPanelHtml = `
         ${renderStationBanner('talisman')}
         ${renderSkillHeader('talisman')}
         ${renderCraftQualBar()}
+        <div class="xx-filter-chips" role="tablist" aria-label="炼金分类">
+          <button type="button" class="xx-filter-chip ${tSub === 'jewelry' ? 'is-active' : ''}" data-xx-talisman-filter="jewelry">灵饰首饰</button>
+          <button type="button" class="xx-filter-chip ${tSub === 'talisman' ? 'is-active' : ''}" data-xx-talisman-filter="talisman">灵符</button>
+        </div>
         <div class="xx-node-list">
           ${recipes.length
-            ? recipes.map((r) => renderRecipeCard(r, '炼1次', '炼5次', '持续炼金')).join('')
-            : '<div class="bag-empty-hint">暂无可用炼金配方</div>'}
+            ? recipes.map((r) => renderRecipeCard(r, tSub === 'jewelry' ? '炼1件' : '制1张', tSub === 'jewelry' ? '' : '制5张', tSub === 'jewelry' ? '持续炼饰' : '持续制符')).join('')
+            : '<div class="bag-empty-hint">当前分类暂无配方</div>'}
         </div>
       `;
     }
@@ -14364,6 +14371,13 @@
       if (e.target.closest('[data-xx-soul-stop]')) {
         const res = await doAction('xx_soul_worker_set', { mode: 'idle', target_id: '' });
         if (res) { playSwordChime('normal'); renderDrawer(true); }
+        return;
+      }
+      const tFilterBtn = e.target.closest('[data-xx-talisman-filter]');
+      if (tFilterBtn) {
+        state.talismanSubFilter = tFilterBtn.dataset.xxTalismanFilter === 'talisman' ? 'talisman' : 'jewelry';
+        playSwordChime('normal');
+        renderDrawer(true);
         return;
       }
       const fFilterBtn = e.target.closest('[data-xx-forge-filter]');
