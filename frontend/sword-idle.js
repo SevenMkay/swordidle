@@ -8973,7 +8973,7 @@
       alchemy: { loc: '青云丹房 · 控火炼丹', action: lbl || '开炉炼丹' },
       forge: { loc: '青云炼剑坊 · 淬火锻器', action: lbl || '锻造灵器' },
       cook: { loc: '青云灵膳堂 · 烹制灵膳', action: lbl || '烹制灵膳' },
-      talisman: { loc: '青云画符案 · 挥毫制符', action: lbl || '朱砂制符' },
+      talisman: { loc: '青云炼金台 · 符饰炼金', action: lbl || '灵饰炼金' },
     };
     const cm = CMAP[stn] || CMAP.alchemy;
     return { mode: 'craft', key: `craft-${stn}`, loc: cm.loc, action: cm.action };
@@ -9295,7 +9295,7 @@
     'craft-alchemy': { name: '控火', sub: '炼丹', toast: '' },
     'craft-forge': { name: '锻锤', sub: '淬火', toast: '' },
     'craft-cook': { name: '掌勺', sub: '烹膳', toast: '' },
-    'craft-talisman': { name: '落笔', sub: '制符', toast: '' },
+    'craft-talisman': { name: '炼金', sub: '符饰', toast: '' },
   };
 
   const ACTIVITY_LEFT_BTN_LABELS = {
@@ -9307,7 +9307,7 @@
     'craft-alchemy': '炼丹中 ▾',
     'craft-forge': '锻器中 ▾',
     'craft-cook': '烹膳中 ▾',
-    'craft-talisman': '制符中 ▾',
+    'craft-talisman': '炼金中 ▾',
   };
 
   let lastActivityPulseToastAt = 0;
@@ -12015,7 +12015,7 @@
         ${renderSkillHeader('talisman')}
         ${renderCraftQualBar()}
         <div class="xx-node-list">
-          ${recipes.length ? recipes.map((r) => renderRecipeCard(r, '制1张', '制5张')).join('') : '<p class="xx-muted-tip">暂无符箓配方。</p>'}
+          ${recipes.length ? recipes.map((r) => renderRecipeCard(r, '炼1次', '炼5次')).join('') : '<p class="xx-muted-tip">暂无炼金配方。</p>'}
         </div>
       `;
     }
@@ -12065,7 +12065,7 @@
             { id: 'alchemy', label: '炼丹' },
             { id: 'forge', label: '锻器' },
             { id: 'cook', label: '灵膳' },
-            { id: 'talisman', label: '制符' },
+            { id: 'talisman', label: '炼金' },
           ].map((t) => `<button type="button" class="seg-btn ${seg === t.id ? 'is-active' : ''}" role="tab" aria-selected="${seg === t.id ? 'true' : 'false'}" data-df-seg="${t.id}">${t.label}</button>`).join('')}
         </div>
         ${segBodyHtml}

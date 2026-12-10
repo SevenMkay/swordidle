@@ -10197,7 +10197,7 @@
       alchemy:  { title: '三昧炼丹', desc: '以灵草/灵鱼开炉凝丹，炼出聚气丹与破境灵丹助益修为。', soul: '离火剑魂 · 司丹' },
       forge:    { title: '赤焰锻器', desc: '熔炼矿锭、打造采集工具、神兵防具及修补磨剑砂膏。', soul: '庚金剑魂 · 司锻' },
       cook:     { title: '剑厨灵膳', desc: '烹制零丹毒灵膳，回血同时提供 30 分钟剑艺/修为增益。', soul: '离火剑魂 · 司膳' },
-      talisman: { title: '朱砂制符', desc: '以朱砂与灵纸绘就鉴宝符、护身符与剑意增幅灵符。', soul: '庚金剑魂 · 司符' },
+      talisman: { title: '玄金炼饰', desc: '炼制玉佩、玉戒、项链等灵饰法宝，并绘就鉴宝符、护器符与五行增幅灵符。', soul: '庚金剑魂 · 司金' },
     };
 
     const renderStationBanner = (stationKey) => {
@@ -10385,8 +10385,8 @@
         ${renderCraftQualBar()}
         <div class="xx-node-list">
           ${recipes.length
-            ? recipes.map((r) => renderRecipeCard(r, '制1张', '制5张', '持续制符')).join('')
-            : '<div class="bag-empty-hint">暂无可用符箓配方</div>'}
+            ? recipes.map((r) => renderRecipeCard(r, '炼1次', '炼5次', '持续炼金')).join('')
+            : '<div class="bag-empty-hint">暂无可用炼金配方</div>'}
         </div>
       `;
     }
@@ -10402,7 +10402,7 @@
       { key: 'alchemy', name: '炼丹', soul: '离火剑魂' },
       { key: 'forge', name: '锻器', soul: '庚金剑魂' },
       { key: 'cook', name: '灵膳', soul: '离火剑魂' },
-      { key: 'talisman', name: '制符', soul: '庚金剑魂' },
+      { key: 'talisman', name: '炼金', soul: '庚金剑魂' },
     ];
 
     body.innerHTML = `
@@ -10458,7 +10458,7 @@
           <button type="button" class="web-seg-btn ${seg === 'alchemy' ? 'is-active' : ''}" data-df-seg="alchemy" role="tab" aria-selected="${seg === 'alchemy'}">炼丹</button>
           <button type="button" class="web-seg-btn ${seg === 'forge' ? 'is-active' : ''}" data-df-seg="forge" role="tab" aria-selected="${seg === 'forge'}">锻器</button>
           <button type="button" class="web-seg-btn ${seg === 'cook' ? 'is-active' : ''}" data-df-seg="cook" role="tab" aria-selected="${seg === 'cook'}">灵膳</button>
-          <button type="button" class="web-seg-btn ${seg === 'talisman' ? 'is-active' : ''}" data-df-seg="talisman" role="tab" aria-selected="${seg === 'talisman'}">制符</button>
+          <button type="button" class="web-seg-btn ${seg === 'talisman' ? 'is-active' : ''}" data-df-seg="talisman" role="tab" aria-selected="${seg === 'talisman'}">炼金</button>
         </div>
         ${segPanelHtml}
         <div class="xx-sword-soul-preview">

@@ -500,7 +500,6 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("gear_t1_robe",   "缝制兽皮道袍", "forge", "forge", 1,  0, 4.8, 10, {"beast_hide": 2, "pine_wood": 1},       "gear_t1_robe",   gear_spec={"slot": "道袍", "gear_tier": 1, "name": "青竹兽皮袍"}, desc="锻造真实一阶道袍入行囊"),
     _recipe("gear_t1_crown",  "锻造青铜剑冠", "forge", "forge", 3,  0, 4.8, 11, {"bronze_ingot": 1, "beast_bone": 1},    "gear_t1_crown",  gear_spec={"slot": "剑冠", "gear_tier": 1, "name": "青铜凝神冠"}, desc="锻造真实一阶剑冠入行囊"),
     _recipe("gear_t1_boots",  "缝制行云剑履", "forge", "forge", 3,  0, 4.8, 11, {"beast_hide": 2, "spirit_grass": 1},    "gear_t1_boots",  gear_spec={"slot": "剑履", "gear_tier": 1, "name": "青竹行云履"}, desc="锻造真实一阶剑履入行囊"),
-    _recipe("gear_t1_jade",   "雕琢静心玉佩", "forge", "forge", 5,  0, 5.0, 12, {"bronze_ingot": 1, "jade_shard": 1},    "gear_t1_jade",   gear_spec={"slot": "玉佩", "gear_tier": 1, "name": "青云灵纹佩"}, desc="锻造真实一阶玉佩入行囊"),
 
     _recipe("gear_t2_weapon", "锻造寒铁灵剑", "forge", "forge", 14, 1, 5.8, 20, {"iron_ingot": 2, "hard_bone": 1},       "gear_t2_weapon", gear_spec={"slot": "武器", "gear_tier": 2, "name": "寒潭精铁剑"}, desc="锻造真实二阶武器入行囊"),
     _recipe("gear_t2_robe",   "缝制玄鳞道袍", "forge", "forge", 14, 1, 5.8, 20, {"hard_hide": 2, "iron_ingot": 1},       "gear_t2_robe",   gear_spec={"slot": "道袍", "gear_tier": 2, "name": "寒潭玄鳞袍"}, desc="锻造真实二阶道袍入行囊"),
@@ -509,8 +508,14 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("gear_t3_weapon", "锻造玄铁断虹剑","forge", "forge", 28, 2, 6.8, 34, {"dark_iron_ingot": 2, "spirit_bone": 1},"gear_t3_weapon", gear_spec={"slot": "武器", "gear_tier": 3, "name": "玄铁断虹剑"}, desc="锻造真实三阶武器入行囊"),
     _recipe("gear_t3_robe",   "缝制灵兽剑袍", "forge", "forge", 28, 2, 6.8, 34, {"spirit_hide": 2, "dark_iron_ingot": 1},"gear_t3_robe",   gear_spec={"slot": "道袍", "gear_tier": 3, "name": "古冢灵兽袍"}, desc="锻造真实三阶道袍入行囊"),
 
-    # --- Talismans (制符) ---
-    _recipe("tal_paper",    "裁制符纸",   "talisman", "talisman", 1, 0, 3.0,  4, {"pine_wood": 2},                      "talisman_paper", output_qty=2, desc="画制各类灵符的基础符纸"),
+    # --- Alchemy / Artificing (炼金：灵饰首饰 + 灵符) ---
+    _recipe("gear_t1_jade",   "炼金静心玉佩", "talisman", "talisman", 1,  0, 5.0, 12, {"bronze_ingot": 1, "jade_shard": 1},              "gear_t1_jade",   gear_spec={"slot": "玉佩", "gear_tier": 1, "name": "青云灵纹佩"}, desc="炼金雕琢一阶玉佩灵饰入行囊"),
+    _recipe("gear_t1_ring",   "炼金青铜玉戒", "talisman", "talisman", 3,  0, 5.0, 13, {"bronze_ingot": 1, "cinnabar": 1},                "gear_t1_ring",   gear_spec={"slot": "玉戒", "gear_tier": 1, "name": "青竹淬锋戒"}, desc="炼金锻制一阶玉戒灵饰入行囊"),
+    _recipe("gear_t1_neck",   "炼金灵纹项链", "talisman", "talisman", 5,  0, 5.4, 15, {"bronze_ingot": 1, "jade_shard": 1, "cinnabar": 1},"gear_t1_neck",  gear_spec={"slot": "项链", "gear_tier": 1, "name": "青云灵纹链"}, desc="炼金熔铸一阶项链灵饰入行囊"),
+    _recipe("gear_t2_jade",   "炼金寒渊玉佩", "talisman", "talisman", 12, 1, 5.8, 22, {"iron_ingot": 1, "jade_shard": 2},                "gear_t2_jade",   gear_spec={"slot": "玉佩", "gear_tier": 2, "name": "寒潭淬灵佩"}, desc="炼金雕琢二阶玉佩灵饰入行囊"),
+    _recipe("gear_t2_ring",   "炼金寒铁玉戒", "talisman", "talisman", 15, 1, 6.0, 24, {"iron_ingot": 1, "cinnabar": 2},                  "gear_t2_ring",   gear_spec={"slot": "玉戒", "gear_tier": 2, "name": "寒潭玄锋戒"}, desc="炼金锻制二阶玉戒灵饰入行囊"),
+    _recipe("gear_t3_neck",   "炼金太虚灵链", "talisman", "talisman", 24, 2, 6.8, 36, {"dark_iron_ingot": 1, "jade_shard": 2, "cinnabar": 2},"gear_t3_neck", gear_spec={"slot": "项链", "gear_tier": 3, "name": "古冢太虚链"}, desc="炼金熔铸三阶项链灵饰入行囊"),
+    _recipe("tal_paper",    "裁制符纸",   "talisman", "talisman", 1, 0, 3.0,  4, {"pine_wood": 2},                      "talisman_paper", output_qty=2, desc="炼金制符的基础灵纸"),
     _recipe("tal_appraise", "绘制鉴宝符", "talisman", "talisman", 1, 0, 8.0, 10, {"talisman_paper": 2, "cinnabar": 1},  "tal_appraise",   desc="鉴定装备激发珍稀五行剑威/会心/气血/破甲灵纹"),
     _recipe("tal_protect",  "绘制护器符", "talisman", "talisman", 4, 0, 4.8, 12, {"talisman_paper": 2, "cinnabar": 1},  "tal_protect",    desc="装备强化 +5 以上失败保底不降级"),
     _recipe("tal_metal",    "绘制锐金符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_metal": 1}, "tal_metal",      desc="增强金行飞剑威力"),
@@ -905,7 +910,7 @@ LIFE_SKILLS_META: dict[str, dict] = {
     "fish":     {"id": "fish",     "name": "垂钓",     "has_tool": True},
     "alchemy":  {"id": "alchemy",  "name": "炼丹",     "has_tool": False},
     "forge":    {"id": "forge",    "name": "锻剑炼器", "has_tool": False},
-    "talisman": {"id": "talisman", "name": "制符",     "has_tool": False},
+    "talisman": {"id": "talisman", "name": "炼金",     "has_tool": False},
     "cook":     {"id": "cook",     "name": "剑厨灵膳", "has_tool": False},
 }
 
