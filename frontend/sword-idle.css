@@ -17218,36 +17218,92 @@ body:not(.web-world-body) .mob-skill-next-hint {
 }
 
 .bagua-wheel-wrap {
+  position: relative;
   width: 100%;
-  padding: 2px 0 6px;
+  padding: 12px 4px 6px;
+  border-radius: 9px;
+  background:
+    radial-gradient(circle at 26% 42%, rgba(230, 192, 112, 0.15), transparent 52%),
+    radial-gradient(circle at 74% 58%, rgba(45, 98, 86, 0.13), transparent 52%),
+    linear-gradient(180deg, rgba(248, 243, 231, 0.92), rgba(238, 230, 212, 0.88));
+  border: 1px solid rgba(156, 126, 76, 0.30);
+  margin-bottom: 7px;
+}
+
+.bagua-corner-badges {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.bagua-hemi-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 99px;
+}
+
+.bagua-hemi-tag.is-yang {
+  color: #80480e;
+  background: rgba(253, 245, 224, 0.9);
+  border: 1px solid rgba(196, 144, 48, 0.45);
+}
+
+.bagua-hemi-tag.is-yin {
+  color: #1b4b3f;
+  background: rgba(234, 243, 239, 0.9);
+  border: 1px solid rgba(42, 102, 88, 0.40);
 }
 
 .bagua-wheel-svg {
   display: block;
   width: 100%;
-  max-width: 344px;
+  max-width: 364px;
   height: auto;
   margin: 0 auto;
   user-select: none;
+  filter: drop-shadow(0 5px 12px rgba(42, 30, 14, 0.16));
 }
 
-.bagua-wheel-svg .bg-edge { stroke-width: 1.4; }
-.bagua-wheel-svg .bg-edge.is-dim { stroke-opacity: 0.28; stroke-dasharray: 2.5 2.5; }
-.bagua-wheel-svg .bg-edge.is-avail { stroke-opacity: 0.72; stroke-width: 1.8; stroke-dasharray: 4 2; }
-.bagua-wheel-svg .bg-edge.is-lit { stroke-opacity: 0.92; stroke-width: 2.2; }
+.bagua-wheel-svg .bg-taiji-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mobBaguaSpin 42s linear infinite;
+}
+
+@keyframes mobBaguaSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.bagua-wheel-svg .bg-edge-glow { stroke-width: 5.5; stroke-opacity: 0.24; stroke-linecap: round; pointer-events: none; }
+.bagua-wheel-svg .bg-edge { stroke-width: 1.35; stroke-linecap: round; }
+.bagua-wheel-svg .bg-edge.is-dim { stroke-opacity: 0.26; stroke-dasharray: 2.5 3; }
+.bagua-wheel-svg .bg-edge.is-avail { stroke-opacity: 0.82; stroke-width: 1.9; stroke-dasharray: 5 3; }
+.bagua-wheel-svg .bg-edge.is-lit { stroke-opacity: 0.95; stroke-width: 2.4; }
 .bagua-wheel-svg .bg-node { cursor: pointer; }
-.bagua-wheel-svg .bg-node.is-locked { opacity: 0.62; }
-.bagua-wheel-svg .bg-sel-halo { fill: none; stroke: #9e3026; stroke-width: 2.2; stroke-dasharray: 4 2; }
-.bagua-wheel-svg .bg-avail-pulse { fill: none; stroke: #c9922b; stroke-width: 2; opacity: 0.85; }
+.bagua-wheel-svg .bg-node.is-locked { opacity: 0.78; }
+.bagua-wheel-svg .bg-sel-halo { fill: none; stroke: #a62c22; stroke-width: 2.2; stroke-dasharray: 4.5 2.5; }
+.bagua-wheel-svg .bg-avail-pulse { fill: none; stroke: #c88d26; stroke-width: 2.1; opacity: 0.88; }
 
 .bagua-inspector {
-  padding: 9px 10px;
-  border-radius: 7px;
-  background: #f0ebe0;
-  border: 1px solid rgba(28, 26, 22, 0.2);
+  padding: 10px 11px;
+  border-radius: 8px;
+  background-image:
+    linear-gradient(96deg, rgba(252, 248, 239, 0.95) 0%, rgba(248, 243, 231, 0.88) 62%, rgba(244, 238, 224, 0.72) 100%),
+    url('assets/cultivation/cult-scroll-banner.webp');
+  background-size: cover;
+  background-position: right center;
+  border: 1px solid rgba(154, 122, 72, 0.42);
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .bagua-insp-head {
@@ -17291,3 +17347,282 @@ body:not(.web-world-body) .mob-skill-next-hint {
   border: 1px dashed rgba(120, 108, 86, 0.35);
   color: #6b6356;
 }
+
+/* ==========================================================================
+   sw74 · 手机端极简顶底重构 + 统一「消息」弹卷 + 动态活动场景与人物动作
+   ========================================================================== */
+
+/* 1. 顶部极简单行栏 + 「消息」角标按钮 */
+body:not(.web-world-body) .top-hud {
+  padding: calc(6px + var(--safe-top)) 10px 6px;
+  gap: 0;
+}
+
+.mob-inbox-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(42, 34, 24, 0.28);
+  background: #f6f0e2;
+  color: #1f1b16;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mob-inbox-btn:active {
+  transform: scale(0.95);
+  background: #eae0cb;
+}
+
+.mob-inbox-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: #a93629;
+  color: #faf5ea;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  border: 1px solid #faf5ea;
+}
+
+/* 2. 统一「消息与日程」收纳弹窗 */
+.mob-inbox-card {
+  max-width: min(372px, calc(100vw - 24px));
+  max-height: 82dvh;
+  overflow-y: auto;
+  padding: 13px 14px 14px;
+  text-align: left;
+}
+
+.mob-inbox-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mob-inbox-sec-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b6356;
+  letter-spacing: 0.4px;
+  margin-top: 2px;
+}
+
+.mob-inbox-card #guide-step-desc {
+  display: block !important;
+  font-size: 11px;
+  color: #5c5448;
+  margin-top: 3px;
+  white-space: normal;
+}
+
+.mob-inbox-logs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 148px;
+  overflow-y: auto;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: #f0ebe0;
+  border: 1px solid rgba(42, 34, 24, 0.14);
+}
+
+.mob-inbox-log-row {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #363027;
+  padding-bottom: 3px;
+  border-bottom: 1px dashed rgba(42, 34, 24, 0.10);
+}
+
+.mob-inbox-log-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+/* 3. 问道页底部极简化：非战斗状态收起锁敌/血蓝/技能条，战斗状态更紧凑 */
+body:not(.web-world-body) #pane-dao .thumb-controls {
+  gap: 5px;
+  padding: 6px 10px 8px;
+}
+
+body:not(.web-world-body) #pane-dao[data-activity-mode]:not([data-activity-mode="hunt"]) #mobile-lock-combat-bar,
+body:not(.web-world-body) #pane-dao[data-activity-mode]:not([data-activity-mode="hunt"]) #stage-skill-cluster {
+  display: none !important;
+}
+
+body:not(.web-world-body) #pane-dao .cult-bar-box {
+  padding: 4px 8px;
+}
+
+body:not(.web-world-body) #pane-dao .cult-head {
+  margin-bottom: 3px;
+}
+
+body:not(.web-world-body) #pane-dao .action-deck {
+  gap: 6px;
+}
+
+/* 4. 中央动态活动场景与人物姿势 (meditate / gather / craft) */
+body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]) #foe-panel,
+body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]) #sword-center,
+body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]) #spirit-companion,
+body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]) #combo-badge,
+body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]) #float-layer,
+body:not(.web-world-body) #sword-stage[data-activity]:not([data-activity="hunt"]) canvas {
+  display: none !important;
+}
+
+.activity-stage-scene {
+  position: relative;
+  z-index: 6;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 14px 16px;
+  box-sizing: border-box;
+  background: radial-gradient(circle at 50% 42%, #faf6ec 0%, #eee7d7 68%, #e2d9c6 100%);
+}
+
+.activity-stage-scene[hidden] {
+  display: none !important;
+}
+
+.act-loc-plaque {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 99px;
+  background: rgba(246, 240, 226, 0.92);
+  border: 1px solid rgba(42, 34, 24, 0.24);
+  font-size: 11.5px;
+  color: #1f1b16;
+  box-shadow: 0 2px 8px rgba(24, 20, 14, 0.08);
+}
+
+.act-loc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #255d4f;
+}
+
+.act-loc-plaque.is-craft .act-loc-dot { background: #b54a28; }
+.act-loc-plaque.is-gather .act-loc-dot { background: #3d7a4a; }
+
+.act-scene-canvas {
+  position: relative;
+  width: 100%;
+  max-width: 310px;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 190px;
+}
+
+.act-scene-svg {
+  width: 100%;
+  max-width: 280px;
+  height: auto;
+  display: block;
+}
+
+.act-status-foot {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: rgba(246, 240, 226, 0.92);
+  border: 1px solid rgba(42, 34, 24, 0.18);
+}
+
+.act-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #2c261e;
+}
+
+.act-status-row strong {
+  color: #1a1714;
+}
+
+.act-status-rate {
+  font-weight: 700;
+  color: #255d4f;
+  font-size: 11px;
+}
+
+.act-prog-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(42, 34, 24, 0.12);
+  overflow: hidden;
+}
+
+.act-prog-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #255d4f, #4c8c78);
+  transition: width 0.35s ease;
+}
+
+.act-prog-fill.is-craft { background: linear-gradient(90deg, #9e3026, #c9922b); }
+.act-prog-fill.is-gather { background: linear-gradient(90deg, #2f6b43, #6ca368); }
+
+/* 人物动作关键帧动画 */
+@keyframes actFloatSlow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes actAuraSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes actToolSwing {
+  0%, 100% { transform: rotate(-10deg); }
+  45% { transform: rotate(22deg); }
+}
+
+@keyframes actSteamRise {
+  0% { transform: translateY(4px); opacity: 0.2; }
+  50% { transform: translateY(-6px); opacity: 0.85; }
+  100% { transform: translateY(-14px); opacity: 0.1; }
+}
+
+@keyframes actRipple {
+  0% { transform: scale(0.8); opacity: 0.75; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+.act-anim-float { animation: actFloatSlow 3.2s ease-in-out infinite; }
+.act-anim-spin { transform-origin: 140px 136px; animation: actAuraSpin 18s linear infinite; }
+.act-anim-swing { transform-origin: 122px 118px; animation: actToolSwing 1.35s ease-in-out infinite; }
+.act-anim-steam { animation: actSteamRise 2.4s ease-in-out infinite; }
+.act-anim-ripple { transform-origin: 185px 156px; animation: actRipple 2.2s ease-out infinite; }

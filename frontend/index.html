@@ -18,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./sword-idle.css?v=sw73">
+  <link rel="stylesheet" href="./sword-idle.css?v=sw74">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
 </head>
 <body data-game-platform="original" data-world-host="static">
@@ -39,50 +39,11 @@
         <div class="currency-bar">
           <span class="cur-chip is-gold">金 <b id="hud-gold">0</b></span>
           <span class="cur-chip is-jade">灵 <b id="hud-jade">0</b></span>
+          <button type="button" class="mob-inbox-btn" id="btn-mobile-inbox" aria-label="消息与日程" title="消息与日程">
+            <span>消息</span>
+            <span class="mob-inbox-badge" id="mobile-inbox-badge" hidden>0</span>
+          </button>
           <button type="button" class="icon-btn-sm top-settings-btn" id="btn-open-settings" aria-label="设置" title="设置">⚙</button>
-        </div>
-      </div>
-      <!-- 直显修为进度与速率条（点击直达完整修炼效率分析） -->
-      <button type="button" class="mobile-prog-strip" id="mobile-prog-strip" title="查看修炼进度与效率分析">
-        <div class="mobile-prog-top">
-          <span class="mobile-prog-exp" id="mobile-prog-exp">修为 0/100 (0%)</span>
-          <span class="mobile-prog-eta" id="mobile-prog-eta">测算中 · 分析 ›</span>
-        </div>
-        <div class="mobile-prog-track"><div class="mobile-prog-fill" id="mobile-prog-fill"></div></div>
-      </button>
-      <div class="quest-strip" id="quest-strip" role="button" tabindex="0" hidden>
-        <span class="quest-tag" id="quest-tag">可领奖</span>
-        <span class="quest-txt" id="quest-txt">挥剑斩妖积攒修为，淬炼本命引仙剑</span>
-        <span class="quest-cta" id="quest-cta">领取 ›</span>
-      </div>
-      <!-- 新手问道引导条（可领赏 / 一键前往对应系统 / 收起） -->
-      <div class="mobile-guide-strip" id="mobile-guide-strip" hidden>
-        <div class="guide-strip-main">
-          <div class="guide-strip-top">
-            <span class="guide-route-pill" id="guide-route-pill">入门</span>
-            <strong class="guide-step-title" id="guide-step-title">踏入剑途</strong>
-            <span class="guide-step-prog" id="guide-step-prog">1/8</span>
-            <span class="guide-reward-pill" id="guide-reward-pill" hidden>+50金</span>
-          </div>
-          <div class="guide-strip-desc" id="guide-step-desc" hidden></div>
-        </div>
-        <div class="guide-strip-acts">
-          <button type="button" class="guide-intro-btn" id="btn-guide-intro" title="重温初临青云问道序章">序章</button>
-          <button type="button" class="guide-go-btn" id="btn-guide-go">前往</button>
-          <button type="button" class="guide-dismiss-btn" id="btn-guide-dismiss" aria-label="收起新手引导" title="收起新手引导">×</button>
-        </div>
-      </div>
-      <!-- 单线程日程状态条（当前主活动 / 进度 / 行中修速率 / 快捷吐纳或恢复） -->
-      <div class="mobile-schedule-strip" id="mobile-schedule-strip" hidden>
-        <div class="sched-strip-main" id="sched-strip-main" role="button" tabindex="0" title="前往当前日程所在页">
-          <span class="sched-mode-ico" id="sched-mode-ico">吐</span>
-          <span class="sched-label" id="sched-label">静室吐纳</span>
-          <div class="sched-mini-track" aria-hidden="true"><div class="sched-mini-fill" id="sched-mini-fill"></div></div>
-          <span class="sched-rate" id="sched-rate">+12修/时</span>
-        </div>
-        <div class="sched-strip-acts">
-          <button type="button" class="sched-pill-btn" id="btn-sched-quick">吐纳</button>
-          <button type="button" class="sched-pill-btn is-resume" id="btn-sched-resume" hidden>恢复</button>
         </div>
       </div>
     </header>
@@ -127,6 +88,9 @@
           <canvas id="ink-vfx-canvas" aria-hidden="true"></canvas>
           <canvas id="swipe-trail-canvas" class="swipe-trail-canvas" aria-hidden="true"></canvas>
           <div class="float-layer" id="float-layer" aria-hidden="true"></div>
+
+          <!-- 动态非战斗场景舞台：静室吐纳 / 野外采药伐木采矿垂钓 / 洞府炼丹锻器烹膳制符 (sw74) -->
+          <div class="activity-stage-scene" id="activity-stage-scene" hidden></div>
 
           <!-- 上方妖兽目标 -->
           <div class="foe-panel" id="foe-panel">
@@ -503,6 +467,66 @@
     <!-- 稀世奇珍 / 仙品 / 阵图降世 · 宋版水墨御敕横幅（非遮挡） -->
     <div class="rare-drop-banner is-mobile" id="mob-rare-drop-banner" hidden role="status" aria-live="polite"></div>
 
+    <!-- 手机端统一「消息与日程」收纳弹窗（整合修为进度、日程挂起、任务领奖、新手引导与动态战报） -->
+    <div id="mobile-inbox-modal" class="ink-modal-backdrop" hidden>
+      <div class="ink-modal-card mob-inbox-card" role="dialog" aria-modal="true" aria-label="消息与日程">
+        <div class="ink-help-head">
+          <h3>消息与日程</h3>
+          <button type="button" class="icon-btn-sm" id="btn-close-mobile-inbox" aria-label="关闭消息">×</button>
+        </div>
+        <div class="mob-inbox-stack">
+          <div class="mob-inbox-sec-lbl">当前日程与修为</div>
+          <div class="mobile-schedule-strip" id="mobile-schedule-strip" hidden>
+            <div class="sched-strip-main" id="sched-strip-main" role="button" tabindex="0" title="前往当前日程所在页">
+              <span class="sched-mode-ico" id="sched-mode-ico">吐</span>
+              <span class="sched-label" id="sched-label">静室吐纳</span>
+              <div class="sched-mini-track" aria-hidden="true"><div class="sched-mini-fill" id="sched-mini-fill"></div></div>
+              <span class="sched-rate" id="sched-rate">+12修/时</span>
+            </div>
+            <div class="sched-strip-acts">
+              <button type="button" class="sched-pill-btn" id="btn-sched-quick">吐纳</button>
+              <button type="button" class="sched-pill-btn is-resume" id="btn-sched-resume" hidden>恢复</button>
+            </div>
+          </div>
+          <button type="button" class="mobile-prog-strip" id="mobile-prog-strip" title="查看修炼进度与效率分析">
+            <div class="mobile-prog-top">
+              <span class="mobile-prog-exp" id="mobile-prog-exp">修为 0/100 (0%)</span>
+              <span class="mobile-prog-eta" id="mobile-prog-eta">测算中 · 分析 ›</span>
+            </div>
+            <div class="mobile-prog-track"><div class="mobile-prog-fill" id="mobile-prog-fill"></div></div>
+          </button>
+
+          <div class="mob-inbox-sec-lbl">问道指引与待领赏</div>
+          <div class="quest-strip" id="quest-strip" role="button" tabindex="0" hidden>
+            <span class="quest-tag" id="quest-tag">可领奖</span>
+            <span class="quest-txt" id="quest-txt">挥剑斩妖积攒修为，淬炼本命引仙剑</span>
+            <span class="quest-cta" id="quest-cta">领取 ›</span>
+          </div>
+          <div class="mobile-guide-strip" id="mobile-guide-strip" hidden>
+            <div class="guide-strip-main">
+              <div class="guide-strip-top">
+                <span class="guide-route-pill" id="guide-route-pill">入门</span>
+                <strong class="guide-step-title" id="guide-step-title">踏入剑途</strong>
+                <span class="guide-step-prog" id="guide-step-prog">1/8</span>
+                <span class="guide-reward-pill" id="guide-reward-pill" hidden>+50金</span>
+              </div>
+              <div class="guide-strip-desc" id="guide-step-desc" hidden></div>
+            </div>
+            <div class="guide-strip-acts">
+              <button type="button" class="guide-intro-btn" id="btn-guide-intro" title="重温初临青云问道序章">序章</button>
+              <button type="button" class="guide-go-btn" id="btn-guide-go">前往</button>
+              <button type="button" class="guide-dismiss-btn" id="btn-guide-dismiss" aria-label="收起新手引导" title="收起新手引导">×</button>
+            </div>
+          </div>
+
+          <div class="mob-inbox-sec-lbl">近期修行动态</div>
+          <div class="mob-inbox-logs" id="mobile-inbox-logs">
+            <div class="mob-inbox-log-row">初临青云，静候剑缘。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- 通用说明弹窗（点击各面板 ? 按钮呼出，精简主界面文字） -->
     <div id="ink-help-modal" class="ink-modal-backdrop" hidden>
       <div class="ink-modal-card ink-help-card" id="ink-help-body" role="dialog" aria-modal="true" aria-label="修行说明"></div>
@@ -520,6 +544,6 @@
   <script defer src="./webgl-ceremonies.js?v=sw54"></script>
   <script defer src="./tribulation-trial.js?v=sw54"></script>
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
-  <script defer src="./sword-idle.js?v=sw73"></script>
+  <script defer src="./sword-idle.js?v=sw74"></script>
 </body>
 </html>

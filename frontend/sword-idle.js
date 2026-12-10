@@ -8921,6 +8921,301 @@
         resumeBtn.title = `恢复搁置：${sch.shelved.label || sch.shelved.mode}`;
       }
     }
+    renderDaoActivityStage(w);
+    syncMobileInboxBadge(w);
+  }
+
+  function resolveActivitySceneSpec(w) {
+    if (!w) return { mode: 'hunt', key: 'hunt', loc: '青石古道 · 斩妖', action: '挥剑斩妖' };
+    if (w.boss_battle || w.endless_active) {
+      return { mode: 'hunt', key: 'hunt', loc: '剑冢妖阵 · 决战', action: '御剑破敌' };
+    }
+    const sch = w.xx?.schedule || {};
+    const mode = String(sch.mode || 'meditate');
+    if (mode === 'hunt') {
+      return { mode: 'hunt', key: 'hunt', loc: `${String(w.area || '青石古道').replace(/^\d+:/, '')} · 斩妖`, action: '挥剑斩妖' };
+    }
+    if (mode === 'meditate') {
+      const artName = w.xx?.breakthrough?.cult_art_name || '青云吐纳诀';
+      return { mode: 'meditate', key: 'meditate', loc: '青云静室 · 蒲团吐纳', action: `运转《${artName}》` };
+    }
+    const tid = String(sch.target_id || '');
+    const lbl = String(sch.label || '');
+    if (mode === 'gather') {
+      const node = (w.xx?.gather_nodes || []).find((n) => n.id === tid);
+      let sk = String(node?.skill || '');
+      if (!sk) {
+        if (/木|松|竹/.test(lbl)) sk = 'wood';
+        else if (/矿|铜|铁|晶|石/.test(lbl)) sk = 'mine';
+        else if (/鱼|钓|溪/.test(lbl)) sk = 'fish';
+        else sk = 'herb';
+      }
+      const MAP = {
+        herb: { loc: '百草灵坡 · 俯身采药', action: lbl || '采撷灵草' },
+        wood: { loc: '幽篁林海 · 挥斧伐木', action: lbl || '采伐灵木' },
+        mine: { loc: '青石矿脉 · 执镐采矿', action: lbl || '开采灵矿' },
+        fish: { loc: '墨溪寒潭 · 临水垂钓', action: lbl || '寒潭垂钓' },
+      };
+      const m = MAP[sk] || MAP.herb;
+      return { mode: 'gather', key: `gather-${sk}`, loc: m.loc, action: m.action };
+    }
+    // mode === 'craft'
+    const rec = (w.xx?.craft_recipes || []).find((r) => r.id === tid);
+    let stn = String(rec?.station || '');
+    if (!stn) {
+      if (/剑|甲|戒|靴|锭|斧|镐|镰|竿|锻/.test(lbl)) stn = 'forge';
+      else if (/汤|羹|膳|肉|鱼|烹/.test(lbl)) stn = 'cook';
+      else if (/符/.test(lbl)) stn = 'talisman';
+      else stn = 'alchemy';
+    }
+    const CMAP = {
+      alchemy: { loc: '青云丹房 · 控火炼丹', action: lbl || '开炉炼丹' },
+      forge: { loc: '青云炼剑坊 · 淬火锻器', action: lbl || '锻造灵器' },
+      cook: { loc: '青云灵膳堂 · 烹制灵膳', action: lbl || '烹制灵膳' },
+      talisman: { loc: '青云画符案 · 挥毫制符', action: lbl || '朱砂制符' },
+    };
+    const cm = CMAP[stn] || CMAP.alchemy;
+    return { mode: 'craft', key: `craft-${stn}`, loc: cm.loc, action: cm.action };
+  }
+
+  function buildActivitySceneSvg(key) {
+    const bgMount = `<path d="M12,174 Q64,126 118,154 T218,140 Q248,148 268,174 Z" fill="#dcd4c2" opacity="0.58"/><line x1="20" y1="174" x2="260" y2="174" stroke="#8d826f" stroke-width="1.3" opacity="0.55"/>`;
+    if (key === 'meditate') {
+      return `
+        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
+          ${bgMount}
+          <g class="act-anim-spin" opacity="0.42">
+            <circle cx="140" cy="136" r="56" fill="none" stroke="#255d4f" stroke-width="1.3" stroke-dasharray="6 4"/>
+            <circle cx="140" cy="136" r="44" fill="none" stroke="#8a611c" stroke-width="1" stroke-dasharray="2 4"/>
+          </g>
+          <ellipse cx="140" cy="166" rx="46" ry="11" fill="#c7bba2" stroke="#5f5546" stroke-width="1.4"/>
+          <g class="act-anim-float">
+            <polygon points="94,142 186,142 180,147 100,147" fill="#dce8e4" stroke="#255d4f" stroke-width="1.5"/>
+            <rect x="82" y="140" width="12" height="9" rx="2" fill="#9b6a1e" stroke="#201c17" stroke-width="1.1"/>
+          </g>
+          <path d="M114,158 Q140,167 166,158 L156,118 Q140,113 124,118 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
+          <path d="M126,118 L140,136 L154,118" fill="none" stroke="#255d4f" stroke-width="2.5"/>
+          <circle cx="140" cy="96" r="14" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
+          <path d="M126,95 Q128,80 140,80 Q152,80 154,95 Q146,87 134,88 Z" fill="#201c17"/>
+          <circle cx="140" cy="77" r="5.5" fill="#201c17"/>
+          <line x1="130" y1="77" x2="150" y2="76" stroke="#c99535" stroke-width="2"/>
+          <path d="M134,97 Q136,99 138,97 M142,97 Q144,99 146,97" fill="none" stroke="#201c17" stroke-width="1.5" stroke-linecap="round"/>
+          <circle class="act-anim-steam" cx="98" cy="92" r="3" fill="#255d4f" opacity="0.65"/>
+          <circle class="act-anim-steam" cx="182" cy="86" r="2.6" fill="#c9922b" opacity="0.65"/>
+        </svg>`;
+    }
+    if (key === 'gather-herb') {
+      return `
+        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
+          ${bgMount}
+          <g transform="translate(178,128)">
+            <path d="M12,44 Q4,22 -6,12 M12,44 Q16,20 26,8 M12,44 Q12,24 10,6" fill="none" stroke="#2f6b43" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="-6" cy="12" r="4" fill="#5da66b"/><circle cx="26" cy="8" r="4.2" fill="#c9922b"/><circle cx="10" cy="6" r="3.5" fill="#4f9960"/>
+          </g>
+          <rect x="66" y="144" width="26" height="22" rx="4" fill="#b89868" stroke="#4a3a26" stroke-width="1.5"/>
+          <path d="M70,144 Q79,132 88,144" fill="none" stroke="#2f6b43" stroke-width="2.2"/>
+          <path d="M110,168 L118,126 Q134,116 148,128 L142,168 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
+          <circle cx="144" cy="108" r="13" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
+          <circle cx="139" cy="92" r="5" fill="#201c17"/>
+          <g class="act-anim-swing">
+            <path d="M144,126 Q164,132 178,144" fill="none" stroke="#201c17" stroke-width="2.4" stroke-linecap="round"/>
+          </g>
+        </svg>`;
+    }
+    if (key === 'gather-wood') {
+      return `
+        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
+          ${bgMount}
+          <rect x="184" y="66" width="14" height="108" fill="#6b5139" stroke="#2b2118" stroke-width="1.6"/>
+          <path d="M191,34 L154,94 L228,94 Z M191,62 L160,118 L222,118 Z" fill="#2d5a47" stroke="#1c382c" stroke-width="1.5"/>
+          <path d="M104,172 L112,116 L136,116 L142,172 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
+          <circle cx="124" cy="96" r="13" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
+          <circle cx="122" cy="79" r="5" fill="#201c17"/>
+          <g class="act-anim-swing">
+            <line x1="132" y1="122" x2="178" y2="112" stroke="#5a3f28" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M174,104 L188,112 L176,124 Z" fill="#c7d0cc" stroke="#201c17" stroke-width="1.5"/>
+          </g>
+        </svg>`;
+    }
+    if (key === 'gather-mine') {
+      return `
+        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
+          ${bgMount}
+          <polygon points="168,174 184,104 226,96 248,174" fill="#6f6a61" stroke="#2c2823" stroke-width="1.8"/>
+          <polygon points="196,126 208,112 216,130" fill="#d9a841" stroke="#6b4b12" stroke-width="1.2"/>
+          <polygon points="214,148 228,136 232,154" fill="#d9a841" stroke="#6b4b12" stroke-width="1.2"/>
+          <path d="M98,172 L106,116 L130,116 L136,172 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
+          <circle cx="118" cy="96" r="13" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
+          <circle cx="116" cy="79" r="5" fill="#201c17"/>
+          <g class="act-anim-swing">
+            <line x1="126" y1="122" x2="176" y2="116" stroke="#5a3f28" stroke-width="3" stroke-linecap="round"/>
+            <path d="M170,104 Q182,116 172,130" fill="none" stroke="#36383a" stroke-width="4" stroke-linecap="round"/>
+          </g>
+        </svg>`;
+    }
+    if (key === 'gather-fish') {
+      return `
+        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
+          ${bgMount}
+          <path d="M138,162 Q196,154 256,162 L256,184 L138,184 Z" fill="#bdd0cb" opacity="0.72"/>
+          <ellipse class="act-anim-ripple" cx="204" cy="166" rx="18" ry="5" fill="none" stroke="#2b6b5c" stroke-width="1.4"/>
+          <path d="M62,174 Q74,142 120,148 L128,174 Z" fill="#7d7669" stroke="#3a352e" stroke-width="1.6"/>
+          <path d="M84,152 L92,114 L112,114 L118,152 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.8"/>
+          <circle cx="102" cy="96" r="12.5" fill="#fdf6e9" stroke="#201c17" stroke-width="1.7"/>
+          <circle cx="100" cy="80" r="4.8" fill="#201c17"/>
+          <path d="M110,124 Q162,84 206,94" fill="none" stroke="#7d5c34" stroke-width="2.2" stroke-linecap="round"/>
+          <line x1="205" y1="94" x2="204" y2="165" stroke="#3a352e" stroke-width="1" stroke-dasharray="2 2"/>
+        </svg>`;
+    }
+    if (key === 'craft-forge') {
+      return `
+        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
+          ${bgMount}
+          <path d="M164,174 L172,146 L224,146 L232,174 Z" fill="#46423d" stroke="#1e1b17" stroke-width="1.8"/>
+          <rect x="174" y="138" width="44" height="7" rx="2" fill="#e06d38" stroke="#8a2818" stroke-width="1.2"/>
+          <path d="M96,172 L104,114 L128,114 L134,172 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
+          <circle cx="116" cy="94" r="13" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
+          <circle cx="114" cy="77" r="5" fill="#201c17"/>
+          <g class="act-anim-swing">
+            <line x1="124" y1="120" x2="178" y2="122" stroke="#5a3f28" stroke-width="3.2" stroke-linecap="round"/>
+            <rect x="174" y="112" width="14" height="18" rx="2" fill="#3a3836" stroke="#1c1a17" stroke-width="1.4"/>
+          </g>
+          <circle class="act-anim-steam" cx="194" cy="128" r="2.6" fill="#e69d35"/>
+          <circle class="act-anim-steam" cx="206" cy="120" r="2.2" fill="#c84839"/>
+        </svg>`;
+    }
+    if (key === 'craft-cook') {
+      return `
+        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
+          ${bgMount}
+          <ellipse cx="194" cy="154" rx="30" ry="18" fill="#5e4b3a" stroke="#261e16" stroke-width="1.8"/>
+          <path d="M180,172 Q194,160 208,172" fill="#d96b27" opacity="0.85"/>
+          <path class="act-anim-steam" d="M184,132 Q180,116 188,104 M200,130 Q206,114 198,100" fill="none" stroke="#7d8f86" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M98,172 L106,114 L130,114 L136,172 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
+          <circle cx="118" cy="94" r="13" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
+          <circle cx="116" cy="77" r="5" fill="#201c17"/>
+          <g class="act-anim-swing">
+            <line x1="126" y1="124" x2="188" y2="142" stroke="#7a5832" stroke-width="2.6" stroke-linecap="round"/>
+          </g>
+        </svg>`;
+    }
+    if (key === 'craft-talisman') {
+      return `
+        <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
+          ${bgMount}
+          <rect x="156" y="136" width="76" height="10" rx="2" fill="#7c5d3a" stroke="#2b2014" stroke-width="1.6"/>
+          <line x1="166" y1="146" x2="166" y2="174" stroke="#5a4126" stroke-width="4"/>
+          <line x1="222" y1="146" x2="222" y2="174" stroke="#5a4126" stroke-width="4"/>
+          <rect x="176" y="128" width="26" height="8" rx="1" fill="#f5d87e" stroke="#9e3026" stroke-width="1.2"/>
+          <path d="M98,172 L106,114 L130,114 L136,172 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
+          <circle cx="118" cy="94" r="13" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
+          <circle cx="116" cy="77" r="5" fill="#201c17"/>
+          <g class="act-anim-swing">
+            <line x1="128" y1="122" x2="184" y2="128" stroke="#2b241c" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="186" cy="128" r="2.6" fill="#a93629"/>
+          </g>
+        </svg>`;
+    }
+    // Default craft-alchemy (青云丹房 · 控火炼丹)
+    return `
+      <svg class="act-scene-svg" viewBox="0 0 280 200" aria-hidden="true">
+        ${bgMount}
+        <ellipse cx="192" cy="148" rx="28" ry="22" fill="#6b5638" stroke="#261f16" stroke-width="1.9"/>
+        <ellipse cx="192" cy="128" rx="20" ry="6" fill="#9a7d4e" stroke="#261f16" stroke-width="1.5"/>
+        <line x1="172" y1="162" x2="168" y2="176" stroke="#3b2f20" stroke-width="4"/>
+        <line x1="212" y1="162" x2="216" y2="176" stroke="#3b2f20" stroke-width="4"/>
+        <path d="M180,174 Q192,160 204,174" fill="#d95b26" opacity="0.88"/>
+        <path class="act-anim-steam" d="M186,120 Q180,100 192,86 Q204,100 198,120" fill="none" stroke="#2b6b5c" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M96,172 L104,114 L128,114 L134,172 Z" fill="#f7f3e8" stroke="#201c17" stroke-width="1.9"/>
+        <circle cx="116" cy="94" r="13" fill="#fdf6e9" stroke="#201c17" stroke-width="1.8"/>
+        <circle cx="114" cy="77" r="5" fill="#201c17"/>
+        <path d="M126,124 Q146,126 160,136" fill="none" stroke="#201c17" stroke-width="2.4" stroke-linecap="round"/>
+        <circle class="act-anim-float" cx="163" cy="136" r="4" fill="#d96b27" opacity="0.82"/>
+      </svg>`;
+  }
+
+  function renderDaoActivityStage(w) {
+    const paneDao = $('#pane-dao');
+    const stage = $('#sword-stage');
+    const sceneEl = $('#activity-stage-scene');
+    if (!paneDao || !stage || !sceneEl) return;
+    const spec = resolveActivitySceneSpec(w);
+    paneDao.dataset.activityMode = spec.mode;
+    stage.dataset.activity = spec.key;
+
+    if (spec.mode === 'hunt') {
+      sceneEl.hidden = true;
+      return;
+    }
+    sceneEl.hidden = false;
+    const sch = w.xx?.schedule || {};
+    const expHr = Number(sch.exp_per_hr || 0);
+    const rateTxt = `+${expHr >= 100 ? fmtNum(expHr) : expHr.toFixed(1).replace(/\.0$/, '')}修/时`;
+    const pct = spec.mode === 'meditate'
+      ? Math.max(8, Number(w.xx?.breakthrough?.cult_art_pct || 25))
+      : Math.max(4, Math.min(100, Number(sch.progress_pct || 0)));
+    const rem = Number(sch.remaining_count || 0);
+    const actTxt = spec.action + (rem > 0 ? ` · 余${rem}` : '');
+
+    if (state.hudCache.activitySceneKey !== spec.key) {
+      state.hudCache.activitySceneKey = spec.key;
+      sceneEl.innerHTML = `
+        <div class="act-loc-plaque is-${esc(spec.mode)}">
+          <span class="act-loc-dot"></span>
+          <strong id="act-loc-txt">${esc(spec.loc)}</strong>
+        </div>
+        <div class="act-scene-canvas">${buildActivitySceneSvg(spec.key)}</div>
+        <div class="act-status-foot">
+          <div class="act-status-row">
+            <strong id="act-action-txt">${esc(actTxt)}</strong>
+            <span class="act-status-rate" id="act-rate-txt">${esc(rateTxt)}</span>
+          </div>
+          <div class="act-prog-track"><div class="act-prog-fill is-${esc(spec.mode)}" id="act-prog-fill" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    } else {
+      setTextIfChanged('act-loc-txt', spec.loc);
+      setTextIfChanged('act-action-txt', actTxt);
+      setTextIfChanged('act-rate-txt', rateTxt);
+      const pf = $('#act-prog-fill');
+      if (pf) pf.style.width = pct + '%';
+    }
+
+    // Update center thumb button cleanly for non-hunt modes (crisp 2-char seal text)
+    setTextIfChanged('mob-slash-name', '斩妖');
+    setTextIfChanged('mob-slash-sub', '出城历练');
+  }
+
+  function syncMobileInboxBadge(w) {
+    const badge = $('#mobile-inbox-badge');
+    if (!badge || !w) return;
+    let cnt = 0;
+    const st = w.stage_task || w.progression?.stage_task || null;
+    if (st && (st.ready || st.can_claim)) cnt += 1;
+    const g8 = w.xx?.guide8 || null;
+    const curStep = g8?.current_step || null;
+    if (g8 && g8.active && !g8.dismissed && curStep && (curStep.can_claim || (curStep.id === 'g1_intro' && !curStep.done))) {
+      cnt += 1;
+    }
+    const bt = w.xx?.breakthrough || {};
+    if (bt.can_break_layer || bt.can_tribulation) cnt += 1;
+    if (Number(w.xx?.bagua?.points_avail || 0) > 0) cnt += 1;
+    badge.hidden = cnt <= 0;
+    if (cnt > 0) badge.textContent = cnt > 9 ? '9+' : String(cnt);
+
+    // Sync recent logs into #mobile-inbox-logs when modal is open
+    const modal = $('#mobile-inbox-modal');
+    const logBox = $('#mobile-inbox-logs');
+    if (modal && !modal.hidden && logBox) {
+      const logs = Array.isArray(w.logs) ? w.logs.slice(-8).reverse() : [];
+      const fp = logs.join('|');
+      if (state.hudCache.inboxLogFp !== fp) {
+        state.hudCache.inboxLogFp = fp;
+        logBox.innerHTML = logs.length
+          ? logs.map((line) => `<div class="mob-inbox-log-row">${esc(String(line))}</div>`).join('')
+          : '<div class="mob-inbox-log-row">初临青云，静候剑缘。</div>';
+      }
+    }
   }
 
   async function copyInviteText(text) {
@@ -9889,8 +10184,10 @@
     const basicTag = sch.skills.basic?.tag || '稳健挥斩';
     setTextIfChanged('mob-basic-name', basicName);
     setTextIfChanged('mob-basic-tag', basicTag);
-    setTextIfChanged('mob-slash-name', basicName);
-    setTextIfChanged('mob-slash-sub', state.mobileLockCasting ? '连施中' : '点怪锁敌');
+    if (state.world?.xx?.schedule?.mode === 'hunt' || state.world?.boss_battle || state.world?.endless_active) {
+      setTextIfChanged('mob-slash-name', basicName);
+      setTextIfChanged('mob-slash-sub', state.mobileLockCasting ? '连施中' : '点怪锁敌');
+    }
 
     syncMobileSpellStateFromWorld(w);
     renderMobileLockCombatBar();
@@ -10230,8 +10527,8 @@
       const selNode = nodeMap[selId] || bgNodes[0] || null;
 
       const CX = 230, CY = 230;
-      const RING_R = [0, 58, 108, 158, 206];
-      const NODE_R = [25, 21, 19, 16, 14];
+      const RING_R = [0, 58, 106, 144, 176];
+      const NODE_R = [25, 19.5, 17, 15, 13];
       const posOf = (n) => {
         const r = RING_R[Number(n.ring || 0)] || 0;
         if (r === 0) return { x: CX, y: CY };
@@ -10249,7 +10546,10 @@
           const bothLit = Boolean(pn.unlocked && n.unlocked);
           const canLit = Boolean(pn.unlocked && n.can_unlock);
           const cls = bothLit ? 'bg-edge is-lit' : (canLit ? 'bg-edge is-avail' : 'bg-edge is-dim');
-          const strokeCol = bothLit ? (n.color || '#8a611c') : (canLit ? '#9a2b22' : '#9c9282');
+          const strokeCol = bothLit ? (n.color || '#b88228') : (canLit ? '#a63226' : '#8f826c');
+          if (bothLit) {
+            edgesSvg.push(`<line class="bg-edge-glow" x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${esc(strokeCol)}" />`);
+          }
           edgesSvg.push(`<line class="${cls}" x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${esc(strokeCol)}" />`);
         }
       }
@@ -10257,7 +10557,7 @@
       const nodesSvg = bgNodes.map((n) => {
         const { x, y } = posOf(n);
         const ring = Number(n.ring || 0);
-        const nr = NODE_R[ring] || 15;
+        const nr = NODE_R[ring] || 14;
         const isSel = n.id === selId;
         const isLit = Boolean(n.unlocked);
         const isAvail = Boolean(n.can_unlock);
@@ -10267,42 +10567,48 @@
         if (ring === 0) {
           return `
             <g class="${cls}" data-bagua-select="${esc(n.id)}" transform="translate(${x},${y})" role="button" tabindex="0">
-              ${isSel ? `<circle class="bg-sel-halo" r="${nr + 5}" />` : ''}
-              <circle r="${nr}" fill="#f5efe0" stroke="#2c241b" stroke-width="2" />
-              <path d="M 0,-${nr} A ${nr},${nr} 0 0,1 0,${nr} A ${nr / 2},${nr / 2} 0 0,1 0,0 A ${nr / 2},${nr / 2} 0 0,0 0,-${nr} Z" fill="#1e1b17" />
-              <circle cx="0" cy="${-nr / 2}" r="4.2" fill="#f5efe0" />
-              <circle cx="0" cy="${nr / 2}" r="4.2" fill="#1e1b17" />
-              <circle r="${nr}" fill="none" stroke="#8a611c" stroke-width="1.4" />
+              <circle class="bg-taiji-orbit" r="${nr + 6.5}" fill="none" stroke="url(#mobBgGoldRim)" stroke-width="1.35" stroke-dasharray="4 3 1.5 3" />
+              ${isSel ? `<circle class="bg-sel-halo" r="${nr + 9}" />` : ''}
+              <circle r="${nr + 2.2}" fill="none" stroke="url(#mobBgGoldRim)" stroke-width="2.2" />
+              <g class="bg-taiji-disc" filter="url(#mobBgNodeShadow)">
+                <circle r="${nr}" fill="url(#mobBgYangJade)" stroke="#2b2319" stroke-width="1.2" />
+                <path d="M 0,-${nr} A ${nr},${nr} 0 0,1 0,${nr} A ${nr / 2},${nr / 2} 0 0,1 0,0 A ${nr / 2},${nr / 2} 0 0,0 0,-${nr} Z" fill="url(#mobBgYinObsidian)" />
+                <circle cx="0" cy="${-nr / 2}" r="4.1" fill="#faf4e4" stroke="rgba(168,128,54,0.45)" stroke-width="0.6" />
+                <circle cx="0" cy="${nr / 2}" r="4.1" fill="#1a1c1a" stroke="rgba(224,196,132,0.45)" stroke-width="0.6" />
+              </g>
+              <circle r="${nr}" fill="none" stroke="rgba(214,174,96,0.72)" stroke-width="1.1" />
             </g>
           `;
         }
 
-        let fillCol = '#f3ecdc', txtCol = '#2a241d', strokeCol = '#7a6f5d';
+        let fillCol = 'url(#mobBgLockedYang)', txtCol = '#6c6253', strokeCol = '#afa189', innerRingCol = 'rgba(255,250,238,0.45)';
         if (isLit) {
-          if (ring === 1 && n.polarity === 'yang') { fillCol = '#fbf6e8'; txtCol = '#8a4a12'; strokeCol = '#c9922b'; }
-          else if (ring === 1 && n.polarity === 'yin') { fillCol = '#1f2321'; txtCol = '#efe6d2'; strokeCol = '#2f7a68'; }
-          else { fillCol = n.color || '#8a611c'; txtCol = '#faf5e8'; strokeCol = '#2b241c'; }
+          if (ring === 1 && n.polarity === 'yang') { fillCol = 'url(#mobBgYangLit)'; txtCol = '#7a3f0a'; strokeCol = '#c88d26'; innerRingCol = 'rgba(255,244,210,0.92)'; }
+          else if (ring === 1 && n.polarity === 'yin') { fillCol = 'url(#mobBgYinLit)'; txtCol = '#f3e9d2'; strokeCol = '#3b8d79'; innerRingCol = 'rgba(130,214,192,0.42)'; }
+          else { fillCol = n.color || '#9a6b20'; txtCol = '#fffaf0'; strokeCol = '#dfbe74'; innerRingCol = 'rgba(255,246,220,0.42)'; }
         } else if (isAvail) {
-          fillCol = n.polarity === 'yin' ? '#e7ece8' : '#faf3e1'; txtCol = '#262018'; strokeCol = '#9a2b22';
+          fillCol = n.polarity === 'yin' ? 'url(#mobBgAvailYin)' : 'url(#mobBgAvailYang)'; txtCol = '#261e16'; strokeCol = '#a63226'; innerRingCol = 'rgba(255,250,238,0.8)';
         } else {
-          fillCol = n.polarity === 'yin' ? '#e2e0d8' : '#ece7da'; txtCol = '#7e7567'; strokeCol = '#b5ab99';
+          fillCol = n.polarity === 'yin' ? 'url(#mobBgLockedYin)' : 'url(#mobBgLockedYang)'; txtCol = '#6c6253'; strokeCol = '#afa189';
         }
 
-        const fontSize = ring === 1 ? 15 : (ring === 2 ? 10.5 : (ring === 3 ? 13 : 9));
+        const fontSize = ring === 1 ? 15 : (ring === 2 ? 10 : (ring === 3 ? 12.5 : 8.5));
         const lvBadge = (Number(n.max_lv || 1) > 1 && isLit)
-          ? `<g transform="translate(0,${nr + 5})"><rect x="-11" y="-5" width="22" height="10" rx="4" fill="#1e1a15" /><text text-anchor="middle" y="2.8" font-size="7.5" fill="#f2d68a" font-weight="700">${n.lv}/${n.max_lv}</text></g>`
+          ? `<g transform="translate(0,${nr + 5})"><rect x="-11.5" y="-5" width="23" height="10" rx="4.5" fill="#1e1a15" stroke="#c99b44" stroke-width="0.7" /><text text-anchor="middle" y="2.7" font-size="7.2" fill="#f5da91" font-weight="700">${n.lv}/${n.max_lv}</text></g>`
           : '';
         const subLbl = ring === 1
-          ? `<text text-anchor="middle" y="${nr + 11}" font-size="8.5" fill="${n.polarity === 'yang' ? '#8a5216' : '#1f4d41'}" font-weight="700">${n.polarity === 'yang' ? '炽白·爆发' : '玄黑·持续'}</text>`
-          : (ring === 3 ? `<text text-anchor="middle" y="${nr + (isLit ? 15 : 10)}" font-size="8" fill="#4b4338" font-weight="600">${esc(String(n.short || '').replace(/^[☰☱☲☳☴☵☶☷]/, ''))}</text>` : '');
+          ? `<g transform="translate(0,${nr + 11})"><rect x="-24" y="-6.5" width="48" height="12.5" rx="6" fill="${n.polarity === 'yang' ? 'rgba(252,244,224,0.92)' : 'rgba(232,240,236,0.92)'}" stroke="${n.polarity === 'yang' ? 'rgba(196,142,48,0.55)' : 'rgba(42,102,88,0.48)'}" stroke-width="0.8" /><text text-anchor="middle" y="2.4" font-size="7.8" fill="${n.polarity === 'yang' ? '#7d440e' : '#1b4a3e'}" font-weight="700">${n.polarity === 'yang' ? '炽白·爆发' : '玄黑·持续'}</text></g>`
+          : (ring === 3 ? `<text class="bg-gua-sub" text-anchor="middle" y="${nr + (isLit ? 15.5 : 9.5)}" font-size="7.8" fill="${isLit ? '#2c2318' : '#574e41'}" font-weight="700">${esc(String(n.short || '').replace(/^[☰☱☲☳☴☵☶☷]/, ''))}</text>` : '');
 
         return `
           <g class="${cls}" data-bagua-select="${esc(n.id)}" transform="translate(${x},${y})" role="button" tabindex="0">
-            ${isSel ? `<circle class="bg-sel-halo" r="${nr + 4.5}" />` : ''}
-            ${isAvail && !isLit ? `<circle class="bg-avail-pulse" r="${nr + 2.5}" />` : ''}
-            ${isCross ? `<circle r="${nr + 2.2}" fill="none" stroke="#8a611c" stroke-width="1" stroke-dasharray="2 2" />` : ''}
-            <circle r="${nr}" fill="${esc(fillCol)}" stroke="${esc(strokeCol)}" stroke-width="${isLit || isAvail ? 1.8 : 1.1}" />
-            <text text-anchor="middle" dominant-baseline="central" font-size="${fontSize}" fill="${esc(txtCol)}" font-weight="700">${esc(n.glyph || n.short || '')}</text>
+            ${isLit ? `<circle class="bg-lit-aura" r="${nr + 3.8}" fill="${esc(n.color || '#c88d26')}" opacity="0.22" />` : ''}
+            ${isSel ? `<circle class="bg-sel-halo" r="${nr + 5}" />` : ''}
+            ${isAvail && !isLit ? `<circle class="bg-avail-pulse" r="${nr + 3.2}" />` : ''}
+            ${isCross ? `<circle r="${nr + 2.4}" fill="none" stroke="#b5832a" stroke-width="1.05" stroke-dasharray="2.5 2" />` : ''}
+            <circle r="${nr}" fill="${esc(fillCol)}" stroke="${esc(strokeCol)}" stroke-width="${isLit ? 2 : (isAvail ? 1.8 : 1.15)}" ${isLit || isAvail ? 'filter="url(#mobBgNodeShadow)"' : ''} />
+            <circle r="${Math.max(4, nr - 2.4)}" fill="none" stroke="${innerRingCol}" stroke-width="0.85" />
+            <text text-anchor="middle" dominant-baseline="central" font-size="${fontSize}" fill="${esc(txtCol)}" font-weight="800">${esc(n.glyph || n.short || '')}</text>
             ${lvBadge}
             ${subLbl}
           </g>
@@ -10344,24 +10650,55 @@
           </div>
           ${totalBonusChips.length ? `<div class="bagua-bonus-strip">${totalBonusChips.map((c) => `<span class="bagua-bon-chip">${esc(c)}</span>`).join('')}</div>` : ''}
           <div class="bagua-wheel-wrap">
+            <div class="bagua-corner-badges" aria-hidden="true">
+              <span class="bagua-hemi-tag is-yang">阳 · 爆发</span>
+              <span class="bagua-hemi-tag is-yin">阴 · 持续</span>
+            </div>
             <svg class="bagua-wheel-svg" viewBox="0 0 460 460" aria-label="太极八卦剑盘">
               <defs>
-                <radialGradient id="mobBgPaperGrad" cx="50%" cy="50%" r="52%">
-                  <stop offset="0%" stop-color="#faf5e8" />
-                  <stop offset="72%" stop-color="#f2ead7" />
-                  <stop offset="100%" stop-color="#e5dac2" />
+                <linearGradient id="mobBgGoldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#e7c677" />
+                  <stop offset="50%" stop-color="#a87624" />
+                  <stop offset="100%" stop-color="#e2be6c" />
+                </linearGradient>
+                <radialGradient id="mobBgYangJade" cx="35%" cy="30%" r="72%">
+                  <stop offset="0%" stop-color="#fffdf6" />
+                  <stop offset="100%" stop-color="#e8dcc0" />
                 </radialGradient>
+                <radialGradient id="mobBgYinObsidian" cx="65%" cy="70%" r="72%">
+                  <stop offset="0%" stop-color="#353b37" />
+                  <stop offset="100%" stop-color="#141614" />
+                </radialGradient>
+                <radialGradient id="mobBgYangLit" cx="32%" cy="28%" r="74%">
+                  <stop offset="0%" stop-color="#fffcf0" />
+                  <stop offset="68%" stop-color="#f5e3b6" />
+                  <stop offset="100%" stop-color="#e4c37b" />
+                </radialGradient>
+                <radialGradient id="mobBgYinLit" cx="32%" cy="28%" r="74%">
+                  <stop offset="0%" stop-color="#2f413c" />
+                  <stop offset="100%" stop-color="#17201d" />
+                </radialGradient>
+                <radialGradient id="mobBgAvailYang" cx="35%" cy="30%" r="72%">
+                  <stop offset="0%" stop-color="#fffbf0" />
+                  <stop offset="100%" stop-color="#f2e4c4" />
+                </radialGradient>
+                <radialGradient id="mobBgAvailYin" cx="35%" cy="30%" r="72%">
+                  <stop offset="0%" stop-color="#f2f7f4" />
+                  <stop offset="100%" stop-color="#d7e4de" />
+                </radialGradient>
+                <radialGradient id="mobBgLockedYang" cx="35%" cy="30%" r="72%">
+                  <stop offset="0%" stop-color="rgba(248,242,228,0.92)" />
+                  <stop offset="100%" stop-color="rgba(232,223,202,0.88)" />
+                </radialGradient>
+                <radialGradient id="mobBgLockedYin" cx="35%" cy="30%" r="72%">
+                  <stop offset="0%" stop-color="rgba(238,241,236,0.92)" />
+                  <stop offset="100%" stop-color="rgba(218,224,217,0.88)" />
+                </radialGradient>
+                <filter id="mobBgNodeShadow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feDropShadow dx="0" dy="1.8" stdDeviation="2.1" flood-color="#2a2012" flood-opacity="0.24" />
+                </filter>
               </defs>
-              <circle cx="${CX}" cy="${CY}" r="224" fill="url(#mobBgPaperGrad)" stroke="#b8ab92" stroke-width="1.2" />
-              <path d="M ${CX},${CY - 222} A 222,222 0 0,0 ${CX},${CY + 222} Z" fill="rgba(214,174,96,0.08)" />
-              <path d="M ${CX},${CY - 222} A 222,222 0 0,1 ${CX},${CY + 222} Z" fill="rgba(31,58,52,0.07)" />
-              <circle cx="${CX}" cy="${CY}" r="58" fill="none" stroke="rgba(120,104,80,0.32)" stroke-width="1" stroke-dasharray="3 3" />
-              <circle cx="${CX}" cy="${CY}" r="108" fill="none" stroke="rgba(120,104,80,0.28)" stroke-width="1" stroke-dasharray="3 3" />
-              <circle cx="${CX}" cy="${CY}" r="158" fill="none" stroke="rgba(120,104,80,0.26)" stroke-width="1" stroke-dasharray="3 3" />
-              <circle cx="${CX}" cy="${CY}" r="206" fill="none" stroke="rgba(120,104,80,0.34)" stroke-width="1.1" />
-              <line x1="${CX}" y1="${CY - 222}" x2="${CX}" y2="${CY + 222}" stroke="rgba(120,104,80,0.22)" stroke-width="1" stroke-dasharray="4 4" />
-              <text x="26" y="34" font-size="11" fill="#8a5216" font-weight="700" opacity="0.82">阳 · 爆发</text>
-              <text x="434" y="34" text-anchor="end" font-size="11" fill="#1f4d41" font-weight="700" opacity="0.82">阴 · 持续</text>
+              <image class="bagua-compass-art" href="assets/cultivation/bagua-compass-bg.webp" x="0" y="0" width="460" height="460" preserveAspectRatio="xMidYMid meet" />
               <g class="bagua-edges">${edgesSvg.join('')}</g>
               <g class="bagua-nodes">${nodesSvg}</g>
             </svg>
@@ -12627,6 +12964,17 @@
       slashBtn.addEventListener('click', (e) => {
         if (Date.now() - suppressSlashClickAt < 450) {
           e.preventDefault();
+          return;
+        }
+        const curSchMode = String(state.world?.xx?.schedule?.mode || 'meditate');
+        if (curSchMode !== 'hunt' && !state.world?.boss_battle && !state.world?.endless_active) {
+          void doAction('xx_schedule_set', {
+            mode: 'hunt',
+            target_id: state.world?.area || '0:稻草人',
+            count: 0,
+            loop: true,
+          });
+          playSwordChime('normal');
           return;
         }
         if (!state.mobileLockCasting) {
@@ -14966,6 +15314,26 @@
 
   function installHelpModalEvents() {
     document.addEventListener('click', (e) => {
+      if (e.target.closest('#btn-mobile-inbox')) {
+        const m = $('#mobile-inbox-modal');
+        if (m) {
+          m.hidden = false;
+          state.hudCache.inboxLogFp = '';
+          syncMobileInboxBadge(state.world);
+          playSwordChime('normal');
+        }
+        return;
+      }
+      if (e.target.closest('#btn-close-mobile-inbox') || e.target?.id === 'mobile-inbox-modal') {
+        const m = $('#mobile-inbox-modal');
+        if (m) m.hidden = true;
+        return;
+      }
+      // Auto-close mobile inbox when user taps a navigation button inside it
+      if (e.target.closest('#mobile-inbox-modal #mobile-prog-strip, #mobile-inbox-modal #btn-guide-go, #mobile-inbox-modal #btn-guide-intro, #mobile-inbox-modal #sched-strip-main')) {
+        const m = $('#mobile-inbox-modal');
+        if (m) setTimeout(() => { m.hidden = true; }, 60);
+      }
       const btn = e.target.closest('[data-help-topic]');
       if (btn) {
         e.stopPropagation();
