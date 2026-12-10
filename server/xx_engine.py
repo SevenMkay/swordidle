@@ -3544,18 +3544,36 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         "shop": merit_shop_view,
     }
 
-    # Codex mastery snapshot
+    # Codex mastery snapshot (include authoritative Chinese display names so UI never leaks raw English IDs)
     codex_raw = xx.get("codex") or {"items": [], "mobs": [], "spells": []}
+    codex_items_list = list(codex_raw.get("items") or [])
+    codex_mobs_list = list(codex_raw.get("mobs") or [])
+    codex_spells_list = list(codex_raw.get("spells") or [])
+    codex_item_names = {
+        iid: str((CAT.ITEMS.get(iid) or {}).get("name") or iid)
+        for iid in codex_items_list
+    }
+    codex_spell_names = {
+        sid: str((CAT.SWORD_SPELL_MAP.get(sid) or {}).get("name") or sid)
+        for sid in codex_spells_list
+    }
+    codex_mob_names = {
+        mid: str((BC.AREAS.get(mid) or {}).get("mob_name") or (BC.AREAS.get(mid) or {}).get("name") or str(mid).split(":", 1)[-1])
+        for mid in codex_mobs_list
+    }
     codex_view = {
-        "items": list(codex_raw.get("items") or []),
-        "mobs": list(codex_raw.get("mobs") or []),
-        "spells": list(codex_raw.get("spells") or []),
+        "items": codex_items_list,
+        "mobs": codex_mobs_list,
+        "spells": codex_spells_list,
+        "item_names": codex_item_names,
+        "mob_names": codex_mob_names,
+        "spell_names": codex_spell_names,
         "counts": {
-            "items": len(codex_raw.get("items") or []),
+            "items": len(codex_items_list),
             "items_total": len(CAT.ITEMS),
-            "mobs": len(codex_raw.get("mobs") or []),
+            "mobs": len(codex_mobs_list),
             "mobs_total": len(BC.AREAS),
-            "spells": len(codex_raw.get("spells") or []),
+            "spells": len(codex_spells_list),
             "spells_total": len(CAT.SWORD_SPELLS),
         },
         "bonuses": dict(codex_bon),
