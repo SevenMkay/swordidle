@@ -490,6 +490,14 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
         },
         "offline_mode": "wander",
         "craft_quality_pref": "low",
+        "soul_worker": {
+            "mode": "idle",
+            "target_id": "",
+            "label": "归鞘静候",
+            "progress": 0.0,
+            "cycle_sec": 6.0,
+            "total_done": 0,
+        },
         "spell_cooldowns": {},
         "gcd_until": 0.0,
         "life_skills": life_skills,
@@ -583,7 +591,7 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
             else:
                 xx.setdefault(k, v)
     # Deep ensure nested dicts
-    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "locks", "sword_elements", "bagua", "combat", "guide8"):
+    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "locks", "sword_elements", "bagua", "soul_worker", "combat", "guide8"):
         sub_b = base[nest]
         sub_x = xx.setdefault(nest, {})
         for nk, nv in sub_b.items():
@@ -1579,6 +1587,87 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
     # 3) Unified 行中修 cultivation EXP
     exp_hr, _ = calc_cult_exp_per_hr(st, mode=mode)
     _grant_xx_exp(engine, st, (exp_hr / 3600.0) * dt_eff)
+
+    # 3B) Parallel Sword Soul life-skill worker (unlocks at 炼气境 realm_stage >= 1, 75% efficiency)
+    sw = xx.get("soul_worker") or {}
+    sw_mode = str(sw.get("mode") or "idle")
+    if r_stage >= 1 and sw_mode in ("gather", "craft"):
+        sw_tid = str(sw.get("target_id") or "")
+        if sw_mode == "gather":
+            sw_node = CAT.GATHER_NODE_MAP.get(sw_tid)
+            if sw_node and r_stage >= int(sw_node["req_stage"]):
+                sw_cyc = max(1.0, calc_gather_cycle_sec(xx, sw_node) / 0.75)
+                sw["cycle_sec"] = sw_cyc
+                sw_prog = float(sw.get("progress", 0.0)) + dt_eff
+                sw_done = min(40, int(sw_prog // sw_cyc))
+                sw["progress"] = sw_prog - int(sw_prog // sw_cyc) * sw_cyc
+                if sw_done > 0:
+                    sk = sw_node["skill"]
+                    sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
+                    for _ in range(sw_done):
+                        q = _roll_gather_quality(sk_lv)
+                        add_item(xx, r_stage, sw_node["item_id"], 1, q)
+                        b_id = sw_node.get("bonus_item_id")
+                        if b_id and random.random() < float(sw_node.get("bonus_chance", 0.0)):
+                            add_item(xx, r_stage, b_id, 1, "common")
+                        _award_life_xp(xx, sk, int(sw_node["xp"]), engine=engine)
+                    _inc_commission(xx, "gather", sw_done)
+                    sw["total_done"] = int(sw.get("total_done", 0)) + sw_done
+            else:
+                sw["mode"] = "idle"
+                sw["target_id"] = ""
+                sw["label"] = "归鞘静候"
+                sw["progress"] = 0.0
+        elif sw_mode == "craft":
+            sw_rec = CAT.CRAFT_RECIPE_MAP.get(sw_tid)
+            sw_pref = _normalize_craft_pref(xx.get("craft_quality_pref"))
+            if sw_rec and _find_matching_ingredients(xx, sw_rec, pref=sw_pref) is not None:
+                sw_cyc = max(1.0, calc_craft_cycle_sec(xx, sw_rec) / 0.75)
+                sw["cycle_sec"] = sw_cyc
+                sw_prog = float(sw.get("progress", 0.0)) + dt_eff
+                sw_done_raw = min(40, int(sw_prog // sw_cyc))
+                sw["progress"] = sw_prog - int(sw_prog // sw_cyc) * sw_cyc
+                if sw_done_raw > 0:
+                    sk = sw_rec["skill"]
+                    codex_alch_b = calc_codex_bonuses(xx)["alchemy_bonus_pct"] / 100.0
+                    actual_done = 0
+                    for _ in range(sw_done_raw):
+                        ing = _find_matching_ingredients(xx, sw_rec, pref=sw_pref)
+                        if ing is None:
+                            sw["mode"] = "idle"
+                            sw["target_id"] = ""
+                            sw["label"] = "归鞘静候"
+                            sw["progress"] = 0.0
+                            engine._log(f"🗡️ 剑魂代劳「{sw_rec['name']}」材料耗尽，已归鞘静候。")
+                            break
+                        tot_rk = 0.0
+                        tot_q = 0
+                        for iid, r_qty in ing.items():
+                            for t_q, t_c in _consume_item_by_pref(xx, iid, int(r_qty), sw_pref):
+                                tot_rk += float(CAT.QUALITIES.get(t_q, CAT.QUALITIES["common"]).get("rank", 1)) * int(t_c)
+                                tot_q += int(t_c)
+                        avg_rk = (tot_rk / tot_q) if tot_q > 0 else 1.0
+                        sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
+                        _award_life_xp(xx, sk, int(sw_rec["xp"]), engine=engine)
+                        actual_done += 1
+                        if sw_rec.get("gear_spec"):
+                            qual = _roll_craft_quality(sk_lv, int(sw_rec["req_lv"]), avg_mat_rank=avg_rk)
+                            _craft_real_equipment(engine, st, sw_rec, qual)
+                        elif sw_rec["station"] == "alchemy":
+                            sr = min(0.99, float(sw_rec["success_rate"]) + 0.005 * max(0, sk_lv - int(sw_rec["req_lv"])) + codex_alch_b + 0.04 * max(0.0, avg_rk - 1.0))
+                            qual = _roll_craft_quality(sk_lv, int(sw_rec["req_lv"]), avg_mat_rank=avg_rk) if random.random() < sr else ("inferior" if sw_rec.get("inferior_ok") else "common")
+                            add_item(xx, r_stage, sw_rec["output_id"], int(sw_rec["output_qty"]), qual)
+                        else:
+                            qual = _roll_craft_quality(sk_lv, int(sw_rec["req_lv"]), avg_mat_rank=avg_rk)
+                            add_item(xx, r_stage, sw_rec["output_id"], int(sw_rec["output_qty"]), qual)
+                    if actual_done > 0:
+                        _inc_commission(xx, "craft", actual_done)
+                        sw["total_done"] = int(sw.get("total_done", 0)) + actual_done
+            else:
+                sw["mode"] = "idle"
+                sw["target_id"] = ""
+                sw["label"] = "归鞘静候"
+                sw["progress"] = 0.0
 
     # 4) Execute active single-thread mode
     if mode == "meditate":
@@ -3136,6 +3225,51 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         extra["craft_quality_pref"] = pref
         return True, f"已将投料品质设为「{PREF_LABELS.get(pref, pref)}」", extra
 
+    # 29C. xx_soul_worker_set — Assign awakened Sword Soul (炼气境+) to parallel gather/craft while player fights
+    if act == "xx_soul_worker_set":
+        sw_mode = str(body.get("mode") or "idle").strip()
+        sw_tid = str(body.get("target_id") or "").strip()
+        if sw_mode != "idle" and r_stage < 1:
+            raise ValueError("突破至【炼气境】方可觉醒第一缕剑魂代劳百艺")
+        sw = xx.setdefault("soul_worker", {"mode": "idle", "target_id": "", "label": "归鞘静候", "progress": 0.0, "cycle_sec": 6.0, "total_done": 0})
+        if sw_mode == "idle":
+            sw["mode"] = "idle"
+            sw["target_id"] = ""
+            sw["label"] = "归鞘静候"
+            sw["progress"] = 0.0
+            return True, "已召回剑魂归鞘静候", extra
+        if sw_mode == "gather":
+            node = CAT.GATHER_NODE_MAP.get(sw_tid)
+            if not node:
+                raise ValueError("未找到对应的采集节点")
+            sk_lv = int((xx["life_skills"].get(node["skill"]) or {}).get("lv", 1))
+            if r_stage < int(node["req_stage"]) or sk_lv < int(node["req_lv"]):
+                raise ValueError(f"境界或技艺等级不足，尚不可遣魂采集「{node['name']}」")
+            sw["mode"] = "gather"
+            sw["target_id"] = sw_tid
+            sw["label"] = f"采·{CAT.ITEMS[node['item_id']]['name']}"
+            sw["progress"] = 0.0
+            sw["cycle_sec"] = max(1.0, calc_gather_cycle_sec(xx, node) / 0.75)
+            engine._log(f"🗡️ 已遣「一缕剑魂」代劳采集【{CAT.ITEMS[node['item_id']]['name']}】，本体可安心御剑斩妖！")
+            return True, f"已遣剑魂代劳采集「{CAT.ITEMS[node['item_id']]['name']}」", extra
+        if sw_mode == "craft":
+            rec = CAT.CRAFT_RECIPE_MAP.get(sw_tid)
+            if not rec:
+                raise ValueError("未找到对应的加工配方")
+            sk_lv = int((xx["life_skills"].get(rec["skill"]) or {}).get("lv", 1))
+            if r_stage < int(rec["req_stage"]) or sk_lv < int(rec["req_lv"]):
+                raise ValueError(f"境界或技艺等级不足，尚不可遣魂加工「{rec['name']}」")
+            if _find_matching_ingredients(xx, rec) is None:
+                raise ValueError(f"所选品质材料不足，无法遣魂「{rec['name']}」")
+            sw["mode"] = "craft"
+            sw["target_id"] = sw_tid
+            sw["label"] = f"工·{rec['name']}"
+            sw["progress"] = 0.0
+            sw["cycle_sec"] = max(1.0, calc_craft_cycle_sec(xx, rec) / 0.75)
+            engine._log(f"🗡️ 已遣「一缕剑魂」代劳【{rec['name']}】，本体可安心御剑斩妖！")
+            return True, f"已遣剑魂代劳「{rec['name']}」", extra
+        raise ValueError("不支持的剑魂代劳模式")
+
     # 30. xx_bagua_unlock — Light or upgrade a node on the concentric Taiji-Bagua Talent Wheel (sw72)
     if act == "xx_bagua_unlock":
         node_id = str(body.get("node_id") or "").strip()
@@ -3830,6 +3964,18 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         "gather_nodes": gather_view,
         "craft_quality_pref": craft_pref,
         "craft_recipes": craft_view,
+        "soul_worker": {
+            "unlocked": r_stage >= 1,
+            "unlock_hint": "炼体突破至【炼气境】解锁一缕剑魂，可一边斩妖一边代劳采炼",
+            "mode": str((xx.get("soul_worker") or {}).get("mode") or "idle"),
+            "target_id": str((xx.get("soul_worker") or {}).get("target_id") or ""),
+            "label": str((xx.get("soul_worker") or {}).get("label") or "归鞘静候"),
+            "progress_pct": int(max(0, min(100, round(
+                (float((xx.get("soul_worker") or {}).get("progress", 0.0)) / max(1.0, float((xx.get("soul_worker") or {}).get("cycle_sec", 6.0)))) * 100.0
+            )))) if str((xx.get("soul_worker") or {}).get("mode") or "idle") != "idle" else 0,
+            "efficiency_pct": 75,
+            "total_done": int((xx.get("soul_worker") or {}).get("total_done", 0)),
+        },
         "inventory": {
             "used": inv_used_slots(xx, r_stage),
             "max": INVENTORY_MAX_SLOTS,

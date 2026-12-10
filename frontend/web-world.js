@@ -9158,6 +9158,7 @@
         JSON.stringify(xx.life_skills || {}),
         JSON.stringify(xx.food_buffs || {}),
         xx.craft_quality_pref || 'low',
+        JSON.stringify(xx.soul_worker || {}),
         (xx.gather_nodes || []).map((n) => `${n.id}:${n.unlocked ? 1 : 0}:${n.eff_cycle_sec}`).join(','),
         (xx.craft_recipes || []).map((r) => `${r.id}:${r.can_craft ? 1 : 0}:${(r.ingredients || []).map((i) => i.owned).join('/')}`).join(','),
       ].join('|');
@@ -10162,6 +10163,7 @@
             <button type="button" class="btn-ink ${canNow ? 'is-primary' : ''} btn-xs" data-xx-craft="${esc(r.id)}" data-xx-count="1" ${canNow ? '' : 'disabled'}>${btn1Lbl}</button>
             ${btn5Lbl ? `<button type="button" class="btn-ink btn-xs" data-xx-craft="${esc(r.id)}" data-xx-count="5" ${canNow ? '' : 'disabled'}>${btn5Lbl}</button>` : ''}
             <button type="button" class="btn-ink btn-xs" data-xx-craft="${esc(r.id)}" data-xx-count="0" ${canNow ? '' : 'disabled'}>${btnContLbl}</button>
+            ${(xx.soul_worker?.unlocked) ? `<button type="button" class="btn-ink btn-xs xx-soul-btn ${xx.soul_worker?.mode === 'craft' && xx.soul_worker?.target_id === r.id ? 'is-active' : ''}" data-xx-soul-craft="${esc(r.id)}" ${canNow || (xx.soul_worker?.mode === 'craft' && xx.soul_worker?.target_id === r.id) ? '' : 'disabled'}>${xx.soul_worker?.mode === 'craft' && xx.soul_worker?.target_id === r.id ? '魂代中' : '遣魂'}</button>` : ''}
             <button type="button" class="btn-ink btn-xs" data-xx-craft="${esc(r.id)}" data-xx-count="5" data-xx-queue="1" ${locked ? 'disabled' : ''}>+排队</button>
           </div>
         </div>
@@ -10249,6 +10251,7 @@
                 <div class="xx-node-acts">
                   <button type="button" class="btn-ink ${!locked && !isActive ? 'is-primary' : ''} btn-xs" data-xx-gather="${esc(n.id)}" data-xx-count="0" ${locked ? 'disabled' : ''}>${isActive ? '采集中' : '即刻开始'}</button>
                   <button type="button" class="btn-ink btn-xs" data-xx-gather="${esc(n.id)}" data-xx-count="5" ${locked ? 'disabled' : ''}>采5次</button>
+                  ${(xx.soul_worker?.unlocked) ? `<button type="button" class="btn-ink btn-xs xx-soul-btn ${xx.soul_worker?.mode === 'gather' && xx.soul_worker?.target_id === n.id ? 'is-active' : ''}" data-xx-soul-gather="${esc(n.id)}" ${locked ? 'disabled' : ''}>${xx.soul_worker?.mode === 'gather' && xx.soul_worker?.target_id === n.id ? '魂代中' : '遣魂'}</button>` : ''}
                   <button type="button" class="btn-ink btn-xs" data-xx-gather="${esc(n.id)}" data-xx-count="10" data-xx-queue="1" ${locked ? 'disabled' : ''}>+排队</button>
                 </div>
               </div>
@@ -10400,6 +10403,14 @@
             ? `<button type="button" class="btn-ink btn-xs" data-xx-sched-stop="1">停止切吐纳</button>`
             : '<span class="v-pill">1.0×吐纳</span>'}
         </div>
+        ${(() => {
+          const sw = xx.soul_worker || { unlocked: false, mode: 'idle', label: '归鞘静候', progress_pct: 0 };
+          if (!sw.unlocked) {
+            return `<div class="xx-soul-strip is-locked"><div class="xx-soul-strip-l"><span class="xx-soul-tag">一缕剑魂</span><span>炼气境解锁 · 可边斩妖边代劳百艺</span></div></div>`;
+          }
+          const busy = sw.mode && sw.mode !== 'idle';
+          return `<div class="xx-soul-strip"><div class="xx-soul-strip-l"><span class="xx-soul-tag">剑魂代劳</span><span>${busy ? `<b>${esc(sw.label)}</b> · ${sw.progress_pct || 0}%` : '待命 · 点下方「遣魂」后台采炼'}</span></div>${busy ? `<button type="button" class="btn-ink btn-xs" data-xx-soul-stop="1">召回</button>` : ''}</div>`;
+        })()}
 
         ${shelved ? `
           <div class="xx-shelved-row">
@@ -14306,6 +14317,23 @@
           playSwordChime('normal');
           renderDrawer(true);
         }
+        return;
+      }
+      const swGatherBtn = e.target.closest('[data-xx-soul-gather]');
+      if (swGatherBtn && !swGatherBtn.disabled) {
+        const res = await doAction('xx_soul_worker_set', { mode: 'gather', target_id: swGatherBtn.dataset.xxSoulGather });
+        if (res) { playSwordChime('victory'); renderDrawer(true); }
+        return;
+      }
+      const swCraftBtn = e.target.closest('[data-xx-soul-craft]');
+      if (swCraftBtn && !swCraftBtn.disabled) {
+        const res = await doAction('xx_soul_worker_set', { mode: 'craft', target_id: swCraftBtn.dataset.xxSoulCraft });
+        if (res) { playSwordChime('victory'); renderDrawer(true); }
+        return;
+      }
+      if (e.target.closest('[data-xx-soul-stop]')) {
+        const res = await doAction('xx_soul_worker_set', { mode: 'idle', target_id: '' });
+        if (res) { playSwordChime('normal'); renderDrawer(true); }
         return;
       }
       const fFilterBtn = e.target.closest('[data-xx-forge-filter]');

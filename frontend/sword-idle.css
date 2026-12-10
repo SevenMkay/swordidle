@@ -17878,6 +17878,58 @@ body:not(.web-world-body) #pane-dao .slash-main-btn span {
 .xx-cq-chip.is-q-epic.is-active { background: #6e3b8c; border-color: #6e3b8c; }
 .xx-cq-chip.is-q-legendary.is-active { background: #9e4b16; border-color: #9e4b16; }
 
+/* sw80 · 炼气境「一缕剑魂 · 百艺代劳」极简紧凑状态条（双端共用） */
+.xx-soul-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(37, 93, 79, 0.08);
+  border: 1px solid rgba(37, 93, 79, 0.28);
+  font-size: 11px;
+  color: #1f4d41;
+}
+
+.xx-soul-strip.is-locked {
+  background: rgba(120, 108, 86, 0.08);
+  border-color: rgba(120, 108, 86, 0.24);
+  color: #6b6356;
+}
+
+.xx-soul-strip-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xx-soul-tag {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #255d4f;
+  color: #faf5ea;
+  font-size: 9.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.xx-soul-strip.is-locked .xx-soul-tag {
+  background: #7c7365;
+}
+
+.xx-soul-btn.is-active {
+  background: #255d4f !important;
+  color: #faf5ea !important;
+  border-color: #255d4f !important;
+}
+
 /* ==========================================================================
    sw76 · 3D WebGL 活动舞台透显 + 底部状态感知三键 + 「切境换事」快捷浮窗
    ========================================================================== */
