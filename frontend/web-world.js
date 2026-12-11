@@ -11347,7 +11347,7 @@
 
         <section class="web-core-card xx-card">
           <div class="v-card-head">
-            <div class="v-card-title">${uiIcoBox('craft', 'jade')}<span>四艺采集工具</span></div>
+            <div class="v-card-title">${uiIcoBox('craft', 'jade')}<span>五艺采集工具</span></div>
             <span class="v-pill">洞府提速</span>
           </div>
           <div class="v2-tool-grid">

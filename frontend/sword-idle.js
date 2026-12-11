@@ -8975,6 +8975,7 @@
         if (/木|松|竹/.test(lbl)) sk = 'wood';
         else if (/矿|铜|铁|晶|石/.test(lbl)) sk = 'mine';
         else if (/鱼|钓|溪/.test(lbl)) sk = 'fish';
+        else if (/宝|堪舆|遗迹|罗盘/.test(lbl)) sk = 'treasure';
         else sk = 'herb';
       }
       const MAP = {
@@ -8982,6 +8983,7 @@
         wood: { loc: '幽篁林海 · 挥斧伐木', action: lbl || '采伐灵木' },
         mine: { loc: '青石矿脉 · 执镐采矿', action: lbl || '开采灵矿' },
         fish: { loc: '墨溪寒潭 · 临水垂钓', action: lbl || '寒潭垂钓' },
+        treasure: { loc: '山海秘脉 · 堪舆寻宝', action: lbl || '堪舆寻宝' },
       };
       const m = MAP[sk] || MAP.herb;
       return { mode: 'gather', key: `gather-${sk}`, loc: m.loc, action: m.action };
@@ -9318,6 +9320,7 @@
     'gather-wood': { name: '挥斧', sub: '伐木', toast: '' },
     'gather-mine': { name: '执镐', sub: '采矿', toast: '' },
     'gather-fish': { name: '起竿', sub: '垂钓', toast: '' },
+    'gather-treasure': { name: '堪舆', sub: '寻宝', toast: '' },
     'craft-alchemy': { name: '控火', sub: '炼丹', toast: '' },
     'craft-forge': { name: '锻锤', sub: '淬火', toast: '' },
     'craft-cook': { name: '掌勺', sub: '烹膳', toast: '' },
@@ -9330,6 +9333,7 @@
     'gather-wood': '伐木中 ▾',
     'gather-mine': '采矿中 ▾',
     'gather-fish': '垂钓中 ▾',
+    'gather-treasure': '寻宝中 ▾',
     'craft-alchemy': '炼丹中 ▾',
     'craft-forge': '锻器中 ▾',
     'craft-cook': '烹膳中 ▾',
@@ -9405,6 +9409,7 @@
     const woodNode = findFirstUnlockedGatherNode(world, 'wood');
     const mineNode = findFirstUnlockedGatherNode(world, 'mine');
     const fishNode = findFirstUnlockedGatherNode(world, 'fish');
+    const treasureNode = findFirstUnlockedGatherNode(world, 'treasure');
     const shelved = world.xx?.schedule?.shelved || null;
     const hasShelvedCraft = !!(shelved && shelved.mode === 'craft');
     const craftSub = hasShelvedCraft
@@ -9452,6 +9457,13 @@
             <span class="mob-sw-item-sub">${esc(fishNode?.name || '寒潭垂钓')}</span>
           </div>
           <span class="mob-sw-tag">${spec.key === 'gather-fish' ? '当前' : '采集'}</span>
+        </button>
+        <button type="button" class="mob-sw-item ${spec.key === 'gather-treasure' ? 'is-active' : ''}" data-sw-act="gather-treasure">
+          <div class="mob-sw-item-main">
+            <span class="mob-sw-item-name">山海寻宝</span>
+            <span class="mob-sw-item-sub">${esc(treasureNode?.name || '堪舆寻宝')}</span>
+          </div>
+          <span class="mob-sw-tag">${spec.key === 'gather-treasure' ? '当前' : '寻宝'}</span>
         </button>
         <button type="button" class="mob-sw-item ${spec.mode === 'craft' ? 'is-active' : ''}" data-sw-act="craft">
           <div class="mob-sw-item-main">
@@ -12509,10 +12521,10 @@
           </div>
         </div>
 
-        <!-- 4 采集工具槽 (V2 纯 SVG 四艺徽章) -->
+        <!-- 5 采集工具槽 (V2 纯 SVG 五艺徽章) -->
         <div class="ink-card xx-card">
           <div class="v-card-head">
-            <span class="v-card-title">${uiIco('craft', 'jade', 'is-sm')}<span>四艺采集工具</span></span>
+            <span class="v-card-title">${uiIco('craft', 'jade', 'is-sm')}<span>五艺采集工具</span></span>
             <button type="button" class="btn-ink btn-xs" data-go-dongfu="forge">去锻造</button>
           </div>
           <div class="v2-tool-grid">
