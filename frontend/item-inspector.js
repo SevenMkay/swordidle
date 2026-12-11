@@ -127,6 +127,58 @@
     return null;
   }
 
+  function resolveMaterialSource(itemId, itemName) {
+    const xx = getXx();
+    const id = String(itemId || '');
+    const sources = [];
+    const skMap = { herb: '采药', wood: '伐木', mine: '采矿', fish: '垂钓', treasure: '寻宝' };
+    const stMap = { smelt: '锻器·熔炼', forge: '洞府·锻器', alchemy: '洞府·炼丹', cook: '洞府·灵膳', talisman: '洞府·炼金' };
+
+    const gNode = (Array.isArray(xx.gather_nodes) ? xx.gather_nodes : []).find((n) => String(n.item_id) === id);
+    if (gNode) {
+      sources.push(`洞府·${skMap[gNode.skill] || '采集'}（${gNode.name || gNode.item_name}）`);
+    }
+
+    const cRec = (Array.isArray(xx.craft_recipes) ? xx.craft_recipes : []).find((r) => String(r.output_id) === id);
+    if (cRec) {
+      const subMats = Array.isArray(cRec.ingredients) && cRec.ingredients.length
+        ? `：${cRec.ingredients.map((m) => m.name).join('+')}`
+        : '';
+      sources.push(`${stMap[cRec.station] || '洞府炼制'}（${cRec.name}${subMats}）`);
+    }
+
+    const combatFallback = {
+      beast_bone: '野外斩妖（墨溪渔村妖兽）/ 妖王掉落',
+      beast_hide: '野外斩妖（墨溪渔村妖兽）/ 妖王掉落',
+      beast_meat: '野外斩妖（墨溪渔村妖兽）',
+      hard_bone: '野外斩妖（炼气/筑基区妖兽）/ 妖王掉落',
+      hard_hide: '野外斩妖（炼气/筑基区妖兽）/ 妖王掉落',
+      hard_meat: '野外斩妖（炼气/筑基区妖兽）',
+      spirit_bone: '野外斩妖（筑基/金丹高阶区）/ 剑冢妖王',
+      spirit_hide: '野外斩妖（筑基/金丹高阶区）/ 剑冢妖王',
+      spirit_meat: '野外斩妖（筑基/金丹高阶区）',
+      jade_shard: '野外斩妖 / 洞府·寻宝 / 剑冢妖王',
+      cinnabar: '洞府·采矿 / 洞府·寻宝 / 野外斩妖',
+      ess_metal: '野外斩妖 / 洞府·寻宝 / 五行灵脉',
+      ess_wood: '野外斩妖 / 洞府·寻宝 / 五行灵脉',
+      ess_water: '野外斩妖 / 洞府·寻宝 / 五行灵脉',
+      ess_fire: '野外斩妖 / 洞府·寻宝 / 五行灵脉',
+      ess_earth: '野外斩妖 / 洞府·寻宝 / 五行灵脉',
+    };
+    if (!sources.length && combatFallback[id]) {
+      sources.push(combatFallback[id]);
+    } else if ((id.endsWith('_ore') || id.endsWith('_ingot')) && sources.length) {
+      sources.push('野外斩妖/妖王掉落');
+    }
+
+    const inMarket = (Array.isArray(xx.market_goods) ? xx.market_goods : []).some((g) => String(g.item_id) === id);
+    if (inMarket) {
+      sources.push('青云交易行购入');
+    }
+
+    return sources.length ? sources.join(' · ') : `洞府采集 / 野外斩妖 / 交易行获取「${itemName || id}」`;
+  }
+
   function resolveInspectData(cardEl) {
     if (!cardEl) return null;
 
@@ -134,24 +186,37 @@
     if (cardEl.classList.contains('v2-craft-tile')) {
       const rec = findRecipeFromCard(cardEl);
       if (rec) {
-        const stationName = { alchemy: '炼丹', forge: '锻器', cook: '灵膳', talisman: '炼金' }[rec.station] || '炼制';
-        const mats = Array.isArray(rec.inputs)
-          ? rec.inputs.map((m) => `${m.name} ${m.have ?? 0}/${m.need ?? m.qty ?? 1}`)
-          : (Array.isArray(rec.materials)
-            ? rec.materials.map((m) => `${m.name} ${m.have ?? 0}/${m.need ?? m.qty ?? 1}`)
-            : []);
+        const stationName = { smelt: '熔炼', alchemy: '炼丹', forge: '锻器', cook: '灵膳', talisman: '炼金' }[rec.station] || '炼制';
+        const rawIngs = Array.isArray(rec.ingredients)
+          ? rec.ingredients
+          : (Array.isArray(rec.inputs) ? rec.inputs : (Array.isArray(rec.materials) ? rec.materials : []));
+        const ingredientRows = rawIngs.map((m) => {
+          const owned = Number(m.owned ?? m.have ?? 0);
+          const need = Math.max(1, Number(m.need ?? m.qty ?? 1));
+          return {
+            item_id: m.item_id || '',
+            name: m.name || m.item_id || '灵材',
+            owned,
+            need,
+            ok: owned >= need,
+            source: resolveMaterialSource(m.item_id, m.name),
+          };
+        });
         const meta = [];
-        if (rec.cycle_sec) meta.push(`耗时 ${Number(rec.cycle_sec).toFixed(1)} 秒`);
+        const cyc = Number(rec.eff_cycle_sec ?? rec.cycle_sec ?? 0);
+        if (cyc > 0) meta.push(`耗时 ${cyc.toFixed(1)} 秒`);
         if (rec.xp) meta.push(`技艺经验 +${rec.xp}`);
         if (rec.req_lv) meta.push(`需技艺 Lv.${rec.req_lv}`);
+        if (rec.success_rate_pct && Number(rec.success_rate_pct) < 100) meta.push(`成率 ${rec.success_rate_pct}%`);
         if (rec.output_qty && Number(rec.output_qty) > 1) meta.push(`单次产出 ×${rec.output_qty}`);
         return {
           title: rec.name || '洞府配方',
           badge: stationName,
           badgeTone: 'jade',
           desc: rec.desc || '洞府匠心炼制产物，可投入指定品质材料提升成品品阶。',
-          chips: mats.length ? mats : meta,
-          extraMeta: mats.length ? meta : [],
+          ingredients: ingredientRows,
+          chips: ingredientRows.map((m) => `${m.name} ${m.owned}/${m.need}`),
+          extraMeta: meta,
           source: `洞府 · ${stationName}`,
         };
       }
@@ -333,6 +398,22 @@
     hideTip();
     const wrap = ensureModalEl();
     const card = wrap.querySelector('.v2-item-detail-card');
+    const ingHtml = Array.isArray(info.ingredients) && info.ingredients.length
+      ? `
+        <div class="v2-idm-sec-title">所需材料与获取来源</div>
+        <div class="v2-idm-ing-list">
+          ${info.ingredients.map((m) => `
+            <div class="v2-idm-ing-row ${m.ok ? 'is-ok' : 'is-lack'}">
+              <div class="v2-idm-ing-top">
+                <strong>${esc(m.name)}</strong>
+                <span class="v-pill ${m.ok ? 'is-jade' : 'is-red'}">${m.ok ? `已齐 ${m.owned}/${m.need}` : `缺 ${m.need - m.owned}（${m.owned}/${m.need}）`}</span>
+              </div>
+              <div class="v2-idm-ing-src">来源：${esc(m.source)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `
+      : '';
     card.innerHTML = `
       <div class="v2-idm-head">
         <div class="v2-idm-title">
@@ -341,9 +422,10 @@
         </div>
         <button type="button" class="v2-idm-close" data-close-item-detail="1" aria-label="关闭">×</button>
       </div>
-      ${info.source ? `<div class="v2-idm-source">来源：${esc(info.source)}</div>` : ''}
+      ${info.source ? `<div class="v2-idm-source">归属：${esc(info.source)}</div>` : ''}
       <div class="v2-idm-desc">${esc(info.desc)}</div>
-      ${info.chips?.length ? `
+      ${ingHtml}
+      ${!ingHtml && info.chips?.length ? `
         <div class="v2-idm-chips">
           ${info.chips.map((c) => `<span class="v2-idm-chip">${esc(c)}</span>`).join('')}
         </div>

@@ -2590,6 +2590,47 @@ body.web-world-body .web-act-main {
   color: #70624c;
 }
 
+.v2-idm-sec-title {
+  margin-top: 10px;
+  margin-bottom: 5px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #5c4c36;
+}
+
+.v2-idm-ing-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v2-idm-ing-row {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 253, 248, 0.85);
+  border: 1px solid rgba(176, 156, 122, 0.34);
+}
+
+.v2-idm-ing-row.is-lack {
+  border-color: rgba(168, 50, 38, 0.42);
+  background: rgba(254, 245, 242, 0.9);
+}
+
+.v2-idm-ing-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.v2-idm-ing-src {
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #6b5d49;
+}
+
 .v2-adv-tile-badge {
   position: absolute;
   top: 6px;
