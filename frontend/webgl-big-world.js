@@ -19,7 +19,8 @@
   const WORLD_RADIUS = 236;
   const GROUND_SIZE = 540;
   const TOWN_SAFE_RADIUS = 40.0;
-  const MAX_MOBS = 46;
+  const MAX_MOBS = 69;
+  let waveSpawnCounter = 0;
 
   // 四阶分域升仙台网络：不同境界须赴对应山海升仙台渡劫飞升
   const ASCENSION_TERRACES = [
@@ -7148,7 +7149,7 @@
           if (isBiomeAllowedInWorldMap(LANDMARKS[i].id, next)) allowedIndices.push(i);
         }
         if (allowedIndices.length > 0) {
-          const targetMin = Math.min(20, MAX_MOBS);
+          const targetMin = Math.min(30, MAX_MOBS);
           let guard = 0;
           while (mobs.length < targetMin && guard < 24) {
             const idx = allowedIndices[guard % allowedIndices.length];
@@ -11311,7 +11312,7 @@
       let specialKind = null;
       let elite = isStarterSafeZone ? false : (cfgEliteWave || Math.random() < 0.16);
 
-      if (forcedSpecial) {
+      if (forcedSpecial && forcedSpecial !== '__wave_elite__') {
         if (SPECIAL_KINDS.includes(forcedSpecial)) {
           specialKind = forcedSpecial;
         }
@@ -11404,8 +11405,18 @@
       else if (species === 'split') { hitCountTarget = 6.2 + Math.random() * 1.2; speed = 3.25; }
 
       const baseHpFloor = Math.round(cfgBaseHp * (elite ? 2.2 : species === 'treasure' ? 1.5 : 1.0));
-      const hp = Math.max(120, baseHpFloor, Math.round(refHit * hitCountTarget));
-      const mobName = root.InkExpansion?.small[species] || SPECIES_NAMES[species] || SPECIAL_LABELS[specialKind] || '山海妖兽';
+      let hp = Math.max(120, baseHpFloor, Math.round(refHit * hitCountTarget));
+      const isWaveElite = Boolean(forcedSpecial === '__wave_elite__');
+      let defMult = 1.0;
+      let scaleBoost = 1.0;
+      if (isWaveElite) {
+        elite = true;
+        hp = Math.round(hp * 3.0);
+        defMult = 3.0;
+        scaleBoost = 1.42;
+      }
+      const rawMobName = root.InkExpansion?.small[species] || SPECIES_NAMES[species] || SPECIAL_LABELS[specialKind] || '山海妖兽';
+      const mobName = isWaveElite ? `【精英】${rawMobName}` : rawMobName;
       const realmInfo = resolveMobRealmInfo(mobLm, {
         elite,
         specialKind,
@@ -11417,7 +11428,10 @@
       if (!mode2D && scene) {
         mesh = acquireDemonMesh(species, elite, false);
         mesh.position.set(x, y, z);
-        applyMobNameplate3D(mesh, mobName, realmInfo.realmName, Boolean(elite || specialKind));
+        if (isWaveElite && mesh.userData) {
+          mesh.userData.baseScale = (mesh.userData.baseScale || 1.0) * scaleBoost;
+        }
+        applyMobNameplate3D(mesh, mobName, isWaveElite ? `${realmInfo.realmName} · 3倍血防` : realmInfo.realmName, Boolean(elite || specialKind));
         scene.add(mesh);
       }
 
@@ -11428,6 +11442,9 @@
         specialKind,
         name: mobName,
         isBoss: false,
+        isWaveElite,
+        defMult,
+        scaleBoost,
         realmStage: realmInfo.realmStage,
         realmName: realmInfo.realmName,
         reqStage: mobReqStage,
@@ -11467,8 +11484,10 @@
         if (LANDMARKS[i].id === nearLm.id) { lmIdx = i; break; }
       }
       const heroR = Math.hypot(heroPos.x, heroPos.z);
-      const count = Math.min(packSize, MAX_MOBS - mobs.length);
+      const count = Math.min(Math.max(packSize, Math.ceil(packSize * 1.5)), MAX_MOBS - mobs.length);
       const baseAng = heroFacing + (Math.random() - 0.5) * 1.4;
+      waveSpawnCounter += 1;
+      const spawnEliteThisWave = (waveSpawnCounter % 2 === 0);
       for (let k = 0; k < count; k++) {
         let sx, sz;
         if (heroR <= TOWN_SAFE_RADIUS) {
@@ -11484,7 +11503,7 @@
           sx = heroPos.x + Math.cos(a) * r;
           sz = heroPos.z + Math.sin(a) * r;
         }
-        spawnWorldMob(lmIdx, null, false, { x: sx, z: sz });
+        spawnWorldMob(lmIdx, (spawnEliteThisWave && k === 0) ? '__wave_elite__' : null, false, { x: sx, z: sz });
       }
     }
 
@@ -11567,30 +11586,30 @@
     }
 
     function populateInitialMobs() {
-      // 开局 46 只活怪：城外新手圈 19 只 + 中圈三境 11 只 + 外圈三秘境 11 只（覆盖全部 20 大 InkExpansion 异兽）+ 5 尊巡山野外大妖王
+      // 开局 +50% 活怪（62 只 + 5 尊野外大妖王），每区分布更充实，且隔区带出 1 只 3 倍血防大精英
       const initialPlan = [
-        // 0: 仙镇四门外荒野 (4)
-        [0, 'moss_stag'],   [0, 'jade_mantis'], [0, 'tea_badger'], [0, 'brocade_koi'],
-        // 1: 幽篁竹海 (4)
-        [1, 'moss_stag'],   [1, 'jade_mantis'], [1, 'tea_badger'], [1, 'bamboo_puppet'],
-        // 2: 碧溪浅滩 (4)
-        [2, 'brocade_koi'], [2, 'reed_heron'],  [2, 'ink_toad'],   [2, 'brocade_koi'],
-        // 3: 百草灵坡 (4)
-        [3, 'tea_badger'],  [3, 'moss_stag'],   [3, 'flame_fox'],  [3, 'tea_badger'],
-        // 4: 青石古道 (3)
-        [4, 'jade_mantis'], [4, 'boar_demon'],  [4, 'spider_demon'],
-        // 5: 墨溪寒潭 (4)
-        [5, 'brocade_koi'], [5, 'river_crab'],  [5, 'reed_heron'], [5, 'serpent_demon'],
-        // 6: 古剑冢 (4)
-        [6, 'grave_raven'], [6, 'soul_lamp'],   [6, 'cave_bat'],   [6, 'split'],
-        // 7: 太虚石阵 (3)
-        [7, 'stone_ram'],   [7, 'bronze_beetle'], [7, 'seal_turtle'],
-        // 8: 落霞赤谷 (4)
-        [8, 'ember_newt'],  [8, 'ash_scorpion'], [8, 'sun_kite'],  [8, 'ember_newt'],
-        // 9: 玄霜雪峰 (4)
-        [9, 'snow_wolf'],   [9, 'moon_owl'],    [9, 'ice_hare'],   [9, 'frost_wraith'],
-        // 10: 青莲秘境 (3)
-        [10, 'lotus_moth'], [10, 'pod_imp'],    [10, 'treasure'],
+        // 0: 仙镇四门外荒野 (6)
+        [0, 'moss_stag'],   [0, 'jade_mantis'], [0, 'tea_badger'], [0, 'brocade_koi'], [0, 'moss_stag'], [0, '__wave_elite__'],
+        // 1: 幽篁竹海 (6)
+        [1, 'moss_stag'],   [1, 'jade_mantis'], [1, 'tea_badger'], [1, 'bamboo_puppet'], [1, 'moss_stag'], [1, 'jade_mantis'],
+        // 2: 碧溪浅滩 (6)
+        [2, 'brocade_koi'], [2, 'reed_heron'],  [2, 'ink_toad'],   [2, 'brocade_koi'], [2, 'reed_heron'], [2, '__wave_elite__'],
+        // 3: 百草灵坡 (6)
+        [3, 'tea_badger'],  [3, 'moss_stag'],   [3, 'flame_fox'],  [3, 'tea_badger'],  [3, 'moss_stag'], [3, 'flame_fox'],
+        // 4: 青石古道 (5)
+        [4, 'jade_mantis'], [4, 'boar_demon'],  [4, 'spider_demon'], [4, 'boar_demon'], [4, '__wave_elite__'],
+        // 5: 墨溪寒潭 (6)
+        [5, 'brocade_koi'], [5, 'river_crab'],  [5, 'reed_heron'], [5, 'serpent_demon'], [5, 'river_crab'], [5, 'serpent_demon'],
+        // 6: 古剑冢 (6)
+        [6, 'grave_raven'], [6, 'soul_lamp'],   [6, 'cave_bat'],   [6, 'split'], [6, 'grave_raven'], [6, '__wave_elite__'],
+        // 7: 太虚石阵 (5)
+        [7, 'stone_ram'],   [7, 'bronze_beetle'], [7, 'seal_turtle'], [7, 'stone_ram'], [7, 'bronze_beetle'],
+        // 8: 落霞赤谷 (6)
+        [8, 'ember_newt'],  [8, 'ash_scorpion'], [8, 'sun_kite'],  [8, 'ember_newt'], [8, 'ash_scorpion'], [8, '__wave_elite__'],
+        // 9: 玄霜雪峰 (6)
+        [9, 'snow_wolf'],   [9, 'moon_owl'],    [9, 'ice_hare'],   [9, 'frost_wraith'], [9, 'snow_wolf'], [9, 'moon_owl'],
+        // 10: 青莲秘境 (5)
+        [10, 'lotus_moth'], [10, 'pod_imp'],    [10, 'treasure'],  [10, 'lotus_moth'], [10, '__wave_elite__'],
       ];
       for (let i = 0; i < initialPlan.length; i++) {
         const lmIdx = initialPlan[i][0];
@@ -11875,6 +11894,55 @@
       p.shieldDomeMesh = domeG;
     }
 
+    function makeSpeechBubbleTexture(text) {
+      const msg = String(text || '').trim().slice(0, 22);
+      const canvas = document.createElement('canvas');
+      canvas.width = 384;
+      canvas.height = 96;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = 'rgba(247, 243, 234, 0.96)';
+        ctx.strokeStyle = 'rgba(46, 40, 34, 0.72)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(10, 10, 364, 62, 16);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#23201c';
+        ctx.font = '700 26px "Noto Serif SC", "Songti SC", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(msg, 192, 41);
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function updatePeerSpeechBubble(p, text, sayAt) {
+      if (!p || !p.mesh || mode2D || !THREE) return;
+      const clean = String(text || '').trim();
+      const key = clean ? `${sayAt || 0}|${clean}` : '';
+      if (p._speechKey === key) return;
+      p._speechKey = key;
+      if (p._speechSprite) {
+        p.mesh.remove(p._speechSprite);
+        if (p._speechSprite.material?.map) p._speechSprite.material.map.dispose();
+        if (p._speechSprite.material) p._speechSprite.material.dispose();
+        p._speechSprite = null;
+      }
+      if (!clean) return;
+      const tex = makeSpeechBubbleTexture(clean);
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(4.6, 1.15, 1);
+      sp.position.set(0, 3.85, 0);
+      sp.renderOrder = 32;
+      p.mesh.add(sp);
+      p._speechSprite = sp;
+    }
+
     function syncPeers(peerList) {
       coopPeersInitialized = true;
       // 默认纯独行修仙：未传入有效小队道友列表时彻底清空同屏队友并归零幻影护盾，绝不自动塞入 DEFAULT_COOP_PEERS！
@@ -11889,7 +11957,7 @@
       }
       const seenNames = new Set();
       const src = [];
-      for (let i = 0; i < peerList.length && src.length < 4; i++) {
+      for (let i = 0; i < peerList.length && src.length < 16; i++) {
         const nm = String((peerList[i] && peerList[i].name) || '');
         if (nm && seenNames.has(nm)) continue;
         if (nm) seenNames.add(nm);
@@ -11958,6 +12026,7 @@
             disposePeer3D(existing);
             ensurePeer3DMesh(existing);
           }
+          updatePeerSpeechBubble(existing, raw.say_text || '', raw.say_at || 0);
         } else {
           // 初始将同屏道友轻柔置于主角附近视野圈内（6~14 单位），确保开屏即见并肩斩妖
           let ix = rx;
@@ -16300,8 +16369,10 @@
           if (flags) flags.shieldBroken = true;
         }
       } else {
-        m.hp -= cappedDmg;
-        if (m.isBoss && m.hp>0 && m.hp<=m.maxHp*.5 && m.hp+cappedDmg>m.maxHp*.5) refreshBossForm(m);
+        const defDiv = (m.defMult && m.defMult > 1.0) ? (1.0 + (m.defMult - 1.0) * 0.45) : 1.0;
+        const effDmg = Math.max(1, Math.round(cappedDmg / defDiv));
+        m.hp -= effDmg;
+        if (m.isBoss && m.hp>0 && m.hp<=m.maxHp*.5 && m.hp+effDmg>m.maxHp*.5) refreshBossForm(m);
         m.hitFlash = 1.0;
         m.hitRecoil = 1.0;
         m.recoilTimer = Math.max(m.recoilTimer || 0, 0.24);
@@ -25517,7 +25588,8 @@
           const outerIdx = allowedOuter.length > 0
             ? allowedOuter[Math.floor(Math.random() * allowedOuter.length)]
             : (1 + Math.floor(Math.random() * Math.max(1, LANDMARKS.length - 1)));
-          spawnWorldMob(outerIdx, null, false);
+          waveSpawnCounter += 1;
+          spawnWorldMob(outerIdx, (waveSpawnCounter % 2 === 0) ? '__wave_elite__' : null, false);
         }
       }
 

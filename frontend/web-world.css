@@ -18259,3 +18259,96 @@ body.web-world-body .cult-zen-sword-stage {
 #spirit-companion {
   display: none !important;
 }
+
+/* Top-right minimap minimize toggle */
+.web-minimap-shell.is-minimized .web-minimap-ring {
+  display: none !important;
+}
+.web-minimap-shell.is-minimized .web-minimap-card {
+  padding-bottom: 4px;
+}
+
+/* Bottom-left Song-ink Town Chat & Emote Bar */
+.web-town-chat-box {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 26;
+  width: 268px;
+  background: rgba(247, 243, 234, 0.92);
+  border: 1px solid rgba(46, 40, 34, 0.24);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(20, 18, 15, 0.14);
+  color: #23201c;
+  pointer-events: auto;
+  font-size: 11px;
+}
+.web-town-chat-box.is-collapsed .web-chat-body {
+  display: none;
+}
+.web-chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid rgba(46, 40, 34, 0.10);
+}
+.web-chat-title {
+  font-weight: 700;
+  font-size: 11px;
+  color: #2e3432;
+  white-space: nowrap;
+}
+.web-chat-emotes {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.web-chat-emo {
+  border: 1px solid rgba(46, 40, 34, 0.22);
+  background: rgba(255, 253, 247, 0.85);
+  color: #3a332c;
+  border-radius: 3px;
+  padding: 1px 5px;
+  font-size: 10px;
+  cursor: pointer;
+}
+.web-chat-emo:hover {
+  background: #2f5b4f;
+  color: #fffdf7;
+}
+.web-chat-msgs {
+  max-height: 82px;
+  overflow-y: auto;
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.web-chat-line {
+  line-height: 1.35;
+  word-break: break-all;
+}
+.web-chat-line b {
+  color: #255d4f;
+}
+.web-chat-empty {
+  color: #7c7468;
+  font-size: 10.5px;
+}
+.web-chat-form {
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px 6px;
+}
+.web-chat-form input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid rgba(46, 40, 34, 0.22);
+  border-radius: 3px;
+  padding: 2px 6px;
+  font-size: 11px;
+  background: #fffdf7;
+  color: #23201c;
+}

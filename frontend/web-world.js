@@ -3061,6 +3061,27 @@
     }, 3200);
   }
 
+  function renderTownChatBox(w) {
+    const titleEl = $('#web-chat-online');
+    const msgsEl = $('#web-chat-msgs');
+    if (!titleEl || !msgsEl || !w) return;
+    const onlineCnt = Math.max(1, Number(w.online_count || (selectVisiblePeers(w).filter((p) => p.is_live).length + 1)));
+    const nextTitle = `同城传音 · 在线 ${onlineCnt} 人`;
+    if (titleEl.textContent !== nextTitle) titleEl.textContent = nextTitle;
+    const list = Array.isArray(w.world_chat) ? w.world_chat.slice(-8) : [];
+    const sig = list.map((m) => m.id || `${m.ts}|${m.text}`).join(',');
+    if (state.hudCache.townChatSig === sig) return;
+    state.hudCache.townChatSig = sig;
+    if (!list.length) {
+      msgsEl.innerHTML = '<div class="web-chat-empty">暂无人传音，可发言或拱手互动</div>';
+      return;
+    }
+    msgsEl.innerHTML = list.map((m) =>
+      `<div class="web-chat-line"><b>${esc(m.name || '道友')}</b>：${esc(m.text || '')}</div>`
+    ).join('');
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+  }
+
   function selectVisiblePeers(w) {
     const raw = Array.isArray(w?.peers) ? w.peers : [];
     if (!raw.length) return [];
@@ -3741,6 +3762,7 @@
     if (typeof bw.syncPeers === 'function') {
       bw.syncPeers(selectVisiblePeers(w));
     }
+    renderTownChatBox(w);
     if (typeof bw.syncHeroVisual === 'function') {
       bw.syncHeroVisual({
         realmStage: rStage,
@@ -14436,6 +14458,45 @@
       toggleMinimapZoomMode();
     });
     $('#btn-open-world-map')?.addEventListener('click', handleMinimapClick);
+    $('#btn-minimap-min')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const shell = $('.web-minimap-shell');
+      if (!shell) return;
+      const minimized = shell.classList.toggle('is-minimized');
+      const btn = $('#btn-minimap-min');
+      if (btn) btn.textContent = minimized ? '+' : '−';
+    });
+    $('#btn-town-chat-toggle')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const box = $('#web-town-chat-box');
+      if (!box) return;
+      const collapsed = box.classList.toggle('is-collapsed');
+      const btn = $('#btn-town-chat-toggle');
+      if (btn) btn.textContent = collapsed ? '+' : '−';
+    });
+    $('#web-town-chat-box')?.addEventListener('click', async (e) => {
+      const emoBtn = e.target.closest('[data-world-emote]');
+      if (!emoBtn) return;
+      const emote = emoBtn.dataset.worldEmote || '';
+      if (!emote) return;
+      const res = await doAction('world_say', { emote });
+      if (res && res.world_chat && state.world) {
+        state.world.world_chat = res.world_chat;
+        renderTownChatBox(state.world);
+      }
+    });
+    $('#web-chat-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inp = $('#web-chat-input');
+      const text = String(inp?.value || '').trim();
+      if (!text) return;
+      if (inp) inp.value = '';
+      const res = await doAction('world_say', { text });
+      if (res && res.world_chat && state.world) {
+        state.world.world_chat = res.world_chat;
+        renderTownChatBox(state.world);
+      }
+    });
     $('#minimap-loc')?.addEventListener('click', handleMinimapClick);
     $('#minimap-loc')?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {

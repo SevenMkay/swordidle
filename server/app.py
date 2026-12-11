@@ -108,6 +108,14 @@ _STATIC_CACHE: dict[str, tuple[float, bytes, bytes | None, str]] = {}
 _STATIC_CACHE_LOCK = threading.Lock()
 _LIVE_PEERS_LOCK = threading.Lock()
 _LIVE_PEERS: dict[str, dict] = {}
+_WORLD_CHAT_LOCK = threading.Lock()
+_WORLD_CHAT_LOG: list[dict] = []
+_WORLD_EMOTE_MAP: dict[str, str] = {
+    "bow": "拱手作揖：道友有礼了！",
+    "greet": "道友大安，同游山海！",
+    "duel": "剑心微动，可愿切磋一二？",
+    "tea": "仙镇烹茶，邀诸位道友共饮！",
+}
 
 
 def _is_compressible_mime(mime: str) -> bool:
@@ -3181,6 +3189,8 @@ class SwordWorldEngine:
                     "role_label": str(rec.get("role_label") or "群剑"),
                     "skill_name": str(rec.get("skill_name") or "青莲剑诀"),
                     "learned_formations": list(rec.get("learned_formations") or ["liangyi", "sancai"]),
+                    "say_text": str(rec.get("say_text") or "") if (now_ts - float(rec.get("say_at", 0.0))) <= 7.5 else "",
+                    "say_at": float(rec.get("say_at", 0.0)),
                     "is_live": True,
                 })
                 if len(live_peers) >= 16:
@@ -7729,6 +7739,7 @@ class SwordWorldEngine:
             p_role, p_role_label, p_skill = self._live_peer_role(c_spec)
             _, my_learned, _ = self._ensure_formations(st)
             with _LIVE_PEERS_LOCK:
+                prev_peer = _LIVE_PEERS.get(self.account_id) or {}
                 _LIVE_PEERS[self.account_id] = {
                     "id": self.account_id,
                     "name": str(st.get("name") or self.account_id),
@@ -7745,10 +7756,75 @@ class SwordWorldEngine:
                     "role_label": p_role_label,
                     "skill_name": p_skill,
                     "learned_formations": list(my_learned),
+                    "say_text": str(prev_peer.get("say_text") or ""),
+                    "say_at": float(prev_peer.get("say_at", 0.0)),
                     "updated_at": now,
                 }
             peers = self._build_peers(now)
-            return {"ok": True, "peers": peers}, "", {"peers": peers}
+            with _WORLD_CHAT_LOCK:
+                chat_recent = list(_WORLD_CHAT_LOG[-16:])
+            return {"ok": True, "peers": peers, "world_chat": chat_recent}, "", {"peers": peers, "world_chat": chat_recent}
+        elif act == "world_say":
+            now = time.time()
+            emote = str(body.get("emote") or "").strip().lower()
+            raw_txt = str(body.get("text") or "").strip()
+            if emote and emote in _WORLD_EMOTE_MAP:
+                say_text = _WORLD_EMOTE_MAP[emote]
+            else:
+                say_text = " ".join(raw_txt.split())[:48]
+            if not say_text:
+                raise ValueError("请输入传音内容")
+            p_name = str(st.get("name") or self.account_id)[:12]
+            p_realm = self._realm_display_name()
+            msg_entry = {
+                "id": f"wc_{int(now * 1000)}_{secrets.token_hex(2)}",
+                "sender_id": self.account_id,
+                "name": p_name,
+                "realm": p_realm,
+                "text": say_text,
+                "emote": emote,
+                "ts": round(now, 2),
+            }
+            with _WORLD_CHAT_LOCK:
+                _WORLD_CHAT_LOG.append(msg_entry)
+                if len(_WORLD_CHAT_LOG) > 30:
+                    del _WORLD_CHAT_LOG[:-30]
+                chat_recent = list(_WORLD_CHAT_LOG[-16:])
+            with _LIVE_PEERS_LOCK:
+                rec = _LIVE_PEERS.get(self.account_id)
+                if rec is not None:
+                    rec["say_text"] = say_text
+                    rec["say_at"] = now
+                    rec["updated_at"] = now
+                else:
+                    r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+                    c_spec = self._class_spec()
+                    p_role, p_role_label, p_skill = self._live_peer_role(c_spec)
+                    _LIVE_PEERS[self.account_id] = {
+                        "id": self.account_id,
+                        "name": p_name,
+                        "realm": p_realm,
+                        "realm_stage": r_stage,
+                        "sword_shape": c_spec["sword_shape"] if c_spec else "lotus",
+                        "is_yujian": bool(r_stage >= 5 and st.get("combat_form_pref", "auto") != "mortal"),
+                        "x": 0.0,
+                        "z": 0.0,
+                        "facing": 0.0,
+                        "slashing": False,
+                        "color": c_spec["color"] if c_spec else "#2b6b5c",
+                        "role": p_role,
+                        "role_label": p_role_label,
+                        "skill_name": p_skill,
+                        "learned_formations": ["liangyi", "sancai"],
+                        "say_text": say_text,
+                        "say_at": now,
+                        "updated_at": now,
+                    }
+            peers = self._build_peers(now)
+            extra["world_chat"] = chat_recent
+            extra["say_msg"] = msg_entry
+            extra["peers"] = peers
+            issue = f"传音：{say_text}"
         elif act == "mark_intro_seen":
             seen = bool(body.get("seen", True))
             st["intro_story_seen"] = seen
@@ -9371,6 +9447,8 @@ class SwordWorldEngine:
                 "junk_summary": junk_summary,
                 "equip_recommend": equip_recommend,
                 "peers": peers_view,
+                "online_count": sum(1 for p in peers_view if p.get("is_live")) + 1,
+                "world_chat": (lambda: (_WORLD_CHAT_LOG[-16:] if _WORLD_CHAT_LOG else []))(),
                 "guide": guide_view,
                 "intro_story": {
                     "seen": bool(st.get("intro_story_seen", False)),
