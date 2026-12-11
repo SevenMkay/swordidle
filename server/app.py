@@ -1889,6 +1889,15 @@ class SwordWorldEngine:
                 inv = st.setdefault("spirit_gifts_inv", {"lotus_dew": 2, "crimson_fruit": 1, "sword_tea": 1, "star_jade": 0})
                 for gid in SPIRIT_GIFTS:
                     inv.setdefault(gid, 0)
+                if not st.get("spirit_gifts_migrated_v1"):
+                    xx_mig = _XX_ENG.ensure_xx_state(st)
+                    r_mig = max(0, min(9, int(st.get("realm_stage", 0))))
+                    for gid in ("lotus_dew", "crimson_fruit", "sword_tea", "star_jade"):
+                        gcnt = int(inv.get(gid, 0))
+                        if gcnt > 0 and gid in _XX_CAT.ITEMS:
+                            _XX_ENG.add_item(xx_mig, r_mig, gid, gcnt, quality="rare", prefer_warehouse=False)
+                            inv[gid] = 0
+                    st["spirit_gifts_migrated_v1"] = True
                 st.setdefault("spirit_stories_claimed", [])
                 st.setdefault("last_spirit_skill_ts", 0.0)
                 st.setdefault("endless_best", 0)
@@ -2797,8 +2806,8 @@ class SwordWorldEngine:
         gift_name = None
         if kills >= 20:
             gift_id = random.choice(list(SPIRIT_GIFTS.keys()))
-            inv = st.setdefault("spirit_gifts_inv", {"lotus_dew": 2, "crimson_fruit": 1, "sword_tea": 1, "star_jade": 0})
-            inv[gift_id] = int(inv.get(gift_id, 0)) + 1
+            xx_st = _XX_ENG.ensure_xx_state(st)
+            _XX_ENG.add_item(xx_st, r_stage, gift_id, 1, quality="rare", prefer_warehouse=False)
             gift_name = SPIRIT_GIFTS[gift_id]["name"]
 
         self._sync_spirit_tier()
@@ -5551,8 +5560,8 @@ class SwordWorldEngine:
         boss_gt = int(_gear_tier_for_stage(int(spec.get("realm_stage", 2)))["tier"])
         loot = self._spawn_loot(elite=True, min_tier=spec["guaranteed_tier"], force_pending=True, gear_tier_override=boss_gt)
         gift_id = random.choice(list(SPIRIT_GIFTS.keys()))
-        inv = st.setdefault("spirit_gifts_inv", {"lotus_dew": 2, "crimson_fruit": 1, "sword_tea": 1, "star_jade": 0})
-        inv[gift_id] = int(inv.get(gift_id, 0)) + 1
+        xx_st_b = _XX_ENG.ensure_xx_state(st)
+        _XX_ENG.add_item(xx_st_b, max(0, min(9, int(st.get("realm_stage", 0)))), gift_id, 1, quality="rare", prefer_warehouse=False)
         gift_name = SPIRIT_GIFTS[gift_id]["name"]
 
         # Pillar 3: Boss-dropped rare Squad Formation Scroll
@@ -6624,9 +6633,9 @@ class SwordWorldEngine:
                     self._log(f"🌊 清扫第 {wave_no} 波{'精英' if elite_wave else ''}妖潮！额外赏赐 灵金+{wave_gold} · 剑灵+{wave_spirit}")
                     if random.random() < 0.35:
                         g_id = random.choice(["lotus_dew", "crimson_fruit", "sword_tea"])
-                        inv = st.setdefault("spirit_gifts_inv", {"lotus_dew": 2, "crimson_fruit": 1, "sword_tea": 1, "star_jade": 0})
-                        inv[g_id] = int(inv.get(g_id, 0)) + 1
-                        self._log(f"🎁 妖潮遗落剑灵灵礼「{SPIRIT_GIFTS[g_id]['name']}」×1，可前往剑灵羁绊赠礼！")
+                        xx_st_w = _XX_ENG.ensure_xx_state(st)
+                        _XX_ENG.add_item(xx_st_w, max(0, min(9, int(st.get("realm_stage", 0)))), g_id, 1, quality="rare", prefer_warehouse=False)
+                        self._log(f"🎁 妖潮遗落灵珍「{SPIRIT_GIFTS[g_id]['name']}」×1，已收入随身行囊（点击即可温养引仙剑）！")
 
                 # 特殊水墨妖物击破赏赐（金墨聚宝蟾 / 玄甲魔将 / 裂魂墨影），防刷限幅
                 t_cnt = sh_cnt = sp_cnt = 0

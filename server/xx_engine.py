@@ -3890,7 +3890,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             engine._log(f"📜 研读「{spec['name']}」，功法熟练 +{art_gain}，修为 +{exp_gained}{lv_txt}！")
             return True, f"研读「{spec['name']}」：功法熟练 +{art_gain}，修为 +{exp_gained}{lv_txt}", extra
 
-        if cat in ("treasure", "exotic"):
+        if cat in ("treasure", "exotic", "gift"):
             taken = consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
             q_used = taken[0][0]
             q_m = float(CAT.QUALITIES[q_used]["mult"])
@@ -3910,9 +3910,14 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                     break
             fs["forge_lv"] = cur_lv
             fs["temper_exp"] = cur_exp
+            exp_tail = ""
+            base_uexp = int(spec.get("use_exp", 0))
+            if base_uexp > 0:
+                exp_g = _add_raw_exp_with_manual_cap(engine, st, int(round(base_uexp * q_m)))
+                exp_tail = f" · 修为 +{exp_g}"
             lv_txt = f"，本命飞剑晋升至 +{cur_lv}！" if leveled > 0 else f"（当前淬剑进度 {cur_exp}/{_sword_temper_need(cur_lv)}）"
-            engine._log(f"🔥 以「{spec['name']}」淬炼本命飞剑，淬剑经验 +{gain_txp}{lv_txt}")
-            return True, f"以「{spec['name']}」淬剑 +{gain_txp}{lv_txt}", extra
+            engine._log(f"🔥 使用「{spec['name']}」温养引仙剑，淬剑灵韵 +{gain_txp}{exp_tail}{lv_txt}")
+            return True, f"使用「{spec['name']}」：淬剑灵韵 +{gain_txp}{exp_tail}{lv_txt}", extra
 
         if cat == "food":
             taken = consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
@@ -5452,7 +5457,7 @@ def _serialize_storage(bucket: dict, locked_set: set[str]) -> list[dict]:
             "sell_price": sell_p,
             "desc": _dynamic_item_desc(spec, iid, qual),
             "locked": key in locked_set,
-            "usable": spec["cat"] in ("pill_cult", "pill_hp", "pill_mp", "food", "chest", "manual", "treasure", "exotic") or (spec["cat"] == "talisman" and bool(spec.get("element"))),
+            "usable": spec["cat"] in ("pill_cult", "pill_hp", "pill_mp", "food", "chest", "manual", "treasure", "exotic", "gift") or (spec["cat"] == "talisman" and bool(spec.get("element"))),
             "appraise_need": int(spec.get("appraise_need", 0)),
             "is_tool": spec["cat"] == "tool",
             "tool_slot": spec.get("tool_slot"),

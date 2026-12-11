@@ -1,0 +1,421 @@
+(function (root) {
+  'use strict';
+
+  const state = {
+    world: null,
+    tipEl: null,
+    modalEl: null,
+    activeCard: null,
+  };
+
+  function esc(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function syncWorld(w) {
+    if (w && typeof w === 'object') {
+      state.world = w;
+    }
+  }
+
+  function getXx() {
+    return state.world?.xx || {};
+  }
+
+  function findRecipeFromCard(el) {
+    const xx = getXx();
+    const recipes = Array.isArray(xx.craft_recipes) ? xx.craft_recipes : [];
+    const btn = el.querySelector('[data-xx-craft],[data-xx-soul-craft],[data-xx-recipe-id]');
+    const rid = btn?.dataset?.xxCraft || btn?.dataset?.xxSoulCraft || btn?.dataset?.xxRecipeId || '';
+    if (rid) {
+      const r = recipes.find((x) => String(x.id) === String(rid));
+      if (r) return r;
+    }
+    const titleTxt = el.querySelector('.v2-craft-title, strong')?.textContent?.trim() || '';
+    if (titleTxt) {
+      return recipes.find((x) => String(x.name) === titleTxt) || null;
+    }
+    return null;
+  }
+
+  function findGatherFromCard(el) {
+    const xx = getXx();
+    const nodes = Array.isArray(xx.gather_nodes) ? xx.gather_nodes : [];
+    const btn = el.querySelector('[data-xx-gather],[data-xx-soul-gather]');
+    const nid = btn?.dataset?.xxGather || btn?.dataset?.xxSoulGather || '';
+    if (nid) {
+      const n = nodes.find((x) => String(x.id) === String(nid));
+      if (n) return n;
+    }
+    const titleTxt = el.querySelector('.v2-craft-title, strong')?.textContent?.trim() || '';
+    if (titleTxt) {
+      return nodes.find((x) => String(x.name) === titleTxt || String(x.item_name) === titleTxt) || null;
+    }
+    return null;
+  }
+
+  function findStorageItemFromRow(el) {
+    const xx = getXx();
+    const allItems = [
+      ...(Array.isArray(xx.inventory?.items) ? xx.inventory.items : []),
+      ...(Array.isArray(xx.warehouse?.items) ? xx.warehouse.items : []),
+    ];
+    const actBtn = el.querySelector('[data-xx-item],[data-xx-bag-use],[data-xx-bag-sell],[data-xx-deposit],[data-xx-withdraw]');
+    let iid = actBtn?.dataset?.xxItem || '';
+    let qual = actBtn?.dataset?.xxQual || '';
+    if (!iid && actBtn?.dataset?.xxBagSell && actBtn.dataset.xxBagSell.includes('|')) {
+      const parts = actBtn.dataset.xxBagSell.split('|');
+      iid = parts[1] || '';
+      qual = parts[2] || '';
+    }
+    if (!iid && actBtn?.dataset?.xxBagUse && actBtn.dataset.xxBagUse.includes('|')) {
+      const parts = actBtn.dataset.xxBagUse.split('|');
+      iid = parts[0] || '';
+      qual = parts[1] || '';
+    }
+    if (iid) {
+      const exact = allItems.find((it) => String(it.item_id) === String(iid) && (!qual || String(it.quality) === String(qual)));
+      if (exact) return exact;
+      const byId = allItems.find((it) => String(it.item_id) === String(iid));
+      if (byId) return byId;
+    }
+    const nameTxt = el.querySelector('.xx-market-name, strong')?.textContent?.trim() || '';
+    if (nameTxt) {
+      return allItems.find((it) => String(it.name) === nameTxt) || null;
+    }
+    return null;
+  }
+
+  function findMarketGoodFromRow(el) {
+    const xx = getXx();
+    const goods = Array.isArray(xx.market_goods) ? xx.market_goods : [];
+    const btn = el.querySelector('[data-xx-market-buy]');
+    const gid = btn?.dataset?.xxMarketBuy || '';
+    if (gid) {
+      return goods.find((g) => String(g.id) === String(gid)) || null;
+    }
+    return null;
+  }
+
+  function findMallItemFromCard(el) {
+    const xx = getXx();
+    const items = Array.isArray(xx.mall?.items) ? xx.mall.items : [];
+    const btn = el.querySelector('[data-xx-mall-buy]');
+    const mid = btn?.dataset?.xxMallBuy || '';
+    if (mid) {
+      return items.find((m) => String(m.id) === String(mid)) || null;
+    }
+    const rBtn = el.querySelector('[data-xx-recharge-sim]');
+    const pid = rBtn?.dataset?.xxRechargeSim || '';
+    if (pid) {
+      const packs = Array.isArray(xx.mall?.recharge_packs) ? xx.mall.recharge_packs : [];
+      const pk = packs.find((p) => String(p.id) === String(pid));
+      if (pk) {
+        return {
+          _isPack: true,
+          name: `${pk.xianyu} 仙玉`,
+          tag: pk.first_double ? '首充双倍' : `¥${pk.rmb}`,
+          desc: `直充到账 ${pk.xianyu} 仙玉${pk.first_double && pk.bonus_xianyu ? `（首充额外再赠 ${pk.bonus_xianyu} 仙玉）` : ''}，可在仙玉阁兑换月卡与各类稀缺珍宝。`,
+          costText: `¥${pk.rmb}`,
+        };
+      }
+    }
+    return null;
+  }
+
+  function resolveInspectData(cardEl) {
+    if (!cardEl) return null;
+
+    // 1. 洞府生产/打造/采集卡片
+    if (cardEl.classList.contains('v2-craft-tile')) {
+      const rec = findRecipeFromCard(cardEl);
+      if (rec) {
+        const stationName = { alchemy: '炼丹', forge: '锻器', cook: '灵膳', talisman: '炼金' }[rec.station] || '炼制';
+        const mats = Array.isArray(rec.inputs)
+          ? rec.inputs.map((m) => `${m.name} ${m.have ?? 0}/${m.need ?? m.qty ?? 1}`)
+          : (Array.isArray(rec.materials)
+            ? rec.materials.map((m) => `${m.name} ${m.have ?? 0}/${m.need ?? m.qty ?? 1}`)
+            : []);
+        const meta = [];
+        if (rec.cycle_sec) meta.push(`耗时 ${Number(rec.cycle_sec).toFixed(1)} 秒`);
+        if (rec.xp) meta.push(`技艺经验 +${rec.xp}`);
+        if (rec.req_lv) meta.push(`需技艺 Lv.${rec.req_lv}`);
+        if (rec.output_qty && Number(rec.output_qty) > 1) meta.push(`单次产出 ×${rec.output_qty}`);
+        return {
+          title: rec.name || '洞府配方',
+          badge: stationName,
+          badgeTone: 'jade',
+          desc: rec.desc || '洞府匠心炼制产物，可投入指定品质材料提升成品品阶。',
+          chips: mats.length ? mats : meta,
+          extraMeta: mats.length ? meta : [],
+          source: `洞府 · ${stationName}`,
+        };
+      }
+      const node = findGatherFromCard(cardEl);
+      if (node) {
+        const skName = { herb: '采药', wood: '伐木', mine: '采矿', fish: '垂钓', treasure: '寻宝' }[node.skill] || '采集';
+        const meta = [];
+        if (node.item_name) meta.push(`产出：${node.item_name}`);
+        if (node.cycle_sec) meta.push(`耗时 ${Number(node.cycle_sec).toFixed(1)} 秒`);
+        if (node.xp) meta.push(`技艺经验 +${node.xp}`);
+        return {
+          title: node.name || node.item_name || '灵脉节点',
+          badge: skName,
+          badgeTone: 'jade',
+          desc: node.desc || `于此处${skName}可稳定获取「${node.item_name || '灵材'}」，产出自动存入洞府灵仓。`,
+          chips: meta,
+          extraMeta: [],
+          source: `洞府 · ${skName}`,
+        };
+      }
+    }
+
+    // 2. 交易行买单 / 卖单 & 行囊 / 灵仓行
+    if (cardEl.classList.contains('xx-market-row') || cardEl.classList.contains('xx-item-row') || cardEl.classList.contains('xx-storage-row')) {
+      const mg = findMarketGoodFromRow(cardEl);
+      if (mg) {
+        return {
+          title: mg.name || '商行货品',
+          badge: mg.cat || '交易行',
+          badgeTone: 'gold',
+          desc: mg.desc || '青云交易行常备物资，急缺时可直接以灵金购入。',
+          chips: [`单价 ${mg.price || 0} 灵金`, `当前持有 ${mg.owned || 0}`],
+          extraMeta: [],
+          source: '青云交易行 · 买单',
+        };
+      }
+      const it = findStorageItemFromRow(cardEl);
+      if (it) {
+        const catMap = {
+          pill_cult: '修为丹药', pill_hp: '回血丹药', pill_mp: '回灵丹药',
+          food: '洞府灵膳', talisman: '炼金灵符', tool: '五艺工具',
+          mat: '锻炼灵材', ore: '矿石灵材', ingot: '熔炼灵锭',
+          treasure: '堪舆奇珍', exotic: '天材地宝', gift: '试炼灵珍',
+          manual: '古籍残卷', chest: '封蜡密匣', junk: '杂物',
+        };
+        return {
+          title: it.name || '灵物',
+          badge: it.quality_name || catMap[it.cat] || '凡品',
+          badgeTone: it.quality === 'legendary' || it.quality === 'epic' ? 'gold' : 'jade',
+          desc: it.desc || '山海修行所得灵物，可用于洞府炼制、温养引仙剑或交易行出售。',
+          chips: [
+            `类别：${catMap[it.cat] || it.cat || '灵物'}`,
+            `持有 ×${it.qty || 1}`,
+            `商行回收 ${it.sell_price || 0} 金/个`,
+            ...(it.usable ? ['可直接点击「使用」'] : []),
+          ],
+          extraMeta: [],
+          source: it.locked ? '已锁定保护' : '随身行囊 / 洞府灵仓',
+        };
+      }
+    }
+
+    // 3. 仙玉阁卡片
+    if (cardEl.classList.contains('v2-mall-card') || cardEl.classList.contains('v2-recharge-card')) {
+      const m = findMallItemFromCard(cardEl);
+      if (m) {
+        if (m._isPack) {
+          return {
+            title: m.name,
+            badge: m.tag,
+            badgeTone: 'gold',
+            desc: m.desc,
+            chips: [`价格 ${m.costText}`],
+            extraMeta: [],
+            source: '青云仙玉阁 · 仙玉充值',
+          };
+        }
+        const cost = Number(m.cost_xianyu ?? m.cost ?? 0);
+        const lim = Number(m.limit || 0);
+        return {
+          title: m.name || '珍稀奇物',
+          badge: m.tag || '仙玉阁',
+          badgeTone: 'gold',
+          desc: m.desc || '仙玉阁稀缺珍宝。',
+          chips: [
+            `定价 ${cost} 仙玉`,
+            lim > 0 ? `限购 ${m.bought || 0}/${lim}` : '不限购',
+          ],
+          extraMeta: [],
+          source: '青云仙玉阁',
+        };
+      }
+    }
+
+    // 4. 五艺采集工具槽
+    if (cardEl.classList.contains('v2-tool-tile')) {
+      const name = cardEl.querySelector('strong')?.textContent?.trim() || '采集工具';
+      const sub = cardEl.querySelector('small')?.textContent?.trim() || '';
+      return {
+        title: name,
+        badge: '五艺工具',
+        badgeTone: 'jade',
+        desc: '五艺采集工具（矿镐/灵斧/药镰/灵竿/寻龙罗盘）可显著提升对应采集速度与高品率；T1~T3 洞府锻造，T4~T5 稀世工具仅高难副本与妖王极稀有掉落。',
+        chips: sub ? [`当前状态：${sub}`] : [],
+        extraMeta: [],
+        source: '行囊 · 五艺工具',
+      };
+    }
+
+    return null;
+  }
+
+  function ensureTipEl() {
+    if (!state.tipEl) {
+      const el = document.createElement('div');
+      el.id = 'v2-global-item-tip';
+      el.className = 'v2-global-item-tip';
+      el.hidden = true;
+      document.body.appendChild(el);
+      state.tipEl = el;
+    }
+    return state.tipEl;
+  }
+
+  function positionTip(x, y) {
+    const tip = state.tipEl;
+    if (!tip || tip.hidden) return;
+    const pad = 14;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const rect = tip.getBoundingClientRect();
+    let left = x + 16;
+    let top = y + 16;
+    if (left + rect.width + pad > vw) left = Math.max(pad, x - rect.width - 14);
+    if (top + rect.height + pad > vh) top = Math.max(pad, y - rect.height - 14);
+    tip.style.left = `${left}px`;
+    tip.style.top = `${top}px`;
+  }
+
+  function showTip(info, x, y) {
+    const tip = ensureTipEl();
+    tip.innerHTML = `
+      <div class="v2-git-head">
+        <strong>${esc(info.title)}</strong>
+        ${info.badge ? `<span class="v2-git-badge is-${esc(info.badgeTone || 'jade')}">${esc(info.badge)}</span>` : ''}
+      </div>
+      <div class="v2-git-desc">${esc(info.desc)}</div>
+      ${info.chips?.length ? `<div class="v2-git-chips">${info.chips.slice(0, 4).map((c) => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
+      <div class="v2-git-foot">点击卡片可查看完整详情</div>
+    `;
+    tip.hidden = false;
+    positionTip(x, y);
+  }
+
+  function hideTip() {
+    if (state.tipEl) state.tipEl.hidden = true;
+    state.activeCard = null;
+  }
+
+  function ensureModalEl() {
+    if (!state.modalEl) {
+      const el = document.createElement('div');
+      el.id = 'v2-item-detail-modal';
+      el.className = 'v2-item-detail-backdrop';
+      el.hidden = true;
+      el.innerHTML = '<div class="v2-item-detail-card" role="dialog" aria-modal="true"></div>';
+      el.addEventListener('click', (e) => {
+        if (e.target === el || e.target.closest('[data-close-item-detail]')) {
+          el.hidden = true;
+        }
+      });
+      document.body.appendChild(el);
+      state.modalEl = el;
+    }
+    return state.modalEl;
+  }
+
+  function showDetailModal(info) {
+    hideTip();
+    const wrap = ensureModalEl();
+    const card = wrap.querySelector('.v2-item-detail-card');
+    card.innerHTML = `
+      <div class="v2-idm-head">
+        <div class="v2-idm-title">
+          <strong>${esc(info.title)}</strong>
+          ${info.badge ? `<span class="v-pill is-${esc(info.badgeTone || 'jade')}">${esc(info.badge)}</span>` : ''}
+        </div>
+        <button type="button" class="v2-idm-close" data-close-item-detail="1" aria-label="关闭">×</button>
+      </div>
+      ${info.source ? `<div class="v2-idm-source">来源：${esc(info.source)}</div>` : ''}
+      <div class="v2-idm-desc">${esc(info.desc)}</div>
+      ${info.chips?.length ? `
+        <div class="v2-idm-chips">
+          ${info.chips.map((c) => `<span class="v2-idm-chip">${esc(c)}</span>`).join('')}
+        </div>
+      ` : ''}
+      ${info.extraMeta?.length ? `
+        <div class="v2-idm-meta">${info.extraMeta.map((m) => `<span>${esc(m)}</span>`).join(' · ')}</div>
+      ` : ''}
+      <button type="button" class="btn-ink is-primary" style="width:100%;margin-top:10px;" data-close-item-detail="1">知道了</button>
+    `;
+    wrap.hidden = false;
+  }
+
+  const INSPECT_SELECTOR = '.v2-craft-tile, .xx-market-row, .xx-item-row, .xx-storage-row, .v2-mall-card, .v2-tool-tile';
+
+  function bindGlobalInspector() {
+    const isFinePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
+
+    if (isFinePointer) {
+      document.addEventListener('pointerover', (e) => {
+        const card = e.target?.closest?.(INSPECT_SELECTOR);
+        if (!card) {
+          hideTip();
+          return;
+        }
+        if (card === state.activeCard) return;
+        const info = resolveInspectData(card);
+        if (!info) {
+          hideTip();
+          return;
+        }
+        state.activeCard = card;
+        showTip(info, e.clientX, e.clientY);
+      }, { passive: true });
+
+      document.addEventListener('pointermove', (e) => {
+        if (!state.activeCard || !state.tipEl || state.tipEl.hidden) return;
+        if (!e.target?.closest?.(INSPECT_SELECTOR)) {
+          hideTip();
+          return;
+        }
+        positionTip(e.clientX, e.clientY);
+      }, { passive: true });
+
+      document.addEventListener('scroll', hideTip, { capture: true, passive: true });
+    }
+
+    document.addEventListener('click', (e) => {
+      // 不拦截任何实际操作按钮/下拉框/输入框
+      if (e.target?.closest?.('button, select, input, textarea, a, label')) return;
+      const card = e.target?.closest?.(INSPECT_SELECTOR);
+      if (!card) return;
+      const info = resolveInspectData(card);
+      if (!info) return;
+      showDetailModal(info);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.modalEl && !state.modalEl.hidden) {
+        state.modalEl.hidden = true;
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindGlobalInspector);
+  } else {
+    bindGlobalInspector();
+  }
+
+  root.ItemInspector = {
+    syncWorld,
+    showDetailModal,
+    hideTip,
+  };
+})(window);

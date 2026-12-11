@@ -2411,6 +2411,185 @@ body.web-world-body .web-act-main {
   flex-shrink: 0;
 }
 
+/* 全局物品 / 配方悬浮查看 & 点击详录弹窗 */
+.v2-craft-tile,
+.xx-market-row,
+.xx-item-row,
+.xx-storage-row,
+.v2-mall-card,
+.v2-tool-tile {
+  cursor: pointer;
+}
+
+.v2-global-item-tip {
+  position: fixed;
+  z-index: 9990;
+  width: 248px;
+  max-width: calc(100vw - 24px);
+  padding: 9px 11px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #2a251e 0%, #1b1814 100%);
+  border: 1px solid #c69f59;
+  color: #f6ebd1;
+  box-shadow: 0 8px 22px rgba(14, 12, 8, 0.42);
+  pointer-events: none;
+}
+
+.v2-git-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.v2-git-head strong {
+  font-family: var(--v2-song-serif);
+  font-size: 13px;
+  color: #ffe6aa;
+}
+
+.v2-git-badge {
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(58, 128, 108, 0.35);
+  color: #a8ecd6;
+  border: 1px solid rgba(108, 186, 162, 0.45);
+}
+
+.v2-git-badge.is-gold {
+  background: rgba(182, 138, 62, 0.32);
+  color: #ffe09e;
+  border-color: rgba(214, 170, 90, 0.5);
+}
+
+.v2-git-desc {
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: #e6dac0;
+}
+
+.v2-git-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.v2-git-chips span {
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  background: rgba(255, 248, 232, 0.1);
+  color: #f3e4c2;
+}
+
+.v2-git-foot {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(198, 159, 89, 0.3);
+  font-size: 10px;
+  color: #baa885;
+}
+
+.v2-item-detail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9995;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(22, 19, 15, 0.56);
+}
+
+.v2-item-detail-backdrop[hidden] {
+  display: none !important;
+}
+
+.v2-item-detail-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #fcf9f0 0%, #f3ebd9 100%);
+  border: 1.5px solid #b59254;
+  box-shadow: 0 12px 32px rgba(18, 14, 8, 0.34);
+  color: var(--v2-ink);
+}
+
+.v2-idm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.v2-idm-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.v2-idm-title strong {
+  font-family: var(--v2-song-serif);
+  font-size: 15px;
+  color: #26211b;
+}
+
+.v2-idm-close {
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1;
+  color: #6f614c;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.v2-idm-source {
+  font-size: 11px;
+  color: #7c6c54;
+  margin-bottom: 8px;
+}
+
+.v2-idm-desc {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #362e24;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(255, 253, 247, 0.78);
+  border: 1px solid rgba(182, 160, 120, 0.32);
+}
+
+.v2-idm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 9px;
+}
+
+.v2-idm-chip {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(37, 93, 79, 0.1);
+  color: #1f5345;
+  border: 1px solid rgba(37, 93, 79, 0.25);
+}
+
+.v2-idm-meta {
+  margin-top: 7px;
+  font-size: 11px;
+  color: #70624c;
+}
+
 .v2-adv-tile-badge {
   position: absolute;
   top: 6px;

@@ -7938,6 +7938,7 @@
     if (data.view) state.view = data.view;
     const prevExp = state.lastExp;
     state.world = data.world || null;
+    root.ItemInspector?.syncWorld?.(state.world);
 
     if (state.world) {
       const authOv = $('#auth-overlay');
