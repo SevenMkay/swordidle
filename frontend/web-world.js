@@ -11227,7 +11227,7 @@
                   ${it.usable ? (it.cat === 'chest'
                 ? `<button type="button" class="btn-ink btn-xs" data-xx-bag-use="${esc(it.item_id)}|${esc(it.quality)}">徒手开</button><button type="button" class="btn-ink is-primary btn-xs" data-xx-bag-use="${esc(it.item_id)}|${esc(it.quality)}" data-xx-use-talisman="1">鉴宝×${Number(it.appraise_need || 2)}</button>`
                 : `<button type="button" class="btn-ink is-primary btn-xs" data-xx-bag-use="${esc(it.item_id)}|${esc(it.quality)}">${it.cat === 'food' ? '服用灵膳' : (it.cat === 'manual' ? '研读' : ((it.cat === 'treasure' || it.cat === 'exotic') ? '淬剑' : '服用'))}</button>`) : ''}
-                  ${it.is_tool ? `<button type="button" class="btn-ink is-primary btn-xs" data-xx-equip-tool="${esc(it.tool_slot || '')}|${esc(it.item_id)}">装备</button>` : ''}
+                  ${it.is_tool ? `<button type="button" class="btn-ink is-primary btn-xs" data-xx-equip-tool="${esc(it.tool_slot || '')}|${esc(it.item_id)}|${esc(it.quality || 'common')}">装备</button>` : ''}
                   <button type="button" class="btn-ink btn-xs" data-xx-bag-sell="inventory|${esc(it.item_id)}|${esc(it.quality)}|${it.qty}">出售</button>
                 </div>
               </div>
@@ -11305,7 +11305,7 @@
                 ${it.usable ? (it.cat === 'chest'
                 ? `<button type="button" class="btn-ink btn-xs" data-xx-bag-use="${esc(it.item_id)}|${esc(it.quality)}">徒手开</button><button type="button" class="btn-ink is-primary btn-xs" data-xx-bag-use="${esc(it.item_id)}|${esc(it.quality)}" data-xx-use-talisman="1">鉴宝×${Number(it.appraise_need || 2)}</button>`
                 : `<button type="button" class="btn-ink is-primary btn-xs" data-xx-bag-use="${esc(it.item_id)}|${esc(it.quality)}">${it.cat === 'food' ? '服用灵膳' : (it.cat === 'manual' ? '研读' : ((it.cat === 'treasure' || it.cat === 'exotic') ? '淬剑' : '服用'))}</button>`) : ''}
-                ${it.is_tool ? `<button type="button" class="btn-ink is-primary btn-xs" data-xx-equip-tool="${esc(it.tool_slot || '')}|${esc(it.item_id)}">装备</button>` : ''}
+                ${it.is_tool ? `<button type="button" class="btn-ink is-primary btn-xs" data-xx-equip-tool="${esc(it.tool_slot || '')}|${esc(it.item_id)}|${esc(it.quality || 'common')}">装备</button>` : ''}
                 <button type="button" class="btn-ink btn-xs" data-xx-bag-withdraw="${esc(it.item_id)}|${esc(it.quality)}|1">取出</button>
                 <button type="button" class="btn-ink btn-xs" data-xx-bag-lock="${esc(it.key)}">${it.locked ? '解锁' : '锁定'}</button>
                 <button type="button" class="btn-ink btn-xs" data-xx-bag-sell="warehouse|${esc(it.item_id)}|${esc(it.quality)}|${it.qty}" ${it.locked ? 'disabled' : ''}>出售</button>
@@ -15420,8 +15420,8 @@
       }
       const eqToolBtn = e.target.closest('[data-xx-equip-tool]');
       if (eqToolBtn && !eqToolBtn.disabled) {
-        const [tool_slot, item_id] = String(eqToolBtn.dataset.xxEquipTool || '').split('|');
-        const res = await doAction('xx_equip_tool', { tool_slot, item_id });
+        const [tool_slot, item_id, quality] = String(eqToolBtn.dataset.xxEquipTool || '').split('|');
+        const res = await doAction('xx_equip_tool', { tool_slot, item_id, quality: quality || '' });
         if (res) { triggerSpiritBurstFx(); playSwordChime('crit'); }
         return;
       }

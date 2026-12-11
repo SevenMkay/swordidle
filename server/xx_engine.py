@@ -318,12 +318,29 @@ def consume_item(
     return taken
 
 
-def _equipped_tool_qual_bonus(xx: dict, skill: str) -> float:
-    """Return equipped tool's high-quality drop bonus for the given life skill (T4 +0.12, T5 +0.25)."""
+def _equipped_tool_bonuses(xx: dict, skill: str) -> tuple[float, float, str]:
+    """Return (eff_speed_bonus, eff_quality_bonus, quality_key) for equipped tool = base * quality_mult."""
     tool_id = (xx.get("tools") or {}).get(skill)
     if not tool_id:
-        return 0.0
-    return max(0.0, float((CAT.ITEMS.get(tool_id) or {}).get("quality_bonus", 0.0)))
+        return 0.0, 0.0, "common"
+    spec = CAT.ITEMS.get(tool_id) or {}
+    q = str((xx.get("tools_qual") or {}).get(skill) or "common")
+    if q not in CAT.TOOL_QUALITY_MULTS:
+        q = "common"
+    q_mult = float(CAT.TOOL_QUALITY_MULTS[q])
+    eff_spd = round(max(0.0, float(spec.get("speed_bonus", 0.0))) * q_mult, 4)
+    base_qb = max(0.0, float(spec.get("quality_bonus", 0.0)))
+    if base_qb > 0.0:
+        eff_qb = round(base_qb * q_mult, 4)
+    else:
+        # T1 bronze tools gain a small quality bonus at rare/epic/legendary
+        eff_qb = {"rare": 0.01, "epic": 0.015, "legendary": 0.02}.get(q, 0.0)
+    return eff_spd, eff_qb, q
+
+
+def _equipped_tool_qual_bonus(xx: dict, skill: str) -> float:
+    """Return equipped tool's effective high-quality drop bonus for the given life skill."""
+    return _equipped_tool_bonuses(xx, skill)[1]
 
 
 def _resolve_treasure_drop(engine: object, st: dict, xx: dict, node: dict, r_stage: int, sk_lv: int, log_it: bool = True) -> dict:
@@ -1256,6 +1273,7 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
         "gcd_until": 0.0,
         "life_skills": life_skills,
         "tools": {"mine": None, "wood": None, "herb": None, "fish": None, "treasure": None},
+        "tools_qual": {"mine": "common", "wood": "common", "herb": "common", "fish": "common", "treasure": "common"},
         "wardrobe": {"owned": ["bamboo"], "equipped": "bamboo"},
         "inventory": starter_inv,
         "warehouse": {},
@@ -1368,7 +1386,7 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
             else:
                 xx.setdefault(k, v)
     # Deep ensure nested dicts
-    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "wardrobe", "locks", "sword_elements", "bagua", "coop_raids", "soul_worker", "combat", "maiden", "guide8"):
+    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "tools_qual", "wardrobe", "locks", "sword_elements", "bagua", "coop_raids", "soul_worker", "combat", "maiden", "guide8"):
         sub_b = base[nest]
         sub_x = xx.setdefault(nest, {})
         for nk, nv in sub_b.items():
@@ -1655,8 +1673,7 @@ def calc_gather_cycle_sec(xx: dict, node: dict) -> float:
     sk = node["skill"]
     lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
     req_lv = int(node.get("req_lv", 1))
-    tool_id = (xx.get("tools") or {}).get(sk)
-    tool_bonus = float((CAT.ITEMS.get(tool_id) or {}).get("speed_bonus", 0.0)) if tool_id else 0.0
+    tool_bonus, _, _ = _equipped_tool_bonuses(xx, sk)
     codex_bonus = calc_codex_bonuses(xx)["gather_speed_pct"] / 100.0
     speed_mult = 1.0 + 0.005 * max(0, lv - req_lv) + tool_bonus + codex_bonus
     return round(max(0.8, float(node["cycle_sec"]) / speed_mult), 2)
@@ -3810,20 +3827,39 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
     # 13. xx_equip_tool
     if act == "xx_equip_tool":
         iid = str(body.get("item_id") or "").strip()
+        req_qual = str(body.get("quality") or "").strip()
         spec = CAT.ITEMS.get(iid)
         if not spec or spec.get("cat") != "tool":
             raise ValueError("无效的采集工具")
         slot = str(body.get("tool_slot") or spec["tool_slot"])
         if slot != spec["tool_slot"]:
             raise ValueError("工具槽位不匹配")
-        if count_item(xx, iid, include_warehouse=True) <= 0:
-            raise ValueError(f"未拥有「{spec['name']}」")
-        consume_item(xx, iid, qty=1, include_warehouse=True)
+        if req_qual and req_qual in CAT.QUALITIES:
+            if count_item(xx, iid, quality=req_qual, include_warehouse=True) <= 0:
+                raise ValueError(f"未拥有「{CAT.QUALITIES[req_qual]['name']}·{spec['name']}」")
+            taken = consume_item(xx, iid, qty=1, quality=req_qual, include_warehouse=True)
+        else:
+            if count_item(xx, iid, include_warehouse=True) <= 0:
+                raise ValueError(f"未拥有「{spec['name']}」")
+            # Default to equipping the highest quality copy owned
+            best_q = None
+            for qk in ("legendary", "epic", "rare", "uncommon", "common", "inferior"):
+                if count_item(xx, iid, quality=qk, include_warehouse=True) > 0:
+                    best_q = qk
+                    break
+            taken = consume_item(xx, iid, qty=1, quality=best_q, include_warehouse=True)
+        used_q = taken[0][0] if taken else (req_qual or "common")
+        tq_map = xx.setdefault("tools_qual", {"mine": "common", "wood": "common", "herb": "common", "fish": "common", "treasure": "common"})
         old = xx["tools"].get(slot)
+        old_q = str(tq_map.get(slot) or "common")
         if old and old in CAT.ITEMS:
-            add_item(xx, r_stage, old, 1, "common", prefer_warehouse=True)
+            add_item(xx, r_stage, old, 1, old_q, prefer_warehouse=True)
         xx["tools"][slot] = iid
-        return True, f"已装备「{spec['name']}」（采集提速 +{int(spec['speed_bonus']*100)}%）", extra
+        tq_map[slot] = used_q
+        eff_spd, eff_qb, _ = _equipped_tool_bonuses(xx, slot)
+        q_nm = (CAT.QUALITIES.get(used_q) or {}).get("name", "凡品")
+        qb_txt = f"，高品率 +{round(eff_qb * 100, 1)}%" if eff_qb > 0 else ""
+        return True, f"已装备「{q_nm}·{spec['name']}」（采集提速 +{round(eff_spd * 100, 1)}%{qb_txt}）", extra
 
     # 14. xx_gear_enhance
     if act == "xx_gear_enhance":
@@ -5513,16 +5549,22 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         rec = xx["life_skills"][sk]
         lv = int(rec["lv"])
         t_id = xx["tools"].get(sk) if meta["has_tool"] else None
-        t_bonus = float((CAT.ITEMS.get(t_id) or {}).get("speed_bonus", 0.0)) if t_id else 0.0
+        t_bonus, t_qbonus, t_qual = _equipped_tool_bonuses(xx, sk) if t_id else (0.0, 0.0, "common")
+        t_qname = (CAT.QUALITIES.get(t_qual) or {}).get("name", "凡品") if t_id else None
+        t_base_nm = (CAT.ITEMS.get(t_id) or {}).get("name") if t_id else None
         life_view[sk] = {
             "id": sk,
             "name": meta["name"],
             "lv": lv,
             "xp": int(rec["xp"]),
             "next_xp": CAT.skill_xp_need(lv),
-            "speed_bonus_pct": int(round((max(0, lv - 1) * 0.005 + t_bonus) * 100)),
+            "speed_bonus_pct": round((max(0, lv - 1) * 0.005 + t_bonus) * 100, 1),
             "tool": t_id,
-            "tool_name": (CAT.ITEMS.get(t_id) or {}).get("name") if t_id else None,
+            "tool_qual": t_qual if t_id else None,
+            "tool_qual_name": t_qname,
+            "tool_speed_pct": round(t_bonus * 100, 1),
+            "tool_qual_bonus_pct": round(t_qbonus * 100, 1),
+            "tool_name": f"{t_qname}·{t_base_nm}" if (t_id and t_base_nm) else None,
         }
 
     # Gather nodes (filtered to current + next realm so no bloat)
