@@ -1268,6 +1268,7 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
             "progress": 0.0,
             "cycle_sec": 6.0,
             "total_done": 0,
+            "quest_stage": 0,  # 0..3; 3 => 唯一本命剑魂正式觉醒
         },
         "spell_cooldowns": {},
         "gcd_until": 0.0,
@@ -2544,11 +2545,12 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
     # 3A) 「守护城镇天女 · 兽潮来袭」 auto-defense tick & post-battle settlement
     _maiden_auto_tick_and_settle(engine, st, xx, stats, now)
 
-    # 3B) Parallel Sword Soul life-skill worker (unlocks at 炼气境 realm_stage >= 1, efficiency scales with forge_lv)
+    # 3B) Parallel Sword Soul life-skill worker (unlocks at 筑基境 realm_stage >= 2 after completing 3-stage 剑魂凝形 quest)
     sw = xx.get("soul_worker") or {}
     sw_mode = str(sw.get("mode") or "idle")
+    sw_awakened = (r_stage >= 2) and (int(sw.get("quest_stage", 0)) >= len(CAT.SWORD_SOUL_QUEST_STAGES))
     sw_eff = _sword_soul_eff(int((st.get("flying_sword") or {}).get("forge_lv", 0)))
-    if r_stage >= 1 and sw_mode in ("gather", "craft"):
+    if sw_awakened and sw_mode in ("gather", "craft"):
         sw_tid = str(sw.get("target_id") or "")
         if sw_mode == "gather":
             sw_node = CAT.GATHER_NODE_MAP.get(sw_tid)
@@ -4526,13 +4528,17 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         extra["craft_quality_pref"] = pref
         return True, f"已将投料品质设为「{PREF_LABELS.get(pref, pref)}」", extra
 
-    # 29C. xx_soul_worker_set — Assign awakened Sword Soul (炼气境+) to parallel gather/craft while player fights
+    # 29C. xx_soul_worker_set — Assign the unique awakened Sword Soul (筑基境 + 完成剑魂凝形任务) to parallel gather/craft
     if act == "xx_soul_worker_set":
         sw_mode = str(body.get("mode") or "idle").strip()
         sw_tid = str(body.get("target_id") or "").strip()
-        if sw_mode != "idle" and r_stage < 1:
-            raise ValueError("突破至【炼气境】方可觉醒第一缕剑魂代劳百艺")
-        sw = xx.setdefault("soul_worker", {"mode": "idle", "target_id": "", "label": "归鞘静候", "progress": 0.0, "cycle_sec": 6.0, "total_done": 0})
+        sw = xx.setdefault("soul_worker", {"mode": "idle", "target_id": "", "label": "归鞘静候", "progress": 0.0, "cycle_sec": 6.0, "total_done": 0, "quest_stage": 0})
+        q_stg = int(sw.get("quest_stage", 0))
+        if sw_mode != "idle":
+            if r_stage < 2:
+                raise ValueError("突破至【筑基境】后开启「引仙剑魂凝形」核心任务，完成后方可唤醒唯一本命剑魂")
+            if q_stg < len(CAT.SWORD_SOUL_QUEST_STAGES):
+                raise ValueError(f"请先完成筑基核心任务「引仙剑魂凝形」（当前进度 {q_stg}/{len(CAT.SWORD_SOUL_QUEST_STAGES)}）以唤醒唯一本命剑魂")
         if sw_mode == "idle":
             sw["mode"] = "idle"
             sw["target_id"] = ""
@@ -4570,6 +4576,58 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             engine._log(f"🗡️ 已遣「一缕剑魂」代劳【{rec['name']}】，本体可安心御剑斩妖！")
             return True, f"已遣剑魂代劳「{rec['name']}」", extra
         raise ValueError("不支持的剑魂代劳模式")
+
+    # 29D. xx_soul_quest_submit — Zhujii Core Quest: submit heavy materials & temper Natal Sword (引仙剑) to awaken the unique Sword Soul
+    if act == "xx_soul_quest_submit":
+        if r_stage < 2:
+            raise ValueError("突破至【筑基境】方可开启「引仙剑魂凝形」核心任务")
+        sw = xx.setdefault("soul_worker", {"mode": "idle", "target_id": "", "label": "归鞘静候", "progress": 0.0, "cycle_sec": 6.0, "total_done": 0, "quest_stage": 0})
+        cur_stg = max(0, int(sw.get("quest_stage", 0)))
+        if cur_stg >= len(CAT.SWORD_SOUL_QUEST_STAGES):
+            return True, "唯一本命剑魂已正式觉醒，可随时遣魂代劳洞府百艺！", extra
+        spec = CAT.SWORD_SOUL_QUEST_STAGES[cur_stg]
+        fs = st.setdefault("flying_sword", {})
+        cur_flv = max(0, int(fs.get("forge_lv", 0)))
+        req_flv = int(spec.get("req_forge_lv", 0))
+        if cur_flv < req_flv:
+            raise ValueError(f"引仙剑铸阶不足（需引仙剑达 +{req_flv}，当前 +{cur_flv}）")
+        cost_gold = int(spec.get("cost_gold", 0))
+        if int(st.get("gold", 0)) < cost_gold:
+            raise ValueError(f"灵金不足（需 {cost_gold} 灵金）")
+        mats: dict[str, int] = dict(spec.get("materials") or {})
+        for mid, mqty in mats.items():
+            have = count_item(xx, mid, include_warehouse=True)
+            if have < int(mqty):
+                m_nm = (CAT.ITEMS.get(mid) or {}).get("name", mid)
+                raise ValueError(f"材料不足：需「{m_nm}×{mqty}」（当前持有 {have}）")
+        # Consume gold + materials
+        st["gold"] = int(st.get("gold", 0)) - cost_gold
+        for mid, mqty in mats.items():
+            consume_item(xx, mid, qty=int(mqty), include_warehouse=True)
+        # Advance stage & fuse reward directly into Natal Sword (引仙剑) tempering!
+        next_stg = cur_stg + 1
+        sw["quest_stage"] = next_stg
+        txp = int(spec.get("reward_temper_xp", 200))
+        sp_gain = int(spec.get("reward_spirit", 150))
+        cur_exp = max(0, int(fs.get("temper_exp", 0))) + txp
+        lv = cur_flv
+        leveled = 0
+        while cur_exp >= _sword_temper_need(lv):
+            cur_exp -= _sword_temper_need(lv)
+            lv += 1
+            leveled += 1
+        fs["forge_lv"] = lv
+        fs["temper_exp"] = cur_exp
+        fs["spirit"] = int(fs.get("spirit", 0)) + sp_gain
+        engine._sync_spirit_tier()
+        extra["soul_quest_stage"] = next_stg
+        extra["awakened"] = next_stg >= len(CAT.SWORD_SOUL_QUEST_STAGES)
+        lv_note = f"，引仙剑借势突破至 +{lv}" if leveled > 0 else ""
+        if next_stg >= len(CAT.SWORD_SOUL_QUEST_STAGES):
+            engine._log(f"✨ 筑基核心大业告成！【{spec['title']}】圆满，唯一本命剑魂自引仙剑中正式觉醒（引仙剑灵韵+{txp}{lv_note}）！")
+            return True, f"✨ 「{spec['title']}」完成！唯一本命剑魂正式觉醒（引仙剑灵韵 +{txp}{lv_note}）！", extra
+        engine._log(f"🔥 完成筑基剑魂任务【{spec['title']}】（{next_stg}/{len(CAT.SWORD_SOUL_QUEST_STAGES)}），引仙剑灵韵 +{txp}、剑灵 +{sp_gain}{lv_note}！")
+        return True, f"完成「{spec['title']}」（{next_stg}/{len(CAT.SWORD_SOUL_QUEST_STAGES)}）：引仙剑灵韵 +{txp}{lv_note}", extra
 
     # 30. xx_bagua_unlock — Light or upgrade a node on the concentric Taiji-Bagua Talent Wheel (sw72)
     if act == "xx_bagua_unlock":
@@ -6062,18 +6120,57 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         "craft_item_qual_prefs": dict(xx.get("craft_item_qual_prefs") or {}),
         "allow_consume_locked": bool(xx.get("allow_consume_locked", False)),
         "craft_recipes": craft_view,
-        "soul_worker": {
-            "unlocked": r_stage >= 1,
-            "unlock_hint": "炼体突破至【炼气境】解锁一缕剑魂，可一边斩妖一边代劳采炼",
-            "mode": str((xx.get("soul_worker") or {}).get("mode") or "idle"),
-            "target_id": str((xx.get("soul_worker") or {}).get("target_id") or ""),
-            "label": str((xx.get("soul_worker") or {}).get("label") or "归鞘静候"),
-            "progress_pct": int(max(0, min(100, round(
-                (float((xx.get("soul_worker") or {}).get("progress", 0.0)) / max(1.0, float((xx.get("soul_worker") or {}).get("cycle_sec", 6.0)))) * 100.0
-            )))) if str((xx.get("soul_worker") or {}).get("mode") or "idle") != "idle" else 0,
-            "efficiency_pct": int(round(_sword_soul_eff(f_lv) * 100)),
-            "total_done": int((xx.get("soul_worker") or {}).get("total_done", 0)),
-        },
+        "soul_worker": (lambda: (
+            (lambda sw_d, q_stg, tot_stg: {
+                "unlocked": (r_stage >= 2) and (q_stg >= tot_stg),
+                "realm_unlocked": r_stage >= 2,
+                "awakened": (r_stage >= 2) and (q_stg >= tot_stg),
+                "quest_stage": q_stg,
+                "quest_total": tot_stg,
+                "unlock_hint": "突破至【筑基境】开启「引仙剑魂凝形」核心任务，提交灵材温养引仙剑后唤醒唯一本命剑魂",
+                "current_quest": (
+                    {
+                        "stage": CAT.SWORD_SOUL_QUEST_STAGES[q_stg]["stage"],
+                        "title": CAT.SWORD_SOUL_QUEST_STAGES[q_stg]["title"],
+                        "desc": CAT.SWORD_SOUL_QUEST_STAGES[q_stg]["desc"],
+                        "req_forge_lv": int(CAT.SWORD_SOUL_QUEST_STAGES[q_stg]["req_forge_lv"]),
+                        "cur_forge_lv": f_lv,
+                        "cost_gold": int(CAT.SWORD_SOUL_QUEST_STAGES[q_stg]["cost_gold"]),
+                        "cur_gold": int(st.get("gold", 0)),
+                        "reward_temper_xp": int(CAT.SWORD_SOUL_QUEST_STAGES[q_stg]["reward_temper_xp"]),
+                        "materials": [
+                            {
+                                "item_id": mid,
+                                "name": (CAT.ITEMS.get(mid) or {}).get("name", mid),
+                                "need": int(mqty),
+                                "have": count_item(xx, mid, include_warehouse=True),
+                            }
+                            for mid, mqty in CAT.SWORD_SOUL_QUEST_STAGES[q_stg]["materials"].items()
+                        ],
+                        "can_submit": (
+                            r_stage >= 2
+                            and f_lv >= int(CAT.SWORD_SOUL_QUEST_STAGES[q_stg]["req_forge_lv"])
+                            and int(st.get("gold", 0)) >= int(CAT.SWORD_SOUL_QUEST_STAGES[q_stg]["cost_gold"])
+                            and all(count_item(xx, mid, include_warehouse=True) >= int(mqty) for mid, mqty in CAT.SWORD_SOUL_QUEST_STAGES[q_stg]["materials"].items())
+                        ),
+                    }
+                    if q_stg < tot_stg
+                    else None
+                ),
+                "mode": str(sw_d.get("mode") or "idle"),
+                "target_id": str(sw_d.get("target_id") or ""),
+                "label": str(sw_d.get("label") or "归鞘静候"),
+                "progress_pct": int(max(0, min(100, round(
+                    (float(sw_d.get("progress", 0.0)) / max(1.0, float(sw_d.get("cycle_sec", 6.0)))) * 100.0
+                )))) if str(sw_d.get("mode") or "idle") != "idle" else 0,
+                "efficiency_pct": int(round(_sword_soul_eff(f_lv) * 100)),
+                "total_done": int(sw_d.get("total_done", 0)),
+            })(
+                (xx.get("soul_worker") or {}),
+                max(0, int((xx.get("soul_worker") or {}).get("quest_stage", 0))),
+                len(CAT.SWORD_SOUL_QUEST_STAGES),
+            )
+        ))(),
         "inventory": {
             "used": inv_used_slots(xx, r_stage),
             "max": INVENTORY_MAX_SLOTS,

@@ -1555,6 +1555,46 @@ OFFLINE_MODES: dict[str, dict] = {
     "rest":     {"id": "rest",     "name": "静候休整",     "desc": "离线静候休整，自动回满气血与剑意，不消耗材料"},
 }
 
+# ---------------------------------------------------------------------------
+# 11. Zhujii Core Quest: Natal Sword Soul Awakening (筑基核心任务 · 引仙剑魂凝形)
+#     Only ONE unique Sword Soul; unlocked via 3 heavy material-submission & sword-tempering stages at Stage >= 2
+# ---------------------------------------------------------------------------
+SWORD_SOUL_QUEST_STAGES: list[dict] = [
+    {
+        "stage": 1,
+        "title": "一重 · 聚灵铸胚",
+        "desc": "以大量精铁灵木温养引仙剑胚，初聚剑魂灵息",
+        "req_forge_lv": 1,
+        "cost_gold": 1500,
+        "materials": {"iron_ingot": 20, "birch_wood": 30, "green_bamboo": 20},
+        "reward_temper_xp": 240,
+        "reward_spirit": 180,
+    },
+    {
+        "stage": 2,
+        "title": "二重 · 五行注魂",
+        "desc": "汇集五行剑元与朱砂玉简，刻画引仙剑魂灵纹",
+        "req_forge_lv": 2,
+        "cost_gold": 2800,
+        "materials": {
+            "ess_metal": 8, "ess_wood": 8, "ess_water": 8, "ess_fire": 8, "ess_earth": 8,
+            "cinnabar": 20, "jade_shard": 15, "tal_appraise": 6,
+        },
+        "reward_temper_xp": 480,
+        "reward_spirit": 360,
+    },
+    {
+        "stage": 3,
+        "title": "三重 · 剑魂开灵",
+        "desc": "熔铸玄铁灵骨并使引仙剑达 +3，正式唤醒唯一本命剑魂代劳百艺",
+        "req_forge_lv": 3,
+        "cost_gold": 4500,
+        "materials": {"dark_iron_ingot": 12, "spirit_bone": 12, "red_ganoderma": 15},
+        "reward_temper_xp": 800,
+        "reward_spirit": 600,
+    },
+]
+
 
 def skill_xp_need(lv: int) -> int:
     return int(round(100 * (1.12 ** max(0, int(lv) - 1))))

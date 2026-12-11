@@ -12115,9 +12115,23 @@
           </div>
         </div>
         ${(() => {
-          const sw = xx.soul_worker || { unlocked: false, mode: 'idle', label: '归鞘静候', progress_pct: 0 };
+          const sw = xx.soul_worker || { unlocked: false, realm_unlocked: false, mode: 'idle', label: '归鞘静候', progress_pct: 0 };
           if (!sw.unlocked) {
-            return `<div class="xx-soul-strip is-locked"><div class="xx-soul-strip-l"><span class="xx-soul-tag">一缕剑魂</span><span>炼气境解锁 · 可边斩妖边代劳百艺</span></div></div>`;
+            if (!sw.realm_unlocked || !sw.current_quest) {
+              return `<div class="xx-soul-strip is-locked"><div class="xx-soul-strip-l"><span class="xx-soul-tag">唯一剑魂</span><span>筑基境开启「引仙剑魂凝形」核心任务，完成后唤醒代劳百艺</span></div></div>`;
+            }
+            const cq = sw.current_quest;
+            const matChips = (cq.materials || []).map((m) =>
+              `<span class="v-pill ${m.have >= m.need ? 'is-jade' : ''}" style="font-size:10px;">${esc(m.name)} ${m.have}/${m.need}</span>`
+            ).join('');
+            return `<div class="xx-soul-strip" style="flex-direction:column;align-items:stretch;gap:6px;">
+              <div class="xx-soul-strip-top">
+                <div class="xx-soul-strip-l"><span class="xx-soul-tag">筑基核心任务</span><span><b>${esc(cq.title)}</b>（${Number(sw.quest_stage || 0)}/${Number(sw.quest_total || 3)}）</span></div>
+                <button type="button" class="btn-ink btn-xs is-primary" data-xx-soul-quest-submit="1" ${cq.can_submit ? '' : 'disabled'}>提交凝魂</button>
+              </div>
+              <div class="xx-muted-txt" style="font-size:10.5px;">${esc(cq.desc)}（引仙剑 +${cq.req_forge_lv} · 灵金 ${fmtNum(cq.cost_gold)} · 赏灵韵+${cq.reward_temper_xp}）</div>
+              <div style="display:flex;flex-wrap:wrap;gap:4px;">${matChips}</div>
+            </div>`;
           }
           const busy = sw.mode && sw.mode !== 'idle';
           const swPct = Math.max(0, Math.min(100, Number(sw.progress_pct || 0)));
@@ -15845,6 +15859,12 @@
       if (e.target.closest('[data-xx-soul-stop]')) {
         const res = await doAction('xx_soul_worker_set', { mode: 'idle', target_id: '' });
         if (res) { playSwordChime('normal'); renderDongfuTab(); }
+        return;
+      }
+      const swQuestBtn = e.target.closest('[data-xx-soul-quest-submit]');
+      if (swQuestBtn && !swQuestBtn.disabled) {
+        const res = await doAction('xx_soul_quest_submit', {});
+        if (res) { InkVfx.spawnSpiritBurst(); playSwordChime('victory'); renderDongfuTab(); }
         return;
       }
 
