@@ -238,23 +238,36 @@ def add_item(
     return {"to_inv": can_inv, "to_wh": placed_wh, "overflowed": to_wh > 0}
 
 
+def _locked_item_keys(xx: dict) -> set[str]:
+    locks = xx.get("locks") or {}
+    return set(locks.get("warehouse") or []) | set(locks.get("inventory") or [])
+
+
 def count_item(
     xx: dict,
     item_id: str,
     quality: str | None = None,
     include_warehouse: bool = True,
+    respect_locks: bool = False,
 ) -> int:
     total = 0
+    skip_locked = respect_locks and not bool(xx.get("allow_consume_locked", False))
+    locked_keys = _locked_item_keys(xx) if skip_locked else set()
     buckets = [xx.get("inventory") or {}]
     if include_warehouse:
         buckets.append(xx.get("warehouse") or {})
     for b in buckets:
         if quality is not None:
-            total += max(0, int(b.get(_ikey(item_id, quality), 0)))
+            k = _ikey(item_id, quality)
+            if skip_locked and k in locked_keys:
+                continue
+            total += max(0, int(b.get(k, 0)))
         else:
             prefix = f"{item_id}:"
             for k, v in b.items():
                 if k.startswith(prefix) and int(v) > 0:
+                    if skip_locked and k in locked_keys:
+                        continue
                     total += int(v)
     return total
 
@@ -265,13 +278,16 @@ def consume_item(
     qty: int = 1,
     quality: str | None = None,
     include_warehouse: bool = True,
+    respect_locks: bool = False,
 ) -> list[tuple[str, int]]:
     """Consume qty of item_id from inventory first then warehouse; returns list of (quality, taken)."""
     need = max(0, int(qty))
     if need <= 0:
         return []
-    if count_item(xx, item_id, quality=quality, include_warehouse=include_warehouse) < need:
+    if count_item(xx, item_id, quality=quality, include_warehouse=include_warehouse, respect_locks=respect_locks) < need:
         return []
+    skip_locked = respect_locks and not bool(xx.get("allow_consume_locked", False))
+    locked_keys = _locked_item_keys(xx) if skip_locked else set()
     taken: list[tuple[str, int]] = []
     quals = [quality] if quality is not None else list(CAT.QUALITY_ORDER)
     buckets = [xx.setdefault("inventory", {})]
@@ -281,6 +297,8 @@ def consume_item(
         if need <= 0:
             break
         key = _ikey(item_id, q)
+        if skip_locked and key in locked_keys:
+            continue
         for b in buckets:
             if need <= 0:
                 break
@@ -414,23 +432,34 @@ def _normalize_craft_pref(pref: str | None) -> str:
     return p if p in CRAFT_QUALITY_PREFS else "low"
 
 
-def _consume_item_by_pref(xx: dict, item_id: str, qty: int, pref: str) -> list[tuple[str, int]]:
-    """Consume qty of item_id respecting craft_quality_pref ('low', 'high', or exact quality)."""
-    p = _normalize_craft_pref(pref)
+def _effective_item_craft_pref(xx: dict, item_id: str, global_pref: str | None = None) -> str:
+    per_item = (xx.get("craft_item_qual_prefs") or {}).get(item_id)
+    if per_item and str(per_item).strip().lower() in CRAFT_QUALITY_PREFS:
+        return str(per_item).strip().lower()
+    return _normalize_craft_pref(global_pref if global_pref is not None else xx.get("craft_quality_pref"))
+
+
+def _consume_item_by_pref(xx: dict, item_id: str, qty: int, pref: str | None = None) -> list[tuple[str, int]]:
+    """Consume qty of item_id respecting per-item quality pref, global pref, and lock protection."""
+    p = _effective_item_craft_pref(xx, item_id, pref)
     if p in CAT.QUALITIES:
-        return consume_item(xx, item_id, qty=qty, quality=p, include_warehouse=True)
+        return consume_item(xx, item_id, qty=qty, quality=p, include_warehouse=True, respect_locks=True)
     if p == "low":
-        return consume_item(xx, item_id, qty=qty, quality=None, include_warehouse=True)
+        return consume_item(xx, item_id, qty=qty, quality=None, include_warehouse=True, respect_locks=True)
     # p == "high": highest quality first (legendary -> epic -> rare -> uncommon -> common -> inferior)
     need = max(0, int(qty))
-    if need <= 0 or count_item(xx, item_id, include_warehouse=True) < need:
+    if need <= 0 or count_item(xx, item_id, include_warehouse=True, respect_locks=True) < need:
         return []
+    skip_locked = not bool(xx.get("allow_consume_locked", False))
+    locked_keys = _locked_item_keys(xx) if skip_locked else set()
     taken: list[tuple[str, int]] = []
     buckets = [xx.setdefault("inventory", {}), xx.setdefault("warehouse", {})]
     for q in reversed(CAT.QUALITY_ORDER):
         if need <= 0:
             break
         key = _ikey(item_id, q)
+        if skip_locked and key in locked_keys:
+            continue
         for b in buckets:
             if need <= 0:
                 break
@@ -548,6 +577,8 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
         },
         "offline_mode": "wander",
         "craft_quality_pref": "low",
+        "craft_item_qual_prefs": {},
+        "allow_consume_locked": False,
         "soul_worker": {
             "mode": "idle",
             "target_id": "",
@@ -691,6 +722,9 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
     if str(xx.get("offline_mode") or "") not in ("wander", "meditate", "rest"):
         xx["offline_mode"] = "wander"
     xx["craft_quality_pref"] = _normalize_craft_pref(xx.get("craft_quality_pref"))
+    if not isinstance(xx.get("craft_item_qual_prefs"), dict):
+        xx["craft_item_qual_prefs"] = {}
+    xx["allow_consume_locked"] = bool(xx.get("allow_consume_locked", False))
     # Keep top-level spell_cooldowns / gcd_until synced with sword_elements
     se_cds = xx["sword_elements"].setdefault("cooldowns", {})
     top_cds = xx.get("spell_cooldowns")
@@ -910,14 +944,14 @@ def _award_life_xp(xx: dict, skill: str, xp: int, engine: object | None = None) 
 
 
 def _find_matching_ingredients(xx: dict, recipe: dict, pref: str | None = None) -> dict[str, int] | None:
-    """Return usable ingredient dict (primary or alt_ingredients) across inventory + warehouse respecting quality pref."""
-    p = _normalize_craft_pref(pref if pref is not None else xx.get("craft_quality_pref"))
-    exact_q = p if p in CAT.QUALITIES else None
+    """Return usable ingredient dict across inventory + warehouse respecting per-item quality pref & lock protection."""
     candidates = [recipe["ingredients"]] + list(recipe.get("alt_ingredients") or [])
     for cand in candidates:
         ok = True
         for iid, req_qty in cand.items():
-            if count_item(xx, iid, quality=exact_q, include_warehouse=True) < int(req_qty):
+            eff_p = _effective_item_craft_pref(xx, iid, pref)
+            exact_q = eff_p if eff_p in CAT.QUALITIES else None
+            if count_item(xx, iid, quality=exact_q, include_warehouse=True, respect_locks=True) < int(req_qty):
                 ok = False
                 break
         if ok:
@@ -2188,7 +2222,7 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
                     break
                 consumed_ranks: list[int] = []
                 for iid, iq in ing.items():
-                    taken = consume_item(xx, iid, int(iq), include_warehouse=True, pref=craft_pref)
+                    taken = _consume_item_by_pref(xx, iid, int(iq), craft_pref)
                     for q_u, q_c in taken:
                         rk = int(CAT.QUALITIES.get(q_u, CAT.QUALITIES["common"])["rank"])
                         consumed_ranks.extend([rk] * q_c)
@@ -2745,22 +2779,30 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         if cat == "pill_cult":
             cult = xx["cult"]
             q_avail = float(cult.get("cult_pill_quota", 50.0))
+            min_unit_q = 0.5 if qual == "inferior" else 1.0
+            if q_avail + 1e-6 < min_unit_q:
+                raise ValueError("今日修为丹额度已满，本次未消耗丹药（明日自动补给 50 剂）")
+            max_edible = max(1, int((q_avail + 1e-6) // min_unit_q))
+            qty = min(qty, max_edible)
             taken = consume_item(xx, iid, qty=qty, quality=qual, include_warehouse=True)
+            if not taken:
+                raise ValueError(f"「{spec['name']}」数量不足")
             total_gain = 0
             total_quota = 0.0
+            consumed_actual = 0
             for q_used, q_cnt in taken:
                 unit_q = 0.5 if q_used == "inferior" else 1.0
-                if q_avail < unit_q:
-                    # Refund unconsumed
+                if q_avail + 1e-6 < unit_q:
                     add_item(xx, r_stage, iid, q_cnt, q_used)
-                    if total_gain == 0:
-                        raise ValueError("今日修为丹额度已耗尽（每日补给 50 剂，上限 150 剂）")
-                    break
-                actual_cnt = min(q_cnt, int(q_avail // unit_q))
+                    continue
+                actual_cnt = min(q_cnt, int((q_avail + 1e-6) // unit_q))
                 if actual_cnt < q_cnt:
                     add_item(xx, r_stage, iid, q_cnt - actual_cnt, q_used)
+                if actual_cnt <= 0:
+                    continue
+                consumed_actual += actual_cnt
                 cost_q = actual_cnt * unit_q
-                q_avail -= cost_q
+                q_avail = max(0.0, q_avail - cost_q)
                 total_quota += cost_q
                 base_exp = float(spec.get("exp_val", 10))
                 if q_used == "inferior":
@@ -2771,13 +2813,15 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 else:
                     q_m = float(CAT.QUALITIES[q_used]["mult"])
                     total_gain += max(1, int(round(base_exp * q_m * actual_cnt)))
+            if consumed_actual <= 0:
+                raise ValueError("今日修为丹额度已满，本次未消耗丹药")
             cult["cult_pill_quota"] = round(max(0.0, q_avail), 2)
             cult["cult_pill_used_today"] = round(float(cult.get("cult_pill_used_today", 0.0)) + total_quota, 2)
             gained = _add_raw_exp_with_manual_cap(engine, st, total_gain)
-            xx["guide8"]["counters"]["consumed_cult_pill"] += qty
+            xx["guide8"]["counters"]["consumed_cult_pill"] += consumed_actual
             _inc_commission(xx, "meditate", 1)
             extra["exp_gain"] = gained
-            return True, f"服用「{spec['name']}×{qty}」，修为 +{gained}（余每日额度 {cult['cult_pill_quota']:.1f}）", extra
+            return True, f"服用「{spec['name']}×{consumed_actual}」，修为 +{gained}（余每日额度 {cult['cult_pill_quota']:.1f}）", extra
 
         if cat == "chest":
             use_tal = bool(body.get("use_talisman", False))
@@ -3587,6 +3631,33 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         xx["offline_mode"] = off_mode
         meta = CAT.OFFLINE_MODES[off_mode]
         return True, f"已将离线策略设为「{meta['name']}」", extra
+
+    if act == "xx_craft_locked_pref_set":
+        allow = bool(body.get("allow", False))
+        xx["allow_consume_locked"] = allow
+        extra["allow_consume_locked"] = allow
+        return True, ("已允许采炼消耗锁定材料" if allow else "已开启锁定材料保护（采炼不消耗锁定物品）"), extra
+
+    if act == "xx_craft_item_qual_set":
+        iid = str(body.get("item_id") or "").strip()
+        if iid not in CAT.ITEMS:
+            raise ValueError("未知材料")
+        raw_p = str(body.get("pref") or "").strip().lower()
+        need_min = max(1, int(body.get("need", 1) or 1))
+        prefs = xx.setdefault("craft_item_qual_prefs", {})
+        if raw_p in ("", "auto", "global"):
+            prefs.pop(iid, None)
+            return True, f"「{CAT.ITEMS[iid]['name']}」已恢复跟随全局投料品质", extra
+        if raw_p not in CRAFT_QUALITY_PREFS:
+            raise ValueError("不支持的品质选项")
+        if raw_p in CAT.QUALITIES:
+            avail = count_item(xx, iid, quality=raw_p, include_warehouse=True, respect_locks=True)
+            if avail < need_min:
+                q_nm = CAT.QUALITIES[raw_p]["name"]
+                raise ValueError(f"「{CAT.ITEMS[iid]['name']}（{q_nm}）」可用数量不足（需 {need_min}，现有 {avail}），选择未生效")
+        prefs[iid] = raw_p
+        lbl = CAT.QUALITIES[raw_p]["name"] if raw_p in CAT.QUALITIES else ("优先高品" if raw_p == "high" else "优先低品")
+        return True, f"「{CAT.ITEMS[iid]['name']}」已指定投料：{lbl}", extra
 
     # 29B. xx_craft_quality_set — Select crafting input material quality preference (low / high / exact quality)
     if act == "xx_craft_quality_set":
@@ -4551,8 +4622,10 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         sk_lv = int(xx["life_skills"][r["skill"]]["lv"])
         ing_info = []
         for iid, iq in r["ingredients"].items():
+            eff_p = _effective_item_craft_pref(xx, iid, craft_pref)
+            exact_q_i = eff_p if eff_p in CAT.QUALITIES else None
             by_q = {
-                q: count_item(xx, iid, quality=q, include_warehouse=True)
+                q: count_item(xx, iid, quality=q, include_warehouse=True, respect_locks=True)
                 for q in ("common", "uncommon", "rare", "epic", "legendary")
             }
             by_q_nonzero = {q: c for q, c in by_q.items() if c > 0}
@@ -4560,8 +4633,10 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
                 "item_id": iid,
                 "name": CAT.ITEMS[iid]["name"],
                 "need": int(iq),
-                "owned": count_item(xx, iid, quality=exact_q_pref, include_warehouse=True),
-                "owned_total": count_item(xx, iid, include_warehouse=True),
+                "owned": count_item(xx, iid, quality=exact_q_i, include_warehouse=True, respect_locks=True),
+                "owned_total": count_item(xx, iid, include_warehouse=True, respect_locks=True),
+                "selected_qual": eff_p,
+                "has_override": iid in (xx.get("craft_item_qual_prefs") or {}),
                 "by_quality": by_q_nonzero,
             })
         s_rate = min(0.99, float(r["success_rate"]) + 0.005 * max(0, sk_lv - int(r["req_lv"])) + codex_bon["alchemy_bonus_pct"] / 100.0) if r["station"] == "alchemy" else 1.0
@@ -4890,6 +4965,8 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         "life_skills": life_view,
         "gather_nodes": gather_view,
         "craft_quality_pref": craft_pref,
+        "craft_item_qual_prefs": dict(xx.get("craft_item_qual_prefs") or {}),
+        "allow_consume_locked": bool(xx.get("allow_consume_locked", False)),
         "craft_recipes": craft_view,
         "soul_worker": {
             "unlocked": r_stage >= 1,

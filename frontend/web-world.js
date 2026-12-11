@@ -10422,11 +10422,26 @@
             </div>
           </div>
           <div class="v2-craft-ing-strip">
-            ${(r.ingredients || []).map((ing) => `
+            ${(r.ingredients || []).map((ing) => {
+              const byQ = ing.by_quality || {};
+              const curSel = ing.has_override ? String(ing.selected_qual || 'auto') : 'auto';
+              const qOpts = [
+                { id: 'auto', lbl: '全局', cnt: Number(ing.owned_total || 0), ok: true },
+                { id: 'common', lbl: '凡', cnt: Number(byQ.common || 0), ok: Number(byQ.common || 0) >= Number(ing.need || 1) },
+                { id: 'uncommon', lbl: '良', cnt: Number(byQ.uncommon || 0), ok: Number(byQ.uncommon || 0) >= Number(ing.need || 1) },
+                { id: 'rare', lbl: '珍', cnt: Number(byQ.rare || 0), ok: Number(byQ.rare || 0) >= Number(ing.need || 1) },
+                { id: 'epic', lbl: '宝', cnt: Number(byQ.epic || 0), ok: Number(byQ.epic || 0) >= Number(ing.need || 1) },
+                { id: 'legendary', lbl: '仙', cnt: Number(byQ.legendary || 0), ok: Number(byQ.legendary || 0) >= Number(ing.need || 1) },
+              ];
+              return `
               <span class="xx-ing-chip ${Number(ing.owned) >= Number(ing.need) ? 'is-ok' : 'is-lack'}">
-                ${esc(ing.name)} ${fmtNum(ing.owned)}/${fmtNum(ing.need)}
+                <span>${esc(ing.name)} ${fmtNum(ing.owned)}/${fmtNum(ing.need)}</span>
+                <select class="xx-ing-qual-sel ${ing.has_override ? 'is-custom' : ''}" data-xx-ing-qual="${esc(ing.item_id)}" data-xx-ing-need="${Number(ing.need || 1)}" title="单独指定此材料投料品质（数量不足不可选）">
+                  ${qOpts.map((o) => `<option value="${o.id}" ${curSel === o.id ? 'selected' : ''} ${(!o.ok && curSel !== o.id) ? 'disabled' : ''}>${o.id === 'auto' ? '全局' : `${o.lbl}(${o.cnt})`}</option>`).join('')}
+                </select>
               </span>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
           <button type="button" class="btn-ink v2-craft-main-btn ${canNow ? 'is-primary' : ''}" data-xx-craft="${esc(r.id)}" data-xx-count="1" ${canNow ? '' : 'disabled'}>${isActive ? '炼制中…' : btn1Lbl}</button>
           <div class="v2-craft-micro-row">
@@ -10538,12 +10553,14 @@
       epic: '仅用宝品材料（主产宝品~仙品，成率+12%）',
       legendary: '仅用仙品材料（极高概率仙品，成率+16%）',
     };
+    const allowLockedCraft = Boolean(xx.allow_consume_locked);
     const renderCraftQualBar = () => `
       <div class="xx-craft-qual-bar" role="group" aria-label="投料品质选择">
         <div class="xx-cq-head">
           <strong>投料品质</strong>
-          <span class="xx-cq-hint">${esc(CRAFT_QUAL_HINTS[craftQualPref] || '')}</span>
+          <button type="button" class="xx-lock-craft-btn ${allowLockedCraft ? 'is-allow' : ''}" data-xx-toggle-locked-craft="1" title="默认保护锁定材料不被采炼消耗">${allowLockedCraft ? '已允许耗锁定' : '保护锁定材料 ✓'}</button>
         </div>
+        <div class="xx-cq-hint" style="margin-bottom:4px;">${esc(CRAFT_QUAL_HINTS[craftQualPref] || '')}</div>
         <div class="xx-cq-row">
           ${[
             { id: 'low', lbl: '优先低品' },
@@ -14686,6 +14703,16 @@
 
     // 抽屉内下拉框即时同步（协作秘境编队 + 战斗心法阈值 + 兼容旧吃药策略）
     $('#web-drawer')?.addEventListener('change', async (e) => {
+      const ingSel = e.target.closest('[data-xx-ing-qual]');
+      if (ingSel) {
+        const item_id = ingSel.dataset.xxIngQual || '';
+        const need = Number(ingSel.dataset.xxIngNeed || 1);
+        const pref = ingSel.value || 'auto';
+        const res = await doAction('xx_craft_item_qual_set', { item_id, pref, need });
+        if (res) playSwordChime('normal');
+        renderDrawer(true);
+        return;
+      }
       const raidSel = e.target.closest('[data-raid-mate-idx]');
       if (raidSel) {
         const card = $('#coop-raid-card');
@@ -14980,6 +15007,15 @@
       if (cqBtn) {
         const pref = cqBtn.dataset.xxCraftQual || 'low';
         const res = await doAction('xx_craft_quality_set', { pref });
+        if (res) {
+          playSwordChime('normal');
+          renderDrawer(true);
+        }
+        return;
+      }
+      if (e.target.closest('[data-xx-toggle-locked-craft]')) {
+        const allow = !Boolean(state.world?.xx?.allow_consume_locked);
+        const res = await doAction('xx_craft_locked_pref_set', { allow });
         if (res) {
           playSwordChime('normal');
           renderDrawer(true);
