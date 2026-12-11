@@ -10299,6 +10299,7 @@
       const hasAdv = (Number(advInfo.charges || 0) > 0) || !!advInfo.active;
       advBtn.hidden = (rStageEarly < 1) || !hasAdv || !!activeBoss || !!activeTrial;
       advCnt.textContent = advInfo.active ? '!' : String(advInfo.charges || 0);
+      advBtn.title = `山海奇遇 · 今日奇遇 ${Number(advInfo.daily_done ?? advInfo.today_done ?? 0)}/${Number(advInfo.daily_max ?? advInfo.today_max ?? 12)}`;
     }
 
     const party = w.party || { count: 1, max: 5, trinity: false, allies: [] };
@@ -13030,6 +13031,190 @@
     toast(`已切换至【${target?.name || (targetId === 'qingyun_world' ? '青云仙镇' : '墨溪渔村')}】`);
   }
 
+  function renderCombatAiCardHtml(w) {
+    const cai = w?.xx?.combat_ai || {};
+    const preset = String(cai.preset || 'balanced');
+    const hpPct = Number(cai.hp_pct ?? 65);
+    const mpPct = Number(cai.mp_pct ?? 30);
+    const danGuard = cai.dan_poison_guard !== false;
+    const spellMode = String(cai.spell_mode || 'auto');
+    const autoUlt = cai.auto_ult !== false;
+    const presetLabels = { balanced: '稳健续航', aggressive: '极速输出', frugal: '省药挂机' };
+    return `
+      <div class="ink-card xx-card v2-cai-card" id="combat-ai-card">
+        <div class="v-card-head">
+          <span class="v-card-title">${uiIco('bolt', 'jade', 'is-sm')}<span>挂机策略 · 吃药与施法</span></span>
+          <span class="v-pill is-jade">${esc(presetLabels[preset] || '自定义')}</span>
+        </div>
+        <div class="v2-cai-presets" role="group" aria-label="挂机策略预设">
+          ${[
+            { id: 'balanced', label: '稳健续航' },
+            { id: 'aggressive', label: '极速输出' },
+            { id: 'frugal', label: '省药挂机' },
+          ].map((p) => `
+            <button type="button" class="v2-cai-preset-btn ${preset === p.id ? 'is-active' : ''}" data-cai-preset="${p.id}">${p.label}</button>
+          `).join('')}
+        </div>
+        <div class="v2-cai-row">
+          <span class="v2-cai-lbl">自动回血阈值</span>
+          <div class="v2-cai-chips">
+            ${[0, 50, 65, 80].map((v) => `
+              <button type="button" class="v2-cai-chip ${hpPct === v ? 'is-active' : ''}" data-cai-field="hp_pct" data-cai-val="${v}">${v === 0 ? '关(0)' : `${v}%`}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="v2-cai-row">
+          <span class="v2-cai-lbl">自动回灵阈值</span>
+          <div class="v2-cai-chips">
+            ${[0, 30, 50].map((v) => `
+              <button type="button" class="v2-cai-chip ${mpPct === v ? 'is-active' : ''}" data-cai-field="mp_pct" data-cai-val="${v}">${v === 0 ? '关(0)' : `${v}%`}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="v2-cai-row">
+          <span class="v2-cai-lbl">施法策略</span>
+          <div class="v2-cai-chips">
+            ${[
+              { id: 'auto', label: '全自动' },
+              { id: 'elite_only', label: '仅精英首领' },
+              { id: 'manual', label: '手动' },
+            ].map((m) => `
+              <button type="button" class="v2-cai-chip ${spellMode === m.id ? 'is-active' : ''}" data-cai-field="spell_mode" data-cai-val="${m.id}">${m.label}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="v2-cai-toggles">
+          <button type="button" class="v2-cai-toggle ${danGuard ? 'is-on' : ''}" data-cai-toggle="dan_poison_guard" aria-pressed="${danGuard ? 'true' : 'false'}">
+            <span class="v2-cai-dot" aria-hidden="true"></span>
+            <span>丹毒保护(≥60停服)</span>
+          </button>
+          <button type="button" class="v2-cai-toggle ${autoUlt ? 'is-on' : ''}" data-cai-toggle="auto_ult" aria-pressed="${autoUlt ? 'true' : 'false'}">
+            <span class="v2-cai-dot" aria-hidden="true"></span>
+            <span>自动绝技/万剑</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderMaidenEventCardHtml(w) {
+    const ev = w?.xx?.maiden_event || {};
+    const active = Boolean(ev.active);
+    const phase = String(ev.phase || 'idle');
+    const remSec = Math.max(0, Math.floor(Number(ev.remaining_sec || 0)));
+    const remMm = String(Math.floor(remSec / 60)).padStart(2, '0');
+    const remSs = String(remSec % 60).padStart(2, '0');
+    const scheduleLabel = ev.next_window_label || '每日 12:00 / 20:00 · 10分钟双倍修为';
+    const defaultGates = [
+      { id: 'east', name: '东·青龙门', defenders: 0, is_boss_gate: false, is_player_gate: false },
+      { id: 'south', name: '南·朱雀门', defenders: 0, is_boss_gate: false, is_player_gate: false },
+      { id: 'west', name: '西·白虎门', defenders: 0, is_boss_gate: false, is_player_gate: false },
+      { id: 'north', name: '北·玄武门', defenders: 0, is_boss_gate: false, is_player_gate: false },
+    ];
+    const gates = (Array.isArray(ev.gates) && ev.gates.length) ? ev.gates : defaultGates;
+    const playerGate = String(ev.player_gate || '');
+    const doubleExp = Boolean(ev.double_exp_active);
+    const boss = ev.boss && ev.boss.name ? ev.boss : null;
+    const bossHp = Math.max(0, Number(boss?.hp || 0));
+    const bossMax = Math.max(1, Number(boss?.max_hp || 1));
+    const bossPct = Math.min(100, Math.round((bossHp / bossMax) * 100));
+    const lb = Array.isArray(ev.leaderboard) ? ev.leaderboard.slice(0, 10) : [];
+    const rollWinners = Array.isArray(ev.roll_winners) ? ev.roll_winners : [];
+    const baseClaimed = Boolean(ev.base_claimed);
+    const chestsAvail = Number(ev.chests_available || 0);
+    const chestsPicked = Number(ev.chests_picked || 0);
+    const chestsMax = Math.max(1, Number(ev.chests_max || 3));
+    const lastDrops = Array.isArray(ev.last_drops) ? ev.last_drops : [];
+    const phaseLabel = phase === 'boss' ? '首领降临' : phase === 'wave' ? '兽潮激战' : phase === 'reward' ? '战后领赏' : '休整待启';
+
+    return `
+      <div class="ink-card xx-card v2-maiden-card" id="maiden-event-card">
+        <div class="v-card-head">
+          <span class="v-card-title">${uiIco('tomb', 'red', 'is-sm')}<span>护城天女 · 兽潮</span></span>
+          <span class="v-pill ${active ? 'is-red' : 'is-gold'}">${esc(phaseLabel)}${active ? ` · ${remMm}:${remSs}` : ''}</span>
+        </div>
+
+        <div class="v2-maiden-banner">
+          <span>${esc(scheduleLabel)}</span>
+          ${doubleExp ? '<span class="v2-maiden-double">双倍修为生效中 ×2</span>' : (active ? `<span class="v2-maiden-timer">余 ${remMm}:${remSs}</span>` : '')}
+        </div>
+
+        ${!active && phase === 'idle' ? `
+          <button type="button" class="btn-ink btn-xs is-primary" style="width:100%;" data-maiden-drill="1">开启10分钟演武兽潮</button>
+        ` : ''}
+
+        <div class="v2-maiden-gates" role="group" aria-label="四座主城门驻守">
+          ${gates.map((g) => {
+            const isMine = Boolean(g.is_player_gate || (playerGate && g.id === playerGate));
+            const isBoss = Boolean(g.is_boss_gate);
+            return `
+              <button type="button" class="v2-maiden-gate ${isMine ? 'is-mine' : ''} ${isBoss ? 'is-boss' : ''}" data-maiden-gate="${esc(g.id)}">
+                <div class="v2-maiden-gate-top">
+                  <span class="v2-maiden-gate-name">${esc(g.name)}</span>
+                  ${isBoss ? '<span class="v2-maiden-boss-tag">Boss降临</span>' : (isMine ? '<span class="v2-maiden-mine-tag">驻守中</span>' : '')}
+                </div>
+                <span class="v2-maiden-gate-meta">守军 ${fmtNum(g.defenders || 0)} 人</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        ${(active || phase !== 'idle') ? `
+          ${boss ? `
+            <div class="v2-maiden-boss-box">
+              <div class="v2-maiden-boss-head">
+                <span>${esc(boss.name)} · ${esc(boss.gate_name || '主城门')}</span>
+                <span>${boss.defeated ? '已击退' : `${fmtNum(bossHp)}/${fmtNum(bossMax)}`}</span>
+              </div>
+              <div class="v-prog-bar"><div class="v-prog-fill is-red" style="width:${boss.defeated ? 0 : bossPct}%"></div></div>
+            </div>
+          ` : ''}
+
+          <div class="v2-maiden-acts">
+            <button type="button" class="btn-ink btn-xs is-primary" data-maiden-strike="1" ${active ? '' : 'disabled'}>御剑击退兽潮</button>
+            ${(!boss || (!boss.defeated && phase === 'wave')) ? `
+              <button type="button" class="btn-ink btn-xs" data-maiden-summon-boss="1" ${active ? '' : 'disabled'}>提前引出世界Boss</button>
+            ` : `
+              <button type="button" class="btn-ink btn-xs ${baseClaimed ? '' : 'is-primary'}" data-maiden-claim-base="1" ${baseClaimed ? 'disabled' : ''}>${baseClaimed ? '已领基础守城赏' : '领取基础守城赏'}</button>
+            `}
+            ${(!boss || (!boss.defeated && phase === 'wave')) ? `
+              <button type="button" class="btn-ink btn-xs ${baseClaimed ? '' : 'is-primary'}" data-maiden-claim-base="1" ${baseClaimed ? 'disabled' : ''}>${baseClaimed ? '已领基础守城赏' : '领取基础守城赏'}</button>
+            ` : ''}
+            <button type="button" class="btn-ink btn-xs ${(chestsAvail > 0 && chestsPicked < chestsMax) ? 'is-primary' : ''}" data-maiden-chest="1" ${(chestsAvail > 0 && chestsPicked < chestsMax) ? '' : 'disabled'}>
+              地面宝箱拾取 (已拾 ${chestsPicked}/${chestsMax})
+            </button>
+          </div>
+
+          ${lb.length ? `
+            <div class="v2-maiden-lb">
+              <div class="v2-maiden-lb-title">守城输出榜 Top ${lb.length}</div>
+              ${lb.map((row, idx) => `
+                <div class="v2-maiden-lb-row ${row.is_self ? 'is-self' : ''}">
+                  <span>#${idx + 1} ${esc(row.name)}${row.is_self ? ' (你)' : ''}</span>
+                  <span>${fmtNum(row.dmg || 0)} · ${Number(row.share_pct || 0).toFixed(1)}%</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          ${rollWinners.length ? `
+            <div class="v2-maiden-rolls">
+              ${rollWinners.map((rw) => `
+                <div>秘宝 Roll 归属：<b>${esc(rw.name)}</b> 获「${esc(rw.item_name)}」(占比 ${Number(rw.share_pct || 0).toFixed(1)}%)</div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          ${lastDrops.length ? `
+            <div class="v2-maiden-drops">
+              ${lastDrops.map((d) => `<span class="v2-maiden-drop-chip">${esc(d)}</span>`).join('')}
+            </div>
+          ` : ''}
+        ` : ''}
+      </div>
+    `;
+  }
+
   function renderAdventureTab() {
     ensureMobileDualMapStyles();
     const pane = $('#pane-adventure');
@@ -13742,6 +13927,12 @@
       `;
     } else {
       advBodyHtml = `
+        <!-- 护城天女 · 兽潮来袭 -->
+        ${renderMaidenEventCardHtml(w)}
+
+        <!-- 挂机策略 · 吃药与施法 -->
+        ${renderCombatAiCardHtml(w)}
+
         <!-- 卡 1：御剑心法与丹毒 -->
         ${mindCardHtml}
 
@@ -13839,7 +14030,7 @@
                 <span class="v-tile-name">${uiIco('adventure', 'gold', 'is-sm')}<span>山海奇遇</span></span>
                 <span class="v-pill ${advCharges > 0 ? 'is-gold' : ''}">${advCharges}/${advMax}令</span>
               </div>
-              <div class="v-tile-val">已历 ${fmtNum(advDone)} 次</div>
+              <div class="v-tile-val">今日奇遇 ${fmtNum(w.adventures?.daily_done ?? w.adventures?.today_done ?? 0)}/${fmtNum(w.adventures?.daily_max ?? w.adventures?.today_max ?? 12)} · 共${fmtNum(advDone)}次</div>
               <div class="v-tile-acts">
                 <button type="button" class="btn-ink btn-xs ${(advCharges > 0 || w.adventures?.active) ? 'is-primary' : ''}" data-open-adventure="1" ${(advCharges > 0 || w.adventures?.active) ? '' : 'disabled'}>${w.adventures?.active ? '继续' : '奇遇'}</button>
               </div>
@@ -16552,6 +16743,62 @@
           playSwordChime('normal');
           renderAdventureTab();
         }
+        return;
+      }
+      const caiPresetBtn = e.target.closest('[data-cai-preset]');
+      if (caiPresetBtn) {
+        const preset = caiPresetBtn.dataset.caiPreset;
+        const res = await doAction('xx_combat_ai_set', { preset });
+        if (res) { playSwordChime('normal'); renderAdventureTab(); }
+        return;
+      }
+      const caiFieldBtn = e.target.closest('[data-cai-field]');
+      if (caiFieldBtn) {
+        const field = caiFieldBtn.dataset.caiField;
+        const rawVal = caiFieldBtn.dataset.caiVal;
+        const val = (field === 'hp_pct' || field === 'mp_pct') ? Number(rawVal) : rawVal;
+        const res = await doAction('xx_combat_ai_set', { [field]: val });
+        if (res) { playSwordChime('normal'); renderAdventureTab(); }
+        return;
+      }
+      const caiToggleBtn = e.target.closest('[data-cai-toggle]');
+      if (caiToggleBtn) {
+        const field = caiToggleBtn.dataset.caiToggle;
+        const cur = state.world?.xx?.combat_ai?.[field] !== false;
+        const res = await doAction('xx_combat_ai_set', { [field]: !cur });
+        if (res) { playSwordChime('normal'); renderAdventureTab(); }
+        return;
+      }
+      if (e.target.closest('[data-maiden-drill]')) {
+        const res = await doAction('xx_maiden_start_drill', {});
+        if (res) { playSwordChime('ult'); toast('已开启10分钟演武兽潮，双倍修为生效中！'); renderAdventureTab(); }
+        return;
+      }
+      const maidenGateBtn = e.target.closest('[data-maiden-gate]');
+      if (maidenGateBtn) {
+        const gate = maidenGateBtn.dataset.maidenGate;
+        const res = await doAction('xx_maiden_join_gate', { gate });
+        if (res) { playSwordChime('crit'); renderAdventureTab(); }
+        return;
+      }
+      if (e.target.closest('[data-maiden-strike]')) {
+        const res = await doAction('xx_maiden_strike', {});
+        if (res) { playSwordChime('crit'); renderAdventureTab(); }
+        return;
+      }
+      if (e.target.closest('[data-maiden-summon-boss]')) {
+        const res = await doAction('xx_maiden_summon_boss', {});
+        if (res) { playSwordChime('ult'); toast('世界Boss已降临主城门！'); renderAdventureTab(); }
+        return;
+      }
+      if (e.target.closest('[data-maiden-claim-base]')) {
+        const res = await doAction('xx_maiden_claim_base', {});
+        if (res) { playSwordChime('victory'); toast('已领取基础守城赏！'); renderAdventureTab(); }
+        return;
+      }
+      if (e.target.closest('[data-maiden-chest]')) {
+        const res = await doAction('xx_maiden_pickup_chest', {});
+        if (res) { playSwordChime('victory'); toast('已拾取护城天女地面宝箱！'); renderAdventureTab(); }
         return;
       }
       if (e.target.closest('[data-open-codex]')) {

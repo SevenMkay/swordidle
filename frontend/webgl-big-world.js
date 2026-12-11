@@ -194,6 +194,8 @@
       { id: 'town_garden',        kind: 'town_garden',    name: '灵药百草园', x: 13,    z: -24,   color: '#3c7a4e', ready: true, cooldown: 0, drawer: 'dongfu',    subTab: 'gather',      isTownBuilding: true,  biome: 'sanctum'  },
       { id: 'town_warehouse',     kind: 'town_warehouse', name: '青云灵仓阁', x: -13,   z: 24,    color: '#7a5a2c', ready: true, cooldown: 0, drawer: 'bag',       subTab: 'wh',          isTownBuilding: true,  biome: 'sanctum'  },
       { id: 'town_codex',         kind: 'town_codex',     name: '问道藏经楼', x: -13,   z: -24,   color: '#524b78', ready: true, cooldown: 0, drawer: 'adventure', subTab: 'codex',       isTownBuilding: true,  biome: 'sanctum'  },
+      // 青云仙镇 · 北侧玉台「护城天女」守护神像
+      { id: 'maiden_shrine',      kind: 'maiden_shrine',  name: '护城天女',   x: 0,     z: -7.5,  radius: 4.5, color: '#2b6b5c', ready: true, cooldown: 0, drawer: null, subTab: null, isTownBuilding: true, biome: 'sanctum' },
       // 四阶分域升仙台（分布于青云仙镇 / 墨溪寒潭 / 古剑冢 / 青莲秘境）
       ...ASCENSION_TERRACES.map((t) => ({
         id: t.id, kind: 'town_ascend', name: t.name, sub: t.sub, x: t.x, z: t.z,
@@ -2032,6 +2034,8 @@
     let inputVz = 0;
     let moveTarget = null;           // { x, z } 点击寻路目标
     let autoRoam = false;
+    const ROAM_LEASH_R = 26;
+    let roamAnchor = null;           // { x, z, id } 自动巡山营地拴绳锚点
     const rallyState = {
       active: false,
       id: '',
@@ -2464,6 +2468,12 @@
     let activeWorldMap = 'fishing_village';
     let _worldMapAppliedOnce = false;
     let qingyunHubGroup = null;
+    let maidenHaloMesh = null;
+    let maidenOrbMesh = null;
+    let maidenRibbonGroup = null;
+    let maidenChestGroup = null;
+    const maidenChestNodes = [];
+    let _lastMaidenEventState = null;
     let villageHubGroup = null;
     const villageSampans = [];
     const ascTerraceGroups3d = [];
@@ -6201,6 +6211,11 @@
       ascTerraceGroups3d.length = 0;
       boundarySteleGroups3d.length = 0;
       qingyunHubGroup = null;
+      maidenHaloMesh = null;
+      maidenOrbMesh = null;
+      maidenRibbonGroup = null;
+      maidenChestGroup = null;
+      maidenChestNodes.length = 0;
       villageHubGroup = null;
       villageCoveWaterMat = null;
       townWarpRingMesh = null;
@@ -7106,6 +7121,7 @@
       if (_worldMapAppliedOnce && next === activeWorldMap) return activeWorldMap;
       activeWorldMap = next;
       _worldMapAppliedOnce = true;
+      roamAnchor = null;
       syncHubLandmarkMeta(next);
       if (!mode2D && scene) {
         applyWorldMapVisibility(next);
@@ -7957,6 +7973,212 @@
         }
         scene.add(ascGroup);
         ascTerraceGroups3d.push({ spec, group: ascGroup });
+      }
+
+      // 6. 青云仙镇 · 北侧玉台「护城天女」守护神像 (0, baseY, -7.5)，面朝南 (+Z)
+      const maidenY = terrainHeight(0, -7.5);
+      const maidenGroup = new THREE.Group();
+      maidenGroup.position.set(0, maidenY, -7.5);
+      addSoftGroundShadow(maidenGroup, 4.6, 4.6, 0.03);
+
+      // 八角青玉莲瓣基座（纯几何雕刻，绝无表情符号）
+      const jadeBaseLower = new THREE.Mesh(
+        markSharedGeo(new THREE.CylinderGeometry(1.75, 2.05, 0.34, 8)),
+        getSharedEnvInkMat('#c8d4cc', { baseAo: 0.30, rimWidth: 0.34 })
+      );
+      jadeBaseLower.position.y = 0.17;
+      maidenGroup.add(jadeBaseLower);
+
+      const jadeBaseUpper = new THREE.Mesh(
+        markSharedGeo(new THREE.CylinderGeometry(1.38, 1.56, 0.28, 8)),
+        getSharedEnvInkMat('#dce6df', { baseAo: 0.20, rimWidth: 0.38 })
+      );
+      jadeBaseUpper.position.y = 0.46;
+      maidenGroup.add(jadeBaseUpper);
+
+      const jadeRimRing = new THREE.Mesh(
+        markSharedGeo(new THREE.TorusGeometry(1.42, 0.045, 6, 16)),
+        getSharedEnvInkMat('#c9a252', { baseAo: 0.12 })
+      );
+      jadeRimRing.rotation.x = Math.PI * 0.5;
+      jadeRimRing.position.y = 0.61;
+      maidenGroup.add(jadeRimRing);
+
+      const petalGeo = markSharedGeo(new THREE.ConeGeometry(0.36, 0.72, 4));
+      const petalMat = getSharedEnvInkMat('#b7d5c8', { baseAo: 0.16, rimWidth: 0.42 });
+      for (let pi = 0; pi < 8; pi++) {
+        const ang = (Math.PI * 2 * pi) / 8;
+        const petal = new THREE.Mesh(petalGeo, petalMat);
+        petal.scale.set(1.0, 1.0, 0.38);
+        petal.position.set(Math.cos(ang) * 1.14, 0.72, Math.sin(ang) * 1.14);
+        petal.rotation.y = -ang + Math.PI * 0.5;
+        petal.rotation.x = 0.32;
+        maidenGroup.add(petal);
+      }
+
+      // 素月青瓷仙裙与层叠飘带
+      const outerRobe = new THREE.Mesh(
+        markSharedGeo(new THREE.ConeGeometry(0.95, 2.05, 10)),
+        getSharedEnvInkMat('#e8eee9', { baseAo: 0.18, rimWidth: 0.40 })
+      );
+      outerRobe.position.y = 1.68;
+      maidenGroup.add(outerRobe);
+
+      const innerSurcoat = new THREE.Mesh(
+        markSharedGeo(new THREE.ConeGeometry(0.68, 1.45, 10)),
+        getSharedEnvInkMat('#9ec6b8', { baseAo: 0.14, rimWidth: 0.42 })
+      );
+      innerSurcoat.position.y = 2.02;
+      maidenGroup.add(innerSurcoat);
+
+      const waistSash = new THREE.Mesh(
+        markSharedGeo(new THREE.TorusGeometry(0.42, 0.055, 6, 14)),
+        getSharedEnvInkMat('#d4ad58', { baseAo: 0.10 })
+      );
+      waistSash.rotation.x = Math.PI * 0.5;
+      waistSash.position.y = 2.38;
+      maidenGroup.add(waistSash);
+
+      const maidenTorso = new THREE.Mesh(
+        markSharedGeo(new THREE.CylinderGeometry(0.28, 0.42, 0.88, 10)),
+        getSharedEnvInkMat('#edf2ee', { baseAo: 0.14 })
+      );
+      maidenTorso.position.y = 2.82;
+      maidenGroup.add(maidenTorso);
+
+      maidenRibbonGroup = new THREE.Group();
+      maidenRibbonGroup.position.y = 2.65;
+      const ribbonMat = getSharedBasicMat('#b8e0d2', false, 0.78);
+      const ribbonArcGeo = markSharedGeo(new THREE.TorusGeometry(1.18, 0.052, 6, 20, Math.PI * 1.2));
+      const ribbonTailGeo = markSharedGeo(new THREE.BoxGeometry(0.14, 1.55, 0.04));
+      const ribL = new THREE.Mesh(ribbonArcGeo, ribbonMat);
+      ribL.rotation.set(0.22, 0.35, 0.45);
+      maidenRibbonGroup.add(ribL);
+      const ribR = new THREE.Mesh(ribbonArcGeo, ribbonMat);
+      ribR.rotation.set(0.22, Math.PI - 0.35, -0.45);
+      maidenRibbonGroup.add(ribR);
+      const tailL = new THREE.Mesh(ribbonTailGeo, ribbonMat);
+      tailL.position.set(-0.92, -0.78, -0.12);
+      tailL.rotation.z = -0.14;
+      maidenRibbonGroup.add(tailL);
+      const tailR = new THREE.Mesh(ribbonTailGeo, ribbonMat);
+      tailR.position.set(0.92, -0.78, -0.12);
+      tailR.rotation.z = 0.14;
+      maidenRibbonGroup.add(tailR);
+      maidenGroup.add(maidenRibbonGroup);
+
+      // 慈颜玉首与云髻金钗
+      const maidenHead = new THREE.Mesh(
+        markSharedGeo(new THREE.SphereGeometry(0.30, 12, 10)),
+        getSharedEnvInkMat('#f1ebe0', { baseAo: 0.10 })
+      );
+      maidenHead.position.y = 3.50;
+      maidenGroup.add(maidenHead);
+
+      const maidenBun = new THREE.Mesh(
+        markSharedGeo(new THREE.SphereGeometry(0.22, 10, 8)),
+        getSharedEnvInkMat('#262b2c', { baseAo: 0.20 })
+      );
+      maidenBun.position.set(0, 3.74, -0.06);
+      maidenGroup.add(maidenBun);
+
+      const maidenCrown = new THREE.Mesh(
+        markSharedGeo(new THREE.OctahedronGeometry(0.10, 0)),
+        getSharedBasicMat('#e5c166', false, 0.94)
+      );
+      maidenCrown.position.set(0, 3.92, 0.02);
+      maidenGroup.add(maidenCrown);
+
+      // 脑后流转金光神环（在 animate() 中轻缓旋转）
+      maidenHaloMesh = new THREE.Mesh(
+        markSharedGeo(new THREE.TorusGeometry(0.92, 0.048, 8, 28)),
+        getSharedBasicMat('#e5c166', false, 0.90)
+      );
+      maidenHaloMesh.position.set(0, 3.52, -0.24);
+      const maidenInnerHalo = new THREE.Mesh(
+        markSharedGeo(new THREE.TorusGeometry(0.68, 0.026, 6, 24)),
+        getSharedBasicMat('#f3de9c', false, 0.74)
+      );
+      maidenHaloMesh.add(maidenInnerHalo);
+      maidenGroup.add(maidenHaloMesh);
+
+      // 掌前悬浮青瓷灵珠
+      maidenOrbMesh = new THREE.Mesh(
+        markSharedGeo(new THREE.OctahedronGeometry(0.22, 1)),
+        getSharedBasicMat('#78d8bc', false, 0.92)
+      );
+      maidenOrbMesh.position.set(0, 2.75, 0.78);
+      const orbAura = new THREE.Mesh(
+        markSharedGeo(new THREE.SphereGeometry(0.34, 10, 8)),
+        getSharedBasicMat('#b0eedc', false, 0.34)
+      );
+      maidenOrbMesh.add(orbAura);
+      maidenGroup.add(maidenOrbMesh);
+
+      const maidenPlaque = makeTownPlaqueSprite('护城天女', '午/戌时 · 兽潮守护', '#2b6b5c');
+      if (maidenPlaque) {
+        maidenPlaque.position.set(0, 5.15, 0);
+        maidenPlaque.scale.set(5.1, 1.52, 1);
+        maidenGroup.add(maidenPlaque);
+      }
+      qingyunHubGroup.add(maidenGroup);
+
+      // 7. 守城宝箱地面事件组（最多 8 只鎏金水墨宝箱，由 syncMaidenEvent3D 控制显隐）
+      maidenChestGroup = new THREE.Group();
+      maidenChestGroup.visible = false;
+      const maidenChestCoords = [
+        [-4.6, -4.4], [4.6, -4.4],
+        [-6.8, -0.6], [6.8, -0.6],
+        [-5.4,  4.8], [5.4,  4.8],
+        [-2.6,  7.4], [2.6,  7.4],
+      ];
+      const mcBodyGeo = markSharedGeo(new THREE.BoxGeometry(0.92, 0.54, 0.62));
+      const mcLidGeo = markSharedGeo(new THREE.BoxGeometry(0.98, 0.22, 0.68));
+      const mcClaspGeo = markSharedGeo(new THREE.BoxGeometry(0.18, 0.24, 0.08));
+      const mcRingGeo = markSharedGeo(new THREE.RingGeometry(0.56, 0.86, 20));
+      const mcOrbGeo = markSharedGeo(new THREE.OctahedronGeometry(0.15, 0));
+      const mcBodyMat = getSharedEnvInkMat('#6e3c24', { baseAo: 0.24 });
+      const mcLidMat = getSharedEnvInkMat('#cfa246', { baseAo: 0.14 });
+      const mcClaspMat = getSharedBasicMat('#f2d06b', false, 0.96);
+      const mcRingMat = getSharedBasicMat('#e8c460', true, 0.54);
+      const mcOrbMat = getSharedBasicMat('#f7df88', false, 0.92);
+
+      for (let ci = 0; ci < maidenChestCoords.length; ci++) {
+        const cx = maidenChestCoords[ci][0];
+        const cz = maidenChestCoords[ci][1];
+        const cy = terrainHeight(cx, cz);
+        const cg = new THREE.Group();
+        cg.position.set(cx, cy, cz);
+        cg.rotation.y = Math.atan2(-cx, -cz);
+        cg.visible = false;
+
+        const cBody = new THREE.Mesh(mcBodyGeo, mcBodyMat);
+        cBody.position.y = 0.28;
+        cg.add(cBody);
+
+        const cLid = new THREE.Mesh(mcLidGeo, mcLidMat);
+        cLid.position.y = 0.64;
+        cg.add(cLid);
+
+        const cClasp = new THREE.Mesh(mcClaspGeo, mcClaspMat);
+        cClasp.position.set(0, 0.54, 0.32);
+        cg.add(cClasp);
+
+        const cRing = new THREE.Mesh(mcRingGeo, mcRingMat);
+        cRing.rotation.x = -Math.PI * 0.5;
+        cRing.position.y = 0.05;
+        cg.add(cRing);
+
+        const cOrb = new THREE.Mesh(mcOrbGeo, mcOrbMat);
+        cOrb.position.y = 1.18;
+        cg.add(cOrb);
+
+        maidenChestGroup.add(cg);
+        maidenChestNodes.push({ group: cg, x: cx, z: cz, ring: cRing, orb: cOrb, phase: ci * 0.85 });
+      }
+      qingyunHubGroup.add(maidenChestGroup);
+      if (_lastMaidenEventState) {
+        syncMaidenEvent3D(_lastMaidenEventState);
       }
     }
 
@@ -16288,7 +16510,19 @@
 
     function setAutoRoam(enabled) {
       autoRoam = Boolean(enabled);
-      if (autoRoam) moveTarget = null;
+      if (autoRoam) {
+        moveTarget = null;
+        if (!isPointInSafeZone(heroPos.x, heroPos.z)) {
+          const nearLm = getNearestLandmark();
+          roamAnchor = {
+            x: heroPos.x,
+            z: heroPos.z,
+            id: (nearLm && !nearLm.isTown) ? nearLm.id : '',
+          };
+        } else {
+          roamAnchor = null;
+        }
+      }
     }
 
     function zoomBy(delta) {
@@ -17230,15 +17464,57 @@
       return true;
     }
 
+    function syncMaidenEvent3D(ev) {
+      _lastMaidenEventState = ev || null;
+      if (!maidenChestGroup) return;
+      const avail = Math.max(0, Number(ev && ev.chests_available) || 0);
+      const picked = Math.max(0, Number(ev && ev.chests_picked) || 0);
+      const shouldShow = avail > 0 && picked < 3;
+      maidenChestGroup.visible = shouldShow;
+      const showCount = shouldShow ? Math.min(8, avail) : 0;
+      for (let i = 0; i < maidenChestNodes.length; i++) {
+        maidenChestNodes[i].group.visible = i < showCount;
+      }
+    }
+
     function interactAtScreenPoint(clientX, clientY) {
       const hit = raycastScreenToGround(clientX, clientY);
       if (!hit) return null;
+
+      // 优先响应青云仙镇广场「守城宝箱」点击
+      if (maidenChestGroup && maidenChestGroup.visible && qingyunHubGroup && qingyunHubGroup.visible) {
+        let bestMc = null;
+        let bestMcDist = 2.6;
+        for (let i = 0; i < maidenChestNodes.length; i++) {
+          const ch = maidenChestNodes[i];
+          if (!ch.group.visible) continue;
+          const d = Math.hypot(hit.x - ch.x, hit.z - ch.z);
+          if (d <= bestMcDist) {
+            bestMcDist = d;
+            bestMc = ch;
+          }
+        }
+        if (bestMc) {
+          const cy = terrainHeight(bestMc.x, bestMc.z);
+          spawn3DRing(bestMc.x, cy, bestMc.z, 3.2, '#e8c460', 2.4);
+          spawnParticles(bestMc.x, cy + 0.85, bestMc.z, 10, '#f2d06b', '#2b6b5c', 1.1, true);
+          const chestPayload = { id: 'maiden_chest', name: '守城宝箱', x: bestMc.x, z: bestMc.z };
+          if (typeof cfgOnExploreInteract === 'function') {
+            try { cfgOnExploreInteract(chestPayload); } catch (_) {}
+          }
+          return chestPayload;
+        }
+      }
+
       let best = null;
       let bestDist = Infinity;
       for (let i = 0; i < explorePois.length; i++) {
         const poi = explorePois[i];
         if (!poi.isTownBuilding && !poi.ready) continue;
-        const maxRad = (poi.kind === 'town_ascend' || poi.id === 'town_ascend') ? 5.6 : 4.1;
+        if (poi.id === 'maiden_shrine' && activeWorldMap === 'fishing_village') continue;
+        const maxRad = Number.isFinite(poi.radius)
+          ? poi.radius
+          : ((poi.kind === 'town_ascend' || poi.id === 'town_ascend') ? 5.6 : 4.1);
         const d = Math.hypot(hit.x - poi.x, hit.z - poi.z);
         if (d <= maxRad && d < bestDist) {
           bestDist = d;
@@ -17334,6 +17610,7 @@
       moveTarget = null;
       if (rallyState.active) cancelRally();
       manualFlightTimer = 1.4;
+      roamAnchor = lm.isTown ? null : { x: lm.x, z: lm.z, id: lm.id };
 
       if (!mode2D && camPos && camLook) {
         camPos.set(tx, ty + camDist * 0.78, tz + camDist * 0.62);
@@ -17381,6 +17658,9 @@
 
       if (!rallyTargetIsTown) {
         autoRoam = true;
+        roamAnchor = { x: rallyState.x, z: rallyState.z, id: rallyState.id || '' };
+      } else {
+        roamAnchor = null;
       }
 
       const snap = {
@@ -24662,6 +24942,9 @@
           wishX = inputVx / Math.max(1, manualLenNow);
           wishZ = inputVz / Math.max(1, manualLenNow);
           moveFactor = Math.min(1.14, manualLenNow * 1.14);
+          if (autoRoam && !isPointInSafeZone(heroPos.x, heroPos.z)) {
+            roamAnchor = { x: heroPos.x, z: heroPos.z, id: roamAnchor ? roamAnchor.id : '' };
+          }
           if ((frameCounter & 11) === 0) {
             spawnParticles(heroPos.x, heroPos.y + 0.14, heroPos.z, 1, '#dfd6c4', '#7a7368', 0.38, false);
           }
@@ -24683,46 +24966,125 @@
           const dist = Math.hypot(dx, dz);
           if (dist < 0.48) {
             moveTarget = null;
+            if (autoRoam && !isPointInSafeZone(heroPos.x, heroPos.z)) {
+              roamAnchor = { x: heroPos.x, z: heroPos.z, id: roamAnchor ? roamAnchor.id : '' };
+            }
           } else {
             wishX = dx / dist;
             wishZ = dz / dist;
             moveFactor = Math.min(1.0, dist * 0.65);
           }
-        } else if (autoRoam && mobs.length > 0) {
-          // 自动巡山御剑：优先追击 38 单位内聚宝金蝉，否则锁定最近妖群；对敌稳立定势，彻底取消绕圈打转
-          let targetMob = null;
-          let bestScore = Infinity;
-          for (let i = 0; i < mobs.length; i++) {
-            const m = mobs[i];
-            const d = Math.hypot(m.x - heroPos.x, m.z - heroPos.z);
-            const score = (m.species === 'treasure' && d < 38) ? d * 0.42 : d;
-            if (score < bestScore) {
-              bestScore = score;
-              targetMob = m;
-            }
+        } else if (autoRoam) {
+          const inHuntingZone = !isPointInSafeZone(heroPos.x, heroPos.z);
+          if (inHuntingZone && !roamAnchor) {
+            const nearLm = getNearestLandmark();
+            roamAnchor = {
+              x: heroPos.x,
+              z: heroPos.z,
+              id: (nearLm && !nearLm.isTown) ? nearLm.id : '',
+            };
           }
-          if (targetMob) {
-            const dx = targetMob.x - heroPos.x;
-            const dz = targetMob.z - heroPos.z;
-            const dist = Math.hypot(dx, dz) || 1;
-            if (dist <= 5.2) {
-              hasCombatFaceTarget = true;
-              combatFaceX = targetMob.x;
-              combatFaceZ = targetMob.z;
-            }
-            if (dist > 3.9) {
-              wishX = dx / dist;
-              wishZ = dz / dist;
-              moveFactor = 0.90;
-            } else if (dist < 1.8) {
-              wishX = -dx / dist;
-              wishZ = -dz / dist;
-              moveFactor = 0.28;
+          if (inHuntingZone && roamAnchor) {
+            const adx = roamAnchor.x - heroPos.x;
+            const adz = roamAnchor.z - heroPos.z;
+            const distFromAnchor = Math.hypot(adx, adz);
+            if (distFromAnchor > ROAM_LEASH_R) {
+              // 超出营地拴绳半径 (ROAM_LEASH_R = 26)：平稳返航至锚点后再索敌，绝不跨区追怪漂移
+              wishX = adx / (distFromAnchor || 1);
+              wishZ = adz / (distFromAnchor || 1);
+              moveFactor = 0.92;
             } else {
-              // 1.8 <= dist <= 3.9：稳立对峙（STAND FIRM）
-              wishX = 0;
-              wishZ = 0;
-              moveFactor = 0;
+              // 仅在 ROAM_LEASH_R 营地范围内索敌；优先追击营地内聚宝金蝉，否则锁定最近妖群
+              let targetMob = null;
+              let bestScore = Infinity;
+              for (let i = 0; i < mobs.length; i++) {
+                const m = mobs[i];
+                if (Math.hypot(m.x - roamAnchor.x, m.z - roamAnchor.z) > ROAM_LEASH_R) continue;
+                const d = Math.hypot(m.x - heroPos.x, m.z - heroPos.z);
+                const score = (m.species === 'treasure' && d < ROAM_LEASH_R) ? d * 0.42 : d;
+                if (score < bestScore) {
+                  bestScore = score;
+                  targetMob = m;
+                }
+              }
+              if (targetMob) {
+                const dx = targetMob.x - heroPos.x;
+                const dz = targetMob.z - heroPos.z;
+                const dist = Math.hypot(dx, dz) || 1;
+                if (dist <= 5.2) {
+                  hasCombatFaceTarget = true;
+                  combatFaceX = targetMob.x;
+                  combatFaceZ = targetMob.z;
+                }
+                if (dist > 3.9) {
+                  wishX = dx / dist;
+                  wishZ = dz / dist;
+                  moveFactor = 0.90;
+                } else if (dist < 1.8) {
+                  wishX = -dx / dist;
+                  wishZ = -dz / dist;
+                  moveFactor = 0.28;
+                } else {
+                  // 1.8 <= dist <= 3.9：稳立对峙（STAND FIRM）
+                  wishX = 0;
+                  wishZ = 0;
+                  moveFactor = 0;
+                }
+              } else {
+                // 营地内暂无妖物：围绕锚点 10 单位内轻巡候刷，不离区远走
+                const patrolAng = clockTime * 0.42;
+                const patrolR = 7.5;
+                const px = roamAnchor.x + Math.cos(patrolAng) * patrolR;
+                const pz = roamAnchor.z + Math.sin(patrolAng) * patrolR;
+                const pdx = px - heroPos.x;
+                const pdz = pz - heroPos.z;
+                const pdist = Math.hypot(pdx, pdz);
+                if (pdist > 1.2) {
+                  wishX = pdx / pdist;
+                  wishZ = pdz / pdist;
+                  moveFactor = Math.min(0.62, pdist * 0.18);
+                } else {
+                  wishX = 0;
+                  wishZ = 0;
+                  moveFactor = 0;
+                }
+              }
+            }
+          } else if (mobs.length > 0) {
+            // 自动巡山御剑兜底逻辑
+            let targetMob = null;
+            let bestScore = Infinity;
+            for (let i = 0; i < mobs.length; i++) {
+              const m = mobs[i];
+              const d = Math.hypot(m.x - heroPos.x, m.z - heroPos.z);
+              const score = (m.species === 'treasure' && d < 38) ? d * 0.42 : d;
+              if (score < bestScore) {
+                bestScore = score;
+                targetMob = m;
+              }
+            }
+            if (targetMob) {
+              const dx = targetMob.x - heroPos.x;
+              const dz = targetMob.z - heroPos.z;
+              const dist = Math.hypot(dx, dz) || 1;
+              if (dist <= 5.2) {
+                hasCombatFaceTarget = true;
+                combatFaceX = targetMob.x;
+                combatFaceZ = targetMob.z;
+              }
+              if (dist > 3.9) {
+                wishX = dx / dist;
+                wishZ = dz / dist;
+                moveFactor = 0.90;
+              } else if (dist < 1.8) {
+                wishX = -dx / dist;
+                wishZ = -dz / dist;
+                moveFactor = 0.28;
+              } else {
+                wishX = 0;
+                wishZ = 0;
+                moveFactor = 0;
+              }
             }
           }
         }
@@ -24985,6 +25347,26 @@
         }
         if (townWarpRingMesh) {
           townWarpRingMesh.rotation.z = clockTime * 1.1;
+        }
+        // 青云仙镇「护城天女」金环轻转、青瓷灵珠起伏与守城宝箱流光
+        if (qingyunHubGroup && qingyunHubGroup.visible) {
+          if (maidenHaloMesh) maidenHaloMesh.rotation.z = clockTime * 0.45;
+          if (maidenOrbMesh) {
+            maidenOrbMesh.position.y = 2.75 + Math.sin(clockTime * 2.2) * 0.14;
+            maidenOrbMesh.rotation.y = clockTime * 1.4;
+          }
+          if (maidenRibbonGroup) {
+            maidenRibbonGroup.rotation.y = Math.sin(clockTime * 1.1) * 0.08;
+          }
+          if (maidenChestGroup && maidenChestGroup.visible) {
+            for (let i = 0; i < maidenChestNodes.length; i++) {
+              const ch = maidenChestNodes[i];
+              if (!ch.group.visible) continue;
+              ch.ring.rotation.z = clockTime * 1.35 + ch.phase;
+              ch.orb.position.y = 1.18 + Math.sin(clockTime * 3.1 + ch.phase) * 0.14;
+              ch.orb.rotation.y = clockTime * 2.1 + ch.phase;
+            }
+          }
         }
         for (let i = 0; i < explorePoiMeshes3d.length; i++) {
           const ep = explorePoiMeshes3d[i];
@@ -25911,6 +26293,7 @@
       cleaveDirection,
       autoSlashNearest,
       interactAtScreenPoint,
+      syncMaidenEvent3D,
       pickLootOrChestAtScreen,
       setHideJunkDrops,
       spawnGroundDrop,

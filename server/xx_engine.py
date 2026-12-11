@@ -14,10 +14,12 @@ Implements:
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import math
 import random
 import secrets
+import threading
 import time
 from datetime import date
 from pathlib import Path
@@ -498,6 +500,647 @@ def max_spell_slots_for(stage: int, sub_layer: int) -> int:
     return 6
 
 
+# ---------------------------------------------------------------------------
+# Combat AI Presets & 「守护城镇天女 · 兽潮来袭」 Shared Event Manager
+# ---------------------------------------------------------------------------
+
+COMBAT_AI_VALID_HP_PCT = (0, 50, 65, 80)
+COMBAT_AI_VALID_MP_PCT = (0, 30, 50)
+COMBAT_AI_VALID_SPELL_MODES = ("auto", "elite_only", "manual")
+COMBAT_AI_PRESETS: dict[str, dict] = {
+    "balanced": {
+        "name": "稳健均衡",
+        "hp_pct": 65,
+        "mp_pct": 30,
+        "dan_poison_guard": True,
+        "spell_mode": "auto",
+        "auto_ult": True,
+    },
+    "aggressive": {
+        "name": "狂剑全开",
+        "hp_pct": 80,
+        "mp_pct": 50,
+        "dan_poison_guard": False,
+        "spell_mode": "auto",
+        "auto_ult": True,
+    },
+    "frugal": {
+        "name": "节俭省丹",
+        "hp_pct": 50,
+        "mp_pct": 0,
+        "dan_poison_guard": True,
+        "spell_mode": "elite_only",
+        "auto_ult": False,
+    },
+}
+
+MAIDEN_GATES: list[dict[str, str]] = [
+    {"id": "east", "name": "东·青龙门"},
+    {"id": "south", "name": "南·朱雀门"},
+    {"id": "west", "name": "西·白虎门"},
+    {"id": "north", "name": "北·玄武门"},
+]
+MAIDEN_GATE_MAP: dict[str, str] = {g["id"]: g["name"] for g in MAIDEN_GATES}
+MAIDEN_BOT_NAMES: list[str] = [
+    "青云剑客", "白鹤散人", "墨渊道长", "流霜仙子", "赤霄真人",
+    "玄冥剑尊", "紫霞仙姑", "沧海散修", "孤鸿剑主", "碧落道人",
+    "灵犀剑女", "寒江钓叟", "焚天炎君", "玉虚子", "星河剑圣",
+    "清风道童", "幽兰剑姬", "铁剑书生", "雷音尊者", "明月仙子",
+    "苍松老祖", "无涯剑客", "红莲道姑", "凌霄剑君", "霜华散人",
+    "玄武护法",
+]
+MAIDEN_RARE_WAVE_DROPS: list[tuple[str, str]] = [
+    ("exotic_ice", "万年玄冰"),
+    ("exotic_soil", "九天息壤"),
+    ("manual_sword_scroll", "上古剑诀残卷"),
+    ("gem_qingtian", "青田玉髓"),
+    ("gem_agate", "赤霞玛瑙"),
+]
+MAIDEN_BOSS_ROLL_DROPS: list[tuple[str, str]] = [
+    ("exotic_ice", "万年玄冰"),
+    ("exotic_soil", "九天息壤"),
+    ("chest_jade", "玄玉密匣"),
+]
+MAIDEN_ESSENCES: list[str] = ["ess_metal", "ess_wood", "ess_water", "ess_fire", "ess_earth"]
+MAIDEN_CHEST_MAX_PER_PLAYER = 3
+MAIDEN_GROUND_CHEST_COUNT = 12
+MAIDEN_EVENT_DURATION_SEC = 600.0
+MAIDEN_BOSS_FINAL_SEC = 180.0
+MAIDEN_REWARD_HOLD_SEC = 120.0
+MAIDEN_BOSS_MAX_HP = 120000
+
+
+class _MaidenEventManager:
+    """Thread-safe shared manager for 「守护城镇天女 · 兽潮来袭」 (12:00 & 20:00, 10 min + Drill)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.session_id: str = ""
+        self.title: str = "守护城镇天女 · 兽潮来袭"
+        self.phase: str = "idle"  # idle | wave | boss | reward
+        self.is_drill: bool = False
+        self.started_at: float = 0.0
+        self.ends_at: float = 0.0
+        self.reward_ends_at: float = 0.0
+        self.last_bot_sim_at: float = 0.0
+        self.bots: list[dict] = []
+        self.players: dict[str, dict] = {}
+        self.boss_name: str = "蚀天妖尊"
+        self.boss_gate: str | None = None
+        self.boss_hp: int = MAIDEN_BOSS_MAX_HP
+        self.boss_max_hp: int = MAIDEN_BOSS_MAX_HP
+        self.boss_defeated: bool = False
+        self.roll_winners: list[dict] = []
+        self.ground_chests: list[dict] = []
+
+    def _scheduled_window_for(self, now: float) -> tuple[str, str, float, float] | None:
+        lt = time.localtime(now)
+        day_str = time.strftime("%Y-%m-%d", lt)
+        sec_of_day = lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec
+        # 12:00:00 - 12:10:00 (43200..43800)
+        if 43200 <= sec_of_day < 43800:
+            start = now - (sec_of_day - 43200)
+            return f"{day_str}-noon", "午时兽潮 · 守护城镇天女", start, start + MAIDEN_EVENT_DURATION_SEC
+        # 20:00:00 - 20:10:00 (72000..72600)
+        if 72000 <= sec_of_day < 72600:
+            start = now - (sec_of_day - 72000)
+            return f"{day_str}-eve", "戌时兽潮 · 守护城镇天女", start, start + MAIDEN_EVENT_DURATION_SEC
+        return None
+
+    def _next_window_label(self, now: float) -> str:
+        if self.phase in ("wave", "boss"):
+            return "演武兽潮进行中" if self.is_drill else "兽潮来袭进行中"
+        if self.phase == "reward":
+            return "凯旋论功 · 拾取广场宝箱"
+        lt = time.localtime(now)
+        if lt.tm_hour < 12:
+            return "今日 12:00 午时兽潮"
+        if lt.tm_hour < 20:
+            return "今日 20:00 戌时兽潮"
+        return "明日 12:00 午时兽潮"
+
+    def _init_session_locked(
+        self,
+        session_id: str,
+        title: str,
+        started_at: float,
+        ends_at: float,
+        is_drill: bool,
+        now: float,
+    ) -> None:
+        self.session_id = session_id
+        self.title = title
+        self.is_drill = is_drill
+        self.started_at = started_at
+        self.ends_at = ends_at
+        self.reward_ends_at = 0.0
+        self.last_bot_sim_at = now
+        self.phase = "wave"
+        self.players = {}
+        self.boss_gate = None
+        self.boss_hp = MAIDEN_BOSS_MAX_HP
+        self.boss_max_hp = MAIDEN_BOSS_MAX_HP
+        self.boss_defeated = False
+        self.roll_winners = []
+        self.ground_chests = []
+
+        # Spawn 18..26 named cultivator bots distributed across the 4 gates
+        bot_count = random.randint(18, 26)
+        chosen = random.sample(MAIDEN_BOT_NAMES, k=min(bot_count, len(MAIDEN_BOT_NAMES)))
+        gate_ids = [g["id"] for g in MAIDEN_GATES]
+        self.bots = []
+        for idx, nm in enumerate(chosen):
+            self.bots.append({
+                "id": f"bot_{idx}",
+                "name": nm,
+                "gate": gate_ids[idx % len(gate_ids)],
+                "dps": random.uniform(18.0, 48.0),
+                "dmg": 0,
+            })
+
+    def _spawn_boss_locked(self, now: float, gate: str | None = None) -> None:
+        if self.phase != "wave":
+            return
+        self.phase = "boss"
+        self.boss_gate = gate if gate in MAIDEN_GATE_MAP else random.choice(list(MAIDEN_GATE_MAP.keys()))
+        self.boss_hp = self.boss_max_hp
+        self.boss_defeated = False
+        self.last_bot_sim_at = now
+        # Rally ~40% of bots toward the boss gate so gate defender counts shift dynamically
+        for b in self.bots:
+            if random.random() < 0.40:
+                b["gate"] = self.boss_gate
+
+    def _compute_leaderboard_locked(self, self_pid: str | None = None) -> list[dict]:
+        entries: list[dict] = []
+        for pid, p in self.players.items():
+            d = int(p.get("dmg", 0))
+            if d > 0:
+                entries.append({
+                    "id": pid,
+                    "name": str(p.get("name") or "剑修"),
+                    "dmg": d,
+                    "is_self": (pid == self_pid),
+                    "is_bot": False,
+                })
+        for b in self.bots:
+            d = int(b.get("dmg", 0))
+            if d > 0:
+                entries.append({
+                    "id": b["id"],
+                    "name": b["name"],
+                    "dmg": d,
+                    "is_self": False,
+                    "is_bot": True,
+                })
+        entries.sort(key=lambda x: x["dmg"], reverse=True)
+        top10 = entries[:10]
+        total_top = sum(x["dmg"] for x in top10)
+        for e in top10:
+            e["share_pct"] = round((e["dmg"] * 100.0 / total_top), 2) if total_top > 0 else 0.0
+        return top10
+
+    def _settle_boss_locked(self, now: float) -> None:
+        if self.phase == "reward":
+            return
+        self.boss_defeated = self.boss_hp <= 0
+        self.phase = "reward"
+        self.reward_ends_at = max(self.ends_at, now + MAIDEN_REWARD_HOLD_SEC)
+        self.ground_chests = [
+            {"idx": i, "picked": False, "picker": None}
+            for i in range(MAIDEN_GROUND_CHEST_COUNT)
+        ]
+        self.roll_winners = []
+        top10 = self._compute_leaderboard_locked()
+        total_top = sum(x["dmg"] for x in top10)
+        if top10 and total_top > 0:
+            weights = [max(1.0, float(x["dmg"])) for x in top10]
+            for item_id, item_name in MAIDEN_BOSS_ROLL_DROPS:
+                winner = random.choices(top10, weights=weights, k=1)[0]
+                self.roll_winners.append({
+                    "item_id": item_id,
+                    "item_name": item_name,
+                    "winner_id": winner["id"],
+                    "winner_name": winner["name"],
+                    "is_bot": bool(winner["is_bot"]),
+                    "share_pct": winner["share_pct"],
+                })
+
+    def _sync_locked(self, now: float) -> None:
+        # 1) Check scheduled 12:00 / 20:00 window if currently idle
+        win = self._scheduled_window_for(now)
+        if win is not None:
+            sid, title, start, end = win
+            if self.phase == "idle" or (not self.is_drill and self.session_id != sid):
+                self._init_session_locked(sid, title, start, end, is_drill=False, now=now)
+
+        # 2) Expire finished reward phase
+        if self.phase == "reward":
+            if now >= self.reward_ends_at:
+                self.phase = "idle"
+                self.is_drill = False
+                self.boss_gate = None
+            return
+
+        if self.phase == "idle":
+            return
+
+        # 3) Check transition from wave -> boss in final 3 minutes
+        rem = self.ends_at - now
+        if self.phase == "wave" and rem <= MAIDEN_BOSS_FINAL_SEC:
+            self._spawn_boss_locked(now)
+
+        # 4) Simulate periodic bot damage during boss phase
+        if self.phase == "boss":
+            dt_bot = min(15.0, max(0.0, now - self.last_bot_sim_at))
+            if dt_bot >= 1.0:
+                self.last_bot_sim_at = now
+                for b in self.bots:
+                    if self.boss_hp <= 0:
+                        break
+                    mult = 1.25 if b["gate"] == self.boss_gate else 0.55
+                    bdmg = max(5, int(round(b["dps"] * mult * dt_bot * random.uniform(0.85, 1.15))))
+                    dealt = min(self.boss_hp, bdmg)
+                    if dealt > 0:
+                        b["dmg"] = int(b.get("dmg", 0)) + dealt
+                        self.boss_hp = max(0, self.boss_hp - dealt)
+            if self.boss_hp <= 0 or now >= self.ends_at:
+                self._settle_boss_locked(now)
+        elif now >= self.ends_at:
+            self._spawn_boss_locked(now)
+            self._settle_boss_locked(now)
+
+    def is_player_defending(self, session_id: str, gate: str | None, now: float) -> bool:
+        if not session_id or gate not in MAIDEN_GATE_MAP:
+            return False
+        with self._lock:
+            self._sync_locked(now)
+            return self.phase in ("wave", "boss") and self.session_id == session_id
+
+    def start_drill(self, player_id: str, player_name: str, gate: str | None, now: float, force: bool = False) -> dict:
+        with self._lock:
+            self._sync_locked(now)
+            if self.phase in ("idle", "reward") or force:
+                sid = f"drill-{int(now)}-{secrets.token_hex(2)}"
+                self._init_session_locked(
+                    sid,
+                    "演武兽潮 · 守护城镇天女",
+                    now,
+                    now + MAIDEN_EVENT_DURATION_SEC,
+                    is_drill=True,
+                    now=now,
+                )
+            g = gate if gate in MAIDEN_GATE_MAP else "east"
+            p = self.players.setdefault(player_id, {
+                "name": player_name,
+                "gate": g,
+                "dmg": 0,
+                "contribution": 0,
+                "base_claimed": False,
+                "roll_delivered": False,
+                "chests_picked": 0,
+            })
+            p["name"] = player_name
+            p["gate"] = g
+            return {"session_id": self.session_id, "title": self.title, "gate": g, "phase": self.phase}
+
+    def join_gate(self, player_id: str, player_name: str, gate: str, now: float) -> dict:
+        if gate not in MAIDEN_GATE_MAP:
+            raise ValueError("无效城门方向，请选择东/南/西/北四门之一")
+        with self._lock:
+            self._sync_locked(now)
+            if self.phase not in ("wave", "boss"):
+                raise ValueError("当前暂无兽潮来袭，可点击「开启演武兽潮」立即体验！")
+            p = self.players.setdefault(player_id, {
+                "name": player_name,
+                "gate": gate,
+                "dmg": 0,
+                "contribution": 0,
+                "base_claimed": False,
+                "roll_delivered": False,
+                "chests_picked": 0,
+            })
+            p["name"] = player_name
+            p["gate"] = gate
+            return {"session_id": self.session_id, "gate": gate, "gate_name": MAIDEN_GATE_MAP[gate], "phase": self.phase}
+
+    def summon_boss(self, now: float, gate: str | None = None) -> dict:
+        with self._lock:
+            self._sync_locked(now)
+            if self.phase == "idle":
+                raise ValueError("当前未开启兽潮，请先开启演武兽潮或等待午时/戌时兽潮")
+            if self.phase == "reward":
+                raise ValueError("本次兽潮妖尊已伏诛，请拾取广场黄金宝箱")
+            if self.phase == "wave":
+                self._spawn_boss_locked(now, gate=gate)
+            return {
+                "session_id": self.session_id,
+                "boss_name": self.boss_name,
+                "boss_gate": self.boss_gate,
+                "boss_gate_name": MAIDEN_GATE_MAP.get(self.boss_gate or "east", "东·青龙门"),
+                "boss_hp": self.boss_hp,
+                "boss_max_hp": self.boss_max_hp,
+            }
+
+    def player_strike(self, player_id: str, player_name: str, base_dmg: int, now: float) -> dict:
+        with self._lock:
+            self._sync_locked(now)
+            if self.phase not in ("wave", "boss"):
+                raise ValueError("当前不在兽潮激战阶段")
+            default_gate = self.boss_gate if (self.phase == "boss" and self.boss_gate) else "east"
+            p = self.players.setdefault(player_id, {
+                "name": player_name,
+                "gate": default_gate,
+                "dmg": 0,
+                "contribution": 0,
+                "base_claimed": False,
+                "roll_delivered": False,
+                "chests_picked": 0,
+            })
+            p["name"] = player_name
+            if p.get("gate") not in MAIDEN_GATE_MAP:
+                p["gate"] = default_gate
+
+            dmg = max(120, int(base_dmg))
+            boss_killed_now = False
+            if self.phase == "boss":
+                if p["gate"] == self.boss_gate:
+                    dmg = int(round(dmg * 1.25))
+                dealt = min(self.boss_hp, dmg)
+                self.boss_hp = max(0, self.boss_hp - dealt)
+                p["dmg"] = int(p.get("dmg", 0)) + dealt
+                p["contribution"] = int(p.get("contribution", 0)) + max(10, dealt // 10)
+                if self.boss_hp <= 0:
+                    self._settle_boss_locked(now)
+                    boss_killed_now = True
+            else:
+                p["contribution"] = int(p.get("contribution", 0)) + max(15, dmg // 8)
+                dealt = dmg
+
+            return {
+                "session_id": self.session_id,
+                "phase": self.phase,
+                "gate": p["gate"],
+                "dmg": dealt,
+                "total_dmg": int(p.get("dmg", 0)),
+                "contribution": int(p.get("contribution", 0)),
+                "boss_killed_now": boss_killed_now,
+                "boss_hp": self.boss_hp,
+                "boss_max_hp": self.boss_max_hp,
+            }
+
+    def pop_pending_settlement(self, player_id: str, now: float) -> dict | None:
+        """If event is in reward phase, return one-time base reward & roll items for this player."""
+        with self._lock:
+            self._sync_locked(now)
+            if self.phase != "reward":
+                return None
+            p = self.players.get(player_id)
+            if not p:
+                return None
+            out: dict = {"session_id": self.session_id, "grant_base": False, "roll_items": []}
+            if int(p.get("dmg", 0)) > 0 and not p.get("base_claimed"):
+                p["base_claimed"] = True
+                out["grant_base"] = True
+            if not p.get("roll_delivered"):
+                p["roll_delivered"] = True
+                for rw in self.roll_winners:
+                    if rw.get("winner_id") == player_id:
+                        out["roll_items"].append((rw["item_id"], rw["item_name"]))
+            if not out["grant_base"] and not out["roll_items"]:
+                return None
+            return out
+
+    def pickup_chest(self, player_id: str, player_name: str, chest_idx: int | None, now: float) -> dict:
+        with self._lock:
+            self._sync_locked(now)
+            if self.phase != "reward":
+                raise ValueError("当前尚未进入战后宝箱拾取阶段")
+            p = self.players.setdefault(player_id, {
+                "name": player_name,
+                "gate": None,
+                "dmg": 0,
+                "contribution": 0,
+                "base_claimed": False,
+                "roll_delivered": False,
+                "chests_picked": 0,
+            })
+            if int(p.get("chests_picked", 0)) >= MAIDEN_CHEST_MAX_PER_PLAYER:
+                raise ValueError(f"本次兽潮每人限拾 {MAIDEN_CHEST_MAX_PER_PLAYER} 个广场黄金宝箱，您已达上限！")
+
+            target = None
+            if chest_idx is not None:
+                if chest_idx < 0 or chest_idx >= len(self.ground_chests):
+                    raise ValueError("无效宝箱编号")
+                if self.ground_chests[chest_idx]["picked"]:
+                    raise ValueError("该黄金宝箱已被道友捷足先登，请另选一个！")
+                target = self.ground_chests[chest_idx]
+            else:
+                target = next((c for c in self.ground_chests if not c["picked"]), None)
+                if target is None:
+                    raise ValueError("广场黄金宝箱已全部被拾取完毕！")
+
+            target["picked"] = True
+            target["picker"] = player_name
+            p["chests_picked"] = int(p.get("chests_picked", 0)) + 1
+            avail = sum(1 for c in self.ground_chests if not c["picked"])
+            return {
+                "session_id": self.session_id,
+                "chest_idx": target["idx"],
+                "chests_picked": int(p["chests_picked"]),
+                "chests_available": avail,
+            }
+
+    def snapshot_for(self, player_id: str, xx: dict, now: float) -> dict:
+        with self._lock:
+            self._sync_locked(now)
+            p = self.players.get(player_id)
+            player_gate = p.get("gate") if p else None
+            # Count defenders per gate
+            gate_counts = {g["id"]: 0 for g in MAIDEN_GATES}
+            if self.phase != "idle":
+                for b in self.bots:
+                    if b["gate"] in gate_counts:
+                        gate_counts[b["gate"]] += 1
+                for pl in self.players.values():
+                    pg = pl.get("gate")
+                    if pg in gate_counts:
+                        gate_counts[pg] += 1
+
+            gates_view = [
+                {
+                    "id": g["id"],
+                    "name": g["name"],
+                    "defenders": gate_counts[g["id"]],
+                    "is_boss_gate": (self.phase in ("boss", "reward") and self.boss_gate == g["id"]),
+                    "is_player_gate": (player_gate == g["id"]),
+                }
+                for g in MAIDEN_GATES
+            ]
+
+            if self.phase in ("wave", "boss"):
+                rem_sec = max(0, int(round(self.ends_at - now)))
+            elif self.phase == "reward":
+                rem_sec = max(0, int(round(self.reward_ends_at - now)))
+            else:
+                rem_sec = 0
+
+            lb_raw = self._compute_leaderboard_locked(self_pid=player_id) if self.phase in ("boss", "reward") else []
+            leaderboard = [
+                {
+                    "name": e["name"],
+                    "dmg": e["dmg"],
+                    "share_pct": e["share_pct"],
+                    "is_self": e["is_self"],
+                    "is_bot": e["is_bot"],
+                }
+                for e in lb_raw
+            ]
+            roll_view = [
+                {
+                    "item_id": r["item_id"],
+                    "item_name": r["item_name"],
+                    "winner_name": r["winner_name"],
+                    "is_self": (r.get("winner_id") == player_id),
+                    "is_bot": r["is_bot"],
+                    "share_pct": r["share_pct"],
+                }
+                for r in self.roll_winners
+            ]
+
+            m_st = xx.get("maiden") or {}
+            last_drops = list(m_st.get("last_drops") or []) if m_st.get("session_id") == self.session_id else []
+            double_exp = self.phase in ("wave", "boss") and (player_gate in MAIDEN_GATE_MAP)
+
+            return {
+                "active": self.phase != "idle",
+                "phase": self.phase,
+                "session_id": self.session_id,
+                "title": self.title,
+                "remaining_sec": rem_sec,
+                "next_window_label": self._next_window_label(now),
+                "gates": gates_view,
+                "player_gate": player_gate,
+                "double_exp_active": double_exp,
+                "boss": {
+                    "name": self.boss_name,
+                    "gate": self.boss_gate,
+                    "gate_name": MAIDEN_GATE_MAP.get(self.boss_gate, "") if self.boss_gate else "",
+                    "hp": self.boss_hp if self.phase in ("boss", "reward") else self.boss_max_hp,
+                    "max_hp": self.boss_max_hp,
+                    "defeated": self.boss_defeated,
+                },
+                "leaderboard": leaderboard,
+                "roll_winners": roll_view,
+                "base_claimed": bool(p.get("base_claimed", False)) if p else False,
+                "chests_available": sum(1 for c in self.ground_chests if not c["picked"]) if self.phase == "reward" else 0,
+                "chests_picked": int(p.get("chests_picked", 0)) if p else 0,
+                "chests_max": MAIDEN_CHEST_MAX_PER_PLAYER,
+                "ground_chests": [dict(c) for c in self.ground_chests] if self.phase == "reward" else [],
+                "last_drops": last_drops[-10:],
+            }
+
+
+_MAIDEN_MGR = _MaidenEventManager()
+
+
+def _maiden_player_id(engine: object, st: dict) -> str:
+    return str(getattr(engine, "account_id", "") or st.get("account_id") or st.get("name") or "player")
+
+
+def _is_player_defending_maiden(st: dict, now: float | None = None) -> bool:
+    xx = st.get("xx")
+    if not isinstance(xx, dict):
+        return False
+    m = xx.get("maiden")
+    if not isinstance(m, dict):
+        return False
+    ts = time.time() if now is None else float(now)
+    return _MAIDEN_MGR.is_player_defending(str(m.get("session_id") or ""), m.get("gate"), ts)
+
+
+def _record_maiden_drop(xx: dict, session_id: str, label: str) -> None:
+    m = xx.setdefault("maiden", {"session_id": "", "gate": None, "last_auto_tick": 0.0, "last_drops": []})
+    if m.get("session_id") != session_id:
+        m["session_id"] = session_id
+        m["last_drops"] = []
+    drops = m.setdefault("last_drops", [])
+    drops.append(label)
+    if len(drops) > 12:
+        del drops[:-12]
+
+
+def _deliver_maiden_settlement(engine: object, st: dict, xx: dict, now: float) -> None:
+    pid = _maiden_player_id(engine, st)
+    pending = _MAIDEN_MGR.pop_pending_settlement(pid, now)
+    if not pending:
+        return
+    r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
+    sid = pending["session_id"]
+    if pending["grant_base"]:
+        st["gold"] = int(st.get("gold", 0)) + 2000
+        add_item(xx, r_stage, "chest_wood", 1, quality="common")
+        ess_picks = random.choices(MAIDEN_ESSENCES, k=2)
+        ess_names = []
+        for eid in ess_picks:
+            add_item(xx, r_stage, eid, 1, quality="common")
+            ess_names.append(CAT.ITEMS[eid]["name"])
+        _record_maiden_drop(xx, sid, f"保底赏赐：灵金+2000、蒙尘木匣×1、{'、'.join(ess_names)}")
+        engine._log(f"🏆 守护城镇天女保底赏赐到账：灵金+2000、蒙尘木匣×1、{'、'.join(ess_names)}！")
+    for iid, nm in pending["roll_items"]:
+        add_item(xx, r_stage, iid, 1, quality="rare")
+        _record_maiden_drop(xx, sid, f"前十Roll中大奖：{nm}×1")
+        engine._log(f"🎉 天降鸿运！你在【蚀天妖尊】前十伤害Roll点中斩获珍宝「{nm}」×1！")
+
+
+def _execute_maiden_strike_core(engine: object, st: dict, xx: dict, stats: dict, now: float, log_it: bool = True) -> dict:
+    pid = _maiden_player_id(engine, st)
+    pname = str(st.get("name") or "剑修")
+    r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
+    avg_atk = (float(stats.get("dc_min", 10)) + float(stats.get("dc_max", 14))) * 0.5
+    base_dmg = max(120, int(round(avg_atk * (4.5 + r_stage * 1.6) * random.uniform(0.90, 1.15))))
+    res = _MAIDEN_MGR.player_strike(pid, pname, base_dmg, now)
+    m = xx.setdefault("maiden", {"session_id": "", "gate": None, "last_auto_tick": 0.0, "last_drops": []})
+    if m.get("session_id") != res["session_id"]:
+        m["session_id"] = res["session_id"]
+        m["last_drops"] = []
+    m["gate"] = res["gate"]
+
+    # Small gold per wave/strike
+    gold_gain = random.randint(25, 60) + r_stage * 15
+    st["gold"] = int(st.get("gold", 0)) + gold_gain
+    res["gold_gain"] = gold_gain
+    res["rare_drop"] = None
+
+    # ~12% chance per wave/strike for rare 天材地宝
+    if random.random() < 0.12:
+        iid, nm = random.choice(MAIDEN_RARE_WAVE_DROPS)
+        add_item(xx, r_stage, iid, 1, quality="rare")
+        res["rare_drop"] = {"item_id": iid, "name": nm}
+        _record_maiden_drop(xx, res["session_id"], f"天材地宝：{nm}×1")
+        if log_it:
+            engine._log(f"✨ 击退兽潮奇遇！获得天材地宝「{nm}」×1！")
+
+    if res.get("boss_killed_now"):
+        _deliver_maiden_settlement(engine, st, xx, now)
+        if log_it:
+            engine._log("⚔️ 蚀天妖尊已伏诛！广场散落 12 个黄金宝箱，快去拾取（限 3 个）！")
+    return res
+
+
+def _maiden_auto_tick_and_settle(engine: object, st: dict, xx: dict, stats: dict, now: float) -> None:
+    _deliver_maiden_settlement(engine, st, xx, now)
+    if not _is_player_defending_maiden(st, now):
+        return
+    m = xx.setdefault("maiden", {"session_id": "", "gate": None, "last_auto_tick": 0.0, "last_drops": []})
+    if now - float(m.get("last_auto_tick", 0.0)) >= 5.0:
+        m["last_auto_tick"] = now
+        try:
+            _execute_maiden_strike_core(engine, st, xx, stats, now, log_it=True)
+        except ValueError:
+            pass
+
+
 def _default_xx_state(st: dict, now: float | None = None) -> dict:
     ts = time.time() if now is None else float(now)
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
@@ -645,7 +1288,21 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
                 "mp_pill_id": "pill_mp_t1",
                 "retreat_no_pill": True,
             },
+            "ai": {
+                "hp_pct": 65,
+                "mp_pct": 30,
+                "dan_poison_guard": True,
+                "spell_mode": "auto",
+                "auto_ult": True,
+                "preset": "balanced",
+            },
             "talisman_buff": None,
+        },
+        "maiden": {
+            "session_id": "",
+            "gate": None,
+            "last_auto_tick": 0.0,
+            "last_drops": [],
         },
         "guide8": {
             "dismissed": False,
@@ -689,7 +1346,7 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
             else:
                 xx.setdefault(k, v)
     # Deep ensure nested dicts
-    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "wardrobe", "locks", "sword_elements", "bagua", "coop_raids", "soul_worker", "combat", "guide8"):
+    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "wardrobe", "locks", "sword_elements", "bagua", "coop_raids", "soul_worker", "combat", "maiden", "guide8"):
         sub_b = base[nest]
         sub_x = xx.setdefault(nest, {})
         for nk, nv in sub_b.items():
@@ -717,6 +1374,22 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
         xx["guide8"]["counters"].setdefault(ck, cv)
     for mk, mv in base["combat"]["mind"].items():
         xx["combat"]["mind"].setdefault(mk, mv)
+    ai_cfg = xx["combat"].setdefault("ai", {})
+    if not isinstance(ai_cfg, dict):
+        ai_cfg = {}
+        xx["combat"]["ai"] = ai_cfg
+    for ak, av in base["combat"]["ai"].items():
+        ai_cfg.setdefault(ak, av)
+    if int(ai_cfg.get("hp_pct", 65)) not in COMBAT_AI_VALID_HP_PCT:
+        ai_cfg["hp_pct"] = 65
+    if int(ai_cfg.get("mp_pct", 30)) not in COMBAT_AI_VALID_MP_PCT:
+        ai_cfg["mp_pct"] = 30
+    ai_cfg["dan_poison_guard"] = bool(ai_cfg.get("dan_poison_guard", True))
+    if str(ai_cfg.get("spell_mode") or "auto") not in COMBAT_AI_VALID_SPELL_MODES:
+        ai_cfg["spell_mode"] = "auto"
+    ai_cfg["auto_ult"] = bool(ai_cfg.get("auto_ult", True))
+    if str(ai_cfg.get("preset") or "balanced") not in COMBAT_AI_PRESETS:
+        ai_cfg["preset"] = "balanced"
     # Commissions day refresh & offline_mode validation
     _refresh_daily_commissions(xx)
     if str(xx.get("offline_mode") or "") not in ("wander", "meditate", "rest"):
@@ -787,9 +1460,50 @@ def _refill_daily_quota(xx: dict) -> None:
         cult["daily_day"] = today
 
 
-def calc_cult_exp_per_hr(st: dict, mode: str | None = None) -> tuple[float, float]:
+def calc_area_hunt_exp_mult(st: dict, area_id: str, now: float | None = None) -> float:
+    """Compute realistic per-area hunt EXP/hr multiplier:
+    - Stage/sub-layer difficulty factor
+    - Elite zone bonus (+15%)
+    - Element counter affinity (+8% if player counters beast, -6% if countered)
+    - Deterministic area 灵脉 variance (0.93..1.12) + live ±4% 灵脉潮汐 wave
+    """
+    area = BC.AREAS.get(area_id) or BC.AREAS["0:稻草人"]
+    r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
+    area_stage = int(area.get("req_stage", 0))
+    area_sub = max(1, int(area.get("req_sub_layer", 1)))
+
+    stage_diff_mult = 1.0 + max(-0.12, min(0.35, (area_stage - r_stage) * 0.14 + (area_sub - 1) * 0.025))
+    elite_mult = 1.15 if bool(area.get("elite", False)) else 1.0
+
+    xx = ensure_xx_state(st)
+    primary = xx["sword_elements"].get("primary")
+    beast_el = area_beast_element(area_id)
+    if primary and CAT.ELEMENT_CTR.get(primary) == beast_el:
+        el_aff_mult = 1.08
+    elif primary and CAT.ELEMENT_CTR.get(beast_el) == primary:
+        el_aff_mult = 0.94
+    else:
+        el_aff_mult = 1.0
+
+    h_val = int.from_bytes(hashlib.md5(str(area_id).encode("utf-8")).digest()[:4], "big")
+    vein_base = 0.93 + ((h_val % 10000) / 10000.0) * 0.19
+    hash_seed = (h_val % 6283) / 1000.0
+    ts = time.time() if now is None else float(now)
+    tide_wave = 1.0 + math.sin(ts / 180.0 + hash_seed) * 0.04
+
+    return stage_diff_mult * elite_mult * el_aff_mult * vein_base * tide_wave
+
+
+def calc_cult_exp_per_hr(
+    st: dict,
+    mode: str | None = None,
+    area_id: str | None = None,
+    now: float | None = None,
+) -> tuple[float, float]:
     """Return (exp_per_hr, activity_factor) using exact blueprint formula:
     12 * stage_mult * spirit_loc_mult * art_tier_mult * meridian_mult * (1 + art_prof_bonus) * activity_factor
+    When mode=='hunt' and area_id is given, applies per-area 灵脉/精英/五行/境界 difficulty variance.
+    During active 「守护城镇天女」 defense, multiplies cultivation EXP by 2.0x.
     """
     xx = ensure_xx_state(st)
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
@@ -818,14 +1532,19 @@ def calc_cult_exp_per_hr(st: dict, mode: str | None = None) -> tuple[float, floa
     act_factor = float(CAT.ACTIVITY_FACTORS.get(cur_mode, 1.0))
 
     # Active LingShan food cultivation buff (青草养气汤等) & Bagua cult_pct bonus
+    ts = time.time() if now is None else float(now)
     fb = xx.get("food_buffs") or {}
     food_cult_mult = 1.0
-    if float(fb.get("cult_exp_until", 0.0)) > time.time() and int(fb.get("cult_exp_pct", 0)) > 0:
+    if float(fb.get("cult_exp_until", 0.0)) > ts and int(fb.get("cult_exp_pct", 0)) > 0:
         food_cult_mult += int(fb["cult_exp_pct"]) / 100.0
     bg_bon = _calc_bagua_bonuses(xx, forge_lv=int((st.get("flying_sword") or {}).get("forge_lv", 0)))
     bagua_cult_mult = 1.0 + (float(bg_bon.get("cult_pct", 0.0)) / 100.0)
 
     exp_hr = 12.0 * stage_mult * spirit_loc_mult * art_tier_mult * meridian_mult * (1.0 + art_prof_bonus) * act_factor * food_cult_mult * bagua_cult_mult
+    if cur_mode == "hunt" and area_id:
+        exp_hr *= calc_area_hunt_exp_mult(st, area_id, now=ts)
+    if _is_player_defending_maiden(st, now=ts):
+        exp_hr *= 2.0
     return round(exp_hr, 2), act_factor
 
 
@@ -1185,10 +1904,16 @@ def _consume_combat_pill(
     return False
 
 
-def _select_ready_spell(xx: dict, st: dict, stats: dict, now: float) -> dict:
+def _select_ready_spell(xx: dict, st: dict, stats: dict, now: float, area: dict | None = None) -> dict:
     se = xx["sword_elements"]
     comb = xx["combat"]
     mind = comb["mind"]
+    ai_cfg = comb.get("ai") or {}
+    spell_mode = str(ai_cfg.get("spell_mode") or "auto")
+    auto_ult = bool(ai_cfg.get("auto_ult", True))
+    is_elite_or_boss = bool(st.get("boss_battle")) or bool((area or {}).get("elite", False))
+    allow_active_spells = (spell_mode == "auto") or (spell_mode == "elite_only" and is_elite_or_boss)
+
     strategy = str(mind.get("strategy") or "combo")
     primary = se.get("primary")
     cur_mp = int(comb.get("mp", 0))
@@ -1216,6 +1941,10 @@ def _select_ready_spell(xx: dict, st: dict, stats: dict, now: float) -> dict:
             continue
         if sp.get("layer", 0) == 0 and fallback is None:
             fallback = sp
+        if sp.get("layer", 0) > 0 and not allow_active_spells:
+            continue
+        if not auto_ult and (int(sp.get("layer", 0)) >= 4 or bool(sp.get("is_ult"))):
+            continue
         if float(cds.get(sid, 0.0)) > now:
             continue
         mp_cost = _spell_mp_cost(xx, sp)
@@ -1617,16 +2346,23 @@ def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: floa
             engine._log("🌿 调息完毕，继续御剑斩妖！")
         return
 
-    # 2) Heart-Method auto pills & retreat check
+    # 2) Heart-Method & Combat AI auto pills & retreat check
+    ai_cfg = comb.get("ai") or {}
+    ai_hp_pct = int(ai_cfg.get("hp_pct", 65))
+    ai_mp_pct = int(ai_cfg.get("mp_pct", 30))
+    poison_guard = bool(ai_cfg.get("dan_poison_guard", True))
+
     hp_pct = (cur_hp * 100.0) / max_hp
     mp_pct = (cur_mp * 100.0) / m_mp
 
-    if hp_pct <= float(mind.get("hp_pill_pct", 35)):
+    pill_allowed = not (poison_guard and float(comb.get("dan_poison", 0.0)) >= 60.0)
+    if ai_hp_pct > 0 and hp_pct <= float(ai_hp_pct) and pill_allowed:
         _consume_combat_pill(engine, st, xx, stats, "hp", str(mind.get("hp_pill_id") or "pill_hp_t1"))
         cur_hp = int(st["hp"])
         hp_pct = (cur_hp * 100.0) / max_hp
 
-    if mp_pct <= float(mind.get("mp_pill_pct", 30)):
+    pill_allowed = not (poison_guard and float(comb.get("dan_poison", 0.0)) >= 60.0)
+    if ai_mp_pct > 0 and mp_pct <= float(ai_mp_pct) and pill_allowed:
         _consume_combat_pill(engine, st, xx, stats, "mp", str(mind.get("mp_pill_id") or "pill_mp_t1"))
         cur_mp = int(comb["mp"])
 
@@ -1655,7 +2391,7 @@ def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: floa
     unl = se.get("unlocked_spells") or {}
 
     for _ in range(casts):
-        sp = _select_ready_spell(xx, st, stats, now)
+        sp = _select_ready_spell(xx, st, stats, now, area=area)
         res = _resolve_single_spell_cast(engine, st, xx, stats, sp, area_id, area, now, is_basic=(sp.get("layer", 0) == 0))
         if res["killed"]:
             if int(sched.get("remaining_count", 0)) > 0:
@@ -1695,9 +2431,10 @@ def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: floa
             st["shield"] = 0
             st["hp"] = max(1, int(st["hp"]) - (inc - sh))
 
-        # Re-check Heart-Method after retaliation
+        # Re-check Heart-Method & Combat AI after retaliation
         hp_pct_after = (int(st["hp"]) * 100.0) / max_hp
-        if hp_pct_after <= float(mind.get("hp_pill_pct", 35)):
+        pill_allowed_after = not (poison_guard and float(comb.get("dan_poison", 0.0)) >= 60.0)
+        if ai_hp_pct > 0 and hp_pct_after <= float(ai_hp_pct) and pill_allowed_after:
             _consume_combat_pill(engine, st, xx, stats, "hp", str(mind.get("hp_pill_id") or "pill_hp_t1"))
             hp_pct_after = (int(st["hp"]) * 100.0) / max_hp
         if hp_pct_after <= float(mind.get("retreat_hp_pct", 20)):
@@ -1747,9 +2484,13 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
             if regen_hp > 0:
                 st["hp"] = min(max_hp, cur_hp + regen_hp)
 
-    # 3) Unified 行中修 cultivation EXP
-    exp_hr, _ = calc_cult_exp_per_hr(st, mode=mode)
+    # 3) Unified 行中修 cultivation EXP (with area-specific hunt multiplier & 2.0x Maiden defense bonus)
+    hunt_area_id = str(sched.get("target_id") or st.get("area") or "0:稻草人") if mode == "hunt" else None
+    exp_hr, _ = calc_cult_exp_per_hr(st, mode=mode, area_id=hunt_area_id, now=now)
     _grant_xx_exp(engine, st, (exp_hr / 3600.0) * dt_eff)
+
+    # 3A) 「守护城镇天女 · 兽潮来袭」 auto-defense tick & post-battle settlement
+    _maiden_auto_tick_and_settle(engine, st, xx, stats, now)
 
     # 3B) Parallel Sword Soul life-skill worker (unlocks at 炼气境 realm_stage >= 1, efficiency scales with forge_lv)
     sw = xx.get("soul_worker") or {}
@@ -2020,7 +2761,7 @@ def compute_hunt_preview(engine: object, st: dict, area_id: str) -> dict:
     sec_per_kill = max(2.2, hits_to_kill * 1.15 + 1.0)
     kills_per_hr = round(3600.0 / sec_per_kill, 1)
 
-    exp_per_hr, _ = calc_cult_exp_per_hr(st, mode="hunt")
+    exp_per_hr, _ = calc_cult_exp_per_hr(st, mode="hunt", area_id=area_id)
     gold_per_hr = int(round(kills_per_hr * float(area["gold"])))
 
     # Incoming DPS vs HP pill sustainability
@@ -3875,6 +4616,134 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         engine._log(f"⚔ 共斗「{raid['name']}」暂未能破阵（不消耗今日胜场次数），建议补齐【{miss_txt}】后重试！")
         return True, f"未能攻破「{raid['name']}」（不扣除胜场次数），建议调整阵容补齐【{miss_txt}】再战！", extra
 
+    # 34. xx_combat_ai_set
+    if act == "xx_combat_ai_set":
+        ai_cfg = xx["combat"]["ai"]
+        preset = str(body.get("preset") or "").strip()
+        if preset:
+            if preset not in COMBAT_AI_PRESETS:
+                raise ValueError(f"无效战斗AI预设：{preset}（可选 balanced / aggressive / frugal）")
+            p = COMBAT_AI_PRESETS[preset]
+            ai_cfg["preset"] = preset
+            ai_cfg["hp_pct"] = int(p["hp_pct"])
+            ai_cfg["mp_pct"] = int(p["mp_pct"])
+            ai_cfg["dan_poison_guard"] = bool(p["dan_poison_guard"])
+            ai_cfg["spell_mode"] = str(p["spell_mode"])
+            ai_cfg["auto_ult"] = bool(p["auto_ult"])
+
+        if "hp_pct" in body and body["hp_pct"] is not None:
+            v_hp = int(body["hp_pct"])
+            if v_hp not in COMBAT_AI_VALID_HP_PCT:
+                raise ValueError(f"气血自动吃丹阈值仅支持 {COMBAT_AI_VALID_HP_PCT}")
+            ai_cfg["hp_pct"] = v_hp
+
+        if "mp_pct" in body and body["mp_pct"] is not None:
+            v_mp = int(body["mp_pct"])
+            if v_mp not in COMBAT_AI_VALID_MP_PCT:
+                raise ValueError(f"剑意自动吃丹阈值仅支持 {COMBAT_AI_VALID_MP_PCT}")
+            ai_cfg["mp_pct"] = v_mp
+
+        if "dan_poison_guard" in body and body["dan_poison_guard"] is not None:
+            ai_cfg["dan_poison_guard"] = bool(body["dan_poison_guard"])
+
+        if "spell_mode" in body and body["spell_mode"] is not None:
+            sm = str(body["spell_mode"]).strip()
+            if sm not in COMBAT_AI_VALID_SPELL_MODES:
+                raise ValueError(f"无效飞剑施法模式：{sm}（可选 auto / elite_only / manual）")
+            ai_cfg["spell_mode"] = sm
+
+        if "auto_ult" in body and body["auto_ult"] is not None:
+            ai_cfg["auto_ult"] = bool(body["auto_ult"])
+
+        extra["combat_ai"] = dict(ai_cfg)
+        p_nm = (COMBAT_AI_PRESETS.get(ai_cfg["preset"]) or {}).get("name", ai_cfg["preset"])
+        return True, f"已更新战斗AI策略（{p_nm} · 气血{ai_cfg['hp_pct']}% · 剑意{ai_cfg['mp_pct']}% · 施法:{ai_cfg['spell_mode']}）", extra
+
+    # 35. xx_maiden_start_drill
+    if act == "xx_maiden_start_drill":
+        pid = _maiden_player_id(engine, st)
+        pname = str(st.get("name") or "剑修")
+        gate = str(body.get("gate") or "east").strip()
+        if gate not in MAIDEN_GATE_MAP:
+            gate = "east"
+        force = bool(body.get("force", False))
+        res = _MAIDEN_MGR.start_drill(pid, pname, gate, now, force=force)
+        m = xx.setdefault("maiden", {"session_id": "", "gate": None, "last_auto_tick": 0.0, "last_drops": []})
+        m["session_id"] = res["session_id"]
+        m["gate"] = res["gate"]
+        m["last_auto_tick"] = now
+        m["last_drops"] = []
+        extra["maiden_event"] = _MAIDEN_MGR.snapshot_for(pid, xx, now)
+        engine._log(f"🔔 演武兽潮已开启！您已率剑镇守【{MAIDEN_GATE_MAP[res['gate']]}】，修为收益 2.0×！")
+        return True, f"演武兽潮开启！已驻守【{MAIDEN_GATE_MAP[res['gate']]}】（守护期间修为 2.0×）", extra
+
+    # 36. xx_maiden_join_gate
+    if act == "xx_maiden_join_gate":
+        pid = _maiden_player_id(engine, st)
+        pname = str(st.get("name") or "剑修")
+        gate = str(body.get("gate") or "").strip()
+        res = _MAIDEN_MGR.join_gate(pid, pname, gate, now)
+        m = xx.setdefault("maiden", {"session_id": "", "gate": None, "last_auto_tick": 0.0, "last_drops": []})
+        if m.get("session_id") != res["session_id"]:
+            m["session_id"] = res["session_id"]
+            m["last_drops"] = []
+        m["gate"] = res["gate"]
+        extra["maiden_event"] = _MAIDEN_MGR.snapshot_for(pid, xx, now)
+        engine._log(f"🏯 您已御剑驰援【{res['gate_name']}】，守护城镇天女期间修为 2.0×！")
+        return True, f"已驰援镇守【{res['gate_name']}】（2.0× 修为增益生效中）", extra
+
+    # 37. xx_maiden_summon_boss
+    if act == "xx_maiden_summon_boss":
+        pid = _maiden_player_id(engine, st)
+        req_gate = str(body.get("gate") or "").strip() or None
+        res = _MAIDEN_MGR.summon_boss(now, gate=req_gate)
+        extra["maiden_event"] = _MAIDEN_MGR.snapshot_for(pid, xx, now)
+        engine._log(f"👹 妖云蔽日！世界首领【{res['boss_name']}】降临【{res['boss_gate_name']}】！")
+        return True, f"世界首领「{res['boss_name']}」已降临【{res['boss_gate_name']}】，速去合击！", extra
+
+    # 38. xx_maiden_strike
+    if act == "xx_maiden_strike":
+        stats = engine._stats()
+        res = _execute_maiden_strike_core(engine, st, xx, stats, now, log_it=True)
+        pid = _maiden_player_id(engine, st)
+        extra["maiden_strike"] = res
+        extra["maiden_event"] = _MAIDEN_MGR.snapshot_for(pid, xx, now)
+        drop_txt = f" · 奇遇获「{res['rare_drop']['name']}」×1！" if res.get("rare_drop") else ""
+        if res["phase"] == "boss" or res.get("boss_killed_now"):
+            return True, f"御剑重创蚀天妖尊 -{res['dmg']}（累计 {res['total_dmg']}）· 灵金+{res['gold_gain']}{drop_txt}", extra
+        return True, f"击退一波兽潮（伤害 {res['dmg']}）· 灵金+{res['gold_gain']}{drop_txt}", extra
+
+    # 39. xx_maiden_pickup_chest
+    if act == "xx_maiden_pickup_chest":
+        pid = _maiden_player_id(engine, st)
+        pname = str(st.get("name") or "剑修")
+        raw_idx = body.get("chest_idx")
+        c_idx = int(raw_idx) if raw_idx is not None and str(raw_idx).strip() != "" else None
+        res = _MAIDEN_MGR.pickup_chest(pid, pname, c_idx, now)
+
+        gold_gain = random.randint(350, 650) + r_stage * 120
+        st["gold"] = int(st.get("gold", 0)) + gold_gain
+        if random.random() < 0.20:
+            loot_id = random.choice(["chest_bronze", "gem_qingtian", "gem_agate"])
+            loot_q = "rare"
+        else:
+            loot_id = random.choice(["chest_wood"] + MAIDEN_ESSENCES)
+            loot_q = "common"
+        add_item(xx, r_stage, loot_id, 1, quality=loot_q)
+        loot_name = CAT.ITEMS[loot_id]["name"]
+        _record_maiden_drop(xx, res["session_id"], f"黄金宝箱#{res['chest_idx'] + 1}：灵金+{gold_gain}、{loot_name}×1")
+        extra["chest_reward"] = {
+            "chest_idx": res["chest_idx"],
+            "gold": gold_gain,
+            "item_id": loot_id,
+            "item_name": loot_name,
+            "chests_picked": res["chests_picked"],
+            "chests_max": MAIDEN_CHEST_MAX_PER_PLAYER,
+        }
+        extra["maiden_event"] = _MAIDEN_MGR.snapshot_for(pid, xx, now)
+        engine._log(f"🎁 拾取广场黄金宝箱（{res['chests_picked']}/{MAIDEN_CHEST_MAX_PER_PLAYER}）：灵金+{gold_gain}、「{loot_name}」×1！")
+        return True, f"拾取黄金宝箱（{res['chests_picked']}/{MAIDEN_CHEST_MAX_PER_PLAYER}）：灵金+{gold_gain}、「{loot_name}」×1！", extra
+
     return False, "", {}
 
 
@@ -4486,7 +5355,9 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
     mode = str(sched.get("mode") or "meditate")
     cyc = max(0.5, float(sched.get("cycle_sec", 3.0)))
     prog_pct = int(max(0, min(100, round((float(sched.get("progress", 0.0)) / cyc) * 100.0))))
-    exp_hr, act_factor = calc_cult_exp_per_hr(st, mode=mode)
+    hunt_area_id = str(sched.get("target_id") or st.get("area") or "0:稻草人") if mode == "hunt" else None
+    exp_hr, act_factor = calc_cult_exp_per_hr(st, mode=mode, area_id=hunt_area_id, now=now)
+    _deliver_maiden_settlement(engine, st, xx, now)
 
     # Breakthrough snapshot
     max_exp = CAT.get_layer_exp(r_stage, sub_l)
@@ -4958,10 +5829,13 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "dan_poison_state": _dan_poison_state(poison),
             "resting_in_hunt": bool(comb.get("resting_in_hunt", False)),
             "mind": dict(comb["mind"]),
+            "ai": dict(comb["ai"]),
             "presets": CAT.MIND_PRESETS,
             "strategies": CAT.MIND_STRATEGIES,
             "area_previews": area_previews,
         },
+        "combat_ai": dict(comb["ai"]),
+        "maiden_event": _MAIDEN_MGR.snapshot_for(_maiden_player_id(engine, st), xx, now),
         "life_skills": life_view,
         "gather_nodes": gather_view,
         "craft_quality_pref": craft_pref,

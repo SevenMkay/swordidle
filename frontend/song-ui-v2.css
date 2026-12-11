@@ -2575,3 +2575,318 @@ body.web-world-body .web-act-main {
     margin-left: 0;
   }
 }
+
+/* ==================== 14. 挂机策略 · 吃药与施法 & 护城天女兽潮 (sw97-maiden) ==================== */
+.v2-cai-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.v2-cai-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.v2-cai-preset-btn {
+  padding: 5px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--v2-bronze-line);
+  background: linear-gradient(180deg, #fffdf8 0%, #f3ecda 100%);
+  color: var(--v2-ink);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.v2-cai-preset-btn.is-active {
+  background: #255d4f;
+  border-color: #19453a;
+  color: #fffdf7;
+}
+
+.v2-cai-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.v2-cai-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--v2-ink-muted);
+  white-space: nowrap;
+}
+
+.v2-cai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.v2-cai-chip {
+  padding: 3px 7px;
+  border-radius: 3px;
+  border: 1px solid rgba(138, 114, 72, 0.42);
+  background: #fbf7ee;
+  color: #3a332a;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-cai-chip.is-active {
+  background: rgba(37, 93, 79, 0.16);
+  border-color: #255d4f;
+  color: #194a3d;
+}
+
+.v2-cai-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(154, 130, 88, 0.36);
+}
+
+.v2-cai-toggle {
+  flex: 1 1 calc(50% - 6px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(138, 114, 72, 0.42);
+  background: #faf5ea;
+  color: #4f463b;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.v2-cai-toggle.is-on {
+  background: rgba(37, 93, 79, 0.14);
+  border-color: #255d4f;
+  color: #194a3d;
+}
+
+.v2-cai-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(120, 108, 92, 0.45);
+  flex-shrink: 0;
+}
+
+.v2-cai-toggle.is-on .v2-cai-dot {
+  background: #255d4f;
+}
+
+/* 护城天女 · 兽潮来袭卡片 */
+.v2-maiden-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid rgba(168, 50, 38, 0.36) !important;
+}
+
+.v2-maiden-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(168, 50, 38, 0.08) 0%, rgba(181, 145, 75, 0.12) 100%);
+  border: 1px solid rgba(168, 50, 38, 0.24);
+  font-size: 11px;
+  color: var(--v2-ink);
+  flex-wrap: wrap;
+}
+
+.v2-maiden-double {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: #a83226;
+  color: #fffdf7;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.v2-maiden-timer {
+  font-weight: 800;
+  color: #8f2a20;
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-maiden-gates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.v2-maiden-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 7px 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(138, 114, 72, 0.42);
+  background: linear-gradient(180deg, #fffdf8 0%, #f5eedf 100%);
+  color: var(--v2-ink);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.v2-maiden-gate.is-mine {
+  border-color: #255d4f;
+  background: linear-gradient(180deg, #f3faf7 0%, #e4f2ec 100%);
+  box-shadow: inset 0 0 0 1px rgba(37, 93, 79, 0.28);
+}
+
+.v2-maiden-gate.is-boss {
+  border-color: #a83226;
+  background: linear-gradient(180deg, #fdf5f4 0%, #f7e6e3 100%);
+}
+
+.v2-maiden-gate-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.v2-maiden-gate-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--v2-ink);
+}
+
+.v2-maiden-boss-tag {
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: #a83226;
+  color: #fffdf7;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+.v2-maiden-mine-tag {
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: #255d4f;
+  color: #fffdf7;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+.v2-maiden-gate-meta {
+  font-size: 10.5px;
+  color: var(--v2-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-maiden-boss-box {
+  padding: 7px 9px;
+  border-radius: 5px;
+  background: rgba(168, 50, 38, 0.06);
+  border: 1px solid rgba(168, 50, 38, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.v2-maiden-boss-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #7c221a;
+}
+
+.v2-maiden-acts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.v2-maiden-acts .btn-ink {
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 11.5px;
+}
+
+.v2-maiden-lb {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: rgba(244, 237, 222, 0.72);
+  border: 1px solid rgba(162, 138, 94, 0.34);
+}
+
+.v2-maiden-lb-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--v2-ink);
+  margin-bottom: 2px;
+}
+
+.v2-maiden-lb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--v2-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-maiden-lb-row.is-self {
+  color: #194a3d;
+  font-weight: 800;
+}
+
+.v2-maiden-rolls {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: rgba(181, 145, 75, 0.12);
+  border: 1px solid rgba(181, 145, 75, 0.35);
+  font-size: 10.5px;
+  color: #5e4419;
+}
+
+.v2-maiden-drops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.v2-maiden-drop-chip {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: #fbf7ee;
+  border: 1px solid rgba(154, 130, 88, 0.38);
+  font-size: 10px;
+  color: var(--v2-ink);
+}

@@ -3626,6 +3626,9 @@
 
       // 同步地面掉落、隐杂物过滤与首领宝箱
       syncGroundDropsAndChests(state.world, data);
+
+      // 同步护城天女兽潮 3D 场景状态
+      BW()?.syncMaidenEvent3D?.(state.world.xx?.maiden_event);
     }
 
     renderAuth();
@@ -3891,7 +3894,6 @@
     if (!strip) return;
     if (!readSkillUnlocks().element_spells) {
       strip.hidden = true;
-      state.hudCache.xxSpellStripKey = 'locked';
       return;
     }
     const bar = state.world?.xx?.spell_bar;
@@ -3907,46 +3909,76 @@
     const now = Date.now();
     const curMp = state.mpCur;
     const visibleSlots = equipped.slice(0, 6);
-    const keyParts = visibleSlots.map((sl) => {
-      const cdMs = Math.max(0, Number(state.localSpellCds[sl.spell_id] || 0) - now);
-      const cdTxt = cdMs > 80 ? (cdMs / 1000).toFixed(1) : '';
-      const lowMp = Number(sl.mp || 0) > curMp;
-      return `${sl.slot_idx}:${sl.spell_id}:${cdTxt}:${lowMp ? 1 : 0}`;
-    });
-    const renderKey = keyParts.join('|');
     strip.hidden = false;
-    if (state.hudCache.xxSpellStripKey === renderKey) return;
-    state.hudCache.xxSpellStripKey = renderKey;
 
-    const EL_CHAR = { metal: '金', wood: '木', water: '水', fire: '火', earth: '土' };
-    strip.innerHTML = visibleSlots.map((sl) => {
+    const structKey = visibleSlots.map((sl) =>
+      `${sl.slot_idx}:${sl.spell_id}:${sl.name || ''}:${sl.mp || 0}:${sl.cd || 0}:${sl.element || ''}`
+    ).join('|');
+
+    if (state.hudCache.xxSpellStripStructKey !== structKey || strip.children.length !== visibleSlots.length) {
+      state.hudCache.xxSpellStripStructKey = structKey;
+      const EL_CHAR = { metal: '金', wood: '木', water: '水', fire: '火', earth: '土' };
+      strip.innerHTML = visibleSlots.map((sl) => {
+        const cdMs = Math.max(0, Number(state.localSpellCds[sl.spell_id] || 0) - now);
+        const onCd = cdMs > 80;
+        const lowMp = Number(sl.mp || 0) > curMp;
+        const shortName = String(sl.name || '剑诀').slice(0, 2);
+        const elChar = EL_CHAR[sl.element] || '剑';
+        const mpVal = Number(sl.mp || 0);
+        const col = sl.color || XX_ELEMENTS_FALLBACK[sl.element]?.color || '#255d4f';
+        const cdLabel = onCd ? `${(cdMs / 1000).toFixed(1)}s` : '';
+        const cdTotalMs = Math.max(500, Number(sl.cd || 0) * 1000);
+        const cdPct = onCd ? Math.min(100, Math.max(0, Math.round((cdMs / cdTotalMs) * 100))) : 0;
+        return `
+          <button type="button"
+            class="xx-hotbar-btn is-el-${esc(sl.element || 'metal')} ${onCd ? 'is-cd' : ''} ${lowMp ? 'is-nomp' : ''}"
+            style="--el-col:${esc(col)};"
+            data-xx-cast-slot="${sl.slot_idx}"
+            data-xx-spell-id="${esc(sl.spell_id)}"
+            aria-label="${esc(sl.name)}">
+            <span class="xx-hb-seal" aria-hidden="true">${elChar}</span>
+            <span class="xx-hb-mp" aria-hidden="true">${mpVal > 0 ? `${mpVal}` : '0'}</span>
+            <span class="xx-hb-ico" aria-hidden="true">${inkElementSpellSvg(sl.element)}</span>
+            <span class="xx-hb-name">${esc(shortName)}</span>
+            <span class="xx-hb-cd-veil" aria-hidden="true" ${onCd ? '' : 'hidden'}>
+              <span class="xx-hb-cd-fill" style="height:${cdPct}%"></span>
+              <b class="web-cd-txt">${esc(cdLabel)}</b>
+            </span>
+            <div class="web-skill-hover-tip" role="tooltip">
+              <div class="wst-head"><strong>${esc(sl.name)}</strong><span class="wst-key" style="background:${esc(col)}">${elChar}系</span></div>
+              <div class="wst-sub">耗灵力 ${mpVal} · 冷却 ${sl.cd || 0}s · 飞剑槽 ${Number(sl.slot_idx || 0) + 1}</div>
+              <div class="wst-desc">${esc(sl.desc || '点击立即向当前锁定妖兽御剑施法，触发五行剑印相生相克。')}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+      return;
+    }
+
+    // In-place CD & MP patch (preserves :hover state on adjacent non-CD buttons!)
+    for (let i = 0; i < visibleSlots.length; i += 1) {
+      const sl = visibleSlots[i];
+      const btn = strip.children[i];
+      if (!btn) continue;
       const cdMs = Math.max(0, Number(state.localSpellCds[sl.spell_id] || 0) - now);
       const onCd = cdMs > 80;
       const lowMp = Number(sl.mp || 0) > curMp;
-      const shortName = String(sl.name || '剑诀').slice(0, 2);
-      const elChar = EL_CHAR[sl.element] || '剑';
-      const mpVal = Number(sl.mp || 0);
-      const col = sl.color || XX_ELEMENTS_FALLBACK[sl.element]?.color || '#255d4f';
-      const cdLabel = `${(cdMs / 1000).toFixed(1)}s`;
-      return `
-        <button type="button"
-          class="xx-hotbar-btn is-el-${esc(sl.element || 'metal')} ${onCd ? 'is-cd' : ''} ${lowMp ? 'is-nomp' : ''}"
-          style="--el-col:${esc(col)};"
-          data-xx-cast-slot="${sl.slot_idx}"
-          aria-label="${esc(sl.name)}">
-          <span class="xx-hb-seal" aria-hidden="true">${elChar}</span>
-          <span class="xx-hb-mp" aria-hidden="true">${mpVal > 0 ? `${mpVal}` : '0'}</span>
-          <span class="xx-hb-ico" aria-hidden="true">${inkElementSpellSvg(sl.element)}</span>
-          <span class="xx-hb-name">${esc(shortName)}</span>
-          ${onCd ? `<span class="xx-hb-cd-veil" aria-hidden="true"><b>${esc(cdLabel)}</b></span>` : ''}
-          <div class="web-skill-hover-tip" role="tooltip">
-            <div class="wst-head"><strong>${esc(sl.name)}</strong><span class="wst-key" style="background:${esc(col)}">${elChar}系</span></div>
-            <div class="wst-sub">耗灵力 ${mpVal} · 冷却 ${sl.cd || 0}s · 飞剑槽 ${Number(sl.slot_idx || 0) + 1}</div>
-            <div class="wst-desc">${esc(sl.desc || '点击立即向当前锁定妖兽御剑施法，触发五行剑印相生相克。')}</div>
-          </div>
-        </button>
-      `;
-    }).join('');
+      if (btn.classList.contains('is-cd') !== onCd) btn.classList.toggle('is-cd', onCd);
+      if (btn.classList.contains('is-nomp') !== lowMp) btn.classList.toggle('is-nomp', lowMp);
+      const veil = btn.querySelector('.xx-hb-cd-veil');
+      if (veil) {
+        if (veil.hidden !== !onCd) veil.hidden = !onCd;
+        if (onCd) {
+          const cdTxt = `${(cdMs / 1000).toFixed(1)}s`;
+          const txtEl = veil.querySelector('.web-cd-txt');
+          if (txtEl && txtEl.textContent !== cdTxt) txtEl.textContent = cdTxt;
+          const cdTotalMs = Math.max(500, Number(sl.cd || 0) * 1000);
+          const pctStr = `${Math.min(100, Math.max(0, Math.round((cdMs / cdTotalMs) * 100)))}%`;
+          const fillEl = veil.querySelector('.xx-hb-cd-fill');
+          if (fillEl && fillEl.style.height !== pctStr) fillEl.style.height = pctStr;
+        }
+      }
+    }
   }
 
   function renderIntentBar() {
@@ -4022,8 +4054,13 @@
       <div class="wst-sub">${esc(sch.school_name)} · 倍率 ${multTxt} · 冷却 ${cdTxt}</div>
       <div class="wst-desc">${esc(descTxt)}</div>
     `);
-    btn.classList.remove('is-ready', 'is-cd', 'is-form-embryo', 'is-form-lotus', 'is-form-crimson', 'is-form-void', 'is-form-primordial');
-    btn.classList.add(isReady ? 'is-ready' : 'is-cd', 'is-form-' + form);
+    if (btn.classList.contains('is-ready') !== isReady) btn.classList.toggle('is-ready', isReady);
+    if (btn.classList.contains('is-cd') !== !isReady) btn.classList.toggle('is-cd', !isReady);
+    const formCls = 'is-form-' + form;
+    if (!btn.classList.contains(formCls)) {
+      btn.classList.remove('is-form-embryo', 'is-form-lotus', 'is-form-crimson', 'is-form-void', 'is-form-primordial');
+      btn.classList.add(formCls);
+    }
   }
 
   function updateAutoRoamButton() {
@@ -4344,6 +4381,7 @@
       const hasAdv = (Number(advInfo.charges || 0) > 0) || !!advInfo.active;
       advBtn.hidden = rStage < 1 || !hasAdv || inBossOrTrial;
       advCnt.textContent = advInfo.active ? '!' : String(advInfo.charges || 0);
+      advBtn.title = `山海奇遇 · 今日奇遇 ${Number(advInfo.daily_done ?? advInfo.today_done ?? 0)}/${Number(advInfo.daily_max ?? advInfo.today_max ?? 12)}`;
     }
 
     // 6. 左下本命飞剑水墨徽章（全境界展示玩家自铸水墨飞剑 SVG + 淬剑强化角标，彻底替代纯文字“胚”）
@@ -7436,6 +7474,28 @@
 
     const drawer = String(poi.drawer || '');
     const kind = String(poi.kind || poi.type || '');
+
+    if (poi.id === 'maiden_chest' || kind === 'maiden_chest') {
+      playSwordChime('victory');
+      void doAction('xx_maiden_pickup_chest', {}).then((res) => {
+        if (res?.issue) toast(res.issue);
+        else if (res) toast('已拾取护城天女遗落宝箱！');
+      });
+      return;
+    }
+
+    if (poi.id === 'maiden_shrine' || kind === 'maiden_shrine') {
+      closeRegionPopover();
+      state.advSeg = 'hunt';
+      if (!openDrawer('adventure')) return;
+      renderDrawer(true);
+      playSwordChime('crit');
+      toast('步入【护城天女殿 · 兽潮战报】');
+      requestAnimationFrame(() => {
+        document.getElementById('maiden-event-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      return;
+    }
 
     if (drawer === 'ascend' || kind === 'town_ascend' || kind === 'ascension_terrace' || poi.id === 'ascension_terrace') {
       const curStage = getCurrentRealmStage();
@@ -11596,6 +11656,196 @@
     `;
   }
 
+  function renderCombatAiCardHtml(w) {
+    const cai = w?.xx?.combat_ai || {};
+    const preset = String(cai.preset || 'balanced');
+    const hpPct = Number(cai.hp_pct ?? 65);
+    const mpPct = Number(cai.mp_pct ?? 30);
+    const danGuard = cai.dan_poison_guard !== false;
+    const spellMode = String(cai.spell_mode || 'auto');
+    const autoUlt = cai.auto_ult !== false;
+    const presetLabels = { balanced: '稳健续航', aggressive: '极速输出', frugal: '省药挂机' };
+    return `
+      <section class="web-core-card xx-card v2-cai-card" id="combat-ai-card">
+        <div class="v-card-head">
+          <div class="v-card-title">
+            ${uiIcoBox('bolt', 'jade', 'is-sm')}
+            <span>挂机策略 · 吃药与施法</span>
+          </div>
+          <span class="v-pill is-jade">${esc(presetLabels[preset] || '自定义')}</span>
+        </div>
+        <div class="v2-cai-presets" role="group" aria-label="挂机策略预设">
+          ${[
+            { id: 'balanced', label: '稳健续航' },
+            { id: 'aggressive', label: '极速输出' },
+            { id: 'frugal', label: '省药挂机' },
+          ].map((p) => `
+            <button type="button" class="v2-cai-preset-btn ${preset === p.id ? 'is-active' : ''}" data-cai-preset="${p.id}">${p.label}</button>
+          `).join('')}
+        </div>
+        <div class="v2-cai-row">
+          <span class="v2-cai-lbl">自动回血阈值</span>
+          <div class="v2-cai-chips">
+            ${[0, 50, 65, 80].map((v) => `
+              <button type="button" class="v2-cai-chip ${hpPct === v ? 'is-active' : ''}" data-cai-field="hp_pct" data-cai-val="${v}">${v === 0 ? '关(0)' : `${v}%`}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="v2-cai-row">
+          <span class="v2-cai-lbl">自动回灵阈值</span>
+          <div class="v2-cai-chips">
+            ${[0, 30, 50].map((v) => `
+              <button type="button" class="v2-cai-chip ${mpPct === v ? 'is-active' : ''}" data-cai-field="mp_pct" data-cai-val="${v}">${v === 0 ? '关(0)' : `${v}%`}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="v2-cai-row">
+          <span class="v2-cai-lbl">施法策略</span>
+          <div class="v2-cai-chips">
+            ${[
+              { id: 'auto', label: '全自动' },
+              { id: 'elite_only', label: '仅精英首领' },
+              { id: 'manual', label: '手动' },
+            ].map((m) => `
+              <button type="button" class="v2-cai-chip ${spellMode === m.id ? 'is-active' : ''}" data-cai-field="spell_mode" data-cai-val="${m.id}">${m.label}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="v2-cai-toggles">
+          <button type="button" class="v2-cai-toggle ${danGuard ? 'is-on' : ''}" data-cai-toggle="dan_poison_guard" aria-pressed="${danGuard ? 'true' : 'false'}">
+            <span class="v2-cai-dot" aria-hidden="true"></span>
+            <span>丹毒保护(≥60停服)</span>
+          </button>
+          <button type="button" class="v2-cai-toggle ${autoUlt ? 'is-on' : ''}" data-cai-toggle="auto_ult" aria-pressed="${autoUlt ? 'true' : 'false'}">
+            <span class="v2-cai-dot" aria-hidden="true"></span>
+            <span>自动绝技/万剑</span>
+          </button>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderMaidenEventCardHtml(w) {
+    const ev = w?.xx?.maiden_event || {};
+    const active = Boolean(ev.active);
+    const phase = String(ev.phase || 'idle');
+    const remSec = Math.max(0, Math.floor(Number(ev.remaining_sec || 0)));
+    const remMm = String(Math.floor(remSec / 60)).padStart(2, '0');
+    const remSs = String(remSec % 60).padStart(2, '0');
+    const scheduleLabel = ev.next_window_label || '每日 12:00 / 20:00 · 10分钟双倍修为';
+    const defaultGates = [
+      { id: 'east', name: '东·青龙门', defenders: 0, is_boss_gate: false, is_player_gate: false },
+      { id: 'south', name: '南·朱雀门', defenders: 0, is_boss_gate: false, is_player_gate: false },
+      { id: 'west', name: '西·白虎门', defenders: 0, is_boss_gate: false, is_player_gate: false },
+      { id: 'north', name: '北·玄武门', defenders: 0, is_boss_gate: false, is_player_gate: false },
+    ];
+    const gates = (Array.isArray(ev.gates) && ev.gates.length) ? ev.gates : defaultGates;
+    const playerGate = String(ev.player_gate || '');
+    const doubleExp = Boolean(ev.double_exp_active);
+    const boss = ev.boss && ev.boss.name ? ev.boss : null;
+    const bossHp = Math.max(0, Number(boss?.hp || 0));
+    const bossMax = Math.max(1, Number(boss?.max_hp || 1));
+    const bossPct = Math.min(100, Math.round((bossHp / bossMax) * 100));
+    const lb = Array.isArray(ev.leaderboard) ? ev.leaderboard.slice(0, 10) : [];
+    const rollWinners = Array.isArray(ev.roll_winners) ? ev.roll_winners : [];
+    const baseClaimed = Boolean(ev.base_claimed);
+    const chestsAvail = Number(ev.chests_available || 0);
+    const chestsPicked = Number(ev.chests_picked || 0);
+    const chestsMax = Math.max(1, Number(ev.chests_max || 3));
+    const lastDrops = Array.isArray(ev.last_drops) ? ev.last_drops : [];
+    const phaseLabel = phase === 'boss' ? '首领降临' : phase === 'wave' ? '兽潮激战' : phase === 'reward' ? '战后领赏' : '休整待启';
+
+    return `
+      <section class="web-core-card xx-card v2-maiden-card" id="maiden-event-card">
+        <div class="v-card-head">
+          <div class="v-card-title">
+            ${uiIcoBox('tomb', 'red', 'is-sm')}
+            <span>护城天女 · 兽潮</span>
+          </div>
+          <span class="v-pill ${active ? 'is-red' : 'is-gold'}">${esc(phaseLabel)}${active ? ` · ${remMm}:${remSs}` : ''}</span>
+        </div>
+
+        <div class="v2-maiden-banner">
+          <span>${esc(scheduleLabel)}</span>
+          ${doubleExp ? '<span class="v2-maiden-double">双倍修为生效中 ×2</span>' : (active ? `<span class="v2-maiden-timer">余 ${remMm}:${remSs}</span>` : '')}
+        </div>
+
+        ${!active && phase === 'idle' ? `
+          <button type="button" class="btn-ink is-primary" style="width:100%;" data-maiden-drill="1">开启10分钟演武兽潮</button>
+        ` : ''}
+
+        <div class="v2-maiden-gates" role="group" aria-label="四座主城门驻守">
+          ${gates.map((g) => {
+            const isMine = Boolean(g.is_player_gate || (playerGate && g.id === playerGate));
+            const isBoss = Boolean(g.is_boss_gate);
+            return `
+              <button type="button" class="v2-maiden-gate ${isMine ? 'is-mine' : ''} ${isBoss ? 'is-boss' : ''}" data-maiden-gate="${esc(g.id)}">
+                <div class="v2-maiden-gate-top">
+                  <span class="v2-maiden-gate-name">${esc(g.name)}</span>
+                  ${isBoss ? '<span class="v2-maiden-boss-tag">Boss降临</span>' : (isMine ? '<span class="v2-maiden-mine-tag">驻守中</span>' : '')}
+                </div>
+                <span class="v2-maiden-gate-meta">守军 ${fmtNum(g.defenders || 0)} 人</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        ${(active || phase !== 'idle') ? `
+          ${boss ? `
+            <div class="v2-maiden-boss-box">
+              <div class="v2-maiden-boss-head">
+                <span>${esc(boss.name)} · ${esc(boss.gate_name || '主城门')}</span>
+                <span>${boss.defeated ? '已击退' : `${fmtNum(bossHp)}/${fmtNum(bossMax)}`}</span>
+              </div>
+              <div class="v-prog-bar"><div class="v-prog-fill is-red" style="width:${boss.defeated ? 0 : bossPct}%"></div></div>
+            </div>
+          ` : ''}
+
+          <div class="v2-maiden-acts">
+            <button type="button" class="btn-ink is-primary" data-maiden-strike="1" ${active ? '' : 'disabled'}>御剑击退兽潮</button>
+            ${(!boss || (!boss.defeated && phase === 'wave')) ? `
+              <button type="button" class="btn-ink" data-maiden-summon-boss="1" ${active ? '' : 'disabled'}>提前引出世界Boss</button>
+            ` : `
+              <button type="button" class="btn-ink ${baseClaimed ? '' : 'is-primary'}" data-maiden-claim-base="1" ${baseClaimed ? 'disabled' : ''}>${baseClaimed ? '已领基础守城赏' : '领取基础守城赏'}</button>
+            `}
+            ${(!boss || (!boss.defeated && phase === 'wave')) ? `
+              <button type="button" class="btn-ink ${baseClaimed ? '' : 'is-primary'}" data-maiden-claim-base="1" ${baseClaimed ? 'disabled' : ''}>${baseClaimed ? '已领基础守城赏' : '领取基础守城赏'}</button>
+            ` : ''}
+            <button type="button" class="btn-ink ${(chestsAvail > 0 && chestsPicked < chestsMax) ? 'is-primary' : ''}" data-maiden-chest="1" ${(chestsAvail > 0 && chestsPicked < chestsMax) ? '' : 'disabled'}>
+              地面宝箱拾取 (已拾 ${chestsPicked}/${chestsMax})
+            </button>
+          </div>
+
+          ${lb.length ? `
+            <div class="v2-maiden-lb">
+              <div class="v2-maiden-lb-title">守城输出榜 Top ${lb.length}</div>
+              ${lb.map((row, idx) => `
+                <div class="v2-maiden-lb-row ${row.is_self ? 'is-self' : ''}">
+                  <span>#${idx + 1} ${esc(row.name)}${row.is_self ? ' (你)' : ''}</span>
+                  <span>${fmtNum(row.dmg || 0)} · ${Number(row.share_pct || 0).toFixed(1)}%</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          ${rollWinners.length ? `
+            <div class="v2-maiden-rolls">
+              ${rollWinners.map((rw) => `
+                <div>秘宝 Roll 归属：<b>${esc(rw.name)}</b> 获「${esc(rw.item_name)}」(占比 ${Number(rw.share_pct || 0).toFixed(1)}%)</div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          ${lastDrops.length ? `
+            <div class="v2-maiden-drops">
+              ${lastDrops.map((d) => `<span class="v2-maiden-drop-chip">${esc(d)}</span>`).join('')}
+            </div>
+          ` : ''}
+        ` : ''}
+      </section>
+    `;
+  }
+
   function renderAdventureDrawer(body) {
     if (document.activeElement?.classList?.contains('v2-raid-mate-sel')) return;
     const w = state.world;
@@ -12362,6 +12612,10 @@
         ${huntModeBodyHtml}
       </section>
 
+      ${renderMaidenEventCardHtml(w)}
+
+      ${renderCombatAiCardHtml(w)}
+
       ${mindCardHtml}
 
       ${renderCoopRaidCardHtml(w)}
@@ -12420,7 +12674,7 @@
               <span class="v-tile-name">${uiIcoBox('adventure', 'gold', 'is-sm')}山海奇遇</span>
               <span class="v-pill is-gold">${advInfo.charges || 0}/${advInfo.max_charges || 5}</span>
             </div>
-            <span class="v-tile-stat is-gold">已历 ${fmtNum(advInfo.done || 0)} 桩</span>
+            <span class="v-tile-stat is-gold">今日奇遇 ${fmtNum(advInfo.daily_done ?? advInfo.today_done ?? 0)}/${fmtNum(advInfo.daily_max ?? advInfo.today_max ?? 12)} · 共${fmtNum(advInfo.done || 0)}桩</span>
             <div class="v-tile-acts">
               <button type="button" class="btn-ink ${(advInfo.charges || 0) > 0 || advInfo.active ? 'is-primary' : ''}" style="width:100%;" data-open-adventure="1" ${(advInfo.charges || 0) > 0 || advInfo.active ? '' : 'disabled'}>
                 ${advInfo.active ? '继续' : '探索'}
@@ -15855,6 +16109,62 @@
       }
 
       // === 历练 ===
+      const caiPresetBtn = e.target.closest('[data-cai-preset]');
+      if (caiPresetBtn) {
+        const preset = caiPresetBtn.dataset.caiPreset;
+        const res = await doAction('xx_combat_ai_set', { preset });
+        if (res) { playSwordChime('normal'); renderDrawer(true); }
+        return;
+      }
+      const caiFieldBtn = e.target.closest('[data-cai-field]');
+      if (caiFieldBtn) {
+        const field = caiFieldBtn.dataset.caiField;
+        const rawVal = caiFieldBtn.dataset.caiVal;
+        const val = (field === 'hp_pct' || field === 'mp_pct') ? Number(rawVal) : rawVal;
+        const res = await doAction('xx_combat_ai_set', { [field]: val });
+        if (res) { playSwordChime('normal'); renderDrawer(true); }
+        return;
+      }
+      const caiToggleBtn = e.target.closest('[data-cai-toggle]');
+      if (caiToggleBtn) {
+        const field = caiToggleBtn.dataset.caiToggle;
+        const cur = state.world?.xx?.combat_ai?.[field] !== false;
+        const res = await doAction('xx_combat_ai_set', { [field]: !cur });
+        if (res) { playSwordChime('normal'); renderDrawer(true); }
+        return;
+      }
+      if (e.target.closest('[data-maiden-drill]')) {
+        const res = await doAction('xx_maiden_start_drill', {});
+        if (res) { playSwordChime('ult'); toast('已开启10分钟演武兽潮，双倍修为生效中！'); renderDrawer(true); }
+        return;
+      }
+      const maidenGateBtn = e.target.closest('[data-maiden-gate]');
+      if (maidenGateBtn) {
+        const gate = maidenGateBtn.dataset.maidenGate;
+        const res = await doAction('xx_maiden_join_gate', { gate });
+        if (res) { playSwordChime('crit'); renderDrawer(true); }
+        return;
+      }
+      if (e.target.closest('[data-maiden-strike]')) {
+        const res = await doAction('xx_maiden_strike', {});
+        if (res) { playSwordChime('crit'); renderDrawer(true); }
+        return;
+      }
+      if (e.target.closest('[data-maiden-summon-boss]')) {
+        const res = await doAction('xx_maiden_summon_boss', {});
+        if (res) { playSwordChime('ult'); toast('世界Boss已降临主城门！'); renderDrawer(true); }
+        return;
+      }
+      if (e.target.closest('[data-maiden-claim-base]')) {
+        const res = await doAction('xx_maiden_claim_base', {});
+        if (res) { playSwordChime('victory'); toast('已领取基础守城赏！'); renderDrawer(true); }
+        return;
+      }
+      if (e.target.closest('[data-maiden-chest]')) {
+        const res = await doAction('xx_maiden_pickup_chest', {});
+        if (res) { playSwordChime('victory'); toast('已拾取护城天女地面宝箱！'); renderDrawer(true); }
+        return;
+      }
       if (e.target.closest('[data-start-trial]')) { await startEndlessTrial(); return; }
       if (e.target.closest('[data-open-adventure]')) { await triggerAndOpenAdventure(); return; }
       if (e.target.closest('[data-party-trinity]')) {

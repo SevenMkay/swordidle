@@ -1660,6 +1660,10 @@ class SwordWorldEngine:
             "last_offline_claim_ts": time.time(),
             "sword_drawn": False,
             "adventure_charges": 3,
+            "adventure_daily_day": time.strftime("%Y-%m-%d"),
+            "adventure_daily_earned": 0,
+            "adventure_daily_done": 0,
+            "adventure_next_at": time.time() + random.uniform(1800.0, 3000.0),
             "active_adventure": None,
             "adventures_done": 0,
             "forge_crits": 0,
@@ -1856,6 +1860,10 @@ class SwordWorldEngine:
                 st.setdefault("last_offline_claim_ts", time.time())
                 st.setdefault("sword_drawn", True)
                 st.setdefault("adventure_charges", 3)
+                st.setdefault("adventure_daily_day", time.strftime("%Y-%m-%d"))
+                st.setdefault("adventure_daily_earned", 0)
+                st.setdefault("adventure_daily_done", 0)
+                st.setdefault("adventure_next_at", time.time() + random.uniform(1800.0, 3000.0))
                 st.setdefault("active_adventure", None)
                 st.setdefault("adventures_done", 0)
                 st.setdefault("forge_crits", 0)
@@ -6156,13 +6164,46 @@ class SwordWorldEngine:
             },
         }
 
+    def _tick_adventure_charges(self, now: float | None = None) -> None:
+        """Daily Adventure Cap = 10, Cadence = 1~2/hr (30-50 min per charge), buffer <= 5."""
+        ts = time.time() if now is None else float(now)
+        st = self.state
+        today = time.strftime("%Y-%m-%d", time.localtime(ts))
+        if st.get("adventure_daily_day") != today:
+            st["adventure_daily_day"] = today
+            st["adventure_daily_earned"] = 0
+            st["adventure_daily_done"] = 0
+            if float(st.get("adventure_next_at", 0.0)) <= ts:
+                st["adventure_next_at"] = ts + random.uniform(1800.0, 3000.0)
+
+        st.setdefault("adventure_daily_earned", 0)
+        st.setdefault("adventure_daily_done", 0)
+        next_at = float(st.get("adventure_next_at", 0.0))
+        if next_at <= 0.0:
+            next_at = ts + random.uniform(1800.0, 3000.0)
+            st["adventure_next_at"] = next_at
+
+        while ts >= next_at:
+            if int(st.get("adventure_daily_earned", 0)) >= 10:
+                break
+            cur_charges = int(st.get("adventure_charges", 0))
+            if cur_charges < 5:
+                st["adventure_charges"] = cur_charges + 1
+                st["adventure_daily_earned"] = int(st.get("adventure_daily_earned", 0)) + 1
+                next_at += random.uniform(1800.0, 3000.0)
+            else:
+                next_at = ts + random.uniform(1800.0, 3000.0)
+                break
+        st["adventure_next_at"] = next_at
+
     def tick(self, force_hit: bool = False) -> None:
         st = self.state
         now = time.time()
         dt = max(0.0, min(60.0, now - float(st.get("last_tick", now))))
         st["last_tick"] = now
 
-        # 自动补服限时增益丹 & 推进洞府四系生活持续队列（含分魂加速）
+        # 自动补服限时增益丹 & 推进洞府四系生活持续队列（含分魂加速）& 奇遇令自然凝聚
+        self._tick_adventure_charges(now=now)
         self._tick_combat_pills(now=now)
         self._tick_life_queues(now=now)
         xx_handled_hunt = _XX_ENG.tick_xx(self, st, dt, now)
@@ -6487,8 +6528,6 @@ class SwordWorldEngine:
                     fs["spirit"] += wave_spirit
                     gold_gain += wave_gold
                     spirit_gain += wave_spirit
-                    if wave_no % 2 == 0 and int(st.get("adventure_charges", 0)) < 5:
-                        st["adventure_charges"] = int(st.get("adventure_charges", 0)) + 1
                     self._log(f"🌊 清扫第 {wave_no} 波{'精英' if elite_wave else ''}妖潮！额外赏赐 灵金+{wave_gold} · 剑灵+{wave_spirit}")
                     if random.random() < 0.35:
                         g_id = random.choice(["lotus_dew", "crimson_fruit", "sword_tea"])
@@ -7146,8 +7185,6 @@ class SwordWorldEngine:
                     fs["spirit"] += wave_spirit
                     gold_gain += wave_gold
                     spirit_gain += wave_spirit
-                    if wave_no % 2 == 0 and int(st.get("adventure_charges", 0)) < 5:
-                        st["adventure_charges"] = int(st.get("adventure_charges", 0)) + 1
                     self._log(f"🌊 飞剑绝技清扫第 {wave_no} 波{'精英' if elite_wave else ''}妖潮！赏赐 灵金+{wave_gold} · 剑魂+{wave_spirit}")
                 self._sync_spirit_tier()
                 self._try_paced_idle_drop(elite=bool(area["elite"] or elite_wave), now=now)
@@ -7204,7 +7241,7 @@ class SwordWorldEngine:
                     return self.snapshot(), f"奇遇卷轴已展开：「{spec['title']}」", extra
             charges = int(st.get("adventure_charges", 0))
             if charges <= 0:
-                raise ValueError("当前奇遇令已用尽，清扫 2 波妖潮即可再获 1 枚山海奇遇令！")
+                raise ValueError("当前奇遇令已用尽，每 30~50 分钟自动凝聚 1 枚（每日上限 10 枚）！")
             st["adventure_charges"] = charges - 1
             spec = random.choice(ADVENTURE_POOL)
             st["active_adventure"] = spec["id"]
@@ -7274,6 +7311,7 @@ class SwordWorldEngine:
 
             st["active_adventure"] = None
             st["adventures_done"] = int(st.get("adventures_done", 0)) + 1
+            st["adventure_daily_done"] = int(st.get("adventure_daily_done", 0)) + 1
             self._unlock_codex("codex_adventures", adv_id)
             self._sync_spirit_tier()
             summary = " · ".join(parts) if parts else "心境微有所悟"
@@ -9304,6 +9342,10 @@ class SwordWorldEngine:
                     "charges": int(st.get("adventure_charges", 0)),
                     "max_charges": 5,
                     "done": int(st.get("adventures_done", 0)),
+                    "daily_done": int(st.get("adventure_daily_done", 0)),
+                    "daily_earned": int(st.get("adventure_daily_earned", 0)),
+                    "daily_max": 10,
+                    "next_in_sec": 0 if int(st.get("adventure_daily_earned", 0)) >= 10 else max(0, int(float(st.get("adventure_next_at", 0.0)) - now)),
                     "active": next((a for a in ADVENTURE_POOL if a["id"] == st.get("active_adventure")), None),
                 },
                 "class_talent": {
