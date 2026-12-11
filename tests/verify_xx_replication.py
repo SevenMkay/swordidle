@@ -183,11 +183,13 @@ def test_manual_breakthrough_and_overflow_exp() -> None:
         eng = sa.SwordWorldEngine(account_id="brk", save_path=Path(td) / "brk.json", fresh=True)
         # Clear starter breakthrough pill first
         eng.state["xx"]["inventory"].pop("pill_break_t0:common", None)
-        # Grant 150 EXP at 炼体一层 (max_exp=60) -> must NOT auto-jump!
-        eng._grant_exp(150)
+        # Grant 2.5x layer_need EXP at 炼体一层 -> must NOT auto-jump!
+        l1_need = CAT.get_layer_exp(0, 1)
+        eng._grant_exp(int(round(l1_need * 2.5)))
         check(eng.state["sub_layer"] == 1, f"Must NOT auto-jump sub_layer, got {eng.state['sub_layer']}")
-        # 150 raw EXP at layer_need=60: first 90 (150%) @ 100% = 90, remaining 60 @ 50% = 30 -> total 120!
-        check(eng.state["exp"] == 120, f"Overflow EXP with 150% soft-cap should be 120, got {eng.state['exp']}")
+        # 2.5x raw EXP: first 1.5x (150%) @ 100%, remaining 1.0x @ 50% -> total 2.0x!
+        expected_exp = int(round(l1_need * 2.0))
+        check(abs(eng.state["exp"] - expected_exp) <= 1, f"Overflow EXP with 150% soft-cap should be ~{expected_exp}, got {eng.state['exp']}")
 
         # Attempt breakthrough without pill -> must fail
         failed = False
@@ -210,7 +212,7 @@ def test_manual_breakthrough_and_overflow_exp() -> None:
         exp_before = eng.state["exp"]
         eng.action({"action": "xx_break_layer", "pill_quality": "inferior"})
         check(eng.state["sub_layer"] == 2, "2 inferior pills should break layer 1 -> 2")
-        check(eng.state["exp"] == exp_before - 60, f"Overflow EXP mismatch: expected {exp_before - 60}, got {eng.state['exp']}")
+        check(eng.state["exp"] == exp_before - l1_need, f"Overflow EXP mismatch: expected {exp_before - l1_need}, got {eng.state['exp']}")
 
         # Daily cultivation pill quota: inferior consumes 0.5 quota
         ENG.add_item(eng.state["xx"], 0, "pill_cult_t1", 2, "inferior")
