@@ -10351,8 +10351,52 @@
     const swSoulEff = Number(sf.soul_eff_pct ?? Math.min(150, 75 + forgeLv * 3));
     const swQualPref = String(xx.craft_quality_pref || 'low');
 
+    const swQuest = xx.soul_worker || {};
+    const showSoulQuestBanner = Boolean(swQuest.realm_unlocked && !swQuest.unlocked && swQuest.current_quest);
+    const soulQuestBannerHtml = (() => {
+      if (!showSoulQuestBanner) return '';
+      const cq = swQuest.current_quest;
+      const qStage = Number(swQuest.quest_stage || 0);
+      const qTotal = Number(swQuest.quest_total || 3);
+      const stepsLbl = ['一阶·凝胚', '二阶·聚脉', '三阶·化魂'];
+      const matChips = (cq.materials || []).map((m) =>
+        `<span class="v-pill ${m.have >= m.need ? 'is-jade' : 'is-red'}" style="font-size:10.5px;">${esc(m.name)} ${m.have}/${m.need}</span>`
+      ).join('');
+      const lvOk = Number(cq.cur_forge_lv || 0) >= Number(cq.req_forge_lv || 0);
+      const goldOk = Number(w.gold ?? w.self?.gold ?? 0) >= Number(cq.cost_gold || 0);
+      return `
+        <section class="v2-soul-forge-card" id="web-sword-soul-quest-card">
+          <div class="v2-soul-forge-head">
+            <div class="v2-soul-forge-title">
+              <span class="v2-soul-forge-chop" aria-hidden="true">魂</span>
+              <span>引仙剑已可铸魂 · 筑基启灵</span>
+            </div>
+            <span class="v-pill is-red">进度 ${qStage}/${qTotal}</span>
+          </div>
+          <div class="v2-soul-forge-steps">
+            ${stepsLbl.map((lbl, idx) => `<span class="v2-soul-forge-step ${idx < qStage ? 'is-done' : idx === qStage ? 'is-cur' : ''}">${idx < qStage ? '✓ ' : ''}${lbl}</span>`).join('')}
+          </div>
+          <div class="v2-soul-forge-desc">
+            <strong>${esc(cq.title)}</strong>：${esc(cq.desc)}（赏引仙剑灵韵 +${cq.reward_temper_xp}；三阶完成后永久唤醒唯一剑魂代劳百艺，任务面板自动隐藏）
+          </div>
+          <div class="v2-soul-forge-mats">
+            <span class="v-pill ${lvOk ? 'is-jade' : 'is-red'}" style="font-size:10.5px;">引仙剑 +${cq.cur_forge_lv}/${cq.req_forge_lv}</span>
+            <span class="v-pill ${goldOk ? 'is-gold' : 'is-red'}" style="font-size:10.5px;">灵金 ${fmtNum(cq.cost_gold)}</span>
+            ${matChips}
+          </div>
+          <div class="v2-soul-forge-acts">
+            <button type="button" class="btn-ink is-primary" style="flex:1;padding:6px 10px;font-size:12px;" data-xx-soul-quest-submit="1" ${cq.can_submit ? '' : 'disabled'}>
+              ${cq.can_submit ? `立即提交铸魂（第 ${qStage + 1}/${qTotal} 阶）` : '材料或剑阶未齐'}
+            </button>
+            <button type="button" class="btn-ink" style="padding:6px 10px;font-size:11.5px;" data-jump-soul-quest="1">洞府铸魂 ›</button>
+          </div>
+        </section>
+      `;
+    })();
+
     body.innerHTML = `
       ${segBarHtml}
+      ${soulQuestBannerHtml}
       <section class="web-core-card cult-zen-altar xx-card">
         <div class="cult-zen-sword-stage v2-sword-stage-wrap">
           <div class="cult-zen-sword-head">
@@ -10500,7 +10544,11 @@
     const gatherNodes = Array.isArray(xx.gather_nodes) ? xx.gather_nodes : [];
     const craftRecipes = Array.isArray(xx.craft_recipes) ? xx.craft_recipes : [];
 
-    const validSegs = ['gather', 'alchemy', 'forge', 'cook', 'talisman'];
+    const swInfo = xx.soul_worker || { unlocked: false, realm_unlocked: false, mode: 'idle', label: '归鞘静候', progress_pct: 0 };
+    const soulQuestActive = Boolean(swInfo.realm_unlocked && !swInfo.unlocked && swInfo.current_quest);
+    const validSegs = soulQuestActive
+      ? ['gather', 'alchemy', 'forge', 'cook', 'talisman', 'soul_quest']
+      : ['gather', 'alchemy', 'forge', 'cook', 'talisman'];
     const legacySegMap = { herbs: 'gather', farm: 'gather', craft: 'forge', scripture: 'talisman' };
     let seg = legacySegMap[state.dongfuSeg] || state.dongfuSeg;
     if (!validSegs.includes(seg)) seg = 'gather';
@@ -10794,6 +10842,46 @@
         </div>
       `;
     }
+    if (seg === 'soul_quest' && soulQuestActive) {
+      const cq = swInfo.current_quest;
+      const qStage = Number(swInfo.quest_stage || 0);
+      const qTotal = Number(swInfo.quest_total || 3);
+      const stepsLbl = ['一阶·凝胚', '二阶·聚脉', '三阶·化魂'];
+      const matChips = (cq.materials || []).map((m) =>
+        `<span class="v-pill ${m.have >= m.need ? 'is-jade' : 'is-red'}" style="font-size:11px;">${esc(m.name)} ${m.have}/${m.need}</span>`
+      ).join('');
+      const lvOk = Number(cq.cur_forge_lv || 0) >= Number(cq.req_forge_lv || 0);
+      const goldOk = Number(w.gold ?? w.self?.gold ?? 0) >= Number(cq.cost_gold || 0);
+      segPanelHtml = `
+        <div class="v2-soul-forge-card" style="margin-top:8px;margin-bottom:4px;">
+          <div class="v2-soul-forge-head">
+            <div class="v2-soul-forge-title">
+              <span class="v2-soul-forge-chop" aria-hidden="true">魂</span>
+              <span>引仙剑铸魂 · 筑基一次性核心任务</span>
+            </div>
+            <span class="v-pill is-red">进度 ${qStage}/${qTotal}</span>
+          </div>
+          <div class="v2-soul-forge-steps">
+            ${stepsLbl.map((lbl, idx) => `<span class="v2-soul-forge-step ${idx < qStage ? 'is-done' : idx === qStage ? 'is-cur' : ''}">${idx < qStage ? '✓ ' : ''}${lbl}</span>`).join('')}
+          </div>
+          <div class="v2-soul-forge-desc">
+            <strong>${esc(cq.title)}</strong><br>
+            ${esc(cq.desc)}<br>
+            <span style="color:#1f5446;font-weight:700;">奖励：引仙剑灵韵 +${cq.reward_temper_xp}；三阶全部完成后永久唤醒唯一剑魂，后台代劳采药/伐木/采矿/炼丹/锻器，本任务页将自动隐藏。</span>
+          </div>
+          <div class="v2-soul-forge-mats">
+            <span class="v-pill ${lvOk ? 'is-jade' : 'is-red'}" style="font-size:11px;">引仙剑 +${cq.cur_forge_lv}/${cq.req_forge_lv}</span>
+            <span class="v-pill ${goldOk ? 'is-gold' : 'is-red'}" style="font-size:11px;">灵金 ${fmtNum(cq.cost_gold)}</span>
+            ${matChips}
+          </div>
+          <div class="v2-soul-forge-acts">
+            <button type="button" class="btn-ink is-primary" style="width:100%;padding:8px 12px;font-size:12.5px;" data-xx-soul-quest-submit="1" ${cq.can_submit ? '' : 'disabled'}>
+              ${cq.can_submit ? `提交祭剑铸魂（第 ${qStage + 1}/${qTotal} 阶）` : '所需材料或引仙剑阶位不足'}
+            </button>
+          </div>
+        </div>
+      `;
+    }
 
     const activeStationKey = seg === 'gather'
       ? (['herb', 'wood', 'mine', 'fish', 'treasure'].includes(state.gatherSkillFilter) ? state.gatherSkillFilter : 'herb')
@@ -10830,22 +10918,16 @@
             : '<span class="v-pill">1.0×吐纳</span>'}
         </div>
         ${(() => {
-          const sw = xx.soul_worker || { unlocked: false, realm_unlocked: false, mode: 'idle', label: '归鞘静候', progress_pct: 0 };
+          const sw = swInfo;
           if (!sw.unlocked) {
             if (!sw.realm_unlocked || !sw.current_quest) {
-              return `<div class="xx-soul-strip is-locked"><div class="xx-soul-strip-l"><span class="xx-soul-tag">唯一剑魂</span><span>筑基境开启「引仙剑魂凝形」核心任务，完成后唤醒代劳百艺</span></div></div>`;
+              return `<div class="xx-soul-strip is-locked"><div class="xx-soul-strip-l"><span class="xx-soul-tag">唯一剑魂</span><span>筑基境开启「引仙剑铸魂」任务，完成后唤醒代劳百艺</span></div></div>`;
             }
-            const cq = sw.current_quest;
-            const matChips = (cq.materials || []).map((m) =>
-              `<span class="v-pill ${m.have >= m.need ? 'is-jade' : ''}" style="font-size:10px;">${esc(m.name)} ${m.have}/${m.need}</span>`
-            ).join('');
-            return `<div class="xx-soul-strip" style="flex-direction:column;align-items:stretch;gap:6px;">
+            return `<div class="xx-soul-strip" style="border-color:#b83b2d;background:#fff7e6;">
               <div class="xx-soul-strip-top">
-                <div class="xx-soul-strip-l"><span class="xx-soul-tag">筑基核心任务</span><span><b>${esc(cq.title)}</b>（${Number(sw.quest_stage || 0)}/${Number(sw.quest_total || 3)}）· 赏引仙剑灵韵+${cq.reward_temper_xp}</span></div>
-                <button type="button" class="btn-ink btn-xs is-primary" data-xx-soul-quest-submit="1" ${cq.can_submit ? '' : 'disabled'}>提交凝魂</button>
+                <div class="xx-soul-strip-l"><span class="xx-soul-tag" style="background:#9f291e;color:#fff8ea;">可铸魂</span><span><b>引仙剑已可铸魂</b>（${Number(sw.quest_stage || 0)}/${Number(sw.quest_total || 3)} 阶）</span></div>
+                <button type="button" class="btn-ink btn-xs is-primary" data-df-seg="soul_quest">前往铸魂 ›</button>
               </div>
-              <div class="xx-muted-txt" style="font-size:10.5px;">${esc(cq.desc)}（需引仙剑 +${cq.req_forge_lv} [${cq.cur_forge_lv}/${cq.req_forge_lv}] · 灵金 ${fmtNum(cq.cost_gold)}）</div>
-              <div style="display:flex;flex-wrap:wrap;gap:4px;">${matChips}</div>
             </div>`;
           }
           const busy = sw.mode && sw.mode !== 'idle';
@@ -10883,14 +10965,15 @@
         ` : ''}
       </section>
 
-      <!-- 洞府百艺五分页：采集 | 炼丹 | 锻器 | 灵膳 | 制符 -->
+      <!-- 洞府百艺分页（筑基未铸魂时展示独立「铸魂」分页，完成后自动隐藏） -->
       <section class="web-core-card xx-card">
-        <div class="web-seg-bar is-5" role="tablist" aria-label="洞府百艺分页">
+        <div class="web-seg-bar ${soulQuestActive ? 'is-6' : 'is-5'}" style="${soulQuestActive ? 'grid-template-columns:repeat(6,minmax(0,1fr));' : ''}" role="tablist" aria-label="洞府百艺分页">
           <button type="button" class="web-seg-btn ${seg === 'gather' ? 'is-active' : ''}" data-df-seg="gather" role="tab" aria-selected="${seg === 'gather'}">采集</button>
           <button type="button" class="web-seg-btn ${seg === 'alchemy' ? 'is-active' : ''}" data-df-seg="alchemy" role="tab" aria-selected="${seg === 'alchemy'}">炼丹</button>
           <button type="button" class="web-seg-btn ${seg === 'forge' ? 'is-active' : ''}" data-df-seg="forge" role="tab" aria-selected="${seg === 'forge'}">锻器</button>
           <button type="button" class="web-seg-btn ${seg === 'cook' ? 'is-active' : ''}" data-df-seg="cook" role="tab" aria-selected="${seg === 'cook'}">灵膳</button>
           <button type="button" class="web-seg-btn ${seg === 'talisman' ? 'is-active' : ''}" data-df-seg="talisman" role="tab" aria-selected="${seg === 'talisman'}">炼金</button>
+          ${soulQuestActive ? `<button type="button" class="web-seg-btn v2-soul-tab-btn ${seg === 'soul_quest' ? 'is-active' : ''}" data-df-seg="soul_quest" role="tab" aria-selected="${seg === 'soul_quest'}">铸魂●</button>` : ''}
         </div>
         ${segPanelHtml}
         <div class="xx-sword-soul-preview">
@@ -11962,7 +12045,15 @@
       return;
     }
     if (hubView === 'maiden') {
-      body.innerHTML = `${advBackBarHtml}${renderMaidenEventCardHtml(w)}`;
+      body.innerHTML = `${advBackBarHtml}
+        <section class="web-core-card xx-card" style="text-align:center;padding:24px 16px;">
+          <div class="v-card-title" style="justify-content:center;margin-bottom:8px;">
+            <strong>守护天女 · 暂未开放</strong>
+          </div>
+          <div class="xx-muted-txt" style="line-height:1.6;">
+            青云仙镇四门大世界实景兽潮御敌与护城天女玩法正在精修打磨中，敬请期待后续版本开启！
+          </div>
+        </section>`;
       return;
     }
     if (hubView === 'coop_raid') {
@@ -15697,11 +15788,17 @@
         return;
       }
 
-      // 洞府 5 大百艺分页切换（采集 | 炼丹 | 锻器 | 灵膳 | 制符）
+      if (e.target.closest('[data-jump-soul-quest]')) {
+        state.dongfuSeg = 'soul_quest';
+        openDrawer('dongfu');
+        playSwordChime('normal');
+        return;
+      }
+      // 洞府百艺分页切换（含筑基一次性「铸魂」分页）
       const dfSegBtn = e.target.closest('[data-df-seg]');
       if (dfSegBtn) {
         const nextSeg = dfSegBtn.dataset.dfSeg;
-        if (['gather', 'alchemy', 'forge', 'cook', 'talisman', 'herbs', 'craft', 'scripture'].includes(nextSeg) && state.dongfuSeg !== nextSeg) {
+        if (['gather', 'alchemy', 'forge', 'cook', 'talisman', 'soul_quest', 'herbs', 'craft', 'scripture'].includes(nextSeg) && state.dongfuSeg !== nextSeg) {
           state.dongfuSeg = nextSeg;
           playSwordChime('normal');
           renderDrawer(true);
@@ -15809,6 +15906,10 @@
       const advHubBtn = e.target.closest('[data-adv-hub-enter]');
       if (advHubBtn) {
         const vid = advHubBtn.dataset.advHubEnter || 'hunt';
+        if (advHubBtn.dataset.advHubSoon === '1') {
+          toast('「守护天女」大世界实景兽潮正在打磨中，暂未开放，敬请期待！', true);
+          return;
+        }
         if (advHubBtn.dataset.advHubUnlocked !== '1') {
           toast(`需突破至【${advHubBtn.dataset.advHubReq || '更高境界'}】方可开通此历练玩法`, true);
           return;

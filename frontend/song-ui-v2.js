@@ -370,11 +370,12 @@
       {
         id: 'maiden',
         name: '守护天女',
-        shortDesc: '定时兽潮',
-        reqStage: 1, reqSub: 1, reqLabel: '炼气境',
-        badge: maidenEv.active ? '兽潮进行中!' : '午/戌时×2修',
-        hot: Boolean(maidenEv.active),
-        desc: '每日 12:00 / 20:00（及随时演武）守护青云仙镇护城天女 10 分钟，享双倍修为、四门御敌、世界Boss Top10 Roll点与地面宝箱！',
+        shortDesc: '待开放',
+        comingSoon: true,
+        reqStage: 99, reqSub: 1, reqLabel: '待开放',
+        badge: '待开放',
+        hot: false,
+        desc: '【暂未开放 · 敬请期待】青云仙镇护城天女与四门大世界实景兽潮御敌正在打磨中，后续版本重磅开启！',
       },
       {
         id: 'coop_raid',
@@ -435,20 +436,21 @@
         <div class="v2-adv-hub-sub">${isDesktop ? '悬浮水墨画卡可览玩法详情，点击入局；高阶历练随修为境界开启。' : '点击水墨画卡即刻入局，高阶历练随境界开启。'}</div>
         <div class="v2-adv-hub-grid" role="list" aria-label="历练九宫格">
           ${tiles.map((t) => {
-            const unlocked = rStage > t.reqStage || (rStage === t.reqStage && subL >= t.reqSub);
+            const unlocked = !t.comingSoon && (rStage > t.reqStage || (rStage === t.reqStage && subL >= t.reqSub));
             return `
               <button type="button"
                 class="v2-adv-tile is-ink-art ${unlocked ? '' : 'is-locked'}"
                 data-adv-hub-enter="${esc(t.id)}"
                 data-adv-hub-unlocked="${unlocked ? '1' : '0'}"
-                data-adv-hub-req="${esc(t.reqLabel)}">
-                <span class="v2-adv-tile-badge ${!unlocked ? 'is-lock' : (t.hot ? 'is-hot' : '')}">${esc(unlocked ? t.badge : `${t.reqLabel}开`)}</span>
+                data-adv-hub-req="${esc(t.reqLabel)}"
+                data-adv-hub-soon="${t.comingSoon ? '1' : '0'}">
+                <span class="v2-adv-tile-badge ${!unlocked ? 'is-lock' : (t.hot ? 'is-hot' : '')}">${esc(t.comingSoon ? '待开放' : (unlocked ? t.badge : `${t.reqLabel}开`))}</span>
                 ${adventureTileSvg(t.id, t.name)}
                 <span class="v2-adv-tile-name">${esc(t.name)}</span>
                 <span class="v2-adv-tile-sub">${esc(t.shortDesc)}</span>
                 ${isDesktop ? `
                   <span class="v2-adv-hover-tip" role="tooltip">
-                    <strong>${esc(t.name)} · ${unlocked ? '已开通' : `${esc(t.reqLabel)}开通`}</strong>
+                    <strong>${esc(t.name)} · ${t.comingSoon ? '待开放' : (unlocked ? '已开通' : `${esc(t.reqLabel)}开通`)}</strong>
                     ${esc(t.desc)}
                   </span>
                 ` : ''}

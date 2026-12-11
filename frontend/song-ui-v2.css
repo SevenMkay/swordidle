@@ -2248,6 +2248,110 @@ body.web-world-body .web-act-main {
   color: #255d4f;
 }
 
+/* 筑基「引仙铸魂」高醒目一次性任务卡（完成后彻底隐藏） */
+.v2-soul-forge-card {
+  position: relative;
+  padding: 11px 12px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fff9ec 0%, #f6ead1 100%);
+  border: 1.5px solid #b83b2d;
+  box-shadow: 0 3px 12px rgba(154, 42, 28, 0.14), inset 0 0 0 2px rgba(255, 250, 238, 0.8);
+  margin-bottom: 10px;
+}
+
+.v2-soul-forge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.v2-soul-forge-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--v2-song-serif);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #8f2218;
+}
+
+.v2-soul-forge-chop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: #9f291e;
+  color: #fff8ea;
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.v2-soul-forge-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.v2-soul-forge-step {
+  flex: 1;
+  text-align: center;
+  padding: 3px 4px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(112, 96, 72, 0.1);
+  color: #6b5e4a;
+  border: 1px solid rgba(138, 118, 86, 0.28);
+}
+
+.v2-soul-forge-step.is-done {
+  background: rgba(37, 93, 79, 0.14);
+  color: #1f5446;
+  border-color: rgba(37, 93, 79, 0.45);
+}
+
+.v2-soul-forge-step.is-cur {
+  background: rgba(184, 59, 45, 0.12);
+  color: #8f2218;
+  border-color: #b83b2d;
+}
+
+.v2-soul-forge-desc {
+  font-size: 11.5px;
+  color: #3f362a;
+  line-height: 1.45;
+  margin-bottom: 7px;
+}
+
+.v2-soul-forge-mats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 9px;
+}
+
+.v2-soul-forge-acts {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.v2-soul-tab-btn {
+  color: #9b261b !important;
+  font-weight: 800 !important;
+}
+
+.v2-soul-tab-btn.is-active {
+  background: #9b261b !important;
+  color: #fff8ea !important;
+}
+
 .v2-adv-tile-badge {
   position: absolute;
   top: 6px;
