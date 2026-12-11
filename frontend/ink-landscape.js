@@ -30,7 +30,7 @@
       vec3 delta=world-hero;
       float along=dot(ray,delta);
       float sight=length(delta-ray*along);
-      if(protectActor && along>.45 && sight<2.65 && hash(floor(gl_FragCoord.xy*.65))>smoothstep(.63,2.65,sight))discard;
+      float occlAlpha=(protectActor && along>.45) ? mix(.26, 1., smoothstep(.55, 2.85, sight)) : 1.;
       vec2 uv=world.xz+world.y*vec2(.42,-1.13);
       float soak=grain(uv*2.1);
       float grainLine=grain(vec2(uv.x*12.,uv.y*3.4)+soak*2.);
@@ -42,7 +42,7 @@
       vec3 hazeCol=mix(vec3(.89,.90,.83),fogColor,.52);
       col=mix(col,hazeCol,haze*.63);
       col=mix(col,vec3(.8,.79,.75),mood.y*.45);
-      gl_FragColor=vec4(col*(1.-.28*mood.z),1.);
+      gl_FragColor=vec4(col*(1.-.28*mood.z),occlAlpha);
     }`;
   const shadowFrag=`
     varying vec2 local;
@@ -94,7 +94,7 @@
     return m;
   }
   function create({scene,landmarks,roads,terrain,hero,mood,clock,pois,groundSize,segments,sceneryOnly,fogColor}){
-    const mat=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,
+    const mat=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,transparent:true,
       uniforms:{time:clock,hero:{value:hero},mood:{value:mood},fogColor:{value:fogColor||new T.Color(0xe3e6d4)},protectActor:{value:!sceneryOnly}}});
     const shade=new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:T.DoubleSide,
       vertexShader:`attribute float alpha;varying float weight;varying vec2 local;
