@@ -5110,13 +5110,15 @@ class SwordWorldEngine:
         r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
         max_l = _BC.realm_layers(r_stage)
         sub = max(1, min(max_l, int(st.get("sub_layer", 1))))
-        # sw62 manual layer breakthrough: NEVER auto-jump sub-layers; preserve overflow up to current major realm cap!
-        rem_cap = _XX_CAT.get_remaining_realm_exp(r_stage, sub)
+        # sw62 manual layer breakthrough + sw111 piecewise overflow decay (<150% 100%, 150~300% 50%, 300~1000% 20%, >=1000% 10%)
         layer_need = _XX_CAT.get_layer_exp(r_stage, sub)
         prev_exp = int(st.get("exp", 0))
-        st["exp"] = min(rem_cap, prev_exp + gain)
-        st["level"] = _BC.cumulative_level(r_stage, sub)
         xx = _XX_ENG.ensure_xx_state(st)
+        frac = float(xx["cult"].get("overflow_frac", 0.0))
+        nxt_exp, new_frac = _XX_ENG.apply_overflow_exp_gain(prev_exp, float(gain), layer_need, frac_acc=frac)
+        st["exp"] = nxt_exp
+        xx["cult"]["overflow_frac"] = round(new_frac, 6)
+        st["level"] = _BC.cumulative_level(r_stage, sub)
         layer_tag = f"{r_stage}:{sub}"
         if prev_exp < layer_need <= st["exp"] and xx["cult"].get("cap_notified_layer") != layer_tag:
             xx["cult"]["cap_notified_layer"] = layer_tag

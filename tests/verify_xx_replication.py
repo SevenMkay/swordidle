@@ -186,7 +186,8 @@ def test_manual_breakthrough_and_overflow_exp() -> None:
         # Grant 150 EXP at 炼体一层 (max_exp=60) -> must NOT auto-jump!
         eng._grant_exp(150)
         check(eng.state["sub_layer"] == 1, f"Must NOT auto-jump sub_layer, got {eng.state['sub_layer']}")
-        check(eng.state["exp"] >= 150, f"Overflow EXP must be preserved, got {eng.state['exp']}")
+        # 150 raw EXP at layer_need=60: first 90 (150%) @ 100% = 90, remaining 60 @ 50% = 30 -> total 120!
+        check(eng.state["exp"] == 120, f"Overflow EXP with 150% soft-cap should be 120, got {eng.state['exp']}")
 
         # Attempt breakthrough without pill -> must fail
         failed = False

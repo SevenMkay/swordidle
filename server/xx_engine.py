@@ -1601,6 +1601,45 @@ def _grant_xx_exp(engine: object, st: dict, amount: float) -> int:
     return _add_raw_exp_with_manual_cap(engine, st, whole)
 
 
+def calc_overflow_exp_rate(cur_exp: float, layer_need: int) -> float:
+    """Return current EXP acquisition multiplier based on overflow ratio vs layer_need:
+    <150% -> 1.00 | 150%~300% -> 0.50 | 300%~1000% -> 0.20 | >=1000% -> 0.10.
+    """
+    need = max(1.0, float(layer_need))
+    ratio = float(cur_exp) / need
+    if ratio < 1.5:
+        return 1.0
+    if ratio < 3.0:
+        return 0.50
+    if ratio < 10.0:
+        return 0.20
+    return 0.10
+
+
+def apply_overflow_exp_gain(prev_exp: int, raw_gain: float, layer_need: int, frac_acc: float = 0.0) -> tuple[int, float]:
+    """Piecewise-exact EXP gain with soft-cap overflow decay (100% -> 50% -> 20% -> 10%, no hard wall)."""
+    rem = max(0.0, float(raw_gain))
+    if rem <= 0.0:
+        return int(prev_exp), float(frac_acc)
+    need = max(1.0, float(layer_need))
+    cur = float(max(0, int(prev_exp))) + max(0.0, float(frac_acc))
+    for cap_mult, rate in ((1.5, 1.0), (3.0, 0.50), (10.0, 0.20)):
+        if rem <= 1e-9:
+            break
+        cap_v = cap_mult * need
+        if cur < cap_v:
+            room = cap_v - cur
+            raw_needed = room / rate
+            use_raw = min(rem, raw_needed)
+            cur += use_raw * rate
+            rem -= use_raw
+    if rem > 1e-9:
+        cur += rem * 0.10
+    nxt_int = int(cur)
+    nxt_frac = cur - nxt_int
+    return nxt_int, nxt_frac
+
+
 def _add_raw_exp_with_manual_cap(engine: object, st: dict, amount: int) -> int:
     gain = max(0, int(amount))
     if gain <= 0:
@@ -1608,24 +1647,25 @@ def _add_raw_exp_with_manual_cap(engine: object, st: dict, amount: int) -> int:
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
     max_l = int(CAT.REALM_BREAK_TABLE[r_stage]["layers"])
     sub = max(1, min(max_l, int(st.get("sub_layer", 1))))
-    rem_cap = CAT.get_remaining_realm_exp(r_stage, sub)
     layer_need = CAT.get_layer_exp(r_stage, sub)
 
+    xx = ensure_xx_state(st)
     prev = int(st.get("exp", 0))
-    nxt = min(rem_cap, prev + gain)
+    frac = float(xx["cult"].get("overflow_frac", 0.0))
+    nxt, new_frac = apply_overflow_exp_gain(prev, float(gain), layer_need, frac_acc=frac)
     st["exp"] = nxt
+    xx["cult"]["overflow_frac"] = round(new_frac, 6)
     st["level"] = BC.cumulative_level(r_stage, sub)
 
-    xx = ensure_xx_state(st)
     layer_tag = f"{r_stage}:{sub}"
     if prev < layer_need <= nxt and xx["cult"].get("cap_notified_layer") != layer_tag:
         xx["cult"]["cap_notified_layer"] = layer_tag
         if sub < max_l:
             pill_id = CAT.REALM_BREAK_TABLE[r_stage]["break_pill"]
             pill_name = CAT.ITEMS[pill_id]["name"]
-            engine._log(f"✨ 当前层修为已圆满！请在【修行】服用「{pill_name}」手动晋阶（溢出修为已自动保留）")
+            engine._log(f"✨ 当前层修为已圆满！请在【修行】服用「{pill_name}」手动晋阶（150%内正常获取，超出后修为将逐级衰减）")
         else:
-            engine._log("⚡ 当前大境已圆满！请备妥破境丹前往升仙台渡劫破境！")
+            engine._log("⚡ 当前大境已圆满！请备妥破境丹前往升仙台渡劫破境（150%内正常获取，超出后修为将逐级衰减）")
     return nxt - prev
 
 
@@ -6045,6 +6085,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "realm_name": engine._realm_display_name(),
             "exp": cur_exp,
             "max_exp": max_exp,
+            "overflow_rate_pct": int(round(calc_overflow_exp_rate(cur_exp, max_exp) * 100)),
             "exp_ready": cur_exp >= max_exp,
             "is_major_bottleneck": is_major,
             "need_pill_id": need_pill_id,
