@@ -4452,7 +4452,7 @@ def _compute_bagua_view(st: dict, xx: dict) -> dict:
             "req_realm_name": realm_names.get(req_stage, ""),
         })
 
-    pol_label = "炽白 · 阳道（爆发）" if polarity == "yang" else ("玄黑 · 阴道（持续）" if polarity == "yin" else "未定两仪")
+    pol_label = "炽白 · 阳仪（爆发）" if polarity == "yang" else ("玄黑 · 阴仪（持续）" if polarity == "yin" else "未定两仪")
     xiang_spec = CAT.BAGUA_NODE_MAP.get(str(xiang or ""))
     xiang_label = xiang_spec["name"] if xiang_spec else "未定四象流派"
 
