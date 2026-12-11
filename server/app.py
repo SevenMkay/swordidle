@@ -5243,103 +5243,69 @@ class SwordWorldEngine:
         max_tier: int = 5,
         gear_tier_override: int | None = None,
     ) -> dict:
+        """所有怪物、精英与妖王不再直接掉落成品装备，统一转为锻造材料、灵锭与淬炼砂（成品装备均由玩家锻造）。"""
         st = self.state
-        fs = st["flying_sword"]
-        item = self._make_loot_item(
-            elite,
-            min_tier=min_tier,
-            max_tier=max_tier,
-            gear_tier_override=gear_tier_override,
-        )
-        self._record_ground_drop(
-            name=item["name"],
-            tier=int(item.get("aff_tier", 0)),
-            kind="equip",
-            slot=str(item.get("slot", "")),
-            affix_summary=str(item.get("aff_summary", "")),
-        )
-        slot = item["slot"]
-        cur = st["worn"].get(slot)
-        cur_score = int(cur.get("score", 0)) if cur else 0
-        item_score = int(item.get("score", 0))
         st["pending_loot"] = []
+        r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
+        eff_stage = r_stage
+        if gear_tier_override is not None:
+            eff_stage = max(eff_stage, max(0, int(gear_tier_override) - 1))
 
-        # 1. 自动穿戴更强装备，旧装自动融剑
-        if st.get("auto_equip", "off") != "off" and item_score > cur_score:
-            st["worn"][slot] = item
-            if cur:
-                ms = int(cur.get("melt_spirit", 20))
-                mg = int(cur.get("melt_gold", 20))
-                fs["spirit"] += ms
-                st["gold"] += mg
-                self._sync_spirit_tier()
-                self._log(f"自动换上「{item['name']}」({item['tier']})，旧装融剑 剑灵+{ms} · 灵金+{mg}。")
-            else:
-                self._log(f"自动佩戴「{item['name']}」({item['tier']})！")
-            return item
-
-        # 2. 废装自动融剑（不优于当前穿戴时）
-        if fs.get("recycle_to_sword") and cur is not None and item_score <= cur_score:
-            ms = int(item.get("melt_spirit", 24))
-            mg = int(item.get("melt_gold", 25))
-            fs["spirit"] += ms
-            st["gold"] += mg
-            self._sync_spirit_tier()
-            self._log(f"自动融剑「{item['name']}」，剑灵 +{ms}，灵金 +{mg}。")
-            return item
-
-        # 3. 废品法器自动归类至废品库（仅当该槽位已有穿戴且新掉落不优于当前穿戴时）
-        jv = self._ensure_junk_vault(st)
-        if jv["auto_sort"] and cur is not None and item_score <= cur_score:
-            self._route_to_junk_vault(item)
-            self._log(f"废品法器「{item['name']}」({item['tier']})已自动归类至废品库（累计 {jv['count']} 件）。")
-            return item
-
-        # 3. 直接收入剑匣背包（永不弹出 pending_loot 弹窗）
-        bag = st.setdefault("bag", [])
-        melted_any = False
-        while len(bag) >= BAG_MAX:
-            non_upgrades = []
-            for idx, b_item in enumerate(bag):
-                b_cur = st["worn"].get(b_item.get("slot", ""))
-                b_cur_score = int(b_cur.get("score", 0)) if b_cur else 0
-                b_score = int(b_item.get("score", 0))
-                if b_score <= b_cur_score:
-                    non_upgrades.append((b_score, int(b_item.get("aff_tier", 0)), idx))
-            if non_upgrades:
-                non_upgrades.sort()
-                drop_idx = non_upgrades[0][2]
-                old = bag.pop(drop_idx)
-                fs["spirit"] += int(old.get("melt_spirit", 24))
-                st["gold"] += int(old.get("melt_gold", 25))
-                melted_any = True
-            else:
-                weakest_idx, weakest = min(
-                    enumerate(bag),
-                    key=lambda pair: (int(pair[1].get("score", 0)), int(pair[1].get("aff_tier", 0)), pair[0]),
-                )
-                weakest_score = int(weakest.get("score", 0))
-                if item_score <= cur_score or item_score <= weakest_score:
-                    ms = int(item.get("melt_spirit", 24))
-                    mg = int(item.get("melt_gold", 25))
-                    fs["spirit"] += ms
-                    st["gold"] += mg
-                    self._sync_spirit_tier()
-                    self._log(f"剑匣已满，自动融炼「{item['name']}」：剑灵+{ms} · 灵金+{mg}。")
-                    return item
-                old = bag.pop(weakest_idx)
-                fs["spirit"] += int(old.get("melt_spirit", 24))
-                st["gold"] += int(old.get("melt_gold", 25))
-                melted_any = True
-
-        if melted_any:
-            self._sync_spirit_tier()
-        bag.append(item)
-        if item_score > cur_score:
-            self._log(f"斩妖获得推荐新装「{item['name']}」({item['aff_tier_name']} · +{item_score - cur_score})，已收入剑匣！")
+        if eff_stage <= 1:
+            mat_pool = ["beast_bone", "beast_hide", "copper_ore", "tin_ore", "bronze_ingot"]
+            sand_id = "sand_t1"
+        elif eff_stage <= 3:
+            mat_pool = ["hard_bone", "hard_hide", "iron_ore", "iron_ingot", "jade_shard"]
+            sand_id = "sand_t2"
         else:
-            self._log(f"斩妖获得「{item['name']}」({item['aff_tier_name']})，已收入剑匣。")
-        return item
+            mat_pool = ["spirit_bone", "spirit_hide", "dark_iron_ore", "spirit_silver_ore", "star_iron_ore", "dark_iron_ingot", "jade_shard"]
+            sand_id = "sand_t3"
+
+        mat_id = random.choice(mat_pool)
+        mat_spec = _XX_CAT.ITEMS.get(mat_id) or {"name": "灵铁锻材"}
+        mat_name = str(mat_spec.get("name", mat_id))
+        qty = random.randint(2, 4) if elite else random.randint(1, 2)
+
+        tier = max(int(min_tier), 2 if elite else 0)
+        tier = max(0, min(int(max_tier), tier))
+        qual_by_tier = ["common", "fine", "rare", "epic", "legendary", "legendary"]
+        qual = qual_by_tier[max(0, min(len(qual_by_tier) - 1, tier))]
+        tier_name = XIANXIA_TIER_NAMES[max(0, min(len(XIANXIA_TIER_NAMES) - 1, tier))]
+
+        xx_st = _XX_ENG.ensure_xx_state(st)
+        _XX_ENG.add_item(xx_st, r_stage, mat_id, qty, quality=qual, prefer_warehouse=False)
+
+        sand_tail = ""
+        if elite:
+            sand_qty = 2 if tier >= 3 else 1
+            _XX_ENG.add_item(xx_st, r_stage, sand_id, sand_qty, quality="common", prefer_warehouse=False)
+            sand_name = str((_XX_CAT.ITEMS.get(sand_id) or {}).get("name", "淬火砂"))
+            sand_tail = f" · {sand_name}×{sand_qty}"
+
+        display_name = f"{mat_name}×{qty}"
+        aff_summary = f"锻造材料 · 供洞府锻造装备{sand_tail}"
+        self._record_ground_drop(
+            name=display_name,
+            tier=tier,
+            kind="mat",
+            slot="锻材",
+            affix_summary=aff_summary,
+        )
+        self._log(f"斩妖拾得锻材「{display_name}」({tier_name}){sand_tail}，已收入行囊（成品装备请前往洞府锻造）。")
+        return {
+            "id": f"mat_{mat_id}_{secrets.token_hex(3)}",
+            "item_id": mat_id,
+            "name": display_name,
+            "kind": "mat",
+            "slot": "锻材",
+            "tier": tier_name,
+            "aff_tier": tier,
+            "aff_tier_name": tier_name,
+            "aff_summary": aff_summary,
+            "qty": qty,
+            "quality": qual,
+            "score": 0,
+        }
 
     def _do_equip_recommended(self) -> tuple[int, int, int, int]:
         st = self.state
@@ -5525,6 +5491,51 @@ class SwordWorldEngine:
         spec = self._get_boss_spec(bb["boss_id"]) or SWORD_TOMB_BOSSES[0]
         layer = int(spec["layer"])
         first_clear = layer > int(st.get("tomb_cleared", 0))
+
+        # 剑冢妖王每日赏赐上限：每日最多领取 3 次奖励
+        today_str = time.strftime("%Y-%m-%d")
+        if str(st.get("tomb_reward_day") or "") != today_str:
+            st["tomb_reward_day"] = today_str
+            st["tomb_reward_used"] = 0
+        reward_max = 3
+        reward_used = int(st.get("tomb_reward_used", 0))
+        reward_allowed = reward_used < reward_max
+
+        st["kills"] += 1
+        if first_clear:
+            st["tomb_cleared"] = layer
+        tk = st.setdefault("tomb_kills", {})
+        tk[spec["id"]] = int(tk.get(spec["id"], 0)) + 1
+        self._unlock_codex("codex_mobs", spec["id"])
+
+        if not reward_allowed:
+            outcome = {
+                "id": secrets.token_hex(4),
+                "victory": True,
+                "first_clear": first_clear,
+                "reward_capped": True,
+                "daily_reward_used": reward_used,
+                "daily_reward_max": reward_max,
+                "boss_id": spec["id"],
+                "boss_name": spec["name"],
+                "layer": layer,
+                "gold": 0,
+                "spirit": 0,
+                "lingfu": 0,
+                "exp": 0,
+                "loot_name": "",
+                "loot_tier": "",
+                "gift_drop": "",
+                "dropped_scroll": None,
+                "boss_chest": None,
+                "at": time.time(),
+            }
+            st["boss_battle"] = None
+            st["last_boss_outcome"] = outcome
+            self._log(f"⚔️ 斩破剑冢第{layer}重「{spec['name']}」！今日剑冢妖王赏赐次数（{reward_max}/{reward_max}）已耗尽，本次仅作试剑历练，不发放战利品。")
+            return outcome
+
+        st["tomb_reward_used"] = reward_used + 1
         rew = spec["rewards"]
         gold_gain = int(rew["gold"] * (1.5 if first_clear else 1.0))
         spirit_gain = int(rew["spirit"] * (1.4 if first_clear else 1.0))
@@ -5534,12 +5545,6 @@ class SwordWorldEngine:
         st["gold"] += gold_gain
         st["lingfu"] += lingfu_gain
         st["flying_sword"]["spirit"] += spirit_gain
-        st["kills"] += 1
-        if first_clear:
-            st["tomb_cleared"] = layer
-        tk = st.setdefault("tomb_kills", {})
-        tk[spec["id"]] = int(tk.get(spec["id"], 0)) + 1
-        self._unlock_codex("codex_mobs", spec["id"])
         self._sync_spirit_tier()
         boss_gt = int(_gear_tier_for_stage(int(spec.get("realm_stage", 2)))["tier"])
         loot = self._spawn_loot(elite=True, min_tier=spec["guaranteed_tier"], force_pending=True, gear_tier_override=boss_gt)
@@ -5608,8 +5613,8 @@ class SwordWorldEngine:
             l_tier = max(0, min(5, int(loot.get("aff_tier", 2))))
             chest_items.append({
                 "name": str(loot["name"]),
-                "kind": "equip",
-                "slot": str(loot.get("slot", "")),
+                "kind": str(loot.get("kind", "mat")),
+                "slot": str(loot.get("slot", "锻材")),
                 "tier": l_tier,
                 "tier_label": str(loot.get("tier") or XIANXIA_TIER_NAMES[l_tier]),
                 "affix_summary": str(loot.get("aff_summary", "")),
@@ -9521,6 +9526,8 @@ class SwordWorldEngine:
                     "cleared": tomb_cleared,
                     "total": len(SWORD_TOMB_BOSSES),
                     "atk_bonus_pct": tomb_cleared * 8,
+                    "daily_reward_used": int(st.get("tomb_reward_used", 0)) if str(st.get("tomb_reward_day") or "") == time.strftime("%Y-%m-%d") else 0,
+                    "daily_reward_max": 3,
                     "active_battle": boss_view,
                     "last_outcome": st.get("last_boss_outcome"),
                     "bosses": tomb_list,

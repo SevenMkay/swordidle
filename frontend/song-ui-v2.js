@@ -332,6 +332,9 @@
     const raidMax = Number(xx.coop_raids?.daily_max ?? 3);
     const tombCleared = Number(w?.sword_tomb?.cleared || 0);
     const tombTotal = Number(w?.sword_tomb?.total || 5);
+    const tombRewUsed = Number(w?.sword_tomb?.daily_reward_used ?? 0);
+    const tombRewMax = Number(w?.sword_tomb?.daily_reward_max ?? 3);
+    const tombRewLeft = Math.max(0, tombRewMax - tombRewUsed);
     const bestEndless = Number(w?.endless_trial?.best_kills || 0);
     const codexMobs = Object.keys(xx.codex?.mobs || {}).length;
     const codexItems = Object.keys(xx.codex?.items || {}).length;
@@ -340,6 +343,7 @@
       {
         id: 'hunt',
         name: '山海猎妖',
+        shortDesc: '野外刷怪',
         reqStage: 0, reqSub: 1, reqLabel: '炼体境',
         badge: w?.zone?.hunting ? '御敌中' : '双界地图',
         hot: Boolean(w?.zone?.hunting),
@@ -348,6 +352,7 @@
       {
         id: 'commission',
         name: '青云剑令',
+        shortDesc: '日常任务',
         reqStage: 0, reqSub: 1, reqLabel: '炼体境',
         badge: commClaim > 0 ? `可领 ${commClaim}` : `活跃 ${xx.commissions?.activity || 0}`,
         hot: commClaim > 0,
@@ -356,6 +361,7 @@
       {
         id: 'qi_yu',
         name: '山海奇遇',
+        shortDesc: '机缘事件',
         reqStage: 0, reqSub: 3, reqLabel: '炼体三层',
         badge: advCharges > 0 ? `${advCharges} 令可探` : `今日 ${advDailyDone}/${advDailyMax}`,
         hot: advCharges > 0,
@@ -364,6 +370,7 @@
       {
         id: 'maiden',
         name: '守护天女',
+        shortDesc: '定时兽潮',
         reqStage: 1, reqSub: 1, reqLabel: '炼气境',
         badge: maidenEv.active ? '兽潮进行中!' : '午/戌时×2修',
         hot: Boolean(maidenEv.active),
@@ -372,6 +379,7 @@
       {
         id: 'coop_raid',
         name: '协作秘境',
+        shortDesc: '五人副本',
         reqStage: 1, reqSub: 1, reqLabel: '炼气境',
         badge: `余 ${raidLeft}/${raidMax}`,
         hot: raidLeft > 0,
@@ -380,6 +388,7 @@
       {
         id: 'squad',
         name: '五人剑阵',
+        shortDesc: '同道助战',
         reqStage: 1, reqSub: 1, reqLabel: '炼气境',
         badge: `${w?.party?.count || 1}/5 人`,
         hot: false,
@@ -388,14 +397,16 @@
       {
         id: 'tomb',
         name: '剑冢妖王',
+        shortDesc: '单挑首领',
         reqStage: 2, reqSub: 1, reqLabel: '筑基境',
-        badge: `${tombCleared}/${tombTotal} 重`,
-        hot: false,
-        desc: '限时挑战五重剑冢镇守妖王，每破一重永久提升全属性剑攻 +8%，并掉落妖王宝箱。',
+        badge: `赏 ${tombRewLeft}/${tombRewMax}`,
+        hot: tombRewLeft > 0 && tombCleared < tombTotal,
+        desc: '限时挑战五重剑冢镇守妖王，每破一重永久提升全属性剑攻 +8%，每日可领 3 次妖王赏赐与锻造珍材。',
       },
       {
         id: 'endless',
         name: '无尽试炼',
+        shortDesc: '30秒爬塔',
         reqStage: 2, reqSub: 1, reqLabel: '筑基境',
         badge: bestEndless > 0 ? `最高 ${bestEndless} 斩` : '30s冲层',
         hot: Boolean(w?.endless_trial?.active),
@@ -404,6 +415,7 @@
       {
         id: 'codex',
         name: '山海剑藏',
+        shortDesc: '图鉴加成',
         reqStage: 0, reqSub: 1, reqLabel: '炼体境',
         badge: `${codexMobs + codexItems} 藏`,
         hot: false,
@@ -429,11 +441,11 @@
                 class="v2-adv-tile is-ink-art ${unlocked ? '' : 'is-locked'}"
                 data-adv-hub-enter="${esc(t.id)}"
                 data-adv-hub-unlocked="${unlocked ? '1' : '0'}"
-                data-adv-hub-req="${esc(t.reqLabel)}"
-                title="${esc(t.name)}：${esc(t.desc)}">
+                data-adv-hub-req="${esc(t.reqLabel)}">
                 <span class="v2-adv-tile-badge ${!unlocked ? 'is-lock' : (t.hot ? 'is-hot' : '')}">${esc(unlocked ? t.badge : `${t.reqLabel}开`)}</span>
                 ${adventureTileSvg(t.id, t.name)}
                 <span class="v2-adv-tile-name">${esc(t.name)}</span>
+                <span class="v2-adv-tile-sub">${esc(t.shortDesc)}</span>
                 ${isDesktop ? `
                   <span class="v2-adv-hover-tip" role="tooltip">
                     <strong>${esc(t.name)} · ${unlocked ? '已开通' : `${esc(t.reqLabel)}开通`}</strong>

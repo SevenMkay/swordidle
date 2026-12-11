@@ -13782,9 +13782,8 @@
       </div>
     ` : '';
 
-    // 顶层 3 分页：山海猎妖 | 青云剑令 | 山海剑藏录 (sw63)
-    const validAdvSegs = ['hunt', 'commission', 'codex'];
-    const advSeg = validAdvSegs.includes(state.advSeg) ? state.advSeg : 'hunt';
+    // 顶层子页与九宫格严格一一对应
+    const advSeg = (hubView === 'commission' || hubView === 'codex') ? hubView : 'hunt';
     state.advSeg = advSeg;
 
     const comm = w.xx?.commissions || { activity: 0, max_activity: 90, merit: 0, wh_extra_slots: 0, items: [], chests: [], shop: [] };
@@ -13982,42 +13981,21 @@
           </div>
         </div>
       `;
-    } else {
+    } else if (hubView === 'tomb') {
+      const tombRewUsed = Number(tomb.daily_reward_used ?? 0);
+      const tombRewMax = Number(tomb.daily_reward_max ?? 3);
+      const tombRewLeft = Math.max(0, tombRewMax - tombRewUsed);
       advBodyHtml = `
-        <!-- 护城天女 · 兽潮来袭 -->
-        ${renderMaidenEventCardHtml(w)}
-
-        <!-- 挂机策略 · 吃药与施法 -->
-        ${renderCombatAiCardHtml(w)}
-
-        <!-- 卡 1：御剑心法与丹毒 -->
-        ${mindCardHtml}
-
-        <!-- 卡 2：山海挂机地标（单刷历练 / 组队挂机 统一切换） -->
-        <div class="ink-card adv-zones-card">
-          <div class="v-card-head">
-            <span class="v-card-title">${uiIco('map', 'jade')}<span>${advMode === 'squad' ? '剑队挂机' : '出城斩妖 · 山海猎场'}</span></span>
-            <span class="v-pill is-jade">${squadActive ? `组队+${squadBonusPct}%` : `${unlockedAreas.length}/${areaList.length}`}</span>
-          </div>
-          <div class="adv-mode-switch" role="tablist" aria-label="历练挂机模式">
-            <button type="button" class="adv-mode-btn ${advMode === 'solo' ? 'is-active' : ''}" data-adv-mode="solo" role="tab" aria-selected="${advMode === 'solo' ? 'true' : 'false'}">单刷历练</button>
-            <button type="button" class="adv-mode-btn ${advMode === 'squad' ? 'is-active' : ''} ${squadUnlocked ? '' : 'is-feat-locked'}" data-adv-mode="squad" role="tab" aria-selected="${advMode === 'squad' ? 'true' : 'false'}" aria-disabled="${squadUnlocked ? 'false' : 'true'}">组队挂机${squadUnlocked ? '' : `<span class="feat-lock-tag">${esc(getUnlockShortTag('squad'))}</span>`}</button>
-          </div>
-          ${mobileDualMapHtml}
-          ${huntModeBodyHtml}
-        </div>
-
-        ${renderCoopRaidCardHtml(w)}
-
-        ${spiritRealmsUnlocked ? spiritRealmsCardHtml : ''}
-
-        ${tombUnlocked ? `
-        <!-- 卡 3：剑冢妖王（5重封印进度 + 战力比进度条） -->
         <div class="ink-card adv-dungeon-card">
           <div class="v-card-head">
             <span class="v-card-title">${uiIco('tomb', 'red')}<span>剑冢妖王</span></span>
-            <span class="v-pill is-red">${tombCleared}/${tombTotal}重 · 攻+${tomb.atk_bonus_pct || 0}%</span>
+            <span class="v-pill ${tombRewLeft > 0 ? 'is-jade' : 'is-red'}">今日赏赐 ${tombRewLeft}/${tombRewMax}</span>
           </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--ink-2);margin-bottom:6px;">
+            <span>封印进度 ${tombCleared}/${tombTotal}重</span>
+            <span class="v-pill is-red">永久剑攻 +${tomb.atk_bonus_pct || 0}%</span>
+          </div>
+          ${tombRewLeft <= 0 ? '<div class="xx-muted-tip" style="color:#9a3425;margin-bottom:6px;">今日 3 次妖王赏赐已领满，继续挑战仅作试剑历练与破重，不发放战利品。</div>' : ''}
           <div class="v-stepper steps-5">
             ${Array.from({ length: 5 }, (_, idx) => {
               const layer = idx + 1;
@@ -14066,55 +14044,111 @@
             }).join('')}
           </div>
         </div>
-        ` : ''}
-
-        ${advUnlocked ? `
-        <!-- 卡 4：无尽试炼 & 山海奇遇（2瓦片极简行） -->
-        <div class="ink-card" style="padding:9px 10px;">
-          <div class="v-tile-grid">
-            <div class="v-tile ${w.endless_trial?.active ? 'is-active' : ''}">
-              <div class="v-tile-top">
-                <span class="v-tile-name">${uiIco('trial', 'red', 'is-sm')}<span>无尽试炼</span></span>
-                <span class="v-pill is-jade">+${w.endless_trial?.bonus_pct || 0}%攻</span>
+      `;
+    } else if (hubView === 'qi_yu') {
+      advBodyHtml = `
+        <div class="ink-card xx-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('adventure', 'gold', 'is-sm')}<span>山海奇遇 · 机缘事件</span></span>
+            <span class="v-pill ${advCharges > 0 ? 'is-gold' : ''}">${advCharges}/${advMax}令</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+            <span>今日已探奇遇</span>
+            <strong class="num-gold">${fmtNum(w.adventures?.daily_done ?? w.adventures?.today_done ?? 0)} / ${fmtNum(w.adventures?.daily_max ?? w.adventures?.today_max ?? 10)}</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:8px;">
+            <span>累计历练奇遇</span>
+            <strong>${fmtNum(advDone)} 桩</strong>
+          </div>
+          <div class="xx-muted-tip" style="margin-bottom:8px;">每小时随机触发 1~2 次水墨奇遇（每日上限 10 次），抉择机缘赢取灵金、丹药与珍稀锻材。</div>
+          <button type="button" class="btn-ink ${(advCharges > 0 || w.adventures?.active) ? 'is-primary' : ''}" style="width:100%;" data-open-adventure="1" ${(advCharges > 0 || w.adventures?.active) ? '' : 'disabled'}>
+            ${w.adventures?.active ? '继续当前奇遇' : advCharges > 0 ? '开启山海奇遇' : '奇遇令回复中'}
+          </button>
+        </div>
+      `;
+    } else if (hubView === 'endless') {
+      advBodyHtml = `
+        <div class="ink-card xx-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('trial', 'red', 'is-sm')}<span>无尽试炼 · 30秒爬塔</span></span>
+            <span class="v-pill is-jade">永久剑攻 +${w.endless_trial?.bonus_pct || 0}%</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+            <span>历史最高斩杀</span>
+            <strong class="num-gold">${fmtNum(w.endless_trial?.best_kills || 0)} 斩</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:8px;">
+            <span>累计试炼场次</span>
+            <strong>${fmtNum(w.endless_trial?.runs || 0)} 次</strong>
+          </div>
+          <div class="xx-muted-tip" style="margin-bottom:8px;">30 秒无尽妖潮限时割草试炼，检验群攻清场极限，永久叠加试炼剑攻增幅。</div>
+          <button type="button" class="btn-ink is-primary" style="width:100%;" data-start-trial="1">
+            ${w.endless_trial?.active ? '返回无尽试炼' : '开启 30秒 无尽试炼'}
+          </button>
+        </div>
+      `;
+    } else if (hubView === 'squad') {
+      advBodyHtml = `
+        <div class="ink-card xx-card">
+          ${extraAdventureHtml}
+        </div>
+        <div class="ink-card adv-zones-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('map', 'jade')}<span>剑队集结挂机</span></span>
+            <span class="v-pill is-jade">+${squadBonusPct}% 组队修为</span>
+          </div>
+          <div class="squad-board">
+            <div class="squad-room-bar">
+              <div class="squad-room-left">
+                <span class="squad-room-code">剑队口令 #${esc(roomCode)}</span>
+                <button type="button" class="squad-copy-btn" data-copy-room="${esc(roomCode)}">复制约战</button>
               </div>
-              <div class="v-tile-val num-gold">最高 ${fmtNum(w.endless_trial?.best_kills || 0)} 斩</div>
-              <div class="v-tile-acts">
-                <button type="button" class="btn-ink btn-xs is-primary" data-start-trial="1">${w.endless_trial?.active ? '返回试炼' : '30s试炼'}</button>
-              </div>
+              <span class="v-pill is-jade">+${squadBonusPct}% 修为</span>
             </div>
-            <div class="v-tile ${(advCharges > 0 || w.adventures?.active) ? 'is-active' : ''}">
-              <div class="v-tile-top">
-                <span class="v-tile-name">${uiIco('adventure', 'gold', 'is-sm')}<span>山海奇遇</span></span>
-                <span class="v-pill ${advCharges > 0 ? 'is-gold' : ''}">${advCharges}/${advMax}令</span>
-              </div>
-              <div class="v-tile-val">今日奇遇 ${fmtNum(w.adventures?.daily_done ?? w.adventures?.today_done ?? 0)}/${fmtNum(w.adventures?.daily_max ?? w.adventures?.today_max ?? 12)} · 共${fmtNum(advDone)}次</div>
-              <div class="v-tile-acts">
-                <button type="button" class="btn-ink btn-xs ${(advCharges > 0 || w.adventures?.active) ? 'is-primary' : ''}" data-open-adventure="1" ${(advCharges > 0 || w.adventures?.active) ? '' : 'disabled'}>${w.adventures?.active ? '继续' : '奇遇'}</button>
-              </div>
+            ${squadFormationHtml}
+            <div class="squad-area-grid" role="radiogroup" aria-label="选择组队集结秘境">
+              ${unlockedAreas.map((z, idx) => {
+                const dispName = loreText(z.name || String(z.id || '').replace(/^\d+:/, ''));
+                const dispMap = loreText(z.map || dispName);
+                const mobRealm = resolveAreaMobRealm(z, idx);
+                const ringMeta = resolveAreaRingMeta(z);
+                const expRate = Number(z.exp || 0);
+                const isSel = String(z.id) === String(defaultSquadArea);
+                return `
+                  <button type="button" class="squad-area-chip ${isSel ? 'is-selected' : ''}" data-squad-area="${esc(z.id)}" data-squad-name="${esc(dispName)}" aria-pressed="${isSel ? 'true' : 'false'}">
+                    <div class="squad-area-chip-top">
+                      <span class="squad-area-chip-name">${esc(dispMap)}</span>
+                      <span class="squad-area-chip-exp">${expRate > 0 ? `+${fmtNum(Math.round(expRate * (1 + squadBonusPct / 100)))}修` : `阶${idx + 1}`}</span>
+                    </div>
+                    <div class="squad-area-chip-mob">${ringMeta ? `<span class="area-ring-tag ${ringMeta.cls}">${esc(ringMeta.label)}</span> ` : ''}${esc(dispName)}${mobRealm ? ` · ${esc(mobRealm)}` : ''}</div>
+                  </button>
+                `;
+              }).join('')}
             </div>
+            <button type="button" class="btn-ink is-primary squad-rally-cta" data-squad-rally="1" data-rally-area="${esc(defaultSquadArea)}" data-rally-name="${esc(selectedSquadAreaName)}">
+              全队集结出征
+            </button>
           </div>
         </div>
-
-        <!-- 折叠区：图鉴与五人剑阵 -->
-        ${renderAccordion(
-          'acc-adventure-extra',
-          '图鉴 · 五人剑阵',
-          `${cxClaimable > 0 ? `<span class="acc-ready-pill">图鉴 ${cxClaimable}</span>` : ''}图鉴 ${cxUnlocked}/${cxTotal} · ${party.count || 1}/${party.max || 5}人`,
-          extraAdventureHtml
-        )}
-        ` : ''}
-
-        ${lockedTeaserHtml}
+      `;
+    } else {
+      // hubView === 'hunt'：仅展示山海猎妖（双界地图 + 挂机策略 + 御剑心法）
+      advBodyHtml = `
+        <div class="ink-card adv-zones-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('map', 'jade')}<span>山海猎妖 · 野外刷怪</span></span>
+            <span class="v-pill is-jade">${unlockedAreas.length}/${areaList.length} 域</span>
+          </div>
+          ${mobileDualMapHtml}
+          ${huntModeBodyHtml}
+        </div>
+        ${renderCombatAiCardHtml(w)}
+        ${mindCardHtml}
       `;
     }
 
     const html = `
       ${advBackBarHtml}
-      <div class="seg-switch cols-3 xx-top-seg" role="tablist" aria-label="历练分页">
-        <button type="button" class="seg-btn ${advSeg === 'hunt' ? 'is-active' : ''}" role="tab" aria-selected="${advSeg === 'hunt' ? 'true' : 'false'}" data-adv-top-seg="hunt">山海猎妖</button>
-        <button type="button" class="seg-btn ${advSeg === 'commission' ? 'is-active' : ''}" role="tab" aria-selected="${advSeg === 'commission' ? 'true' : 'false'}" data-adv-top-seg="commission">青云剑令${commClaimableCnt > 0 ? ` <span class="xx-seg-dot">${commClaimableCnt}</span>` : ''}</button>
-        <button type="button" class="seg-btn ${advSeg === 'codex' ? 'is-active' : ''}" role="tab" aria-selected="${advSeg === 'codex' ? 'true' : 'false'}" data-adv-top-seg="codex">山海剑藏录</button>
-      </div>
       ${advBodyHtml}
     `;
     setPaneHtmlIfChanged('adventure', pane, html);
@@ -16608,9 +16642,9 @@
           return;
         }
         state.advHubView = vid;
-        if (vid === 'commission') state.adventureSeg = 'commission';
-        else if (vid === 'codex') state.adventureSeg = 'codex';
-        else state.adventureSeg = 'hunt';
+        if (vid === 'commission') state.advSeg = 'commission';
+        else if (vid === 'codex') state.advSeg = 'codex';
+        else state.advSeg = 'hunt';
         playSwordChime('normal');
         renderAdventureTab();
         return;
