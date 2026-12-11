@@ -18252,3 +18252,10 @@ body.web-world-body .cult-zen-sword-stage {
   background: rgba(234, 245, 240, 0.9);
   font-weight: 800;
 }
+
+/* Hide bottom-left 剑胎 companion widget per user request */
+.spirit-companion,
+.web-spirit-companion,
+#spirit-companion {
+  display: none !important;
+}

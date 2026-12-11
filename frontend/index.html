@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="./sword-idle.css?v=sw84">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
   <link rel="stylesheet" href="./hero-wardrobe.css?v=sw92-wardrobe">
-  <link rel="stylesheet" href="./song-ui-v2.css?v=sw98-advhub">
+  <link rel="stylesheet" href="./song-ui-v2.css?v=sw99-inkart">
 </head>
 <body data-game-platform="original" data-world-host="static">
   <div id="moyu-loader" role="status" aria-live="polite">
@@ -227,7 +227,7 @@
           </div>
 
           <!-- 伴身本命飞剑灵徽与水墨剑意泡 -->
-          <div class="spirit-companion" id="spirit-companion" role="button" tabindex="0" aria-label="点击查看本命飞剑剑意">
+          <div class="spirit-companion" id="spirit-companion" role="button" tabindex="0" aria-label="点击查看本命飞剑剑意" hidden>
             <div class="spirit-orb" id="spirit-orb">剑</div>
             <div class="spirit-bubble" id="spirit-bubble">初临青云，拔剑问道。</div>
           </div>
@@ -414,41 +414,25 @@
       <section class="tab-pane" id="pane-settings" aria-label="设置"></section>
     </main>
 
-    <!-- 底部 5 格宋画水墨导航（V2 · 图2风貌 · 纯矢量青瓷墨韵图标） -->
+    <!-- 底部 5 格宋画水墨导航（真实写意水墨画缩图图标） -->
     <nav class="bottom-nav v2-bottom-nav" id="bottom-nav" aria-label="主导航">
       <button type="button" class="nav-item is-active" data-tab="dao">
         <span class="nav-ico">
-          <svg viewBox="0 0 28 28" aria-hidden="true">
-            <path d="M5 20.5 Q14 23.5 23 20.5" fill="none" stroke="#85a89b" stroke-width="1.4" stroke-linecap="round"/>
-            <path d="M9 19 L18.8 6.5 L21.5 5.2 L20.4 8.2 L11.5 20.4 Z" fill="#cde3da" stroke="#224f44" stroke-width="1.35" stroke-linejoin="round"/>
-            <path d="M7.6 15.8 L14 20.8" stroke="#9e7432" stroke-width="2" stroke-linecap="round"/>
-            <path d="M8.5 18.8 L5.6 22.2" stroke="#473a2b" stroke-width="2" stroke-linecap="round"/>
-            <circle cx="5" cy="22.8" r="1.4" fill="#a83226"/>
-          </svg>
+          <img class="v2-nav-ink-img" src="./assets/ink-icons/nav_dao.png?v=sw99" alt="" width="32" height="32" aria-hidden="true">
           <span class="v2-nav-seal" aria-hidden="true">问道</span>
         </span>
         <span>问道</span>
       </button>
       <button type="button" class="nav-item" data-tab="cultivate">
         <span class="nav-ico">
-          <svg viewBox="0 0 28 28" aria-hidden="true">
-            <path d="M6.5 18.5 C5 12.5 8 7.5 14 7.5 C20 7.5 23 12.5 21.5 18.5" fill="none" stroke="#8eb8a9" stroke-width="1.3" stroke-linecap="round" opacity="0.8"/>
-            <circle cx="14" cy="9.4" r="2.6" fill="#5e877a" stroke="#22433a" stroke-width="1.25"/>
-            <path d="M9.6 18.5 C9.8 14.2 11.4 12.5 14 12.5 C16.6 12.5 18.2 14.2 18.4 18.5 Z" fill="#4f7c6f" stroke="#22433a" stroke-width="1.25" stroke-linejoin="round"/>
-            <path d="M6.5 20.8 C8.8 18.8 11.5 18.6 14 19.6 C16.5 18.6 19.2 18.8 21.5 20.8 C19.5 22.8 8.5 22.8 6.5 20.8 Z" fill="#6b9687" stroke="#22433a" stroke-width="1.25" stroke-linejoin="round"/>
-          </svg>
+          <img class="v2-nav-ink-img" src="./assets/ink-icons/nav_cultivate.png?v=sw99" alt="" width="32" height="32" aria-hidden="true">
           <span class="v2-nav-seal" aria-hidden="true">修行</span>
         </span>
         <span>修行</span>
       </button>
       <button type="button" class="nav-item" data-tab="dongfu">
         <span class="nav-ico">
-          <svg viewBox="0 0 28 28" aria-hidden="true">
-            <path d="M4.5 12.6 Q14 6.2 23.5 12.6 L21.2 14.2 H6.8 Z" fill="#5a8c7c" stroke="#23443a" stroke-width="1.25" stroke-linejoin="round"/>
-            <rect x="7.5" y="14.2" width="13" height="8.2" fill="#e6dec9" stroke="#3c3328" stroke-width="1.25"/>
-            <path d="M11.4 22.4 V17.8 A2.6 2.6 0 0 1 16.6 17.8 V22.4 Z" fill="#7aa899" stroke="#23443a" stroke-width="1.15"/>
-            <path d="M5 22.4 H23" stroke="#7d643d" stroke-width="1.6" stroke-linecap="round"/>
-          </svg>
+          <img class="v2-nav-ink-img" src="./assets/ink-icons/nav_dongfu.png?v=sw99" alt="" width="32" height="32" aria-hidden="true">
           <span class="v2-nav-seal" aria-hidden="true">洞府</span>
         </span>
         <span>洞府</span>
@@ -456,12 +440,7 @@
       </button>
       <button type="button" class="nav-item" data-tab="bag">
         <span class="nav-ico">
-          <svg viewBox="0 0 28 28" aria-hidden="true">
-            <path d="M10.5 8.5 L8.8 6.2 Q12.5 5 16.2 6.2 L14.5 8.5 Z" fill="#b99c74" stroke="#473724" stroke-width="1.2" stroke-linejoin="round"/>
-            <path d="M9.6 9.2 C6.2 11.4 5.5 16.8 6.8 20.6 C8 22.6 15.8 22.6 17 20.6 C18.3 16.8 17.6 11.4 14.4 9.2 Z" fill="#cbb28b" stroke="#473724" stroke-width="1.25"/>
-            <path d="M9.2 9.4 H15" stroke="#8a5a26" stroke-width="1.5" stroke-linecap="round"/>
-            <path d="M18.2 14.8 C16.5 16.2 16.2 19.6 17.6 21.6 C18.8 22.5 21.8 22.5 22.8 21.6 C24.2 19.6 23.8 16.2 22.2 14.8 L21.6 13 H18.8 Z" fill="#639a88" stroke="#20473c" stroke-width="1.2" stroke-linejoin="round"/>
-          </svg>
+          <img class="v2-nav-ink-img" src="./assets/ink-icons/nav_bag.png?v=sw99" alt="" width="32" height="32" aria-hidden="true">
           <span class="v2-nav-seal" aria-hidden="true">行囊</span>
         </span>
         <span>行囊</span>
@@ -469,11 +448,7 @@
       </button>
       <button type="button" class="nav-item" data-tab="adventure">
         <span class="nav-ico">
-          <svg viewBox="0 0 28 28" aria-hidden="true">
-            <path d="M4.5 20.2 L10.2 10.6 L14.2 15.6 L18 11.2 L23.2 20.2 Z" fill="#5e9382" stroke="#21493e" stroke-width="1.25" stroke-linejoin="round"/>
-            <path d="M13.5 16.8 L19.8 6.4 L21.4 7.4 L15.2 17.8 Z" fill="#2f6657" stroke="#1b3d33" stroke-width="1.1" stroke-linejoin="round"/>
-            <path d="M5 22.4 Q10 20.6 14.5 22.2 T23.5 21.8" fill="none" stroke="#366c5d" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
+          <img class="v2-nav-ink-img" src="./assets/ink-icons/nav_adventure.png?v=sw99" alt="" width="32" height="32" aria-hidden="true">
           <span class="v2-nav-seal" aria-hidden="true">历练</span>
         </span>
         <span>历练</span>
@@ -715,7 +690,7 @@
   <script defer src="./tribulation-trial.js?v=sw54"></script>
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
   <script defer src="./ink-audio.js?v=sw84"></script>
-  <script defer src="./song-ui-v2.js?v=sw98-advhub"></script>
+  <script defer src="./song-ui-v2.js?v=sw99-inkart"></script>
   <script defer src="./schedule-modal.js?v=sw91-treasure"></script>
   <script defer src="./sword-idle.js?v=sw98-advhub"></script></script>
 </body>

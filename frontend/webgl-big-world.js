@@ -11146,7 +11146,7 @@
         Math.round(Math.pow(Math.max(100, cfgHeroPower), 0.72)),
         Math.round(cfgBaseHp * 0.22)
       );
-      const hp = Math.max(960, Math.round(cfgBaseHp * 4.8 * (0.7 + stageScale * 0.28)), Math.round(refHit * 44));
+      const hp = Math.max(3200, Math.round(cfgBaseHp * 14.0 * (0.7 + stageScale * 0.35)), Math.round(refHit * 135));
       const fieldBoss = {
         uid: 'mob_' + (++_mobUidSeq),
         mesh,
@@ -25828,7 +25828,7 @@
             if (m.isBoss) {
               const uniforms=ud.volume.material.uniforms;
               uniforms.uPlayer.value.set(heroPos.x,heroPos.y+1.05,heroPos.z);
-              uniforms.uOcclusion.value=1;
+              uniforms.uOcclusion.value=0;
             }
           } else {
             if (!frozen) {

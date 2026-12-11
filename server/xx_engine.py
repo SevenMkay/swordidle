@@ -384,7 +384,7 @@ def _resolve_treasure_drop(engine: object, st: dict, xx: dict, node: dict, r_sta
         ]
         iid, qty, qual = random.choice(sup_pool)
 
-    res = add_item(xx, r_stage, iid, qty, qual)
+    res = add_item(xx, r_stage, iid, qty, qual, prefer_warehouse=True)
     item_nm = str((CAT.ITEMS.get(iid) or {}).get("name") or iid)
     q_nm = str((CAT.QUALITIES.get(qual) or {}).get("name") or "")
     if log_it:
@@ -2567,10 +2567,10 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                             _resolve_treasure_drop(engine, st, xx, sw_node, r_stage, sk_lv, log_it=True)
                         else:
                             q = _roll_gather_quality(sk_lv, tool_qual_bonus=sw_tb)
-                            add_item(xx, r_stage, sw_node["item_id"], 1, q)
+                            add_item(xx, r_stage, sw_node["item_id"], 1, q, prefer_warehouse=True)
                             b_id = sw_node.get("bonus_item_id")
                             if b_id and random.random() < float(sw_node.get("bonus_chance", 0.0)):
-                                add_item(xx, r_stage, b_id, 1, "common")
+                                add_item(xx, r_stage, b_id, 1, "common", prefer_warehouse=True)
                         _award_life_xp(xx, sk, int(sw_node["xp"]), engine=engine)
                     _inc_commission(xx, "gather", sw_done)
                     sw["total_done"] = int(sw.get("total_done", 0)) + sw_done
@@ -2679,13 +2679,13 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                     res = _resolve_treasure_drop(engine, st, xx, node, r_stage, sk_lv, log_it=True)
                 else:
                     qual = _roll_gather_quality(sk_lv, tool_qual_bonus=tb)
-                    res = add_item(xx, r_stage, node["item_id"], 1, qual)
+                    res = add_item(xx, r_stage, node["item_id"], 1, qual, prefer_warehouse=True)
                 if res["overflowed"] and not overflow_logged:
                     overflow_logged = True
-                    engine._log("📦 行囊已满，采集所得已自动转存至【洞府灵仓】！")
+                    engine._log("📦 洞府灵仓已满，部分采集所得已暂存至行囊！")
                 b_id = node.get("bonus_item_id")
                 if b_id and random.random() < float(node.get("bonus_chance", 0.0)):
-                    add_item(xx, r_stage, b_id, 1, "common")
+                    add_item(xx, r_stage, b_id, 1, "common", prefer_warehouse=True)
                     engine._log(f"✨ 采矿奇遇！额外掘得「{CAT.ITEMS[b_id]['name']}×1」！")
                 _award_life_xp(xx, sk, int(node["xp"]), engine=engine)
                 # Guide8 counters
@@ -4257,6 +4257,10 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
 
     # 25. xx_cast_spell — Server-authoritative single-target spell cast for click-to-lock & hotbar 1~6
     if act == "xx_cast_spell":
+        cur_sched_m = str((xx.get("schedule") or {}).get("mode") or "meditate")
+        if cur_sched_m in ("gather", "craft") and not st.get("boss_battle"):
+            cur_lbl = str((xx.get("schedule") or {}).get("label") or "洞府采炼")
+            raise ValueError(f"主身正在「{cur_lbl}」中，不可同时施法刷怪（请先停止当前采炼，或交由剑魂代劳）")
         se = xx["sword_elements"]
         comb = xx["combat"]
         stats = engine._stats()

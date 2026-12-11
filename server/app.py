@@ -6456,37 +6456,43 @@ class SwordWorldEngine:
             force_save = True
         elif act == "zone_hunt":
             had_bb = bool(st.get("boss_battle"))
+            _xx_s_chk = _XX_ENG.ensure_xx_state(st)["schedule"]
+            if not had_bb and str(_xx_s_chk.get("mode") or "") in ("gather", "craft"):
+                raise ValueError(f"主身正在「{_xx_s_chk.get('label') or '洞府采炼'}」中，不可同时开启自动刷怪（请先停止当前日程，或交由剑魂代劳）")
             stats_h = self._stats()
             if st.get("resting") and int(st.get("hp", stats_h["max_hp"])) >= int(stats_h["max_hp"] * 0.30):
                 st["resting"] = False
             st["meditating"] = False
             st["hunting"] = True
             if not had_bb:
-                _xx_s = _XX_ENG.ensure_xx_state(st)["schedule"]
-                _xx_s["mode"] = "hunt"
-                _xx_s["target_id"] = st["area"]
-                _xx_s["label"] = _XX_ENG._schedule_label("hunt", st["area"])
+                _xx_s_chk["mode"] = "hunt"
+                _xx_s_chk["target_id"] = st["area"]
+                _xx_s_chk["label"] = _XX_ENG._schedule_label("hunt", st["area"])
             self.tick(force_hit=True)
             if had_bb and not st.get("boss_battle") and (st.get("last_boss_outcome") or {}).get("boss_chest"):
                 extra["boss_chest"] = st["last_boss_outcome"]["boss_chest"]
             issue = "已开启自动御剑斩妖"
         elif act in ("zone_stop", "zone_meditate"):
             st["hunting"] = False
-            st["meditating"] = True
+            st["meditating"] = False
             _xx_st = _XX_ENG.ensure_xx_state(st)
             _xx_st["schedule"]["mode"] = "meditate"
             _xx_st["schedule"]["target_id"] = ""
-            _xx_st["schedule"]["label"] = "静室吐纳"
-            _xx_st["guide8"]["counters"]["meditated"] += 1
-            _XX_ENG._inc_commission(_xx_st, "meditate", 1)
-            issue = "已收剑闭关吐纳（行中修 1.0× 修为 + 功法熟练）"
+            _xx_st["schedule"]["label"] = "闲游待命"
+            issue = "已收剑暂停御敌"
         elif act == "zone_target":
+            _xx_s_t = _XX_ENG.ensure_xx_state(st)["schedule"]
+            if not st.get("boss_battle") and str(_xx_s_t.get("mode") or "") in ("gather", "craft"):
+                raise ValueError(f"主身正在「{_xx_s_t.get('label') or '洞府采炼'}」中，不可同时御敌刷怪")
             if st.get("hunting") or st.get("boss_battle") or st.get("endless_active"):
                 had_bb = bool(st.get("boss_battle"))
                 self.tick(force_hit=True)
                 if had_bb and not st.get("boss_battle") and (st.get("last_boss_outcome") or {}).get("boss_chest"):
                     extra["boss_chest"] = st["last_boss_outcome"]["boss_chest"]
         elif act == "slash":
+            _xx_s_sl = _XX_ENG.ensure_xx_state(st)["schedule"]
+            if not st.get("boss_battle") and str(_xx_s_sl.get("mode") or "") in ("gather", "craft"):
+                raise ValueError(f"主身正在「{_xx_s_sl.get('label') or '洞府采炼'}」中，不可同时挥剑刷怪（请先停止当前日程）")
             stats = self._stats()
             area_now = AREAS.get(st["area"], AREAS["0:稻草人"])
             is_boss_or_elite = bool(st.get("boss_battle")) or bool(area_now.get("elite"))
@@ -6511,7 +6517,10 @@ class SwordWorldEngine:
             }
             issue = f"施展「{hit['basic_name']}」造成 {int(res.get('dmg', hit['dmg']))} 伤害"
         elif act == "wave_sweep":
-            # 水墨妖潮割草群体结算：一剑横扫多只妖物并推进波次
+            # 水墨妖潮割草群体结算：主身采炼中严禁同时刷怪
+            _xx_s_ws = _XX_ENG.ensure_xx_state(st)["schedule"]
+            if not st.get("boss_battle") and str(_xx_s_ws.get("mode") or "") in ("gather", "craft"):
+                raise ValueError(f"主身正在「{_xx_s_ws.get('label') or '洞府采炼'}」中，不可同时御敌刷怪（请先停止当前日程）")
             now = time.time()
             slain = max(1, min(10, int(body.get("slain", 1))))
             combo = max(0, int(body.get("combo", 0)))

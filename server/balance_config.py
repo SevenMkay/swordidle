@@ -625,10 +625,11 @@ def _boss_entry(
 ) -> dict:
     anc = STAGE_ANCHORS[stage]
     r_name = f"{REALMS[stage]['name']}·圆满"
-    # Anchored HP: ~45-65 hits at late-stage ATK (real damage, no 2.6% hard-cap!)
+    # Anchored HP: tough 90-150s boss fight (~3x tankier + ~1.75x harder hitting, no 30s melt!)
     stage_scale = 1.0 + stage * 0.14
-    hp = int(round(anc["base_atk"] * 170.0 * stage_scale))
-    atk = max(6, int(round(anc["base_atk"] * 0.65 * stage_scale)))
+    hp = int(round(anc["base_atk"] * 520.0 * stage_scale))
+    atk = max(12, int(round(anc["base_atk"] * 1.15 * stage_scale)))
+    time_limit = max(240, int(time_limit))
     # Anchored rewards: align Boss EXP to >= 22% of a layer in REALM_BREAK_TABLE (fixes S3-S5 divergence)
     try:
         from . import xx_catalog as _xxc

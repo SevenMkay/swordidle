@@ -38,12 +38,7 @@
                      mix(hash(k+vec3(0,1,1)),hash(k+vec3(1,1,1)),f.x),f.y),f.z);
     }
     void main(){
-      // Feather only the part of a giant between the camera and the player.
-      if(uOcclusion>0. && -vView.z>vPlayer.z-1.){
-        vec2 separation=vView.xy+vPlayer.xy*vView.z/max(.01,-vPlayer.z);
-        float coverage=smoothstep(.78,1.63,length(separation*vec2(1.13,.84)));
-        if(coverage<1. && fract(dot(floor(gl_FragCoord.xy),vec2(.75488,.56984)))>coverage)discard;
-      }
+      // Monsters always solidly occlude the player (no dithered see-through cutout hole).
       vec3 N=normalize(vNormalInk), V=normalize(vView);
       if(!gl_FrontFacing) N=-N;
       float pools=noise3(vPoint*8.)-.5;

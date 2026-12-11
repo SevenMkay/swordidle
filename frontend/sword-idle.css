@@ -18122,3 +18122,9 @@ body:not(.web-world-body) #pane-dao .thumb-controls {
   transform: scale(0.93);
   box-shadow: 0 0 0 4px rgba(43, 107, 92, 0.26), 0 4px 14px rgba(32, 26, 18, 0.22);
 }
+
+/* Hide 剑胎 companion widget on mobile per user request */
+.spirit-companion,
+#spirit-companion {
+  display: none !important;
+}

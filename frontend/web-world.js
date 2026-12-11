@@ -6583,6 +6583,17 @@
 
   function setAutoRoam(enabled, showHint = false) {
     const next = !!enabled;
+    const schedMode = String(state.world?.xx?.schedule?.mode || '');
+    if (next && (schedMode === 'gather' || schedMode === 'craft') && !state.world?.boss_battle) {
+      if (showHint && state.moyuMode === 0) {
+        const lbl = String(state.world?.xx?.schedule?.label || '洞府采炼');
+        toast(`主身正在「${lbl}」中，不可同时自动御敌（请先停止当前日程，或交由剑魂代劳）`, true);
+      }
+      state.autoRoam = false;
+      BW()?.setAutoRoam?.(false);
+      updateAutoRoamButton();
+      return;
+    }
     state.autoRoam = next;
     if (next) dismissOfflineBanner(true);
     BW()?.setAutoRoam?.(next);
@@ -14239,6 +14250,20 @@
           const nextChest = pending.find((c) => c && !c.opened && (c.id || c.chest_id));
           if (nextChest) void handleBossChestOpen(nextChest);
         }
+        return;
+      }
+
+      // C：打开/切换人物修行面板；B：打开/切换行囊背包面板
+      if (e.code === 'KeyC') {
+        e.preventDefault();
+        if (state.hudHidden || document.body.classList.contains('is-hud-hidden')) return;
+        toggleDrawer('cult');
+        return;
+      }
+      if (e.code === 'KeyB') {
+        e.preventDefault();
+        if (state.hudHidden || document.body.classList.contains('is-hud-hidden')) return;
+        toggleDrawer('bag');
         return;
       }
 
