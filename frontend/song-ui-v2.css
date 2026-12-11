@@ -1520,3 +1520,394 @@ body.web-world-body .web-act-main {
   color: var(--v2-jade);
   word-break: break-all;
 }
+
+/* ==================== 11. 水墨「日程排程卷」弹卷与拖拽排序 (sw90-sched) ==================== */
+.v2-sched-modal-backdrop {
+  z-index: 2600;
+  padding: 14px;
+}
+
+.v2-sched-modal-card {
+  width: min(520px, 100%);
+  max-height: min(86vh, 720px);
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1.5px solid var(--v2-bronze-line);
+  background:
+    var(--v2-xuan-grain),
+    linear-gradient(180deg, #faf6eb 0%, #f1e9d6 100%);
+  box-shadow: 0 12px 34px rgba(24, 18, 10, 0.28);
+}
+
+.v2-sched-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(154, 130, 88, 0.45);
+  background:
+    var(--v2-ink-mountain) bottom center / 100% 34px no-repeat,
+    linear-gradient(180deg, #fbf8ef 0%, #f2ead8 100%);
+}
+
+.v2-sched-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.v2-sched-title-wrap h3 {
+  margin: 0;
+  font-family: var(--v2-song-serif);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--v2-ink);
+  letter-spacing: 0.06em;
+}
+
+.v2-sched-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  border: 1px solid rgba(154, 130, 88, 0.45);
+  background: rgba(255, 252, 245, 0.85);
+  color: var(--v2-ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.v2-sched-scroll {
+  padding: 12px 14px 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.v2-sched-sec {
+  padding: 10px 11px;
+  border-radius: 6px;
+  border: 1px solid rgba(154, 130, 88, 0.42);
+  background: rgba(252, 249, 242, 0.92);
+  box-shadow: inset 0 0 14px rgba(138, 114, 74, 0.06);
+}
+
+.v2-sched-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.v2-sched-sec-title {
+  font-family: var(--v2-song-serif);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--v2-ink);
+}
+
+.v2-sched-now-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--v2-ink);
+}
+
+.v2-sched-now-rate {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--v2-jade);
+}
+
+.v2-sched-now-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.v2-sched-hint,
+.v2-sched-drag-tip {
+  font-size: 11px;
+  color: var(--v2-ink-muted);
+  margin-bottom: 6px;
+}
+
+.v2-sched-q-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v2-sched-q-row {
+  border-radius: 5px;
+  border: 1px solid rgba(154, 130, 88, 0.45);
+  background: linear-gradient(180deg, #fffdf8 0%, #f5efe0 100%);
+  padding: 6px 8px;
+  cursor: grab;
+  transition: border-color 0.14s ease, transform 0.12s ease, opacity 0.12s ease;
+}
+
+.v2-sched-q-row.is-dragging {
+  opacity: 0.48;
+  cursor: grabbing;
+}
+
+.v2-sched-q-row.is-drop-over {
+  border-color: var(--v2-jade);
+  box-shadow: 0 -2px 0 var(--v2-jade), 0 2px 8px rgba(37, 93, 79, 0.18);
+}
+
+.v2-sched-q-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.v2-sched-grip {
+  font-size: 13px;
+  color: #8c7b60;
+  letter-spacing: -2px;
+  user-select: none;
+  padding: 0 2px;
+}
+
+.v2-sched-order {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  background: rgba(37, 93, 79, 0.14);
+  color: var(--v2-jade);
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.v2-sched-q-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.v2-sched-q-info strong {
+  font-size: 12px;
+  color: var(--v2-ink);
+}
+
+.v2-sched-q-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(154, 130, 88, 0.16);
+  color: #5b4929;
+}
+
+.v2-sched-q-tag.is-hour {
+  background: rgba(37, 93, 79, 0.14);
+  color: var(--v2-jade);
+}
+
+.v2-sched-q-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.v2-sm-mini-btn {
+  padding: 2px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(154, 130, 88, 0.45);
+  background: #faf6ec;
+  color: var(--v2-ink);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.v2-sm-mini-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.v2-sm-mini-btn.is-del {
+  color: var(--v2-cinnabar);
+  border-color: rgba(168, 50, 38, 0.36);
+}
+
+.v2-sched-q-edit {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(154, 130, 88, 0.42);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.v2-sched-edit-lbl {
+  font-size: 10.5px;
+  color: var(--v2-ink-muted);
+}
+
+.v2-sched-empty {
+  padding: 12px 8px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--v2-ink-muted);
+  border: 1px dashed rgba(154, 130, 88, 0.42);
+  border-radius: 5px;
+}
+
+.v2-sched-cat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.v2-sm-cat-btn {
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(154, 130, 88, 0.42);
+  background: #f8f3e7;
+  color: #3d3326;
+  font-family: var(--v2-song-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.v2-sm-cat-btn.is-active {
+  background: linear-gradient(180deg, var(--v2-obsidian-top) 0%, var(--v2-obsidian-bot) 100%);
+  border-color: var(--v2-bronze-gold);
+  color: var(--v2-obsidian-txt);
+}
+
+.v2-sched-add-row {
+  margin-bottom: 8px;
+}
+
+.v2-sm-select {
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+.v2-sched-unit-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.v2-sm-unit-seg {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  width: 180px;
+  padding: 2px;
+  border-radius: 5px;
+  background: rgba(235, 226, 206, 0.78);
+  border: 1px solid rgba(154, 130, 88, 0.42);
+}
+
+.v2-sm-unit-btn {
+  padding: 4px 6px;
+  border-radius: 3px;
+  border: none;
+  background: transparent;
+  color: #4d4233;
+  font-family: var(--v2-song-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.v2-sm-unit-btn.is-active {
+  background: var(--v2-jade);
+  color: #faf6eb;
+}
+
+.v2-sm-presets {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.v2-sm-chip {
+  padding: 3px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(154, 130, 88, 0.46);
+  background: #faf6ec;
+  color: var(--v2-ink);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.v2-sm-chip.is-active {
+  background: rgba(37, 93, 79, 0.16);
+  border-color: var(--v2-jade);
+  color: var(--v2-jade);
+}
+
+.v2-sm-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--v2-ink-muted);
+}
+
+.v2-sm-custom input {
+  width: 54px;
+  padding: 3px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(154, 130, 88, 0.52);
+  background: #fffdf8;
+  color: var(--v2-ink);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+.v2-sched-add-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* 洞府日程卡可点击打开排程卷 */
+.xx-sched-card.is-clickable-sched {
+  cursor: pointer;
+}
+
+.v2-sched-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--v2-bronze-gold);
+  background: linear-gradient(180deg, var(--v2-obsidian-top) 0%, var(--v2-obsidian-bot) 100%);
+  color: var(--v2-obsidian-txt);
+  font-family: var(--v2-song-serif);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}

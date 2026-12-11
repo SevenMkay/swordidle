@@ -3300,6 +3300,7 @@
 
   function applySession(data) {
     if (!data) return;
+    root.ScheduleModal?.configure?.({ getWorld: () => state.world, doAction, toast });
     if (Array.isArray(data.accounts)) state.accounts = data.accounts;
 
     if (data.authenticated === false) {
@@ -10420,18 +10421,21 @@
     ];
 
     body.innerHTML = `
-      <!-- 顶部紧凑今日日程卡片 -->
-      <section class="web-core-card xx-sched-card">
+      <!-- 顶部紧凑今日日程卡片（点击可打开日程排程卷） -->
+      <section class="web-core-card xx-sched-card is-clickable-sched" data-open-schedule-modal="1">
         <div class="v-card-head">
           <div class="v-card-title">
             <span class="web-sched-dot is-${esc(schedMode)}" aria-hidden="true"></span>
             <span>今日日程 · ${esc(sched.label || '静室吐纳')}</span>
           </div>
-          <span class="v-pill is-jade">+${Number(sched.exp_per_hr || 0).toFixed(1)} 修/时</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="v-pill is-jade">+${Number(sched.exp_per_hr || 0).toFixed(1)} 修/时</span>
+            <button type="button" class="v2-sched-open-btn" data-open-schedule-modal="1">排程${queue.length ? ` ${queue.length}/${Number(sched.queue_max || 12)}` : '管理'}</button>
+          </div>
         </div>
         <div class="xx-sched-bar-row">
           <div class="v-prog-bar" style="flex:1;"><div class="v-prog-fill is-jade" style="width:${schedPct}%"></div></div>
-          <span class="xx-muted-txt">${schedPct}% · ${schedRem > 0 ? `剩${schedRem}次` : '持续'}</span>
+          <span class="xx-muted-txt">${schedPct}% · ${Number(sched.remaining_sec || 0) > 0 ? `剩${root.ScheduleModal?.fmtDur ? root.ScheduleModal.fmtDur(sched.remaining_sec) : `${Math.ceil(Number(sched.remaining_sec) / 60)}分`}` : (schedRem > 0 ? `剩${schedRem}次` : '持续')}</span>
           ${schedMode !== 'meditate'
             ? `<button type="button" class="btn-ink btn-xs" data-xx-sched-stop="1">停止切吐纳</button>`
             : '<span class="v-pill">1.0×吐纳</span>'}
@@ -10461,13 +10465,17 @@
 
         ${queue.length ? `
           <div class="xx-queue-list">
-            <span class="xx-queue-lbl">队列 (${queue.length}/6)：</span>
-            ${queue.map((qItem, idx) => `
+            <span class="xx-queue-lbl">排程 (${queue.length}/${Number(sched.queue_max || 12)})：</span>
+            ${queue.map((qItem, idx) => {
+              const qDur = Number(qItem.duration_sec || 0);
+              const qTag = qDur > 0 ? `·${root.ScheduleModal?.fmtDur ? root.ScheduleModal.fmtDur(qDur) : `${Math.ceil(qDur / 60)}分`}` : (qItem.count > 0 ? `×${qItem.count}` : '');
+              return `
               <span class="xx-queue-chip">
-                ${idx + 1}. ${esc(qItem.label || qItem.target_id)}${qItem.count > 0 ? `×${qItem.count}` : ''}
+                ${idx + 1}. ${esc(qItem.label || qItem.target_id)}${esc(qTag)}
                 <button type="button" class="xx-queue-del" data-xx-sched-qdel="${idx}" title="移除">×</button>
               </span>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
         ` : ''}
       </section>
@@ -10488,7 +10496,7 @@
             <span class="v-pill is-gold">后期解锁</span>
           </div>
           <p class="xx-ssp-desc">
-            当前需由剑主亲自专精单线程日程；待境界精进、唤醒多道<strong>本命剑魂</strong>后，可指派各系剑魂分驻八司并行代劳采药、伐木、采矿、垂钓、炼丹、锻器、灵膳与制符，让你专心御剑游历！
+            境界精进、唤醒多道<strong>本命剑魂</strong>后，可指派各系剑魂分驻八司并行代劳采药、伐木、采矿、垂钓、炼丹、锻器、灵膳与炼金，让你专心御剑游历。
           </p>
           <div class="xx-ssp-grid">
             ${soulPreviewSlots.map((sl) => `
@@ -14216,6 +14224,10 @@
         if (res) playSwordChime('normal');
         return;
       }
+      if (e.target.closest('[data-open-schedule-modal]') && !e.target.closest('[data-xx-soul-stop]')) {
+        root.ScheduleModal?.open?.();
+        return;
+      }
 
       // 五行剑脉测定 & 6槽法术栏 & 精研
       const pickP = e.target.closest('[data-xx-pick-primary]');
@@ -14994,6 +15006,7 @@
           state.adventureSeg = nextSeg;
           playSwordChime('normal');
           renderDrawer();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15033,6 +15046,7 @@
           playSwordChime('crit');
           toast(`赠予「${gr.gift_name}」：好感 +${gr.aff_gain} · 剑灵 +${gr.spirit_gain}`);
           renderDrawer();
+    root.ScheduleModal?.refresh?.();
         } else if (res?.issue) {
           toast(res.issue, true);
         }
@@ -15048,6 +15062,7 @@
         if (!state.confirmReincarnate) {
           state.confirmReincarnate = true;
           renderDrawer();
+    root.ScheduleModal?.refresh?.();
           setTimeout(() => { state.confirmReincarnate = false; }, 5000);
           return;
         }
@@ -15096,6 +15111,7 @@
         state.selectedBagItemId = String(state.selectedBagItemId) === String(selItem) ? null : selItem;
         playSwordChime('normal');
         renderDrawer();
+    root.ScheduleModal?.refresh?.();
         return;
       }
       const equipId = e.target.closest('[data-equip-bag-item]')?.dataset.equipBagItem;
@@ -15254,6 +15270,7 @@
             applySession(res);
             playSwordChime('crit');
             renderDrawer();
+    root.ScheduleModal?.refresh?.();
             toast('游客存档绑定成功！已升级为正式邮箱账号');
           } catch (err) {
             toast(err.message, true);
@@ -15291,6 +15308,7 @@
           if (!state.soundOn) silenceAudioImmediately();
           else playSwordChime('normal');
           renderDrawer();
+    root.ScheduleModal?.refresh?.();
           toast(state.soundOn ? '已开启剑鸣音效' : '已静音');
         } else if (act === 'toggle_float') {
           state.showFloatText = !state.showFloatText;
@@ -15300,6 +15318,7 @@
             if (fl) fl.innerHTML = '';
           }
           renderDrawer();
+    root.ScheduleModal?.refresh?.();
           toast(state.showFloatText ? '已开启战斗飘字' : '已关闭战斗飘字');
         } else if (act === 'replay_intro') {
           closeDrawer();

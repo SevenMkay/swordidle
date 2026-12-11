@@ -7435,6 +7435,7 @@
           onClosed: (tribRes) => {
             state.tribulating = false;
             renderAll();
+    root.ScheduleModal?.refresh?.();
             const curSpec = state.world?.class_talent?.current?.id;
             const toStage = Number(tribRes?.to_stage ?? state.world?.ascension?.stage ?? 0);
             const allowSchoolChoice = Boolean(
@@ -7895,6 +7896,7 @@
 
   function applySession(data) {
     if (!data) return;
+    root.ScheduleModal?.configure?.({ getWorld: () => state.world, doAction, toast });
     if (Array.isArray(data.accounts)) state.accounts = data.accounts;
     if (data.authenticated === false) {
       state.session = data;
@@ -8023,6 +8025,7 @@
       syncMobileDropsAndChests(state.world, data);
     }
     renderAll();
+    root.ScheduleModal?.refresh?.();
   }
 
   const REALM_STAGE_NAMES_FALLBACK = [
@@ -11849,9 +11852,12 @@
     const mode = String(sched.mode || 'meditate');
     const isMed = mode === 'meditate';
     const remCnt = Number(sched.remaining_count || 0);
+    const remSec = Number(sched.remaining_sec || 0);
+    const remTag = remSec > 0 ? `剩${root.ScheduleModal?.fmtDur ? root.ScheduleModal.fmtDur(remSec) : `${Math.ceil(remSec / 60)}分`}` : (remCnt > 0 ? `剩${remCnt}次` : '持续');
     const expHr = Number(sched.exp_per_hr || 0);
     const shelved = sched.shelved && sched.shelved.mode ? sched.shelved : null;
     const queue = Array.isArray(sched.queue) ? sched.queue : [];
+    const qMax = Number(sched.queue_max || 12);
 
     const renderSkillHeader = (skKey) => {
       const sk = lifeSkills[skKey] || { name: skKey, lv: 1, xp: 0, next_xp: 100, speed_bonus_pct: 0, tool_name: null };
@@ -12056,14 +12062,17 @@
     }
 
     const html = `
-      <!-- 顶部双轨紧凑日程带 (V2) -->
-      <div class="ink-card xx-card xx-sched-card v2-sched-ribbon" id="dongfu-schedule-card">
+      <!-- 顶部双轨紧凑日程带 (V2 · 点击可打开排程卷) -->
+      <div class="ink-card xx-card xx-sched-card v2-sched-ribbon is-clickable-sched" id="dongfu-schedule-card" data-open-schedule-modal="1">
         <div class="v2-sched-main-bar">
           <div class="v2-sched-main-l">
             <strong>${esc(sched.label || '静室吐纳')}</strong>
-            <span>${isMed ? '1.0×吐纳' : `${sched.progress_pct || 0}%${remCnt > 0 ? ` · 剩${remCnt}次` : ''}`}</span>
+            <span>${isMed && remSec <= 0 ? '1.0×吐纳' : `${sched.progress_pct || 0}% · ${esc(remTag)}`}</span>
           </div>
-          <span class="v2-sched-rate">+${expHr >= 100 ? fmtNum(expHr) : expHr.toFixed(1).replace(/\.0$/, '')}修/时</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="v2-sched-rate">+${expHr >= 100 ? fmtNum(expHr) : expHr.toFixed(1).replace(/\.0$/, '')}修/时</span>
+            <button type="button" class="v2-sched-open-btn" data-open-schedule-modal="1">排程${queue.length ? ` ${queue.length}/${qMax}` : '管理'}</button>
+          </div>
         </div>
         <div class="xx-sched-meta">
           <div class="v-prog-bar" style="flex:1;margin:0;"><div class="v-prog-fill ${isMed ? 'is-jade' : 'is-gold'}" style="width:${isMed ? Math.max(12, Number(xx.breakthrough?.cult_art_pct || 25)) : Math.min(100, Number(sched.progress_pct || 0))}%"></div></div>
@@ -12089,12 +12098,16 @@
         })()}
         ${queue.length ? `
           <div class="xx-queue-list">
-            ${queue.map((q, idx) => `
+            ${queue.map((q, idx) => {
+              const qDur = Number(q.duration_sec || 0);
+              const qTag = qDur > 0 ? ` ${root.ScheduleModal?.fmtDur ? root.ScheduleModal.fmtDur(qDur) : `${Math.ceil(qDur / 60)}分`}` : (q.count > 0 ? ` ×${q.count}` : ' (持续)');
+              return `
               <div class="xx-queue-item">
-                <span>#${idx + 1} ${esc(q.label || q.target_id || q.mode)}${q.count > 0 ? ` ×${q.count}` : ' (持续)'}</span>
+                <span>#${idx + 1} ${esc(q.label || q.target_id || q.mode)}${esc(qTag)}</span>
                 <button type="button" class="xx-queue-del" data-xx-queue-del="${idx}" aria-label="移出队列">×</button>
               </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
         ` : ''}
       </div>
@@ -13573,6 +13586,7 @@
     }
     hideArtifactTooltip(true);
     renderAll();
+    root.ScheduleModal?.refresh?.();
     if (next === 'dao') {
       setTimeout(() => {
         InkVfx.resize();
@@ -14026,6 +14040,7 @@
           refreshSwordStudioBlueprint();
           state.lastOrbForm = '';
           renderAll();
+    root.ScheduleModal?.refresh?.();
           if (res?.issue) toast(res.issue);
         } finally {
           state.swordStudioBusy = false;
@@ -14054,6 +14069,7 @@
             state.lastOrbForm = '';
             InkVfx.spawnSpiritBurst();
             renderAll();
+    root.ScheduleModal?.refresh?.();
             spiritSay(`本命飞剑「${getSwordDisplayName()}」已重塑定型！`);
           }
         } finally {
@@ -14122,6 +14138,7 @@
         InkVfx.spawnSpiritBurst();
         playSwordChime('victory');
         renderAll();
+    root.ScheduleModal?.refresh?.();
       }
     });
 
@@ -14138,6 +14155,7 @@
           ov.hidden = true;
         }
         renderAll();
+    root.ScheduleModal?.refresh?.();
         if (shouldOpenTalent) {
           setTimeout(() => openTalentModal(true), 120);
         }
@@ -14172,6 +14190,7 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('victory');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -14749,6 +14768,7 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('victory');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -14759,6 +14779,7 @@
         if (res) {
           playSwordChime('normal');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -14771,6 +14792,7 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('victory');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -14837,6 +14859,7 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('victory');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -14849,6 +14872,7 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('victory');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -14934,6 +14958,7 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('victory');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15188,6 +15213,7 @@
         if (res) {
           playSwordChime('normal');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15202,6 +15228,7 @@
         if (res) {
           playSwordChime('crit');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15211,6 +15238,7 @@
         if (res) {
           playSwordChime('normal');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15220,6 +15248,7 @@
         if (res) {
           playSwordChime('crit');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15232,6 +15261,11 @@
           playSwordChime('normal');
           renderDongfuTab();
         }
+        return;
+      }
+
+      if (e.target.closest('[data-open-schedule-modal]') && !e.target.closest('[data-xx-soul-stop]')) {
+        root.ScheduleModal?.open?.();
         return;
       }
 
@@ -15595,6 +15629,7 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('victory');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15607,6 +15642,7 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('victory');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15619,6 +15655,7 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('crit');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15632,6 +15669,7 @@
         if (res) {
           playSwordChime('normal');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15640,6 +15678,7 @@
         if (res) {
           playSwordChime('victory');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15673,6 +15712,7 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('victory');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15684,6 +15724,7 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('crit');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15694,6 +15735,7 @@
         if (res) {
           playSwordChime('normal');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15705,6 +15747,7 @@
           state.selectedBagItemId = null;
           playSwordChime('normal');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15835,6 +15878,7 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('victory');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15846,6 +15890,7 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('victory');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -15857,6 +15902,7 @@
           InkVfx.spawnSpiritBurst();
           playSwordChime('crit');
           renderAll();
+    root.ScheduleModal?.refresh?.();
         }
         return;
       }
@@ -16280,9 +16326,9 @@
       ],
     },
     dongfu: {
-      title: '洞府单线程日程与四艺',
+      title: '洞府日程与百艺',
       items: [
-        '<b>单线程专精</b>：同时专注一项事务（吐纳/采集/炼丹/锻器/烹膳/制符），切换时自动挂起当前进度（保留一半进度），随时一键恢复。',
+        '<b>日程排程</b>：点击顶部日程条即可打开排程卷，支持拖拽排序，并可按「小时」或「次数」自由编排采炼与斩妖队列。',
         '<b>灵膳与丹毒</b>：灵膳 0 丹毒，提供 30 分钟斩妖/吐纳增益；丹药过量会积攒丹毒（每秒自然衰减 -1）。',
         '<b>剑魂分工预告</b>：筑基后唤醒剑魂，后续可指派剑魂协同分担采药、炼丹与守阵事务。',
       ],

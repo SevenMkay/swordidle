@@ -36,7 +36,7 @@ _BC_SPEC.loader.exec_module(BC)
 
 INVENTORY_MAX_SLOTS = 28
 WAREHOUSE_MAX_SLOTS = 100
-QUEUE_MAX_LEN = 6
+QUEUE_MAX_LEN = 12
 NPC_SELL_RATE = 0.95
 OFFLINE_CAP_SEC = 24.0 * 3600.0
 
@@ -450,6 +450,8 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
             "progress": 0.0,
             "cycle_sec": 3.0,
             "remaining_count": 0,
+            "remaining_sec": 0.0,
+            "orig_duration_sec": 0.0,
             "loop": False,
             "shelved": None,
             "queue": [],
@@ -870,6 +872,26 @@ def _sync_legacy_mode_flags(st: dict, mode: str, target_id: str) -> None:
         st["meditating"] = (mode == "meditate")
 
 
+def _parse_duration_sec(body: dict) -> float:
+    raw_hr = body.get("duration_hours")
+    if raw_hr is not None and str(raw_hr).strip() != "":
+        try:
+            hr = float(raw_hr)
+        except (TypeError, ValueError):
+            hr = 0.0
+        if hr > 0:
+            return round(max(60.0, min(24.0 * 3600.0, hr * 3600.0)), 1)
+    raw_sec = body.get("duration_sec")
+    if raw_sec is not None and str(raw_sec).strip() != "":
+        try:
+            sec = float(raw_sec)
+        except (TypeError, ValueError):
+            sec = 0.0
+        if sec > 0:
+            return round(max(60.0, min(24.0 * 3600.0, sec)), 1)
+    return 0.0
+
+
 def _advance_queue_or_meditate(engine: object, st: dict, xx: dict, reason: str = "") -> None:
     sched = xx["schedule"]
     if bool(sched.get("loop")) and sched.get("mode") != "meditate":
@@ -877,6 +899,7 @@ def _advance_queue_or_meditate(engine: object, st: dict, xx: dict, reason: str =
             "mode": sched["mode"],
             "target_id": sched["target_id"],
             "count": int(sched.get("orig_count", sched.get("remaining_count", 0))),
+            "duration_sec": float(sched.get("orig_duration_sec", 0.0) or 0.0),
             "loop": True,
             "label": sched.get("label") or _schedule_label(sched["mode"], sched["target_id"]),
         })
@@ -885,7 +908,8 @@ def _advance_queue_or_meditate(engine: object, st: dict, xx: dict, reason: str =
         nxt = queue.pop(0)
         m = str(nxt.get("mode") or "meditate")
         tid = str(nxt.get("target_id") or "")
-        cnt = max(0, int(nxt.get("count", 0)))
+        dur_sec = max(0.0, float(nxt.get("duration_sec", 0.0) or 0.0))
+        cnt = 0 if dur_sec > 0 else max(0, int(nxt.get("count", 0)))
         lp = bool(nxt.get("loop", False))
         sched["mode"] = m
         sched["target_id"] = tid
@@ -893,6 +917,8 @@ def _advance_queue_or_meditate(engine: object, st: dict, xx: dict, reason: str =
         sched["progress"] = 0.0
         sched["remaining_count"] = cnt
         sched["orig_count"] = cnt
+        sched["remaining_sec"] = dur_sec
+        sched["orig_duration_sec"] = dur_sec
         sched["loop"] = lp
         if m == "gather" and tid in CAT.GATHER_NODE_MAP:
             sched["cycle_sec"] = calc_gather_cycle_sec(xx, CAT.GATHER_NODE_MAP[tid])
@@ -911,10 +937,27 @@ def _advance_queue_or_meditate(engine: object, st: dict, xx: dict, reason: str =
     sched["cycle_sec"] = 3.0
     sched["remaining_count"] = 0
     sched["orig_count"] = 0
+    sched["remaining_sec"] = 0.0
+    sched["orig_duration_sec"] = 0.0
     sched["loop"] = False
     _sync_legacy_mode_flags(st, "meditate", "")
     if reason:
         engine._log(reason)
+
+
+def _tick_schedule_duration(engine: object, st: dict, xx: dict, dt_eff: float) -> bool:
+    sched = xx["schedule"]
+    rem_sec = float(sched.get("remaining_sec", 0.0) or 0.0)
+    if rem_sec <= 0.0:
+        return False
+    rem_sec = max(0.0, rem_sec - max(0.0, float(dt_eff)))
+    sched["remaining_sec"] = rem_sec
+    if rem_sec <= 0.0:
+        lbl = str(sched.get("label") or "当前日程")
+        sched["progress"] = 0.0
+        _advance_queue_or_meditate(engine, st, xx, reason=f"⏳ 「{lbl}」已达预定定时，已自动切换下一项日程。")
+        return True
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -1699,6 +1742,7 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
         if int(prog_m // cyc_m) > 0:
             _inc_commission(xx, "meditate", 1)
         sched["progress"] = prog_m % cyc_m
+        _tick_schedule_duration(engine, st, xx, dt_eff)
         return False
 
     if mode == "gather":
@@ -1744,6 +1788,7 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                     _advance_queue_or_meditate(engine, st, xx, reason=f"✅ 「{sched['label']}」采掘完毕，已转回静室吐纳。")
                     return False
         sched["progress"] = rem_prog
+        _tick_schedule_duration(engine, st, xx, dt_eff)
         return False
 
     if mode == "craft":
@@ -1818,12 +1863,14 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                     _advance_queue_or_meditate(engine, st, xx, reason=f"✅ 「{recipe['name']}」加工完成，已切回静室吐纳。")
                     return False
         sched["progress"] = rem_prog
+        _tick_schedule_duration(engine, st, xx, dt_eff)
         return False
 
     if mode == "hunt":
         if st.get("boss_battle") or st.get("endless_active"):
             return False
         _execute_hunt_step(engine, st, xx, stats, dt_eff, now)
+        _tick_schedule_duration(engine, st, xx, dt_eff)
         return True
 
     return False
@@ -2245,7 +2292,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         if mode not in ("meditate", "hunt", "gather", "craft"):
             raise ValueError("不支持的日程活动类型")
         target_id = str(body.get("target_id") or "").strip()
-        count = max(0, int(body.get("count", 0) or 0))
+        duration_sec = _parse_duration_sec(body)
+        count = 0 if duration_sec > 0 else max(0, int(body.get("count", 0) or 0))
         loop = bool(body.get("loop", False))
         as_queue = bool(body.get("queue", False))
 
@@ -2290,8 +2338,16 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             q = sched.setdefault("queue", [])
             if len(q) >= QUEUE_MAX_LEN:
                 raise ValueError(f"日程队列已满（最多 {QUEUE_MAX_LEN} 项）")
-            q.append({"mode": mode, "target_id": target_id, "count": count, "loop": loop, "label": label})
-            return True, f"已将「{label}」加入日程队列（第 {len(q)} 位）", extra
+            q.append({
+                "mode": mode,
+                "target_id": target_id,
+                "count": count,
+                "duration_sec": duration_sec,
+                "loop": loop,
+                "label": label,
+            })
+            tag = f"{duration_sec / 3600.0:.1f}小时".replace(".0小时", "小时") if duration_sec > 0 else (f"×{count}次" if count > 0 else "持续")
+            return True, f"已将「{label}（{tag}）」加入排程（第 {len(q)} 位）", extra
 
         # Shelve current non-meditate work if switching
         cur_m = str(sched.get("mode") or "meditate")
@@ -2305,6 +2361,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 "cycle_sec": float(sched.get("cycle_sec", 3.0)),
                 "remaining_count": int(sched.get("remaining_count", 0)),
                 "orig_count": int(sched.get("orig_count", sched.get("remaining_count", 0))),
+                "remaining_sec": float(sched.get("remaining_sec", 0.0) or 0.0),
+                "orig_duration_sec": float(sched.get("orig_duration_sec", 0.0) or 0.0),
                 "loop": bool(sched.get("loop", False)),
             }
 
@@ -2315,13 +2373,20 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         sched["cycle_sec"] = cycle_sec
         sched["remaining_count"] = count
         sched["orig_count"] = count
+        sched["remaining_sec"] = duration_sec
+        sched["orig_duration_sec"] = duration_sec
         sched["loop"] = loop
         xx["combat"]["resting_in_hunt"] = False
         _sync_legacy_mode_flags(st, mode, target_id)
         if mode == "meditate":
             xx["guide8"]["counters"]["meditated"] += 1
             _inc_commission(xx, "meditate", 1)
-        engine._log(f"🗓️ 日程切换：「{label}」" + (f"（目标 {count} 次）" if count > 0 else "（持续进行）"))
+        dur_tag = (
+            f"（定时 {duration_sec / 3600.0:.1f} 小时）".replace(".0 小时", " 小时")
+            if duration_sec > 0
+            else (f"（目标 {count} 次）" if count > 0 else "（持续进行）")
+        )
+        engine._log(f"🗓️ 日程切换：「{label}」{dur_tag}")
         return True, f"已开始「{label}」", extra
 
     # 2. xx_schedule_resume
@@ -2351,6 +2416,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         sched["cycle_sec"] = float(sh.get("cycle_sec", 3.0))
         sched["remaining_count"] = int(sh.get("remaining_count", 0))
         sched["orig_count"] = int(sh.get("orig_count", 0))
+        sched["remaining_sec"] = float(sh.get("remaining_sec", 0.0) or 0.0)
+        sched["orig_duration_sec"] = float(sh.get("orig_duration_sec", 0.0) or 0.0)
         sched["loop"] = bool(sh.get("loop", False))
         sched["shelved"] = new_shelf
         _sync_legacy_mode_flags(st, sched["mode"], sched["target_id"])
@@ -2377,6 +2444,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         sched["progress"] = 0.0
         sched["cycle_sec"] = 3.0
         sched["remaining_count"] = 0
+        sched["remaining_sec"] = 0.0
+        sched["orig_duration_sec"] = 0.0
         sched["loop"] = False
         _sync_legacy_mode_flags(st, "meditate", "")
         xx["guide8"]["counters"]["meditated"] += 1
@@ -2391,6 +2460,41 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             raise ValueError("队列索引无效")
         removed = q.pop(idx)
         return True, f"已从日程队列移除「{removed.get('label', '任务')}」", extra
+
+    # 4b. xx_schedule_queue_reorder (drag-and-drop / up-down sort)
+    if act == "xx_schedule_queue_reorder":
+        q = xx["schedule"].setdefault("queue", [])
+        from_idx = int(body.get("from_index", -1))
+        to_idx = int(body.get("to_index", -1))
+        if from_idx < 0 or from_idx >= len(q) or to_idx < 0 or to_idx >= len(q):
+            raise ValueError("队列排序索引无效")
+        if from_idx != to_idx:
+            item = q.pop(from_idx)
+            q.insert(to_idx, item)
+        return True, "已调整排程顺序", extra
+
+    # 4c. xx_schedule_queue_update (edit count or duration_hours in place)
+    if act == "xx_schedule_queue_update":
+        q = xx["schedule"].setdefault("queue", [])
+        idx = int(body.get("index", -1))
+        if idx < 0 or idx >= len(q):
+            raise ValueError("队列索引无效")
+        item = q[idx]
+        dur_sec = _parse_duration_sec(body)
+        if dur_sec > 0:
+            item["duration_sec"] = dur_sec
+            item["count"] = 0
+        elif body.get("count") is not None:
+            item["duration_sec"] = 0.0
+            item["count"] = max(0, int(body.get("count", 0) or 0))
+        if body.get("loop") is not None:
+            item["loop"] = bool(body.get("loop"))
+        return True, f"已更新「{item.get('label', '排程')}」目标设定", extra
+
+    # 4d. xx_schedule_queue_clear
+    if act == "xx_schedule_queue_clear":
+        xx["schedule"]["queue"] = []
+        return True, "已清空待办排程队列", extra
 
     # 5. xx_guide8_ack
     if act == "xx_guide8_ack":
@@ -3974,6 +4078,9 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "progress_pct": prog_pct,
             "cycle_sec": cyc,
             "remaining_count": int(sched.get("remaining_count", 0)),
+            "remaining_sec": round(float(sched.get("remaining_sec", 0.0) or 0.0), 1),
+            "orig_duration_sec": round(float(sched.get("orig_duration_sec", 0.0) or 0.0), 1),
+            "queue_max": QUEUE_MAX_LEN,
             "loop": bool(sched.get("loop", False)),
             "exp_per_hr": exp_hr,
             "activity_factor": act_factor,
