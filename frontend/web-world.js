@@ -11161,6 +11161,13 @@
             <div class="eq-col">${PAPERDOLL_RIGHT_SLOTS.map(renderEquipSocket).join('')}</div>
           </div>
           ${wornActionHtml || ''}
+          ${(() => {
+            const sb = w.ability?.stat_breakdown || w.self?.stat_breakdown || null;
+            if (!sb) return '';
+            return `<div class="xx-muted-txt" style="font-size:11px;padding:4px 8px;margin-bottom:6px;background:rgba(44,39,34,.04);border-radius:6px;">
+              属性拆解：攻(根基${fmtNum(sb.base_atk)}+飞剑${fmtNum(sb.sword_atk)}+法器${fmtNum(sb.gear_atk)}${sb.atk_pct > 0 ? ` · +${sb.atk_pct}%` : ''}) ｜ 血(根基${fmtNum(sb.base_hp)}+法器${fmtNum(sb.gear_hp)}${sb.hp_pct > 0 ? ` · +${sb.hp_pct}%` : ''}) ｜ 防(根基${fmtNum(sb.base_def)}+法器${fmtNum(sb.gear_def)})
+            </div>`;
+          })()}
           <div class="eq-stat-strip" aria-label="法器聚合战斗属性">
             <div class="eq-stat-cell"><span>攻</span><b class="is-gold">${fmtNum(ab.dcMax)}</b></div>
             <div class="eq-stat-cell"><span>血</span><b class="is-jade">${fmtNum(ab.maxHp)}</b></div>

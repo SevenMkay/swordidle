@@ -67,16 +67,16 @@ STAGE_LAYER_EXPS: dict[int, list[int]] = {
 # Single Source of Truth rate anchors per stage (online standard hunting pace)
 # Meditation (吐纳) = 1.15x exp_per_hr; Offline (up to 24h) = 0.85x hunting rate.
 STAGE_ANCHORS: dict[int, dict] = {
-    0: {"exp_per_hr": 240,       "gold_per_hr": 180,     "base_hp": 80,    "base_atk": 8,    "base_def": 4,    "l_hp": 10,   "l_atk": 1.0,  "l_def": 0.5,  "kpm": 7.5},
-    1: {"exp_per_hr": 360,       "gold_per_hr": 420,     "base_hp": 180,   "base_atk": 18,   "base_def": 9,    "l_hp": 16,   "l_atk": 2.0,  "l_def": 1.0,  "kpm": 7.5},
-    2: {"exp_per_hr": 1_080,     "gold_per_hr": 1_100,   "base_hp": 380,   "base_atk": 38,   "base_def": 19,   "l_hp": 32,   "l_atk": 3.5,  "l_def": 1.8,  "kpm": 7.2},
-    3: {"exp_per_hr": 3_600,     "gold_per_hr": 2_800,   "base_hp": 780,   "base_atk": 76,   "base_def": 38,   "l_hp": 52,   "l_atk": 5.2,  "l_def": 2.6,  "kpm": 7.0},
-    4: {"exp_per_hr": 12_000,    "gold_per_hr": 7_200,   "base_hp": 1_550, "base_atk": 150,  "base_def": 75,   "l_hp": 78,   "l_atk": 7.8,  "l_def": 3.9,  "kpm": 6.8},
-    5: {"exp_per_hr": 38_000,    "gold_per_hr": 18_000,  "base_hp": 3_000, "base_atk": 290,  "base_def": 145,  "l_hp": 130,  "l_atk": 13.0, "l_def": 6.5,  "kpm": 6.6},
-    6: {"exp_per_hr": 115_000,   "gold_per_hr": 44_000,  "base_hp": 5_600, "base_atk": 540,  "base_def": 270,  "l_hp": 230,  "l_atk": 23.0, "l_def": 11.5, "kpm": 6.5},
-    7: {"exp_per_hr": 340_000,   "gold_per_hr": 105_000, "base_hp": 10_200,"base_atk": 980,  "base_def": 490,  "l_hp": 410,  "l_atk": 41.0, "l_def": 20.5, "kpm": 6.4},
-    8: {"exp_per_hr": 980_000,   "gold_per_hr": 240_000, "base_hp": 18_200,"base_atk": 1_750,"base_def": 875,  "l_hp": 720,  "l_atk": 72.0, "l_def": 36.0, "kpm": 6.2},
-    9: {"exp_per_hr": 2_800_000, "gold_per_hr": 550_000, "base_hp": 32_000,"base_atk": 3_100,"base_def": 1_550,"l_hp": 1_600,"l_atk": 160.0,"l_def": 80.0, "kpm": 6.0},
+    0: {"exp_per_hr": 240,       "gold_per_hr": 180,     "base_hp": 80,    "base_atk": 8,    "base_def": 4,    "l_hp": 6,    "l_atk": 0.6,  "l_def": 0.3,  "kpm": 7.5},
+    1: {"exp_per_hr": 360,       "gold_per_hr": 420,     "base_hp": 135,   "base_atk": 13,   "base_def": 7,    "l_hp": 9,    "l_atk": 0.9,  "l_def": 0.5,  "kpm": 7.5},
+    2: {"exp_per_hr": 1_080,     "gold_per_hr": 1_100,   "base_hp": 220,   "base_atk": 22,   "base_def": 11,   "l_hp": 14,   "l_atk": 1.4,  "l_def": 0.7,  "kpm": 7.2},
+    3: {"exp_per_hr": 2_400,     "gold_per_hr": 2_400,   "base_hp": 350,   "base_atk": 35,   "base_def": 18,   "l_hp": 18,   "l_atk": 1.8,  "l_def": 0.9,  "kpm": 7.0},
+    4: {"exp_per_hr": 5_400,     "gold_per_hr": 5_000,   "base_hp": 560,   "base_atk": 56,   "base_def": 28,   "l_hp": 24,   "l_atk": 2.4,  "l_def": 1.2,  "kpm": 6.8},
+    5: {"exp_per_hr": 11_500,    "gold_per_hr": 10_000,  "base_hp": 880,   "base_atk": 88,   "base_def": 44,   "l_hp": 32,   "l_atk": 3.2,  "l_def": 1.6,  "kpm": 6.6},
+    6: {"exp_per_hr": 23_000,    "gold_per_hr": 19_000,  "base_hp": 1_360, "base_atk": 136,  "base_def": 68,   "l_hp": 46,   "l_atk": 4.6,  "l_def": 2.3,  "kpm": 6.5},
+    7: {"exp_per_hr": 44_000,    "gold_per_hr": 35_000,  "base_hp": 2_080, "base_atk": 208,  "base_def": 104,  "l_hp": 68,   "l_atk": 6.8,  "l_def": 3.4,  "kpm": 6.4},
+    8: {"exp_per_hr": 82_000,    "gold_per_hr": 62_000,  "base_hp": 3_150, "base_atk": 315,  "base_def": 158,  "l_hp": 100,  "l_atk": 10.0, "l_def": 5.0,  "kpm": 6.2},
+    9: {"exp_per_hr": 145_000,   "gold_per_hr": 108_000, "base_hp": 4_750, "base_atk": 475,  "base_def": 238,  "l_hp": 220,  "l_atk": 22.0, "l_def": 11.0, "kpm": 6.0},
 }
 
 # Pacing constants (slow-burn grounded combat: ~6-9 kills/min, ~6.5-10s per monster)
@@ -120,11 +120,11 @@ REALMS: list[dict] = [
         "trib_name": "引气入剑劫",
         "bolts": 3,
         "req_sub_layer": 9,
-        "req_power": 420,
+        "req_power": 280,
         "req_tomb": 0,
         "req_sense": 0,
-        "bonus_atk": 10,
-        "bonus_hp": 100,
+        "bonus_atk": 5,
+        "bonus_hp": 50,
         "reward_spirit": 90,
         "reward_lingfu": 15,
         "is_body_temper": False,
@@ -138,11 +138,11 @@ REALMS: list[dict] = [
         "is_sword_incarnation": True,
         "bolts": 5,
         "req_sub_layer": 9,
-        "req_power": 980,
+        "req_power": 620,
         "req_tomb": 1,
         "req_sense": 120,
-        "bonus_atk": 20,
-        "bonus_hp": 200,
+        "bonus_atk": 9,
+        "bonus_hp": 85,
         "reward_spirit": 180,
         "reward_lingfu": 25,
         "is_body_temper": False,
@@ -155,11 +155,11 @@ REALMS: list[dict] = [
         "trib_name": "九转剑丹劫",
         "bolts": 6,
         "req_sub_layer": 9,
-        "req_power": 2_200,
+        "req_power": 1_250,
         "req_tomb": 2,
         "req_sense": 0,
-        "bonus_atk": 38,
-        "bonus_hp": 400,
+        "bonus_atk": 14,
+        "bonus_hp": 135,
         "reward_spirit": 320,
         "reward_lingfu": 38,
         "is_body_temper": False,
@@ -172,11 +172,11 @@ REALMS: list[dict] = [
         "trib_name": "剑婴出窍劫",
         "bolts": 7,
         "req_sub_layer": 12,
-        "req_power": 4_600,
+        "req_power": 2_300,
         "req_tomb": 3,
         "req_sense": 0,
-        "bonus_atk": 74,
-        "bonus_hp": 770,
+        "bonus_atk": 22,
+        "bonus_hp": 210,
         "reward_spirit": 520,
         "reward_lingfu": 55,
         "is_body_temper": False,
@@ -189,11 +189,11 @@ REALMS: list[dict] = [
         "trib_name": "太虚化神劫",
         "bolts": 8,
         "req_sub_layer": 15,
-        "req_power": 9_400,
+        "req_power": 4_000,
         "req_tomb": 4,
         "req_sense": 0,
-        "bonus_atk": 140,
-        "bonus_hp": 1_450,
+        "bonus_atk": 34,
+        "bonus_hp": 330,
         "reward_spirit": 850,
         "reward_lingfu": 80,
         "is_body_temper": False,
@@ -206,11 +206,11 @@ REALMS: list[dict] = [
         "trib_name": "太虚破界劫",
         "bolts": 9,
         "req_sub_layer": 18,
-        "req_power": 18_500,
+        "req_power": 6_800,
         "req_tomb": 5,
         "req_sense": 0,
-        "bonus_atk": 250,
-        "bonus_hp": 2_600,
+        "bonus_atk": 50,
+        "bonus_hp": 500,
         "reward_spirit": 1_300,
         "reward_lingfu": 110,
         "is_body_temper": False,
@@ -223,11 +223,11 @@ REALMS: list[dict] = [
         "trib_name": "剑体合一劫",
         "bolts": 9,
         "req_sub_layer": 18,
-        "req_power": 35_000,
+        "req_power": 11_200,
         "req_tomb": 5,
         "req_sense": 0,
-        "bonus_atk": 440,
-        "bonus_hp": 4_600,
+        "bonus_atk": 75,
+        "bonus_hp": 750,
         "reward_spirit": 2_000,
         "reward_lingfu": 150,
         "is_body_temper": False,
@@ -240,11 +240,11 @@ REALMS: list[dict] = [
         "trib_name": "大乘问鼎劫",
         "bolts": 9,
         "req_sub_layer": 18,
-        "req_power": 66_000,
+        "req_power": 18_000,
         "req_tomb": 5,
         "req_sense": 0,
-        "bonus_atk": 770,
-        "bonus_hp": 8_000,
+        "bonus_atk": 110,
+        "bonus_hp": 1_100,
         "reward_spirit": 3_000,
         "reward_lingfu": 200,
         "is_body_temper": False,
@@ -257,11 +257,11 @@ REALMS: list[dict] = [
         "trib_name": "万劫成仙劫",
         "bolts": 9,
         "req_sub_layer": 18,
-        "req_power": 120_000,
+        "req_power": 28_000,
         "req_tomb": 5,
         "req_sense": 0,
-        "bonus_atk": 1_350,
-        "bonus_hp": 13_800,
+        "bonus_atk": 165,
+        "bonus_hp": 1_650,
         "reward_spirit": 4_500,
         "reward_lingfu": 280,
         "is_body_temper": False,
@@ -376,12 +376,12 @@ def sword_art_xp_need(art_lv: int) -> int:
 
 GEAR_TIERS: dict[int, dict] = {
     1: {"tier": 1, "code": "一阶", "era_name": "凡铁炼体装", "min_stage": 0, "max_stage": 0, "min_q": 0, "max_q": 1, "power_mult": 1.00, "set_id": "bamboo_body",     "biome_id": "bamboo",  "biome_name": "幽篁竹海"},
-    2: {"tier": 2, "code": "二阶", "era_name": "寒潭炼气装", "min_stage": 1, "max_stage": 1, "min_q": 0, "max_q": 2, "power_mult": 1.85, "set_id": "creek_edge",      "biome_id": "stream",  "biome_name": "墨溪寒潭"},
-    3: {"tier": 3, "code": "三阶", "era_name": "古冢筑基装", "min_stage": 2, "max_stage": 2, "min_q": 1, "max_q": 3, "power_mult": 3.40, "set_id": "tomb_intent",     "biome_id": "tomb",    "biome_name": "古剑冢"},
-    4: {"tier": 4, "code": "四阶", "era_name": "太虚金丹装", "min_stage": 3, "max_stage": 3, "min_q": 1, "max_q": 3, "power_mult": 6.20, "set_id": "void_array",      "biome_id": "pillars", "biome_name": "太虚石阵"},
-    5: {"tier": 5, "code": "五阶", "era_name": "赤炎元婴装", "min_stage": 4, "max_stage": 4, "min_q": 2, "max_q": 4, "power_mult": 11.5, "set_id": "crimson_burn",    "biome_id": "crimson", "biome_name": "落霞赤谷"},
-    6: {"tier": 6, "code": "六阶", "era_name": "玄霜化神装", "min_stage": 5, "max_stage": 6, "min_q": 2, "max_q": 4, "power_mult": 22.0, "set_id": "frost_sovereign", "biome_id": "frost",   "biome_name": "玄霜雪峰"},
-    7: {"tier": 7, "code": "七阶", "era_name": "青莲仙道装", "min_stage": 7, "max_stage": 9, "min_q": 3, "max_q": 5, "power_mult": 48.0, "set_id": "lotus_dao",       "biome_id": "lotus",   "biome_name": "青莲秘境"},
+    2: {"tier": 2, "code": "二阶", "era_name": "寒潭炼气装", "min_stage": 1, "max_stage": 1, "min_q": 0, "max_q": 2, "power_mult": 1.50, "set_id": "creek_edge",      "biome_id": "stream",  "biome_name": "墨溪寒潭"},
+    3: {"tier": 3, "code": "三阶", "era_name": "古冢筑基装", "min_stage": 2, "max_stage": 2, "min_q": 1, "max_q": 3, "power_mult": 2.25, "set_id": "tomb_intent",     "biome_id": "tomb",    "biome_name": "古剑冢"},
+    4: {"tier": 4, "code": "四阶", "era_name": "太虚金丹装", "min_stage": 3, "max_stage": 3, "min_q": 1, "max_q": 3, "power_mult": 3.35, "set_id": "void_array",      "biome_id": "pillars", "biome_name": "太虚石阵"},
+    5: {"tier": 5, "code": "五阶", "era_name": "赤炎元婴装", "min_stage": 4, "max_stage": 4, "min_q": 2, "max_q": 4, "power_mult": 5.00, "set_id": "crimson_burn",    "biome_id": "crimson", "biome_name": "落霞赤谷"},
+    6: {"tier": 6, "code": "六阶", "era_name": "玄霜化神装", "min_stage": 5, "max_stage": 6, "min_q": 2, "max_q": 4, "power_mult": 7.60, "set_id": "frost_sovereign", "biome_id": "frost",   "biome_name": "玄霜雪峰"},
+    7: {"tier": 7, "code": "七阶", "era_name": "青莲仙道装", "min_stage": 7, "max_stage": 9, "min_q": 3, "max_q": 5, "power_mult": 12.5, "set_id": "lotus_dao",       "biome_id": "lotus",   "biome_name": "青莲秘境"},
 }
 
 EQUIP_SETS: dict[str, dict] = {
@@ -533,21 +533,26 @@ def _area_entry(
     anc = STAGE_ANCHORS[stage]
     kpm = anc["kpm"]
     # Geared player mid-stage ATK is ~2.5x-3.2x base_atk; target 3.5-5.5 hits normal, 6-8 elite
-    stage_scale = 1.0 + stage * 0.14
-    hp_base = anc["base_atk"] * (15.0 if elite else 9.2) * tier_mult * stage_scale
-    atk_base = anc["base_atk"] * (0.36 if elite else 0.24) * tier_mult * stage_scale
-    exp_per_kill = (anc["exp_per_hr"] / (60.0 * kpm)) * tier_mult * (1.28 if elite else 1.0)
-    gold_per_kill = (anc["gold_per_hr"] / (60.0 * kpm)) * tier_mult * (1.30 if elite else 1.0)
-    # Prevent S0/S1 low per-kill floats from flat-lining at 1/1 across all 9 beginner areas
-    if stage == 0:
-        exp_val = max(1, int(round(1.0 + (tier_mult - 0.75) * 4.5 + (0.9 if elite else 0.0))))
-        gold_val = max(2, int(round(2.0 + (tier_mult - 0.75) * 6.5 + (1.5 if elite else 0.0))))
-    elif stage == 1:
-        exp_val = max(4, int(round(4.5 + (tier_mult - 0.95) * 10.0 + (2.5 if elite else 0.0))))
-        gold_val = max(7, int(round(7.5 + (tier_mult - 0.95) * 14.0 + (4.0 if elite else 0.0))))
-    else:
-        exp_val = max(1, int(round(exp_per_kill)))
-        gold_val = max(1, int(round(gold_per_kill)))
+    stage_scale = 1.0 + stage * 0.12
+    hp_base = anc["base_atk"] * (13.5 if elite else 9.0) * tier_mult * stage_scale
+    atk_base = anc["base_atk"] * (0.35 if elite else 0.24) * tier_mult * stage_scale
+    # Strictly monotonic gentle per-kill EXP & Gold curve across S0..S9 (no S1->S2 inversion or S8->S9 cliff)
+    _stage_exp_gold = {
+        0: (1.5, 2.2),
+        1: (4.2, 5.2),
+        2: (8.5, 9.5),
+        3: (16.0, 16.5),
+        4: (30.0, 28.0),
+        5: (54.0, 48.0),
+        6: (95.0, 80.0),
+        7: (160.0, 132.0),
+        8: (265.0, 215.0),
+        9: (420.0, 340.0),
+    }
+    b_exp, b_gold = _stage_exp_gold.get(int(stage), (1.5, 2.2))
+    el_m = 1.28 if elite else 1.0
+    exp_val = max(1, int(round(b_exp * tier_mult * el_m)))
+    gold_val = max(1, int(round(b_gold * tier_mult * el_m)))
     return key, {
         "name": name,
         "map": map_name,

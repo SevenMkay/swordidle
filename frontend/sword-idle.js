@@ -10239,7 +10239,13 @@
       return `<div class="dao-sheet-log-row ${esc(obj.cls)}">${esc(obj.text)}</div>`;
     }).join('');
 
-    const html = `
+      const sb = w.ability?.stat_breakdown || w.self?.stat_breakdown || null;
+      const sbHtml = sb
+        ? `<div class="xx-muted-txt" style="font-size:10.5px;margin:2px 0 8px;line-height:1.5;">
+            根基拆解：气血(基${fmtNum(sb.base_hp)}+装${fmtNum(sb.gear_hp)}${sb.hp_pct > 0 ? ` · +${sb.hp_pct}%` : ''}) ｜ 攻击(基${fmtNum(sb.base_atk)}+剑${fmtNum(sb.sword_atk)}+装${fmtNum(sb.gear_atk)}${sb.atk_pct > 0 ? ` · +${sb.atk_pct}%` : ''}) ｜ 防御(基${fmtNum(sb.base_def)}+装${fmtNum(sb.gear_def)})
+          </div>`
+        : '';
+      const html = `
       <div class="dao-sheet-head">
         <span>战况总览 · ${esc(w.ascension?.realm_name || realmByLevel(ab.lv))}</span>
         <button type="button" class="btn-ink" style="padding:2px 8px;font-size:10.5px;" data-acc-toggle="dao-details">收起</button>
@@ -10252,6 +10258,7 @@
         <div class="dao-sheet-stat"><small>战威加持</small><b>+${tombPct + trialPct}% (${partyCnt}人)</b></div>
         <div class="dao-sheet-stat"><small>本命剑灵</small><b>${esc(sp.name)} · +${fs.forge_lv || 0}</b></div>
       </div>
+      ${sbHtml}
       <div style="font-size:11px;font-weight:700;color:var(--ink-2);margin-bottom:4px;">近期战报</div>
       <div class="dao-sheet-logs">${logs}</div>
     `;

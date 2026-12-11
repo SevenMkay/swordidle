@@ -4983,6 +4983,17 @@ class SwordWorldEngine:
             "set_atk_pct": float(set_totals["atk_pct"]),
             "set_hp_pct": float(set_totals["hp_pct"]),
             "set_dr_pct": float(set_totals["dr_pct"]),
+            "stat_breakdown": {
+                "base_hp": int(round(realm_base_hp)),
+                "gear_hp": int(round(gear_hp)),
+                "hp_pct": round(total_hp_pct, 1),
+                "base_atk": int(round(realm_base_atk)),
+                "sword_atk": int(round(forge_atk + tier_atk + temper_bonus_atk)),
+                "gear_atk": int(round(gear_atk)),
+                "atk_pct": round(total_atk_pct, 1),
+                "base_def": int(round(realm_base_def)),
+                "gear_def": int(round(gear_def)),
+            },
         }
 
     def _check_auto_combat_pills(self, stats: dict) -> list[str]:
