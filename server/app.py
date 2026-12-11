@@ -5537,7 +5537,7 @@ class SwordWorldEngine:
                     affix_summary=f"剑阵卷轴 · {f_spec['name']}",
                 )
 
-        # Rare T4/T5 Life-Skill Tool drop from Sword Tomb Bosses (Layer 2-3: 18% T4; Layer 4-5: 10% T5 / 25% T4)
+        # Rare T4/T5 Life-Skill Tool drop from Sword Tomb Bosses (Layer 2-3: 1.5% T4; Layer 4-5: 0.5% T5 / 2.5% T4)
         dropped_rare_tool = None
         if layer >= 2:
             rt_roll = random.random()
@@ -5545,16 +5545,16 @@ class SwordWorldEngine:
             rt_qual = "epic"
             rt_tier = 4
             if layer >= 4:
-                if rt_roll < 0.10:
+                if rt_roll < 0.005:
                     rt_id = random.choice(_XX_CAT.RARE_TOOLS_T5)
                     rt_qual = "legendary"
                     rt_tier = 5
-                elif rt_roll < 0.35:
+                elif rt_roll < 0.030:
                     rt_id = random.choice(_XX_CAT.RARE_TOOLS_T4)
                     rt_qual = "epic"
                     rt_tier = 4
             else:
-                if rt_roll < 0.18:
+                if rt_roll < 0.015:
                     rt_id = random.choice(_XX_CAT.RARE_TOOLS_T4)
                     rt_qual = "epic"
                     rt_tier = 4

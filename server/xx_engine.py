@@ -726,9 +726,10 @@ class _MaidenEventManager:
         if top10 and total_top > 0:
             weights = [max(1.0, float(x["dmg"])) for x in top10]
             roll_pool = list(MAIDEN_BOSS_ROLL_DROPS)
-            # 额外加码 1 件稀世高阶生活工具（75% 天品 T4 / 25% 仙品 T5）入前十加权 Roll 池
-            rare_tid = random.choice(CAT.RARE_TOOLS_T5 if random.random() < 0.25 else CAT.RARE_TOOLS_T4)
-            roll_pool.append((rare_tid, CAT.ITEMS[rare_tid]["name"]))
+            # 15% 稀有触发：世界Boss额外投放 1 件稀世高阶生活工具（85% 天品 T4 / 15% 仙品 T5）入前十加权 Roll 池
+            if random.random() < 0.15:
+                rare_tid = random.choice(CAT.RARE_TOOLS_T5 if random.random() < 0.15 else CAT.RARE_TOOLS_T4)
+                roll_pool.append((rare_tid, CAT.ITEMS[rare_tid]["name"]))
             for item_id, item_name in roll_pool:
                 winner = random.choices(top10, weights=weights, k=1)[0]
                 self.roll_winners.append({
@@ -3599,8 +3600,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
             # Roll reward based on tier & whether appraise talismans were used
             if use_tal:
-                # 玄玉密匣以 5 张鉴宝符启封时，有 8% 极稀概率开出天品 T4 稀世工具
-                if c_tier >= 3 and random.random() < 0.08:
+                # 玄玉密匣以 5 张鉴宝符启封时，有 0.8% 极稀概率开出天品 T4 稀世工具
+                if c_tier >= 3 and random.random() < 0.008:
                     rew_id = random.choice(CAT.RARE_TOOLS_T4)
                     rew_q = "epic"
                     rew_qty = 1
@@ -4634,19 +4635,19 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                     "quality": "rare",
                 })
 
-            # 高阶协作秘境专属稀世工具掉落（二重血渊 18% 天品 T4；三重太虚 12% 仙品 T5 / 28% 天品 T4）
+            # 高阶协作秘境专属稀世工具极低概率掉落（二重血渊 2.0% 天品 T4；三重太虚 0.8% 仙品 T5 / 3.0% 天品 T4）
             raid_tool_id = None
             raid_tool_qual = "epic"
             if raid_id == "raid_taixu_titan":
                 rt_r = random.random()
-                if rt_r < 0.12:
+                if rt_r < 0.008:
                     raid_tool_id = random.choice(CAT.RARE_TOOLS_T5)
                     raid_tool_qual = "legendary"
-                elif rt_r < 0.40:
+                elif rt_r < 0.038:
                     raid_tool_id = random.choice(CAT.RARE_TOOLS_T4)
                     raid_tool_qual = "epic"
             elif raid_id == "raid_blood_abyss":
-                if random.random() < 0.18:
+                if random.random() < 0.020:
                     raid_tool_id = random.choice(CAT.RARE_TOOLS_T4)
                     raid_tool_qual = "epic"
             if raid_tool_id:
