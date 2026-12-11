@@ -4810,10 +4810,15 @@ class SwordWorldEngine:
         art_info = _BC.sword_art_tier_info(art_lv)
         tier_atk = max(0, (int(fs.get("tier", 1)) - 1)) * max(2.0, STAGE_ANCHORS[r_stage]["base_atk"] * 0.06)
 
-        # 3) Equipment base stats (ATK / DEF / HP) + single structured affixes
-        gear_atk = sum(int(x.get("atk", 0)) for x in worn.values())
-        gear_hp = sum(int(x.get("hp", 0)) for x in worn.values())
-        gear_def = sum(int(x.get("def", x.get("ac", 0))) for x in worn.values())
+        # 3) Equipment base stats (ATK / DEF / HP, 50% penalty if durability == 0) + single structured affixes
+        gear_atk = sum(int(round(int(x.get("atk", 0)) * (0.5 if int(x.get("durability", 100)) <= 0 else 1.0))) for x in worn.values())
+        gear_hp = sum(int(round(int(x.get("hp", 0)) * (0.5 if int(x.get("durability", 100)) <= 0 else 1.0))) for x in worn.values())
+        gear_def = sum(int(round(int(x.get("def", x.get("ac", 0))) * (0.5 if int(x.get("durability", 100)) <= 0 else 1.0))) for x in worn.values())
+        appraise_hp_pct = sum(
+            float((x.get("appraise_affix") or {}).get("value", 0.0))
+            for x in worn.values()
+            if isinstance(x, dict) and x.get("appraised") and (x.get("appraise_affix") or {}).get("kind") == "hp_pct"
+        )
         affix_stats = self._parse_worn_affixes(worn)
         rune_stats = self._parse_sword_runes(fs)
 
@@ -4870,7 +4875,8 @@ class SwordWorldEngine:
                 + float(pill_buffs["hp_pct"])
                 + float(form_bon["hp_pct"])
                 + min(30.0, float(scrip_bon["hp_pct"]))
-                + float(set_totals["hp_pct"]),
+                + float(set_totals["hp_pct"])
+                + min(45.0, appraise_hp_pct),
             ),
             1,
         )

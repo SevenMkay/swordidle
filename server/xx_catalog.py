@@ -318,10 +318,10 @@ ITEMS: dict[str, dict] = dict([
     _item("repair_paste_t2", "精炼养器膏", "repair", 2, 42, "修复装备耐久 +75", repair_val=75),
     _item("repair_paste_t3", "玄灵养器膏", "repair", 3, 85, "修复装备耐久 +100（满修）", repair_val=100),
     # Cultivation Pills (daily quota)
-    _item("pill_cult_t1", "聚气丹", "pill_cult", 1, 14, "服用增加修为 +12（消耗每日额度 1 剂）", exp_val=12),
+    _item("pill_cult_t1", "聚气丹", "pill_cult", 1, 14, "服用增加修为 +8（消耗每日额度 1 剂）", exp_val=8),
     _item("pill_cult_t2", "养元丹", "pill_cult", 2, 36, "服用增加修为 +36（消耗每日额度 1 剂）", exp_val=36),
-    _item("pill_cult_t3", "凝元丹", "pill_cult", 3, 95, "服用增加修为 +180（消耗每日额度 1 剂）", exp_val=180),
-    _item("pill_cult_t4", "养婴丹", "pill_cult", 4, 240,"服用增加修为 +1,200（消耗每日额度 1 剂）", exp_val=1200),
+    _item("pill_cult_t3", "凝元丹", "pill_cult", 3, 95, "服用增加修为 +240（消耗每日额度 1 剂）", exp_val=240),
+    _item("pill_cult_t4", "养婴丹", "pill_cult", 4, 240,"服用增加修为 +2,600（消耗每日额度 1 剂）", exp_val=2600),
     # Layer Breakthrough Pills
     _item("pill_break_t0", "炼体晋阶丹", "pill_break", 1, 20, "炼体境小层突破专用丹（凡丹=1效力，劣丹=0.5）", for_stage=0),
     _item("pill_break_t1", "炼气晋阶丹", "pill_break", 2, 42, "炼气境小层突破专用丹（凡丹=1效力，劣丹=0.5）", for_stage=1),
@@ -332,18 +332,18 @@ ITEMS: dict[str, dict] = dict([
     _item("pill_trib_t2", "筑基丹",     "pill_trib", 2, 180, "炼气九层渡「筑基化剑劫」晋升筑基境必备破境丹", for_next_stage=2),
     _item("pill_trib_t3", "金液还丹",   "pill_trib", 3, 420, "筑基九层渡「九转剑丹劫」晋升金丹境必备破境丹", for_next_stage=3),
     _item("pill_trib_t4", "结婴丹",     "pill_trib", 4, 920, "金丹圆满渡「剑婴出窍劫」晋升元婴境必备破境丹", for_next_stage=4),
-    # Combat Recovery Pills
-    _item("pill_hp_t1", "回春丹",     "pill_hp", 1, 12, "回复气血 +40（增加丹毒 +14）", hp_val=40, poison=14),
-    _item("pill_mp_t1", "回灵丹",     "pill_mp", 1, 12, "回复剑意 +30（增加丹毒 +12）", mp_val=30, poison=12),
-    _item("pill_hp_t2", "赤芝回春丹", "pill_hp", 2, 30, "回复气血 +100（增加丹毒 +16）", hp_val=100, poison=16),
-    _item("pill_mp_t2", "赤芝回灵丹", "pill_mp", 2, 30, "回复剑意 +55（增加丹毒 +14）", mp_val=55, poison=14),
-    _item("pill_hp_t3", "筑基回春丹", "pill_hp", 3, 68, "回复气血 +150（增加丹毒 +18）", hp_val=150, poison=18),
-    _item("pill_mp_t3", "筑基回灵丹", "pill_mp", 3, 68, "回复剑意 +80（增加丹毒 +16）", mp_val=80, poison=16),
+    # Combat Recovery Pills (hybrid flat + % max HP/MP so high realms stay viable)
+    _item("pill_hp_t1", "回春丹",     "pill_hp", 1, 14, "回复气血 +40 及 12% 最大气血（增加丹毒 +14）", hp_val=40, hp_pct=0.12, poison=14),
+    _item("pill_mp_t1", "回灵丹",     "pill_mp", 1, 14, "回复剑意 +25 及 15% 最大剑意（增加丹毒 +12）", mp_val=25, mp_pct=0.15, poison=12),
+    _item("pill_hp_t2", "赤芝回春丹", "pill_hp", 2, 58, "回复气血 +100 及 20% 最大气血（增加丹毒 +16）", hp_val=100, hp_pct=0.20, poison=16),
+    _item("pill_mp_t2", "赤芝回灵丹", "pill_mp", 2, 58, "回复剑意 +55 及 25% 最大剑意（增加丹毒 +14）", mp_val=55, mp_pct=0.25, poison=14),
+    _item("pill_hp_t3", "筑基回春丹", "pill_hp", 3, 110,"回复气血 +180 及 30% 最大气血（增加丹毒 +18）", hp_val=180, hp_pct=0.30, poison=18),
+    _item("pill_mp_t3", "筑基回灵丹", "pill_mp", 3, 110,"回复剑意 +90 及 35% 最大剑意（增加丹毒 +16）", mp_val=90, mp_pct=0.35, poison=16),
     # LingShan Cooking Foods (零丹毒回血 / 30分钟剑艺与修为增益)
-    _item("food_hp_t1",     "清炖灵鲫羹", "food", 1, 22, "立即恢复 60 气血（零丹毒，不受丹毒闭脉影响）", food_type="hp", hp_val=60, poison=0),
+    _item("food_hp_t1",     "清炖灵鲫羹", "food", 1, 22, "立即恢复 60 + 12% 最大气血（零丹毒，不受丹毒闭脉影响）", food_type="hp", hp_val=60, hp_pct=0.12, poison=0),
     _item("food_combat_t1", "炙烤妖兽肉", "food", 1, 24, "30分钟内实战五行剑艺经验 +18%", food_type="combat_xp", buff_pct=18, duration_sec=1800),
     _item("food_qi_t1",     "青草养气汤", "food", 1, 24, "30分钟内吐纳与行中修修为 +15%", food_type="cult_exp", buff_pct=15, duration_sec=1800),
-    _item("food_hp_t2",     "云花灵鲤煲", "food", 2, 54, "立即恢复 150 气血（零丹毒，不受丹毒闭脉影响）", food_type="hp", hp_val=150, poison=0),
+    _item("food_hp_t2",     "云花灵鲤煲", "food", 2, 54, "立即恢复 150 + 22% 最大气血（零丹毒，不受丹毒闭脉影响）", food_type="hp", hp_val=150, hp_pct=0.22, poison=0),
     _item("food_combat_t2", "玄火灵肉炙", "food", 2, 58, "30分钟内实战五行剑艺经验 +25%", food_type="combat_xp", buff_pct=25, duration_sec=1800),
     _item("food_qi_t3",     "灵兽参王汤", "food", 3, 125,"30分钟内吐纳与行中修修为 +30%", food_type="cult_exp", buff_pct=30, duration_sec=1800),
     # Junk / Dreg
@@ -360,7 +360,7 @@ ITEMS: dict[str, dict] = dict([
     _item("exotic_ice",          "万年玄冰",     "exotic",   3, 380, "极北寒髓凝成的天材地宝，可投入本命锻剑大幅淬锋（+240 淬剑经验）或售出", temper_xp=240),
     _item("exotic_soil",         "九天息壤",     "exotic",   4, 520, "生生不息的先天灵土，可投入本命锻剑大幅淬锋（+320 淬剑经验）或售出", temper_xp=320),
     _item("compass_bronze",      "青铜寻龙罗盘", "tool",     1, 95,  "一阶锻造 · 基础寻宝提速 +8%（随凡~仙品质最高 +15.2%）", tool_slot="treasure", speed_bonus=0.08, quality_bonus=0.0),
-    _item("compass_iron",        "精铁寻龙罗盘", "tool",     2, 220, "二阶锻造 · 基础寻宝提速 +16%，高品率 +2%（随品质最高 +30.4% / +3.8%）", tool_slot="treasure", speed_bonus=0.16, quality_bonus=0.02),
+    _item("compass_iron",        "精铁寻龙罗盘", "tool",     2, 360, "二阶锻造 · 基础寻宝提速 +16%，高品率 +2%（随品质最高 +30.4% / +3.8%）", tool_slot="treasure", speed_bonus=0.16, quality_bonus=0.02),
     _item("compass_dark",        "玄铁寻龙罗盘", "tool",     3, 460, "三阶锻造 · 基础寻宝提速 +26%，高品率 +4%（随品质最高 +49.4% / +7.6%）", tool_slot="treasure", speed_bonus=0.26, quality_bonus=0.04),
     _item("compass_taixu",       "太虚定龙盘",   "tool",     4, 980, "四阶稀世 · 基础寻宝提速 +38%，高品率 +7%（极品 +60.8% / +11.2%，高难极稀掉落）", tool_slot="treasure", speed_bonus=0.38, quality_bonus=0.07, rare_drop=True),
     _item("compass_immortal",    "混元周天罗盘", "tool",     5, 2100,"五阶神造 · 基础寻宝提速 +52%，高品率 +11%（仙品 +98.8% / +20.9%，顶难极稀掉落）", tool_slot="treasure", speed_bonus=0.52, quality_bonus=0.11, rare_drop=True),
@@ -475,10 +475,10 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("smelt_ess_earth", "提炼土髓", "forge", "smelt", 5, 0, 4.0, 7, {"copper_ore": 2, "beast_bone": 1},       "ess_earth", desc="由矿石兽骨提炼土行剑元"),
 
     # --- Alchemy (炼丹) ---
-    _recipe("alch_pill_cult_t1", "炼制聚气丹", "alchemy", "alchemy", 1,  0, 3.6,  6, {"spirit_grass": 2, "pine_wood": 1},                  "pill_cult_t1", success_rate=0.90, inferior_ok=True, desc="服用修为 +10（每日额度）"),
-    _recipe("alch_pill_cult_t2", "炼制养元丹", "alchemy", "alchemy", 14, 1, 4.5, 14, {"cloud_flower": 2, "birch_wood": 1},                 "pill_cult_t2", success_rate=0.90, inferior_ok=True, desc="服用修为 +30（每日额度）"),
-    _recipe("alch_pill_cult_t3", "炼制凝元丹", "alchemy", "alchemy", 28, 2, 5.5, 24, {"red_ganoderma": 2, "green_bamboo": 1},              "pill_cult_t3", success_rate=0.90, inferior_ok=True, desc="服用修为 +90（每日额度）"),
-    _recipe("alch_pill_cult_t4", "炼制养婴丹", "alchemy", "alchemy", 42, 3, 6.5, 40, {"nine_leaf_ginseng": 2, "ancient_sandalwood": 1},    "pill_cult_t4", success_rate=0.90, inferior_ok=True, desc="服用修为 +270（每日额度）"),
+    _recipe("alch_pill_cult_t1", "炼制聚气丹", "alchemy", "alchemy", 1,  0, 3.6,  6, {"spirit_grass": 2, "pine_wood": 1},                  "pill_cult_t1", success_rate=0.90, inferior_ok=True, desc="服用修为 +8（每日额度）"),
+    _recipe("alch_pill_cult_t2", "炼制养元丹", "alchemy", "alchemy", 14, 1, 4.5, 14, {"cloud_flower": 2, "birch_wood": 1},                 "pill_cult_t2", success_rate=0.90, inferior_ok=True, desc="服用修为 +36（每日额度）"),
+    _recipe("alch_pill_cult_t3", "炼制凝元丹", "alchemy", "alchemy", 28, 2, 5.5, 24, {"red_ganoderma": 2, "green_bamboo": 1},              "pill_cult_t3", success_rate=0.90, inferior_ok=True, desc="服用修为 +240（每日额度）"),
+    _recipe("alch_pill_cult_t4", "炼制养婴丹", "alchemy", "alchemy", 42, 3, 6.5, 40, {"nine_leaf_ginseng": 2, "ancient_sandalwood": 1},    "pill_cult_t4", success_rate=0.90, inferior_ok=True, desc="服用修为 +2,600（每日额度）"),
 
     _recipe(
         "alch_pill_break_t0", "炼制炼体晋阶丹", "alchemy", "alchemy", 1, 0, 4.0, 8,
@@ -567,7 +567,7 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("gear_t2_ring",   "炼金寒铁玉戒", "talisman", "talisman", 15, 1, 6.0, 24, {"iron_ingot": 1, "cinnabar": 2},                  "gear_t2_ring",   gear_spec={"slot": "玉戒", "gear_tier": 2, "name": "寒潭玄锋戒"}, desc="炼金锻制二阶玉戒灵饰入行囊"),
     _recipe("gear_t3_neck",   "炼金太虚灵链", "talisman", "talisman", 24, 2, 6.8, 36, {"dark_iron_ingot": 1, "jade_shard": 2, "cinnabar": 2},"gear_t3_neck", gear_spec={"slot": "项链", "gear_tier": 3, "name": "古冢太虚链"}, desc="炼金熔铸三阶项链灵饰入行囊"),
     _recipe("tal_paper",    "裁制符纸",   "talisman", "talisman", 1, 0, 3.0,  4, {"pine_wood": 2},                      "talisman_paper", output_qty=2, desc="炼金制符的基础灵纸"),
-    _recipe("tal_appraise", "绘制鉴宝符", "talisman", "talisman", 1, 0, 8.0, 10, {"talisman_paper": 2, "cinnabar": 1},  "tal_appraise",   desc="鉴定装备激发珍稀五行剑威/会心/气血/破甲灵纹"),
+    _recipe("tal_appraise", "绘制鉴宝符", "talisman", "talisman", 1, 0, 4.8, 12, {"talisman_paper": 2, "cinnabar": 1},  "tal_appraise",   desc="鉴定装备激发珍稀五行剑威/会心/气血/破甲灵纹"),
     _recipe("tal_protect",  "绘制护器符", "talisman", "talisman", 4, 0, 4.8, 12, {"talisman_paper": 2, "cinnabar": 1},  "tal_protect",    desc="装备强化 +5 以上失败保底不降级"),
     _recipe("tal_metal",    "绘制锐金符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_metal": 1}, "tal_metal",      desc="增强金行飞剑威力"),
     _recipe("tal_wood",     "绘制青木符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_wood": 1},  "tal_wood",       desc="增强木行续航回春"),
@@ -976,8 +976,8 @@ WARDROBE_SKINS: list[dict] = [
     {"id": "bamboo", "name": "青篁客",   "note": "青竹垂纱 · 素衣墨摆", "cost_gold": 0,     "cost_lingfu": 0,    "default": True},
     {"id": "mist",   "name": "鹤归云",   "note": "霜发玉笠 · 流云长袖", "cost_gold": 28000, "cost_lingfu": 0,    "default": False},
     {"id": "lotus",  "name": "月下芙蕖", "note": "藕荷纱笠 · 花瓣长裙", "cost_gold": 58000, "cost_lingfu": 0,    "default": False},
-    {"id": "sun",    "name": "曜金君",   "note": "金沿轻笠 · 重叠云肩", "cost_gold": 0,     "cost_lingfu": 1500, "default": False},
-    {"id": "ember",  "name": "丹枫影",   "note": "朱衣高束 · 燕尾短氅", "cost_gold": 0,     "cost_lingfu": 2800, "default": False},
+    {"id": "sun",    "name": "曜金君",   "note": "金沿轻笠 · 重叠云肩", "cost_gold": 0,     "cost_lingfu": 480,  "default": False},
+    {"id": "ember",  "name": "丹枫影",   "note": "朱衣高束 · 燕尾短氅", "cost_gold": 0,     "cost_lingfu": 980,  "default": False},
 ]
 WARDROBE_SKIN_MAP: dict[str, dict] = {s["id"]: s for s in WARDROBE_SKINS}
 
@@ -1059,11 +1059,11 @@ DAILY_CHEST_MAP: dict[int, dict] = {int(c["at"]): c for c in DAILY_CHESTS}
 MERIT_SHOP: list[dict] = [
     {
         "id": "m_sand",
-        "name": "淬火砂×3",
+        "name": "本境强化砂×3",
         "cost_merit": 20,
-        "item_id": "sand_t1",
+        "item_id": "__stage_sand__",
         "qty": 3,
-        "desc": "一阶装备与本命飞剑强化灵砂",
+        "desc": "按当前境界发放淬火砂 / 精钢砂 / 玄晶砂",
     },
     {
         "id": "m_appraise",
@@ -1502,7 +1502,7 @@ COOP_RAIDS: list[dict] = [
             "狂暴倒计时(需爆+拐)",
         ],
         "rewards": {
-            "gold": 1600,
+            "gold": 900,
             "chest_id": "chest_wood",
             "ess_qty": 2,
         },
@@ -1522,7 +1522,7 @@ COOP_RAIDS: list[dict] = [
             "十回合狂暴(需爆+拐)",
         ],
         "rewards": {
-            "gold": 4800,
+            "gold": 2400,
             "chest_id": "chest_bronze",
             "ess_qty": 4,
         },
@@ -1542,7 +1542,7 @@ COOP_RAIDS: list[dict] = [
             "太虚诛仙阵(需爆+拐)",
         ],
         "rewards": {
-            "gold": 14000,
+            "gold": 6000,
             "chest_id": "chest_jade",
             "ess_qty": 6,
         },

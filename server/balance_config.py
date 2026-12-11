@@ -535,9 +535,19 @@ def _area_entry(
     # Geared player mid-stage ATK is ~2.5x-3.2x base_atk; target 3.5-5.5 hits normal, 6-8 elite
     stage_scale = 1.0 + stage * 0.14
     hp_base = anc["base_atk"] * (15.0 if elite else 9.2) * tier_mult * stage_scale
-    atk_base = anc["base_atk"] * (0.48 if elite else 0.24) * tier_mult * stage_scale
+    atk_base = anc["base_atk"] * (0.36 if elite else 0.24) * tier_mult * stage_scale
     exp_per_kill = (anc["exp_per_hr"] / (60.0 * kpm)) * tier_mult * (1.28 if elite else 1.0)
     gold_per_kill = (anc["gold_per_hr"] / (60.0 * kpm)) * tier_mult * (1.30 if elite else 1.0)
+    # Prevent S0/S1 low per-kill floats from flat-lining at 1/1 across all 9 beginner areas
+    if stage == 0:
+        exp_val = max(1, int(round(1.0 + (tier_mult - 0.75) * 4.5 + (0.9 if elite else 0.0))))
+        gold_val = max(2, int(round(2.0 + (tier_mult - 0.75) * 6.5 + (1.5 if elite else 0.0))))
+    elif stage == 1:
+        exp_val = max(4, int(round(4.5 + (tier_mult - 0.95) * 10.0 + (2.5 if elite else 0.0))))
+        gold_val = max(7, int(round(7.5 + (tier_mult - 0.95) * 14.0 + (4.0 if elite else 0.0))))
+    else:
+        exp_val = max(1, int(round(exp_per_kill)))
+        gold_val = max(1, int(round(gold_per_kill)))
     return key, {
         "name": name,
         "map": map_name,
@@ -546,8 +556,8 @@ def _area_entry(
         "mob_realm_stage": stage,
         "hp": max(32, int(round(hp_base))),
         "atk": max(2, int(round(atk_base))),
-        "exp": max(1, int(round(exp_per_kill))),
-        "gold": max(1, int(round(gold_per_kill))),
+        "exp": exp_val,
+        "gold": gold_val,
         "elite": elite,
         "req_stage": stage,
         "req_sub_layer": req_sub,
@@ -614,8 +624,13 @@ def _boss_entry(
     stage_scale = 1.0 + stage * 0.14
     hp = int(round(anc["base_atk"] * 170.0 * stage_scale))
     atk = max(6, int(round(anc["base_atk"] * 0.65 * stage_scale)))
-    # Anchored rewards: 25 min hunting EXP + 35 min hunting Gold (first clear gets 1.5x!)
-    exp_rew = max(40, int(round(anc["exp_per_hr"] * (25.0 / 60.0))))
+    # Anchored rewards: align Boss EXP to >= 22% of a layer in REALM_BREAK_TABLE (fixes S3-S5 divergence)
+    try:
+        from . import xx_catalog as _xxc
+        layer_exp_ref = _xxc.get_layer_exp(stage, 1)
+    except Exception:
+        layer_exp_ref = int(anc["exp_per_hr"] * 2.0)
+    exp_rew = max(40, int(round(anc["exp_per_hr"] * (25.0 / 60.0))), int(round(layer_exp_ref * 0.22)))
     gold_rew = max(40, int(round(anc["gold_per_hr"] * (35.0 / 60.0))))
     spirit_rew = int(90 + stage * 85)
     lingfu_rew = int(15 + stage * 12)

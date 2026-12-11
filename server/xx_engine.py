@@ -1834,21 +1834,22 @@ def _craft_real_equipment(engine: object, st: dict, recipe: dict, quality: str) 
     gt = BC.GEAR_TIERS.get(gt_num, BC.GEAR_TIERS[1])
     es = BC.EQUIP_SETS[str(gt["set_id"])]
     q_rank = int(CAT.QUALITIES.get(quality, CAT.QUALITIES["common"])["rank"])
-    # Map quality rank (0..5) to tier index (0..5) so legendary(5) reaches 仙品(5)
-    tier_map = {0: 0, 1: 0, 2: 1, 3: 3, 4: 4, 5: 5}
+    # Map quality rank (0..5) cleanly onto 凡/灵/玄/天/仙 (no skipping 玄品)
+    tier_map = {0: 0, 1: 0, 2: 1, 3: 2, 4: 4, 5: 5}
     tier = tier_map.get(q_rank, max(0, min(5, q_rank)))
     tier_names = ["凡品", "灵品", "玄品", "地品", "天品", "仙品"]
     tier_label = tier_names[tier]
     p_mult = float(gt["power_mult"])
-    q_mult = float(CAT.QUALITIES.get(quality, CAT.QUALITIES["common"])["mult"])
+    # Match dropped gear's (1 + tier * 0.22) scale with a modest 1.06x master-craft edge (no tier × q_mult double-dip!)
+    tier_scale = (1.0 + tier * 0.22) * 1.06
 
     atk_w = 1.35 if slot in ("武器", "玉戒") else (0.65 if slot in ("道袍", "护腕", "腰带") else 1.0)
     hp_w = 1.45 if slot in ("道袍", "护腕", "腰带") else (0.65 if slot in ("武器", "玉戒") else 1.0)
     def_w = 1.35 if slot in ("道袍", "护腕", "腰带") else (0.95 if slot in ("剑冠", "玉佩", "剑履") else 0.65)
 
-    atk = max(1, int(round((3.6 + tier * 1.1) * p_mult * q_mult * atk_w)))
-    hp = max(6, int(round((14.0 + tier * 4.2) * p_mult * q_mult * hp_w)))
-    defense = max(1, int(round((1.9 + tier * 0.65) * p_mult * q_mult * def_w)))
+    atk = max(1, int(round(3.8 * tier_scale * p_mult * atk_w)))
+    hp = max(6, int(round(16.0 * tier_scale * p_mult * hp_w)))
+    defense = max(1, int(round(2.1 * tier_scale * p_mult * def_w)))
     score = max(1, int(round(atk * 4.5 + defense * 3.0 + hp * 0.5 + tier * 9.0 * p_mult)))
 
     item = {
@@ -1872,11 +1873,16 @@ def _craft_real_equipment(engine: object, st: dict, recipe: dict, quality: str) 
         "ac": defense,
         "hp": hp,
         "score": score,
-        "melt_spirit": max(10, int(round(14 * p_mult * (1 + tier * 0.35)))),
-        "melt_gold": max(12, int(round(16 * p_mult * (1 + tier * 0.35)))),
+        "melt_spirit": max(8, int(round(10 * p_mult * (1 + tier * 0.25)))),
+        "melt_gold": max(2, int(round(3 * gt_num + tier * 2))),
         "count": 1,
         "crafted": True,
     }
+    if hasattr(engine, "_ensure_item_affixes"):
+        try:
+            engine._ensure_item_affixes(item)
+        except Exception:
+            pass
     bag = st.setdefault("bag", [])
     if len(bag) < 36:
         bag.append(item)
@@ -1929,14 +1935,16 @@ def _consume_combat_pill(
         comb["dan_poison"] = min(120.0, poison + float(spec.get("poison", 12)))
         if kind == "hp":
             max_hp = max(1, int(stats["max_hp"]))
-            heal = max(1, int(round(float(spec.get("hp_val", 40)) * q_mult * poison_mult)))
+            base_heal = float(spec.get("hp_val", 40)) + max_hp * float(spec.get("hp_pct", 0.0))
+            heal = max(1, int(round(base_heal * q_mult * poison_mult)))
             st["hp"] = min(max_hp, int(st.get("hp", max_hp)) + heal)
             engine._log(f"💊 心法自动服「{spec['name']}」气血 +{heal}（丹毒 {int(comb['dan_poison'])}）")
         else:
             r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
             sub_l = max(1, int(st.get("sub_layer", 1)))
             m_mp = max_mp_for(r_stage, sub_l)
-            rec = max(1, int(round(float(spec.get("mp_val", 30)) * q_mult * poison_mult)))
+            base_rec = float(spec.get("mp_val", 25)) + m_mp * float(spec.get("mp_pct", 0.0))
+            rec = max(1, int(round(base_rec * q_mult * poison_mult)))
             comb["mp"] = min(m_mp, int(comb.get("mp", m_mp)) + rec)
             engine._log(f"💊 心法自动服「{spec['name']}」剑意 +{rec}（丹毒 {int(comb['dan_poison'])}）")
         return True
@@ -2306,6 +2314,19 @@ def _resolve_single_spell_cast(
         if st["mob_hp"] <= 0:
             killed = True
             st["kills"] = int(st.get("kills", 0)) + 1
+            # Gentle live gear durability decay (-1 on 1 random worn piece every 20 kills)
+            if st["kills"] % 20 == 0:
+                worn_items = [it for it in (st.get("worn") or {}).values() if isinstance(it, dict)]
+                if worn_items:
+                    w_it = random.choice(worn_items)
+                    cur_d = int(w_it.get("durability", w_it.get("max_durability", 100)))
+                    if cur_d > 0:
+                        new_d = max(0, cur_d - 1)
+                        w_it["durability"] = new_d
+                        if new_d == 20:
+                            engine._log(f"⚠️ 「{w_it.get('name', '装备')}」耐久已降至 20，请及时以养器膏或灵金修复。")
+                        elif new_d == 0:
+                            engine._log(f"💢 「{w_it.get('name', '装备')}」耐久归零（属性暂时折半），修复后立即恢复！")
             st["gold"] = int(st.get("gold", 0)) + max(1, int(area["gold"]))
             st["flying_sword"]["spirit"] = int(st["flying_sword"].get("spirit", 0)) + 6 + (4 if area["elite"] else 0)
             engine._grant_sword_art_xp(4 + (3 if area["elite"] else 0))
@@ -3700,7 +3721,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             f_type = str(spec.get("food_type") or "")
             if f_type == "hp":
                 max_hp = max(1, int(engine._stats()["max_hp"]))
-                val = max(1, int(round(float(spec.get("hp_val", 60)) * q_m)))
+                base_heal = float(spec.get("hp_val", 60)) + max_hp * float(spec.get("hp_pct", 0.0))
+                val = max(1, int(round(base_heal * q_m)))
                 st["hp"] = min(max_hp, int(st.get("hp", max_hp)) + val)
                 extra["hp_healed"] = val
                 extra["dan_poison"] = float(xx["combat"].get("dan_poison", 0.0))
@@ -3736,11 +3758,13 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             comb["dan_poison"] = min(120.0, poison + float(spec.get("poison", 12)))
             if cat == "pill_hp":
                 max_hp = max(1, int(engine._stats()["max_hp"]))
-                val = max(1, int(round(float(spec["hp_val"]) * q_m * p_m)))
+                base_h = float(spec["hp_val"]) + max_hp * float(spec.get("hp_pct", 0.0))
+                val = max(1, int(round(base_h * q_m * p_m)))
                 st["hp"] = min(max_hp, int(st.get("hp", max_hp)) + val)
                 return True, f"服用「{spec['name']}」，气血 +{val}（丹毒 {int(comb['dan_poison'])}）", extra
             m_mp = max_mp_for(r_stage, sub_l)
-            val = max(1, int(round(float(spec["mp_val"]) * q_m * p_m)))
+            base_m = float(spec["mp_val"]) + m_mp * float(spec.get("mp_pct", 0.0))
+            val = max(1, int(round(base_m * q_m * p_m)))
             comb["mp"] = min(m_mp, int(comb.get("mp", m_mp)) + val)
             return True, f"服用「{spec['name']}」，剑意 +{val}（丹毒 {int(comb['dan_poison'])}）", extra
 
@@ -3808,7 +3832,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             bucket[key] = rem
         st["gold"] = int(st.get("gold", 0)) + gold_earned
         extra["gold_earned"] = gold_earned
-        return True, f"出售「{(spec or {}).get('name', iid)}×{sell_n}」给仙镇商号（95%收购），灵金 +{gold_earned}", extra
+        rate_pct = int(round(_npc_sell_rate_for(spec) * 100))
+        return True, f"出售「{(spec or {}).get('name', iid)}×{sell_n}」给仙镇商号（{rate_pct}%收购），灵金 +{gold_earned}", extra
 
     # 12. xx_bag_lock
     if act == "xx_bag_lock":
@@ -3873,10 +3898,28 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         cur_lv = int(item.get("enhance_lv", 0))
         if cur_lv >= 15:
             raise ValueError("该装备已强化至最高 +15")
-        gt = int(item.get("gear_tier", 1))
+        gt = max(1, int(item.get("gear_tier", 1)))
+        # Snapshot base stats once so failure rollback deterministically reverts stats (fixes infinite-stat exploit)
+        if "base_atk" not in item:
+            f_prev = 1.08 ** cur_lv
+            item["base_atk"] = max(1, int(round(max(1, int(item.get("atk", 1)) - cur_lv) / f_prev)))
+            item["base_def"] = max(1, int(round(max(1, int(item.get("def", item.get("ac", 1))) - cur_lv) / f_prev)))
+            item["base_hp"] = max(5, int(round(max(5, int(item.get("hp", 5)) - cur_lv * 2) / f_prev)))
+            item["base_score"] = max(1, int(item.get("score", 10)) - cur_lv * (10 + gt * 4))
+
+        def _sync_enh_stats(it: dict) -> None:
+            lv_n = max(0, int(it.get("enhance_lv", 0)))
+            f_n = 1.08 ** lv_n
+            it["atk"] = max(1, int(round(int(it["base_atk"]) * f_n)) + lv_n)
+            it["dc"] = it["atk"]
+            it["def"] = max(1, int(round(int(it["base_def"]) * f_n)) + lv_n)
+            it["ac"] = it["def"]
+            it["hp"] = max(5, int(round(int(it["base_hp"]) * f_n)) + lv_n * 2)
+            it["score"] = max(1, int(it["base_score"]) + lv_n * (10 + gt * 4))
+
         sand_id = "sand_t1" if gt <= 1 else ("sand_t2" if gt == 2 else "sand_t3")
         sand_need = 1 + (cur_lv // 3)
-        gold_need = 30 + cur_lv * 25
+        gold_need = (25 + cur_lv * 22) * gt
         if count_item(xx, sand_id, include_warehouse=True) < sand_need:
             raise ValueError(f"强化砂不足（需 {CAT.ITEMS[sand_id]['name']}×{sand_need}）")
         if int(st.get("gold", 0)) < gold_need:
@@ -3891,15 +3934,11 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         rate = 1.0 if cur_lv < 4 else max(0.35, 0.90 - (cur_lv - 3) * 0.08)
         if random.random() <= rate:
             item["enhance_lv"] = cur_lv + 1
-            item["atk"] = int(round(int(item.get("atk", 1)) * 1.08)) + 1
-            item["dc"] = item["atk"]
-            item["def"] = int(round(int(item.get("def", 1)) * 1.08)) + 1
-            item["ac"] = item["def"]
-            item["hp"] = int(round(int(item.get("hp", 5)) * 1.08)) + 2
-            item["score"] = int(item.get("score", 10)) + 12
+            _sync_enh_stats(item)
             return True, f"✨ 强化成功！「{item['name']}」升至 +{item['enhance_lv']}！", extra
         if cur_lv >= 4 and not use_protect:
             item["enhance_lv"] = max(4, cur_lv - 1)
+            _sync_enh_stats(item)
             return True, f"💨 强化失败，装备回落至 +{item['enhance_lv']}（使用护器符可保底不掉级）", extra
         return True, f"🛡️ 强化失败，护器符生效！装备稳固维持 +{cur_lv}", extra
 
@@ -3936,14 +3975,23 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         if idx < 0:
             raise ValueError("行囊中未找到该装备")
         item = bag.pop(idx)
-        gt = int(item.get("gear_tier", 1))
+        gt = max(1, int(item.get("gear_tier", 1)))
+        slot_nm = str(item.get("slot") or "")
+        aff_t = max(0, int(item.get("aff_tier", 0)))
         sand_id = "sand_t1" if gt <= 1 else ("sand_t2" if gt == 2 else "sand_t3")
-        ingot_id = "bronze_ingot" if gt <= 1 else ("iron_ingot" if gt == 2 else "dark_iron_ingot")
-        gold_g = max(10, int(item.get("melt_gold", 15)))
+        # Return slot-appropriate base material so hide/cloth robes can never print metal ingots!
+        if slot_nm in ("道袍", "剑履", "腰带"):
+            mat_id = "beast_hide" if gt <= 1 else ("hard_hide" if gt == 2 else "spirit_hide")
+        elif slot_nm == "玉佩":
+            mat_id = "jade_shard"
+        else:
+            mat_id = "bronze_ingot" if gt <= 1 else ("iron_ingot" if gt == 2 else "dark_iron_ingot")
+        gold_cap = 4 * gt + aff_t * 3
+        gold_g = max(2, min(int(item.get("melt_gold", gold_cap)), gold_cap))
         add_item(xx, r_stage, sand_id, 1, "common")
-        add_item(xx, r_stage, ingot_id, 1, "common")
+        add_item(xx, r_stage, mat_id, 1, "common")
         st["gold"] = int(st.get("gold", 0)) + gold_g
-        return True, f"分解「{item['name']}」获得 {CAT.ITEMS[sand_id]['name']}×1、{CAT.ITEMS[ingot_id]['name']}×1、灵金+{gold_g}", extra
+        return True, f"分解「{item['name']}」获得 {CAT.ITEMS[sand_id]['name']}×1、{CAT.ITEMS[mat_id]['name']}×1、灵金+{gold_g}", extra
 
     # 17. xx_meridian_set
     if act == "xx_meridian_set":
@@ -4184,7 +4232,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         lv = max(0, int(fs.get("forge_lv", 0)))
         ingot_id, _, _ = CAT.sword_forge_ingot_for_lv(lv)
         ingot_qty = 1
-        gold_cost = max(30, int(round(40 * (1.28 ** lv))))
+        gold_cost = 25 + 18 * lv
         pref = _normalize_craft_pref(xx.get("craft_quality_pref"))
         exact_q = pref if pref in CAT.QUALITIES else None
         if count_item(xx, ingot_id, quality=exact_q, include_warehouse=True) < ingot_qty:
@@ -4194,7 +4242,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         taken = _consume_item_by_pref(xx, ingot_id, ingot_qty, pref)
         used_q = taken[0][0] if taken else "common"
         q_name = str(CAT.QUALITIES.get(used_q, CAT.QUALITIES["common"]).get("name", "凡品"))
-        gain_exp = int(SWORD_TEMPER_EXP_BY_QUAL.get(used_q, 10))
+        ingot_tier_mult = 1.0 if ingot_id == "bronze_ingot" else (2.2 if ingot_id == "iron_ingot" else 4.5)
+        gain_exp = max(6, int(round(int(SWORD_TEMPER_EXP_BY_QUAL.get(used_q, 10)) * ingot_tier_mult)))
         st["gold"] = int(st.get("gold", 0)) - gold_cost
 
         cur_exp = max(0, int(fs.get("temper_exp", 0))) + gain_exp
@@ -4297,13 +4346,14 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             comm["claimed"].append(cid)
             comm["activity"] = int(comm.get("activity", 0)) + int(spec["activity"])
             comm["merit"] = int(comm.get("merit", 0)) + int(spec["merit"])
-            st["gold"] = int(st.get("gold", 0)) + int(spec["gold"])
+            comm_gold = int(round(int(spec["gold"]) * (1.0 + r_stage * 0.85)))
+            st["gold"] = int(st.get("gold", 0)) + comm_gold
             extra["commission_reward"] = {
                 "id": cid, "activity": int(spec["activity"]),
-                "gold": int(spec["gold"]), "merit": int(spec["merit"]),
+                "gold": comm_gold, "merit": int(spec["merit"]),
             }
-            engine._log(f"📜 完成青云剑令「{spec['title']}」：活跃 +{spec['activity']} · 灵金 +{spec['gold']} · 剑功 +{spec['merit']}")
-            return True, f"已领取「{spec['title']}」：活跃 +{spec['activity']} · 灵金 +{spec['gold']} · 剑功 +{spec['merit']}", extra
+            engine._log(f"📜 完成青云剑令「{spec['title']}」：活跃 +{spec['activity']} · 灵金 +{comm_gold} · 剑功 +{spec['merit']}")
+            return True, f"已领取「{spec['title']}」：活跃 +{spec['activity']} · 灵金 +{comm_gold} · 剑功 +{spec['merit']}", extra
 
         if chest_at_raw is not None:
             chest_at = int(chest_at_raw)
@@ -4315,7 +4365,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             if int(comm.get("activity", 0)) < chest_at:
                 raise ValueError(f"活跃度不足（需 {chest_at}，当前 {int(comm.get('activity', 0))}）")
             comm["chests_claimed"].append(chest_at)
-            st["gold"] = int(st.get("gold", 0)) + int(chest["gold"])
+            chest_gold = int(round(int(chest["gold"]) * (1.0 + r_stage * 0.85)))
+            st["gold"] = int(st.get("gold", 0)) + chest_gold
             granted_items: list[dict] = []
             for it in chest["items"]:
                 raw_iid = str(it["item_id"])
@@ -4323,10 +4374,10 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 q_n = int(it["qty"])
                 add_item(xx, r_stage, resolved_iid, q_n, "common")
                 granted_items.append({"item_id": resolved_iid, "name": CAT.ITEMS[resolved_iid]["name"], "qty": q_n})
-            extra["chest_reward"] = {"at": chest_at, "gold": int(chest["gold"]), "items": granted_items}
+            extra["chest_reward"] = {"at": chest_at, "gold": chest_gold, "items": granted_items}
             it_str = " · ".join(f"{x['name']}×{x['qty']}" for x in granted_items)
-            engine._log(f"🎁 开启「{chest['label']}」：灵金 +{chest['gold']} · {it_str}")
-            return True, f"已开启「{chest['label']}」：灵金 +{chest['gold']} · {it_str}", extra
+            engine._log(f"🎁 开启「{chest['label']}」：灵金 +{chest_gold} · {it_str}")
+            return True, f"已开启「{chest['label']}」：灵金 +{chest_gold} · {it_str}", extra
 
         raise ValueError("请指定 commission_id 或 chest_at")
 
@@ -4353,9 +4404,12 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             engine._log(f"🏛️ 消耗 {cost} 剑功扩充洞府灵仓 +{add_ex} 格，当前上限 {new_cap} 格！")
             return True, f"洞府灵仓扩容成功！上限提升至 {new_cap} 格", extra
         comm["merit"] = int(comm["merit"]) - cost
-        add_item(xx, r_stage, str(spec["item_id"]), int(spec["qty"]), "common")
-        extra["bought"] = {"shop_id": shop_id, "item_id": spec["item_id"], "qty": int(spec["qty"])}
-        return True, f"消耗 {cost} 剑功兑换「{spec['name']}」成功！", extra
+        raw_sid = str(spec["item_id"])
+        resolved_sid = ("sand_t1" if r_stage <= 0 else ("sand_t2" if r_stage == 1 else "sand_t3")) if raw_sid == "__stage_sand__" else raw_sid
+        add_item(xx, r_stage, resolved_sid, int(spec["qty"]), "common")
+        r_nm = CAT.ITEMS[resolved_sid]["name"]
+        extra["bought"] = {"shop_id": shop_id, "item_id": resolved_sid, "qty": int(spec["qty"])}
+        return True, f"消耗 {cost} 剑功兑换「{r_nm}×{int(spec['qty'])}」成功！", extra
 
     # 27B. xx_market_buy — Buy materials/consumables from 青云交易行 with 灵金
     if act == "xx_market_buy":
@@ -4413,8 +4467,6 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         elif kind == "hp_pct":
             val = random.randint(6, 12)
             label = f"鉴宝气血 +{val}%"
-            hp_add = max(4, int(round(max(10, int(item.get("hp", 20))) * (val / 100.0))))
-            item["hp"] = int(item.get("hp", 0)) + hp_add
         else:
             val = random.randint(6, 12)
             label = f"鉴宝破甲 +{val}%"
@@ -4422,7 +4474,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         affix_obj = {"kind": kind, "element": el_key, "value": val, "label": label}
         item["appraised"] = True
         item["appraise_affix"] = affix_obj
-        item["score"] = int(item.get("score", 10)) + val * 4
+        gt_app = max(1, int(item.get("gear_tier", 1)))
+        item["score"] = int(item.get("score", 10)) + val * (4 + gt_app * 2)
         alist = item.get("affix_list")
         if isinstance(alist, list):
             alist.append({"key": "appraise", "label": "鉴宝灵纹", "value": label, "tone": "gold"})
@@ -4891,7 +4944,7 @@ SWORD_TEMPER_EXP_BY_QUAL: dict[str, int] = {
 
 
 def _sword_temper_need(lv: int) -> int:
-    return int(round(100.0 * (1.55 ** max(0, int(lv)))))
+    return int(round(100.0 * (1.24 ** max(0, int(lv)))))
 
 
 def _sword_rank_title(lv: int) -> str:
@@ -5639,7 +5692,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
     f_temper_need = _sword_temper_need(f_lv)
     f_ingot, _, _ = CAT.sword_forge_ingot_for_lv(f_lv)
     f_iq = 1
-    f_gold = max(30, int(round(40 * (1.28 ** f_lv))))
+    f_gold = 25 + 18 * f_lv
     owned_ingot = count_item(xx, f_ingot, quality=exact_q_pref, include_warehouse=True)
 
     guide8_view = evaluate_guide8(st, xx)

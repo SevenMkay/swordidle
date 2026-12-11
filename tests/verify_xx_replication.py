@@ -276,7 +276,8 @@ def test_heart_method_ai_dan_poison_and_preview() -> None:
         eng.state["hp"] = 10
         eng.state["xx"]["combat"]["dan_poison"] = 65.0
         eng.action({"action": "xx_bag_use", "item_id": "pill_hp_t1"})
-        check(eng.state["hp"] == 10 + 20, f"At dan_poison>=60 heal should be halved (20), got {eng.state['hp'] - 10}")
+        expected_half = max(1, int(round((40.0 + max_hp * 0.12) * 0.5)))
+        check(eng.state["hp"] == 10 + expected_half, f"At dan_poison>=60 heal should be halved ({expected_half}), got {eng.state['hp'] - 10}")
 
         eng.state["xx"]["combat"]["dan_poison"] = 100.0
         blocked = False
