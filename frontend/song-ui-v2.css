@@ -3386,3 +3386,562 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   font-size: 10px;
   color: var(--v2-ink);
 }
+
+/* ==================== 15. 全量 76 件装备 / 灵饰 / 五艺工具水墨图谱样式 (sw100-equip76) ==================== */
+.v2-equip-ink-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 1.5px 2.5px rgba(26, 20, 14, 0.16));
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.v2-equip-ink-img.is-empty-ghost {
+  opacity: 0.24;
+  filter: grayscale(0.95) contrast(0.85);
+}
+
+.eq-socket:hover .v2-equip-ink-img:not(.is-empty-ghost),
+.bag-socket:hover .v2-equip-ink-img:not(.is-empty-ghost) {
+  transform: scale(1.08);
+  filter: drop-shadow(0 3px 5px rgba(24, 38, 32, 0.22));
+}
+
+.eq-socket-ico .v2-equip-ink-img,
+.bag-socket-ico .v2-equip-ink-img,
+.eq-art .v2-equip-ink-img {
+  width: 40px;
+  height: 40px;
+  margin: 0 auto;
+}
+
+.bag-insp-ico .v2-equip-ink-img,
+.web-art-svg-wrap .v2-equip-ink-img,
+.at-ico .v2-equip-ink-img,
+.art-tip-ico .v2-equip-ink-img {
+  width: 46px;
+  height: 46px;
+  margin: 0 auto;
+}
+
+.rec-gear-svg .v2-equip-ink-img {
+  width: 24px;
+  height: 24px;
+}
+
+.v2-tool-art-wrap {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.v2-tool-ink-img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 1.5px 2px rgba(26, 20, 14, 0.16));
+  transition: transform 0.16s ease;
+}
+
+.v2-tool-ink-img.is-empty-ghost {
+  opacity: 0.34;
+  filter: grayscale(0.9) contrast(0.86);
+}
+
+.v2-tool-tile.is-equipped:hover .v2-tool-ink-img {
+  transform: scale(1.1);
+}
+
+.v2-craft-art-wrap {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(255, 253, 247, 0.96) 0%, rgba(244, 237, 222, 0.92) 72%, rgba(226, 214, 190, 0.85) 100%);
+  border: 1px solid rgba(176, 152, 108, 0.56);
+  box-shadow: inset 0 0 0 2px rgba(255, 253, 247, 0.72);
+  flex-shrink: 0;
+}
+
+.v2-craft-ink-img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(24, 20, 14, 0.15));
+}
+
+/* ==================== 仙玉阁 & 装备强化 V2（宋韵水墨风） ==================== */
+.v2-seg-xy-badge {
+  display: inline-block;
+  margin-left: 3px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(45, 122, 100, 0.14);
+  border: 1px solid rgba(45, 122, 100, 0.35);
+  color: #1f604e;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  vertical-align: middle;
+}
+
+.web-seg-btn.is-active .v2-seg-xy-badge {
+  background: rgba(232, 198, 122, 0.22);
+  border-color: rgba(232, 198, 122, 0.52);
+  color: #f4d898;
+}
+
+/* 仙玉阁 · 月卡条 */
+.v2-mall-mc-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #faf6ec 0%, #f1e9d6 100%);
+  border: 1px solid rgba(168, 140, 92, 0.45);
+}
+
+.v2-mall-mc-bar.is-active {
+  background: linear-gradient(180deg, #f6f2e5 0%, #ebe3cd 100%);
+  border-color: rgba(45, 122, 100, 0.48);
+}
+
+.v2-mall-mc-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.v2-mall-mc-info strong {
+  font-size: 12px;
+  color: #262019;
+  letter-spacing: 0.03em;
+}
+
+.v2-mall-mc-info span {
+  font-size: 11px;
+  color: #6b5e4c;
+}
+
+.v2-mall-mc-info b {
+  color: #1f604e;
+}
+
+.v2-mall-mc-act {
+  flex-shrink: 0;
+}
+
+/* 仙玉阁 · 充值模拟 4格 */
+.v2-recharge-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.v2-recharge-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 10px 5px 7px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #fcf9f1 0%, #f2ead8 100%);
+  border: 1px solid rgba(162, 136, 92, 0.46);
+  color: #2a231a;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.v2-recharge-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--v2-bronze-gold, #b89352);
+  box-shadow: 0 3px 8px rgba(32, 24, 14, 0.12);
+}
+
+.v2-recharge-card.is-first-double {
+  border-color: rgba(181, 58, 45, 0.5);
+  background: linear-gradient(180deg, #fdf8ee 0%, #f5e9d3 100%);
+}
+
+.v2-recharge-badge {
+  position: absolute;
+  top: -6px;
+  right: 4px;
+  font-size: 8.5px;
+  padding: 1px 4px;
+}
+
+.v2-recharge-xy {
+  font-size: 13px;
+  font-weight: 800;
+  color: #1f604e;
+  line-height: 1.2;
+}
+
+.v2-recharge-xy small {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.v2-recharge-lbl {
+  font-size: 10px;
+  color: #70624e;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.v2-recharge-price {
+  margin-top: 2px;
+  width: 100%;
+  padding: 2px 0;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2d2821 0%, #1c1914 100%);
+  border: 1px solid rgba(196, 160, 96, 0.55);
+  color: #f4dca2;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* 仙玉阁 · 兑换码行 */
+.v2-mall-redeem-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.v2-mall-redeem-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 5px;
+  border: 1px solid rgba(156, 132, 92, 0.5);
+  background: #fdfbf5;
+  color: #2b241b;
+  font-size: 11.5px;
+  outline: none;
+}
+
+.v2-mall-redeem-input:focus {
+  border-color: var(--v2-bronze-gold, #b89352);
+  box-shadow: 0 0 0 2px rgba(184, 147, 82, 0.16);
+}
+
+/* 仙玉阁 · 稀缺珍宝阁 2列网格 */
+.v2-mall-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.v2-mall-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 8px 9px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #fcf9f2 0%, #f3ecdc 100%);
+  border: 1px solid rgba(162, 138, 96, 0.44);
+  box-shadow: inset 0 1px 0 rgba(255, 253, 246, 0.72);
+}
+
+.v2-mall-card.is-soldout {
+  opacity: 0.72;
+}
+
+.v2-mall-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.v2-mall-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #262018;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v2-mall-tag {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(181, 58, 45, 0.12);
+  border: 1px solid rgba(181, 58, 45, 0.36);
+  color: #9b2c20;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.v2-mall-desc {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #665947;
+  min-height: 28px;
+}
+
+.v2-mall-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(162, 138, 96, 0.32);
+}
+
+.v2-mall-limit {
+  font-size: 10px;
+  color: #776955;
+  white-space: nowrap;
+}
+
+/* 装备 · 全身强化共鸣条 */
+.v2-enh-resonance-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #f8f3e6 0%, #eee6d2 100%);
+  border: 1px solid rgba(166, 138, 88, 0.44);
+}
+
+.v2-enh-resonance-bar.is-active {
+  border-color: rgba(184, 142, 68, 0.68);
+  background: linear-gradient(180deg, #faf5e5 0%, #efe4c6 100%);
+}
+
+.v2-enh-res-main {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.v2-enh-res-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #2b2319;
+}
+
+.v2-enh-res-title b {
+  color: #9e6b21;
+}
+
+.v2-enh-res-sub {
+  font-size: 10.5px;
+  color: #6e604d;
+}
+
+.v2-enh-res-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.v2-enh-res-next {
+  font-size: 10px;
+  font-weight: 700;
+  color: #7a6a53;
+}
+
+/* 装备 · 强化面板 (+1~+15 / 祝福保底 / 护器幸运 / 传承) */
+.v2-enh-panel {
+  margin-top: 6px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: rgba(246, 240, 226, 0.85);
+  border: 1px solid rgba(164, 138, 92, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v2-enh-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.v2-enh-step {
+  color: #2b2319;
+  font-weight: 700;
+}
+
+.v2-enh-step b {
+  color: #9c6a1e;
+}
+
+.v2-enh-rate {
+  font-size: 11px;
+  color: #5c5040;
+}
+
+.v2-enh-rate.is-high b,
+.v2-enh-rate.is-pity b {
+  color: #1f604e;
+}
+
+.v2-enh-costs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: #463c2e;
+}
+
+.v2-enh-cost-item small {
+  color: #7d6f5b;
+  font-size: 10px;
+}
+
+.v2-enh-cost-item.is-lack,
+.v2-enh-cost-item.is-lack b {
+  color: #b53a2d;
+}
+
+.v2-blessing-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.v2-blessing-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #6b5e4c;
+}
+
+.v2-blessing-meta b {
+  color: #8c5e1b;
+}
+
+.v2-blessing-track {
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(140, 118, 82, 0.22);
+  overflow: hidden;
+  border: 1px solid rgba(154, 130, 88, 0.3);
+}
+
+.v2-blessing-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #c79a4a 0%, #e0b868 100%);
+  transition: width 0.22s ease;
+}
+
+.v2-blessing-fill.is-full {
+  background: linear-gradient(90deg, #2d7a64 0%, #48a385 100%);
+}
+
+.v2-enh-toggles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.v2-enh-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: #faf6ec;
+  border: 1px solid rgba(156, 134, 96, 0.46);
+  color: #3e3427;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.v2-enh-toggle small {
+  color: #7a6b56;
+  font-weight: 600;
+}
+
+.v2-enh-toggle.is-active {
+  background: #24201a;
+  border-color: var(--v2-bronze-gold, #b89352);
+  color: #f4dca2;
+}
+
+.v2-enh-toggle.is-active small {
+  color: #d4b982;
+}
+
+.v2-enh-chk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid currentColor;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.v2-enh-act-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.v2-enh-submit-btn {
+  flex: 1;
+}
+
+.v2-enh-transfer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(162, 138, 96, 0.34);
+}
+
+.v2-enh-transfer-sel {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(154, 130, 88, 0.48);
+  background: #fdfbf5;
+  color: #2b2319;
+  font-size: 11px;
+}

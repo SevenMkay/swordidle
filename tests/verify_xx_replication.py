@@ -688,6 +688,149 @@ def test_ink_expansion_bestiary_rings_and_boss_phases() -> None:
     print("[PASS] sw67 InkExpansion 20 beasts, 3 concentric rings, 5 two-phase bosses & dynamic <=50% HP form shift")
 
 
+def test_xianyu_mall_and_high_sink_enhancement() -> None:
+    with tempfile.TemporaryDirectory() as td:
+        eng = sa.SwordWorldEngine(account_id="xy_enh", save_path=Path(td) / "xy_enh.json", fresh=True)
+        xx = eng.state["xx"]
+
+        # 1) Xianyu Recharge (first double, second base only)
+        check(xx["xianyu"] == 0, "Fresh account should start with 0 xianyu")
+        _, _, ex_r1 = eng.action({"action": "xx_recharge_sim", "pack_id": "pack_30"})
+        check(ex_r1["recharge"]["first_double"] is True and ex_r1["recharge"]["total"] == 600, f"First pack_30 must grant 600: {ex_r1}")
+        check(xx["xianyu"] == 600, f"Expected 600 xianyu, got {xx['xianyu']}")
+        _, _, ex_r2 = eng.action({"action": "xx_recharge_sim", "pack_id": "pack_30"})
+        check(ex_r2["recharge"]["first_double"] is False and ex_r2["recharge"]["total"] == 300, f"Second pack_30 must grant 300: {ex_r2}")
+        check(xx["xianyu"] == 900, f"Expected 900 xianyu, got {xx['xianyu']}")
+
+        # 2) Case-insensitive redeem code + duplicate block
+        eng.action({"action": "xx_redeem_code", "code": "moyu666"})
+        check(xx["xianyu"] == 1100, f"MOYU666 should grant +200 xianyu, got {xx['xianyu']}")
+        dup_code = False
+        try:
+            eng.action({"action": "xx_redeem_code", "code": "MOYU666"})
+        except ValueError:
+            dup_code = True
+        check(dup_code, "Duplicate redeem code must be rejected")
+
+        # Grant extra xianyu via VIP2026 & pack_328 for full mall coverage
+        eng.action({"action": "xx_redeem_code", "code": "vip2026"})
+        check(xx["xianyu"] == 2100, f"VIP2026 should bring xianyu to 2100, got {xx['xianyu']}")
+
+        # 3) Monthly Card + Daily 30 Xianyu Claim + Queue +6
+        q_max_before = eng.snapshot()["world"]["xx"]["schedule"]["queue_max"]
+        eng.action({"action": "xx_mall_buy", "item_id": "monthly_card"})
+        snap_mc = eng.snapshot()["world"]["xx"]
+        check(snap_mc["monthly_card"]["active"] is True and snap_mc["monthly_card"]["can_claim"] is True, "Monthly card should be active & claimable")
+        check(snap_mc["schedule"]["queue_max"] == q_max_before + 6, "Monthly card should grant +6 schedule queue slots")
+        xy_pre_claim = xx["xianyu"]
+        eng.action({"action": "xx_monthly_claim"})
+        check(xx["xianyu"] == xy_pre_claim + 30, "Monthly claim must grant +30 xianyu")
+        dup_mc = False
+        try:
+            eng.action({"action": "xx_monthly_claim"})
+        except ValueError:
+            dup_mc = True
+        check(dup_mc, "Second monthly claim on same day must fail")
+
+        # 4) Mall Scarce Items & Limits
+        wh_before = eng.snapshot()["world"]["xx"]["warehouse"]["max"]
+        inv_before = eng.snapshot()["world"]["xx"]["inventory"]["max"]
+        eng.action({"action": "xx_mall_buy", "item_id": "wh_expand_20"})
+        eng.action({"action": "xx_mall_buy", "item_id": "bag_expand_12"})
+        snap_exp = eng.snapshot()["world"]
+        check(snap_exp["xx"]["warehouse"]["max"] == wh_before + 20, "wh_expand_20 must add +20 warehouse slots")
+        check(snap_exp["xx"]["inventory"]["max"] == inv_before + 12, "bag_expand_12 must add +12 inventory slots")
+        check(snap_exp["bag"]["max"] == sa.BAG_MAX + 12, "bag_expand_12 must add +12 gear bag slots")
+
+        eng.action({"action": "xx_mall_buy", "item_id": "tal_protect_pack"})
+        eng.action({"action": "xx_mall_buy", "item_id": "tal_lucky_pack"})
+        eng.action({"action": "xx_mall_buy", "item_id": "refine_dew_pack"})
+        check(ENG.count_item(xx, "tal_protect") >= 3, "tal_protect_pack should grant 3 tal_protect")
+        check(ENG.count_item(xx, "tal_lucky") >= 3, "tal_lucky_pack should grant 3 tal_lucky")
+        check(ENG.count_item(xx, "essence_refine_dew") >= 3 and ENG.count_item(xx, "sand_t1") >= 10, "refine_dew_pack should grant 3 dew + 10 sand_t1")
+
+        # Rename scroll (+500 gold & +1 free_rename_tokens)
+        g_pre = eng.state["gold"]
+        eng.action({"action": "xx_mall_buy", "item_id": "rename_scroll"})
+        check(eng.state["gold"] == g_pre + 500 and eng.state.get("free_rename_tokens") == 1, "rename_scroll effect mismatch")
+
+        # Bagua reset pill (account limit = 2)
+        eng.state["xx"]["bagua"]["side"] = "yang"
+        eng.state["xx"]["bagua"]["polarity"] = "yang"
+        eng.state["xx"]["bagua"]["nodes"]["liangyi_yang"] = 1
+        eng.action({"action": "xx_mall_buy", "item_id": "bagua_reset_pill"})
+        check(eng.state["xx"]["bagua"]["side"] == "" and "liangyi_yang" not in eng.state["xx"]["bagua"]["nodes"], "bagua_reset_pill must reset bagua cleanly")
+        eng.action({"action": "xx_mall_buy", "item_id": "bagua_reset_pill"})
+        lim_hit = False
+        try:
+            eng.action({"action": "xx_mall_buy", "item_id": "bagua_reset_pill"})
+        except ValueError:
+            lim_hit = True
+        check(lim_hit, "bagua_reset_pill must enforce account limit 2")
+
+        # 5) High-Gold-Sink Enhancement + Lucky Charm + Blessing Pity
+        pv0 = ENG.enhance_cost_preview(0, 1)
+        pv5 = ENG.enhance_cost_preview(5, 2, blessing=0, use_lucky=True)
+        check(pv0["gold_need"] == 120 and pv0["rate"] == 1.0, f"Bad +0 T1 preview: {pv0}")
+        check(pv5["gold_need"] == int(round(120 * (1.58 ** 5) * 1.65)), f"Bad +5 T2 gold_need: {pv5}")
+        check(abs(pv5["rate"] - 0.77) < 1e-4, f"Lucky charm +5 rate should be 0.77, got {pv5['rate']}")
+
+        gear_a = {
+            "id": "g_test_a", "name": "青铜古剑", "slot": "武器", "gear_tier": 1,
+            "atk": 20, "dc": 20, "def": 6, "ac": 6, "hp": 40, "score": 60,
+            "enhance_lv": 10, "enhance_blessing": 100, "durability": 100, "max_durability": 100,
+        }
+        gear_b = {
+            "id": "g_test_b", "name": "玄铁重剑", "slot": "武器", "gear_tier": 2,
+            "atk": 35, "dc": 35, "def": 10, "ac": 10, "hp": 70, "score": 110,
+            "enhance_lv": 0, "enhance_blessing": 0, "durability": 100, "max_durability": 100,
+        }
+        eng.state["bag"].extend([gear_a, gear_b])
+        eng.state["gold"] = 500000
+        ENG.add_item(xx, 0, "sand_t1", 30)
+
+        # Blessing == 100 guarantees +10 -> +11 and resets blessing to 0; lucky charm consumed
+        lucky_before = ENG.count_item(xx, "tal_lucky")
+        _, _, ex_e1 = eng.action({"action": "xx_gear_enhance", "slot_or_id": "g_test_a", "use_lucky": True})
+        check(gear_a["enhance_lv"] == 11 and gear_a["enhance_blessing"] == 0, f"Pity should guarantee +11 & reset blessing: {gear_a}")
+        check(ex_e1["enhance_result"]["pity_triggered"] is True, "pity_triggered must be True")
+        check(ENG.count_item(xx, "tal_lucky") == lucky_before - 1, "use_lucky must consume 1 tal_lucky")
+
+        # 6) Enhancement Transfer (+11 T1 -> T2 becomes +10, costs 80*11=880 gold)
+        gold_pre_tr = eng.state["gold"]
+        _, _, ex_tr = eng.action({"action": "xx_gear_transfer", "from_id": "g_test_a", "to_id": "g_test_b"})
+        check(gear_a["enhance_lv"] == 0 and gear_b["enhance_lv"] == 10, f"Cross-tier transfer should be +11->+10: a={gear_a['enhance_lv']} b={gear_b['enhance_lv']}")
+        check(eng.state["gold"] == gold_pre_tr - 80 * 11, "Transfer gold cost mismatch")
+        check(ex_tr["transfer_result"]["new_lv"] == 10, f"Bad transfer_result: {ex_tr}")
+
+        # 7) Full-Body Enhancement Resonance (6 worn slots)
+        eng.state["worn"] = {}
+        slots6 = ["武器", "道袍", "护腕", "玉佩", "剑履", "腰带"]
+        for idx, sl in enumerate(slots6):
+            eng.state["worn"][sl] = {
+                "id": f"w_{idx}", "name": f"灵器{idx}", "slot": sl, "gear_tier": 1,
+                "atk": 10, "dc": 10, "def": 5, "ac": 5, "hp": 30, "score": 40,
+                "enhance_lv": 0, "durability": 100, "max_durability": 100,
+            }
+        st_base = eng._stats()
+        check(ENG.compute_enhance_resonance(eng.state)["tier"] == 0, "All +0 should have resonance tier 0")
+        for it in eng.state["worn"].values():
+            it["enhance_lv"] = 3
+        res3 = ENG.compute_enhance_resonance(eng.state)
+        check(res3["tier"] == 3 and res3["all_stat_pct"] == 5 and res3["boss_dmg_pct"] == 0, f"Bad +3 resonance: {res3}")
+        st_r3 = eng._stats()
+        check(st_r3["dc_max"] > st_base["dc_max"] and st_r3["max_hp"] > st_base["max_hp"], "Resonance +3 should boost stats in _stats()")
+        for it in eng.state["worn"].values():
+            it["enhance_lv"] = 10
+        res10 = ENG.compute_enhance_resonance(eng.state)
+        check(res10["tier"] == 10 and res10["all_stat_pct"] == 35 and res10["boss_dmg_pct"] == 15, f"Bad +10 resonance: {res10}")
+        snap_final = eng.snapshot()["world"]["xx"]
+        check(snap_final["enhance_resonance"]["tier"] == 10, "Snapshot must expose enhance_resonance")
+        check(len(snap_final["mall"]["items"]) == 8 and len(snap_final["mall"]["recharge_packs"]) == 4, "Snapshot mall catalog mismatch")
+        check("g_test_b" in snap_final["enhance_cost_preview"], "Snapshot must expose enhance_cost_preview")
+    print("[PASS] Xianyu recharge/redeem/mall/monthly-card, high-gold-sink enhance (+pity/+lucky), transfer & resonance")
+
+
 def main() -> None:
     test_stdlib_and_clean_tokens()
     test_guide8_full_walkthrough()
@@ -702,6 +845,7 @@ def main() -> None:
     test_item_appraise_codex_and_offline_modes()
     test_skill_progression_unlocks()
     test_ink_expansion_bestiary_rings_and_boss_phases()
+    test_xianyu_mall_and_high_sink_enhancement()
     print("\nALL XXIDLE DEEP REPLICATION (SW67) BACKEND TESTS PASSED!")
 
 

@@ -4892,13 +4892,15 @@ class SwordWorldEngine:
         )
         hp_mult = 1.0 + total_hp_pct / 100.0
 
+        enh_res = _XX_ENG.compute_enhance_resonance(st)
+        enh_stat_mult = 1.0 + float(enh_res.get("all_stat_pct", 0.0)) / 100.0
         raw_atk = realm_base_atk + forge_atk + tier_atk + temper_bonus_atk + gear_atk
-        dc_min = max(1, int(round(raw_atk * 0.88 * atk_mult)))
-        dc_max = max(dc_min + 1, int(round(raw_atk * 1.08 * atk_mult)))
-        def_mult = 1.0 + (intent_hp_pct + float(set_totals["dr_pct"])) / 100.0
+        dc_min = max(1, int(round(raw_atk * 0.88 * atk_mult * enh_stat_mult)))
+        dc_max = max(dc_min + 1, int(round(raw_atk * 1.08 * atk_mult * enh_stat_mult)))
+        def_mult = (1.0 + (intent_hp_pct + float(set_totals["dr_pct"])) / 100.0) * enh_stat_mult
         ac_max = max(1, int(round((realm_base_def + gear_def) * def_mult)))
         ac_min = max(1, int(round(ac_max * 0.85)))
-        max_hp = max(20, int(round((realm_base_hp + gear_hp) * hp_mult)))
+        max_hp = max(20, int(round((realm_base_hp + gear_hp) * hp_mult * enh_stat_mult)))
 
         crit_rate = round(
             min(
@@ -5753,8 +5755,10 @@ class SwordWorldEngine:
             syn = self._party_synergy()
             raw_dmg = int(dmg * 1.15) if syn.get("has_debuff") else dmg
             set_boss_pct = float(self._active_set_bonuses()["totals"].get("boss_dmg_pct", 0.0))
-            if set_boss_pct > 0.0:
-                raw_dmg = max(1, int(raw_dmg * (1.0 + set_boss_pct / 100.0)))
+            res_boss_pct = float(_XX_ENG.compute_enhance_resonance(st).get("boss_dmg_pct", 0.0))
+            total_boss_pct = set_boss_pct + res_boss_pct
+            if total_boss_pct > 0.0:
+                raw_dmg = max(1, int(raw_dmg * (1.0 + total_boss_pct / 100.0)))
             final_dmg, realm_diff, suppress_label = self._calc_boss_damage(bb, raw_dmg, is_ult=is_ult)
             now = time.time()
             bb["last_hit_ts"] = now
@@ -9448,7 +9452,7 @@ class SwordWorldEngine:
                 "bag": {
                     "items": annotated_bag,
                     "count": len(annotated_bag),
-                    "max": BAG_MAX,
+                    "max": BAG_MAX + max(0, int((st.get("xx") or {}).get("bag_extra_slots", 0))),
                     "junk_summary": junk_summary,
                 },
                 "junk_summary": junk_summary,

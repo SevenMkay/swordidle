@@ -210,10 +210,16 @@
     return `<svg class="ink-art-svg" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${inner}<circle cx="38" cy="10" r="3.4" fill="${seal}" stroke="#f5f2ea" stroke-width="1.2"/></svg>`;
   }
 
-  function artifactSvgHtml(slot, tierOrItem, name) {
+  function artifactSvgHtml(slot, tierOrItem, name, opts) {
     const tInfo = resolveItemTier(tierOrItem);
     const slotKey = String(slot || (tierOrItem && typeof tierOrItem === 'object' ? (tierOrItem.slot || tierOrItem.slot_name) : '') || '武器');
     const itemName = String(name || (tierOrItem && typeof tierOrItem === 'object' ? (tierOrItem.name || tierOrItem.item_name) : '') || '');
+    if (root.SongUiV2 && typeof root.SongUiV2.equipArtHtml === 'function') {
+      try {
+        const html = root.SongUiV2.equipArtHtml(slotKey, tierOrItem, itemName, Boolean(opts?.isEmpty));
+        if (html) return html;
+      } catch {}
+    }
     if (root.InkIcons && typeof root.InkIcons.artifactSvg === 'function') {
       try {
         const out = root.InkIcons.artifactSvg(slotKey, tInfo.name, itemName);
@@ -224,6 +230,12 @@
   }
 
   function itemIconUrl(slot, name, tier) {
+    if (root.SongUiV2 && typeof root.SongUiV2.resolveEquipArtUrl === 'function') {
+      try {
+        const url = root.SongUiV2.resolveEquipArtUrl(slot || '武器', tier, name);
+        if (url) return url;
+      } catch {}
+    }
     const tInfo = resolveItemTier(tier);
     if (root.InkIcons && typeof root.InkIcons.artifactDataUri === 'function') {
       try {
@@ -5595,7 +5607,7 @@
     dongfuSeg: 'gather', // 'gather' | 'alchemy' | 'forge' | 'cook' | 'talisman'
     gatherFilter: 'herb', // 'herb' | 'wood' | 'mine' | 'fish'
     forgeFilter: 'smelt', // 'smelt' | 'tool' | 'gear' | 'sand'
-    bagSeg: 'equip', // 'equip' | 'inv' | 'wh'
+    bagSeg: 'equip', // 'equip' | 'inv' | 'wh' | 'market' | 'mall'
     whFilter: 'all', // 'all' | 'pill' | 'mat' | 'tool'
     advSeg: 'hunt', // 'hunt' | 'commission' | 'codex'
     mobileLockCasting: false,
@@ -5606,6 +5618,7 @@
     mobileSpellCooldowns: {},
     selectedWornSlot: null,
     useProtectOnEnhance: false,
+    useLuckyOnEnhance: false,
     dongfuSelectedHerb: 'lingcao',
     dongfuScoutReadyAt: 0,
     lastNonSettingsTab: 'dao',
@@ -12350,7 +12363,7 @@
 
     tip.innerHTML = `
       <div class="at-head">
-        <div class="at-ico">${artifactSvgHtml(item.slot || slotLbl, tInfo.name, nm)}</div>
+        <div class="at-ico">${artifactSvgHtml(item.slot || slotLbl, item, nm)}</div>
         <div class="at-title-box">
           <div class="at-title-row">
             <strong class="at-name tier-txt-${tInfo.idx}">${esc(nm)}</strong>
@@ -12384,6 +12397,9 @@
     const pane = $('#pane-bag');
     const w = state.world;
     if (!pane || !w) return;
+    const focusId = document.activeElement?.id || '';
+    if (focusId === 'm-mall-redeem-input') return;
+
     const v = state.view || {};
     const xx = w.xx || {};
     const inv = xx.inventory || { used: 0, max: 28, items: [] };
@@ -12391,9 +12407,14 @@
     const lifeSkills = xx.life_skills || {};
     const invItems = Array.isArray(inv.items) ? inv.items : [];
     const whItems = Array.isArray(wh.items) ? wh.items : [];
-    const appraiseTalQty = [...invItems, ...whItems]
-      .filter((it) => it && it.item_id === 'tal_appraise')
+    const allStorageItems = [...invItems, ...whItems];
+    const countStorageQty = (itemId) => allStorageItems
+      .filter((it) => it && it.item_id === itemId)
       .reduce((acc, it) => acc + Number(it.qty || 0), 0);
+    const appraiseTalQty = countStorageQty('tal_appraise');
+    const protectTalQty = countStorageQty('tal_protect');
+    const luckyTalQty = countStorageQty('tal_lucky');
+    const curGold = Number(w.currencies?.gold ?? w.self?.gold ?? w.gold ?? 0);
 
     const wornMap = normalizeWornMap(w.equipment || v.equipment || w.worn || {});
     const bag = readBagItems(w, v);
@@ -12410,7 +12431,7 @@
     const swordDisplayName = curSpec ? curSpec.sword_title : (fs.name || '引仙剑');
     const realmDisplay = asc.realm_name || realmByLevel(ab.lv);
 
-    const validSegs = ['equip', 'inv', 'wh', 'market'];
+    const validSegs = ['equip', 'inv', 'wh', 'market', 'mall'];
     const seg = validSegs.includes(state.bagSeg) ? state.bagSeg : 'equip';
     state.bagSeg = seg;
 
@@ -12427,6 +12448,87 @@
     const wornScore = EQUIP_SLOTS_8.reduce((acc, s) => acc + Number(findWornBySlot(wornMap, s)?.score || 0), 0);
     const equipSets = readEquipSets(w, wornMap);
 
+    // 汇总全部可参与强化传承的装备（已穿戴 + 行囊法器袋）
+    const allGearRefs = [];
+    EQUIP_SLOTS_8.forEach((s) => {
+      const it = findWornBySlot(wornMap, s);
+      if (it) {
+        allGearRefs.push({
+          refId: String(it.slot || s.key),
+          itemId: it.id !== undefined ? String(it.id) : '',
+          name: loreText(it.name || it.item_name || s.label),
+          lv: Math.max(0, Number(it.enhance_lv || 0)),
+        });
+      }
+    });
+    bag.forEach((it) => {
+      if (it && it.id !== undefined) {
+        allGearRefs.push({
+          refId: String(it.id),
+          itemId: String(it.id),
+          name: loreText(it.name || it.item_name || '法器'),
+          lv: Math.max(0, Number(it.enhance_lv || 0)),
+        });
+      }
+    });
+
+    const renderEnhancePanelHtml = (targetItem, targetRefId) => {
+      if (!targetItem || !targetRefId) return '';
+      const lv = Math.max(0, Number(targetItem.enhance_lv || 0));
+      const gt = Math.max(1, Number(targetItem.gear_tier || 1));
+      const blessing = Math.max(0, Math.min(100, Number(targetItem.enhance_blessing || 0)));
+      const isMax = lv >= 15;
+      const goldNeed = Math.round(120 * Math.pow(1.58, lv) * (1 + (gt - 1) * 0.65));
+      const sandNeed = 1 + Math.floor(lv / 3);
+      const sandId = gt <= 1 ? 'sand_t1' : (gt === 2 ? 'sand_t2' : 'sand_t3');
+      const sandName = gt <= 1 ? '淬火砂' : (gt === 2 ? '精钢砂' : '玄晶砂');
+      const sandOwned = countStorageQty(sandId);
+      const baseRate = blessing >= 100
+        ? 100
+        : (lv < 3 ? 100 : lv === 3 ? 90 : lv === 4 ? 75 : lv === 5 ? 65 : lv === 6 ? 55 : lv === 7 ? 50 : Math.max(30, 45 - (lv - 8) * 3));
+      const useLucky = Boolean(state.useLuckyOnEnhance);
+      const useProtect = Boolean(state.useProtectOnEnhance);
+      const rate = Math.min(100, baseRate + (useLucky && blessing < 100 ? 12 : 0));
+      const canAfford = !isMax && curGold >= goldNeed && sandOwned >= sandNeed;
+
+      const targetIdStr = targetItem.id !== undefined ? String(targetItem.id) : '';
+      const bestDonor = allGearRefs
+        .filter((g) => g.refId !== String(targetRefId) && (!targetIdStr || g.itemId !== targetIdStr) && g.lv > lv)
+        .sort((a, b) => b.lv - a.lv)[0] || null;
+
+      return `
+        <div class="v2-enh-panel">
+          <div class="v2-enh-panel-head" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong>${isMax ? '强化已达巅峰 +15' : `强化 +${lv} → +${lv + 1}`}</strong>
+            ${isMax ? '<span class="v-pill is-gold">满阶法器</span>' : `<span class="v-pill ${rate >= 80 ? 'is-gold' : ''}">成功率 ${rate}%${blessing >= 100 ? ' · 必成' : ''}</span>`}
+          </div>
+          ${!isMax ? `
+            <div class="v2-enh-costs" style="display:flex;flex-wrap:wrap;gap:6px;font-size:11px;margin:4px 0;">
+              <span class="${curGold >= goldNeed ? 'num-gold' : 'num-red'}">灵金 ${fmtNum(curGold)}/${fmtNum(goldNeed)}</span>
+              <span class="${sandOwned >= sandNeed ? 'num-jade' : 'num-red'}">${esc(sandName)} ${fmtNum(sandOwned)}/${sandNeed}</span>
+            </div>
+            <div class="v2-blessing-bar" aria-label="强化祝福值">
+              <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:2px;">
+                <span>祝福值（满值必成）</span>
+                <b>${blessing}/100</b>
+              </div>
+              <div class="v2-blessing-track" style="height:6px;border-radius:3px;overflow:hidden;background:rgba(43,43,43,0.12);">
+                <div class="v2-blessing-fill" style="height:100%;width:${blessing}%;background:linear-gradient(90deg,#c59a55,#a93b32);"></div>
+              </div>
+            </div>
+            <div class="bag-tool-toggles" style="margin:6px 0 4px;">
+              <button type="button" class="bag-opt-pill ${useProtect ? 'is-active' : ''}" data-toggle-enh-protect="1">护器符(${protectTalQty})${useProtect ? ' ✓' : ''}</button>
+              <button type="button" class="bag-opt-pill ${useLucky ? 'is-active' : ''}" data-toggle-enh-lucky="1">幸运符 +12%(${luckyTalQty})${useLucky ? ' ✓' : ''}</button>
+            </div>
+          ` : ''}
+          <div class="xx-worn-acts" style="margin-top:4px;">
+            <button type="button" class="btn-ink btn-xs ${canAfford ? 'is-primary' : ''}" data-xx-gear-enhance="${esc(targetRefId)}" ${isMax ? 'disabled' : ''}>${isMax ? '已满级' : `强化 +${lv + 1}`}</button>
+            ${bestDonor ? `<button type="button" class="btn-ink btn-xs" data-xx-gear-transfer="1" data-from-id="${esc(bestDonor.refId)}" data-to-id="${esc(targetRefId)}" title="将「${esc(bestDonor.name)}」+${bestDonor.lv} 传承至此装备">强化传承 (+${bestDonor.lv})</button>` : ''}
+          </div>
+        </div>
+      `;
+    };
+
     let bodyHtml = '';
 
     if (seg === 'equip') {
@@ -12440,7 +12542,7 @@
         const item = findWornBySlot(wornMap, s);
         const tInfo = item ? resolveItemTier(item) : { idx: 0, name: '凡品', seal: '凡' };
         const nm = item ? loreText(item.name || item.item_name) : s.label;
-        const slotSvg = artifactSvgHtml(item?.slot || s.key, tInfo.name, nm);
+        const slotSvg = artifactSvgHtml(item?.slot || s.key, item || tInfo.name, nm, { isEmpty: !item });
         const glyph = SLOT_GLYPH[slotKey] || s.label.slice(0, 1);
         const scoreTxt = item ? fmtSocketScore(item.score || 0) : '空';
         const meta = item ? resolveItemGearMeta(item) : null;
@@ -12471,11 +12573,25 @@
         { key: 'treasure', label: '罗盘' },
       ];
 
+      const enhRes = xx.enhance_resonance || { min_lv: 0, worn_count: wornCount, active_tier: 0, next_tier: 3, all_stat_pct: 0, boss_dmg_pct: 0, label: '' };
+      const resActiveTier = Number(enhRes.active_tier || 0);
+      const resMinLv = Number(enhRes.min_lv || 0);
+      const resAllPct = Number(enhRes.all_stat_pct || 0);
+      const resBossPct = Number(enhRes.boss_dmg_pct || 0);
+      const resBonusTxt = (resAllPct > 0 || resBossPct > 0)
+        ? `全属性+${resAllPct}%${resBossPct > 0 ? ` · 首领伤+${resBossPct}%` : ''}`
+        : (enhRes.label || (enhRes.next_tier ? `全身+${enhRes.next_tier}激活` : '待激活'));
+
       bodyHtml = `
         <div class="ink-card equip-stage-card">
           <div class="v-card-head">
             <span class="v-card-title">${uiIco('forge', 'ink')}<span>法器装备</span></span>
             <span class="v-pill is-gold">已穿 ${wornCount}/8 · 评 ${fmtNum(wornScore)}</span>
+          </div>
+
+          <div class="v2-enh-resonance-bar" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+            <span><strong>全身共鸣 +${resActiveTier}</strong> · 最低 +${resMinLv}${enhRes.next_tier ? ` <small>(下阶 +${enhRes.next_tier})</small>` : ''}</span>
+            <span class="v-pill ${resActiveTier > 0 ? 'is-gold' : ''}">${esc(resBonusTxt)}</span>
           </div>
 
           ${renderEquippedSetsStripHtml(equipSets)}
@@ -12503,11 +12619,10 @@
                 </div>
               </div>
               ${selWornItem.appraised && selWornItem.appraise_affix?.label ? `<div class="xx-appraise-affix-line">✨ 鉴宝灵纹：<b>${esc(selWornItem.appraise_affix.label)}</b></div>` : ''}
-              <div class="xx-worn-acts">
-                <button type="button" class="btn-ink btn-xs is-primary" data-xx-gear-enhance="${esc(selWornKey)}">强化 +${Number(selWornItem.enhance_lv || 0) + 1}</button>
+              ${renderEnhancePanelHtml(selWornItem, selWornKey)}
+              <div class="xx-worn-acts" style="margin-top:6px;">
                 <button type="button" class="btn-ink btn-xs" data-xx-gear-repair="${esc(selWornKey)}">维修</button>
                 ${!selWornItem.appraised ? `<button type="button" class="btn-ink btn-xs ${appraiseTalQty > 0 ? 'is-primary' : ''}" data-xx-item-appraise="${esc(selWornKey)}" ${appraiseTalQty > 0 ? '' : 'disabled'}>鉴宝(符×${appraiseTalQty})</button>` : ''}
-                <label class="xx-protect-chk"><input type="checkbox" data-xx-toggle-protect="1" ${state.useProtectOnEnhance ? 'checked' : ''}><span>护器符</span></label>
               </div>
             </div>
           ` : ''}
@@ -12530,7 +12645,7 @@
           <div class="v2-tool-grid">
             ${TOOL_SLOTS.map((ts) => {
               const sk = lifeSkills[ts.key] || {};
-              const icoSvg = root.SongUiV2?.toolEmblemSvg ? root.SongUiV2.toolEmblemSvg(ts.key) : '';
+              const icoSvg = root.SongUiV2?.toolEmblemSvg ? root.SongUiV2.toolEmblemSvg(ts.key, sk.tool || sk.tool_id || sk.tool_name) : '';
               return `
                 <div class="v2-tool-tile ${sk.tool_name ? 'is-equipped' : ''}">
                   ${icoSvg}
@@ -12556,7 +12671,7 @@
         inspectorHtml = `
           <div class="bag-inspector tier-${tInfo.idx}">
             <div class="bag-insp-top">
-              <div class="bag-insp-ico tier-${tInfo.idx}">${artifactSvgHtml(selectedItem.slot, tInfo.name, nm)}</div>
+              <div class="bag-insp-ico tier-${tInfo.idx}">${artifactSvgHtml(selectedItem.slot, selectedItem, nm)}</div>
               <div class="bag-insp-info">
                 <div class="bag-insp-head">
                   <strong class="bag-insp-name tier-txt-${tInfo.idx}">${esc(nm)}${Number(selectedItem.enhance_lv || 0) > 0 ? ` +${selectedItem.enhance_lv}` : ''}</strong>
@@ -12573,9 +12688,9 @@
                 </div>
               </div>
             </div>
-            <div class="xx-insp-btn-row ${selectedItem.appraised ? '' : 'has-appraise'}">
+            ${renderEnhancePanelHtml(selectedItem, String(selectedItem.id))}
+            <div class="xx-insp-btn-row ${selectedItem.appraised ? '' : 'has-appraise'}" style="margin-top:6px;">
               <button type="button" class="btn-ink btn-xs ${isUp ? 'is-primary' : ''}" data-equip-bag-item="${esc(selectedItem.id)}">装备</button>
-              <button type="button" class="btn-ink btn-xs" data-xx-gear-enhance="${esc(selectedItem.id)}">强化</button>
               ${!selectedItem.appraised ? `<button type="button" class="btn-ink btn-xs ${appraiseTalQty > 0 ? 'is-primary' : ''}" data-xx-item-appraise="${esc(selectedItem.id)}" ${appraiseTalQty > 0 ? '' : 'disabled'}>鉴宝(${appraiseTalQty})</button>` : ''}
               <button type="button" class="btn-ink btn-xs" data-xx-gear-repair="${esc(selectedItem.id)}">维修</button>
               <button type="button" class="btn-ink btn-xs" data-xx-gear-decompose="${esc(selectedItem.id)}">分解</button>
@@ -12646,7 +12761,7 @@
                   <span class="eq-era-badge">${esc(meta.gear_tier_code)}</span>
                   <span class="eq-set-chop" style="--set-color:${esc(meta.set_color)};">${esc(meta.set_seal)}</span>
                   ${isUp ? '<span class="bag-up-arrow" aria-label="可提升">▲</span>' : ''}
-                  <span class="bag-socket-ico">${artifactSvgHtml(item.slot, tInfo.name, nm)}</span>
+                  <span class="bag-socket-ico">${artifactSvgHtml(item.slot, item, nm)}</span>
                   <span class="bag-socket-score">${esc(scoreTxt)}</span>
                 </button>
               `;
@@ -12654,11 +12769,92 @@
           </div>
         </div>
       `;
+    } else if (seg === 'mall') {
+      // seg === 'mall' (仙玉阁 · 仙玉月卡 / 充玉礼包 / 珍稀奇物)
+      const xianyu = Number(xx.xianyu || 0);
+      const mCard = xx.monthly_card || { active: false, days_left: 0, daily_claimed: false };
+      const mallData = xx.mall || { items: [], recharge_packs: [] };
+      const mallItems = Array.isArray(mallData.items) ? mallData.items : [];
+      const rechargePacks = Array.isArray(mallData.recharge_packs) ? mallData.recharge_packs : [];
+
+      bodyHtml = `
+        <div class="ink-card xx-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('array_shengjin', 'gold', 'is-sm')}<span>仙玉阁</span></span>
+            <span class="v-pill is-gold">仙玉 ${fmtNum(xianyu)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;border:1px solid rgba(169,138,87,0.3);border-radius:6px;background:rgba(247,242,231,0.55);margin-bottom:8px;">
+            <div style="font-size:12px;">
+              <strong>仙玉月卡</strong>
+              ${mCard.active
+                ? `<span class="v-pill is-gold" style="margin-left:6px;">已开通 剩${Number(mCard.days_left || 0)}天</span>`
+                : '<span class="xx-muted-tip" style="margin:0 0 0 6px;display:inline;">未开通</span>'}
+            </div>
+            <div>
+              ${mCard.active
+                ? (!mCard.daily_claimed
+                  ? '<button type="button" class="btn-ink btn-xs is-primary" data-xx-monthly-claim="1">领今日30玉</button>'
+                  : '<span class="v-pill">今日已领</span>')
+                : '<span class="v-pill">每日可领30玉</span>'}
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+            <input type="text" id="m-mall-redeem-input" class="ink-input" placeholder="输入仙玉兑换码..." autocomplete="off" style="flex:1;min-width:0;height:30px;padding:0 8px;font-size:12px;">
+            <button type="button" class="btn-ink btn-xs is-primary" data-xx-redeem-code="1">兑换</button>
+          </div>
+
+          <div class="v2-mall-grid">
+            ${rechargePacks.length ? rechargePacks.map((p) => {
+              const bonus = Number(p.bonus_xianyu || 0);
+              return `
+                <div class="v2-mall-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                    <strong>${esc(p.label || `${fmtNum(p.xianyu)}仙玉`)}</strong>
+                    ${p.first_double ? '<span class="v-pill is-gold">首充双倍</span>' : ''}
+                  </div>
+                  <div class="xx-item-desc" style="margin:4px 0;">
+                    得 <b class="num-gold">${fmtNum(p.xianyu)}</b> 仙玉${bonus > 0 ? ` <span class="num-jade">+赠${fmtNum(bonus)}</span>` : ''}
+                  </div>
+                  <button type="button" class="btn-ink btn-xs is-primary" style="width:100%;" data-xx-recharge-sim="${esc(p.id)}">¥${esc(p.rmb)}</button>
+                </div>
+              `;
+            }).join('') : '<p class="xx-muted-tip">灵玉礼包筹备中...</p>'}
+          </div>
+        </div>
+
+        <div class="ink-card xx-card">
+          <div class="v-card-head">
+            <span class="v-card-title">${uiIco('forge', 'ink', 'is-sm')}<span>珍稀奇物</span></span>
+            <span class="v-pill">余额 ${fmtNum(xianyu)} 玉</span>
+          </div>
+          <div class="v2-mall-grid">
+            ${mallItems.length ? mallItems.map((it) => {
+              const cost = Number(it.cost_xianyu || 0);
+              const lim = Number(it.limit || 0);
+              const bought = Number(it.bought || 0);
+              const soldOut = lim > 0 && bought >= lim;
+              const canBuy = Boolean(it.can_buy) && !soldOut && xianyu >= cost;
+              const limTxt = lim > 0 ? `${it.limit_type === 'daily' ? '日限' : it.limit_type === 'weekly' ? '周限' : '限购'} ${bought}/${lim}` : '';
+              return `
+                <div class="v2-mall-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">
+                    <strong>${esc(it.name)}</strong>
+                    ${it.tag ? `<span class="v-pill is-gold">${esc(it.tag)}</span>` : ''}
+                  </div>
+                  ${limTxt ? `<div style="font-size:10px;opacity:0.78;margin-top:2px;">${esc(limTxt)}</div>` : ''}
+                  <div class="xx-item-desc" style="margin:4px 0;">${esc(it.desc || '')}</div>
+                  <button type="button" class="btn-ink btn-xs ${canBuy ? 'is-primary' : ''}" style="width:100%;" data-xx-mall-buy="${esc(it.id)}" ${canBuy ? '' : 'disabled'}>${soldOut ? '已售罄' : `${fmtNum(cost)} 仙玉`}</button>
+                </div>
+              `;
+            }).join('') : '<p class="xx-muted-tip">仙玉阁珍品上架中...</p>'}
+          </div>
+        </div>
+      `;
     } else if (seg === 'market') {
       // seg === 'market' (青云交易行 · 买单购入 / 卖单寄售)
       const mSub = state.marketSubTab === 'sell' ? 'sell' : 'buy';
       state.marketSubTab = mSub;
-      const curGold = Number(w.currencies?.gold ?? w.self?.gold ?? w.gold ?? 0);
       const goods = Array.isArray(xx.market_goods) ? xx.market_goods : [];
       const sellable = [
         ...invItems.map((it) => ({ ...it, _bucket: 'inventory' })),
@@ -12780,11 +12976,12 @@
     }
 
     const html = `
-      <div class="seg-switch cols-4 xx-top-seg" role="tablist" aria-label="行囊分页">
+      <div class="seg-switch cols-5 xx-top-seg" style="grid-template-columns:repeat(5,minmax(0,1fr));" role="tablist" aria-label="行囊分页">
         <button type="button" class="seg-btn ${seg === 'equip' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'equip' ? 'true' : 'false'}" data-bag-seg="equip">装备</button>
-        <button type="button" class="seg-btn ${seg === 'inv' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'inv' ? 'true' : 'false'}" data-bag-seg="inv">行囊 ${inv.used}/${inv.max}</button>
-        <button type="button" class="seg-btn ${seg === 'wh' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'wh' ? 'true' : 'false'}" data-bag-seg="wh">灵仓 ${wh.used}/${wh.max}</button>
-        <button type="button" class="seg-btn ${seg === 'market' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'market' ? 'true' : 'false'}" data-bag-seg="market">商行</button>
+        <button type="button" class="seg-btn ${seg === 'inv' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'inv' ? 'true' : 'false'}" data-bag-seg="inv">行囊</button>
+        <button type="button" class="seg-btn ${seg === 'wh' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'wh' ? 'true' : 'false'}" data-bag-seg="wh">灵仓</button>
+        <button type="button" class="seg-btn ${seg === 'market' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'market' ? 'true' : 'false'}" data-bag-seg="market">交易</button>
+        <button type="button" class="seg-btn ${seg === 'mall' ? 'is-active' : ''}" role="tab" aria-selected="${seg === 'mall' ? 'true' : 'false'}" data-bag-seg="mall">仙玉阁</button>
       </div>
       ${bodyHtml}
     `;
@@ -16435,16 +16632,91 @@
       }
     });
 
+    $('#pane-bag')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target && e.target.id === 'm-mall-redeem-input') {
+        e.preventDefault();
+        $('#pane-bag [data-xx-redeem-code]')?.click();
+      }
+    });
+
     $('#pane-bag')?.addEventListener('click', async (e) => {
       const bagSegBtn = e.target.closest('[data-bag-seg]');
       if (bagSegBtn) {
         const nextSeg = bagSegBtn.dataset.bagSeg;
-        if (nextSeg && ['equip', 'inv', 'wh', 'market'].includes(nextSeg) && state.bagSeg !== nextSeg) {
+        if (nextSeg && ['equip', 'inv', 'wh', 'market', 'mall'].includes(nextSeg) && state.bagSeg !== nextSeg) {
           state.bagSeg = nextSeg;
           hideArtifactTooltip(true);
           playSwordChime('normal');
           renderBagTab();
         }
+        return;
+      }
+
+      if (e.target.closest('[data-xx-monthly-claim]')) {
+        const res = await doAction('xx_monthly_claim', {});
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('coin');
+          renderAll();
+        }
+        return;
+      }
+
+      const rechBtn = e.target.closest('[data-xx-recharge-sim]');
+      if (rechBtn && !rechBtn.disabled) {
+        const pack_id = rechBtn.dataset.xxRechargeSim || '';
+        const res = await doAction('xx_recharge_sim', { pack_id });
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('victory');
+          renderAll();
+        }
+        return;
+      }
+
+      if (e.target.closest('[data-xx-redeem-code]')) {
+        const inp = $('#m-mall-redeem-input');
+        const code = String(inp?.value || '').trim();
+        if (!code) {
+          toast('请输入兑换码', true);
+          return;
+        }
+        if (inp) {
+          inp.value = '';
+          inp.blur();
+        }
+        const res = await doAction('xx_redeem_code', { code });
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('victory');
+          renderAll();
+        }
+        return;
+      }
+
+      const mallBuyBtn = e.target.closest('[data-xx-mall-buy]');
+      if (mallBuyBtn && !mallBuyBtn.disabled) {
+        const item_id = mallBuyBtn.dataset.xxMallBuy || '';
+        const res = await doAction('xx_mall_buy', { item_id });
+        if (res) {
+          InkVfx.spawnSpiritBurst();
+          playSwordChime('coin');
+          renderAll();
+        }
+        return;
+      }
+
+      if (e.target.closest('[data-toggle-enh-protect]')) {
+        state.useProtectOnEnhance = !state.useProtectOnEnhance;
+        playSwordChime('normal');
+        renderBagTab();
+        return;
+      }
+
+      if (e.target.closest('[data-toggle-enh-lucky]')) {
+        state.useLuckyOnEnhance = !state.useLuckyOnEnhance;
+        playSwordChime('normal');
+        renderBagTab();
         return;
       }
 
@@ -16573,14 +16845,33 @@
         return;
       }
       const enhBtn = e.target.closest('[data-xx-gear-enhance]');
-      if (enhBtn) {
+      if (enhBtn && !enhBtn.disabled) {
         const slot_or_id = enhBtn.dataset.xxGearEnhance || '';
-        const res = await doAction('xx_gear_enhance', { slot_or_id, use_protect: Boolean(state.useProtectOnEnhance) });
+        const res = await doAction('xx_gear_enhance', {
+          slot_or_id,
+          use_protect: Boolean(state.useProtectOnEnhance),
+          use_lucky: Boolean(state.useLuckyOnEnhance),
+        });
         if (res) {
           InkVfx.spawnSpiritBurst();
           playSwordChime('crit');
           renderAll();
     root.ScheduleModal?.refresh?.();
+        }
+        return;
+      }
+      const xferBtn = e.target.closest('[data-xx-gear-transfer]');
+      if (xferBtn && !xferBtn.disabled) {
+        const from_id = xferBtn.dataset.fromId || '';
+        const to_id = xferBtn.dataset.toId || '';
+        if (from_id && to_id) {
+          const res = await doAction('xx_gear_transfer', { from_id, to_id });
+          if (res) {
+            InkVfx.spawnSpiritBurst();
+            playSwordChime('victory');
+            renderAll();
+            root.ScheduleModal?.refresh?.();
+          }
         }
         return;
       }

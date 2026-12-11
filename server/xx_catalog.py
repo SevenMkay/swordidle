@@ -269,6 +269,7 @@ ITEMS: dict[str, dict] = dict([
     _item("spirit_hide", "灵兽皮",   "mat", 3, 34, "流转灵纹的灵兽皮"),
     _item("spirit_meat", "灵兽肉",   "mat", 3, 34, "筑基以上灵兽宝肉，灵气充沛"),
     _item("jade_shard",  "玉简残片", "mat", 2, 22, "记载古剑修心得的玉简碎片，可悟道或交易"),
+    _item("essence_refine_dew", "凝品灵露", "mat", 3, 55, "洞府炼制与锻造时的稀有凝品露，使用可获高品灵韵"),
     # Five-Element Essences
     _item("ess_metal", "金精", "essence", 2, 16, "凝练锋锐金行之气的剑元", element="metal"),
     _item("ess_wood",  "木灵", "essence", 2, 16, "蕴含生机木行之气的剑元", element="wood"),
@@ -308,6 +309,7 @@ ITEMS: dict[str, dict] = dict([
     _item("talisman_paper", "符纸",   "talisman", 1,  8, "灵木制成的空白黄符纸，画符之基"),
     _item("tal_appraise",   "鉴宝符", "talisman", 1, 28, "鉴定行囊或已穿戴装备，激发五行剑威/会心/气血/破甲稀有灵纹"),
     _item("tal_protect",    "护器符", "talisman", 2, 35, "装备强化 +5 以上失败时保底不掉级"),
+    _item("tal_lucky",      "天工幸运符", "talisman", 2, 40, "装备强化时勾选使用，本次强化成功率 +12%"),
     _item("tal_earth",      "厚土符", "talisman", 1, 22, "临时赋予护体厚土灵盾", element="earth"),
     _item("tal_wood",       "青木符", "talisman", 1, 22, "临时增强木系生机回春", element="wood"),
     _item("tal_metal",      "锐金符", "talisman", 1, 22, "临时增强金系飞剑锋芒", element="metal"),
@@ -1611,3 +1613,106 @@ def sword_forge_ingot_for_lv(forge_lv: int) -> tuple[str, int, int]:
     if lv < 12:
         return ("iron_ingot", 1 + ((lv - 5) // 2), 180 + (lv - 5) * 65)
     return ("dark_iron_ingot", 1 + ((lv - 12) // 2), 450 + (lv - 12) * 120)
+
+
+# ---------------------------------------------------------------------------
+# 12. Xianyu Currency (仙玉), Recharge Packs, Mall Scarce Items & Redeem Codes
+# ---------------------------------------------------------------------------
+
+XIANYU_RECHARGE_PACKS: list[dict] = [
+    {"id": "pack_6",   "rmb": 6,   "xianyu": 60,   "bonus_xianyu": 60,   "first_double": True, "label": "初阶仙玉匣 · ¥6"},
+    {"id": "pack_30",  "rmb": 30,  "xianyu": 300,  "bonus_xianyu": 300,  "first_double": True, "label": "青云仙玉匣 · ¥30"},
+    {"id": "pack_98",  "rmb": 98,  "xianyu": 980,  "bonus_xianyu": 980,  "first_double": True, "label": "太虚仙玉匣 · ¥98"},
+    {"id": "pack_328", "rmb": 328, "xianyu": 3280, "bonus_xianyu": 3280, "first_double": True, "label": "混元仙玉匣 · ¥328"},
+]
+XIANYU_RECHARGE_PACK_MAP: dict[str, dict] = {p["id"]: p for p in XIANYU_RECHARGE_PACKS}
+
+XIANYU_MALL_ITEMS: list[dict] = [
+    {
+        "id": "monthly_card",
+        "name": "青云仙籍月卡",
+        "cost": 300,
+        "category": "privilege",
+        "limit_type": "none",
+        "limit": 0,
+        "tag": "推荐",
+        "desc": "30天特权：离线挂机上限24h、排程+6、每日领30仙玉、服丹上限+1",
+    },
+    {
+        "id": "wh_expand_20",
+        "name": "灵仓扩充符+20格",
+        "cost": 120,
+        "category": "expand",
+        "limit_type": "account",
+        "limit": 10,
+        "tag": "刚需",
+        "desc": "永久扩充洞府灵仓容量 +20 格",
+    },
+    {
+        "id": "bag_expand_12",
+        "name": "乾坤行囊袋+12格",
+        "cost": 150,
+        "category": "expand",
+        "limit_type": "account",
+        "limit": 4,
+        "tag": "刚需",
+        "desc": "永久扩充随身行囊容量 +12 格",
+    },
+    {
+        "id": "tal_protect_pack",
+        "name": "仙品护器符×3",
+        "cost": 90,
+        "category": "enhance",
+        "limit_type": "weekly",
+        "limit": 10,
+        "tag": "周限10",
+        "desc": "装备+5及以上强化失败保底不掉级",
+    },
+    {
+        "id": "tal_lucky_pack",
+        "name": "天工幸运符×3",
+        "cost": 100,
+        "category": "enhance",
+        "limit_type": "weekly",
+        "limit": 10,
+        "tag": "周限10",
+        "desc": "装备强化时勾选使用，单次成功率 +12%",
+    },
+    {
+        "id": "refine_dew_pack",
+        "name": "凝品灵露×3",
+        "cost": 120,
+        "category": "craft",
+        "limit_type": "weekly",
+        "limit": 10,
+        "tag": "周限10",
+        "desc": "珍稀炼造凝品露，赠予淬火灵砂×10",
+    },
+    {
+        "id": "bagua_reset_pill",
+        "name": "易脉洗髓丹",
+        "cost": 280,
+        "category": "rare",
+        "limit_type": "account",
+        "limit": 2,
+        "tag": "限购2",
+        "desc": "重置黑白两仪与八卦剑盘加点，退还全部悟道点",
+    },
+    {
+        "id": "rename_scroll",
+        "name": "易名青玉帖",
+        "cost": 100,
+        "category": "rare",
+        "limit_type": "none",
+        "limit": 0,
+        "tag": "外观",
+        "desc": "获得 1 张免费改名凭证（附赠 500 灵金）",
+    },
+]
+XIANYU_MALL_ITEM_MAP: dict[str, dict] = {it["id"]: it for it in XIANYU_MALL_ITEMS}
+
+REDEEM_CODES: dict[str, int] = {
+    "MOYU666": 200,
+    "XIANYU888": 500,
+    "VIP2026": 1000,
+}

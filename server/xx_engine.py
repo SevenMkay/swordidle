@@ -97,10 +97,154 @@ def wh_used_slots(xx: dict) -> int:
     return sum(1 for v in wh.values() if int(v) > 0)
 
 
+def inventory_max_slots(xx: dict) -> int:
+    extra = max(0, min(48, int(xx.get("bag_extra_slots", 0))))
+    return INVENTORY_MAX_SLOTS + extra
+
+
 def warehouse_max_slots(xx: dict) -> int:
     comm = xx.get("commissions") or {}
-    extra = max(0, min(100, int(comm.get("wh_extra_slots", 0))))
-    return WAREHOUSE_MAX_SLOTS + extra
+    comm_extra = max(0, min(100, int(comm.get("wh_extra_slots", 0))))
+    mall_extra = max(0, min(200, int(xx.get("wh_extra_slots", 0))))
+    return WAREHOUSE_MAX_SLOTS + comm_extra + mall_extra
+
+
+def _is_monthly_card_active(xx: dict, now: float | None = None) -> bool:
+    ts = time.time() if now is None else float(now)
+    return float(xx.get("monthly_card_until", 0.0)) > ts
+
+
+def queue_max_len(xx: dict, now: float | None = None) -> int:
+    return QUEUE_MAX_LEN + (6 if _is_monthly_card_active(xx, now=now) else 0)
+
+
+def _refresh_mall_week(xx: dict) -> str:
+    wk = time.strftime("%Y-W%W")
+    if str(xx.get("mall_week_key") or "") != wk:
+        xx["mall_week_key"] = wk
+        xx["mall_bought_week"] = {}
+    if not isinstance(xx.get("mall_bought_week"), dict):
+        xx["mall_bought_week"] = {}
+    return wk
+
+
+def _find_gear_item(st: dict, ref: str) -> dict | None:
+    key = str(ref or "").strip()
+    if not key:
+        return None
+    worn = st.get("worn") or {}
+    if key in worn and isinstance(worn[key], dict):
+        return worn[key]
+    for it in worn.values():
+        if isinstance(it, dict) and str(it.get("id")) == key:
+            return it
+    for it in (st.get("bag") or []):
+        if isinstance(it, dict) and str(it.get("id")) == key:
+            return it
+    return None
+
+
+def _ensure_gear_base_stats(item: dict) -> None:
+    cur_lv = max(0, int(item.get("enhance_lv", 0)))
+    gt = max(1, int(item.get("gear_tier", 1)))
+    if "base_atk" not in item:
+        f_prev = 1.08 ** cur_lv
+        item["base_atk"] = max(1, int(round(max(1, int(item.get("atk", 1)) - cur_lv) / f_prev)))
+        item["base_def"] = max(1, int(round(max(1, int(item.get("def", item.get("ac", 1))) - cur_lv) / f_prev)))
+        item["base_hp"] = max(5, int(round(max(5, int(item.get("hp", 5)) - cur_lv * 2) / f_prev)))
+        item["base_score"] = max(1, int(item.get("score", 10)) - cur_lv * (10 + gt * 4))
+
+
+def _sync_gear_enh_stats(item: dict) -> None:
+    _ensure_gear_base_stats(item)
+    gt = max(1, int(item.get("gear_tier", 1)))
+    lv_n = max(0, int(item.get("enhance_lv", 0)))
+    f_n = 1.08 ** lv_n
+    item["atk"] = max(1, int(round(int(item["base_atk"]) * f_n)) + lv_n)
+    item["dc"] = item["atk"]
+    item["def"] = max(1, int(round(int(item["base_def"]) * f_n)) + lv_n)
+    item["ac"] = item["def"]
+    item["hp"] = max(5, int(round(int(item["base_hp"]) * f_n)) + lv_n * 2)
+    item["score"] = max(1, int(item["base_score"]) + lv_n * (10 + gt * 4))
+
+
+def enhance_cost_preview(
+    cur_lv: int,
+    gear_tier: int = 1,
+    blessing: int = 0,
+    use_lucky: bool = False,
+) -> dict:
+    lv = max(0, min(15, int(cur_lv)))
+    gt = max(1, int(gear_tier))
+    sand_id = "sand_t1" if gt <= 1 else ("sand_t2" if gt == 2 else "sand_t3")
+    sand_need = 1 + (lv // 3)
+    gold_need = int(round(120 * (1.58 ** lv) * (1.0 + (gt - 1) * 0.65)))
+    if lv < 3:
+        base_rate = 1.0
+    elif lv == 3:
+        base_rate = 0.90
+    elif lv == 4:
+        base_rate = 0.75
+    elif lv == 5:
+        base_rate = 0.65
+    elif lv == 6:
+        base_rate = 0.55
+    elif lv == 7:
+        base_rate = 0.50
+    else:
+        base_rate = max(0.30, round(0.45 - (lv - 8) * 0.03, 4))
+    bl = max(0, min(100, int(blessing)))
+    if bl >= 100:
+        rate = 1.0
+    else:
+        rate = min(1.0, base_rate + (0.12 if use_lucky else 0.0))
+    return {
+        "cur_lv": lv,
+        "next_lv": min(15, lv + 1),
+        "gear_tier": gt,
+        "sand_id": sand_id,
+        "sand_name": CAT.ITEMS[sand_id]["name"],
+        "sand_need": sand_need,
+        "gold_need": gold_need,
+        "base_rate": round(base_rate, 4),
+        "rate": round(rate, 4),
+        "rate_pct": int(round(rate * 100)),
+        "blessing": bl,
+        "guaranteed": bl >= 100,
+        "can_downgrade": lv >= 4,
+    }
+
+
+def compute_enhance_resonance(st: dict) -> dict:
+    worn = {k: v for k, v in (st.get("worn") or {}).items() if isinstance(v, dict)}
+    worn_count = len(worn)
+    min_lv = min((int(it.get("enhance_lv", 0)) for it in worn.values()), default=0) if worn_count >= 6 else 0
+    if min_lv >= 10:
+        tier, all_stat_pct, boss_dmg_pct = 10, 35, 15
+    elif min_lv >= 8:
+        tier, all_stat_pct, boss_dmg_pct = 8, 22, 8
+    elif min_lv >= 5:
+        tier, all_stat_pct, boss_dmg_pct = 5, 12, 0
+    elif min_lv >= 3:
+        tier, all_stat_pct, boss_dmg_pct = 3, 5, 0
+    else:
+        tier, all_stat_pct, boss_dmg_pct = 0, 0, 0
+    next_tier = next((t for t in (3, 5, 8, 10) if t > tier), None)
+    return {
+        "worn_count": worn_count,
+        "req_slots": 6,
+        "min_lv": min_lv,
+        "tier": tier,
+        "all_stat_pct": all_stat_pct,
+        "boss_dmg_pct": boss_dmg_pct,
+        "next_tier": next_tier,
+        "tiers": [
+            {"lv": 3,  "all_stat_pct": 5,  "boss_dmg_pct": 0,  "active": tier >= 3},
+            {"lv": 5,  "all_stat_pct": 12, "boss_dmg_pct": 0,  "active": tier >= 5},
+            {"lv": 8,  "all_stat_pct": 22, "boss_dmg_pct": 8,  "active": tier >= 8},
+            {"lv": 10, "all_stat_pct": 35, "boss_dmg_pct": 15, "active": tier >= 10},
+        ],
+    }
 
 
 def _record_codex_item(xx: dict, item_id: str) -> None:
@@ -222,12 +366,13 @@ def add_item(
     new_key_slots = int(math.ceil((cur_inv_qty + qty) / float(cap)))
     need_extra = new_key_slots - cur_key_slots
 
-    if cur_slots + need_extra <= INVENTORY_MAX_SLOTS:
+    inv_cap = inventory_max_slots(xx)
+    if cur_slots + need_extra <= inv_cap:
         inv[key] = cur_inv_qty + qty
         return {"to_inv": qty, "to_wh": 0, "overflowed": False}
 
     # Fit whatever fits in remaining inventory slots, overflow rest to warehouse
-    free_slots = max(0, INVENTORY_MAX_SLOTS - cur_slots)
+    free_slots = max(0, inv_cap - cur_slots)
     cur_rem_in_stack = (cur_key_slots * cap) - cur_inv_qty
     can_inv = min(qty, cur_rem_in_stack + free_slots * cap)
     to_wh = qty - can_inv
@@ -1360,6 +1505,16 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
             },
         },
         "offline_last_report": None,
+        "xianyu": 0,
+        "monthly_card_until": 0.0,
+        "monthly_claim_day": "",
+        "mall_bought_account": {},
+        "mall_bought_week": {},
+        "mall_week_key": time.strftime("%Y-W%W"),
+        "recharge_first_used": [],
+        "redeemed_codes": [],
+        "wh_extra_slots": 0,
+        "bag_extra_slots": 0,
         "last_xx_tick": ts,
     }
 
@@ -1433,6 +1588,18 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
         ai_cfg["preset"] = "balanced"
     # Commissions day refresh & offline_mode validation
     _refresh_daily_commissions(xx)
+    _refresh_mall_week(xx)
+    xx["xianyu"] = max(0, int(xx.get("xianyu", 0)))
+    xx["monthly_card_until"] = max(0.0, float(xx.get("monthly_card_until", 0.0)))
+    xx["monthly_claim_day"] = str(xx.get("monthly_claim_day") or "")
+    if not isinstance(xx.get("mall_bought_account"), dict):
+        xx["mall_bought_account"] = {}
+    if not isinstance(xx.get("recharge_first_used"), list):
+        xx["recharge_first_used"] = []
+    if not isinstance(xx.get("redeemed_codes"), list):
+        xx["redeemed_codes"] = []
+    xx["wh_extra_slots"] = max(0, int(xx.get("wh_extra_slots", 0)))
+    xx["bag_extra_slots"] = max(0, int(xx.get("bag_extra_slots", 0)))
     if str(xx.get("offline_mode") or "") not in ("wander", "meditate", "rest"):
         xx["offline_mode"] = "wander"
     xx["craft_quality_pref"] = _normalize_craft_pref(xx.get("craft_quality_pref"))
@@ -3318,8 +3485,9 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
 
         if as_queue:
             q = sched.setdefault("queue", [])
-            if len(q) >= QUEUE_MAX_LEN:
-                raise ValueError(f"日程队列已满（最多 {QUEUE_MAX_LEN} 项）")
+            q_max = queue_max_len(xx, now=now)
+            if len(q) >= q_max:
+                raise ValueError(f"日程队列已满（最多 {q_max} 项）")
             q.append({
                 "mode": mode,
                 "target_id": target_id,
@@ -3914,40 +4082,26 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         qb_txt = f"，高品率 +{round(eff_qb * 100, 1)}%" if eff_qb > 0 else ""
         return True, f"已装备「{q_nm}·{spec['name']}」（采集提速 +{round(eff_spd * 100, 1)}%{qb_txt}）", extra
 
-    # 14. xx_gear_enhance
+    # 14. xx_gear_enhance (High-Gold-Sink + Blessing Pity + Lucky Charm)
     if act == "xx_gear_enhance":
         target = str(body.get("slot_or_id") or "").strip()
         use_protect = bool(body.get("use_protect", False))
-        item = (st.get("worn") or {}).get(target)
-        if item is None:
-            item = next((x for x in (st.get("bag") or []) if str(x.get("id")) == target), None)
+        use_lucky = bool(body.get("use_lucky", False))
+        item = _find_gear_item(st, target)
         if not isinstance(item, dict):
             raise ValueError("未找到要强化的装备")
         cur_lv = int(item.get("enhance_lv", 0))
         if cur_lv >= 15:
             raise ValueError("该装备已强化至最高 +15")
         gt = max(1, int(item.get("gear_tier", 1)))
-        # Snapshot base stats once so failure rollback deterministically reverts stats (fixes infinite-stat exploit)
-        if "base_atk" not in item:
-            f_prev = 1.08 ** cur_lv
-            item["base_atk"] = max(1, int(round(max(1, int(item.get("atk", 1)) - cur_lv) / f_prev)))
-            item["base_def"] = max(1, int(round(max(1, int(item.get("def", item.get("ac", 1))) - cur_lv) / f_prev)))
-            item["base_hp"] = max(5, int(round(max(5, int(item.get("hp", 5)) - cur_lv * 2) / f_prev)))
-            item["base_score"] = max(1, int(item.get("score", 10)) - cur_lv * (10 + gt * 4))
+        _ensure_gear_base_stats(item)
 
-        def _sync_enh_stats(it: dict) -> None:
-            lv_n = max(0, int(it.get("enhance_lv", 0)))
-            f_n = 1.08 ** lv_n
-            it["atk"] = max(1, int(round(int(it["base_atk"]) * f_n)) + lv_n)
-            it["dc"] = it["atk"]
-            it["def"] = max(1, int(round(int(it["base_def"]) * f_n)) + lv_n)
-            it["ac"] = it["def"]
-            it["hp"] = max(5, int(round(int(it["base_hp"]) * f_n)) + lv_n * 2)
-            it["score"] = max(1, int(it["base_score"]) + lv_n * (10 + gt * 4))
+        blessing = max(0, int(item.get("enhance_blessing", 0)))
+        prev = enhance_cost_preview(cur_lv, gt, blessing=blessing, use_lucky=use_lucky)
+        sand_id = prev["sand_id"]
+        sand_need = int(prev["sand_need"])
+        gold_need = int(prev["gold_need"])
 
-        sand_id = "sand_t1" if gt <= 1 else ("sand_t2" if gt == 2 else "sand_t3")
-        sand_need = 1 + (cur_lv // 3)
-        gold_need = (25 + cur_lv * 22) * gt
         if count_item(xx, sand_id, include_warehouse=True) < sand_need:
             raise ValueError(f"强化砂不足（需 {CAT.ITEMS[sand_id]['name']}×{sand_need}）")
         if int(st.get("gold", 0)) < gold_need:
@@ -3955,20 +4109,103 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         if use_protect and cur_lv >= 4:
             if count_item(xx, "tal_protect", include_warehouse=True) < 1:
                 raise ValueError("未持有「护器符」")
-            consume_item(xx, "tal_protect", qty=1, include_warehouse=True)
+        if use_lucky:
+            if count_item(xx, "tal_lucky", include_warehouse=True) < 1:
+                raise ValueError("未持有「天工幸运符」")
 
+        if use_protect and cur_lv >= 4:
+            consume_item(xx, "tal_protect", qty=1, include_warehouse=True)
+        if use_lucky:
+            consume_item(xx, "tal_lucky", qty=1, include_warehouse=True)
         consume_item(xx, sand_id, qty=sand_need, include_warehouse=True)
         st["gold"] = int(st.get("gold", 0)) - gold_need
-        rate = 1.0 if cur_lv < 4 else max(0.35, 0.90 - (cur_lv - 3) * 0.08)
-        if random.random() <= rate:
+
+        rate = float(prev["rate"])
+        pity_triggered = blessing >= 100
+        if pity_triggered or random.random() <= rate:
             item["enhance_lv"] = cur_lv + 1
-            _sync_enh_stats(item)
-            return True, f"✨ 强化成功！「{item['name']}」升至 +{item['enhance_lv']}！", extra
+            item["enhance_blessing"] = 0
+            _sync_gear_enh_stats(item)
+            extra["enhance_result"] = {
+                "success": True,
+                "downgraded": False,
+                "enhance_lv": item["enhance_lv"],
+                "blessing": 0,
+                "rate_pct": prev["rate_pct"],
+                "gold_cost": gold_need,
+                "pity_triggered": pity_triggered,
+            }
+            pity_tag = "（满祝福必成！）" if pity_triggered else ""
+            return True, f"✨ 强化成功{pity_tag}！「{item['name']}」升至 +{item['enhance_lv']}！", extra
+
+        new_blessing = min(100, blessing + 20)
+        item["enhance_blessing"] = new_blessing
         if cur_lv >= 4 and not use_protect:
             item["enhance_lv"] = max(4, cur_lv - 1)
-            _sync_enh_stats(item)
-            return True, f"💨 强化失败，装备回落至 +{item['enhance_lv']}（使用护器符可保底不掉级）", extra
-        return True, f"🛡️ 强化失败，护器符生效！装备稳固维持 +{cur_lv}", extra
+            _sync_gear_enh_stats(item)
+            extra["enhance_result"] = {
+                "success": False,
+                "downgraded": True,
+                "enhance_lv": item["enhance_lv"],
+                "blessing": new_blessing,
+                "rate_pct": prev["rate_pct"],
+                "gold_cost": gold_need,
+                "pity_triggered": False,
+            }
+            return True, f"💨 强化失败，装备回落至 +{item['enhance_lv']}（祝福值 {new_blessing}/100，使用护器符可保底不掉级）", extra
+        extra["enhance_result"] = {
+            "success": False,
+            "downgraded": False,
+            "enhance_lv": cur_lv,
+            "blessing": new_blessing,
+            "rate_pct": prev["rate_pct"],
+            "gold_cost": gold_need,
+            "pity_triggered": False,
+        }
+        if cur_lv < 4:
+            return True, f"💨 强化未成，+3 阶内安全无损维持 +{cur_lv}（祝福值 {new_blessing}/100）", extra
+        return True, f"🛡️ 强化失败，护器符生效！装备稳固维持 +{cur_lv}（祝福值 {new_blessing}/100）", extra
+
+    # 14b. xx_gear_transfer (Transfer enhancement level between gear items)
+    if act == "xx_gear_transfer":
+        from_ref = str(body.get("from_id") or "").strip()
+        to_ref = str(body.get("to_id") or "").strip()
+        from_item = _find_gear_item(st, from_ref)
+        to_item = _find_gear_item(st, to_ref)
+        if not isinstance(from_item, dict) or not isinstance(to_item, dict):
+            raise ValueError("未找到要转移强化的源装备或目标装备")
+        if from_item is to_item:
+            raise ValueError("源装备与目标装备不可为同一件")
+        from_lv = int(from_item.get("enhance_lv", 0))
+        if from_lv <= 0:
+            raise ValueError("源装备当前强化等级为 +0，无法转移")
+        from_gt = max(1, int(from_item.get("gear_tier", 1)))
+        to_gt = max(1, int(to_item.get("gear_tier", 1)))
+        new_lv = from_lv if to_gt <= from_gt else max(1, from_lv - 1)
+        to_cur_lv = int(to_item.get("enhance_lv", 0))
+        if new_lv <= to_cur_lv:
+            raise ValueError(f"目标装备强化等级（+{to_cur_lv}）不低于转移后等级（+{new_lv}），无需转移")
+        cost_gold = 80 * from_lv
+        if int(st.get("gold", 0)) < cost_gold:
+            raise ValueError(f"灵金不足（强化转移需 {cost_gold} 灵金）")
+        st["gold"] = int(st.get("gold", 0)) - cost_gold
+        _ensure_gear_base_stats(from_item)
+        _ensure_gear_base_stats(to_item)
+        from_item["enhance_lv"] = 0
+        from_item["enhance_blessing"] = 0
+        _sync_gear_enh_stats(from_item)
+        to_item["enhance_lv"] = new_lv
+        to_item["enhance_blessing"] = 0
+        _sync_gear_enh_stats(to_item)
+        extra["transfer_result"] = {
+            "from_id": from_item.get("id"),
+            "to_id": to_item.get("id"),
+            "from_lv": from_lv,
+            "new_lv": new_lv,
+            "cost_gold": cost_gold,
+        }
+        engine._log(f"🔄 强化转移：「{from_item['name']}」(+{from_lv} → +0) 灵纹渡入「{to_item['name']}」(+{new_lv})，耗 {cost_gold} 灵金。")
+        return True, f"🔄 强化转移成功！「{to_item['name']}」已继承强化 +{new_lv}（消耗 {cost_gold} 灵金）", extra
 
     # 15. xx_gear_repair
     if act == "xx_gear_repair":
@@ -4976,6 +5213,127 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         extra["maiden_event"] = _MAIDEN_MGR.snapshot_for(pid, xx, now)
         engine._log(f"🎁 拾取广场黄金宝箱（{res['chests_picked']}/{MAIDEN_CHEST_MAX_PER_PLAYER}）：灵金+{gold_gain}、「{loot_name}」×1！")
         return True, f"拾取黄金宝箱（{res['chests_picked']}/{MAIDEN_CHEST_MAX_PER_PLAYER}）：灵金+{gold_gain}、「{loot_name}」×1！", extra
+
+    # 36. xx_recharge_sim — Simulated Xianyu recharge with first-purchase double bonus
+    if act == "xx_recharge_sim":
+        pack_id = str(body.get("pack_id") or "").strip()
+        pack = CAT.XIANYU_RECHARGE_PACK_MAP.get(pack_id)
+        if not pack:
+            raise ValueError("无效的仙玉匣档位")
+        first_used = xx.setdefault("recharge_first_used", [])
+        is_first = pack_id not in first_used
+        base_xy = int(pack["xianyu"])
+        bonus_xy = int(pack.get("bonus_xianyu", 0)) if (is_first and pack.get("first_double", True)) else 0
+        total_xy = base_xy + bonus_xy
+        xx["xianyu"] = int(xx.get("xianyu", 0)) + total_xy
+        if is_first:
+            first_used.append(pack_id)
+        extra["recharge"] = {
+            "pack_id": pack_id,
+            "xianyu": base_xy,
+            "bonus_xianyu": bonus_xy,
+            "total": total_xy,
+            "first_double": is_first,
+            "balance": xx["xianyu"],
+        }
+        dbl_txt = f"（含首充双倍 +{bonus_xy}）" if bonus_xy > 0 else ""
+        engine._log(f"💎 开启「{pack['label']}」获得 {total_xy} 仙玉{dbl_txt}，当前仙玉：{xx['xianyu']}")
+        return True, f"💎 充值成功！获得 {total_xy} 仙玉{dbl_txt}", extra
+
+    # 37. xx_redeem_code — Case-insensitive once-per-account Xianyu redeem code
+    if act == "xx_redeem_code":
+        raw_code = str(body.get("code") or "").strip().upper()
+        if not raw_code:
+            raise ValueError("请输入仙玉兑换码")
+        if raw_code not in CAT.REDEEM_CODES:
+            raise ValueError("兑换码无效或已过期")
+        redeemed = xx.setdefault("redeemed_codes", [])
+        if raw_code in redeemed:
+            raise ValueError("该兑换码已领取过，不可重复兑换")
+        gain = int(CAT.REDEEM_CODES[raw_code])
+        xx["xianyu"] = int(xx.get("xianyu", 0)) + gain
+        redeemed.append(raw_code)
+        extra["redeem"] = {"code": raw_code, "xianyu": gain, "balance": xx["xianyu"]}
+        engine._log(f"🎁 兑换仙玉礼码「{raw_code}」成功，获得 {gain} 仙玉（当前 {xx['xianyu']} 仙玉）")
+        return True, f"🎁 兑换成功！获得 {gain} 仙玉", extra
+
+    # 38. xx_mall_buy — Purchase scarce items / monthly card / expansions with Xianyu
+    if act == "xx_mall_buy":
+        item_id = str(body.get("item_id") or "").strip()
+        m_item = CAT.XIANYU_MALL_ITEM_MAP.get(item_id)
+        if not m_item:
+            raise ValueError("未找到该仙玉阁商品")
+        _refresh_mall_week(xx)
+        limit_type = str(m_item.get("limit_type") or "none")
+        limit = int(m_item.get("limit", 0))
+        if limit_type == "account" and limit > 0:
+            bought = int((xx.get("mall_bought_account") or {}).get(item_id, 0))
+            if bought >= limit:
+                raise ValueError(f"「{m_item['name']}」已达账号限购上限（{bought}/{limit}）")
+        elif limit_type == "weekly" and limit > 0:
+            bought = int((xx.get("mall_bought_week") or {}).get(item_id, 0))
+            if bought >= limit:
+                raise ValueError(f"「{m_item['name']}」已达本周限购上限（{bought}/{limit}）")
+        cost = int(m_item["cost"])
+        cur_xy = int(xx.get("xianyu", 0))
+        if cur_xy < cost:
+            raise ValueError(f"仙玉不足（需 {cost} 仙玉，当前 {cur_xy} 仙玉）")
+        xx["xianyu"] = cur_xy - cost
+        if limit_type == "account":
+            acc_map = xx.setdefault("mall_bought_account", {})
+            acc_map[item_id] = int(acc_map.get(item_id, 0)) + 1
+        elif limit_type == "weekly":
+            wk_map = xx.setdefault("mall_bought_week", {})
+            wk_map[item_id] = int(wk_map.get(item_id, 0)) + 1
+
+        effect_msg = ""
+        if item_id == "monthly_card":
+            until = max(now, float(xx.get("monthly_card_until", 0.0))) + 30.0 * 86400.0
+            xx["monthly_card_until"] = until
+            effect_msg = "青云仙籍月卡已生效/续期 30 天（排程+6、每日领30仙玉）"
+        elif item_id == "wh_expand_20":
+            xx["wh_extra_slots"] = int(xx.get("wh_extra_slots", 0)) + 20
+            effect_msg = f"洞府灵仓永久扩充 +20 格（当前上限 {warehouse_max_slots(xx)} 格）"
+        elif item_id == "bag_expand_12":
+            xx["bag_extra_slots"] = int(xx.get("bag_extra_slots", 0)) + 12
+            effect_msg = f"随身行囊永久扩充 +12 格（当前上限 {inventory_max_slots(xx)} 格）"
+        elif item_id == "tal_protect_pack":
+            add_item(xx, r_stage, "tal_protect", 3, "common")
+            effect_msg = "获得 护器符×3"
+        elif item_id == "tal_lucky_pack":
+            add_item(xx, r_stage, "tal_lucky", 3, "common")
+            effect_msg = "获得 天工幸运符×3"
+        elif item_id == "refine_dew_pack":
+            add_item(xx, r_stage, "essence_refine_dew", 3, "rare")
+            add_item(xx, r_stage, "sand_t1", 10, "common")
+            effect_msg = "获得 凝品灵露×3、淬火砂×10"
+        elif item_id == "bagua_reset_pill":
+            bg = xx.setdefault("bagua", {})
+            bg["side"] = ""
+            bg["polarity"] = None
+            bg["xiang"] = None
+            bg["nodes"] = {}
+            effect_msg = "黑白两仪与八卦剑盘已重置，全部悟道点已退还"
+        elif item_id == "rename_scroll":
+            st["gold"] = int(st.get("gold", 0)) + 500
+            st["free_rename_tokens"] = int(st.get("free_rename_tokens", 0)) + 1
+            effect_msg = "获得免费改名凭证×1、附赠灵金 +500"
+        extra["mall_buy"] = {"item_id": item_id, "cost": cost, "balance": xx["xianyu"]}
+        engine._log(f"🛍️ 仙玉阁购得「{m_item['name']}」（-{cost}仙玉）：{effect_msg}")
+        return True, f"购得「{m_item['name']}」：{effect_msg}", extra
+
+    # 39. xx_monthly_claim — Claim daily 30 Xianyu if monthly card is active
+    if act == "xx_monthly_claim":
+        if not _is_monthly_card_active(xx, now=now):
+            raise ValueError("尚未激活「青云仙籍月卡」或月卡已到期")
+        today = date.today().isoformat()
+        if str(xx.get("monthly_claim_day") or "") == today:
+            raise ValueError("今日月卡仙玉已领取，请明日再来")
+        xx["monthly_claim_day"] = today
+        xx["xianyu"] = int(xx.get("xianyu", 0)) + 30
+        extra["monthly_claim"] = {"xianyu": 30, "day": today, "balance": xx["xianyu"]}
+        engine._log(f"📅 领取青云仙籍月卡每日仙玉 +30（当前 {xx['xianyu']} 仙玉）")
+        return True, f"📅 领取成功！今日月卡仙玉 +30（结余 {xx['xianyu']}）", extra
 
     return False, "", {}
 
@@ -6047,8 +6405,83 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         {"id": "slot8", "req": "金丹一层", "name": "八槽·绝学", "key": "8槽", "unlocked": slot8_unlocked},
     ]
 
+    # Xianyu, Monthly Card, Mall & Enhancement Resonance / Preview snapshots
+    _refresh_mall_week(xx)
+    cur_xy = int(xx.get("xianyu", 0))
+    mc_until = float(xx.get("monthly_card_until", 0.0))
+    mc_active = mc_until > now
+    mc_rem_sec = max(0, int(round(mc_until - now))) if mc_active else 0
+    mc_rem_days = int(math.ceil(mc_rem_sec / 86400.0)) if mc_active else 0
+    today_str = date.today().isoformat()
+    mc_claimed_today = str(xx.get("monthly_claim_day") or "") == today_str
+    monthly_card_view = {
+        "active": mc_active,
+        "until": mc_until,
+        "remaining_sec": mc_rem_sec,
+        "remaining_days": mc_rem_days,
+        "claimed_today": mc_claimed_today,
+        "can_claim": mc_active and not mc_claimed_today,
+        "daily_xianyu": 30,
+    }
+    bought_acc = xx.get("mall_bought_account") or {}
+    bought_wk = xx.get("mall_bought_week") or {}
+    first_used = set(xx.get("recharge_first_used") or [])
+    mall_items_view: list[dict] = []
+    for m_it in CAT.XIANYU_MALL_ITEMS:
+        mid = m_it["id"]
+        lt = str(m_it.get("limit_type") or "none")
+        lim = int(m_it.get("limit", 0))
+        bought = int(bought_acc.get(mid, 0)) if lt == "account" else (int(bought_wk.get(mid, 0)) if lt == "weekly" else 0)
+        rem_lim = max(0, lim - bought) if (lt in ("account", "weekly") and lim > 0) else None
+        sold_out = rem_lim is not None and rem_lim <= 0
+        mall_items_view.append({
+            **m_it,
+            "bought": bought,
+            "remaining": rem_lim,
+            "sold_out": sold_out,
+            "can_buy": (not sold_out) and (cur_xy >= int(m_it["cost"])),
+        })
+    recharge_packs_view = [
+        {
+            **pk,
+            "first_available": pk["id"] not in first_used,
+            "effective_xianyu": int(pk["xianyu"]) + (int(pk.get("bonus_xianyu", 0)) if pk["id"] not in first_used else 0),
+        }
+        for pk in CAT.XIANYU_RECHARGE_PACKS
+    ]
+    mall_view = {
+        "week_key": str(xx.get("mall_week_key") or ""),
+        "items": mall_items_view,
+        "recharge_packs": recharge_packs_view,
+        "redeemed_codes": list(xx.get("redeemed_codes") or []),
+    }
+    enhance_resonance_view = compute_enhance_resonance(st)
+    enhance_preview_map: dict[str, dict] = {}
+    for slot_k, g_it in (st.get("worn") or {}).items():
+        if isinstance(g_it, dict):
+            pv = enhance_cost_preview(
+                int(g_it.get("enhance_lv", 0)),
+                int(g_it.get("gear_tier", 1)),
+                int(g_it.get("enhance_blessing", 0)),
+            )
+            enhance_preview_map[slot_k] = pv
+            if g_it.get("id"):
+                enhance_preview_map[str(g_it["id"])] = pv
+    for g_it in (st.get("bag") or []):
+        if isinstance(g_it, dict) and g_it.get("id"):
+            enhance_preview_map[str(g_it["id"])] = enhance_cost_preview(
+                int(g_it.get("enhance_lv", 0)),
+                int(g_it.get("gear_tier", 1)),
+                int(g_it.get("enhance_blessing", 0)),
+            )
+
     return {
         "version": CAT.XX_VERSION,
+        "xianyu": cur_xy,
+        "monthly_card": monthly_card_view,
+        "mall": mall_view,
+        "enhance_resonance": enhance_resonance_view,
+        "enhance_cost_preview": enhance_preview_map,
         "schedule": {
             "mode": mode,
             "label": str(sched.get("label") or _schedule_label(mode, str(sched.get("target_id") or ""))),
@@ -6058,7 +6491,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "remaining_count": int(sched.get("remaining_count", 0)),
             "remaining_sec": round(float(sched.get("remaining_sec", 0.0) or 0.0), 1),
             "orig_duration_sec": round(float(sched.get("orig_duration_sec", 0.0) or 0.0), 1),
-            "queue_max": QUEUE_MAX_LEN,
+            "queue_max": queue_max_len(xx, now=now),
             "loop": bool(sched.get("loop", False)),
             "exp_per_hr": exp_hr,
             "activity_factor": act_factor,
@@ -6214,7 +6647,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         ))(),
         "inventory": {
             "used": inv_used_slots(xx, r_stage),
-            "max": INVENTORY_MAX_SLOTS,
+            "max": inventory_max_slots(xx),
             "items": inv_items,
         },
         "warehouse": {
