@@ -2352,36 +2352,6 @@ body.web-world-body .web-act-main {
   color: #fff8ea !important;
 }
 
-/* 大世界「随鼠御行」长按锁定行走提示条（梦幻西游风） */
-.web-cursor-walk-pill {
-  position: fixed;
-  left: 50%;
-  bottom: 92px;
-  transform: translateX(-50%);
-  z-index: 45;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 14px;
-  border-radius: 999px;
-  background: rgba(29, 26, 22, 0.88);
-  border: 1px solid rgba(186, 152, 92, 0.72);
-  color: #f6ead0;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  box-shadow: 0 4px 14px rgba(18, 15, 10, 0.28);
-  pointer-events: none;
-}
-
-.web-cursor-walk-pill .wcw-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #67d4b3;
-  box-shadow: 0 0 8px rgba(103, 212, 179, 0.85);
-}
-
 .v2-adv-tile-badge {
   position: absolute;
   top: 6px;

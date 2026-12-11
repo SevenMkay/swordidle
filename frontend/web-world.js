@@ -14217,22 +14217,6 @@
 
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    const updateCursorWalkPill = (active) => {
-      let pill = document.getElementById('web-cursor-walk-pill');
-      if (active) {
-        if (!pill) {
-          pill = document.createElement('div');
-          pill.id = 'web-cursor-walk-pill';
-          pill.className = 'web-cursor-walk-pill';
-          pill.innerHTML = '<span class="wcw-dot" aria-hidden="true"></span><span>随鼠御行中 · 移动光标自动走位 · 单击/WASD 停止</span>';
-          document.body.appendChild(pill);
-        }
-        pill.hidden = false;
-      } else if (pill) {
-        pill.hidden = true;
-      }
-    };
-
     const clearLongPressWalkTimer = () => {
       if (state.longPressWalkTimer) {
         clearTimeout(state.longPressWalkTimer);
@@ -14248,7 +14232,6 @@
         clearInterval(state.cursorFollowTimer);
         state.cursorFollowTimer = null;
       }
-      updateCursorWalkPill(false);
       if (canvas.style.cursor === 'move') canvas.style.cursor = '';
       if (wasActive && stopHeroNow) {
         BW()?.clearMoveTarget?.();
@@ -14261,9 +14244,7 @@
       state.cursorFollowWalk = true;
       if (state.autoRoam) setAutoRoam(false, false);
       if (state.targetLockCasting) stopContinuousTargetCast(false);
-      updateCursorWalkPill(true);
-      canvas.style.cursor = 'move';
-      BW()?.moveToScreenPoint?.(state.lastMouseX, state.lastMouseY);
+      BW()?.moveToScreenPoint?.(state.lastMouseX, state.lastMouseY, true);
       if (state.cursorFollowTimer) clearInterval(state.cursorFollowTimer);
       state.cursorFollowTimer = setInterval(() => {
         if (!state.cursorFollowWalk || document.hidden || state.moyuMode > 0 || isAnyModalOpen() || state.drawerOpen) {
