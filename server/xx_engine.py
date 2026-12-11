@@ -235,6 +235,7 @@ def compute_enhance_resonance(st: dict) -> dict:
         "req_slots": 6,
         "min_lv": min_lv,
         "tier": tier,
+        "active_tier": tier,
         "all_stat_pct": all_stat_pct,
         "boss_dmg_pct": boss_dmg_pct,
         "next_tier": next_tier,
@@ -6417,9 +6418,12 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
     monthly_card_view = {
         "active": mc_active,
         "until": mc_until,
+        "expires_at": mc_until,
         "remaining_sec": mc_rem_sec,
         "remaining_days": mc_rem_days,
+        "days_left": mc_rem_days,
         "claimed_today": mc_claimed_today,
+        "daily_claimed": mc_claimed_today,
         "can_claim": mc_active and not mc_claimed_today,
         "daily_xianyu": 30,
     }
@@ -6434,17 +6438,20 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         bought = int(bought_acc.get(mid, 0)) if lt == "account" else (int(bought_wk.get(mid, 0)) if lt == "weekly" else 0)
         rem_lim = max(0, lim - bought) if (lt in ("account", "weekly") and lim > 0) else None
         sold_out = rem_lim is not None and rem_lim <= 0
+        cost_val = int(m_it["cost"])
         mall_items_view.append({
             **m_it,
+            "cost_xianyu": cost_val,
             "bought": bought,
             "remaining": rem_lim,
             "sold_out": sold_out,
-            "can_buy": (not sold_out) and (cur_xy >= int(m_it["cost"])),
+            "can_buy": (not sold_out) and (cur_xy >= cost_val),
         })
     recharge_packs_view = [
         {
             **pk,
             "first_available": pk["id"] not in first_used,
+            "first_double": pk["id"] not in first_used,
             "effective_xianyu": int(pk["xianyu"]) + (int(pk.get("bonus_xianyu", 0)) if pk["id"] not in first_used else 0),
         }
         for pk in CAT.XIANYU_RECHARGE_PACKS
