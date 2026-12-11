@@ -618,7 +618,11 @@
           <h3>消息与日程</h3>
           <button type="button" class="icon-btn-sm" id="btn-close-mobile-inbox" aria-label="关闭消息">×</button>
         </div>
-        <div class="mob-inbox-stack">
+        <div class="mob-inbox-tabs" role="tablist" aria-label="消息与聊天切换">
+          <button type="button" class="mob-inbox-tab is-active" data-mob-inbox-tab="main" role="tab" aria-selected="true">消息日程</button>
+          <button type="button" class="mob-inbox-tab" data-mob-inbox-tab="chat" role="tab" aria-selected="false" id="btn-mob-inbox-chat-tab">同城聊天</button>
+        </div>
+        <div class="mob-inbox-stack" id="mob-inbox-pane-main">
           <div class="mob-inbox-sec-lbl">当前日程与修为</div>
           <div class="mobile-schedule-strip" id="mobile-schedule-strip" hidden>
             <div class="sched-strip-main" id="sched-strip-main" role="button" tabindex="0" title="前往当前日程所在页">
@@ -667,6 +671,23 @@
           <div class="mob-inbox-logs" id="mobile-inbox-logs">
             <div class="mob-inbox-log-row">初临青云，静候剑缘。</div>
           </div>
+        </div>
+        <div class="mob-inbox-chat-pane" id="mob-inbox-pane-chat" hidden>
+          <div class="mob-chat-meta">
+            <span id="mob-chat-online">同城传音 · 在线 1 人</span>
+            <div class="mob-chat-emos">
+              <button type="button" class="mob-chat-emo-btn" data-mob-world-emote="bow">拱手</button>
+              <button type="button" class="mob-chat-emo-btn" data-mob-world-emote="greet">问好</button>
+              <button type="button" class="mob-chat-emo-btn" data-mob-world-emote="duel">切磋</button>
+            </div>
+          </div>
+          <div class="mob-chat-msgs" id="mob-chat-msgs">
+            <div class="mob-inbox-log-row">暂无人传音，可发言或拱手互动</div>
+          </div>
+          <form class="mob-chat-form" id="mob-chat-form">
+            <input type="text" id="mob-chat-input" maxlength="48" placeholder="输入传音内容..." autocomplete="off">
+            <button type="submit" class="btn-ink btn-xs is-primary">传音</button>
+          </form>
         </div>
       </div>
     </div>

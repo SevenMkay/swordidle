@@ -1003,25 +1003,6 @@
       </div>
 
       <!-- 居中悬浮 · 水墨笔锋修为进度条（非通栏 · 悬停显完整修为分析） -->
-      <div class="web-town-chat-box" id="web-town-chat-box" role="region" aria-label="同城传音与互动">
-        <div class="web-chat-head">
-          <span class="web-chat-title" id="web-chat-online">同城传音 · 在线 1 人</span>
-          <div class="web-chat-emotes">
-            <button type="button" class="web-chat-emo" data-world-emote="bow" title="拱手作揖">拱手</button>
-            <button type="button" class="web-chat-emo" data-world-emote="greet" title="道友大安">问好</button>
-            <button type="button" class="web-chat-emo" data-world-emote="duel" title="切磋问剑">切磋</button>
-            <button type="button" class="web-chat-emo" id="btn-town-chat-toggle" title="折叠/展开传音栏">−</button>
-          </div>
-        </div>
-        <div class="web-chat-body" id="web-chat-body">
-          <div class="web-chat-msgs" id="web-chat-msgs"><div class="web-chat-empty">暂无人传音，可发言或拱手互动</div></div>
-          <form class="web-chat-form" id="web-chat-form">
-            <input type="text" id="web-chat-input" maxlength="48" placeholder="同城传音..." autocomplete="off">
-            <button type="submit" class="btn-ink btn-xs is-primary">传音</button>
-          </form>
-        </div>
-      </div>
-
       <div class="web-bottom-cult-bar" id="web-bottom-cult-bar" role="region" aria-label="修为进度与渡劫状态" tabindex="0">
         <span class="web-bbar-realm" id="web-bbar-realm">凡胎·一层</span>
         <div class="web-bbar-track" id="web-bbar-track" role="button" tabindex="0" aria-label="点击查看修炼效率分析">
@@ -1034,6 +1015,26 @@
         <div class="web-bbar-hover-tip" id="web-bbar-hover-tip" role="tooltip"></div>
       </div>
     </footer>
+
+    <!-- 左下角固定悬浮 · 同城传音与互动（独立于底部居中 dock，永不偏移遮挡） -->
+    <div class="web-town-chat-box" id="web-town-chat-box" role="region" aria-label="同城传音与互动">
+      <div class="web-chat-head">
+        <span class="web-chat-title" id="web-chat-online">同城传音 · 在线 1 人</span>
+        <div class="web-chat-emotes">
+          <button type="button" class="web-chat-emo" data-world-emote="bow" title="拱手作揖">拱手</button>
+          <button type="button" class="web-chat-emo" data-world-emote="greet" title="道友大安">问好</button>
+          <button type="button" class="web-chat-emo" data-world-emote="duel" title="切磋问剑">切磋</button>
+          <button type="button" class="web-chat-emo" id="btn-town-chat-toggle" title="折叠/展开传音栏">−</button>
+        </div>
+      </div>
+      <div class="web-chat-body" id="web-chat-body">
+        <div class="web-chat-msgs" id="web-chat-msgs"><div class="web-chat-empty">暂无人传音，可发言或拱手互动</div></div>
+        <form class="web-chat-form" id="web-chat-form">
+          <input type="text" id="web-chat-input" maxlength="48" placeholder="同城传音..." autocomplete="off">
+          <button type="submit" class="btn-ink btn-xs is-primary">传音</button>
+        </form>
+      </div>
+    </div>
 
     <!-- 右侧可折叠宣纸抽屉（默认收起） -->
     <aside class="web-drawer" id="web-drawer" hidden aria-label="系统抽屉面板">

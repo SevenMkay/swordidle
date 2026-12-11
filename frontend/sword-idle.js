@@ -9627,6 +9627,24 @@
           ? logs.map((line) => `<div class="mob-inbox-log-row">${esc(String(line))}</div>`).join('')
           : '<div class="mob-inbox-log-row">初临青云，静候剑缘。</div>';
       }
+      // Also sync mobile town chat inside inbox modal
+      const onlineEl = $('#mob-chat-online');
+      const chatBox = $('#mob-chat-msgs');
+      if (onlineEl) {
+        const oc = Math.max(1, Number(w.online_count || 1));
+        onlineEl.textContent = `同城传音 · 在线 ${oc} 人`;
+      }
+      if (chatBox) {
+        const list = Array.isArray(w.world_chat) ? w.world_chat.slice(-16) : [];
+        const cfp = list.map((m) => m.id || `${m.ts}|${m.text}`).join(',');
+        if (state.hudCache.mobChatFp !== cfp) {
+          state.hudCache.mobChatFp = cfp;
+          chatBox.innerHTML = list.length
+            ? list.map((m) => `<div class="mob-chat-row"><b>${esc(m.name || '道友')}</b>：${esc(m.text || '')}</div>`).join('')
+            : '<div class="mob-inbox-log-row">暂无人传音，可发言或拱手互动</div>';
+          chatBox.scrollTop = chatBox.scrollHeight;
+        }
+      }
     }
   }
 
@@ -17207,6 +17225,38 @@
         if (m) m.hidden = true;
         return;
       }
+      const inboxTabBtn = e.target.closest('[data-mob-inbox-tab]');
+      if (inboxTabBtn) {
+        const nextTab = inboxTabBtn.dataset.mobInboxTab === 'chat' ? 'chat' : 'main';
+        $$('[data-mob-inbox-tab]').forEach((b) => {
+          const on = b.dataset.mobInboxTab === nextTab;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        const pMain = $('#mob-inbox-pane-main');
+        const pChat = $('#mob-inbox-pane-chat');
+        if (pMain) pMain.hidden = nextTab !== 'main';
+        if (pChat) pChat.hidden = nextTab !== 'chat';
+        if (nextTab === 'chat') {
+          state.hudCache.mobChatFp = '';
+          syncMobileInboxBadge(state.world);
+        }
+        return;
+      }
+      const mobEmoBtn = e.target.closest('[data-mob-world-emote]');
+      if (mobEmoBtn) {
+        const emote = mobEmoBtn.dataset.mobWorldEmote || '';
+        if (emote) {
+          doAction('world_say', { emote }).then((res) => {
+            if (res && res.world_chat && state.world) {
+              state.world.world_chat = res.world_chat;
+              state.hudCache.mobChatFp = '';
+              syncMobileInboxBadge(state.world);
+            }
+          });
+        }
+        return;
+      }
       // Auto-close mobile inbox when user taps a navigation button inside it
       if (e.target.closest('#mobile-inbox-modal #mobile-prog-strip, #mobile-inbox-modal #btn-guide-go, #mobile-inbox-modal #btn-guide-intro, #mobile-inbox-modal #sched-strip-main')) {
         const m = $('#mobile-inbox-modal');
@@ -17229,6 +17279,22 @@
       if (e.target.closest('[data-help-close]') || e.target?.id === 'ink-help-modal') {
         closeInkHelpModal();
       }
+    });
+
+    document.addEventListener('submit', (e) => {
+      if (e.target?.id !== 'mob-chat-form') return;
+      e.preventDefault();
+      const inp = $('#mob-chat-input');
+      const text = String(inp?.value || '').trim();
+      if (!text) return;
+      if (inp) inp.value = '';
+      doAction('world_say', { text }).then((res) => {
+        if (res && res.world_chat && state.world) {
+          state.world.world_chat = res.world_chat;
+          state.hudCache.mobChatFp = '';
+          syncMobileInboxBadge(state.world);
+        }
+      });
     });
   }
 
