@@ -4794,6 +4794,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
     if act == "xx_craft_quality_set":
         pref = _normalize_craft_pref(body.get("pref") or body.get("quality"))
         xx["craft_quality_pref"] = pref
+        # Clear per-item overrides so clicking global low/common immediately applies to all materials
+        xx["craft_item_qual_prefs"] = {}
         PREF_LABELS = {
             "low": "优先低品（省高材）",
             "high": "优先高品（冲仙品）",

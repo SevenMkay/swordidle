@@ -10564,6 +10564,7 @@
   }
 
   function renderDongfuDrawer(body) {
+    if (document.activeElement?.matches?.('[data-xx-ing-qual]')) return;
     const w = state.world;
     const xx = w.xx || {};
     const sched = xx.schedule || { mode: 'meditate', label: '吐纳打坐', progress_pct: 0, remaining_count: 0, exp_per_hr: 0, shelved: null, queue: [] };
@@ -15595,6 +15596,7 @@
         const item_id = ingSel.dataset.xxIngQual || '';
         const need = Number(ingSel.dataset.xxIngNeed || 1);
         const pref = ingSel.value || 'auto';
+        ingSel.blur?.();
         const res = await doAction('xx_craft_item_qual_set', { item_id, pref, need });
         if (res) playSwordChime('normal');
         renderDrawer(true);
@@ -15893,11 +15895,14 @@
       const cqBtn = e.target.closest('[data-xx-craft-qual]');
       if (cqBtn) {
         const pref = cqBtn.dataset.xxCraftQual || 'low';
-        const res = await doAction('xx_craft_quality_set', { pref });
-        if (res) {
-          playSwordChime('normal');
-          renderDrawer(true);
+        if (state.world?.xx) {
+          state.world.xx.craft_quality_pref = pref;
+          state.world.xx.craft_item_qual_prefs = {};
         }
+        playSwordChime('normal');
+        renderDrawer(true);
+        const res = await doAction('xx_craft_quality_set', { pref });
+        if (res) renderDrawer(true);
         return;
       }
       if (e.target.closest('[data-xx-toggle-locked-craft]')) {
