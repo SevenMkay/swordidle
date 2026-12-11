@@ -75,6 +75,8 @@ CULTIVATION_CHAPTERS = _BC.CULTIVATION_CHAPTERS
 NEXT_UNLOCK_ROADMAP = _BC.NEXT_UNLOCK_ROADMAP
 ALL_UNLOCKED_ROADMAP = _BC.ALL_UNLOCKED_ROADMAP
 AREAS = _BC.AREAS
+WORLD_MAPS = _BC.WORLD_MAPS
+WORLD_MAP_MAP = _BC.WORLD_MAP_MAP
 NEXT_REALM_UNLOCK_NOTES = _BC.NEXT_REALM_UNLOCK_NOTES
 MAX_REALM_UNLOCK_NOTE = _BC.MAX_REALM_UNLOCK_NOTE
 NEXT_REALM_GAIN_PCT = _BC.NEXT_REALM_GAIN_PCT
@@ -1632,6 +1634,7 @@ class SwordWorldEngine:
             "gold": 120,
             "lingfu": 20,
             "area": "0:稻草人",
+            "world_map": "fishing_village",
             "hunting": False,
             "resting": False,
             "meditating": False,
@@ -1837,6 +1840,8 @@ class SwordWorldEngine:
                 max_l = _BC.realm_layers(r_st)
                 st["sub_layer"] = max(1, min(max_l, int(st.get("sub_layer", 1))))
                 st["level"] = _BC.cumulative_level(r_st, st["sub_layer"])
+                if not st.get("world_map") or str(st.get("world_map")) not in WORLD_MAP_MAP:
+                    st["world_map"] = "qingyun_world" if r_st >= 2 else "fishing_village"
                 st.setdefault("wield_seconds", 120.0 if r_st >= 1 else 0.0)
                 st.setdefault("spirit_sense", 120 if r_st >= INCARNATE_UNLOCK_STAGE else 0)
                 st.setdefault("daily_break_pills", {"day": time.strftime("%Y-%m-%d"), "used": 0})
@@ -6290,6 +6295,7 @@ class SwordWorldEngine:
                 )
             st["boss_battle"] = None
             st["area"] = area_id
+            st["world_map"] = str(area_spec.get("world_map") or ("fishing_village" if req_stage <= 1 else "qingyun_world"))
             st["mob_hp"] = area_spec["hp"]
             sq = self._ensure_squad_idle(st)
             sq["target_area"] = area_id
@@ -6299,6 +6305,51 @@ class SwordWorldEngine:
                 _xx_sa["label"] = _XX_ENG._schedule_label("hunt", area_id)
             self._unlock_codex("codex_mobs", st["area"])
             issue = f"已御剑抵达 {area_spec['map']}·{area_spec['name']}"
+        elif act == "world_map_switch":
+            map_id = str(body.get("map_id") or "").strip()
+            if map_id not in WORLD_MAP_MAP:
+                raise ValueError("未找到对应的修仙界域")
+            r_cur = max(0, int(st.get("realm_stage", 0)))
+            if map_id == "qingyun_world" and r_cur < 2:
+                raise ValueError("需突破至【筑基境】方可御剑飞升前往「青云仙镇 · 山海大世界」")
+            st["world_map"] = map_id
+            st["hunting"] = False
+            st["meditating"] = True
+            _xx_wm = _XX_ENG.ensure_xx_state(st)
+            _xx_wm["schedule"]["mode"] = "meditate"
+            _xx_wm["schedule"]["target_id"] = ""
+            _xx_wm["schedule"]["label"] = "静室吐纳"
+            cur_area_spec = AREAS.get(str(st.get("area") or "0:稻草人"))
+            cur_area_map = (
+                str(cur_area_spec.get("world_map") or ("fishing_village" if int(cur_area_spec.get("req_stage", 0)) <= 1 else "qingyun_world"))
+                if cur_area_spec else ""
+            )
+            if cur_area_map != map_id:
+                sub_cur = max(1, int(st.get("sub_layer", 1)))
+                target_aid = None
+                for aid, aspec in AREAS.items():
+                    amap = str(aspec.get("world_map") or ("fishing_village" if int(aspec.get("req_stage", 0)) <= 1 else "qingyun_world"))
+                    if amap != map_id:
+                        continue
+                    req_s = int(aspec.get("req_stage", 0))
+                    req_sub = int(aspec.get("req_sub_layer", 1))
+                    if (r_cur > req_s) or (r_cur == req_s and sub_cur >= req_sub):
+                        target_aid = aid
+                        break
+                if target_aid:
+                    st["boss_battle"] = None
+                    st["area"] = target_aid
+                    st["mob_hp"] = int(AREAS[target_aid]["hp"])
+                    sq = self._ensure_squad_idle(st)
+                    sq["target_area"] = target_aid
+            trans_msg = (
+                "⛵ 已返回「墨溪渔村」"
+                if map_id == "fishing_village"
+                else "☁️ 御剑飞升！已抵达「青云仙镇 · 山海大世界」"
+            )
+            self._log(trans_msg)
+            issue = trans_msg
+            force_save = True
         elif act == "zone_hunt":
             had_bb = bool(st.get("boss_battle"))
             stats_h = self._stats()
@@ -6785,6 +6836,7 @@ class SwordWorldEngine:
             before_power = stats["power"]
 
             if success:
+                prev_stage = int(st.get("realm_stage", 0))
                 is_incarnate = bool(nxt.get("is_sword_incarnation", False))
                 st["realm_stage"] = int(nxt["stage"])
                 st["sub_layer"] = 1
@@ -6812,6 +6864,8 @@ class SwordWorldEngine:
                 else:
                     grade_note = f"（升仙台评级 {trial_grade}，额外赏赐剑魂+{trial_bonus_spirit}、灵元+{trial_bonus_lingfu}）" if trial_played and (trial_bonus_spirit > 0 or trial_bonus_lingfu > 0) else ""
                     self._log(f"⚡ 渡劫飞升！成功抗过「{nxt['trib_name']}」，晋入【{nxt['name']}·一层】！战力 +{after_stats['power'] - before_power}！{grade_note}")
+                if prev_stage < 2 and st["realm_stage"] >= 2:
+                    self._log("☁️ 【筑基境】已成！现已解锁「青云仙镇 · 山海大世界」，可经村口渡口或世界地图切换御剑飞升入驻！")
                 extra["tribulation"] = {
                     "success": True,
                     "is_sword_incarnation": is_incarnate,
@@ -9099,6 +9153,7 @@ class SwordWorldEngine:
                 "biome_id": str(a.get("biome_id", a_gt["biome_id"])),
                 "species": str(a.get("species", "moss_stag")),
                 "ring": int(a.get("ring", 1 if a_req_stage == 0 else (2 if a_req_stage <= 3 else 3))),
+                "world_map": str(a.get("world_map") or ("fishing_village" if a_req_stage <= 1 else "qingyun_world")),
                 "unlocked": (r_stage > a_req_stage) or (r_stage == a_req_stage and cur_sub_layer >= a_req_sub),
             })
         kills_per_min = float(analytics_view["kills_per_min"]) if (st["hunting"] and not bb and not st.get("resting")) else 0.0
@@ -9280,6 +9335,11 @@ class SwordWorldEngine:
                 "zone": {
                     "area": st["area"],
                     "area_name": bb["title"] if bb else area["map"],
+                    "world_map": str(st.get("world_map") or ("qingyun_world" if r_stage >= 2 else "fishing_village")),
+                    "world_maps": [
+                        {**m, "unlocked": r_stage >= int(m["req_stage"])}
+                        for m in WORLD_MAPS
+                    ],
                     "biome_id": str(area.get("biome_id", "bamboo")),
                     "ring": int(area.get("ring", 1)),
                     "species": str(field_mob.get("species", area.get("species", "moss_stag"))),

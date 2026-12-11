@@ -484,8 +484,33 @@ ALL_UNLOCKED_ROADMAP: dict = {
 
 
 # ---------------------------------------------------------------------------
-# 3. Anchored Areas, Tomb Bosses, Spirit Realms & Forging Formulas
+# 3. World Maps, Anchored Areas, Tomb Bosses, Spirit Realms & Forging Formulas
 # ---------------------------------------------------------------------------
+
+WORLD_MAPS: list[dict] = [
+    {
+        "id": "fishing_village",
+        "name": "墨溪渔村",
+        "subtitle": "凡尘初境 · 炼体与炼气",
+        "req_stage": 0,
+        "stage_range": [0, 1],
+        "hub_name": "墨溪渔村",
+        "resource_summary": "初阶灵草 / 灵松桦木 / 赤铜精铁 / 墨溪灵鱼",
+        "desc": "东海之滨的宁静渔村，村外环绕炼体与炼气两阶段历练地，适合凡胎初修与积攒初阶灵材。",
+    },
+    {
+        "id": "qingyun_world",
+        "name": "青云仙镇",
+        "subtitle": "山海大世界 · 筑基及以上",
+        "req_stage": 2,
+        "stage_range": [2, 9],
+        "hub_name": "青云仙镇",
+        "resource_summary": "高阶赤芝九叶参 / 古檀雷击木 / 玄铁星辰铁 / 寒渊秘境",
+        "desc": "突破筑基境后可经村口渡口飞升入驻，坐拥太极八卦主城与筑基至仙道诸大秘境妖王。",
+    },
+]
+WORLD_MAP_MAP: dict[str, dict] = {m["id"]: m for m in WORLD_MAPS}
+
 
 def _area_entry(
     key: str,
@@ -532,6 +557,7 @@ def _area_entry(
         "biome_id": biome_id,
         "species": species,
         "ring": ring,
+        "world_map": "fishing_village" if int(stage) <= 1 else "qingyun_world",
     }
 
 

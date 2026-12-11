@@ -2461,6 +2461,14 @@
     let baguaMesh = null;
     let baguaMat = null;
     let townSafeRingMesh = null;
+    let activeWorldMap = 'fishing_village';
+    let _worldMapAppliedOnce = false;
+    let qingyunHubGroup = null;
+    let villageHubGroup = null;
+    const villageSampans = [];
+    const ascTerraceGroups3d = [];
+    const boundarySteleGroups3d = [];
+    let villageCoveWaterMat = null;
     let ascendBaguaMesh = null;
     let ascendBaguaMat = null;
     const ascendBrazierOrbs = [];
@@ -6189,6 +6197,12 @@
       biomeGroups3d.length = 0;
       explorePoiMeshes3d.length = 0;
       ascendBrazierOrbs.length = 0;
+      villageSampans.length = 0;
+      ascTerraceGroups3d.length = 0;
+      boundarySteleGroups3d.length = 0;
+      qingyunHubGroup = null;
+      villageHubGroup = null;
+      villageCoveWaterMat = null;
       townWarpRingMesh = null;
       townSafeRingMesh = null;
       ascendBaguaMesh = null;
@@ -6452,8 +6466,9 @@
         }
       }
 
-      // 4.5 十一大同心圈开放世界地标 + 东海古剑礁观景奇观 + 地界石碑 + 奇遇探索点 + 宋画古松与界碑
+      // 4.5 十一大同心圈开放世界地标 + 墨溪渔村新手水乡 + 东海古剑礁观景奇观 + 地界石碑 + 奇遇探索点 + 宋画古松与界碑
       buildLandmarkSanctum();
+      buildLandmarkFishingVillage();
       buildLandmarkBamboo();
       buildLandmarkBrook();
       buildLandmarkGrove();
@@ -7040,8 +7055,99 @@
       }
     }
 
+    /* 双界地图归属判断：墨溪渔村（炼体/炼气）vs 青云仙镇（筑基+） */
+    const FISHING_VILLAGE_BIOMES = new Set(['sanctum', 'bamboo', 'brook', 'grove', 'foothill', 'stream']);
+    const QINGYUN_WORLD_BIOMES = new Set(['sanctum', 'tomb', 'pillars', 'crimson', 'frost', 'lotus', 'east_reef']);
+
+    function isBiomeAllowedInWorldMap(biomeId, mapId = activeWorldMap) {
+      const id = String(biomeId || 'sanctum');
+      if (id === 'sanctum') return true;
+      if (mapId === 'fishing_village') return FISHING_VILLAGE_BIOMES.has(id);
+      return QINGYUN_WORLD_BIOMES.has(id);
+    }
+
+    function syncHubLandmarkMeta(mapId) {
+      const hub = LANDMARKS[0];
+      if (!hub) return;
+      if (mapId === 'fishing_village') {
+        hub.name = '墨溪渔村';
+        hub.short = '渔村';
+        hub.desc = '墨溪渔村 · 炼体炼气新手水乡安全区';
+      } else {
+        hub.name = '青云仙镇';
+        hub.short = '仙镇';
+        hub.desc = '青云十二坊 · 剑修主城与交易坊市';
+      }
+    }
+
+    function applyWorldMapVisibility(mapId) {
+      const isVillage = mapId === 'fishing_village';
+      if (qingyunHubGroup) qingyunHubGroup.visible = !isVillage;
+      if (villageHubGroup) villageHubGroup.visible = isVillage;
+      for (let i = 0; i < ascTerraceGroups3d.length; i++) {
+        const item = ascTerraceGroups3d[i];
+        const tier = Number(item.spec?.tier || 1);
+        item.group.visible = isVillage ? (tier <= 2) : (tier >= 2);
+      }
+      for (let i = 0; i < boundarySteleGroups3d.length; i++) {
+        const item = boundarySteleGroups3d[i];
+        const bid = item.st?.biomeId || item.st?.id || '';
+        item.group.visible = isBiomeAllowedInWorldMap(bid, mapId);
+      }
+      for (let i = 0; i < biomeGroups3d.length; i++) {
+        const bg = biomeGroups3d[i];
+        bg.group.visible = isBiomeAllowedInWorldMap(bg.id, mapId)
+          && Math.hypot(bg.x - heroPos.x, bg.z - heroPos.z) < bg.radius;
+      }
+    }
+
+    function setWorldMap(mapId) {
+      const next = (mapId === 'qingyun_world') ? 'qingyun_world' : 'fishing_village';
+      if (_worldMapAppliedOnce && next === activeWorldMap) return activeWorldMap;
+      activeWorldMap = next;
+      _worldMapAppliedOnce = true;
+      syncHubLandmarkMeta(next);
+      if (!mode2D && scene) {
+        applyWorldMapVisibility(next);
+      }
+      // 过滤非当前大世界的野外妖物，并补充当前大世界活跃妖群
+      if (mobs.length > 0) {
+        for (let i = mobs.length - 1; i >= 0; i--) {
+          const m = mobs[i];
+          const lm = getLandmarkForPoint(m.homeX ?? m.x, m.homeZ ?? m.z);
+          const bid = lm ? lm.id : 'sanctum';
+          const allowed = (next === 'fishing_village')
+            ? (Number(m.reqStage || 0) <= 1 && isBiomeAllowedInWorldMap(bid, next))
+            : (Number(m.reqStage || 0) >= 2 && isBiomeAllowedInWorldMap(bid, next));
+          if (!allowed) {
+            if (m.mesh && scene) scene.remove(m.mesh);
+            if (manualLockedMob === m) manualLockedMob = null;
+            mobs.splice(i, 1);
+          }
+        }
+      }
+      if (ready && (scene || mode2D)) {
+        const allowedIndices = [];
+        for (let i = 1; i < LANDMARKS.length; i++) {
+          if (isBiomeAllowedInWorldMap(LANDMARKS[i].id, next)) allowedIndices.push(i);
+        }
+        if (allowedIndices.length > 0) {
+          const targetMin = Math.min(20, MAX_MOBS);
+          let guard = 0;
+          while (mobs.length < targetMin && guard < 24) {
+            const idx = allowedIndices[guard % allowedIndices.length];
+            spawnWorldMob(idx, null, true);
+            guard++;
+          }
+        }
+      }
+      return activeWorldMap;
+    }
+
     /* 地标 1：青云仙镇 (0, 0) —— 试剑广场 + 四方道家飞檐亭阁（炼剑坊/丹药阁/藏宝楼/山海传送阵）+ 四向山门牌坊 */
     function buildLandmarkSanctum() {
+      qingyunHubGroup = new THREE.Group();
+      scene.add(qingyunHubGroup);
       const baseY = terrainHeight(0, 0);
       baguaMat = new THREE.ShaderMaterial({
         vertexShader: getShader('SKY_VERT', FALLBACK_SIMPLE_VERT),
@@ -7060,7 +7166,7 @@
       baguaMesh.rotation.x = -Math.PI * 0.5;
       baguaMesh.position.set(0, baseY + 0.05, 0);
       baguaMesh.renderOrder = 3;
-      scene.add(baguaMesh);
+      qingyunHubGroup.add(baguaMesh);
 
       // 0. 广场中央青石阴刻「太极剑印」地雕盘（紧贴地面 y+0.03，opacity 0.42，绝无 Z-fighting）
       const plazaMedallion = new THREE.Mesh(
@@ -7070,7 +7176,7 @@
       plazaMedallion.rotation.x = -Math.PI * 0.5;
       plazaMedallion.position.set(0, baseY + 0.03, 0);
       plazaMedallion.renderOrder = 2;
-      scene.add(plazaMedallion);
+      qingyunHubGroup.add(plazaMedallion);
 
       // 1. 广场四角古石灯笼（风化青墨石柱 + 雕刻焦炭飞檐帽 #232524 + 暖琥珀烛芯 #d8a252 柔晕）
       const plinthGeo = markSharedGeo(new THREE.CylinderGeometry(0.28, 0.42, 0.34, 6));
@@ -7143,7 +7249,7 @@
         halo2.rotation.y = Math.PI * 0.5;
         halo2.renderOrder = 6;
         lantern.add(halo2);
-        scene.add(lantern);
+        qingyunHubGroup.add(lantern);
       }
 
       // 2. 四座宋式重檐歇山飞檐亭阁（须弥座台阶 + 格窗美人靠 + 预烘焙筒瓦重檐 + 鸱吻翘角 + 四角宫灯）
@@ -7426,7 +7532,7 @@
           pg.add(plaque);
         }
 
-        scene.add(pg);
+        qingyunHubGroup.add(pg);
       }
 
       // 3. 四方「四柱三间青云牌坊」（北(0,-16) / 南(0,16) / 东(16,0) / 西(-16,0)）
@@ -7521,7 +7627,7 @@
           cw.rotation.z = -side * 0.25;
           gg.add(cw);
         }
-        scene.add(gg);
+        qingyunHubGroup.add(gg);
       }
 
       // 3B. 内广场四角柔化雕石庭院栏杆（收分八角石望柱 + 水墨青石栏，留出宽阔四向通道）
@@ -7570,7 +7676,7 @@
         railZBot.rotation.y = Math.PI * 0.5;
         railZBot.position.set(0, 0.22, -sz * 1.3);
         bg.add(railZBot);
-        scene.add(bg);
+        qingyunHubGroup.add(bg);
       }
 
       // 3C. 仙镇内庭四角虬曲古松（暗墨曲干 + 预烘焙松针扇簇冠层，令仙镇生机盎然）
@@ -7627,7 +7733,7 @@
           fanTop.renderOrder = 5;
           pg.add(fanTop);
         }
-        scene.add(pg);
+        qingyunHubGroup.add(pg);
       }
 
       // 4. 江南宋式「粉墙黛瓦」仙镇围墙（水墨晕染白墙 + 连续曲坡黛瓦脊帽，彻底消除僵硬方块城垛）
@@ -7671,7 +7777,7 @@
         const wCrest = new THREE.Mesh(wallCrestGeo, ridgeBeamMat);
         wCrest.position.y = 1.81;
         wg.add(wCrest);
-        scene.add(wg);
+        qingyunHubGroup.add(wg);
       }
 
       // 5. 四角宋式收分墨瓦角楼 (±15.5, ±15.5)（收分台基 + 柔墨檐腰 + 暖纸格窗 + 泼墨飞檐顶 + 落地柔影）
@@ -7715,7 +7821,7 @@
         const wGlow = new THREE.Mesh(coreGeo, coreMat);
         wGlow.position.set(0, 2.78, 1.12);
         wt.add(wGlow);
-        scene.add(wt);
+        qingyunHubGroup.add(wt);
       }
 
       // 6. 青玉墨韵安全区护镇结界光环 (r = 38.8，与3倍扩建青云仙镇城坊严密对齐：城内禁武，出界即战)
@@ -7757,7 +7863,7 @@
         const sz = -33.8 - s * 0.76;
         const step = new THREE.Mesh(stairGeo, s % 2 === 0 ? warmStoneSlabMat : midInkStoneMat);
         step.position.set(0, ascY0 + 0.06 + s * 0.035, sz);
-        scene.add(step);
+        qingyunHubGroup.add(step);
       }
 
       for (let ti = 0; ti < ASCENSION_TERRACES.length; ti++) {
@@ -7850,7 +7956,336 @@
           ascGroup.add(ascPlaque);
         }
         scene.add(ascGroup);
+        ascTerraceGroups3d.push({ spec, group: ascGroup });
       }
+    }
+
+    /* 地标 1B：墨溪渔村 (0, 0) —— 炼体/炼气新手水乡安全区（吊脚渔屋 + 木栈码头 + 乌篷渔舟 + 晒网架 + 石灯笼 + 青云渡口飞升石碑） */
+    function buildLandmarkFishingVillage() {
+      villageHubGroup = new THREE.Group();
+      scene.add(villageHubGroup);
+      const baseY = terrainHeight(0, 0);
+
+      const softShadowPlaneGeo = markSharedGeo(new THREE.PlaneGeometry(1, 1));
+      softShadowPlaneGeo.rotateX(-Math.PI * 0.5);
+      const softShadowMat = getSoftRectInkShadowMat();
+      const addSoftGroundShadow = (parent, w, d, yOff = 0.025) => {
+        const sh = new THREE.Mesh(softShadowPlaneGeo, softShadowMat);
+        sh.scale.set(w, 1, d);
+        sh.position.y = yOff;
+        sh.renderOrder = 1;
+        parent.add(sh);
+      };
+
+      // 材质：宋画青绿水墨渔村色板（素白灰墙、乌木梁柱、茅草/青瓦屋顶、青绿浅湾水面、暖琥珀灯火）
+      const timberDarkMat = getSharedEnvInkMat('#3c332c', { dryStrength: 0.44, rimWidth: 0.30, baseAo: 0.34 });
+      const timberWarmMat = getSharedEnvInkMat('#6e5842', { dryStrength: 0.36, rimWidth: 0.28, baseAo: 0.24 });
+      const wallWhiteMat = getSharedEnvInkMat('#e5ded0', { dryStrength: 0.24, rimWidth: 0.26, baseAo: 0.16 });
+      const thatchRoofMat = getSharedEnvInkMat('#7c6e54', { dryStrength: 0.48, rimWidth: 0.32, baseAo: 0.28 });
+      const slateRoofMat = getSharedEnvInkMat('#3b4647', { dryStrength: 0.40, rimWidth: 0.34, baseAo: 0.32 });
+      const stoneDarkMat = getInkWashStoneMat('dark');
+      const stoneMidMat = getInkWashStoneMat('mid');
+      const warmWindowMat = getSharedBasicMat('#e6b65c', false, 0.94);
+      const netMat = new THREE.MeshBasicMaterial({
+        color: inkHex('#5c635c'),
+        transparent: true,
+        opacity: 0.48,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+
+      // 1. 渔村南侧青绿水墨浅湾（微微泛波光的墨溪港湾）
+      villageCoveWaterMat = new THREE.MeshBasicMaterial({
+        color: inkHex('#3b6f6b'),
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const coveWater = new THREE.Mesh(
+        markSharedGeo(new THREE.CircleGeometry(22.5, 40)),
+        villageCoveWaterMat
+      );
+      coveWater.rotation.x = -Math.PI * 0.5;
+      coveWater.scale.set(1.22, 0.78, 1.0);
+      coveWater.position.set(0, baseY + 0.04, 15.5);
+      coveWater.renderOrder = 2;
+      villageHubGroup.add(coveWater);
+
+      // 浅湾岸线柔墨水晕环
+      const coveRim = new THREE.Mesh(
+        markSharedGeo(new THREE.RingGeometry(21.4, 23.8, 40)),
+        new THREE.MeshBasicMaterial({
+          color: inkHex('#7aa39d'),
+          transparent: true,
+          opacity: 0.34,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      coveRim.rotation.x = -Math.PI * 0.5;
+      coveRim.scale.set(1.22, 0.78, 1.0);
+      coveRim.position.set(0, baseY + 0.05, 15.5);
+      coveRim.renderOrder = 2;
+      villageHubGroup.add(coveRim);
+
+      // 2. 渔村中心青石小坪与村牌匾「墨溪渔村」
+      const villagePlaza = new THREE.Mesh(
+        markSharedGeo(new THREE.CircleGeometry(7.2, 24)),
+        new THREE.MeshBasicMaterial({
+          color: inkHex('#cfc7b6'),
+          transparent: true,
+          opacity: 0.55,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      villagePlaza.rotation.x = -Math.PI * 0.5;
+      villagePlaza.position.set(0, baseY + 0.03, -3.0);
+      villagePlaza.renderOrder = 2;
+      villageHubGroup.add(villagePlaza);
+
+      const villagePlaque = makeTownPlaqueSprite('墨溪渔村', '安全区 · 炼体炼气水乡', '#2b6b5c');
+      if (villagePlaque) {
+        villagePlaque.position.set(0, baseY + 5.8, -3.5);
+        villagePlaque.scale.set(5.4, 1.56, 1);
+        villageHubGroup.add(villagePlaque);
+      }
+
+      // 3. 四座宋韵水墨吊脚渔屋（木桩高架 + 素墙黛瓦/茅顶 + 暖纸窗格）
+      const stiltPostGeo = markSharedGeo(new THREE.CylinderGeometry(0.11, 0.14, 1.55, 6));
+      const deckGeo = markSharedGeo(new THREE.BoxGeometry(5.2, 0.18, 4.2));
+      const cabinGeo = markSharedGeo(new THREE.BoxGeometry(4.4, 2.25, 3.4));
+      const roofGeo = markSharedGeo(createPavilionRoofGeo(2.85, 2.35, 1.38, 1.15));
+      const winGeo = markSharedGeo(new THREE.PlaneGeometry(0.95, 0.75));
+      const doorGeo = markSharedGeo(new THREE.BoxGeometry(0.92, 1.65, 0.12));
+
+      const stiltHouses = [
+        { x: -12.5, z: -8.5, rotY: 0.35,  slate: false, label: '渔火草舍', sub: '休整吐纳' },
+        { x:  12.5, z: -8.0, rotY: -0.32, slate: true,  label: '老渔翁剑铺', sub: '淬炼初剑' },
+        { x: -14.8, z:  4.5, rotY: 0.72,  slate: true,  label: '临水丹坊', sub: '采药炼丹' },
+        { x:  14.2, z:  5.2, rotY: -0.68, slate: false, label: '溪畔百宝亭', sub: '行囊商肆' },
+      ];
+      for (let i = 0; i < stiltHouses.length; i++) {
+        const hs = stiltHouses[i];
+        const hy = terrainHeight(hs.x, hs.z);
+        const hg = new THREE.Group();
+        hg.position.set(hs.x, hy, hs.z);
+        hg.rotation.y = hs.rotY;
+        addSoftGroundShadow(hg, 7.2, 6.2, 0.03);
+
+        // 6 根水下木桩
+        const stiltCoords = [[-2.2, -1.7], [0, -1.7], [2.2, -1.7], [-2.2, 1.7], [0, 1.7], [2.2, 1.7]];
+        for (let p = 0; p < stiltCoords.length; p++) {
+          const post = new THREE.Mesh(stiltPostGeo, timberDarkMat);
+          post.position.set(stiltCoords[p][0], 0.72, stiltCoords[p][1]);
+          hg.add(post);
+        }
+        // 木板挑台
+        const deck = new THREE.Mesh(deckGeo, timberWarmMat);
+        deck.position.y = 1.48;
+        hg.add(deck);
+        // 素白渔屋厢房
+        const cabin = new THREE.Mesh(cabinGeo, wallWhiteMat);
+        cabin.position.y = 2.68;
+        hg.add(cabin);
+        // 木门与暖纸窗
+        const door = new THREE.Mesh(doorGeo, timberDarkMat);
+        door.position.set(0, 2.38, 1.72);
+        hg.add(door);
+        for (const wx of [-1.25, 1.25]) {
+          const win = new THREE.Mesh(winGeo, warmWindowMat);
+          win.position.set(wx, 2.78, 1.72);
+          hg.add(win);
+        }
+        // 茅草 / 青瓦斜坡飞檐屋顶
+        const roof = new THREE.Mesh(roofGeo, hs.slate ? slateRoofMat : thatchRoofMat);
+        roof.position.y = 3.82;
+        hg.add(roof);
+
+        const plaque = makeTownPlaqueSprite(hs.label, hs.sub, hs.slate ? '#2b6b5c' : '#9c7838');
+        if (plaque) {
+          plaque.position.set(0, 6.05, 0);
+          plaque.scale.set(3.8, 1.12, 1);
+          hg.add(plaque);
+        }
+        villageHubGroup.add(hg);
+      }
+
+      // 4. 伸入墨溪浅湾的木栈渔码头 (z = 4 -> 18.5)
+      const pierGroup = new THREE.Group();
+      pierGroup.position.set(0, baseY, 4.0);
+      const pierPlankGeo = markSharedGeo(new THREE.BoxGeometry(3.4, 0.14, 0.68));
+      const pierPostGeo = markSharedGeo(new THREE.CylinderGeometry(0.11, 0.13, 1.35, 6));
+      const pierLanternGeo = markSharedGeo(new THREE.OctahedronGeometry(0.16, 0));
+      for (let s = 0; s < 18; s++) {
+        const pz = s * 0.78;
+        const plank = new THREE.Mesh(pierPlankGeo, s % 3 === 0 ? timberDarkMat : timberWarmMat);
+        plank.position.set(0, 0.68, pz);
+        pierGroup.add(plank);
+        if (s % 4 === 0 || s === 17) {
+          for (const side of [-1.55, 1.55]) {
+            const pPost = new THREE.Mesh(pierPostGeo, timberDarkMat);
+            pPost.position.set(side, 0.45, pz);
+            pierGroup.add(pPost);
+          }
+        }
+      }
+      // 码头尽头双柱渔灯
+      for (const side of [-1.55, 1.55]) {
+        const lampPost = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(0.08, 0.11, 2.35, 6)), timberDarkMat);
+        lampPost.position.set(side, 1.72, 13.3);
+        pierGroup.add(lampPost);
+        const lampCore = new THREE.Mesh(pierLanternGeo, warmWindowMat);
+        lampCore.position.set(side, 2.92, 13.3);
+        pierGroup.add(lampCore);
+      }
+      villageHubGroup.add(pierGroup);
+
+      // 5. 两艘系泊乌篷渔舟（随水面轻柔起伏摇曳）
+      const hullGeo = markSharedGeo(new THREE.BoxGeometry(1.32, 0.38, 3.85));
+      const bowGeo = markSharedGeo(new THREE.ConeGeometry(0.68, 1.15, 4));
+      bowGeo.rotateX(Math.PI * 0.5);
+      bowGeo.rotateZ(Math.PI * 0.25);
+      const awningGeo = markSharedGeo(new THREE.CylinderGeometry(0.68, 0.68, 1.75, 10, 1, true, 0, Math.PI));
+      awningGeo.rotateZ(Math.PI * 0.5);
+      awningGeo.rotateY(Math.PI * 0.5);
+      const oarGeo = markSharedGeo(new THREE.CylinderGeometry(0.035, 0.045, 2.4, 5));
+
+      const sampanSpecs = [
+        { x: -4.2, z: 16.2, rotY: 0.26, phase: 0.0 },
+        { x:  4.6, z: 17.8, rotY: -0.34, phase: 2.1 },
+      ];
+      for (let i = 0; i < sampanSpecs.length; i++) {
+        const sp = sampanSpecs[i];
+        const boat = new THREE.Group();
+        boat.position.set(sp.x, baseY + 0.18, sp.z);
+        boat.rotation.y = sp.rotY;
+
+        const hull = new THREE.Mesh(hullGeo, timberDarkMat);
+        hull.position.y = 0.12;
+        boat.add(hull);
+
+        const bow = new THREE.Mesh(bowGeo, timberWarmMat);
+        bow.position.set(0, 0.18, 2.32);
+        boat.add(bow);
+
+        const stern = new THREE.Mesh(bowGeo, timberWarmMat);
+        stern.rotation.y = Math.PI;
+        stern.position.set(0, 0.18, -2.32);
+        boat.add(stern);
+
+        const awning = new THREE.Mesh(awningGeo, slateRoofMat);
+        awning.position.set(0, 0.34, -0.1);
+        boat.add(awning);
+
+        const oar = new THREE.Mesh(oarGeo, timberWarmMat);
+        oar.rotation.z = 0.95;
+        oar.rotation.x = 0.22;
+        oar.position.set(0.76, 0.36, 0.4);
+        boat.add(oar);
+
+        const bowLamp = new THREE.Mesh(pierLanternGeo, warmWindowMat);
+        bowLamp.scale.setScalar(0.72);
+        bowLamp.position.set(0, 0.62, 1.72);
+        boat.add(bowLamp);
+
+        villageHubGroup.add(boat);
+        villageSampans.push({
+          group: boat,
+          baseY: baseY + 0.18,
+          baseRotY: sp.rotY,
+          phase: sp.phase,
+        });
+      }
+
+      // 6. 岸边三座晒网架（竹木支架 + 半透水墨渔网）
+      const rackPoleGeo = markSharedGeo(new THREE.CylinderGeometry(0.06, 0.08, 2.4, 5));
+      const rackBarGeo = markSharedGeo(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 5));
+      rackBarGeo.rotateZ(Math.PI * 0.5);
+      const rackNetGeo = markSharedGeo(new THREE.PlaneGeometry(2.9, 1.85));
+      const rackSpecs = [
+        { x: -7.6, z: 7.4, rotY: 0.42 },
+        { x:  7.8, z: 7.8, rotY: -0.38 },
+        { x: -9.8, z: 11.2, rotY: 0.85 },
+      ];
+      for (let i = 0; i < rackSpecs.length; i++) {
+        const rs = rackSpecs[i];
+        const rg = new THREE.Group();
+        rg.position.set(rs.x, terrainHeight(rs.x, rs.z), rs.z);
+        rg.rotation.y = rs.rotY;
+        for (const sx of [-1.45, 1.45]) {
+          const pole = new THREE.Mesh(rackPoleGeo, timberWarmMat);
+          pole.position.set(sx, 1.18, 0);
+          rg.add(pole);
+        }
+        const bar = new THREE.Mesh(rackBarGeo, timberDarkMat);
+        bar.position.y = 2.28;
+        rg.add(bar);
+        const net = new THREE.Mesh(rackNetGeo, netMat);
+        net.position.set(0, 1.32, 0.05);
+        net.rotation.x = 0.08;
+        rg.add(net);
+        villageHubGroup.add(rg);
+      }
+
+      // 7. 渔村古石灯笼（广场左右各一盏，暖琥珀烛芯）
+      const vLanternPlinth = markSharedGeo(new THREE.CylinderGeometry(0.32, 0.45, 0.36, 6));
+      const vLanternPost = markSharedGeo(new THREE.CylinderGeometry(0.14, 0.18, 1.45, 6));
+      const vLanternCap = markSharedGeo(new THREE.ConeGeometry(0.72, 0.44, 6));
+      const vLanternPos = [[-4.8, -1.8], [4.8, -1.8]];
+      for (let i = 0; i < vLanternPos.length; i++) {
+        const lx = vLanternPos[i][0], lz = vLanternPos[i][1];
+        const lg = new THREE.Group();
+        lg.position.set(lx, terrainHeight(lx, lz), lz);
+        const b = new THREE.Mesh(vLanternPlinth, stoneDarkMat);
+        b.position.y = 0.18;
+        lg.add(b);
+        const p = new THREE.Mesh(vLanternPost, stoneMidMat);
+        p.position.y = 1.05;
+        lg.add(p);
+        const c = new THREE.Mesh(pierLanternGeo, warmWindowMat);
+        c.position.y = 1.92;
+        lg.add(c);
+        const r = new THREE.Mesh(vLanternCap, stoneDarkMat);
+        r.position.y = 2.28;
+        lg.add(r);
+        villageHubGroup.add(lg);
+      }
+
+      // 8. 北岸「青云渡口」飞升石碑（指引筑基修士渡往青云仙镇）
+      const steleGroup = new THREE.Group();
+      const sx = 0, sz = -21.5;
+      steleGroup.position.set(sx, terrainHeight(sx, sz), sz);
+      addSoftGroundShadow(steleGroup, 5.2, 4.2, 0.03);
+      const stBase = new THREE.Mesh(markSharedGeo(new THREE.BoxGeometry(2.6, 0.46, 1.6)), stoneDarkMat);
+      stBase.position.y = 0.23;
+      steleGroup.add(stBase);
+      const stSlab = new THREE.Mesh(markSharedGeo(createTaperedObeliskGeo(0.86, 0.62, 3.85)), stoneMidMat);
+      stSlab.position.y = 0.46;
+      stSlab.scale.set(1.22, 1.0, 0.56);
+      steleGroup.add(stSlab);
+      const stRune = new THREE.Mesh(
+        markSharedGeo(new THREE.BoxGeometry(0.22, 2.35, 0.58)),
+        getSharedBasicMat('#4ad4a8', false, 0.92)
+      );
+      stRune.position.set(0, 2.25, 0.02);
+      steleGroup.add(stRune);
+      const stCap = new THREE.Mesh(markSharedGeo(new THREE.ConeGeometry(1.12, 0.58, 4)), stoneDarkMat);
+      stCap.rotation.y = Math.PI * 0.25;
+      stCap.position.y = 4.48;
+      steleGroup.add(stCap);
+      const ferPlaque = makeTownPlaqueSprite('青云渡口', '筑基飞升 · 通往青云仙镇', '#2b6b5c');
+      if (ferPlaque) {
+        ferPlaque.position.set(0, 5.65, 0);
+        ferPlaque.scale.set(4.8, 1.42, 1);
+        steleGroup.add(ferPlaque);
+      }
+      villageHubGroup.add(steleGroup);
+
+      // 同步初始双界显隐与主城地标名称
+      syncHubLandmarkMeta(activeWorldMap);
+      applyWorldMapVisibility(activeWorldMap);
     }
 
     /* 地标 2：古剑冢 (0, -130) —— 泼墨风化剑峰 + 乱石冢基座倾插太古巨剑 + 断剑石门坊 + 6 盏幽蓝鬼灯 + 4 座裂纹古碑 + 墨赤雾海 */
@@ -9554,6 +9989,8 @@
         }
 
         scene.add(stg);
+        stg.visible = isBiomeAllowedInWorldMap(st.biomeId || st.id, activeWorldMap);
+        boundarySteleGroups3d.push({ st, group: stg });
       }
     }
 
@@ -10934,7 +11371,10 @@
         [10, 'lotus_moth'], [10, 'pod_imp'],    [10, 'treasure'],
       ];
       for (let i = 0; i < initialPlan.length; i++) {
-        spawnWorldMob(initialPlan[i][0], initialPlan[i][1], true);
+        const lmIdx = initialPlan[i][0];
+        const lm = LANDMARKS[lmIdx];
+        if (lm && !lm.isTown && !isBiomeAllowedInWorldMap(lm.id, activeWorldMap)) continue;
+        spawnWorldMob(lmIdx, initialPlan[i][1], true);
       }
       spawnWorldFieldBosses();
     }
@@ -18570,7 +19010,7 @@
         skyDome.position.copy(heroPos);
         _envFogRange.set(distance + 38, distance + 115);
         for (const material of timers) material.uniforms.uTime.value = t;
-        for (const bg of biomeGroups3d) bg.group.visible = Math.hypot(bg.x-x, bg.z-z) < bg.radius;
+        for (const bg of biomeGroups3d) bg.group.visible = isBiomeAllowedInWorldMap(bg.id, activeWorldMap) && Math.hypot(bg.x-x, bg.z-z) < bg.radius;
         if (waterwheelMesh) waterwheelMesh.rotation.z = -t * .72;
         for (const b of bambooStalks) b.pivot.rotation.x = b.baseLeanX + Math.sin(t*1.55+b.phase)*b.amp;
         const radius = distance * Math.cos(pitch);
@@ -24525,10 +24965,23 @@
       }
 
       if (!mode2D) {
-        // 外围 7 大秘境按距离自动裁剪（仅渲染 88 单位内的秘境，稳锁 60fps）
+        // 外围秘境按双界地图与距离自动裁剪（仅渲染当前大世界且距离内的秘境，稳锁 60fps）
         for (let i = 0; i < biomeGroups3d.length; i++) {
           const bg = biomeGroups3d[i];
-          bg.group.visible = Math.hypot(bg.x - heroPos.x, bg.z - heroPos.z) < bg.radius;
+          bg.group.visible = isBiomeAllowedInWorldMap(bg.id, activeWorldMap)
+            && Math.hypot(bg.x - heroPos.x, bg.z - heroPos.z) < bg.radius;
+        }
+        // 墨溪渔村两艘乌篷渔舟随波轻曳
+        if (villageHubGroup && villageHubGroup.visible && villageSampans.length > 0) {
+          for (let i = 0; i < villageSampans.length; i++) {
+            const sp = villageSampans[i];
+            sp.group.position.y = sp.baseY + Math.sin(clockTime * 1.45 + sp.phase) * 0.09;
+            sp.group.rotation.z = Math.sin(clockTime * 1.12 + sp.phase) * 0.055;
+            sp.group.rotation.x = Math.cos(clockTime * 0.92 + sp.phase) * 0.032;
+          }
+          if (villageCoveWaterMat) {
+            villageCoveWaterMat.opacity = 0.68 + Math.sin(clockTime * 1.2) * 0.05;
+          }
         }
         if (townWarpRingMesh) {
           townWarpRingMesh.rotation.z = clockTime * 1.1;
@@ -24675,7 +25128,13 @@
         if (nearCount < 5) {
           spawnPackNearHero(Math.min(2, 5 - nearCount));
         } else {
-          const outerIdx = 1 + Math.floor(Math.random() * Math.max(1, LANDMARKS.length - 1));
+          const allowedOuter = [];
+          for (let li = 1; li < LANDMARKS.length; li++) {
+            if (isBiomeAllowedInWorldMap(LANDMARKS[li].id, activeWorldMap)) allowedOuter.push(li);
+          }
+          const outerIdx = allowedOuter.length > 0
+            ? allowedOuter[Math.floor(Math.random() * allowedOuter.length)]
+            : (1 + Math.floor(Math.random() * Math.max(1, LANDMARKS.length - 1)));
           spawnWorldMob(outerIdx, null, false);
         }
       }
@@ -25476,6 +25935,8 @@
       getHeroState,
       syncPeers,
       setStealthMode,
+      setWorldMap,
+      getWorldMap: () => activeWorldMap,
     };
   })();
 

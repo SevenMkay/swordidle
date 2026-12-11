@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#d6d0c2">
   <link rel="icon" href="data:,">
   <title>墨鱼修仙 · 山海大世界</title>
+  <link rel="stylesheet" href="./moyu-loader.css?v=sw95-maps">
   <link rel="stylesheet" href="./sword-idle.css?v=sw84">
   <link rel="stylesheet" href="./web-world.css?v=sw88-v2">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
@@ -451,6 +452,100 @@
   <link rel="stylesheet" href="./hero-wardrobe.css?v=sw92-wardrobe">
 </head>
 <body class="web-world-body" data-game-platform="web" data-world-host="static">
+  <div id="moyu-loader" role="status" aria-live="polite">
+    <div class="moyu-loader-stage">
+      <div class="moyu-loader-emblem">
+        <span class="moyu-loader-ripple" aria-hidden="true"></span>
+        <svg class="moyu-loader-svg" viewBox="0 0 160 160" width="138" height="138" aria-hidden="true">
+          <defs>
+            <radialGradient id="moyu-medallion-bg" cx="46%" cy="38%" r="62%">
+              <stop offset="0%" stop-color="#fffdf8"/>
+              <stop offset="72%" stop-color="#f6efe0"/>
+              <stop offset="100%" stop-color="#e9dec7"/>
+            </radialGradient>
+            <linearGradient id="moyu-jade-wave" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#357766"/>
+              <stop offset="55%" stop-color="#255d4f"/>
+              <stop offset="100%" stop-color="#173e34"/>
+            </linearGradient>
+            <linearGradient id="moyu-ink-fish" x1="12%" y1="10%" x2="90%" y2="90%">
+              <stop offset="0%" stop-color="#2c2721"/>
+              <stop offset="60%" stop-color="#1d1a16"/>
+              <stop offset="100%" stop-color="#3c352d"/>
+            </linearGradient>
+            <linearGradient id="moyu-blade-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f6fbf9"/>
+              <stop offset="52%" stop-color="#cfe4dc"/>
+              <stop offset="100%" stop-color="#255d4f"/>
+            </linearGradient>
+            <linearGradient id="moyu-gold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#d8b56c"/>
+              <stop offset="55%" stop-color="#b5914b"/>
+              <stop offset="100%" stop-color="#87662a"/>
+            </linearGradient>
+            <clipPath id="moyu-inner-clip">
+              <circle cx="80" cy="80" r="58"/>
+            </clipPath>
+          </defs>
+
+          <!-- 外圈宋刻鎏金与墨韵圆环 -->
+          <circle cx="80" cy="80" r="68" fill="none" stroke="url(#moyu-gold-grad)" stroke-width="1.4" opacity="0.72"/>
+          <path d="M 24 54 A 62 62 0 1 1 114 132" fill="none" stroke="#1d1a16" stroke-width="2.4" stroke-linecap="round" opacity="0.82"/>
+          <path d="M 134 108 A 62 62 0 0 1 38 124" fill="none" stroke="#255d4f" stroke-width="1.6" stroke-linecap="round" opacity="0.58"/>
+          <circle cx="80" cy="80" r="59" fill="url(#moyu-medallion-bg)" stroke="#b5914b" stroke-width="1.2"/>
+
+          <!-- 太极水墨画境：青碧灵浪 + 墨鱼跃波 + 青锋古剑 -->
+          <g clip-path="url(#moyu-inner-clip)">
+            <!-- 右下太极青瓷灵浪 -->
+            <path d="M 80 22 C 118 22 140 50 140 80 C 140 116 112 140 80 140 C 56 140 46 124 56 106 C 64 90 92 86 96 64 C 99 46 90 28 80 22 Z" fill="url(#moyu-jade-wave)" opacity="0.92"/>
+            <!-- 浪纹飞白弧线 -->
+            <path d="M 52 118 Q 74 104 96 114 T 134 104" fill="none" stroke="#dcece6" stroke-width="1.7" stroke-linecap="round" opacity="0.62"/>
+            <path d="M 64 128 Q 86 118 108 126 T 136 118" fill="none" stroke="#b5914b" stroke-width="1.15" stroke-linecap="round" opacity="0.55"/>
+
+            <!-- 左上太极水墨墨鱼/灵鱼跃浪剪影 -->
+            <path d="M 38 96 C 28 72 38 42 64 33 C 78 28 92 34 92 48 C 92 61 78 68 68 74 C 55 81 51 94 59 107 C 48 109 42 104 38 96 Z" fill="url(#moyu-ink-fish)"/>
+            <!-- 灵鱼墨韵尾鳍与飘带 -->
+            <path d="M 41 95 C 29 98 22 108 26 117 C 34 114 42 109 49 103 Z" fill="#1d1a16" opacity="0.92"/>
+            <path d="M 45 99 C 37 110 38 122 47 126 C 50 118 52 110 55 104 Z" fill="#255d4f" opacity="0.78"/>
+            <path d="M 54 44 C 46 37 38 38 33 43 C 40 46 46 49 52 50 Z" fill="#1d1a16" opacity="0.76"/>
+            <!-- 墨鱼鎏金灵眸与青韵鳞纹 -->
+            <circle cx="77" cy="44" r="2.6" fill="#faf6ec"/>
+            <circle cx="77.6" cy="43.8" r="1.35" fill="#b5914b"/>
+            <path d="M 52 63 Q 62 56 72 58" fill="none" stroke="#b5914b" stroke-width="1.2" stroke-linecap="round" opacity="0.75"/>
+            <path d="M 46 74 Q 56 67 65 70" fill="none" stroke="#cfe4dc" stroke-width="1.1" stroke-linecap="round" opacity="0.6"/>
+          </g>
+
+          <!-- 破浪而出的青锋古剑剪影（贯通太极阴阳） -->
+          <g transform="translate(80,80) rotate(36)">
+            <polygon points="0,-56 6.8,-36 4.8,24 -4.8,24 -6.8,-36" fill="url(#moyu-blade-grad)" stroke="#1d1a16" stroke-width="1.35" stroke-linejoin="round"/>
+            <line x1="0" y1="-50" x2="0" y2="22" stroke="#b5914b" stroke-width="1.15" opacity="0.88"/>
+            <path d="M -14,24 Q 0,17 14,24 L 10,30 Q 0,26.5 -10,30 Z" fill="url(#moyu-gold-grad)" stroke="#1d1a16" stroke-width="1.2" stroke-linejoin="round"/>
+            <rect x="-3.1" y="29.5" width="6.2" height="15" rx="1.6" fill="#1d1a16"/>
+            <circle cx="0" cy="46.8" r="3.4" fill="#a83226" stroke="#b5914b" stroke-width="1"/>
+          </g>
+
+          <!-- 右下朱砂方印「墨」 -->
+          <g transform="translate(112,110)">
+            <rect x="0" y="0" width="26" height="26" rx="4" fill="#a83226" stroke="#7d1f16" stroke-width="1.2"/>
+            <rect x="2.2" y="2.2" width="21.6" height="21.6" rx="2.4" fill="none" stroke="rgba(250,246,236,0.45)" stroke-width="0.9"/>
+            <text x="13" y="18.5" text-anchor="middle" fill="#faf6ec" font-size="14.5" font-weight="700" font-family="'Noto Serif SC','Source Han Serif SC','Songti SC','STSong','SimSun',serif">墨</text>
+          </g>
+        </svg>
+      </div>
+      <h1 class="moyu-loader-title">墨鱼修仙</h1>
+      <p class="moyu-loader-sub">一剑问道 · 山海长卷</p>
+      <div class="moyu-loader-bar-wrap">
+        <div class="moyu-loader-track" aria-hidden="true">
+          <div class="moyu-loader-fill" id="moyu-loader-fill"></div>
+        </div>
+        <div class="moyu-loader-meta">
+          <span class="moyu-loader-hint" id="moyu-loader-hint">研墨铺纸 · 初入山海…</span>
+          <span class="moyu-loader-pct" id="moyu-loader-pct">8%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="./moyu-loader.js?v=sw95-maps"></script>
   <div id="web-world-shell">
     <!-- 全屏 3D 水墨山海大世界舞台 -->
     <canvas id="web-world-canvas" aria-label="山海大世界三维水墨画卷"></canvas>
@@ -1307,11 +1402,11 @@
   <script defer src="./webgl-ceremonies.js?v=sw54"></script>
   <script defer src="./tribulation-trial.js?v=sw54"></script>
   <script defer src="./ink-landscape.js?v=sw69"></script>
-  <script defer src="./webgl-big-world.js?v=robe1"></script>
+  <script defer src="./webgl-big-world.js?v=sw95-maps"></script>
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
   <script defer src="./ink-audio.js?v=sw84"></script>
   <script defer src="./song-ui-v2.js?v=sw91-treasure"></script>
   <script defer src="./schedule-modal.js?v=sw91-treasure"></script>
-  <script defer src="./web-world.js?v=sw94-coop"></script>
+  <script defer src="./web-world.js?v=sw95-maps"></script>
 </body>
 </html>

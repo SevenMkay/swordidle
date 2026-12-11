@@ -928,8 +928,13 @@ def _find_matching_ingredients(xx: dict, recipe: dict, pref: str | None = None) 
 def _sync_legacy_mode_flags(st: dict, mode: str, target_id: str) -> None:
     if mode == "hunt":
         if target_id and target_id in BC.AREAS:
+            area_spec = BC.AREAS[target_id]
             st["area"] = target_id
-            st["mob_hp"] = int(BC.AREAS[target_id]["hp"])
+            st["mob_hp"] = int(area_spec["hp"])
+            st["world_map"] = str(
+                area_spec.get("world_map")
+                or ("fishing_village" if int(area_spec.get("req_stage", 0)) <= 1 else "qingyun_world")
+            )
         st["hunting"] = True
         st["meditating"] = False
         st["resting"] = False

@@ -1164,9 +1164,10 @@
   }
 
   function formatMinimapLocLabel(nameOrId, engineLm = null) {
-    const rawName = String(engineLm?.name || nameOrId || '青云仙镇').trim() || '青云仙镇';
+    const rawName = String(engineLm?.name || nameOrId || getActiveHubName()).trim() || getActiveHubName();
     if (rawName === '升仙台' || nameOrId === 'ascension_terrace') return '升仙台 · 安全区';
     const cid = resolveRegionCanonicalId(nameOrId, engineLm);
+    if (cid === 'sanctum') return `${getActiveHubName()} · 安全区`;
     const meta = WORLD_MAP_REGIONS_META.find((r) => r.id === cid);
     if (meta) return `${meta.name} · ${meta.tierLabel}`;
     const info = computeRegionDanger(nameOrId, getCurrentRealmStage(), engineLm);
@@ -1250,6 +1251,7 @@
 
   const LANDMARK_NAME_SHORT_MAP = {
     '青云仙镇': '仙镇',
+    '墨溪渔村': '渔村',
     '试剑台': '仙镇',
     '升仙台': '仙台',
     '幽篁竹海': '竹海',
@@ -1286,6 +1288,7 @@
   };
   const REGION_NAME_ID_MAP = {
     '青云仙镇': 'sanctum',
+    '墨溪渔村': 'sanctum',
     '试剑台': 'sanctum',
     '升仙台': 'ascension_terrace',
     '幽篁竹海': 'bamboo',
@@ -1303,6 +1306,189 @@
   function getCurrentRealmStage() {
     const w = state.world || {};
     return Math.max(0, Number(w.sword_evolution?.realm_stage ?? w.ascension?.stage ?? 0));
+  }
+
+  function isSafeHubName(name) {
+    const s = String(name || '').trim();
+    return s === '青云仙镇' || s === '墨溪渔村' || s === '试剑台';
+  }
+
+  function getWorldMapsMeta(w = state.world) {
+    const stage = getCurrentRealmStage();
+    const raw = w?.zone?.world_maps;
+    if (Array.isArray(raw) && raw.length >= 2) {
+      return raw.map((m) => ({
+        id: String(m.id || ''),
+        name: String(m.name || ''),
+        subtitle: String(m.subtitle || ''),
+        req_stage: Number(m.req_stage ?? 0),
+        hub_name: String(m.hub_name || m.name || ''),
+        resource_summary: String(m.resource_summary || ''),
+        desc: String(m.desc || ''),
+        unlocked: m.unlocked !== undefined ? Boolean(m.unlocked) : (stage >= Number(m.req_stage ?? 0)),
+      }));
+    }
+    return [
+      {
+        id: 'fishing_village',
+        name: '墨溪渔村',
+        subtitle: '炼体·炼气',
+        req_stage: 0,
+        hub_name: '墨溪渔村',
+        resource_summary: '基础灵草 · 玄铁矿 · 炼体炼气妖丹',
+        desc: '墨溪水乡安全区与炼体、炼气新手历练圈',
+        unlocked: true,
+      },
+      {
+        id: 'qingyun_world',
+        name: '青云仙镇',
+        subtitle: '筑基+',
+        req_stage: 2,
+        hub_name: '青云仙镇',
+        resource_summary: '高阶灵材 · 古剑冢秘宝 · 仙魔绝域',
+        desc: '筑基及以上修士主城与高阶仙魔秘境',
+        unlocked: stage >= 2,
+      },
+    ];
+  }
+
+  function getActiveWorldMapId(w = state.world) {
+    const raw = String(w?.zone?.world_map || state.activeWorldMap || 'fishing_village');
+    return raw === 'qingyun_world' ? 'qingyun_world' : 'fishing_village';
+  }
+
+  function getActiveHubName(w = state.world) {
+    return getActiveWorldMapId(w) === 'qingyun_world' ? '青云仙镇' : '墨溪渔村';
+  }
+
+  function resolveAreaWorldMap(z, idx = 0) {
+    if (z?.world_map === 'fishing_village' || z?.world_map === 'qingyun_world') {
+      return z.world_map;
+    }
+    const reqStage = Number(z?.req_stage ?? z?.reqStage);
+    if (Number.isFinite(reqStage)) {
+      return reqStage >= 2 ? 'qingyun_world' : 'fishing_village';
+    }
+    const bid = typeof resolveBiomeIdForArea === 'function' ? resolveBiomeIdForArea(z) : '';
+    if (['bamboo', 'brook', 'grove', 'foothill', 'stream'].includes(bid)) return 'fishing_village';
+    if (['tomb', 'pillars', 'crimson', 'frost', 'lotus'].includes(bid)) return 'qingyun_world';
+    return idx < 5 ? 'fishing_village' : 'qingyun_world';
+  }
+
+  function ensureDualWorldMapStyles() {
+    if (document.getElementById('dual-world-map-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'dual-world-map-styles';
+    style.textContent = `
+      .wm-dual-strip{display:inline-flex;align-items:center;gap:4px;margin-top:5px;padding:3px 4px;background:#f5efe3;border:1px solid rgba(43,107,92,.32);border-radius:999px;box-shadow:0 2px 6px rgba(24,26,24,.10);}
+      .wm-dual-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;border:1px solid transparent;background:transparent;color:#3d3a34;font-size:11px;font-weight:700;cursor:pointer;line-height:1.25;transition:background .15s,color .15s,border-color .15s;}
+      .wm-dual-pill:hover{background:rgba(43,107,92,.09);color:#1f2421;}
+      .wm-dual-pill.is-active{background:#2b6b5c;color:#faf6ec;border-color:#22564a;}
+      .wm-dual-pill.is-locked{opacity:.68;color:#6b6458;}
+      .wm-dual-sub{font-size:10px;font-weight:600;opacity:.86;}
+      .wm-dual-lock{font-size:9px;padding:1px 4px;border-radius:3px;background:rgba(158,48,38,.12);color:#9e3026;font-weight:700;}
+      .wm-modal-dual-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 12px;margin:0 0 8px;background:#f4eee1;border:1px solid rgba(38,36,33,.14);border-radius:8px;}
+      .wm-modal-dual-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+      .wm-modal-dual-btn{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;border:1px solid rgba(38,36,33,.18);background:#fbf7ee;color:#2c2a26;font-size:11.5px;font-weight:700;cursor:pointer;}
+      .wm-modal-dual-btn.is-active{background:#2b6b5c;color:#fbf7ee;border-color:#22564a;}
+      .wm-modal-dual-btn.is-locked{opacity:.72;}
+      .wm-modal-dual-res{font-size:11px;color:#5c564b;}
+      .wm-dual-strip{display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:99px;background:rgba(250,246,236,.95);border:1px solid rgba(146,122,82,.55);box-shadow:0 2px 8px rgba(34,26,14,.1);pointer-events:auto;position:relative;z-index:30;width:fit-content;}
+      .wm-dual-pill{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;border:none;background:transparent;color:#3d3428;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;pointer-events:auto;transition:background .15s,color .15s;}
+      .wm-dual-pill.is-active{background:#255d4f;color:#faf6eb;}
+      .wm-dual-pill.is-locked{opacity:.68;}
+      .wm-dual-sub{font-size:10px;opacity:.82;white-space:nowrap;}
+      .wm-dual-lock{font-size:9.5px;padding:0 4px;border-radius:3px;background:rgba(168,50,38,.14);color:#9a2a1f;}
+      .adv-dual-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 8px;}
+      .adv-dual-tab{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 9px;border-radius:7px;border:1px solid rgba(38,36,33,.16);background:#faf5ea;color:#2c2a26;cursor:pointer;text-align:left;transition:border-color .15s,background .15s;}
+      .adv-dual-tab.is-active{border-color:#2b6b5c;background:#eef5f2;box-shadow:inset 0 0 0 1px rgba(43,107,92,.25);}
+      .adv-dual-tab.is-locked{opacity:.72;}
+      .adv-dual-tab-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:4px;font-size:12px;font-weight:800;}
+      .adv-dual-tab-sub{font-size:10px;color:#5d574c;line-height:1.3;}
+      .adv-dual-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;margin-bottom:8px;background:#f4eee1;border:1px solid rgba(43,107,92,.22);border-radius:6px;font-size:11px;color:#3d3a34;}
+    `;
+    document.head.appendChild(style);
+  }
+
+  function renderTopWorldMapPillBar() {
+    ensureDualWorldMapStyles();
+    const host = $('.web-hero-pills');
+    if (!host) return;
+    let bar = $('#web-world-map-pills');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'web-world-map-pills';
+      bar.className = 'wm-dual-strip';
+      bar.setAttribute('role', 'group');
+      bar.setAttribute('aria-label', '双界切换');
+      const pillsRow = host.querySelector('.web-pills-row');
+      if (pillsRow && pillsRow.nextSibling) {
+        host.insertBefore(bar, pillsRow.nextSibling);
+      } else {
+        host.appendChild(bar);
+      }
+    }
+    const activeId = getActiveWorldMapId();
+    const maps = getWorldMapsMeta();
+    const html = maps.map((m) => {
+      const isAct = m.id === activeId;
+      const locked = !m.unlocked;
+      const shortSub = m.id === 'fishing_village' ? '炼体·炼气' : '筑基+';
+      return `
+        <button type="button"
+          class="wm-dual-pill ${isAct ? 'is-active' : ''} ${locked ? 'is-locked' : ''}"
+          data-world-map-switch="${esc(m.id)}"
+          title="${esc(m.name)}（${esc(m.subtitle)}）· ${esc(m.resource_summary || m.desc)}${locked ? ' · 突破筑基解锁' : ''}">
+          <span>${esc(m.name)}</span>
+          <span class="wm-dual-sub">${shortSub}</span>
+          ${locked ? '<span class="wm-dual-lock">锁</span>' : ''}
+        </button>
+      `;
+    }).join('');
+    if (bar._lastHtml !== html) {
+      bar._lastHtml = html;
+      bar.innerHTML = html;
+    }
+  }
+
+  async function switchWorldMap(mapId) {
+    const targetId = mapId === 'qingyun_world' ? 'qingyun_world' : 'fishing_village';
+    const maps = getWorldMapsMeta();
+    const target = maps.find((m) => m.id === targetId);
+    if (target && !target.unlocked) {
+      playSwordChime('normal');
+      toast(`需突破至筑基境方可渡往【${target.name || '青云仙镇'}】`, true);
+      return false;
+    }
+    if (targetId === getActiveWorldMapId()) {
+      const hubName = target?.hub_name || getActiveHubName();
+      BW()?.teleportToLandmark?.('sanctum');
+      toast(`已位于【${hubName}】安全区`);
+      return true;
+    }
+    const res = await doAction('world_map_switch', { map_id: targetId });
+    if (res && res.ok === false) {
+      if (res.error) toast(String(res.error), true);
+      return false;
+    }
+    state.activeWorldMap = targetId;
+    state.advMapFilter = targetId;
+    const hubName = target?.hub_name || (targetId === 'qingyun_world' ? '青云仙镇' : '墨溪渔村');
+    if (WORLD_MAP_REGIONS_META[0]) WORLD_MAP_REGIONS_META[0].name = hubName;
+    if (state.autoRoam) setAutoRoam(false, false);
+    BW()?.setWorldMap?.(targetId);
+    BW()?.teleportToLandmark?.('sanctum');
+    triggerWarpFlash();
+    playSwordChime('dash');
+    state.lastLandmarkName = hubName;
+    setTextIfChanged('web-landmark-txt', hubName);
+    setTextIfChanged('minimap-loc', formatMinimapLocLabel(hubName));
+    renderTopWorldMapPillBar();
+    renderMinimap();
+    if (!$('#world-map-modal')?.hidden) renderWorldMapModal();
+    if (state.drawerOpen) renderDrawer();
+    toast(`御剑渡抵【${hubName}】`);
+    return true;
   }
 
   function computeRegionDanger(regionIdOrName, realmStage = getCurrentRealmStage(), engineLm = null) {
@@ -2843,7 +3029,7 @@
           snap.heroInTown === true
           || (snap.heroInTown === null && (
             snap.landmark?.isTown
-            || snap.nearestLandmark === '青云仙镇'
+            || isSafeHubName(snap.nearestLandmark)
             || snap.nearestLandmark === '升仙台'
           ))
         );
@@ -3321,6 +3507,10 @@
       }
       if (state.moyuMode > 0) setMoyuMode(0);
       renderAuth(data.accounts || state.accounts || []);
+      if (!state._moyuLoaderFinished) {
+        state._moyuLoaderFinished = true;
+        root.MoyuLoader?.finish?.();
+      }
       return;
     }
 
@@ -3429,14 +3619,24 @@
       // 实时检测渐进功能解锁并播报水墨欢庆提示
       detectNewUnlocks();
 
+      // 同步双界大世界地图（墨溪渔村 / 青云仙镇）
+      const nextWorldMap = state.world.zone?.world_map || 'fishing_village';
+      state.activeWorldMap = nextWorldMap;
+      BW()?.setWorldMap?.(nextWorldMap);
+
       // 同步地面掉落、隐杂物过滤与首领宝箱
       syncGroundDropsAndChests(state.world, data);
     }
 
     renderAuth();
     renderHud();
+    renderTopWorldMapPillBar();
     syncOpenWorldEngine();
     if (state.drawerOpen) renderDrawer();
+    if (!state._moyuLoaderFinished) {
+      state._moyuLoaderFinished = true;
+      root.MoyuLoader?.finish?.();
+    }
   }
 
   /* ==========================================================================
@@ -4415,9 +4615,10 @@
     setAutoRoam(false, false);
     triggerWarpFlash();
     playSwordChime('shatter');
-    state.lastLandmarkName = '青云仙镇';
-    setTextIfChanged('web-landmark-txt', '青云仙镇');
-    setTextIfChanged('minimap-loc', formatMinimapLocLabel('青云仙镇'));
+    const hubNm = getActiveHubName();
+    state.lastLandmarkName = hubNm;
+    setTextIfChanged('web-landmark-txt', hubNm);
+    setTextIfChanged('minimap-loc', formatMinimapLocLabel(hubNm));
     toast(`【重伤败退】${regionName} 过于凶险，已御剑退回青云仙镇疗伤！`, true);
     spiritSay(`${regionName}妖气滔天，主人险些陨落！已退回青云仙镇疗伤，待淬剑破境后再来斩之！`);
   }
@@ -4603,7 +4804,7 @@
       || (snap.heroInTown === null && (
         snap.landmark?.isTown
         || dangerInfo.code === 'safe'
-        || snap.nearestLandmark === '青云仙镇'
+        || isSafeHubName(snap.nearestLandmark)
         || snap.nearestLandmark === '升仙台'
       ))
     );
@@ -6633,7 +6834,7 @@
     }
     const zone = state.world.zone || {};
     const curSchedMode = String(state.world.xx?.schedule?.mode || 'meditate');
-    const inTownSafe = state.lastLandmarkName === '青云仙镇';
+    const inTownSafe = isSafeHubName(state.lastLandmarkName);
     if ((inTownSafe || curSchedMode !== 'hunt') && !state.world.sword_tomb?.active_battle && !state.world.endless_trial?.active) {
       return;
     }
@@ -7161,7 +7362,7 @@
     if (!found && reqName) {
       found = liveList.find((lm) => lm.name === reqName);
     }
-    if (!found && (reqId === 'town' || reqName === '青云仙镇')) {
+    if (!found && (reqId === 'town' || isSafeHubName(reqName))) {
       found = liveList.find((lm) => lm.id === 'sanctum' || lm.id === 'qingyun' || lm.name === '试剑台' || (Math.hypot(Number(lm.x || 0), Number(lm.z || 0)) < 6));
     }
     if (!found && reqName) {
@@ -7188,7 +7389,7 @@
   function teleportToRegion(regionIdOrObj, fallbackName = '') {
     if (state.moyuMode > 0) return;
     const target = resolveLandmarkTarget(regionIdOrObj, fallbackName);
-    const isTownTarget = target.id === 'sanctum' || target.id === 'town' || target.name === '青云仙镇';
+    const isTownTarget = target.id === 'sanctum' || target.id === 'town' || isSafeHubName(target.name);
     if (isTownTarget) {
       if (state.autoRoam) setAutoRoam(false, false);
       if (state.world?.xx?.schedule?.mode === 'hunt' || state.world?.zone?.hunting) {
@@ -8990,17 +9191,38 @@
       sy: r.sy,
     }));
 
+    const wmMaps = getWorldMapsMeta(w);
+    const wmActiveMapId = getActiveWorldMapId(w);
+    const wmActiveMapObj = wmMaps.find((m) => m.id === wmActiveMapId) || wmMaps[0];
+    const wmDualBarHtml = `
+      <div class="wm-modal-dual-bar" role="group" aria-label="双界切换">
+        <div class="wm-modal-dual-tabs">
+          ${wmMaps.map((m) => `
+            <button type="button"
+              class="wm-modal-dual-btn ${m.id === wmActiveMapId ? 'is-active' : ''} ${m.unlocked ? '' : 'is-locked'}"
+              data-world-map-switch="${esc(m.id)}"
+              title="${esc(m.desc || '')}">
+              <span>${esc(m.name)}（${esc(m.subtitle)}）</span>
+              ${m.unlocked ? '' : '<span class="wm-dual-lock">筑基解锁</span>'}
+            </button>
+          `).join('')}
+        </div>
+        <span class="wm-modal-dual-res">特产：${esc(wmActiveMapObj?.resource_summary || '')}</span>
+      </div>
+    `;
+
     card.innerHTML = `
       <div class="wm-head">
         <div class="wm-title-wrap">
           <span class="wm-seal" aria-hidden="true">图</span>
           <div>
             <h2 class="wm-title">山海九州舆图</h2>
-            <div class="wm-sub"><b>${esc(formatMinimapLocLabel(snap.nearestLandmark || '青云仙镇', snap.landmark))}</b> · ${squadActive ? `剑队(${peers.length + 1})` : '独行'} · (${Math.round(snap.player?.x || 0)}, ${Math.round(snap.player?.z || 0)})</div>
+            <div class="wm-sub"><b>${esc(formatMinimapLocLabel(snap.nearestLandmark || getActiveHubName(w), snap.landmark))}</b> · ${squadActive ? `剑队(${peers.length + 1})` : '独行'} · (${Math.round(snap.player?.x || 0)}, ${Math.round(snap.player?.z || 0)})</div>
           </div>
         </div>
         <button type="button" class="wm-close-btn" data-wm-close="1" aria-label="关闭山海九州舆图">×</button>
       </div>
+      ${wmDualBarHtml}
 
       <div class="wm-canvas-wrap" id="wm-canvas-wrap">
         <div class="wm-zoom-toolbar" aria-label="舆图缩放控制">
@@ -11892,8 +12114,51 @@
     }
 
     // ==================== TAB 1: 山海猎妖 ====================
-    const nextLockedArea = areaList.find((z) => z.unlocked === false) || null;
-    const visibleAreas = nextLockedArea ? [...unlockedAreas, nextLockedArea] : unlockedAreas;
+    const worldMapsMeta = getWorldMapsMeta(w);
+    const activeWorldMapId = getActiveWorldMapId(w);
+    const advMapFilter = (state.advMapFilter === 'fishing_village' || state.advMapFilter === 'qingyun_world')
+      ? state.advMapFilter
+      : activeWorldMapId;
+    state.advMapFilter = advMapFilter;
+    const advMapObj = worldMapsMeta.find((m) => m.id === advMapFilter) || worldMapsMeta[0];
+    const mapFilteredAreas = areaList.filter((z, idx) => resolveAreaWorldMap(z, idx) === advMapFilter);
+    const mapAreaPool = mapFilteredAreas.length ? mapFilteredAreas : areaList;
+    const mapUnlockedAreas = mapAreaPool.filter((z) => z.unlocked !== false);
+    const nextLockedArea = mapAreaPool.find((z) => z.unlocked === false) || null;
+    const visibleAreas = nextLockedArea ? [...mapUnlockedAreas, nextLockedArea] : mapUnlockedAreas;
+
+    const advDualTabsHtml = `
+      <div class="adv-dual-tabs" role="tablist" aria-label="双界猎场分域">
+        ${worldMapsMeta.map((m) => {
+          const isSel = m.id === advMapFilter;
+          const isHere = m.id === activeWorldMapId;
+          const cnt = areaList.filter((z, idx) => resolveAreaWorldMap(z, idx) === m.id).length;
+          return `
+            <button type="button"
+              class="adv-dual-tab ${isSel ? 'is-active' : ''} ${m.unlocked ? '' : 'is-locked'}"
+              data-adv-map-tab="${esc(m.id)}"
+              role="tab"
+              aria-selected="${isSel ? 'true' : 'false'}">
+              <span class="adv-dual-tab-top">
+                <span>${esc(m.name)} · ${esc(m.subtitle)}</span>
+                ${!m.unlocked
+                  ? '<span class="wm-dual-lock">筑基</span>'
+                  : (isHere ? '<span class="v-pill is-jade" style="font-size:9px;padding:1px 5px;">当前</span>' : `<span style="font-size:10px;color:#6c665a;">${cnt}域</span>`)}
+              </span>
+              <span class="adv-dual-tab-sub">${esc(m.resource_summary || m.desc)}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+      ${advMapFilter !== activeWorldMapId ? `
+        <div class="adv-dual-banner">
+          <span>正在预览 <b>${esc(advMapObj?.name || '')}</b>（${esc(advMapObj?.subtitle || '')}）</span>
+          <button type="button" class="btn-ink ${advMapObj?.unlocked ? 'is-primary' : ''} btn-xs" data-world-map-switch="${esc(advMapFilter)}" ${advMapObj?.unlocked ? '' : 'disabled'}>
+            ${advMapObj?.unlocked ? '渡往此界' : '需筑基解锁'}
+          </button>
+        </div>
+      ` : ''}
+    `;
     const xxComb = w.xx?.combat || {};
     const areaPreviews = xxComb.area_previews || {};
     const mind = xxComb.mind || { preset: 'balanced', strategy: 'combo', hp_pill_pct: 35, mp_pill_pct: 30, rest_hp_pct: 65, retreat_hp_pct: 20 };
@@ -12076,6 +12341,7 @@
           <button type="button" class="adv-mode-btn ${advMode === 'solo' ? 'is-active' : ''}" data-adv-mode="solo" role="tab" aria-selected="${advMode === 'solo' ? 'true' : 'false'}">单刷历练</button>
           <button type="button" class="adv-mode-btn ${advMode === 'squad' ? 'is-active' : ''} ${squadUnlocked ? '' : 'is-feat-locked'}" data-adv-mode="squad" role="tab" aria-selected="${advMode === 'squad' ? 'true' : 'false'}" aria-disabled="${squadUnlocked ? 'false' : 'true'}">组队挂机${squadUnlocked ? '' : `<span class="feat-lock-tag">${esc(getUnlockShortTag('squad'))}</span>`}</button>
         </div>
+        ${advDualTabsHtml}
         ${huntModeBodyHtml}
       </section>
 
@@ -13427,6 +13693,7 @@
   }
 
   function bindCanvasControls() {
+    root.MoyuLoader?.setProgress?.(88, '凝聚山海大世界…');
     const canvas = $('#web-world-canvas');
     if (!canvas) return;
 
@@ -13894,6 +14161,21 @@
         closeWorldMapModal();
         openDrawer('adventure');
         playSwordChime('normal');
+      }
+    });
+    document.addEventListener('click', (e) => {
+      const mapSwitchBtn = e.target.closest('[data-world-map-switch]');
+      if (mapSwitchBtn) {
+        e.stopPropagation();
+        const mid = mapSwitchBtn.dataset.worldMapSwitch;
+        if (mapSwitchBtn.closest('#world-map-modal')) closeWorldMapModal();
+        if (mid) void switchWorldMap(mid);
+        return;
+      }
+      const advMapTab = e.target.closest('[data-adv-map-tab]');
+      if (advMapTab) {
+        state.advMapFilter = advMapTab.dataset.advMapTab;
+        if (state.drawerOpen) renderDrawer();
       }
     });
     wmModalEl?.addEventListener('keydown', (e) => {
@@ -16321,6 +16603,7 @@
     bindKeyboardControls();
     bindUiEvents();
 
+    root.MoyuLoader?.setProgress?.(88, '凝聚山海大世界…');
     const canvas = $('#web-world-canvas');
     const bw = BW();
     if (bw && typeof bw.init === 'function') {
@@ -16405,6 +16688,11 @@
       applySession(await api('session'));
     } catch {
       renderAuth();
+    } finally {
+      if (!state._moyuLoaderFinished) {
+        state._moyuLoaderFinished = true;
+        root.MoyuLoader?.finish?.();
+      }
     }
 
     renderMinimap();

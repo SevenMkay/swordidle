@@ -7913,6 +7913,10 @@
         tombOv.hidden = true;
       }
       renderAuth(data.accounts || state.accounts || []);
+      if (!state._moyuLoaderFinished) {
+        state._moyuLoaderFinished = true;
+        root.MoyuLoader?.finish?.();
+      }
       return;
     }
 
@@ -8029,6 +8033,10 @@
     }
     renderAll();
     root.ScheduleModal?.refresh?.();
+    if (!state._moyuLoaderFinished) {
+      state._moyuLoaderFinished = true;
+      root.MoyuLoader?.finish?.();
+    }
   }
 
   const REALM_STAGE_NAMES_FALLBACK = [
@@ -12919,7 +12927,99 @@
     `;
   }
 
+  function ensureMobileDualMapStyles() {
+    if (document.getElementById('mobile-dual-map-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'mobile-dual-map-styles';
+    style.textContent = `
+      .m-dual-map-card{margin:0 0 8px;padding:7px 9px;background:#f5efe3;border:1px solid rgba(43,107,92,.24);border-radius:8px;}
+      .m-dual-map-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;font-size:11px;color:#4a443b;}
+      .m-dual-map-head strong{font-size:12px;color:#23211e;}
+      .m-dual-map-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;gap:5px;}
+      .m-dual-map-swap{display:flex;align-items:center;justify-content:center;font-size:12px;color:#2b6b5c;font-weight:800;padding:0 2px;}
+      .m-dual-map-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 8px;border-radius:6px;border:1px solid rgba(38,36,33,.16);background:#fbf7ee;color:#2c2a26;cursor:pointer;text-align:left;}
+      .m-dual-map-btn.is-active{border-color:#2b6b5c;background:#2b6b5c;color:#fbf7ee;}
+      .m-dual-map-btn.is-locked{opacity:.72;}
+      .m-dual-map-title{font-size:11.5px;font-weight:800;line-height:1.25;}
+      .m-dual-map-tag{font-size:10px;opacity:.88;font-weight:600;}
+      .m-dual-map-res{margin-top:5px;font-size:10.5px;color:#5a5449;line-height:1.35;}
+    `;
+    document.head.appendChild(style);
+  }
+
+  function getMobileWorldMapsMeta(w = state.world) {
+    const stage = getCurrentRealmStage();
+    const raw = w?.zone?.world_maps;
+    if (Array.isArray(raw) && raw.length >= 2) {
+      return raw.map((m) => ({
+        id: String(m.id || ''),
+        name: String(m.name || ''),
+        subtitle: String(m.subtitle || ''),
+        req_stage: Number(m.req_stage ?? 0),
+        hub_name: String(m.hub_name || m.name || ''),
+        resource_summary: String(m.resource_summary || ''),
+        desc: String(m.desc || ''),
+        unlocked: m.unlocked !== undefined ? Boolean(m.unlocked) : (stage >= Number(m.req_stage ?? 0)),
+      }));
+    }
+    return [
+      {
+        id: 'fishing_village',
+        name: '墨溪渔村',
+        subtitle: '炼体·炼气',
+        req_stage: 0,
+        hub_name: '墨溪渔村',
+        resource_summary: '基础灵草 · 玄铁矿 · 炼体炼气妖丹',
+        desc: '墨溪水乡安全区与炼体、炼气新手历练圈',
+        unlocked: true,
+      },
+      {
+        id: 'qingyun_world',
+        name: '青云仙镇',
+        subtitle: '筑基+',
+        req_stage: 2,
+        hub_name: '青云仙镇',
+        resource_summary: '高阶灵材 · 古剑冢秘宝 · 仙魔绝域',
+        desc: '筑基及以上修士主城与高阶仙魔秘境',
+        unlocked: stage >= 2,
+      },
+    ];
+  }
+
+  function resolveMobileAreaWorldMap(z, idx = 0) {
+    if (z?.world_map === 'fishing_village' || z?.world_map === 'qingyun_world') {
+      return z.world_map;
+    }
+    const reqStage = Number(z?.req_stage ?? z?.reqStage);
+    if (Number.isFinite(reqStage)) {
+      return reqStage >= 2 ? 'qingyun_world' : 'fishing_village';
+    }
+    const ring = Number(z?.ring || 0);
+    if (ring === 1) return 'fishing_village';
+    if (ring >= 3) return 'qingyun_world';
+    return idx < 5 ? 'fishing_village' : 'qingyun_world';
+  }
+
+  async function switchMobileWorldMap(mapId) {
+    const targetId = mapId === 'qingyun_world' ? 'qingyun_world' : 'fishing_village';
+    const maps = getMobileWorldMapsMeta();
+    const target = maps.find((m) => m.id === targetId);
+    if (target && !target.unlocked) {
+      playSwordChime('normal');
+      toast(`需突破至筑基境方可渡往【${target.name || '青云仙镇'}】`, true);
+      return;
+    }
+    const res = await doAction('world_map_switch', { map_id: targetId });
+    if (res && res.ok === false) {
+      if (res.error) toast(String(res.error), true);
+      return;
+    }
+    playSwordChime('dash');
+    toast(`已切换至【${target?.name || (targetId === 'qingyun_world' ? '青云仙镇' : '墨溪渔村')}】`);
+  }
+
   function renderAdventureTab() {
+    ensureMobileDualMapStyles();
     const pane = $('#pane-adventure');
     const w = state.world;
     if (!pane || !w) return;
@@ -12938,9 +13038,44 @@
     const partyPower = Number(party.squad_power || ab.power);
     const areaList = (Array.isArray(w.zone?.areas) && w.zone.areas.length) ? w.zone.areas : XIANXIA_AREAS;
 
-    const unlockedAreas = areaList.filter((z) => z.unlocked !== false);
-    const nextLockedArea = areaList.find((z) => z.unlocked === false) || null;
+    const mobileMaps = getMobileWorldMapsMeta(w);
+    const activeWorldMapId = String(w.zone?.world_map || 'fishing_village') === 'qingyun_world'
+      ? 'qingyun_world'
+      : 'fishing_village';
+    const activeWorldMapObj = mobileMaps.find((m) => m.id === activeWorldMapId) || mobileMaps[0];
+    const mapFilteredAreas = areaList.filter((z, idx) => resolveMobileAreaWorldMap(z, idx) === activeWorldMapId);
+    const activeMapAreaPool = mapFilteredAreas.length ? mapFilteredAreas : areaList;
+
+    const unlockedAreas = activeMapAreaPool.filter((z) => z.unlocked !== false);
+    const nextLockedArea = activeMapAreaPool.find((z) => z.unlocked === false) || null;
     const visibleAreas = nextLockedArea ? [...unlockedAreas, nextLockedArea] : unlockedAreas;
+
+    const mFish = mobileMaps.find((m) => m.id === 'fishing_village') || mobileMaps[0];
+    const mQing = mobileMaps.find((m) => m.id === 'qingyun_world') || mobileMaps[1];
+    const mobileDualMapHtml = `
+      <div class="m-dual-map-card" role="group" aria-label="双界地图切换">
+        <div class="m-dual-map-head">
+          <strong>双界地图</strong>
+          <span>当前：${esc(activeWorldMapObj?.name || '墨溪渔村')}</span>
+        </div>
+        <div class="m-dual-map-row">
+          <button type="button"
+            class="m-dual-map-btn ${activeWorldMapId === mFish.id ? 'is-active' : ''} ${mFish.unlocked ? '' : 'is-locked'}"
+            data-mobile-world-map-switch="${esc(mFish.id)}">
+            <span class="m-dual-map-title">${esc(mFish.name)}</span>
+            <span class="m-dual-map-tag">[${esc(mFish.subtitle)}]</span>
+          </button>
+          <span class="m-dual-map-swap" aria-hidden="true">⇄</span>
+          <button type="button"
+            class="m-dual-map-btn ${activeWorldMapId === mQing.id ? 'is-active' : ''} ${mQing.unlocked ? '' : 'is-locked'}"
+            data-mobile-world-map-switch="${esc(mQing.id)}">
+            <span class="m-dual-map-title">${esc(mQing.name)}</span>
+            <span class="m-dual-map-tag">${mQing.unlocked ? `[${esc(mQing.subtitle)}]` : '[筑基解锁]'}</span>
+          </button>
+        </div>
+        <div class="m-dual-map-res">特产资源：${esc(activeWorldMapObj?.resource_summary || activeWorldMapObj?.desc || '')}</div>
+      </div>
+    `;
 
     const codex = w.codex || null;
     const cxUnlocked = Number(codex?.unlocked_count || 0);
@@ -13608,6 +13743,7 @@
             <button type="button" class="adv-mode-btn ${advMode === 'solo' ? 'is-active' : ''}" data-adv-mode="solo" role="tab" aria-selected="${advMode === 'solo' ? 'true' : 'false'}">单刷历练</button>
             <button type="button" class="adv-mode-btn ${advMode === 'squad' ? 'is-active' : ''} ${squadUnlocked ? '' : 'is-feat-locked'}" data-adv-mode="squad" role="tab" aria-selected="${advMode === 'squad' ? 'true' : 'false'}" aria-disabled="${squadUnlocked ? 'false' : 'true'}">组队挂机${squadUnlocked ? '' : `<span class="feat-lock-tag">${esc(getUnlockShortTag('squad'))}</span>`}</button>
           </div>
+          ${mobileDualMapHtml}
           ${huntModeBodyHtml}
         </div>
 
@@ -16732,6 +16868,13 @@
         const m = $('#mobile-inbox-modal');
         if (m) setTimeout(() => { m.hidden = true; }, 60);
       }
+      const mapBtn = e.target.closest('[data-mobile-world-map-switch]');
+      if (mapBtn) {
+        e.stopPropagation();
+        const mid = mapBtn.getAttribute('data-mobile-world-map-switch');
+        if (mid) void switchMobileWorldMap(mid);
+        return;
+      }
       const btn = e.target.closest('[data-help-topic]');
       if (btn) {
         e.stopPropagation();
@@ -16754,6 +16897,12 @@
     root.WebGLInkStage?.setPaused?.(document.hidden || state.tab !== 'dao');
     try { applySession(await api('session')); }
     catch { renderAuth(); }
+    finally {
+      if (!state._moyuLoaderFinished) {
+        state._moyuLoaderFinished = true;
+        root.MoyuLoader?.finish?.();
+      }
+    }
     poll();
     startAmbientSlash();
   }
