@@ -15746,6 +15746,15 @@
       const d = groundDrops[idx];
       if (!d) return;
       const payload = buildDropPayload(d);
+      if (camera && renderer && renderer.domElement && THREE) {
+        try {
+          const p3 = new THREE.Vector3(heroPos.x, heroPos.y + 1.15, heroPos.z).project(camera);
+          const rect = renderer.domElement.getBoundingClientRect();
+          payload.screenX = Math.round(rect.left + (p3.x * 0.5 + 0.5) * rect.width);
+          payload.screenY = Math.round(rect.top + (-p3.y * 0.5 + 0.5) * rect.height);
+          payload.color = d.style?.primary || '#c9933b';
+        } catch (_) {}
+      }
       if (scene || mode2D) {
         spawnParticles(
           heroPos.x, heroPos.y + 1.05, heroPos.z,
@@ -15854,8 +15863,8 @@
                 );
               }
             }
-            const distH = Math.hypot(d.x - heroPos.x, d.z - heroPos.z);
-            if ((settledDur > 0.75 && distH < 3.2) || d.age > 16.0) {
+            // 除在线首领宝箱外，所有野怪与首领掉落落地微弹 0.35s 后自动磁吸飞入行囊（无需走近弯腰）
+            if (settledDur > 0.35 || d.age > 1.2) {
               beginPickupGroundDrop(d, false);
               continue;
             }

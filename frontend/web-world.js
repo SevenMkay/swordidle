@@ -2567,16 +2567,60 @@
     flushRareDropBanner();
   }
 
+  function flyLootToBagBtn(drop) {
+    if (state.moyuMode > 0 || state.hudHidden) return;
+    const bagBtn = document.querySelector('[data-drawer="bag"]') || document.getElementById('btn-drawer-bag');
+    if (!bagBtn) return;
+    const dst = bagBtn.getBoundingClientRect();
+    const sx = Number.isFinite(Number(drop?.screenX)) ? Number(drop.screenX) : Math.round((root.innerWidth || 1280) * 0.5);
+    const sy = Number.isFinite(Number(drop?.screenY)) ? Number(drop.screenY) : Math.round((root.innerHeight || 720) * 0.48);
+    const ex = dst.left + dst.width * 0.5;
+    const ey = dst.top + dst.height * 0.5;
+    const rare = isDropRare(drop);
+    const orb = document.createElement('div');
+    orb.className = `web-loot-fly-orb${rare ? ' is-rare' : ''}`;
+    const col = drop?.color || (rare ? '#c84b31' : '#b8862d');
+    orb.style.setProperty('--orb-col', col);
+    orb.textContent = rare ? '★' : '✦';
+    orb.style.left = `${sx}px`;
+    orb.style.top = `${sy}px`;
+    document.body.appendChild(orb);
+    const dx = ex - sx;
+    const dy = ey - sy;
+    const mx = dx * 0.5 + (rare ? -36 : -22);
+    const my = Math.min(dy * 0.45, -68);
+    if (typeof orb.animate === 'function') {
+      const anim = orb.animate(
+        [
+          { transform: 'translate(-50%, -50%) scale(1.15)', opacity: 1 },
+          { transform: `translate(calc(-50% + ${mx}px), calc(-50% + ${my}px)) scale(0.95)`, opacity: 0.96, offset: 0.52 },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.32)`, opacity: 0.25 },
+        ],
+        { duration: rare ? 620 : 480, easing: 'cubic-bezier(0.22, 0.72, 0.34, 1)', fill: 'forwards' }
+      );
+      anim.onfinish = () => {
+        orb.remove();
+        bagBtn.classList.remove('is-loot-pulse');
+        void bagBtn.offsetWidth;
+        bagBtn.classList.add('is-loot-pulse');
+        setTimeout(() => bagBtn.classList.remove('is-loot-pulse'), 360);
+      };
+    } else {
+      setTimeout(() => orb.remove(), 420);
+    }
+  }
+
   function handleGroundDropPickup(drop) {
     if (!drop) return;
     const rare = isDropRare(drop);
     playSwordChime(rare ? 'rare' : 'coin');
+    flyLootToBagBtn(drop);
     const nm = loreText(drop.name || drop.item_name || '战利品');
     if (rare) {
       showRareDropBanner(drop);
-      spawnFloat('★ ' + nm, 'is-crit', 36);
+      spawnFloat('★ ' + nm + ' 入囊', 'is-crit', 36);
     } else {
-      spawnFloat('拾取 ' + nm, 'is-gold', 24);
+      spawnFloat(nm + ' 入囊', 'is-gold', 24);
     }
   }
 

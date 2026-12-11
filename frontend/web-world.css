@@ -18352,3 +18352,35 @@ body.web-world-body .cult-zen-sword-stage {
   background: #fffdf7;
   color: #23201c;
 }
+
+/* Auto-pickup loot arc into Bag button animation */
+.web-loot-fly-orb {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fffdf7;
+  background: radial-gradient(circle at 35% 35%, #fff6dd, var(--orb-col, #b8862d) 72%);
+  box-shadow: 0 0 10px var(--orb-col, #b8862d), 0 0 18px rgba(216, 166, 80, 0.55);
+}
+.web-loot-fly-orb.is-rare {
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+  box-shadow: 0 0 14px var(--orb-col, #c84b31), 0 0 24px rgba(200, 75, 49, 0.72);
+}
+@keyframes webLootBagPulse {
+  0% { transform: scale(1); box-shadow: 0 0 0 rgba(216, 166, 80, 0); }
+  45% { transform: scale(1.14); box-shadow: 0 0 14px rgba(216, 166, 80, 0.75); }
+  100% { transform: scale(1); box-shadow: 0 0 0 rgba(216, 166, 80, 0); }
+}
+.is-loot-pulse {
+  animation: webLootBagPulse 0.34s ease-out;
+}
