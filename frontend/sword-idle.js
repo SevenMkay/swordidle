@@ -5585,6 +5585,7 @@
     squadTargetArea: '',
     cultivateSeg: 'realm', // 'realm' | 'elements' | 'sword'
     baguaDetailOpen: false,
+    coopRaidReportOpen: true,
     meridianDraftPrimary: 'metal',
     meridianDraftSecondary: 'water',
     meridianEditing: false,
@@ -11278,6 +11279,7 @@
               <g class="bagua-nodes">${nodesSvg}</g>
             </svg>
           </div>
+          ${renderBaguaCoopStripHtml(bg.coop_profile)}
           ${selNode ? `
             <div class="bagua-dock">
               <div class="bagua-dock-row1">
@@ -11303,6 +11305,7 @@
                   </button>
                 ` : `<span class="bagua-dock-status">${selNode.unlocked && selNode.maxed ? '已圆满' : '未解锁'}</span>`}
               </div>
+              ${renderBaguaNodeCoopHtml(selNode)}
               ${detailOpen ? `
                 <div class="bagua-dock-drawer">
                   <div class="bagua-insp-desc">${esc(selNode.desc || '')}</div>
@@ -12642,10 +12645,285 @@
     setPaneHtmlIfChanged('bag', pane, html);
   }
 
+  function getCoopRaidRoleList() {
+    return [
+      { id: 'tank', short: '坦', label: '坦·护盾', mateName: '玄岳镇山卫' },
+      { id: 'healer', short: '奶', label: '奶·治疗', mateName: '素心回春医' },
+      { id: 'buffer', short: '拐', label: '拐·增益', mateName: '太虚衍阵师' },
+      { id: 'aoe', short: '群', label: '群·清杂', mateName: '沧溟群剑客' },
+      { id: 'burst', short: '爆', label: '爆·斩杀', mateName: '赤霄破罡剑' },
+    ];
+  }
+
+  function formatCoopMetrics(metrics) {
+    if (!metrics || typeof metrics !== 'object') return [];
+    const out = [];
+    const pushPct = (val, label) => {
+      const n = Number(val || 0);
+      if (n > 0) out.push(`${label}+${Math.round(n * 10) / 10}%`);
+    };
+    const pushVal = (val, label) => {
+      const n = Number(val || 0);
+      if (n > 0) out.push(`${label}+${Math.round(n * 10) / 10}`);
+    };
+    pushPct(metrics.break_armor_pct, '破罡');
+    pushPct(metrics.execute_pct, '斩杀');
+    pushVal(metrics.aoe_cleave, '群斩');
+    pushPct(metrics.team_atk_pct, '增益');
+    pushPct(metrics.team_haste_pct, '提速');
+    pushPct(metrics.team_heal_pct, '群疗');
+    pushPct(metrics.team_shield_pct, '护盾');
+    pushVal(metrics.taunt_power, '嘲讽');
+    return out;
+  }
+
+  function renderBaguaCoopStripHtml(coopProfile) {
+    const cp = (coopProfile && typeof coopProfile === 'object') ? coopProfile : null;
+    if (!cp) return '';
+    const roleId = String(cp.primary_role || 'burst');
+    const roleName = String(cp.role_name || '未定职能');
+    const metricsList = formatCoopMetrics(cp.metrics);
+    const metricsHtml = metricsList.length
+      ? metricsList.map((m) => `<b>${esc(m)}</b>`).join(' · ')
+      : esc(cp.role_desc || '点亮八卦节点激活团队协作加成');
+    return `
+      <div class="v2-coop-role-strip" aria-label="当前组队定位">
+        <span class="v2-coop-role-lbl">当前组队定位</span>
+        <span class="v2-coop-role-badge is-role-${esc(roleId)}">${esc(roleName)}</span>
+        <span class="v2-coop-role-metrics">${metricsHtml}</span>
+      </div>
+    `;
+  }
+
+  function renderBaguaNodeCoopHtml(node) {
+    if (!node) return '';
+    const roleTag = String(node.role_tag || '').trim();
+    const coopDesc = String(node.coop_desc || '').trim();
+    if (!roleTag && !coopDesc) return '';
+    const tagClsMap = {
+      '爆发': 'is-tag-burst',
+      '群攻': 'is-tag-aoe',
+      '增益': 'is-tag-buffer',
+      '治疗': 'is-tag-healer',
+      '护盾': 'is-tag-tank',
+      '合璧': 'is-tag-synergy',
+    };
+    const tagCls = tagClsMap[roleTag] || '';
+    return `
+      <div class="v2-node-coop-row">
+        ${roleTag ? `<span class="v2-node-role-badge ${tagCls}">[团队职能 · ${esc(roleTag)}]</span>` : ''}
+        ${coopDesc ? `<span class="v2-node-coop-desc">${esc(coopDesc)}</span>` : ''}
+      </div>
+    `;
+  }
+
+  function renderCoopRaidCardHtml(w) {
+    const rolesDef = getCoopRaidRoleList();
+    const roleById = Object.create(null);
+    for (const r of rolesDef) roleById[r.id] = r;
+
+    const coopProfile = w?.xx?.bagua?.coop_profile || {};
+    const playerRole = roleById[coopProfile.primary_role] ? String(coopProfile.primary_role) : 'burst';
+    const playerRoleLabel = String(coopProfile.role_name || roleById[playerRole]?.label || '爆·斩杀');
+    const selfShortName = String(w?.self?.name || '本尊').slice(0, 6);
+
+    const cr = w?.xx?.coop_raids || {};
+    const dailyLeft = Number(cr.daily_left ?? 3);
+    const dailyMax = Math.max(1, Number(cr.daily_max ?? 3));
+    const rawSquad = Array.isArray(cr.squad_roles) && cr.squad_roles.length === 4
+      ? cr.squad_roles
+      : ['tank', 'healer', 'buffer', 'aoe'];
+    const squadRoles = rawSquad.map((r, i) => (roleById[r] ? String(r) : ['tank', 'healer', 'buffer', 'aoe'][i]));
+
+    const coveredSet = new Set([playerRole, ...squadRoles]);
+    const missingList = rolesDef.filter((r) => !coveredSet.has(r.id)).map((r) => r.short);
+
+    const fallbackRaids = [
+      {
+        id: 'bamboo_king', name: '青竹妖王阵', req_realm: '炼气期', unlocked: true,
+        boss_name: '青竹妖王', boss_hp: 12000,
+        mechanics: ['点名重击·需坦嘲讽', '竹海群妖·需群攻清杂', '妖气反噬·需奶群疗'],
+        reward_desc: '灵金 · 阵图残卷 · 八卦灵石',
+      },
+      {
+        id: 'blood_abyss', name: '血煞幽渊阵', req_realm: '筑基期', unlocked: false,
+        boss_name: '血煞魔君', boss_hp: 48000,
+        mechanics: ['血煞狂暴·需拐增益破防', '全屏血浪·需护盾群疗', '残血噬魂·需爆发斩杀'],
+        reward_desc: '高阶灵金 · 稀有法宝胚 · 聚灵丹材',
+      },
+      {
+        id: 'taixu_shadow', name: '太虚剑尊残影', req_realm: '金丹期', unlocked: false,
+        boss_name: '太虚剑尊残影', boss_hp: 160000,
+        mechanics: ['太虚剑雨·五职缺一不可', '破罡护体·需爆发破盾', '剑阵合击·全队协同'],
+        reward_desc: '仙品剑材 · 珍稀阵图 · 太虚灵液',
+      },
+    ];
+    const raids = (Array.isArray(cr.raids) && cr.raids.length) ? cr.raids : fallbackRaids;
+    const report = (cr.last_report && typeof cr.last_report === 'object') ? cr.last_report : null;
+    const reportOpen = state.coopRaidReportOpen !== false;
+
+    let reportHtml = '';
+    if (report) {
+      const isWin = Boolean(report.victory);
+      const members = Array.isArray(report.members) ? report.members : [];
+      const highlights = Array.isArray(report.highlights) ? report.highlights : [];
+      const maxTotal = Math.max(1, ...members.map((m) => (
+        Number(m.dmg || 0) + Number(m.heal || 0) + Number(m.shield || 0) + Number(m.buff_contrib || 0)
+      )));
+      const rw = report.rewards || {};
+      const rwParts = [];
+      if (Number(rw.gold || 0) > 0) rwParts.push(`灵金 +${fmtNum(rw.gold)}`);
+      if (Array.isArray(rw.items) && rw.items.length) {
+        rwParts.push(...rw.items.map((it) => String(it)));
+      }
+      const missingRep = Array.isArray(report.missing_roles) ? report.missing_roles.filter(Boolean) : [];
+      reportHtml = `
+        <div class="v2-raid-report">
+          <button type="button" class="v2-raid-report-head" data-raid-report-toggle="1" aria-expanded="${reportOpen ? 'true' : 'false'}">
+            <span class="v2-raid-report-head-l">
+              <span class="v2-raid-seal ${isWin ? 'is-win' : 'is-lose'}">${isWin ? '破阵告捷' : '阵溃退守'}</span>
+              <strong>最新五人协作战报 · ${esc(report.raid_name || '山海协作秘境')}</strong>
+              <span class="v2-raid-boss-meta">共 ${Number(report.rounds || 0)} 回合</span>
+            </span>
+            <span class="v2-raid-report-chev">${reportOpen ? '收起 ▴' : '展开 ▾'}</span>
+          </button>
+          ${reportOpen ? `
+            <div class="v2-raid-report-body">
+              <div class="v2-raid-report-summary">
+                <span>首领：<b>${esc(report.boss_name || '')}</b>${!isWin && Number(report.boss_hp_max || 0) > 0 ? `（余血 ${fmtNum(report.boss_hp_left || 0)}/${fmtNum(report.boss_hp_max)}）` : ''}</span>
+                ${missingRep.length ? `<span class="v2-raid-cov-status is-warn">缺职：${esc(missingRep.join('、'))}</span>` : '<span class="v2-raid-cov-status is-ok">五职齐备</span>'}
+              </div>
+              ${rwParts.length ? `<div class="v2-raid-rewards">战利：${esc(rwParts.join(' · '))}</div>` : ''}
+              ${members.length ? `
+                <div class="v2-raid-members">
+                  ${members.map((m) => {
+                    const dmg = Math.max(0, Number(m.dmg || 0));
+                    const heal = Math.max(0, Number(m.heal || 0));
+                    const shield = Math.max(0, Number(m.shield || 0));
+                    const buff = Math.max(0, Number(m.buff_contrib || 0));
+                    const dmgPct = Math.round((dmg / maxTotal) * 100);
+                    const healPct = Math.round((heal / maxTotal) * 100);
+                    const shieldPct = Math.round((shield / maxTotal) * 100);
+                    const buffPct = Math.round((buff / maxTotal) * 100);
+                    const rLabel = String(m.role_name || roleById[m.role]?.label || m.role || '');
+                    return `
+                      <div class="v2-raid-member-row ${m.alive === false ? 'is-fallen' : ''}">
+                        <div class="v2-raid-member-top">
+                          <span class="v2-raid-member-name">
+                            <span>${esc(m.name || '道友')}</span>
+                            ${rLabel ? `<span class="v2-raid-member-role">${esc(rLabel)}</span>` : ''}
+                            ${m.alive === false ? '<span class="v2-raid-member-fallen">重伤</span>' : ''}
+                          </span>
+                          <span class="v2-raid-member-nums">
+                            ${dmg > 0 ? `<span>输出<b>${fmtNum(dmg)}</b></span>` : ''}
+                            ${heal > 0 ? `<span>治疗<b>${fmtNum(heal)}</b></span>` : ''}
+                            ${shield > 0 ? `<span>护盾<b>${fmtNum(shield)}</b></span>` : ''}
+                            ${buff > 0 ? `<span>增益<b>${fmtNum(buff)}</b></span>` : ''}
+                          </span>
+                        </div>
+                        <div class="v2-raid-contrib-bars" aria-hidden="true">
+                          ${dmgPct > 0 ? `<span class="v2-raid-bar-seg is-dmg" style="width:${dmgPct}%"></span>` : ''}
+                          ${healPct > 0 ? `<span class="v2-raid-bar-seg is-heal" style="width:${healPct}%"></span>` : ''}
+                          ${shieldPct > 0 ? `<span class="v2-raid-bar-seg is-shield" style="width:${shieldPct}%"></span>` : ''}
+                          ${buffPct > 0 ? `<span class="v2-raid-bar-seg is-buff" style="width:${buffPct}%"></span>` : ''}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : ''}
+              ${highlights.length ? `
+                <ul class="v2-raid-highlights">
+                  ${highlights.map((h) => `<li>${esc(h)}</li>`).join('')}
+                </ul>
+              ` : ''}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    return `
+      <div class="ink-card v2-raid-card" id="coop-raid-card">
+        <div class="v-card-head">
+          <span class="v-card-title">${uiIco('soul', 'gold', 'is-sm')}<span>山海协作秘境 · 五职配合本</span></span>
+          <span class="v-pill ${dailyLeft > 0 ? 'is-jade' : 'is-red'}">今日余 ${dailyLeft}/${dailyMax}</span>
+        </div>
+
+        <div class="v2-raid-coverage" aria-label="五职覆盖灯条">
+          ${rolesDef.map((r) => {
+            const ok = coveredSet.has(r.id);
+            return `<span class="v2-raid-cov-pill ${ok ? 'is-covered' : 'is-missing'}">${ok ? '✓' : '✗'}${esc(r.short)}</span>`;
+          }).join('')}
+          <span class="v2-raid-cov-status ${missingList.length ? 'is-warn' : 'is-ok'}">
+            ${missingList.length ? `缺：${esc(missingList.join('·'))}` : '五职齐备 · 阵势圆满'}
+          </span>
+          ${missingList.length ? `<button type="button" class="btn-ink btn-xs" data-raid-autofill="1">一键补齐</button>` : ''}
+        </div>
+
+        <div class="v2-raid-squad-grid" aria-label="五人协作编队">
+          <div class="v2-raid-slot is-self">
+            <div class="v2-raid-slot-top">
+              <span class="v2-raid-slot-name">${esc(selfShortName)}</span>
+              <span class="v2-raid-slot-tag">本尊</span>
+            </div>
+            <span class="v2-raid-self-role" title="由八卦剑盘自动判定">${esc(playerRoleLabel)}</span>
+          </div>
+          ${squadRoles.map((roleId, idx) => {
+            const def = roleById[roleId] || rolesDef[idx] || rolesDef[0];
+            return `
+              <div class="v2-raid-slot">
+                <div class="v2-raid-slot-top">
+                  <span class="v2-raid-slot-name">队友${idx + 1}</span>
+                </div>
+                <select class="v2-raid-mate-sel" data-raid-mate-idx="${idx}" aria-label="队友${idx + 1}职能">
+                  ${rolesDef.map((opt) => `<option value="${esc(opt.id)}" ${opt.id === def.id ? 'selected' : ''}>${esc(opt.label)}</option>`).join('')}
+                </select>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="v2-raid-list">
+          ${raids.map((r) => {
+            const unlocked = r.unlocked !== false;
+            const canGo = unlocked && dailyLeft > 0;
+            const mechs = Array.isArray(r.mechanics) ? r.mechanics : [];
+            return `
+              <div class="v2-raid-item ${unlocked ? '' : 'is-locked'}">
+                <div class="v2-raid-item-head">
+                  <div class="v2-raid-item-title">
+                    <strong>${esc(r.name || r.id)}</strong>
+                    <span class="v2-raid-boss-meta">${esc(r.boss_name || '')}${Number(r.boss_hp || 0) > 0 ? ` · 血${fmtNum(r.boss_hp)}` : ''}</span>
+                  </div>
+                  ${r.req_realm ? `<span class="v-pill ${unlocked ? 'is-jade' : ''}">${esc(r.req_realm)}</span>` : ''}
+                </div>
+                ${mechs.length ? `
+                  <div class="v2-raid-mech-pills">
+                    ${mechs.map((m) => `<span class="v2-raid-mech-pill">${esc(m)}</span>`).join('')}
+                  </div>
+                ` : ''}
+                <div class="v2-raid-item-foot">
+                  <span class="v2-raid-reward">赏：${esc(r.reward_desc || '灵金 · 稀世秘宝')}</span>
+                  <button type="button" class="btn-ink btn-xs ${canGo ? 'is-primary' : ''} v2-raid-go-btn" data-xx-raid-go="${esc(r.id)}" ${canGo ? '' : 'disabled'}>
+                    ${!unlocked ? `需${esc(r.req_realm || '破境')}` : dailyLeft <= 0 ? '今日已尽' : '五人启阵挑战'}
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        ${reportHtml}
+      </div>
+    `;
+  }
+
   function renderAdventureTab() {
     const pane = $('#pane-adventure');
     const w = state.world;
     if (!pane || !w) return;
+    if (document.activeElement?.classList?.contains('v2-raid-mate-sel')) return;
     const curArea = String(w.zone?.area || '');
     const ab = readAbility();
     const tomb = w.sword_tomb || {};
@@ -13332,6 +13610,8 @@
           </div>
           ${huntModeBodyHtml}
         </div>
+
+        ${renderCoopRaidCardHtml(w)}
 
         ${spiritRealmsUnlocked ? spiritRealmsCardHtml : ''}
 
@@ -15866,6 +16146,20 @@
     });
 
     $('#pane-adventure')?.addEventListener('change', async (e) => {
+      const raidSel = e.target.closest('[data-raid-mate-idx]');
+      if (raidSel) {
+        const card = $('#coop-raid-card');
+        const sels = card ? Array.from(card.querySelectorAll('[data-raid-mate-idx]')) : [];
+        const roles = sels.length === 4
+          ? sels.map((el) => String(el.value || 'tank'))
+          : ['tank', 'healer', 'buffer', 'aoe'];
+        const res = await doAction('xx_raid_set_squad', { roles });
+        if (res) {
+          playSwordChime('normal');
+          renderAdventureTab();
+        }
+        return;
+      }
       const sel = e.target.closest('[data-xx-mind-field]');
       if (!sel) return;
       const field = sel.dataset.xxMindField || '';
@@ -15877,6 +16171,39 @@
     });
 
     $('#pane-adventure')?.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-raid-autofill]')) {
+        const pRole = String(state.world?.xx?.bagua?.coop_profile?.primary_role || 'burst');
+        const allRoles = ['tank', 'healer', 'buffer', 'aoe', 'burst'];
+        const fill = allRoles.filter((r) => r !== pRole).slice(0, 4);
+        while (fill.length < 4) fill.push('burst');
+        const res = await doAction('xx_raid_set_squad', { roles: fill });
+        if (res) { playSwordChime('normal'); renderAdventureTab(); }
+        return;
+      }
+
+      if (e.target.closest('[data-raid-report-toggle]')) {
+        state.coopRaidReportOpen = !(state.coopRaidReportOpen !== false);
+        playSwordChime('normal');
+        renderAdventureTab();
+        return;
+      }
+      const raidGoBtn = e.target.closest('[data-xx-raid-go]');
+      if (raidGoBtn && !raidGoBtn.disabled) {
+        const raid_id = raidGoBtn.dataset.xxRaidGo || '';
+        const res = await doAction('xx_raid_challenge', { raid_id });
+        if (res) {
+          state.coopRaidReportOpen = true;
+          const rep = res.report || res.last_report || state.world?.xx?.coop_raids?.last_report || null;
+          if (rep?.victory) {
+            InkVfx.spawnSpiritBurst();
+            playSwordChime('victory');
+          } else {
+            playSwordChime('normal');
+          }
+          renderAdventureTab();
+        }
+        return;
+      }
       const topAdvSegBtn = e.target.closest('[data-adv-top-seg]');
       if (topAdvSegBtn) {
         const nextSeg = topAdvSegBtn.dataset.advTopSeg || 'hunt';

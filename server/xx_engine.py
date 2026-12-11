@@ -590,6 +590,14 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
             "polarity": None,
             "xiang": None,
         },
+        "coop_raids": {
+            "daily_day": "",
+            "daily_used": 0,
+            "daily_max": 3,
+            "squad_roles": ["tank", "healer", "buffer", "aoe"],
+            "last_report": None,
+            "clears": {},
+        },
         "combat": {
             "mp": m_mp,
             "dan_poison": 0.0,
@@ -650,12 +658,13 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
             else:
                 xx.setdefault(k, v)
     # Deep ensure nested dicts
-    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "wardrobe", "locks", "sword_elements", "bagua", "soul_worker", "combat", "guide8"):
+    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "wardrobe", "locks", "sword_elements", "bagua", "coop_raids", "soul_worker", "combat", "guide8"):
         sub_b = base[nest]
         sub_x = xx.setdefault(nest, {})
         for nk, nv in sub_b.items():
             if nk not in sub_x:
                 sub_x[nk] = nv
+    _refresh_daily_coop_raids(xx)
     bg_nodes = xx["bagua"].setdefault("nodes", {})
     if not isinstance(bg_nodes, dict):
         bg_nodes = {}
@@ -3706,6 +3715,90 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         engine._log(f"☯ 参悟太极八卦盘：点亮「{spec['name']}」{lv_txt}！")
         return True, f"已点亮「{spec['name']}」{lv_txt}！", extra
 
+    # 36. xx_raid_set_squad (set 4 AI teammate Bagua roles for 5-player coop raids)
+    if act == "xx_raid_set_squad":
+        roles = body.get("roles")
+        if not isinstance(roles, list) or len(roles) != 4:
+            raise ValueError("五人共斗剑阵需配置 4 名道友定位")
+        cleaned: list[str] = []
+        for r in roles:
+            rs = str(r or "").strip()
+            if rs not in _VALID_COOP_ROLES:
+                raise ValueError(f"无效的八卦团队定位：{rs}")
+            cleaned.append(rs)
+        cr = _refresh_daily_coop_raids(xx)
+        cr["squad_roles"] = cleaned
+        role_names = "、".join(CAT.COOP_ROLES_META[r]["short"] for r in cleaned)
+        extra["squad_roles"] = list(cleaned)
+        engine._log(f"⚔ 调整五人共斗剑阵：道友定位【{role_names}】")
+        return True, f"已更新共斗道友定位：{role_names}", extra
+
+    # 37. xx_raid_challenge (run 10-round 5-member tactical Bagua coop raid)
+    if act == "xx_raid_challenge":
+        raid_id = str(body.get("raid_id") or "").strip()
+        raid = CAT.COOP_RAID_MAP.get(raid_id)
+        if not raid:
+            raise ValueError("未找到对应的五人共斗秘境")
+        if r_stage < int(raid["req_stage"]):
+            raise ValueError(f"境界不足，挑战「{raid['name']}」需达到「{raid['req_realm']}」")
+        cr = _refresh_daily_coop_raids(xx)
+        if int(cr["daily_used"]) >= int(cr["daily_max"]):
+            raise ValueError(f"今日共斗胜场次数已达上限（{cr['daily_used']}/{cr['daily_max']}），明日重置")
+
+        report = _simulate_coop_raid(engine, st, xx, raid)
+        if report["victory"]:
+            cr["daily_used"] = int(cr["daily_used"]) + 1
+            cr["clears"][raid_id] = int(cr["clears"].get(raid_id, 0)) + 1
+
+            rw = raid["rewards"]
+            gold_gain = int(rw["gold"])
+            st["gold"] = int(st.get("gold", 0)) + gold_gain
+
+            items_out: list[dict] = []
+            chest_id = str(rw["chest_id"])
+            add_item(xx, r_stage, chest_id, 1, quality="common")
+            items_out.append({
+                "item_id": chest_id,
+                "name": CAT.ITEMS[chest_id]["name"],
+                "qty": 1,
+                "quality": "common",
+            })
+
+            ess_pool = ("ess_metal", "ess_wood", "ess_water", "ess_fire", "ess_earth")
+            ess_counts: dict[str, int] = {}
+            for _ in range(max(1, int(rw.get("ess_qty", 2)))):
+                eid = random.choice(ess_pool)
+                ess_counts[eid] = ess_counts.get(eid, 0) + 1
+            for eid, eqty in ess_counts.items():
+                add_item(xx, r_stage, eid, eqty, quality="common")
+                items_out.append({
+                    "item_id": eid,
+                    "name": CAT.ITEMS[eid]["name"],
+                    "qty": eqty,
+                    "quality": "common",
+                })
+
+            if random.random() < 0.25:
+                add_item(xx, r_stage, "manual_sword_scroll", 1, quality="rare")
+                items_out.append({
+                    "item_id": "manual_sword_scroll",
+                    "name": CAT.ITEMS["manual_sword_scroll"]["name"],
+                    "qty": 1,
+                    "quality": "rare",
+                })
+
+            report["rewards"] = {"gold": gold_gain, "items": items_out}
+            cr["last_report"] = report
+            extra["raid_report"] = report
+            engine._log(f"🏆 五人共斗凯旋！{report['rounds']}回合斩杀「{raid['boss_name']}」，获灵金+{gold_gain}、{CAT.ITEMS[chest_id]['name']}×1！")
+            return True, f"共斗大捷！{report['rounds']}回合击败「{raid['boss_name']}」，获得灵金+{gold_gain}与秘境奇珍！", extra
+
+        cr["last_report"] = report
+        extra["raid_report"] = report
+        miss_txt = "、".join(CAT.COOP_ROLES_META[r]["short"] for r in report["missing_roles"]) if report["missing_roles"] else "战力"
+        engine._log(f"⚔ 共斗「{raid['name']}」暂未能破阵（不消耗今日胜场次数），建议补齐【{miss_txt}】后重试！")
+        return True, f"未能攻破「{raid['name']}」（不扣除胜场次数），建议调整阵容补齐【{miss_txt}】再战！", extra
+
     return False, "", {}
 
 
@@ -3813,6 +3906,383 @@ def _calc_bagua_bonuses(xx: dict, forge_lv: int = 0) -> dict[str, float]:
     return totals
 
 
+_VALID_COOP_ROLES: tuple[str, ...] = ("burst", "aoe", "buffer", "healer", "tank")
+_AI_SWORDMATE_NAMES: dict[str, str] = {
+    "burst": "破穹·赤霄",
+    "aoe": "疾风·雷鸣",
+    "buffer": "灵韵·风眠",
+    "healer": "寒渊·清澜",
+    "tank": "玄岳·石坚",
+}
+
+
+def _refresh_daily_coop_raids(xx: dict) -> dict:
+    today = date.today().isoformat()
+    cr = xx.setdefault("coop_raids", {
+        "daily_day": today,
+        "daily_used": 0,
+        "daily_max": 3,
+        "squad_roles": ["tank", "healer", "buffer", "aoe"],
+        "last_report": None,
+        "clears": {},
+    })
+    if str(cr.get("daily_day") or "") != today:
+        cr["daily_day"] = today
+        cr["daily_used"] = 0
+    cr["daily_max"] = 3
+    cr["daily_used"] = max(0, int(cr.get("daily_used", 0)))
+    roles = cr.get("squad_roles")
+    if not isinstance(roles, list) or len(roles) != 4 or any(r not in _VALID_COOP_ROLES for r in roles):
+        cr["squad_roles"] = ["tank", "healer", "buffer", "aoe"]
+    if not isinstance(cr.get("clears"), dict):
+        cr["clears"] = {}
+    return cr
+
+
+def _calc_bagua_coop_profile(st: dict, xx: dict) -> dict:
+    """Aggregate coop_stats from unlocked Bagua nodes (amplified by 1 + forge_lv * 0.05) and determine primary role."""
+    bg = xx.get("bagua") or {}
+    nodes = bg.get("nodes") or {"taiji_core": 1}
+    forge_lv = max(0, int((st.get("flying_sword") or {}).get("forge_lv", 0)))
+    amp = _sword_bagua_amp(forge_lv)
+    metrics: dict[str, float] = {
+        "break_armor_pct": 0.0,
+        "execute_pct": 0.0,
+        "aoe_cleave": 0.0,
+        "team_atk_pct": 0.0,
+        "team_haste_pct": 0.0,
+        "team_heal_pct": 0.0,
+        "team_shield_pct": 0.0,
+        "taunt_power": 0.0,
+    }
+    for nid, lv_raw in nodes.items():
+        lv = max(0, int(lv_raw or 0))
+        if lv <= 0:
+            continue
+        spec = CAT.BAGUA_NODE_MAP.get(nid)
+        if not spec:
+            continue
+        for k, v in (spec.get("coop_stats") or {}).items():
+            if k in metrics:
+                metrics[k] = round(metrics[k] + float(v) * lv * amp, 2)
+
+    scores = {
+        "burst": metrics["break_armor_pct"] * 2.0 + metrics["execute_pct"] * 1.2,
+        "aoe": metrics["aoe_cleave"] * 12.0 + metrics["team_haste_pct"] * 0.4,
+        "buffer": metrics["team_atk_pct"] * 2.5 + metrics["team_haste_pct"] * 1.8,
+        "healer": metrics["team_heal_pct"] * 2.2,
+        "tank": metrics["team_shield_pct"] * 2.2 + metrics["taunt_power"] * 0.4,
+    }
+    best_role, best_score = max(scores.items(), key=lambda kv: kv[1])
+    primary_role = best_role if best_score > 0.0 else "balanced"
+    meta = CAT.COOP_ROLES_META.get(primary_role, CAT.COOP_ROLES_META["balanced"])
+    return {
+        "primary_role": primary_role,
+        "role_name": meta["name"],
+        "role_short": meta["short"],
+        "role_desc": meta["desc"],
+        "metrics": metrics,
+    }
+
+
+def _simulate_coop_raid(engine: object, st: dict, xx: dict, raid: dict) -> dict:
+    """Run a 10-round 5-member tactical Bagua coop raid simulation."""
+    stats = engine._stats()
+    r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
+    coop_profile = _calc_bagua_coop_profile(st, xx)
+    cr = _refresh_daily_coop_raids(xx)
+    squad_roles = list(cr["squad_roles"])
+
+    dc_avg = max(10.0, (float(stats.get("dc_min", 15)) + float(stats.get("dc_max", 20))) * 0.5)
+    crit_rate = max(0.05, min(0.85, float(stats.get("crit_rate", 10.0)) / 100.0))
+    crit_dmg_mult = max(1.3, float(stats.get("crit_dmg", 150.0)) / 100.0)
+    mit_pct = max(0.0, min(0.65, float(stats.get("mitigation_pct", 20.0)) / 100.0))
+    player_max_hp = max(120.0, float(stats.get("max_hp", 200)))
+
+    # Five-member sword array scaling so each round represents a full tactical volley
+    stage_idx = max(0, r_stage - 1)
+    array_atk_scale = 18.0 * (2.6 ** stage_idx)
+    array_hp_scale = 3.2 * (1.8 ** stage_idx)
+
+    player_base_atk = dc_avg * array_atk_scale
+    player_raid_hp = player_max_hp * array_hp_scale
+    p_role = str(coop_profile["primary_role"])
+    p_metrics = coop_profile["metrics"]
+
+    # Build 5-member roster: player + 4 AI swordmates (~82% power)
+    members: list[dict] = [
+        {
+            "is_player": True,
+            "name": str(st.get("name") or "本尊剑修"),
+            "role": p_role,
+            "role_name": CAT.COOP_ROLES_META[p_role]["name"],
+            "hp": player_raid_hp,
+            "max_hp": player_raid_hp,
+            "shield_hp": 0.0,
+            "atk": player_base_atk,
+            "mit": mit_pct,
+            "metrics": dict(p_metrics),
+            "poison": 0,
+            "dmg": 0.0,
+            "heal": 0.0,
+            "shield": 0.0,
+            "buff_contrib": 0.0,
+        }
+    ]
+
+    role_count: dict[str, int] = {}
+    for ai_role in squad_roles:
+        role_count[ai_role] = role_count.get(ai_role, 0) + 1
+        suffix = f"·{role_count[ai_role]}" if role_count[ai_role] > 1 else ""
+        ai_metrics = {
+            "break_armor_pct": 14.0 if ai_role == "burst" else 0.0,
+            "execute_pct": 24.0 if ai_role == "burst" else 0.0,
+            "aoe_cleave": 4.0 if ai_role == "aoe" else 0.0,
+            "team_atk_pct": 16.0 if ai_role == "buffer" else 0.0,
+            "team_haste_pct": 14.0 if ai_role == "buffer" else 0.0,
+            "team_heal_pct": 20.0 if ai_role == "healer" else 0.0,
+            "team_shield_pct": 18.0 if ai_role == "tank" else 0.0,
+            "taunt_power": 80.0 if ai_role == "tank" else 0.0,
+        }
+        ai_hp_mult = 1.25 if ai_role == "tank" else 0.82
+        ai_hp = player_raid_hp * ai_hp_mult
+        members.append({
+            "is_player": False,
+            "name": f"{_AI_SWORDMATE_NAMES[ai_role]}{suffix}",
+            "role": ai_role,
+            "role_name": CAT.COOP_ROLES_META[ai_role]["name"],
+            "hp": ai_hp,
+            "max_hp": ai_hp,
+            "shield_hp": 0.0,
+            "atk": player_base_atk * 0.82,
+            "mit": min(0.72, mit_pct + (0.14 if ai_role == "tank" else 0.0)),
+            "metrics": ai_metrics,
+            "poison": 0,
+            "dmg": 0.0,
+            "heal": 0.0,
+            "shield": 0.0,
+            "buff_contrib": 0.0,
+        })
+
+    # Role coverage across the 5 members
+    all_roles = {m["role"] for m in members}
+    role_coverage = {
+        "tank": "tank" in all_roles,
+        "healer": "healer" in all_roles,
+        "buffer": "buffer" in all_roles,
+        "aoe": "aoe" in all_roles,
+        "burst": "burst" in all_roles,
+    }
+    missing_roles = [r for r in ("tank", "healer", "buffer", "aoe", "burst") if not role_coverage[r]]
+
+    boss_hp_max = float(raid["boss_hp"])
+    boss_hp = boss_hp_max
+    boss_atk = float(raid["boss_atk"])
+    adds_alive = 0
+    highlights: list[str] = []
+    role_dmg_mult = {
+        "burst": 1.35,
+        "aoe": 1.05,
+        "buffer": 0.78,
+        "healer": 0.62,
+        "tank": 0.68,
+        "balanced": 1.00,
+    }
+
+    def _apply_damage_to_member(m: dict, raw_dmg: float) -> float:
+        dmg_after_mit = max(1.0, raw_dmg * (1.0 - float(m["mit"])))
+        if m["shield_hp"] > 0.0:
+            absorbed = min(m["shield_hp"], dmg_after_mit)
+            m["shield_hp"] -= absorbed
+            dmg_after_mit -= absorbed
+        if dmg_after_mit > 0.0:
+            m["hp"] = max(0.0, m["hp"] - dmg_after_mit)
+        return dmg_after_mit
+
+    rounds_fought = 0
+    for rd in range(1, 11):
+        alive = [m for m in members if m["hp"] > 0.0]
+        if not alive or boss_hp <= 0.0:
+            break
+        rounds_fought = rd
+
+        # 1. Buffer phase: amplify team ATK & Haste
+        buffers = [m for m in alive if m["role"] == "buffer"]
+        team_atk_bonus = 0.0
+        team_haste_bonus = 0.0
+        for bf in buffers:
+            atk_p = max(12.0, float(bf["metrics"].get("team_atk_pct", 0.0)))
+            haste_p = max(10.0, float(bf["metrics"].get("team_haste_pct", 0.0)))
+            team_atk_bonus += atk_p
+            team_haste_bonus += haste_p
+        team_atk_bonus = min(55.0, team_atk_bonus)
+        team_haste_bonus = min(45.0, team_haste_bonus)
+        buff_mult = (1.0 + team_atk_bonus / 100.0) * (1.0 + team_haste_bonus / 100.0)
+
+        # 2. Tank shield phase: refresh team shield before boss mechanics
+        tanks = [m for m in alive if m["role"] == "tank"]
+        if tanks:
+            for tk in tanks:
+                sh_pct = max(12.0, float(tk["metrics"].get("team_shield_pct", 0.0)))
+                per_member_shield = tk["max_hp"] * min(0.32, sh_pct / 100.0)
+                for mate in alive:
+                    mate["shield_hp"] = max(mate["shield_hp"], per_member_shield)
+                    tk["shield"] += per_member_shield
+
+        # 3. Boss mechanics by round
+        # Round 4 / 7: Summon Adds (妖潮小怪)
+        if rd in (4, 7):
+            adds_alive = 3
+            aoes = [m for m in alive if m["role"] == "aoe"]
+            if aoes:
+                adds_alive = 0
+                aoe_lead = aoes[0]
+                aoe_lead["dmg"] += aoe_lead["atk"] * 0.65
+                highlights.append(f"第{rd}回合：{raid['boss_name']}召出妖潮小怪，{aoe_lead['name']}【疾风群攻】瞬清妖潮并回流全队剑意！")
+            else:
+                highlights.append(f"第{rd}回合：{raid['boss_name']}召出妖潮小怪（缺少群攻），Boss获得45%减伤且妖潮围攻全队！")
+
+        # Round 2 / 5 / 8: Heavy Snipe (点名重击)
+        if rd in (2, 5, 8):
+            if tanks:
+                tk = tanks[0]
+                snipe_raw = boss_atk * 1.45
+                _apply_damage_to_member(tk, snipe_raw)
+                highlights.append(f"第{rd}回合：{raid['boss_name']}施放【点名重击】，{tk['name']}开启玄岳嘲讽与剑罡护盾稳稳吃下！")
+            else:
+                dps_pool = [m for m in alive if m["role"] in ("burst", "aoe", "buffer", "balanced")] or alive
+                target = random.choice(dps_pool)
+                snipe_raw = boss_atk * 2.2
+                taken = _apply_damage_to_member(target, snipe_raw)
+                ko_txt = "（重伤倒地！）" if target["hp"] <= 0.0 else ""
+                highlights.append(f"第{rd}回合：{raid['boss_name']}【点名重击】无人嘲讽，重创{target['name']}造成{int(round(taken))}点伤害{ko_txt}")
+
+        # Round 3 / 6 / 9: Poison Mist (毒雾瘴气)
+        if rd in (3, 6, 9):
+            healers = [m for m in alive if m["role"] == "healer"]
+            if healers:
+                hl = healers[0]
+                heal_pct = max(16.0, float(hl["metrics"].get("team_heal_pct", 0.0)))
+                for mate in alive:
+                    mate["poison"] = 0
+                    h_amt = mate["max_hp"] * min(0.36, (14.0 + heal_pct * 0.6) / 100.0)
+                    actual_h = min(mate["max_hp"] - mate["hp"], h_amt)
+                    mate["hp"] = min(mate["max_hp"], mate["hp"] + h_amt)
+                    hl["heal"] += max(actual_h, h_amt * 0.35)
+                highlights.append(f"第{rd}回合：{raid['boss_name']}散布【毒雾瘴气】，{hl['name']}施展寒渊甘霖瞬间净化全队并回春！")
+            else:
+                for mate in alive:
+                    mate["poison"] = min(3, int(mate["poison"]) + 1)
+                highlights.append(f"第{rd}回合：{raid['boss_name']}散布【毒雾瘴气】（缺少治疗），全队深陷剧毒持续掉血！")
+
+        # Ongoing Boss basic cleave & poison DoT & adds chip damage
+        alive = [m for m in members if m["hp"] > 0.0]
+        if not alive:
+            break
+        for mate in alive:
+            # Boss normal attack hits tank harder or random splash
+            if tanks and mate is tanks[0]:
+                _apply_damage_to_member(mate, boss_atk * 0.85)
+            else:
+                _apply_damage_to_member(mate, boss_atk * (0.28 if tanks else 0.55))
+            if mate["poison"] > 0:
+                _apply_damage_to_member(mate, boss_atk * 0.65 * mate["poison"])
+            if adds_alive > 0:
+                _apply_damage_to_member(mate, boss_atk * 0.50)
+
+        # Healer steady round sustain
+        alive = [m for m in members if m["hp"] > 0.0]
+        if not alive:
+            break
+        for hl in [m for m in alive if m["role"] == "healer"]:
+            heal_pct = max(14.0, float(hl["metrics"].get("team_heal_pct", 0.0)))
+            for mate in alive:
+                if mate["hp"] < mate["max_hp"]:
+                    h_amt = mate["max_hp"] * min(0.24, (10.0 + heal_pct * 0.4) / 100.0)
+                    actual_h = min(mate["max_hp"] - mate["hp"], h_amt)
+                    mate["hp"] = min(mate["max_hp"], mate["hp"] + h_amt)
+                    hl["heal"] += actual_h
+
+        # 4. Team Offense phase
+        alive = [m for m in members if m["hp"] > 0.0]
+        if not alive:
+            break
+        bursts = [m for m in alive if m["role"] == "burst"]
+        armor_break_pct = 0.0
+        for br in bursts:
+            armor_break_pct += max(10.0, float(br["metrics"].get("break_armor_pct", 0.0)))
+        armor_break_pct = min(40.0, armor_break_pct)
+        armor_mult = 1.0 + armor_break_pct / 100.0
+        adds_dr = 0.55 if adds_alive > 0 else 1.0
+        sword_intent_bonus = 1.10 if (rd in (4, 7) and any(m["role"] == "aoe" for m in alive)) else 1.0
+        is_execute_phase = (boss_hp / boss_hp_max) <= 0.35
+
+        if rd == 1 and bursts:
+            highlights.append(f"第1回合：{bursts[0]['name']}挂上【破罡印】（全队增伤+{int(round(armor_break_pct))}%），五人剑阵齐鸣！")
+
+        round_total_buff_extra = 0.0
+        for m in alive:
+            base_hit = m["atk"] * role_dmg_mult.get(m["role"], 1.0)
+            # Crit expectation with slight variance
+            is_crit = random.random() < (crit_rate + (0.12 if m["role"] == "burst" else 0.0))
+            c_mult = crit_dmg_mult if is_crit else 1.0
+            exec_mult = 1.0
+            if is_execute_phase and m["role"] == "burst":
+                exec_pct = max(18.0, float(m["metrics"].get("execute_pct", 0.0)))
+                exec_mult = 1.0 + min(0.65, exec_pct / 100.0)
+            raw_unbuffed = base_hit * c_mult * armor_mult * adds_dr * sword_intent_bonus * exec_mult * random.uniform(0.94, 1.06)
+            final_dmg = raw_unbuffed * buff_mult
+            round_total_buff_extra += max(0.0, final_dmg - raw_unbuffed)
+            m["dmg"] += final_dmg
+            boss_hp -= final_dmg
+
+        if buffers and round_total_buff_extra > 0.0:
+            per_buf = round_total_buff_extra / len(buffers)
+            for bf in buffers:
+                bf["buff_contrib"] += per_buf
+
+        if is_execute_phase and bursts and boss_hp <= 0.0:
+            highlights.append(f"第{rd}回合：{bursts[0]['name']}触发低血斩杀，一剑破穹终结{raid['boss_name']}！")
+        elif adds_alive > 0:
+            adds_alive = max(0, adds_alive - 1)
+
+    victory = boss_hp <= 0.0
+    if not victory:
+        if not any(m["hp"] > 0.0 for m in members):
+            highlights.append(f"第{rounds_fought}回合：全队力竭落败，建议补齐缺失定位后重整剑阵！")
+        else:
+            highlights.append(f"第10回合：{raid['boss_name']}触发狂暴倒计时（剩余气血 {int(round(max(0.0, boss_hp)))}），输出不足！")
+
+    members_out = [
+        {
+            "name": m["name"],
+            "role": m["role"],
+            "role_name": m["role_name"],
+            "dmg": int(round(m["dmg"])),
+            "heal": int(round(m["heal"])),
+            "shield": int(round(m["shield"])),
+            "buff_contrib": int(round(m["buff_contrib"])),
+            "alive": m["hp"] > 0.0,
+        }
+        for m in members
+    ]
+
+    return {
+        "raid_id": raid["id"],
+        "raid_name": raid["name"],
+        "boss_name": raid["boss_name"],
+        "victory": victory,
+        "rounds": rounds_fought,
+        "boss_hp_left": max(0, int(round(boss_hp))),
+        "boss_hp_max": int(round(boss_hp_max)),
+        "role_coverage": role_coverage,
+        "missing_roles": missing_roles,
+        "members": members_out,
+        "highlights": highlights[:8],
+        "rewards": {"gold": 0, "items": []},
+    }
+
+
 def _compute_bagua_view(st: dict, xx: dict) -> dict:
     """Compute concentric 5-ring Taiji-Bagua Talent Wheel state for snapshot & unlock validation."""
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
@@ -3896,6 +4366,8 @@ def _compute_bagua_view(st: dict, xx: dict) -> dict:
 
         nodes_view.append({
             **spec,
+            "role_tag": str(spec.get("role_tag") or ""),
+            "coop_desc": str(spec.get("coop_desc") or ""),
             "lv": lv,
             "unlocked": lv > 0,
             "maxed": lv >= max_lv,
@@ -3920,6 +4392,7 @@ def _compute_bagua_view(st: dict, xx: dict) -> dict:
         "active_hexagrams": active_hexagrams,
         "bonuses": _calc_bagua_bonuses(xx, forge_lv=int((st.get("flying_sword") or {}).get("forge_lv", 0))),
         "forge_amp_pct": max(0, int((st.get("flying_sword") or {}).get("forge_lv", 0))) * 5,
+        "coop_profile": _calc_bagua_coop_profile(st, xx),
         "nodes": nodes_view,
     }
 
@@ -4378,6 +4851,24 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "last_reaction": str(se.get("last_reaction") or ""),
         },
         "bagua": _compute_bagua_view(st, xx),
+        "coop_raids": (lambda _cr: {
+            "daily_day": str(_cr["daily_day"]),
+            "daily_used": int(_cr["daily_used"]),
+            "daily_max": int(_cr["daily_max"]),
+            "daily_left": max(0, int(_cr["daily_max"]) - int(_cr["daily_used"])),
+            "squad_roles": list(_cr["squad_roles"]),
+            "roles_meta": CAT.COOP_ROLES_META,
+            "clears": dict(_cr["clears"]),
+            "last_report": _cr.get("last_report"),
+            "raids": [
+                {
+                    **r,
+                    "unlocked": r_stage >= int(r["req_stage"]),
+                    "clears": int((_cr.get("clears") or {}).get(r["id"], 0)),
+                }
+                for r in CAT.COOP_RAIDS
+            ],
+        })(_refresh_daily_coop_raids(xx)),
         "combat": {
             "hp": int(st.get("hp", stats["max_hp"])),
             "max_hp": int(stats["max_hp"]),

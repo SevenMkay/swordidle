@@ -1951,3 +1951,583 @@ body.web-world-body .web-act-main {
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+/* ==================== Bagua Team Role Strip & Node Role Badge (sw94-coop) ==================== */
+.v2-coop-role-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 7px;
+  padding: 6px 9px;
+  margin: 6px 0 8px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(251, 248, 239, 0.96) 0%, rgba(241, 234, 216, 0.92) 100%);
+  border: 1px solid var(--v2-bronze-line);
+  box-shadow: inset 0 1px 0 rgba(255, 253, 246, 0.8);
+  font-size: 11.5px;
+  line-height: 1.35;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.v2-coop-role-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--v2-ink-muted);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.v2-coop-role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid rgba(154, 126, 78, 0.55);
+  background: rgba(181, 145, 75, 0.14);
+  color: #6b4b12;
+}
+
+.v2-coop-role-badge.is-role-tank {
+  background: rgba(156, 114, 42, 0.15);
+  border-color: rgba(146, 104, 34, 0.58);
+  color: #6b4910;
+}
+
+.v2-coop-role-badge.is-role-healer {
+  background: rgba(37, 93, 79, 0.14);
+  border-color: rgba(37, 93, 79, 0.52);
+  color: var(--v2-jade);
+}
+
+.v2-coop-role-badge.is-role-buffer {
+  background: rgba(58, 92, 128, 0.13);
+  border-color: rgba(58, 92, 128, 0.5);
+  color: #294c70;
+}
+
+.v2-coop-role-badge.is-role-aoe {
+  background: rgba(43, 107, 92, 0.14);
+  border-color: rgba(43, 107, 92, 0.5);
+  color: #1e594c;
+}
+
+.v2-coop-role-badge.is-role-burst {
+  background: rgba(168, 50, 38, 0.13);
+  border-color: rgba(168, 50, 38, 0.48);
+  color: var(--v2-cinnabar);
+}
+
+.v2-coop-role-metrics {
+  flex: 1 1 140px;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--v2-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.v2-coop-role-metrics b {
+  color: var(--v2-ink);
+  font-weight: 700;
+}
+
+.v2-node-coop-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 6px;
+  margin-top: 6px;
+  padding: 5px 7px;
+  border-radius: 4px;
+  background: rgba(246, 241, 228, 0.85);
+  border: 1px dashed rgba(162, 138, 94, 0.52);
+  font-size: 11px;
+  line-height: 1.35;
+  min-width: 0;
+}
+
+.v2-node-role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid rgba(37, 93, 79, 0.48);
+  background: rgba(37, 93, 79, 0.12);
+  color: var(--v2-jade);
+}
+
+.v2-node-role-badge.is-tag-burst {
+  border-color: rgba(168, 50, 38, 0.48);
+  background: rgba(168, 50, 38, 0.11);
+  color: var(--v2-cinnabar);
+}
+
+.v2-node-role-badge.is-tag-tank {
+  border-color: rgba(154, 110, 34, 0.55);
+  background: rgba(181, 145, 75, 0.15);
+  color: #6d4b12;
+}
+
+.v2-node-role-badge.is-tag-buffer,
+.v2-node-role-badge.is-tag-synergy {
+  border-color: rgba(58, 92, 128, 0.5);
+  background: rgba(58, 92, 128, 0.12);
+  color: #294c70;
+}
+
+.v2-node-coop-desc {
+  flex: 1 1 140px;
+  min-width: 0;
+  color: var(--v2-ink);
+  font-size: 11px;
+}
+
+/* ==================== 5-Player Coop Raid Card (sw94-coop) ==================== */
+.v2-raid-card {
+  position: relative;
+  background:
+    var(--v2-corner-tl) top 4px left 4px / 11px 11px no-repeat,
+    var(--v2-corner-tr) top 4px right 4px / 11px 11px no-repeat,
+    var(--v2-corner-bl) bottom 4px left 4px / 11px 11px no-repeat,
+    var(--v2-corner-br) bottom 4px right 4px / 11px 11px no-repeat,
+    linear-gradient(180deg, var(--v2-paper-hi) 0%, var(--v2-paper-bg) 100%);
+  border: 1px solid var(--v2-bronze-line);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.v2-raid-coverage {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border-radius: 5px;
+  background: rgba(239, 231, 212, 0.72);
+  border: 1px solid rgba(162, 138, 94, 0.44);
+}
+
+.v2-raid-cov-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.v2-raid-cov-pill.is-covered {
+  background: rgba(37, 93, 79, 0.15);
+  border: 1px solid rgba(37, 93, 79, 0.54);
+  color: var(--v2-jade);
+}
+
+.v2-raid-cov-pill.is-missing {
+  background: rgba(168, 50, 38, 0.13);
+  border: 1px solid rgba(168, 50, 38, 0.56);
+  color: var(--v2-cinnabar);
+}
+
+.v2-raid-cov-status {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.v2-raid-cov-status.is-ok {
+  color: var(--v2-jade);
+}
+
+.v2-raid-cov-status.is-warn {
+  color: var(--v2-cinnabar);
+}
+
+.v2-raid-squad-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.v2-raid-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 5px 6px;
+  border-radius: 5px;
+  background: rgba(255, 253, 247, 0.9);
+  border: 1px solid rgba(162, 138, 94, 0.45);
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.v2-raid-slot.is-self {
+  background: linear-gradient(180deg, rgba(244, 236, 214, 0.95) 0%, rgba(235, 224, 198, 0.9) 100%);
+  border-color: var(--v2-bronze-gold);
+}
+
+.v2-raid-slot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  min-width: 0;
+}
+
+.v2-raid-slot-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--v2-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v2-raid-slot-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgba(37, 93, 79, 0.14);
+  color: var(--v2-jade);
+  flex-shrink: 0;
+}
+
+.v2-raid-self-role {
+  font-size: 11px;
+  font-weight: 800;
+  color: #6b4910;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 0;
+}
+
+.v2-raid-mate-sel {
+  width: 100%;
+  min-width: 0;
+  padding: 2px 3px;
+  border-radius: 3px;
+  border: 1px solid rgba(154, 130, 88, 0.56);
+  background: #fffdf8;
+  color: var(--v2-ink);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.v2-raid-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.v2-raid-item {
+  padding: 8px 9px;
+  border-radius: 6px;
+  background: rgba(255, 253, 248, 0.88);
+  border: 1px solid rgba(162, 138, 94, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.v2-raid-item.is-locked {
+  opacity: 0.72;
+  background: rgba(239, 232, 216, 0.72);
+}
+
+.v2-raid-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.v2-raid-item-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.v2-raid-item-title strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--v2-ink);
+}
+
+.v2-raid-boss-meta {
+  font-size: 11px;
+  color: var(--v2-ink-muted);
+}
+
+.v2-raid-mech-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.v2-raid-mech-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgba(168, 50, 38, 0.08);
+  border: 1px solid rgba(168, 50, 38, 0.28);
+  color: #7d251b;
+}
+
+.v2-raid-item-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  min-width: 0;
+}
+
+.v2-raid-reward {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--v2-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.v2-raid-go-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Latest 5-Player Coop Raid Report */
+.v2-raid-report {
+  margin-top: 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(154, 130, 88, 0.56);
+  background: linear-gradient(180deg, rgba(252, 248, 238, 0.96) 0%, rgba(242, 235, 217, 0.94) 100%);
+  overflow: hidden;
+}
+
+.v2-raid-report-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px;
+  border: none;
+  background: transparent;
+  color: var(--v2-ink);
+  cursor: pointer;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.v2-raid-report-head-l {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.v2-raid-seal {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.v2-raid-seal.is-win {
+  background: rgba(37, 93, 79, 0.16);
+  border: 1px solid var(--v2-jade);
+  color: var(--v2-jade);
+}
+
+.v2-raid-seal.is-lose {
+  background: rgba(168, 50, 38, 0.14);
+  border: 1px solid var(--v2-cinnabar);
+  color: var(--v2-cinnabar);
+}
+
+.v2-raid-report-chev {
+  font-size: 11px;
+  color: var(--v2-ink-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.v2-raid-report-body {
+  padding: 0 9px 9px;
+  border-top: 1px dashed rgba(162, 138, 94, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.v2-raid-report-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding-top: 6px;
+  font-size: 11px;
+  color: var(--v2-ink-muted);
+}
+
+.v2-raid-rewards {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #6b4b12;
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: rgba(181, 145, 75, 0.13);
+  border: 1px solid rgba(181, 145, 75, 0.36);
+}
+
+.v2-raid-members {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.v2-raid-member-row {
+  padding: 5px 7px;
+  border-radius: 4px;
+  background: rgba(255, 253, 248, 0.88);
+  border: 1px solid rgba(162, 138, 94, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.v2-raid-member-row.is-fallen {
+  opacity: 0.68;
+  border-color: rgba(168, 50, 38, 0.35);
+}
+
+.v2-raid-member-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.v2-raid-member-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--v2-ink);
+  min-width: 0;
+}
+
+.v2-raid-member-role {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgba(162, 138, 94, 0.16);
+  color: var(--v2-ink-muted);
+}
+
+.v2-raid-member-fallen {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--v2-cinnabar);
+}
+
+.v2-raid-member-nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  font-size: 10.5px;
+  color: var(--v2-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-raid-member-nums b {
+  color: var(--v2-ink);
+}
+
+.v2-raid-contrib-bars {
+  display: flex;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(162, 138, 94, 0.2);
+  overflow: hidden;
+  gap: 1px;
+}
+
+.v2-raid-bar-seg {
+  height: 100%;
+  min-width: 2px;
+}
+
+.v2-raid-bar-seg.is-dmg { background: #a83226; }
+.v2-raid-bar-seg.is-heal { background: #255d4f; }
+.v2-raid-bar-seg.is-shield { background: #b5914b; }
+.v2-raid-bar-seg.is-buff { background: #3b638a; }
+
+.v2-raid-highlights {
+  margin: 0;
+  padding: 5px 8px 5px 20px;
+  border-radius: 4px;
+  background: rgba(239, 231, 212, 0.65);
+  border: 1px solid rgba(162, 138, 94, 0.34);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--v2-ink);
+}
+
+.v2-raid-highlights li + li {
+  margin-top: 2px;
+}
+
+@media (max-width: 480px) {
+  .v2-raid-squad-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .v2-raid-slot.is-self {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 8px;
+  }
+  .v2-raid-cov-status {
+    width: 100%;
+    margin-left: 0;
+  }
+}

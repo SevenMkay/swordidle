@@ -1094,6 +1094,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「道生一，一生二，二生四，四生八，八卦定吉凶，吉凶生大业。」",
         "desc": "本命飞剑之源。每突破 1 小层获 +1 悟道卦点，每渡劫 1 大境界获 +3 悟道卦点。",
         "soul_hint": "万剑归宗之基",
+        "role_tag": "",
+        "coop_desc": "万脉归元，团队全能基石",
+        "coop_stats": {},
         "stats": {"atk_pct": 4, "hp_pct": 4},
     },
     # Ring 1 · 第一环 · 两仪（黑白抉择，固定道途；元婴境开启太极鱼眼跨阴阳）
@@ -1105,6 +1108,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「乾阳炽白，剑锋所指，一念破万法。」",
         "desc": "主爆发、暴击与高频瞬杀。选定后固定阳道流派，至【元婴境】开启太极鱼眼方可跨阴阳兼修。",
         "soul_hint": "飞剑显宣白金锋剑韵",
+        "role_tag": "",
+        "coop_desc": "阳道剑意，偏重破甲爆发与连斩输出",
+        "coop_stats": {},
         "stats": {"crit_pct": 8, "crit_dmg_pct": 25, "atk_pct": 8},
     },
     {
@@ -1115,6 +1121,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「坤阴玄墨，藏锋于渊，绵延不绝。」",
         "desc": "主持续法阵、卦印蚀伤、护盾与续航。选定后固定阴道流派，至【元婴境】开启太极鱼眼方可跨阴阳兼修。",
         "soul_hint": "飞剑显浓墨青幽剑韵",
+        "role_tag": "",
+        "coop_desc": "阴道玄机，偏重阵法增益、治疗与护盾",
+        "coop_stats": {},
         "stats": {"spell_pct": 18, "hp_pct": 14, "def_pct": 10},
     },
     # Ring 2 · 第二环 · 四象（四大核心剑修流派，固定核心职业）
@@ -1126,6 +1135,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「重剑破穹，蓄势斩岳，一击定乾坤。」",
         "desc": "【极致爆发职业】大幅强化暴击倍率与对妖王破甲斩杀，外接 ☰乾（天）与 ☲离（火）两脉。",
         "soul_hint": "核心爆发剑修 · 乾/离双脉",
+        "role_tag": "爆发",
+        "coop_desc": "共斗主攻：对妖王破甲 +8%，低血斩杀 +18%",
+        "coop_stats": {"break_armor_pct": 8, "execute_pct": 18},
         "stats": {"atk_pct": 14, "crit_dmg_pct": 30},
     },
     {
@@ -1136,6 +1148,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「剑影流光，疾电连斩，瞬息万剑齐发。」",
         "desc": "【高频连斩职业】大幅提升剑速、暴击率与群攻清场效率，外接 ☳震（雷）与 ☱兑（泽）两脉。",
         "soul_hint": "高速连斩剑修 · 震/兑双脉",
+        "role_tag": "群攻",
+        "coop_desc": "共斗清场：剑雨横扫，额外波及 3 只妖潮小怪",
+        "coop_stats": {"aoe_cleave": 3},
         "stats": {"atk_pct": 12, "crit_pct": 10, "spell_pct": 10},
     },
     {
@@ -1146,6 +1161,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「以阵御剑，风随水涌，卦印生生不息。」",
         "desc": "【持续法阵职业】精通卦印叠伤、冰风控场与剑诀连携，外接 ☴巽（风）与 ☵坎（水）两脉。",
         "soul_hint": "法阵印记剑修 · 巽/坎双脉",
+        "role_tag": "增益",
+        "coop_desc": "共斗灵辅：结阵增幅全队剑攻 +8%、治疗 +8%",
+        "coop_stats": {"team_atk_pct": 8, "team_heal_pct": 8},
         "stats": {"spell_pct": 24, "cult_pct": 10},
     },
     {
@@ -1156,6 +1174,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「不动如山，厚德载剑，以守代攻镇妖邪。」",
         "desc": "【护体续航职业】强化剑罡护盾、气血回复与稳健渡劫，外接 ☶艮（山）与 ☷坤（地）两脉。",
         "soul_hint": "护盾反震剑修 · 艮/坤双脉",
+        "role_tag": "护盾",
+        "coop_desc": "共斗铁壁：嘲讽稳仇 +60，全队剑罡护盾 +10%",
+        "coop_stats": {"team_shield_pct": 10, "taunt_power": 60},
         "stats": {"hp_pct": 22, "def_pct": 22},
     },
     # Ring 3 · 第三环 · 先天八卦八脉（Lv.1~5，取代旧五行并联动本命飞剑剑诀与洞府剑魂）
@@ -1167,6 +1188,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「天行健，君子以自强不息。」",
         "desc": "刚健破防，每级提升剑攻 +7%、暴击率 +2%，解锁庚金系天行飞剑剑诀。",
         "soul_hint": "后期统御全洞府剑魂提速",
+        "role_tag": "爆发",
+        "coop_desc": "共斗破罡：每级破甲 +6%、低血斩杀 +12%",
+        "coop_stats": {"break_armor_pct": 6, "execute_pct": 12},
         "stats": {"atk_pct": 7, "crit_pct": 2},
     },
     {
@@ -1177,6 +1201,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「明两作离，大人以继明照于四方。」",
         "desc": "炽焰焚心，每级提升剑诀伤害 +9%、暴伤 +8%，解锁离火系焚天剑诀。",
         "soul_hint": "呼应离火剑魂 · 司炼丹/灵膳",
+        "role_tag": "爆发",
+        "coop_desc": "共斗焚甲：每级破甲 +5%、炽焰横扫 +1 目标",
+        "coop_stats": {"break_armor_pct": 5, "aoe_cleave": 1},
         "stats": {"spell_pct": 9, "crit_dmg_pct": 8},
     },
     {
@@ -1187,6 +1214,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「洊雷震，君子以恐惧修省。」",
         "desc": "引雷疾斩，每级提升剑攻 +6%、暴击 +3%，唤醒九霄雷鸣剑诀。",
         "soul_hint": "呼应庚金/雷剑魂 · 司锻器",
+        "role_tag": "群攻",
+        "coop_desc": "共斗雷潮：每级群攻横扫 +2 目标、全队急速 +6%",
+        "coop_stats": {"aoe_cleave": 2, "team_haste_pct": 6},
         "stats": {"atk_pct": 6, "crit_pct": 3},
     },
     {
@@ -1197,6 +1227,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「丽泽兑，君子以朋友讲习。」",
         "desc": "锋锐灵动，每级提升剑诀伤害 +7%、暴伤 +7%，精进连击剑意回流。",
         "soul_hint": "呼应庚金剑魂 · 司朱砂制符",
+        "role_tag": "群攻",
+        "coop_desc": "共斗泽锋：每级群攻横扫 +2 目标、破甲 +4%",
+        "coop_stats": {"aoe_cleave": 2, "break_armor_pct": 4},
         "stats": {"spell_pct": 7, "crit_dmg_pct": 7},
     },
     {
@@ -1207,6 +1240,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「随风巽，君子以申命行事。」",
         "desc": "风刃穿云，每级提升剑诀伤害 +8%、修为效率 +4%，解锁青木御风剑诀。",
         "soul_hint": "呼应青木剑魂 · 司采药/伐木",
+        "role_tag": "增益",
+        "coop_desc": "共斗御风：每级全队剑攻 +10%、全队急速 +10%",
+        "coop_stats": {"team_atk_pct": 10, "team_haste_pct": 10},
         "stats": {"spell_pct": 8, "cult_pct": 4},
     },
     {
@@ -1217,6 +1253,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「水洊至，习坎；君子以常德行。」",
         "desc": "寒渊镜影，每级提升剑诀伤害 +9%、防御 +5%，解锁玄水冰缓剑诀。",
         "soul_hint": "呼应葵水剑魂 · 司碧溪垂钓",
+        "role_tag": "治疗",
+        "coop_desc": "共斗甘霖：每级全队治疗与净毒效能 +16%",
+        "coop_stats": {"team_heal_pct": 16},
         "stats": {"spell_pct": 9, "def_pct": 5},
     },
     {
@@ -1227,6 +1266,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「兼山艮，君子以思不出其位。」",
         "desc": "玄岩镇岳，每级提升防御 +9%、气血 +6%，解锁厚土护盾反震剑诀。",
         "soul_hint": "呼应厚土剑魂 · 司玄岩采矿",
+        "role_tag": "护盾",
+        "coop_desc": "共斗镇岳：每级全队剑盾 +12%、嘲讽稳仇 +50",
+        "coop_stats": {"team_shield_pct": 12, "taunt_power": 50},
         "stats": {"def_pct": 9, "hp_pct": 6},
     },
     {
@@ -1237,6 +1279,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「地势坤，君子以厚德载物。」",
         "desc": "生生不息，每级提升气血 +9%、掉宝与灵材丰收 +5%，解锁青莲造化剑诀。",
         "soul_hint": "呼应厚土/青木剑魂 · 司灵仓丰收",
+        "role_tag": "护盾",
+        "coop_desc": "共斗载物：每级全队剑盾 +10%、全队回春 +6%",
+        "coop_stats": {"team_shield_pct": 10, "team_heal_pct": 6},
         "stats": {"hp_pct": 9, "drop_pct": 5},
     },
     # Ring 4 · 第四环 · 十二重卦万物基石（筑基/金丹及元婴跨阴阳解锁终极质变）
@@ -1248,6 +1293,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「火在天上，大有。」",
         "desc": "【乾+离 重卦】所有暴击必附焚天剑火，剑攻 +18%、暴伤 +35%。",
         "soul_hint": "太阳破穹终极重卦",
+        "role_tag": "爆发",
+        "coop_desc": "共斗极爆：团队破甲 +14%、斩杀伤害 +26%",
+        "coop_stats": {"break_armor_pct": 14, "execute_pct": 26},
         "stats": {"atk_pct": 18, "crit_dmg_pct": 35},
     },
     {
@@ -1258,6 +1306,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「飞龙在天，利见大人。」",
         "desc": "【纯乾极境】孤锋破万法，剑攻 +28%、暴击 +10%。",
         "soul_hint": "极致纯阳剑尊",
+        "role_tag": "爆发",
+        "coop_desc": "共斗剑尊：团队破甲 +18%、斩杀伤害 +30%",
+        "coop_stats": {"break_armor_pct": 18, "execute_pct": 30},
         "stats": {"atk_pct": 28, "crit_pct": 10},
     },
     {
@@ -1268,6 +1319,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「泽上有雷，剑电交驰。」",
         "desc": "【震+兑 重卦】连斩叠势，暴击 +12%、剑诀伤害 +22%。",
         "soul_hint": "少阳疾风终极重卦",
+        "role_tag": "群攻",
+        "coop_desc": "共斗雷泽：群攻横扫 +4 目标、全队急速 +12%",
+        "coop_stats": {"aoe_cleave": 4, "team_haste_pct": 12},
         "stats": {"crit_pct": 12, "spell_pct": 22},
     },
     {
@@ -1278,6 +1332,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「重明以丽乎正，乃化成天下。」",
         "desc": "【纯离极境】剑火燎原，剑诀伤害 +30%、暴伤 +25%。",
         "soul_hint": "离火焚天极境",
+        "role_tag": "群攻",
+        "coop_desc": "共斗燎原：群攻横扫 +5 目标、全队急速 +10%",
+        "coop_stats": {"aoe_cleave": 5, "team_haste_pct": 10},
         "stats": {"spell_pct": 30, "crit_dmg_pct": 25},
     },
     {
@@ -1288,6 +1345,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「风行水上，涣；先王以享于帝立庙。」",
         "desc": "【巽+坎 重卦】剑阵广域扩散，剑诀伤害 +26%、修为速率 +14%。",
         "soul_hint": "少阴灵韵终极重卦",
+        "role_tag": "增益",
+        "coop_desc": "共斗大阵：全队剑攻 +14%、全队急速 +12%",
+        "coop_stats": {"team_atk_pct": 14, "team_haste_pct": 12},
         "stats": {"spell_pct": 26, "cult_pct": 14},
     },
     {
@@ -1298,6 +1358,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「地中有山，谦；君子以裒多益寡。」",
         "desc": "【艮+坤 重卦】稳立迎敌泰山不移，气血 +26%、防御 +26%。",
         "soul_hint": "太阴玄岳终极重卦",
+        "role_tag": "护盾",
+        "coop_desc": "共斗谦守：全队剑盾 +16%、嘲讽稳仇 +60",
+        "coop_stats": {"team_shield_pct": 16, "taunt_power": 60},
         "stats": {"hp_pct": 26, "def_pct": 26},
     },
     {
@@ -1308,6 +1371,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「水流而不盈，行险而不失其信。」",
         "desc": "【纯坎极境】剑意如渊，剑诀伤害 +28%、防御 +18%。",
         "soul_hint": "寒渊水法极境",
+        "role_tag": "治疗",
+        "coop_desc": "共斗玄渊：全队治疗与净化效能 +22%",
+        "coop_stats": {"team_heal_pct": 22},
         "stats": {"spell_pct": 28, "def_pct": 18},
     },
     {
@@ -1318,6 +1384,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「至哉坤元，万物资生。」",
         "desc": "【纯坤极境】生机浩瀚，气血 +32%、掉宝丰收 +18%。",
         "soul_hint": "厚德载物极境",
+        "role_tag": "护盾",
+        "coop_desc": "共斗坤元：全队剑盾 +16%、嘲讽稳仇 +60",
+        "coop_stats": {"team_shield_pct": 16, "taunt_power": 60},
         "stats": {"hp_pct": 32, "drop_pct": 18},
     },
     # 跨阴阳四大至尊重卦（元婴境开启太极鱼眼后，连通对侧卦象方可点亮）
@@ -1329,6 +1398,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「水在火上，既济；阴阳合德，冰火双爆。」",
         "desc": "【元婴跨阴阳 · 坎+离】冰火剑印相激爆发，剑攻 +22%、剑诀 +30%、暴伤 +30%。",
         "soul_hint": "元婴太极鱼眼 · 至尊合卦",
+        "role_tag": "合璧",
+        "coop_desc": "阴阳合璧：破甲 +12%、斩杀 +24%，兼济全队治疗 +18%",
+        "coop_stats": {"break_armor_pct": 12, "execute_pct": 24, "team_heal_pct": 18},
         "stats": {"atk_pct": 22, "spell_pct": 30, "crit_dmg_pct": 30},
     },
     {
@@ -1339,6 +1411,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「风雷益，君子以见善则迁。」",
         "desc": "【元婴跨阴阳 · 巽+震】风助雷势，连击唤九天狂雷，剑攻 +20%、暴击 +12%、修为 +18%。",
         "soul_hint": "元婴太极鱼眼 · 至尊合卦",
+        "role_tag": "合璧",
+        "coop_desc": "阴阳合璧：群攻横扫 +4 目标，兼启全队剑攻 +12%、急速 +14%",
+        "coop_stats": {"aoe_cleave": 4, "team_atk_pct": 12, "team_haste_pct": 14},
         "stats": {"atk_pct": 20, "crit_pct": 12, "cult_pct": 18},
     },
     {
@@ -1349,6 +1424,9 @@ BAGUA_NODES: list[dict] = [
         "poem": "「天地交而万物通也，上下交而其志同也。」",
         "desc": "【元婴跨阴阳 · 乾+坤】阴阳合璧，全攻/血/防 +22%、掉宝与修为 +15%。",
         "soul_hint": "元婴太极鱼眼 · 至尊合卦",
+        "role_tag": "合璧",
+        "coop_desc": "阴阳合璧：全队剑盾 +16%、嘲讽 +55，兼启全队剑攻 +12%",
+        "coop_stats": {"team_shield_pct": 16, "taunt_power": 55, "team_atk_pct": 12},
         "stats": {"atk_pct": 22, "hp_pct": 22, "def_pct": 22, "cult_pct": 15, "drop_pct": 15},
     },
     {
@@ -1359,10 +1437,90 @@ BAGUA_NODES: list[dict] = [
         "poem": "「山上有泽，咸；刚柔相感。」",
         "desc": "【元婴跨阴阳 · 兑+艮】刚柔并济，防御 +24%、暴击 +10%、剑诀 +24%。",
         "soul_hint": "元婴太极鱼眼 · 至尊合卦",
+        "role_tag": "合璧",
+        "coop_desc": "阴阳合璧：全队剑盾 +14%、嘲讽 +50，兼附团队破甲 +14%",
+        "coop_stats": {"team_shield_pct": 14, "taunt_power": 50, "break_armor_pct": 14},
         "stats": {"def_pct": 24, "crit_pct": 10, "spell_pct": 24},
     },
 ]
 BAGUA_NODE_MAP: dict[str, dict] = {n["id"]: n for n in BAGUA_NODES}
+
+# ---------------------------------------------------------------------------
+# 11. Bagua 5-Role Coop Raids (五人八卦共斗秘境)
+# ---------------------------------------------------------------------------
+
+COOP_ROLES_META: dict[str, dict] = {
+    "burst":    {"id": "burst",    "name": "破穹爆发", "short": "爆发", "desc": "破罡印破甲与低血斩杀，克制狂暴倒计时"},
+    "aoe":      {"id": "aoe",      "name": "疾风群攻", "short": "群攻", "desc": "剑雨横扫妖潮小怪，破除妖王护阵减伤并回流剑意"},
+    "buffer":   {"id": "buffer",   "name": "灵韵增益", "short": "增益", "desc": "御风结阵提升全队剑攻与急速，放大五人输出"},
+    "healer":   {"id": "healer",   "name": "寒渊治疗", "short": "治疗", "desc": "甘霖回春并净化毒雾瘴气，稳住全队血线"},
+    "tank":     {"id": "tank",     "name": "玄岳护盾", "short": "护盾", "desc": "嘲讽承伤与全队剑罡护盾，化解妖王点名重击"},
+    "balanced": {"id": "balanced", "name": "太极均衡", "short": "均衡", "desc": "尚未专精单一八卦定位，攻守兼备"},
+}
+
+COOP_RAIDS: list[dict] = [
+    {
+        "id": "raid_bamboo_demon",
+        "name": "青竹妖王阵",
+        "req_stage": 1,
+        "req_realm": "炼气境",
+        "boss_name": "蚀骨竹妖王",
+        "boss_hp": 26000,
+        "boss_atk": 190,
+        "mechanics": [
+            "点名重击(需坦盾)",
+            "毒雾瘴气(需奶净化)",
+            "竹魅妖潮(需群攻)",
+            "狂暴倒计时(需爆+拐)",
+        ],
+        "rewards": {
+            "gold": 1600,
+            "chest_id": "chest_wood",
+            "ess_qty": 2,
+        },
+    },
+    {
+        "id": "raid_blood_abyss",
+        "name": "血煞幽渊阵",
+        "req_stage": 2,
+        "req_realm": "筑基境",
+        "boss_name": "幽渊血煞龙",
+        "boss_hp": 145000,
+        "boss_atk": 540,
+        "mechanics": [
+            "龙息碎甲(需坦盾)",
+            "血煞蚀心(需奶净化)",
+            "血傀大潮(需群攻)",
+            "十回合狂暴(需爆+拐)",
+        ],
+        "rewards": {
+            "gold": 4800,
+            "chest_id": "chest_bronze",
+            "ess_qty": 4,
+        },
+    },
+    {
+        "id": "raid_taixu_titan",
+        "name": "太虚剑尊残影",
+        "req_stage": 3,
+        "req_realm": "金丹境",
+        "boss_name": "太虚古剑尊",
+        "boss_hp": 780000,
+        "boss_atk": 1650,
+        "mechanics": [
+            "天剑点杀(需坦盾)",
+            "剑煞侵体(需奶净化)",
+            "剑傀齐鸣(需群攻)",
+            "太虚诛仙阵(需爆+拐)",
+        ],
+        "rewards": {
+            "gold": 14000,
+            "chest_id": "chest_jade",
+            "ess_qty": 6,
+        },
+    },
+]
+COOP_RAID_MAP: dict[str, dict] = {r["id"]: r for r in COOP_RAIDS}
 
 OFFLINE_MODES: dict[str, dict] = {
     "wander":   {"id": "wander",   "name": "离线游历采掘", "desc": "按当前日程推进，静室吐纳时兼得游历采掘灵草与灵金"},
