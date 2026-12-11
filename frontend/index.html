@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="./sword-idle.css?v=sw84">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw54">
   <link rel="stylesheet" href="./hero-wardrobe.css?v=robe1">
-  <link rel="stylesheet" href="./song-ui-v2.css?v=sw88-ink">
+  <link rel="stylesheet" href="./song-ui-v2.css?v=sw89-auth">
 </head>
 <body data-game-platform="original" data-world-host="static">
   <div id="app-shell">
@@ -385,18 +385,40 @@
       </button>
     </nav>
 
-    <!-- 水墨登录 / 切换存档 / 从头测试覆层 -->
+    <!-- 水墨登录 / 注册 / 游客切换覆层 -->
     <div id="auth-overlay" hidden>
       <div class="auth-card">
         <div class="auth-seal">剑</div>
         <h1>墨鱼修仙 · 一剑问道</h1>
-        <p class="auth-sub">择旧档再续仙缘，或立新号重踏凡胎</p>
-        <div id="auth-accounts-list" class="auth-accounts-list"></div>
-        <form class="auth-form" id="ink-login-form">
-          <input id="auth-username" name="username" placeholder="输入道号（新建或载入存档）" maxlength="12" autocomplete="username">
-          <button class="btn-ink is-primary" type="submit" id="btn-auth-login">踏入仙途</button>
+        <p class="auth-sub">邮箱直通免验证码，亦可游客试剑后再绑定</p>
+        <div class="v2-auth-tabs" role="tablist" aria-label="登录与注册方式">
+          <button type="button" class="v2-auth-tab is-active" data-auth-mode="email_login" role="tab" aria-selected="true">邮箱登录</button>
+          <button type="button" class="v2-auth-tab" data-auth-mode="register" role="tab" aria-selected="false">注册新号</button>
+          <button type="button" class="v2-auth-tab" data-auth-mode="guest" role="tab" aria-selected="false">游客体验</button>
+        </div>
+
+        <form class="auth-form v2-auth-pane" id="ink-email-login-form" data-auth-pane="email_login">
+          <input id="auth-login-email" name="email" type="email" placeholder="输入已注册邮箱" maxlength="120" autocomplete="email" required>
+          <input id="auth-login-pw" name="password" type="password" placeholder="输入密码（6~64位）" minlength="6" maxlength="64" autocomplete="current-password" required>
+          <button class="btn-ink is-primary" type="submit" id="btn-auth-email-login">登录仙途</button>
         </form>
-        <button type="button" class="btn-ink is-danger auth-fresh-btn" id="btn-auth-fresh">从头开始测试（炼体一层新号）</button>
+
+        <form class="auth-form v2-auth-pane" id="ink-register-form" data-auth-pane="register" hidden>
+          <input id="auth-reg-email" name="email" type="email" placeholder="输入邮箱（免验证码，直接通过）" maxlength="120" autocomplete="email" required>
+          <input id="auth-reg-pw" name="password" type="password" placeholder="设置密码（至少 6 位）" minlength="6" maxlength="64" autocomplete="new-password" required>
+          <input id="auth-reg-name" name="username" type="text" placeholder="自定道号（可选，最多 12 字）" maxlength="12" autocomplete="nickname">
+          <button class="btn-ink is-primary" type="submit" id="btn-auth-register">立即注册并踏入仙途</button>
+        </form>
+
+        <div class="v2-auth-pane" data-auth-pane="guest" hidden>
+          <div id="auth-accounts-list" class="auth-accounts-list"></div>
+          <form class="auth-form" id="ink-login-form">
+            <input id="auth-username" name="username" placeholder="输入游客道号（快速体验或载入旧档）" maxlength="12" autocomplete="username">
+            <button class="btn-ink is-primary" type="submit" id="btn-auth-login">游客踏入仙途</button>
+          </form>
+          <button type="button" class="btn-ink is-danger auth-fresh-btn" id="btn-auth-fresh">从头开始测试（炼体一层新号）</button>
+        </div>
+
         <button type="button" class="btn-ink auth-resume-btn" id="btn-auth-resume" hidden>返回当前存档</button>
         <div id="auth-body"></div>
       </div>
@@ -599,6 +621,6 @@
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
   <script defer src="./ink-audio.js?v=sw84"></script>
   <script defer src="./song-ui-v2.js?v=v2"></script>
-  <script defer src="./sword-idle.js?v=sw88-v2"></script>
+  <script defer src="./sword-idle.js?v=sw89-auth"></script>
 </body>
 </html>

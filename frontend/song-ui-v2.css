@@ -1405,3 +1405,118 @@ body.web-world-body .web-act-main {
   padding-left: 8px;
   padding-right: 8px;
 }
+
+/* ==================== 10. 账号注册 / 邮箱登录 / 游客绑定 (sw89-auth) ==================== */
+.v2-auth-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin: 0 0 12px;
+  padding: 3px;
+  border-radius: 6px;
+  background: rgba(235, 226, 206, 0.78);
+  border: 1px solid rgba(154, 130, 88, 0.44);
+}
+
+.v2-auth-tab {
+  padding: 6px 4px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #4b4032;
+  font-family: var(--v2-song-serif);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.v2-auth-tab.is-active {
+  background: linear-gradient(180deg, var(--v2-obsidian-top) 0%, var(--v2-obsidian-bot) 100%);
+  border-color: var(--v2-bronze-gold);
+  color: var(--v2-obsidian-txt);
+  box-shadow: 0 1px 4px rgba(24, 18, 10, 0.22);
+}
+
+.v2-auth-pane[hidden] {
+  display: none !important;
+}
+
+.v2-auth-pane.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.v2-bind-box {
+  margin: 8px 0 10px;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(154, 130, 88, 0.48);
+  background:
+    var(--v2-xuan-grain),
+    linear-gradient(180deg, rgba(252, 249, 242, 0.96) 0%, rgba(243, 236, 220, 0.94) 100%);
+  box-shadow: inset 0 0 12px rgba(138, 114, 74, 0.07);
+}
+
+.v2-bind-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.v2-bind-title {
+  font-family: var(--v2-song-serif);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--v2-ink);
+}
+
+.v2-bind-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(168, 50, 38, 0.12);
+  border: 1px solid rgba(168, 50, 38, 0.36);
+  color: var(--v2-cinnabar);
+}
+
+.v2-bind-badge.is-bound {
+  background: rgba(37, 93, 79, 0.14);
+  border-color: rgba(37, 93, 79, 0.38);
+  color: var(--v2-jade);
+}
+
+.v2-bind-desc {
+  font-size: 11px;
+  color: var(--v2-ink-muted);
+  line-height: 1.45;
+  margin-bottom: 8px;
+}
+
+.v2-bind-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v2-bind-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.v2-bind-row .settings-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.v2-bind-email-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--v2-jade);
+  word-break: break-all;
+}

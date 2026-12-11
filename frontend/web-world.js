@@ -11861,7 +11861,8 @@
   }
 
   function renderSettingsDrawer(body) {
-    if (document.activeElement?.id === 'settings-rename-input') return;
+    const focusId = document.activeElement?.id || '';
+    if (focusId === 'settings-rename-input' || focusId === 'settings-bind-email' || focusId === 'settings-bind-pw') return;
     const w = state.world;
     const v = state.view || {};
     const self = w.self || {};
@@ -11869,6 +11870,8 @@
     const name = self.name || v.character || v.name || '无名剑修';
     const realm = w.ascension?.realm_name || realmByLevel(ab.lv);
     const accId = state.session?.account_id || state.session?.account || '';
+    const boundEmail = String(state.session?.email || '');
+    const isBound = Boolean(state.session?.bound && boundEmail);
     const offMode = String(w.xx?.offline_mode || 'wander');
     const offMeta = w.xx?.offline_modes_meta || {
       wander:   { id: 'wander',   name: '离线游历采掘', desc: '按当前日程推进，静室吐纳时兼得游历采掘灵草与灵金' },
@@ -11905,6 +11908,26 @@
         <div class="settings-rename-row" style="margin-bottom:8px;">
           <input type="text" id="settings-rename-input" class="settings-input" value="${esc(name)}" placeholder="新道号" maxlength="12">
           <button type="button" class="btn-ink is-primary" data-set-act="rename">改名</button>
+        </div>
+
+        <div class="v2-bind-box">
+          <div class="v2-bind-head">
+            <span class="v2-bind-title">账号与游客绑定</span>
+            <span class="v2-bind-badge ${isBound ? 'is-bound' : ''}">${isBound ? '已绑定邮箱' : '游客存档'}</span>
+          </div>
+          ${isBound ? `
+            <div class="v2-bind-desc">当前存档已永久绑定至邮箱，随时可用邮箱 + 密码跨设备登录：</div>
+            <div class="v2-bind-email-val">${esc(boundEmail)}</div>
+          ` : `
+            <div class="v2-bind-desc">绑定邮箱即可保留全部修为、法宝与洞府进度（免验证码，即时生效）。</div>
+            <div class="v2-bind-form">
+              <input type="email" id="settings-bind-email" class="settings-input" placeholder="输入绑定邮箱（免验证码）" maxlength="120" autocomplete="email">
+              <div class="v2-bind-row">
+                <input type="password" id="settings-bind-pw" class="settings-input" placeholder="设置登录密码（至少6位）" minlength="6" maxlength="64" autocomplete="new-password">
+                <button type="button" class="btn-ink is-primary" data-set-act="bind_guest">立即绑定</button>
+              </div>
+            </div>
+          `}
         </div>
 
         <hero-wardrobe></hero-wardrobe>
@@ -15218,6 +15241,25 @@
           if (!newName) { toast('请输入有效道号', true); input?.focus(); return; }
           const res = await doAction('rename_hero', { name: newName });
           if (res) { playSwordChime('crit'); renderDrawer(); }
+        } else if (act === 'bind_guest') {
+          const emailEl = $('#settings-bind-email');
+          const pwEl = $('#settings-bind-pw');
+          const email = (emailEl?.value || '').trim();
+          const password = pwEl?.value || '';
+          if (!email) { toast('请输入要绑定的邮箱', true); emailEl?.focus(); return; }
+          if (password.length < 6) { toast('请设置至少 6 位登录密码', true); pwEl?.focus(); return; }
+          setBtn.disabled = true;
+          try {
+            const res = await api('bind_guest', { email, password });
+            applySession(res);
+            playSwordChime('crit');
+            renderDrawer();
+            toast('游客存档绑定成功！已升级为正式邮箱账号');
+          } catch (err) {
+            toast(err.message, true);
+          } finally {
+            setBtn.disabled = false;
+          }
         } else if (act === 'fresh_reset') {
           resetLocalRunState();
           const res = await doAction('reincarnate_new', {});
@@ -15518,8 +15560,22 @@
       }
     });
 
-    // 登录 / 切换存档 / 新号测试
+    // 登录 / 注册 / 切换存档 / 新号测试
     $('#auth-overlay')?.addEventListener('click', async (e) => {
+      const modeTab = e.target.closest('[data-auth-mode]');
+      if (modeTab) {
+        const mode = modeTab.dataset.authMode || 'email_login';
+        $$('#auth-overlay [data-auth-mode]').forEach((b) => {
+          const active = b.dataset.authMode === mode;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        $$('#auth-overlay [data-auth-pane]').forEach((p) => {
+          p.hidden = p.dataset.authPane !== mode;
+        });
+        return;
+      }
+
       const freshBtn = e.target.closest('#btn-auth-fresh');
       if (freshBtn) {
         freshBtn.disabled = true;
@@ -15582,6 +15638,64 @@
     });
 
     $('#auth-overlay')?.addEventListener('submit', async (e) => {
+      const emailLoginForm = e.target.closest('#ink-email-login-form');
+      if (emailLoginForm) {
+        e.preventDefault();
+        const emailEl = $('#auth-login-email');
+        const pwEl = $('#auth-login-pw');
+        const email = (emailEl?.value || '').trim();
+        const password = pwEl?.value || '';
+        if (!email || !password) { toast('请输入邮箱与密码', true); return; }
+        const btn = $('#btn-auth-email-login');
+        if (btn) btn.disabled = true;
+        try {
+          resetLocalRunState();
+          const res = await api('email_login', { email, password });
+          if (pwEl) pwEl.value = '';
+          const ov = $('#auth-overlay');
+          if (ov) ov.hidden = true;
+          applySession(res);
+          toast('邮箱登录成功，续写山海仙途！');
+        } catch (err) {
+          toast(err.message, true);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+        return;
+      }
+
+      const regForm = e.target.closest('#ink-register-form');
+      if (regForm) {
+        e.preventDefault();
+        const emailEl = $('#auth-reg-email');
+        const pwEl = $('#auth-reg-pw');
+        const nameEl = $('#auth-reg-name');
+        const email = (emailEl?.value || '').trim();
+        const password = pwEl?.value || '';
+        const username = (nameEl?.value || '').trim();
+        if (!email || password.length < 6) { toast('请输入有效邮箱及至少 6 位密码', true); return; }
+        const btn = $('#btn-auth-register');
+        if (btn) btn.disabled = true;
+        try {
+          resetLocalRunState();
+          const res = await api('register', { email, password, username });
+          if (pwEl) pwEl.value = '';
+          const ov = $('#auth-overlay');
+          if (ov) ov.hidden = true;
+          applySession(res);
+          if (res?.world?.sword_drawn === false) {
+            const tombOv = $('#tomb-draw-overlay');
+            if (tombOv && tombOv.hidden) openTombDraw();
+          }
+          toast('注册成功（免验证码直通），欢迎踏入山海仙途！');
+        } catch (err) {
+          toast(err.message, true);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+        return;
+      }
+
       const form = e.target.closest('#ink-login-form');
       if (!form) return;
       e.preventDefault();

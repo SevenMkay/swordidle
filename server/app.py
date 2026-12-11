@@ -88,6 +88,9 @@ FRONTEND = ROOT / "frontend"
 DATA_DIR = ROOT / "data"
 SAVE_FILE = DATA_DIR / "save.json"
 SAVES_DIR = DATA_DIR / "saves"
+ACCOUNTS_REGISTRY_FILE = DATA_DIR / "accounts_registry.json"
+_ACCOUNTS_LOCK = threading.Lock()
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 UPSTREAM = os.environ.get("SWORDIDLE_UPSTREAM", "").rstrip("/")
 PORT = int(os.environ.get("PORT", "8766"))
 MULTI_SESSION = os.environ.get("SWORDIDLE_MULTI_SESSION", "0") == "1"
@@ -9119,10 +9122,13 @@ class SwordWorldEngine:
             "sword_art_tier": stats["sword_art_tier"],
         }
 
+        bound_email = _get_bound_email(self.account_id)
         return {
             "ok": True,
             "state": "active",
-            "guest": self.account_id == "default" or self.account_id.startswith("guest_"),
+            "guest": not bool(bound_email),
+            "bound": bool(bound_email),
+            "email": bound_email,
             "authenticated": True,
             "account_id": self.account_id,
             "accounts": self.list_accounts(),
@@ -9304,6 +9310,106 @@ class SwordWorldEngine:
 ENGINE = SwordWorldEngine()
 _SESSION_LOCK = threading.Lock()
 _SESSION_ENGINES: dict[str, SwordWorldEngine] = {"default": ENGINE}
+
+
+def _normalize_email(raw: str) -> str:
+    email = str(raw or "").strip().lower()
+    if not email or len(email) > 120 or not _EMAIL_RE.match(email):
+        raise ValueError("请输入有效的邮箱地址")
+    return email
+
+
+def _validate_password(raw: str) -> str:
+    pw = str(raw or "")
+    if len(pw) < 6 or len(pw) > 64:
+        raise ValueError("密码长度需为 6~64 位")
+    return pw
+
+
+def _hash_password(password: str, salt_hex: str) -> str:
+    return hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        bytes.fromhex(salt_hex),
+        100_000,
+    ).hex()
+
+
+def _load_accounts_registry_unlocked() -> dict:
+    if not ACCOUNTS_REGISTRY_FILE.exists():
+        return {"by_email": {}}
+    try:
+        data = json.loads(ACCOUNTS_REGISTRY_FILE.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("by_email"), dict):
+            return data
+    except Exception:
+        pass
+    return {"by_email": {}}
+
+
+def _save_accounts_registry_unlocked(reg: dict) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = ACCOUNTS_REGISTRY_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(reg, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, ACCOUNTS_REGISTRY_FILE)
+
+
+def _get_bound_email(account_id: str) -> str:
+    aid = str(account_id or "").strip()
+    if not aid:
+        return ""
+    with _ACCOUNTS_LOCK:
+        reg = _load_accounts_registry_unlocked()
+        for email, rec in reg.get("by_email", {}).items():
+            if isinstance(rec, dict) and str(rec.get("account_id") or "") == aid:
+                return str(rec.get("email") or email)
+    return ""
+
+
+def _register_or_bind_email(email: str, password: str, account_id: str) -> dict:
+    clean_email = _normalize_email(email)
+    clean_pw = _validate_password(password)
+    aid = str(account_id or "").strip()
+    if not aid:
+        raise ValueError("账号标识无效")
+    with _ACCOUNTS_LOCK:
+        reg = _load_accounts_registry_unlocked()
+        by_email = reg.setdefault("by_email", {})
+        if clean_email in by_email:
+            raise ValueError("该邮箱已注册，请直接登录或更换邮箱")
+        for existing_email, rec in by_email.items():
+            if isinstance(rec, dict) and str(rec.get("account_id") or "") == aid:
+                raise ValueError(f"当前存档已绑定邮箱（{existing_email}）")
+        salt_hex = secrets.token_hex(16)
+        by_email[clean_email] = {
+            "email": clean_email,
+            "account_id": aid,
+            "salt": salt_hex,
+            "pw_hash": _hash_password(clean_pw, salt_hex),
+            "created_at": round(time.time(), 3),
+        }
+        _save_accounts_registry_unlocked(reg)
+        return dict(by_email[clean_email])
+
+
+def _verify_email_login(email: str, password: str) -> dict:
+    clean_email = _normalize_email(email)
+    clean_pw = str(password or "")
+    if not clean_pw:
+        raise ValueError("请输入密码")
+    with _ACCOUNTS_LOCK:
+        reg = _load_accounts_registry_unlocked()
+        rec = reg.get("by_email", {}).get(clean_email)
+    if not isinstance(rec, dict):
+        raise ValueError("该邮箱尚未注册，请先注册或使用游客体验")
+    salt_hex = str(rec.get("salt") or "")
+    expected = str(rec.get("pw_hash") or "")
+    if not salt_hex or not expected:
+        raise ValueError("账号凭证异常，请联系道友重置")
+    actual = _hash_password(clean_pw, salt_hex)
+    if not secrets.compare_digest(actual, expected):
+        raise ValueError("邮箱或密码错误")
+    return dict(rec)
 
 
 def _flush_all_engines() -> None:
@@ -9495,6 +9601,52 @@ class Handler(BaseHTTPRequestHandler):
                         set_sid=SID_LOGGED_OUT,
                     )
                 return self._send_json(200, ENGINE.logout())
+            if parsed.path == "/api/independent/register":
+                try:
+                    req_email = str(body.get("email") or "")
+                    req_pw = str(body.get("password") or "")
+                    req_name = str(body.get("username") or body.get("name") or "").strip()[:12]
+                    new_aid = f"u_{secrets.token_hex(5)}"
+                    _register_or_bind_email(req_email, req_pw, new_aid)
+                    if MULTI_SESSION:
+                        eng = _get_or_create_session_engine(new_aid, display_name=req_name, fresh=True)
+                        if req_name:
+                            eng.state["name"] = req_name
+                        eng.flush_save()
+                        return self._send_json(200, eng.snapshot(), set_sid=eng.account_id)
+                    snap = ENGINE.switch_account(account_id=new_aid, display_name=req_name, fresh=True)
+                    return self._send_json(200, snap)
+                except ValueError as e:
+                    return self._send_json(400, {"ok": False, "error": str(e)})
+            if parsed.path == "/api/independent/email_login":
+                try:
+                    req_email = str(body.get("email") or "")
+                    req_pw = str(body.get("password") or "")
+                    rec = _verify_email_login(req_email, req_pw)
+                    target_aid = str(rec.get("account_id") or "")
+                    if MULTI_SESSION:
+                        eng = _get_or_create_session_engine(target_aid, fresh=False)
+                        return self._send_json(200, eng.snapshot(), set_sid=eng.account_id)
+                    snap = ENGINE.switch_account(account_id=target_aid, fresh=False)
+                    return self._send_json(200, snap)
+                except ValueError as e:
+                    return self._send_json(400, {"ok": False, "error": str(e)})
+            if parsed.path == "/api/independent/bind_guest":
+                try:
+                    req_email = str(body.get("email") or "")
+                    req_pw = str(body.get("password") or "")
+                    if MULTI_SESSION:
+                        eng, new_sid = self._resolve_multi_engine()
+                        if eng is None:
+                            return self._send_json(401, {"ok": False, "error": "请先进入游客存档再绑定邮箱"})
+                        _register_or_bind_email(req_email, req_pw, eng.account_id)
+                        eng.flush_save()
+                        return self._send_json(200, eng.snapshot(), set_sid=new_sid or eng.account_id)
+                    _register_or_bind_email(req_email, req_pw, ENGINE.account_id)
+                    ENGINE.flush_save()
+                    return self._send_json(200, ENGINE.snapshot())
+                except ValueError as e:
+                    return self._send_json(400, {"ok": False, "error": str(e)})
             if parsed.path == "/api/independent/login":
                 if MULTI_SESSION:
                     req_aid = SwordWorldEngine._sanitize_account_id(str(body.get("account_id") or ""))
