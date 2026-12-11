@@ -294,86 +294,25 @@
   }
 
   /**
-   * 历练九宫格总览：9 大玩法专属水墨纯矢量 SVG 插画
+   * 历练九宫格总览：9 大玩法专属水墨画作品（真实国风写意水墨缩图）
    */
-  function adventureTileSvg(id) {
+  const ADV_INK_ART_MAP = {
+    hunt: './assets/ink-icons/adv_hunt.png?v=sw99',
+    commission: './assets/ink-icons/adv_commission.png?v=sw99',
+    qi_yu: './assets/ink-icons/adv_qi_yu.png?v=sw99',
+    maiden: './assets/ink-icons/adv_maiden.png?v=sw99',
+    coop_raid: './assets/ink-icons/adv_coop_raid.png?v=sw99',
+    squad: './assets/ink-icons/adv_squad.png?v=sw99',
+    tomb: './assets/ink-icons/adv_tomb.png?v=sw99',
+    endless: './assets/ink-icons/adv_endless.png?v=sw99',
+    codex: './assets/ink-icons/adv_codex.png?v=sw99',
+  };
+
+  function adventureTileSvg(id, altName) {
     const k = String(id || 'hunt');
-    const frame = '<circle cx="32" cy="32" r="28" fill="#f7f2e5" stroke="#c3ab7e" stroke-width="1.3"/><circle cx="32" cy="32" r="24" fill="none" stroke="#d9c8a5" stroke-width="0.7" stroke-dasharray="2.5 2"/>';
-    if (k === 'hunt') {
-      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
-        <path d="M12 44 L23 26 L31 35 L40 21 L52 44 Z" fill="#5e9180" stroke="#224b40" stroke-width="1.3" stroke-linejoin="round"/>
-        <path d="M22 42 L44 16 L47 19 L25 45 Z" fill="#23483e" stroke="#18322b" stroke-width="1.1"/>
-        <path d="M20 40 L27 46" stroke="#b5914b" stroke-width="2.2" stroke-linecap="round"/>
-        <circle cx="46" cy="17" r="2.2" fill="#d9a441"/>
-      </svg>`;
-    }
-    if (k === 'commission') {
-      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
-        <rect x="19" y="14" width="26" height="36" rx="3" fill="#efe6d2" stroke="#7d6236" stroke-width="1.4"/>
-        <line x1="25" y1="22" x2="39" y2="22" stroke="#3c3328" stroke-width="1.5" stroke-linecap="round"/>
-        <line x1="25" y1="29" x2="39" y2="29" stroke="#3c3328" stroke-width="1.5" stroke-linecap="round"/>
-        <line x1="25" y1="36" x2="34" y2="36" stroke="#3c3328" stroke-width="1.5" stroke-linecap="round"/>
-        <rect x="35" y="34" width="9" height="9" rx="1.5" fill="#a83226" stroke="#6f1c14" stroke-width="1"/>
-      </svg>`;
-    }
-    if (k === 'qi_yu') {
-      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
-        <path d="M14 38 Q22 24 32 32 T50 28" fill="none" stroke="#255d4f" stroke-width="2" stroke-linecap="round"/>
-        <path d="M16 44 Q26 36 36 42 T50 38" fill="none" stroke="#85b5a8" stroke-width="1.6" stroke-linecap="round"/>
-        <polygon points="32,12 35.5,21 45,22 37.5,28 39.5,37 32,32 24.5,37 26.5,28 19,22 28.5,21" fill="#dfb053" stroke="#7d5516" stroke-width="1.15" stroke-linejoin="round"/>
-      </svg>`;
-    }
-    if (k === 'maiden') {
-      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
-        <circle cx="32" cy="21" r="11" fill="none" stroke="#d49e3a" stroke-width="1.6" stroke-dasharray="3 2"/>
-        <circle cx="32" cy="21" r="5" fill="#f3e6d3" stroke="#2a4f46" stroke-width="1.3"/>
-        <path d="M21 48 C23 35 26 29 32 29 C38 29 41 35 43 48 Z" fill="#63a18f" stroke="#214d41" stroke-width="1.3" stroke-linejoin="round"/>
-        <path d="M16 36 Q24 27 32 33 Q40 27 48 36" fill="none" stroke="#b5914b" stroke-width="1.6" stroke-linecap="round"/>
-        <ellipse cx="32" cy="49" rx="14" ry="3.5" fill="#d9cbb0" stroke="#7c6540" stroke-width="1.1"/>
-      </svg>`;
-    }
-    if (k === 'coop_raid') {
-      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
-        <polygon points="32,11 49,21 49,43 32,53 15,43 15,21" fill="none" stroke="#9e7a3c" stroke-width="1.4"/>
-        <circle cx="32" cy="17" r="3.2" fill="#a83226"/>
-        <circle cx="45" cy="26" r="3.2" fill="#c47d1e"/>
-        <circle cx="41" cy="43" r="3.2" fill="#2d7a64"/>
-        <circle cx="23" cy="43" r="3.2" fill="#2c6d8e"/>
-        <circle cx="19" cy="26" r="3.2" fill="#4b5563"/>
-        <circle cx="32" cy="32" r="6" fill="#231f1a" stroke="#d4a64a" stroke-width="1.3"/>
-      </svg>`;
-    }
-    if (k === 'squad') {
-      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
-        <circle cx="32" cy="22" r="4.5" fill="#255d4f"/>
-        <path d="M23 44 C24 33 27 29 32 29 C37 29 40 33 41 44 Z" fill="#3a7c69" stroke="#1e493d" stroke-width="1.2"/>
-        <circle cx="19" cy="27" r="3.5" fill="#6b8f82"/>
-        <path d="M13 44 C14 36 16 33 19 33 C22 33 24 36 24 44 Z" fill="#7aa899"/>
-        <circle cx="45" cy="27" r="3.5" fill="#6b8f82"/>
-        <path d="M40 44 C40 36 42 33 45 33 C48 33 50 36 51 44 Z" fill="#7aa899"/>
-      </svg>`;
-    }
-    if (k === 'tomb') {
-      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
-        <path d="M14 48 L22 30 L32 38 L42 26 L50 48 Z" fill="#665d52" stroke="#2d2721" stroke-width="1.3" stroke-linejoin="round"/>
-        <path d="M32 10 L35 19 L34 45 L30 45 L29 19 Z" fill="#b83b2d" stroke="#5e1912" stroke-width="1.2"/>
-        <line x1="25" y1="22" x2="39" y2="22" stroke="#d49e3a" stroke-width="2.4" stroke-linecap="round"/>
-      </svg>`;
-    }
-    if (k === 'endless') {
-      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
-        <path d="M18 32 C18 24 27 24 32 32 C37 40 46 40 46 32 C46 24 37 24 32 32 C27 40 18 40 18 32 Z" fill="none" stroke="#255d4f" stroke-width="2.6" stroke-linecap="round"/>
-        <path d="M32 14 L32 50" stroke="#b5914b" stroke-width="1.3" stroke-dasharray="3 2"/>
-        <circle cx="32" cy="32" r="3.4" fill="#a83226"/>
-      </svg>`;
-    }
-    // codex
-    return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
-      <path d="M17 16 H44 C46 16 47 17 47 19 V46 C47 48 46 49 44 49 H17 Z" fill="#efe4cc" stroke="#6c5328" stroke-width="1.4"/>
-      <line x1="23" y1="16" x2="23" y2="49" stroke="#8f6c35" stroke-width="1.4"/>
-      <rect x="28" y="22" width="13" height="16" rx="1.5" fill="#faf6ec" stroke="#9e7a3c" stroke-width="1.1"/>
-      <line x1="34.5" y1="25" x2="34.5" y2="35" stroke="#a83226" stroke-width="1.8" stroke-linecap="round"/>
-    </svg>`;
+    const src = ADV_INK_ART_MAP[k] || ADV_INK_ART_MAP.hunt;
+    const alt = esc(altName || k);
+    return `<span class="v2-adv-art-stage"><img class="v2-adv-tile-art" src="${src}" alt="${alt}" loading="eager" decoding="async"></span>`;
   }
 
   /**
@@ -475,22 +414,25 @@
     return `
       <div class="${isDesktop ? 'web-core-card' : 'ink-card'} xx-card v2-adv-hub-card">
         <div class="v2-adv-hub-head">
-          <div class="v-card-title"><strong>山海历练 · 九宫总览</strong></div>
+          <div class="v-card-title v2-adv-hub-title">
+            <span class="v2-adv-hub-chop" aria-hidden="true">历</span>
+            <strong>山海历练 · 水墨画卷</strong>
+          </div>
           <span class="v-pill is-jade">${esc(w?.ascension?.realm_name || '炼体境')}</span>
         </div>
-        <div class="v2-adv-hub-sub">${isDesktop ? '悬浮卡片可览玩法详情，点击进入对应历练；高阶玩法随修炼境界逐步开通。' : '点击卡片进入对应历练，高阶玩法随境界逐步开通。'}</div>
+        <div class="v2-adv-hub-sub">${isDesktop ? '悬浮水墨画卡可览玩法详情，点击入局；高阶历练随修为境界开启。' : '点击水墨画卡即刻入局，高阶历练随境界开启。'}</div>
         <div class="v2-adv-hub-grid" role="list" aria-label="历练九宫格">
           ${tiles.map((t) => {
             const unlocked = rStage > t.reqStage || (rStage === t.reqStage && subL >= t.reqSub);
             return `
               <button type="button"
-                class="v2-adv-tile ${unlocked ? '' : 'is-locked'}"
+                class="v2-adv-tile is-ink-art ${unlocked ? '' : 'is-locked'}"
                 data-adv-hub-enter="${esc(t.id)}"
                 data-adv-hub-unlocked="${unlocked ? '1' : '0'}"
                 data-adv-hub-req="${esc(t.reqLabel)}"
                 title="${esc(t.name)}：${esc(t.desc)}">
                 <span class="v2-adv-tile-badge ${!unlocked ? 'is-lock' : (t.hot ? 'is-hot' : '')}">${esc(unlocked ? t.badge : `${t.reqLabel}开`)}</span>
-                ${adventureTileSvg(t.id)}
+                ${adventureTileSvg(t.id, t.name)}
                 <span class="v2-adv-tile-name">${esc(t.name)}</span>
                 ${isDesktop ? `
                   <span class="v2-adv-hover-tip" role="tooltip">
