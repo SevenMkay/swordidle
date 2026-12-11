@@ -151,6 +151,16 @@
         <path d="M11 34 Q17 31.5 24 34 T37 34" fill="none" stroke="#85b5a8" stroke-width="1.3" stroke-linecap="round"/>
       </svg>`;
     }
+    if (key === 'treasure') {
+      return `<svg class="v2-craft-emblem" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">
+        <circle cx="24" cy="24" r="21" fill="#f7f2e5" stroke="#b5914b" stroke-width="1.3"/>
+        <circle cx="24" cy="24" r="16" fill="none" stroke="#9e7a3c" stroke-width="1" stroke-dasharray="2.5 2"/>
+        <circle cx="24" cy="24" r="10.5" fill="#efe6d2" stroke="#6c5328" stroke-width="1.1"/>
+        <polygon points="24,9 27,24 24,20 21,24" fill="#a83226" stroke="#6d1c14" stroke-width="0.9"/>
+        <polygon points="24,39 27,24 24,28 21,24" fill="#255d4f" stroke="#183f35" stroke-width="0.9"/>
+        <circle cx="24" cy="24" r="2.4" fill="#d9a441" stroke="#5e4110" stroke-width="0.9"/>
+      </svg>`;
+    }
     if (key === 'alchemy') {
       const isBottle = /散|露|液/.test(hint);
       if (isBottle) {

@@ -66,15 +66,19 @@
     const craftRecipes = Array.isArray(xx.craft_recipes) ? xx.craft_recipes : [];
     const areas = Array.isArray(w?.zone?.areas) ? w.zone.areas : [];
 
-    if (['herb', 'wood', 'mine', 'fish'].includes(cat)) {
+    if (['herb', 'wood', 'mine', 'fish', 'treasure'].includes(cat)) {
       return gatherNodes
         .filter((n) => n.skill === cat && n.unlocked !== false)
-        .map((n) => ({
-          mode: 'gather',
-          id: n.id,
-          name: `${n.name}（产${n.item_name || ''}）`,
-          sub: `${Number(n.eff_cycle_sec || n.cycle_sec || 3).toFixed(1).replace(/\.0$/, '')}秒/次`,
-        }));
+        .map((n) => {
+          const sec = Number(n.eff_cycle_sec || n.cycle_sec || 3);
+          const secTxt = sec >= 60 ? `${fmtDur(sec)}/次` : `${sec.toFixed(1).replace(/\.0$/, '')}秒/次`;
+          return {
+            mode: 'gather',
+            id: n.id,
+            name: cat === 'treasure' ? `${n.name}（堪舆奇珍）` : `${n.name}（产${n.item_name || ''}）`,
+            sub: secTxt,
+          };
+        });
     }
     if (['alchemy', 'forge', 'cook', 'talisman'].includes(cat)) {
       return craftRecipes
@@ -132,6 +136,7 @@
       { id: 'wood', label: '伐木' },
       { id: 'mine', label: '采矿' },
       { id: 'fish', label: '垂钓' },
+      { id: 'treasure', label: '寻宝' },
       { id: 'alchemy', label: '炼丹' },
       { id: 'forge', label: '锻器' },
       { id: 'cook', label: '灵膳' },

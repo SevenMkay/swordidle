@@ -339,6 +339,20 @@ ITEMS: dict[str, dict] = dict([
     _item("food_combat_t2", "玄火灵肉炙", "food", 2, 58, "30分钟内实战五行剑艺经验 +25%", food_type="combat_xp", buff_pct=25, duration_sec=1800),
     # Junk / Dreg
     _item("pill_dreg", "丹渣", "junk", 1, 2, "炼丹残余药渣，可售给仙镇商号换取些许灵金"),
+    # Treasure Hunting: Jewels, Ancient Chests, Rare Manuals & Exotics, Compass Tools
+    _item("gem_qingtian",        "青田玉髓",     "treasure", 1, 88,  "堪舆掘得的温润玉髓，可高价售卖或投入本命锻剑淬锋（+35 淬剑经验）", temper_xp=35),
+    _item("gem_agate",           "赤霞玛瑙",     "treasure", 2, 165, "霞光凝结的古矿玛瑙，可售卖或投入本命锻剑淬锋（+65 淬剑经验）", temper_xp=65),
+    _item("gem_pearl",           "沧溟灵珠",     "treasure", 3, 310, "深渊沉沙孕育的明珠，可售卖或投入本命锻剑淬锋（+115 淬剑经验）", temper_xp=115),
+    _item("gem_star",            "星陨晶核",     "treasure", 4, 560, "天外陨铁凝成的星核，可售卖或投入本命锻剑淬锋（+190 淬剑经验）", temper_xp=190),
+    _item("chest_wood",          "蒙尘木匣",     "chest",    1, 60,  "古道荒冢掘出的封蜡木匣：可徒手开启，或耗 2 张鉴宝符启封必得良品以上奇珍", appraise_need=2, chest_tier=1),
+    _item("chest_bronze",        "青铜古匣",     "chest",    2, 140, "铭刻饕餮纹的青铜古匣：可徒手开启，或耗 3 张鉴宝符启封必得珍品以上奇珍/残卷", appraise_need=3, chest_tier=2),
+    _item("chest_jade",          "玄玉密匣",     "chest",    3, 280, "上古洞府封存的玄玉密匣：可徒手开启，或耗 5 张鉴宝符启封必得宝品~仙品奇珍与天材地宝", appraise_need=5, chest_tier=3),
+    _item("manual_sword_scroll", "上古剑诀残卷", "manual",   2, 220, "前人剑修遗留的心得残卷，研读可大幅提升功法熟练度与修为悟性"),
+    _item("exotic_ice",          "万年玄冰",     "exotic",   3, 380, "极北寒髓凝成的天材地宝，可投入本命锻剑大幅淬锋（+240 淬剑经验）或售出", temper_xp=240),
+    _item("exotic_soil",         "九天息壤",     "exotic",   4, 520, "生生不息的先天灵土，可投入本命锻剑大幅淬锋（+320 淬剑经验）或售出", temper_xp=320),
+    _item("compass_bronze",      "青铜寻龙罗盘", "tool",     1, 95,  "堪舆寻宝速度 +15%", tool_slot="treasure", speed_bonus=0.15),
+    _item("compass_iron",        "精铁寻龙罗盘", "tool",     2, 220, "堪舆寻宝速度 +30%", tool_slot="treasure", speed_bonus=0.30),
+    _item("compass_dark",        "玄铁寻龙罗盘", "tool",     3, 460, "堪舆寻宝速度 +48%", tool_slot="treasure", speed_bonus=0.48),
 ])
 
 # ---------------------------------------------------------------------------
@@ -369,6 +383,11 @@ GATHER_NODES: list[dict] = [
     {"id": "spirit_crucian", "skill": "fish", "name": "墨溪浅滩", "req_lv": 1,  "req_stage": 0, "cycle_sec": 3.0, "xp": 2,  "item_id": "spirit_crucian", "bonus_item_id": None, "bonus_chance": 0.0},
     {"id": "spirit_carp",    "skill": "fish", "name": "云雾灵潭", "req_lv": 15, "req_stage": 0, "cycle_sec": 3.6, "xp": 6,  "item_id": "spirit_carp",    "bonus_item_id": None, "bonus_chance": 0.0},
     {"id": "silver_trout",   "skill": "fish", "name": "寒渊深水", "req_lv": 30, "req_stage": 1, "cycle_sec": 4.2, "xp": 11, "item_id": "silver_trout",   "bonus_item_id": None, "bonus_chance": 0.0},
+    # Treasure Hunting (堪舆寻宝 · 3~5 分钟/次，高含金量奇珍/古匣/残卷)
+    {"id": "treasure_t1", "skill": "treasure", "name": "古道荒冢", "req_lv": 1,  "req_stage": 0, "cycle_sec": 180.0, "xp": 45,  "item_id": "gem_qingtian", "bonus_item_id": None, "bonus_chance": 0.0, "treasure_tier": 1},
+    {"id": "treasure_t2", "skill": "treasure", "name": "灵溪沉沙", "req_lv": 12, "req_stage": 1, "cycle_sec": 210.0, "xp": 85,  "item_id": "gem_agate",    "bonus_item_id": None, "bonus_chance": 0.0, "treasure_tier": 2},
+    {"id": "treasure_t3", "skill": "treasure", "name": "剑冢外陵", "req_lv": 28, "req_stage": 2, "cycle_sec": 240.0, "xp": 145, "item_id": "gem_pearl",    "bonus_item_id": None, "bonus_chance": 0.0, "treasure_tier": 3},
+    {"id": "treasure_t4", "skill": "treasure", "name": "太虚遗迹", "req_lv": 45, "req_stage": 3, "cycle_sec": 300.0, "xp": 230, "item_id": "gem_star",     "bonus_item_id": None, "bonus_chance": 0.0, "treasure_tier": 4},
 ]
 
 GATHER_NODE_MAP: dict[str, dict] = {n["id"]: n for n in GATHER_NODES}
@@ -523,6 +542,9 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("tal_water",    "绘制玄水符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_water": 1}, "tal_water",      desc="增强水行灵力回复"),
     _recipe("tal_fire",     "绘制烈火符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_fire": 1},  "tal_fire",       desc="增强火行烈焰爆发"),
     _recipe("tal_earth",    "绘制厚土符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_earth": 1}, "tal_earth",      desc="增强土行护体灵盾"),
+    _recipe("tal_compass_bronze", "炼制青铜寻龙罗盘", "talisman", "talisman", 1,  0, 8.0,  18, {"bronze_ingot": 3, "pine_wood": 3, "cinnabar": 2, "talisman_paper": 3}, "compass_bronze", desc="堪舆寻宝速度 +15%（需多材合炼）"),
+    _recipe("tal_compass_iron",   "炼制精铁寻龙罗盘", "talisman", "talisman", 15, 1, 10.0, 32, {"iron_ingot": 4, "birch_wood": 3, "cinnabar": 3, "jade_shard": 2, "tal_appraise": 2}, "compass_iron", desc="堪舆寻宝速度 +30%（需鉴宝符定盘）"),
+    _recipe("tal_compass_dark",   "炼制玄铁寻龙罗盘", "talisman", "talisman", 30, 2, 12.0, 52, {"dark_iron_ingot": 4, "green_bamboo": 4, "cinnabar": 4, "jade_shard": 3, "tal_appraise": 4}, "compass_dark", desc="堪舆寻宝速度 +48%（高阶堪舆法器）"),
 
     # --- LingShan Cooking (剑厨灵膳) ---
     _recipe("cook_hp_t1",     "烹制清炖灵鲫羹", "cook", "cook", 1,  0,  6.0,  8, {"spirit_crucian": 1, "spirit_grass": 1, "pine_wood": 1}, "food_hp_t1",     desc="立即恢复 60 气血（零丹毒）"),
@@ -908,6 +930,7 @@ LIFE_SKILLS_META: dict[str, dict] = {
     "wood":     {"id": "wood",     "name": "伐木",     "has_tool": True},
     "herb":     {"id": "herb",     "name": "采药",     "has_tool": True},
     "fish":     {"id": "fish",     "name": "垂钓",     "has_tool": True},
+    "treasure": {"id": "treasure", "name": "堪舆寻宝", "has_tool": True},
     "alchemy":  {"id": "alchemy",  "name": "炼丹",     "has_tool": False},
     "forge":    {"id": "forge",    "name": "锻剑炼器", "has_tool": False},
     "talisman": {"id": "talisman", "name": "炼金",     "has_tool": False},

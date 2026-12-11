@@ -291,6 +291,55 @@ def consume_item(
     return taken
 
 
+def _resolve_treasure_drop(engine: object, st: dict, xx: dict, node: dict, r_stage: int, sk_lv: int, log_it: bool = True) -> dict:
+    """Resolve one 3~5 min Treasure Hunt drop across 4 non-inflationary tiers."""
+    tier = max(1, min(4, int(node.get("treasure_tier", 1))))
+    roll = random.random()
+    qty = 1
+    if roll < 0.45:
+        # 45%: Tier-matched Jewel
+        gem_by_tier = {1: "gem_qingtian", 2: "gem_agate", 3: "gem_pearl", 4: "gem_star"}
+        iid = gem_by_tier.get(tier, "gem_qingtian")
+        qual = _roll_gather_quality(sk_lv + tier * 5)
+    elif roll < 0.70:
+        # 25%: Ancient Chest (opened free or with 2/3/5 Appraise Talismans)
+        chest_by_tier = {1: "chest_wood", 2: "chest_bronze", 3: "chest_jade", 4: "chest_jade"}
+        iid = chest_by_tier.get(tier, "chest_wood")
+        qual = "common"
+    elif roll < 0.85:
+        # 15%: Rare Manual or Exotic Heaven-Earth Treasure
+        pool = ["manual_sword_scroll"]
+        if tier >= 2:
+            pool.append("exotic_ice")
+        if tier >= 3:
+            pool.append("exotic_soil")
+        iid = random.choice(pool)
+        qual = _roll_gather_quality(sk_lv + tier * 6)
+    else:
+        # 15%: Gentle System Supply Supplement (never eclipses primary skills)
+        sup_pool = [
+            ("cinnabar", 2, "common"),
+            ("jade_shard", 2, "common"),
+            ("sand_t1", 2, "common"),
+            ("ess_metal", 1, "common"),
+            ("ess_wood", 1, "common"),
+            ("ess_water", 1, "common"),
+            ("ess_fire", 1, "common"),
+            ("ess_earth", 1, "common"),
+            ("pill_hp_t1", 1, "common"),
+            ("pill_mp_t1", 1, "common"),
+        ]
+        iid, qty, qual = random.choice(sup_pool)
+
+    res = add_item(xx, r_stage, iid, qty, qual)
+    item_nm = str((CAT.ITEMS.get(iid) or {}).get("name") or iid)
+    q_nm = str((CAT.QUALITIES.get(qual) or {}).get("name") or "")
+    if log_it:
+        q_tag = f"（{q_nm}）" if q_nm and iid not in ("chest_wood", "chest_bronze", "chest_jade") else ""
+        engine._log(f"🧭 堪舆有获：在「{node['name']}」掘得「{item_nm}{q_tag}×{qty}」！")
+    return res
+
+
 def _roll_gather_quality(skill_lv: int) -> str:
     lv = max(1, int(skill_lv))
     r = random.random()
@@ -503,7 +552,7 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
         "spell_cooldowns": {},
         "gcd_until": 0.0,
         "life_skills": life_skills,
-        "tools": {"mine": None, "wood": None, "herb": None, "fish": None},
+        "tools": {"mine": None, "wood": None, "herb": None, "fish": None, "treasure": None},
         "inventory": starter_inv,
         "warehouse": {},
         "locks": {"warehouse": [], "bag": []},
@@ -1654,11 +1703,14 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                     sk = sw_node["skill"]
                     sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
                     for _ in range(sw_done):
-                        q = _roll_gather_quality(sk_lv)
-                        add_item(xx, r_stage, sw_node["item_id"], 1, q)
-                        b_id = sw_node.get("bonus_item_id")
-                        if b_id and random.random() < float(sw_node.get("bonus_chance", 0.0)):
-                            add_item(xx, r_stage, b_id, 1, "common")
+                        if sk == "treasure":
+                            _resolve_treasure_drop(engine, st, xx, sw_node, r_stage, sk_lv, log_it=True)
+                        else:
+                            q = _roll_gather_quality(sk_lv)
+                            add_item(xx, r_stage, sw_node["item_id"], 1, q)
+                            b_id = sw_node.get("bonus_item_id")
+                            if b_id and random.random() < float(sw_node.get("bonus_chance", 0.0)):
+                                add_item(xx, r_stage, b_id, 1, "common")
                         _award_life_xp(xx, sk, int(sw_node["xp"]), engine=engine)
                     _inc_commission(xx, "gather", sw_done)
                     sw["total_done"] = int(sw.get("total_done", 0)) + sw_done
@@ -1765,8 +1817,11 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
             overflow_logged = False
             for _ in range(max_cycles):
                 sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
-                qual = _roll_gather_quality(sk_lv)
-                res = add_item(xx, r_stage, node["item_id"], 1, qual)
+                if sk == "treasure":
+                    res = _resolve_treasure_drop(engine, st, xx, node, r_stage, sk_lv, log_it=True)
+                else:
+                    qual = _roll_gather_quality(sk_lv)
+                    res = add_item(xx, r_stage, node["item_id"], 1, qual)
                 if res["overflowed"] and not overflow_logged:
                     overflow_logged = True
                     engine._log("📦 行囊已满，采集所得已自动转存至【洞府灵仓】！")
@@ -2620,6 +2675,87 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             _inc_commission(xx, "meditate", 1)
             extra["exp_gain"] = gained
             return True, f"服用「{spec['name']}×{qty}」，修为 +{gained}（余每日额度 {cult['cult_pill_quota']:.1f}）", extra
+
+        if cat == "chest":
+            use_tal = bool(body.get("use_talisman", False))
+            need_tal = max(1, int(spec.get("appraise_need", 2)))
+            c_tier = max(1, min(3, int(spec.get("chest_tier", 1))))
+            if use_tal:
+                if count_item(xx, "tal_appraise", include_warehouse=True) < need_tal:
+                    raise ValueError(f"鉴宝符不足（启封「{spec['name']}」需 {need_tal} 张鉴宝符）")
+                consume_item(xx, "tal_appraise", qty=need_tal, include_warehouse=True)
+            consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
+            # Roll reward based on tier & whether appraise talismans were used
+            if use_tal:
+                q_pool = (
+                    ["uncommon", "uncommon", "rare", "epic"] if c_tier == 1
+                    else (["rare", "rare", "epic", "epic", "legendary"] if c_tier == 2
+                          else ["epic", "epic", "legendary", "legendary"])
+                )
+                rew_q = random.choice(q_pool)
+                r_pool = (
+                    ["gem_qingtian", "gem_agate", "manual_sword_scroll"] if c_tier == 1
+                    else (["gem_agate", "gem_pearl", "manual_sword_scroll", "exotic_ice"] if c_tier == 2
+                          else ["gem_pearl", "gem_star", "manual_sword_scroll", "exotic_ice", "exotic_soil"])
+                )
+                rew_id = random.choice(r_pool)
+                rew_qty = 1
+            else:
+                rew_q = random.choice(["common", "common", "uncommon"])
+                r_pool = (
+                    [("gem_qingtian", 1), ("cinnabar", 2), ("jade_shard", 2)] if c_tier == 1
+                    else ([("gem_agate", 1), ("jade_shard", 3), ("cinnabar", 3)] if c_tier == 2
+                          else [("gem_pearl", 1), ("manual_sword_scroll", 1), ("jade_shard", 4)])
+                )
+                rew_id, rew_qty = random.choice(r_pool)
+            add_item(xx, r_stage, rew_id, rew_qty, rew_q)
+            rew_nm = str((CAT.ITEMS.get(rew_id) or {}).get("name") or rew_id)
+            q_nm = str((CAT.QUALITIES.get(rew_q) or {}).get("name") or "")
+            mode_txt = f"以 {need_tal} 张鉴宝符启封" if use_tal else "徒手开启"
+            engine._log(f"🎁 {mode_txt}「{spec['name']}」，获珍宝「{rew_nm}（{q_nm}）×{rew_qty}」！")
+            return True, f"{mode_txt}「{spec['name']}」→ 获「{rew_nm}（{q_nm}）×{rew_qty}」", extra
+
+        if cat == "manual":
+            taken = consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
+            q_used = taken[0][0]
+            q_m = float(CAT.QUALITIES[q_used]["mult"])
+            cult = xx["cult"]
+            art_gain = int(round(85.0 * q_m))
+            cult["art_xp"] = float(cult.get("art_xp", 0.0)) + art_gain
+            lv_ups = 0
+            while cult["art_xp"] >= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1)):
+                cult["art_xp"] -= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1))
+                cult["art_lv"] = int(cult["art_lv"]) + 1
+                lv_ups += 1
+            layer_bonus = max(20, int(round(CAT.get_layer_exp(r_stage, sub_l) * 0.12 * q_m)))
+            exp_gained = _add_raw_exp_with_manual_cap(engine, st, layer_bonus)
+            lv_txt = f"，功法精进 +{lv_ups} 级" if lv_ups > 0 else ""
+            engine._log(f"📜 研读「{spec['name']}」，功法熟练 +{art_gain}，修为 +{exp_gained}{lv_txt}！")
+            return True, f"研读「{spec['name']}」：功法熟练 +{art_gain}，修为 +{exp_gained}{lv_txt}", extra
+
+        if cat in ("treasure", "exotic"):
+            taken = consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
+            q_used = taken[0][0]
+            q_m = float(CAT.QUALITIES[q_used]["mult"])
+            base_txp = max(20, int(spec.get("temper_xp", 35)))
+            gain_txp = max(15, int(round(base_txp * q_m)))
+            fs = st.setdefault("flying_sword", {})
+            cur_lv = max(0, int(fs.get("forge_lv", 0)))
+            cur_exp = max(0, int(fs.get("temper_exp", 0))) + gain_txp
+            leveled = 0
+            while True:
+                need = _sword_temper_need(cur_lv)
+                if cur_exp >= need:
+                    cur_exp -= need
+                    cur_lv += 1
+                    leveled += 1
+                else:
+                    break
+            fs["forge_lv"] = cur_lv
+            fs["temper_exp"] = cur_exp
+            lv_txt = f"，本命飞剑晋升至 +{cur_lv}！" if leveled > 0 else f"（当前淬剑进度 {cur_exp}/{_sword_temper_need(cur_lv)}）"
+            engine._log(f"🔥 以「{spec['name']}」淬炼本命飞剑，淬剑经验 +{gain_txp}{lv_txt}")
+            return True, f"以「{spec['name']}」淬剑 +{gain_txp}{lv_txt}", extra
 
         if cat == "food":
             taken = consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
@@ -3506,7 +3642,8 @@ def _serialize_storage(bucket: dict, locked_set: set[str]) -> list[dict]:
             "sell_price": sell_p,
             "desc": spec["desc"],
             "locked": key in locked_set,
-            "usable": spec["cat"] in ("pill_cult", "pill_hp", "pill_mp", "food") or (spec["cat"] == "talisman" and bool(spec.get("element"))),
+            "usable": spec["cat"] in ("pill_cult", "pill_hp", "pill_mp", "food", "chest", "manual", "treasure", "exotic") or (spec["cat"] == "talisman" and bool(spec.get("element"))),
+            "appraise_need": int(spec.get("appraise_need", 0)),
             "is_tool": spec["cat"] == "tool",
             "tool_slot": spec.get("tool_slot"),
         })

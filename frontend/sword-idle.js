@@ -11918,7 +11918,7 @@
 
     let segBodyHtml = '';
     if (seg === 'gather') {
-      const gf = ['herb', 'wood', 'mine', 'fish'].includes(state.gatherFilter) ? state.gatherFilter : 'herb';
+      const gf = ['herb', 'wood', 'mine', 'fish', 'treasure'].includes(state.gatherFilter) ? state.gatherFilter : 'herb';
       state.gatherFilter = gf;
       const nodes = gatherNodes.filter((n) => n.skill === gf);
       segBodyHtml = `
@@ -11928,6 +11928,7 @@
             { id: 'wood', label: '伐木' },
             { id: 'mine', label: '采矿' },
             { id: 'fish', label: '垂钓' },
+            { id: 'treasure', label: '寻宝' },
           ].map((f) => `<button type="button" class="xx-filter-chip ${gf === f.id ? 'is-active' : ''}" data-xx-gather-filter="${f.id}">${f.label}</button>`).join('')}
         </div>
         ${renderSkillHeader(gf)}
@@ -11937,7 +11938,8 @@
             const unlocked = n.unlocked !== false;
             const isSoulHere = xx.soul_worker?.mode === 'gather' && xx.soul_worker?.target_id === n.id;
             const emblemSvg = root.SongUiV2?.craftEmblemSvg ? root.SongUiV2.craftEmblemSvg(n.skill, n.item_name || n.name) : '';
-            const secStr = `${Number(n.eff_cycle_sec || n.cycle_sec || 3).toFixed(1).replace(/\.0$/, '')}s`;
+            const rawSec = Number(n.eff_cycle_sec || n.cycle_sec || 3);
+            const secStr = rawSec >= 60 ? (Math.floor(rawSec / 60) + '分' + (Math.round(rawSec % 60) > 0 ? `${Math.round(rawSec % 60)}秒` : '')) : `${rawSec.toFixed(1).replace(/\.0$/, '')}s`;
             return `
               <div class="v2-craft-tile ${isActive ? 'is-running' : ''} ${unlocked ? '' : 'is-locked'}">
                 <strong class="v2-craft-title">${esc(n.name)}</strong>
@@ -12308,6 +12310,7 @@
         { key: 'wood', label: '灵斧' },
         { key: 'herb', label: '药镰' },
         { key: 'fish', label: '灵竿' },
+        { key: 'treasure', label: '罗盘' },
       ];
 
       bodyHtml = `
@@ -12442,7 +12445,9 @@
                   <div class="xx-item-desc">${esc(it.desc || '')}</div>
                 </div>
                 <div class="xx-item-acts">
-                  ${it.usable ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}">${it.cat === 'food' ? '服用灵膳' : '服用'}</button>` : ''}
+                  ${it.usable ? (it.cat === 'chest'
+                    ? `<button type="button" class="btn-ink btn-xs" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}">徒手开</button><button type="button" class="btn-ink btn-xs is-primary" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-use-talisman="1">鉴宝×${Number(it.appraise_need || 2)}</button>`
+                    : `<button type="button" class="btn-ink btn-xs is-primary" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}">${it.cat === 'food' ? '服用灵膳' : (it.cat === 'manual' ? '研读' : ((it.cat === 'treasure' || it.cat === 'exotic') ? '淬剑' : '服用'))}</button>`) : ''}
                   ${it.is_tool ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-equip-tool="${esc(it.item_id)}" data-xx-tool-slot="${esc(it.tool_slot || '')}">装工具</button>` : ''}
                   <button type="button" class="btn-ink btn-xs" data-xx-bag-sell="inventory" data-xx-item="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-qty="1">卖(${it.sell_price}金)</button>
                 </div>
@@ -12602,7 +12607,9 @@
                 </div>
                 <div class="xx-item-acts">
                   <button type="button" class="btn-ink btn-xs" data-xx-withdraw="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-qty="${Math.min(Number(it.qty || 1), 5)}">取出</button>
-                  ${it.usable ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}">${it.cat === 'food' ? '服用灵膳' : '服用'}</button>` : ''}
+                  ${it.usable ? (it.cat === 'chest'
+                    ? `<button type="button" class="btn-ink btn-xs" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}">徒手开</button><button type="button" class="btn-ink btn-xs is-primary" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-use-talisman="1">鉴宝×${Number(it.appraise_need || 2)}</button>`
+                    : `<button type="button" class="btn-ink btn-xs is-primary" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}">${it.cat === 'food' ? '服用灵膳' : (it.cat === 'manual' ? '研读' : ((it.cat === 'treasure' || it.cat === 'exotic') ? '淬剑' : '服用'))}</button>`) : ''}
                   ${it.is_tool ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-equip-tool="${esc(it.item_id)}" data-xx-tool-slot="${esc(it.tool_slot || '')}">装工具</button>` : ''}
                   <button type="button" class="btn-ink btn-xs" data-xx-bag-lock="${esc(it.key)}">${it.locked ? '解锁' : '锁'}</button>
                   <button type="button" class="btn-ink btn-xs" data-xx-bag-sell="warehouse" data-xx-item="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-qty="${it.qty}" ${it.locked ? 'disabled' : ''}>售</button>
@@ -13603,7 +13610,7 @@
         const seg = goDfBtn.dataset.goDongfu;
         if (seg && ['gather', 'alchemy', 'forge', 'cook', 'talisman'].includes(seg)) {
           state.dongfuSeg = seg;
-        } else if (seg && ['herb', 'wood', 'mine', 'fish'].includes(seg)) {
+        } else if (seg && ['herb', 'wood', 'mine', 'fish', 'treasure'].includes(seg)) {
           state.dongfuSeg = 'gather';
           state.gatherFilter = seg;
         } else if (seg === 'farm' || seg === 'herbs') {
@@ -15144,7 +15151,7 @@
       const gFilterBtn = e.target.closest('[data-xx-gather-filter]');
       if (gFilterBtn) {
         const nextF = gFilterBtn.dataset.xxGatherFilter;
-        if (nextF && ['herb', 'wood', 'mine', 'fish'].includes(nextF) && state.gatherFilter !== nextF) {
+        if (nextF && ['herb', 'wood', 'mine', 'fish', 'treasure'].includes(nextF) && state.gatherFilter !== nextF) {
           state.gatherFilter = nextF;
           playSwordChime('normal');
           renderDongfuTab();
@@ -15637,7 +15644,8 @@
       if (useBtn) {
         const item_id = useBtn.dataset.xxBagUse || '';
         const quality = useBtn.dataset.xxQual || 'common';
-        const res = await doAction('xx_bag_use', { item_id, quality, qty: 1 });
+        const use_talisman = useBtn.dataset.xxUseTalisman === '1';
+        const res = await doAction('xx_bag_use', { item_id, quality, qty: 1, use_talisman });
         if (res) {
           InkVfx.spawnSpiritBurst();
           playSwordChime('victory');
