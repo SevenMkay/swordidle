@@ -12825,9 +12825,11 @@
       const rwParts = [];
       if (Number(rw.gold || 0) > 0) rwParts.push(`灵金 +${fmtNum(rw.gold)}`);
       if (Array.isArray(rw.items) && rw.items.length) {
-        rwParts.push(...rw.items.map((it) => String(it)));
+        rwParts.push(...rw.items.map((it) => (it && typeof it === 'object') ? `${it.name || it.item_id || '奇珍'}×${it.qty || 1}` : String(it)));
       }
-      const missingRep = Array.isArray(report.missing_roles) ? report.missing_roles.filter(Boolean) : [];
+      const ROLE_CN_FALLBACK = { burst: '爆发', aoe: '群攻', buff: '增益', heal: '治疗', tank: '护盾', balanced: '均衡' };
+      const missingRep = (Array.isArray(report.missing_roles) ? report.missing_roles.filter(Boolean) : [])
+        .map((r) => roleById[r]?.label || ROLE_CN_FALLBACK[r] || r);
       reportHtml = `
         <div class="v2-raid-report">
           <button type="button" class="v2-raid-report-head" data-raid-report-toggle="1" aria-expanded="${reportOpen ? 'true' : 'false'}">
@@ -16635,7 +16637,10 @@
         const res = await doAction('xx_raid_challenge', { raid_id });
         if (res) {
           state.coopRaidReportOpen = true;
-          const rep = res.report || res.last_report || state.world?.xx?.coop_raids?.last_report || null;
+          const rep = res.raid_report || res.report || res.last_report || state.world?.xx?.coop_raids?.last_report || null;
+          if (rep && root.RaidArena && typeof root.RaidArena.open === 'function') {
+            root.RaidArena.open(rep);
+          }
           if (rep?.victory) {
             InkVfx.spawnSpiritBurst();
             playSwordChime('victory');
