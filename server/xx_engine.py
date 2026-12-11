@@ -37,7 +37,14 @@ _BC_SPEC.loader.exec_module(BC)
 INVENTORY_MAX_SLOTS = 28
 WAREHOUSE_MAX_SLOTS = 100
 QUEUE_MAX_LEN = 12
-NPC_SELL_RATE = 0.95
+NPC_SELL_RATE = 0.35
+TREASURE_NPC_SELL_RATE = 0.85
+
+
+def _npc_sell_rate_for(spec: dict | None) -> float:
+    if spec and spec.get("cat") in ("treasure", "chest", "manual", "exotic"):
+        return TREASURE_NPC_SELL_RATE
+    return NPC_SELL_RATE
 OFFLINE_CAP_SEC = 24.0 * 3600.0
 
 
@@ -2926,7 +2933,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                     continue
                 if qual == "inferior" or spec["cat"] == "junk":
                     q_pm = float(CAT.QUALITIES.get(qual, CAT.QUALITIES["common"])["price_mult"])
-                    unit_p = max(1, int(round(spec["price"] * q_pm * NPC_SELL_RATE)))
+                    unit_p = max(1, int(round(spec["price"] * q_pm * _npc_sell_rate_for(spec))))
                     gold_earned += unit_p * q
                     sold_cnt += q
                     bucket.pop(key, None)
@@ -2945,7 +2952,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             raise ValueError("未找到可出售的物品")
         sell_n = min(have, qty)
         spec = CAT.ITEMS.get(iid)
-        unit_p = max(1, int(round((spec["price"] if spec else 2) * CAT.QUALITIES.get(qual, CAT.QUALITIES["common"])["price_mult"] * NPC_SELL_RATE)))
+        unit_p = max(1, int(round((spec["price"] if spec else 2) * CAT.QUALITIES.get(qual, CAT.QUALITIES["common"])["price_mult"] * _npc_sell_rate_for(spec))))
         gold_earned = unit_p * sell_n
         rem = have - sell_n
         if rem <= 0:
@@ -3719,7 +3726,7 @@ def _serialize_storage(bucket: dict, locked_set: set[str]) -> list[dict]:
         q_spec = CAT.QUALITIES.get(qual, CAT.QUALITIES["common"])
         is_pill = spec["cat"].startswith("pill_")
         q_name = q_spec["pill_name"] if is_pill else q_spec["name"]
-        sell_p = max(1, int(round(spec["price"] * q_spec["price_mult"] * NPC_SELL_RATE)))
+        sell_p = max(1, int(round(spec["price"] * q_spec["price_mult"] * _npc_sell_rate_for(spec))))
         out.append({
             "key": key,
             "item_id": iid,
