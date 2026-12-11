@@ -5586,6 +5586,7 @@
     cultivateSeg: 'realm', // 'realm' | 'elements' | 'sword'
     baguaDetailOpen: false,
     coopRaidReportOpen: true,
+    advHubView: 'hub',
     meridianDraftPrimary: 'metal',
     meridianDraftSecondary: 'water',
     meridianEditing: false,
@@ -13221,6 +13222,36 @@
     const w = state.world;
     if (!pane || !w) return;
     if (document.activeElement?.classList?.contains('v2-raid-mate-sel')) return;
+    const hubView = String(state.advHubView || 'hub');
+    const hubTitleMap = {
+      hunt: '山海猎妖 · 双界地图与策略',
+      commission: '青云剑令 · 每日委托',
+      qi_yu: '山海奇遇',
+      maiden: '守护天女 · 兽潮来袭',
+      coop_raid: '山海协作秘境 · 五职配合本',
+      squad: '五人剑阵 · 组队历练',
+      tomb: '剑冢妖王 · 五重镇守',
+      endless: '无尽试炼 · 30秒冲层',
+      codex: '山海剑藏录',
+    };
+    const advBackBarHtml = `
+      <div class="v2-adv-subbar">
+        <button type="button" class="v2-adv-back-btn" data-adv-back-hub="1">← 返回历练总览</button>
+        <span class="v2-adv-subbar-title">${esc(hubTitleMap[hubView] || '山海历练')}</span>
+      </div>
+    `;
+    if (hubView === 'hub' && root.SongUiV2?.renderAdventureHubHtml) {
+      setPaneHtmlIfChanged('adventure', pane, root.SongUiV2.renderAdventureHubHtml(w, false));
+      return;
+    }
+    if (hubView === 'maiden') {
+      setPaneHtmlIfChanged('adventure', pane, `${advBackBarHtml}${renderMaidenEventCardHtml(w)}`);
+      return;
+    }
+    if (hubView === 'coop_raid') {
+      setPaneHtmlIfChanged('adventure', pane, `${advBackBarHtml}${renderCoopRaidCardHtml(w)}`);
+      return;
+    }
     const curArea = String(w.zone?.area || '');
     const ab = readAbility();
     const tomb = w.sword_tomb || {};
@@ -14052,6 +14083,7 @@
     }
 
     const html = `
+      ${advBackBarHtml}
       <div class="seg-switch cols-3 xx-top-seg" role="tablist" aria-label="历练分页">
         <button type="button" class="seg-btn ${advSeg === 'hunt' ? 'is-active' : ''}" role="tab" aria-selected="${advSeg === 'hunt' ? 'true' : 'false'}" data-adv-top-seg="hunt">山海猎妖</button>
         <button type="button" class="seg-btn ${advSeg === 'commission' ? 'is-active' : ''}" role="tab" aria-selected="${advSeg === 'commission' ? 'true' : 'false'}" data-adv-top-seg="commission">青云剑令${commClaimableCnt > 0 ? ` <span class="xx-seg-dot">${commClaimableCnt}</span>` : ''}</button>
@@ -16530,6 +16562,27 @@
     });
 
     $('#pane-adventure')?.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-adv-back-hub]')) {
+        state.advHubView = 'hub';
+        playSwordChime('normal');
+        renderAdventureTab();
+        return;
+      }
+      const advHubBtn = e.target.closest('[data-adv-hub-enter]');
+      if (advHubBtn) {
+        const vid = advHubBtn.dataset.advHubEnter || 'hunt';
+        if (advHubBtn.dataset.advHubUnlocked !== '1') {
+          toast(`需突破至【${advHubBtn.dataset.advHubReq || '更高境界'}】方可开通此历练玩法`, true);
+          return;
+        }
+        state.advHubView = vid;
+        if (vid === 'commission') state.adventureSeg = 'commission';
+        else if (vid === 'codex') state.adventureSeg = 'codex';
+        else state.adventureSeg = 'hunt';
+        playSwordChime('normal');
+        renderAdventureTab();
+        return;
+      }
       if (e.target.closest('[data-raid-autofill]')) {
         const pRole = String(state.world?.xx?.bagua?.coop_profile?.primary_role || 'burst');
         const allRoles = ['tank', 'healer', 'buffer', 'aoe', 'burst'];

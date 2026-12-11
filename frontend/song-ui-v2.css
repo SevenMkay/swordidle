@@ -1996,6 +1996,167 @@ body.web-world-body .web-act-main {
   font-weight: 700;
 }
 
+/* ==================== 12. 历练九宫格总览外壳 (sw98-advhub) ==================== */
+.v2-adv-hub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.v2-adv-hub-sub {
+  font-size: 11px;
+  color: var(--v2-ink-muted);
+  margin-bottom: 10px;
+}
+
+.v2-adv-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.v2-adv-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px 6px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(154, 130, 88, 0.52);
+  background:
+    var(--v2-xuan-grain),
+    linear-gradient(180deg, #fffdf8 0%, #f4eddc 100%);
+  box-shadow: inset 0 0 12px rgba(138, 114, 74, 0.07), 0 1px 4px rgba(34, 26, 14, 0.06);
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.v2-adv-tile:hover {
+  border-color: var(--v2-jade);
+  box-shadow: inset 0 0 14px rgba(37, 93, 79, 0.1), 0 4px 12px rgba(28, 42, 36, 0.12);
+  transform: translateY(-1px);
+  z-index: 6;
+}
+
+.v2-adv-tile.is-locked {
+  opacity: 0.64;
+  border-style: dashed;
+  filter: grayscale(0.45);
+}
+
+.v2-adv-tile-svg {
+  display: block;
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+}
+
+.v2-adv-tile-name {
+  font-family: var(--v2-song-serif);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--v2-ink);
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+
+.v2-adv-tile-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  background: rgba(37, 93, 79, 0.15);
+  color: var(--v2-jade);
+  border: 1px solid rgba(37, 93, 79, 0.32);
+}
+
+.v2-adv-tile-badge.is-hot {
+  background: linear-gradient(180deg, #b83b2d 0%, #8d241a 100%);
+  color: #fffaf0;
+  border-color: #711d15;
+}
+
+.v2-adv-tile-badge.is-lock {
+  background: rgba(96, 86, 70, 0.16);
+  color: #5b5040;
+  border-color: rgba(96, 86, 70, 0.32);
+}
+
+/* PC 大世界悬浮介绍卡片（纯 CSS，pointer-events: none 防闪烁） */
+.v2-adv-hover-tip {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  width: 196px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2b261f 0%, #191612 100%);
+  border: 1px solid var(--v2-bronze-gold);
+  color: #f6e7c4;
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: left;
+  box-shadow: 0 6px 18px rgba(18, 14, 8, 0.34);
+  pointer-events: none;
+  z-index: 40;
+}
+
+.v2-adv-hover-tip strong {
+  display: block;
+  font-family: var(--v2-song-serif);
+  font-size: 12px;
+  color: #ffe5a6;
+  margin-bottom: 3px;
+}
+
+body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
+  display: block;
+}
+
+/* 子玩法页顶部返回条 */
+.v2-adv-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(154, 130, 88, 0.48);
+  background:
+    var(--v2-xuan-grain),
+    linear-gradient(180deg, #fbf8ef 0%, #f1e9d7 100%);
+}
+
+.v2-adv-back-btn {
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--v2-bronze-gold);
+  background: linear-gradient(180deg, var(--v2-obsidian-top) 0%, var(--v2-obsidian-bot) 100%);
+  color: var(--v2-obsidian-txt);
+  font-family: var(--v2-song-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.v2-adv-subbar-title {
+  font-family: var(--v2-song-serif);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--v2-ink);
+}
+
 /* ==================== Bagua Team Role Strip & Node Role Badge (sw94-coop) ==================== */
 .v2-coop-role-strip {
   display: flex;

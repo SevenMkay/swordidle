@@ -293,6 +293,219 @@
     </svg>`;
   }
 
+  /**
+   * 历练九宫格总览：9 大玩法专属水墨纯矢量 SVG 插画
+   */
+  function adventureTileSvg(id) {
+    const k = String(id || 'hunt');
+    const frame = '<circle cx="32" cy="32" r="28" fill="#f7f2e5" stroke="#c3ab7e" stroke-width="1.3"/><circle cx="32" cy="32" r="24" fill="none" stroke="#d9c8a5" stroke-width="0.7" stroke-dasharray="2.5 2"/>';
+    if (k === 'hunt') {
+      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
+        <path d="M12 44 L23 26 L31 35 L40 21 L52 44 Z" fill="#5e9180" stroke="#224b40" stroke-width="1.3" stroke-linejoin="round"/>
+        <path d="M22 42 L44 16 L47 19 L25 45 Z" fill="#23483e" stroke="#18322b" stroke-width="1.1"/>
+        <path d="M20 40 L27 46" stroke="#b5914b" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="46" cy="17" r="2.2" fill="#d9a441"/>
+      </svg>`;
+    }
+    if (k === 'commission') {
+      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
+        <rect x="19" y="14" width="26" height="36" rx="3" fill="#efe6d2" stroke="#7d6236" stroke-width="1.4"/>
+        <line x1="25" y1="22" x2="39" y2="22" stroke="#3c3328" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="25" y1="29" x2="39" y2="29" stroke="#3c3328" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="25" y1="36" x2="34" y2="36" stroke="#3c3328" stroke-width="1.5" stroke-linecap="round"/>
+        <rect x="35" y="34" width="9" height="9" rx="1.5" fill="#a83226" stroke="#6f1c14" stroke-width="1"/>
+      </svg>`;
+    }
+    if (k === 'qi_yu') {
+      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
+        <path d="M14 38 Q22 24 32 32 T50 28" fill="none" stroke="#255d4f" stroke-width="2" stroke-linecap="round"/>
+        <path d="M16 44 Q26 36 36 42 T50 38" fill="none" stroke="#85b5a8" stroke-width="1.6" stroke-linecap="round"/>
+        <polygon points="32,12 35.5,21 45,22 37.5,28 39.5,37 32,32 24.5,37 26.5,28 19,22 28.5,21" fill="#dfb053" stroke="#7d5516" stroke-width="1.15" stroke-linejoin="round"/>
+      </svg>`;
+    }
+    if (k === 'maiden') {
+      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
+        <circle cx="32" cy="21" r="11" fill="none" stroke="#d49e3a" stroke-width="1.6" stroke-dasharray="3 2"/>
+        <circle cx="32" cy="21" r="5" fill="#f3e6d3" stroke="#2a4f46" stroke-width="1.3"/>
+        <path d="M21 48 C23 35 26 29 32 29 C38 29 41 35 43 48 Z" fill="#63a18f" stroke="#214d41" stroke-width="1.3" stroke-linejoin="round"/>
+        <path d="M16 36 Q24 27 32 33 Q40 27 48 36" fill="none" stroke="#b5914b" stroke-width="1.6" stroke-linecap="round"/>
+        <ellipse cx="32" cy="49" rx="14" ry="3.5" fill="#d9cbb0" stroke="#7c6540" stroke-width="1.1"/>
+      </svg>`;
+    }
+    if (k === 'coop_raid') {
+      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
+        <polygon points="32,11 49,21 49,43 32,53 15,43 15,21" fill="none" stroke="#9e7a3c" stroke-width="1.4"/>
+        <circle cx="32" cy="17" r="3.2" fill="#a83226"/>
+        <circle cx="45" cy="26" r="3.2" fill="#c47d1e"/>
+        <circle cx="41" cy="43" r="3.2" fill="#2d7a64"/>
+        <circle cx="23" cy="43" r="3.2" fill="#2c6d8e"/>
+        <circle cx="19" cy="26" r="3.2" fill="#4b5563"/>
+        <circle cx="32" cy="32" r="6" fill="#231f1a" stroke="#d4a64a" stroke-width="1.3"/>
+      </svg>`;
+    }
+    if (k === 'squad') {
+      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
+        <circle cx="32" cy="22" r="4.5" fill="#255d4f"/>
+        <path d="M23 44 C24 33 27 29 32 29 C37 29 40 33 41 44 Z" fill="#3a7c69" stroke="#1e493d" stroke-width="1.2"/>
+        <circle cx="19" cy="27" r="3.5" fill="#6b8f82"/>
+        <path d="M13 44 C14 36 16 33 19 33 C22 33 24 36 24 44 Z" fill="#7aa899"/>
+        <circle cx="45" cy="27" r="3.5" fill="#6b8f82"/>
+        <path d="M40 44 C40 36 42 33 45 33 C48 33 50 36 51 44 Z" fill="#7aa899"/>
+      </svg>`;
+    }
+    if (k === 'tomb') {
+      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
+        <path d="M14 48 L22 30 L32 38 L42 26 L50 48 Z" fill="#665d52" stroke="#2d2721" stroke-width="1.3" stroke-linejoin="round"/>
+        <path d="M32 10 L35 19 L34 45 L30 45 L29 19 Z" fill="#b83b2d" stroke="#5e1912" stroke-width="1.2"/>
+        <line x1="25" y1="22" x2="39" y2="22" stroke="#d49e3a" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if (k === 'endless') {
+      return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
+        <path d="M18 32 C18 24 27 24 32 32 C37 40 46 40 46 32 C46 24 37 24 32 32 C27 40 18 40 18 32 Z" fill="none" stroke="#255d4f" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M32 14 L32 50" stroke="#b5914b" stroke-width="1.3" stroke-dasharray="3 2"/>
+        <circle cx="32" cy="32" r="3.4" fill="#a83226"/>
+      </svg>`;
+    }
+    // codex
+    return `<svg class="v2-adv-tile-svg" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">${frame}
+      <path d="M17 16 H44 C46 16 47 17 47 19 V46 C47 48 46 49 44 49 H17 Z" fill="#efe4cc" stroke="#6c5328" stroke-width="1.4"/>
+      <line x1="23" y1="16" x2="23" y2="49" stroke="#8f6c35" stroke-width="1.4"/>
+      <rect x="28" y="22" width="13" height="16" rx="1.5" fill="#faf6ec" stroke="#9e7a3c" stroke-width="1.1"/>
+      <line x1="34.5" y1="25" x2="34.5" y2="35" stroke="#a83226" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  /**
+   * 历练九宫格总览共享 HTML（PC 大世界带悬浮详情卡 + 手机端精简触控卡）
+   */
+  function renderAdventureHubHtml(w, isDesktop) {
+    const xx = w?.xx || {};
+    const rStage = Math.max(0, Number(w?.ascension?.stage ?? xx?.breakthrough?.stage ?? 0));
+    const subL = Math.max(1, Number(w?.ascension?.sub_layer ?? xx?.breakthrough?.sub_layer ?? 1));
+    const commClaim = ((xx.commissions?.items || []).filter((c) => c.can_claim).length)
+      + ((xx.commissions?.chests || []).filter((c) => c.can_claim).length);
+    const advCharges = Number(w?.adventures?.charges || 0);
+    const advDailyDone = Number(w?.adventures?.daily_done || 0);
+    const advDailyMax = Number(w?.adventures?.daily_max || 10);
+    const maidenEv = xx.maiden_event || {};
+    const raidLeft = Number(xx.coop_raids?.daily_left ?? 3);
+    const raidMax = Number(xx.coop_raids?.daily_max ?? 3);
+    const tombCleared = Number(w?.sword_tomb?.cleared || 0);
+    const tombTotal = Number(w?.sword_tomb?.total || 5);
+    const bestEndless = Number(w?.endless_trial?.best_kills || 0);
+    const codexMobs = Object.keys(xx.codex?.mobs || {}).length;
+    const codexItems = Object.keys(xx.codex?.items || {}).length;
+
+    const tiles = [
+      {
+        id: 'hunt',
+        name: '山海猎妖',
+        reqStage: 0, reqSub: 1, reqLabel: '炼体境',
+        badge: w?.zone?.hunting ? '御敌中' : '双界地图',
+        hot: Boolean(w?.zone?.hunting),
+        desc: '含墨溪渔村（炼体·炼气）与青云仙镇（筑基+）双界猎妖地图，并可配置自动吃药与施法策略。',
+      },
+      {
+        id: 'commission',
+        name: '青云剑令',
+        reqStage: 0, reqSub: 1, reqLabel: '炼体境',
+        badge: commClaim > 0 ? `可领 ${commClaim}` : `活跃 ${xx.commissions?.activity || 0}`,
+        hot: commClaim > 0,
+        desc: '每日悬赏委托、30/60/90 活跃青铜宝箱与剑功兑换坊，稳定获取灵金与灵仓扩容。',
+      },
+      {
+        id: 'qi_yu',
+        name: '山海奇遇',
+        reqStage: 0, reqSub: 3, reqLabel: '炼体三层',
+        badge: advCharges > 0 ? `${advCharges} 令可探` : `今日 ${advDailyDone}/${advDailyMax}`,
+        hot: advCharges > 0,
+        desc: '每小时随机触发 1~2 次水墨奇遇（每日上限 10 次），抉择机缘赢取灵金、丹药与珍稀材料。',
+      },
+      {
+        id: 'maiden',
+        name: '守护天女',
+        reqStage: 1, reqSub: 1, reqLabel: '炼气境',
+        badge: maidenEv.active ? '兽潮进行中!' : '午/戌时×2修',
+        hot: Boolean(maidenEv.active),
+        desc: '每日 12:00 / 20:00（及随时演武）守护青云仙镇护城天女 10 分钟，享双倍修为、四门御敌、世界Boss Top10 Roll点与地面宝箱！',
+      },
+      {
+        id: 'coop_raid',
+        name: '协作秘境',
+        reqStage: 1, reqSub: 1, reqLabel: '炼气境',
+        badge: `余 ${raidLeft}/${raidMax}`,
+        hot: raidLeft > 0,
+        desc: '五职高难配合本（坦/奶/拐/群/爆），依八卦剑盘组队破解 Boss 点名重击、毒雾瘴气与妖潮召唤。',
+      },
+      {
+        id: 'squad',
+        name: '五人剑阵',
+        reqStage: 1, reqSub: 1, reqLabel: '炼气境',
+        badge: `${w?.party?.count || 1}/5 人`,
+        hot: false,
+        desc: '结成五人剑修小队，享同屏协同修为与战力共鸣加成，轻松推进高阶区域。',
+      },
+      {
+        id: 'tomb',
+        name: '剑冢妖王',
+        reqStage: 2, reqSub: 1, reqLabel: '筑基境',
+        badge: `${tombCleared}/${tombTotal} 重`,
+        hot: false,
+        desc: '限时挑战五重剑冢镇守妖王，每破一重永久提升全属性剑攻 +8%，并掉落妖王宝箱。',
+      },
+      {
+        id: 'endless',
+        name: '无尽试炼',
+        reqStage: 2, reqSub: 1, reqLabel: '筑基境',
+        badge: bestEndless > 0 ? `最高 ${bestEndless} 斩` : '30s冲层',
+        hot: Boolean(w?.endless_trial?.active),
+        desc: '30 秒无尽妖潮限时割草试炼，检验群攻清场极限，永久叠加试炼剑攻增幅。',
+      },
+      {
+        id: 'codex',
+        name: '山海剑藏',
+        reqStage: 0, reqSub: 1, reqLabel: '炼体境',
+        badge: `${codexMobs + codexItems} 藏`,
+        hot: false,
+        desc: '收录山海妖物、灵材奇珍与剑道法术，解锁永久攻防、暴击与炼丹精通加成。',
+      },
+    ];
+
+    return `
+      <div class="${isDesktop ? 'web-core-card' : 'ink-card'} xx-card v2-adv-hub-card">
+        <div class="v2-adv-hub-head">
+          <div class="v-card-title"><strong>山海历练 · 九宫总览</strong></div>
+          <span class="v-pill is-jade">${esc(w?.ascension?.realm_name || '炼体境')}</span>
+        </div>
+        <div class="v2-adv-hub-sub">${isDesktop ? '悬浮卡片可览玩法详情，点击进入对应历练；高阶玩法随修炼境界逐步开通。' : '点击卡片进入对应历练，高阶玩法随境界逐步开通。'}</div>
+        <div class="v2-adv-hub-grid" role="list" aria-label="历练九宫格">
+          ${tiles.map((t) => {
+            const unlocked = rStage > t.reqStage || (rStage === t.reqStage && subL >= t.reqSub);
+            return `
+              <button type="button"
+                class="v2-adv-tile ${unlocked ? '' : 'is-locked'}"
+                data-adv-hub-enter="${esc(t.id)}"
+                data-adv-hub-unlocked="${unlocked ? '1' : '0'}"
+                data-adv-hub-req="${esc(t.reqLabel)}"
+                title="${esc(t.name)}：${esc(t.desc)}">
+                <span class="v2-adv-tile-badge ${!unlocked ? 'is-lock' : (t.hot ? 'is-hot' : '')}">${esc(unlocked ? t.badge : `${t.reqLabel}开`)}</span>
+                ${adventureTileSvg(t.id)}
+                <span class="v2-adv-tile-name">${esc(t.name)}</span>
+                ${isDesktop ? `
+                  <span class="v2-adv-hover-tip" role="tooltip">
+                    <strong>${esc(t.name)} · ${unlocked ? '已开通' : `${esc(t.reqLabel)}开通`}</strong>
+                    ${esc(t.desc)}
+                  </span>
+                ` : ''}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
   root.SongUiV2 = {
     currencyIcoSvg,
     realmRingSvg,
@@ -301,5 +514,7 @@
     toolEmblemSvg,
     regionLandscapeSvg,
     chestSvg,
+    adventureTileSvg,
+    renderAdventureHubHtml,
   };
 })(window);

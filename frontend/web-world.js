@@ -1934,6 +1934,7 @@
     baguaSelectedNode: '',
     baguaDetailOpen: false,
     coopRaidReportOpen: true,
+    advHubView: 'hub',
     dongfuSeg: 'gather',   // 'gather' | 'alchemy' | 'forge' | 'cook' | 'talisman'
     advSeg: 'hunt',        // 'hunt' | 'commission' | 'codex'
     gatherSkillFilter: 'herb', // 'herb' | 'wood' | 'mine' | 'fish'
@@ -7486,14 +7487,12 @@
 
     if (poi.id === 'maiden_shrine' || kind === 'maiden_shrine') {
       closeRegionPopover();
+      state.advHubView = 'maiden';
       state.advSeg = 'hunt';
       if (!openDrawer('adventure')) return;
       renderDrawer(true);
       playSwordChime('crit');
       toast('步入【护城天女殿 · 兽潮战报】');
-      requestAnimationFrame(() => {
-        document.getElementById('maiden-event-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
       return;
     }
 
@@ -9489,6 +9488,7 @@
         JSON.stringify(xx.coop_raids || {}),
         JSON.stringify(xx.bagua?.coop_profile || {}),
         state.coopRaidReportOpen ? 1 : 0,
+        state.advHubView || 'hub',
       ].join('|');
     }
     if (tab === 'settings') {
@@ -11849,6 +11849,36 @@
   function renderAdventureDrawer(body) {
     if (document.activeElement?.classList?.contains('v2-raid-mate-sel')) return;
     const w = state.world;
+    const hubView = String(state.advHubView || 'hub');
+    const hubTitleMap = {
+      hunt: '山海猎妖 · 双界地图与策略',
+      commission: '青云剑令 · 每日委托',
+      qi_yu: '山海奇遇',
+      maiden: '守护天女 · 兽潮来袭',
+      coop_raid: '山海协作秘境 · 五职配合本',
+      squad: '五人剑阵 · 组队历练',
+      tomb: '剑冢妖王 · 五重镇守',
+      endless: '无尽试炼 · 30秒冲层',
+      codex: '山海剑藏录',
+    };
+    const advBackBarHtml = `
+      <div class="v2-adv-subbar">
+        <button type="button" class="v2-adv-back-btn" data-adv-back-hub="1">← 返回历练总览</button>
+        <span class="v2-adv-subbar-title">${esc(hubTitleMap[hubView] || '山海历练')}</span>
+      </div>
+    `;
+    if (hubView === 'hub' && root.SongUiV2?.renderAdventureHubHtml) {
+      body.innerHTML = root.SongUiV2.renderAdventureHubHtml(w, true);
+      return;
+    }
+    if (hubView === 'maiden') {
+      body.innerHTML = `${advBackBarHtml}${renderMaidenEventCardHtml(w)}`;
+      return;
+    }
+    if (hubView === 'coop_raid') {
+      body.innerHTML = `${advBackBarHtml}${renderCoopRaidCardHtml(w)}`;
+      return;
+    }
     const ab = readAbility();
     const curArea = String(w.zone?.area || '');
     const tomb = w.sword_tomb || {};
@@ -12207,6 +12237,7 @@
       + (Array.isArray(xxComm.chests) ? xxComm.chests.filter((ch) => ch.can_claim).length : 0);
 
     const advSegBarHtml = `
+      ${advBackBarHtml}
       <div class="web-seg-bar is-3" role="tablist" aria-label="历练分页">
         <button type="button" class="web-seg-btn ${advSeg === 'hunt' ? 'is-active' : ''}" data-adv-seg="hunt" role="tab" aria-selected="${advSeg === 'hunt'}">山海猎妖</button>
         <button type="button" class="web-seg-btn ${advSeg === 'commission' ? 'is-active' : ''}" data-adv-seg="commission" role="tab" aria-selected="${advSeg === 'commission'}">青云剑令${commReadyCnt > 0 ? ' ●' : ''}</button>
@@ -15588,6 +15619,27 @@
       }
 
       // 山海协作秘境：战报展开/收起 & 五人启阵挑战
+      if (e.target.closest('[data-adv-back-hub]')) {
+        state.advHubView = 'hub';
+        playSwordChime('normal');
+        renderDrawer(true);
+        return;
+      }
+      const advHubBtn = e.target.closest('[data-adv-hub-enter]');
+      if (advHubBtn) {
+        const vid = advHubBtn.dataset.advHubEnter || 'hunt';
+        if (advHubBtn.dataset.advHubUnlocked !== '1') {
+          toast(`需突破至【${advHubBtn.dataset.advHubReq || '更高境界'}】方可开通此历练玩法`, true);
+          return;
+        }
+        state.advHubView = vid;
+        if (vid === 'commission') state.advSeg = 'commission';
+        else if (vid === 'codex') state.advSeg = 'codex';
+        else state.advSeg = 'hunt';
+        playSwordChime('normal');
+        renderDrawer(true);
+        return;
+      }
       if (e.target.closest('[data-raid-autofill]')) {
         const pRole = String(state.world?.xx?.bagua?.coop_profile?.primary_role || 'burst');
         const allRoles = ['tank', 'healer', 'buffer', 'aoe', 'burst'];
