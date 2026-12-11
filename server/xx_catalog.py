@@ -283,19 +283,27 @@ ITEMS: dict[str, dict] = dict([
     _item("bronze_ingot",    "青铜锭", "ingot", 1, 16, "赤铜与白锡熔铸而成，可锻造本命飞剑与青铜工具"),
     _item("iron_ingot",      "铁锭",   "ingot", 2, 36, "百炼精铁锭，用于中阶锻剑与炼器"),
     _item("dark_iron_ingot", "玄铁锭", "ingot", 3, 76, "玄铁熔铸而成的重锭，筑基期锻造神兵必备"),
-    # Gathering Tools (12)
+    # Gathering Tools (12 base T1-T3 + 10 rare Boss/Raid T4-T5)
     _item("pick_bronze",   "青铜矿镐", "tool", 1, 30, "采矿速度 +15%", tool_slot="mine", speed_bonus=0.15),
     _item("pick_iron",     "精铁矿镐", "tool", 2, 75, "采矿速度 +30%", tool_slot="mine", speed_bonus=0.30),
     _item("pick_dark",     "玄铁矿镐", "tool", 3, 160,"采矿速度 +50%", tool_slot="mine", speed_bonus=0.50),
+    _item("pick_star",     "星陨灵镐", "tool", 4, 680,"【稀世·天品】采矿速度 +70%，高品矿石产出率 +12%（妖王/共斗/天女/玄玉密匣掉落）", tool_slot="mine", speed_bonus=0.70, quality_bonus=0.12, rare_drop=True),
+    _item("pick_immortal", "开天玄金镐","tool", 5, 1600,"【神造·仙品】采矿速度 +100%，高品矿石产出率 +25%（高阶妖王/太虚共斗/天女世界Boss掉落）", tool_slot="mine", speed_bonus=1.00, quality_bonus=0.25, rare_drop=True),
     _item("axe_bronze",    "青铜灵斧", "tool", 1, 30, "伐木速度 +15%", tool_slot="wood", speed_bonus=0.15),
     _item("axe_iron",      "精铁灵斧", "tool", 2, 75, "伐木速度 +30%", tool_slot="wood", speed_bonus=0.30),
     _item("axe_dark",      "玄铁灵斧", "tool", 3, 160,"伐木速度 +50%", tool_slot="wood", speed_bonus=0.50),
+    _item("axe_thunder",   "紫霄雷斧", "tool", 4, 680,"【稀世·天品】伐木速度 +70%，高品灵木产出率 +12%（妖王/共斗/天女/玄玉密匣掉落）", tool_slot="wood", speed_bonus=0.70, quality_bonus=0.12, rare_drop=True),
+    _item("axe_immortal",  "斩仙扶桑斧","tool", 5, 1600,"【神造·仙品】伐木速度 +100%，高品灵木产出率 +25%（高阶妖王/太虚共斗/天女世界Boss掉落）", tool_slot="wood", speed_bonus=1.00, quality_bonus=0.25, rare_drop=True),
     _item("sickle_bronze", "青铜药镰", "tool", 1, 30, "采药速度 +15%", tool_slot="herb", speed_bonus=0.15),
     _item("sickle_iron",   "精铁药镰", "tool", 2, 75, "采药速度 +30%", tool_slot="herb", speed_bonus=0.30),
     _item("sickle_dark",   "玄铁药镰", "tool", 3, 160,"采药速度 +50%", tool_slot="herb", speed_bonus=0.50),
+    _item("sickle_jade",   "青莲玉镰", "tool", 4, 680,"【稀世·天品】采药速度 +70%，高品灵草产出率 +12%（妖王/共斗/天女/玄玉密匣掉落）", tool_slot="herb", speed_bonus=0.70, quality_bonus=0.12, rare_drop=True),
+    _item("sickle_immortal","神农百草镰","tool", 5, 1600,"【神造·仙品】采药速度 +100%，高品灵草产出率 +25%（高阶妖王/太虚共斗/天女世界Boss掉落）", tool_slot="herb", speed_bonus=1.00, quality_bonus=0.25, rare_drop=True),
     _item("rod_bronze",    "青铜灵竿", "tool", 1, 30, "垂钓速度 +15%", tool_slot="fish", speed_bonus=0.15),
     _item("rod_iron",      "精铁灵竿", "tool", 2, 75, "垂钓速度 +30%", tool_slot="fish", speed_bonus=0.30),
     _item("rod_dark",      "玄铁灵竿", "tool", 3, 160,"垂钓速度 +50%", tool_slot="fish", speed_bonus=0.50),
+    _item("rod_abyss",     "寒渊龙竿", "tool", 4, 680,"【稀世·天品】垂钓速度 +70%，高品灵鱼产出率 +12%（妖王/共斗/天女/玄玉密匣掉落）", tool_slot="fish", speed_bonus=0.70, quality_bonus=0.12, rare_drop=True),
+    _item("rod_immortal",  "太公垂星竿","tool", 5, 1600,"【神造·仙品】垂钓速度 +100%，高品灵鱼产出率 +25%（高阶妖王/太虚共斗/天女世界Boss掉落）", tool_slot="fish", speed_bonus=1.00, quality_bonus=0.25, rare_drop=True),
     # Talismans
     _item("talisman_paper", "符纸",   "talisman", 1,  8, "灵木制成的空白黄符纸，画符之基"),
     _item("tal_appraise",   "鉴宝符", "talisman", 1, 28, "鉴定行囊或已穿戴装备，激发五行剑威/会心/气血/破甲稀有灵纹"),
@@ -354,7 +362,17 @@ ITEMS: dict[str, dict] = dict([
     _item("compass_bronze",      "青铜寻龙罗盘", "tool",     1, 95,  "堪舆寻宝速度 +15%", tool_slot="treasure", speed_bonus=0.15),
     _item("compass_iron",        "精铁寻龙罗盘", "tool",     2, 220, "堪舆寻宝速度 +30%", tool_slot="treasure", speed_bonus=0.30),
     _item("compass_dark",        "玄铁寻龙罗盘", "tool",     3, 460, "堪舆寻宝速度 +48%", tool_slot="treasure", speed_bonus=0.48),
+    _item("compass_taixu",       "太虚定龙盘",   "tool",     4, 980, "【稀世·天品】堪舆寻宝速度 +70%，高品奇珍产出率 +12%（妖王/共斗/天女/玄玉密匣掉落）", tool_slot="treasure", speed_bonus=0.70, quality_bonus=0.12, rare_drop=True),
+    _item("compass_immortal",    "混元周天罗盘", "tool",     5, 2100,"【神造·仙品】堪舆寻宝速度 +100%，高品奇珍产出率 +25%（高阶妖王/太虚共斗/天女世界Boss掉落）", tool_slot="treasure", speed_bonus=1.00, quality_bonus=0.25, rare_drop=True),
 ])
+
+# Rare non-craftable T4 / T5 tools dropped exclusively by Bosses, Coop Raids, Maiden Event & Jade Chests
+RARE_TOOLS_T4: list[str] = [
+    "pick_star", "axe_thunder", "sickle_jade", "rod_abyss", "compass_taixu",
+]
+RARE_TOOLS_T5: list[str] = [
+    "pick_immortal", "axe_immortal", "sickle_immortal", "rod_immortal", "compass_immortal",
+]
 
 # ---------------------------------------------------------------------------
 # 4. Gathering Nodes (mine / wood / herb / fish)
@@ -506,6 +524,9 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("forge_axe_dark",      "锻造玄铁灵斧", "forge", "forge", 28, 2, 6.2, 28, {"dark_iron_ingot": 2, "green_bamboo": 1}, "axe_dark",   desc="伐木速度 +50%"),
     _recipe("forge_sickle_dark",   "锻造玄铁药镰", "forge", "forge", 28, 2, 6.2, 28, {"dark_iron_ingot": 2, "green_bamboo": 1}, "sickle_dark",desc="采药速度 +50%"),
     _recipe("forge_rod_dark",      "制作玄铁灵竿", "forge", "forge", 28, 2, 6.2, 28, {"dark_iron_ingot": 2, "green_bamboo": 2}, "rod_dark",   desc="垂钓速度 +50%"),
+    _recipe("tal_compass_bronze",  "锻造青铜寻龙罗盘", "forge", "forge", 1,  0, 8.0,  18, {"bronze_ingot": 3, "pine_wood": 3, "cinnabar": 2, "talisman_paper": 3}, "compass_bronze", desc="堪舆寻宝速度 +15%（需多材合炼）"),
+    _recipe("tal_compass_iron",    "锻造精铁寻龙罗盘", "forge", "forge", 15, 1, 10.0, 32, {"iron_ingot": 4, "birch_wood": 3, "cinnabar": 3, "jade_shard": 2, "tal_appraise": 2}, "compass_iron", desc="堪舆寻宝速度 +30%（需鉴宝符定盘）"),
+    _recipe("tal_compass_dark",    "锻造玄铁寻龙罗盘", "forge", "forge", 30, 2, 12.0, 52, {"dark_iron_ingot": 4, "green_bamboo": 4, "cinnabar": 4, "jade_shard": 3, "tal_appraise": 4}, "compass_dark", desc="堪舆寻宝速度 +48%（高阶堪舆法器）"),
 
     _recipe("forge_sand_t1", "研磨淬火砂", "forge", "forge", 1,  0, 3.6,  6, {"copper_ore": 2, "beast_bone": 1},      "sand_t1", output_qty=2, desc="一阶装备与飞剑强化砂"),
     _recipe("forge_sand_t2", "研磨精钢砂", "forge", "forge", 15, 1, 4.5, 14, {"iron_ore": 2, "hard_bone": 1},         "sand_t2", output_qty=2, desc="二阶装备强化砂"),
@@ -543,9 +564,6 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("tal_water",    "绘制玄水符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_water": 1}, "tal_water",      desc="增强水行灵力回复"),
     _recipe("tal_fire",     "绘制烈火符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_fire": 1},  "tal_fire",       desc="增强火行烈焰爆发"),
     _recipe("tal_earth",    "绘制厚土符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_earth": 1}, "tal_earth",      desc="增强土行护体灵盾"),
-    _recipe("tal_compass_bronze", "炼制青铜寻龙罗盘", "talisman", "talisman", 1,  0, 8.0,  18, {"bronze_ingot": 3, "pine_wood": 3, "cinnabar": 2, "talisman_paper": 3}, "compass_bronze", desc="堪舆寻宝速度 +15%（需多材合炼）"),
-    _recipe("tal_compass_iron",   "炼制精铁寻龙罗盘", "talisman", "talisman", 15, 1, 10.0, 32, {"iron_ingot": 4, "birch_wood": 3, "cinnabar": 3, "jade_shard": 2, "tal_appraise": 2}, "compass_iron", desc="堪舆寻宝速度 +30%（需鉴宝符定盘）"),
-    _recipe("tal_compass_dark",   "炼制玄铁寻龙罗盘", "talisman", "talisman", 30, 2, 12.0, 52, {"dark_iron_ingot": 4, "green_bamboo": 4, "cinnabar": 4, "jade_shard": 3, "tal_appraise": 4}, "compass_dark", desc="堪舆寻宝速度 +48%（高阶堪舆法器）"),
 
     # --- LingShan Cooking (剑厨灵膳) ---
     _recipe("cook_hp_t1",     "烹制清炖灵鲫羹", "cook", "cook", 1,  0,  6.0,  8, {"spirit_crucian": 1, "spirit_grass": 1, "pine_wood": 1}, "food_hp_t1",     desc="立即恢复 60 气血（零丹毒）"),

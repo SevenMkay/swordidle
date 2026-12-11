@@ -318,16 +318,25 @@ def consume_item(
     return taken
 
 
+def _equipped_tool_qual_bonus(xx: dict, skill: str) -> float:
+    """Return equipped tool's high-quality drop bonus for the given life skill (T4 +0.12, T5 +0.25)."""
+    tool_id = (xx.get("tools") or {}).get(skill)
+    if not tool_id:
+        return 0.0
+    return max(0.0, float((CAT.ITEMS.get(tool_id) or {}).get("quality_bonus", 0.0)))
+
+
 def _resolve_treasure_drop(engine: object, st: dict, xx: dict, node: dict, r_stage: int, sk_lv: int, log_it: bool = True) -> dict:
     """Resolve one 3~5 min Treasure Hunt drop across 4 non-inflationary tiers."""
     tier = max(1, min(4, int(node.get("treasure_tier", 1))))
+    q_bonus = _equipped_tool_qual_bonus(xx, "treasure")
     roll = random.random()
     qty = 1
     if roll < 0.45:
         # 45%: Tier-matched Jewel
         gem_by_tier = {1: "gem_qingtian", 2: "gem_agate", 3: "gem_pearl", 4: "gem_star"}
         iid = gem_by_tier.get(tier, "gem_qingtian")
-        qual = _roll_gather_quality(sk_lv + tier * 5)
+        qual = _roll_gather_quality(sk_lv + tier * 5, tool_qual_bonus=q_bonus)
     elif roll < 0.70:
         # 25%: Ancient Chest (opened free or with 2/3/5 Appraise Talismans)
         chest_by_tier = {1: "chest_wood", 2: "chest_bronze", 3: "chest_jade", 4: "chest_jade"}
@@ -341,7 +350,7 @@ def _resolve_treasure_drop(engine: object, st: dict, xx: dict, node: dict, r_sta
         if tier >= 3:
             pool.append("exotic_soil")
         iid = random.choice(pool)
-        qual = _roll_gather_quality(sk_lv + tier * 6)
+        qual = _roll_gather_quality(sk_lv + tier * 6, tool_qual_bonus=q_bonus)
     else:
         # 15%: Gentle System Supply Supplement (never eclipses primary skills)
         sup_pool = [
@@ -367,13 +376,14 @@ def _resolve_treasure_drop(engine: object, st: dict, xx: dict, node: dict, r_sta
     return res
 
 
-def _roll_gather_quality(skill_lv: int) -> str:
+def _roll_gather_quality(skill_lv: int, tool_qual_bonus: float = 0.0) -> str:
     lv = max(1, int(skill_lv))
+    tb = max(0.0, float(tool_qual_bonus))
     r = random.random()
-    p_leg = min(0.03, 0.002 + lv * 0.0002)
-    p_epic = min(0.08, 0.014 + lv * 0.0006)
-    p_rare = min(0.18, 0.055 + lv * 0.0014)
-    p_unc = min(0.32, 0.150 + lv * 0.0022)
+    p_leg = min(0.12, 0.002 + lv * 0.0002 + tb * 0.20)
+    p_epic = min(0.24, 0.014 + lv * 0.0006 + tb * 0.45)
+    p_rare = min(0.32, 0.055 + lv * 0.0014 + tb * 0.35)
+    p_unc = min(0.36, 0.150 + lv * 0.0022 + tb * 0.20)
     if r < p_leg:
         return "legendary"
     if r < p_leg + p_epic:
@@ -715,7 +725,11 @@ class _MaidenEventManager:
         total_top = sum(x["dmg"] for x in top10)
         if top10 and total_top > 0:
             weights = [max(1.0, float(x["dmg"])) for x in top10]
-            for item_id, item_name in MAIDEN_BOSS_ROLL_DROPS:
+            roll_pool = list(MAIDEN_BOSS_ROLL_DROPS)
+            # 额外加码 1 件稀世高阶生活工具（75% 天品 T4 / 25% 仙品 T5）入前十加权 Roll 池
+            rare_tid = random.choice(CAT.RARE_TOOLS_T5 if random.random() < 0.25 else CAT.RARE_TOOLS_T4)
+            roll_pool.append((rare_tid, CAT.ITEMS[rare_tid]["name"]))
+            for item_id, item_name in roll_pool:
                 winner = random.choices(top10, weights=weights, k=1)[0]
                 self.roll_winners.append({
                     "item_id": item_id,
@@ -1088,7 +1102,14 @@ def _deliver_maiden_settlement(engine: object, st: dict, xx: dict, now: float) -
         _record_maiden_drop(xx, sid, f"保底赏赐：灵金+2000、蒙尘木匣×1、{'、'.join(ess_names)}")
         engine._log(f"🏆 守护城镇天女保底赏赐到账：灵金+2000、蒙尘木匣×1、{'、'.join(ess_names)}！")
     for iid, nm in pending["roll_items"]:
-        add_item(xx, r_stage, iid, 1, quality="rare")
+        it_spec = CAT.ITEMS.get(iid) or {}
+        if it_spec.get("cat") == "tool" and int(it_spec.get("tier", 1)) >= 5:
+            q_drop = "legendary"
+        elif it_spec.get("cat") == "tool" and int(it_spec.get("tier", 1)) >= 4:
+            q_drop = "epic"
+        else:
+            q_drop = "rare"
+        add_item(xx, r_stage, iid, 1, quality=q_drop)
         _record_maiden_drop(xx, sid, f"前十Roll中大奖：{nm}×1")
         engine._log(f"🎉 天降鸿运！你在【蚀天妖尊】前十伤害Roll点中斩获珍宝「{nm}」×1！")
 
@@ -2509,11 +2530,12 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                 if sw_done > 0:
                     sk = sw_node["skill"]
                     sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
+                    sw_tb = _equipped_tool_qual_bonus(xx, sk)
                     for _ in range(sw_done):
                         if sk == "treasure":
                             _resolve_treasure_drop(engine, st, xx, sw_node, r_stage, sk_lv, log_it=True)
                         else:
-                            q = _roll_gather_quality(sk_lv)
+                            q = _roll_gather_quality(sk_lv, tool_qual_bonus=sw_tb)
                             add_item(xx, r_stage, sw_node["item_id"], 1, q)
                             b_id = sw_node.get("bonus_item_id")
                             if b_id and random.random() < float(sw_node.get("bonus_chance", 0.0)):
@@ -2621,13 +2643,14 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
             if rem_cnt > 0:
                 max_cycles = min(max_cycles, rem_cnt)
             sk = node["skill"]
+            tb = _equipped_tool_qual_bonus(xx, sk)
             overflow_logged = False
             for _ in range(max_cycles):
                 sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
                 if sk == "treasure":
                     res = _resolve_treasure_drop(engine, st, xx, node, r_stage, sk_lv, log_it=True)
                 else:
-                    qual = _roll_gather_quality(sk_lv)
+                    qual = _roll_gather_quality(sk_lv, tool_qual_bonus=tb)
                     res = add_item(xx, r_stage, node["item_id"], 1, qual)
                 if res["overflowed"] and not overflow_logged:
                     overflow_logged = True
@@ -2911,10 +2934,11 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
                     items_gained[node["item_id"]] = items_gained.get(node["item_id"], 0) + do_n
                 else:
                     # Sampled quality distribution matching online gather
+                    off_tb = _equipped_tool_qual_bonus(xx, sk)
                     sample_n = min(do_n, 200)
                     q_counts: dict[str, int] = {}
                     for _ in range(sample_n):
-                        q_r = _roll_gather_quality(sk_lv)
+                        q_r = _roll_gather_quality(sk_lv, tool_qual_bonus=off_tb)
                         q_counts[q_r] = q_counts.get(q_r, 0) + 1
                     scale = do_n / float(sample_n)
                     rem_alloc = do_n
@@ -3575,19 +3599,25 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
             # Roll reward based on tier & whether appraise talismans were used
             if use_tal:
-                q_pool = (
-                    ["uncommon", "uncommon", "rare", "epic"] if c_tier == 1
-                    else (["rare", "rare", "epic", "epic", "legendary"] if c_tier == 2
-                          else ["epic", "epic", "legendary", "legendary"])
-                )
-                rew_q = random.choice(q_pool)
-                r_pool = (
-                    ["gem_qingtian", "gem_agate", "manual_sword_scroll"] if c_tier == 1
-                    else (["gem_agate", "gem_pearl", "manual_sword_scroll", "exotic_ice"] if c_tier == 2
-                          else ["gem_pearl", "gem_star", "manual_sword_scroll", "exotic_ice", "exotic_soil"])
-                )
-                rew_id = random.choice(r_pool)
-                rew_qty = 1
+                # 玄玉密匣以 5 张鉴宝符启封时，有 8% 极稀概率开出天品 T4 稀世工具
+                if c_tier >= 3 and random.random() < 0.08:
+                    rew_id = random.choice(CAT.RARE_TOOLS_T4)
+                    rew_q = "epic"
+                    rew_qty = 1
+                else:
+                    q_pool = (
+                        ["uncommon", "uncommon", "rare", "epic"] if c_tier == 1
+                        else (["rare", "rare", "epic", "epic", "legendary"] if c_tier == 2
+                              else ["epic", "epic", "legendary", "legendary"])
+                    )
+                    rew_q = random.choice(q_pool)
+                    r_pool = (
+                        ["gem_qingtian", "gem_agate", "manual_sword_scroll"] if c_tier == 1
+                        else (["gem_agate", "gem_pearl", "manual_sword_scroll", "exotic_ice"] if c_tier == 2
+                              else ["gem_pearl", "gem_star", "manual_sword_scroll", "exotic_ice", "exotic_soil"])
+                    )
+                    rew_id = random.choice(r_pool)
+                    rew_qty = 1
             else:
                 rew_q = random.choice(["common", "common", "uncommon"])
                 r_pool = (
@@ -4603,6 +4633,31 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                     "qty": 1,
                     "quality": "rare",
                 })
+
+            # 高阶协作秘境专属稀世工具掉落（二重血渊 18% 天品 T4；三重太虚 12% 仙品 T5 / 28% 天品 T4）
+            raid_tool_id = None
+            raid_tool_qual = "epic"
+            if raid_id == "raid_taixu_titan":
+                rt_r = random.random()
+                if rt_r < 0.12:
+                    raid_tool_id = random.choice(CAT.RARE_TOOLS_T5)
+                    raid_tool_qual = "legendary"
+                elif rt_r < 0.40:
+                    raid_tool_id = random.choice(CAT.RARE_TOOLS_T4)
+                    raid_tool_qual = "epic"
+            elif raid_id == "raid_blood_abyss":
+                if random.random() < 0.18:
+                    raid_tool_id = random.choice(CAT.RARE_TOOLS_T4)
+                    raid_tool_qual = "epic"
+            if raid_tool_id:
+                add_item(xx, r_stage, raid_tool_id, 1, quality=raid_tool_qual)
+                items_out.append({
+                    "item_id": raid_tool_id,
+                    "name": CAT.ITEMS[raid_tool_id]["name"],
+                    "qty": 1,
+                    "quality": raid_tool_qual,
+                })
+                engine._log(f"✨ 秘境奇缘！斩杀「{raid['boss_name']}」喜获稀世法器「{CAT.ITEMS[raid_tool_id]['name']}」×1！")
 
             report["rewards"] = {"gold": gold_gain, "items": items_out}
             cr["last_report"] = report

@@ -5537,6 +5537,42 @@ class SwordWorldEngine:
                     affix_summary=f"剑阵卷轴 · {f_spec['name']}",
                 )
 
+        # Rare T4/T5 Life-Skill Tool drop from Sword Tomb Bosses (Layer 2-3: 18% T4; Layer 4-5: 10% T5 / 25% T4)
+        dropped_rare_tool = None
+        if layer >= 2:
+            rt_roll = random.random()
+            rt_id = None
+            rt_qual = "epic"
+            rt_tier = 4
+            if layer >= 4:
+                if rt_roll < 0.10:
+                    rt_id = random.choice(_XX_CAT.RARE_TOOLS_T5)
+                    rt_qual = "legendary"
+                    rt_tier = 5
+                elif rt_roll < 0.35:
+                    rt_id = random.choice(_XX_CAT.RARE_TOOLS_T4)
+                    rt_qual = "epic"
+                    rt_tier = 4
+            else:
+                if rt_roll < 0.18:
+                    rt_id = random.choice(_XX_CAT.RARE_TOOLS_T4)
+                    rt_qual = "epic"
+                    rt_tier = 4
+            if rt_id:
+                xx_st = _XX_ENG.ensure_xx_state(st)
+                r_stg = max(0, min(9, int(st.get("realm_stage", 0))))
+                _XX_ENG.add_item(xx_st, r_stg, rt_id, 1, quality=rt_qual)
+                rt_spec = _XX_CAT.ITEMS[rt_id]
+                dropped_rare_tool = {"id": rt_id, "name": rt_spec["name"], "tier": rt_tier, "desc": rt_spec.get("desc", "")}
+                self._record_ground_drop(
+                    name=rt_spec["name"],
+                    tier=rt_tier,
+                    kind="tool",
+                    slot="稀世工具",
+                    affix_summary=f"速度+{int(round(rt_spec.get('speed_bonus', 0)*100))}% · 高品+{int(round(rt_spec.get('quality_bonus', 0)*100))}%",
+                )
+                self._log(f"✨ 剑冢妖王遗宝！喜获稀世工具「{rt_spec['name']}」×1！")
+
         # sw46: Spawn Ground Boss Treasure Chest
         chest_items: list[dict] = []
         if loot:
@@ -5558,6 +5594,16 @@ class SwordWorldEngine:
                 "tier": s_tier,
                 "tier_label": XIANXIA_TIER_NAMES[s_tier],
                 "affix_summary": f"剑阵卷轴 · {dropped_scroll['name']}",
+            })
+        if dropped_rare_tool:
+            rt_t = int(dropped_rare_tool["tier"])
+            chest_items.append({
+                "name": str(dropped_rare_tool["name"]),
+                "kind": "tool",
+                "slot": "稀世工具",
+                "tier": rt_t,
+                "tier_label": XIANXIA_TIER_NAMES[rt_t],
+                "affix_summary": str(dropped_rare_tool["desc"]),
             })
         chest_items.append({
             "name": f"剑灵灵礼·{gift_name}",
