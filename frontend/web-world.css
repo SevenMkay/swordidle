@@ -16166,9 +16166,9 @@ body.web-world-body .web-schedule-pill.has-shelved {
 .xx-q-badge {
   font-size: 9.5px;
   font-weight: 700;
-  padding: 0 4px;
-  border-radius: 2px;
-  color: #fffdf7;
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: #fffdf7 !important;
 }
 
 .xx-q-badge.is-q-inferior, .xx-pill-chip.is-q-inferior { border-color: #8b8579; }

@@ -4896,6 +4896,87 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
 # 11. Snapshot Builder (world["xx"] + guide/unlocks compatibility)
 # ---------------------------------------------------------------------------
 
+def _dynamic_item_desc(spec: dict, iid: str, qual: str) -> str:
+    """Compute quality-accurate item description so inferior/common/uncommon/rare/epic/legendary show real different effects."""
+    cat = str(spec.get("cat") or "")
+    q_spec = CAT.QUALITIES.get(qual, CAT.QUALITIES["common"])
+    q_m = float(q_spec["mult"])
+
+    if cat == "pill_cult":
+        base_exp = float(spec.get("exp_val", 10))
+        if qual == "inferior":
+            lo = max(1, int(round(base_exp * 0.1)))
+            hi = max(1, int(round(base_exp * 1.5)))
+            return f"劣丹波动：服用增加修为 +{lo}~{hi}（消耗每日额度 0.5 剂）"
+        val = max(1, int(round(base_exp * q_m)))
+        return f"服用增加修为 +{val:,d}（消耗每日额度 1 剂）"
+
+    if cat == "pill_hp":
+        hp_v = max(1, int(round(float(spec.get("hp_val", 40)) * q_m)))
+        hp_p = round(float(spec.get("hp_pct", 0.0)) * q_m * 100.0, 1)
+        p_add = int(spec.get("poison", 14))
+        pct_txt = f" 及 {hp_p:g}% 最大气血" if hp_p > 0 else ""
+        return f"回复气血 +{hp_v}{pct_txt}（增加丹毒 +{p_add}）"
+
+    if cat == "pill_mp":
+        mp_v = max(1, int(round(float(spec.get("mp_val", 25)) * q_m)))
+        mp_p = round(float(spec.get("mp_pct", 0.0)) * q_m * 100.0, 1)
+        p_add = int(spec.get("poison", 12))
+        pct_txt = f" 及 {mp_p:g}% 最大剑意" if mp_p > 0 else ""
+        return f"回复剑意 +{mp_v}{pct_txt}（增加丹毒 +{p_add}）"
+
+    if cat == "pill_break":
+        if qual == "inferior":
+            return "劣丹效力 0.5（需 2 颗抵 1 颗凡丹，小层突破专用）"
+        return str(spec["desc"])
+
+    if cat == "food":
+        f_type = str(spec.get("food_type") or "")
+        if f_type == "hp":
+            hp_v = max(1, int(round(float(spec.get("hp_val", 60)) * q_m)))
+            hp_p = round(float(spec.get("hp_pct", 0.0)) * q_m * 100.0, 1)
+            pct_txt = f" + {hp_p:g}% 最大气血" if hp_p > 0 else ""
+            return f"立即恢复 {hp_v}{pct_txt} 气血（零丹毒，不受丹毒闭脉影响）"
+        base_pct = float(spec.get("buff_pct", 15))
+        eff_pct = int(round(base_pct * (1.0 if q_m <= 1.0 else min(1.35, 1.0 + (q_m - 1.0) * 0.25))))
+        if f_type == "combat_xp":
+            return f"30分钟内实战五行剑艺经验 +{eff_pct}%"
+        if f_type == "cult_exp":
+            return f"30分钟内吐纳与行中修修为 +{eff_pct}%"
+
+    if cat == "tool":
+        tm = float(CAT.TOOL_QUALITY_MULTS.get(qual, 1.0))
+        eff_spd = round(max(0.0, float(spec.get("speed_bonus", 0.0))) * tm * 100.0, 1)
+        base_qb = max(0.0, float(spec.get("quality_bonus", 0.0)))
+        if base_qb > 0.0:
+            eff_qb = round(base_qb * tm * 100.0, 1)
+        else:
+            eff_qb = round({"rare": 0.01, "epic": 0.015, "legendary": 0.02}.get(qual, 0.0) * 100.0, 1)
+        slot_cn = {"mine": "采矿", "wood": "伐木", "herb": "采药", "fish": "垂钓", "treasure": "堪舆寻宝"}.get(str(spec.get("tool_slot") or ""), "采集")
+        qb_txt = f"，高品产出 +{eff_qb:g}%" if eff_qb > 0 else ""
+        return f"装备后{slot_cn}提速 +{eff_spd:g}%{qb_txt}"
+
+    if cat == "talisman" and spec.get("element"):
+        bonus_pct = max(8, int(round(12.0 * q_m)))
+        return f"激活五行灵威 +{bonus_pct}%，持续 5 分钟"
+
+    if cat in ("treasure", "exotic") and spec.get("temper_xp"):
+        txp = max(15, int(round(float(spec["temper_xp"]) * q_m)))
+        return f"可高价售卖或投入本命锻剑淬锋（+{txp} 淬剑灵韵）"
+
+    if cat == "manual":
+        art_gain = int(round(85.0 * q_m))
+        pct = round(min(10.0, 3.5 * q_m), 1)
+        return f"研读获功法熟练 +{art_gain}，并领悟本层 {pct:g}% 修为"
+
+    if cat == "ingot":
+        tier_m = 1.0 if iid == "bronze_ingot" else (2.2 if iid == "iron_ingot" else 4.5)
+        txp = max(6, int(round(int(SWORD_TEMPER_EXP_BY_QUAL.get(qual, 10)) * tier_m)))
+        return f"{spec['desc']}（本品淬剑 +{txp} 灵韵）"
+
+    return str(spec["desc"])
+
+
 def _serialize_storage(bucket: dict, locked_set: set[str]) -> list[dict]:
     out: list[dict] = []
     for key, qty in bucket.items():
@@ -4922,7 +5003,7 @@ def _serialize_storage(bucket: dict, locked_set: set[str]) -> list[dict]:
             "qty": q,
             "price": int(spec["price"]),
             "sell_price": sell_p,
-            "desc": spec["desc"],
+            "desc": _dynamic_item_desc(spec, iid, qual),
             "locked": key in locked_set,
             "usable": spec["cat"] in ("pill_cult", "pill_hp", "pill_mp", "food", "chest", "manual", "treasure", "exotic") or (spec["cat"] == "talisman" and bool(spec.get("element"))),
             "appraise_need": int(spec.get("appraise_need", 0)),
