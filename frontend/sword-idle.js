@@ -8963,8 +8963,8 @@
       return { mode: 'hunt', key: 'hunt', loc: `${String(w.area || '青石古道').replace(/^\d+:/, '')} · 斩妖`, action: '挥剑斩妖' };
     }
     if (mode === 'meditate') {
-      const artName = w.xx?.breakthrough?.cult_art_name || '青云吐纳诀';
-      return { mode: 'meditate', key: 'meditate', loc: '青云静室 · 蒲团吐纳', action: `运转《${artName}》` };
+      const artName = w.xx?.breakthrough?.cult_art_name || '凡胎淬剑诀';
+      return { mode: 'meditate', key: 'meditate', loc: '青云仙镇 · 闲游待命', action: `运转《${artName}》` };
     }
     const tid = String(sch.target_id || '');
     const lbl = String(sch.label || '');
@@ -9425,13 +9425,6 @@
           </div>
           <button type="button" class="mob-sw-autochip ${hunting ? 'is-on' : ''}" data-sw-toggle-auto="1">自动御敌: ${hunting ? '开' : '关'}</button>
         </div>
-        <button type="button" class="mob-sw-item ${spec.key === 'meditate' ? 'is-active' : ''}" data-sw-act="meditate">
-          <div class="mob-sw-item-main">
-            <span class="mob-sw-item-name">静室吐纳</span>
-            <span class="mob-sw-item-sub">蒲团聚气修心</span>
-          </div>
-          <span class="mob-sw-tag">${spec.key === 'meditate' ? '当前' : '静修'}</span>
-        </button>
         <button type="button" class="mob-sw-item ${spec.key === 'gather-herb' ? 'is-active' : ''}" data-sw-act="gather-herb">
           <div class="mob-sw-item-main">
             <span class="mob-sw-item-name">百草采药</span>
@@ -10899,15 +10892,12 @@
           </div>
 
           <div class="xx-btn-pair" style="margin-bottom:8px;">
-            <button type="button" class="btn-ink ${isMeditating ? '' : 'is-primary'}" data-xx-sched-mode="meditate" ${isMeditating ? 'disabled' : ''}>
-              ${isMeditating ? '正在吐纳打坐' : '开始吐纳（1.0×修为）'}
-            </button>
             ${ownedCultPill ? `
-              <button type="button" class="btn-ink is-primary" data-xx-quick-cult-pill="${esc(ownedCultPill.item_id)}" data-xx-pill-qual="${esc(ownedCultPill.quality || 'common')}">
+              <button type="button" class="btn-ink is-primary" style="flex:1;" data-xx-quick-cult-pill="${esc(ownedCultPill.item_id)}" data-xx-pill-qual="${esc(ownedCultPill.quality || 'common')}">
                 服${esc(ownedCultPill.name)} (×${ownedCultPill.qty})
               </button>
             ` : `
-              <button type="button" class="btn-ink" data-go-dongfu="alchemy">炼制聚气丹</button>
+              <button type="button" class="btn-ink is-primary" style="flex:1;" data-go-dongfu="alchemy">炼制聚气丹</button>
             `}
           </div>
 
@@ -13092,10 +13082,6 @@
           </div>
         </div>
         <div class="v2-cai-toggles">
-          <button type="button" class="v2-cai-toggle ${danGuard ? 'is-on' : ''}" data-cai-toggle="dan_poison_guard" aria-pressed="${danGuard ? 'true' : 'false'}">
-            <span class="v2-cai-dot" aria-hidden="true"></span>
-            <span>丹毒保护(≥60停服)</span>
-          </button>
           <button type="button" class="v2-cai-toggle ${autoUlt ? 'is-on' : ''}" data-cai-toggle="auto_ult" aria-pressed="${autoUlt ? 'true' : 'false'}">
             <span class="v2-cai-dot" aria-hidden="true"></span>
             <span>自动绝技/万剑</span>
@@ -13684,7 +13670,6 @@
           <span class="v2-mind-bar-l">
             ${uiIco('shield', 'jade', 'is-sm')}
             <strong>御剑心法 · ${esc(presetLabelMap[mind.preset] || '衡道均衡')}</strong>
-            <span class="v-pill ${poisonCls}">丹毒 ${Math.round(poisonVal)} · ${esc(poisonState)}</span>
           </span>
           <span class="v2-mind-bar-chev">${mindOpen ? '收起 ▴' : '调心 ▾'}</span>
         </button>
@@ -14118,9 +14103,8 @@
     const isBound = Boolean(state.session?.bound && boundEmail);
     const offMode = String(w.xx?.offline_mode || 'wander');
     const offModes = [
-      { id: 'wander', name: '离线游历采掘', desc: '按当前日程推进，静室吐纳时兼得采掘灵草与灵金' },
-      { id: 'meditate', name: '闭关吐纳修心', desc: '离线全程静室闭关吐纳，修为与功法熟练额外 +10%' },
-      { id: 'rest', name: '静候不做事', desc: '离线静候养神，仅消散丹毒并回满气血与灵力' },
+      { id: 'wander', name: '离线游历采掘', desc: '按当前日程推进，空闲时自动采掘灵草与灵金' },
+      { id: 'rest', name: '静候休整', desc: '离线静候休整，自动回满气血与剑意' },
     ];
 
     const activeOffObj = offModes.find((m) => m.id === offMode) || offModes[0];

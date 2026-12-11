@@ -333,19 +333,19 @@ ITEMS: dict[str, dict] = dict([
     _item("pill_trib_t3", "金液还丹",   "pill_trib", 3, 420, "筑基九层渡「九转剑丹劫」晋升金丹境必备破境丹", for_next_stage=3),
     _item("pill_trib_t4", "结婴丹",     "pill_trib", 4, 920, "金丹圆满渡「剑婴出窍劫」晋升元婴境必备破境丹", for_next_stage=4),
     # Combat Recovery Pills (hybrid flat + % max HP/MP so high realms stay viable)
-    _item("pill_hp_t1", "回春丹",     "pill_hp", 1, 14, "回复气血 +40 及 12% 最大气血（增加丹毒 +14）", hp_val=40, hp_pct=0.12, poison=14),
-    _item("pill_mp_t1", "回灵丹",     "pill_mp", 1, 14, "回复剑意 +25 及 15% 最大剑意（增加丹毒 +12）", mp_val=25, mp_pct=0.15, poison=12),
-    _item("pill_hp_t2", "赤芝回春丹", "pill_hp", 2, 58, "回复气血 +100 及 20% 最大气血（增加丹毒 +16）", hp_val=100, hp_pct=0.20, poison=16),
-    _item("pill_mp_t2", "赤芝回灵丹", "pill_mp", 2, 58, "回复剑意 +55 及 25% 最大剑意（增加丹毒 +14）", mp_val=55, mp_pct=0.25, poison=14),
-    _item("pill_hp_t3", "筑基回春丹", "pill_hp", 3, 110,"回复气血 +180 及 30% 最大气血（增加丹毒 +18）", hp_val=180, hp_pct=0.30, poison=18),
-    _item("pill_mp_t3", "筑基回灵丹", "pill_mp", 3, 110,"回复剑意 +90 及 35% 最大剑意（增加丹毒 +16）", mp_val=90, mp_pct=0.35, poison=16),
-    # LingShan Cooking Foods (零丹毒回血 / 30分钟剑艺与修为增益)
-    _item("food_hp_t1",     "清炖灵鲫羹", "food", 1, 22, "立即恢复 60 + 12% 最大气血（零丹毒，不受丹毒闭脉影响）", food_type="hp", hp_val=60, hp_pct=0.12, poison=0),
+    _item("pill_hp_t1", "回春丹",     "pill_hp", 1, 14, "回复气血 +40 及 12% 最大气血", hp_val=40, hp_pct=0.12),
+    _item("pill_mp_t1", "回灵丹",     "pill_mp", 1, 14, "回复剑意 +25 及 15% 最大剑意", mp_val=25, mp_pct=0.15),
+    _item("pill_hp_t2", "赤芝回春丹", "pill_hp", 2, 58, "回复气血 +100 及 20% 最大气血", hp_val=100, hp_pct=0.20),
+    _item("pill_mp_t2", "赤芝回灵丹", "pill_mp", 2, 58, "回复剑意 +55 及 25% 最大剑意", mp_val=55, mp_pct=0.25),
+    _item("pill_hp_t3", "筑基回春丹", "pill_hp", 3, 110,"回复气血 +180 及 30% 最大气血", hp_val=180, hp_pct=0.30),
+    _item("pill_mp_t3", "筑基回灵丹", "pill_mp", 3, 110,"回复剑意 +90 及 35% 最大剑意", mp_val=90, mp_pct=0.35),
+    # LingShan Cooking Foods (高额回血 / 30分钟剑艺与修为增益)
+    _item("food_hp_t1",     "清炖灵鲫羹", "food", 1, 22, "立即恢复 60 + 12% 最大气血", food_type="hp", hp_val=60, hp_pct=0.12),
     _item("food_combat_t1", "炙烤妖兽肉", "food", 1, 24, "30分钟内实战五行剑艺经验 +18%", food_type="combat_xp", buff_pct=18, duration_sec=1800),
-    _item("food_qi_t1",     "青草养气汤", "food", 1, 24, "30分钟内吐纳与行中修修为 +15%", food_type="cult_exp", buff_pct=15, duration_sec=1800),
-    _item("food_hp_t2",     "云花灵鲤煲", "food", 2, 54, "立即恢复 150 + 22% 最大气血（零丹毒，不受丹毒闭脉影响）", food_type="hp", hp_val=150, hp_pct=0.22, poison=0),
+    _item("food_qi_t1",     "青草养气汤", "food", 1, 24, "30分钟内行中修修为 +15%", food_type="cult_exp", buff_pct=15, duration_sec=1800),
+    _item("food_hp_t2",     "云花灵鲤煲", "food", 2, 54, "立即恢复 150 + 22% 最大气血", food_type="hp", hp_val=150, hp_pct=0.22),
     _item("food_combat_t2", "玄火灵肉炙", "food", 2, 58, "30分钟内实战五行剑艺经验 +25%", food_type="combat_xp", buff_pct=25, duration_sec=1800),
-    _item("food_qi_t3",     "灵兽参王汤", "food", 3, 125,"30分钟内吐纳与行中修修为 +30%", food_type="cult_exp", buff_pct=30, duration_sec=1800),
+    _item("food_qi_t3",     "灵兽参王汤", "food", 3, 125,"30分钟内行中修修为 +30%", food_type="cult_exp", buff_pct=30, duration_sec=1800),
     # Junk / Dreg
     _item("pill_dreg", "丹渣", "junk", 1, 2, "炼丹残余药渣，可售给仙镇商号换取些许灵金"),
     # Treasure Hunting: Jewels, Ancient Chests, Rare Manuals & Exotics, Compass Tools
@@ -576,12 +576,12 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("tal_earth",    "绘制厚土符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_earth": 1}, "tal_earth",      desc="增强土行护体灵盾"),
 
     # --- LingShan Cooking (剑厨灵膳) ---
-    _recipe("cook_hp_t1",     "烹制清炖灵鲫羹", "cook", "cook", 1,  0,  6.0,  8, {"spirit_crucian": 1, "spirit_grass": 1, "pine_wood": 1}, "food_hp_t1",     desc="立即恢复 60 气血（零丹毒）"),
+    _recipe("cook_hp_t1",     "烹制清炖灵鲫羹", "cook", "cook", 1,  0,  6.0,  8, {"spirit_crucian": 1, "spirit_grass": 1, "pine_wood": 1}, "food_hp_t1",     desc="立即恢复 60 + 12% 气血"),
     _recipe("cook_combat_t1", "烹制炙烤妖兽肉", "cook", "cook", 1,  0,  8.0, 10, {"beast_meat": 2, "pine_wood": 1},                        "food_combat_t1", desc="30分钟内实战五行剑艺经验 +18%"),
-    _recipe("cook_qi_t1",     "烹制青草养气汤", "cook", "cook", 1,  0,  8.0, 10, {"spirit_grass": 3, "pine_wood": 2},                      "food_qi_t1",     desc="30分钟内吐纳与行中修修为 +15%"),
-    _recipe("cook_hp_t2",     "烹制云花灵鲤煲", "cook", "cook", 15, 1, 10.0, 18, {"spirit_carp": 1, "cloud_flower": 1, "birch_wood": 1},   "food_hp_t2",     desc="立即恢复 150 气血（零丹毒）"),
+    _recipe("cook_qi_t1",     "烹制青草养气汤", "cook", "cook", 1,  0,  8.0, 10, {"spirit_grass": 3, "pine_wood": 2},                      "food_qi_t1",     desc="30分钟内行中修修为 +15%"),
+    _recipe("cook_hp_t2",     "烹制云花灵鲤煲", "cook", "cook", 15, 1, 10.0, 18, {"spirit_carp": 1, "cloud_flower": 1, "birch_wood": 1},   "food_hp_t2",     desc="立即恢复 150 + 22% 气血"),
     _recipe("cook_combat_t2", "烹制玄火灵肉炙", "cook", "cook", 15, 1, 12.0, 22, {"hard_meat": 2, "cloud_flower": 1, "birch_wood": 1},     "food_combat_t2", desc="30分钟内实战五行剑艺经验 +25%"),
-    _recipe("cook_qi_t3",     "烹制灵兽参王汤", "cook", "cook", 30, 2, 14.0, 38, {"spirit_meat": 2, "nine_leaf_ginseng": 1, "ancient_sandalwood": 1}, "food_qi_t3", desc="30分钟内吐纳与行中修修为 +30%"),
+    _recipe("cook_qi_t3",     "烹制灵兽参王汤", "cook", "cook", 30, 2, 14.0, 38, {"spirit_meat": 2, "nine_leaf_ginseng": 1, "ancient_sandalwood": 1}, "food_qi_t3", desc="30分钟内行中修修为 +30%"),
     # --- High-Tier Material Conversion (补齐秘银/星辰铁/雷击木消耗链) ---
     _recipe("smelt_silver_ingot", "秘银熔炼玄铁锭", "forge",    "forge",    40, 2, 5.0, 28, {"spirit_silver_ore": 2}, "dark_iron_ingot", output_qty=3, desc="以高阶秘银矿高效熔炼玄铁锭×3"),
     _recipe("forge_star_sand",    "星辰铁炼玄晶砂", "forge",    "forge",    50, 3, 5.5, 42, {"star_iron_ore": 2},     "sand_t3",         output_qty=3, desc="以星辰铁精炼玄晶砂×3，供高阶强化"),
@@ -765,7 +765,7 @@ SWORD_SPELLS: list[dict] = [
     _sp("wood_l1_a",    "wood",  1, 0, "青藤缠剑",   3.8,  8, 1.38, "lifesteal",   0.18, "青藤剑光缠绕妖物，吸血 18%"),
     _sp("wood_l1_b",    "wood",  1, 0, "回春剑露",   5.5, 10, 0.90, "heal",        0.16, "剑锋洒下生机剑露，回复 16% 最大气血"),
     _sp("wood_l2_a",    "wood",  2, 0, "苍松落叶斩", 5.5, 13, 1.72, "lifesteal",   0.22, "连绵剑意如松针倾落，对水印目标触发双倍回春"),
-    _sp("wood_l2_b",    "wood",  2, 0, "枯木逢春",   7.5, 14, 1.10, "heal",        0.24, "化剑意为生机，回复 24% 气血并涤荡 5 点丹毒"),
+    _sp("wood_l2_b",    "wood",  2, 0, "枯木逢春",   7.5, 14, 1.10, "heal",        0.24, "化剑意为生机，回复 24% 气血"),
     _sp("wood_l3_a",    "wood",  3, 1, "青帝长生剑", 8.0, 18, 2.05, "lifesteal",   0.28, "主脉三层：长生剑意生生不息，攻守兼备"),
     _sp("wood_l3_b",    "wood",  3, 1, "万木森罗",   8.5, 17, 1.88, "poison_dot",  0.30, "主脉三层：森罗木毒剑气持续侵蚀妖躯"),
     _sp("wood_l4_a",    "wood",  4, 2, "生机绵长",   0.0,  0, 0.00, "passive_heal",0.15, "主脉四层被动：木系回复与吸血效果 +15%", passive=True),
@@ -1018,8 +1018,8 @@ DAILY_COMMISSIONS: list[dict] = [
     },
     {
         "id": "c_meditate",
-        "title": "静室吐纳",
-        "desc": "静室吐纳或服丹修炼 1 次",
+        "title": "服丹修心",
+        "desc": "服用任意丹药或灵膳 1 次",
         "counter": "meditate",
         "target": 1,
         "activity": 20,
@@ -1551,9 +1551,8 @@ COOP_RAIDS: list[dict] = [
 COOP_RAID_MAP: dict[str, dict] = {r["id"]: r for r in COOP_RAIDS}
 
 OFFLINE_MODES: dict[str, dict] = {
-    "wander":   {"id": "wander",   "name": "离线游历采掘", "desc": "按当前日程推进，静室吐纳时兼得游历采掘灵草与灵金"},
-    "meditate": {"id": "meditate", "name": "闭关吐纳修心", "desc": "离线全程静室闭关吐纳，修为与功法熟练额外 +10%"},
-    "rest":     {"id": "rest",     "name": "静候不做事",   "desc": "离线静候养神，仅消散丹毒并恢复气血剑意，不推进日程"},
+    "wander":   {"id": "wander",   "name": "离线游历采掘", "desc": "按当前日程推进，空闲时自动游历采掘灵草与灵金"},
+    "rest":     {"id": "rest",     "name": "静候休整",     "desc": "离线静候休整，自动回满气血与剑意，不消耗材料"},
 }
 
 

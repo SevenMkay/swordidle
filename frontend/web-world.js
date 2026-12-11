@@ -7348,7 +7348,6 @@
       ` : ''}
       ${qLen > 0 ? `<div class="web-sched-q-hint">队列待办：${qLen} 项（可在洞府管理）</div>` : ''}
       <div class="web-sched-pop-acts">
-        <button type="button" class="btn-ink ${mode === 'meditate' ? 'is-primary' : ''}" data-xx-sched-quick="meditate">静室吐纳</button>
         <button type="button" class="btn-ink" data-xx-sched-quick="resume" ${sh ? '' : 'disabled'}>恢复搁置</button>
         <button type="button" class="btn-ink" data-xx-sched-quick="dongfu">前往洞府</button>
         <button type="button" class="btn-ink" data-xx-sched-quick="adventure">前往历练</button>
@@ -9666,11 +9665,6 @@
           <div class="v-prog-bar" style="margin:5px 0 8px;">
             <div class="v-prog-fill is-jade" style="width:${bt.cult_art_pct || 0}%"></div>
           </div>
-          <div class="xx-art-foot">
-            <button type="button" class="btn-ink ${isMeditating ? '' : 'is-primary'}" style="flex:1;" data-xx-sched-set="meditate" ${isMeditating ? 'disabled' : ''}>
-              ${isMeditating ? '静室吐纳中 (1.0×)' : '开始静室吐纳 (1.0×)'}
-            </button>
-          </div>
           <div class="xx-quota-strip">
             <span>修为丹额度</span>
             <b>已服 ${bt.daily_cult_pill_used ?? 0} · 余 ${bt.daily_cult_pill_quota ?? 50} / ${bt.daily_cult_pill_max ?? 150}</b>
@@ -10521,7 +10515,7 @@
       fish:     { title: '碧溪垂钓', desc: '垂钓灵溪鲜鱼，既可入剑厨烹制灵膳，亦可替代灵草炼丹。', soul: '葵水剑魂 · 司渔' },
       alchemy:  { title: '三昧炼丹', desc: '以灵草/灵鱼开炉凝丹，炼出聚气丹与破境灵丹助益修为。', soul: '离火剑魂 · 司丹' },
       forge:    { title: '赤焰锻器', desc: '熔炼矿锭、打造采集工具、神兵防具及修补磨剑砂膏。', soul: '庚金剑魂 · 司锻' },
-      cook:     { title: '剑厨灵膳', desc: '烹制零丹毒灵膳，回血同时提供 30 分钟剑艺/修为增益。', soul: '离火剑魂 · 司膳' },
+      cook:     { title: '剑厨灵膳', desc: '烹制高额回血灵膳，并提供 30 分钟剑艺/修为增益。', soul: '离火剑魂 · 司膳' },
       talisman: { title: '玄金炼饰', desc: '炼制玉佩、玉戒、项链等灵饰法宝，并绘就鉴宝符、护器符与五行增幅灵符。', soul: '庚金剑魂 · 司金' },
     };
 
@@ -10695,7 +10689,7 @@
         <div class="xx-food-buff-banner ${activeFoodChips.length ? 'is-active' : ''}">
           ${activeFoodChips.length
             ? `<strong>灵膳增益生效中：</strong><span>${esc(activeFoodChips.join(' · '))}</span>`
-            : '<span>剑厨灵膳零丹毒回血，并可获 30 分钟剑艺/修为增益（烹制后于行囊服用）</span>'}
+            : '<span>剑厨灵膳高额回血，并可获 30 分钟剑艺/修为增益（烹制后于行囊服用）</span>'}
         </div>
         <div class="v2-craft-grid">
           ${recipes.length
@@ -11719,10 +11713,6 @@
           </div>
         </div>
         <div class="v2-cai-toggles">
-          <button type="button" class="v2-cai-toggle ${danGuard ? 'is-on' : ''}" data-cai-toggle="dan_poison_guard" aria-pressed="${danGuard ? 'true' : 'false'}">
-            <span class="v2-cai-dot" aria-hidden="true"></span>
-            <span>丹毒保护(≥60停服)</span>
-          </button>
           <button type="button" class="v2-cai-toggle ${autoUlt ? 'is-on' : ''}" data-cai-toggle="auto_ult" aria-pressed="${autoUlt ? 'true' : 'false'}">
             <span class="v2-cai-dot" aria-hidden="true"></span>
             <span>自动绝技/万剑</span>
@@ -12481,7 +12471,6 @@
           <span class="v2-mind-bar-l">
             ${uiIcoBox('shield', 'jade', 'is-sm')}
             <strong>御剑心法 · ${esc(mindPresetMap[mind.preset] || '衡道均衡')}</strong>
-            <span class="v-pill ${poisonVal >= 60 ? 'is-red' : 'is-jade'}">丹毒 ${poisonVal.toFixed(0)} · ${esc(poisonState)}</span>
           </span>
           <span class="v2-mind-bar-chev">${mindOpen ? '收起 ▴' : '调心 ▾'}</span>
         </button>
@@ -12757,9 +12746,8 @@
     const isBound = Boolean(state.session?.bound && boundEmail);
     const offMode = String(w.xx?.offline_mode || 'wander');
     const offMeta = w.xx?.offline_modes_meta || {
-      wander:   { id: 'wander',   name: '离线游历采掘', desc: '按当前日程推进，静室吐纳时兼得游历采掘灵草与灵金' },
-      meditate: { id: 'meditate', name: '闭关吐纳修心', desc: '离线全程静室闭关吐纳，修为与功法熟练额外 +10%' },
-      rest:     { id: 'rest',     name: '静候不做事',   desc: '离线静候养神，仅消散丹毒并恢复气血剑意，不推进日程' },
+      wander:   { id: 'wander',   name: '离线游历采掘', desc: '按当前日程推进，空闲时自动采掘灵草与灵金' },
+      rest:     { id: 'rest',     name: '静候休整',     desc: '离线静候休整，自动恢复气血与剑意，不推进日程' },
     };
     const offModesList = ['wander', 'meditate', 'rest'].map((id) => offMeta[id] || { id, name: id, desc: '' });
 

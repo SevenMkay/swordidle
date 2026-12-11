@@ -271,28 +271,19 @@ def test_heart_method_ai_dan_poison_and_preview() -> None:
         check(eng.state["xx"]["combat"]["mind"]["hp_pill_pct"] == 22, "frugal preset should set hp_pill_pct=22")
         eng.action({"action": "xx_mind_set", "preset": "balanced"})
 
-        # Dan poison >= 60 halves heal; >= 100 blocks pill; decays -1/sec
+        # Dan poison removed: recovery pills always heal full hybrid value with zero poison lock
         max_hp = eng._stats()["max_hp"]
         eng.state["hp"] = 10
-        eng.state["xx"]["combat"]["dan_poison"] = 65.0
         eng.action({"action": "xx_bag_use", "item_id": "pill_hp_t1"})
-        expected_half = max(1, int(round((40.0 + max_hp * 0.12) * 0.5)))
-        check(eng.state["hp"] == 10 + expected_half, f"At dan_poison>=60 heal should be halved ({expected_half}), got {eng.state['hp'] - 10}")
-
-        eng.state["xx"]["combat"]["dan_poison"] = 100.0
-        blocked = False
-        try:
-            eng.action({"action": "xx_bag_use", "item_id": "pill_hp_t1"})
-        except ValueError:
-            blocked = True
-        check(blocked, "At dan_poison>=100 recovery pill must be blocked")
-
-        ENG.tick_xx(eng, eng.state, 15.0, time.time())
-        check(eng.state["xx"]["combat"]["dan_poison"] <= 85.1, "dan_poison must decay at -1/sec")
+        expected_full = max(1, int(round(40.0 + max_hp * 0.12)))
+        check(eng.state["hp"] == min(max_hp, 10 + expected_full), f"HP pill should heal full ({expected_full}), got {eng.state['hp'] - 10}")
+        check(float(eng.state["xx"]["combat"].get("dan_poison", 0.0)) == 0.0, "dan_poison must stay 0 after removal")
 
         # Retreat when out of pills and HP low in hunt
         eng.state["xx"]["inventory"].clear()
         eng.state["xx"]["warehouse"].clear()
+        eng.state["hp"] = max_hp
+        eng.state["xx"]["combat"]["resting_in_hunt"] = False
         eng.action({"action": "xx_schedule_set", "mode": "hunt", "target_id": "0:稻草人"})
         eng.state["hp"] = max(1, int(max_hp * 0.15))
         ENG.tick_xx(eng, eng.state, 2.0, time.time())
@@ -400,12 +391,10 @@ def test_lingshan_cooking_and_buffs() -> None:
         ENG.tick_xx(eng, eng.state, 9.0, time.time())
         check(ENG.count_item(xx, "food_qi_t1") >= 1, "Failed to cook 青草养气汤")
 
-        # 1) 清炖灵鲫羹 heals immediately with ZERO dan_poison even when dan_poison == 100!
+        # 1) 清炖灵鲫羹 heals immediately with hybrid flat + % max HP
         eng.state["hp"] = 10
-        xx["combat"]["dan_poison"] = 100.0
-        _, _, ex_hp = eng.action({"action": "xx_bag_use", "item_id": "food_hp_t1"})
+        eng.action({"action": "xx_bag_use", "item_id": "food_hp_t1"})
         check(eng.state["hp"] >= 70, f"清炖灵鲫羹 should heal >=60 HP, got {eng.state['hp']}")
-        check(ex_hp["dan_poison"] == 100.0 and xx["combat"]["dan_poison"] <= 100.0, f"清炖灵鲫羹 must add ZERO dan_poison, got {ex_hp['dan_poison']} / {xx['combat']['dan_poison']}")
 
         # 2) 炙烤妖兽肉 boosts elemental XP by +18%
         eng.action({"action": "xx_bag_use", "item_id": "food_combat_t1"})
@@ -559,16 +548,11 @@ def test_item_appraise_codex_and_offline_modes() -> None:
         cyc_after = ENG.calc_gather_cycle_sec(xx, CAT.GATHER_NODE_MAP["copper_ore"])
         check(cyc_after < cyc_before, f"Codex gather_speed_pct should reduce gather cycle: {cyc_before} -> {cyc_after}")
 
-        # 3) Offline modes: rest / meditate / wander
+        # 3) Offline modes: rest / wander (meditate removed)
         eng.action({"action": "xx_offline_mode_set", "mode": "rest"})
         check(eng.snapshot()["world"]["xx"]["offline_mode"] == "rest", "offline_mode should be rest")
-        xx["combat"]["dan_poison"] = 50.0
         rep_rest = ENG.settle_offline_xx(eng, eng.state, 1800)
-        check(rep_rest["exp"] == 0 and rep_rest["gold"] == 0 and xx["combat"]["dan_poison"] == 0.0, f"Rest mode failed: {rep_rest}")
-
-        eng.action({"action": "xx_offline_mode_set", "mode": "meditate"})
-        rep_med = ENG.settle_offline_xx(eng, eng.state, 3600)
-        check(rep_med["exp"] > 0 and rep_med["gold"] == 0 and rep_med["mode"] == "meditate", f"Meditate mode failed: {rep_med}")
+        check(rep_rest["exp"] == 0 and rep_rest["gold"] == 0, f"Rest mode failed: {rep_rest}")
 
         eng.action({"action": "xx_offline_mode_set", "mode": "wander"})
         eng.action({"action": "xx_schedule_set", "mode": "meditate"})

@@ -142,7 +142,6 @@
       { id: 'cook', label: '灵膳' },
       { id: 'talisman', label: '炼金' },
       { id: 'hunt', label: '斩妖' },
-      { id: 'meditate', label: '吐纳' },
     ];
     const targets = getCategoryTargets(w, modalState.cat);
     if (!targets.some((t) => t.id === modalState.targetId)) {
@@ -167,12 +166,12 @@
           </div>
           <div class="v2-sched-now-box">
             <div class="v2-sched-now-top">
-              <strong>${esc(sched.label || '静室吐纳')}</strong>
+              <strong>${esc(sched.label || '闲游待命')}</strong>
               <span class="v2-sched-now-rate">+${Number(sched.exp_per_hr || 0).toFixed(1).replace(/\.0$/, '')} 修/时</span>
             </div>
             <div class="v-prog-bar" style="margin:6px 0;"><div class="v-prog-fill ${isMed ? 'is-jade' : 'is-gold'}" style="width:${isMed && remSec <= 0 ? 100 : curPct}%"></div></div>
             <div class="v2-sched-now-acts">
-              ${!isMed ? `<button type="button" class="btn-ink btn-xs" data-sm-stop="1">停止切吐纳</button>` : '<span class="v2-sched-hint">静室吐纳中</span>'}
+              ${!isMed ? `<button type="button" class="btn-ink btn-xs" data-sm-stop="1">停止当前日程</button>` : '<span class="v2-sched-hint">当前闲游待命中</span>'}
               ${shelved ? `<button type="button" class="btn-ink btn-xs is-primary" data-sm-resume="1">恢复搁置 · ${esc(shelved.label || '任务')}</button>` : ''}
             </div>
           </div>

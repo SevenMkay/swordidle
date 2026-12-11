@@ -1634,7 +1634,7 @@ def _add_raw_exp_with_manual_cap(engine: object, st: dict, amount: int) -> int:
 
 def _schedule_label(mode: str, target_id: str) -> str:
     if mode == "meditate":
-        return "静室吐纳"
+        return "闲游待命"
     if mode == "gather":
         node = CAT.GATHER_NODE_MAP.get(target_id)
         if node:
@@ -1911,11 +1911,9 @@ def _consume_combat_pill(
     kind: str,
     preferred_id: str,
 ) -> bool:
-    """Auto-consume HP or MP pill respecting dan_poison (>=100 block, >=60 half)."""
+    """Auto-consume HP or MP pill (dan_poison removed)."""
     comb = xx["combat"]
-    poison = float(comb.get("dan_poison", 0.0))
-    if poison >= 100.0:
-        return False
+    comb["dan_poison"] = 0.0
     pill_list = (
         ["pill_hp_t1", "pill_hp_t2", "pill_hp_t3"]
         if kind == "hp"
@@ -1930,23 +1928,21 @@ def _consume_combat_pill(
             continue
         q_used = taken[0][0]
         q_mult = float(CAT.QUALITIES.get(q_used, CAT.QUALITIES["common"])["mult"])
-        poison_mult = 0.5 if poison >= 60.0 else 1.0
         spec = CAT.ITEMS[pid]
-        comb["dan_poison"] = min(120.0, poison + float(spec.get("poison", 12)))
         if kind == "hp":
             max_hp = max(1, int(stats["max_hp"]))
             base_heal = float(spec.get("hp_val", 40)) + max_hp * float(spec.get("hp_pct", 0.0))
-            heal = max(1, int(round(base_heal * q_mult * poison_mult)))
+            heal = max(1, int(round(base_heal * q_mult)))
             st["hp"] = min(max_hp, int(st.get("hp", max_hp)) + heal)
-            engine._log(f"💊 心法自动服「{spec['name']}」气血 +{heal}（丹毒 {int(comb['dan_poison'])}）")
+            engine._log(f"💊 心法自动服「{spec['name']}」气血 +{heal}")
         else:
             r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
             sub_l = max(1, int(st.get("sub_layer", 1)))
             m_mp = max_mp_for(r_stage, sub_l)
             base_rec = float(spec.get("mp_val", 25)) + m_mp * float(spec.get("mp_pct", 0.0))
-            rec = max(1, int(round(base_rec * q_mult * poison_mult)))
+            rec = max(1, int(round(base_rec * q_mult)))
             comb["mp"] = min(m_mp, int(comb.get("mp", m_mp)) + rec)
-            engine._log(f"💊 心法自动服「{spec['name']}」剑意 +{rec}（丹毒 {int(comb['dan_poison'])}）")
+            engine._log(f"💊 心法自动服「{spec['name']}」剑意 +{rec}")
         return True
     return False
 
@@ -2410,19 +2406,16 @@ def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: floa
     ai_cfg = comb.get("ai") or {}
     ai_hp_pct = int(ai_cfg.get("hp_pct", 65))
     ai_mp_pct = int(ai_cfg.get("mp_pct", 30))
-    poison_guard = bool(ai_cfg.get("dan_poison_guard", True))
 
     hp_pct = (cur_hp * 100.0) / max_hp
     mp_pct = (cur_mp * 100.0) / m_mp
 
-    pill_allowed = not (poison_guard and float(comb.get("dan_poison", 0.0)) >= 60.0)
-    if ai_hp_pct > 0 and hp_pct <= float(ai_hp_pct) and pill_allowed:
+    if ai_hp_pct > 0 and hp_pct <= float(ai_hp_pct):
         _consume_combat_pill(engine, st, xx, stats, "hp", str(mind.get("hp_pill_id") or "pill_hp_t1"))
         cur_hp = int(st["hp"])
         hp_pct = (cur_hp * 100.0) / max_hp
 
-    pill_allowed = not (poison_guard and float(comb.get("dan_poison", 0.0)) >= 60.0)
-    if ai_mp_pct > 0 and mp_pct <= float(ai_mp_pct) and pill_allowed:
+    if ai_mp_pct > 0 and mp_pct <= float(ai_mp_pct):
         _consume_combat_pill(engine, st, xx, stats, "mp", str(mind.get("mp_pill_id") or "pill_mp_t1"))
         cur_mp = int(comb["mp"])
 
@@ -2430,7 +2423,7 @@ def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: floa
     if hp_pct <= float(mind.get("retreat_hp_pct", 20)) or (
         bool(mind.get("retreat_no_pill", True)) and hp_pct <= float(mind.get("hp_pill_pct", 35)) and no_hp_pills
     ):
-        _advance_queue_or_meditate(engine, st, xx, reason="🏃 气血触及心法撤退线/丹药耗尽，自动撤回静室吐纳！")
+        _advance_queue_or_meditate(engine, st, xx, reason="🏃 气血触及心法撤退线/丹药耗尽，自动安全撤回休整！")
         return
 
     if int(st.get("mob_hp", area["hp"])) >= int(area["hp"]) and hp_pct <= float(mind.get("rest_hp_pct", 65)):
@@ -2493,12 +2486,11 @@ def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: floa
 
         # Re-check Heart-Method & Combat AI after retaliation
         hp_pct_after = (int(st["hp"]) * 100.0) / max_hp
-        pill_allowed_after = not (poison_guard and float(comb.get("dan_poison", 0.0)) >= 60.0)
-        if ai_hp_pct > 0 and hp_pct_after <= float(ai_hp_pct) and pill_allowed_after:
+        if ai_hp_pct > 0 and hp_pct_after <= float(ai_hp_pct):
             _consume_combat_pill(engine, st, xx, stats, "hp", str(mind.get("hp_pill_id") or "pill_hp_t1"))
             hp_pct_after = (int(st["hp"]) * 100.0) / max_hp
         if hp_pct_after <= float(mind.get("retreat_hp_pct", 20)):
-            _advance_queue_or_meditate(engine, st, xx, reason="🏃 受创触及撤退线，已御剑安全撤离并转入静室吐纳！")
+            _advance_queue_or_meditate(engine, st, xx, reason="🏃 受创触及撤退线，已御剑安全撤离休整！")
             return
 
 
@@ -2638,29 +2630,26 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                 sw["label"] = "归鞘静候"
                 sw["progress"] = 0.0
 
-    # 4) Execute active single-thread mode
+    # 4) Passive art proficiency & epiphany grow during ALL activities (meditate/打坐 removed)
+    cult = xx["cult"]
+    cult["art_xp"] = float(cult.get("art_xp", 0.0)) + 2.0 * dt_eff
+    while cult["art_xp"] >= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1)):
+        cult["art_xp"] -= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1))
+        cult["art_lv"] = int(cult["art_lv"]) + 1
+        engine._log(f"📖 修行有得：《{cult['art_name']}》熟练升至 Lv.{cult['art_lv']}！")
+    cult["epiphany_timer"] = float(cult.get("epiphany_timer", 0.0)) + dt_eff
+    if cult["epiphany_timer"] >= 60.0:
+        mins = int(cult["epiphany_timer"] // 60.0)
+        cult["epiphany_timer"] -= mins * 60.0
+        for _ in range(min(mins, 60)):
+            if random.random() < (0.01 / 60.0):
+                bonus = max(5, int(round(CAT.get_layer_exp(r_stage, sub_l) * 0.20)))
+                _add_raw_exp_with_manual_cap(engine, st, bonus)
+                engine._log(f"💡 剑心顿悟！豁然开朗，修为激增 +{bonus}！")
+
     if mode == "meditate":
-        cult = xx["cult"]
-        # Art proficiency ONLY grows during meditate
-        cult["art_xp"] = float(cult.get("art_xp", 0.0)) + 2.0 * dt_eff
-        while cult["art_xp"] >= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1)):
-            cult["art_xp"] -= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1))
-            cult["art_lv"] = int(cult["art_lv"]) + 1
-            engine._log(f"📖 吐纳有得：《{cult['art_name']}》熟练升至 Lv.{cult['art_lv']}！")
-        # Hourly 1% epiphany chance (+20% layer EXP)
-        cult["epiphany_timer"] = float(cult.get("epiphany_timer", 0.0)) + dt_eff
-        if cult["epiphany_timer"] >= 60.0:
-            mins = int(cult["epiphany_timer"] // 60.0)
-            cult["epiphany_timer"] -= mins * 60.0
-            for _ in range(min(mins, 60)):
-                if random.random() < (0.01 / 60.0):
-                    bonus = max(5, int(round(CAT.get_layer_exp(r_stage, sub_l) * 0.20)))
-                    _add_raw_exp_with_manual_cap(engine, st, bonus)
-                    engine._log(f"💡 吐纳顿悟！豁然开朗，修为激增 +{bonus}！")
         cyc_m = max(1.0, float(sched.get("cycle_sec", 3.0)))
         prog_m = float(sched.get("progress", 0.0)) + dt_eff
-        if int(prog_m // cyc_m) > 0:
-            _inc_commission(xx, "meditate", 1)
         sched["progress"] = prog_m % cyc_m
         _tick_schedule_duration(engine, st, xx, dt_eff)
         return False
@@ -3724,9 +3713,9 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 base_heal = float(spec.get("hp_val", 60)) + max_hp * float(spec.get("hp_pct", 0.0))
                 val = max(1, int(round(base_heal * q_m)))
                 st["hp"] = min(max_hp, int(st.get("hp", max_hp)) + val)
+                _inc_commission(xx, "meditate", 1)
                 extra["hp_healed"] = val
-                extra["dan_poison"] = float(xx["combat"].get("dan_poison", 0.0))
-                return True, f"享用灵膳「{spec['name']}」，气血 +{val}（零丹毒！）", extra
+                return True, f"享用灵膳「{spec['name']}」，气血 +{val}", extra
             fb = xx.setdefault("food_buffs", {
                 "combat_xp_pct": 0, "combat_xp_until": 0.0,
                 "cult_exp_pct": 0, "cult_exp_until": 0.0,
@@ -3748,25 +3737,22 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
 
         if cat in ("pill_hp", "pill_mp"):
             comb = xx["combat"]
-            poison = float(comb.get("dan_poison", 0.0))
-            if poison >= 100.0:
-                raise ValueError("丹毒已满 100（丹毒闭脉），请稍候衰减后再服恢复丹药！")
+            comb["dan_poison"] = 0.0
             taken = consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
             q_used = taken[0][0]
             q_m = float(CAT.QUALITIES[q_used]["mult"])
-            p_m = 0.5 if poison >= 60.0 else 1.0
-            comb["dan_poison"] = min(120.0, poison + float(spec.get("poison", 12)))
+            _inc_commission(xx, "meditate", 1)
             if cat == "pill_hp":
                 max_hp = max(1, int(engine._stats()["max_hp"]))
                 base_h = float(spec["hp_val"]) + max_hp * float(spec.get("hp_pct", 0.0))
-                val = max(1, int(round(base_h * q_m * p_m)))
+                val = max(1, int(round(base_h * q_m)))
                 st["hp"] = min(max_hp, int(st.get("hp", max_hp)) + val)
-                return True, f"服用「{spec['name']}」，气血 +{val}（丹毒 {int(comb['dan_poison'])}）", extra
+                return True, f"服用「{spec['name']}」，气血 +{val}", extra
             m_mp = max_mp_for(r_stage, sub_l)
             base_m = float(spec["mp_val"]) + m_mp * float(spec.get("mp_pct", 0.0))
-            val = max(1, int(round(base_m * q_m * p_m)))
+            val = max(1, int(round(base_m * q_m)))
             comb["mp"] = min(m_mp, int(comb.get("mp", m_mp)) + val)
-            return True, f"服用「{spec['name']}」，剑意 +{val}（丹毒 {int(comb['dan_poison'])}）", extra
+            return True, f"服用「{spec['name']}」，剑意 +{val}", extra
 
         if cat == "talisman" and spec.get("element"):
             taken = consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
@@ -4914,16 +4900,14 @@ def _dynamic_item_desc(spec: dict, iid: str, qual: str) -> str:
     if cat == "pill_hp":
         hp_v = max(1, int(round(float(spec.get("hp_val", 40)) * q_m)))
         hp_p = round(float(spec.get("hp_pct", 0.0)) * q_m * 100.0, 1)
-        p_add = int(spec.get("poison", 14))
         pct_txt = f" 及 {hp_p:g}% 最大气血" if hp_p > 0 else ""
-        return f"回复气血 +{hp_v}{pct_txt}（增加丹毒 +{p_add}）"
+        return f"回复气血 +{hp_v}{pct_txt}"
 
     if cat == "pill_mp":
         mp_v = max(1, int(round(float(spec.get("mp_val", 25)) * q_m)))
         mp_p = round(float(spec.get("mp_pct", 0.0)) * q_m * 100.0, 1)
-        p_add = int(spec.get("poison", 12))
         pct_txt = f" 及 {mp_p:g}% 最大剑意" if mp_p > 0 else ""
-        return f"回复剑意 +{mp_v}{pct_txt}（增加丹毒 +{p_add}）"
+        return f"回复剑意 +{mp_v}{pct_txt}"
 
     if cat == "pill_break":
         if qual == "inferior":
@@ -4936,13 +4920,13 @@ def _dynamic_item_desc(spec: dict, iid: str, qual: str) -> str:
             hp_v = max(1, int(round(float(spec.get("hp_val", 60)) * q_m)))
             hp_p = round(float(spec.get("hp_pct", 0.0)) * q_m * 100.0, 1)
             pct_txt = f" + {hp_p:g}% 最大气血" if hp_p > 0 else ""
-            return f"立即恢复 {hp_v}{pct_txt} 气血（零丹毒，不受丹毒闭脉影响）"
+            return f"立即恢复 {hp_v}{pct_txt} 气血"
         base_pct = float(spec.get("buff_pct", 15))
         eff_pct = int(round(base_pct * (1.0 if q_m <= 1.0 else min(1.35, 1.0 + (q_m - 1.0) * 0.25))))
         if f_type == "combat_xp":
             return f"30分钟内实战五行剑艺经验 +{eff_pct}%"
         if f_type == "cult_exp":
-            return f"30分钟内吐纳与行中修修为 +{eff_pct}%"
+            return f"30分钟内行中修修为 +{eff_pct}%"
 
     if cat == "tool":
         tm = float(CAT.TOOL_QUALITY_MULTS.get(qual, 1.0))
