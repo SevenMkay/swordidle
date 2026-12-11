@@ -337,6 +337,7 @@ ITEMS: dict[str, dict] = dict([
     _item("food_qi_t1",     "青草养气汤", "food", 1, 24, "30分钟内吐纳与行中修修为 +15%", food_type="cult_exp", buff_pct=15, duration_sec=1800),
     _item("food_hp_t2",     "云花灵鲤煲", "food", 2, 54, "立即恢复 150 气血（零丹毒，不受丹毒闭脉影响）", food_type="hp", hp_val=150, poison=0),
     _item("food_combat_t2", "玄火灵肉炙", "food", 2, 58, "30分钟内实战五行剑艺经验 +25%", food_type="combat_xp", buff_pct=25, duration_sec=1800),
+    _item("food_qi_t3",     "灵兽参王汤", "food", 3, 125,"30分钟内吐纳与行中修修为 +30%", food_type="cult_exp", buff_pct=30, duration_sec=1800),
     # Junk / Dreg
     _item("pill_dreg", "丹渣", "junk", 1, 2, "炼丹残余药渣，可售给仙镇商号换取些许灵金"),
     # Treasure Hunting: Jewels, Ancient Chests, Rare Manuals & Exotics, Compass Tools
@@ -552,6 +553,11 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("cook_qi_t1",     "烹制青草养气汤", "cook", "cook", 1,  0,  8.0, 10, {"spirit_grass": 3, "pine_wood": 2},                      "food_qi_t1",     desc="30分钟内吐纳与行中修修为 +15%"),
     _recipe("cook_hp_t2",     "烹制云花灵鲤煲", "cook", "cook", 15, 1, 10.0, 18, {"spirit_carp": 1, "cloud_flower": 1, "birch_wood": 1},   "food_hp_t2",     desc="立即恢复 150 气血（零丹毒）"),
     _recipe("cook_combat_t2", "烹制玄火灵肉炙", "cook", "cook", 15, 1, 12.0, 22, {"hard_meat": 2, "cloud_flower": 1, "birch_wood": 1},     "food_combat_t2", desc="30分钟内实战五行剑艺经验 +25%"),
+    _recipe("cook_qi_t3",     "烹制灵兽参王汤", "cook", "cook", 30, 2, 14.0, 38, {"spirit_meat": 2, "nine_leaf_ginseng": 1, "ancient_sandalwood": 1}, "food_qi_t3", desc="30分钟内吐纳与行中修修为 +30%"),
+    # --- High-Tier Material Conversion (补齐秘银/星辰铁/雷击木消耗链) ---
+    _recipe("smelt_silver_ingot", "秘银熔炼玄铁锭", "forge",    "forge",    40, 2, 5.0, 28, {"spirit_silver_ore": 2}, "dark_iron_ingot", output_qty=3, desc="以高阶秘银矿高效熔炼玄铁锭×3"),
+    _recipe("forge_star_sand",    "星辰铁炼玄晶砂", "forge",    "forge",    50, 3, 5.5, 42, {"star_iron_ore": 2},     "sand_t3",         output_qty=3, desc="以星辰铁精炼玄晶砂×3，供高阶强化"),
+    _recipe("tal_thunder_paper",  "雷击木裁紫霄符纸","talisman","talisman", 45, 3, 4.5, 34, {"thunder_wood": 1},      "talisman_paper",  output_qty=8, desc="以雷击木一次裁制高阶符纸×8"),
 ]
 
 CRAFT_RECIPE_MAP: dict[str, dict] = {r["id"]: r for r in CRAFT_RECIPES}
@@ -936,6 +942,16 @@ LIFE_SKILLS_META: dict[str, dict] = {
     "talisman": {"id": "talisman", "name": "炼金",     "has_tool": False},
     "cook":     {"id": "cook",     "name": "剑厨灵膳", "has_tool": False},
 }
+
+# Sword Cultivator Wardrobe Catalog (default first outfit free; others require expensive gold or lingfu)
+WARDROBE_SKINS: list[dict] = [
+    {"id": "bamboo", "name": "青篁客",   "note": "青竹垂纱 · 素衣墨摆", "cost_gold": 0,     "cost_lingfu": 0,    "default": True},
+    {"id": "mist",   "name": "鹤归云",   "note": "霜发玉笠 · 流云长袖", "cost_gold": 28000, "cost_lingfu": 0,    "default": False},
+    {"id": "lotus",  "name": "月下芙蕖", "note": "藕荷纱笠 · 花瓣长裙", "cost_gold": 58000, "cost_lingfu": 0,    "default": False},
+    {"id": "sun",    "name": "曜金君",   "note": "金沿轻笠 · 重叠云肩", "cost_gold": 0,     "cost_lingfu": 1500, "default": False},
+    {"id": "ember",  "name": "丹枫影",   "note": "朱衣高束 · 燕尾短氅", "cost_gold": 0,     "cost_lingfu": 2800, "default": False},
+]
+WARDROBE_SKIN_MAP: dict[str, dict] = {s["id"]: s for s in WARDROBE_SKINS}
 
 # ---------------------------------------------------------------------------
 # 10. Qingyun Daily Commissions (青云剑令), Active Chests, Merit Shop & Offline Modes

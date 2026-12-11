@@ -2,45 +2,155 @@
 (function (root) {
   'use strict';
   const skins = [
-    { id:'bamboo', name:'青篁客', note:'青竹垂纱 · 素衣墨摆', swatch:'#39645b' },
-    { id:'mist', name:'鹤归云', note:'霜发玉笠 · 流云长袖', swatch:'#74b5c9',
+    { id:'bamboo', name:'青篁客', note:'青竹垂纱 · 素衣墨摆', swatch:'#39645b', costGold:0, costLingfu:0 },
+    { id:'mist', name:'鹤归云', note:'霜发玉笠 · 流云长袖', swatch:'#74b5c9', costGold:28000, costLingfu:0,
       robe:['#fcffff','#c7e8ee','#739aaa'], trim:['#40819a','#214e68','#142a42'],
       silk:['#ecffff','#92dcdf','#4387a0'], hair:['#ffffff','#c6d3e1','#637994'], metal:['#ffffff','#aedee6','#47909b'] },
-    { id:'lotus', name:'月下芙蕖', note:'藕荷纱笠 · 花瓣长裙', swatch:'#b57399',
+    { id:'lotus', name:'月下芙蕖', note:'藕荷纱笠 · 花瓣长裙', swatch:'#b57399', costGold:58000, costLingfu:0,
       robe:['#fff2f3','#eebcd0','#9c6484'], trim:['#854f79','#552f56','#281c39'],
       silk:['#ffece8','#ec98ad','#ae4e74'], metal:['#fff4cf','#e8b078','#7c4555'] },
-    { id:'sun', name:'曜金君', note:'金沿轻笠 · 重叠云肩', swatch:'#cc8c29',
+    { id:'sun', name:'曜金君', note:'金沿轻笠 · 重叠云肩', swatch:'#cc8c29', costGold:0, costLingfu:1500,
       robe:['#ffdf82','#d28a25','#814420'], trim:['#424050','#24232f','#100f1b'],
       silk:['#fff0ac','#edb142','#965420'], metal:['#fff7c3','#f5c252','#ab641d'] },
-    { id:'ember', name:'丹枫影', note:'朱衣高束 · 燕尾短氅', swatch:'#b23831',
+    { id:'ember', name:'丹枫影', note:'朱衣高束 · 燕尾短氅', swatch:'#b23831', costGold:0, costLingfu:2800,
       robe:['#f8523b','#b11e29','#621523'], trim:['#452936','#2a1c29','#130f1d'],
       silk:['#ff9e63','#ec4129','#9b1422'], metal:['#ffe8aa','#de9355','#913522'] }
   ];
-  const key = 'swordidle.hero-skin.v1';
   const resolve = id => skins.find(s => s.id === id) || skins[0];
-  let current = skins[0];
-  try { current = resolve(root.localStorage.getItem(key)); } catch (_) {}
-  function select(id) {
-    const next = resolve(id);
-    if (current === next) return;
-    current = next;
-    try { root.localStorage.setItem(key, current.id); } catch (_) {}
-    root.dispatchEvent(new Event('hero-skin-change'));
+  let ownedSet = new Set(['bamboo']);
+  let current = skins[0];   // 实际已穿戴（始终默认第一套青篁客，且必须是已拥有）
+  let focused = skins[0];   // 面板中当前选中的款式（可查看未解锁款式并购置）
+  let apiCfg = { doAction: null, toast: () => {} };
+
+  function fmtCost(s) {
+    if (s.costLingfu > 0) return `${s.costLingfu.toLocaleString()} 灵符`;
+    if (s.costGold > 0) return s.costGold >= 10000 ? `${(s.costGold / 10000).toFixed(1).replace(/\.0$/, '')}万 灵金` : `${s.costGold.toLocaleString()} 灵金`;
+    return '默认自带';
   }
+
+  function refreshAllElements() {
+    if (!root.document) return;
+    root.document.querySelectorAll('hero-wardrobe').forEach((el) => {
+      if (typeof el.update === 'function') el.update();
+    });
+  }
+
+  function applyEquipped(id) {
+    const next = ownedSet.has(id) ? resolve(id) : skins[0];
+    const changed = current.id !== next.id;
+    current = next;
+    if (changed) root.dispatchEvent(new Event('hero-skin-change'));
+  }
+
+  function select(id) {
+    if (!ownedSet.has(id)) {
+      focused = resolve(id);
+      refreshAllElements();
+      return false;
+    }
+    focused = resolve(id);
+    applyEquipped(id);
+    refreshAllElements();
+    return true;
+  }
+
+  function configure(cfg) {
+    apiCfg = { ...apiCfg, ...(cfg || {}) };
+  }
+
+  function syncFromWorld(world) {
+    const wd = world?.xx?.wardrobe;
+    if (!wd) return;
+    const owned = Array.isArray(wd.owned) && wd.owned.length ? wd.owned : ['bamboo'];
+    ownedSet = new Set(['bamboo', ...owned]);
+    if (Array.isArray(wd.catalog)) {
+      wd.catalog.forEach((c) => {
+        const sk = skins.find((s) => s.id === c.id);
+        if (sk) {
+          sk.costGold = Number(c.cost_gold || 0);
+          sk.costLingfu = Number(c.cost_lingfu || 0);
+        }
+      });
+    }
+    const eq = String(wd.equipped || 'bamboo');
+    applyEquipped(eq);
+    if (!focused || !skins.some((s) => s.id === focused.id)) focused = current;
+    refreshAllElements();
+  }
+
   if (root.customElements) {
     customElements.define('hero-wardrobe', class extends HTMLElement {
       connectedCallback() {
-        this.innerHTML = '<div><strong>剑修衣橱</strong><small>本机保存 · 3D 外观</small></div><div role="group" aria-label="剑修衣橱">' +
-          skins.map(s => '<button type="button" data-skin="'+s.id+'" style="--dye:'+s.swatch+'">'+s.name+'</button>').join('') + '</div><small aria-live="polite"></small>';
-        this.onclick = e => {
+        this.innerHTML =
+          '<div><strong>剑修衣橱</strong><small class="hw-head-meta">默认青篁客 · 华服购置解锁</small></div>' +
+          '<div role="group" aria-label="剑修衣橱">' +
+          skins.map(s => '<button type="button" data-skin="'+s.id+'" style="--dye:'+s.swatch+'"><span>'+s.name+'</span><em class="hw-lock-tag"></em></button>').join('') +
+          '</div>' +
+          '<div class="hw-foot"><small class="hw-note" aria-live="polite"></small><button type="button" class="btn-ink is-primary btn-xs hw-act-btn" data-hw-act="1" hidden></button></div>';
+        this.onclick = async (e) => {
+          const actBtn = e.target.closest('[data-hw-act]');
+          if (actBtn) {
+            const sid = focused.id;
+            const isOwned = ownedSet.has(sid);
+            if (!apiCfg.doAction) return;
+            actBtn.disabled = true;
+            try {
+              const res = await apiCfg.doAction(isOwned ? 'xx_wardrobe_equip' : 'xx_wardrobe_buy', { skin_id: sid });
+              if (res?.world) syncFromWorld(res.world);
+            } finally {
+              actBtn.disabled = false;
+            }
+            return;
+          }
           const btn = e.target.closest('button[data-skin]');
-          if (btn) { select(btn.dataset.skin); this.update(); }
+          if (!btn) return;
+          const sid = btn.dataset.skin;
+          focused = resolve(sid);
+          if (ownedSet.has(sid)) {
+            applyEquipped(sid);
+            this.update();
+            if (apiCfg.doAction) {
+              const res = await apiCfg.doAction('xx_wardrobe_equip', { skin_id: sid });
+              if (res?.world) syncFromWorld(res.world);
+            }
+          } else {
+            this.update();
+          }
         };
         this.update();
       }
       update() {
-        this.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.skin === current.id));
-        this.lastElementChild.textContent = current.name + ' · ' + current.note;
+        this.querySelectorAll('button[data-skin]').forEach((b) => {
+          const sid = b.dataset.skin;
+          const isOwned = ownedSet.has(sid);
+          const isEq = sid === current.id;
+          const isFoc = sid === focused.id;
+          b.setAttribute('aria-pressed', isEq ? 'true' : 'false');
+          b.classList.toggle('is-locked', !isOwned);
+          b.classList.toggle('is-focused', isFoc && !isEq);
+          const tag = b.querySelector('.hw-lock-tag');
+          if (tag) tag.textContent = isEq ? '穿戴中' : (isOwned ? '已拥有' : '未解锁');
+        });
+        const headMeta = this.querySelector('.hw-head-meta');
+        if (headMeta) headMeta.textContent = `已藏 ${ownedSet.size}/${skins.length} 套`;
+        const noteEl = this.querySelector('.hw-note');
+        const actBtn = this.querySelector('.hw-act-btn');
+        const isOwned = ownedSet.has(focused.id);
+        const isEq = focused.id === current.id;
+        if (noteEl) {
+          noteEl.textContent = `${focused.name} · ${focused.note}${!isOwned ? `（${fmtCost(focused)}）` : ''}`;
+        }
+        if (actBtn) {
+          if (isEq) {
+            actBtn.hidden = true;
+          } else if (isOwned) {
+            actBtn.hidden = false;
+            actBtn.textContent = '换上此衣';
+          } else {
+            actBtn.hidden = false;
+            actBtn.textContent = `购置 · ${fmtCost(focused)}`;
+          }
+        }
       }
     });
   }
@@ -446,5 +556,5 @@
         Math.cos(a)*radius*.85];
     }, 13, 48, gold?trim:robe, {line:.86, edge:metal[0], hem:trim[1], wash:.53});
   }
-  root.HeroWardrobe = {skins, resolve, select, dress, buildFace, animateFabric, get current(){return current;}};
+  root.HeroWardrobe = {skins, resolve, select, configure, syncFromWorld, dress, buildFace, animateFabric, get current(){return current;}, get owned(){return Array.from(ownedSet);}};
 })(window);

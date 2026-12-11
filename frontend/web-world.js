@@ -1819,7 +1819,7 @@
     localKills: 0,
     lastExp: 0,
     expSamples: [],
-    soundOn: readPrefBool('swordidle_sound', true),
+    soundOn: readPrefBool('swordidle_sound', false),
     showFloatText: readPrefBool('swordidle_float', true),
     floatLane: 0,
     audioCtx: null,
@@ -3302,6 +3302,8 @@
   function applySession(data) {
     if (!data) return;
     root.ScheduleModal?.configure?.({ getWorld: () => state.world, doAction, toast });
+    root.HeroWardrobe?.configure?.({ doAction, toast });
+    if (data.world) root.HeroWardrobe?.syncFromWorld?.(data.world);
     if (Array.isArray(data.accounts)) state.accounts = data.accounts;
 
     if (data.authenticated === false) {

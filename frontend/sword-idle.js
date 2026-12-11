@@ -5516,7 +5516,7 @@
     lastExp: 0,
     expSamples: [],
     logs: ['欢迎踏入一剑修仙之路，点击「挥剑」或开启御剑自动历练。'],
-    soundOn: readPrefBool('swordidle_sound', true),
+    soundOn: readPrefBool('swordidle_sound', false),
     showFloatText: readPrefBool('swordidle_float', true),
     floatLane: 0,
     audioCtx: null,
@@ -7897,6 +7897,8 @@
   function applySession(data) {
     if (!data) return;
     root.ScheduleModal?.configure?.({ getWorld: () => state.world, doAction, toast });
+    root.HeroWardrobe?.configure?.({ doAction, toast });
+    if (data.world) root.HeroWardrobe?.syncFromWorld?.(data.world);
     if (Array.isArray(data.accounts)) state.accounts = data.accounts;
     if (data.authenticated === false) {
       state.session = data;
@@ -12071,9 +12073,9 @@
             <strong>${esc(sched.label || '静室吐纳')}</strong>
             <span>${isMed && remSec <= 0 ? '1.0×吐纳' : `${sched.progress_pct || 0}% · ${esc(remTag)}`}</span>
           </div>
-          <div style="display:flex;align-items:center;gap:6px;">
+          <div class="v2-sched-main-r">
             <span class="v2-sched-rate">+${expHr >= 100 ? fmtNum(expHr) : expHr.toFixed(1).replace(/\.0$/, '')}修/时</span>
-            <button type="button" class="v2-sched-open-btn" data-open-schedule-modal="1">排程${queue.length ? ` ${queue.length}/${qMax}` : '管理'}</button>
+            <button type="button" class="v2-sched-open-btn" data-open-schedule-modal="1">排程${queue.length ? ` ${queue.length}/${qMax}` : ''}</button>
           </div>
         </div>
         <div class="xx-sched-meta">

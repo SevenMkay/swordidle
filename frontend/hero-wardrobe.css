@@ -1,7 +1,13 @@
 hero-wardrobe{display:block;margin:10px 0 15px;padding:10px 0;border-block:1px solid #9877464d;color:inherit;font:inherit}
-hero-wardrobe>div{display:flex;align-items:center;justify-content:space-between;gap:4px}
-hero-wardrobe small{font-size:11px;opacity:.82}
-hero-wardrobe [role=group]{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));margin:8px 0}
-hero-wardrobe button[data-skin]{display:grid;place-items:center;gap:5px;font:inherit;font-size:12px;letter-spacing:0;color:inherit;border:1px solid #92764350;border-radius:4px;background:#bc995112;min-width:0;min-height:52px;padding:6px 0;cursor:pointer}
+hero-wardrobe>div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+hero-wardrobe small{font-size:11px;opacity:.84}
+hero-wardrobe [role=group]{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:5px;margin:8px 0}
+hero-wardrobe button[data-skin]{display:grid;place-items:center;gap:3px;font:inherit;font-size:11.5px;letter-spacing:0;color:inherit;border:1px solid #92764350;border-radius:5px;background:#bc995112;min-width:0;min-height:58px;padding:5px 2px;cursor:pointer}
 hero-wardrobe button[data-skin]::before{content:"";display:block;width:13px;height:13px;transform:rotate(45deg);background:var(--dye);box-shadow:inset 0 0 0 2px #ffffff55,0 0 0 1px #62401c4d}
-hero-wardrobe button[data-skin]:hover,hero-wardrobe button[aria-pressed=true]{border-color:var(--dye);background:#c3984a22;box-shadow:inset 0 -2px var(--dye);font-weight:700}
+hero-wardrobe button[data-skin] .hw-lock-tag{font-style:normal;font-size:9.5px;opacity:.75}
+hero-wardrobe button[data-skin].is-locked{opacity:.72;border-style:dashed}
+hero-wardrobe button[data-skin].is-focused{border-color:#b5914b;background:#c3984a22}
+hero-wardrobe button[data-skin]:hover,hero-wardrobe button[aria-pressed=true]{opacity:1;border-style:solid;border-color:var(--dye);background:#c3984a24;box-shadow:inset 0 -2px var(--dye);font-weight:700}
+hero-wardrobe .hw-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:26px}
+hero-wardrobe .hw-note{flex:1 1 auto;min-width:0}
+hero-wardrobe .hw-act-btn{flex-shrink:0;white-space:nowrap}

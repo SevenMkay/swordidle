@@ -553,6 +553,7 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
         "gcd_until": 0.0,
         "life_skills": life_skills,
         "tools": {"mine": None, "wood": None, "herb": None, "fish": None, "treasure": None},
+        "wardrobe": {"owned": ["bamboo"], "equipped": "bamboo"},
         "inventory": starter_inv,
         "warehouse": {},
         "locks": {"warehouse": [], "bag": []},
@@ -642,7 +643,7 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
             else:
                 xx.setdefault(k, v)
     # Deep ensure nested dicts
-    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "locks", "sword_elements", "bagua", "soul_worker", "combat", "guide8"):
+    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "wardrobe", "locks", "sword_elements", "bagua", "soul_worker", "combat", "guide8"):
         sub_b = base[nest]
         sub_x = xx.setdefault(nest, {})
         for nk, nv in sub_b.items():
@@ -1020,8 +1021,9 @@ def _craft_real_equipment(engine: object, st: dict, recipe: dict, quality: str) 
     gt = BC.GEAR_TIERS.get(gt_num, BC.GEAR_TIERS[1])
     es = BC.EQUIP_SETS[str(gt["set_id"])]
     q_rank = int(CAT.QUALITIES.get(quality, CAT.QUALITIES["common"])["rank"])
-    # Map quality rank (0..5) to tier index (0..5)
-    tier = max(0, min(5, q_rank - 1 if q_rank >= 1 else 0))
+    # Map quality rank (0..5) to tier index (0..5) so legendary(5) reaches 仙品(5)
+    tier_map = {0: 0, 1: 0, 2: 1, 3: 3, 4: 4, 5: 5}
+    tier = tier_map.get(q_rank, max(0, min(5, q_rank)))
     tier_names = ["凡品", "灵品", "玄品", "地品", "天品", "仙品"]
     tier_label = tier_names[tier]
     p_mult = float(gt["power_mult"])
@@ -1239,24 +1241,33 @@ def area_beast_element(area_id: str) -> str:
 
 def _drop_monster_mats(xx: dict, st: dict, area_id: str, beast_el: str, elite: bool) -> list[str]:
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
+    area_stage = int((BC.AREAS.get(area_id) or {}).get("req_stage", r_stage))
     drops: list[str] = []
-    if r_stage == 0:
+    if area_stage <= 0:
         bone, hide, meat = "beast_bone", "beast_hide", "beast_meat"
-    elif r_stage == 1:
+    elif area_stage == 1:
         bone, hide, meat = "hard_bone", "hard_hide", "hard_meat"
     else:
         bone, hide, meat = "spirit_bone", "spirit_hide", "spirit_meat"
 
+    def _mob_drop_qual() -> str:
+        r = random.random()
+        if elite and r < 0.08:
+            return "rare"
+        if r < (0.28 if elite else 0.12) + area_stage * 0.04:
+            return "uncommon"
+        return "common"
+
     bonus = 0.15 if elite else 0.0
     if random.random() < 0.45 + bonus:
-        add_item(xx, r_stage, bone, 1, "common")
+        add_item(xx, r_stage, bone, 1, _mob_drop_qual())
         drops.append(CAT.ITEMS[bone]["name"])
     if random.random() < 0.45 + bonus:
-        add_item(xx, r_stage, hide, 1, "common")
+        add_item(xx, r_stage, hide, 1, _mob_drop_qual())
         drops.append(CAT.ITEMS[hide]["name"])
     # Meat drops for LingShan cooking (1/6 at S0, +8% for elites)
     if random.random() < (1.0 / 6.0) + (0.08 if elite else 0.0):
-        add_item(xx, r_stage, meat, 1, "common")
+        add_item(xx, r_stage, meat, 1, _mob_drop_qual())
         drops.append(CAT.ITEMS[meat]["name"])
     ess_id = CAT.ELEMENTS.get(beast_el, CAT.ELEMENTS["wood"])["essence_id"]
     if random.random() < 0.22 + bonus:
@@ -2097,9 +2108,27 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
             used_sec = do_n * cyc
             if do_n > 0:
                 sk = node["skill"]
-                # Batch quality distribution for speed
-                add_item(xx, r_stage, node["item_id"], do_n, "common", prefer_warehouse=True)
-                items_gained[node["item_id"]] = items_gained.get(node["item_id"], 0) + do_n
+                sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
+                if sk == "treasure":
+                    for _ in range(min(do_n, 240)):
+                        _resolve_treasure_drop(engine, st, xx, node, r_stage, sk_lv, log_it=False)
+                    items_gained[node["item_id"]] = items_gained.get(node["item_id"], 0) + do_n
+                else:
+                    # Sampled quality distribution matching online gather
+                    sample_n = min(do_n, 200)
+                    q_counts: dict[str, int] = {}
+                    for _ in range(sample_n):
+                        q_r = _roll_gather_quality(sk_lv)
+                        q_counts[q_r] = q_counts.get(q_r, 0) + 1
+                    scale = do_n / float(sample_n)
+                    rem_alloc = do_n
+                    for idx_q, (q_k, q_v) in enumerate(q_counts.items()):
+                        cnt_q = rem_alloc if idx_q == len(q_counts) - 1 else max(1, int(round(q_v * scale)))
+                        cnt_q = min(rem_alloc, cnt_q)
+                        if cnt_q > 0:
+                            add_item(xx, r_stage, node["item_id"], cnt_q, q_k, prefer_warehouse=True)
+                            rem_alloc -= cnt_q
+                    items_gained[node["item_id"]] = items_gained.get(node["item_id"], 0) + do_n
                 if node.get("bonus_item_id"):
                     b_cnt = int(round(do_n * float(node.get("bonus_chance", 0.0))))
                     if b_cnt > 0:
@@ -2130,18 +2159,26 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
             max_n = min(possible, rc) if rc > 0 else possible
             done_n = 0
             sk = recipe["skill"]
+            sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
+            craft_pref = _normalize_craft_pref(xx.get("craft_quality_pref"))
             for _ in range(min(max_n, 2000)):
-                ing = _find_matching_ingredients(xx, recipe)
+                ing = _find_matching_ingredients(xx, recipe, pref=craft_pref)
                 if ing is None:
                     break
+                consumed_ranks: list[int] = []
                 for iid, iq in ing.items():
-                    consume_item(xx, iid, int(iq), include_warehouse=True)
+                    taken = consume_item(xx, iid, int(iq), include_warehouse=True, pref=craft_pref)
+                    for q_u, q_c in taken:
+                        rk = int(CAT.QUALITIES.get(q_u, CAT.QUALITIES["common"])["rank"])
+                        consumed_ranks.extend([rk] * q_c)
+                avg_rk = (sum(consumed_ranks) / len(consumed_ranks)) if consumed_ranks else 1.0
+                out_q = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_rk)
                 done_n += 1
                 if recipe.get("gear_spec"):
-                    _craft_real_equipment(engine, st, recipe, "common")
+                    _craft_real_equipment(engine, st, recipe, out_q)
                     xx["guide8"]["counters"]["forged_once"] += 1
                 else:
-                    add_item(xx, r_stage, recipe["output_id"], int(recipe["output_qty"]), "common", prefer_warehouse=True)
+                    add_item(xx, r_stage, recipe["output_id"], int(recipe["output_qty"]), out_q, prefer_warehouse=True)
                     items_gained[recipe["output_id"]] = items_gained.get(recipe["output_id"], 0) + int(recipe["output_qty"])
                     if recipe["output_id"] == "pill_cult_t1":
                         xx["guide8"]["counters"]["crafted_cult_pill"] += 1
@@ -2551,6 +2588,51 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         xx["schedule"]["queue"] = []
         return True, "已清空待办排程队列", extra
 
+    # 4e. xx_wardrobe_buy & xx_wardrobe_equip
+    if act == "xx_wardrobe_buy":
+        sid = str(body.get("skin_id") or "").strip()
+        spec = CAT.WARDROBE_SKIN_MAP.get(sid)
+        if not spec:
+            raise ValueError("未知华服款式")
+        wd = xx.setdefault("wardrobe", {"owned": ["bamboo"], "equipped": "bamboo"})
+        owned = list(wd.get("owned") or ["bamboo"])
+        if "bamboo" not in owned:
+            owned.insert(0, "bamboo")
+        if sid in owned:
+            wd["equipped"] = sid
+            return True, f"已拥有「{spec['name']}」，已为你换上", extra
+        cost_g = int(spec.get("cost_gold", 0))
+        cost_f = int(spec.get("cost_lingfu", 0))
+        if cost_g > 0:
+            if int(st.get("gold", 0)) < cost_g:
+                raise ValueError(f"灵金不足（购置「{spec['name']}」需 {cost_g:,} 灵金）")
+            st["gold"] = int(st.get("gold", 0)) - cost_g
+        if cost_f > 0:
+            if int(st.get("lingfu", 0)) < cost_f:
+                raise ValueError(f"灵符不足（购置「{spec['name']}」需 {cost_f:,} 灵符）")
+            st["lingfu"] = int(st.get("lingfu", 0)) - cost_f
+        owned.append(sid)
+        wd["owned"] = owned
+        wd["equipped"] = sid
+        cost_str = f"{cost_f:,} 灵符" if cost_f > 0 else f"{cost_g:,} 灵金"
+        engine._log(f"👘 购置华服「{spec['name']}」（耗 {cost_str}），已自动穿戴！")
+        return True, f"已购置并换上「{spec['name']}」！", extra
+
+    if act == "xx_wardrobe_equip":
+        sid = str(body.get("skin_id") or "").strip()
+        spec = CAT.WARDROBE_SKIN_MAP.get(sid)
+        if not spec:
+            raise ValueError("未知华服款式")
+        wd = xx.setdefault("wardrobe", {"owned": ["bamboo"], "equipped": "bamboo"})
+        owned = list(wd.get("owned") or ["bamboo"])
+        if "bamboo" not in owned:
+            owned.insert(0, "bamboo")
+        if sid not in owned:
+            raise ValueError(f"尚未购置「{spec['name']}」，请先解锁后再穿戴")
+        wd["owned"] = owned
+        wd["equipped"] = sid
+        return True, f"已换上华服「{spec['name']}」", extra
+
     # 5. xx_guide8_ack
     if act == "xx_guide8_ack":
         xx["guide8"]["ack"] = True
@@ -2809,9 +2891,18 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             return True, f"服用「{spec['name']}」，剑意 +{val}（丹毒 {int(comb['dan_poison'])}）", extra
 
         if cat == "talisman" and spec.get("element"):
-            consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
-            xx["combat"]["talisman_buff"] = {"id": iid, "name": spec["name"], "element": spec["element"], "expires_at": now + 300.0}
-            return True, f"激活「{spec['name']}」，五行剑意加持持续 5 分钟！", extra
+            taken = consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
+            q_used = taken[0][0]
+            q_m = float(CAT.QUALITIES.get(q_used, CAT.QUALITIES["common"])["mult"])
+            bonus_pct = max(8, int(round(12.0 * q_m)))
+            xx["combat"]["talisman_buff"] = {
+                "id": iid,
+                "name": spec["name"],
+                "element": spec["element"],
+                "bonus_pct": bonus_pct,
+                "expires_at": now + 300.0,
+            }
+            return True, f"激活「{spec['name']}」，五行灵威 +{bonus_pct}% 持续 5 分钟！", extra
 
         raise ValueError(f"「{spec['name']}」无法直接服用")
 
@@ -2834,7 +2925,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 if not spec:
                     continue
                 if qual == "inferior" or spec["cat"] == "junk":
-                    unit_p = max(1, int(round(spec["price"] * CAT.QUALITIES[qual]["price_mult"] * NPC_SELL_RATE)))
+                    q_pm = float(CAT.QUALITIES.get(qual, CAT.QUALITIES["common"])["price_mult"])
+                    unit_p = max(1, int(round(spec["price"] * q_pm * NPC_SELL_RATE)))
                     gold_earned += unit_p * q
                     sold_cnt += q
                     bucket.pop(key, None)
@@ -4230,6 +4322,11 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         "codex": codex_view,
         "offline_mode": str(xx.get("offline_mode") or "wander"),
         "offline_modes_meta": CAT.OFFLINE_MODES,
+        "wardrobe": {
+            "owned": list((xx.get("wardrobe") or {}).get("owned") or ["bamboo"]),
+            "equipped": str((xx.get("wardrobe") or {}).get("equipped") or "bamboo"),
+            "catalog": [dict(s) for s in CAT.WARDROBE_SKINS],
+        },
         "spell_bar": spell_bar_view,
         "skill_unlocks": skill_unlocks_view,
         "breakthrough": {
