@@ -1987,6 +1987,9 @@
     leftHolding: false,
     leftHoldTimer: null,
     leftWalking: false,
+    cursorFollowWalk: false,
+    longPressWalkTimer: null,
+    cursorFollowTimer: null,
     lastCanvasClickAt: 0,
     lastCanvasClickX: 0,
     lastCanvasClickY: 0,
@@ -14214,16 +14217,83 @@
 
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
+    const updateCursorWalkPill = (active) => {
+      let pill = document.getElementById('web-cursor-walk-pill');
+      if (active) {
+        if (!pill) {
+          pill = document.createElement('div');
+          pill.id = 'web-cursor-walk-pill';
+          pill.className = 'web-cursor-walk-pill';
+          pill.innerHTML = '<span class="wcw-dot" aria-hidden="true"></span><span>随鼠御行中 · 移动光标自动走位 · 单击/WASD 停止</span>';
+          document.body.appendChild(pill);
+        }
+        pill.hidden = false;
+      } else if (pill) {
+        pill.hidden = true;
+      }
+    };
+
+    const clearLongPressWalkTimer = () => {
+      if (state.longPressWalkTimer) {
+        clearTimeout(state.longPressWalkTimer);
+        state.longPressWalkTimer = null;
+      }
+    };
+
+    const stopCursorFollowWalk = (stopHeroNow = false) => {
+      clearLongPressWalkTimer();
+      const wasActive = Boolean(state.cursorFollowWalk);
+      state.cursorFollowWalk = false;
+      if (state.cursorFollowTimer) {
+        clearInterval(state.cursorFollowTimer);
+        state.cursorFollowTimer = null;
+      }
+      updateCursorWalkPill(false);
+      if (canvas.style.cursor === 'move') canvas.style.cursor = '';
+      if (wasActive && stopHeroNow) {
+        BW()?.clearMoveTarget?.();
+      }
+    };
+
+    const startCursorFollowWalk = () => {
+      if (state.moyuMode > 0 || isAnyModalOpen() || document.hidden) return;
+      if (state.cursorFollowWalk) return;
+      state.cursorFollowWalk = true;
+      if (state.autoRoam) setAutoRoam(false, false);
+      if (state.targetLockCasting) stopContinuousTargetCast(false);
+      updateCursorWalkPill(true);
+      canvas.style.cursor = 'move';
+      BW()?.moveToScreenPoint?.(state.lastMouseX, state.lastMouseY);
+      if (state.cursorFollowTimer) clearInterval(state.cursorFollowTimer);
+      state.cursorFollowTimer = setInterval(() => {
+        if (!state.cursorFollowWalk || document.hidden || state.moyuMode > 0 || isAnyModalOpen() || state.drawerOpen) {
+          stopCursorFollowWalk(false);
+          return;
+        }
+        BW()?.moveToScreenPoint?.(state.lastMouseX, state.lastMouseY, true);
+      }, 85);
+    };
+
+    const scheduleLongPressWalk = () => {
+      clearLongPressWalkTimer();
+      state.longPressWalkTimer = setTimeout(() => {
+        state.longPressWalkTimer = null;
+        if (state.leftWalking && state.moyuMode === 0 && !isAnyModalOpen() && !state.drawerOpen) {
+          startCursorFollowWalk();
+        }
+      }, 340);
+    };
+
     canvas.addEventListener('pointermove', (e) => {
       state.lastMouseX = e.clientX;
       state.lastMouseY = e.clientY;
-      if ((state.rightHolding && (e.buttons & 2)) || (state.leftWalking && (e.buttons & 1))) {
+      if (state.cursorFollowWalk || (state.rightHolding && (e.buttons & 2)) || (state.leftWalking && (e.buttons & 1))) {
         if (state.moyuMode === 0 && !isAnyModalOpen()) {
           const now = Date.now();
           if (now - state.lastRightDragAt >= 45) {
             state.lastRightDragAt = now;
             if (state.autoRoam) setAutoRoam(false, false);
-            BW()?.moveToScreenPoint?.(e.clientX, e.clientY);
+            BW()?.moveToScreenPoint?.(e.clientX, e.clientY, true);
           }
         }
       } else if (!state.rightHolding && !state.leftWalking && state.moyuMode === 0 && !isAnyModalOpen() && !isHeroInTownPeaceZone()) {
@@ -14241,6 +14311,10 @@
 
       if (e.button === 2) {
         e.preventDefault();
+        if (state.cursorFollowWalk) {
+          stopCursorFollowWalk(true);
+          return;
+        }
         state.rightHolding = true;
         state.combatEngageUntil = 0;
         if (state.targetLockCasting) stopContinuousTargetCast(false);
@@ -14251,6 +14325,10 @@
       }
 
       if (e.button === 0) {
+        const wasCursorFollow = Boolean(state.cursorFollowWalk);
+        if (wasCursorFollow) {
+          stopCursorFollowWalk(false);
+        }
         // 0. 优先检测地面首领宝箱 / 可见地面掉落物点击（绝不误触发移步、POI 或双击挥剑）
         const hitLootOrChest = BW()?.pickLootOrChestAtScreen?.(e.clientX, e.clientY);
         if (hitLootOrChest) {
@@ -14263,13 +14341,18 @@
           return;
         }
         const now = Date.now();
-        // 1. 青云仙镇禁武安全区：单点/拖拽平滑移步（零攻击！）
+        // 1. 青云仙镇禁武安全区：单击停止随鼠御行 / 短按点地移步 / 长按 0.34s 锁定随鼠御行
         if (isHeroInTownPeaceZone()) {
+          if (wasCursorFollow) {
+            BW()?.clearMoveTarget?.();
+            return;
+          }
           state.leftWalking = true;
           state.combatEngageUntil = 0;
           state.lastRightDragAt = now;
           if (state.autoRoam) setAutoRoam(false, false);
           BW()?.moveToScreenPoint?.(e.clientX, e.clientY);
+          scheduleLongPressWalk();
           return;
         }
         // 1.5. 野外单点妖物：即时锁定目标 + 持续释放五行飞剑剑诀（无需长按或双击！）
@@ -14279,6 +14362,10 @@
           state.leftWalking = false;
           stopLeftHoldSlash();
           startContinuousTargetCast(picked);
+          return;
+        }
+        if (wasCursorFollow) {
+          BW()?.clearMoveTarget?.();
           return;
         }
         // 2. 野外空地双击(<=340ms 且 <48px) 或 战斗连击窗口内快速连点 -> 挥剑攻击施法！
@@ -14305,7 +14392,7 @@
           }, 480);
           return;
         }
-        // 3. 野外空地单点/拖拽：暂停锁定连放并平滑走路移步（绝不误触挥剑！）
+        // 3. 野外空地单点/拖拽：短按点地移步；长按 0.34s 自动锁定「随鼠御行」（松手无需按住，移鼠标即走）
         if (state.targetLockCasting) stopContinuousTargetCast(false);
         state.lastCanvasClickAt = now;
         state.lastCanvasClickX = e.clientX;
@@ -14315,16 +14402,24 @@
         state.lastRightDragAt = now;
         if (state.autoRoam) setAutoRoam(false, false);
         BW()?.moveToScreenPoint?.(e.clientX, e.clientY);
+        scheduleLongPressWalk();
       }
     });
 
     const endMouse = () => {
+      clearLongPressWalkTimer();
       state.rightHolding = false;
       state.leftWalking = false;
       stopLeftHoldSlash();
     };
     root.addEventListener('pointerup', endMouse);
     root.addEventListener('pointercancel', endMouse);
+    root.addEventListener('blur', () => stopCursorFollowWalk(false));
+    document.addEventListener('keydown', (e) => {
+      if (state.cursorFollowWalk && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape'].includes(e.code)) {
+        stopCursorFollowWalk(false);
+      }
+    });
 
     canvas.addEventListener('wheel', (e) => {
       if (state.moyuMode > 0 || isAnyModalOpen()) return;
@@ -17106,7 +17201,7 @@
       const bw = BW();
       const inBossOrTrial = !!(state.world.sword_tomb?.active_battle || state.world.endless_trial?.active);
       const snapHero = bw?.getWorldState?.()?.hero || null;
-      const isManualWalk = Boolean(state.leftWalking || state.rightHolding || state.keys.size > 0 || snapHero?.isWalking);
+      const isManualWalk = Boolean(state.leftWalking || state.rightHolding || state.cursorFollowWalk || state.keys.size > 0 || snapHero?.isWalking);
       if (!state.autoRoam && isManualWalk) return;
       if (!state.autoRoam && Date.now() > state.combatEngageUntil && !inBossOrTrial) return;
       const active = !!(state.world.zone?.hunting || inBossOrTrial || state.autoRoam || Date.now() <= state.combatEngageUntil);
@@ -17155,7 +17250,7 @@
       const now = Date.now();
       const inBossOrTrial = !!(state.world.sword_tomb?.active_battle || state.world.endless_trial?.active);
       const snapHero = bw.getWorldState?.()?.hero || null;
-      const isManualWalk = Boolean(state.leftWalking || state.rightHolding || state.keys.size > 0 || snapHero?.isWalking);
+      const isManualWalk = Boolean(state.leftWalking || state.rightHolding || state.cursorFollowWalk || state.keys.size > 0 || snapHero?.isWalking);
       if (!state.autoRoam && isManualWalk) return;
       if (!state.autoRoam && now > state.combatEngageUntil && !inBossOrTrial) return;
       const evo = state.world.sword_evolution || {};

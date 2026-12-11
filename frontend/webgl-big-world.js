@@ -16524,7 +16524,7 @@
       }
     }
 
-    function moveToScreenPoint(clientX, clientY) {
+    function moveToScreenPoint(clientX, clientY, silentMarker = false) {
       const hit = raycastScreenToGround(clientX, clientY);
       if (!hit) return null;
       let tx = hit.x;
@@ -16538,8 +16538,12 @@
       if (rallyState.active) cancelRally();
       moveTarget = { x: tx, z: tz };
       manualFlightTimer = 1.4;
-      spawnDestinationMarker(tx, tz);
+      if (!silentMarker) spawnDestinationMarker(tx, tz);
       return { x: tx, z: tz };
+    }
+
+    function clearMoveTarget() {
+      moveTarget = null;
     }
 
     function aimAngleFromScreen(clientX, clientY) {
@@ -26354,6 +26358,7 @@
       syncHordeConfig: syncConfig,
       setMoveInput,
       moveToScreenPoint,
+      clearMoveTarget,
       aimAngleFromScreen,
       dash,
       setAutoRoam,
