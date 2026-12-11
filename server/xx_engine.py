@@ -2816,7 +2816,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 cult["art_xp"] -= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1))
                 cult["art_lv"] = int(cult["art_lv"]) + 1
                 lv_ups += 1
-            layer_bonus = max(20, int(round(CAT.get_layer_exp(r_stage, sub_l) * 0.12 * q_m)))
+            layer_bonus = max(20, int(round(CAT.get_layer_exp(r_stage, sub_l) * min(0.10, 0.035 * q_m))))
             exp_gained = _add_raw_exp_with_manual_cap(engine, st, layer_bonus)
             lv_txt = f"，功法精进 +{lv_ups} 级" if lv_ups > 0 else ""
             engine._log(f"📜 研读「{spec['name']}」，功法熟练 +{art_gain}，修为 +{exp_gained}{lv_txt}！")

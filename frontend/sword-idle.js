@@ -8442,9 +8442,16 @@
     const now = Date.now();
     if (now - state.slashCooldown < 420) return;
     state.slashCooldown = now;
+    if (!state.world) return;
+    const schedModeNow = String(state.world.xx?.schedule?.mode || 'meditate');
+    const inSpecialFight = Boolean(state.world.sword_tomb?.active_battle || state.world.endless_trial?.active);
+    if (schedModeNow !== 'hunt' && !inSpecialFight) {
+      root.WebGLInkStage?.pulseActivityAction?.();
+      toast(schedModeNow === 'meditate' ? '静室打坐中不可同时打怪，点左下「切境」可切回御敌斩妖' : '洞府采炼中不可同时打怪，点左下「切境」可切回御敌斩妖');
+      return;
+    }
     const cleave = triggerSlashVisual(true, angle);
 
-    if (!state.world) return;
     if (state.world.sword_tomb?.active_battle) {
       maybeSpawnRealmCrushFloat(null, false);
     }

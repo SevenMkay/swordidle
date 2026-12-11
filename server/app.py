@@ -6179,6 +6179,14 @@ class SwordWorldEngine:
         cur_hp = max(1, min(max_hp, int(st["hp"])))
         st["hp"] = cur_hp
 
+        # 严格互斥：除剑冢/无尽试炼外，非狩猎日程（静室打坐/洞府采炼）绝不允许同时自动打怪
+        _xx_s_tick = _XX_ENG.ensure_xx_state(st)["schedule"]
+        _sched_mode_tick = str(_xx_s_tick.get("mode") or "meditate")
+        if not st.get("boss_battle") and not st.get("endless_active"):
+            if _sched_mode_tick != "hunt":
+                st["hunting"] = False
+                st["meditating"] = (_sched_mode_tick == "meditate")
+
         # 休整调息 / 闭关吐纳模式：持续回血并获得稳健吐纳修为（行中修）
         is_resting = bool(st.get("resting", False))
         active_fight = (bool(st.get("hunting")) and not is_resting) or bool(st.get("boss_battle")) or bool(st.get("endless_active"))
@@ -6318,10 +6326,11 @@ class SwordWorldEngine:
             _XX_ENG._inc_commission(_xx_st, "meditate", 1)
             issue = "已收剑闭关吐纳（行中修 1.0× 修为 + 功法熟练）"
         elif act == "zone_target":
-            had_bb = bool(st.get("boss_battle"))
-            self.tick(force_hit=True)
-            if had_bb and not st.get("boss_battle") and (st.get("last_boss_outcome") or {}).get("boss_chest"):
-                extra["boss_chest"] = st["last_boss_outcome"]["boss_chest"]
+            if st.get("hunting") or st.get("boss_battle") or st.get("endless_active"):
+                had_bb = bool(st.get("boss_battle"))
+                self.tick(force_hit=True)
+                if had_bb and not st.get("boss_battle") and (st.get("last_boss_outcome") or {}).get("boss_chest"):
+                    extra["boss_chest"] = st["last_boss_outcome"]["boss_chest"]
         elif act == "slash":
             stats = self._stats()
             area_now = AREAS.get(st["area"], AREAS["0:稻草人"])
@@ -6673,6 +6682,7 @@ class SwordWorldEngine:
                 "last_hit_ts": 0.0,
                 "hits_landed": 0,
             }
+            st["meditating"] = False
             st["hunting"] = True
             st["last_tick"] = now
             self._log(f"⚔️ 踏入剑冢第 {spec['layer']} 重，迎战【{b_realm_name}】妖王「{spec['name']}」（{sup_lbl} · 限时 {spec['time_limit']} 秒）！")
@@ -7676,7 +7686,12 @@ class SwordWorldEngine:
             elif req_area:
                 raise ValueError("未找到对应的山海历练区")
             st["boss_battle"] = None
+            st["meditating"] = False
             st["hunting"] = True
+            _xx_sr = _XX_ENG.ensure_xx_state(st)["schedule"]
+            _xx_sr["mode"] = "hunt"
+            _xx_sr["target_id"] = st["area"]
+            _xx_sr["label"] = _XX_ENG._schedule_label("hunt", st["area"])
             st["last_tick"] = time.time()
             sq_info = self._squad_idle_info()
             extra["squad_idle"] = sq_info
@@ -7828,6 +7843,7 @@ class SwordWorldEngine:
                 "time_limit": int(ENDLESS_TRIAL_SEC),
                 "kills": 0,
             }
+            st["meditating"] = False
             st["hunting"] = True
             st["last_tick"] = now
             issue = "🔥 开启 30 秒无尽五人割草试炼！全队火力全开！"

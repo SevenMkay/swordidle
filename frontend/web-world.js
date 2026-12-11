@@ -6631,6 +6631,11 @@
       maybeSpawnRealmCrushFloat(null, false);
     }
     const zone = state.world.zone || {};
+    const curSchedMode = String(state.world.xx?.schedule?.mode || 'meditate');
+    const inTownSafe = state.lastLandmarkName === '青云仙镇';
+    if ((inTownSafe || curSchedMode !== 'hunt') && !state.world.sword_tomb?.active_battle && !state.world.endless_trial?.active) {
+      return;
+    }
     if (!zone.hunting) {
       await ensureAutoHuntingStarted();
     } else if (state.world.sword_tomb?.active_battle || res.slain === 0) {
@@ -7183,8 +7188,11 @@
     if (state.moyuMode > 0) return;
     const target = resolveLandmarkTarget(regionIdOrObj, fallbackName);
     const isTownTarget = target.id === 'sanctum' || target.id === 'town' || target.name === '青云仙镇';
-    if (isTownTarget && state.autoRoam) {
-      setAutoRoam(false, false);
+    if (isTownTarget) {
+      if (state.autoRoam) setAutoRoam(false, false);
+      if (state.world?.xx?.schedule?.mode === 'hunt' || state.world?.zone?.hunting) {
+        void doAction('zone_meditate', {}, true);
+      }
     }
     const bw = BW();
     if (bw && typeof bw.teleportToLandmark === 'function') {
