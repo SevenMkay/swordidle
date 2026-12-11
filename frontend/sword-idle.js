@@ -12414,7 +12414,7 @@
     const appraiseTalQty = countStorageQty('tal_appraise');
     const protectTalQty = countStorageQty('tal_protect');
     const luckyTalQty = countStorageQty('tal_lucky');
-    const curGold = Number(w.currencies?.gold ?? w.self?.gold ?? w.gold ?? 0);
+    const curGold = Number(w.currencies?.gold ?? w.gold ?? state.view?.currencies?.gold ?? state.view?.growth?.gold ?? 0);
 
     const wornMap = normalizeWornMap(w.equipment || v.equipment || w.worn || {});
     const bag = readBagItems(w, v);
@@ -12810,16 +12810,13 @@
               return `
                 <div class="v2-mall-card">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-                    <strong>${esc(p.label || `${fmtNum(p.xianyu)}仙玉`)}</strong>
-                    ${p.first_double ? '<span class="v-pill is-gold">首充双倍</span>' : ''}
+                    <strong>${fmtNum(p.xianyu)} 仙玉</strong>
+                    ${p.first_double ? '<span class="v-pill is-gold">首充×2</span>' : (bonus > 0 ? `<span class="v-pill is-jade">+${fmtNum(bonus)}</span>` : '')}
                   </div>
-                  <div class="xx-item-desc" style="margin:4px 0;">
-                    得 <b class="num-gold">${fmtNum(p.xianyu)}</b> 仙玉${bonus > 0 ? ` <span class="num-jade">+赠${fmtNum(bonus)}</span>` : ''}
-                  </div>
-                  <button type="button" class="btn-ink btn-xs is-primary" style="width:100%;" data-xx-recharge-sim="${esc(p.id)}">¥${esc(p.rmb)}</button>
+                  <button type="button" class="btn-ink btn-xs is-primary" style="width:100%;margin-top:6px;" data-xx-recharge-sim="${esc(p.id)}">¥${esc(p.rmb)}</button>
                 </div>
               `;
-            }).join('') : '<p class="xx-muted-tip">灵玉礼包筹备中...</p>'}
+            }).join('') : '<p class="xx-muted-tip">仙玉匣筹备中...</p>'}
           </div>
         </div>
 
@@ -12867,8 +12864,8 @@
             <span class="v-pill is-gold">灵金 ${fmtNum(curGold)}</span>
           </div>
           <div class="xx-filter-row" role="tablist" aria-label="交易行买卖单">
-            <button type="button" class="xx-filter-chip ${mSub === 'buy' ? 'is-active' : ''}" data-xx-market-sub="buy">买单 · 购入补给</button>
-            <button type="button" class="xx-filter-chip ${mSub === 'sell' ? 'is-active' : ''}" data-xx-market-sub="sell">卖单 · 寄售出货</button>
+            <button type="button" class="xx-filter-chip ${mSub === 'buy' ? 'is-active' : ''}" data-xx-market-sub="buy">买单购入</button>
+            <button type="button" class="xx-filter-chip ${mSub === 'sell' ? 'is-active' : ''}" data-xx-market-sub="sell">卖单出售</button>
           </div>
           ${mSub === 'buy' ? `
             <div class="xx-storage-list">
@@ -12876,16 +12873,15 @@
                 const p1 = Number(g.price || 10);
                 const p5 = p1 * 5;
                 return `
-                  <div class="xx-item-row">
-                    <div class="xx-item-info">
-                      <div class="xx-item-head">
-                        <strong>${esc(g.name)}</strong>
-                        <span class="v-pill">持有 ${fmtNum(g.owned || 0)}</span>
+                  <div class="xx-market-row">
+                    <div class="xx-market-info">
+                      <div class="xx-market-top">
+                        <strong class="xx-market-name">${esc(g.name)}</strong>
                         <span class="v-pill is-gold">${fmtNum(p1)}金</span>
                       </div>
-                      <div class="xx-item-desc">${esc(g.desc || '')}</div>
+                      <div class="xx-market-sub">持有 ${fmtNum(g.owned || 0)}</div>
                     </div>
-                    <div class="xx-item-acts">
+                    <div class="xx-market-acts">
                       <button type="button" class="btn-ink btn-xs ${curGold >= p1 ? 'is-primary' : ''}" data-xx-market-buy="${esc(g.id)}" data-xx-qty="1" ${curGold >= p1 ? '' : 'disabled'}>买1</button>
                       <button type="button" class="btn-ink btn-xs" data-xx-market-buy="${esc(g.id)}" data-xx-qty="5" ${curGold >= p5 ? '' : 'disabled'}>买5</button>
                     </div>
@@ -12894,27 +12890,27 @@
               }).join('') : '<p class="xx-muted-tip">商行货架整理中...</p>'}
             </div>
           ` : `
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-              <span class="xx-muted-tip" style="margin:0;">商行 95% 回收未锁定物品</span>
-              <button type="button" class="btn-ink btn-xs" data-xx-sell-batch-low="1">一键清劣丹</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+              <span class="xx-muted-tip" style="margin:0;">回收未锁定物品</span>
+              <button type="button" class="btn-ink btn-xs" data-xx-sell-batch-low="1">清劣丹</button>
             </div>
             <div class="xx-storage-list">
               ${sellable.length ? sellable.map((it) => `
-                <div class="xx-item-row">
-                  <div class="xx-item-info">
-                    <div class="xx-item-head">
+                <div class="xx-market-row">
+                  <div class="xx-market-info">
+                    <div class="xx-market-top">
                       <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name)}</span>
-                      <strong>${esc(it.name)}</strong>
-                      <span class="xx-item-qty">×${fmtNum(it.qty)}</span>
-                      <span class="v-pill is-gold">${fmtNum(it.sell_price)}金/个</span>
+                      <strong class="xx-market-name">${esc(it.name)}</strong>
+                      <span class="xx-market-qty">×${fmtNum(it.qty)}</span>
                     </div>
+                    <div class="xx-market-sub">${fmtNum(it.sell_price)}金/个</div>
                   </div>
-                  <div class="xx-item-acts">
+                  <div class="xx-market-acts">
                     <button type="button" class="btn-ink btn-xs" data-xx-bag-sell="${esc(it._bucket)}" data-xx-item="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-qty="1">售1</button>
                     ${Number(it.qty || 1) > 1 ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-bag-sell="${esc(it._bucket)}" data-xx-item="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-qty="${Number(it.qty)}">全售</button>` : ''}
                   </div>
                 </div>
-              `).join('') : '<p class="xx-muted-tip">暂无可寄售的未锁定物品。</p>'}
+              `).join('') : '<p class="xx-muted-tip">暂无可售物品。</p>'}
             </div>
           `}
         </div>

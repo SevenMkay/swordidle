@@ -11758,15 +11758,14 @@
 
         <section class="web-core-card xx-card">
           <div class="v-card-head">
-            <div class="v-card-title">${uiIcoBox('junk', 'gold')}<span>仙玉匣 · 充值模拟</span></div>
+            <div class="v-card-title">${uiIcoBox('junk', 'gold')}<span>仙玉充值</span></div>
             <span class="v-pill">首充双倍</span>
           </div>
           <div class="v2-recharge-grid">
             ${packs.length ? packs.map((p) => `
               <button type="button" class="v2-recharge-card ${p.first_double ? 'is-first-double' : ''}" data-xx-recharge-sim="${esc(p.id)}">
-                ${p.first_double ? '<span class="v2-seal v2-recharge-badge">首充双倍</span>' : ''}
+                ${p.first_double ? '<span class="v2-seal v2-recharge-badge">首充×2</span>' : ''}
                 <div class="v2-recharge-xy">${fmtNum(p.xianyu)} <small>仙玉</small></div>
-                <div class="v2-recharge-lbl">${esc(p.label || (p.bonus_xianyu > 0 ? `另赠 ${fmtNum(p.bonus_xianyu)} 仙玉` : '灵玉直充'))}</div>
                 <div class="v2-recharge-price">¥${esc(p.rmb)}</div>
               </button>
             `).join('') : '<div class="bag-empty-hint" style="grid-column:1/-1;">仙玉匣暂未开放</div>'}

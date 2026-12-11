@@ -9517,6 +9517,12 @@ class SwordWorldEngine:
                     "unlock_realm": "炼气境",
                     "specs": list(CLASS_SPECS.values()),
                 },
+                "gold": int(st["gold"]),
+                "currencies": {
+                    "gold": int(st["gold"]),
+                    "xianyu": int((st.get("xx") or {}).get("xianyu", 0)),
+                    "lingfu": int(st["lingfu"]),
+                },
                 "party": self._party_info(stats),
                 "spirit_bond": self._spirit_bond_info(),
                 "endless_trial": self._endless_trial_info(),

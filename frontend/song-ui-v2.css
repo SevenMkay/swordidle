@@ -2352,6 +2352,65 @@ body.web-world-body .web-act-main {
   color: #fff8ea !important;
 }
 
+/* 手机端/PC 交易行买卖单紧凑防错位行 */
+.xx-market-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: rgba(252, 249, 241, 0.92);
+  border: 1px solid rgba(176, 156, 122, 0.34);
+  overflow: hidden;
+}
+
+.xx-market-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.xx-market-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.xx-market-name {
+  font-size: 12.5px;
+  color: var(--v2-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xx-market-qty {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--v2-jade);
+  flex-shrink: 0;
+}
+
+.xx-market-sub {
+  font-size: 10.5px;
+  color: var(--v2-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xx-market-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
 .v2-adv-tile-badge {
   position: absolute;
   top: 6px;
