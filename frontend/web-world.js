@@ -10818,7 +10818,7 @@
       const filtered = forgeAll.filter((r) => {
         if (fSub === 'all') return true;
         if (fSub === 'smelt') return r.station === 'smelt';
-        if (fSub === 'tool') return r.station === 'forge' && String(r.output_id || '').startsWith('tool_');
+        if (fSub === 'tool') return r.station === 'forge' && (/^(pick|axe|sickle|rod|compass)_/.test(String(r.output_id || '')) || /^(forge_(pick|axe|sickle|rod)|tal_compass)_/.test(String(r.id || '')));
         if (fSub === 'gear') return Boolean(r.is_gear);
         if (fSub === 'paste') return r.station === 'forge' && (String(r.output_id || '').startsWith('sand_') || String(r.output_id || '').startsWith('repair_paste_'));
         return true;
@@ -12419,22 +12419,25 @@
           <div class="party-slot is-self">
             <span class="party-slot-ico v2-npc-avatar-frame is-slot is-self"><img class="v2-npc-avatar is-self-crop" src="${esc(selfAvatarUrl(w))}" alt="主角" loading="lazy" decoding="async"></span>
             <strong>${esc((w.self?.name || '主角').slice(0, 6))}</strong>
-            <small>${selfSpec ? esc(selfSpec.archetype_name) : '主角'}</small>
+            <small>${esc(window.SongUiV2?.selfBaguaShort?.(w) || '太极·主角')}</small>
           </div>
-          ${allies.map((a) => `
+          ${allies.map((a) => {
+            const bg = window.SongUiV2?.allyBaguaMeta?.(a.spec_id) || { gua: 'qian', short: '乾·输出' };
+            return `
             <div class="party-slot">
               <button type="button" class="party-kick-btn" data-party-kick="${esc(a.id)}" title="离队">×</button>
-              <span class="party-slot-ico v2-npc-avatar-frame is-slot is-arch-${esc(a.archetype || '')}"><img class="v2-npc-avatar" src="${esc(heroIconUrl(a.spec_id))}" alt="${esc(a.name)}" loading="lazy" decoding="async"></span>
+              <span class="party-slot-ico v2-npc-avatar-frame is-slot is-gua-${esc(bg.gua)}"><img class="v2-npc-avatar" src="${esc(heroIconUrl(a.spec_id))}" alt="${esc(a.name)}" loading="lazy" decoding="async"></span>
               <strong>${esc(a.name.slice(0, 4))}</strong>
-              <small>${esc(a.archetype_name)}·${esc(a.role.slice(0, 2))}</small>
+              <small>${esc(bg.short)}</small>
             </div>
-          `).join('')}
+          `;
+          }).join('')}
           ${Array.from({ length: emptySlots }, () => `<div class="party-slot is-empty">+ 空位</div>`).join('')}
         </div>
 
         ${(party.tags && party.tags.length) ? `
           <div class="synergy-tags" style="margin-bottom:7px;">
-            ${party.tags.map((t) => `<span class="synergy-tag">${esc(t)}</span>`).join('')}
+            ${party.tags.map((t) => `<span class="synergy-tag">${esc(String(t || '').replace(/战法牧齐备/g, '攻守疗齐备'))}</span>`).join('')}
           </div>
         ` : ''}
 
@@ -12444,18 +12447,20 @@
         </div>
 
         <div class="roster-list">
-          ${roster.map((r) => `
+          ${roster.map((r) => {
+            const bg = window.SongUiV2?.allyBaguaMeta?.(r.spec_id) || { gua: 'qian', label: '☰ 乾 · 输出' };
+            return `
             <div class="roster-row">
-              <span class="v2-npc-avatar-frame is-roster is-arch-${esc(r.archetype || '')}"><img class="v2-npc-avatar" src="${esc(heroIconUrl(r.spec_id))}" alt="${esc(r.name)}" loading="lazy" decoding="async"></span>
+              <span class="v2-npc-avatar-frame is-roster is-gua-${esc(bg.gua)}"><img class="v2-npc-avatar" src="${esc(heroIconUrl(r.spec_id))}" alt="${esc(r.name)}" loading="lazy" decoding="async"></span>
               <div class="roster-row-info">
-                <strong>${esc(r.name)} <span style="font-size:10px;color:var(--ink-3);font-weight:600;">${esc(r.archetype_name)}·${esc(r.role)}</span></strong>
-                <small>${esc(r.spec_name)}</small>
+                <strong>${esc(r.name)} <span class="v2-bagua-role-tag is-gua-${esc(bg.gua)}">${esc(bg.label)}</span></strong>
               </div>
               ${r.recruited
                 ? `<button type="button" class="btn-ink" style="padding:3px 9px;font-size:11px;" data-party-kick="${esc(r.id)}">离队</button>`
                 : `<button type="button" class="btn-ink is-primary" style="padding:3px 9px;font-size:11px;" data-party-recruit="${esc(r.id)}" ${allies.length >= 4 ? 'disabled' : ''}>入队</button>`}
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
       </div>
     `;
