@@ -12507,34 +12507,156 @@
         .sort((a, b) => b.lv - a.lv)[0] || null;
 
       return `
-        <div class="v2-enh-panel">
-          <div class="v2-enh-panel-head" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-            <strong>${isMax ? '强化已达巅峰 +15' : `强化 +${lv} → +${lv + 1}`}</strong>
-            ${isMax ? '<span class="v-pill is-gold">满阶法器</span>' : `<span class="v-pill ${rate >= 80 ? 'is-gold' : ''}">成功率 ${rate}%${blessing >= 100 ? ' · 必成' : ''}</span>`}
+        <div class="m-gs-section m-gs-enh-card">
+          <div class="m-gs-sec-head">
+            <span>${isMax ? '淬火强化 · 已达巅峰 +15' : `淬火强化 · +${lv} → +${lv + 1}`}</span>
+            ${isMax ? '<span class="v-pill is-gold">满阶</span>' : `<span class="v-pill ${rate >= 80 ? 'is-jade' : rate >= 55 ? 'is-gold' : 'is-red'}">成率 ${rate}%${blessing >= 100 ? '·必成' : ''}</span>`}
           </div>
           ${!isMax ? `
-            <div class="v2-enh-costs" style="display:flex;flex-wrap:wrap;gap:6px;font-size:11px;margin:4px 0;">
-              <span class="${curGold >= goldNeed ? 'num-gold' : 'num-red'}">灵金 ${fmtNum(curGold)}/${fmtNum(goldNeed)}</span>
-              <span class="${sandOwned >= sandNeed ? 'num-jade' : 'num-red'}">${esc(sandName)} ${fmtNum(sandOwned)}/${sandNeed}</span>
+            <div class="m-gs-cost-grid">
+              <div class="m-gs-cost-cell ${curGold >= goldNeed ? 'is-ok' : 'is-lack'}">
+                <small>消耗灵金</small>
+                <strong>${fmtNum(goldNeed)} <span class="m-gs-have">/ ${fmtNum(curGold)}</span></strong>
+              </div>
+              <div class="m-gs-cost-cell ${sandOwned >= sandNeed ? 'is-ok' : 'is-lack'}">
+                <small>消耗${esc(sandName)}</small>
+                <strong>${sandNeed} <span class="m-gs-have">/ ${fmtNum(sandOwned)}</span></strong>
+              </div>
             </div>
-            <div class="v2-blessing-bar" aria-label="强化祝福值">
-              <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:2px;">
-                <span>祝福值（满值必成）</span>
+            <div class="m-gs-blessing">
+              <div class="m-gs-blessing-head">
+                <span>祝福保底（满百必成）</span>
                 <b>${blessing}/100</b>
               </div>
-              <div class="v2-blessing-track" style="height:6px;border-radius:3px;overflow:hidden;background:rgba(43,43,43,0.12);">
-                <div class="v2-blessing-fill" style="height:100%;width:${blessing}%;background:linear-gradient(90deg,#c59a55,#a93b32);"></div>
+              <div class="m-gs-blessing-track">
+                <div class="m-gs-blessing-fill" style="width:${blessing}%;"></div>
               </div>
             </div>
-            <div class="bag-tool-toggles" style="margin:6px 0 4px;">
-              <button type="button" class="bag-opt-pill ${useProtect ? 'is-active' : ''}" data-toggle-enh-protect="1">护器符(${protectTalQty})${useProtect ? ' ✓' : ''}</button>
-              <button type="button" class="bag-opt-pill ${useLucky ? 'is-active' : ''}" data-toggle-enh-lucky="1">幸运符 +12%(${luckyTalQty})${useLucky ? ' ✓' : ''}</button>
+            <div class="m-gs-charm-row">
+              <button type="button" class="m-gs-charm-btn ${useProtect ? 'is-active' : ''}" data-toggle-enh-protect="1">护器符(${protectTalQty}) ${useProtect ? '✓' : ''}</button>
+              <button type="button" class="m-gs-charm-btn ${useLucky ? 'is-active' : ''}" data-toggle-enh-lucky="1">幸运符+12%(${luckyTalQty}) ${useLucky ? '✓' : ''}</button>
             </div>
           ` : ''}
-          <div class="xx-worn-acts" style="margin-top:4px;">
-            <button type="button" class="btn-ink btn-xs ${canAfford ? 'is-primary' : ''}" data-xx-gear-enhance="${esc(targetRefId)}" ${isMax ? 'disabled' : ''}>${isMax ? '已满级' : `强化 +${lv + 1}`}</button>
-            ${bestDonor ? `<button type="button" class="btn-ink btn-xs" data-xx-gear-transfer="1" data-from-id="${esc(bestDonor.refId)}" data-to-id="${esc(targetRefId)}" title="将「${esc(bestDonor.name)}」+${bestDonor.lv} 传承至此装备">强化传承 (+${bestDonor.lv})</button>` : ''}
+          <div class="m-gs-enh-acts">
+            <button type="button" class="btn-ink ${canAfford ? 'is-primary' : ''} m-gs-enh-cta" data-xx-gear-enhance="${esc(targetRefId)}" ${isMax ? 'disabled' : ''}>${isMax ? '已达最高 +15' : `立即强化 (+${lv + 1})`}</button>
+            ${bestDonor ? `<button type="button" class="btn-ink btn-xs" data-xx-gear-transfer="1" data-from-id="${esc(bestDonor.refId)}" data-to-id="${esc(targetRefId)}" title="将「${esc(bestDonor.name)}」+${bestDonor.lv} 传承至此装备">传承 +${bestDonor.lv}</button>` : ''}
           </div>
+        </div>
+      `;
+    };
+
+    const buildMobileGearSheetContent = (item, refId, opts = {}) => {
+      if (!item) return '';
+      const isWorn = Boolean(opts.isWorn);
+      const wornCur = opts.wornCur || null;
+      const tInfo = resolveItemTier(item);
+      const nm = loreText(item.name || item.item_name || '灵器');
+      const slotLbl = loreText(item.slot || opts.slotLabel || '法器');
+      const enhLv = Number(item.enhance_lv || 0);
+      const score = Number(item.score || 0);
+      const dur = Number(item.durability ?? 100);
+      const maxDur = Math.max(1, Number(item.max_durability ?? 100));
+      const meta = resolveItemGearMeta(item);
+      const setLabel = item.set_name || (meta.set_name || '');
+
+      const atkVal = Number(item.atk ?? item.dc ?? 0);
+      const defVal = Number(item.def ?? item.ac ?? 0);
+      const hpVal = Number(item.hp ?? 0);
+
+      const dScore = !isWorn ? (item.score_delta !== undefined ? Number(item.score_delta) : (score - Number(wornCur?.score || 0))) : 0;
+      const dAtk = !isWorn && wornCur ? (atkVal - Number(wornCur.atk ?? wornCur.dc ?? 0)) : 0;
+      const dDef = !isWorn && wornCur ? (defVal - Number(wornCur.def ?? wornCur.ac ?? 0)) : 0;
+      const dHp = !isWorn && wornCur ? (hpVal - Number(wornCur.hp ?? 0)) : 0;
+      const fmtDelta = (d) => (d > 0 ? `<em class="is-up">+${fmtNum(d)}</em>` : d < 0 ? `<em class="is-down">${fmtNum(d)}</em>` : '');
+
+      const allAffs = extractItemAffixes(item);
+      const extraAffs = allAffs.filter((a) => !['atk', 'def', 'hp', 'dc', 'ac'].includes(String(a.key || '')) && !['攻击', '防御', '气血'].includes(String(a.label || '')));
+
+      const footActsHtml = isWorn
+        ? `
+          <div class="m-gs-foot-acts">
+            <button type="button" class="btn-ink" data-xx-gear-repair="${esc(refId)}">维修耐久</button>
+            ${!item.appraised ? `<button type="button" class="btn-ink ${appraiseTalQty > 0 ? 'is-primary' : ''}" data-xx-item-appraise="${esc(refId)}" ${appraiseTalQty > 0 ? '' : 'disabled'}>鉴宝(符×${appraiseTalQty})</button>` : ''}
+            <button type="button" class="btn-ink" data-close-gear-sheet="1">收起</button>
+          </div>
+        `
+        : `
+          <div class="m-gs-foot-acts">
+            <button type="button" class="btn-ink is-primary" style="flex:1.4;" data-equip-bag-item="${esc(item.id)}">${dScore > 0 ? '穿戴提升' : '穿戴此装'}</button>
+            ${!item.appraised ? `<button type="button" class="btn-ink" data-xx-item-appraise="${esc(item.id)}" ${appraiseTalQty > 0 ? '' : 'disabled'}>鉴宝(${appraiseTalQty})</button>` : ''}
+            <button type="button" class="btn-ink" data-xx-gear-repair="${esc(item.id)}">维修</button>
+            <button type="button" class="btn-ink" data-xx-gear-decompose="${esc(item.id)}">分解</button>
+          </div>
+        `;
+
+      return `
+        <div class="m-gear-sheet-top">
+          <div class="m-gear-sheet-handle" aria-hidden="true"></div>
+          <div class="m-gs-hero">
+            <div class="m-gs-ico tier-${tInfo.idx}">
+              ${artifactSvgHtml(item.slot || slotLbl, item, nm)}
+              ${enhLv > 0 ? `<span class="m-gs-enh-tag">+${enhLv}</span>` : ''}
+            </div>
+            <div class="m-gs-hero-info">
+              <div class="m-gs-name-row">
+                <strong class="tier-txt-${tInfo.idx}">${esc(nm)}</strong>
+                <button type="button" class="m-gear-sheet-close" data-close-gear-sheet="1" aria-label="关闭">×</button>
+              </div>
+              <div class="m-gs-sub-row">
+                <span class="lc-badge t${tInfo.idx}">${esc(tInfo.name)}</span>
+                <span class="m-gs-sub-txt">${esc(meta.code || '')}${meta.code ? ' · ' : ''}${esc(slotLbl)}${setLabel ? ` · ${esc(setLabel)}` : ''}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="m-gear-sheet-body">
+          <div class="m-gs-ribbon">
+            <div class="m-gs-score">
+              <span>战力评分</span>
+              <b>${fmtNum(score)}</b>
+              ${!isWorn ? `<span class="m-gs-delta ${dScore > 0 ? 'is-up' : dScore < 0 ? 'is-down' : ''}">${dScore > 0 ? `+${fmtNum(dScore)} ▲` : dScore === 0 ? '持平' : `${fmtNum(dScore)} ▼`}</span>` : '<span class="v-pill is-jade" style="font-size:10px;">穿戴中</span>'}
+            </div>
+            <div class="m-gs-dur">耐久 <b>${dur}/${maxDur}</b></div>
+          </div>
+
+          <div class="m-gs-core-grid">
+            <div class="m-gs-core-cell">
+              <small>攻击</small>
+              <strong class="num-gold">${fmtNum(atkVal)}${fmtDelta(dAtk)}</strong>
+            </div>
+            <div class="m-gs-core-cell">
+              <small>防御</small>
+              <strong class="num-blue">${fmtNum(defVal)}${fmtDelta(dDef)}</strong>
+            </div>
+            <div class="m-gs-core-cell">
+              <small>气血</small>
+              <strong class="num-jade">${fmtNum(hpVal)}${fmtDelta(dHp)}</strong>
+            </div>
+          </div>
+
+          <div class="m-gs-section m-gs-affix-card">
+            <div class="m-gs-sec-head">
+              <span>灵器词条</span>
+              ${item.appraised ? '<span class="v-pill is-gold">✨ 已鉴宝</span>' : '<span class="m-gs-sec-sub">可鉴宝激灵纹</span>'}
+            </div>
+            <div class="m-gs-affix-list">
+              ${extraAffs.length ? extraAffs.map((a) => `
+                <div class="m-gs-affix-row">
+                  <span class="m-gs-affix-l"><i class="m-gs-dot is-${esc(a.tone || 'jade')}"></i>${esc(a.label)}</span>
+                  <strong class="m-gs-affix-v is-${esc(a.tone || 'jade')}">${esc(a.value)}</strong>
+                </div>
+              `).join('') : '<div class="m-gs-affix-empty">基础凡胚无附加词条</div>'}
+              ${item.appraised && item.appraise_affix?.label ? `
+                <div class="m-gs-affix-row is-appraise">
+                  <span class="m-gs-affix-l"><i class="m-gs-dot is-gold"></i>鉴宝灵纹</span>
+                  <strong class="m-gs-affix-v is-gold">${esc(item.appraise_affix.label)}</strong>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          ${renderEnhancePanelHtml(item, refId)}
+          ${footActsHtml}
         </div>
       `;
     };
@@ -12623,40 +12745,10 @@
 
           ${(() => {
             if (selWornItem) {
-              const wTier = resolveItemTier(selWornItem);
-              const wAffs = extractItemAffixes(selWornItem);
-              gearSheetHtml = `
-                <div class="m-gear-sheet-top">
-                  <div class="m-gear-sheet-handle" aria-hidden="true"></div>
-                  <div class="m-gear-sheet-head">
-                    <div class="m-gear-sheet-title">
-                      <span class="lc-badge t${wTier.idx}">${esc(wTier.name)}</span>
-                      <strong>${esc(loreText(selWornItem.name || selWornItem.item_name))}${Number(selWornItem.enhance_lv || 0) > 0 ? ` +${selWornItem.enhance_lv}` : ''}</strong>
-                    </div>
-                    <button type="button" class="m-gear-sheet-close" data-close-gear-sheet="1" aria-label="关闭">×</button>
-                  </div>
-                </div>
-                <div class="m-gear-sheet-body">
-                  <div class="m-gear-sheet-meta">
-                    <span class="v-pill">${esc(selWornItem.slot || selWornDef?.label || '法器')}</span>
-                    <span class="v-pill is-gold">评 ${fmtNum(selWornItem.score || 0)}</span>
-                    <span class="v-pill">耐久 ${selWornItem.durability ?? 100}/${selWornItem.max_durability ?? 100}</span>
-                    ${selWornItem.appraised ? `<span class="v-pill is-gold">✨ 已鉴宝</span>` : ''}
-                  </div>
-                  ${wAffs.length ? `
-                    <div class="bag-insp-affixes" style="margin:6px 0 8px;">
-                      ${wAffs.map((a) => `<span class="affix-chip tone-${esc(a.tone)}">${esc(a.label)} <b>${esc(a.value)}</b></span>`).join('')}
-                    </div>
-                  ` : ''}
-                  ${selWornItem.appraised && selWornItem.appraise_affix?.label ? `<div class="xx-appraise-affix-line">✨ 鉴宝灵纹：<b>${esc(selWornItem.appraise_affix.label)}</b></div>` : ''}
-                  ${renderEnhancePanelHtml(selWornItem, selWornKey)}
-                  <div class="xx-worn-acts" style="margin-top:10px;">
-                    <button type="button" class="btn-ink btn-xs" data-xx-gear-repair="${esc(selWornKey)}">维修耐久</button>
-                    ${!selWornItem.appraised ? `<button type="button" class="btn-ink btn-xs ${appraiseTalQty > 0 ? 'is-primary' : ''}" data-xx-item-appraise="${esc(selWornKey)}" ${appraiseTalQty > 0 ? '' : 'disabled'}>鉴宝(符×${appraiseTalQty})</button>` : ''}
-                    <button type="button" class="btn-ink btn-xs" data-close-gear-sheet="1" style="margin-left:auto;">收起</button>
-                  </div>
-                </div>
-              `;
+              gearSheetHtml = buildMobileGearSheetContent(selWornItem, selWornKey, {
+                isWorn: true,
+                slotLabel: selWornDef?.label || '法器',
+              });
             }
             return '';
           })()}
@@ -12692,45 +12784,13 @@
         </div>
       `;
     } else if (seg === 'inv') {
-      let inspectorHtml = '';
       if (selectedItem) {
-        const tInfo = resolveItemTier(selectedItem);
-        const nm = loreText(selectedItem.name || selectedItem.item_name || '灵物');
-        const slotLbl = loreText(selectedItem.slot || '法器');
         const wornCur = findWornForItemSlot(wornMap, selectedItem.slot);
-        const score = Number(selectedItem.score || 0);
-        const delta = selectedItem.score_delta !== undefined ? Number(selectedItem.score_delta) : (score - Number(wornCur?.score || 0));
-        const isUp = selectedItem.is_upgrade !== undefined ? !!selectedItem.is_upgrade : delta > 0;
-        const affixes = extractItemAffixes(selectedItem);
-        inspectorHtml = `
-          <div class="bag-inspector tier-${tInfo.idx}">
-            <div class="bag-insp-top">
-              <div class="bag-insp-ico tier-${tInfo.idx}">${artifactSvgHtml(selectedItem.slot, selectedItem, nm)}</div>
-              <div class="bag-insp-info">
-                <div class="bag-insp-head">
-                  <strong class="bag-insp-name tier-txt-${tInfo.idx}">${esc(nm)}${Number(selectedItem.enhance_lv || 0) > 0 ? ` +${selectedItem.enhance_lv}` : ''}</strong>
-                  <span class="bag-insp-delta ${isUp ? 'up' : 'down'}">${isUp ? `+${fmtNum(delta)} 战力` : delta === 0 ? '持平' : `${fmtNum(delta)}`}</span>
-                </div>
-                <div class="bag-insp-stats">
-                  <span class="lc-badge t${tInfo.idx}">${esc(tInfo.name)}</span>
-                  ${selectedItem.appraised ? '<span class="v-pill is-gold">✨ 已鉴宝</span>' : ''}
-                  ${esc(slotLbl)} · 评<b class="num-gold">${fmtNum(score)}</b> · 耐久 ${selectedItem.durability ?? 100}/${selectedItem.max_durability ?? 100}
-                </div>
-                ${selectedItem.appraised && selectedItem.appraise_affix?.label ? `<div class="xx-appraise-affix-line">✨ 鉴宝灵纹：<b>${esc(selectedItem.appraise_affix.label)}</b></div>` : ''}
-                <div class="bag-insp-affixes">
-                  ${affixes.map((a) => `<span class="affix-chip tone-${esc(a.tone)}">${esc(a.label)} <b>${esc(a.value)}</b></span>`).join('')}
-                </div>
-              </div>
-            </div>
-            ${renderEnhancePanelHtml(selectedItem, String(selectedItem.id))}
-            <div class="xx-insp-btn-row ${selectedItem.appraised ? '' : 'has-appraise'}" style="margin-top:6px;">
-              <button type="button" class="btn-ink btn-xs ${isUp ? 'is-primary' : ''}" data-equip-bag-item="${esc(selectedItem.id)}">装备</button>
-              ${!selectedItem.appraised ? `<button type="button" class="btn-ink btn-xs ${appraiseTalQty > 0 ? 'is-primary' : ''}" data-xx-item-appraise="${esc(selectedItem.id)}" ${appraiseTalQty > 0 ? '' : 'disabled'}>鉴宝(${appraiseTalQty})</button>` : ''}
-              <button type="button" class="btn-ink btn-xs" data-xx-gear-repair="${esc(selectedItem.id)}">维修</button>
-              <button type="button" class="btn-ink btn-xs" data-xx-gear-decompose="${esc(selectedItem.id)}">分解</button>
-            </div>
-          </div>
-        `;
+        gearSheetHtml = buildMobileGearSheetContent(selectedItem, String(selectedItem.id), {
+          isWorn: false,
+          wornCur,
+          slotLabel: loreText(selectedItem.slot || '法器'),
+        });
       }
 
       bodyHtml = `
@@ -12777,23 +12837,6 @@
             <button type="button" class="bag-opt-pill ${autoEqOn ? 'is-active' : ''}" data-bag-act="toggle_auto_eq">自动换装:${autoEqOn ? '开' : '关'}</button>
             ${junk.count > 0 ? `<button type="button" class="btn-ink btn-xs is-primary" data-bag-act="bag_reclaim_junk">清废宝(${junk.count})</button>` : ''}
           </div>
-          ${(() => {
-            if (inspectorHtml) {
-              gearSheetHtml = `
-                <div class="m-gear-sheet-top">
-                  <div class="m-gear-sheet-handle" aria-hidden="true"></div>
-                  <div class="m-gear-sheet-head">
-                    <strong style="font-size:14px;color:#241f19;">法器详情与强化</strong>
-                    <button type="button" class="m-gear-sheet-close" data-close-gear-sheet="1" aria-label="关闭">×</button>
-                  </div>
-                </div>
-                <div class="m-gear-sheet-body">
-                  ${inspectorHtml}
-                </div>
-              `;
-            }
-            return '';
-          })()}
           <div class="bag-socket-grid">
             ${bag.length ? bag.map((item) => {
               const nm = loreText(item.name || item.item_name || '灵物');
