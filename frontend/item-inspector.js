@@ -262,17 +262,31 @@
           treasure: '堪舆奇珍', exotic: '天材地宝', gift: '试炼灵珍',
           manual: '古籍残卷', chest: '封蜡密匣', junk: '杂物',
         };
+        const isCultPill = it.cat === 'pill_cult';
+        const decayPct = Number(it.realm_decay_pct ?? 100);
+        const wNow = getWorld();
+        const ovRatePct = Number(wNow?.xx?.cult?.overflow_rate_pct ?? 100);
+        const extraChips = [];
+        if (isCultPill) {
+          if (it.fit_realm) extraChips.push(`适配境界：${it.fit_realm}`);
+          if (decayPct < 100) extraChips.push(`⚠ 跨境药力衰减至 ${decayPct}%`);
+          if (ovRatePct < 100) extraChips.push(`⚠ 修为溢出吸收 ${ovRatePct}%`);
+        }
+        const descTail = isCultPill
+          ? '\n【药力衰减说明】① 跨境界衰减：高出丹阶 1 / 2 / 3+ 个大境界服用低阶修为丹，药力分别衰减至 50% / 25% / 10%；② 溢出衰减：修为超过本层上限 150% / 300% / 1000% 未突破时，吸收分别衰减至 50% / 20% / 10%。'
+          : '';
         return {
           title: it.name || '灵物',
-          badge: it.cat === 'tool' && it.tier_label
+          badge: (it.cat === 'tool' || isCultPill) && it.tier_label
             ? `${it.tier_label} · ${it.quality_name || '凡品'}`
             : (it.quality_name || catMap[it.cat] || '凡品'),
-          badgeTone: it.quality === 'legendary' || it.quality === 'epic' ? 'gold' : 'jade',
-          desc: it.desc || '山海修行所得灵物，可用于洞府炼制、温养引仙剑或交易行出售。',
+          badgeTone: (isCultPill && (decayPct < 100 || ovRatePct < 100)) ? 'red' : (it.quality === 'legendary' || it.quality === 'epic' ? 'gold' : 'jade'),
+          desc: (it.desc || '山海修行所得灵物，可用于洞府炼制、温养引仙剑或交易行出售。') + descTail,
           chips: [
             `类别：${catMap[it.cat] || it.cat || '灵物'}`,
             `持有 ×${it.qty || 1}`,
             `商行回收 ${it.sell_price || 0} 金/个`,
+            ...extraChips,
             ...(it.usable ? ['可直接点击「使用」'] : []),
           ],
           extraMeta: [],

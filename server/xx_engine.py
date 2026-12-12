@@ -1765,6 +1765,25 @@ def _grant_xx_exp(engine: object, st: dict, amount: float) -> int:
     return _add_raw_exp_with_manual_cap(engine, st, whole)
 
 
+def calc_cult_pill_realm_decay(pill_tier: int, r_stage: int) -> tuple[float, int, str]:
+    """Return (decay_mult, over_stages, fit_realm_name) when high-realm cultivators consume lower-tier EXP pills.
+    tier 1 -> 炼体境 (stage 0), tier 2 -> 炼气境 (stage 1), tier 3 -> 筑基境 (stage 2), tier 4 -> 金丹境 (stage 3).
+    Cross-realm penalty: +1 realm -> 50%, +2 realms -> 25%, >=+3 realms -> 10%.
+    """
+    t = max(1, min(4, int(pill_tier)))
+    fit_stage = t - 1
+    fit_names = ("炼体境", "炼气境", "筑基境", "金丹境")
+    fit_name = fit_names[fit_stage]
+    over = max(0, int(r_stage) - fit_stage)
+    if over <= 0:
+        return 1.0, 0, fit_name
+    if over == 1:
+        return 0.50, 1, fit_name
+    if over == 2:
+        return 0.25, 2, fit_name
+    return 0.10, over, fit_name
+
+
 def calc_overflow_exp_rate(cur_exp: float, layer_need: int) -> float:
     """Return current EXP acquisition multiplier based on overflow ratio vs layer_need:
     <150% -> 1.00 | 150%~300% -> 0.50 | 300%~1000% -> 0.20 | >=1000% -> 0.10.
@@ -3817,11 +3836,26 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 raise ValueError("今日修为丹额度已满，本次未消耗丹药")
             cult["cult_pill_quota"] = round(max(0.0, q_avail), 2)
             cult["cult_pill_used_today"] = round(float(cult.get("cult_pill_used_today", 0.0)) + total_quota, 2)
-            gained = _add_raw_exp_with_manual_cap(engine, st, total_gain)
+            realm_mult, over_stages, fit_realm = calc_cult_pill_realm_decay(int(spec.get("tier", 1)), r_stage)
+            eff_total_gain = max(1, int(round(total_gain * realm_mult)))
+            max_l_now = int(CAT.REALM_BREAK_TABLE[max(0, min(9, r_stage))]["layers"])
+            sub_now = max(1, min(max_l_now, int(st.get("sub_layer", 1))))
+            layer_need_now = CAT.get_layer_exp(r_stage, sub_now)
+            ov_rate_before = calc_overflow_exp_rate(float(st.get("exp", 0)), layer_need_now)
+            ov_pct_before = int(round(ov_rate_before * 100))
+            gained = _add_raw_exp_with_manual_cap(engine, st, eff_total_gain)
             xx["guide8"]["counters"]["consumed_cult_pill"] += consumed_actual
             _inc_commission(xx, "meditate", 1)
             extra["exp_gain"] = gained
-            return True, f"服用「{spec['name']}×{consumed_actual}」，修为 +{gained}（余每日额度 {cult['cult_pill_quota']:.1f}）", extra
+            extra["realm_decay_pct"] = int(round(realm_mult * 100))
+            extra["overflow_rate_pct"] = ov_pct_before
+            reasons: list[str] = []
+            if over_stages > 0:
+                reasons.append(f"高于{fit_realm} {over_stages} 境，药力衰减至 {int(round(realm_mult * 100))}%")
+            if ov_pct_before < 100:
+                reasons.append(f"修为溢出未突破，吸收衰减至 {ov_pct_before}%（建议先突破）")
+            reason_txt = f"{'；'.join(reasons)}；" if reasons else ""
+            return True, f"服用「{spec['name']}×{consumed_actual}」，修为 +{gained}（{reason_txt}余每日额度 {cult['cult_pill_quota']:.1f}）", extra
 
         if cat == "chest":
             use_tal = bool(body.get("use_talisman", False))
@@ -5346,7 +5380,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
 # 11. Snapshot Builder (world["xx"] + guide/unlocks compatibility)
 # ---------------------------------------------------------------------------
 
-def _dynamic_item_desc(spec: dict, iid: str, qual: str) -> str:
+def _dynamic_item_desc(spec: dict, iid: str, qual: str, r_stage: int = 0) -> str:
     """Compute quality-accurate item description so inferior/common/uncommon/rare/epic/legendary show real different effects."""
     cat = str(spec.get("cat") or "")
     q_spec = CAT.QUALITIES.get(qual, CAT.QUALITIES["common"])
@@ -5354,12 +5388,21 @@ def _dynamic_item_desc(spec: dict, iid: str, qual: str) -> str:
 
     if cat == "pill_cult":
         base_exp = float(spec.get("exp_val", 10))
+        t_int = max(1, min(4, int(spec.get("tier", 1))))
+        tier_cn = ("一阶", "二阶", "三阶", "四阶")[t_int - 1]
+        realm_mult, over_stages, fit_realm = calc_cult_pill_realm_decay(t_int, r_stage)
+        decay_pct = int(round(realm_mult * 100))
         if qual == "inferior":
-            lo = max(1, int(round(base_exp * 0.1)))
-            hi = max(1, int(round(base_exp * 1.5)))
-            return f"劣丹波动：服用增加修为 +{lo}~{hi}（消耗每日额度 0.5 剂）"
-        val = max(1, int(round(base_exp * q_m)))
-        return f"服用增加修为 +{val:,d}（消耗每日额度 1 剂）"
+            lo = max(1, int(round(base_exp * 0.1 * realm_mult)))
+            hi = max(1, int(round(base_exp * 1.5 * realm_mult)))
+            if over_stages > 0:
+                return f"{tier_cn}·适配{fit_realm} | 劣丹且跨{over_stages}境药力衰减至{decay_pct}%：修为 +{lo}~{hi}（耗0.5剂）"
+            return f"{tier_cn}·适配{fit_realm} | 劣丹波动：修为 +{lo}~{hi}（耗0.5剂；高于{fit_realm}服用药力衰减）"
+        raw_val = max(1, int(round(base_exp * q_m)))
+        eff_val = max(1, int(round(raw_val * realm_mult)))
+        if over_stages > 0:
+            return f"{tier_cn}·适配{fit_realm} | 跨{over_stages}境药力衰减至{decay_pct}%：修为 +{eff_val:,d}（原 +{raw_val:,d}，耗1剂）"
+        return f"{tier_cn}·适配{fit_realm} | 服用修为 +{raw_val:,d}（耗1剂；高于{fit_realm}服用将产生药力衰减）"
 
     if cat == "pill_hp":
         hp_v = max(1, int(round(float(spec.get("hp_val", 40)) * q_m)))
@@ -5424,7 +5467,7 @@ def _dynamic_item_desc(spec: dict, iid: str, qual: str) -> str:
     return str(spec["desc"])
 
 
-def _serialize_storage(bucket: dict, locked_set: set[str]) -> list[dict]:
+def _serialize_storage(bucket: dict, locked_set: set[str], r_stage: int = 0) -> list[dict]:
     out: list[dict] = []
     for key, qty in bucket.items():
         q = int(qty)
@@ -5440,6 +5483,12 @@ def _serialize_storage(bucket: dict, locked_set: set[str]) -> list[dict]:
         sell_p = max(1, int(round(spec["price"] * q_spec["price_mult"] * _npc_sell_rate_for(spec))))
         t_int = int(spec["tier"])
         tier_lbl = ("", "一阶", "二阶", "三阶", "四阶", "五阶", "六阶", "七阶")[min(7, max(0, t_int))]
+        realm_decay_pct = 100
+        fit_realm_name = ""
+        if spec["cat"] == "pill_cult":
+            rm, _, fn = calc_cult_pill_realm_decay(t_int, r_stage)
+            realm_decay_pct = int(round(rm * 100))
+            fit_realm_name = fn
         out.append({
             "key": key,
             "item_id": iid,
@@ -5447,13 +5496,15 @@ def _serialize_storage(bucket: dict, locked_set: set[str]) -> list[dict]:
             "cat": spec["cat"],
             "tier": t_int,
             "tier_label": tier_lbl,
+            "realm_decay_pct": realm_decay_pct,
+            "fit_realm": fit_realm_name,
             "quality": qual,
             "quality_name": q_name,
             "quality_color": q_spec["color"],
             "qty": q,
             "price": int(spec["price"]),
             "sell_price": sell_p,
-            "desc": _dynamic_item_desc(spec, iid, qual),
+            "desc": _dynamic_item_desc(spec, iid, qual, r_stage=r_stage),
             "locked": key in locked_set,
             "usable": spec["cat"] in ("pill_cult", "pill_hp", "pill_mp", "food", "chest", "manual", "treasure", "exotic", "gift") or (spec["cat"] == "talisman" and bool(spec.get("element"))),
             "appraise_need": int(spec.get("appraise_need", 0)),
@@ -6219,8 +6270,8 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         })
 
     # Inventory & Warehouse views
-    inv_items = _serialize_storage(xx["inventory"], set())
-    wh_items = _serialize_storage(xx["warehouse"], set(xx["locks"].get("warehouse") or []))
+    inv_items = _serialize_storage(xx["inventory"], set(), r_stage=r_stage)
+    wh_items = _serialize_storage(xx["warehouse"], set(xx["locks"].get("warehouse") or []), r_stage=r_stage)
 
     # Sword forge xx view (slow-burn quality-weighted tempering)
     f_lv = max(0, int((st.get("flying_sword") or {}).get("forge_lv", 0)))

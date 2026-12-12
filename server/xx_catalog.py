@@ -319,11 +319,11 @@ ITEMS: dict[str, dict] = dict([
     _item("repair_paste_t1", "养器膏",     "repair", 1, 18, "修复装备耐久 +40", repair_val=40),
     _item("repair_paste_t2", "精炼养器膏", "repair", 2, 42, "修复装备耐久 +75", repair_val=75),
     _item("repair_paste_t3", "玄灵养器膏", "repair", 3, 85, "修复装备耐久 +100（满修）", repair_val=100),
-    # Cultivation Pills (daily quota)
-    _item("pill_cult_t1", "聚气丹", "pill_cult", 1, 14, "服用增加修为 +8（消耗每日额度 1 剂）", exp_val=8),
-    _item("pill_cult_t2", "养元丹", "pill_cult", 2, 36, "服用增加修为 +36（消耗每日额度 1 剂）", exp_val=36),
-    _item("pill_cult_t3", "凝元丹", "pill_cult", 3, 95, "服用增加修为 +90（消耗每日额度 1 剂）", exp_val=90),
-    _item("pill_cult_t4", "养婴丹", "pill_cult", 4, 240,"服用增加修为 +260（消耗每日额度 1 剂）", exp_val=260),
+    # Cultivation Pills (daily quota; cross-realm decay when player's major realm exceeds pill tier)
+    _item("pill_cult_t1", "聚气丹", "pill_cult", 1, 14, "一阶·适配炼体境 | 服用修为 +8（耗每日额度 1 剂；超境服用药力衰减：跨1/2/3+境→50%/25%/10%）", exp_val=8),
+    _item("pill_cult_t2", "养元丹", "pill_cult", 2, 36, "二阶·适配炼气境 | 服用修为 +36（耗每日额度 1 剂；超境服用药力衰减：跨1/2/3+境→50%/25%/10%）", exp_val=36),
+    _item("pill_cult_t3", "凝元丹", "pill_cult", 3, 95, "三阶·适配筑基境 | 服用修为 +90（耗每日额度 1 剂；超境服用药力衰减：跨1/2/3+境→50%/25%/10%）", exp_val=90),
+    _item("pill_cult_t4", "养婴丹", "pill_cult", 4, 240,"四阶·适配金丹境 | 服用修为 +260（耗每日额度 1 剂；超境服用药力衰减：跨1/2/3+境→50%/25%/10%）", exp_val=260),
     # Layer Breakthrough Pills
     _item("pill_break_t0", "炼体晋阶丹", "pill_break", 1, 20, "炼体境小层突破专用丹（凡丹=1效力，劣丹=0.5）", for_stage=0),
     _item("pill_break_t1", "炼气晋阶丹", "pill_break", 2, 42, "炼气境小层突破专用丹（凡丹=1效力，劣丹=0.5）", for_stage=1),
@@ -482,10 +482,10 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("smelt_ess_earth", "提炼土髓", "forge", "smelt", 5, 0, 4.0, 7, {"copper_ore": 2, "beast_bone": 1},       "ess_earth", desc="由矿石兽骨提炼土行剑元"),
 
     # --- Alchemy (炼丹) ---
-    _recipe("alch_pill_cult_t1", "炼制聚气丹", "alchemy", "alchemy", 1,  0, 3.6,  6, {"spirit_grass": 2, "pine_wood": 1},                  "pill_cult_t1", success_rate=0.90, inferior_ok=True, desc="服用修为 +8（每日额度）"),
-    _recipe("alch_pill_cult_t2", "炼制养元丹", "alchemy", "alchemy", 14, 1, 4.5, 14, {"cloud_flower": 2, "birch_wood": 1},                 "pill_cult_t2", success_rate=0.90, inferior_ok=True, desc="服用修为 +36（每日额度）"),
-    _recipe("alch_pill_cult_t3", "炼制凝元丹", "alchemy", "alchemy", 28, 2, 5.5, 24, {"red_ganoderma": 2, "green_bamboo": 1},              "pill_cult_t3", success_rate=0.90, inferior_ok=True, desc="服用修为 +90（每日额度）"),
-    _recipe("alch_pill_cult_t4", "炼制养婴丹", "alchemy", "alchemy", 42, 3, 6.5, 40, {"nine_leaf_ginseng": 2, "ancient_sandalwood": 1},    "pill_cult_t4", success_rate=0.90, inferior_ok=True, desc="服用修为 +260（每日额度）"),
+    _recipe("alch_pill_cult_t1", "炼制聚气丹", "alchemy", "alchemy", 1,  0, 3.6,  6, {"spirit_grass": 2, "pine_wood": 1},                  "pill_cult_t1", success_rate=0.90, inferior_ok=True, desc="一阶·适配炼体境 | 修为 +8（超境服用药力衰减）"),
+    _recipe("alch_pill_cult_t2", "炼制养元丹", "alchemy", "alchemy", 14, 1, 4.5, 14, {"cloud_flower": 2, "birch_wood": 1},                 "pill_cult_t2", success_rate=0.90, inferior_ok=True, desc="二阶·适配炼气境 | 修为 +36（超境服用药力衰减）"),
+    _recipe("alch_pill_cult_t3", "炼制凝元丹", "alchemy", "alchemy", 28, 2, 5.5, 24, {"red_ganoderma": 2, "green_bamboo": 1},              "pill_cult_t3", success_rate=0.90, inferior_ok=True, desc="三阶·适配筑基境 | 修为 +90（超境服用药力衰减）"),
+    _recipe("alch_pill_cult_t4", "炼制养婴丹", "alchemy", "alchemy", 42, 3, 6.5, 40, {"nine_leaf_ginseng": 2, "ancient_sandalwood": 1},    "pill_cult_t4", success_rate=0.90, inferior_ok=True, desc="四阶·适配金丹境 | 修为 +260（超境服用药力衰减）"),
 
     _recipe(
         "alch_pill_break_t0", "炼制炼体晋阶丹", "alchemy", "alchemy", 1, 0, 4.0, 8,
