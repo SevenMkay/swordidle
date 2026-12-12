@@ -7913,6 +7913,13 @@
     if (!data) return;
     root.ScheduleModal?.configure?.({ getWorld: () => state.world, doAction, toast });
     root.HeroWardrobe?.configure?.({ doAction, toast });
+    if (!root.__swHeroSkinListenerBound) {
+      root.__swHeroSkinListenerBound = true;
+      root.addEventListener('hero-skin-change', () => {
+        state.armoryPreviewSkinId = '';
+        if (state.activeTab === 'bag') renderBagTab();
+      });
+    }
     if (data.world) root.HeroWardrobe?.syncFromWorld?.(data.world);
     if (Array.isArray(data.accounts)) state.accounts = data.accounts;
     if (data.authenticated === false) {
@@ -12562,7 +12569,9 @@
         `;
       };
 
-      const figureSvg = root.InkIcons?.cultivatorFigureSvg?.(rStage, swordDisplayName) || fallbackCultivatorFigureSvg(rStage);
+      const figureSvg = root.SongUiV2?.heroPortraitHtml
+        ? root.SongUiV2.heroPortraitHtml(w, state.armoryPreviewSkinId)
+        : (root.InkIcons?.cultivatorFigureSvg?.(rStage, swordDisplayName) || fallbackCultivatorFigureSvg(rStage));
       const selWornDef = state.selectedWornSlot ? SLOT_BY_KEY[state.selectedWornSlot] : null;
       const selWornItem = selWornDef ? findWornBySlot(wornMap, selWornDef) : null;
       const selWornKey = selWornItem ? (selWornItem.slot || selWornDef.key) : '';
@@ -12611,23 +12620,42 @@
             <div class="eq-col eq-col-right">${RIGHT_KEYS.map(renderEqSocket).join('')}</div>
           </div>
 
-          ${selWornItem ? `
-            <div class="xx-worn-inspector">
-              <div class="xx-worn-head">
-                <strong>${esc(loreText(selWornItem.name || selWornItem.item_name))} ${Number(selWornItem.enhance_lv || 0) > 0 ? `+${selWornItem.enhance_lv}` : ''}</strong>
-                <div class="xx-worn-head-pills">
-                  ${selWornItem.appraised ? `<span class="v-pill is-gold">✨ 已鉴宝</span>` : ''}
-                  <span class="v-pill">耐久 ${selWornItem.durability ?? 100}/${selWornItem.max_durability ?? 100}</span>
+          ${selWornItem ? (() => {
+            const wTier = resolveItemTier(selWornItem);
+            const wAffs = extractItemAffixes(selWornItem);
+            return `
+              <div class="m-gear-sheet-backdrop" data-close-gear-sheet="1">
+                <div class="m-gear-sheet" role="dialog" aria-modal="true" aria-label="装备详情与强化">
+                  <div class="m-gear-sheet-handle" aria-hidden="true"></div>
+                  <div class="m-gear-sheet-head">
+                    <div class="m-gear-sheet-title">
+                      <span class="lc-badge t${wTier.idx}">${esc(wTier.name)}</span>
+                      <strong>${esc(loreText(selWornItem.name || selWornItem.item_name))}${Number(selWornItem.enhance_lv || 0) > 0 ? ` +${selWornItem.enhance_lv}` : ''}</strong>
+                    </div>
+                    <button type="button" class="m-gear-sheet-close" data-close-gear-sheet="1" aria-label="关闭">×</button>
+                  </div>
+                  <div class="m-gear-sheet-meta">
+                    <span class="v-pill">${esc(selWornItem.slot || selWornDef?.label || '法器')}</span>
+                    <span class="v-pill is-gold">评 ${fmtNum(selWornItem.score || 0)}</span>
+                    <span class="v-pill">耐久 ${selWornItem.durability ?? 100}/${selWornItem.max_durability ?? 100}</span>
+                    ${selWornItem.appraised ? `<span class="v-pill is-gold">✨ 已鉴宝</span>` : ''}
+                  </div>
+                  ${wAffs.length ? `
+                    <div class="bag-insp-affixes" style="margin:6px 0;">
+                      ${wAffs.map((a) => `<span class="affix-chip tone-${esc(a.tone)}">${esc(a.label)} <b>${esc(a.value)}</b></span>`).join('')}
+                    </div>
+                  ` : ''}
+                  ${selWornItem.appraised && selWornItem.appraise_affix?.label ? `<div class="xx-appraise-affix-line">✨ 鉴宝灵纹：<b>${esc(selWornItem.appraise_affix.label)}</b></div>` : ''}
+                  ${renderEnhancePanelHtml(selWornItem, selWornKey)}
+                  <div class="xx-worn-acts" style="margin-top:8px;">
+                    <button type="button" class="btn-ink btn-xs" data-xx-gear-repair="${esc(selWornKey)}">维修耐久</button>
+                    ${!selWornItem.appraised ? `<button type="button" class="btn-ink btn-xs ${appraiseTalQty > 0 ? 'is-primary' : ''}" data-xx-item-appraise="${esc(selWornKey)}" ${appraiseTalQty > 0 ? '' : 'disabled'}>鉴宝(符×${appraiseTalQty})</button>` : ''}
+                    <button type="button" class="btn-ink btn-xs" data-close-gear-sheet="1" style="margin-left:auto;">收起</button>
+                  </div>
                 </div>
               </div>
-              ${selWornItem.appraised && selWornItem.appraise_affix?.label ? `<div class="xx-appraise-affix-line">✨ 鉴宝灵纹：<b>${esc(selWornItem.appraise_affix.label)}</b></div>` : ''}
-              ${renderEnhancePanelHtml(selWornItem, selWornKey)}
-              <div class="xx-worn-acts" style="margin-top:6px;">
-                <button type="button" class="btn-ink btn-xs" data-xx-gear-repair="${esc(selWornKey)}">维修</button>
-                ${!selWornItem.appraised ? `<button type="button" class="btn-ink btn-xs ${appraiseTalQty > 0 ? 'is-primary' : ''}" data-xx-item-appraise="${esc(selWornKey)}" ${appraiseTalQty > 0 ? '' : 'disabled'}>鉴宝(符×${appraiseTalQty})</button>` : ''}
-              </div>
-            </div>
-          ` : ''}
+            `;
+          })() : ''}
 
           <div class="eq-stat-strip" id="bag-affix-summary" aria-label="法器综合战斗词条">
             <div class="eq-stat-cell"><span>攻</span><b class="num-gold">${fmtNum(totals.atk)}</b></div>
@@ -12745,7 +12773,18 @@
             <button type="button" class="bag-opt-pill ${autoEqOn ? 'is-active' : ''}" data-bag-act="toggle_auto_eq">自动换装:${autoEqOn ? '开' : '关'}</button>
             ${junk.count > 0 ? `<button type="button" class="btn-ink btn-xs is-primary" data-bag-act="bag_reclaim_junk">清废宝(${junk.count})</button>` : ''}
           </div>
-          ${inspectorHtml}
+          ${inspectorHtml ? `
+            <div class="m-gear-sheet-backdrop" data-close-gear-sheet="1">
+              <div class="m-gear-sheet" role="dialog" aria-modal="true" aria-label="行囊法器详情">
+                <div class="m-gear-sheet-handle" aria-hidden="true"></div>
+                <div class="m-gear-sheet-head" style="margin-bottom:6px;">
+                  <strong style="font-size:13px;color:var(--ink-2);">法器详情与强化</strong>
+                  <button type="button" class="m-gear-sheet-close" data-close-gear-sheet="1" aria-label="关闭">×</button>
+                </div>
+                ${inspectorHtml}
+              </div>
+            </div>
+          ` : ''}
           <div class="bag-socket-grid">
             ${bag.length ? bag.map((item) => {
               const nm = loreText(item.name || item.item_name || '灵物');
@@ -16641,6 +16680,37 @@
     });
 
     $('#pane-bag')?.addEventListener('click', async (e) => {
+      const armorySkinBtn = e.target.closest('[data-armory-skin]');
+      if (armorySkinBtn) {
+        const sid = String(armorySkinBtn.dataset.armorySkin || '');
+        if (sid) {
+          const ownedArr = Array.isArray(state.world?.xx?.wardrobe?.owned) ? state.world.xx.wardrobe.owned : (root.HeroWardrobe?.owned || ['bamboo']);
+          const ownedSet = new Set(['bamboo', ...ownedArr]);
+          if (ownedSet.has(sid)) {
+            state.armoryPreviewSkinId = '';
+            root.HeroWardrobe?.select?.(sid);
+            playSwordChime('normal');
+            renderBagTab();
+            const res = await doAction('xx_wardrobe_equip', { skin_id: sid });
+            if (res?.world) root.HeroWardrobe?.syncFromWorld?.(res.world);
+            renderBagTab();
+          } else {
+            state.armoryPreviewSkinId = sid;
+            playSwordChime('normal');
+            renderBagTab();
+            toast('预览该款水墨立绘 · 前往「设置 → 剑修衣橱」可购置穿戴');
+          }
+        }
+        return;
+      }
+
+      if (e.target.matches('[data-close-gear-sheet]') || e.target.closest('button[data-close-gear-sheet]')) {
+        state.selectedWornSlot = null;
+        state.selectedBagItemId = null;
+        renderBagTab();
+        return;
+      }
+
       const bagSegBtn = e.target.closest('[data-bag-seg]');
       if (bagSegBtn) {
         const nextSeg = bagSegBtn.dataset.bagSeg;
