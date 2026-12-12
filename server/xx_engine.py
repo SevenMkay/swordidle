@@ -6595,7 +6595,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "owned_efficacy": round(owned_eff, 2),
             "pill_breakdown": pill_breakdown,
             "can_break_layer": (not is_major) and (cur_exp >= max_exp) and (owned_eff + 1e-6 >= need_eff),
-            "can_tribulation": is_major and (cur_exp >= max_exp),
+            "can_tribulation": is_major and (cur_exp >= max_exp) and (owned_eff + 1e-6 >= need_eff),
             "daily_cult_pill_used": round(float(cult.get("cult_pill_used_today", 0.0)), 1),
             "daily_cult_pill_quota": round(float(cult.get("cult_pill_quota", 50.0)), 1),
             "skill_milestones": skill_milestones_view,

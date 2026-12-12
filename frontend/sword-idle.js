@@ -10838,7 +10838,7 @@
       const ownedEff = Number(bt?.owned_efficacy ?? 0);
       const pillBreakdown = Array.isArray(bt?.pill_breakdown) ? bt.pill_breakdown : [];
       const canBreakLayer = Boolean(bt?.can_break_layer);
-      const canTrib = Boolean(bt?.can_tribulation || asc.can_attempt);
+      const canTrib = Boolean(bt?.can_tribulation && asc.can_attempt);
       const isMeditating = String(sched.mode || 'meditate') === 'meditate';
       const expHr = Number(sched.exp_per_hr || 0);
       const realmNames = Array.isArray(w.realms) && w.realms.length === 10
@@ -10911,7 +10911,7 @@
             <div class="xx-btn-pair">
               ${isMajor ? `
                 <button type="button" class="btn-ink is-primary ${canTrib ? 'is-ascend-ready' : ''}" data-rl-act="ascension_start" ${canTrib ? '' : 'disabled'}>
-                  渡劫破境 → ${esc(nextRealmName)} (${baseRate}%)
+                  ${canTrib ? `渡劫破境 → ${esc(nextRealmName)} (${baseRate}%)` : (!expReady ? '本层修为未满' : (!(ownedEff + 1e-6 >= needEff) ? `缺「${esc(needPillName)}」` : '渡劫条件未齐'))}
                 </button>
                 ${canTrib && lingfu >= elixirCost ? `<button type="button" class="btn-ink" data-rl-act="ascension_elixir">灵符稳破 (${elixirCost}灵)</button>` : `<button type="button" class="btn-ink" data-go-dongfu="alchemy">洞府炼丹</button>`}
               ` : `

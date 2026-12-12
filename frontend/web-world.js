@@ -9749,10 +9749,11 @@
                   ${canBreakLayer ? `服丹晋阶 · 升至 ${subNow + 1}层` : (!expReady ? '修为未满' : '丹药效力不足')}
                 </button>
               ` : `
-                <button type="button" class="btn-ink ${asc.can_attempt || bt.can_tribulation ? 'is-primary is-ascend-ready' : ''}" style="flex:1;" data-rl-act="ascension_start" ${asc.can_attempt || bt.can_tribulation ? '' : 'disabled'}>
-                  渡劫破境 · 成率 ${ascRate}%
+                <button type="button" class="btn-ink ${asc.can_attempt && bt.can_tribulation ? 'is-primary is-ascend-ready' : ''}" style="flex:1;" data-rl-act="ascension_start" ${asc.can_attempt && bt.can_tribulation ? '' : 'disabled'}>
+                  ${asc.can_attempt && bt.can_tribulation
+                    ? `渡劫破境 · 成率 ${ascRate}%`
+                    : (!expReady ? '本层修为未满' : (!(ownedEff + 1e-6 >= needEff) ? `缺「${esc(pillName)}」` : (!asc.next?.tomb_ok ? `需镇压剑冢第${asc.next?.req_tomb || 1}重` : '战力/剑识不足')))}
                 </button>
-                ${jindanStock > 0 && !jindanProtected ? `<button type="button" class="btn-ink" data-df-use-pill="jindan">护体丹 100%</button>` : ''}
                 <button type="button" class="btn-ink" data-go-terrace="1">升仙台</button>
               `}
             </div>

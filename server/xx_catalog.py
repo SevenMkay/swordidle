@@ -361,11 +361,11 @@ ITEMS: dict[str, dict] = dict([
     _item("manual_sword_scroll", "上古剑诀残卷", "manual",   2, 220, "前人剑修遗留的心得残卷，研读可大幅提升功法熟练度与修为悟性"),
     _item("exotic_ice",          "万年玄冰",     "exotic",   3, 380, "极北寒髓凝成的天材地宝，可投入本命锻剑大幅淬锋（+240 淬剑经验）或售出", temper_xp=240),
     _item("exotic_soil",         "九天息壤",     "exotic",   4, 520, "生生不息的先天灵土，可投入本命锻剑大幅淬锋（+320 淬剑经验）或售出", temper_xp=320),
-    # Trial & Boss Spirit Gifts (方案A：直接入随身行囊，可使用增引仙剑灵韵与修为，或交易出售)
-    _item("lotus_dew",           "青莲灵露",     "gift",     1, 45,  "无尽试炼与剑冢妖王所产清灵玉露，使用增加引仙剑淬剑灵韵 +60 与修为 +120", temper_xp=60, use_exp=120),
-    _item("sword_tea",           "剑冢寒茶",     "gift",     2, 70,  "古剑冢寒泉所烹灵茶，使用增加引仙剑淬剑灵韵 +90 与修为 +180", temper_xp=90, use_exp=180),
-    _item("crimson_fruit",       "千年朱果",     "gift",     2, 95,  "炽热千年灵果，使用增加引仙剑淬剑灵韵 +120 与修为 +260", temper_xp=120, use_exp=260),
-    _item("star_jade",           "太虚星玉",     "gift",     3, 160, "太虚星辉凝成的稀世灵玉，使用增加引仙剑淬剑灵韵 +200 与修为 +420", temper_xp=200, use_exp=420),
+    # Trial & Boss Spirit Gifts (方案A：直接入随身行囊，以温养引仙剑为主、辅以微量修为)
+    _item("lotus_dew",           "青莲灵露",     "gift",     1, 45,  "无尽试炼与剑冢妖王所产清灵玉露，使用增加引仙剑淬剑灵韵 +60 与修为 +20", temper_xp=60, use_exp=20),
+    _item("sword_tea",           "剑冢寒茶",     "gift",     2, 70,  "古剑冢寒泉所烹灵茶，使用增加引仙剑淬剑灵韵 +90 与修为 +35", temper_xp=90, use_exp=35),
+    _item("crimson_fruit",       "千年朱果",     "gift",     2, 95,  "炽热千年灵果，使用增加引仙剑淬剑灵韵 +120 与修为 +55", temper_xp=120, use_exp=55),
+    _item("star_jade",           "太虚星玉",     "gift",     3, 160, "太虚星辉凝成的稀世灵玉，使用增加引仙剑淬剑灵韵 +200 与修为 +85", temper_xp=200, use_exp=85),
     _item("compass_bronze",      "青铜寻龙罗盘", "tool",     1, 95,  "一阶锻造 · 基础寻宝提速 +8%，高品产出 +1%（随品质最高 +15.2% / +1.9%）", tool_slot="treasure", speed_bonus=0.08, quality_bonus=0.01),
     _item("compass_iron",        "精铁寻龙罗盘", "tool",     2, 360, "二阶锻造 · 基础寻宝提速 +16%，高品产出 +3%（随品质最高 +30.4% / +5.7%）", tool_slot="treasure", speed_bonus=0.16, quality_bonus=0.03),
     _item("compass_dark",        "玄铁寻龙罗盘", "tool",     3, 460, "三阶锻造 · 基础寻宝提速 +26%，高品产出 +6%（随品质最高 +49.4% / +11.4%）", tool_slot="treasure", speed_bonus=0.26, quality_bonus=0.06),

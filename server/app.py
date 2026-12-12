@@ -2786,29 +2786,46 @@ class SwordWorldEngine:
             st["endless_best"] = kills
 
         r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
-        et_rew = _BC.calc_endless_rewards(r_stage, max(1, kills))
-        gold = max(25, int(et_rew["gold"]))
-        spirit = max(18, int(et_rew["spirit"]))
-        lingfu = max(4, kills // 4) * (2 if is_record else 1)
-        exp_raw = max(25, int(et_rew["exp"]))
-        exp = self._grant_exp(exp_raw)
-        self._grant_sword_art_xp(max(12, kills * 2))
+        today = time.strftime("%Y-%m-%d")
+        if str(st.get("endless_reward_day") or "") != today:
+            st["endless_reward_day"] = today
+            st["endless_reward_used"] = 0
+        reward_used = int(st.get("endless_reward_used", 0))
+        reward_max = 3
+        can_reward = reward_used < reward_max
 
-        st["gold"] += gold
-        st["lingfu"] += lingfu
-        fs["spirit"] = int(fs.get("spirit", 0)) + spirit
+        if can_reward:
+            st["endless_reward_used"] = reward_used + 1
+            et_rew = _BC.calc_endless_rewards(r_stage, max(1, kills))
+            gold = max(25, int(et_rew["gold"]))
+            spirit = max(18, int(et_rew["spirit"]))
+            lingfu = max(4, kills // 4) * (2 if is_record else 1)
+            exp_raw = max(25, int(et_rew["exp"]))
+            exp = self._grant_exp(exp_raw)
+            self._grant_sword_art_xp(max(12, kills * 2))
 
-        loot_name = None
-        if kills >= 15:
-            loot = self._spawn_loot(elite=True, min_tier=2, force_pending=True)
-            loot_name = loot["name"]
+            st["gold"] += gold
+            st["lingfu"] += lingfu
+            fs["spirit"] = int(fs.get("spirit", 0)) + spirit
 
-        gift_name = None
-        if kills >= 20:
-            gift_id = random.choice(list(SPIRIT_GIFTS.keys()))
-            xx_st = _XX_ENG.ensure_xx_state(st)
-            _XX_ENG.add_item(xx_st, r_stage, gift_id, 1, quality="rare", prefer_warehouse=False)
-            gift_name = SPIRIT_GIFTS[gift_id]["name"]
+            loot_name = None
+            if kills >= 15:
+                loot = self._spawn_loot(elite=True, min_tier=2, force_pending=True)
+                loot_name = loot["name"]
+
+            gift_name = None
+            if kills >= 20:
+                gift_id = random.choice(list(SPIRIT_GIFTS.keys()))
+                xx_st = _XX_ENG.ensure_xx_state(st)
+                _XX_ENG.add_item(xx_st, r_stage, gift_id, 1, quality="rare", prefer_warehouse=False)
+                gift_name = SPIRIT_GIFTS[gift_id]["name"]
+        else:
+            gold = 0
+            spirit = 0
+            lingfu = 0
+            exp = 0
+            loot_name = None
+            gift_name = None
 
         self._sync_spirit_tier()
         outcome = {
@@ -2822,20 +2839,28 @@ class SwordWorldEngine:
             "exp": exp,
             "loot_name": loot_name,
             "gift_name": gift_name,
+            "reward_granted": can_reward,
+            "daily_reward_used": int(st.get("endless_reward_used", 0)),
+            "daily_reward_max": reward_max,
             "at": time.time(),
         }
         st["last_trial_outcome"] = outcome
         rec_tag = "🏆 刷新无尽试炼纪录！" if is_record else "🔥 无尽试炼结算！"
-        extra_parts = []
-        if loot_name:
-            extra_parts.append(f"必掉「{loot_name}」")
-        if gift_name:
-            extra_parts.append(f"灵礼「{gift_name}」×1")
-        extra_str = (" · " + " · ".join(extra_parts)) if extra_parts else ""
-        self._log(
-            f"{rec_tag}30秒斩妖 {kills} 只（最高 {outcome['best_kills']}）："
-            f"灵金+{gold} · 剑灵+{spirit} · 灵元+{lingfu} · 修为+{exp}{extra_str}"
-        )
+        if can_reward:
+            extra_parts = []
+            if loot_name:
+                extra_parts.append(f"必掉「{loot_name}」")
+            if gift_name:
+                extra_parts.append(f"灵礼「{gift_name}」×1")
+            extra_str = (" · " + " · ".join(extra_parts)) if extra_parts else ""
+            self._log(
+                f"{rec_tag}30秒斩妖 {kills} 只（最高 {outcome['best_kills']} · 今日赏赐 {outcome['daily_reward_used']}/{reward_max}）："
+                f"灵金+{gold} · 剑灵+{spirit} · 灵元+{lingfu} · 修为+{exp}{extra_str}"
+            )
+        else:
+            self._log(
+                f"{rec_tag}30秒斩妖 {kills} 只（最高 {outcome['best_kills']}）：今日 {reward_max}/{reward_max} 次试炼赏赐已领完，本次仅记纪录。"
+            )
         return outcome
 
     @staticmethod
@@ -5906,10 +5931,22 @@ class SwordWorldEngine:
         req_sense = int(nxt.get("req_sense", 0))
         sense_now = int(st.get("spirit_sense", 0))
         lv_ok = sub_now >= req_sub
+        cur_exp = int(st.get("exp", 0))
+        req_exp = int(_XX_CAT.get_layer_exp(cur_idx, max_l))
+        exp_ok = cur_exp >= req_exp
+        xx_st_asc = _XX_ENG.ensure_xx_state(st)
+        trib_pill_id = str(_XX_CAT.REALM_BREAK_TABLE[cur_idx]["trib_pill"])
+        trib_pill_name = str(_XX_CAT.ITEMS[trib_pill_id]["name"])
+        trib_owned_eff = 0.0
+        for _q in _XX_CAT.QUALITY_ORDER:
+            _cnt = _XX_ENG.count_item(xx_st_asc, trib_pill_id, quality=_q, include_warehouse=True)
+            if _cnt > 0:
+                trib_owned_eff += _cnt * float(_XX_CAT.QUALITIES[_q]["mult"])
+        trib_pill_ok = (trib_owned_eff + 1e-6) >= 1.0
         pw_ok = int(stats["power"]) >= nxt["req_power"]
         tb_ok = int(st.get("tomb_cleared", 0)) >= nxt["req_tomb"]
         sense_ok = (req_sense <= 0) or (sense_now >= req_sense)
-        can_attempt = lv_ok and tb_ok and sense_ok and (int(stats["power"]) >= int(nxt["req_power"] * 0.70))
+        can_attempt = lv_ok and exp_ok and trib_pill_ok and tb_ok and sense_ok and (int(stats["power"]) >= int(nxt["req_power"] * 0.70))
 
         ratio = int(stats["power"]) / max(1, nxt["req_power"])
         base_rate = int(max(45, min(95, round(58 + (ratio - 0.75) * 70 + pity))))
@@ -5942,6 +5979,13 @@ class SwordWorldEngine:
                 "bolts": nxt["bolts"],
                 "req_sub_layer": req_sub,
                 "req_lv": nxt["stage"] * 10,
+                "req_exp": req_exp,
+                "cur_exp": cur_exp,
+                "exp_ok": exp_ok,
+                "trib_pill_id": trib_pill_id,
+                "trib_pill_name": trib_pill_name,
+                "trib_owned_eff": round(trib_owned_eff, 2),
+                "trib_pill_ok": trib_pill_ok,
                 "req_power": nxt["req_power"],
                 "req_tomb": nxt["req_tomb"],
                 "req_sense": req_sense,
@@ -6894,12 +6938,33 @@ class SwordWorldEngine:
             if not nxt["lv_ok"]:
                 req_l = int(nxt.get("req_sub_layer", _BC.realm_layers(int(st.get("realm_stage", 0)))))
                 raise ValueError(f"小境界尚未圆满，需达到 {asc['major_name']}·{_BC.layer_cn(req_l)}层 方可渡「{nxt['trib_name']}」")
+            if not nxt.get("exp_ok", False):
+                raise ValueError(f"本层修为尚未圆满（{nxt.get('cur_exp', 0)}/{nxt.get('req_exp', 0)}），请先蓄满修为方可渡「{nxt['trib_name']}」")
+            if not nxt.get("trib_pill_ok", False):
+                raise ValueError(f"缺少渡劫破境丹「{nxt.get('trib_pill_name', '破境丹')}」（需至少 1.0 效力，当前 {nxt.get('trib_owned_eff', 0)}，请先去洞府炼丹）")
             if not nxt["sense_ok"]:
                 raise ValueError(f"灵剑剑识尚未圆满（{nxt['sense_now']}/{nxt['req_sense']}），请继续斩妖/铸剑/温养以孕育剑灵！")
             if not nxt["tomb_ok"]:
                 raise ValueError(f"剑心未固，需先镇压剑冢第 {nxt['req_tomb']} 重妖王")
             if not asc["can_attempt"]:
                 raise ValueError(f"当前战力过低（建议 {nxt['req_power']}），恐难抗天雷，请先铸剑换装！")
+
+            # 实际消耗大境界破境丹（至少 1.0 效力：优先凡丹及以上，避免白嫖渡劫）
+            xx_st_trib = _XX_ENG.ensure_xx_state(st)
+            t_pid = str(nxt.get("trib_pill_id") or "")
+            if t_pid:
+                acc_eff = 0.0
+                for _q in ("common", "uncommon", "rare", "epic", "legendary", "inferior"):
+                    if acc_eff + 1e-6 >= 1.0:
+                        break
+                    _c = _XX_ENG.count_item(xx_st_trib, t_pid, quality=_q, include_warehouse=True)
+                    if _c <= 0:
+                        continue
+                    _u = float(_XX_CAT.QUALITIES[_q]["mult"])
+                    _need_c = min(_c, int(math.ceil((1.0 - acc_eff - 1e-6) / _u)))
+                    if _need_c > 0:
+                        _XX_ENG.consume_item(xx_st_trib, t_pid, qty=_need_c, quality=_q, include_warehouse=True)
+                        acc_eff += _need_c * _u
 
             use_elixir = bool(body.get("use_body_elixir"))
             df = self._ensure_dongfu(st)
