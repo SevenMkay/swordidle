@@ -3330,6 +3330,35 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
         rem_sec = 0.0
         break
 
+    # Parallel Sword Soul offline gathering (inherits equipped tool speed & high-quality drop bonus!)
+    sw_off = xx.get("soul_worker") or {}
+    sw_off_awakened = (r_stage >= 2) and (int(sw_off.get("quest_stage", 0)) >= len(CAT.SWORD_SOUL_QUEST_STAGES))
+    if sw_off_awakened and str(sw_off.get("mode") or "idle") == "gather":
+        sw_node = CAT.GATHER_NODE_MAP.get(str(sw_off.get("target_id") or ""))
+        if sw_node and r_stage >= int(sw_node["req_stage"]):
+            sw_eff_off = _sword_soul_eff(int((st.get("flying_sword") or {}).get("forge_lv", 0)))
+            sw_cyc_off = max(1.0, calc_gather_cycle_sec(xx, sw_node) / sw_eff_off)
+            sw_runs = min(2000, int(elapsed // sw_cyc_off))
+            if sw_runs > 0:
+                sw_sk = sw_node["skill"]
+                sw_sk_lv = int((xx["life_skills"].get(sw_sk) or {}).get("lv", 1))
+                sw_tb_off = _equipped_tool_qual_bonus(xx, sw_sk)
+                for _ in range(sw_runs):
+                    if sw_sk == "treasure":
+                        res_t = _resolve_treasure_drop(engine, st, xx, sw_node, r_stage, sw_sk_lv, log_it=False)
+                        tiid = str(res_t.get("item_id") or "")
+                        tqty = int(res_t.get("qty", 1))
+                        if tiid:
+                            items_gained[tiid] = items_gained.get(tiid, 0) + tqty
+                    else:
+                        q_roll = _roll_gather_quality(sw_sk_lv, tool_qual_bonus=sw_tb_off)
+                        add_item(xx, r_stage, sw_node["item_id"], 1, q_roll, prefer_warehouse=True)
+                        items_gained[sw_node["item_id"]] = items_gained.get(sw_node["item_id"], 0) + 1
+                _award_life_xp(xx, sw_sk, int(sw_node["xp"]) * sw_runs, engine=engine)
+                skills_xp[sw_sk] = skills_xp.get(sw_sk, 0) + int(sw_node["xp"]) * sw_runs
+                _inc_commission(xx, "gather", sw_runs)
+                sw_off["total_done"] = int(sw_off.get("total_done", 0)) + sw_runs
+
     xx["combat"]["dan_poison"] = max(0.0, float(xx["combat"].get("dan_poison", 0.0)) - elapsed)
     report = {
         "elapsed_sec": int(elapsed),
@@ -4871,9 +4900,13 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             sw["target_id"] = sw_tid
             sw["label"] = f"采·{CAT.ITEMS[node['item_id']]['name']}"
             sw["progress"] = 0.0
-            sw["cycle_sec"] = max(1.0, calc_gather_cycle_sec(xx, node) / 0.75)
-            engine._log(f"🗡️ 已遣「一缕剑魂」代劳采集【{CAT.ITEMS[node['item_id']]['name']}】，本体可安心御剑斩妖！")
-            return True, f"已遣剑魂代劳采集「{CAT.ITEMS[node['item_id']]['name']}」", extra
+            sw_eff_now = _sword_soul_eff(int((st.get("flying_sword") or {}).get("forge_lv", 0)))
+            sw["cycle_sec"] = max(1.0, calc_gather_cycle_sec(xx, node) / sw_eff_now)
+            t_spd, t_qb, t_q = _equipped_tool_bonuses(xx, node["skill"])
+            t_id_sw = (xx.get("tools") or {}).get(node["skill"])
+            t_note = f"（已享工具提速+{round(t_spd * 100, 1):g}% / 高品+{round(t_qb * 100, 1):g}%）" if t_id_sw else ""
+            engine._log(f"🗡️ 已遣「一缕剑魂」代劳采集【{CAT.ITEMS[node['item_id']]['name']}】{t_note}，本体可安心御剑斩妖！")
+            return True, f"已遣剑魂代劳采集「{CAT.ITEMS[node['item_id']]['name']}」{t_note}", extra
         if sw_mode == "craft":
             rec = CAT.CRAFT_RECIPE_MAP.get(sw_tid)
             if not rec:
@@ -4887,7 +4920,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             sw["target_id"] = sw_tid
             sw["label"] = f"工·{rec['name']}"
             sw["progress"] = 0.0
-            sw["cycle_sec"] = max(1.0, calc_craft_cycle_sec(xx, rec) / 0.75)
+            sw_eff_now = _sword_soul_eff(int((st.get("flying_sword") or {}).get("forge_lv", 0)))
+            sw["cycle_sec"] = max(1.0, calc_craft_cycle_sec(xx, rec) / sw_eff_now)
             engine._log(f"🗡️ 已遣「一缕剑魂」代劳【{rec['name']}】，本体可安心御剑斩妖！")
             return True, f"已遣剑魂代劳「{rec['name']}」", extra
         raise ValueError("不支持的剑魂代劳模式")
@@ -6763,6 +6797,27 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
                     (float(sw_d.get("progress", 0.0)) / max(1.0, float(sw_d.get("cycle_sec", 6.0)))) * 100.0
                 )))) if str(sw_d.get("mode") or "idle") != "idle" else 0,
                 "efficiency_pct": int(round(_sword_soul_eff(f_lv) * 100)),
+                "cycle_sec": round(float(sw_d.get("cycle_sec", 6.0)), 2),
+                "tool_name": (
+                    life_view[CAT.GATHER_NODE_MAP[str(sw_d.get("target_id") or "")]["skill"]].get("tool_name")
+                    if str(sw_d.get("mode") or "") == "gather" and str(sw_d.get("target_id") or "") in CAT.GATHER_NODE_MAP
+                    else None
+                ),
+                "tool_tier_label": (
+                    life_view[CAT.GATHER_NODE_MAP[str(sw_d.get("target_id") or "")]["skill"]].get("tool_tier_label", "")
+                    if str(sw_d.get("mode") or "") == "gather" and str(sw_d.get("target_id") or "") in CAT.GATHER_NODE_MAP
+                    else ""
+                ),
+                "tool_speed_pct": (
+                    life_view[CAT.GATHER_NODE_MAP[str(sw_d.get("target_id") or "")]["skill"]].get("tool_speed_pct", 0)
+                    if str(sw_d.get("mode") or "") == "gather" and str(sw_d.get("target_id") or "") in CAT.GATHER_NODE_MAP
+                    else 0
+                ),
+                "tool_qual_bonus_pct": (
+                    life_view[CAT.GATHER_NODE_MAP[str(sw_d.get("target_id") or "")]["skill"]].get("tool_qual_bonus_pct", 0)
+                    if str(sw_d.get("mode") or "") == "gather" and str(sw_d.get("target_id") or "") in CAT.GATHER_NODE_MAP
+                    else 0
+                ),
                 "total_done": int(sw_d.get("total_done", 0)),
             })(
                 (xx.get("soul_worker") or {}),

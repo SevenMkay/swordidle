@@ -303,15 +303,19 @@
   }
 
   const HERO_ICON_MAP = {
-    war_dps: './assets/pixel-atlas/heroes/warrior.png',
-    war_tank: './assets/pixel-atlas/heroes/monk.png',
-    mage_dps: './assets/pixel-atlas/heroes/mage.png',
-    mage_ctrl: './assets/pixel-atlas/heroes/elder.png',
-    priest_dps: './assets/pixel-atlas/heroes/daoist.png',
-    priest_heal: './assets/pixel-atlas/heroes/female.png',
+    war_dps: './assets/npc-ink/ally_war_dps.png?v=npc1',
+    war_tank: './assets/npc-ink/ally_war_tank.png?v=npc1',
+    mage_dps: './assets/npc-ink/ally_mage_dps.png?v=npc1',
+    mage_ctrl: './assets/npc-ink/ally_mage_ctrl.png?v=npc1',
+    priest_dps: './assets/npc-ink/ally_priest_dps.png?v=npc1',
+    priest_heal: './assets/npc-ink/ally_priest_heal.png?v=npc1',
   };
   function heroIconUrl(specId) {
-    return HERO_ICON_MAP[String(specId || '')] || './assets/pixel-atlas/heroes/traveler.png';
+    return HERO_ICON_MAP[String(specId || '')] || './assets/npc-ink/ally_war_dps.png?v=npc1';
+  }
+  function selfAvatarUrl(w) {
+    const sid = window.SongUiV2?.resolveHeroSkinId?.(w) || 'bamboo';
+    return `./assets/hero-ink/hero_${sid}.png?v=hero2`;
   }
 
   const EQUIP_SLOTS_8 = [
@@ -3793,6 +3797,10 @@
       onPeerSkill: handlePeerSkill,
       eliteWave: !!zone.elite_wave || tgt.elite || !!activeTrial,
       bossMode: !!activeBoss || !!tgt.boss,
+      // The realm tier and the guardian's model index are different progressions.
+      tombSpecies: activeBoss ? (activeBoss.species || window.InkExpansion?.form(
+        Number(activeBoss.boss_form_stage ?? (Number(activeBoss.layer) + 1)),
+        Number(activeBoss.hp) / Math.max(1, Number(activeBoss.max_hp)))) : '',
       bossLife: Number(activeBoss?.hp ?? tgt.hp) / Math.max(1,Number(activeBoss?.max_hp ?? tgt.maxHp)),
       bossRealmStage,
       bossRealmName,
@@ -4213,8 +4221,9 @@
     if (activeBattle) {
       banner.hidden = false;
       banner.classList.remove('is-trial');
-      if (badgeEl) badgeEl.textContent = '剑冢妖王';
-      if (nameEl) nameEl.textContent = `${activeBattle.name} · 第${activeBattle.layer}重`;
+      const domain = window.InkDomains?.byId[activeBattle.species];
+      if (badgeEl) badgeEl.textContent = domain?.name || '剑冢妖王';
+      if (nameEl) nameEl.textContent = `${activeBattle.phase === 2 ? activeBattle.true_form_name || activeBattle.name : activeBattle.name} · 第${activeBattle.layer}重`;
       const bosses = Array.isArray(state.world?.sword_tomb?.bosses) ? state.world.sword_tomb.bosses : [];
       const matched = bosses.find((b) => b.id === activeBattle.boss_id) || null;
       const bRealm = String(activeBattle.realm_name || matched?.realm_name || getBossRealmName(activeBattle));
@@ -10969,9 +10978,12 @@
           }
           const busy = sw.mode && sw.mode !== 'idle';
           const swPct = Math.max(0, Math.min(100, Number(sw.progress_pct || 0)));
+          const swToolTxt = (busy && sw.mode === 'gather' && sw.tool_name)
+            ? ` · 已享${sw.tool_tier_label ? `${sw.tool_tier_label}·` : ''}${sw.tool_name} (+${Number(sw.tool_speed_pct || 0)}%速 / +${Number(sw.tool_qual_bonus_pct || 0)}%品)`
+            : '';
           return `<div class="xx-soul-strip">
             <div class="xx-soul-strip-top">
-              <div class="xx-soul-strip-l"><span class="xx-soul-tag">剑魂代劳</span><span>${busy ? `<b>${esc(sw.label)}</b> · ${swPct}%` : '待命 · 点下方「遣魂」后台采炼'}</span></div>
+              <div class="xx-soul-strip-l"><span class="xx-soul-tag">剑魂代劳</span><span>${busy ? `<b>${esc(sw.label)}</b> · ${swPct}%${esc(swToolTxt)}` : '待命 · 点下方「遣魂」后台采炼（自动共享已装备工具加成）'}</span></div>
               ${busy ? `<button type="button" class="btn-ink btn-xs" data-xx-soul-stop="1">召回</button>` : ''}
             </div>
             ${busy ? `<div class="xx-soul-prog-track"><div class="xx-soul-prog-fill" style="width:${swPct}%"></div></div>` : ''}
@@ -12405,14 +12417,14 @@
 
         <div class="party-slots" style="margin-bottom:7px;">
           <div class="party-slot is-self">
-            <span class="party-slot-ico"><img class="px-ico" src="${esc(heroIconUrl(selfSpec?.id))}" alt="主角" style="width:26px;height:26px;image-rendering:pixelated;"></span>
+            <span class="party-slot-ico v2-npc-avatar-frame is-slot is-self"><img class="v2-npc-avatar is-self-crop" src="${esc(selfAvatarUrl(w))}" alt="主角" loading="lazy" decoding="async"></span>
             <strong>${esc((w.self?.name || '主角').slice(0, 6))}</strong>
             <small>${selfSpec ? esc(selfSpec.archetype_name) : '主角'}</small>
           </div>
           ${allies.map((a) => `
             <div class="party-slot">
               <button type="button" class="party-kick-btn" data-party-kick="${esc(a.id)}" title="离队">×</button>
-              <span class="party-slot-ico"><img class="px-ico" src="${esc(heroIconUrl(a.spec_id))}" alt="${esc(a.name)}" style="width:26px;height:26px;image-rendering:pixelated;"></span>
+              <span class="party-slot-ico v2-npc-avatar-frame is-slot is-arch-${esc(a.archetype || '')}"><img class="v2-npc-avatar" src="${esc(heroIconUrl(a.spec_id))}" alt="${esc(a.name)}" loading="lazy" decoding="async"></span>
               <strong>${esc(a.name.slice(0, 4))}</strong>
               <small>${esc(a.archetype_name)}·${esc(a.role.slice(0, 2))}</small>
             </div>
@@ -12434,7 +12446,7 @@
         <div class="roster-list">
           ${roster.map((r) => `
             <div class="roster-row">
-              <img class="px-ico" src="${esc(heroIconUrl(r.spec_id))}" alt="${esc(r.name)}" style="width:24px;height:24px;image-rendering:pixelated;flex-shrink:0;">
+              <span class="v2-npc-avatar-frame is-roster is-arch-${esc(r.archetype || '')}"><img class="v2-npc-avatar" src="${esc(heroIconUrl(r.spec_id))}" alt="${esc(r.name)}" loading="lazy" decoding="async"></span>
               <div class="roster-row-info">
                 <strong>${esc(r.name)} <span style="font-size:10px;color:var(--ink-3);font-weight:600;">${esc(r.archetype_name)}·${esc(r.role)}</span></strong>
                 <small>${esc(r.spec_name)}</small>
@@ -12462,6 +12474,8 @@
       const bossRealmTxt = getBossRealmName(selBoss);
       const bossCmp = getBossRealmCompare(selBoss, playerStage, false);
       const trueFormName = String(selBoss.true_form_name || '').trim();
+      const entryHall = window.InkDomains?.byId[selBoss.species_p1];
+      const finalHall = window.InkDomains?.byId[selBoss.species_p2];
       bossHeroHtml = `
         <div class="v-boss-hero">
           <div class="v-boss-top">
@@ -12493,6 +12507,7 @@
             </div>
           </div>
 
+          ${entryHall && finalHall ? `<div class="xx-muted-txt">入境 · ${esc(entryHall.name)}　→　半血转境 · ${esc(finalHall.name)}</div>` : ''}
           <div class="v-prog-wrap" style="margin-bottom:0;">
             <div class="v-prog-head">
               <span class="v-prog-head-l">战力对比</span>
