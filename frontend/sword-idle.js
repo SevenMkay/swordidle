@@ -12453,6 +12453,7 @@
       ? bag.find((it) => String(it?.id) === String(state.selectedBagItemId)) || null
       : null;
 
+    let gearSheetHtml = '';
     const wornCount = EQUIP_SLOTS_8.reduce((acc, s) => acc + (findWornBySlot(wornMap, s) ? 1 : 0), 0);
     const wornScore = EQUIP_SLOTS_8.reduce((acc, s) => acc + Number(findWornBySlot(wornMap, s)?.score || 0), 0);
     const equipSets = readEquipSets(w, wornMap);
@@ -12620,12 +12621,12 @@
             <div class="eq-col eq-col-right">${RIGHT_KEYS.map(renderEqSocket).join('')}</div>
           </div>
 
-          ${selWornItem ? (() => {
-            const wTier = resolveItemTier(selWornItem);
-            const wAffs = extractItemAffixes(selWornItem);
-            return `
-              <div class="m-gear-sheet-backdrop" data-close-gear-sheet="1">
-                <div class="m-gear-sheet" role="dialog" aria-modal="true" aria-label="装备详情与强化">
+          ${(() => {
+            if (selWornItem) {
+              const wTier = resolveItemTier(selWornItem);
+              const wAffs = extractItemAffixes(selWornItem);
+              gearSheetHtml = `
+                <div class="m-gear-sheet-top">
                   <div class="m-gear-sheet-handle" aria-hidden="true"></div>
                   <div class="m-gear-sheet-head">
                     <div class="m-gear-sheet-title">
@@ -12634,6 +12635,8 @@
                     </div>
                     <button type="button" class="m-gear-sheet-close" data-close-gear-sheet="1" aria-label="关闭">×</button>
                   </div>
+                </div>
+                <div class="m-gear-sheet-body">
                   <div class="m-gear-sheet-meta">
                     <span class="v-pill">${esc(selWornItem.slot || selWornDef?.label || '法器')}</span>
                     <span class="v-pill is-gold">评 ${fmtNum(selWornItem.score || 0)}</span>
@@ -12641,21 +12644,22 @@
                     ${selWornItem.appraised ? `<span class="v-pill is-gold">✨ 已鉴宝</span>` : ''}
                   </div>
                   ${wAffs.length ? `
-                    <div class="bag-insp-affixes" style="margin:6px 0;">
+                    <div class="bag-insp-affixes" style="margin:6px 0 8px;">
                       ${wAffs.map((a) => `<span class="affix-chip tone-${esc(a.tone)}">${esc(a.label)} <b>${esc(a.value)}</b></span>`).join('')}
                     </div>
                   ` : ''}
                   ${selWornItem.appraised && selWornItem.appraise_affix?.label ? `<div class="xx-appraise-affix-line">✨ 鉴宝灵纹：<b>${esc(selWornItem.appraise_affix.label)}</b></div>` : ''}
                   ${renderEnhancePanelHtml(selWornItem, selWornKey)}
-                  <div class="xx-worn-acts" style="margin-top:8px;">
+                  <div class="xx-worn-acts" style="margin-top:10px;">
                     <button type="button" class="btn-ink btn-xs" data-xx-gear-repair="${esc(selWornKey)}">维修耐久</button>
                     ${!selWornItem.appraised ? `<button type="button" class="btn-ink btn-xs ${appraiseTalQty > 0 ? 'is-primary' : ''}" data-xx-item-appraise="${esc(selWornKey)}" ${appraiseTalQty > 0 ? '' : 'disabled'}>鉴宝(符×${appraiseTalQty})</button>` : ''}
                     <button type="button" class="btn-ink btn-xs" data-close-gear-sheet="1" style="margin-left:auto;">收起</button>
                   </div>
                 </div>
-              </div>
-            `;
-          })() : ''}
+              `;
+            }
+            return '';
+          })()}
 
           <div class="eq-stat-strip" id="bag-affix-summary" aria-label="法器综合战斗词条">
             <div class="eq-stat-cell"><span>攻</span><b class="num-gold">${fmtNum(totals.atk)}</b></div>
@@ -12773,18 +12777,23 @@
             <button type="button" class="bag-opt-pill ${autoEqOn ? 'is-active' : ''}" data-bag-act="toggle_auto_eq">自动换装:${autoEqOn ? '开' : '关'}</button>
             ${junk.count > 0 ? `<button type="button" class="btn-ink btn-xs is-primary" data-bag-act="bag_reclaim_junk">清废宝(${junk.count})</button>` : ''}
           </div>
-          ${inspectorHtml ? `
-            <div class="m-gear-sheet-backdrop" data-close-gear-sheet="1">
-              <div class="m-gear-sheet" role="dialog" aria-modal="true" aria-label="行囊法器详情">
-                <div class="m-gear-sheet-handle" aria-hidden="true"></div>
-                <div class="m-gear-sheet-head" style="margin-bottom:6px;">
-                  <strong style="font-size:13px;color:var(--ink-2);">法器详情与强化</strong>
-                  <button type="button" class="m-gear-sheet-close" data-close-gear-sheet="1" aria-label="关闭">×</button>
+          ${(() => {
+            if (inspectorHtml) {
+              gearSheetHtml = `
+                <div class="m-gear-sheet-top">
+                  <div class="m-gear-sheet-handle" aria-hidden="true"></div>
+                  <div class="m-gear-sheet-head">
+                    <strong style="font-size:14px;color:#241f19;">法器详情与强化</strong>
+                    <button type="button" class="m-gear-sheet-close" data-close-gear-sheet="1" aria-label="关闭">×</button>
+                  </div>
                 </div>
-                ${inspectorHtml}
-              </div>
-            </div>
-          ` : ''}
+                <div class="m-gear-sheet-body">
+                  ${inspectorHtml}
+                </div>
+              `;
+            }
+            return '';
+          })()}
           <div class="bag-socket-grid">
             ${bag.length ? bag.map((item) => {
               const nm = loreText(item.name || item.item_name || '灵物');
@@ -13023,6 +13032,81 @@
       ${bodyHtml}
     `;
     setPaneHtmlIfChanged('bag', pane, html);
+    syncMobileGearSheetPortal(state.tab === 'bag' ? gearSheetHtml : '');
+  }
+
+  let gearSheetClickHandler = null;
+  function syncMobileGearSheetPortal(innerHtml) {
+    let backdrop = document.getElementById('m-gear-sheet-root');
+    if (!innerHtml) {
+      if (backdrop) {
+        backdrop.hidden = true;
+        backdrop.dataset.open = '0';
+        backdrop.innerHTML = '';
+      }
+      return;
+    }
+    if (!backdrop) {
+      backdrop = document.createElement('div');
+      backdrop.id = 'm-gear-sheet-root';
+      backdrop.className = 'm-gear-sheet-backdrop';
+      backdrop.dataset.closeGearSheet = '1';
+      backdrop.addEventListener('click', (e) => {
+        if (typeof gearSheetClickHandler === 'function') gearSheetClickHandler(e);
+      });
+      // 原生手势下拉关闭（仅作用于顶部把手/标题栏，绝不干扰正文滚动）
+      let dragStartY = 0;
+      let dragDy = 0;
+      let dragging = false;
+      backdrop.addEventListener('touchstart', (e) => {
+        if (!e.target.closest('.m-gear-sheet-top') || e.target.closest('button')) return;
+        const t = e.touches?.[0];
+        if (!t) return;
+        dragging = true;
+        dragStartY = t.clientY;
+        dragDy = 0;
+        const sh = backdrop.querySelector('.m-gear-sheet');
+        if (sh) sh.style.transition = 'none';
+      }, { passive: true });
+      backdrop.addEventListener('touchmove', (e) => {
+        if (!dragging) return;
+        const t = e.touches?.[0];
+        if (!t) return;
+        dragDy = Math.max(0, t.clientY - dragStartY);
+        const sh = backdrop.querySelector('.m-gear-sheet');
+        if (sh) sh.style.transform = `translateY(${dragDy}px)`;
+      }, { passive: true });
+      const endDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        const sh = backdrop.querySelector('.m-gear-sheet');
+        if (dragDy > 68) {
+          state.selectedWornSlot = null;
+          state.selectedBagItemId = null;
+          syncMobileGearSheetPortal('');
+          renderBagTab();
+        } else if (sh) {
+          sh.style.transition = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)';
+          sh.style.transform = 'translateY(0)';
+        }
+        dragDy = 0;
+      };
+      backdrop.addEventListener('touchend', endDrag, { passive: true });
+      backdrop.addEventListener('touchcancel', endDrag, { passive: true });
+      document.body.appendChild(backdrop);
+    }
+    const wasOpen = backdrop.dataset.open === '1' && !backdrop.hidden;
+    const prevBody = backdrop.querySelector('.m-gear-sheet-body');
+    const prevScroll = prevBody ? prevBody.scrollTop : 0;
+    const prevKey = backdrop.dataset.renderKey || '';
+    if (prevKey !== innerHtml || !wasOpen) {
+      backdrop.innerHTML = `<div class="m-gear-sheet ${wasOpen ? '' : 'is-entering'}" role="dialog" aria-modal="true" aria-label="装备详情与强化">${innerHtml}</div>`;
+      backdrop.dataset.renderKey = innerHtml;
+      const nextBody = backdrop.querySelector('.m-gear-sheet-body');
+      if (nextBody && prevScroll > 0) nextBody.scrollTop = prevScroll;
+    }
+    backdrop.hidden = false;
+    backdrop.dataset.open = '1';
   }
 
   function getCoopRaidRoleList() {
@@ -14624,6 +14708,11 @@
 
   function switchTab(tab) {
     const next = normalizeTab(tab);
+    if (next !== 'bag') {
+      state.selectedWornSlot = null;
+      state.selectedBagItemId = null;
+      syncMobileGearSheetPortal('');
+    }
     if ((next === 'cultivate' || next === 'dongfu') && !isFeatureUnlocked(next)) {
       playSwordChime('normal');
       toast(getUnlockHint(next));
@@ -16679,7 +16768,7 @@
       }
     });
 
-    $('#pane-bag')?.addEventListener('click', async (e) => {
+    const handleBagPaneClick = async (e) => {
       const armorySkinBtn = e.target.closest('[data-armory-skin]');
       if (armorySkinBtn) {
         const sid = String(armorySkinBtn.dataset.armorySkin || '');
@@ -17064,7 +17153,9 @@
       } else {
         await doAction(act, {});
       }
-    });
+    };
+    gearSheetClickHandler = handleBagPaneClick;
+    $('#pane-bag')?.addEventListener('click', handleBagPaneClick);
 
     $('#pane-dongfu')?.addEventListener('change', async (e) => {
       const ingSel = e.target.closest('[data-xx-ing-qual]');
