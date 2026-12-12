@@ -22,6 +22,10 @@
     }
   }
 
+  function getWorld() {
+    return state.world || {};
+  }
+
   function getXx() {
     return state.world?.xx || {};
   }
@@ -64,18 +68,27 @@
       ...(Array.isArray(xx.inventory?.items) ? xx.inventory.items : []),
       ...(Array.isArray(xx.warehouse?.items) ? xx.warehouse.items : []),
     ];
-    const actBtn = el.querySelector('[data-xx-item],[data-xx-bag-use],[data-xx-bag-sell],[data-xx-deposit],[data-xx-withdraw]');
-    let iid = actBtn?.dataset?.xxItem || '';
-    let qual = actBtn?.dataset?.xxQual || '';
-    if (!iid && actBtn?.dataset?.xxBagSell && actBtn.dataset.xxBagSell.includes('|')) {
-      const parts = actBtn.dataset.xxBagSell.split('|');
-      iid = parts[1] || '';
-      qual = parts[2] || '';
-    }
-    if (!iid && actBtn?.dataset?.xxBagUse && actBtn.dataset.xxBagUse.includes('|')) {
-      const parts = actBtn.dataset.xxBagUse.split('|');
-      iid = parts[0] || '';
-      qual = parts[1] || '';
+    let iid = el.dataset?.inspectItem || '';
+    let qual = el.dataset?.inspectQual || '';
+    if (!iid) {
+      const actBtn = el.querySelector('[data-xx-item],[data-xx-bag-use],[data-xx-bag-sell],[data-xx-deposit],[data-xx-withdraw],[data-xx-bag-withdraw]');
+      iid = actBtn?.dataset?.xxItem || actBtn?.dataset?.xxWithdraw || '';
+      qual = actBtn?.dataset?.xxQual || '';
+      if (!iid && actBtn?.dataset?.xxBagSell && actBtn.dataset.xxBagSell.includes('|')) {
+        const parts = actBtn.dataset.xxBagSell.split('|');
+        iid = parts[1] || '';
+        qual = parts[2] || '';
+      }
+      if (!iid && actBtn?.dataset?.xxBagUse && actBtn.dataset.xxBagUse.includes('|')) {
+        const parts = actBtn.dataset.xxBagUse.split('|');
+        iid = parts[0] || '';
+        qual = parts[1] || '';
+      }
+      if (!iid && actBtn?.dataset?.xxBagWithdraw && actBtn.dataset.xxBagWithdraw.includes('|')) {
+        const parts = actBtn.dataset.xxBagWithdraw.split('|');
+        iid = parts[0] || '';
+        qual = parts[1] || '';
+      }
     }
     if (iid) {
       const exact = allItems.find((it) => String(it.item_id) === String(iid) && (!qual || String(it.quality) === String(qual)));
@@ -83,7 +96,7 @@
       const byId = allItems.find((it) => String(it.item_id) === String(iid));
       if (byId) return byId;
     }
-    const nameTxt = el.querySelector('.xx-market-name, strong')?.textContent?.trim() || '';
+    const nameTxt = (el.querySelector('.xx-market-name, strong')?.textContent || '').replace(/^🔒\s*/, '').trim();
     if (nameTxt) {
       return allItems.find((it) => String(it.name) === nameTxt) || null;
     }
@@ -471,36 +484,37 @@
   const INSPECT_SELECTOR = '.v2-craft-tile, .xx-market-row, .xx-item-row, .xx-storage-row, .v2-mall-card, .v2-tool-tile';
 
   function bindGlobalInspector() {
-    const isFinePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
+    const isFinePointer = window.matchMedia && (window.matchMedia('(pointer: fine)').matches || window.matchMedia('(any-pointer: fine)').matches);
 
-    if (isFinePointer) {
-      document.addEventListener('pointerover', (e) => {
-        const card = e.target?.closest?.(INSPECT_SELECTOR);
-        if (!card) {
-          hideTip();
-          return;
-        }
-        if (card === state.activeCard) return;
-        const info = resolveInspectData(card);
-        if (!info) {
-          hideTip();
-          return;
-        }
-        state.activeCard = card;
-        showTip(info, e.clientX, e.clientY);
-      }, { passive: true });
+    document.addEventListener('pointerover', (e) => {
+      if (e.pointerType && e.pointerType !== 'mouse' && !isFinePointer) return;
+      if (e.pointerType === 'touch') return;
+      const card = e.target?.closest?.(INSPECT_SELECTOR);
+      if (!card) {
+        hideTip();
+        return;
+      }
+      if (card === state.activeCard) return;
+      const info = resolveInspectData(card);
+      if (!info) {
+        hideTip();
+        return;
+      }
+      state.activeCard = card;
+      showTip(info, e.clientX, e.clientY);
+    }, { passive: true });
 
-      document.addEventListener('pointermove', (e) => {
-        if (!state.activeCard || !state.tipEl || state.tipEl.hidden) return;
-        if (!e.target?.closest?.(INSPECT_SELECTOR)) {
-          hideTip();
-          return;
-        }
-        positionTip(e.clientX, e.clientY);
-      }, { passive: true });
+    document.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      if (!state.activeCard || !state.tipEl || state.tipEl.hidden) return;
+      if (!e.target?.closest?.(INSPECT_SELECTOR)) {
+        hideTip();
+        return;
+      }
+      positionTip(e.clientX, e.clientY);
+    }, { passive: true });
 
-      document.addEventListener('scroll', hideTip, { capture: true, passive: true });
-    }
+    document.addEventListener('scroll', hideTip, { capture: true, passive: true });
 
     document.addEventListener('click', (e) => {
       // 不拦截任何实际操作按钮/下拉框/输入框

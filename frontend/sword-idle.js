@@ -12814,7 +12814,7 @@
           </div>
           <div class="xx-storage-list">
             ${invItems.length ? invItems.map((it) => `
-              <div class="xx-item-row">
+              <div class="xx-item-row" data-inspect-item="${esc(it.item_id)}" data-inspect-qual="${esc(it.quality)}">
                 <div class="xx-item-info">
                   <div class="xx-item-head">
                     ${it.is_tool && it.tier_label ? `<span class="xx-tier-badge t${Number(it.tier || 1)}">${esc(it.tier_label)}</span>` : ''}
@@ -13051,7 +13051,7 @@
           </div>
           <div class="xx-storage-list">
             ${filteredWh.length ? filteredWh.map((it) => `
-              <div class="xx-item-row ${it.locked ? 'is-locked-item' : ''}">
+              <div class="xx-item-row ${it.locked ? 'is-locked-item' : ''}" data-inspect-item="${esc(it.item_id)}" data-inspect-qual="${esc(it.quality)}">
                 <div class="xx-item-info">
                   <div class="xx-item-head">
                     ${it.is_tool && it.tier_label ? `<span class="xx-tier-badge t${Number(it.tier || 1)}">${esc(it.tier_label)}</span>` : ''}
