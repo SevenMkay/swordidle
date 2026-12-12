@@ -5927,9 +5927,12 @@ def _simulate_coop_raid(engine: object, st: dict, xx: dict, raid: dict) -> dict:
 
     members_out = [
         {
+            "is_player": bool(m.get("is_player", False)),
             "name": m["name"],
             "role": m["role"],
             "role_name": m["role_name"],
+            "max_hp": int(round(m["max_hp"])),
+            "hp_left": int(round(m["hp"])),
             "dmg": int(round(m["dmg"])),
             "heal": int(round(m["heal"])),
             "shield": int(round(m["shield"])),
@@ -5939,10 +5942,61 @@ def _simulate_coop_raid(engine: object, st: dict, xx: dict, raid: dict) -> dict:
         for m in members
     ]
 
+    # Build 3+ minute (185~225s) 3-phase real-time tactical battle script for PC & Mobile 2.5D arena
+    dur_sec = max(185, int(raid.get("duration_sec", 195)))
+    covered_cnt = sum(1 for v in role_coverage.values() if v)
+    cohesion_score = min(100, 42 + covered_cnt * 11 + (8 if victory else 0))
+    cohesion_grade = "S" if cohesion_score >= 90 else ("A" if cohesion_score >= 76 else ("B" if cohesion_score >= 60 else "C"))
+
+    def _actor_name(role_k: str, fallback: str) -> str:
+        for mm in members:
+            if mm["role"] == role_k:
+                return str(mm["name"])
+        return fallback
+
+    tk_nm = _actor_name("tank", "无坦盾")
+    hl_nm = _actor_name("healer", "无治疗")
+    bf_nm = _actor_name("buffer", "无增益")
+    aoe_nm = _actor_name("aoe", "无群攻")
+    br_nm = _actor_name("burst", "本尊剑修")
+    boss_nm = str(raid["boss_name"])
+
+    timeline: list[dict] = [
+        {"t": 4, "type": "buff_link", "ok": role_coverage["buffer"], "actor": bf_nm, "title": "八卦灵脉连携",
+         "text": f"{bf_nm}展开【灵韵八卦阵】，五道灵脉串联全队（攻速+18%·剑威+24%）！" if role_coverage["buffer"] else "队伍缺少增益位，灵脉连携偏弱，全队各自迎敌！"},
+        {"t": 18, "type": "snipe", "ok": role_coverage["tank"], "actor": tk_nm, "title": "点名重击",
+         "text": f"{boss_nm}蓄力【点名重击】！{tk_nm}踏步嘲讽，玄岳重盾稳稳吃下！" if role_coverage["tank"] else f"{boss_nm}【点名重击】无人嘲讽，剑阵后排受创！"},
+        {"t": 34, "type": "poison", "ok": role_coverage["healer"], "actor": hl_nm, "title": "毒雾瘴气",
+         "text": f"{boss_nm}喷吐【毒雾瘴气】，{hl_nm}施展寒渊甘霖瞬净全队剧毒并群疗！" if role_coverage["healer"] else f"{boss_nm}散布【毒雾瘴气】（缺治疗），全队持续扣血！"},
+        {"t": 50, "type": "adds", "ok": role_coverage["aoe"], "actor": aoe_nm, "title": "妖潮涌动",
+         "text": f"{boss_nm}召出 3 只妖潮小怪！{aoe_nm}【疾风群攻】剑雨横扫瞬清小怪！" if role_coverage["aoe"] else f"{boss_nm}召出妖潮小怪（缺群攻），Boss 获得减伤护体！"},
+        {"t": 68, "type": "phase2", "ok": True, "actor": boss_nm, "title": "二阶段 · 真身觉醒",
+         "text": f"⚠ {boss_nm}气血跌破 65%！妖气冲天进入【二阶段 · 真身狂态】，全队剑阵戒备！"},
+        {"t": 84, "type": "shield", "ok": role_coverage["burst"], "actor": br_nm, "title": "玄罡护盾",
+         "text": f"{boss_nm}凝结【玄罡护盾】！{br_nm}挂上破罡印，率全队集火轰碎妖盾！" if role_coverage["burst"] else f"{boss_nm}凝结【玄罡护盾】（缺爆发），破盾缓慢！"},
+        {"t": 102, "type": "snipe", "ok": role_coverage["tank"], "actor": tk_nm, "title": "破甲重斩",
+         "text": f"{boss_nm}发动【破甲重斩】！{tk_nm}开启不动如山护盾护住全队！" if role_coverage["tank"] else f"{boss_nm}【破甲重斩】撕裂阵型，全队气血骤降！"},
+        {"t": 118, "type": "poison", "ok": role_coverage["healer"], "actor": hl_nm, "title": "煞气侵体",
+         "text": f"{boss_nm}引爆【煞气侵体】，{hl_nm}青莲甘霖连环回春稳住血线！" if role_coverage["healer"] else f"{boss_nm}引爆【煞气侵体】（缺治疗），血线告急！"},
+        {"t": 135, "type": "adds", "ok": role_coverage["aoe"], "actor": aoe_nm, "title": "二波妖潮",
+         "text": f"{boss_nm}再召精锐妖潮！{aoe_nm}御风万剑清场并回流全队剑意！" if role_coverage["aoe"] else f"二波妖潮围攻剑阵，全队承受额外伤害！"},
+        {"t": 152, "type": "phase3", "ok": True, "actor": boss_nm, "title": "三阶段 · 决死狂暴",
+         "text": f"🔥 {boss_nm}气血跌破 30%！进入【三阶段 · 决死狂暴】，全队开启五人八卦合击！"},
+        {"t": 168, "type": "combo_ult", "ok": True, "actor": br_nm, "title": "五人八卦合击",
+         "text": f"⚔ 五人八卦剑阵共鸣 100%！{bf_nm}增幅、{tk_nm}护盾、{hl_nm}回春、{aoe_nm}清障、{br_nm}一剑破穹！"},
+        {"t": dur_sec - 12, "type": "snipe", "ok": role_coverage["tank"], "actor": tk_nm, "title": "终末一击",
+         "text": f"{boss_nm}垂死反扑！{tk_nm}死守阵眼，为全队争得致命斩杀窗口！" if role_coverage["tank"] else f"{boss_nm}垂死反扑重创阵型，全队拼死一搏！"},
+    ]
+
     return {
         "raid_id": raid["id"],
         "raid_name": raid["name"],
         "boss_name": raid["boss_name"],
+        "boss_img": str(raid.get("boss_img") or ""),
+        "boss_theme": str(raid.get("boss_theme") or "bamboo"),
+        "duration_sec": dur_sec,
+        "cohesion_score": cohesion_score,
+        "cohesion_grade": cohesion_grade,
         "victory": victory,
         "rounds": rounds_fought,
         "boss_hp_left": max(0, int(round(boss_hp))),
@@ -5951,6 +6005,7 @@ def _simulate_coop_raid(engine: object, st: dict, xx: dict, raid: dict) -> dict:
         "missing_roles": missing_roles,
         "members": members_out,
         "highlights": highlights[:8],
+        "timeline": timeline,
         "rewards": {"gold": 0, "items": []},
     }
 
