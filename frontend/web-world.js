@@ -10608,7 +10608,7 @@
           <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${xpPct}%"></div></div>
           ${['herb', 'wood', 'mine', 'fish', 'treasure'].includes(skKey) ? `
             <div class="xx-skill-tool-line">
-              <span>当前工具：<b>${esc(sk.tool_name || '徒手采集')}</b></span>
+              <span>当前工具：<b>${esc(sk.tool_name ? `${sk.tool_tier_label ? `${sk.tool_tier_label}·` : ''}${sk.tool_name}` : '徒手采集')}</b>${Number(sk.tool_qual_bonus_pct || 0) > 0 ? ` · <em style="font-style:normal;color:var(--v2-jade);font-weight:700;">高品+${sk.tool_qual_bonus_pct}%</em>` : ''}</span>
               <button type="button" class="xx-mini-link" data-xx-jump-bag="equip">换工具 ›</button>
             </div>
           ` : ''}
@@ -11532,11 +11532,17 @@
             ${XX_TOOL_SLOTS.map((ts) => {
               const sk = lifeSkills[ts.key] || {};
               const icoSvg = root.SongUiV2?.toolEmblemSvg ? root.SongUiV2.toolEmblemSvg(ts.key, sk.tool || sk.tool_id || sk.tool_name) : '';
+              const hasTool = Boolean(sk.tool || sk.tool_name);
+              const tTier = Number(sk.tool_tier || 0);
+              const tSpd = Number(sk.tool_speed_pct ?? sk.speed_bonus_pct ?? 0);
+              const tQb = Number(sk.tool_qual_bonus_pct || 0);
               return `
-                <div class="v2-tool-tile ${sk.tool ? 'is-equipped' : ''}">
+                <div class="v2-tool-tile ${hasTool ? 'is-equipped' : ''}" data-tool-skill="${esc(ts.key)}">
+                  ${hasTool && sk.tool_tier_label ? `<span class="v2-tool-tier-pill t${tTier || 1}">${esc(sk.tool_tier_label)}</span>` : ''}
                   ${icoSvg}
                   <strong>${esc(sk.tool_name || ts.label)}</strong>
-                  <small>${sk.tool ? `+${sk.speed_bonus_pct || 0}%速` : '未装备'}</small>
+                  <small>${hasTool ? `+${tSpd}%速` : '未装备'}</small>
+                  ${hasTool && tQb > 0 ? `<span class="v2-tool-qbonus">高品+${tQb}%</span>` : ''}
                 </div>
               `;
             }).join('')}
@@ -11572,6 +11578,7 @@
               <div class="xx-storage-row is-q-${esc(it.quality)}">
                 <div class="xx-storage-info">
                   <div class="xx-storage-top">
+                    ${it.is_tool && it.tier_label ? `<span class="xx-tier-badge t${Number(it.tier || 1)}">${esc(it.tier_label)}</span>` : ''}
                     <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name || '凡品')}</span>
                     <strong>${esc(it.name)}</strong>
                     <span class="xx-qty">×${fmtNum(it.qty)}</span>
@@ -11650,6 +11657,7 @@
             <div class="xx-storage-row is-q-${esc(it.quality)} ${it.locked ? 'is-locked-item' : ''}">
               <div class="xx-storage-info">
                 <div class="xx-storage-top">
+                  ${it.is_tool && it.tier_label ? `<span class="xx-tier-badge t${Number(it.tier || 1)}">${esc(it.tier_label)}</span>` : ''}
                   <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name || '凡品')}</span>
                   <strong>${it.locked ? '🔒 ' : ''}${esc(it.name)}</strong>
                   <span class="xx-qty">×${fmtNum(it.qty)}</span>

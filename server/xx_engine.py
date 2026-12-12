@@ -476,11 +476,7 @@ def _equipped_tool_bonuses(xx: dict, skill: str) -> tuple[float, float, str]:
     q_mult = float(CAT.TOOL_QUALITY_MULTS[q])
     eff_spd = round(max(0.0, float(spec.get("speed_bonus", 0.0))) * q_mult, 4)
     base_qb = max(0.0, float(spec.get("quality_bonus", 0.0)))
-    if base_qb > 0.0:
-        eff_qb = round(base_qb * q_mult, 4)
-    else:
-        # T1 bronze tools gain a small quality bonus at rare/epic/legendary
-        eff_qb = {"rare": 0.01, "epic": 0.015, "legendary": 0.02}.get(q, 0.0)
+    eff_qb = round(base_qb * q_mult, 4)
     return eff_spd, eff_qb, q
 
 
@@ -5400,13 +5396,12 @@ def _dynamic_item_desc(spec: dict, iid: str, qual: str) -> str:
         tm = float(CAT.TOOL_QUALITY_MULTS.get(qual, 1.0))
         eff_spd = round(max(0.0, float(spec.get("speed_bonus", 0.0))) * tm * 100.0, 1)
         base_qb = max(0.0, float(spec.get("quality_bonus", 0.0)))
-        if base_qb > 0.0:
-            eff_qb = round(base_qb * tm * 100.0, 1)
-        else:
-            eff_qb = round({"rare": 0.01, "epic": 0.015, "legendary": 0.02}.get(qual, 0.0) * 100.0, 1)
+        eff_qb = round(base_qb * tm * 100.0, 1)
+        tier_num = max(1, min(5, int(spec.get("tier", 1))))
+        tier_cn = ("一阶", "二阶", "三阶", "四阶", "五阶")[tier_num - 1]
+        q_nm = (CAT.QUALITIES.get(qual) or CAT.QUALITIES["common"]).get("name", "凡品")
         slot_cn = {"mine": "采矿", "wood": "伐木", "herb": "采药", "fish": "垂钓", "treasure": "堪舆寻宝"}.get(str(spec.get("tool_slot") or ""), "采集")
-        qb_txt = f"，高品产出 +{eff_qb:g}%" if eff_qb > 0 else ""
-        return f"装备后{slot_cn}提速 +{eff_spd:g}%{qb_txt}"
+        return f"{tier_cn}·{q_nm} | 装备后{slot_cn}提速 +{eff_spd:g}%，高品产出 +{eff_qb:g}%"
 
     if cat == "talisman" and spec.get("element"):
         bonus_pct = max(8, int(round(12.0 * q_m)))
@@ -5443,12 +5438,15 @@ def _serialize_storage(bucket: dict, locked_set: set[str]) -> list[dict]:
         is_pill = spec["cat"].startswith("pill_")
         q_name = q_spec["pill_name"] if is_pill else q_spec["name"]
         sell_p = max(1, int(round(spec["price"] * q_spec["price_mult"] * _npc_sell_rate_for(spec))))
+        t_int = int(spec["tier"])
+        tier_lbl = ("", "一阶", "二阶", "三阶", "四阶", "五阶", "六阶", "七阶")[min(7, max(0, t_int))]
         out.append({
             "key": key,
             "item_id": iid,
             "name": spec["name"],
             "cat": spec["cat"],
-            "tier": int(spec["tier"]),
+            "tier": t_int,
+            "tier_label": tier_lbl,
             "quality": qual,
             "quality_name": q_name,
             "quality_color": q_spec["color"],
@@ -6137,7 +6135,10 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         t_id = xx["tools"].get(sk) if meta["has_tool"] else None
         t_bonus, t_qbonus, t_qual = _equipped_tool_bonuses(xx, sk) if t_id else (0.0, 0.0, "common")
         t_qname = (CAT.QUALITIES.get(t_qual) or {}).get("name", "凡品") if t_id else None
-        t_base_nm = (CAT.ITEMS.get(t_id) or {}).get("name") if t_id else None
+        t_spec = (CAT.ITEMS.get(t_id) or {}) if t_id else {}
+        t_base_nm = t_spec.get("name") if t_id else None
+        t_tier = max(1, min(5, int(t_spec.get("tier", 1)))) if t_id else 0
+        t_tier_lbl = ("", "一阶", "二阶", "三阶", "四阶", "五阶")[t_tier]
         life_view[sk] = {
             "id": sk,
             "name": meta["name"],
@@ -6146,6 +6147,8 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "next_xp": CAT.skill_xp_need(lv),
             "speed_bonus_pct": round((max(0, lv - 1) * 0.005 + t_bonus) * 100, 1),
             "tool": t_id,
+            "tool_tier": t_tier,
+            "tool_tier_label": t_tier_lbl,
             "tool_qual": t_qual if t_id else None,
             "tool_qual_name": t_qname,
             "tool_speed_pct": round(t_bonus * 100, 1),

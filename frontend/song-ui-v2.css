@@ -763,11 +763,12 @@ body.web-world-body .web-drawer-body .eq-stat-strip {
 }
 
 .v2-tool-tile {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 3px;
+  gap: 2px;
   padding: 7px 4px 6px;
   border-radius: 6px;
   background: linear-gradient(180deg, #fffdf8 0%, #f3ecda 100%);
@@ -779,6 +780,26 @@ body.web-world-body .web-drawer-body .eq-stat-strip {
   border-color: rgba(37, 93, 79, 0.55);
   background: linear-gradient(180deg, #f8fcf9 0%, #ebf4ef 100%);
 }
+
+.v2-tool-tier-pill {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 8.5px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: #f8f4e8;
+  background: rgba(58, 52, 42, 0.82);
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.v2-tool-tier-pill.t2 { background: rgba(46, 86, 122, 0.88); }
+.v2-tool-tier-pill.t3 { background: rgba(158, 48, 38, 0.88); }
+.v2-tool-tier-pill.t4 { background: rgba(100, 55, 140, 0.90); }
+.v2-tool-tier-pill.t5 { background: linear-gradient(135deg, #a66d1c 0%, #7f4b10 100%); }
 
 .v2-tool-tile strong {
   font-size: 10.5px;
@@ -793,7 +814,33 @@ body.web-world-body .web-drawer-body .eq-stat-strip {
   font-size: 9px;
   color: var(--v2-jade);
   font-weight: 700;
+  line-height: 1.2;
 }
+
+.v2-tool-qbonus {
+  font-size: 8.5px;
+  color: #8f5a18;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.xx-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  height: 17px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #f9f6ee;
+  background: #534c40;
+  flex-shrink: 0;
+}
+
+.xx-tier-badge.t2 { background: #2e567a; }
+.xx-tier-badge.t3 { background: #9e3026; }
+.xx-tier-badge.t4 { background: #64378c; }
+.xx-tier-badge.t5 { background: linear-gradient(135deg, #b5781f 0%, #865011 100%); }
 
 /* ==================== 7. 历练页 V2：可折叠单行心法条 + 水墨分域卡 + 活跃宝箱 ==================== */
 .v2-mind-bar {
@@ -4357,7 +4404,14 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   filter: drop-shadow(0 1px 2px rgba(24, 20, 14, 0.15));
 }
 
-/* ==================== 16. 剑修八格殿 · 五款衣橱水墨全身立绘 (sw116-hero5) ==================== */
+/* ==================== 16. 剑修八格殿 · 五款衣橱写意水墨虚幻半身像 (sw117-heroHalf) ==================== */
+.eq-figure-stage {
+  overflow: hidden;
+  padding: 4px 4px 6px !important;
+  background:
+    radial-gradient(92% 76% at 50% 42%, rgba(255, 253, 248, 0.96) 0%, rgba(246, 240, 226, 0.94) 68%, rgba(235, 226, 206, 0.96) 100%) !important;
+}
+
 .eq-figure-stage .eq-figure-halo {
   display: none;
 }
@@ -4365,21 +4419,23 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
 .eq-figure-art,
 .eq-figure-wrap {
   width: 100%;
-  min-height: 222px !important;
+  height: auto !important;
+  min-height: 244px !important;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: visible;
 }
 
 .v2-hero-portrait-wrap {
   position: relative;
   width: 100%;
-  height: 234px;
+  height: 246px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  padding: 16px 2px 24px;
+  justify-content: center;
+  padding: 20px 0 18px;
 }
 
 .v2-hero-portrait-wrap::before {
@@ -4387,57 +4443,61 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   position: absolute;
   left: 50%;
   top: 48%;
-  width: 132px;
-  height: 168px;
+  width: 168px;
+  height: 188px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(circle, var(--hero-aura, rgba(57, 100, 91, 0.15)) 0%, rgba(245, 239, 224, 0) 72%);
+  background: radial-gradient(circle, var(--hero-aura, rgba(57, 100, 91, 0.22)) 0%, rgba(245, 239, 224, 0) 72%);
   pointer-events: none;
 }
 
 .v2-hero-skin-tag {
   position: absolute;
-  top: 0;
+  top: 3px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: 99px;
-  background: rgba(250, 246, 236, 0.9);
-  border: 1px solid rgba(154, 130, 88, 0.44);
+  background: rgba(251, 247, 238, 0.94);
+  border: 1px solid rgba(154, 130, 88, 0.48);
   font-family: var(--v2-song-serif);
   font-size: 10px;
   font-weight: 800;
   color: var(--v2-ink);
   letter-spacing: 0.08em;
   white-space: nowrap;
-  z-index: 2;
+  z-index: 3;
 }
 
 .v2-hero-portrait-img {
   position: relative;
   z-index: 1;
-  width: auto;
-  height: 196px;
-  max-width: 100%;
+  width: 106%;
+  height: 214px;
+  max-width: none;
   object-fit: contain;
+  object-position: center 40%;
   display: block;
-  filter: drop-shadow(0 3px 6px rgba(26, 22, 16, 0.16));
-  transition: transform 0.22s ease, opacity 0.22s ease;
+  filter: drop-shadow(0 4px 10px rgba(24, 20, 14, 0.14));
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
+  transition: transform 0.25s ease, opacity 0.25s ease;
 }
 
 .v2-hero-swatches {
   position: absolute;
-  bottom: 2px;
+  bottom: 0;
   left: 50%;
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 7px;
+  padding: 3px 8px;
   border-radius: 99px;
-  background: rgba(250, 246, 236, 0.88);
-  border: 1px solid rgba(162, 138, 94, 0.36);
-  z-index: 3;
+  background: rgba(251, 247, 238, 0.92);
+  border: 1px solid rgba(162, 138, 94, 0.42);
+  box-shadow: 0 1px 4px rgba(32, 24, 14, 0.08);
+  z-index: 4;
 }
 
 .v2-hero-swatch {
@@ -4445,7 +4505,7 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   height: 13px;
   padding: 0;
   border-radius: 50%;
-  border: 1.5px solid rgba(255, 253, 246, 0.92);
+  border: 1.5px solid rgba(255, 253, 246, 0.94);
   background: var(--sw-dye, #39645b);
   box-shadow: 0 0 0 1px rgba(42, 34, 24, 0.28);
   cursor: pointer;
@@ -4453,7 +4513,7 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
 }
 
 .v2-hero-swatch.is-locked {
-  opacity: 0.65;
+  opacity: 0.68;
 }
 
 .v2-hero-swatch:hover {
@@ -4464,19 +4524,21 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
 .v2-hero-swatch.is-active {
   opacity: 1;
   transform: scale(1.22);
-  box-shadow: 0 0 0 1.5px #221c16, 0 0 0 3px rgba(181, 145, 75, 0.55);
+  box-shadow: 0 0 0 1.5px #221c16, 0 0 0 3px rgba(181, 145, 75, 0.58);
 }
 
 @media (max-width: 480px) {
   .eq-figure-art {
-    min-height: 204px !important;
+    height: auto !important;
+    min-height: 232px !important;
   }
   .v2-hero-portrait-wrap {
-    height: 214px;
-    padding: 14px 2px 22px;
+    height: 234px;
+    padding: 20px 0 18px;
   }
   .v2-hero-portrait-img {
-    height: 178px;
+    height: 202px;
+    width: 106%;
   }
 }
 

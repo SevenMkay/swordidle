@@ -264,7 +264,9 @@
         };
         return {
           title: it.name || '灵物',
-          badge: it.quality_name || catMap[it.cat] || '凡品',
+          badge: it.cat === 'tool' && it.tier_label
+            ? `${it.tier_label} · ${it.quality_name || '凡品'}`
+            : (it.quality_name || catMap[it.cat] || '凡品'),
           badgeTone: it.quality === 'legendary' || it.quality === 'epic' ? 'gold' : 'jade',
           desc: it.desc || '山海修行所得灵物，可用于洞府炼制、温养引仙剑或交易行出售。',
           chips: [
@@ -315,14 +317,28 @@
     if (cardEl.classList.contains('v2-tool-tile')) {
       const name = cardEl.querySelector('strong')?.textContent?.trim() || '采集工具';
       const sub = cardEl.querySelector('small')?.textContent?.trim() || '';
+      const skKey = String(cardEl.getAttribute('data-tool-skill') || '');
+      const w = getWorld();
+      const sk = (skKey && w?.xx?.life_skills) ? w.xx.life_skills[skKey] : null;
+      const hasTool = Boolean(sk && (sk.tool || sk.tool_name));
+      const badge = hasTool
+        ? `${sk.tool_tier_label || '一阶'} · ${sk.tool_qual_name || '凡品'}`
+        : '五艺工具 · 未装备';
+      const chips = hasTool
+        ? [
+          `工具提速 +${Number(sk.tool_speed_pct || 0)}%`,
+          `高品产出 +${Number(sk.tool_qual_bonus_pct || 0)}%`,
+          `技艺总提速 +${Number(sk.speed_bonus_pct || 0)}%`,
+        ]
+        : (sub ? [`当前状态：${sub}`] : ['当前未装备工具']);
       return {
-        title: name,
-        badge: '五艺工具',
-        badgeTone: 'jade',
-        desc: '五艺采集工具（矿镐/灵斧/药镰/灵竿/寻龙罗盘）可显著提升对应采集速度与高品率；T1~T3 洞府锻造，T4~T5 稀世工具仅高难副本与妖王极稀有掉落。',
-        chips: sub ? [`当前状态：${sub}`] : [],
+        title: (hasTool && sk.tool_name) ? sk.tool_name : name,
+        badge,
+        badgeTone: (sk && Number(sk.tool_tier || 0) >= 4) ? 'gold' : 'jade',
+        desc: '五艺采集工具（矿镐/灵斧/药镰/灵竿/寻龙罗盘）分「一阶~五阶」与「凡品~仙品」双维梯度：一阶(+8%速/+1%高品)、二阶(+16%速/+3%高品)、三阶(+26%速/+6%高品)于洞府锻造；四阶稀世(+38%速/+10%高品)与五阶神造(+52%速/+15%高品)由高难妖王与协作秘境极稀掉落，随品质最高倍增至 1.9 倍。',
+        chips,
         extraMeta: [],
-        source: '行囊 · 五艺工具',
+        source: hasTool ? `行囊 · 五艺工具（${sk.tool_tier_label || '一阶'}）` : '行囊 · 五艺工具',
       };
     }
 

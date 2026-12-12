@@ -11987,7 +11987,8 @@
             <strong>${esc(sk.name)} · Lv.${sk.lv}</strong>
             <div class="xx-skill-pills">
               ${sk.speed_bonus_pct > 0 ? `<span class="v-pill is-jade">提速+${sk.speed_bonus_pct}%</span>` : ''}
-              ${sk.tool_name !== undefined ? `<span class="v-pill ${sk.tool_name ? 'is-gold' : ''}">${esc(sk.tool_name || '徒手')}</span>` : ''}
+              ${Number(sk.tool_qual_bonus_pct || 0) > 0 ? `<span class="v-pill is-gold">高品+${sk.tool_qual_bonus_pct}%</span>` : ''}
+              ${sk.tool_name !== undefined ? `<span class="v-pill ${sk.tool_name ? 'is-gold' : ''}">${esc(sk.tool_name ? `${sk.tool_tier_label ? `${sk.tool_tier_label}·` : ''}${sk.tool_name}` : '徒手')}</span>` : ''}
             </div>
           </div>
           <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${xpPct}%"></div></div>
@@ -12777,11 +12778,17 @@
             ${TOOL_SLOTS.map((ts) => {
               const sk = lifeSkills[ts.key] || {};
               const icoSvg = root.SongUiV2?.toolEmblemSvg ? root.SongUiV2.toolEmblemSvg(ts.key, sk.tool || sk.tool_id || sk.tool_name) : '';
+              const hasTool = Boolean(sk.tool || sk.tool_name);
+              const tTier = Number(sk.tool_tier || 0);
+              const tSpd = Number(sk.tool_speed_pct ?? sk.speed_bonus_pct ?? 0);
+              const tQb = Number(sk.tool_qual_bonus_pct || 0);
               return `
-                <div class="v2-tool-tile ${sk.tool_name ? 'is-equipped' : ''}">
+                <div class="v2-tool-tile ${hasTool ? 'is-equipped' : ''}" data-tool-skill="${esc(ts.key)}">
+                  ${hasTool && sk.tool_tier_label ? `<span class="v2-tool-tier-pill t${tTier || 1}">${esc(sk.tool_tier_label)}</span>` : ''}
                   ${icoSvg}
                   <strong>${esc(sk.tool_name || ts.label)}</strong>
-                  <small>${sk.speed_bonus_pct > 0 ? `+${sk.speed_bonus_pct}%速` : '未装备'}</small>
+                  <small>${hasTool ? `+${tSpd}%速` : '未装备'}</small>
+                  ${hasTool && tQb > 0 ? `<span class="v2-tool-qbonus">高品+${tQb}%</span>` : ''}
                 </div>
               `;
             }).join('')}
@@ -12810,6 +12817,7 @@
               <div class="xx-item-row">
                 <div class="xx-item-info">
                   <div class="xx-item-head">
+                    ${it.is_tool && it.tier_label ? `<span class="xx-tier-badge t${Number(it.tier || 1)}">${esc(it.tier_label)}</span>` : ''}
                     <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name)}</span>
                     <strong>${esc(it.name)}</strong>
                     <span class="xx-item-qty">×${fmtNum(it.qty)}</span>
@@ -13046,6 +13054,7 @@
               <div class="xx-item-row ${it.locked ? 'is-locked-item' : ''}">
                 <div class="xx-item-info">
                   <div class="xx-item-head">
+                    ${it.is_tool && it.tier_label ? `<span class="xx-tier-badge t${Number(it.tier || 1)}">${esc(it.tier_label)}</span>` : ''}
                     <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name)}</span>
                     <strong>${esc(it.name)}</strong>
                     <span class="xx-item-qty">×${fmtNum(it.qty)}</span>
