@@ -6886,6 +6886,8 @@ class SwordWorldEngine:
             else:
                 issue = f"「{ult['name']}」降世，斩出 {actual_ult_dmg} 点剑意巨伤！"
         elif act == "boss_challenge":
+            if int(st.get("realm_stage", 0)) < 3:
+                raise ValueError("境界不足，剑冢妖王需突破至【金丹境】方可开启挑战！")
             boss_id = str(body.get("boss_id") or "")
             spec = self._get_boss_spec(boss_id)
             if not spec:
@@ -8160,6 +8162,10 @@ class SwordWorldEngine:
             )
             self._log("⏳ " + issue)
         elif act == "endless_trial_start":
+            _rs = int(st.get("realm_stage", 0))
+            _sl = int(st.get("sub_layer", 1))
+            if _rs < 2 or (_rs == 2 and _sl < 3):
+                raise ValueError("境界不足，无尽试炼需达到【筑基三层】方可开启！")
             now = time.time()
             st["boss_battle"] = None
             st["endless_active"] = {

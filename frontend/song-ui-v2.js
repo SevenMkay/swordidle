@@ -503,7 +503,7 @@
         id: 'qi_yu',
         name: '山海奇遇',
         shortDesc: '机缘事件',
-        reqStage: 0, reqSub: 3, reqLabel: '炼体三层',
+        reqStage: 1, reqSub: 1, reqLabel: '炼气一层',
         badge: advCharges > 0 ? `${advCharges} 令可探` : `今日 ${advDailyDone}/${advDailyMax}`,
         hot: advCharges > 0,
         desc: '每小时随机触发 1~2 次水墨奇遇（每日上限 10 次），抉择机缘赢取灵金、丹药与珍稀材料。',
@@ -522,7 +522,7 @@
         id: 'coop_raid',
         name: '协作秘境',
         shortDesc: '五人副本',
-        reqStage: 1, reqSub: 1, reqLabel: '炼气境',
+        reqStage: 1, reqSub: 5, reqLabel: '炼气五层',
         badge: `余 ${raidLeft}/${raidMax}`,
         hot: raidLeft > 0,
         desc: '五职高难配合本（坦/奶/拐/群/爆），依八卦剑盘组队破解 Boss 点名重击、毒雾瘴气与妖潮召唤。',
@@ -540,19 +540,19 @@
         id: 'tomb',
         name: '剑冢妖王',
         shortDesc: '单挑首领',
-        reqStage: 2, reqSub: 1, reqLabel: '筑基境',
+        reqStage: 3, reqSub: 1, reqLabel: '金丹境',
         badge: `赏 ${tombRewLeft}/${tombRewMax}`,
         hot: tombRewLeft > 0 && tombCleared < tombTotal,
-        desc: '限时挑战五重剑冢镇守妖王，每破一重永久提升全属性剑攻 +8%，每日可领 3 次妖王赏赐与锻造珍材。',
+        desc: '金丹境开启 · 限时挑战五重剑冢镇守妖王，每破一重永久提升全属性剑攻 +8%，每日可领 3 次妖王赏赐与锻造珍材。',
       },
       {
         id: 'endless',
         name: '无尽试炼',
         shortDesc: '30秒爬塔',
-        reqStage: 2, reqSub: 1, reqLabel: '筑基境',
+        reqStage: 2, reqSub: 3, reqLabel: '筑基三层',
         badge: bestEndless > 0 ? `最高 ${bestEndless} 斩` : '30s冲层',
         hot: Boolean(w?.endless_trial?.active),
-        desc: '30 秒无尽妖潮限时割草试炼，检验群攻清场极限，永久叠加试炼剑攻增幅。',
+        desc: '筑基三层开启 · 30 秒无尽妖潮限时割草试炼，每日可领 3 次丰厚赏赐，永久叠加试炼剑攻增幅。',
       },
       {
         id: 'codex',
@@ -604,7 +604,7 @@
   }
 
   /* ==================== 5 款剑修衣橱水墨全身立绘 ==================== */
-  const HERO_INK_VER = 'hero1';
+  const HERO_INK_VER = 'hero2';
   const HERO_SKINS_INK = [
     { id: 'bamboo', name: '青篁客', dye: '#39645b', aura: 'rgba(57, 100, 91, 0.14)' },
     { id: 'mist',   name: '鹤归云', dye: '#74b5c9', aura: 'rgba(116, 181, 201, 0.16)' },

@@ -5039,7 +5039,9 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         raid = CAT.COOP_RAID_MAP.get(raid_id)
         if not raid:
             raise ValueError("未找到对应的五人共斗秘境")
-        if r_stage < int(raid["req_stage"]):
+        req_s = int(raid["req_stage"])
+        req_sub = int(raid.get("req_sub", 1))
+        if r_stage < req_s or (r_stage == req_s and sub_l < req_sub):
             raise ValueError(f"境界不足，挑战「{raid['name']}」需达到「{raid['req_realm']}」")
         cr = _refresh_daily_coop_raids(xx)
         if int(cr["daily_used"]) >= int(cr["daily_max"]):
@@ -6689,7 +6691,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "raids": [
                 {
                     **r,
-                    "unlocked": r_stage >= int(r["req_stage"]),
+                    "unlocked": (r_stage > int(r["req_stage"])) or (r_stage == int(r["req_stage"]) and sub_l >= int(r.get("req_sub", 1))),
                     "clears": int((_cr.get("clears") or {}).get(r["id"], 0)),
                 }
                 for r in CAT.COOP_RAIDS
