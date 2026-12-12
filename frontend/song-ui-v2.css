@@ -842,6 +842,93 @@ body.web-world-body .web-drawer-body .eq-stat-strip {
 .xx-tier-badge.t4 { background: #64378c; }
 .xx-tier-badge.t5 { background: linear-gradient(135deg, #b5781f 0%, #865011 100%); }
 
+/* 四大制造工坊器物温养成长卡（炼丹炉 / 锻造台 / 炼金室 / 百味堂） */
+.v2-ws-card {
+  margin: 6px 0 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #fffdf7 0%, #f3ead6 100%);
+  border: 1px solid rgba(154, 126, 78, 0.48);
+  box-shadow: inset 0 0 0 1px rgba(255, 253, 246, 0.85);
+}
+
+.v2-ws-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.v2-ws-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--v2-ink);
+}
+
+.v2-ws-lv {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #6b5c46;
+}
+
+.v2-ws-bonuses {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.v2-ws-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(154, 126, 78, 0.34);
+  flex-wrap: wrap;
+}
+
+.v2-ws-mats {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.v2-ws-mat {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 252, 244, 0.9);
+  border: 1px solid rgba(154, 126, 78, 0.35);
+}
+
+.v2-ws-mat.is-ok {
+  color: #21664c;
+  border-color: rgba(47, 125, 79, 0.42);
+  background: rgba(47, 125, 79, 0.08);
+}
+
+.v2-ws-mat.is-lack {
+  color: #a62b22;
+  border-color: rgba(166, 43, 34, 0.38);
+  background: rgba(166, 43, 34, 0.07);
+}
+
+.v2-ws-max {
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #8f5a18;
+}
+
 /* ==================== 7. 历练页 V2：可折叠单行心法条 + 水墨分域卡 + 活跃宝箱 ==================== */
 .v2-mind-bar {
   display: flex;
@@ -5019,4 +5106,139 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   background: #fdfbf5;
   color: #2b2319;
   font-size: 11px;
+}
+
+/* ==================== 17. 五人剑阵 · 写意水墨 NPC 肖像头像 (sw138-npc6) ==================== */
+.v2-npc-avatar-frame {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 50% 42%, #fcf9f0 0%, #f1e8d4 78%, #e6dac0 100%);
+  border: 1.5px solid rgba(162, 138, 96, 0.56);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 253, 246, 0.72),
+    0 2px 6px rgba(34, 26, 16, 0.08);
+}
+
+.v2-npc-avatar-frame.is-roster {
+  width: 46px;
+  height: 46px;
+}
+
+.party-slot-ico.v2-npc-avatar-frame.is-slot {
+  width: 42px;
+  height: 42px;
+  border-radius: 9px;
+  margin-bottom: 1px;
+}
+
+.v2-npc-avatar-frame.is-self {
+  border-color: rgba(169, 54, 41, 0.62);
+  background: radial-gradient(circle at 50% 40%, #fdf8f4 0%, #f3e4d8 100%);
+}
+
+.v2-npc-avatar-frame.is-gua-gen {
+  border-color: rgba(124, 96, 56, 0.56);
+}
+
+.v2-npc-avatar-frame.is-gua-qian {
+  border-color: rgba(184, 138, 46, 0.58);
+}
+
+.v2-npc-avatar-frame.is-gua-zhen {
+  border-color: rgba(140, 66, 142, 0.52);
+}
+
+.v2-npc-avatar-frame.is-gua-xun {
+  border-color: rgba(47, 122, 88, 0.54);
+}
+
+.v2-npc-avatar-frame.is-gua-li {
+  border-color: rgba(184, 59, 40, 0.54);
+}
+
+.v2-npc-avatar-frame.is-gua-kan {
+  border-color: rgba(43, 104, 138, 0.54);
+}
+
+.v2-bagua-role-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+  color: #fdfaf2;
+  background: #4b4338;
+  box-shadow: inset 0 0 0 1px rgba(255, 252, 244, 0.18);
+  white-space: nowrap;
+}
+
+.v2-bagua-role-tag.is-gua-gen { background: #7c6038; }
+.v2-bagua-role-tag.is-gua-qian { background: #a77b24; }
+.v2-bagua-role-tag.is-gua-zhen { background: #7f3d85; }
+.v2-bagua-role-tag.is-gua-xun { background: #2c7254; }
+.v2-bagua-role-tag.is-gua-li { background: #ad3927; }
+.v2-bagua-role-tag.is-gua-kan { background: #2b6485; }
+
+.v2-npc-avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  image-rendering: auto !important;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+.v2-npc-avatar.is-self-crop {
+  object-position: center 14%;
+  transform: scale(1.26);
+  transform-origin: 50% 18%;
+}
+
+.party-slot {
+  min-height: 86px;
+  padding: 6px 3px 5px;
+  gap: 3px;
+}
+
+.party-kick-btn {
+  z-index: 2;
+}
+
+.roster-row {
+  gap: 10px;
+  padding: 7px 10px;
+  align-items: center;
+}
+
+.roster-row-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.roster-row-info strong {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  line-height: 1.3;
+}
+
+.roster-row-info small {
+  display: block;
+  line-height: 1.35;
+  overflow: visible;
 }

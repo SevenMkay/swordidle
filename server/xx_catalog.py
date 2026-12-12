@@ -1570,6 +1570,107 @@ COOP_RAIDS: list[dict] = [
 ]
 COOP_RAID_MAP: dict[str, dict] = {r["id"]: r for r in COOP_RAIDS}
 
+# 四大制造工坊器物（非锻造获得，而是消耗灵材与灵金温养成长：Lv.0 -> Lv.10，跨越一阶~五阶）
+WORKSHOP_MAX_LV = 10
+WORKSHOP_SPECS: dict[str, dict] = {
+    "alchemy": {
+        "id": "alchemy",
+        "base_name": "炼丹炉",
+        "station": "alchemy",
+        "tier_names": ["青铜丹炉", "青铜丹炉", "赤焰精铁炉", "玄晶聚灵炉", "紫霄九转炉", "太上八卦仙炉"],
+        "speed_per_lv": 0.03,
+        "qual_per_lv": 0.015,
+        "success_per_lv": 0.01,
+        "desc": "温养丹炉火候，永久提升炼丹速度、成丹率与高品灵丹产出。",
+        "tiers_mats": [
+            # lv 0->2 (一阶)
+            {"bronze_ingot": 2, "spirit_grass": 4, "cinnabar": 1},
+            # lv 2->4 (二阶)
+            {"iron_ingot": 3, "cloud_flower": 5, "cinnabar": 2},
+            # lv 4->6 (三阶)
+            {"dark_iron_ingot": 4, "red_ganoderma": 6, "jade_shard": 3},
+            # lv 6->8 (四阶)
+            {"dark_iron_ingot": 6, "nine_leaf_ginseng": 6, "ess_fire": 4},
+            # lv 8->10 (五阶)
+            {"dark_iron_ingot": 9, "heaven_lotus": 5, "ess_fire": 6, "jade_shard": 5},
+        ],
+    },
+    "forge": {
+        "id": "forge",
+        "base_name": "锻造台",
+        "station": "forge",
+        "tier_names": ["青铜锻台", "青铜锻台", "百炼精铁台", "玄铁淬火台", "星陨神锻台", "乾坤造化神台"],
+        "speed_per_lv": 0.03,
+        "qual_per_lv": 0.015,
+        "success_per_lv": 0.0,
+        "desc": "淬炼锻台灵纹，永久提升熔炼与锻造速度及高品装备/工具产出。",
+        "tiers_mats": [
+            {"bronze_ingot": 3, "pine_wood": 3, "beast_bone": 2},
+            {"iron_ingot": 4, "birch_wood": 4, "hard_bone": 3},
+            {"dark_iron_ingot": 5, "green_bamboo": 5, "spirit_bone": 4},
+            {"dark_iron_ingot": 7, "green_bamboo": 6, "ess_metal": 4},
+            {"dark_iron_ingot": 10, "ancient_sandalwood": 5, "ess_metal": 6, "jade_shard": 5},
+        ],
+    },
+    "talisman": {
+        "id": "talisman",
+        "base_name": "炼金室",
+        "station": "talisman",
+        "tier_names": ["青木炼金室", "青木炼金室", "朱砂篆纹室", "玄玉灵符室", "紫微演法室", "天机万象秘室"],
+        "speed_per_lv": 0.03,
+        "qual_per_lv": 0.015,
+        "success_per_lv": 0.0,
+        "desc": "布设炼金法阵，永久提升画符与灵饰炼制速度及高品产出。",
+        "tiers_mats": [
+            {"pine_wood": 4, "cinnabar": 2, "talisman_paper": 3},
+            {"birch_wood": 5, "cinnabar": 3, "jade_shard": 2},
+            {"green_bamboo": 6, "cinnabar": 4, "jade_shard": 4},
+            {"green_bamboo": 7, "ess_earth": 4, "jade_shard": 5},
+            {"ancient_sandalwood": 6, "ess_earth": 6, "ess_water": 5, "jade_shard": 6},
+        ],
+    },
+    "cook": {
+        "id": "cook",
+        "base_name": "百味堂",
+        "station": "cook",
+        "tier_names": ["青竹百味堂", "青竹百味堂", "灵泉烹膳堂", "玉液珍馐堂", "琼浆仙膳堂", "玉京百味琼堂"],
+        "speed_per_lv": 0.03,
+        "qual_per_lv": 0.015,
+        "success_per_lv": 0.0,
+        "desc": "扩建灵膳灶火，永久提升灵膳烹制速度与高品灵膳产出。",
+        "tiers_mats": [
+            {"pine_wood": 3, "spirit_crucian": 3, "beast_meat": 2},
+            {"birch_wood": 4, "spirit_carp": 4, "hard_meat": 3},
+            {"green_bamboo": 5, "silver_trout": 4, "spirit_meat": 4},
+            {"green_bamboo": 6, "silver_trout": 6, "ess_water": 4},
+            {"ancient_sandalwood": 5, "heaven_lotus": 4, "ess_water": 6, "spirit_meat": 6},
+        ],
+    },
+}
+
+
+def workshop_upgrade_cost(workshop_id: str, cur_lv: int) -> tuple[int, dict[str, int]]:
+    """Return (gold_cost, materials_dict) to nurture workshop from cur_lv -> cur_lv + 1."""
+    spec = WORKSHOP_SPECS[workshop_id]
+    lv = max(0, min(WORKSHOP_MAX_LV - 1, int(cur_lv)))
+    tier_idx = min(4, lv // 2)
+    base_mats = spec["tiers_mats"][tier_idx]
+    step_mult = 1.0 if (lv % 2 == 0) else 1.5
+    mats = {iid: max(1, int(round(qty * step_mult))) for iid, qty in base_mats.items()}
+    gold_table = (80, 180, 360, 680, 1200, 2100, 3600, 5800, 8800, 13000)
+    return int(gold_table[lv]), mats
+
+
+def workshop_tier_info(workshop_id: str, lv: int) -> tuple[int, str, str]:
+    """Return (tier_num 0..5, tier_label, display_name) for workshop level 0..10."""
+    spec = WORKSHOP_SPECS[workshop_id]
+    v = max(0, min(WORKSHOP_MAX_LV, int(lv)))
+    if v <= 0:
+        return 0, "初建", f"简陋{spec['base_name']}"
+    tier = min(5, (v + 1) // 2)
+    tier_cn = ("", "一阶", "二阶", "三阶", "四阶", "五阶")[tier]
+    return tier, tier_cn, spec["tier_names"][tier]
+
 OFFLINE_MODES: dict[str, dict] = {
     "wander":   {"id": "wander",   "name": "离线游历采掘", "desc": "按当前日程推进，空闲时自动游历采掘灵草与灵金"},
     "rest":     {"id": "rest",     "name": "静候休整",     "desc": "离线静候休整，自动回满气血与剑意，不消耗材料"},

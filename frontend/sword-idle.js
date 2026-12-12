@@ -12131,10 +12131,43 @@
         </div>
       </div>
     `;
+    const renderWorkshopCard = (wid) => {
+      const ws = (xx.workshops || {})[wid];
+      if (!ws) return '';
+      const mats = Array.isArray(ws.next_materials) ? ws.next_materials : [];
+      const curGold = Number(w.gold ?? w.currencies?.gold ?? 0);
+      const goldOk = curGold >= Number(ws.next_gold || 0);
+      return `
+        <div class="v2-ws-card">
+          <div class="v2-ws-head">
+            <div class="v2-ws-title">
+              <span class="xx-tier-badge t${Number(ws.tier || 1)}">${esc(ws.tier_label || '初建')}</span>
+              <strong>${esc(ws.display_name || ws.base_name)}</strong>
+              <span class="v2-ws-lv">Lv.${Number(ws.lv || 0)}/${Number(ws.max_lv || 10)}</span>
+            </div>
+            <div class="v2-ws-bonuses">
+              <span class="v-pill is-jade">提速+${Number(ws.speed_pct || 0)}%</span>
+              <span class="v-pill is-gold">高品+${Number(ws.qual_pct || 0)}%</span>
+              ${Number(ws.success_pct || 0) > 0 ? `<span class="v-pill is-jade">成丹+${Number(ws.success_pct)}%</span>` : ''}
+            </div>
+          </div>
+          ${ws.is_max ? '<div class="v2-ws-max">✦ 已温养至五阶圆满，造化通神！</div>' : `
+            <div class="v2-ws-foot">
+              <div class="v2-ws-mats">
+                <span class="v2-ws-mat ${goldOk ? 'is-ok' : 'is-lack'}">${fmtNum(ws.next_gold || 0)}金</span>
+                ${mats.map((m) => `<span class="v2-ws-mat ${m.ok ? 'is-ok' : 'is-lack'}">${esc(m.name)} ${m.have}/${m.need}</span>`).join('')}
+              </div>
+              <button type="button" class="btn-ink btn-xs ${ws.can_upgrade ? 'is-primary' : ''}" data-xx-workshop-up="${esc(wid)}" ${ws.can_upgrade ? '' : 'disabled'}>温养升阶</button>
+            </div>
+          `}
+        </div>
+      `;
+    };
     if (seg === 'alchemy') {
       const recipes = craftRecipes.filter((r) => r.station === 'alchemy');
       segBodyHtml = `
         ${renderSkillHeader('alchemy')}
+        ${renderWorkshopCard('alchemy')}
         ${renderCraftQualBar()}
         <div class="v2-craft-grid">
           ${recipes.length ? recipes.map((r) => renderRecipeCard(r, '炼1炉', '炼5炉')).join('') : '<p class="xx-muted-tip">暂无丹方。</p>'}
@@ -12160,6 +12193,7 @@
           ].map((f) => `<button type="button" class="xx-filter-chip ${ff === f.id ? 'is-active' : ''}" data-xx-forge-filter="${f.id}">${f.label}</button>`).join('')}
         </div>
         ${renderSkillHeader('forge')}
+        ${renderWorkshopCard('forge')}
         ${renderCraftQualBar()}
         <div class="v2-craft-grid">
           ${filtered.length ? filtered.map((r) => renderRecipeCard(r, '锻1次', '')).join('') : '<p class="xx-muted-tip">当前分类暂无配方。</p>'}
@@ -12171,6 +12205,7 @@
       const hasCultBuff = Number(foodBuffs.cult_exp_pct || 0) > 0 && Number(foodBuffs.cult_exp_rem_sec || 0) > 0;
       segBodyHtml = `
         ${renderSkillHeader('cook')}
+        ${renderWorkshopCard('cook')}
         ${renderCraftQualBar()}
         <div class="xx-food-buff-bar">
           ${hasCombatBuff ? `<span class="v-pill is-gold">⚔ 剑艺经验 +${foodBuffs.combat_xp_pct}% (${foodBuffs.combat_xp_rem_min}分)</span>` : ''}
@@ -12192,6 +12227,7 @@
           <button type="button" class="xx-filter-chip ${tf === 'talisman' ? 'is-active' : ''}" data-xx-talisman-filter="talisman">灵符</button>
         </div>
         ${renderSkillHeader('talisman')}
+        ${renderWorkshopCard('talisman')}
         ${renderCraftQualBar()}
         <div class="v2-craft-grid">
           ${recipes.length ? recipes.map((r) => renderRecipeCard(r, tf === 'jewelry' ? '炼1件' : '制1张', tf === 'jewelry' ? '' : '制5张')).join('') : '<p class="xx-muted-tip">当前分类暂无配方。</p>'}
@@ -16403,6 +16439,13 @@
           playSwordChime('normal');
           renderDongfuTab();
         }
+        return;
+      }
+
+      const wsUpBtn = e.target.closest('[data-xx-workshop-up]');
+      if (wsUpBtn && !wsUpBtn.disabled) {
+        const res = await doAction('xx_workshop_upgrade', { workshop_id: wsUpBtn.dataset.xxWorkshopUp });
+        if (res) { playSwordChime('victory'); renderDongfuTab(); }
         return;
       }
 

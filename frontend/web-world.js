@@ -9578,6 +9578,7 @@
         JSON.stringify(xx.food_buffs || {}),
         xx.craft_quality_pref || 'low',
         JSON.stringify(xx.soul_worker || {}),
+        JSON.stringify(xx.workshops || {}),
         (xx.gather_nodes || []).map((n) => `${n.id}:${n.unlocked ? 1 : 0}:${n.eff_cycle_sec}`).join(','),
         (xx.craft_recipes || []).map((r) => `${r.id}:${r.can_craft ? 1 : 0}:${(r.ingredients || []).map((i) => i.owned).join('/')}`).join(','),
       ].join('|');
@@ -10799,11 +10800,44 @@
         </div>
       </div>
     `;
+    const renderWorkshopCard = (wid) => {
+      const ws = (xx.workshops || {})[wid];
+      if (!ws) return '';
+      const mats = Array.isArray(ws.next_materials) ? ws.next_materials : [];
+      const curGold = Number(w.gold ?? w.currencies?.gold ?? 0);
+      const goldOk = curGold >= Number(ws.next_gold || 0);
+      return `
+        <div class="v2-ws-card">
+          <div class="v2-ws-head">
+            <div class="v2-ws-title">
+              <span class="xx-tier-badge t${Number(ws.tier || 1)}">${esc(ws.tier_label || '初建')}</span>
+              <strong>${esc(ws.display_name || ws.base_name)}</strong>
+              <span class="v2-ws-lv">Lv.${Number(ws.lv || 0)}/${Number(ws.max_lv || 10)}</span>
+            </div>
+            <div class="v2-ws-bonuses">
+              <span class="v-pill is-jade">提速+${Number(ws.speed_pct || 0)}%</span>
+              <span class="v-pill is-gold">高品+${Number(ws.qual_pct || 0)}%</span>
+              ${Number(ws.success_pct || 0) > 0 ? `<span class="v-pill is-jade">成丹+${Number(ws.success_pct)}%</span>` : ''}
+            </div>
+          </div>
+          ${ws.is_max ? '<div class="v2-ws-max">✦ 已温养至五阶圆满，造化通神！</div>' : `
+            <div class="v2-ws-foot">
+              <div class="v2-ws-mats">
+                <span class="v2-ws-mat ${goldOk ? 'is-ok' : 'is-lack'}">${fmtNum(ws.next_gold || 0)}金</span>
+                ${mats.map((m) => `<span class="v2-ws-mat ${m.ok ? 'is-ok' : 'is-lack'}">${esc(m.name)} ${m.have}/${m.need}</span>`).join('')}
+              </div>
+              <button type="button" class="btn-ink btn-xs ${ws.can_upgrade ? 'is-primary' : ''}" data-xx-workshop-up="${esc(wid)}" ${ws.can_upgrade ? '' : 'disabled'}>温养升阶</button>
+            </div>
+          `}
+        </div>
+      `;
+    };
     if (seg === 'alchemy') {
       const recipes = craftRecipes.filter((r) => r.station === 'alchemy');
       segPanelHtml = `
         ${renderStationBanner('alchemy')}
         ${renderSkillHeader('alchemy')}
+        ${renderWorkshopCard('alchemy')}
         ${renderCraftQualBar()}
         <div class="v2-craft-grid">
           ${recipes.length
@@ -10833,6 +10867,7 @@
       segPanelHtml = `
         ${renderStationBanner('forge')}
         ${renderSkillHeader('forge')}
+        ${renderWorkshopCard('forge')}
         ${renderCraftQualBar()}
         <div class="xx-filter-chips" role="tablist" aria-label="锻器分类">
           ${subTabs.map((t) => `<button type="button" class="xx-filter-chip ${fSub === t.id ? 'is-active' : ''}" data-xx-forge-filter="${t.id}">${t.label}</button>`).join('')}
@@ -10856,6 +10891,7 @@
       segPanelHtml = `
         ${renderStationBanner('cook')}
         ${renderSkillHeader('cook')}
+        ${renderWorkshopCard('cook')}
         ${renderCraftQualBar()}
         <div class="xx-food-buff-banner ${activeFoodChips.length ? 'is-active' : ''}">
           ${activeFoodChips.length
@@ -10876,6 +10912,7 @@
       segPanelHtml = `
         ${renderStationBanner('talisman')}
         ${renderSkillHeader('talisman')}
+        ${renderWorkshopCard('talisman')}
         ${renderCraftQualBar()}
         <div class="xx-filter-chips" role="tablist" aria-label="炼金分类">
           <button type="button" class="xx-filter-chip ${tSub === 'jewelry' ? 'is-active' : ''}" data-xx-talisman-filter="jewelry">灵饰首饰</button>
@@ -15980,6 +16017,12 @@
           playSwordChime('normal');
           renderDrawer(true);
         }
+        return;
+      }
+      const wsUpBtn = e.target.closest('[data-xx-workshop-up]');
+      if (wsUpBtn && !wsUpBtn.disabled) {
+        const res = await doAction('xx_workshop_upgrade', { workshop_id: wsUpBtn.dataset.xxWorkshopUp });
+        if (res) { playSwordChime('victory'); renderDrawer(true); }
         return;
       }
       const swGatherBtn = e.target.closest('[data-xx-soul-gather]');

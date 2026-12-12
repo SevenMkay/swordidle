@@ -554,35 +554,54 @@ def _roll_gather_quality(skill_lv: int, tool_qual_bonus: float = 0.0) -> str:
     return "common"
 
 
-def _roll_craft_quality(skill_lv: int, req_lv: int, avg_mat_rank: float = 1.0) -> str:
-    """Roll crafted output quality using skill advantage + weighted input material quality rank (1..5)."""
+def _workshop_bonuses(xx: dict, station: str) -> tuple[float, float, float, int]:
+    """Return (speed_bonus, qual_bonus, success_bonus, lv) for the station's nurtured workshop artifact."""
+    wid = "forge" if station == "smelt" else str(station or "")
+    spec = CAT.WORKSHOP_SPECS.get(wid)
+    if not spec:
+        return 0.0, 0.0, 0.0, 0
+    ws = xx.get("workshops") or {}
+    lv = max(0, min(CAT.WORKSHOP_MAX_LV, int(ws.get(wid, 0))))
+    if lv <= 0:
+        return 0.0, 0.0, 0.0, 0
+    return (
+        round(lv * float(spec["speed_per_lv"]), 4),
+        round(lv * float(spec["qual_per_lv"]), 4),
+        round(lv * float(spec.get("success_per_lv", 0.0)), 4),
+        lv,
+    )
+
+
+def _roll_craft_quality(skill_lv: int, req_lv: int, avg_mat_rank: float = 1.0, workshop_qual_bonus: float = 0.0) -> str:
+    """Roll crafted output quality using skill advantage + weighted input material quality rank (1..5) + workshop nurture bonus."""
     diff = max(0, int(skill_lv) - int(req_lv))
     rank = max(1.0, min(5.0, float(avg_mat_rank)))
+    qb = max(0.0, min(0.25, float(workshop_qual_bonus)))
     r = random.random()
     if rank >= 4.5:
-        p_leg = min(0.75, 0.52 + diff * 0.008)
-        p_epic = min(0.95 - p_leg, 0.42)
+        p_leg = min(0.82, 0.52 + diff * 0.008 + qb * 0.40)
+        p_epic = min(0.96 - p_leg, 0.42)
         p_rare = max(0.0, 1.0 - p_leg - p_epic)
         p_unc = 0.0
     elif rank >= 3.5:
-        p_leg = min(0.32, 0.16 + diff * 0.005)
-        p_epic = min(0.62, 0.50 + diff * 0.004)
+        p_leg = min(0.38, 0.16 + diff * 0.005 + qb * 0.30)
+        p_epic = min(0.66, 0.50 + diff * 0.004 + qb * 0.25)
         p_rare = 0.28
         p_unc = 0.04
     elif rank >= 2.5:
-        p_leg = min(0.14, 0.06 + diff * 0.003)
-        p_epic = min(0.34, 0.24 + diff * 0.004)
+        p_leg = min(0.18, 0.06 + diff * 0.003 + qb * 0.22)
+        p_epic = min(0.40, 0.24 + diff * 0.004 + qb * 0.35)
         p_rare = 0.46
         p_unc = 0.20
     elif rank >= 1.5:
-        p_leg = min(0.06, 0.02 + diff * 0.0015)
-        p_epic = min(0.16, 0.10 + diff * 0.0025)
-        p_rare = 0.28
+        p_leg = min(0.09, 0.02 + diff * 0.0015 + qb * 0.15)
+        p_epic = min(0.22, 0.10 + diff * 0.0025 + qb * 0.30)
+        p_rare = 0.28 + qb * 0.35
         p_unc = 0.46
     else:
-        p_leg = min(0.035, 0.002 + diff * 0.0004)
-        p_epic = min(0.10, 0.015 + diff * 0.0012)
-        p_rare = min(0.22, 0.060 + diff * 0.0025)
+        p_leg = min(0.06, 0.002 + diff * 0.0004 + qb * 0.12)
+        p_epic = min(0.16, 0.015 + diff * 0.0012 + qb * 0.28)
+        p_rare = min(0.32, 0.060 + diff * 0.0025 + qb * 0.45)
         p_unc = min(0.35, 0.160 + diff * 0.0035)
     if r < p_leg:
         return "legendary"
@@ -1502,6 +1521,7 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
             },
         },
         "offline_last_report": None,
+        "workshops": {"alchemy": 0, "forge": 0, "talisman": 0, "cook": 0},
         "xianyu": 0,
         "monthly_card_until": 0.0,
         "monthly_claim_day": "",
@@ -1539,7 +1559,7 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
             else:
                 xx.setdefault(k, v)
     # Deep ensure nested dicts
-    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "tools_qual", "wardrobe", "locks", "sword_elements", "bagua", "coop_raids", "soul_worker", "combat", "maiden", "guide8"):
+    for nest in ("schedule", "cult", "food_buffs", "commissions", "codex", "tools", "tools_qual", "workshops", "wardrobe", "locks", "sword_elements", "bagua", "coop_raids", "soul_worker", "combat", "maiden", "guide8"):
         sub_b = base[nest]
         sub_x = xx.setdefault(nest, {})
         for nk, nv in sub_b.items():
@@ -1907,7 +1927,8 @@ def calc_craft_cycle_sec(xx: dict, recipe: dict) -> float:
     sk = recipe["skill"]
     lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
     req_lv = int(recipe.get("req_lv", 1))
-    speed_mult = 1.0 + 0.005 * max(0, lv - req_lv)
+    ws_spd, _, _, _ = _workshop_bonuses(xx, str(recipe.get("station") or sk))
+    speed_mult = 1.0 + 0.005 * max(0, lv - req_lv) + ws_spd
     return round(max(1.0, float(recipe["cycle_sec"]) / speed_mult), 2)
 
 
@@ -2836,15 +2857,16 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                         sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
                         _award_life_xp(xx, sk, int(sw_rec["xp"]), engine=engine)
                         actual_done += 1
+                        _, sw_ws_qb, sw_ws_sr, _ = _workshop_bonuses(xx, str(sw_rec.get("station") or sk))
                         if sw_rec.get("gear_spec"):
-                            qual = _roll_craft_quality(sk_lv, int(sw_rec["req_lv"]), avg_mat_rank=avg_rk)
+                            qual = _roll_craft_quality(sk_lv, int(sw_rec["req_lv"]), avg_mat_rank=avg_rk, workshop_qual_bonus=sw_ws_qb)
                             _craft_real_equipment(engine, st, sw_rec, qual)
                         elif sw_rec["station"] == "alchemy":
-                            sr = min(0.99, float(sw_rec["success_rate"]) + 0.005 * max(0, sk_lv - int(sw_rec["req_lv"])) + codex_alch_b + 0.04 * max(0.0, avg_rk - 1.0))
-                            qual = _roll_craft_quality(sk_lv, int(sw_rec["req_lv"]), avg_mat_rank=avg_rk) if random.random() < sr else ("inferior" if sw_rec.get("inferior_ok") else "common")
+                            sr = min(0.99, float(sw_rec["success_rate"]) + 0.005 * max(0, sk_lv - int(sw_rec["req_lv"])) + codex_alch_b + sw_ws_sr + 0.04 * max(0.0, avg_rk - 1.0))
+                            qual = _roll_craft_quality(sk_lv, int(sw_rec["req_lv"]), avg_mat_rank=avg_rk, workshop_qual_bonus=sw_ws_qb) if random.random() < sr else ("inferior" if sw_rec.get("inferior_ok") else "common")
                             add_item(xx, r_stage, sw_rec["output_id"], int(sw_rec["output_qty"]), qual)
                         else:
-                            qual = _roll_craft_quality(sk_lv, int(sw_rec["req_lv"]), avg_mat_rank=avg_rk)
+                            qual = _roll_craft_quality(sk_lv, int(sw_rec["req_lv"]), avg_mat_rank=avg_rk, workshop_qual_bonus=sw_ws_qb)
                             add_item(xx, r_stage, sw_rec["output_id"], int(sw_rec["output_qty"]), qual)
                     if actual_done > 0:
                         _inc_commission(xx, "craft", actual_done)
@@ -2972,15 +2994,16 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                 _award_life_xp(xx, sk, int(recipe["xp"]), engine=engine)
                 done_cnt += 1
 
+                _, ws_qb, ws_sr, _ = _workshop_bonuses(xx, str(recipe.get("station") or sk))
                 if recipe.get("gear_spec"):
-                    qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_mat_rank)
+                    qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_mat_rank, workshop_qual_bonus=ws_qb)
                     gear = _craft_real_equipment(engine, st, recipe, qual)
                     xx["guide8"]["counters"]["forged_once"] += 1
                     engine._log(f"⚒️ 锻造成功：获得【{gear['tier']}】{gear['name']}（攻+{gear['atk']} 防+{gear['def']} 血+{gear['hp']}）")
                 elif recipe["station"] == "alchemy":
-                    s_rate = min(0.99, float(recipe["success_rate"]) + 0.005 * max(0, sk_lv - int(recipe["req_lv"])) + codex_alch_bonus + 0.04 * mat_bonus)
+                    s_rate = min(0.99, float(recipe["success_rate"]) + 0.005 * max(0, sk_lv - int(recipe["req_lv"])) + codex_alch_bonus + ws_sr + 0.04 * mat_bonus)
                     if random.random() < s_rate:
-                        qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_mat_rank)
+                        qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_mat_rank, workshop_qual_bonus=ws_qb)
                     else:
                         qual = "inferior" if recipe.get("inferior_ok") else "common"
                     add_item(xx, r_stage, recipe["output_id"], int(recipe["output_qty"]), qual)
@@ -4872,6 +4895,40 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         extra["craft_quality_pref"] = pref
         return True, f"已将投料品质设为「{PREF_LABELS.get(pref, pref)}」", extra
 
+    # 29B. xx_workshop_upgrade — Nurture & grow the 4 crafting workshop artifacts (炼丹炉/锻造台/炼金室/百味堂)
+    if act == "xx_workshop_upgrade":
+        wid = str(body.get("workshop_id") or "").strip()
+        spec = CAT.WORKSHOP_SPECS.get(wid)
+        if not spec:
+            raise ValueError("未知的制造工坊器物")
+        ws = xx.setdefault("workshops", {"alchemy": 0, "forge": 0, "talisman": 0, "cook": 0})
+        cur_lv = max(0, min(CAT.WORKSHOP_MAX_LV, int(ws.get(wid, 0))))
+        if cur_lv >= CAT.WORKSHOP_MAX_LV:
+            raise ValueError(f"「{spec['base_name']}」已温养至五阶满级（Lv.{CAT.WORKSHOP_MAX_LV}）！")
+        gold_need, mats_need = CAT.workshop_upgrade_cost(wid, cur_lv)
+        if int(st.get("gold", 0)) < gold_need:
+            raise ValueError(f"灵金不足（温养「{spec['base_name']}」需 {gold_need:,d} 灵金）")
+        for mid, mqty in mats_need.items():
+            have = count_item(xx, mid, include_warehouse=True)
+            if have < mqty:
+                mnm = (CAT.ITEMS.get(mid) or {}).get("name", mid)
+                raise ValueError(f"灵材「{mnm}」不足（需 {mqty}，当前可用 {have}）")
+        st["gold"] = int(st.get("gold", 0)) - gold_need
+        for mid, mqty in mats_need.items():
+            consume_item(xx, mid, qty=mqty, include_warehouse=True)
+        nxt_lv = cur_lv + 1
+        ws[wid] = nxt_lv
+        tier_num, tier_cn, disp_nm = CAT.workshop_tier_info(wid, nxt_lv)
+        spd_p = round(nxt_lv * float(spec["speed_per_lv"]) * 100.0, 1)
+        qual_p = round(nxt_lv * float(spec["qual_per_lv"]) * 100.0, 1)
+        sr_p = round(nxt_lv * float(spec.get("success_per_lv", 0.0)) * 100.0, 1)
+        sr_txt = f" · 成丹+{sr_p:g}%" if sr_p > 0 else ""
+        msg = f"🔥 温养升阶！{spec['base_name']}晋升【{tier_cn}·{disp_nm} Lv.{nxt_lv}】（提速+{spd_p:g}% · 高品+{qual_p:g}%{sr_txt}）"
+        engine._log(msg)
+        extra["workshop_id"] = wid
+        extra["new_lv"] = nxt_lv
+        return True, msg, extra
+
     # 29C. xx_soul_worker_set — Assign the unique awakened Sword Soul (筑基境 + 完成剑魂凝形任务) to parallel gather/craft
     if act == "xx_soul_worker_set":
         sw_mode = str(body.get("mode") or "idle").strip()
@@ -6752,6 +6809,45 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         "craft_quality_pref": craft_pref,
         "craft_item_qual_prefs": dict(xx.get("craft_item_qual_prefs") or {}),
         "allow_consume_locked": bool(xx.get("allow_consume_locked", False)),
+        "workshops": (lambda: (
+            (lambda ws_d, cur_gold, allow_lk: {
+                wid: (lambda lv: (
+                    (lambda t_num, t_cn, disp_nm, is_max: (
+                        (lambda n_gold, n_mats: {
+                            "id": wid,
+                            "base_name": sp["base_name"],
+                            "display_name": disp_nm,
+                            "desc": sp["desc"],
+                            "lv": lv,
+                            "max_lv": CAT.WORKSHOP_MAX_LV,
+                            "tier": t_num,
+                            "tier_label": t_cn,
+                            "speed_pct": round(lv * float(sp["speed_per_lv"]) * 100.0, 1),
+                            "qual_pct": round(lv * float(sp["qual_per_lv"]) * 100.0, 1),
+                            "success_pct": round(lv * float(sp.get("success_per_lv", 0.0)) * 100.0, 1),
+                            "is_max": is_max,
+                            "next_gold": n_gold,
+                            "next_materials": [
+                                {
+                                    "item_id": mid,
+                                    "name": (CAT.ITEMS.get(mid) or {}).get("name", mid),
+                                    "need": int(mqty),
+                                    "have": count_item(xx, mid, include_warehouse=True),
+                                    "ok": count_item(xx, mid, include_warehouse=True) >= int(mqty),
+                                }
+                                for mid, mqty in n_mats.items()
+                            ],
+                            "can_upgrade": (
+                                (not is_max)
+                                and cur_gold >= n_gold
+                                and all(count_item(xx, mid, include_warehouse=True) >= int(mqty) for mid, mqty in n_mats.items())
+                            ),
+                        })(*(CAT.workshop_upgrade_cost(wid, lv) if not is_max else (0, {})))
+                    ))(*CAT.workshop_tier_info(wid, lv), lv >= CAT.WORKSHOP_MAX_LV)
+                ))(max(0, min(CAT.WORKSHOP_MAX_LV, int(ws_d.get(wid, 0)))))
+                for wid, sp in CAT.WORKSHOP_SPECS.items()
+            })(xx.get("workshops") or {}, int(st.get("gold", 0)), bool(xx.get("allow_consume_locked", False)))
+        ))(),
         "craft_recipes": craft_view,
         "soul_worker": (lambda: (
             (lambda sw_d, q_stg, tot_stg: {
