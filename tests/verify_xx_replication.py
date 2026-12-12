@@ -670,10 +670,10 @@ def test_ink_expansion_bestiary_rings_and_boss_phases() -> None:
         for b in w["sword_tomb"]["bosses"]:
             check(b.get("species_p1") and b.get("species_p2") and b.get("true_form_name"), f"Missing boss phase metadata: {b}")
 
-        # Test dynamic Phase-1 -> Phase-2 species transition at <= 50% HP
-        eng.state["realm_stage"] = 1
+        # Test dynamic Phase-1 -> Phase-2 species transition at <= 50% HP (tomb unlocks at 金丹境 stage 3)
+        eng.state["realm_stage"] = 3
         eng.state["sub_layer"] = 1
-        eng.state["level"] = BC.cumulative_level(1, 1)
+        eng.state["level"] = BC.cumulative_level(3, 1)
         eng.action({"action": "boss_challenge", "boss_id": "tomb_1"})
         w_p1 = eng.snapshot()["world"]
         ab1 = w_p1["sword_tomb"]["active_battle"]
