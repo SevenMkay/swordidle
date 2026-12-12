@@ -253,12 +253,14 @@ ITEMS: dict[str, dict] = dict([
     _item("red_ganoderma",     "赤芝",   "herb", 3, 24, "赤红如霞的灵芝，炼制筑基丹药与回春大丹"),
     _item("nine_leaf_ginseng", "九叶参", "herb", 4, 48, "九叶舒展的千年灵参，金丹元婴期炼丹要药"),
     _item("heaven_lotus",      "天灵芝", "herb", 5, 90, "采日月精华而成的灵芝奇珍，可入结婴宝丹"),
-    # Fish (can substitute herbs for breakthrough pills)
-    _item("spirit_crucian", "灵鲫", "fish", 1,  5, "墨溪浅滩的灵鱼，可替代灵草炼制晋阶丹"),
-    _item("spirit_carp",    "灵鲤", "fish", 2, 13, "鳞泛金纹的灵鲤，可入炼气/筑基晋阶丹"),
-    _item("silver_trout",   "银鳟", "fish", 3, 26, "寒潭深处的灵鱼，灵气充沛可替高阶药草"),
+    # Fish (can substitute herbs for breakthrough pills & high-tier LingShan foods)
+    _item("spirit_crucian", "灵鲫",     "fish", 1,  5, "墨溪浅滩的灵鱼，可替代灵草炼制晋阶丹与一阶灵膳"),
+    _item("spirit_carp",    "灵鲤",     "fish", 2, 13, "鳞泛金纹的灵鲤，可入炼气/筑基晋阶丹与二阶灵膳"),
+    _item("silver_trout",   "银鳟",     "fish", 3, 26, "寒潭深处的灵鱼，灵气充沛可替高阶药草与三阶灵膳"),
+    _item("gold_carp",      "金鳞灵鱼", "fish", 4, 52, "星渊灵池所产金鳞灵鱼，百味堂高阶灵膳核心食材"),
+    _item("taixu_fish",     "太虚龙鱼", "fish", 5, 96, "太虚仙瀑孕育的灵鱼珍品，烹制金丹顶级龙鱼宴"),
     # Special & Monster materials
-    _item("cinnabar",    "朱砂",     "mat", 2, 18, "采矿偶得的灵矿朱砂（1/40概率），制符与破境丹珍料"),
+    _item("cinnabar",    "朱砂",     "mat", 2, 18, "丹砂古矿主产或采矿副产（12%概率），制符、灵饰与破境丹珍料"),
     _item("beast_bone",  "兽骨",     "mat", 1,  6, "低阶妖兽遗骨，可炼制淬火砂与锻造辅材"),
     _item("beast_hide",  "兽皮",     "mat", 1,  6, "韧性十足的妖兽皮，缝制道袍与护具"),
     _item("beast_meat",  "兽肉",     "mat", 1,  6, "炼体期妖兽鲜肉，剑厨烹制灵膳增幅剑艺修习"),
@@ -281,9 +283,11 @@ ITEMS: dict[str, dict] = dict([
     _item("sand_t2", "精钢砂", "sand", 2, 32, "强化二阶装备与高阶飞剑的精砂", enhance_tier=2),
     _item("sand_t3", "玄晶砂", "sand", 3, 68, "强化三阶以上装备的玄晶灵砂", enhance_tier=3),
     # Ingots
-    _item("bronze_ingot",    "青铜锭", "ingot", 1, 16, "赤铜与白锡熔铸而成，可锻造本命飞剑与青铜工具"),
-    _item("iron_ingot",      "铁锭",   "ingot", 2, 36, "百炼精铁锭，用于中阶锻剑与炼器"),
-    _item("dark_iron_ingot", "玄铁锭", "ingot", 3, 76, "玄铁熔铸而成的重锭，筑基期锻造神兵必备"),
+    _item("bronze_ingot",    "青铜锭", "ingot", 1, 16,  "赤铜与白锡熔铸而成，可锻造本命飞剑与一阶器具"),
+    _item("iron_ingot",      "铁锭",   "ingot", 2, 36,  "百炼精铁锭，用于中阶锻剑与二阶器具"),
+    _item("dark_iron_ingot", "玄铁锭", "ingot", 3, 76,  "玄铁熔铸而成的重锭，筑基期锻造三阶神兵必备"),
+    _item("mithril_ingot",   "秘银锭", "ingot", 4, 155, "秘银矿与古檀炭火熔铸而成，金丹期锻造四阶太虚神兵与灵饰必备"),
+    _item("star_ingot",      "星辰锭", "ingot", 5, 290, "星辰铁借雷击木淬炼而成的仙锭，高阶神兵与五阶工坊温养重料"),
     # 五艺采集工具（一阶~三阶洞府锻造 + 四阶~五阶高难稀世掉落；基础数值 × 品质倍率 0.85x~1.90x）
     _item("pick_bronze",   "青铜矿镐", "tool", 1, 30, "一阶锻造 · 基础采矿提速 +8%，高品产出 +1%（随品质最高 +15.2% / +1.9%）", tool_slot="mine", speed_bonus=0.08, quality_bonus=0.01),
     _item("pick_iron",     "精铁矿镐", "tool", 2, 75, "二阶锻造 · 基础采矿提速 +16%，高品产出 +3%（随品质最高 +30.4% / +5.7%）", tool_slot="mine", speed_bonus=0.16, quality_bonus=0.03),
@@ -347,7 +351,11 @@ ITEMS: dict[str, dict] = dict([
     _item("food_qi_t1",     "青草养气汤", "food", 1, 24, "30分钟内行中修修为 +15%", food_type="cult_exp", buff_pct=15, duration_sec=1800),
     _item("food_hp_t2",     "云花灵鲤煲", "food", 2, 54, "立即恢复 150 + 22% 最大气血", food_type="hp", hp_val=150, hp_pct=0.22),
     _item("food_combat_t2", "玄火灵肉炙", "food", 2, 58, "30分钟内实战五行剑艺经验 +25%", food_type="combat_xp", buff_pct=25, duration_sec=1800),
+    _item("food_hp_t3",     "银鳟玉芝羹", "food", 3, 118,"立即恢复 320 + 30% 最大气血", food_type="hp", hp_val=320, hp_pct=0.30),
     _item("food_qi_t3",     "灵兽参王汤", "food", 3, 125,"30分钟内行中修修为 +30%", food_type="cult_exp", buff_pct=30, duration_sec=1800),
+    _item("food_combat_t4", "金鳞淬剑炙", "food", 4, 220,"30分钟内实战五行剑艺经验 +32%", food_type="combat_xp", buff_pct=32, duration_sec=1800),
+    _item("food_hp_t4",     "太虚龙鱼宴", "food", 4, 245,"立即恢复 520 + 38% 最大气血", food_type="hp", hp_val=520, hp_pct=0.38),
+    _item("food_qi_t4",     "九叶养神汤", "food", 4, 250,"30分钟内行中修修为 +38%", food_type="cult_exp", buff_pct=38, duration_sec=1800),
     # Junk / Dreg
     _item("pill_dreg", "丹渣", "junk", 1, 2, "炼丹残余药渣，可售给仙镇商号换取些许灵金"),
     # Treasure Hunting: Jewels, Ancient Chests, Rare Manuals & Exotics, Compass Tools
@@ -396,13 +404,14 @@ RARE_TOOLS_T5: list[str] = [
 # ---------------------------------------------------------------------------
 
 GATHER_NODES: list[dict] = [
-    # Mining (all have 1/40 cinnabar bonus)
-    {"id": "copper_ore",        "skill": "mine", "name": "赤铜矿脉", "req_lv": 1,  "req_stage": 0, "cycle_sec": 3.0, "xp": 2,  "item_id": "copper_ore",        "bonus_item_id": "cinnabar", "bonus_chance": 0.025},
-    {"id": "tin_ore",           "skill": "mine", "name": "白锡矿脉", "req_lv": 1,  "req_stage": 0, "cycle_sec": 3.0, "xp": 3,  "item_id": "tin_ore",           "bonus_item_id": "cinnabar", "bonus_chance": 0.025},
-    {"id": "iron_ore",          "skill": "mine", "name": "精铁矿脉", "req_lv": 15, "req_stage": 0, "cycle_sec": 3.6, "xp": 5,  "item_id": "iron_ore",          "bonus_item_id": "cinnabar", "bonus_chance": 0.025},
-    {"id": "dark_iron_ore",     "skill": "mine", "name": "玄铁矿脉", "req_lv": 30, "req_stage": 1, "cycle_sec": 4.2, "xp": 9,  "item_id": "dark_iron_ore",     "bonus_item_id": "cinnabar", "bonus_chance": 0.025},
-    {"id": "spirit_silver_ore", "skill": "mine", "name": "秘银矿脉", "req_lv": 45, "req_stage": 2, "cycle_sec": 4.8, "xp": 14, "item_id": "spirit_silver_ore", "bonus_item_id": "cinnabar", "bonus_chance": 0.025},
-    {"id": "star_iron_ore",     "skill": "mine", "name": "星辰铁脉", "req_lv": 60, "req_stage": 3, "cycle_sec": 5.4, "xp": 20, "item_id": "star_iron_ore",     "bonus_item_id": "cinnabar", "bonus_chance": 0.025},
+    # Mining (12% cinnabar bonus + dedicated Cinnabar vein!)
+    {"id": "copper_ore",        "skill": "mine", "name": "赤铜矿脉", "req_lv": 1,  "req_stage": 0, "cycle_sec": 3.0, "xp": 2,  "item_id": "copper_ore",        "bonus_item_id": "cinnabar", "bonus_chance": 0.12},
+    {"id": "tin_ore",           "skill": "mine", "name": "白锡矿脉", "req_lv": 1,  "req_stage": 0, "cycle_sec": 3.0, "xp": 3,  "item_id": "tin_ore",           "bonus_item_id": "cinnabar", "bonus_chance": 0.12},
+    {"id": "cinnabar_vein",     "skill": "mine", "name": "丹砂古矿", "req_lv": 6,  "req_stage": 0, "cycle_sec": 3.4, "xp": 4,  "item_id": "cinnabar",          "bonus_item_id": "copper_ore", "bonus_chance": 0.25},
+    {"id": "iron_ore",          "skill": "mine", "name": "精铁矿脉", "req_lv": 15, "req_stage": 0, "cycle_sec": 3.6, "xp": 5,  "item_id": "iron_ore",          "bonus_item_id": "cinnabar", "bonus_chance": 0.12},
+    {"id": "dark_iron_ore",     "skill": "mine", "name": "玄铁矿脉", "req_lv": 30, "req_stage": 1, "cycle_sec": 4.2, "xp": 9,  "item_id": "dark_iron_ore",     "bonus_item_id": "cinnabar", "bonus_chance": 0.12},
+    {"id": "spirit_silver_ore", "skill": "mine", "name": "秘银矿脉", "req_lv": 45, "req_stage": 2, "cycle_sec": 4.8, "xp": 14, "item_id": "spirit_silver_ore", "bonus_item_id": "cinnabar", "bonus_chance": 0.14},
+    {"id": "star_iron_ore",     "skill": "mine", "name": "星辰铁脉", "req_lv": 60, "req_stage": 3, "cycle_sec": 5.4, "xp": 20, "item_id": "star_iron_ore",     "bonus_item_id": "cinnabar", "bonus_chance": 0.15},
     # Logging
     {"id": "pine_wood",          "skill": "wood", "name": "灵松林",   "req_lv": 1,  "req_stage": 0, "cycle_sec": 3.0, "xp": 2,  "item_id": "pine_wood",          "bonus_item_id": None, "bonus_chance": 0.0},
     {"id": "birch_wood",         "skill": "wood", "name": "灵桦林",   "req_lv": 15, "req_stage": 0, "cycle_sec": 3.6, "xp": 5,  "item_id": "birch_wood",         "bonus_item_id": None, "bonus_chance": 0.0},
@@ -415,10 +424,12 @@ GATHER_NODES: list[dict] = [
     {"id": "red_ganoderma",     "skill": "herb", "name": "赤芝谷",   "req_lv": 30, "req_stage": 1, "cycle_sec": 4.2, "xp": 9,  "item_id": "red_ganoderma",     "bonus_item_id": None, "bonus_chance": 0.0},
     {"id": "nine_leaf_ginseng", "skill": "herb", "name": "九叶参田", "req_lv": 45, "req_stage": 2, "cycle_sec": 4.8, "xp": 14, "item_id": "nine_leaf_ginseng", "bonus_item_id": None, "bonus_chance": 0.0},
     {"id": "heaven_lotus",      "skill": "herb", "name": "天灵芝圃", "req_lv": 60, "req_stage": 3, "cycle_sec": 5.4, "xp": 20, "item_id": "heaven_lotus",      "bonus_item_id": None, "bonus_chance": 0.0},
-    # Fishing
+    # Fishing (5 tiers from 炼体 to 金丹!)
     {"id": "spirit_crucian", "skill": "fish", "name": "墨溪浅滩", "req_lv": 1,  "req_stage": 0, "cycle_sec": 3.0, "xp": 2,  "item_id": "spirit_crucian", "bonus_item_id": None, "bonus_chance": 0.0},
     {"id": "spirit_carp",    "skill": "fish", "name": "云雾灵潭", "req_lv": 15, "req_stage": 0, "cycle_sec": 3.6, "xp": 6,  "item_id": "spirit_carp",    "bonus_item_id": None, "bonus_chance": 0.0},
     {"id": "silver_trout",   "skill": "fish", "name": "寒渊深水", "req_lv": 30, "req_stage": 1, "cycle_sec": 4.2, "xp": 11, "item_id": "silver_trout",   "bonus_item_id": None, "bonus_chance": 0.0},
+    {"id": "gold_carp",      "skill": "fish", "name": "星渊灵池", "req_lv": 42, "req_stage": 2, "cycle_sec": 4.8, "xp": 16, "item_id": "gold_carp",      "bonus_item_id": None, "bonus_chance": 0.0},
+    {"id": "taixu_fish",     "skill": "fish", "name": "太虚仙瀑", "req_lv": 56, "req_stage": 3, "cycle_sec": 5.4, "xp": 22, "item_id": "taixu_fish",     "bonus_item_id": None, "bonus_chance": 0.0},
     # Treasure Hunting (堪舆寻宝 · 3~5 分钟/次，高含金量奇珍/古匣/残卷)
     {"id": "treasure_t1", "skill": "treasure", "name": "古道荒冢", "req_lv": 1,  "req_stage": 0, "cycle_sec": 180.0, "xp": 45,  "item_id": "gem_qingtian", "bonus_item_id": None, "bonus_chance": 0.0, "treasure_tier": 1},
     {"id": "treasure_t2", "skill": "treasure", "name": "灵溪沉沙", "req_lv": 12, "req_stage": 1, "cycle_sec": 210.0, "xp": 85,  "item_id": "gem_agate",    "bonus_item_id": None, "bonus_chance": 0.0, "treasure_tier": 2},
@@ -471,10 +482,12 @@ def _recipe(
 
 
 CRAFT_RECIPES: list[dict] = [
-    # --- Smelting (熔炼) ---
+    # --- Smelting (熔炼：一~五阶灵锭 + 五行剑元) ---
     _recipe("smelt_bronze_ingot",    "熔炼青铜锭", "forge", "smelt", 1,  0, 3.6,  5, {"copper_ore": 1, "tin_ore": 1, "pine_wood": 1}, "bronze_ingot", desc="锻造本命剑与一阶器具基础矿锭"),
     _recipe("smelt_iron_ingot",      "熔炼铁锭",   "forge", "smelt", 12, 0, 4.4, 10, {"iron_ore": 2, "birch_wood": 1},                "iron_ingot",   desc="炼气期常用精铁矿锭"),
-    _recipe("smelt_dark_iron_ingot", "熔炼玄铁锭", "forge", "smelt", 26, 1, 5.2, 18, {"dark_iron_ore": 2, "green_bamboo": 1},         "dark_iron_ingot", desc="筑基期锻造神兵核心矿锭"),
+    _recipe("smelt_dark_iron_ingot", "熔炼玄铁锭", "forge", "smelt", 26, 1, 5.2, 18, {"dark_iron_ore": 2, "green_bamboo": 1},         "dark_iron_ingot", desc="筑基期锻造三阶神兵核心矿锭"),
+    _recipe("smelt_mithril_ingot",   "熔炼秘银锭", "forge", "smelt", 40, 2, 6.0, 30, {"spirit_silver_ore": 2, "ancient_sandalwood": 1}, "mithril_ingot", desc="金丹期锻造四阶太虚神兵与灵饰核心灵锭"),
+    _recipe("smelt_star_ingot",      "熔炼星辰锭", "forge", "smelt", 54, 3, 6.8, 46, {"star_iron_ore": 2, "thunder_wood": 1},         "star_ingot",   desc="星辰铁与雷击木熔铸五阶仙锭，工坊满阶与神兵重料"),
     _recipe("smelt_ess_metal", "提炼金精", "forge", "smelt", 5, 0, 4.0, 7, {"copper_ore": 2, "tin_ore": 1},          "ess_metal", desc="由赤铜白锡提炼金行剑元"),
     _recipe("smelt_ess_wood",  "提炼木灵", "forge", "smelt", 5, 0, 4.0, 7, {"pine_wood": 2, "spirit_grass": 1},      "ess_wood",  desc="由灵松灵草提炼木行剑元"),
     _recipe("smelt_ess_water", "提炼水魄", "forge", "smelt", 5, 0, 4.0, 7, {"spirit_crucian": 2, "spirit_grass": 1}, "ess_water", desc="由灵鱼草露提炼水行剑元"),
@@ -553,43 +566,75 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("forge_repair_t2", "调制精炼养器膏", "forge", "forge", 15, 1, 4.4, 14, {"iron_ore": 1, "cloud_flower": 1},          "repair_paste_t2", desc="恢复装备耐久 +75"),
     _recipe("forge_repair_t3", "调制玄灵养器膏", "forge", "forge", 28, 2, 5.4, 24, {"dark_iron_ore": 1, "red_ganoderma": 1},    "repair_paste_t3", desc="恢复装备耐久 +100"),
 
-    # --- Forging Real Equipment directly into st["bag"] (T1-T3) ---
-    _recipe("gear_t1_weapon", "锻造青铜剑",   "forge", "forge", 1,  0, 4.8, 10, {"bronze_ingot": 2, "pine_wood": 1},     "gear_t1_weapon", gear_spec={"slot": "武器", "gear_tier": 1, "name": "青铜淬锋剑"}, desc="锻造真实一阶武器入行囊"),
-    _recipe("gear_t1_robe",   "缝制兽皮道袍", "forge", "forge", 1,  0, 4.8, 10, {"beast_hide": 2, "pine_wood": 1},       "gear_t1_robe",   gear_spec={"slot": "道袍", "gear_tier": 1, "name": "青竹兽皮袍"}, desc="锻造真实一阶道袍入行囊"),
-    _recipe("gear_t1_crown",  "锻造青铜剑冠", "forge", "forge", 3,  0, 4.8, 11, {"bronze_ingot": 1, "beast_bone": 1},    "gear_t1_crown",  gear_spec={"slot": "剑冠", "gear_tier": 1, "name": "青铜凝神冠"}, desc="锻造真实一阶剑冠入行囊"),
-    _recipe("gear_t1_boots",  "缝制行云剑履", "forge", "forge", 3,  0, 4.8, 11, {"beast_hide": 2, "spirit_grass": 1},    "gear_t1_boots",  gear_spec={"slot": "剑履", "gear_tier": 1, "name": "青竹行云履"}, desc="锻造真实一阶剑履入行囊"),
+    # --- Forging Real Equipment directly into st["bag"] (完整一阶~四阶 6件套) ---
+    # 一阶 · 青竹锻体套 (6/6)
+    _recipe("gear_t1_weapon", "锻造青铜剑",   "forge", "forge", 1,  0, 4.8, 10, {"bronze_ingot": 2, "pine_wood": 1},     "gear_t1_weapon", gear_spec={"slot": "武器", "gear_tier": 1, "name": "青铜淬锋剑"}, desc="锻造一阶青竹套·武器入行囊"),
+    _recipe("gear_t1_robe",   "缝制兽皮道袍", "forge", "forge", 1,  0, 4.8, 10, {"beast_hide": 2, "pine_wood": 1},       "gear_t1_robe",   gear_spec={"slot": "道袍", "gear_tier": 1, "name": "青竹兽皮袍"}, desc="锻造一阶青竹套·道袍入行囊"),
+    _recipe("gear_t1_crown",  "锻造青铜剑冠", "forge", "forge", 3,  0, 4.8, 11, {"bronze_ingot": 1, "beast_bone": 1},    "gear_t1_crown",  gear_spec={"slot": "剑冠", "gear_tier": 1, "name": "青铜凝神冠"}, desc="锻造一阶青竹套·剑冠入行囊"),
+    _recipe("gear_t1_bracer", "锻造青竹护腕", "forge", "forge", 3,  0, 4.8, 11, {"bronze_ingot": 1, "beast_hide": 2},    "gear_t1_bracer", gear_spec={"slot": "护腕", "gear_tier": 1, "name": "青竹灵纹腕"}, desc="锻造一阶青竹套·护腕入行囊"),
+    _recipe("gear_t1_belt",   "缝制青竹束腰", "forge", "forge", 4,  0, 4.8, 11, {"beast_hide": 2, "beast_bone": 1},      "gear_t1_belt",   gear_spec={"slot": "腰带", "gear_tier": 1, "name": "青竹固元带"}, desc="锻造一阶青竹套·腰带入行囊"),
+    _recipe("gear_t1_boots",  "缝制行云剑履", "forge", "forge", 4,  0, 4.8, 11, {"beast_hide": 2, "spirit_grass": 1},    "gear_t1_boots",  gear_spec={"slot": "剑履", "gear_tier": 1, "name": "青竹行云履"}, desc="锻造一阶青竹套·剑履入行囊"),
 
-    _recipe("gear_t2_weapon", "锻造寒铁灵剑", "forge", "forge", 14, 1, 5.8, 20, {"iron_ingot": 2, "hard_bone": 1},       "gear_t2_weapon", gear_spec={"slot": "武器", "gear_tier": 2, "name": "寒潭精铁剑"}, desc="锻造真实二阶武器入行囊"),
-    _recipe("gear_t2_robe",   "缝制玄鳞道袍", "forge", "forge", 14, 1, 5.8, 20, {"hard_hide": 2, "iron_ingot": 1},       "gear_t2_robe",   gear_spec={"slot": "道袍", "gear_tier": 2, "name": "寒潭玄鳞袍"}, desc="锻造真实二阶道袍入行囊"),
-    _recipe("gear_t2_bracer", "锻造碧鳞护腕", "forge", "forge", 16, 1, 5.8, 22, {"iron_ingot": 2, "hard_hide": 1},       "gear_t2_bracer", gear_spec={"slot": "护腕", "gear_tier": 2, "name": "寒潭碧鳞腕"}, desc="锻造真实二阶护腕入行囊"),
+    # 二阶 · 寒潭砺锋套 (6/6)
+    _recipe("gear_t2_weapon", "锻造寒铁灵剑", "forge", "forge", 14, 1, 5.8, 20, {"iron_ingot": 2, "hard_bone": 1},       "gear_t2_weapon", gear_spec={"slot": "武器", "gear_tier": 2, "name": "寒潭精铁剑"}, desc="锻造二阶寒潭套·武器入行囊"),
+    _recipe("gear_t2_robe",   "缝制玄鳞道袍", "forge", "forge", 14, 1, 5.8, 20, {"hard_hide": 2, "iron_ingot": 1},       "gear_t2_robe",   gear_spec={"slot": "道袍", "gear_tier": 2, "name": "寒潭玄鳞袍"}, desc="锻造二阶寒潭套·道袍入行囊"),
+    _recipe("gear_t2_crown",  "锻造寒潭冰冠", "forge", "forge", 15, 1, 5.8, 21, {"iron_ingot": 2, "hard_bone": 1},       "gear_t2_crown",  gear_spec={"slot": "剑冠", "gear_tier": 2, "name": "寒潭冰心冠"}, desc="锻造二阶寒潭套·剑冠入行囊"),
+    _recipe("gear_t2_bracer", "锻造碧鳞护腕", "forge", "forge", 16, 1, 5.8, 22, {"iron_ingot": 2, "hard_hide": 1},       "gear_t2_bracer", gear_spec={"slot": "护腕", "gear_tier": 2, "name": "寒潭碧鳞腕"}, desc="锻造二阶寒潭套·护腕入行囊"),
+    _recipe("gear_t2_belt",   "缝制玄鳞束带", "forge", "forge", 16, 1, 5.8, 22, {"hard_hide": 2, "hard_bone": 1},        "gear_t2_belt",   gear_spec={"slot": "腰带", "gear_tier": 2, "name": "寒潭玄鳞带"}, desc="锻造二阶寒潭套·腰带入行囊"),
+    _recipe("gear_t2_boots",  "缝制踏霜剑履", "forge", "forge", 17, 1, 5.8, 22, {"hard_hide": 2, "birch_wood": 1},       "gear_t2_boots",  gear_spec={"slot": "剑履", "gear_tier": 2, "name": "寒潭踏霜履"}, desc="锻造二阶寒潭套·剑履入行囊"),
 
-    _recipe("gear_t3_weapon", "锻造玄铁断虹剑","forge", "forge", 28, 2, 6.8, 34, {"dark_iron_ingot": 2, "spirit_bone": 1},"gear_t3_weapon", gear_spec={"slot": "武器", "gear_tier": 3, "name": "玄铁断虹剑"}, desc="锻造真实三阶武器入行囊"),
-    _recipe("gear_t3_robe",   "缝制灵兽剑袍", "forge", "forge", 28, 2, 6.8, 34, {"spirit_hide": 2, "dark_iron_ingot": 1},"gear_t3_robe",   gear_spec={"slot": "道袍", "gear_tier": 3, "name": "古冢灵兽袍"}, desc="锻造真实三阶道袍入行囊"),
+    # 三阶 · 古冢剑意套 (6/6)
+    _recipe("gear_t3_weapon", "锻造玄铁断虹剑","forge", "forge", 28, 2, 6.8, 34, {"dark_iron_ingot": 2, "spirit_bone": 1},"gear_t3_weapon", gear_spec={"slot": "武器", "gear_tier": 3, "name": "玄铁断虹剑"}, desc="锻造三阶古冢套·武器入行囊"),
+    _recipe("gear_t3_robe",   "缝制灵兽剑袍", "forge", "forge", 28, 2, 6.8, 34, {"spirit_hide": 2, "dark_iron_ingot": 1},"gear_t3_robe",   gear_spec={"slot": "道袍", "gear_tier": 3, "name": "古冢灵兽袍"}, desc="锻造三阶古冢套·道袍入行囊"),
+    _recipe("gear_t3_crown",  "锻造古冢剑冠", "forge", "forge", 29, 2, 6.8, 35, {"dark_iron_ingot": 2, "spirit_bone": 2},"gear_t3_crown",  gear_spec={"slot": "剑冠", "gear_tier": 3, "name": "古冢剑意冠"}, desc="锻造三阶古冢套·剑冠入行囊"),
+    _recipe("gear_t3_bracer", "锻造古冢玄腕", "forge", "forge", 30, 2, 6.8, 36, {"dark_iron_ingot": 2, "spirit_hide": 2},"gear_t3_bracer", gear_spec={"slot": "护腕", "gear_tier": 3, "name": "古冢玄铁腕"}, desc="锻造三阶古冢套·护腕入行囊"),
+    _recipe("gear_t3_belt",   "缝制古冢镇带", "forge", "forge", 30, 2, 6.8, 36, {"spirit_hide": 2, "spirit_bone": 2},    "gear_t3_belt",   gear_spec={"slot": "腰带", "gear_tier": 3, "name": "古冢镇灵带"}, desc="锻造三阶古冢套·腰带入行囊"),
+    _recipe("gear_t3_boots",  "缝制古冢御履", "forge", "forge", 31, 2, 6.8, 36, {"spirit_hide": 2, "green_bamboo": 2},   "gear_t3_boots",  gear_spec={"slot": "剑履", "gear_tier": 3, "name": "古冢御风履"}, desc="锻造三阶古冢套·剑履入行囊"),
 
-    # --- Alchemy / Artificing (炼金：灵饰首饰 + 灵符) ---
-    _recipe("gear_t1_jade",   "炼金静心玉佩", "talisman", "talisman", 1,  0, 5.0, 12, {"bronze_ingot": 1, "jade_shard": 1},              "gear_t1_jade",   gear_spec={"slot": "玉佩", "gear_tier": 1, "name": "青云灵纹佩"}, desc="炼金雕琢一阶玉佩灵饰入行囊"),
-    _recipe("gear_t1_ring",   "炼金青铜玉戒", "talisman", "talisman", 3,  0, 5.0, 13, {"bronze_ingot": 1, "cinnabar": 1},                "gear_t1_ring",   gear_spec={"slot": "玉戒", "gear_tier": 1, "name": "青竹淬锋戒"}, desc="炼金锻制一阶玉戒灵饰入行囊"),
-    _recipe("gear_t1_neck",   "炼金灵纹项链", "talisman", "talisman", 5,  0, 5.4, 15, {"bronze_ingot": 1, "jade_shard": 1, "cinnabar": 1},"gear_t1_neck",  gear_spec={"slot": "项链", "gear_tier": 1, "name": "青云灵纹链"}, desc="炼金熔铸一阶项链灵饰入行囊"),
-    _recipe("gear_t2_jade",   "炼金寒渊玉佩", "talisman", "talisman", 12, 1, 5.8, 22, {"iron_ingot": 1, "jade_shard": 2},                "gear_t2_jade",   gear_spec={"slot": "玉佩", "gear_tier": 2, "name": "寒潭淬灵佩"}, desc="炼金雕琢二阶玉佩灵饰入行囊"),
-    _recipe("gear_t2_ring",   "炼金寒铁玉戒", "talisman", "talisman", 15, 1, 6.0, 24, {"iron_ingot": 1, "cinnabar": 2},                  "gear_t2_ring",   gear_spec={"slot": "玉戒", "gear_tier": 2, "name": "寒潭玄锋戒"}, desc="炼金锻制二阶玉戒灵饰入行囊"),
-    _recipe("gear_t3_neck",   "炼金太虚灵链", "talisman", "talisman", 24, 2, 6.8, 36, {"dark_iron_ingot": 1, "jade_shard": 2, "cinnabar": 2},"gear_t3_neck", gear_spec={"slot": "项链", "gear_tier": 3, "name": "古冢太虚链"}, desc="炼金熔铸三阶项链灵饰入行囊"),
-    _recipe("tal_paper",    "裁制符纸",   "talisman", "talisman", 1, 0, 3.0,  4, {"pine_wood": 2},                      "talisman_paper", output_qty=2, desc="炼金制符的基础灵纸"),
-    _recipe("tal_appraise", "绘制鉴宝符", "talisman", "talisman", 1, 0, 4.8, 12, {"talisman_paper": 2, "cinnabar": 1},  "tal_appraise",   desc="鉴定装备激发珍稀五行剑威/会心/气血/破甲灵纹"),
-    _recipe("tal_protect",  "绘制护器符", "talisman", "talisman", 4, 0, 4.8, 12, {"talisman_paper": 2, "cinnabar": 1},  "tal_protect",    desc="装备强化 +5 以上失败保底不降级"),
-    _recipe("tal_metal",    "绘制锐金符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_metal": 1}, "tal_metal",      desc="增强金行飞剑威力"),
-    _recipe("tal_wood",     "绘制青木符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_wood": 1},  "tal_wood",       desc="增强木行续航回春"),
-    _recipe("tal_water",    "绘制玄水符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_water": 1}, "tal_water",      desc="增强水行灵力回复"),
-    _recipe("tal_fire",     "绘制烈火符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_fire": 1},  "tal_fire",       desc="增强火行烈焰爆发"),
-    _recipe("tal_earth",    "绘制厚土符", "talisman", "talisman", 3, 0, 4.0,  8, {"talisman_paper": 1, "ess_earth": 1}, "tal_earth",      desc="增强土行护体灵盾"),
+    # 四阶 · 太虚镇灵套 (6/6 · 金丹期秘银神兵)
+    _recipe("gear_t4_weapon", "锻造太虚镇灵剑","forge", "forge", 42, 3, 8.0, 52, {"mithril_ingot": 2, "spirit_bone": 2, "ess_metal": 1}, "gear_t4_weapon", gear_spec={"slot": "武器", "gear_tier": 4, "name": "太虚镇灵剑"}, desc="锻造四阶太虚套·武器入行囊"),
+    _recipe("gear_t4_robe",   "缝制太虚星纹袍","forge", "forge", 42, 3, 8.0, 52, {"mithril_ingot": 1, "spirit_hide": 3, "ess_wood": 1},  "gear_t4_robe",   gear_spec={"slot": "道袍", "gear_tier": 4, "name": "太虚星纹袍"}, desc="锻造四阶太虚套·道袍入行囊"),
+    _recipe("gear_t4_crown",  "锻造太虚玄天冠","forge", "forge", 43, 3, 8.0, 54, {"mithril_ingot": 2, "spirit_bone": 2, "jade_shard": 2},"gear_t4_crown",  gear_spec={"slot": "剑冠", "gear_tier": 4, "name": "太虚玄天冠"}, desc="锻造四阶太虚套·剑冠入行囊"),
+    _recipe("gear_t4_bracer", "锻造太虚灵罡腕","forge", "forge", 44, 3, 8.0, 55, {"mithril_ingot": 2, "spirit_hide": 2, "ess_fire": 1},  "gear_t4_bracer", gear_spec={"slot": "护腕", "gear_tier": 4, "name": "太虚灵罡腕"}, desc="锻造四阶太虚套·护腕入行囊"),
+    _recipe("gear_t4_belt",   "缝制太虚玉衡带","forge", "forge", 44, 3, 8.0, 55, {"spirit_hide": 3, "spirit_bone": 2, "ess_earth": 1},   "gear_t4_belt",   gear_spec={"slot": "腰带", "gear_tier": 4, "name": "太虚玉衡带"}, desc="锻造四阶太虚套·腰带入行囊"),
+    _recipe("gear_t4_boots",  "缝制太虚步虚履","forge", "forge", 45, 3, 8.0, 56, {"spirit_hide": 3, "ancient_sandalwood": 2, "ess_water": 1}, "gear_t4_boots", gear_spec={"slot": "剑履", "gear_tier": 4, "name": "太虚步虚履"}, desc="锻造四阶太虚套·剑履入行囊"),
 
-    # --- LingShan Cooking (剑厨灵膳) ---
-    _recipe("cook_hp_t1",     "烹制清炖灵鲫羹", "cook", "cook", 1,  0,  6.0,  8, {"spirit_crucian": 1, "spirit_grass": 1, "pine_wood": 1}, "food_hp_t1",     desc="立即恢复 60 + 12% 气血"),
-    _recipe("cook_combat_t1", "烹制炙烤妖兽肉", "cook", "cook", 1,  0,  8.0, 10, {"beast_meat": 2, "pine_wood": 1},                        "food_combat_t1", desc="30分钟内实战五行剑艺经验 +18%"),
-    _recipe("cook_qi_t1",     "烹制青草养气汤", "cook", "cook", 1,  0,  8.0, 10, {"spirit_grass": 3, "pine_wood": 2},                      "food_qi_t1",     desc="30分钟内行中修修为 +15%"),
-    _recipe("cook_hp_t2",     "烹制云花灵鲤煲", "cook", "cook", 15, 1, 10.0, 18, {"spirit_carp": 1, "cloud_flower": 1, "birch_wood": 1},   "food_hp_t2",     desc="立即恢复 150 + 22% 气血"),
-    _recipe("cook_combat_t2", "烹制玄火灵肉炙", "cook", "cook", 15, 1, 12.0, 22, {"hard_meat": 2, "cloud_flower": 1, "birch_wood": 1},     "food_combat_t2", desc="30分钟内实战五行剑艺经验 +25%"),
+    # --- Alchemy / Artificing (炼金：一~四阶完整灵饰 + 寻宝宝石镶嵌 + 灵符全线) ---
+    _recipe("gear_t1_jade",   "炼金静心玉佩", "talisman", "talisman", 1,  0, 5.0, 12, {"bronze_ingot": 1, "jade_shard": 1},                    "gear_t1_jade",   gear_spec={"slot": "玉佩", "gear_tier": 1, "name": "青云灵纹佩"}, desc="炼金雕琢一阶玉佩灵饰入行囊"),
+    _recipe("gear_t1_ring",   "炼金青铜玉戒", "talisman", "talisman", 3,  0, 5.0, 13, {"bronze_ingot": 1, "cinnabar": 1},                      "gear_t1_ring",   gear_spec={"slot": "玉戒", "gear_tier": 1, "name": "青竹淬锋戒"}, desc="炼金锻制一阶玉戒灵饰入行囊"),
+    _recipe("gear_t1_neck",   "炼金灵纹项链", "talisman", "talisman", 5,  0, 5.4, 15, {"bronze_ingot": 1, "jade_shard": 1, "cinnabar": 1},     "gear_t1_neck",   gear_spec={"slot": "项链", "gear_tier": 1, "name": "青云灵纹链"}, desc="炼金熔铸一阶项链灵饰入行囊"),
+    _recipe("gear_t2_jade",   "炼金寒渊玉佩", "talisman", "talisman", 12, 1, 5.8, 22, {"iron_ingot": 1, "jade_shard": 2},                      "gear_t2_jade",   gear_spec={"slot": "玉佩", "gear_tier": 2, "name": "寒潭淬灵佩"}, desc="炼金雕琢二阶玉佩灵饰入行囊"),
+    _recipe("gear_t2_ring",   "炼金寒铁玉戒", "talisman", "talisman", 15, 1, 6.0, 24, {"iron_ingot": 1, "cinnabar": 2},                        "gear_t2_ring",   gear_spec={"slot": "玉戒", "gear_tier": 2, "name": "寒潭玄锋戒"}, desc="炼金锻制二阶玉戒灵饰入行囊"),
+    _recipe("gear_t2_neck",   "炼金赤霞灵链", "talisman", "talisman", 18, 1, 6.2, 26, {"iron_ingot": 1, "gem_agate": 1, "jade_shard": 2},      "gear_t2_neck",   gear_spec={"slot": "项链", "gear_tier": 2, "name": "寒潭赤霞链"}, desc="嵌寻宝赤霞玛瑙炼制二阶项链灵饰"),
+    _recipe("gear_t3_jade",   "炼金沧溟玉佩", "talisman", "talisman", 24, 2, 6.8, 36, {"dark_iron_ingot": 1, "gem_pearl": 1, "jade_shard": 2}, "gear_t3_jade",   gear_spec={"slot": "玉佩", "gear_tier": 3, "name": "古冢沧溟佩"}, desc="嵌寻宝沧溟灵珠炼制三阶玉佩灵饰"),
+    _recipe("gear_t3_ring",   "炼金沧溟玉戒", "talisman", "talisman", 26, 2, 6.8, 36, {"dark_iron_ingot": 1, "gem_pearl": 1, "cinnabar": 2},   "gear_t3_ring",   gear_spec={"slot": "玉戒", "gear_tier": 3, "name": "古冢沧溟戒"}, desc="嵌寻宝沧溟灵珠炼制三阶玉戒灵饰"),
+    _recipe("gear_t3_neck",   "炼金太虚灵链", "talisman", "talisman", 28, 2, 6.8, 38, {"dark_iron_ingot": 1, "jade_shard": 2, "cinnabar": 2},  "gear_t3_neck",   gear_spec={"slot": "项链", "gear_tier": 3, "name": "古冢太虚链"}, desc="炼金熔铸三阶项链灵饰入行囊"),
+    _recipe("gear_t4_jade",   "炼金星陨玉佩", "talisman", "talisman", 40, 3, 7.8, 54, {"mithril_ingot": 2, "gem_star": 1, "jade_shard": 3},    "gear_t4_jade",   gear_spec={"slot": "玉佩", "gear_tier": 4, "name": "太虚星陨佩"}, desc="嵌寻宝星陨晶核炼制四阶玉佩灵饰"),
+    _recipe("gear_t4_ring",   "炼金星陨玉戒", "talisman", "talisman", 42, 3, 7.8, 54, {"mithril_ingot": 2, "gem_star": 1, "cinnabar": 3},      "gear_t4_ring",   gear_spec={"slot": "玉戒", "gear_tier": 4, "name": "太虚星陨戒"}, desc="嵌寻宝星陨晶核炼制四阶玉戒灵饰"),
+    _recipe("gear_t4_neck",   "炼金星陨灵链", "talisman", "talisman", 44, 3, 8.0, 56, {"mithril_ingot": 2, "gem_star": 1, "jade_shard": 3},    "gear_t4_neck",   gear_spec={"slot": "项链", "gear_tier": 4, "name": "太虚星陨链"}, desc="嵌寻宝星陨晶核炼制四阶项链灵饰"),
+    _recipe("tal_paper",    "裁制符纸",     "talisman", "talisman", 1,  0, 3.0,  4, {"pine_wood": 2},                                    "talisman_paper", output_qty=2, desc="炼金制符的基础灵纸"),
+    _recipe("tal_appraise", "绘制鉴宝符",   "talisman", "talisman", 1,  0, 4.8, 12, {"talisman_paper": 2, "cinnabar": 1},                "tal_appraise",   desc="鉴定装备激发珍稀五行剑威/会心/气血/破甲灵纹"),
+    _recipe("tal_protect",  "绘制护器符",   "talisman", "talisman", 4,  0, 4.8, 12, {"talisman_paper": 2, "cinnabar": 1},                "tal_protect",    desc="装备强化 +5 以上失败保底不降级"),
+    _recipe("tal_lucky",    "绘制天工幸运符","talisman", "talisman", 12, 1, 5.4, 20, {"talisman_paper": 2, "cinnabar": 2, "jade_shard": 1},"tal_lucky",     desc="装备强化成功率 +12%，可自给自足"),
+    _recipe("tal_thunder_lucky", "雷击紫霄幸运符", "talisman", "talisman", 48, 3, 6.2, 42, {"thunder_wood": 2, "cinnabar": 2, "ess_fire": 1}, "tal_lucky", output_qty=2, desc="以雷击木精绘天工幸运符×2，高阶强化利器"),
+    _recipe("tal_metal",    "绘制锐金符",   "talisman", "talisman", 3,  0, 4.0,  8, {"talisman_paper": 1, "ess_metal": 1},               "tal_metal",      desc="增强金行飞剑威力"),
+    _recipe("tal_wood",     "绘制青木符",   "talisman", "talisman", 3,  0, 4.0,  8, {"talisman_paper": 1, "ess_wood": 1},                "tal_wood",       desc="增强木行续航回春"),
+    _recipe("tal_water",    "绘制玄水符",   "talisman", "talisman", 3,  0, 4.0,  8, {"talisman_paper": 1, "ess_water": 1},               "tal_water",      desc="增强水行灵力回复"),
+    _recipe("tal_fire",     "绘制烈火符",   "talisman", "talisman", 3,  0, 4.0,  8, {"talisman_paper": 1, "ess_fire": 1},                "tal_fire",       desc="增强火行烈焰爆发"),
+    _recipe("tal_earth",    "绘制厚土符",   "talisman", "talisman", 3,  0, 4.0,  8, {"talisman_paper": 1, "ess_earth": 1},               "tal_earth",      desc="增强土行护体灵盾"),
+
+    # --- LingShan Cooking (剑厨灵膳 · 10道覆盖一阶~四阶) ---
+    _recipe("cook_hp_t1",     "烹制清炖灵鲫羹", "cook", "cook", 1,  0,  6.0,  8, {"spirit_crucian": 1, "spirit_grass": 1, "pine_wood": 1},      "food_hp_t1",     desc="立即恢复 60 + 12% 气血"),
+    _recipe("cook_combat_t1", "烹制炙烤妖兽肉", "cook", "cook", 1,  0,  8.0, 10, {"beast_meat": 2, "pine_wood": 1},                             "food_combat_t1", desc="30分钟内实战五行剑艺经验 +18%"),
+    _recipe("cook_qi_t1",     "烹制青草养气汤", "cook", "cook", 1,  0,  8.0, 10, {"spirit_grass": 3, "pine_wood": 2},                           "food_qi_t1",     desc="30分钟内行中修修为 +15%"),
+    _recipe("cook_hp_t2",     "烹制云花灵鲤煲", "cook", "cook", 15, 1, 10.0, 18, {"spirit_carp": 1, "cloud_flower": 1, "birch_wood": 1},        "food_hp_t2",     desc="立即恢复 150 + 22% 气血"),
+    _recipe("cook_combat_t2", "烹制玄火灵肉炙", "cook", "cook", 15, 1, 12.0, 22, {"hard_meat": 2, "cloud_flower": 1, "birch_wood": 1},          "food_combat_t2", desc="30分钟内实战五行剑艺经验 +25%"),
+    _recipe("cook_hp_t3",     "烹制银鳟玉芝羹", "cook", "cook", 28, 2, 12.0, 32, {"silver_trout": 2, "red_ganoderma": 1, "green_bamboo": 1},    "food_hp_t3",     desc="立即恢复 320 + 30% 气血"),
     _recipe("cook_qi_t3",     "烹制灵兽参王汤", "cook", "cook", 30, 2, 14.0, 38, {"spirit_meat": 2, "nine_leaf_ginseng": 1, "ancient_sandalwood": 1}, "food_qi_t3", desc="30分钟内行中修修为 +30%"),
-    # --- High-Tier Material Conversion (补齐秘银/星辰铁/雷击木消耗链) ---
+    _recipe("cook_combat_t4", "烹制金鳞淬剑炙", "cook", "cook", 42, 3, 15.0, 50, {"gold_carp": 2, "nine_leaf_ginseng": 1, "ancient_sandalwood": 1},   "food_combat_t4", desc="30分钟内实战五行剑艺经验 +32%"),
+    _recipe("cook_hp_t4",     "烹制太虚龙鱼宴", "cook", "cook", 48, 3, 16.0, 58, {"taixu_fish": 2, "heaven_lotus": 1, "thunder_wood": 1},       "food_hp_t4",     desc="立即恢复 520 + 38% 气血"),
+    _recipe("cook_qi_t4",     "烹制九叶养神汤", "cook", "cook", 48, 3, 16.0, 60, {"gold_carp": 1, "heaven_lotus": 1, "spirit_meat": 2},         "food_qi_t4",     desc="30分钟内行中修修为 +38%"),
+    # --- High-Tier Material Conversion (补齐秘银/星辰铁/雷击木高效转化) ---
     _recipe("smelt_silver_ingot", "秘银熔炼玄铁锭", "forge",    "forge",    40, 2, 5.0, 28, {"spirit_silver_ore": 2}, "dark_iron_ingot", output_qty=3, desc="以高阶秘银矿高效熔炼玄铁锭×3"),
     _recipe("forge_star_sand",    "星辰铁炼玄晶砂", "forge",    "forge",    50, 3, 5.5, 42, {"star_iron_ore": 2},     "sand_t3",         output_qty=3, desc="以星辰铁精炼玄晶砂×3，供高阶强化"),
     _recipe("tal_thunder_paper",  "雷击木裁紫霄符纸","talisman","talisman", 45, 3, 4.5, 34, {"thunder_wood": 1},      "talisman_paper",  output_qty=8, desc="以雷击木一次裁制高阶符纸×8"),
@@ -1590,9 +1635,9 @@ WORKSHOP_SPECS: dict[str, dict] = {
             # lv 4->6 (三阶)
             {"dark_iron_ingot": 4, "red_ganoderma": 6, "jade_shard": 3},
             # lv 6->8 (四阶)
-            {"dark_iron_ingot": 6, "nine_leaf_ginseng": 6, "ess_fire": 4},
+            {"mithril_ingot": 4, "nine_leaf_ginseng": 6, "gem_pearl": 1, "ess_fire": 4},
             # lv 8->10 (五阶)
-            {"dark_iron_ingot": 9, "heaven_lotus": 5, "ess_fire": 6, "jade_shard": 5},
+            {"star_ingot": 5, "heaven_lotus": 5, "gem_star": 2, "ess_fire": 6},
         ],
     },
     "forge": {
@@ -1608,8 +1653,8 @@ WORKSHOP_SPECS: dict[str, dict] = {
             {"bronze_ingot": 3, "pine_wood": 3, "beast_bone": 2},
             {"iron_ingot": 4, "birch_wood": 4, "hard_bone": 3},
             {"dark_iron_ingot": 5, "green_bamboo": 5, "spirit_bone": 4},
-            {"dark_iron_ingot": 7, "green_bamboo": 6, "ess_metal": 4},
-            {"dark_iron_ingot": 10, "ancient_sandalwood": 5, "ess_metal": 6, "jade_shard": 5},
+            {"mithril_ingot": 5, "green_bamboo": 6, "gem_pearl": 1, "ess_metal": 4},
+            {"star_ingot": 6, "ancient_sandalwood": 5, "gem_star": 2, "ess_metal": 6},
         ],
     },
     "talisman": {
@@ -1625,8 +1670,8 @@ WORKSHOP_SPECS: dict[str, dict] = {
             {"pine_wood": 4, "cinnabar": 2, "talisman_paper": 3},
             {"birch_wood": 5, "cinnabar": 3, "jade_shard": 2},
             {"green_bamboo": 6, "cinnabar": 4, "jade_shard": 4},
-            {"green_bamboo": 7, "ess_earth": 4, "jade_shard": 5},
-            {"ancient_sandalwood": 6, "ess_earth": 6, "ess_water": 5, "jade_shard": 6},
+            {"green_bamboo": 7, "gem_pearl": 1, "ess_earth": 4, "jade_shard": 5},
+            {"thunder_wood": 6, "gem_star": 2, "ess_earth": 6, "ess_water": 5},
         ],
     },
     "cook": {
@@ -1642,8 +1687,8 @@ WORKSHOP_SPECS: dict[str, dict] = {
             {"pine_wood": 3, "spirit_crucian": 3, "beast_meat": 2},
             {"birch_wood": 4, "spirit_carp": 4, "hard_meat": 3},
             {"green_bamboo": 5, "silver_trout": 4, "spirit_meat": 4},
-            {"green_bamboo": 6, "silver_trout": 6, "ess_water": 4},
-            {"ancient_sandalwood": 5, "heaven_lotus": 4, "ess_water": 6, "spirit_meat": 6},
+            {"gold_carp": 5, "ancient_sandalwood": 5, "gem_pearl": 1, "ess_water": 4},
+            {"taixu_fish": 5, "heaven_lotus": 4, "gem_star": 2, "ess_water": 6},
         ],
     },
 }
