@@ -11583,8 +11583,8 @@
                     <strong>${esc(it.name)}</strong>
                     <span class="xx-qty">×${fmtNum(it.qty)}</span>
                     <span class="xx-price">${fmtNum(it.sell_price)}金/个</span>
+                    ${it.cat === 'pill_cult' && Number(it.realm_decay_pct ?? 100) < 100 ? `<span class="v-pill is-red">衰${Number(it.realm_decay_pct)}%</span>` : ''}
                   </div>
-                  <div class="xx-storage-desc">${esc(it.desc || '')}</div>
                 </div>
                 <div class="xx-storage-acts">
                   ${it.usable ? (it.cat === 'chest'
@@ -11662,8 +11662,8 @@
                   <strong>${it.locked ? '🔒 ' : ''}${esc(it.name)}</strong>
                   <span class="xx-qty">×${fmtNum(it.qty)}</span>
                   <span class="xx-price">${fmtNum(it.sell_price)}金</span>
+                  ${it.cat === 'pill_cult' && Number(it.realm_decay_pct ?? 100) < 100 ? `<span class="v-pill is-red">衰${Number(it.realm_decay_pct)}%</span>` : ''}
                 </div>
-                <div class="xx-storage-desc">${esc(it.desc || '')}</div>
               </div>
               <div class="xx-storage-acts">
                 ${it.usable ? (it.cat === 'chest'
@@ -11706,7 +11706,6 @@
                       <span class="xx-qty">已有 ${fmtNum(g.owned || 0)}</span>
                       <span class="xx-price">${fmtNum(p1)}金</span>
                     </div>
-                    <div class="xx-storage-desc">${esc(g.desc || '')}</div>
                   </div>
                   <div class="xx-storage-acts">
                     <button type="button" class="btn-ink ${curGold >= p1 ? 'is-primary' : ''} btn-xs" data-xx-market-buy="${esc(g.id)}" data-xx-qty="1" ${curGold >= p1 ? '' : 'disabled'}>买1</button>

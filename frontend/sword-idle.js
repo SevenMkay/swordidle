@@ -12821,8 +12821,8 @@
                     <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name)}</span>
                     <strong>${esc(it.name)}</strong>
                     <span class="xx-item-qty">×${fmtNum(it.qty)}</span>
+                    ${it.cat === 'pill_cult' && Number(it.realm_decay_pct ?? 100) < 100 ? `<span class="v-pill is-red">衰${Number(it.realm_decay_pct)}%</span>` : ''}
                   </div>
-                  <div class="xx-item-desc">${esc(it.desc || '')}</div>
                 </div>
                 <div class="xx-item-acts">
                   ${it.usable ? (it.cat === 'chest'
@@ -13058,9 +13058,9 @@
                     <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name)}</span>
                     <strong>${esc(it.name)}</strong>
                     <span class="xx-item-qty">×${fmtNum(it.qty)}</span>
+                    ${it.cat === 'pill_cult' && Number(it.realm_decay_pct ?? 100) < 100 ? `<span class="v-pill is-red">衰${Number(it.realm_decay_pct)}%</span>` : ''}
                     ${it.locked ? '<span class="v-pill is-gold">已锁</span>' : ''}
                   </div>
-                  <div class="xx-item-desc">${esc(it.desc || '')}</div>
                 </div>
                 <div class="xx-item-acts">
                   <button type="button" class="btn-ink btn-xs" data-xx-withdraw="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-qty="${Math.min(Number(it.qty || 1), 5)}">取出</button>
