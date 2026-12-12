@@ -112,9 +112,167 @@
   /**
    * 洞府 · 二列图谱工坊：纯矢量宋刻百艺徽章（采集 / 炼丹 / 锻器 / 灵膳 / 制符）
    */
+  /* ==================== 全量 76 件装备 / 灵饰 / 五艺工具水墨图谱解析 ==================== */
+  const EQUIP_ART_VER = 'inkA1';
+  const SET_TIER_MAP = {
+    bamboo_body: 1,
+    creek_edge: 2,
+    tomb_intent: 3,
+    void_array: 4,
+    crimson_burn: 5,
+    frost_sovereign: 6,
+    lotus_dao: 7,
+  };
+
+  const TOOL_ID_SET = new Set([
+    'pick_bronze', 'pick_iron', 'pick_dark', 'pick_star', 'pick_immortal',
+    'axe_bronze', 'axe_iron', 'axe_dark', 'axe_thunder', 'axe_immortal',
+    'sickle_bronze', 'sickle_iron', 'sickle_dark', 'sickle_jade', 'sickle_immortal',
+    'rod_bronze', 'rod_iron', 'rod_dark', 'rod_abyss', 'rod_immortal',
+    'compass_bronze', 'compass_iron', 'compass_dark', 'compass_taixu', 'compass_immortal',
+  ]);
+
+  const TOOL_NAME_TO_ID = [
+    ['开天玄金镐', 'pick_immortal'], ['星陨灵镐', 'pick_star'], ['玄铁矿镐', 'pick_dark'], ['精铁矿镐', 'pick_iron'], ['青铜矿镐', 'pick_bronze'],
+    ['斩仙扶桑斧', 'axe_immortal'], ['紫霄雷斧', 'axe_thunder'], ['玄铁灵斧', 'axe_dark'], ['精铁灵斧', 'axe_iron'], ['青铜灵斧', 'axe_bronze'],
+    ['神农百草镰', 'sickle_immortal'], ['青莲玉镰', 'sickle_jade'], ['玄铁药镰', 'sickle_dark'], ['精铁药镰', 'sickle_iron'], ['青铜药镰', 'sickle_bronze'],
+    ['太公垂星竿', 'rod_immortal'], ['寒渊龙竿', 'rod_abyss'], ['玄铁灵竿', 'rod_dark'], ['精铁灵竿', 'rod_iron'], ['青铜灵竿', 'rod_bronze'],
+    ['混元周天罗盘', 'compass_immortal'], ['太虚定龙盘', 'compass_taixu'], ['玄铁寻龙罗盘', 'compass_dark'], ['精铁寻龙罗盘', 'compass_iron'], ['青铜寻龙罗盘', 'compass_bronze'],
+  ];
+
+  const TOOL_SLOT_DEFAULT_ID = {
+    mine: 'pick_bronze',
+    wood: 'axe_bronze',
+    herb: 'sickle_bronze',
+    fish: 'rod_bronze',
+    treasure: 'compass_bronze',
+  };
+
+  function resolveToolId(slotKey, toolIdOrName) {
+    const raw = String(toolIdOrName || '').trim();
+    if (raw && TOOL_ID_SET.has(raw)) return raw;
+    if (raw) {
+      for (const [cn, id] of TOOL_NAME_TO_ID) {
+        if (raw.includes(cn)) return id;
+      }
+      const isPick = /镐/.test(raw);
+      const isAxe = /斧/.test(raw);
+      const isSickle = /镰/.test(raw);
+      const isRod = /竿|钓/.test(raw);
+      const isCompass = /罗盘|定龙盘/.test(raw);
+      if (isPick || isAxe || isSickle || isRod || isCompass) {
+        const prefix = isPick ? 'pick' : isAxe ? 'axe' : isSickle ? 'sickle' : isRod ? 'rod' : 'compass';
+        if (/开天|斩仙|神农|太公|混元|仙/.test(raw)) return `${prefix}_immortal`;
+        if (/星陨|紫霄|青莲|寒渊|太虚/.test(raw)) {
+          return prefix === 'pick' ? 'pick_star' : prefix === 'axe' ? 'axe_thunder' : prefix === 'sickle' ? 'sickle_jade' : prefix === 'rod' ? 'rod_abyss' : 'compass_taixu';
+        }
+        if (/玄铁/.test(raw)) return `${prefix}_dark`;
+        if (/精铁/.test(raw)) return `${prefix}_iron`;
+        return `${prefix}_bronze`;
+      }
+    }
+    return TOOL_SLOT_DEFAULT_ID[String(slotKey || '').toLowerCase()] || '';
+  }
+
+  function resolveToolArtUrl(slotKey, toolIdOrName) {
+    const id = resolveToolId(slotKey, toolIdOrName);
+    return id ? `./assets/equip-ink/${id}.png?v=${EQUIP_ART_VER}` : '';
+  }
+
+  function resolveEquipSlotKey(slot, name) {
+    const s = String(slot || '').trim();
+    const n = String(name || '').trim();
+    const combined = `${s} ${n}`;
+    if (/玉佩/.test(s) || (/佩/.test(n) && !/项链|链/.test(s))) return 'jade';
+    if (/项链|链/.test(s) || (/链/.test(n) && !/剑|袍|冠|腕|带|履|佩|戒/.test(s))) return 'neck';
+    if (/玉戒|戒指|戒|扳指/.test(s) || /戒|扳指/.test(n)) return 'ring';
+    if (/武器|飞剑|剑/.test(s) && !/剑冠|剑带|剑履/.test(s)) return 'weapon';
+    if (/道袍|衣服|袍|甲|鹤氅/.test(s)) return 'robe';
+    if (/剑冠|头盔|冠|帽/.test(s)) return 'crown';
+    if (/护腕|手镯|腕|镯/.test(s)) return 'bracer';
+    if (/腰带|剑带|带/.test(s)) return 'belt';
+    if (/剑履|靴子|履|靴/.test(s)) return 'boots';
+    // Fallback by name when slot is generic/omitted
+    if (/佩/.test(combined)) return 'jade';
+    if (/链/.test(combined)) return 'neck';
+    if (/戒|扳指/.test(combined)) return 'ring';
+    if (/袍|氅|衣|甲/.test(combined)) return 'robe';
+    if (/冠|盔/.test(combined)) return 'crown';
+    if (/腕|镯/.test(combined)) return 'bracer';
+    if (/带/.test(combined)) return 'belt';
+    if (/履|靴/.test(combined)) return 'boots';
+    if (/剑|刃|刀/.test(combined)) return 'weapon';
+    return 'weapon';
+  }
+
+  function resolveEquipTier(tierOrItem, name, isJewelry) {
+    const item = (tierOrItem && typeof tierOrItem === 'object') ? tierOrItem : null;
+    const nm = String(name || item?.name || item?.item_name || '');
+    if (item) {
+      const gt = Number(item.gear_tier || 0);
+      if (Number.isFinite(gt) && gt >= 1) return Math.max(1, Math.min(isJewelry ? 3 : 7, Math.round(gt)));
+      const sid = String(item.set_id || '');
+      if (sid && SET_TIER_MAP[sid]) return Math.min(isJewelry ? 3 : 7, SET_TIER_MAP[sid]);
+    }
+    if (isJewelry) {
+      if (/古冢|太虚|镇灵佩|赤纹戒|墨玉|玄铁/.test(nm)) return 3;
+      if (/寒潭|精铁|冰心|玄锋|淬灵/.test(nm)) return 2;
+      if (/青云|青竹|青铜/.test(nm)) return 1;
+    } else {
+      if (/青莲|大道|造化|玉清|承露|混元|步仙/.test(nm)) return 7;
+      if (/玄霜|御极|鹤氅|冰魄|寒玉|玉衡|踏雪/.test(nm)) return 6;
+      if (/赤霄|焚天|流火|凤翎|炽焰|烈阳|踏火/.test(nm)) return 5;
+      if (/太虚|紫极|星纹|阵纹|星枢|步虚/.test(nm)) return 4;
+      if (/古冢|玄铁|断虹|镇魂|踏尘/.test(nm)) return 3;
+      if (/寒潭|精铁|碧鳞|听泉|踏波|玄鳞/.test(nm)) return 2;
+      if (/青竹|青铜|凡铁/.test(nm)) return 1;
+    }
+    const q = String((typeof tierOrItem === 'string' ? tierOrItem : (item?.tier || item?.aff_tier_name)) || '');
+    if (/神|圣|传/.test(q)) return isJewelry ? 3 : 5;
+    if (/仙|绝|宝/.test(q)) return isJewelry ? 3 : 4;
+    if (/灵|稀|珍/.test(q)) return 3;
+    if (/良|精/.test(q)) return 2;
+    return 1;
+  }
+
+  function resolveEquipArtUrl(slot, tierOrItem, name) {
+    const item = (tierOrItem && typeof tierOrItem === 'object') ? tierOrItem : null;
+    const nm = String(name || item?.name || item?.item_name || '');
+    // First check if this is a gathering tool
+    if (item?.is_tool || item?.tool_slot || (item?.item_id && TOOL_ID_SET.has(String(item.item_id)))) {
+      const tUrl = resolveToolArtUrl(item?.tool_slot || '', item?.item_id || nm);
+      if (tUrl) return tUrl;
+    }
+    const slotKey = resolveEquipSlotKey(slot || item?.slot || item?.slot_name, nm);
+    const isJewelry = slotKey === 'jade' || slotKey === 'ring' || slotKey === 'neck';
+    const tier = resolveEquipTier(tierOrItem, nm, isJewelry);
+    if (isJewelry) {
+      return `./assets/equip-ink/jewelry_t${tier}_${slotKey}.png?v=${EQUIP_ART_VER}`;
+    }
+    return `./assets/equip-ink/equip_t${tier}_${slotKey}.png?v=${EQUIP_ART_VER}`;
+  }
+
+  function equipArtHtml(slot, tierOrItem, name, isEmpty) {
+    const url = resolveEquipArtUrl(slot, tierOrItem, name);
+    const alt = esc(name || slot || '法器');
+    return `<img class="v2-equip-ink-img${isEmpty ? ' is-empty-ghost' : ''}" src="${url}" alt="${alt}" loading="eager" decoding="async">`;
+  }
+
   function craftEmblemSvg(station, itemHint) {
     const key = String(station || 'herb').toLowerCase();
     const hint = String(itemHint || '');
+
+    // 锻造/炼金若对应真实装备、灵饰或五艺工具，直接使用全量水墨图谱 PNG
+    if (key === 'forge' || key === 'smelt' || key === 'alchemy' || key === 'jewelry') {
+      const toolId = resolveToolId('', hint);
+      if (toolId) {
+        return `<span class="v2-craft-art-wrap"><img class="v2-craft-ink-img" src="./assets/equip-ink/${toolId}.png?v=${EQUIP_ART_VER}" alt="${esc(hint)}" loading="lazy" decoding="async"></span>`;
+      }
+      if (/剑|袍|冠|腕|带|履|佩|戒|链/.test(hint) && !/丹|散|露|膏|符|锭|砂|液|茶|羹|汤/.test(hint)) {
+        const eqUrl = resolveEquipArtUrl('', null, hint);
+        return `<span class="v2-craft-art-wrap"><img class="v2-craft-ink-img" src="${eqUrl}" alt="${esc(hint)}" loading="lazy" decoding="async"></span>`;
+      }
+    }
 
     if (key === 'herb') {
       return `<svg class="v2-craft-emblem" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">
@@ -217,32 +375,15 @@
   }
 
   /**
-   * 行囊 · 四艺采集工具纯矢量徽章
+   * 行囊 · 五艺采集工具水墨实图徽章（支持按已装备工具阶数精确显示）
    */
-  function toolEmblemSvg(slotKey) {
-    if (slotKey === 'mine') {
-      return `<svg class="v2-tool-svg" viewBox="0 0 36 36" width="30" height="30" aria-hidden="true">
-        <path d="M10 28 L24 14" stroke="#6d4f28" stroke-width="2.6" stroke-linecap="round"/>
-        <path d="M13 10 Q22 9 28 18 L24 20 Q20 14 14 14 Z" fill="#6f7c78" stroke="#26302d" stroke-width="1.2" stroke-linejoin="round"/>
-      </svg>`;
+  function toolEmblemSvg(slotKey, toolIdOrName) {
+    const hasEquipped = Boolean(toolIdOrName && String(toolIdOrName).trim());
+    const url = resolveToolArtUrl(slotKey, toolIdOrName);
+    if (url) {
+      return `<span class="v2-tool-art-wrap"><img class="v2-tool-ink-img${hasEquipped ? '' : ' is-empty-ghost'}" src="${url}" alt="" loading="eager" decoding="async"></span>`;
     }
-    if (slotKey === 'wood') {
-      return `<svg class="v2-tool-svg" viewBox="0 0 36 36" width="30" height="30" aria-hidden="true">
-        <path d="M11 28 L23 12" stroke="#6d4f28" stroke-width="2.6" stroke-linecap="round"/>
-        <path d="M19 10 L28 13 C29 18 26 22 21 22 L17 16 Z" fill="#89a89d" stroke="#22443b" stroke-width="1.2" stroke-linejoin="round"/>
-      </svg>`;
-    }
-    if (slotKey === 'herb') {
-      return `<svg class="v2-tool-svg" viewBox="0 0 36 36" width="30" height="30" aria-hidden="true">
-        <path d="M12 28 L19 19" stroke="#6d4f28" stroke-width="2.6" stroke-linecap="round"/>
-        <path d="M18 19 C16 11 22 7 29 10 C25 12 22 15 22 20 Z" fill="#9fb8ae" stroke="#22443b" stroke-width="1.2" stroke-linejoin="round"/>
-      </svg>`;
-    }
-    return `<svg class="v2-tool-svg" viewBox="0 0 36 36" width="30" height="30" aria-hidden="true">
-      <path d="M10 28 Q16 14 27 9" fill="none" stroke="#7c5d32" stroke-width="2.1" stroke-linecap="round"/>
-      <path d="M27 9 V23 Q27 26 24 26 Q22 26 22 24" fill="none" stroke="#255d4f" stroke-width="1.3" stroke-linecap="round"/>
-      <circle cx="27" cy="18" r="2" fill="#a83226"/>
-    </svg>`;
+    return '';
   }
 
   /**
@@ -462,12 +603,118 @@
     `;
   }
 
+  /* ==================== 5 款剑修衣橱水墨全身立绘 ==================== */
+  const HERO_INK_VER = 'hero1';
+  const HERO_SKINS_INK = [
+    { id: 'bamboo', name: '青篁客', dye: '#39645b', aura: 'rgba(57, 100, 91, 0.14)' },
+    { id: 'mist',   name: '鹤归云', dye: '#74b5c9', aura: 'rgba(116, 181, 201, 0.16)' },
+    { id: 'lotus',  name: '月下芙蕖', dye: '#b57399', aura: 'rgba(181, 115, 153, 0.16)' },
+    { id: 'sun',    name: '曜金君', dye: '#cc8c29', aura: 'rgba(204, 140, 41, 0.15)' },
+    { id: 'ember',  name: '丹枫影', dye: '#b23831', aura: 'rgba(178, 56, 49, 0.15)' },
+  ];
+
+  function resolveHeroSkinId(w, previewId) {
+    const valid = (id) => HERO_SKINS_INK.some((s) => s.id === id);
+    if (previewId && valid(previewId)) return previewId;
+    const eq = String(w?.xx?.wardrobe?.equipped || root.HeroWardrobe?.current?.id || 'bamboo');
+    return valid(eq) ? eq : 'bamboo';
+  }
+
+  function heroPortraitHtml(w, previewId) {
+    const activeId = resolveHeroSkinId(w, previewId);
+    const equippedId = resolveHeroSkinId(w, '');
+    const ownedArr = Array.isArray(w?.xx?.wardrobe?.owned) && w.xx.wardrobe.owned.length
+      ? w.xx.wardrobe.owned
+      : (Array.isArray(root.HeroWardrobe?.owned) && root.HeroWardrobe.owned.length ? root.HeroWardrobe.owned : ['bamboo']);
+    const ownedSet = new Set(['bamboo', ...ownedArr]);
+    const meta = HERO_SKINS_INK.find((s) => s.id === activeId) || HERO_SKINS_INK[0];
+    const isPreviewingLocked = !ownedSet.has(activeId);
+    return `
+      <div class="v2-hero-portrait-wrap" data-hero-skin="${esc(activeId)}" style="--hero-aura:${meta.aura};--hero-dye:${meta.dye};">
+        <span class="v2-hero-skin-tag">${esc(meta.name)}${isPreviewingLocked ? ' · 预览' : ''}</span>
+        <img class="v2-hero-portrait-img" src="./assets/hero-ink/hero_${esc(activeId)}.png?v=${HERO_INK_VER}" alt="${esc(meta.name)}" loading="eager" decoding="async">
+        <div class="v2-hero-swatches" role="group" aria-label="切换或预览五款剑修衣橱水墨立绘">
+          ${HERO_SKINS_INK.map((s) => {
+            const isAct = s.id === activeId;
+            const isOwned = ownedSet.has(s.id);
+            const isEq = s.id === equippedId;
+            return `<button type="button" class="v2-hero-swatch ${isAct ? 'is-active' : ''} ${isOwned ? 'is-owned' : 'is-locked'}" data-armory-skin="${esc(s.id)}" style="--sw-dye:${s.dye};" title="${esc(s.name)}${isEq ? '（穿戴中）' : (isOwned ? '（点击换装）' : '（点击预览）')}" aria-pressed="${isAct ? 'true' : 'false'}"></button>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function dongfuTabSvg(id) {
+    const k = String(id || 'gather');
+    const wrap = (body) => `<svg class="v2-df-tab-svg" viewBox="0 0 36 36" fill="none" aria-hidden="true">${body}</svg>`;
+    if (k === 'gather') {
+      return wrap(`
+        <circle cx="18" cy="18" r="15" fill="rgba(43,107,92,0.10)"/>
+        <path d="M10 25C10 16 17 10 26 9C25 18 19 25 10 25Z" fill="#d9efe6" stroke="#225a4c" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M10 25L21 14" stroke="#225a4c" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M16 19L16 14.5M19 16.5L22.5 16.5" stroke="#3c8270" stroke-width="1.2" stroke-linecap="round"/>
+        <circle cx="25.5" cy="23.5" r="2.2" fill="#d49c3d" opacity="0.88"/>
+      `);
+    }
+    if (k === 'alchemy') {
+      return wrap(`
+        <circle cx="18" cy="18" r="15" fill="rgba(168,50,38,0.09)"/>
+        <path d="M15 9.5C15 7.5 17 7 17 5.5M20.5 9.5C20.5 7.5 22.5 7 22.5 5.5" stroke="#c88d36" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M11.5 14H24.5L26 21.5C26 25.5 22.5 27.5 18 27.5C13.5 27.5 10 25.5 10 21.5L11.5 14Z" fill="#f3dfc0" stroke="#7d4f22" stroke-width="1.8" stroke-linejoin="round"/>
+        <ellipse cx="18" cy="14" rx="6.5" ry="2.2" fill="#d9b274" stroke="#7d4f22" stroke-width="1.5"/>
+        <circle cx="18" cy="21" r="2.6" fill="#c23c2c" opacity="0.86"/>
+        <path d="M13 27L11.5 30.5M23 27L24.5 30.5M18 27.5V30.5" stroke="#7d4f22" stroke-width="1.7" stroke-linecap="round"/>
+      `);
+    }
+    if (k === 'forge') {
+      return wrap(`
+        <circle cx="18" cy="18" r="15" fill="rgba(194,141,50,0.10)"/>
+        <path d="M9.5 22.5H26.5L24.5 26.5H11.5L9.5 22.5Z" fill="#cfc7b8" stroke="#3a332b" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M13 26.5L11.5 30H24.5L23 26.5" stroke="#3a332b" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M14.5 19.5L24.5 9.5L27 12L17 22" fill="#e9e2d2" stroke="#2d2721" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M12 12.5L16.5 17" stroke="#8a5a24" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M10.5 14L13.5 11" stroke="#3a332b" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M26 17.5L28 16.5M27.5 20L29.5 20" stroke="#d46828" stroke-width="1.5" stroke-linecap="round"/>
+      `);
+    }
+    if (k === 'cook') {
+      return wrap(`
+        <circle cx="18" cy="18" r="15" fill="rgba(43,107,92,0.10)"/>
+        <path d="M14 11.5C13 9.5 15 8.5 14.5 6.5M18.5 11C17.5 9 19.5 8 19 6M22.5 11.5C21.5 9.5 23.5 8.5 23 6.5" stroke="#3c8270" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M9.5 16.5H26.5C26.5 22.5 23 26.5 18 26.5C13 26.5 9.5 22.5 9.5 16.5Z" fill="#e1f0ea" stroke="#255d4f" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M14 26.5H22L23 29.5H13L14 26.5Z" fill="#c6dfd5" stroke="#255d4f" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M12.5 19.5H23.5" stroke="#5fa08c" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="2.5 2.5"/>
+      `);
+    }
+    if (k === 'talisman') {
+      return wrap(`
+        <circle cx="18" cy="18" r="15" fill="rgba(107,59,148,0.09)"/>
+        <rect x="11.5" y="7.5" width="13" height="21" rx="2.2" fill="#f9ecc8" stroke="#8a6024" stroke-width="1.7"/>
+        <path d="M15 12.5H21M18 11V23M15.5 16.5L20.5 19.5M20.5 16.5L15.5 19.5" stroke="#b03326" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="25.5" cy="11.5" r="2.6" fill="#e5d7f5" stroke="#6b3b94" stroke-width="1.3"/>
+      `);
+    }
+    return wrap(`
+      <circle cx="18" cy="18" r="15" fill="rgba(168,42,30,0.12)"/>
+      <path d="M18 7L20.5 18.5L18 22L15.5 18.5L18 7Z" fill="#fde9d8" stroke="#9f291e" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M13 21.5H23M18 22V28.5" stroke="#9f291e" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="18" cy="14" r="2" fill="#d9942a"/>
+    `);
+  }
+
   root.SongUiV2 = {
     currencyIcoSvg,
     realmRingSvg,
     swordPedestalSvg,
     craftEmblemSvg,
     toolEmblemSvg,
+    dongfuTabSvg,
+    resolveEquipArtUrl,
+    equipArtHtml,
+    resolveToolArtUrl,
+    resolveHeroSkinId,
+    heroPortraitHtml,
     regionLandscapeSvg,
     chestSvg,
     adventureTileSvg,

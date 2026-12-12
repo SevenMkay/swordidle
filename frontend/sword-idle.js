@@ -12293,17 +12293,22 @@
         ` : ''}
       </div>
 
-      <!-- 洞府百艺分页（筑基未铸魂时展示独立「铸魂●」分页，完成后自动隐藏） -->
+      <!-- 洞府百艺水墨器物主栏（筑基未铸魂时展示独立「铸魂●」分页，完成后自动隐藏） -->
       <div class="ink-card xx-card" id="dongfu-main-card">
-        <div class="seg-switch ${soulQuestActive ? 'cols-6' : 'cols-5'}" style="${soulQuestActive ? 'grid-template-columns:repeat(6,minmax(0,1fr));' : ''}" role="tablist" aria-label="洞府百艺">
+        <div class="v2-df-nav ${soulQuestActive ? 'is-6' : 'is-5'}" role="tablist" aria-label="洞府百艺">
           ${[
             { id: 'gather', label: '采集' },
             { id: 'alchemy', label: '炼丹' },
             { id: 'forge', label: '锻器' },
             { id: 'cook', label: '灵膳' },
             { id: 'talisman', label: '炼金' },
-            ...(soulQuestActive ? [{ id: 'soul_quest', label: '铸魂●', cls: 'v2-soul-tab-btn' }] : []),
-          ].map((t) => `<button type="button" class="seg-btn ${t.cls || ''} ${seg === t.id ? 'is-active' : ''}" role="tab" aria-selected="${seg === t.id ? 'true' : 'false'}" data-df-seg="${t.id}">${t.label}</button>`).join('')}
+            ...(soulQuestActive ? [{ id: 'soul_quest', label: '铸魂', cls: 'is-soul' }] : []),
+          ].map((t) => `
+            <button type="button" class="v2-df-tab ${t.cls || ''} ${seg === t.id ? 'is-active' : ''}" role="tab" aria-selected="${seg === t.id ? 'true' : 'false'}" data-df-seg="${t.id}">
+              ${root.SongUiV2?.dongfuTabSvg ? root.SongUiV2.dongfuTabSvg(t.id) : ''}
+              <span class="v2-df-tab-lbl">${t.label}${t.id === 'soul_quest' ? '<i class="v2-df-soul-dot"></i>' : ''}</span>
+            </button>
+          `).join('')}
         </div>
         ${segBodyHtml}
       </div>

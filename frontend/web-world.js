@@ -3574,6 +3574,13 @@
     if (!data) return;
     root.ScheduleModal?.configure?.({ getWorld: () => state.world, doAction, toast });
     root.HeroWardrobe?.configure?.({ doAction, toast });
+    if (!root.__swHeroSkinListenerBound) {
+      root.__swHeroSkinListenerBound = true;
+      root.addEventListener('hero-skin-change', () => {
+        state.armoryPreviewSkinId = '';
+        if (state.activeDrawer === 'bag') renderDrawer(true);
+      });
+    }
     if (data.world) root.HeroWardrobe?.syncFromWorld?.(data.world);
     if (Array.isArray(data.accounts)) state.accounts = data.accounts;
 
@@ -10994,15 +11001,22 @@
         ` : ''}
       </section>
 
-      <!-- 洞府百艺分页（筑基未铸魂时展示独立「铸魂」分页，完成后自动隐藏） -->
+      <!-- 洞府百艺水墨器物主栏（筑基未铸魂时展示独立「铸魂」分页，完成后自动隐藏） -->
       <section class="web-core-card xx-card">
-        <div class="web-seg-bar ${soulQuestActive ? 'is-6' : 'is-5'}" style="${soulQuestActive ? 'grid-template-columns:repeat(6,minmax(0,1fr));' : ''}" role="tablist" aria-label="洞府百艺分页">
-          <button type="button" class="web-seg-btn ${seg === 'gather' ? 'is-active' : ''}" data-df-seg="gather" role="tab" aria-selected="${seg === 'gather'}">采集</button>
-          <button type="button" class="web-seg-btn ${seg === 'alchemy' ? 'is-active' : ''}" data-df-seg="alchemy" role="tab" aria-selected="${seg === 'alchemy'}">炼丹</button>
-          <button type="button" class="web-seg-btn ${seg === 'forge' ? 'is-active' : ''}" data-df-seg="forge" role="tab" aria-selected="${seg === 'forge'}">锻器</button>
-          <button type="button" class="web-seg-btn ${seg === 'cook' ? 'is-active' : ''}" data-df-seg="cook" role="tab" aria-selected="${seg === 'cook'}">灵膳</button>
-          <button type="button" class="web-seg-btn ${seg === 'talisman' ? 'is-active' : ''}" data-df-seg="talisman" role="tab" aria-selected="${seg === 'talisman'}">炼金</button>
-          ${soulQuestActive ? `<button type="button" class="web-seg-btn v2-soul-tab-btn ${seg === 'soul_quest' ? 'is-active' : ''}" data-df-seg="soul_quest" role="tab" aria-selected="${seg === 'soul_quest'}">铸魂●</button>` : ''}
+        <div class="v2-df-nav ${soulQuestActive ? 'is-6' : 'is-5'}" role="tablist" aria-label="洞府百艺分页">
+          ${[
+            { id: 'gather', label: '采集' },
+            { id: 'alchemy', label: '炼丹' },
+            { id: 'forge', label: '锻器' },
+            { id: 'cook', label: '灵膳' },
+            { id: 'talisman', label: '炼金' },
+            ...(soulQuestActive ? [{ id: 'soul_quest', label: '铸魂', cls: 'is-soul' }] : []),
+          ].map((t) => `
+            <button type="button" class="v2-df-tab ${t.cls || ''} ${seg === t.id ? 'is-active' : ''}" data-df-seg="${t.id}" role="tab" aria-selected="${seg === t.id}">
+              ${root.SongUiV2?.dongfuTabSvg ? root.SongUiV2.dongfuTabSvg(t.id) : ''}
+              <span class="v2-df-tab-lbl">${t.label}${t.id === 'soul_quest' ? '<i class="v2-df-soul-dot"></i>' : ''}</span>
+            </button>
+          `).join('')}
         </div>
         ${segPanelHtml}
         <div class="xx-sword-soul-preview">
@@ -11413,7 +11427,9 @@
         ? baseRealmName
         : `${baseRealmName}·${LAYER_CN[Math.max(0, Math.min(9, subNow - 1))] || subNow}层`;
       const swordTitle = w.class_talent?.current?.sword_title || '引仙古剑';
-      const figureSvg = root.InkIcons?.cultivatorFigureSvg?.(rStage, swordTitle) || cultivatorFigureFallbackSvg(rStage);
+      const figureSvg = root.SongUiV2?.heroPortraitHtml
+        ? root.SongUiV2.heroPortraitHtml(w, state.armoryPreviewSkinId)
+        : (root.InkIcons?.cultivatorFigureSvg?.(rStage, swordTitle) || cultivatorFigureFallbackSvg(rStage));
       const eqCount = EQUIP_SLOTS_8.reduce((acc, s) => acc + (findWornBySlot(wornMap, s) ? 1 : 0), 0);
       const totalEqPower = EQUIP_SLOTS_8.reduce((acc, s) => acc + Number(findWornBySlot(wornMap, s)?.score || 0), 0);
       const equipSets = readEquipSets(w, wornMap);
@@ -15671,6 +15687,29 @@
           state.meridianRepickOpen = false;
           playSwordChime('normal');
           renderDrawer(true);
+        }
+        return;
+      }
+      const armorySkinBtn = e.target.closest('[data-armory-skin]');
+      if (armorySkinBtn) {
+        const sid = String(armorySkinBtn.dataset.armorySkin || '');
+        if (sid) {
+          const ownedArr = Array.isArray(state.world?.xx?.wardrobe?.owned) ? state.world.xx.wardrobe.owned : (root.HeroWardrobe?.owned || ['bamboo']);
+          const ownedSet = new Set(['bamboo', ...ownedArr]);
+          if (ownedSet.has(sid)) {
+            state.armoryPreviewSkinId = '';
+            root.HeroWardrobe?.select?.(sid);
+            playSwordChime('normal');
+            renderDrawer(true);
+            const res = await doAction('xx_wardrobe_equip', { skin_id: sid });
+            if (res?.world) root.HeroWardrobe?.syncFromWorld?.(res.world);
+            renderDrawer(true);
+          } else {
+            state.armoryPreviewSkinId = sid;
+            playSwordChime('normal');
+            renderDrawer(true);
+            toast('预览该款水墨立绘 · 前往「设置 → 剑修衣橱」可购置穿戴');
+          }
         }
         return;
       }
