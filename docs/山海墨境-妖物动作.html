@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>山海墨境 · 妖物动作</title>
+<style>
+*{box-sizing:border-box}body{max-width:1230px;margin:auto;padding:24px;background:#f3efe4;color:#283e3b;font:15px system-ui}
+h1{font: bold 30px serif;margin:0 0 8px}p{color:#6a665a}nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+button{background:transparent;color:inherit;border:1px solid #b8b5a5;padding:7px 12px;cursor:pointer;font:inherit;border-radius:4px}
+button.active,button:hover{color:#fff9e8;background:#31524d}main{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+article{text-align:center;border:1px solid #ccc5b2;padding:6px;background:#eae5d6}article button{font-size:13px;border:0}
+svg{display:block;width:100%;aspect-ratio:1}body.dark article{background:#464747;color:#fcf2dc}
+@media(max-width:900px){main{grid-template-columns:repeat(3,1fr)}}@media(max-width:550px){main{grid-template-columns:repeat(2,1fr)}body{padding:12px}}
+</style>
+<h1>山海墨境 · 妖物动作</h1>
+<p>一剑问道　/　七十五种妖物　·　选择动作后可暂停逐帧查看，点击名称导出当前姿态的分层 SVG。</p>
+<nav><select id="book"><option value="bosses">荒灵卷 · 妖王</option><option value="small">荒灵卷 · 小妖</option><option value="old">前卷</option></select><span id="modes"></span><button id="pause">暂停</button><button id="next">下一帧</button>
+<label><input type="checkbox" id="elite">精英</label><label><input type="checkbox" id="dark">深底</label><output></output></nav>
+<main></main>
+<script src="../frontend/ink-expansion.js"></script>
+<script src="../frontend/ink-wilds.js"></script>
+<script src="../frontend/ink-bestiary.js"></script>
+<script>
+const book=window.InkBestiary, $=s=>document.querySelector(s);
+let mode='idle',index=0,paused=false;
+const cards=Object.entries(book.names).map(([id,name])=>{
+ const el=document.createElement('article');
+ el.innerHTML='<div></div><button>'+name+'　↓</button>';
+ el.querySelector('button').onclick=()=>{
+   const a=document.createElement('a'); a.download=id+'-'+mode+'-'+index+'.svg';
+   a.href=URL.createObjectURL(new Blob([el.firstChild.innerHTML],{type:'image/svg+xml'}));
+   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ };
+ $('main').append(el);return {id,el};
+});
+function render(){
+ const page=$('#book').value;
+ for(const {id,el} of cards){
+   el.hidden=page==='old'?!!(InkWilds.bosses[id]||InkWilds.small[id]):!InkWilds[page][id];
+   if(!el.hidden)el.firstChild.innerHTML=book.svg(id,mode,index,$('#elite').checked);
+ }
+ $('output').textContent=(index+1)+' / '+book.modes[mode];
+}
+for(const [id,label] of Object.entries({idle:'待机',walk:'移动',windup:'蓄势',attack:'出手',hurt:'受击'})){
+ const btn=document.createElement('button');btn.textContent=label;btn.classList.toggle('active',mode===id);
+ btn.onclick=()=>{$('#modes .active').classList.remove('active');btn.classList.add('active');mode=id;index=0;render()};
+ $('#modes').append(btn);
+}
+function toggle(){paused=!paused;$('#pause').textContent=paused?'播放':'暂停'}
+function advance(){index=(index+1)%book.modes[mode];render()}
+$('#pause').onclick=toggle;$('#next').onclick=()=>{if(!paused)toggle();advance()};
+$('#book').onchange=$('#elite').onchange=render;$('#dark').onchange=()=>document.body.classList.toggle('dark',$('#dark').checked);
+render();setInterval(()=>{if(!paused&&!document.hidden)advance()},150);
+</script></html>

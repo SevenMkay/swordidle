@@ -75,21 +75,30 @@ PRESERVED_FILES = (
 
 EXPECTED_WEB_HTML_ASSETS = (
     "./sword-idle.css?v=sw84",
-    "./web-world.css?v=sw88-v2",
+    "./web-world.css?v=sw97-maiden",
     "./vendor/three.min.js?v=r147",
     "./ink-icons.js?v=sw68",
     "./cultivation-analytics.js?v=sw60",
-    "./ink-expansion.js?v=beast1",
-    "./ink-bestiary.js?v=beast1",
-    "./ink-mob-3d.js?v=beast1",
-    "./hero-wardrobe.css?v=robe1",
-    "./hero-wardrobe.js?v=veil4",
-    "./webgl-ink-stage.js?v=veil4",
+    "./ink-expansion.js?v=beasts4",
+    "./ink-wilds.js?v=brush2",
+    "./ink-bestiary.js?v=beasts4",
+    "./ink-mob-3d.js?v=beasts4",
+    "./hero-wardrobe.css?v=sw92-wardrobe",
+    "./assets/hero-heads/mh08-data.js?v=wuxia1",
+    "./assets/hero-heads/qing-head-data.js?v=qing2",
+    "./assets/hero-heads/lotus-head-data.js?v=wardrobe3",
+    "./hero-heads.js?v=wardrobe4",
+    "./hero-wardrobe.js?v=wardrobe4",
+    "./ink-flying-swords.js?v=sw143",
+    "./ink-sword-arts.js?v=sw143",
+    "./webgl-ink-stage.js?v=sw143",
     "./webgl-ceremonies.js?v=sw54",
-    "./ink-landscape.js?v=sw69",
-    "./webgl-big-world.js?v=robe1",
+    "./ink-landscape.js?v=sw141",
+    "./ink-architecture.js?v=sw141",
+    "./ink-domains.js?v=sw140",
+    "./webgl-big-world.js?v=sw143",
     "./sword-spirit-art.js?v=sw54",
-    "./web-world.js?v=sw88-v2",
+    "./web-world.js?v=sw142",
 )
 
 VIEWPORT_W = 1280
@@ -400,6 +409,7 @@ async def verify_pc_launch(
     timeout: float,
     expect_2d_fallback: bool,
     screenshot_dir: Path | None,
+    isolated: bool = False,
 ) -> None:
     mode_tag = "Launch 2 (2D Fallback)" if expect_2d_fallback else "Launch 1 (WebGL 3D)"
     prefix = "launch2_2d" if expect_2d_fallback else "launch1_webgl"
@@ -516,6 +526,64 @@ async def verify_pc_launch(
                 f"isReady=True, is2DFallback={ready_info['is2d']}, power={ready_info['powerText']}"
             )
 
+            if not expect_2d_fallback:
+                paths = await cdp.eval_js("""(() => {
+                  const {walk} = window.InkArchitecture;
+                  const checks = [walk(0, 0, false) === 0, walk(0, 0, true) === 0,
+                    walk(0, 10, true) === .75, walk(0, 10, false) === 0,
+                    walk(-121.07, 30.5, true, -1) > .8, walk(-128.4, 136.4, false, -1) > .8];
+                  for (const s of [-1,1]) {
+                    for (const d of [-1,1]) {
+                      const x=11.51*s, z=17.58*d;
+                      checks.push(walk(x,z,false)>.85,walk(x,z,true)===0,
+                        walk(x,z-3,false)<.15,walk(x,z+3,false)<.15);
+                    }
+                    const x=s<0?-14.8:14.2,z=s<0?4.5:5.2,yaw=s<0 ? .72 : -.68;
+                    const dx=x+3.32*Math.sin(yaw)-s*1.534,dz=z+3.32*Math.cos(yaw)-11.333;
+                    let prev=.75;
+                    for(let j=0;j<=30;j++){
+                      const y=walk(s*1.534+dx*j/30,11.333+dz*j/30,true);
+                      checks.push(y>=.74 && Math.abs(y-prev)<.11);
+                      prev=y;
+                    }
+                    checks.push(Math.abs(prev-1.57)<.02);
+                  }
+                  return checks.every(Boolean);
+                })()""")
+                check_true(paths, "Bridge and wharf walk heights inconsistent across the two maps")
+                print("[PASS] Four town bridges, two fishing walks, wharf and two exterior crossings")
+
+            # Optional live boss round trip. Only the test server may receive game actions.
+            if isolated and not expect_2d_fallback and os.environ.get("SWORDIDLE_TOMB_REVIEW") == "1":
+                await cdp.key_press("Digit4", "4", 52)
+                await asyncio.sleep(.6)
+                await cdp.eval_js("""document.querySelector('[data-adv-hub-enter="tomb"]')?.click()""")
+                await asyncio.sleep(.5)
+                await cdp.eval_js("""document.querySelector('[data-select-tomb-layer="1"]')?.click()""")
+                await asyncio.sleep(.5)
+                if screenshot_dir:
+                    await cdp.capture_screenshot(screenshot_dir / "tomb-entry.png")
+                await cdp.eval_js("""document.querySelector('[data-boss-id="tomb_1"]')?.click()""")
+                for _ in range(40):
+                    await asyncio.sleep(.2)
+                    if await cdp.eval_js("WebGLBigWorld.getWorldState().domainId"):
+                        break
+                await asyncio.sleep(.65)
+                if screenshot_dir:
+                    await cdp.capture_screenshot(screenshot_dir / "tomb-battle.png")
+                current = await cdp.eval_js("WebGLBigWorld.getWorldState().domainId")
+                check_true(current in ("old_huai", "jade_qilin"), f"First challenge did not load: {current}")
+                await cdp.eval_js("document.querySelector('#btn-boss-retreat').click()")
+                for _ in range(40):
+                    await asyncio.sleep(.2)
+                    if not await cdp.eval_js("WebGLBigWorld.getWorldState().domainId"):
+                        break
+                check_true(not await cdp.eval_js("WebGLBigWorld.getWorldState().domainId"), "Retreat failed")
+                check_true(not (cdp.page_errors or cdp.console_errors or cdp.http_errors),
+                           str(cdp.page_errors + cdp.console_errors + cdp.http_errors))
+                print("[PASS] Entered and left a server-backed sword tomb battle")
+                return
+
             # Optional art review on the isolated server. Keep the normal acceptance run unchanged.
             if screenshot_dir and not expect_2d_fallback and os.environ.get("SWORDIDLE_SCENERY_REVIEW") == "1":
                 await cdp.eval_js("""(() => {
@@ -523,20 +591,42 @@ async def verify_pc_launch(
                     style.textContent='body * {visibility:hidden!important} #web-world-canvas{visibility:visible!important}';
                     document.head.append(style);
                 })()""")
-                areas = await cdp.eval_js("WebGLBigWorld.LANDMARKS.map(l=>l.id)")
-                for region in areas + ["reef"]:
-                    await cdp.eval_js("""(id=>{
-                        const world=WebGLBigWorld;
-                        if(id!=='reef')return world.teleportToLandmark(id);
-                        const list=world.LANDMARKS;
-                        list.push({...list[0],id,x:146,z:134,isTown:false});
-                        try{return world.teleportToLandmark(id)}finally{list.pop()}
-                    })(""" + json.dumps(region) + ")")
-                    await asyncio.sleep(.83)
-                    await cdp.capture_screenshot(screenshot_dir / f"scene-{region}.png")
+                # An engine-only switch gets reverted by the next world snapshot.
+                # Only click the map switch on the temporary save copy.
+                regions = {
+                    "qingyun_world": ["sanctum", "tomb", "pillars", "crimson", "frost", "lotus", "reef"],
+                    "fishing_village": ["village", "bamboo", "grove", "brook", "foothill", "stream"],
+                }
+                count = 0
+                for map_id, locations in regions.items():
+                    if await cdp.eval_js("WebGLBigWorld.getWorldMap()") != map_id:
+                        if not isolated:
+                            continue
+                        await cdp.eval_js(
+                            f"""document.querySelector('#web-world-map-pills [data-world-map-switch="{map_id}"]').click()"""
+                        )
+                        for _ in range(60):
+                            await asyncio.sleep(.1)
+                            if await cdp.eval_js("WebGLBigWorld.getWorldMap()") == map_id:
+                                break
+                        else:
+                            raise PcWorldCheckFailure(f"Could not switch isolated save to {map_id}")
+                    for region in locations:
+                        await cdp.eval_js("""(id=>{
+                            const world=WebGLBigWorld;
+                            if(id!=='reef')return world.teleportToLandmark(id==='village'?'sanctum':id);
+                            const list=world.LANDMARKS;
+                            list.push({...list[0],id,x:146,z:134,isTown:false});
+                            try{return world.teleportToLandmark(id)}finally{list.pop()}
+                        })(""" + json.dumps(region) + ")")
+                        await asyncio.sleep(.83)
+                        check_true(await cdp.eval_js("WebGLBigWorld.getWorldMap()") == map_id,
+                                   f"Unexpected map while capturing {region}")
+                        await cdp.capture_screenshot(screenshot_dir / f"scene-{region}.png")
+                        count += 1
                 check_true(not (cdp.page_errors or cdp.console_errors or cdp.http_errors),
                            str(cdp.page_errors + cdp.console_errors + cdp.http_errors))
-                print(f"[PASS] {len(areas)+1} scenery views")
+                print(f"[PASS] {count} scenery views")
                 return
 
             # Verify InkBestiary & InkMob3D modules are loaded and ready
@@ -925,7 +1015,7 @@ async def verify_pc_launch(
                 if tab_id == "settings" and not expect_2d_fallback:
                     robe = await cdp.eval_js(Path(__file__).with_name("check_hero_wardrobe.js").read_text(encoding="utf8"))
                     check_true(robe == "ok", f"Hero wardrobe: {robe}")
-                    print("[PASS] All five wardrobe selections updated the live hero and local storage")
+                    print("[PASS] All five wardrobe selections updated the live hero")
                 if idx == 1 and screenshot_dir is not None:
                     await cdp.capture_screenshot(screenshot_dir / f"{prefix}_drawer.png")
 
@@ -1116,11 +1206,13 @@ async def verify_pc_launch(
               for (let stage=2;stage<=6;stage++) {
                 sync({bossMode:false});
                 for (const life of [1,.5]) {
-                  encounter={bossMode:true,bossRealmStage:stage,bossLife:life};
+                  const species=InkExpansion.form(stage,life);
+                  encounter={bossMode:true,bossRealmStage:stage-1,bossLife:life,tombSpecies:species};
                   sync(encounter);
                   await new Promise(requestAnimationFrame);
                   await new Promise(requestAnimationFrame);
-                  // The five persistent field bosses coexist with the active challenge.
+                  if(!world.is2DFallback() && (world.getWorldState().domainId!==species ||
+                     world.getMinimapData().mobs.some(m=>!m.isBoss || m.isFieldBoss))) return ids;
                   const list = world.getMinimapData().mobs.filter(m=>m.isBoss && !m.isFieldBoss);
                   if (list.length!==1 || list[0].species!==InkExpansion.form(stage,life)) return ids;
                   ids.push(list[0].species);
@@ -1132,8 +1224,45 @@ async def verify_pc_launch(
             await asyncio.sleep(.42)
             if screenshot_dir is not None:
                 await cdp.capture_screenshot(screenshot_dir / f"{prefix}_giant.png")
+            # Use client-only test damage against the preview boss. No progress or save changes.
+            cast = await cdp.eval_js("""(() => {
+              const world = WebGLBigWorld;
+              const arts = Object.keys(InkSwordArts.skills);
+              const hit = world.castElementalSpellAtLocked({spellId:'fire_l3_c',element:'fire',dmg:1});
+              return [arts.length,hit.hit];
+            })()""")
+            check_true(cast == [65, True], f"[{mode_tag}] Flying sword cast failed: {cast}")
+            await asyncio.sleep(.32)
+            if screenshot_dir is not None:
+                await cdp.capture_screenshot(screenshot_dir / f"{prefix}_wings.png")
             await cdp.eval_js("window.finishBossPreview()")
-            print(f"[PASS] {mode_tag} ten distinct boss forms")
+            check_true(await cdp.eval_js("!WebGLBigWorld.getWorldState().domainId && WebGLBigWorld.getMinimapData().mobs.some(m=>!m.isBoss)"),
+                       "Open world not restored on leaving the tomb")
+            print(f"[PASS] {mode_tag} ten distinct boss forms and return to world")
+
+            # Exercise both patrol rotations without awarding loot or changing the player's save.
+            patrol = await cdp.eval_js("""(() => {
+              const world=WebGLBigWorld, map=world.getWorldMap(), field=InkWilds.field;
+              const seen=new Set(), small=new Set(), counts=[];
+              try {
+                for (const round of [0,1]) {
+                  InkWilds.field=zone=>field(zone,round);
+                  for (const next of ['qingyun_world','fishing_village']) {
+                    world.setWorldMap(next);
+                    const mobs=world.getMinimapData().mobs;
+                    counts.push(mobs.filter(m=>m.isFieldBoss).length);
+                    for(const m of mobs){
+                      if(m.isFieldBoss && InkWilds.bosses[m.species]) seen.add(m.species);
+                      if(InkWilds.small[m.species])small.add(m.species);
+                    }
+                  }
+                }
+              } finally { InkWilds.field=field; world.setWorldMap(map); }
+              return {count:seen.size,small:small.size,counts};
+            })()""")
+            check_true(patrol["count"] == 10 and patrol["counts"] == [4, 1, 4, 1] and patrol["small"] == 20,
+                       f"[{mode_tag}] wild patrol spawns: {patrol}")
+            print(f"[PASS] {mode_tag} 20 wild beasts and 10 field bosses across both maps")
 
             # Final error assertions (including WebGL shader compilation / runtime errors)
             shader_errs = [e for e in cdp.console_errors if "shader" in e.lower() or "webgl" in e.lower() or "glsl" in e.lower()]
@@ -1188,6 +1317,7 @@ def main() -> int:
                     edge_path=args.edge_path,
                     timeout=args.timeout,
                     expect_2d_fallback=False,
+                    isolated=args.spawn_server,
                     screenshot_dir=screenshot_dir,
                 )
             )

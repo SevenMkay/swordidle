@@ -2479,7 +2479,7 @@ class SwordWorldEngine:
 
         tags = []
         if trinity:
-            tags.append("⚔️ 三才剑阵 (战法牧齐备 · 攻+25% · 离线+30%)")
+            tags.append("⚔️ 三才剑阵 (攻守疗齐备 · 攻+25% · 离线+30%)")
         if has_tank:
             tags.append("🛡️ 玄盾护阵 (全队承伤-30%)")
         if has_ctrl:
@@ -5287,14 +5287,17 @@ class SwordWorldEngine:
         if gear_tier_override is not None:
             eff_stage = max(eff_stage, max(0, int(gear_tier_override) - 1))
 
-        if eff_stage <= 1:
+        if eff_stage <= 0:
             mat_pool = ["beast_bone", "beast_hide", "copper_ore", "tin_ore", "bronze_ingot"]
             sand_id = "sand_t1"
-        elif eff_stage <= 3:
+        elif eff_stage == 1:
             mat_pool = ["hard_bone", "hard_hide", "iron_ore", "iron_ingot", "jade_shard"]
             sand_id = "sand_t2"
+        elif eff_stage == 2:
+            mat_pool = ["spirit_bone", "spirit_hide", "dark_iron_ore", "dark_iron_ingot", "jade_shard"]
+            sand_id = "sand_t3"
         else:
-            mat_pool = ["spirit_bone", "spirit_hide", "dark_iron_ore", "spirit_silver_ore", "star_iron_ore", "dark_iron_ingot", "jade_shard"]
+            mat_pool = ["spirit_bone", "spirit_hide", "spirit_silver_ore", "star_iron_ore", "mithril_ingot", "jade_shard"]
             sand_id = "sand_t3"
 
         mat_id = random.choice(mat_pool)
@@ -5304,7 +5307,7 @@ class SwordWorldEngine:
 
         tier = max(int(min_tier), 2 if elite else 0)
         tier = max(0, min(int(max_tier), tier))
-        qual_by_tier = ["common", "fine", "rare", "epic", "legendary", "legendary"]
+        qual_by_tier = ["common", "uncommon", "rare", "epic", "legendary", "legendary"]
         qual = qual_by_tier[max(0, min(len(qual_by_tier) - 1, tier))]
         tier_name = XIANXIA_TIER_NAMES[max(0, min(len(XIANXIA_TIER_NAMES) - 1, tier))]
 

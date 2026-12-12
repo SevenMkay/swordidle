@@ -85,6 +85,11 @@
     { id: 'lotus',    name: '青莲秘境', short: '秘境', x: -134, z: 142,  territoryR: 42, color: '#3b7a67', isTown: false, reqStage: 7, ring: 3, tierTag: '七阶 · 仙道', desc: '悬浮玉莲 · 碧翅莲蝶与莲蓬童子守境',      palette: { ground: '#4c8273', rim: '#276b58', wash: '#7aad9e' } },
   ];
 
+  // 地形、地表设色和模型共用同一组地标，扩城时随路径一起迁移。
+  const sites = Object.fromEntries(LANDMARKS.map(site => [site.id, site]));
+  const siteGLSL = id => 'vec2(' + sites[id].x.toFixed(2) + ',' + sites[id].z.toFixed(2) + ')';
+  const teaHouse = { x: sites.bamboo.x + 3.8, z: sites.bamboo.z - 4.0 };
+
   // 放射状同心古道网：3倍扩建仙镇四门 (±33.5) -> 四大新手圈 -> 中圈三境 & 外圈三秘境 + 东海古剑礁
   const WORLD_ROADS = [
     // Ring 0 -> Ring 1（四方新手主道）
@@ -430,29 +435,29 @@
       h *= (1.0 - ascBlend);
     }
 
-    // Ring 1: 幽篁竹海 (58, -10) 温润竹岭
-    const dBamboo = Math.hypot(x - 58, z + 10);
+    // Ring 1: 幽篁竹海 温润竹岭
+    const dBamboo = Math.hypot(x - sites.bamboo.x, z - sites.bamboo.z);
     if (dBamboo < 22.0) {
       const blend = 1.0 - smoothstepJS(9.0, 22.0, dBamboo);
       h = h * (1.0 - blend) + (0.68 + Math.sin(x * 0.16) * 0.14) * blend;
     }
 
-    // Ring 1: 碧溪浅滩 (-58, 10) 平缓溪滩
-    const dBrook = Math.hypot(x + 58, z - 10);
+    // Ring 1: 碧溪浅滩 平缓溪滩
+    const dBrook = Math.hypot(x - sites.brook.x, z - sites.brook.z);
     if (dBrook < 22.0) {
       const blend = 1.0 - smoothstepJS(9.0, 22.0, dBrook);
       h = h * (1.0 - blend) + 0.16 * blend;
     }
 
-    // Ring 1: 百草灵坡 (8, 58) 缓升梯田药坡
-    const dGrove = Math.hypot(x - 8, z - 58);
+    // Ring 1: 百草灵坡 缓升梯田药坡
+    const dGrove = Math.hypot(x - sites.grove.x, z - sites.grove.z);
     if (dGrove < 22.0) {
       const blend = 1.0 - smoothstepJS(9.0, 22.0, dGrove);
-      h = h * (1.0 - blend) + (0.58 + Math.max(0, (z - 52) * 0.04)) * blend;
+      h = h * (1.0 - blend) + (0.58 + Math.max(0, (z - sites.grove.z + 6) * 0.04)) * blend;
     }
 
-    // Ring 1: 青石古道 (-8, -58) 平整松岭山道
-    const dFoothill = Math.hypot(x + 8, z + 58);
+    // Ring 1: 青石古道 平整松岭山道
+    const dFoothill = Math.hypot(x - sites.foothill.x, z - sites.foothill.z);
     if (dFoothill < 22.0) {
       const blend = 1.0 - smoothstepJS(9.0, 22.0, dFoothill);
       h = h * (1.0 - blend) + 0.54 * blend;
@@ -500,10 +505,10 @@
       h = h * (1.0 - blend) + 0.28 * blend;
     }
 
-    // 水系凹陷：蜿蜒墨溪河床 + (-126, 20) 墨溪寒潭 + (-58, 10) 碧溪浅滩溪湾 + (146, 134) 东海礁湾
+    // 水系凹陷：蜿蜒墨溪河床 + (-126, 20) 墨溪寒潭 + 碧溪浅滩溪湾 + (146, 134) 东海礁湾
     const dStream = Math.abs(x - streamCenterX(z));
     const dPond = Math.hypot(x + 126, z - 20);
-    const dBrookPond = Math.hypot(x + 58, z - 10);
+    const dBrookPond = dBrook;
     const dReefBay = Math.hypot(x - 150, z - 138);
     const streamDip = -0.60 * (1.0 - smoothstepJS(2.2, 6.2, dStream));
     const pondDip = -0.84 * (1.0 - smoothstepJS(6.0, 14.0, dPond));
@@ -704,7 +709,12 @@
         float brokenMask = smoothstep(0.12, 0.42, slabRand + rdBest.x * 0.52);
         vec3 slabLight = mix(vec3(0.920, 0.896, 0.844), vec3(0.842, 0.822, 0.774), slabRand);
         vec3 mortarCol = vec3(0.64, 0.63, 0.58);
-        vec3 roadCol = mix(mortarCol, slabLight, mix(0.45, 1.0, slabInside * brokenMask));
+        vec3 roadCol = mix(mortarCol, slabLight, mix(0.34, 1.0, slabInside * brokenMask));
+        // Damp stone and intermittent moss where the joints meet the verge.
+        float patina = noise2(xz*vec2(6.3,4.2) + q*1.6);
+        float flecks = smoothstep(.59,.85,stoneWear*.52+patina*.48);
+        roadCol = mix(roadCol,vec3(.355,.438,.342),flecks*(.34+.39*(1.-slabInside)));
+        roadCol += .052*(patina-.53);
         float roadFade = smoothstep(0.10, 0.74, rdBest.x) * 0.84;
         col = mix(col, roadCol, roadFade);
       }
@@ -737,6 +747,15 @@
             vec3 stoneVar = mix(paperStone * 0.955, paperStone * 1.015, tileRand * 0.7 + splashSub * 0.3);
             vec3 softMortar = vec3(0.76, 0.74, 0.68);
             vec3 flagCol = mix(softMortar, stoneVar, softSeam);
+            // Twin inlaid stone borders, worn into the paving along the four avenues.
+            float lane = min(abs(xz.x), abs(xz.y));
+            float wear = noise2(xz*2.6) * .27 + splashSub*.35 + .38;
+            float border = 1. - smoothstep(.12,.20,abs(lane-2.65));
+            float fine = 1. - smoothstep(.013,.068,abs(lane-2.31));
+            float end = smoothstep(6.35,7.25,rOrigin);
+            float gap = smoothstep(.01,.08,fract(max(abs(xz.x),abs(xz.y))*.79));
+            flagCol = mix(flagCol,vec3(.28,.42,.397),end*wear*(border*.69*gap+fine*.64));
+            flagCol = mix(flagCol,vec3(.60,.655,.58),end*.32*smoothstep(3.,4.9,lane)*wear);
             col = mix(col, flagCol, smoothstep(0.02, 0.78, plazaMask) * 0.88);
           }
 
@@ -781,8 +800,8 @@
         biomeMaskMax = max(biomeMaskMax, tombMask);
       }
 
-      // (c) 幽篁竹海 (58, -10)：明净生宣留白 + 清润石绿竹青大写意泼墨（Ring 1 东新手境）
-      vec2 vBamboo = xz - vec2(58.0, -10.0);
+      // (c) 幽篁竹海：明净生宣留白 + 清润石绿竹青大写意泼墨（Ring 1 东新手境）
+      vec2 vBamboo = xz - ${siteGLSL('bamboo')};
       float dBamboo = length(vBamboo);
       if (dBamboo < 38.0) {
         float bmMask = smoothstep(36.0, 10.0, dBamboo + (splash - 0.5) * 6.8);
@@ -803,8 +822,8 @@
         biomeMaskMax = max(biomeMaskMax, bmMask);
       }
 
-      // (c2) 碧溪浅滩 (-58, 10)：清浅碧水青苇宣纸晕染（Ring 1 西新手境）
-      vec2 vBrook = xz - vec2(-58.0, 10.0);
+      // (c2) 碧溪浅滩：清浅碧水青苇宣纸晕染（Ring 1 西新手境）
+      vec2 vBrook = xz - ${siteGLSL('brook')};
       float dBrook = length(vBrook);
       if (dBrook < 38.0) {
         float bkMask = smoothstep(36.0, 10.0, dBrook + (splash - 0.5) * 6.4);
@@ -821,8 +840,8 @@
         biomeMaskMax = max(biomeMaskMax, bkMask);
       }
 
-      // (c3) 百草灵坡 (8, 58)：温润翠绿梯田药坡设色（Ring 1 南新手境）
-      vec2 vGrove = xz - vec2(8.0, 58.0);
+      // (c3) 百草灵坡：温润翠绿梯田药坡设色（Ring 1 南新手境）
+      vec2 vGrove = xz - ${siteGLSL('grove')};
       float dGrove = length(vGrove);
       if (dGrove < 38.0) {
         float grMask = smoothstep(36.0, 10.0, dGrove + (splash - 0.5) * 6.4);
@@ -838,8 +857,8 @@
         biomeMaskMax = max(biomeMaskMax, grMask);
       }
 
-      // (c4) 青石古道 (-8, -58)：温雅苍松暖石古道（Ring 1 北新手境）
-      vec2 vFoot = xz - vec2(-8.0, -58.0);
+      // (c4) 青石古道：温雅苍松暖石古道（Ring 1 北新手境）
+      vec2 vFoot = xz - ${siteGLSL('foothill')};
       float dFoot = length(vFoot);
       if (dFoot < 38.0) {
         float ftMask = smoothstep(36.0, 10.0, dFoot + (splash - 0.5) * 6.4);
@@ -963,10 +982,10 @@
         col = mix(col, rfCol, rfMask * 0.82);
       }
 
-      // 3. 蜿蜒流淌墨溪 + 墨溪寒潭 (-126, 20) + 碧溪浅滩 (-58, 10) + 东海礁湾 (150, 138)
+      // 3. 蜿蜒流淌墨溪 + 墨溪寒潭 (-126, 20) + 碧溪浅滩 + 东海礁湾 (150, 138)
       float dStream = abs(xz.x - streamCenter(xz.y));
       float dPond = length(xz - vec2(-126.0, 20.0));
-      float dBrookWater = length(xz - vec2(-76.0, 12.0));
+      float dBrookWater = length(xz - ${siteGLSL('brook')});
       float dReefBay = length(xz - vec2(150.0, 138.0));
       vec2 bankWarp = vec2(noise2(xz*.23+q),noise2(xz*.42-q));
       float bankFbm = (splash - 0.5) * 1.45 + dot(bankWarp-.5,vec2(3.4,1.45));
@@ -2494,6 +2513,7 @@
     const floatingRunestones3d = [];
     const reefFoamRings3d = [];
     const fieldBossRespawnTimers = Object.create(null);
+    const fieldBossRounds = Object.create(null);
     const horizonMats = [];
     const mistMats = [];
     const worldShaderMats = [];  // 扁平化追踪所有需同步 uTime 的 ShaderMaterial
@@ -2568,6 +2588,82 @@
 
     // 战斗与特效对象池
     const mobs = [];
+    // A tomb battle borrows the current world coordinates; it owns only the
+    // arena and its one guardian. Do not despawn/re-roll field packs on exit.
+    let countryside = null;
+    let swordArts = null;
+    let encounter = null;
+    let tombSpecies = '';
+    function constrainToDomain(p, pad = 0) {
+      const o = encounter.origin;
+      const dx = p.x-o.x, dz = p.z-o.z;
+      const r = Math.hypot(dx,dz), limit = root.InkDomains.radius - pad;
+      if (r > limit) {
+        p.x = o.x + dx * limit/r;
+        p.z = o.z + dz * limit/r;
+      }
+    }
+
+    function syncDomain(id) {
+      if (mode2D || !countryside || !root.InkDomains) return;
+      if (encounter && encounter.stage.spec.id === id) return;
+      if (!encounter && !id) return;
+      swordArts?.clear();
+      document.body.classList.toggle('in-tomb-domain', Boolean(root.InkDomains.byId[id]));
+      if (!root.InkDomains.byId[id]) {
+        if (!encounter) return;
+        const old = encounter;
+        encounter = null;
+        old.stage.dispose();
+        for (const d of groundDrops) if (d.group) d.group.visible = !d.hidden;
+        for (const c of bossChests) if (c.group) c.group.visible = true;
+        countryside.visible = true;
+        for (const m of old.pack) {
+          if (m.mesh) scene.add(m.mesh);
+          mobs.push(m);
+        }
+        heroPos.copy(old.entry);
+        heroVel.x = heroVel.z = 0;
+        roamAnchor = old.anchor;
+        moveTarget = null;
+        return;
+      }
+
+      const stage = root.InkDomains.create(id);
+      if (!encounter) {
+        const entry = heroPos.clone();
+        const origin = entry.clone();
+        origin.z -= 3.2;
+        const scale = Math.min(1,(WORLD_RADIUS-16)/Math.max(1,Math.hypot(origin.x,origin.z)));
+        origin.x *= scale;
+        origin.z *= scale;
+        const pack = [];
+        for (let i=mobs.length-1;i>=0;i--) {
+          const m = mobs[i];
+          if (m.isBoss && !m.isFieldBoss) continue;
+          if (m.mesh) scene.remove(m.mesh);
+          pack.push(m);
+          mobs.splice(i,1);
+        }
+        pack.reverse();
+        for (const item of [...groundDrops, ...bossChests]) {
+          if (item.group) item.group.visible = false;
+        }
+        encounter = { entry, origin, pack, anchor:roamAnchor, stage };
+        countryside.visible = false;
+        if (rallyState.active) cancelRally();
+        moveTarget = null;
+        heroPos.set(origin.x,origin.y,origin.z+3.2);
+        heroVel.x = heroVel.z = 0;
+        manualLockedMob = hoveredMob = lockedTargetMob = focusedCombatMob = lastHitMob = null;
+        roamAnchor = {x:origin.x,z:origin.z,id:''};
+      } else {
+        encounter.stage.dispose();
+        encounter.stage = stage;
+      }
+      stage.group.position.copy(encounter.origin);
+      scene.add(stage.group);
+    }
     const demonPool = Object.create(null);
     const slashFX = [];
     const slashMatPool = [];
@@ -4428,6 +4524,7 @@
       tex.minFilter = THREE.LinearFilter;
       tex.magFilter = THREE.LinearFilter;
       tex.generateMipmaps = false;
+      tex.encoding = THREE.sRGBEncoding;
       const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
       mat.userData = { _sharedMat: true };
       _thatchRoofMat = mat;
@@ -5972,6 +6069,7 @@
     function registerBiomeGroup3D(id, x, z, radius = 88) {
       const grp = new THREE.Group();
       scene.add(grp);
+      grp.userData.biome = id;
       biomeGroups3d.push({ id, group: grp, x, z, radius });
       return grp;
     }
@@ -6081,7 +6179,7 @@
 
     /* 宋画李唐/马远「斧劈皴」棱角层叠奇石几何体（用于落霞/玄霜/青莲危崖与古剑冢乱石基座） */
     function createAxeCutCragGeo(seed = 1.0) {
-      const geo = new THREE.CylinderGeometry(0.18, 1.15, 3.2, 6, 5);
+      const geo = new THREE.CylinderGeometry(0.53, 1.15, 3.2, 9, 8);
       geo.translate(0, 1.45, 0);
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
@@ -6092,12 +6190,16 @@
         const ang = Math.atan2(z, x);
         // 斧劈硬折切面 + 阶梯状断崖收分
         const stepCut = Math.floor(t * 4.0) * 0.08;
+        const rib = Math.sin(ang * 5.0 + seed + t * 1.75);
+        const ledge = Math.sin(ang * 3.0 + seed * 2.0 + Math.floor(t * 3.0) * 0.65);
+        x *= 1 + rib * 0.14 + ledge * 0.17;
+        z *= 1 + rib * 0.12 + ledge * 0.11;
         const facet = 0.78 + 0.34 * Math.abs(Math.cos(ang * 2.5 + seed)) + 0.16 * Math.sin(y * 2.1 + seed * 1.7);
         const leanX = Math.sin(seed * 1.9) * 0.45 * t * t;
         const leanZ = Math.cos(seed * 1.3) * 0.28 * t * t;
         x = x * (facet - stepCut * 0.35) + leanX;
         z = z * (facet * 0.84) + leanZ;
-        if (t > 0.85) y += Math.sin(ang * 2.0 + seed) * 0.32;
+        if (t > 0.85) y += Math.sin(ang * 2.0 + seed) * 0.16 + x * 0.23;
         pos.setXYZ(i, x, y, z);
       }
       geo.computeVertexNormals();
@@ -6502,8 +6604,11 @@
       buildIsometricFieldProps();
       if (root.InkLandscape) root.InkLandscape.create({
         scene, landmarks: LANDMARKS, roads: WORLD_ROADS, terrain: terrainHeight,
+        town: qingyunHubGroup, village: villageHubGroup, river: streamCenterX,
+        bambooRoots: bambooStalks.filter(b => b.group.userData.biome === 'bamboo').map(b => b.pivot.position),
+        terraces: ASCENSION_TERRACES, worldRadius: WORLD_RADIUS,
         hero: heroPos, mood: _envMood, clock: groundMat.uniforms.uTime, pois: explorePois,
-        groundSize: GROUND_SIZE, segments: groundGeo.parameters.widthSegments, sceneryOnly,
+        groundSize: GROUND_SIZE, segments: groundGeo.parameters.widthSegments, groundPositions: gPos, sceneryOnly,
         fogColor: _fogCol,
       });
       buildGroundedSplashDecals3D();
@@ -6600,6 +6705,13 @@
           flapSpd: bs.flapSpd,
         });
       }
+
+      // Parent static environment once, so portal changes never overwrite
+      // visibility flags controlled by the two world maps and distance culling.
+      countryside = new THREE.Group();
+      countryside.name = '山海大世界';
+      for (const child of scene.children.slice()) countryside.add(child);
+      scene.add(countryside);
 
       // 4.7 主角挂载根节点与脚底手绘破墨灵环
       heroRoot = new THREE.Group();
@@ -7118,8 +7230,10 @@
     }
 
     function setWorldMap(mapId) {
+      if (encounter) return activeWorldMap;
       const next = (mapId === 'qingyun_world') ? 'qingyun_world' : 'fishing_village';
       if (_worldMapAppliedOnce && next === activeWorldMap) return activeWorldMap;
+      swordArts?.clear();
       activeWorldMap = next;
       _worldMapAppliedOnce = true;
       roamAnchor = null;
@@ -7132,15 +7246,11 @@
         for (let i = mobs.length - 1; i >= 0; i--) {
           const m = mobs[i];
           const lm = getLandmarkForPoint(m.homeX ?? m.x, m.homeZ ?? m.z);
-          const bid = lm ? lm.id : 'sanctum';
+          const bid = m.fieldBossId || (lm ? lm.id : 'sanctum');
           const allowed = (next === 'fishing_village')
             ? (Number(m.reqStage || 0) <= 1 && isBiomeAllowedInWorldMap(bid, next))
             : (Number(m.reqStage || 0) >= 2 && isBiomeAllowedInWorldMap(bid, next));
-          if (!allowed) {
-            if (m.mesh && scene) scene.remove(m.mesh);
-            if (manualLockedMob === m) manualLockedMob = null;
-            mobs.splice(i, 1);
-          }
+          if (!allowed) removeMobAt(i);
         }
       }
       if (ready && (scene || mode2D)) {
@@ -7153,10 +7263,14 @@
           let guard = 0;
           while (mobs.length < targetMin && guard < 24) {
             const idx = allowedIndices[guard % allowedIndices.length];
-            spawnWorldMob(idx, null, true);
+            // 切图后的头几批依次补齐本地荒灵，随后恢复常规混刷。
+            const local = root.InkWilds?.habitats[LANDMARKS[idx].id];
+            const species = local && Object.keys(local)[Math.floor(guard / allowedIndices.length)];
+            spawnWorldMob(idx, species || null, true);
             guard++;
           }
         }
+        spawnWorldFieldBosses();
       }
       return activeWorldMap;
     }
@@ -7201,7 +7315,7 @@
       const sillGeo = markSharedGeo(new THREE.CylinderGeometry(0.42, 0.26, 0.16, 6));
       const chamberGeo = markSharedGeo(new THREE.CylinderGeometry(0.22, 0.22, 0.44, 6));
       const lanternRoofGeo = markSharedGeo((() => {
-        const g = new THREE.ConeGeometry(0.76, 0.46, 6, 3);
+        const g = new THREE.ConeGeometry(0.63, 0.46, 6, 3);
         const rp = g.attributes.position;
         for (let i = 0; i < rp.count; i++) {
           const y = rp.getY(i);
@@ -7214,7 +7328,7 @@
         g.computeVertexNormals();
         return g;
       })());
-      const finialGeo = markSharedGeo(new THREE.OctahedronGeometry(0.09, 0));
+      const finialGeo = markSharedGeo(new THREE.OctahedronGeometry(0.137, 0));
       const coreGeo = markSharedGeo(new THREE.OctahedronGeometry(0.115, 0));
       const coreMat = new THREE.MeshBasicMaterial({ color: '#d8a252' });
       coreMat.userData = { _sharedMat: true };
@@ -7245,13 +7359,13 @@
         const sill = new THREE.Mesh(sillGeo, getSharedEnvInkMat('#474540', { baseAo: 0.20 }));
         sill.position.y = 1.58;
         lantern.add(sill);
-        const chamber = new THREE.Mesh(chamberGeo, getSharedBasicMat('#302c27', false, 0.62));
+        const chamber = new THREE.Mesh(chamberGeo, getSharedBasicMat('#edac5d', false, 0.81));
         chamber.position.y = 1.84;
         lantern.add(chamber);
-        const roof = new THREE.Mesh(lanternRoofGeo, getSharedEnvInkMat('#212527', { doubleSide: true, baseAo: 0.15, rimWidth: 0.38 }));
+        const roof = new THREE.Mesh(lanternRoofGeo, getSharedEnvInkMat('#485557', { doubleSide: true, baseAo: 0.12, rimWidth: 0.38 }));
         roof.position.y = 2.25;
         lantern.add(roof);
-        const finial = new THREE.Mesh(finialGeo, getSharedEnvInkMat('#181c20', { baseAo: 0.10 }));
+        const finial = new THREE.Mesh(finialGeo, getSharedEnvInkMat('#c99e60', { baseAo: 0.10 }));
         finial.position.y = 2.52;
         lantern.add(finial);
         const core = new THREE.Mesh(coreGeo, coreMat);
@@ -7466,7 +7580,8 @@
         eaveTrim.position.y = 3.58;
         pg.add(eaveTrim);
 
-        const roof1 = new THREE.Mesh(pavLowerRoofGeo, roofTileMatLower);
+        const glaze = pv.isWarp ? '#accfe8' : pv.pillar === '#6e2c22' ? '#f6d7bc' : '#a5e0ce';
+        const roof1 = new THREE.Mesh(pavLowerRoofGeo, getInkTileRoofMat(glaze));
         roof1.position.y = 3.60;
         pg.add(roof1);
 
@@ -7480,24 +7595,26 @@
         }
 
         // 2E. 二层重檐阁身 + 上檐筒瓦歇山顶 + 雕刻正脊与鸱吻翘角
+        const lift = /藏|交易/.test(pv.name) ? .89 : pv.isWarp ? .54 : 0;
         const upperNeck = new THREE.Mesh(pavUpperNeckGeo, latticeWinMat);
-        upperNeck.position.y = 4.68;
+        upperNeck.position.y = 4.68 + lift;
+        root.InkArchitecture?.pavilion(pg,pv,pavLowerRoofGeo,pavUpperRoofGeo,lift);
         pg.add(upperNeck);
         const upperTrim = new THREE.Mesh(pavUpperTrimGeo, timberWalnutMat);
-        upperTrim.position.y = 5.06;
+        upperTrim.position.y = 5.06 + lift;
         pg.add(upperTrim);
 
-        const roof2 = new THREE.Mesh(pavUpperRoofGeo, roofTileMatUpper);
-        roof2.position.y = 5.08;
+        const roof2 = new THREE.Mesh(pavUpperRoofGeo, getInkTileRoofMat(glaze));
+        roof2.position.y = 5.08 + lift;
         pg.add(roof2);
 
         // 正脊 + 双端上扬鸱吻 + 中心主题宝顶
         const ridgeBeam = new THREE.Mesh(pavRidgeBeamGeo, ridgeBeamMat);
-        ridgeBeam.position.y = 6.28;
+        ridgeBeam.position.y = 6.28 + lift;
         pg.add(ridgeBeam);
         for (const side of [-1, 1]) {
           const chiwen = new THREE.Mesh(pavChiwenGeo, ridgeCrestMat);
-          chiwen.position.set(side * 0.88, 6.42, 0);
+          chiwen.position.set(side * 0.88, 6.42 + lift, 0);
           chiwen.rotation.z = -side * 0.24;
           pg.add(chiwen);
         }
@@ -7505,12 +7622,12 @@
         for (let c = 0; c < upperCorners.length; c++) {
           const ucf = new THREE.Mesh(pavCornerFinialGeo, ridgeBeamMat);
           ucf.scale.setScalar(0.74);
-          ucf.position.set(upperCorners[c][0], 5.52, upperCorners[c][1]);
+          ucf.position.set(upperCorners[c][0], 5.52 + lift, upperCorners[c][1]);
           ucf.rotation.set(upperCorners[c][1] > 0 ? 0.36 : -0.36, 0, upperCorners[c][0] > 0 ? -0.36 : 0.36);
           pg.add(ucf);
         }
         const finial = new THREE.Mesh(pavFinialGeo, getSharedEnvInkMat(pv.accent, { baseAo: 0.12, rimWidth: 0.34 }));
-        finial.position.y = 6.56;
+        finial.position.y = 6.56 + lift;
         pg.add(finial);
 
         // 2F. 四角檐下悬垂烟朱宫灯（暗墨灯盖 + 烟朱灯笼身 #9e2e1d + 共享暖琥珀柔晕）
@@ -7545,13 +7662,14 @@
         // 宣纸悬空匾额（令玩家一眼识别坊市功能）
         const plaque = makeTownPlaqueSprite(pv.name, pv.sub, pv.accent);
         if (plaque) {
-          plaque.position.set(0, 7.45, 0);
+          plaque.position.set(0, 8.12 + lift, 0);
           pg.add(plaque);
         }
 
         qingyunHubGroup.add(pg);
       }
 
+      root.InkArchitecture?.gardens(qingyunHubGroup,groundMat.uniforms.uTime);
       // 3. 四方「四柱三间青云牌坊」（北(0,-16) / 南(0,16) / 东(16,0) / 西(-16,0)）
       const gateMainPostGeo = markSharedGeo(new THREE.CylinderGeometry(0.19, 0.26, 4.45, 8));
       const gateSidePostGeo = markSharedGeo(new THREE.CylinderGeometry(0.15, 0.21, 3.35, 8));
@@ -8204,7 +8322,7 @@
       const timberDarkMat = getSharedEnvInkMat('#3c332c', { dryStrength: 0.44, rimWidth: 0.30, baseAo: 0.34 });
       const timberWarmMat = getSharedEnvInkMat('#6e5842', { dryStrength: 0.36, rimWidth: 0.28, baseAo: 0.24 });
       const wallWhiteMat = getSharedEnvInkMat('#e5ded0', { dryStrength: 0.24, rimWidth: 0.26, baseAo: 0.16 });
-      const thatchRoofMat = getSharedEnvInkMat('#7c6e54', { dryStrength: 0.48, rimWidth: 0.32, baseAo: 0.28 });
+      const thatchRoofMat = getThatchRoofMat();
       const slateRoofMat = getSharedEnvInkMat('#3b4647', { dryStrength: 0.40, rimWidth: 0.34, baseAo: 0.32 });
       const stoneDarkMat = getInkWashStoneMat('dark');
       const stoneMidMat = getInkWashStoneMat('mid');
@@ -8218,7 +8336,7 @@
       });
 
       // 1. 渔村南侧青绿水墨浅湾（微微泛波光的墨溪港湾）
-      villageCoveWaterMat = new THREE.MeshBasicMaterial({
+      villageCoveWaterMat = root.InkLandscape?.cove(groundMat.uniforms.uTime) || new THREE.MeshBasicMaterial({
         color: inkHex('#3b6f6b'),
         transparent: true,
         opacity: 0.72,
@@ -8250,7 +8368,7 @@
       coveRim.scale.set(1.22, 0.78, 1.0);
       coveRim.position.set(0, baseY + 0.05, 15.5);
       coveRim.renderOrder = 2;
-      villageHubGroup.add(coveRim);
+      if (!villageCoveWaterMat.isShaderMaterial) villageHubGroup.add(coveRim);
 
       // 2. 渔村中心青石小坪与村牌匾「墨溪渔村」
       const villagePlaza = new THREE.Mesh(
@@ -8322,13 +8440,14 @@
           hg.add(win);
         }
         // 茅草 / 青瓦斜坡飞檐屋顶
-        const roof = new THREE.Mesh(roofGeo, hs.slate ? slateRoofMat : thatchRoofMat);
+        const roof = new THREE.Mesh(roofGeo, hs.slate ? getInkTileRoofMat('#aecbc8') : thatchRoofMat);
+        root.InkArchitecture?.cabin(hg,hs,roofGeo);
         roof.position.y = 3.82;
         hg.add(roof);
 
         const plaque = makeTownPlaqueSprite(hs.label, hs.sub, hs.slate ? '#2b6b5c' : '#9c7838');
         if (plaque) {
-          plaque.position.set(0, 6.05, 0);
+          plaque.position.set(0, 6.64, 0);
           plaque.scale.set(3.8, 1.12, 1);
           hg.add(plaque);
         }
@@ -8364,6 +8483,7 @@
         pierGroup.add(lampCore);
       }
       villageHubGroup.add(pierGroup);
+      root.InkArchitecture?.wharf(villageHubGroup,stiltHouses);
 
       // 5. 两艘系泊乌篷渔舟（随水面轻柔起伏摇曳）
       const hullGeo = markSharedGeo(new THREE.BoxGeometry(1.32, 0.38, 3.85));
@@ -8448,7 +8568,8 @@
         const net = new THREE.Mesh(rackNetGeo, netMat);
         net.position.set(0, 1.32, 0.05);
         net.rotation.x = 0.08;
-        rg.add(net);
+        if (root.InkArchitecture) root.InkArchitecture.net(rg);
+        else rg.add(net);
         villageHubGroup.add(rg);
       }
 
@@ -8719,9 +8840,9 @@
       }
     }
 
-    /* 地标 3：幽篁竹海 (58, -10) —— 18 根水墨修竹 + 雅致竹林茅草茶亭 + 石桌汀步小径（Ring 1 东新手境） */
+    /* 地标 3：幽篁竹海 —— 18 根水墨修竹 + 雅致竹林茅草茶亭 + 石桌汀步小径（Ring 1 东新手境） */
     function buildLandmarkBamboo() {
-      const cx = 58, cz = -10;
+      const { x: cx, z: cz } = sites.bamboo;
       const grp = registerBiomeGroup3D('bamboo', cx, cz, 96);
       const stalkGeo = markSharedGeo(createCurvedBambooStalkGeo());
       const nodeGeo = markSharedGeo(new THREE.TorusGeometry(0.092, 0.017, 5, 10));
@@ -8734,7 +8855,7 @@
         const rad = i < 6 ? (6.9 + (i % 3) * 1.35) : (7.8 + (i % 4) * 1.85);
         const bx = cx + Math.cos(ang) * rad;
         const bz = cz + Math.sin(ang) * rad;
-        if (Math.abs(bx - cx) < 3.1 && bz > cz) continue;
+        if ((Math.abs(bx - cx) < 3.1 && bz > cz) || Math.hypot(bx - teaHouse.x, bz - teaHouse.z) < 3.2) continue;
         const by = terrainHeight(bx, bz);
         const h = 5.4 + (i % 5) * 0.95;
 
@@ -8758,8 +8879,9 @@
 
         // 顶部双层十字交叉水墨书法竹叶簇（共享 PlaneGeometry + 预烘焙 128x128 墨竹贴图）
         const crownTiers = [
-          { t: 0.72, sc: 0.92, rotOff: i * 0.85 },
-          { t: 0.93, sc: 1.08, rotOff: i * 0.85 + 0.78 },
+          { t: 0.49, sc: 1.07, rotOff: i * 0.85 - 0.93 },
+          { t: 0.72, sc: 1.57, rotOff: i * 0.85 },
+          { t: 0.93, sc: 1.52, rotOff: i * 0.85 + 0.78 },
         ];
         for (let c = 0; c < crownTiers.length; c++) {
           const tier = crownTiers[c];
@@ -8789,7 +8911,7 @@
       }
 
       // 竹林草亭（清幽竹林中心空地：青苔圆石基 + 6 根修竹墨柱 + 茅草圆锥顶 + 石茶桌与石凳）
-      const pavX = cx + 0.3, pavZ = cz + 0.2;
+      const { x: pavX, z: pavZ } = teaHouse;
       const pavY = terrainHeight(pavX, pavZ);
       const teaPav = new THREE.Group();
       teaPav.position.set(pavX, pavY, pavZ);
@@ -8881,9 +9003,9 @@
       }
     }
 
-    /* 新手圈地标 A：碧溪浅滩 (-58, 10) —— 临水渔栈木码头 + 缓缓转动木水车 + 芦苇丛 + 浮水荷叶与暖光灯柱 */
+    /* 新手圈地标 A：碧溪浅滩 —— 临水渔栈木码头 + 缓缓转动木水车 + 芦苇丛 + 浮水荷叶与暖光灯柱 */
     function buildLandmarkBrook() {
-      const cx = -58, cz = 10;
+      const { x: cx, z: cz } = sites.brook;
       const grp = registerBiomeGroup3D('brook', cx, cz, 96);
       const waterY = terrainHeight(cx, cz) + 0.16;
 
@@ -8914,7 +9036,7 @@
       pierGrp.rotation.y = 0.14;
 
       const pilingGeo = markSharedGeo(new THREE.CylinderGeometry(0.11, 0.13, 1.45, 7));
-      const plankGeo = markSharedGeo(new THREE.BoxGeometry(0.58, 0.12, 2.35));
+      const plankGeo = markSharedGeo(new THREE.BoxGeometry(0.724, 0.12, 2.35));
       const railBeamGeo = markSharedGeo(new THREE.BoxGeometry(5.6, 0.09, 0.09));
       for (let i = 0; i < 8; i++) {
         const px = -2.6 + i * 0.76;
@@ -9050,9 +9172,9 @@
       }
     }
 
-    /* 新手圈地标 B：百草灵坡 (8, 58) —— 层叠翡翠药圃梯田 + 晒药草亭与石药臼 + 练剑木人桩阵列 */
+    /* 新手圈地标 B：百草灵坡 —— 层叠翡翠药圃梯田 + 晒药草亭与石药臼 + 练剑木人桩阵列 */
     function buildLandmarkGrove() {
-      const cx = 8, cz = 58;
+      const { x: cx, z: cz } = sites.grove;
       const grp = registerBiomeGroup3D('grove', cx, cz, 96);
       const baseY = terrainHeight(cx, cz);
 
@@ -9158,9 +9280,9 @@
       }
     }
 
-    /* 新手圈地标 C：青石古道 (-8, -58) —— 青石山门牌坊 + 迎客松亭 + 古道里碑 + 朱金暖光灯笼 */
+    /* 新手圈地标 C：青石古道 —— 青石山门牌坊 + 迎客松亭 + 古道里碑 + 朱金暖光灯笼 */
     function buildLandmarkFoothill() {
-      const cx = -8, cz = -58;
+      const { x: cx, z: cz } = sites.foothill;
       const grp = registerBiomeGroup3D('foothill', cx, cz, 96);
 
       const stoneDarkMat = getInkWashStoneMat('dark');
@@ -9317,8 +9439,8 @@
       // 5 座险峻黑墨「东海海蚀礁柱」
       const cragGeoA = markSharedGeo(createAxeCutCragGeo(7.3));
       const cragGeoB = markSharedGeo(createSculptedMonolithGeo(8.1));
-      const reefDarkMat = getSharedEnvInkMat('#1d272c', { cunfaScale: 0.82, dryStrength: 0.50, rimWidth: 0.42, baseAo: 0.60 });
-      const reefSlateMat = getSharedEnvInkMat('#2d3e46', { cunfaScale: 0.88, dryStrength: 0.46, rimWidth: 0.40, baseAo: 0.56 });
+      const reefDarkMat = getSharedEnvInkMat('#395763', { cunfaScale: 1.44, dryStrength: 0.66, rimWidth: 0.42, baseAo: 0.45 });
+      const reefSlateMat = getSharedEnvInkMat('#566f73', { cunfaScale: 1.36, dryStrength: 0.63, rimWidth: 0.40, baseAo: 0.43 });
       const stackSpecs = [
         { dx:  5.2, dz:  5.0, sx: 2.6, sy: 3.8, sz: 2.2, ry:  0.4, useB: false },
         { dx: -1.4, dz:  8.6, sx: 1.9, sy: 2.9, sz: 1.8, ry: -0.7, useB: true  },
@@ -9404,12 +9526,12 @@
       // 寒潭北崖「飞瀑峭壁」与三道垂落水墨银练
       const cliffX = cx - 1.5, cliffZ = cz - 10.6;
       const cliffY = terrainHeight(cliffX, cliffZ);
-      const cliffMat = getSharedEnvInkMat('#273539', { cunfaScale: 0.82, dryStrength: 0.48, rimWidth: 0.40, baseAo: 0.58 });
+      const cliffMat = getSharedEnvInkMat('#425759', { cunfaScale: 1.45, dryStrength: 0.62, rimWidth: 0.40, baseAo: 0.49 });
       const cliffGeo = markSharedGeo(createAxeCutCragGeo(9.2));
       for (const cs of [{ dx: 0, dz: 0, sx: 3.4, sy: 4.8, sz: 2.2 }, { dx: -4.2, dz: 1.0, sx: 2.3, sy: 3.4, sz: 1.9 }, { dx: 4.0, dz: 0.8, sx: 2.4, sy: 3.6, sz: 1.9 }]) {
         const cr = new THREE.Mesh(cliffGeo, cliffMat);
         cr.position.set(cliffX + cs.dx, cliffY + 0.3, cliffZ + cs.dz);
-        cr.scale.set(cs.sx, cs.sy, cs.sz);
+        cr.scale.set(cs.sx, cs.sy * 0.75, cs.sz);
         grp.add(cr);
       }
       const fallGeo = markSharedGeo(new THREE.PlaneGeometry(1.7, 7.6));
@@ -9517,6 +9639,7 @@
           }
         }
       }
+      root.InkArchitecture?.crossing(bridgeGroup,false);
       grp.add(bridgeGroup);
 
       // 潭边有机雕琢青墨奇石
@@ -10071,6 +10194,34 @@
       });
     }
 
+    // Fold the edges around a pale central rib. Two whorls frame the stone
+    // platform while the open middle keeps the encounter readable from above.
+    function lotusPetal(){
+      const geo=new THREE.PlaneGeometry(1,1,8,12),pos=geo.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const t=pos.getY(i)+.5,v=pos.getX(i)*2;
+        const arc=Math.pow(Math.max(.0001,Math.sin(Math.PI*t)),.71);
+        pos.setXYZ(i,3.16*t-.36*t**4,.09+t*.48+1.37*t**3+
+          (.42*v*v+.11*Math.exp(-Math.abs(v)*17))*arc,v*1.13*arc);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+    function lotusJade(inner){
+      return new THREE.ShaderMaterial({side:THREE.DoubleSide,defines:{INNER:inner?1:0},
+        vertexShader:`varying vec2 petal;
+          void main(){petal=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+        fragmentShader:`varying vec2 petal;
+          void main(){
+            float u=abs(petal.x-.5)*2.,v=petal.y;
+            float vein=sin(29.*u+v*4.+sin(v*5.))+.48*sin(68.*u+v*9.);
+            float edge=1.-smoothstep(.009,.034,1.-u);
+            vec3 jade=mix(vec3(.093,.343,.316),vec3(.51,.765,.65),v);
+            vec3 col=mix(jade,vec3(.97,.954,.831),smoothstep(.14,1.04,v+.26*float(INNER)));
+            col+=.021*vein+.11*(1.-smoothstep(.006,.075,u));
+            gl_FragColor=vec4(mix(col,vec3(.94,.845,.566),edge*.86),1.);
+          }`});
+    }
     /* 地标 8：青莲秘境 (-134, 142) —— 玉石拱桥跨镜湖 + 巨型水墨青莲圣坛 + 斧劈青黛岩 + 崖畔古松 + 山神石龛 */
     function buildLandmarkLotus() {
       const cx = -134, cz = 142;
@@ -10096,6 +10247,7 @@
         jr.position.z = side * 1.02;
         jBridge.add(jr);
       }
+      root.InkArchitecture?.crossing(jBridge,true);
       grp.add(jBridge);
 
       // 莲台中心玉座
@@ -10105,19 +10257,35 @@
       );
       dais.position.set(cx, baseY + 0.35, cz);
       grp.add(dais);
+      const seedDisk = new THREE.Mesh(
+        markSharedGeo(new THREE.CircleGeometry(2.28, 40)),
+        getSharedEnvInkMat('#8fb3a3', { baseAo: 0.12, cunfaScale: 1.5 })
+      );
+      seedDisk.rotation.x = -Math.PI / 2;
+      seedDisk.position.set(cx, baseY + 0.7, cz);
+      grp.add(seedDisk);
+      const seedGeo = markSharedGeo(new THREE.SphereGeometry(0.108, 6, 5));
+      const seedMat = getSharedBasicMat('#efc570', false, 1);
+      const seeds = new THREE.InstancedMesh(seedGeo, seedMat, 21);
+      for (let i = 0; i < seeds.count; i++) {
+        const a = i * 2.4, d = Math.sqrt(i / 21) * 1.97;
+        seeds.setMatrixAt(i, new THREE.Matrix4().makeTranslation(cx + Math.cos(a)*d, baseY + 0.735, cz + Math.sin(a)*d));
+      }
+      grp.add(seeds);
 
-      // 8 瓣巨型青墨莲瓣环绕圣坛
-      const petalGeo = markSharedGeo(new THREE.ConeGeometry(1.15, 3.2, 5));
-      for (let i = 0; i < 8; i++) {
-        const a = (Math.PI * 2 * i) / 8;
-        const petal = new THREE.Mesh(
-          petalGeo,
-          getSharedEnvInkMat(i % 2 === 0 ? '#5c9c87' : '#e0ece4', { doubleSide: true, cunfaScale: 1.1, dryStrength: 0.28, rimWidth: 0.38, baseAo: 0.42 })
-        );
-        petal.position.set(cx + Math.cos(a) * 3.8, baseY + 1.15, cz + Math.sin(a) * 3.8);
-        petal.rotation.set(0, -a, -0.58);
-        petal.scale.set(0.95, 1.0, 0.42);
-        grp.add(petal);
+      const petalGeo = markSharedGeo(lotusPetal());
+      for (let row = 0; row < 2; row++) {
+        const mat = lotusJade(row);
+        const count = row ? 9 : 13;
+        for (let i = 0; i < count; i++) {
+          const a = Math.PI * 2 * (i + row * 0.5) / count;
+          const p = new THREE.Mesh(petalGeo, mat);
+          const radius = row ? 2.12 : 2.58;
+          p.position.set(cx + Math.cos(a) * radius, baseY + (row ? 0.47 : 0.18), cz + Math.sin(a) * radius);
+          p.rotation.y = -a;
+          p.scale.set(row ? 0.81 : 1.14, (row ? 1.04 : 0.6) + Math.sin(i * 8.35) * 0.115, 1.18);
+          grp.add(p);
+        }
       }
 
       // 4 盏悬浮碧玉灵灯
@@ -10134,7 +10302,7 @@
       // 斧劈青黛幽崖 + 崖畔古松 + 山神石龛
       addBiomeMountainDecor3D(grp, cx, cz, {
         seedA: 5.2, seedB: 8.4,
-        cragColA: '#263d37', cragColB: '#192925', cragColC: '#426158',
+        cragColA: '#476860', cragColB: '#354f4c', cragColC: '#6f8778',
         pineTint: '#dcebe4',
         crags: [
           { dx: -10.2, dz:  4.2, sc: 1.14, ry:  0.5 },
@@ -10143,7 +10311,7 @@
         ],
         pines: [
           { dx: -9.4, dz: -5.2, sc: 0.98, ry:  0.4 },
-          { dx:  9.2, dz: -4.8, sc: 0.94, ry: -2.4 },
+          { dx:  12.7, dz: -3.5, sc: 0.94, ry: -2.4 },
         ],
         shrine: { dx: 5.2, dz: -8.8, ry: 2.82 },
       });
@@ -10359,6 +10527,8 @@
 
       for (let i = 0; i < pines.length; i++) {
         const pn = pines[i];
+        // The brush layer already plants these four corners with plum, willow and pine.
+        if (root.InkLandscape && Math.hypot(pn.x,pn.z)<30) continue;
         const pg = new THREE.Group();
         pg.position.set(pn.x, terrainHeight(pn.x, pn.z) - 0.14, pn.z);
         pg.scale.setScalar(pn.sc);
@@ -10512,12 +10682,12 @@
         { x: -34.0, z: -46.0, sx: 8.8,  sz: 8.0,  ry: 2.3,  v: 'pine' },
         { x:  44.0, z:  34.0, sx: 8.6,  sz: 7.8,  ry: 1.2,  v: 'jade' },
         { x: -18.0, z:  46.0, sx: 8.6,  sz: 7.8,  ry: 3.1,  v: 'charcoal' },
-        // 幽篁竹海 (58, -10)、碧溪浅滩 (-58, 10)、百草灵坡 (8, 58)、青石古道 (-8, -58)
-        { x:  58.3, z:  -9.8, sx: 12.0, sz: 11.2, ry: 0.6,  v: 'jade' },
-        { x:  64.0, z: -14.5, sx: 10.5, sz: 9.2,  ry: 1.7,  v: 'jade' },
-        { x: -58.0, z:  10.0, sx: 11.8, sz: 10.8, ry: 1.2,  v: 'indigo' },
-        { x:   8.0, z:  58.0, sx: 12.2, sz: 11.4, ry: 0.5,  v: 'jade' },
-        { x:  -8.0, z: -58.0, sx: 11.6, sz: 10.6, ry: 2.1,  v: 'pine' },
+        // 幽篁竹海、碧溪浅滩、百草灵坡、青石古道
+        { ...sites.bamboo, sx: 12.0, sz: 11.2, ry: 0.6, v: 'jade' },
+        { ...teaHouse, sx: 10.5, sz: 9.2, ry: 1.7, v: 'jade' },
+        { ...sites.brook, sx: 11.8, sz: 10.8, ry: 1.2, v: 'indigo' },
+        { ...sites.grove, sx: 12.2, sz: 11.4, ry: 0.5, v: 'jade' },
+        { ...sites.foothill, sx: 11.6, sz: 10.6, ry: 2.1, v: 'pine' },
         // 墨溪寒潭 (-126, 20) 岸石、古桥与飞瀑根脚
         { x: -131.5, z: 18.2, sx: 8.6,  sz: 7.4,  ry: 0.8,  v: 'indigo' },
         { x: -120.8, z: 17.2, sx: 8.0,  sz: 7.2,  ry: 2.2,  v: 'indigo' },
@@ -10647,6 +10817,15 @@
         if (!ud._baseHandScale) ud._baseHandScale = ud.handSword.scale.x || 0.78;
         const b = ud._baseHandScale;
         ud.handSword.scale.set(b * ws, b * ls, b * zs);
+        if (Number.isFinite(ud.handSword.userData.gripY)) {
+          ud.handSword.position.y = -ud.handSword.userData.gripY * ud.handSword.scale.y;
+          // 定制尺寸可以改变剑身宽度，掌中的握持段保持原来粗细。
+          const width = ud.handSword.userData.gripWidth || 1;
+          for (const gripPart of ud.handSword.userData.gripParts || []) {
+            gripPart.scale.x = width * b / ud.handSword.scale.x;
+            gripPart.scale.z = width * b / ud.handSword.scale.z;
+          }
+        }
       }
     }
 
@@ -10988,9 +11167,9 @@
     }
 
     function getInkPoolForBiome(lmId) {
-      if (lmId === 'brook')    return ['brocade_koi', 'reed_heron', 'ink_toad'];
-      if (lmId === 'grove')    return ['tea_badger', 'moss_stag', 'flame_fox'];
-      if (lmId === 'foothill') return ['jade_mantis', 'boar_demon', 'spider_demon'];
+      if (lmId === 'brook')    return ['brocade_koi', 'reed_heron', 'ink_toad','pearl_clam'];
+      if (lmId === 'grove')    return ['tea_badger', 'moss_stag', 'flame_fox','sprout_cat'];
+      if (lmId === 'foothill') return ['jade_mantis', 'boar_demon', 'spider_demon','vine_imp'];
       if (root.InkExpansion?.pools && root.InkExpansion.pools[lmId]) {
         return root.InkExpansion.pools[lmId];
       }
@@ -11004,7 +11183,7 @@
     const HIGH_TIER_ORIGIN_MIN_R = 96.0;
     const HIGH_TIER_LEASH_R = 38.0;
 
-    // 5 尊中/外圈秘境常驻巡山「野外大妖王」（二阶段 50% HP 化形上古真身 + 45s 战败重生）
+    // 每个巡山点有两位妖王轮值，半血显法相，击败后 45 秒换下一位。
     const WORLD_FIELD_BOSS_SPECS = [
       { biomeId: 'stream',  bossFormStage: 2, realmStage: 1, realmName: '炼气圆满', patrolRad: 10.5, homeOffset: { dx: 7.4, dz: 6.2 } },
       { biomeId: 'tomb',    bossFormStage: 3, realmStage: 2, realmName: '筑基圆满', patrolRad: 12.0 },
@@ -11081,11 +11260,13 @@
       const ratio = m.isFieldBoss
         ? (m.hp / Math.max(1, m.maxHp))
         : Math.min(bossLife, m.hp / Math.max(1, m.maxHp));
-      const id = root.InkExpansion?.form(formStage, ratio);
+      const wild = m.isFieldBoss && root.InkWilds?.bosses[m.species];
+      const id = wild ? m.species : ((!m.isFieldBoss && tombSpecies) || root.InkExpansion?.form(formStage, ratio));
       if (!id) return;
-      if (m.species !== id) {
+      if (m.species !== id || (wild && ratio<=.5 && !m.awakened)) {
         const enteredPhase2 = ratio <= 0.5;
-        if (!mode2D && scene && m.mesh) {
+        if (wild) m.awakened = true;
+        if (!wild && !mode2D && scene && m.mesh) {
           const old = m.mesh;
           m.mesh = acquireDemonMesh(id, true, true);
           m.mesh.position.copy(old.position);
@@ -11113,7 +11294,9 @@
     }
 
     function spawnSingleFieldBoss(spec) {
+      if (encounter) return;
       if (!spec || (!scene && !mode2D)) return null;
+      if (!isBiomeAllowedInWorldMap(spec.biomeId) || fieldBossRespawnTimers[spec.biomeId] > 0) return null;
       for (let i = 0; i < mobs.length; i++) {
         if (mobs[i].isFieldBoss && mobs[i].fieldBossId === spec.biomeId && mobs[i].hp > 0) return mobs[i];
       }
@@ -11129,7 +11312,8 @@
       const sx = baseX + Math.cos(ang) * (spec.homeOffset ? 3.2 : 7.5);
       const sz = baseZ + Math.sin(ang) * (spec.homeOffset ? 3.2 : 7.5);
       const sy = terrainHeight(sx, sz);
-      const species = root.InkExpansion?.form(spec.bossFormStage, 1.0) || 'boss';
+      const species = root.InkWilds?.field(spec.biomeId, fieldBossRounds[spec.biomeId])
+        || root.InkExpansion?.form(spec.bossFormStage, 1.0) || 'boss';
       const bossName = root.InkExpansion?.names[species] || `${lm.name}妖王`;
 
       let mesh = null;
@@ -11194,7 +11378,6 @@
     function spawnWorldFieldBosses() {
       for (let i = 0; i < WORLD_FIELD_BOSS_SPECS.length; i++) {
         const sp = WORLD_FIELD_BOSS_SPECS[i];
-        delete fieldBossRespawnTimers[sp.biomeId];
         spawnSingleFieldBoss(sp);
       }
     }
@@ -11226,8 +11409,12 @@
         z *= scR;
       }
 
-      const y = terrainHeight(x, z);
-      const species = root.InkExpansion?.form(cfgBossRealmStage,bossLife) || 'boss';
+      if (encounter) {
+        x = encounter.origin.x;
+        z = encounter.origin.z - 2.55;
+      }
+      const y = encounter ? encounter.origin.y : terrainHeight(x, z);
+      const species = tombSpecies || root.InkExpansion?.form(cfgBossRealmStage,bossLife) || 'boss';
       const bossName = root.InkExpansion?.names[species] || cfgBossName || '镇域妖王';
       const realmInfo = resolveMobRealmInfo(null, {
         isBoss: true,
@@ -11295,6 +11482,7 @@
     }
 
     function spawnWorldMob(landmarkIdx, forcedSpecial = null, initial = false, customPos = null) {
+      if (encounter) return;
       if (!scene && !mode2D) return;
       if (forcedSpecial === 'boss') {
         spawnBossMob(customPos);
@@ -11330,7 +11518,7 @@
         if (species === 'shield') elite = true;
       }
 
-      // 优先响应当前狩猎区域物种配置 (cfgAreaSpecies)，其余 ~85% 高概率刷出对应生态的 20 大 InkExpansion 异兽
+      // 优先响应当前狩猎区域物种配置，其余按地貌从异兽卷、荒灵卷混合抽取。
       if (!forcedSpecial && !specialKind) {
         let pickedExplicit = false;
         if (cfgAreaSpecies && !initial) {
@@ -11591,25 +11779,25 @@
         // 0: 仙镇四门外荒野 (6)
         [0, 'moss_stag'],   [0, 'jade_mantis'], [0, 'tea_badger'], [0, 'brocade_koi'], [0, 'moss_stag'], [0, '__wave_elite__'],
         // 1: 幽篁竹海 (6)
-        [1, 'moss_stag'],   [1, 'jade_mantis'], [1, 'tea_badger'], [1, 'bamboo_puppet'], [1, 'moss_stag'], [1, 'jade_mantis'],
+        [1, 'moss_stag'],   [1, 'jade_mantis'], [1, 'tea_badger'], [1, 'bamboo_puppet'], [1, 'leaf_viper'], [1, 'sprout_cat'],
         // 2: 碧溪浅滩 (6)
-        [2, 'brocade_koi'], [2, 'reed_heron'],  [2, 'ink_toad'],   [2, 'brocade_koi'], [2, 'reed_heron'], [2, '__wave_elite__'],
+        [2, 'brocade_koi'], [2, 'reed_heron'],  [2, 'ink_toad'],   [2, 'pearl_clam'], [2, 'reed_heron'], [2, '__wave_elite__'],
         // 3: 百草灵坡 (6)
         [3, 'tea_badger'],  [3, 'moss_stag'],   [3, 'flame_fox'],  [3, 'tea_badger'],  [3, 'moss_stag'], [3, 'flame_fox'],
         // 4: 青石古道 (5)
-        [4, 'jade_mantis'], [4, 'boar_demon'],  [4, 'spider_demon'], [4, 'boar_demon'], [4, '__wave_elite__'],
+        [4, 'jade_mantis'], [4, 'boar_demon'],  [4, 'spider_demon'], [4, 'vine_imp'], [4, '__wave_elite__'],
         // 5: 墨溪寒潭 (6)
-        [5, 'brocade_koi'], [5, 'river_crab'],  [5, 'reed_heron'], [5, 'serpent_demon'], [5, 'river_crab'], [5, 'serpent_demon'],
+        [5, 'brocade_koi'], [5, 'river_crab'],  [5, 'reed_heron'], [5, 'serpent_demon'], [5, 'bell_jelly'], [5, 'mist_ray'],
         // 6: 古剑冢 (6)
-        [6, 'grave_raven'], [6, 'soul_lamp'],   [6, 'cave_bat'],   [6, 'split'], [6, 'grave_raven'], [6, '__wave_elite__'],
+        [6, 'grave_raven'], [6, 'paper_shade'], [6, 'bone_hound'], [6, 'split'], [6, 'grave_pede'], [6, '__wave_elite__'],
         // 7: 太虚石阵 (5)
-        [7, 'stone_ram'],   [7, 'bronze_beetle'], [7, 'seal_turtle'], [7, 'stone_ram'], [7, 'bronze_beetle'],
+        [7, 'stone_ram'],   [7, 'lodestone'], [7, 'seal_turtle'], [7, 'bell_pangolin'], [7, 'rune_snail'],
         // 8: 落霞赤谷 (6)
-        [8, 'ember_newt'],  [8, 'ash_scorpion'], [8, 'sun_kite'],  [8, 'ember_newt'], [8, 'ash_scorpion'], [8, '__wave_elite__'],
+        [8, 'ember_newt'],  [8, 'ash_scorpion'], [8, 'kiln_imp'], [8, 'magma_rhino'], [8, 'fire_wasp'], [8, '__wave_elite__'],
         // 9: 玄霜雪峰 (6)
-        [9, 'snow_wolf'],   [9, 'moon_owl'],    [9, 'ice_hare'],   [9, 'frost_wraith'], [9, 'snow_wolf'], [9, 'moon_owl'],
+        [9, 'snow_wolf'],   [9, 'moon_owl'],    [9, 'ice_hare'], [9, 'snow_yak'], [9, 'ice_narwhal'], [9, 'snow_marten'],
         // 10: 青莲秘境 (5)
-        [10, 'lotus_moth'], [10, 'pod_imp'],    [10, 'treasure'],  [10, 'lotus_moth'], [10, '__wave_elite__'],
+        [10, 'twin_bloom'], [10, 'pod_imp'],    [10, 'treasure'],  [10, 'jade_peafowl'], [10, '__wave_elite__'],
       ];
       for (let i = 0; i < initialPlan.length; i++) {
         const lmIdx = initialPlan[i][0];
@@ -12684,6 +12872,7 @@
     }
 
     function isPointInSafeZone(x, z) {
+      if (encounter) return false;
       return Math.hypot(x, z) <= TOWN_SAFE_RADIUS || Math.hypot(x, z + 22) <= 6.5;
     }
 
@@ -14327,6 +14516,7 @@
       const pal = getSchoolPalette(st);
       const aimX = Math.cos(aim);
       const aimZ = Math.sin(aim);
+      swordArts?.emit('attack',heroPos,candidates[0] || heroPos,{school:st,crit,combo:activeComboForm,aim,hit:!!candidates.length});
       const useSchoolHue = st !== 'ink_steel';
       const c1 = crit
         ? (st === 'thunder_violet' ? '#b876ff' : st === 'lotus_jade' ? '#58e0b0' : st === 'star_indigo' ? '#70b4ff' : '#d8422e')
@@ -14785,6 +14975,7 @@
 
     /* 每帧流派 VFX 更新（3D 与 2D 共享时钟态 + 严格零每帧分配） */
     function updateSchoolVfxCommon(dt) {
+      swordArts?.update(dt);
       if (heroShieldVfxTimer > 0) {
         heroShieldVfxTimer = Math.max(0, heroShieldVfxTimer - dt);
       }
@@ -15495,7 +15686,7 @@
         const d = groundDrops[i];
         if (!d.isJunk) continue;
         d.hidden = hideJunkDrops;
-        if (d.group) d.group.visible = !d.hidden;
+        if (d.group) d.group.visible = !encounter && !d.hidden;
       }
       return hideJunkDrops;
     }
@@ -15611,7 +15802,7 @@
       }
 
       g.position.set(d.x, d.y, d.z);
-      g.visible = !d.hidden;
+      g.visible = !encounter && !d.hidden;
       scene.add(g);
 
       d.group = g;
@@ -16044,6 +16235,7 @@
       bodyGroup.position.y = c.dropHeight;
       scene.add(g);
 
+      g.visible = !encounter;
       c.group = g;
       c.bodyGroup = bodyGroup;
       c.lidPivot = lidPivot;
@@ -16209,6 +16401,7 @@
     }
 
     function openNearestBossChest() {
+      if (encounter) return false;
       let best = null;
       let bestDist = Infinity;
       for (let i = 0; i < bossChests.length; i++) {
@@ -16404,6 +16597,7 @@
             realm_name: m.realmName || cfgBossRealmName || '',
           });
           if (m.isFieldBoss && m.fieldBossId) {
+            fieldBossRounds[m.fieldBossId] = (fieldBossRounds[m.fieldBossId] || 0) + 1;
             fieldBossRespawnTimers[m.fieldBossId] = 45.0;
           }
         } else {
@@ -16494,6 +16688,11 @@
         return _rayHit;
       }
 
+      if (encounter) {
+        constrainToDomain(_rayHit);
+        _rayHit.y = encounter.origin.y;
+        return _rayHit;
+      }
       // 二次高程细化，令点击落点与坡地高度吻合
       const h1 = terrainHeight(_rayHit.x, _rayHit.z);
       _groundPlane.constant = -h1;
@@ -17215,7 +17414,7 @@
 
       slashSwing = 1.0;
       slashTimer = Math.max(slashTimer, isBasic ? slashDuration * 0.85 : slashDuration);
-      if (!isBasic) castTimer = Math.max(castTimer, castDuration * 0.65);
+      if (!isBasic) castTimer = castDuration;
       arrayPulse = Math.max(arrayPulse, crit ? 1.0 : (isBasic ? 0.62 : 0.92));
 
       // 从主角剑锋位置向目标中心激射飞剑掠影 + 五行灵气剑弧（3D/2D 自动适配）
@@ -17228,13 +17427,15 @@
       const ty = target.y + 0.9;
       const tz = target.z;
 
-      spawnFleetingSwordStrike(sx, heroPos.y, sz, tx, target.y, tz, c1, cfgSwordShape);
-      if (!isBasic || crit) {
+      const art = swordArts?.emit(o.spellId || elKey+'_basic',heroPos,target,o);
+      const isFormation = art && root.InkSwordArts.formations[o.spellId];
+      if (!isFormation) spawnFleetingSwordStrike(sx, heroPos.y, sz, tx, target.y, tz, c1, cfgSwordShape);
+      if (!isFormation && (!isBasic || crit)) {
         const flankX = heroPos.x + cosA * 0.55 + sinA * 0.42;
         const flankZ = heroPos.z + sinA * 0.55 - cosA * 0.42;
         spawnFleetingSwordStrike(flankX, heroPos.y + 0.15, flankZ, tx, target.y + 0.1, tz, c2, cfgSwordShape);
       }
-      spawnSchoolBolt(sx, sy, sz, tx, ty, tz, c2, c1, isBasic ? 0.95 : 1.35, isBasic ? 0.24 : 0.34, isBasic ? 0.32 : 0.62);
+      if (!art) spawnSchoolBolt(sx, sy, sz, tx, ty, tz, c2, c1, isBasic ? 0.95 : 1.35, isBasic ? 0.24 : 0.34, isBasic ? 0.32 : 0.62);
       spawn3DSlash(
         heroPos.x + cosA * 1.1,
         heroPos.y + 1.05,
@@ -17247,7 +17448,7 @@
         false
       );
       spawnDirectionalInkSparks(tx, ty, tz, aim, 0.85, isBasic ? (crit ? 7 : 4) : (crit ? 10 : 7), c1, c2, crit ? 1.35 : 1.12, 0.95);
-      spawn3DRing(target.x, target.y + 0.14, target.z, target.isBoss ? 2.8 : (isBasic ? 1.8 : 2.5), c1, 3.6);
+      if (!art) spawn3DRing(target.x, target.y + 0.14, target.z, target.isBoss ? 2.8 : (isBasic ? 1.8 : 2.5), c1, 3.6);
 
       if (o.reaction) {
         const reactColor = (typeof o.reaction === 'object' && o.reaction.color) ? o.reaction.color : c2;
@@ -17412,6 +17613,7 @@
         }
       }
 
+      swordArts?.emit('ultimate',heroPos,inRange[0] || heroPos,{school:activeStyle,aim:heroFacing});
       const col = spawnSchoolUltVfx(activeStyle, inRange, colArg);
 
       let slain = 0;
@@ -17458,6 +17660,7 @@
         }
       }
 
+      swordArts?.emit('skill',heroPos,targets[0] || heroPos,{school:activeStyle,aim:heroFacing});
       // 优先触发 6 大流派专属绝技 Q（若仍处于凡胎淬剑 ink_steel 则兼容原五阶剑灵绝技表现）
       if (activeStyle !== 'ink_steel' || (extraVfx && (extraVfx.vfxStyle || extraVfx.schoolId))) {
         const hitCol = spawnSchoolSkillVfx(activeStyle, targets, fz, f, colArg);
@@ -17562,6 +17765,7 @@
     }
 
     function interactAtScreenPoint(clientX, clientY) {
+      if (encounter) return null;
       const hit = raycastScreenToGround(clientX, clientY);
       if (!hit) return null;
 
@@ -17629,6 +17833,7 @@
     }
 
     function pickLootOrChestAtScreen(clientX, clientY) {
+      if (encounter) return null;
       const hit = raycastScreenToGround(clientX, clientY);
       if (!hit) return null;
 
@@ -17671,6 +17876,7 @@
     }
 
     function teleportToLandmark(landmarkId) {
+      if (encounter) return null;
       if (!ready) return null;
       const targetId = String(landmarkId || '').trim();
       let lm = null;
@@ -17764,6 +17970,7 @@
     }
 
     function flyToRegionRally(landmarkId, opts = {}) {
+      if (encounter) return null;
       if (!ready) return null;
       const targetId = String(landmarkId || '').trim();
       const lowerId = targetId.toLowerCase();
@@ -18001,6 +18208,7 @@
         arrived: Boolean(rallyState.arrived),
         squadRally: Boolean(rallyState.squadRally),
       };
+      base.domainId = encounter?.stage.spec.id || null;
       base.targetMob = resolveTargetMob();
       base.formationAura = {
         active: Boolean(squadFormationState.active),
@@ -18064,6 +18272,10 @@
         if (heroShield > heroMaxShield) heroShield = heroMaxShield;
       }
       if (opts.bossMode !== undefined) cfgBossMode = Boolean(opts.bossMode);
+      if (!cfgBossMode) tombSpecies = '';
+      else if (opts.tombSpecies !== undefined) {
+        tombSpecies = root.InkExpansion?.bosses[opts.tombSpecies] ? opts.tombSpecies : '';
+      }
       if (!cfgBossMode || !prevBossMode) bossLife = 1;
       if (cfgBossMode && Number.isFinite(opts.bossLife)) bossLife = opts.bossLife;
       if (opts.bossRealmStage !== undefined) {
@@ -18182,6 +18394,7 @@
         applyHeroCustomSwordScale();
         syncHeroRealmHaloAppearance();
         rebuildPartySwords();
+        syncDomain(tombSpecies);
         if (cfgBossMode) {
           if (!prevBossMode || !findActiveBossMob()) {
             spawnBossMob();
@@ -18524,12 +18737,12 @@
         worldProps2d.push({ kind: 'tomb_stele', x: sx, z: sz, y: terrainHeight(sx, sz), tilt: st.tilt, idx: i });
       }
 
-      // 4. 幽篁竹海 (58, -10)：18 根摇曳水墨修竹 + 雅致竹林草亭
+      // 4. 幽篁竹海：18 根摇曳水墨修竹 + 雅致竹林草亭
       for (let i = 0; i < 18; i++) {
         const ang = (Math.PI * 2 * i) / 18 + (i % 3) * 0.22;
         const rad = i < 6 ? (3.85 + (i % 3) * 1.35) : (6.6 + (i % 4) * 1.85);
-        const bx = 58 + Math.cos(ang) * rad;
-        const bz = -10 + Math.sin(ang) * rad;
+        const bx = sites.bamboo.x + Math.cos(ang) * rad;
+        const bz = sites.bamboo.z + Math.sin(ang) * rad;
         worldProps2d.push({
           kind: 'bamboo', x: bx, z: bz, y: terrainHeight(bx, bz),
           h: 4.8 + (i % 5) * 0.85,
@@ -18538,17 +18751,19 @@
           amp: 0.06 + (i % 3) * 0.02,
         });
       }
-      worldProps2d.push({ kind: 'bamboo_pavilion', x: 58.3, z: -9.8, y: terrainHeight(58.3, -9.8) });
-
-      // 4B. Ring 1 新增三大新手境景物：碧溪浅滩 (-58, 10) / 百草灵坡 (8, 58) / 青石古道 (-8, -58)
-      worldProps2d.push({ kind: 'lantern', x: -56.5, z: 9.8, y: terrainHeight(-56.5, 9.8), phase: 0.8 });
-      worldProps2d.push({ kind: 'willow',  x: -63.0, z: 12.2, y: terrainHeight(-63.0, 12.2), lean: 0.24, phase: 1.4 });
-      worldProps2d.push({ kind: 'rock',    x: -61.8, z: 7.4, y: terrainHeight(-61.8, 7.4), sx: 1.35, sy: 0.92, idx: 21 });
-      worldProps2d.push({ kind: 'bamboo_pavilion', x: 3.2, z: 55.4, y: terrainHeight(3.2, 55.4) });
-      worldProps2d.push({ kind: 'rock',    x: 11.4, z: 62.2, y: terrainHeight(11.4, 62.2), sx: 1.28, sy: 0.84, idx: 22 });
-      worldProps2d.push({ kind: 'shrine_gate', x: -8.0, z: -55.6, y: terrainHeight(-8.0, -55.6), dir: 'ns' });
-      worldProps2d.push({ kind: 'bamboo_pavilion', x: -1.6, z: -60.8, y: terrainHeight(-1.6, -60.8) });
-      worldProps2d.push({ kind: 'mile_stone', x: -12.4, z: -52.2, y: terrainHeight(-12.4, -52.2), idx: 9 });
+      const addScenicProp = (site, kind, dx, dz, props = {}) => {
+        const x = site.x + dx, z = site.z + dz;
+        worldProps2d.push({ kind, x, z, y: terrainHeight(x, z), ...props });
+      };
+      addScenicProp(teaHouse, 'bamboo_pavilion', 0, 0);
+      addScenicProp(sites.brook, 'lantern', 1.5, -0.2, { phase: 0.8 });
+      addScenicProp(sites.brook, 'willow', -5, 2.2, { lean: 0.24, phase: 1.4 });
+      addScenicProp(sites.brook, 'rock', -3.8, -2.6, { sx: 1.35, sy: 0.92, idx: 21 });
+      addScenicProp(sites.grove, 'bamboo_pavilion', -4.8, -2.6);
+      addScenicProp(sites.grove, 'rock', 3.4, 4.2, { sx: 1.28, sy: 0.84, idx: 22 });
+      addScenicProp(sites.foothill, 'shrine_gate', 0, 2.4, { dir: 'ns' });
+      addScenicProp(sites.foothill, 'bamboo_pavilion', 6.4, -2.8);
+      addScenicProp(sites.foothill, 'mile_stone', -4.4, 5.8, { idx: 9 });
 
       // 5. 墨溪寒潭 (-126, 20)：4 块青墨奇石 + 2 株溪畔垂柳
       const rocks = [
@@ -19368,7 +19583,38 @@
       const timers = [groundMat, skyMat, baguaMat, ascendBaguaMat, pondRippleMat,
         brookRippleMat, reefRippleMat, tombMistMat, ...horizonMats, ...mistMats]
         .filter(m => m?.uniforms?.uTime);
-      return (x, z, yaw, pitch, distance, t) => {
+      let preview = null;
+      const hall = new THREE.Scene();
+      const signs = [];
+      for (const hub of [qingyunHubGroup,villageHubGroup]) hub.traverse(o => { if (o.isSprite) signs.push(o); });
+      const pose = { x: 0, z: 0, isBoss: true, phase: 0 };
+      return (x, z, yaw, pitch, distance, t, domainId, showBoss = true, showSigns = true) => {
+        for (const sign of signs) sign.visible = showSigns;
+        if (preview && domainId !== preview.spec.id) {
+          preview.model.material.dispose();
+          hall.remove(preview.model.group);
+          preview.dispose();
+          preview = null;
+        }
+        if (domainId) {
+          if (!preview) {
+            preview = root.InkDomains.create(domainId);
+            preview.model = root.InkMob3D.create(domainId);
+            preview.model.group.scale.multiplyScalar(1.36);
+            preview.model.group.position.y = preview.model.floor * 1.36;
+            hall.add(preview.group, preview.model.group);
+          }
+          preview.update(t, true);
+          const model = preview.model;
+          model.group.visible = showBoss;
+          model.group.rotation.y = -.51;
+          root.InkMob3D.animate(model, pose, t, false);
+          const r = distance * Math.cos(pitch);
+          camera.position.set(x + r*Math.sin(yaw), 2 + distance*Math.sin(pitch), z + r*Math.cos(yaw));
+          camera.lookAt(x, 2, z);
+          renderer.render(hall, camera);
+          return;
+        }
         const y = terrainHeight(x, z);
         heroPos.set(x, y, z);
         skyDome.position.copy(heroPos);
@@ -19423,6 +19669,7 @@
             initSharedGeos();
             buildOpenWorld(sceneryOnly);
             if (sceneryOnly) return landscapeCamera();
+            swordArts = root.InkSwordArts?.create(scene);
             initCombatFeelVfx3D();
             populateInitialMobs();
             // 默认纯独行修仙：coopPeers 保持空置，仅在组队显式调用 syncPeers(nonEmpty) 后渲染道友
@@ -19463,6 +19710,7 @@
       }
 
       if (sceneryOnly) return false;
+      swordArts = root.InkSwordArts?.create(null);
       // 无 THREE 或全部 WebGL 尝试均失败：无缝切入 60fps 2D 国风水墨开放大世界引擎
       if (init2DFallback(canvas)) {
         return true;
@@ -20341,8 +20589,8 @@
         ctx.restore();
       }
 
-      // 3. 幽篁竹海 (58, -10)：石绿青翠多层泼墨晕染 + 青石汀步小径
-      const bmp = w2s2D(58, -10, 0.45, ppu);
+      // 3. 幽篁竹海：石绿青翠多层泼墨晕染 + 青石汀步小径
+      const bmp = w2s2D(sites.bamboo.x, sites.bamboo.z, 0.45, ppu);
       if (bmp.dz < 88 && bmp.x > -660 && bmp.x < width + 660 && bmp.y > -660 && bmp.y < height + 660) {
         const br = ppu * 22.0 * bmp.scale;
         const fade = getMistFade2D(bmp.dz);
@@ -20364,7 +20612,7 @@
         ctx.save();
         ctx.globalAlpha = 0.85 * fade;
         for (let s = 0; s < stepPts2d.length; s++) {
-          const stp = w2s2D(58.3 + stepPts2d[s][0], -9.8 + stepPts2d[s][1], 0.08, ppu);
+          const stp = w2s2D(teaHouse.x + stepPts2d[s][0], teaHouse.z + stepPts2d[s][1], 0.08, ppu);
           const rx = ppu * 0.54 * stp.scale;
           drawSoftInkShadow2D(ctx, stp.x, stp.y + rx * 0.14, rx * 2.5, rx * 1.45, 0.46);
           const stg = ctx.createRadialGradient(stp.x - rx * 0.2, stp.y - rx * 0.12, rx * 0.08, stp.x, stp.y, rx);
@@ -24634,6 +24882,7 @@
 
       // 9B. 鸿蒙开天剑柱 + 6大剑道流派前景战斗特效（雷链/星柱/金钟剑壁/陨星重剑/碧玉回春灵息）
       renderSchoolVfxForeground2D(ctx, ppu);
+      swordArts?.render2D(ctx, (x,y,z) => w2s2D(x,z,y,ppu));
       for (let i = 0; i < spiritVfx2d.length; i++) {
         if (spiritVfx2d[i].kind === 'primordial') {
           drawSpiritVfx2D(ctx, spiritVfx2d[i], ppu);
@@ -24909,9 +25158,9 @@
         heroDeadTimer = Math.max(0, heroDeadTimer - dt);
         if (heroDeadTimer <= 0) {
           // 战败后于青云仙镇广场 (0, 2.5) 满血复苏并绽放碧玉回春光环
-          const rx = 0;
-          const rz = 2.5;
-          const ry = terrainHeight(rx, rz);
+          const rx = encounter ? encounter.origin.x : 0;
+          const rz = encounter ? encounter.origin.z + 3.2 : 2.5;
+          const ry = encounter ? encounter.origin.y : terrainHeight(rx, rz);
           heroPos.x = rx;
           heroPos.y = ry;
           heroPos.z = rz;
@@ -25191,7 +25440,15 @@
         heroPos.x *= clampS;
         heroPos.z *= clampS;
       }
-      heroPos.y = terrainHeight(heroPos.x, heroPos.z) + getAscensionStepHeight(heroPos.x, heroPos.z);
+      if (encounter) {
+        constrainToDomain(heroPos);
+        heroPos.y = encounter.origin.y;
+      } else {
+        heroPos.y = terrainHeight(heroPos.x, heroPos.z) + getAscensionStepHeight(heroPos.x, heroPos.z);
+        if (!mode2D && root.InkArchitecture) {
+          heroPos.y += root.InkArchitecture.walk(heroPos.x, heroPos.z, activeWorldMap === 'fishing_village', heroPos.y);
+        }
+      }
 
       const moveSpeedNow = Math.hypot(heroVel.x, heroVel.z);
       if (isManualMoveNow) {
@@ -25402,7 +25659,7 @@
             poi.ready = true;
           }
         }
-        if (poi.ready) {
+        if (!encounter && poi.ready) {
           const dp = Math.hypot(heroPos.x - poi.x, heroPos.z - poi.z);
           if (dp <= 3.2) {
             collectExplorePoi(poi);
@@ -25425,7 +25682,7 @@
             sp.group.rotation.z = Math.sin(clockTime * 1.12 + sp.phase) * 0.055;
             sp.group.rotation.x = Math.cos(clockTime * 0.92 + sp.phase) * 0.032;
           }
-          if (villageCoveWaterMat) {
+          if (villageCoveWaterMat && !villageCoveWaterMat.isShaderMaterial) {
             villageCoveWaterMat.opacity = 0.68 + Math.sin(clockTime * 1.2) * 0.05;
           }
         }
@@ -25564,7 +25821,7 @@
       }
 
       // 10.6 无双妖群 AI、视野群聚补怪（MAX_MOBS=46）、野外大妖王 45s 战败重生与远距裁剪
-      for (let bi = 0; bi < WORLD_FIELD_BOSS_SPECS.length; bi++) {
+      for (let bi = 0; !encounter && bi < WORLD_FIELD_BOSS_SPECS.length; bi++) {
         const bSpec = WORLD_FIELD_BOSS_SPECS[bi];
         const rem = fieldBossRespawnTimers[bSpec.biomeId];
         if (rem !== undefined) {
@@ -25582,8 +25839,8 @@
       const frozen = mobFreezeTimer > 0;
       const slowMult = mobSlowTimer > 0 ? 0.35 : 1.0;
 
-      respawnTimer += dt;
-      if (mobs.length < MAX_MOBS && respawnTimer >= nextRespawnInterval) {
+      if (!encounter) respawnTimer += dt;
+      if (!encounter && mobs.length < MAX_MOBS && respawnTimer >= nextRespawnInterval) {
         respawnTimer = 0;
         nextRespawnInterval = 4.5 + Math.random() * 2.0; // 4.5s~6.5s 舒缓补刷，留出斩杀后水墨消散与灵珠归鞘的停顿感
         let nearCount = 0;
@@ -25610,6 +25867,7 @@
       for (let i = 0; i < mobs.length; i++) {
         const m = mobs[i];
         const sp = m.species || 'bamboo_puppet';
+        const gait = root.InkWilds?.gait[sp];
         const dxH = heroPos.x - m.x;
         const dzH = heroPos.z - m.z;
         const distH = Math.hypot(dxH, dzH) || 1;
@@ -25683,7 +25941,21 @@
               const weaveFade = Math.max(0, Math.min(1, (distH - engageDist) / 4.2));
               let moveAng = baseAng;
               let spdMult = 1.0;
-              if (sp === 'bamboo_puppet') {
+              if (gait) {
+                const pulse = Math.sin(clockTime * (gait === 'glide' ? 2.1 : 3.7) + m.phase);
+                if (gait === 'weave') {
+                  moveAng += pulse * .44 * weaveFade;
+                  spdMult = 1.12;
+                } else if (gait === 'glide') {
+                  moveAng += pulse * .28 * weaveFade;
+                  spdMult = 1 + .23 * pulse;
+                } else if (gait === 'rush') {
+                  spdMult = pulse > .54 ? 1.57 : .78;
+                } else {
+                  spdMult = .84;
+                }
+                if (m.awakened) spdMult *= 1.14;
+              } else if (sp === 'bamboo_puppet') {
                 spdMult = Math.sin(clockTime * 3.0 + m.phase) > 0.65 ? 1.45 : 0.82;
               } else if (sp === 'flame_fox') {
                 moveAng += Math.sin(clockTime * 4.2 + m.phase) * 0.28 * weaveFade;
@@ -25850,12 +26122,14 @@
           clampMobOutsideTown(m);
           clampHighTierMobBounds(m);
         }
-        m.y = terrainHeight(m.x, m.z);
+        if (encounter) constrainToDomain(m, 1.45);
+        m.y = encounter ? encounter.origin.y : terrainHeight(m.x, m.z);
         m.facing = Math.atan2(lookZ - m.z, lookX - m.x);
 
         let bob = 0;
         if (!frozen) {
-          if (sp === 'ink_toad') bob = Math.abs(Math.sin(clockTime * 4.8 + m.phase)) * 0.54;
+          if (gait === 'glide') bob = .29 + Math.sin(clockTime * 2.7 + m.phase) * .18;
+          else if (sp === 'ink_toad') bob = Math.abs(Math.sin(clockTime * 4.8 + m.phase)) * 0.54;
           else if (sp === 'treasure') bob = Math.abs(Math.sin(clockTime * 7.8 + m.phase)) * 0.34;
           else if (sp === 'flame_fox') bob = Math.abs(Math.sin(clockTime * 6.8 + m.phase)) * 0.22;
           else if (sp === 'spider_demon') bob = Math.abs(Math.sin(clockTime * 11.0 + m.phase)) * 0.08;
@@ -25877,7 +26151,7 @@
           const wProg = m.windupTimer > 0 ? (1 - Math.max(0, Math.min(1, m.windupTimer / wMax))) : 0;
           const coilWave = m.windupTimer > 0 ? Math.sin(wProg * Math.PI) : 0;
           const windupLift = m.windupTimer > 0 ? coilWave * (m.isBoss ? 0.22 : 0.12) : 0;
-          const baseSc = ud.baseScale || (m.isBoss ? 2.05 : (m.elite ? 1.46 : (sp === 'mini' ? 0.82 : 1.18)));
+          const baseSc = encounter ? 1.42 : (ud.baseScale || (m.isBoss ? 2.05 : (m.elite ? 1.46 : (sp === 'mini' ? 0.82 : 1.18))));
           const recoilAmt = (m.hitRecoil || 0) * (m.hitRecoil || 0);
 
           // 精准对齐模型局部 +Z 朝向移动/战斗目标方向（InkMob3D 模型朝 +Z）
@@ -26099,8 +26373,10 @@
       // 10.6D 物理地面掉落抛物弹跳、冲天稀有光柱与首领漆金宝箱更新（3D 与 2D 共享）
       _sharedLootTimeUniform.value = clockTime;
       _sharedDemonTimeUniform.value = clockTime;
-      updateGroundDrops(dt);
-      updateBossChests(dt);
+      if (!encounter) {
+        updateGroundDrops(dt);
+        updateBossChests(dt);
+      }
 
       // 2D 水墨回退引擎渲染分支
       if (mode2D) {
@@ -26277,10 +26553,20 @@
         heroPos.y + viewDist * 0.78 + shakeY,
         heroPos.z + viewDist * 0.62 + heroVel.z * 0.10
       );
+      if (encounter) {
+        encounter.stage.update(clockTime);
+        const o = encounter.origin, dist = Math.max(81,camDist);
+        _v4.set(o.x + .14*(heroPos.x-o.x) + shakeX, o.y + 2 + dist*.607 + shakeY,
+          o.z - 3.75 + dist*.795 + .11*(heroPos.z-o.z));
+      }
       camPos.lerp(_v4, camLerp);
       camera.position.copy(camPos);
 
       _v4.set(heroPos.x + heroVel.x * 0.08, heroPos.y + 0.55, heroPos.z + heroVel.z * 0.08);
+      if (encounter) {
+        const o = encounter.origin;
+        _v4.set(o.x + .14*(heroPos.x-o.x),o.y+2,o.z-3.75+.11*(heroPos.z-o.z));
+      }
       camLook.lerp(_v4, 1 - Math.exp(-10.5 * dt));
       camera.lookAt(camLook);
 

@@ -9,33 +9,76 @@ header{top:18px;left:18px;padding:13px 18px;pointer-events:none}h1{font:normal 2
 small{color:#645f4c}nav{bottom:18px;left:50%;transform:translateX(-50%);padding:8px;display:flex;align-items:center;gap:6px;white-space:nowrap}
 select,button{padding:6px 10px;background:transparent;color:inherit;font:inherit;border:1px solid #b9b6a9;border-radius:4px;cursor:pointer}
 button:hover,button:focus{background:#31574d;color:#fff}input{accent-color:#386352;width:98px}output{position:fixed;inset:46% 0 auto;text-align:center}
-@media(max-width:650px){nav{width:94vw;flex-wrap:wrap;justify-content:center}header{left:10px;top:10px;padding:10px}h1{font-size:21px}}
+@media(max-width:790px){nav{width:94vw;flex-wrap:wrap;justify-content:center}header{left:10px;top:10px;padding:10px}h1{font-size:21px}}
 </style>
 <canvas></canvas>
 <header><h1>山河游览</h1><small>拖动环视 · 滚轮缩放 · 方向键移步 · H 隐藏控件</small></header>
-<nav><button id="prev" aria-label="上一处">‹</button><select aria-label="地点"></select><button id="next" aria-label="下一处">›</button>
+<nav><button id="chapters">剑冢十境</button><button id="prev" aria-label="上一处">‹</button><select aria-label="地点"></select><button id="next" aria-label="下一处">›</button>
 <label>俯角 <input type="range" min="24" max="74" value="45"></label>
-<button id="near">近观</button><button id="far">远眺</button><button id="reset">复位</button></nav>
+<button id="beast" hidden>隐去妖王</button><button id="near">近观</button><button id="far">远眺</button><button id="reset">复位</button></nav>
 <output>正在铺开山河画卷…</output>
 <script src="../frontend/vendor/three.min.js"></script>
 <script src="../frontend/ink-expansion.js"></script>
+<script src="../frontend/ink-wilds.js"></script>
 <script src="../frontend/webgl-ink-stage.js"></script>
+<script src="../frontend/ink-domains.js"></script>
+<script src="../frontend/ink-mob-3d.js"></script>
 <script src="../frontend/ink-landscape.js"></script>
+<script src="../frontend/ink-architecture.js"></script>
 <script src="../frontend/webgl-big-world.js"></script>
 <script>
 const $=s=>document.querySelector(s), canvas=$('canvas'),world=WebGLBigWorld;
-const locations=[...world.LANDMARKS,{id:'east_reef',name:'东海古剑礁',x:146,z:134}];
+const domains=Object.values(InkDomains.byId).map(s=>({
+  id:s.id,name:s.name,domain:true,x:0,z:-5.7,pitch:35,layer:1+Math.floor(s.index/2),phase:s.index%2+1
+}));
+const locations=[
+  ...world.LANDMARKS.map(p=>({...p,village:p.ring===1||p.id==='stream'})),
+  {id:'east_reef',name:'东海古剑礁',x:146,z:134},
+  {id:'village',name:'墨溪渔村',x:0,z:0,isTown:true,village:true},
+  {id:'pine_path',name:'雪岭松径',x:-94,z:-103,pitch:34,yaw:1.05},
+  {id:'red_path',name:'丹枫山路',x:119,z:-71,pitch:35,yaw:-.55},
+  {id:'lotus_path',name:'青莲山麓',x:-105,z:78,pitch:34,yaw:-.28},
+  {id:'bank',name:'墨溪上游',x:-132,z:-36,pitch:33,yaw:.32,village:true},
+  {id:'ford',name:'踏石渡溪',x:-121,z:-111,pitch:37,yaw:.63,village:true},
+  {id:'shops',name:'青云十二坊',x:12.8,z:-27.8,pitch:28,yaw:.27,dist:32},
+  {id:'garden',name:'青云玉桥',x:-11.6,z:14.8,pitch:31,yaw:1.34,dist:35},
+  {id:'wharf',name:'墨溪渔灯埠',x:0,z:6.42,pitch:32,yaw:.05,dist:62,village:true},
+  {id:'cottages',name:'墨溪吊脚楼',x:13,z:3.75,pitch:27,yaw:-.63,dist:29,village:true},
+  {id:'woodbridge',name:'墨溪木拱桥',x:-121.07,z:28.1,pitch:26,yaw:.41,dist:26,village:true},
+  {id:'jadebridge',name:'青莲玉拱桥',x:-128.4,z:134,pitch:29,yaw:-2.26,dist:27},
+  ...domains
+];
 const select=$('select'),pitch=$('input');
-for(const loc of locations)select.add(new Option(loc.name,loc.id));
+const chapter=document.createElement('optgroup');
+chapter.label='剑冢十境';
+for(const loc of locations){
+  if(loc.domain&&!chapter.parentNode)select.append(chapter);
+  if(loc.domain)chapter.append(new Option('第'+loc.layer+'重 · '+loc.name,loc.id));
+  else select.add(new Option(loc.name,loc.id));
+}
+let domainId=null,showBoss=true;
+$('#beast').onclick=()=>{
+  showBoss=!showBoss;
+  $('#beast').textContent=showBoss?'隐去妖王':'显示妖王';
+};
 select.value=locations.some(p=>p.id===location.hash.slice(1))?location.hash.slice(1):'sanctum';
 let yaw=0,distance=56,x=0,z=0,drag=null,hide=false;
 function visit(index){
   select.selectedIndex=(index+locations.length)%locations.length;
   const loc=locations[select.selectedIndex];
+  domainId=loc.domain?loc.id:null;
+  $('#chapters').textContent=domainId?'山河游览':'剑冢十境';
+  $('#beast').hidden=!domainId;
   $('h1').textContent=loc.name;
-  x=loc.x;z=loc.z+2.4;yaw=0;pitch.value=45;distance=loc.isTown?66:54;
+  $('small').textContent=domainId
+    ? '第'+loc.layer+'重 · '+(loc.phase===1?'守关':'真身')+' · '+InkExpansion.names[domainId]+'　拖动环视 · H 隐藏控件'
+    : '拖动环视 · 滚轮缩放 · 方向键移步 · H 隐藏控件';
+  if(location.hash!=='#'+loc.id)location.replace('#'+loc.id);
+  if(domainId){x=0;z=loc.z;yaw=0;pitch.value=loc.pitch;distance=83;return}
+  world.setWorldMap(loc.village?'fishing_village':'qingyun_world');
+  x=loc.x;z=loc.z+2.4;yaw=loc.yaw||0;pitch.value=loc.pitch||45;distance=loc.dist||(loc.isTown?66:54);
 }
-visit(select.selectedIndex);
+$('#chapters').onclick=()=>visit(domainId?0:locations.length-domains.length);
 select.onchange=()=>visit(select.selectedIndex);
 $('#prev').onclick=()=>visit(select.selectedIndex-1);$('#next').onclick=()=>visit(select.selectedIndex+1);
 $('#reset').onclick=()=>visit(select.selectedIndex);
@@ -56,14 +99,15 @@ window.onkeyup=e=>keys.delete(e.key);window.onblur=()=>keys.clear();
 try{
   const render=world.init(canvas,true);
   if(typeof render!=='function')throw Error('请使用支持 WebGL 的浏览器');
+  visit(select.selectedIndex);
   $('output').hidden=true;window.onresize=world.resize;
   let last=0;
   function tick(now){
     const dt=Math.min(.05,(now-last)/1000);last=now;
     const u=keys.has('ArrowRight')-keys.has('ArrowLeft'),v=keys.has('ArrowDown')-keys.has('ArrowUp');
     x+=dt*10*(u*Math.cos(yaw)+v*Math.sin(yaw));z+=dt*10*(v*Math.cos(yaw)-u*Math.sin(yaw));
-    const f=Math.min(1,world.WORLD_RADIUS/Math.max(1,Math.hypot(x,z)));x*=f;z*=f;
-    render(x,z,yaw,pitch.value*Math.PI/180,distance,now/1000);requestAnimationFrame(tick);
+    const f=Math.min(1,(domainId?13:world.WORLD_RADIUS)/Math.max(1,Math.hypot(x,z)));x*=f;z*=f;
+    render(x,z,yaw,pitch.value*Math.PI/180,distance,now/1000,domainId,showBoss,!hide);requestAnimationFrame(tick);
   }
   tick(0);
 }catch(err){$('output').hidden=false;$('output').textContent=err.message;throw err}

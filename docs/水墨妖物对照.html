@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<title>一剑问道 · 现有妖物原图对照</title>
+<style>
+body{margin:24px;background:#f2eee3;color:#263733;font:15px system-ui}
+h1{font: bold 25px serif}p{font-size:14px}main{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;max-width:1150px}
+article{background:#e7e1d2;text-align:center;padding:8px 0}canvas{display:inline-block;vertical-align:middle}
+div{margin-top:4px;background:#b6c9d6}div+div{background:#5e4942}small{display:block;color:#555;margin:4px}
+@media(max-width:800px){main{grid-template-columns:repeat(2,1fr)}}
+</style>
+<h1>一剑问道  /  妖物原图对照</h1>
+<p>直接调用本地绘制函数。上方为 128 px，下方分别在雪峰与剑冢底色上按 32、48、64 px 对照。未叠加场景、名牌和动态特效。</p>
+<main></main>
+<script src="../frontend/vendor/three.min.js"></script>
+<script src="../frontend/webgl-ink-stage.js"></script>
+<script>
+for(const id of 'bamboo_puppet flame_fox boar_demon ink_toad serpent_demon spider_demon sword_ghost golem frost_wraith lotus_demon shield treasure split mini boss'.split(' ')){
+ const src=WebGLInkStage.getPaintedInkMobCanvas(id,false,id==='boss');
+ const card=document.createElement('article');
+ function show(parent,size){
+  const c=document.createElement('canvas'); c.width=c.height=size;
+  c.getContext('2d').drawImage(src,0,0,size,size); parent.append(c);
+ }
+ show(card,128);
+ const label=document.createElement('small');label.textContent=id;card.append(label);
+ for(let i=0;i<2;i++){const row=document.createElement('div');for(const s of [32,48,64])show(row,s);card.append(row)}
+ document.querySelector('main').append(card);
+}
+</script></html>

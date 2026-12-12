@@ -53,7 +53,7 @@ def test_stdlib_and_clean_tokens() -> None:
     check(CAT.XX_VERSION == "sw67", f"Expected XX_VERSION sw67, got {CAT.XX_VERSION}")
     check(len(CAT.REALM_BREAK_TABLE) == 10, "Expected 10 realms in REALM_BREAK_TABLE")
     check(len(CAT.ROOT_COMBOS) == 10, f"Expected 10 ROOT_COMBOS, got {len(CAT.ROOT_COMBOS)}")
-    check(len(CAT.SWORD_SPELLS) == 55, f"Expected 55 SWORD_SPELLS, got {len(CAT.SWORD_SPELLS)}")
+    check(len(CAT.SWORD_SPELLS) == 75, f"Expected 75 SWORD_SPELLS, got {len(CAT.SWORD_SPELLS)}")
     check(sum(s["reward_gold"] for s in CAT.GUIDE8_STEPS) == 500, "GUIDE8 total reward must be 500 gold")
     check("cook" in CAT.LIFE_SKILLS_META and CAT.LIFE_SKILLS_META["cook"]["name"] == "剑厨灵膳", "Missing cook life skill")
     for iid in ("beast_meat", "hard_meat", "spirit_meat", "food_hp_t1", "food_combat_t1", "food_qi_t1", "food_hp_t2", "food_combat_t2", "tal_appraise"):
@@ -413,6 +413,28 @@ def test_lingshan_cooking_and_buffs() -> None:
         buffed_exp_hr, _ = ENG.calc_cult_exp_per_hr(eng.state, mode="meditate")
         check(buffed_exp_hr > base_exp_hr * 1.14, f"青草养气汤 should boost cult exp/hr +15%: {base_exp_hr} -> {buffed_exp_hr}")
     print("[PASS] LingShan cooking (0 dan_poison heal, +18% combat XP buff, +15% cult EXP buff)")
+
+
+def test_extended_sword_arts() -> None:
+    with tempfile.TemporaryDirectory() as td:
+        for element in ("metal", "wood", "water", "fire", "earth"):
+            for suffix in ("l1_c", "l2_c", "l3_c", "l5_b"):
+                sid = f"{element}_{suffix}"
+                eng = sa.SwordWorldEngine(account_id=sid, save_path=Path(td) / f"{sid}.json", fresh=True)
+                eng.state["realm_stage"] = 2
+                secondary = "water" if element != "water" else "wood"
+                eng.action({"action": "xx_meridian_set", "primary": element, "secondary": secondary})
+                eng.state["xx"]["sword_elements"]["levels"][element]["pts"] = 3
+                eng.action({"action": "xx_spell_unlock", "spell_id": sid})
+                snap, _, _ = eng.action({"action": "xx_spell_equip", "spell_id": sid, "slot_idx": 2})
+                check(snap["world"]["xx"]["spell_bar"][2]["spell_id"] == sid, f"Failed to equip {sid}")
+                eng.state["xx"]["combat"]["mp"] = 100
+                _, _, response = eng.action({"action": "xx_cast_spell", "slot_idx": 2})
+                hit = response["cast_result"]
+                check(hit["spell_id"] == sid and hit["dmg"] > 0 and hit["cd_sec"] > 0, f"Failed cast {sid}")
+                _, _, response = eng.action({"action": "xx_cast_spell", "slot_idx": 2})
+                check(response["cast_result"]["is_basic"], f"Cooldown fallback failed for {sid}")
+    print("[PASS] Twenty additional sword arts learned, equipped, cast and put on cooldown")
 
 
 def test_cast_spell_and_spell_bar() -> None:
@@ -841,6 +863,7 @@ def main() -> None:
     test_economy_gear_tools_fish_alt_and_offline()
     test_lingshan_cooking_and_buffs()
     test_cast_spell_and_spell_bar()
+    test_extended_sword_arts()
     test_commissions_chests_and_merit_shop()
     test_item_appraise_codex_and_offline_modes()
     test_skill_progression_unlocks()

@@ -703,6 +703,48 @@
     `);
   }
 
+  const ALLY_BAGUA_META = {
+    war_tank:    { gua: 'gen',  glyph: '☶', guaName: '艮', role: '护盾', label: '☶ 艮 · 护盾', short: '艮·护盾' },
+    war_dps:     { gua: 'qian', glyph: '☰', guaName: '乾', role: '输出', label: '☰ 乾 · 输出', short: '乾·输出' },
+    mage_dps:    { gua: 'zhen', glyph: '☳', guaName: '震', role: '输出', label: '☳ 震 · 输出', short: '震·输出' },
+    mage_ctrl:   { gua: 'xun',  glyph: '☴', guaName: '巽', role: '增益', label: '☴ 巽 · 增益', short: '巽·增益' },
+    priest_dps:  { gua: 'li',   glyph: '☲', guaName: '离', role: '输出', label: '☲ 离 · 输出', short: '离·输出' },
+    priest_heal: { gua: 'kan',  glyph: '☵', guaName: '坎', role: '治疗', label: '☵ 坎 · 治疗', short: '坎·治疗' },
+  };
+
+  const SELF_BAGUA_SHORT = {
+    gua_qian: '乾·输出',
+    gua_li:   '离·输出',
+    gua_zhen: '震·输出',
+    gua_dui:  '兑·输出',
+    gua_xun:  '巽·增益',
+    gua_kan:  '坎·治疗',
+    gua_gen:  '艮·护盾',
+    gua_kun:  '坤·护盾',
+    xiang_taiyang:  '太阳·输出',
+    xiang_shaoyang: '少阳·输出',
+    xiang_shaoyin:  '少阴·增益',
+    xiang_taiyin:   '太阴·护盾',
+    yang_white:     '乾阳·输出',
+    yin_black:      '坤阴·护盾',
+  };
+
+  function allyBaguaMeta(specId) {
+    return ALLY_BAGUA_META[String(specId || '')] || ALLY_BAGUA_META.war_dps;
+  }
+
+  function selfBaguaShort(w) {
+    const nodes = Array.isArray(w?.xx?.bagua?.nodes) ? w.xx.bagua.nodes : [];
+    const active = nodes.filter((n) => Number(n?.lv || n?.level || 0) > 0);
+    for (const ring of [3, 2, 1]) {
+      const picked = active
+        .filter((n) => Number(n?.ring || 0) === ring && SELF_BAGUA_SHORT[n?.id])
+        .sort((a, b) => Number(b?.lv || b?.level || 0) - Number(a?.lv || a?.level || 0))[0];
+      if (picked) return SELF_BAGUA_SHORT[picked.id];
+    }
+    return '太极·主角';
+  }
+
   root.SongUiV2 = {
     currencyIcoSvg,
     realmRingSvg,
@@ -715,6 +757,8 @@
     resolveToolArtUrl,
     resolveHeroSkinId,
     heroPortraitHtml,
+    allyBaguaMeta,
+    selfBaguaShort,
     regionLandscapeSvg,
     chestSvg,
     adventureTileSvg,

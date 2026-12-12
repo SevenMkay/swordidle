@@ -7081,6 +7081,7 @@
         dmg: cr.dmg,
         crit: Boolean(cr.crit),
         element: cr.element,
+        spellId: cr.spell_id,
         spellName: cr.spell_name,
         isBasic: Boolean(cr.is_basic),
         reaction: cr.reaction || '',
@@ -10300,7 +10301,7 @@
             </div>
             ${spellsCatalog.length ? `
               <div class="xx-spell-list is-compact" style="margin-top:8px;">
-                ${spellsCatalog.slice(0, 8).map((spItem) => {
+                ${spellsCatalog.map((spItem) => {
                   const em = metaMap[spItem.element] || XX_ELEMENTS_FALLBACK[spItem.element] || { name: '剑', color: '#1c1a17' };
                   const layerTxt = XX_SPELL_LAYER_LABEL[spItem.layer] || `${spItem.layer}层`;
                   const isBasic = Number(spItem.layer || 0) === 0;

@@ -1010,6 +1010,13 @@
       if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
+    const swordArts = root.InkSwordArts?.create(null);
+    function canvasArt(id,mob,opts={}) {
+      const hc=heroCenter(),u=Math.max(15,Math.min(w,h)/17);
+      swordArts?.emit(id,{x:0,y:0,z:0},
+        {x:((mob?.x ?? hc.x)-hc.x)/u,y:0,z:((mob?.y ?? hc.y)-hc.y)/u},
+        {school:opts?.vfxStyle,combo:comboForm,crit:opts?.crit,reaction:opts?.reaction});
+    }
     function heroCenter() {
       return { x: w * 0.5, y: h * 0.57 };
     }
@@ -1353,7 +1360,7 @@
       }
     }
 
-    function cleaveHorde(dmg, crit, isIncarnate, color1, color2, swipeAngle) {
+    function cleaveHorde(dmg, crit, isIncarnate, color1, color2, swipeAngle, opts) {
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
       let shieldBroken = false;
       const hc = heroCenter();
@@ -1369,6 +1376,7 @@
       const sorted = horde
         .map((m) => ({ m, d: Math.hypot(m.x - hc.x, m.y - hc.y) }))
         .sort((a, b) => a.d - b.d);
+      canvasArt('attack',sorted[0]?.m,{...opts,crit});
       const arcBonus = cfgArcUnlocked ? 2 : 0;
       const maxTargets = isIncarnate ? (crit ? 8 : 6) : (crit ? 4 + arcBonus : 3 + arcBonus);
       const victims = sorted.slice(0, maxTargets).map((x) => x.m);
@@ -1445,7 +1453,8 @@
       };
     }
 
-    function clearHordeWithWanJian(color1) {
+    function clearHordeWithWanJian(color1, opts) {
+      canvasArt('ultimate',horde[0],opts);
       const victims = horde.slice();
       const total = Math.max(10, victims.length);
       stageFlash = { alpha: 0.28, c: '#f2cf72' };
@@ -1551,7 +1560,8 @@
     }
 
     // 五阶剑灵主动助战绝技专属水墨 Canvas 特效
-    function triggerSpiritUltimate(form, color1, freezeSec = 0) {
+    function triggerSpiritUltimate(form, color1, freezeSec = 0, opts) {
+      canvasArt('skill',horde[0],opts);
       const hc = heroCenter();
       let slain = 0;
       const f = String(form || 'embryo');
@@ -4535,6 +4545,10 @@
         ctx.restore();
       }
 
+      const artScale=Math.max(15,Math.min(w,h)/17);
+      swordArts?.update(dt);
+      swordArts?.render2D(ctx,(x,y,z)=>({x:hc.x+x*artScale,y:hc.y+(z-y*.69)*artScale}));
+
       // 9.6 剑灵绝技 · 太虚空间斩 / 鸿蒙开天剑光
       for (let i = skyCleaves.length - 1; i >= 0; i--) {
         const sc = skyCleaves[i];
@@ -4697,6 +4711,7 @@
       }
       if (!target) return { hit: false, killed: false, mobInfo: null };
       const hc = heroCenter();
+      canvasArt(opts.spellId || (opts.element || 'metal')+'_basic',target,opts);
       const col = opts.color || EL_2D_COLORS[opts.element || 'metal'] || '#d8a938';
       const crit = Boolean(opts.crit);
       slashSwing = Math.max(slashSwing, 0.85);
@@ -4704,8 +4719,10 @@
       castColor = col;
       arrayPulse = Math.max(arrayPulse, crit ? 0.9 : 0.55);
       if (crit) shakeAmt = Math.max(shakeAmt, 4.5);
-      streaks.push({ x1: hc.x, y1: hc.y - 12, x2: target.x, y2: target.y, c: col, life: 1.0 });
-      rings.push({ x: target.x, y: target.y, r: 6, maxR: crit ? 54 : 38, life: 1.0, c: col });
+      if (!swordArts || !root.InkSwordArts.formations[opts.spellId]) {
+        streaks.push({ x1: hc.x, y1: hc.y - 12, x2: target.x, y2: target.y, c: col, life: 1.0 });
+        rings.push({ x: target.x, y: target.y, r: 6, maxR: crit ? 54 : 38, life: 1.0, c: col });
+      }
       for (let k = 0; k < (crit ? 10 : 6); k++) {
         const a = Math.random() * Math.PI * 2;
         const sp = 1.6 + Math.random() * 2.8;
@@ -8729,6 +8746,8 @@
 
       const elColor = MOB_EL_COLOR[cr.element] || '#c99a2e';
       const vfxRes = InkVfx.castElementalSpellAtLocked({
+        spellId: cr.spell_id,
+        reaction: cr.reaction,
         element: cr.element,
         color: elColor,
         dmg: cr.dmg,
@@ -11404,7 +11423,7 @@
             </div>
             ${catalog.length ? `
               <div class="xx-spell-list is-compact" style="margin-top:8px;">
-                ${catalog.slice(0, 8).map((sp) => {
+                ${catalog.map((sp) => {
                   const m = elMetaMap[sp.element] || XX_ELEMENTS_META[sp.element] || { name: '剑', color: '#2b6b5c' };
                   const layerTag = sp.layer === 0 ? '基础' : sp.layer === 6 ? '神通' : `${sp.layer}层`;
                   const needPts = sp.rank === 0 ? (sp.cost_pts || 1) : 1;

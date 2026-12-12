@@ -311,7 +311,7 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
             await asyncio.sleep(0.2)
             robe = await cdp.eval_js(Path(__file__).with_name("check_hero_wardrobe.js").read_text(encoding="utf8"))
             check_true(robe == "ok", f"Hero wardrobe: {robe}")
-            print("[PASS] All five wardrobe selections updated the live hero and local storage")
+            print("[PASS] All five wardrobe selections updated the live hero")
             await cdp.eval_js("document.querySelector('#btn-open-settings').click()")
 
             # 1. Active combat on Tab 1 + 60+ requestAnimationFrame timestamps
@@ -319,6 +319,10 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
                 await cdp.eval_js("document.querySelector('#btn-slash-main')?.click()")
                 await asyncio.sleep(0.08)
 
+            # Visual cast only. No backend action or MP cost.
+            check_true(await cdp.eval_js("""WebGLInkStage.castElementalSpellAtLocked({
+                element:'water',spellId:'water_l3_c',dmg:1,autoChain:true
+            }).hit"""), "Mobile double helix spell failed to find a target")
             raf_timestamps = await cdp.eval_js(
                 """new Promise((resolve) => {
                     const ts = [];
@@ -390,7 +394,26 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
                     not layout["badImgs"],
                     f"Tab '{tab}' broken visible images: {layout['badImgs']}",
                 )
-                if tab in ("dao", "cultivate", "adventure"):
+                if tab == "adventure":
+                    # The adventure hub now opens dedicated views. Exercise the
+                    # hunting/casting settings and return without changing progress.
+                    hub = await cdp.eval_js("""(() => {
+                        const pane = document.querySelector('#pane-adventure');
+                        const hunt = pane.querySelector('[data-adv-hub-enter="hunt"]');
+                        const tomb = pane.querySelector('[data-adv-hub-enter="tomb"]');
+                        hunt?.click();
+                        return !!(hunt && tomb);
+                    })()""")
+                    check_true(hub, "Missing hunt or tomb in the adventure hub")
+                    await asyncio.sleep(.25)
+                    check_true(await cdp.eval_js("""(() => {
+                        const pane=document.querySelector('#pane-adventure');
+                        const back=pane.querySelector('[data-adv-back-hub]');
+                        if(!back || !pane.querySelector('.adv-zones-card') || pane.scrollWidth>pane.clientWidth) return false;
+                        back.click();
+                        return !!pane.querySelector('[data-adv-hub-enter="hunt"]');
+                    })()"""), "Hunting view did not open and return to the adventure hub")
+                if tab in ("dao", "cultivate"):
                     check_true(
                         len(layout["accs"]) >= 1,
                         f"Tab '{tab}' has zero [data-accordion] secondary panels",
@@ -546,17 +569,22 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
                     not any(bad in ff for bad in ("kaiti", "stkaiti", "楷体")),
                     f"Forbidden KaiTi font computed on {item['sel']}: {item['ff']}",
                 )
-                check_true(
-                    any(good in ff for good in ("pingfang", "microsoft yahei", "noto sans", "system-ui", "sans-serif")),
-                    f"Expected modern sans-serif on {item['sel']}, got: {item['ff']}",
-                )
+                if item["sel"] in (".nav-item", ".hero-name"):
+                    # Song UI v2 section 9.2 explicitly uses --v2-song-serif here.
+                    check_true("noto serif sc" in ff and "songti sc" in ff,
+                               f"Missing Song UI title font on {item['sel']}: {item['ff']}")
+                else:
+                    check_true(
+                        any(good in ff for good in ("pingfang", "microsoft yahei", "noto sans", "system-ui", "sans-serif")),
+                        f"Expected modern sans-serif on {item['sel']}, got: {item['ff']}",
+                    )
             for item in typo_dao["seals"]:
                 ff = item["ff"].lower()
                 check_true(
                     not any(bad in ff for bad in ("kaiti", "stkaiti", "楷体")),
                     f"Forbidden KaiTi font computed on seal/heading {item['sel']}: {item['ff']}",
                 )
-            print(f"[PASS] Computed font-family verified across {len(all_sans)} sans elements + {len(typo_dao['seals'])} seals/headings (zero KaiTi)")
+            print(f"[PASS] Computed font-family verified across {len(all_sans)} UI elements + {len(typo_dao['seals'])} seals/headings (zero KaiTi)")
 
             # 4. Smart bag & recommended gear controls + #loot-compare-card hidden
             await cdp.eval_js("document.querySelector('.nav-item[data-tab=\"bag\"]')?.click()")

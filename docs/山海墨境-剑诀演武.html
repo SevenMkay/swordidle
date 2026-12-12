@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一剑问道 · 剑诀演武</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#122329;color:#f7ecd0;font:15px system-ui}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}
+header,nav{position:fixed;background:linear-gradient(130deg,#152326ef,#102126d9);border:1px solid #b599638c;border-radius:6px;box-shadow:0 8px 28px #09161f44}
+header{top:24px;left:24px;padding:15px 25px}small{color:#e4c790;letter-spacing:3px}
+h1{font:normal 30px serif;letter-spacing:4px;margin:6px 0 0}
+nav{bottom:20px;left:50%;transform:translateX(-50%);padding:10px;display:flex;gap:6px;white-space:nowrap;align-items:center}
+select,button{background:#1a3437;color:inherit;border:1px solid #c9a87261;padding:7px 11px;font:inherit;border-radius:4px;cursor:pointer}
+button:hover,button:focus-visible,button[aria-pressed="true"],#replay{color:#172627;background:#e4c48b}
+input{accent-color:#e7bb78;width:90px}label{display:flex;align-items:center;gap:7px;padding:0 6px}
+@media(max-width:900px){nav{width:95vw;flex-wrap:wrap;justify-content:center}header{top:10px;left:10px;padding:10px 17px}h1{font-size:23px}body{font-size:13px}}
+</style>
+<canvas></canvas>
+<header><small></small><h1></h1></header>
+<nav>
+<select id="type" aria-label="剑脉"></select>
+<button id="prev" aria-label="上一招">‹</button><select id="skill" aria-label="招式"></select><button id="next" aria-label="下一招">›</button>
+<button id="replay">出招</button><button id="pause">暂停</button>
+<button id="cycle" aria-pressed="false" title="依次演示当前分组的全部招式">连演</button>
+<select id="speed" aria-label="速度"><option value="1">原速</option><option value=".5">半速</option><option value=".25">慢放</option></select>
+<label>进度<input type="range" min="0" max="150" value="0"></label>
+<button id="ui">隐去 H</button>
+</nav>
+<script src="../frontend/vendor/three.min.js"></script>
+<script src="../frontend/ink-expansion.js"></script><script src="../frontend/ink-wilds.js"></script>
+<script src="../frontend/webgl-ink-stage.js"></script><script src="../frontend/ink-domains.js"></script>
+<script src="../frontend/ink-mob-3d.js"></script>
+<script src="../frontend/ink-flying-swords.js"></script><script src="../frontend/ink-sword-arts.js"></script>
+<script>
+const names={"metal_basic":"庚金剑气","metal_l1_a":"断金斩","metal_l1_b":"飞针剑雨","metal_l1_c":"雁翎齐飞","metal_l2_a":"裂空剑诀","metal_l2_b":"金锋护身","metal_l2_c":"流光分影剑","metal_l3_a":"七杀庚金剑","metal_l3_b":"斩妖金锁","metal_l3_c":"天门落剑","metal_l5_a":"太白裂星剑","metal_l5_b":"天罡列宿剑","metal_divine":"万剑诛仙阵","wood_basic":"青木灵剑","wood_l1_a":"青藤缠剑","wood_l1_b":"回春剑露","wood_l1_c":"双燕回巢","wood_l2_a":"苍松落叶斩","wood_l2_b":"枯木逢春","wood_l2_c":"碧叶归元","wood_l3_a":"青帝长生剑","wood_l3_b":"万木森罗","wood_l3_c":"青莲轮剑","wood_l5_a":"建木通天剑","wood_l5_b":"万花渡厄","wood_divine":"青莲造化剑","water_basic":"玄水剑波","water_l1_a":"寒冰刺","water_l1_b":"流云回澜","water_l1_c":"游龙引剑","water_l2_a":"玄霜漫天","water_l2_b":"沧澜镜影","water_l2_c":"月涌寒江","water_l3_a":"北冥寒剑诀","water_l3_b":"潮汐连剑","water_l3_c":"双螭绞浪","water_l5_a":"弱水倾天剑","water_l5_b":"镜海回天","water_divine":"沧溟灭世斩","fire_basic":"离火剑芒","fire_l1_a":"赤焰连斩","fire_l1_b":"炎爆剑轮","fire_l1_c":"流火逐星","fire_l2_a":"焚天剑意","fire_l2_b":"朱雀羽剑","fire_l2_c":"焰蝶穿云","fire_l3_a":"南明离火剑","fire_l3_b":"熔岩剑瀑","fire_l3_c":"赤鸾剑翼","fire_l5_a":"大日焚穹剑","fire_l5_b":"凤鸣九天","fire_divine":"赤霄灭魔劫","earth_basic":"厚土重剑","earth_l1_a":"裂石斩","earth_l1_b":"玄岩剑壁","earth_l1_c":"八方镇剑","earth_l2_a":"山岳镇剑","earth_l2_b":"地脉震荡","earth_l2_c":"悬岩坠星","earth_l3_a":"昆仑镇岳剑","earth_l3_b":"玄黄剑罡","earth_l3_c":"玄武剑垣","earth_l5_a":"戊土崩天剑","earth_l5_b":"地龙翻岳","earth_divine":"不周镇仙碑"};
+const $=s=>document.querySelector(s),type=$('#type'),skill=$('#skill'),slider=$('input');
+const groups={flying:'飞剑十式',metal:'庚金',wood:'青木',water:'玄水',fire:'离火',earth:'厚土',attack:'普攻三式',skill:'绝技 Q',ultimate:'绝学 E'};
+const schools=['凡胎','重剑','剑盾','紫霄','星轨','符火','青莲'];
+for(const [id,name] of Object.entries(groups))type.add(new Option(name,id));
+const renderer=new THREE.WebGLRenderer({canvas:$('canvas'),antialias:true});
+renderer.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(33,1,.1,280);
+scene.background=new THREE.Color(0xbdd7d9);
+const hall=InkDomains.create('nine_marsh'),mob=InkMob3D.create('ink_jiao');
+const hero=WebGLInkStage.build3DSwordsman({blade:'#eef5f1',edge:'#2b6b5c',guard:'#b58732',vfx:'#2b6b5c'},2,{swordShape:'classic'});
+const start={x:-4.2,y:0,z:1.38},target={x:2.2,y:0,z:-.88};
+hero.position.set(start.x,.06,start.z);hero.rotation.y=1.92;
+mob.group.scale.multiplyScalar(.63);
+mob.group.position.set(target.x,mob.floor*.63,target.z);mob.group.rotation.y=-1.12;
+scene.add(hall.group,hero,mob.group);
+const art=InkSwordArts.create(scene),pose={...target,isBoss:true,phase:0};
+let elapsed=0,clock=0,paused=false,drag=null,angle=-.28,tilt=.55,zoom=1,hidden=false;
+const views={
+  wedge:[1.71,.99,2.34],gate:[-.19,.56,3.47],swallows:[-.28,.96,1.29],
+  petals:[-.31,.89,1.43],current:[.14,1.15,1.22],helix:[.45,.34,1.75],
+  comets:[-.12,.76,2.57],wings:[1.87,.48,2.55],compass:[-.28,.71,2.11],rampart:[1.58,.61,2.52]
+};
+let selected=null,focus=1.75,cycle=false;
+function resize(){
+  renderer.setPixelRatio(Math.min(1.55,devicePixelRatio));
+  renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+}
+resize();onresize=resize;
+function play(t=0){
+  art.clear();elapsed=t;
+  const id=skill.value,group=type.value;
+  const combo=group==='attack'?+id:0;
+  art.emit(names[id]?id:group,group==='attack'?{x:.04,y:0,z:.2}:start,target,{combo,school:id});
+  art.update(t);
+  const formation=InkSwordArts.formations[id];
+  if(selected!==id){
+    [angle,tilt,focus]=views[formation?.shape]||[-.28,.55,1.75];
+    selected=id;
+  }
+  $('h1').textContent=names[id]||skill.selectedOptions[0].text;
+  $('small').textContent='剑诀演武　/　'+groups[group]+(formation?'　'+formation.count+'剑':'');
+  const hash=names[id]?id:group+'-'+id;
+  if(location.hash.slice(1)!==hash)location.replace('#'+hash);
+}
+function choose(group,id){
+  type.value=group;skill.replaceChildren();
+  if(group==='flying'){
+    for(const [key,f] of Object.entries(InkSwordArts.formations))skill.add(new Option(names[key]+' · '+f.count+'剑',key));
+  }else if(group==='attack')['横斩','回锋','断浪'].forEach((s,i)=>skill.add(new Option(s,i)));
+  else if(group==='skill'||group==='ultimate')Object.keys(InkSwordArts.schools).forEach((s,i)=>skill.add(new Option(schools[i],s)));
+  else for(const [key,name] of Object.entries(names))if(key.startsWith(group+'_'))skill.add(new Option(name+(InkSwordArts.formations[key]?' · 飞剑':''),key));
+  if(id!==undefined)skill.value=id;
+  play(paused ? .45:0);
+}
+function run(on){paused=!on;$('#pause').textContent=paused?'播放':'暂停'}
+function step(dir){skill.selectedIndex=(skill.selectedIndex+skill.length+dir)%skill.length;play(paused ? .45:0)}
+$('#next').onclick=()=>step(1);$('#prev').onclick=()=>step(-1);
+$('#pause').onclick=()=>run(paused);$('#replay').onclick=()=>{run(true);play()};
+$('#cycle').onclick=()=>{
+  cycle=!cycle;$('#cycle').setAttribute('aria-pressed',String(cycle));
+  if(cycle){run(true);play()}
+};
+type.onchange=()=>choose(type.value);skill.onchange=()=>play(paused ? .45:0);
+slider.oninput=()=>{run(false);play(+slider.value/100)};
+$('#ui').onclick=()=>{hidden=!hidden;for(const e of document.querySelectorAll('header,nav'))e.style.display=hidden?'none':''};
+$('canvas').onpointerdown=e=>{drag=[e.clientX,e.clientY,angle,tilt];e.currentTarget.setPointerCapture(e.pointerId)};
+$('canvas').onpointermove=e=>{if(drag){angle=drag[2]+.008*(drag[0]-e.clientX);tilt=Math.max(.18,Math.min(1.25,drag[3]+.005*(drag[1]-e.clientY)))}};
+$('canvas').onpointerup=$('canvas').onpointercancel=()=>drag=null;
+$('canvas').onwheel=e=>zoom=Math.min(2,Math.max(.6,zoom+.001*e.deltaY));
+onkeydown=e=>{
+  if(e.key.toLowerCase()==='h')$('#ui').click();
+  if(e.target===document.body){
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft')step(e.key==='ArrowRight'?1:-1);
+    if(e.key===' '){e.preventDefault();run(paused)}
+  }
+};
+const hash=location.hash.slice(1),[g,k]=hash.split('-');
+if(names[hash])choose(InkSwordArts.formations[hash]?'flying':hash.split('_')[0],hash);
+else if(['attack','skill','ultimate'].includes(g)&&((g==='attack'&&['0','1','2'].includes(k))||(g!=='attack'&&Object.hasOwn(InkSwordArts.schools,k))))choose(g,k);
+else choose('flying','fire_l3_c');
+let last=performance.now();
+function animate(now){
+  const dt=paused?0:Math.min(.065,(now-last)/1000)*Number($('#speed').value);last=now;
+  clock+=dt;elapsed+=dt;
+  if(elapsed>1.65){
+    if(cycle)step(1);else play();
+  }else art.update(dt);
+  slider.value=Math.round(elapsed*100);
+  const melee=type.value==='attack';
+  hero.position.x=melee ? .04:start.x;hero.position.z=melee ? .2:start.z;
+  const u=Math.min(1,elapsed/(melee ? .39:.72));
+  WebGLInkStage.animate3DSwordsman(hero,{time:clock,mode:u>=1?'idle':melee?'slash'+(+skill.value+1):'cast',
+    slashProgress:u,castProgress:u,speed:0,isYujian:false});
+  hall.update(clock,true);InkMob3D.animate(mob,pose,clock,false);
+  const formation=InkSwordArts.formations[skill.value];
+  const distance=melee?13:formation?.shape==='gate'?26:formation?24:22;
+  const r=distance*zoom*Math.max(1,1.42/camera.aspect);
+  const cx=formation?.shape==='wedge'?-1.46:0;
+  camera.position.set(cx+r*Math.sin(angle)*Math.cos(tilt),focus+r*Math.sin(tilt),r*Math.cos(angle)*Math.cos(tilt));
+  camera.lookAt(cx,focus,0);renderer.render(scene,camera);requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script></html>

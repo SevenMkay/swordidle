@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><title>Ink Bestiary QA</title>
+<script src="../frontend/vendor/three.min.js"></script>
+<script src="../frontend/ink-expansion.js"></script>
+<script src="../frontend/ink-wilds.js"></script>
+<script src="../frontend/ink-bestiary.js"></script>
+<script src="../frontend/webgl-ink-stage.js"></script>
+<body><pre id="results">running</pre><script>
+const report=document.querySelector('pre');
+try {
+  const b=InkBestiary, problems=[], clipped=new Set();
+  let count=0;
+  for(const id of Object.keys(b.names)) {
+    for(const elite of [false,true]) {
+      if(elite && (id==='boss'||InkExpansion.bosses[id]))continue;
+      const m={x:0,z:0,elite,phase:0,atkWindup:0,atkLunge:0,recoilTimer:0};
+      const base=b.sample(m,id,0,false);
+      if(WebGLInkStage.getPaintedInkMobTex(id,elite)!==b.texture(base))problems.push(id+' texture');
+      m.atkWindup=.1;
+      const held=b.sample(m,id,1,false);
+      m.atkWindup=0;m.atkLunge=.2;
+      if(held===base || b.sample(m,id,2,true)!==held || b.sample(m,id,2,false)===held)problems.push(id+' state');
+      for(const [mode,n] of Object.entries(b.modes)) {
+        const poses=new Set();
+        for(let i=0;i<n;i++) {
+          const f=b.frame(id,mode,i,elite), c=f.canvas, s=c.width;
+          const data=c.getContext('2d').getImageData(0,0,s,s).data;
+          let pixels=0,edge=0;
+          for(let k=3;k<data.length;k+=4) {
+            if(data[k]<32)continue;
+            pixels++;
+            const j=k>>2;
+            if(j<s||j>=s*(s-1)||j%s===0||j%s===s-1)edge++;
+          }
+          if(edge)clipped.add(id+' '+mode);
+          if(pixels<s*s*.025)problems.push(id+' blank');
+          const svg=b.svg(id,mode,i,elite);
+          if(/NaN|undefined|<image/.test(svg)||new DOMParser().parseFromString(svg,'image/svg+xml').querySelector('parsererror'))problems.push(id+' svg');
+          poses.add(svg);count++;
+        }
+        if(poses.size<2)problems.push(id+' static '+mode);
+      }
+    }
+  }
+  if(b.sample({isBoss:true},'lotus_demon',0,false)!==b.frame('boss'))problems.push('boss routing');
+  report.textContent=JSON.stringify({count,clipped:[...clipped],problems});
+}catch(e){report.textContent=e.stack}
+</script>

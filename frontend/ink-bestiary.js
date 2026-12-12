@@ -306,6 +306,11 @@
         case 'boss':case 'sword_ghost':case 'frost_wraith':spirit(id==='boss',id==='frost_wraith');break;
         default:
           if(!root.InkExpansion?.names[id])throw new Error('Unknown ink species '+id);
+          if(!root.InkExpansion.contoured?.has(id)&&(root.InkWilds?.small[id]||root.InkWilds?.bosses[id])){
+            if(elite&&root.InkWilds.bosses[id])oval(100,94,81,81,null,G,3);
+            root.InkWilds.vector(id,{joint,path,w,s,c,a,h});
+            break;
+          }
           root.InkExpansion.vector(id,{joint,path,ink,line,oval,eye,pair,w,s,c,a,h});
       }
       if(elite && id!=='boss' && !root.InkExpansion?.bosses[id]) {
@@ -412,7 +417,8 @@
     }
     m._inkX=m.x; m._inkZ=m.z;
     const index=Math.min(modes[mode]-1,Math.max(0,Math.floor(progress*modes[mode])));
-    return m._inkPose=frame(m.isBoss&&!root.InkExpansion?.bosses[id]?'boss':id,mode,index,Boolean(m.elite&&!m.isBoss));
+    const awake=root.InkWilds?.bosses[id]&&m.maxHp>0&&m.hp<=m.maxHp*.5;
+    return m._inkPose=frame(m.isBoss&&!root.InkExpansion?.bosses[id]?'boss':id,mode,index,Boolean(awake||(m.elite&&!m.isBoss)));
   }
   root.InkBestiary={names,modes,svg,frame,texture,sample};
 })(window);

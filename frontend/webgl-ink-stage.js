@@ -1460,6 +1460,7 @@
   function build3DSword(shape = 'classic', pal = {}, opts = {}) {
     const group = new THREE.Group();
     const withAura = Boolean(opts && opts.withAura);
+    const handHeld = Boolean(opts?.handHeld);
     const bladeLit = pal.blade || '#f0f8f5';
     const bladeMid = pal.edge || '#3a7e6e';
     const bladeShd = '#1b302c';
@@ -1980,14 +1981,17 @@
     const hilt = makeOutlinedMesh(
       new THREE.CylinderGeometry(0.052, 0.062, 0.60, 8),
       { lit: '#544538', mid: '#2b221c', shadow: '#14100d', rim: '#8f7d6a', rimStrength: 0.4 },
-      0.016
+      handHeld ? 0.007 : 0.016
     );
     hilt.position.y = -0.32;
     group.add(hilt);
+    const gripParts = [hilt];
 
     const gripRingGeo = new THREE.TorusGeometry(0.062, 0.013, 5, 10);
     gripRingGeo.rotateX(Math.PI * 0.5);
     for (const ry of [-0.14, -0.32, -0.50]) {
+      // 握持段中部留给指腹，两端束环保留。
+      if (handHeld && ry === -0.32) continue;
       const gRing = makeOutlinedMesh(
         gripRingGeo,
         { lit: '#fae4a4', mid: '#b8862c', shadow: '#422d0d' },
@@ -1995,6 +1999,7 @@
       );
       gRing.position.y = ry;
       group.add(gRing);
+      gripParts.push(gRing);
     }
 
     // 5. 鎏金剑首 + 灵珠晶核
@@ -2043,6 +2048,15 @@
 
     // 将质心微移至剑身中段以便优雅悬浮旋转
     group.children.forEach((c) => { c.position.y -= 0.74; });
+    group.userData.gripY = hilt.position.y;
+    if (handHeld) {
+      group.userData.gripParts = gripParts;
+      group.userData.gripWidth = .58;
+      for (const part of gripParts) {
+        part.scale.x = group.userData.gripWidth;
+        part.scale.z = group.userData.gripWidth;
+      }
+    }
     group.userData.animated = animated;
     return group;
   }
@@ -2883,19 +2897,18 @@
     headGroup.position.set(0, 0.82, 0);
     torsoGroup.add(headGroup);
 
-    const neck = makeOutlinedMesh(
-      G.neckGeo,
-      { lit: '#f8efe0', mid: '#e0cfba', shadow: '#9c8b76' },
-      0.006,
-      inkLine
-    );
-    neck.position.y = 0.05;
-    if (skin) neck.scale.set(.83,1,.87);
-    headGroup.add(neck);
-
     if (skin) {
       headGroup.add(root.HeroWardrobe.buildFace(skin.id));
     } else {
+      const neck = makeOutlinedMesh(
+        G.neckGeo,
+        { lit: '#f8efe0', mid: '#e0cfba', shadow: '#9c8b76' },
+        0.006,
+        inkLine
+      );
+      neck.position.y = 0.05;
+      headGroup.add(neck);
+
       const head = makeOutlinedMesh(
         G.headGeo,
         { lit: '#faf2e5', mid: '#e2d2ba', shadow: '#9c8a76', rim: '#fff8ec', rimStrength: 0.28 },
@@ -3127,6 +3140,7 @@
       0.006,
       inkLine
     );
+    leftForearm.name = 'swordsman-left-bracer';
     leftForearm.position.set(-0.018, -0.40, 0.03);
     leftForearm.rotation.x = -0.18;
     leftArm.add(leftForearm);
@@ -3208,6 +3222,7 @@
       0.006,
       inkLine
     );
+    bracer.name = 'swordsman-right-bracer';
     bracer.position.set(0.018, -0.40, 0.03);
     bracer.rotation.x = -0.18;
     rightArm.add(bracer);
@@ -3252,9 +3267,9 @@
     if (!isLite || !isYujian) {
       const handSwordWrap = new THREE.Group();
       handSwordWrap.rotation.set(Math.PI * 0.44, 0.06, -0.14);
-      handSword = build3DSword(swordShape, pal, { withAura: false });
+      handSword = build3DSword(swordShape, pal, { withAura: false, handHeld: Boolean(skin) });
       handSword.scale.setScalar(0.78);
-      handSword.position.set(0, 0.76, 0);
+      handSword.position.y = -handSword.userData.gripY * handSword.scale.y;
       handSwordWrap.add(handSword);
       heldSwordAnchor.add(handSwordWrap);
     }
@@ -3845,6 +3860,7 @@
       if (piboTailR) piboTailR.rotation.set(0.14 + Math.cos(t * 2.1) * 0.10, 0, -0.14 - Math.sin(t * 1.8) * 0.08);
     }
 
+    if (ud.anatomy) root.HeroWardrobe.animateAnatomy(ud.anatomy, mode, isYujian, t);
     if (ud.costumeLayers) {
       const strike = mode.startsWith('slash') ? Math.sin(Math.PI * sp) : 0;
       root.HeroWardrobe.animateFabric(ud.costumeLayers, t, mode, spd, strike);
@@ -3869,6 +3885,7 @@
 
     // 指尖剑气脉动
     if (ud.fingerSpark) {
+      if (ud.anatomy) ud.fingerSpark.visible = ud.anatomy.leftSeal.visible;
       const spPulse = 0.80 + Math.sin(t * 5.2) * 0.20 + bladeFlare * 0.42;
       ud.fingerSpark.scale.setScalar(spPulse);
       ud.fingerSpark.rotation.y = t * 3.1;
@@ -5596,6 +5613,13 @@
     let canvas = null;
     let renderer = null;
     let scene = null;
+    let swordArts = null;
+    function performStageArt(type, school, angle) {
+      const mob = cfgBossMode && bossMesh?.visible ? bossMesh.position : horde[0];
+      const from = {x:0,y:STAGE_GROUND_Y,z:0};
+      const to = {x:mob?.x ?? 0,y:STAGE_GROUND_Y,z:mob?.z ?? -3};
+      swordArts?.emit(type, from, to, {school,combo:activeComboForm,aim:angle,hit:!!mob});
+    }
     let camera = null;
     let width = 380;
     let height = 340;
@@ -7354,16 +7378,20 @@
       shakeAmt = Math.max(shakeAmt, crit ? 0.22 : 0.08);
       if (crit) hitstopSec = Math.max(hitstopSec, 0.028);
 
-      _spellFromVec.set(0, 0.35, 0.25);
-      _spellToVec.set(tx, ty, tz);
-      spawn3DStreak(_spellFromVec, _spellToVec, c1);
-      spawn3DStreak(
-        _spellFromVec.set(0.18, 0.48, 0.15),
-        _spellToVec.set(tx, ty + 0.06, tz),
-        c2
-      );
-      spawn3DRing(tx, STAGE_GROUND_Y + 0.05, tz, crit ? 2.15 : 1.55, c1);
-      spawn3DRing(tx, ty - 0.25, tz, crit ? 1.45 : 1.05, c2);
+      const art = swordArts?.emit(opts.spellId || el+'_basic', {x:0,y:STAGE_GROUND_Y,z:0},
+        {x:tx,y:STAGE_GROUND_Y,z:tz}, opts);
+      if (!art || !root.InkSwordArts.formations[opts.spellId]) {
+        _spellFromVec.set(0, 0.35, 0.25);
+        _spellToVec.set(tx, ty, tz);
+        spawn3DStreak(_spellFromVec, _spellToVec, c1);
+        spawn3DStreak(
+          _spellFromVec.set(0.18, 0.48, 0.15),
+          _spellToVec.set(tx, ty + 0.06, tz),
+          c2
+        );
+        spawn3DRing(tx, STAGE_GROUND_Y + 0.05, tz, crit ? 2.15 : 1.55, c1);
+        spawn3DRing(tx, ty - 0.25, tz, crit ? 1.45 : 1.05, c2);
+      }
 
       const pMat1 = getSharedBasicMat(c1, false, 0.92);
       const pMat2 = getSharedBasicMat(c2, false, 0.92);
@@ -9541,6 +9569,7 @@
         renderer.setPixelRatio(Math.min(1.35, root.devicePixelRatio || 1));
         renderer.outputEncoding = THREE.sRGBEncoding;
         scene = new THREE.Scene();
+        swordArts = root.InkSwordArts?.create(scene);
         camera = new THREE.PerspectiveCamera(30, 1.0, 0.1, 70);
         camera.position.set(0, 2.08, 13.8);
         camera.lookAt(0, 0.30, -0.50);
@@ -9760,6 +9789,7 @@
 
       const activeStyle = extractStageSchoolOverride(extraVfx);
       const pal = getStageSchoolPalette(activeStyle);
+      performStageArt('attack',activeStyle,hasSwipe ? swipeAngle : undefined);
       const useSchoolHue = activeStyle !== 'ink_steel';
       const c1 = crit
         ? (activeStyle === 'thunder_violet' ? '#b876ff' : activeStyle === 'lotus_jade' ? '#58e0b0' : activeStyle === 'star_indigo' ? '#70b4ff' : '#d8422e')
@@ -9868,6 +9898,7 @@
       const activeStyle = extractStageSchoolOverride(extraVfx);
       const pal = getStageSchoolPalette(activeStyle);
       const victims = horde.slice();
+      performStageArt('ultimate',activeStyle);
       shakeAmt = Math.max(shakeAmt, 0.44);
       flashColor.set(pal.flash);
       flashVal = 0.36;
@@ -10116,6 +10147,7 @@
       shakeAmt = Math.max(shakeAmt, 0.36);
       arrayPulse = 1.3;
 
+      performStageArt('skill',activeStyle);
       // 6大剑道流派绝技 Q 专属 3D 表现
       if (activeStyle !== 'ink_steel' || (extraVfx && (extraVfx.vfxStyle || extraVfx.schoolId))) {
         const pal = getStageSchoolPalette(activeStyle);
@@ -11168,6 +11200,7 @@
         if (ud.heldSwordAnchor) ud.heldSwordAnchor.visible = false;
         if (ud.rideSwordAnchor) ud.rideSwordAnchor.visible = false;
         if (ud.swordSealRight) ud.swordSealRight.visible = false;
+        if (ud.anatomy) ud.anatomy.rightRest.visible = true;
         swordsmanGroup.scale.setScalar(0.88);
 
         const bp = ud.bodyPivot;
@@ -12102,6 +12135,7 @@
       _stageLootTimeUniform.value = clockTime;
       updateStageDropsAndChests(dtNorm / 60);
       updateStageSchoolVfx(dtNorm / 60);
+      swordArts?.update(dt);
 
       renderer.render(scene, camera);
     }

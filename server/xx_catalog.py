@@ -5,7 +5,7 @@ Pure Python standard library only. Single source of truth for:
 - Complete item catalog (ores, woods, herbs, fish, monster mats, meats, foods, essences, sands, ingots, tools, talismans, pastes, pills)
 - Gathering nodes (mining, logging, herbalism, fishing)
 - Crafting recipes (smelting, alchemy, forging tools/gear/sands/pastes, talismans, LingShan cooking)
-- Five-Element Flying Sword Meridians, 10 Root Combos, and 55 Flying Sword Spells
+- Five-Element Flying Sword Meridians, 10 Root Combos, and 75 Flying Sword Spells
 - Heart-Method AI presets (steady / balanced / frugal), 8-step novice guide (500 gold total),
   Qingyun Daily Commissions (青云剑令), Active Chests & Merit Shop
 """
@@ -763,7 +763,7 @@ def area_beast_element(area_id: str, biome_id: str = "") -> str:
     return "wood"
 
 # ---------------------------------------------------------------------------
-# 7. Flying Sword 5-Element Spell Roster (5 elements x 11 spells = 55)
+# 7. Flying Sword 5-Element Spell Roster (5 elements x 15 spells = 75)
 # ---------------------------------------------------------------------------
 
 def _sp(
@@ -803,65 +803,85 @@ SWORD_SPELLS: list[dict] = [
     _sp("metal_basic",  "metal", 0, 0, "庚金剑气",   1.2,  0, 1.05, "armor_break", 0.08, "基础金系飞剑突刺，留「金印」并削弱护甲 8%", cost_pts=0),
     _sp("metal_l1_a",   "metal", 1, 0, "断金斩",     3.5,  8, 1.48, "armor_break", 0.16, "凝锐金剑意斩下，破甲 16%"),
     _sp("metal_l1_b",   "metal", 1, 0, "飞针剑雨",   4.0,  9, 1.38, "crit_up",     0.15, "分化三道金芒剑针，本击暴击率 +15%"),
+    _sp("metal_l1_c", "metal", 1, 0, "雁翎齐飞", 4.6, 10, 1.43, "armor_break", 0.18, "九剑排雁阵，依次穿甲，破甲 18%"),
     _sp("metal_l2_a",   "metal", 2, 0, "裂空剑诀",   5.5, 14, 1.82, "armor_break", 0.22, "破空疾斩，对带有土印目标触发厚土生金重创"),
     _sp("metal_l2_b",   "metal", 2, 0, "金锋护身",   7.0, 12, 1.25, "shield",      0.16, "召金剑环身，造成伤害并获 16% 气血护盾"),
+    _sp("metal_l2_c", "metal", 2, 0, "流光分影剑", 5, 12, 1.68, "crit_up", 0.16, "三剑分影交错穿心，本击暴击率提高 16%"),
     _sp("metal_l3_a",   "metal", 3, 1, "七杀庚金剑", 7.5, 18, 2.25, "crit_up",     0.22, "主脉三层：七道杀剑齐出，高暴击斩杀"),
     _sp("metal_l3_b",   "metal", 3, 1, "斩妖金锁",   8.0, 16, 1.95, "armor_break", 0.30, "主脉三层：金链锁妖，大幅削弱妖兽防御"),
+    _sp("metal_l3_c", "metal", 3, 1, "天门落剑", 8.4, 20, 2.22, "crit_up", 0.21, "十八剑悬于天门，分三轮落下，本击暴击率提高 21%"),
     _sp("metal_l4_a",   "metal", 4, 2, "剑意通玄",   0.0,  0, 0.00, "passive_crit",0.10, "主脉四层被动：金系剑诀暴击率 +10%", passive=True),
     _sp("metal_l4_b",   "metal", 4, 2, "锐锋无匹",   0.0,  0, 0.00, "passive_dmg", 0.12, "主脉四层被动：金系剑诀伤害 +12%", passive=True),
     _sp("metal_l5_a",   "metal", 5, 2, "太白裂星剑",10.0, 26, 2.85, "armor_break", 0.35, "主脉五层：引太白星芒化剑，破甲斩灭"),
+    _sp("metal_l5_b", "metal", 5, 2, "天罡列宿剑", 11, 27, 2.74, "crit_up", 0.27, "列宿结阵，七星贯敌，本击暴击率提高 27%"),
     _sp("metal_divine", "metal", 6, 3, "万剑诛仙阵",16.0, 38, 3.80, "crit_up",     0.35, "本命金剑神通：万道庚金神剑倾泻而下", cost_pts=2),
 
     # --- Wood (青木) ---
     _sp("wood_basic",   "wood",  0, 0, "青木灵剑",   1.2,  0, 1.00, "lifesteal",   0.10, "基础木系飞剑，留「木印」并汲取 10% 伤害为气血", cost_pts=0),
     _sp("wood_l1_a",    "wood",  1, 0, "青藤缠剑",   3.8,  8, 1.38, "lifesteal",   0.18, "青藤剑光缠绕妖物，吸血 18%"),
     _sp("wood_l1_b",    "wood",  1, 0, "回春剑露",   5.5, 10, 0.90, "heal",        0.16, "剑锋洒下生机剑露，回复 16% 最大气血"),
+    _sp("wood_l1_c", "wood", 1, 0, "双燕回巢", 4.8, 9, 1.29, "lifesteal", 0.21, "六剑分路交剪，回身汲取本击伤害的 21% 为气血"),
     _sp("wood_l2_a",    "wood",  2, 0, "苍松落叶斩", 5.5, 13, 1.72, "lifesteal",   0.22, "连绵剑意如松针倾落，对水印目标触发双倍回春"),
     _sp("wood_l2_b",    "wood",  2, 0, "枯木逢春",   7.5, 14, 1.10, "heal",        0.24, "化剑意为生机，回复 24% 气血"),
+    _sp("wood_l2_c", "wood", 2, 0, "碧叶归元", 6, 11, 1.33, "mp_restore", 16, "旋叶回剑，返还 16 点剑意"),
     _sp("wood_l3_a",    "wood",  3, 1, "青帝长生剑", 8.0, 18, 2.05, "lifesteal",   0.28, "主脉三层：长生剑意生生不息，攻守兼备"),
     _sp("wood_l3_b",    "wood",  3, 1, "万木森罗",   8.5, 17, 1.88, "poison_dot",  0.30, "主脉三层：森罗木毒剑气持续侵蚀妖躯"),
+    _sp("wood_l3_c", "wood", 3, 1, "青莲轮剑", 9.2, 17, 1.64, "heal", 0.22, "十二剑绽作莲轮，合瓣回春，回复 22% 最大气血"),
     _sp("wood_l4_a",    "wood",  4, 2, "生机绵长",   0.0,  0, 0.00, "passive_heal",0.15, "主脉四层被动：木系回复与吸血效果 +15%", passive=True),
     _sp("wood_l4_b",    "wood",  4, 2, "灵木护心",   0.0,  0, 0.00, "passive_dr",  0.08, "主脉四层被动：受到妖兽攻击减伤 +8%", passive=True),
     _sp("wood_l5_a",    "wood",  5, 2, "建木通天剑",10.5, 25, 2.60, "lifesteal",   0.35, "主脉五层：上古建木剑影镇压，汲取海量气血"),
+    _sp("wood_l5_b", "wood", 5, 2, "万花渡厄", 12, 26, 2.16, "heal", 0.29, "重瓣莲华盛放，回复 29% 最大气血"),
     _sp("wood_divine",  "wood",  6, 3, "青莲造化剑",16.0, 36, 3.45, "heal",        0.35, "本命木剑神通：青莲剑阵绽放，重创敌酋并回春 35%", cost_pts=2),
 
     # --- Water (玄水) ---
     _sp("water_basic",  "water", 0, 0, "玄水剑波",   1.2,  0, 1.02, "slow",        0.10, "基础水系飞剑，留「水印」并寒滞敌攻 10%", cost_pts=0),
     _sp("water_l1_a",   "water", 1, 0, "寒冰刺",     3.5,  8, 1.44, "slow",        0.18, "凝玄冰剑刺破敌，降低妖兽反击伤害 18%"),
     _sp("water_l1_b",   "water", 1, 0, "流云回澜",   5.0,  6, 1.22, "mp_restore", 14.0,  "以柔克刚借势回灵，恢复 14 点剑意"),
+    _sp("water_l1_c", "water", 1, 0, "游龙引剑", 4.5, 8, 1.35, "mp_restore", 11, "十二剑衔尾游走，返还 11 点剑意"),
     _sp("water_l2_a",   "water", 2, 0, "玄霜漫天",   5.8, 13, 1.76, "slow",        0.24, "剑气化霜雪，对金印目标触发金生水双倍寒滞"),
     _sp("water_l2_b",   "water", 2, 0, "沧澜镜影",   7.0, 12, 1.35, "shield",      0.18, "玄水凝镜护体，造成伤害并获得 18% 护盾"),
+    _sp("water_l2_c", "water", 2, 0, "月涌寒江", 6, 12, 1.58, "slow", 0.24, "冰轮斩落，削弱妖兽反击 24%"),
     _sp("water_l3_a",   "water", 3, 1, "北冥寒剑诀", 7.8, 17, 2.15, "slow",        0.30, "主脉三层：北冥玄寒剑意冻结妖兽攻势"),
     _sp("water_l3_b",   "water", 3, 1, "潮汐连剑",   7.2, 15, 1.98, "mp_restore", 20.0,  "主脉三层：潮汐连斩，击中返还 20 点剑意"),
+    _sp("water_l3_c", "water", 3, 1, "双螭绞浪", 8.1, 18, 2.02, "slow", 0.34, "十六剑盘成双螭，削弱妖兽反击 34%"),
     _sp("water_l4_a",   "water", 4, 2, "水润剑心",   0.0,  0, 0.00, "passive_mp",  0.15, "主脉四层被动：水系剑诀消耗灵力 -15%", passive=True),
     _sp("water_l4_b",   "water", 4, 2, "玄冰领域",   0.0,  0, 0.00, "passive_dr",  0.08, "主脉四层被动：寒气护体减伤 +8%", passive=True),
     _sp("water_l5_a",   "water", 5, 2, "弱水倾天剑",10.0, 24, 2.72, "slow",        0.35, "主脉五层：弱水化剑河倾泻，重伤并深寒滞敌"),
+    _sp("water_l5_b", "water", 5, 2, "镜海回天", 11, 24, 2.35, "shield", 0.31, "冰镜护身，获得 31% 最大气血护盾"),
     _sp("water_divine", "water", 6, 3, "沧溟灭世斩",16.0, 36, 3.65, "slow",        0.45, "本命水剑神通：沧溟冰海剑域降临", cost_pts=2),
 
     # --- Fire (离火) ---
     _sp("fire_basic",   "fire",  0, 0, "离火剑芒",   1.2,  0, 1.08, "burn",        0.15, "基础火系飞剑，留「火印」并附加 15% 灼烧", cost_pts=0),
     _sp("fire_l1_a",    "fire",  1, 0, "赤焰连斩",   3.5,  9, 1.54, "burn",        0.24, "烈焰缠剑疾斩，附加高额灼烧伤害"),
     _sp("fire_l1_b",    "fire",  1, 0, "炎爆剑轮",   4.5, 11, 1.66, "burn",        0.20, "火轮飞剑旋转炸裂，瞬间高爆发"),
+    _sp("fire_l1_c", "fire", 1, 0, "流火逐星", 4.9, 10, 1.46, "burn", 0.26, "八剑弧射如流火，附加灼烧"),
     _sp("fire_l2_a",    "fire",  2, 0, "焚天剑意",   5.8, 15, 1.92, "burn",        0.32, "烈火燎原，对木印目标触发借木生火双倍灼烧"),
     _sp("fire_l2_b",    "fire",  2, 0, "朱雀羽剑",   6.5, 14, 1.80, "crit_up",     0.18, "化朱雀炎羽齐射，暴击率 +18%"),
+    _sp("fire_l2_c", "fire", 2, 0, "焰蝶穿云", 5.6, 13, 1.76, "armor_break", 0.17, "炎翼穿甲，破甲 17%"),
     _sp("fire_l3_a",    "fire",  3, 1, "南明离火剑", 7.8, 20, 2.38, "burn",        0.40, "主脉三层：南明离火焚邪，极致火系伤害"),
     _sp("fire_l3_b",    "fire",  3, 1, "熔岩剑瀑",   8.2, 18, 2.18, "armor_break", 0.25, "主脉三层：熔火剑瀑融甲破防"),
+    _sp("fire_l3_c", "fire", 3, 1, "赤鸾剑翼", 8.6, 20, 2.28, "crit_up", 0.2, "十四剑振翼齐射，本击暴击率提高 20%"),
     _sp("fire_l4_a",    "fire",  4, 2, "炽焰焚心",   0.0,  0, 0.00, "passive_dmg", 0.14, "主脉四层被动：火系剑诀伤害 +14%", passive=True),
     _sp("fire_l4_b",    "fire",  4, 2, "炎阳烈势",   0.0,  0, 0.00, "passive_crit",0.10, "主脉四层被动：火系剑诀暴击率 +10%", passive=True),
     _sp("fire_l5_a",    "fire",  5, 2, "大日焚穹剑",10.5, 28, 3.00, "burn",        0.50, "主脉五层：化大日金乌剑光焚尽妖邪"),
+    _sp("fire_l5_b", "fire", 5, 2, "凤鸣九天", 11, 29, 2.88, "crit_up", 0.26, "凤凰展翼，炎羽飞射，本击暴击率提高 26%"),
     _sp("fire_divine",  "fire",  6, 3, "赤霄灭魔劫",16.0, 40, 4.05, "burn",        0.65, "本命火剑神通：引九天赤霄炎劫斩落", cost_pts=2),
 
     # --- Earth (厚土) ---
     _sp("earth_basic",  "earth", 0, 0, "厚土重剑",   1.2,  0, 1.02, "shield",      0.08, "基础土系重剑，留「土印」并获 8% 气血护盾", cost_pts=0),
     _sp("earth_l1_a",   "earth", 1, 0, "裂石斩",     3.6,  8, 1.44, "shield",      0.14, "重剑崩石，造成伤害并凝 14% 护盾"),
     _sp("earth_l1_b",   "earth", 1, 0, "玄岩剑壁",   5.5, 10, 1.05, "shield",      0.26, "御剑布玄岩盾壁，获得 26% 最大气血护盾"),
+    _sp("earth_l1_c", "earth", 1, 0, "八方镇剑", 5.4, 10, 1.28, "shield", 0.2, "八剑破土合围，获得 20% 最大气血护盾"),
     _sp("earth_l2_a",   "earth", 2, 0, "山岳镇剑",   6.0, 14, 1.78, "shield",      0.22, "剑势如岳，对火印目标触发火生土双倍护盾"),
     _sp("earth_l2_b",   "earth", 2, 0, "地脉震荡",   6.5, 13, 1.65, "slow",        0.20, "剑插地脉震荡妖足，减攻 20%"),
+    _sp("earth_l2_c", "earth", 2, 0, "悬岩坠星", 5.8, 12, 1.71, "armor_break", 0.19, "岩锥从天而降，破甲 19%"),
     _sp("earth_l3_a",   "earth", 3, 1, "昆仑镇岳剑", 8.0, 18, 2.18, "shield",      0.30, "主脉三层：昆仑山影化剑镇压，护盾厚重"),
     _sp("earth_l3_b",   "earth", 3, 1, "玄黄剑罡",   8.5, 16, 1.85, "shield",      0.35, "主脉三层：玄黄之气化罡护主"),
+    _sp("earth_l3_c", "earth", 3, 1, "玄武剑垣", 9, 19, 1.82, "shield", 0.36, "十五剑结三重剑垣向前推进，获得 36% 最大气血护盾"),
     _sp("earth_l4_a",   "earth", 4, 2, "不动如山",   0.0,  0, 0.00, "passive_dr",  0.12, "主脉四层被动：常驻承伤减免 +12%", passive=True),
     _sp("earth_l4_b",   "earth", 4, 2, "厚德载剑",   0.0,  0, 0.00, "passive_shd", 0.20, "主脉四层被动：土系护盾量 +20%", passive=True),
     _sp("earth_l5_a",   "earth", 5, 2, "戊土崩天剑",10.5, 25, 2.68, "shield",      0.38, "主脉五层：戊土巨剑崩天裂地"),
+    _sp("earth_l5_b", "earth", 5, 2, "地龙翻岳", 11, 26, 2.58, "slow", 0.33, "地脉逐段破土，削弱妖兽反击 33%"),
     _sp("earth_divine", "earth", 6, 3, "不周镇仙碑",16.0, 36, 3.55, "shield",      0.50, "本命土剑神通：化不周神山镇杀妖邪并得半血神盾", cost_pts=2),
 ]
 

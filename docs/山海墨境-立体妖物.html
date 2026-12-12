@@ -1,0 +1,132 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>山海墨境 · 立体妖物</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1300px;background:#efeada;color:#253e39;font:15px system-ui;padding:18px}
+h1{margin:0 0 10px;font: bold 27px serif}nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
+button,select{font:inherit;border:1px solid #adab99;border-radius:4px;background:#fff9e9;color:inherit;padding:5px 12px}
+main{position:relative;touch-action:none;cursor:grab}canvas{display:block;width:100%;height:100%}
+section{position:absolute;inset:0;display:grid;pointer-events:none}span{align-self:end;text-align:center;padding:6px;letter-spacing:3px}
+small{color:#746e5c}input{accent-color:#305b4e;max-width:115px}
+</style>
+<h1>山海墨境　·　立体妖物</h1>
+<nav><select id="collection"><option value="wildBoss">荒灵卷 · 巡山妖王 10</option><option value="phantoms">幻兽卷 · 奇灵 3</option><option value="wildSmall">荒灵卷 · 小妖 20</option><option value="bosses">剑冢大妖 · 10</option><option value="small">山野异兽 · 20</option><option value="old">初卷 · 15</option></select>
+<select id="species"><option value="">本卷全部</option></select><button id="prev">上一只</button><button id="next">下一只</button><label>配色 <select id="palette"></select></label><select id="pose"><option>待机</option><option>行走</option><option>蓄势与出手</option><option>受击</option></select>
+<label>俯角 <input type="range" min="0" max="70" value="19"></label>
+<button id="spin">自动旋转</button><button id="play">暂停</button><label id="phase"><input type="checkbox">半血法相</label><small>拖动转身 · 点击放大或返回 · ← → 切换</small></nav>
+<main><canvas></canvas><section></section></main>
+<script src="../frontend/vendor/three.min.js"></script>
+<script src="../frontend/ink-expansion.js"></script>
+<script src="../frontend/ink-wilds.js"></script>
+<script src="../frontend/ink-bestiary.js"></script>
+<script src="../frontend/ink-mob-3d.js"></script>
+<script>
+const $=x=>document.querySelector(x),stage=$('main'),sel=$('#species'),labels=$('section'),T=THREE;
+const palette=$('#palette');
+for(const [key,spec] of Object.entries(InkMob3D.palettes))palette.add(new Option(spec.name,key));
+function recolor(){
+  for(const item of active)InkMob3D.setPalette(item.model,palette.value);
+}
+palette.onchange=recolor;
+const r=new T.WebGLRenderer({canvas:$('canvas'),alpha:true,antialias:true,preserveDrawingBuffer:true});
+const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.01,100);
+const list=Object.entries(InkBestiary.names).map(([id,name])=>{
+  const category=InkExpansion.phantoms[id]?'phantoms':InkWilds.bosses[id]?'wildBoss':InkWilds.small[id]?'wildSmall':InkExpansion.bosses[id]?'bosses':InkExpansion.small[id]?'small':'old';
+  return {id,name,category,m:{x:0,z:0,phase:0,maxHp:100,isBoss:id==='boss'||!!InkExpansion.bosses[id]}};
+});
+const shade=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,
+  vertexShader:'varying vec2 pos; void main(){pos=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec2 pos; void main(){float a=1.-smoothstep(.02,1.,length(pos));gl_FragColor=vec4(.14,.18,.17,.23*a*a);}'
+});
+const plane=new T.PlaneGeometry(2,2);
+function prepare(item){
+  if(item.model)return;
+  const model=InkMob3D.create(item.id),pivot=new T.Group(),holder=new T.Group(),center=new T.Group();
+  holder.add(pivot);pivot.add(center);center.add(model.group);scene.add(holder);
+  const halo=model.group.getObjectByName('awakening');
+  if(halo)model.group.remove(halo);
+  const box=new T.Box3().setFromObject(model.group,true),mid=box.getCenter(new T.Vector3());
+  if(halo)model.group.add(halo);
+  const size=box.getSize(new T.Vector3()),span=Math.max(size.x,size.y,size.z);
+  pivot.scale.setScalar(2.32/span);center.position.sub(mid);
+  const shadow=new T.Mesh(plane,shade);
+  shadow.rotation.x=-Math.PI/2;shadow.position.y=-size.y/2;shadow.scale.set(span*.52,span*.36,1);pivot.add(shadow);
+  Object.assign(item,{model,holder,pivot});
+}
+let cols,rows,active,angle=-.63,spin=false,paused=false,time=0,last=0;
+function layout(){
+  $('#phase').hidden=$('#collection').value!=='wildBoss';
+  active=list.filter(item=>item.category===$('#collection').value&&(!sel.value||item.id===sel.value));
+  cols=sel.value?1:stage.clientWidth<600?2:Math.min(5,active.length); rows=Math.ceil(active.length/cols);
+  const width=stage.clientWidth,height=sel.value?Math.min(innerHeight*.8,width):width*rows/cols;
+  stage.style.height=height+'px';r.setPixelRatio(Math.min(2,devicePixelRatio));r.setSize(width,height,false);
+  cam.top=rows*1.6;cam.bottom=-cam.top;cam.right=cam.top*width/height;cam.left=-cam.right;cam.position.z=25;cam.updateProjectionMatrix();
+  labels.replaceChildren(); labels.style.gridTemplateColumns='repeat('+cols+',1fr)';labels.style.gridTemplateRows='repeat('+rows+',1fr)';
+  for(const item of list)if(item.holder)item.holder.visible=false;
+  active.forEach(prepare);
+  recolor();
+  const key=sel.value||$('#collection').value;
+  if(location.hash!=='#'+key)history.replaceState(null,'','#'+key);
+  active.forEach(({holder,name,model},i)=>{
+    holder.visible=true;holder.position.set((i%cols-(cols-1)/2)*3.2,((rows-1)/2-Math.floor(i/cols))*3.2+.12,0);
+    const label=document.createElement('span');label.textContent=name+(model.ratio>1?'  ×'+model.ratio:'');labels.append(label);
+  });
+}
+function render(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;if(!paused)time+=dt;if(spin)angle+=dt*.67;
+  const mode=$('#pose').selectedIndex,t=time%1.6;
+  for(const {model,pivot,m,holder} of active){
+    holder.rotation.x=Number($('input').value)*Math.PI/180;pivot.rotation.y=angle;
+    const hp=$('#phase input').checked?50:100;
+    const refresh=m.hp!==hp||m.mode!==mode||m.time!==time;
+    m.hp=hp;m.mode=mode;m.time=time;
+    m.x=mode===1?time:0;m.atkWindup=mode===2?Math.max(0,(m.isBoss?.56:.38)-t):0;
+    m.atkLunge=mode===2&&t>=(m.isBoss?.56:.38)?Math.max(0,(m.isBoss?.88:.62)-t):0;
+    m.recoilTimer=mode===3?Math.max(0,.24-t):0;m.hitFlash=m.recoilTimer*3;
+    if(refresh){
+      if(mode===1)model.lastX=m.x-.016;
+      InkMob3D.animate(model,m,time,false);
+    }
+  }
+  r.render(scene,cam);requestAnimationFrame(render);
+}
+function collection(id=''){
+  sel.length=1;sel.value='';
+  for(const item of list)if(item.category===$('#collection').value)sel.add(new Option(item.name,item.id));
+  sel.value=id;
+  layout();
+}
+function browse(dir){
+  const n=sel.options.length-1;
+  sel.selectedIndex=sel.selectedIndex===0?(dir===1?1:n):1+(sel.selectedIndex-1+dir+n)%n;
+  layout();
+}
+$('#prev').onclick=()=>browse(-1);
+$('#next').onclick=()=>browse(1);
+window.addEventListener('keydown',e=>{
+  if(e.target.matches('input,select')||e.altKey||e.metaKey||e.ctrlKey)return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight')browse(e.key==='ArrowLeft'?-1:1);
+  if(e.key==='Escape'){sel.value='';layout()}
+});
+function fromHash(){
+  const key=location.hash.slice(1);
+  const entry=list.find(item=>item.id===key);
+  $('#collection').value=entry?.category||(['old','small','bosses','wildBoss','wildSmall','phantoms'].includes(key)?key:'wildBoss');
+  collection(entry?.id);
+}
+$('#collection').onchange=()=>{location.hash=$('#collection').value};
+window.onhashchange=fromHash;sel.onchange=layout;window.onresize=layout;fromHash();
+$('#pose').onchange=()=>{time=$('#pose').selectedIndex===2?.24:.06};
+$('#spin').onclick=()=>{$('#spin').textContent=(spin=!spin)?'停止旋转':'自动旋转'};
+$('#play').onclick=()=>{$('#play').textContent=(paused=!paused)?'播放':'暂停'};
+let start=null;
+stage.onpointerdown=e=>{start={x:e.clientX,y:e.clientY,angle};stage.setPointerCapture(e.pointerId)};
+stage.onpointermove=e=>{if(start)angle=start.angle+(e.clientX-start.x)*.014};
+stage.onpointerup=e=>{
+  if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<5){
+    const box=stage.getBoundingClientRect(),i=Math.floor((e.clientY-box.top)*rows/box.height)*cols+Math.floor((e.clientX-box.left)*cols/box.width);
+    sel.value=sel.value?'':active[i]?.id||'';layout();
+  }start=null;
+};
+stage.onpointercancel=()=>start=null;render(0);
+</script></html>

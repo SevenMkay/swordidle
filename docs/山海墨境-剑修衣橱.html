@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>剑修衣橱 · 一剑问道</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3efe5;color:#233d39;text-align:center;font:15px SimSun,serif}
+header{padding:4vh 0 2vh}h1{font-size:34px;letter-spacing:.3em;margin:0 0 10px}small{letter-spacing:.17em;color:#7a725e}
+main{display:flex;overflow:auto;position:relative;background:linear-gradient(#ebe9de,#f9f5eb 70%,#e5e3d7)}
+article{flex:1;min-width:195px;position:relative;border-inline-end:1px solid #8b856330;padding:18px 0 24px}
+article:before{content:"";display:block;background:radial-gradient(ellipse,#41514c33,transparent 66%);position:absolute;top:var(--shadow);width:76%;height:22px;left:12%}
+figure{margin:0;height:clamp(300px,52vh,620px)}canvas{position:absolute;inset:0;pointer-events:none}
+h2{font-size:22px;letter-spacing:.16em;margin:14px 0 9px}article small{font-size:12px;letter-spacing:.05em}
+nav{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin:3vh 0 12px}button{font:inherit;color:inherit;cursor:pointer;padding:8px 14px;background:none;border:1px solid #9f916d85}
+button[aria-pressed=true]{background:#254943;color:#f9f4e5}button:hover{border-color:#a33e31}
+</style>
+<header><h1>剑修衣橱</h1><small>一剑问道　／　衣冠五式</small></header>
+<main></main>
+<nav><button data-detail="hat">看斗笠</button><button data-detail="face">看面相</button><button id="bare">摘斗笠</button><button data-detail="cloth">看衣纹</button><button data-detail="hand">看手势</button><button data-detail="foot">看步履</button><button data-mode="idle">待机</button><button data-mode="walk">疾行</button><button data-mode="slash">三连斩</button><button data-mode="cast">施法</button><button data-mode="dash">突进</button><button data-mode="yujian_ride">御剑</button><button id="back">看背面</button><button id="spin">转身</button><button id="pause">暂停</button></nav>
+<small>游戏内可在「设置 · 剑修衣橱」换装</small>
+<script src="../frontend/vendor/three.min.js"></script>
+<script src="../frontend/assets/hero-heads/mh08-data.js"></script>
+<script src="../frontend/assets/hero-heads/qing-head-data.js"></script>
+<script src="../frontend/assets/hero-heads/lotus-head-data.js"></script>
+<script src="../frontend/hero-heads.js"></script>
+<script src="../frontend/hero-wardrobe.js"></script>
+<script src="../frontend/webgl-ink-stage.js"></script>
+<script>
+const main=document.querySelector('main'), renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+const params=new URLSearchParams(location.search);
+const selectedSkin=HeroWardrobe.skins.find(s=>s.id===params.get('skin'));
+if(selectedSkin)document.querySelector('header small').textContent=selectedSkin.name+'　／　造型预览';
+const models=(selectedSkin ? [selectedSkin] : HeroWardrobe.skins).map(s=>{
+ const a=document.createElement('article');
+ a.innerHTML='<figure></figure><h2 style="color:'+s.swatch+'">'+s.name+'</h2><small>'+s.note+'</small>';
+ main.append(a);
+ const scene=new THREE.Scene(),cam=new THREE.OrthographicCamera(-1,1,1,-1,.01,40);
+ const rig=WebGLInkStage.build3DSwordsman({},0,{skinId:s.id});
+ scene.add(rig);
+ const times=[];
+ rig.traverse(o=>{if(o.material?.uniforms?.uTime)times.push(o.material.uniforms.uTime)});
+ return {scene,rig,cam,box:a.firstChild,times};
+});
+main.append(renderer.domElement);
+let detail=params.get('detail') || (params.has('face') ? 'hat' : '');
+let bare=params.has('bare');
+let mode=params.get('mode')||'idle',rear=params.has('back'),spin=false,paused=params.has('still'),t=Number(params.get('time')||.4),angle=Number(params.get('angle')||-.31),last=performance.now();
+const mark=()=>document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode||b.dataset.detail===detail||({bare,spin,back:rear,pause:paused})[b.id]||false));
+document.querySelector('nav').onclick=e=>{
+ const b=e.target;if(b.dataset.mode){mode=b.dataset.mode;t=0}
+ if(b.id==='back'){rear=!rear;angle=-.31;spin=false}
+ if(b.id==='bare'){bare=!bare;if(detail==='hat'||detail==='face')detail=''}
+ if (b.dataset.detail) {
+   detail = detail === b.dataset.detail ? '' : b.dataset.detail;
+   if(detail==='hat')bare=false;
+ }
+ if(b.id==='spin')spin=!spin;
+ if(b.id==='pause'){paused=!paused;b.textContent=paused?'继续':'暂停'}
+ mark(); draw();
+};
+mark();
+function size(){renderer.setSize(Math.max(main.clientWidth,195*models.length),main.clientHeight);draw()}
+function draw(){
+ const fly=mode==='yujian_ride',p=t%1,frame={mode,time:t,isYujian:fly,speed:1,slashCombo:Math.floor(t)%3,slashProgress:p,castProgress:p,dashProgress:p};
+ for(const {scene,rig,cam,box,times} of models){
+  const x=box.parentNode.offsetLeft,y=main.clientHeight-box.offsetTop-box.clientHeight,w=box.clientWidth,h=box.clientHeight;
+  const extent=mode==="slash"||mode==="dash"||fly?1.48:mode==="cast"?1.2:.92;
+  const height = {hat:.39, face:.272, cloth:.88, hand:.159, foot:.395}[detail];
+  const half = height ? Math.max(height, height*.66*h/w) : Math.max(fly?1.72:1.42,extent*h/w);
+  const shadow = detail ? "-100px" : Math.round(box.offsetTop+h*(.5+(fly?1.49:1.28)/(2*half)))-10+'px';
+  if(box.parentNode.style.getPropertyValue('--shadow')!==shadow)box.parentNode.style.setProperty('--shadow',shadow);
+  cam.top=half;cam.bottom=-half;cam.right=half*w/h;cam.left=-cam.right;
+  cam.position.set(0,4.35,8);cam.lookAt(0,fly?1.49:1.28,0);cam.updateProjectionMatrix();
+  rig.rotation.y=angle+(rear?Math.PI:0);
+  WebGLInkStage.animate3DSwordsman(rig,frame);
+  const parts = rig.userData;
+  rig.getObjectByName('swordsman-veiled-hat').visible = !bare && detail !== 'face';
+  cam.layers.set(0);
+  if (detail) {
+    const focus = new THREE.Vector3();
+    let hand = null;
+    if (detail === 'hand') {
+      hand = mode === 'cast' ? parts.anatomy.leftSeal : fly ? parts.anatomy.rightSeal : parts.anatomy.rightGrip;
+      const alreadyMarked = hand.userData.previewLayer;
+      if (!alreadyMarked) {
+        hand.layers.enable(1);
+        hand.getObjectByName('swordsman-nails').layers.enable(1);
+        hand.userData.previewLayer = true;
+      }
+      for (const other of [parts.anatomy.rightGrip,parts.anatomy.rightSeal,parts.anatomy.leftSeal]) {
+        if (other === hand || !other.userData.previewLayer) continue;
+        other.layers.disable(1);
+        other.getObjectByName('swordsman-nails').layers.disable(1);
+        other.userData.previewLayer = false;
+      }
+      const gripping = hand === parts.anatomy.rightGrip;
+      for (const [bracer, active] of [
+        ['swordsman-left-bracer', mode === 'cast'],
+        ['swordsman-right-bracer', mode !== 'cast']
+      ]) {
+        rig.getObjectByName(bracer)?.traverse(object => {
+          if (active) object.layers.enable(1);
+          else object.layers.disable(1);
+        });
+      }
+      parts.handSword.traverse(object => {
+        if (gripping) object.layers.enable(1);
+        else object.layers.disable(1);
+      });
+      hand.localToWorld(focus.set(0,gripping ? .015 : -.026,0));
+      cam.layers.set(1);
+    } else if (detail === 'cloth') {
+      parts.torsoGroup.localToWorld(focus.set(0,.01,0));
+    } else if (detail === 'foot') {
+      parts.bodyPivot.localToWorld(focus.set(0,.15,.045));
+    } else {
+      parts.headGroup.localToWorld(focus.set(0,.21,.025));
+    }
+    cam.position.copy(focus);
+    if (hand) {
+      const gripping = hand === parts.anatomy.rightGrip;
+      const theta = angle + (rear ? Math.PI : 0) + (gripping ? -.57 : .17);
+      const heading = new THREE.Vector3(Math.sin(theta),gripping ? .13 : -.10,Math.cos(theta));
+      heading.applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(8);
+      cam.position.add(heading);
+    } else {
+      cam.position.z += 8;
+      cam.position.y += detail === 'hat' ? 3.07 : detail === 'cloth' ? 2.25 : detail === 'foot' ? 1.65 : .60;
+    }
+    cam.lookAt(focus);
+  }
+  times.forEach(v=>v.value=t);
+  renderer.setScissorTest(true);renderer.setScissor(x,y,w,h);renderer.setViewport(x,y,w,h);renderer.render(scene,cam);
+ }
+}
+function loop(now){const dt=Math.min(.06,(now-last)/1000);last=now;if(!paused){t+=dt;if(spin)angle+=dt*.72;draw()}requestAnimationFrame(loop)}
+size();addEventListener('resize',size);addEventListener('hero-head-texture-ready',draw);requestAnimationFrame(loop);
+</script></html>
