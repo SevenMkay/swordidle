@@ -1,12 +1,11 @@
 """
-SwordIdle (一剑问道) — Phases 1, 2 & 3 Endgame Craft, Recycle, Roam Gather & Energy Pool (sw154).
+SwordIdle (一剑问道) — Endgame Craft, Recycle, Divine Hall & 3-Day Tomb Tokens (sw155).
 
 Stdlib-only module providing:
   - Phase 1A: 引仙剑「万材归炉」surplus low-tier material recycling -> 丹髓 + 剑灵 + 铸剑灵韵
   - Phase 1B: 天地级（神品）铭刻法号 + 唯一命名 + 全服「山海神兵榜」(`data/divine_hall.json`)
-  - Phase 2A: 「开炉灵引槽」(珍品/宝品/仙品灵引) + 万能仙材「太虚混元晶」替代任意缺失材料
-  - Phase 2B: 高阶/满级生活技能「山海游历采集」（宝品起步 + 福缘保底 + 极稀单材/万能仙材）
-  - Phase 3 : 轻度防逼肝 3日累积剑冢战令池 (9枚, 8h/枚) + 山海精力值 (0锁挂机, 仅限主动爆发) + 精力丹
+  - Phase 2 : 「开炉灵引槽」(珍品/宝品/仙品灵引) + 万能仙材「太虚混元晶」替代任意缺失材料
+  - Phase 3 : 轻度防逼肝 3日累积剑冢战令池 (9枚, 8h/枚，3日不打不亏)
 """
 from __future__ import annotations
 
@@ -289,137 +288,10 @@ def apply_catalyst_to_quality(base_qual: str, avg_mat_rank: float, catalyst_id: 
 
 
 # ---------------------------------------------------------------------------
-# Phase 2B · 高阶/满级生活技能「山海游历采集」 (宝品起步 + 福缘保底 + 极稀单材)
-# ---------------------------------------------------------------------------
-ROAM_UNLOCK_LV = 25
-ROAM_ENERGY_COST = 20
-ROAM_PITY_MAX = 10
-
-
-def perform_roam_gather(st: dict, xx: dict, xx_eng: Any, catalog: Any, skill_id: str) -> dict[str, Any]:
-    """Perform a high-tier roaming expedition for a mastered gathering skill (Lv.25+, costs 20 精力)."""
-    valid_skills = {"mine", "wood", "herb", "fish", "treasure"}
-    if skill_id not in valid_skills:
-        raise ValueError("仅支持采矿、伐木、采药、垂钓、寻宝五艺开启山海游历采集")
-    sk_obj = (xx.get("life_skills") or {}).get(skill_id) or {}
-    sk_lv = int(sk_obj.get("lv", 1))
-    if sk_lv < ROAM_UNLOCK_LV:
-        raise ValueError(f"该生活技能达到 Lv.{ROAM_UNLOCK_LV} 方可解锁「山海游历采集」（当前 Lv.{sk_lv}）")
-
-    en = ensure_energy_state(st)
-    if en["energy"] < ROAM_ENERGY_COST:
-        raise ValueError(f"山海精力不足（需 {ROAM_ENERGY_COST}，当前 {int(en['energy'])}，可服用精力丹或吐纳恢复）")
-    en["energy"] = max(0.0, float(en["energy"]) - ROAM_ENERGY_COST)
-
-    pity_map = xx.setdefault("roam_pity", {})
-    pity = int(pity_map.get(skill_id, 0))
-    is_pity = pity >= ROAM_PITY_MAX - 1
-    r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
-
-    # Always grant generous skill XP even on soft-miss!
-    xp_gain = 36 + sk_lv * 2
-    xx_eng._award_life_xp(xx, skill_id, xp_gain, engine=None)
-
-    # Gather full item pool for this skill
-    pool: list[str] = []
-    for n in catalog.GATHER_NODES:
-        if n.get("skill") == skill_id:
-            if n.get("output_id"):
-                pool.append(str(n["output_id"]))
-            for drop_id, _ in (n.get("drops") or []):
-                pool.append(str(drop_id))
-    pool = list(dict.fromkeys(pool)) or ["spirit_grass"]
-
-    roll = random.random()
-    # Soft-miss (~44% when not on pity): grants XP + minor gold + +1 福缘保底 (never empty frustration!)
-    if not is_pity and roll < 0.44:
-        pity_map[skill_id] = pity + 1
-        gold_consolation = 25 + sk_lv * 2
-        st["gold"] = int(st.get("gold", 0)) + gold_consolation
-        return {
-            "hit": False,
-            "xp_gain": xp_gain,
-            "gold_gain": gold_consolation,
-            "pity": pity_map[skill_id],
-            "pity_max": ROAM_PITY_MAX,
-            "drops": [],
-            "message": f"山海游历感悟天机：未遇奇珍，但技艺精进（经验+{xp_gain} · 灵金+{gold_consolation} · 福缘 {pity_map[skill_id]}/{ROAM_PITY_MAX}）",
-        }
-
-    # Hit! Reset pity if pity triggered, otherwise keep rising slowly until ultra hit
-    drops: list[dict[str, Any]] = []
-    picked_id = random.choice(pool)
-    qual = "legendary" if (is_pity or random.random() < 0.24) else "epic"
-    xx_eng.add_item(xx, r_stage, picked_id, 1, quality=qual)
-    p_spec = catalog.ITEMS.get(picked_id, {"name": picked_id})
-    drops.append({"id": picked_id, "name": p_spec["name"], "quality": qual, "qty": 1})
-
-    # Rare chase: 万能仙材「太虚混元晶」or 极稀仙品灵引!
-    rare_hit = False
-    ultra_p = 0.30 if is_pity else 0.065
-    if random.random() < ultra_p:
-        rare_hit = True
-        pity_map[skill_id] = 0
-        if random.random() < 0.42:
-            uid = "universal_taixu_crystal"
-        else:
-            uid = random.choice(catalog.ULTRA_RARE_CORE_MATS)
-        xx_eng.add_item(xx, r_stage, uid, 1, quality="legendary")
-        u_spec = catalog.ITEMS[uid]
-        drops.append({"id": uid, "name": u_spec["name"], "quality": "legendary", "qty": 1, "ultra": True})
-    else:
-        pity_map[skill_id] = 0 if is_pity else min(ROAM_PITY_MAX - 1, pity + 1)
-
-    drop_txt = "、".join(f"【{catalog.QUALITIES.get(d['quality'], {}).get('name', '宝品')}】{d['name']}×{d['qty']}" for d in drops)
-    return {
-        "hit": True,
-        "rare_hit": rare_hit,
-        "xp_gain": xp_gain,
-        "gold_gain": 0,
-        "pity": pity_map[skill_id],
-        "pity_max": ROAM_PITY_MAX,
-        "drops": drops,
-        "message": f"✨ 山海游历大捷！寻得 {drop_txt}（技艺经验+{xp_gain} · 福缘 {pity_map[skill_id]}/{ROAM_PITY_MAX}）",
-    }
-
-
-# ---------------------------------------------------------------------------
-# Phase 3 · 轻度防逼肝：山海精力池 & 3 日累积剑冢战令池
+# Phase 3 · 轻度防逼肝：3 日累积剑冢战令池（每 8 小时恢复 1 枚，最多囤 9 枚，零打卡压力）
 # ---------------------------------------------------------------------------
 TOMB_TOKEN_MAX = 9          # 3 days * 3 clears/day
 TOMB_TOKEN_REGEN_SEC = 28800.0  # 8 hours per token
-TOMB_ENERGY_EXTRA_COST = 35
-ENERGY_BASE_MAX = 100
-ENERGY_REGEN_PER_HR = 6.0
-
-
-def ensure_energy_state(st: dict, now: float | None = None) -> dict[str, Any]:
-    ts = time.time() if now is None else float(now)
-    r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
-    max_en = ENERGY_BASE_MAX + r_stage * 15
-    en = st.get("energy_pool")
-    if not isinstance(en, dict):
-        en = {
-            "energy": float(max_en),
-            "max_energy": max_en,
-            "last_ts": ts,
-            "pill_day": time.strftime("%Y-%m-%d", time.localtime(ts)),
-            "pill_used_today": 0,
-        }
-        st["energy_pool"] = en
-    en["max_energy"] = max_en
-    dt = max(0.0, min(86400.0 * 3, ts - float(en.get("last_ts", ts))))
-    if dt > 1.0:
-        med_mult = 1.25 if bool(st.get("meditating")) else 1.0
-        gain = (dt / 3600.0) * ENERGY_REGEN_PER_HR * med_mult
-        en["energy"] = min(float(max_en), float(en.get("energy", max_en)) + gain)
-        en["last_ts"] = ts
-    today = time.strftime("%Y-%m-%d", time.localtime(ts))
-    if str(en.get("pill_day") or "") != today:
-        en["pill_day"] = today
-        en["pill_used_today"] = 0
-    en["pill_daily_max"] = 4 + r_stage
-    return en
 
 
 def ensure_tomb_tokens(st: dict, now: float | None = None) -> dict[str, Any]:

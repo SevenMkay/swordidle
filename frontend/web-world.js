@@ -9518,10 +9518,8 @@
       const xx = w.xx || {};
       return [
         'dongfu', state.dongfuSeg, state.gatherSkillFilter, state.forgeSubFilter, state.talismanSubFilter || 'jewelry', accKey, gold, w.flying_sword?.spirit || 0,
-        Math.floor(Number(xx.energy_pool?.energy || 0)),
         Number(xx.universal_crystal_qty || 0),
         (xx.catalysts_owned || []).map((c) => `${c.id}:${c.qty}`).join(','),
-        JSON.stringify(xx.roam_pity || {}),
         (xx.divine_hall || []).length,
         (xx.divine_hall || [])[0]?.unique_name || '',
         df.level || 1, df.pending_gold || 0,
@@ -11180,20 +11178,6 @@
 
       <!-- 洞府百艺水墨器物主栏（筑基未铸魂时展示独立「铸魂」分页，完成后自动隐藏） -->
       <section class="web-core-card xx-card">
-        ${(() => {
-          const en = xx.energy_pool || w.energy_pool || { energy: 100, max_energy: 100, pill_used_today: 0, pill_daily_max: 4 };
-          const enCur = Math.floor(Number(en.energy || 0));
-          const enMax = Math.max(1, Number(en.max_energy || 100));
-          return `
-            <div class="energy-strip-bar">
-              <div class="energy-strip-meta">
-                <span>山海精力 <b class="web-num-jade">${enCur} / ${enMax}</b>（+6/时 · 吐纳+25%）</span>
-                <small>仅用于满级游历采集与额外剑冢攻坚 · 常规挂机/炼丹/锻造 0 消耗</small>
-              </div>
-              <button type="button" class="btn-ink btn-xs is-primary" data-use-energy-pill="1">服精力丹</button>
-            </div>
-          `;
-        })()}
         <div class="v2-df-nav ${soulQuestActive ? 'is-6' : 'is-5'}" role="tablist" aria-label="洞府百艺分页">
           ${[
             { id: 'gather', label: '采集' },
@@ -11213,48 +11197,14 @@
         ${(() => {
           const cats = Array.isArray(xx.catalysts_owned) ? xx.catalysts_owned : [];
           const uniQty = Number(xx.universal_crystal_qty || 0);
-          const roamLv = Number(xx.roam_unlock_lv || 25);
-          const roamCost = Number(xx.roam_energy_cost || 20);
-          const pityMax = Number(xx.roam_pity_max || 10);
-          const pityMap = xx.roam_pity || {};
           const hall = Array.isArray(xx.divine_hall) ? xx.divine_hall : [];
           const allRecs = Array.isArray(xx.craft_recipes) ? xx.craft_recipes : [];
           const stationRecs = allRecs.filter((r) => r.unlocked !== false && (seg === 'gather' || seg === 'soul_quest' ? Boolean(r.gear_spec) : (r.station === seg || r.skill === seg)));
           const craftOpts = stationRecs.length ? stationRecs : allRecs.filter((r) => r.unlocked !== false).slice(0, 12);
-          const lifeSkills = xx.life_skills || {};
-          const roamSkills = [
-            { id: 'mine', name: '采矿' }, { id: 'wood', name: '伐木' },
-            { id: 'herb', name: '采药' }, { id: 'fish', name: '垂钓' }, { id: 'treasure', name: '寻宝' },
-          ];
           const myHeavenly = [
             ...(Array.isArray(w.bag) ? w.bag : []),
             ...Object.values(w.worn || {}),
           ].filter((it) => it && it.quality === 'heavenly');
-
-          const roamHtml = seg === 'gather' ? `
-            <div class="divine-furnace-card" style="border-color:rgba(37,93,79,0.34);">
-              <div class="divine-furnace-head">
-                <span class="divine-furnace-title"><span class="sword-guard-chop" aria-hidden="true">游</span>高阶山海游历采集（Lv.${roamLv} 解锁）</span>
-                <span class="v-pill is-jade">宝品起步 · 保底出极稀</span>
-              </div>
-              <div style="font-size:11px;color:#524b41;margin-bottom:4px;">耗 ${roamCost} 精力探遍全阶产出，必涨熟练度与福缘（满 ${pityMax} 触发保底，有概率寻得万能仙材「太虚混元晶」与仙品灵引）。</div>
-              <div class="roam-gather-grid">
-                ${roamSkills.map((sk) => {
-                  const lv = Number(lifeSkills[sk.id]?.lv || 1);
-                  const unl = lv >= roamLv;
-                  const pt = Number(pityMap[sk.id] || 0);
-                  return `
-                    <div class="roam-skill-card">
-                      <div class="roam-skill-head"><span>${sk.name} Lv.${lv}</span><span class="v-pill" style="font-size:9.5px;">福缘 ${pt}/${pityMax}</span></div>
-                      <button type="button" class="btn-ink btn-xs ${unl ? 'is-primary' : ''}" data-roam-gather="${sk.id}" ${unl ? '' : 'disabled'}>
-                        ${unl ? `山海游历 (${roamCost}精力)` : `需 Lv.${roamLv}`}
-                      </button>
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-            </div>
-          ` : '';
 
           const furnaceHtml = craftOpts.length ? `
             <div class="divine-furnace-card" id="web-catalyst-furnace">
@@ -11308,7 +11258,7 @@
             </details>
           `;
 
-          return `${roamHtml}${furnaceHtml}${hallHtml}`;
+          return `${furnaceHtml}${hallHtml}`;
         })()}
         <div class="xx-sword-soul-preview">
           <div class="xx-ssp-head">
@@ -13375,8 +13325,6 @@
     const tPool = tomb.tomb_tokens || null;
     const tombRewMax = Number(tPool?.max_tokens ?? tomb.daily_reward_max ?? 9);
     const tombRewLeft = tPool ? Number(tPool.tokens ?? 0) : Math.max(0, tombRewMax - Number(tomb.daily_reward_used ?? 0));
-    const tombEnergyCur = Math.floor(Number(w.energy_pool?.energy ?? w.xx?.energy_pool?.energy ?? 0));
-    const tombExtraCost = Number(tomb.extra_energy_cost ?? 35);
 
     if (hubView === 'tomb') {
       body.innerHTML = `
@@ -13387,13 +13335,13 @@
               ${uiIcoBox('tomb', 'red')}
               <span>剑冢妖王</span>
             </div>
-            <span class="v-pill ${tombRewLeft > 0 ? 'is-jade' : 'is-gold'}">战令 ${tombRewLeft}/${tombRewMax} · 精力 ${tombEnergyCur}</span>
+            <span class="v-pill ${tombRewLeft > 0 ? 'is-jade' : 'is-gold'}">战令 ${tombRewLeft}/${tombRewMax}</span>
           </div>
           <div class="v-row-item" style="margin:0 0 6px;">
             <span class="v-row-l"><span>封印进度 ${tomb.cleared || 0}/${tomb.total || 5} 重 · 每8h回1令（3日不打不亏）</span></span>
             <span class="v-pill is-red">永久剑攻 +${tomb.atk_bonus_pct || 0}%</span>
           </div>
-          ${tombRewLeft <= 0 ? `<div class="xx-muted-txt" style="margin-bottom:8px;color:#7a4b16;">剑冢战令暂空：当前有 <b>${tombEnergyCur}</b> 点山海精力（消耗 ${tombExtraCost} 精力仍可领完整奖励，或 <button type="button" class="btn-ink btn-xs" data-use-energy-pill="1">服精力丹</button>）。</div>` : ''}
+          ${tombRewLeft <= 0 ? `<div class="xx-muted-txt" style="margin-bottom:8px;color:#7a4b16;">剑冢战令暂空（每 8 小时自动回复 1 枚，最多囤积 ${tombRewMax} 枚），当前挑战仅作试剑历练与破重。</div>` : ''}
           ${bosses.length ? `
             <div class="v-stepper" role="tablist" aria-label="剑冢五重封印">
               ${bosses.map((b) => {
@@ -17229,17 +17177,6 @@
       const recycleTier = e.target.closest('[data-recycle-mats]')?.dataset.recycleMats;
       if (recycleTier) {
         const res = await doAction('sword_recycle_mats', { max_tier: Number(recycleTier) || 1 });
-        if (res) { playSwordChime('crit'); renderDrawer(true); }
-        return;
-      }
-      if (e.target.closest('[data-use-energy-pill]')) {
-        const res = await doAction('use_energy_pill', {});
-        if (res) { playSwordChime('normal'); renderDrawer(true); }
-        return;
-      }
-      const roamSkill = e.target.closest('[data-roam-gather]')?.dataset.roamGather;
-      if (roamSkill) {
-        const res = await doAction('life_roam_gather', { skill_id: roamSkill });
         if (res) { playSwordChime('crit'); renderDrawer(true); }
         return;
       }

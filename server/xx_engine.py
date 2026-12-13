@@ -4051,18 +4051,6 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 return True, f"享用灵膳「{spec['name']}」，30分钟内吐纳与行中修修为 +{eff_pct}%！", extra
             raise ValueError(f"「{spec['name']}」效果未定义")
 
-        if cat == "pill_energy":
-            en = _DC.ensure_energy_state(st, now)
-            if int(en.get("pill_used_today", 0)) >= int(en.get("pill_daily_max", 4)):
-                raise ValueError(f"今日精力丹已服至上限（{en['pill_daily_max']} 枚），可静室吐纳自然回复精力")
-            taken = consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
-            q_used = taken[0][0]
-            q_m = float(CAT.QUALITIES.get(q_used, CAT.QUALITIES["common"])["mult"])
-            val = max(10, int(round(float(spec.get("energy_val", 35)) * min(1.8, q_m))))
-            en["energy"] = min(float(en["max_energy"]) * 1.5, float(en["energy"]) + val)
-            en["pill_used_today"] = int(en.get("pill_used_today", 0)) + 1
-            return True, f"服用「{spec['name']}」，山海精力 +{val}（当前 {int(en['energy'])}/{en['max_energy']}）", extra
-
         if cat in ("pill_hp", "pill_mp"):
             comb = xx["combat"]
             comb["dan_poison"] = 0.0
@@ -7072,12 +7060,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             if cid in CAT.ITEMS and count_item(xx, cid, include_warehouse=True) > 0
         ],
         "universal_crystal_qty": count_item(xx, "universal_taixu_crystal", include_warehouse=True),
-        "roam_unlock_lv": _DC.ROAM_UNLOCK_LV,
-        "roam_energy_cost": _DC.ROAM_ENERGY_COST,
-        "roam_pity_max": _DC.ROAM_PITY_MAX,
-        "roam_pity": dict(xx.get("roam_pity") or {}),
         "mat_recycle_preview": _DC.preview_mat_recycle(xx, CAT),
-        "energy_pool": _DC.ensure_energy_state(st, now),
         "offline_report": xx.get("offline_last_report"),
     }
 

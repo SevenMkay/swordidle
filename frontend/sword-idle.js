@@ -12490,18 +12490,6 @@
 
       <!-- 洞府百艺水墨器物主栏（筑基未铸魂时展示独立「铸魂●」分页，完成后自动隐藏） -->
       <div class="ink-card xx-card" id="dongfu-main-card">
-        ${(() => {
-          const en = xx.energy_pool || w.energy_pool || { energy: 100, max_energy: 100 };
-          return `
-            <div class="energy-strip-bar">
-              <div class="energy-strip-meta">
-                <span>山海精力 <b class="num-jade">${Math.floor(Number(en.energy || 0))}/${Math.max(1, Number(en.max_energy || 100))}</b>（+6/时 · 吐纳+25%）</span>
-                <small>仅限游历采集与额外剑冢 · 挂机/炼丹/锻造 0 消耗</small>
-              </div>
-              <button type="button" class="btn-ink btn-xs is-primary" data-use-energy-pill="1">服精力丹</button>
-            </div>
-          `;
-        })()}
         <div class="v2-df-nav ${soulQuestActive ? 'is-6' : 'is-5'}" role="tablist" aria-label="洞府百艺">
           ${[
             { id: 'gather', label: '采集' },
@@ -12521,47 +12509,14 @@
         ${(() => {
           const cats = Array.isArray(xx.catalysts_owned) ? xx.catalysts_owned : [];
           const uniQty = Number(xx.universal_crystal_qty || 0);
-          const roamLv = Number(xx.roam_unlock_lv || 25);
-          const roamCost = Number(xx.roam_energy_cost || 20);
-          const pityMax = Number(xx.roam_pity_max || 10);
-          const pityMap = xx.roam_pity || {};
           const hall = Array.isArray(xx.divine_hall) ? xx.divine_hall : [];
           const allRecs = Array.isArray(xx.craft_recipes) ? xx.craft_recipes : [];
           const stationRecs = allRecs.filter((r) => r.unlocked !== false && (seg === 'gather' || seg === 'soul_quest' ? Boolean(r.gear_spec) : (r.station === seg || r.skill === seg)));
           const craftOpts = stationRecs.length ? stationRecs : allRecs.filter((r) => r.unlocked !== false).slice(0, 12);
-          const lifeSkills = xx.life_skills || {};
-          const roamSkills = [
-            { id: 'mine', name: '采矿' }, { id: 'wood', name: '伐木' },
-            { id: 'herb', name: '采药' }, { id: 'fish', name: '垂钓' }, { id: 'treasure', name: '寻宝' },
-          ];
           const myHeavenly = [
             ...(Array.isArray(w.bag) ? w.bag : []),
             ...Object.values(w.worn || {}),
           ].filter((it) => it && it.quality === 'heavenly');
-
-          const roamHtml = seg === 'gather' ? `
-            <div class="divine-furnace-card" style="border-color:rgba(37,93,79,0.34);">
-              <div class="divine-furnace-head">
-                <span class="divine-furnace-title"><span class="sword-guard-chop" aria-hidden="true">游</span>高阶山海游历采集（Lv.${roamLv}启）</span>
-                <span class="v-pill is-jade">宝品起步</span>
-              </div>
-              <div class="roam-gather-grid">
-                ${roamSkills.map((sk) => {
-                  const lv = Number(lifeSkills[sk.id]?.lv || 1);
-                  const unl = lv >= roamLv;
-                  const pt = Number(pityMap[sk.id] || 0);
-                  return `
-                    <div class="roam-skill-card">
-                      <div class="roam-skill-head"><span>${sk.name} Lv.${lv}</span><span class="v-pill" style="font-size:9px;">福${pt}/${pityMax}</span></div>
-                      <button type="button" class="btn-ink btn-xs ${unl ? 'is-primary' : ''}" data-roam-gather="${sk.id}" ${unl ? '' : 'disabled'}>
-                        ${unl ? `游历 (${roamCost}精)` : `Lv.${roamLv}解`}
-                      </button>
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-            </div>
-          ` : '';
 
           const furnaceHtml = craftOpts.length ? `
             <div class="divine-furnace-card" id="m-catalyst-furnace">
@@ -12612,7 +12567,7 @@
               </div>
             </details>
           `;
-          return `${roamHtml}${furnaceHtml}${hallHtml}`;
+          return `${furnaceHtml}${hallHtml}`;
         })()}
       </div>
     `;
@@ -14768,19 +14723,17 @@
       const tPoolM = tomb.tomb_tokens || null;
       const tombRewMax = Number(tPoolM?.max_tokens ?? tomb.daily_reward_max ?? 9);
       const tombRewLeft = tPoolM ? Number(tPoolM.tokens ?? 0) : Math.max(0, tombRewMax - Number(tomb.daily_reward_used ?? 0));
-      const mEnCur = Math.floor(Number(w.energy_pool?.energy ?? w.xx?.energy_pool?.energy ?? 0));
-      const mExtraCost = Number(tomb.extra_energy_cost ?? 35);
       advBodyHtml = `
         <div class="ink-card adv-dungeon-card">
           <div class="v-card-head">
             <span class="v-card-title">${uiIco('tomb', 'red')}<span>剑冢妖王</span></span>
-            <span class="v-pill ${tombRewLeft > 0 ? 'is-jade' : 'is-gold'}">战令 ${tombRewLeft}/${tombRewMax} · 精${mEnCur}</span>
+            <span class="v-pill ${tombRewLeft > 0 ? 'is-jade' : 'is-gold'}">战令 ${tombRewLeft}/${tombRewMax}</span>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--ink-2);margin-bottom:6px;">
             <span>封印 ${tombCleared}/${tombTotal}重 · 8h回1令(3日囤9)</span>
             <span class="v-pill is-red">剑攻 +${tomb.atk_bonus_pct || 0}%</span>
           </div>
-          ${tombRewLeft <= 0 ? `<div class="xx-muted-tip" style="color:#7a4b16;margin-bottom:6px;">战令已空，当前精力 ${mEnCur}（耗 ${mExtraCost} 精力可续领全奖，或前往洞府服精力丹）。</div>` : ''}
+          ${tombRewLeft <= 0 ? `<div class="xx-muted-tip" style="color:#7a4b16;margin-bottom:6px;">战令暂空（每8h自动回1令，最多囤${tombRewMax}枚），当前挑战仅作试剑历练与破重。</div>` : ''}
           <div class="v-stepper steps-5">
             ${Array.from({ length: 5 }, (_, idx) => {
               const layer = idx + 1;
@@ -16748,17 +16701,6 @@
     });
 
     $('#pane-dongfu')?.addEventListener('click', async (e) => {
-      if (e.target.closest('[data-use-energy-pill]')) {
-        const res = await doAction('use_energy_pill', {});
-        if (res) { playSwordChime('normal'); renderDongfuTab(); }
-        return;
-      }
-      const roamSk = e.target.closest('[data-roam-gather]')?.dataset.roamGather;
-      if (roamSk) {
-        const res = await doAction('life_roam_gather', { skill_id: roamSk });
-        if (res) { playSwordChime('crit'); renderDongfuTab(); }
-        return;
-      }
       if (e.target.closest('[data-catalyst-craft]')) {
         const recId = $('#m-cat-recipe')?.value || '';
         const catId = $('#m-cat-catalyst')?.value || '';
