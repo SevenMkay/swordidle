@@ -3963,7 +3963,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                     r_pool = (
                         ["gem_qingtian", "gem_agate", "manual_sword_scroll"] if c_tier == 1
                         else (["gem_agate", "gem_pearl", "manual_sword_scroll", "exotic_ice"] if c_tier == 2
-                              else ["gem_pearl", "gem_star", "manual_sword_scroll", "exotic_ice", "exotic_soil"])
+                              else (["gem_pearl", "gem_star", "manual_sword_scroll", "exotic_ice", "exotic_soil"] if r_stage >= 3
+                                    else ["gem_pearl", "gem_agate", "manual_sword_scroll", "exotic_ice"]))
                     )
                     rew_id = random.choice(r_pool)
                     rew_qty = 1
@@ -4000,7 +4001,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             engine._log(f"📜 研读「{spec['name']}」，功法熟练 +{art_gain}，修为 +{exp_gained}{lv_txt}！")
             return True, f"研读「{spec['name']}」：功法熟练 +{art_gain}，修为 +{exp_gained}{lv_txt}", extra
 
-        if cat in ("treasure", "exotic", "gift"):
+        if cat in ("treasure", "exotic", "gift") or (cat == "mat" and int(spec.get("core_essence_gain", 0)) > 0):
             taken = consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
             q_used = taken[0][0]
             q_m = float(CAT.QUALITIES[q_used]["mult"])
@@ -4021,10 +4022,15 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             fs["forge_lv"] = cur_lv
             fs["temper_exp"] = cur_exp
             exp_tail = ""
+            base_ce = int(spec.get("core_essence_gain", 0))
+            if base_ce > 0:
+                ce_gain = max(1, int(round(base_ce * max(1.0, q_m * 0.85))))
+                st["core_essence"] = max(0, int(st.get("core_essence", 0))) + ce_gain
+                exp_tail += f" · 剑格丹髓 +{ce_gain}"
             base_uexp = int(spec.get("use_exp", 0))
             if base_uexp > 0:
                 exp_g = _add_raw_exp_with_manual_cap(engine, st, int(round(base_uexp * q_m)))
-                exp_tail = f" · 修为 +{exp_g}"
+                exp_tail += f" · 修为 +{exp_g}"
             lv_txt = f"，本命飞剑晋升至 +{cur_lv}！" if leveled > 0 else f"（当前淬剑进度 {cur_exp}/{_sword_temper_need(cur_lv)}）"
             engine._log(f"🔥 使用「{spec['name']}」温养引仙剑，淬剑灵韵 +{gain_txp}{exp_tail}{lv_txt}")
             return True, f"使用「{spec['name']}」：淬剑灵韵 +{gain_txp}{exp_tail}{lv_txt}", extra
@@ -5640,6 +5646,11 @@ def _dynamic_item_desc(spec: dict, iid: str, qual: str, r_stage: int = 0) -> str
         bonus_pct = max(8, int(round(12.0 * q_m)))
         return f"激活五行灵威 +{bonus_pct}%，持续 5 分钟"
 
+    if cat == "mat" and int(spec.get("core_essence_gain", 0)) > 0:
+        ce_g = max(1, int(round(int(spec["core_essence_gain"]) * max(1.0, q_m * 0.85))))
+        txp_g = max(15, int(round(int(spec.get("temper_xp", 100)) * q_m)))
+        return f"直接使用：剑格丹髓 +{ce_g} · 淬剑灵韵 +{txp_g}（亦可锻造妖兵或作开炉灵引）"
+
     if cat in ("treasure", "exotic") and spec.get("temper_xp"):
         txp = max(15, int(round(float(spec["temper_xp"]) * q_m)))
         return f"可高价售卖或投入本命锻剑淬锋（+{txp} 淬剑灵韵）"
@@ -5696,7 +5707,7 @@ def _serialize_storage(bucket: dict, locked_set: set[str], r_stage: int = 0) -> 
             "sell_price": sell_p,
             "desc": _dynamic_item_desc(spec, iid, qual, r_stage=r_stage),
             "locked": key in locked_set,
-            "usable": spec["cat"] in ("pill_cult", "pill_hp", "pill_mp", "food", "chest", "manual", "treasure", "exotic", "gift") or (spec["cat"] == "talisman" and bool(spec.get("element"))),
+            "usable": spec["cat"] in ("pill_cult", "pill_hp", "pill_mp", "food", "chest", "manual", "treasure", "exotic", "gift") or (spec["cat"] == "talisman" and bool(spec.get("element"))) or (spec["cat"] == "mat" and int(spec.get("core_essence_gain", 0)) > 0),
             "appraise_need": int(spec.get("appraise_need", 0)),
             "is_tool": spec["cat"] == "tool",
             "tool_slot": spec.get("tool_slot"),

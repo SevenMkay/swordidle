@@ -11210,7 +11210,7 @@
             <div class="divine-furnace-card" id="web-catalyst-furnace">
               <div class="divine-furnace-head">
                 <span class="divine-furnace-title"><span class="divine-furnace-chop" aria-hidden="true">炉</span>开炉灵引精铸（突破天地级）</span>
-                <span class="v-pill is-gold">万能晶 ×${uniQty}</span>
+                <span class="v-pill is-gold">太虚混元晶 ×${uniQty}</span>
               </div>
               <div style="font-size:10.5px;color:#5c4b3a;margin-bottom:6px;">精材打底 · 珍/宝灵引稳升一阶 · 投入仙品灵引配精材 <b>100% 铸成【天地级】铭刻法号上榜</b>！</div>
               <div class="divine-furnace-form">
@@ -11223,7 +11223,7 @@
                 </select>
                 <label class="divine-furnace-check">
                   <input type="checkbox" id="web-cat-use-uni" ${uniQty > 0 ? '' : 'disabled'}>
-                  <span>缺材时自动用万能仙材「太虚混元晶」替代（视作最高精材 · 余 ${uniQty}）</span>
+                  <span>缺材时自动用「太虚混元晶」替代（视作最高精材）</span>
                 </label>
                 <button type="button" class="btn-ink is-primary" style="padding:6px 10px;font-size:12px;" data-catalyst-craft="1">🔥 立即灵引开炉精铸</button>
               </div>

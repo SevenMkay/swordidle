@@ -12531,7 +12531,7 @@
             <div class="divine-furnace-card" id="m-catalyst-furnace">
               <div class="divine-furnace-head">
                 <span class="divine-furnace-title"><span class="divine-furnace-chop" aria-hidden="true">炉</span>开炉灵引精铸（冲天地级）</span>
-                <span class="v-pill is-gold">万能晶 ×${uniQty}</span>
+                <span class="v-pill is-gold">太虚混元晶 ×${uniQty}</span>
               </div>
               <div class="divine-furnace-form">
                 <select class="divine-furnace-select" id="m-cat-recipe">
@@ -12543,7 +12543,7 @@
                 </select>
                 <label class="divine-furnace-check">
                   <input type="checkbox" id="m-cat-use-uni" ${uniQty > 0 ? '' : 'disabled'}>
-                  <span>缺材用万能仙材「太虚混元晶」替代（余 ${uniQty}）</span>
+                  <span>缺材时用「太虚混元晶」替代（视作最高精材）</span>
                 </label>
                 <button type="button" class="btn-ink btn-xs is-primary" data-catalyst-craft="1">🔥 立即灵引开炉精铸</button>
               </div>

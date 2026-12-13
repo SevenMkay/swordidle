@@ -302,13 +302,13 @@ ITEMS: dict[str, dict] = dict([
     _item("spirit_bone", "灵兽骨",   "mat", 3, 34, "筑基期灵兽骨骼，锻造高阶法器"),
     _item("spirit_hide", "灵兽皮",   "mat", 3, 34, "流转灵纹的灵兽皮"),
     _item("spirit_meat", "灵兽肉",   "mat", 3, 34, "筑基以上灵兽宝肉，灵气充沛"),
-    # T4 / T5 Demon King & High-Tier Monster Materials (sw152)
-    _item("yao_bone_t4",  "玄煞妖骨", "mat", 4, 180, "四阶妖王护卫与精英遗骨，高阶锻造、炼器与剑格内丹淬炼珍材"),
-    _item("yao_blood_t4", "赤渊妖血", "mat", 4, 195, "四阶妖将精血，可入高阶炼丹、制符或温养剑格内丹"),
-    _item("yao_scale_t4", "星渊魔鳞", "mat", 4, 210, "四阶殿前领主脱落的坚韧魔鳞，四阶护具与剑格淬炼重料"),
-    _item("yao_heart_t5",   "太虚妖皇心", "mat", 5, 520, "五阶妖王本源心核，蕴含磅礴妖力，五阶神兵与绝世内丹升华稀材", rare_drop=True),
-    _item("yao_horn_t5",    "鸿蒙真龙角", "mat", 5, 580, "五阶洪荒妖王独角，蕴含破碎虚空之威，顶级锻造与剑格升华秘材", rare_drop=True),
-    _item("yao_feather_t5", "焚天凰羽",   "mat", 5, 550, "五阶真身妖王涅槃羽翎，至阳至烈，五阶仙器与内丹觉醒珍材", rare_drop=True),
+    # T4 / T5 Demon King & High-Tier Monster Materials (sw152/sw158: forgeable, catalyst, & directly usable!)
+    _item("yao_bone_t4",  "玄煞妖骨", "mat", 4, 180, "四阶妖骨：可锻造「玄煞妖骨剑」、作开炉珍品灵引，或直接使用化为剑格丹髓+18与淬剑灵韵+120", temper_xp=120, core_essence_gain=18),
+    _item("yao_blood_t4", "赤渊妖血", "mat", 4, 195, "四阶妖血：可炼制「赤渊妖血回春丹×3」、作开炉珍品灵引，或直接使用化为剑格丹髓+18与淬剑灵韵+120", temper_xp=120, core_essence_gain=18),
+    _item("yao_scale_t4", "星渊魔鳞", "mat", 4, 210, "四阶魔鳞：可锻造「星渊魔鳞甲」、作开炉珍品灵引，或直接使用化为剑格丹髓+18与淬剑灵韵+120", temper_xp=120, core_essence_gain=18),
+    _item("yao_heart_t5",   "太虚妖皇心", "mat", 5, 520, "五阶妖皇心：可锻造「太虚龙凰剑」、作开炉宝品灵引，或直接使用化为剑格丹髓+45与淬剑灵韵+280", temper_xp=280, core_essence_gain=45, rare_drop=True),
+    _item("yao_horn_t5",    "鸿蒙真龙角", "mat", 5, 580, "五阶真龙角：可锻造「太虚龙凰剑」、作开炉宝品灵引，或直接使用化为剑格丹髓+45与淬剑灵韵+280", temper_xp=280, core_essence_gain=45, rare_drop=True),
+    _item("yao_feather_t5", "焚天凰羽",   "mat", 5, 550, "五阶凰羽：可锻造「太虚龙凰剑」、作开炉宝品灵引，或直接使用化为剑格丹髓+45与淬剑灵韵+280", temper_xp=280, core_essence_gain=45, rare_drop=True),
     # Ultra-Rare Mythic Core Materials (极极极稀有核心材料 · 妖王攻坚/领主极低概率掉落)
     _item("core_taichu_marrow",   "太初剑髓", "exotic", 5, 2400, "【极稀世核心材料】鸿蒙初开所凝一缕太初剑髓，可在引仙剑「剑格」处淬炼升星任意内丹，或直接投剑淬锋（+460灵韵）", temper_xp=460, rare_drop=True),
     _item("core_chaos_star",      "混沌星核", "exotic", 5, 2800, "【极稀世核心材料】万妖陨落方有一线机缘诞生的混沌星核，蕴藏周天星轨之力，用于引仙剑格核心升星或大幅淬剑（+520灵韵）", temper_xp=520, rare_drop=True),
@@ -589,6 +589,7 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("alch_pill_mp_t2", "炼制赤芝回灵丹", "alchemy", "alchemy", 16, 1, 4.2, 14, {"cloud_flower": 1, "red_ganoderma": 1},  "pill_mp_t2", success_rate=0.90, inferior_ok=True, desc="战斗回复剑意 +55"),
     _recipe("alch_pill_hp_t3", "炼制筑基回春丹", "alchemy", "alchemy", 30, 2, 5.2, 24, {"red_ganoderma": 2, "nine_leaf_ginseng": 1}, "pill_hp_t3", success_rate=0.90, inferior_ok=True, desc="战斗回复气血 +150"),
     _recipe("alch_pill_mp_t3", "炼制筑基回灵丹", "alchemy", "alchemy", 30, 2, 5.2, 24, {"red_ganoderma": 2, "green_bamboo": 1},      "pill_mp_t3", success_rate=0.90, inferior_ok=True, desc="战斗回复剑意 +80"),
+    _recipe("alch_yao_blood_hp", "炼制赤渊妖血回春丹", "alchemy", "alchemy", 26, 3, 6.0, 38, {"yao_blood_t4": 1, "red_ganoderma": 2, "cinnabar": 1}, "pill_hp_t3", output_qty=3, success_rate=0.92, inferior_ok=True, desc="以四阶赤渊妖血一次炼出高阶回春丹×3，四轮妖王攻坚续航必备"),
 
     # --- Forging Tools, Sands & Repair Paste (锻造器具) ---
     _recipe("forge_pick_bronze",   "锻造青铜矿镐", "forge", "forge", 1,  0, 4.2,  8, {"bronze_ingot": 1, "pine_wood": 1},    "pick_bronze",   desc="一阶采矿工具 · 提速 +8% / 高品 +1%（随品质倍增）"),
@@ -647,6 +648,10 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("gear_t4_bracer", "锻造太虚灵罡腕","forge", "forge", 44, 3, 8.0, 55, {"mithril_ingot": 2, "spirit_hide": 2, "ess_fire": 1},  "gear_t4_bracer", gear_spec={"slot": "护腕", "gear_tier": 4, "name": "太虚灵罡腕"}, desc="锻造四阶太虚套·护腕入行囊"),
     _recipe("gear_t4_belt",   "缝制太虚玉衡带","forge", "forge", 44, 3, 8.0, 55, {"spirit_hide": 3, "spirit_bone": 2, "ess_earth": 1},   "gear_t4_belt",   gear_spec={"slot": "腰带", "gear_tier": 4, "name": "太虚玉衡带"}, desc="锻造四阶太虚套·腰带入行囊"),
     _recipe("gear_t4_boots",  "缝制太虚步虚履","forge", "forge", 45, 3, 8.0, 56, {"spirit_hide": 3, "ancient_sandalwood": 2, "ess_water": 1}, "gear_t4_boots", gear_spec={"slot": "剑履", "gear_tier": 4, "name": "太虚步虚履"}, desc="锻造四阶太虚套·剑履入行囊"),
+    # 妖王专属 T4/T5 神兵配方（sw158：让玄煞妖骨/星渊魔鳞/五阶妖皇心等直接可锻！）
+    _recipe("gear_yao_bone_blade", "锻造玄煞妖骨剑", "forge", "forge", 28, 3, 7.6, 54, {"yao_bone_t4": 2, "dark_iron_ingot": 3, "jade_shard": 2}, "gear_yao_bone_blade", gear_spec={"slot": "武器", "gear_tier": 4, "name": "玄煞妖骨剑"}, desc="以四阶玄煞妖骨铸成四阶妖王神兵·武器入行囊"),
+    _recipe("gear_yao_scale_armor", "锻造星渊魔鳞甲", "forge", "forge", 30, 3, 7.6, 56, {"yao_scale_t4": 2, "spirit_hide": 3, "mithril_ingot": 2}, "gear_yao_scale_armor", gear_spec={"slot": "道袍", "gear_tier": 4, "name": "星渊魔鳞甲"}, desc="以四阶星渊魔鳞铸成四阶妖王护甲·道袍入行囊"),
+    _recipe("gear_taixu_dragon_blade", "锻造太虚龙凰剑", "forge", "forge", 42, 3, 9.2, 78, {"yao_heart_t5": 1, "yao_horn_t5": 1, "yao_feather_t5": 1, "mithril_ingot": 3}, "gear_taixu_dragon_blade", gear_spec={"slot": "武器", "gear_tier": 5, "name": "太虚龙凰剑"}, desc="融五阶妖皇心、真龙角与焚天凰羽铸就五阶绝世神兵入行囊"),
 
     # --- Alchemy / Artificing (炼金：一~四阶完整灵饰 + 寻宝宝石镶嵌 + 灵符全线) ---
     _recipe("gear_t1_jade",   "炼金静心玉佩", "talisman", "talisman", 1,  0, 5.0, 12, {"bronze_ingot": 1, "jade_shard": 1},                    "gear_t1_jade",   gear_spec={"slot": "玉佩", "gear_tier": 1, "name": "青云灵纹佩"}, desc="炼金雕琢一阶玉佩灵饰入行囊"),

@@ -3017,16 +3017,15 @@ class SwordWorldEngine:
 
         # Progressive Disclosure aligned with Guide8 (xxidle Minute-0 onboarding):
         # 1) Start (炼体1层): 修行(本命飞剑/吐纳/剑脉) + 洞府(采药/伐木/采矿/炼丹/锻造) + 行囊(行囊+灵仓) + 历练 + 设置 ALL unlocked!
-        # 2) 炼气境 (Stage 1): 解锁【六大飞剑道统功法】+【山海灵境】+【协作秘境】
+        # 2) 炼气境 (Stage 1): 解锁【六大飞剑道统功法】+【山海灵境】+【协作秘境】+【剑冢妖王(分重按境解锁)】
         # 3) 筑基境 (Stage 2): 解锁【剑灵化形/羁绊/人剑合一】+【藏经阁/分魂】+【同门组队】+【无尽试炼】
-        # 4) 金丹境 (Stage 3): 解锁【剑冢妖王】五重限时挑战 (aligned with boss_challenge & song-ui-v2)
         cultivate = True
         sword_forge = True
         dongfu = True
         dongfu_farm = True
         dongfu_alchemy = True
         dongfu_craft = True
-        sword_tomb = bool(r_stage >= 3 or tomb_cleared >= 1)
+        sword_tomb = bool(r_stage >= 1 or tomb_cleared >= 1)
         spirit_realms = bool(r_stage >= 1)
         sword_school = bool(r_stage >= SCHOOL_UNLOCK_STAGE or has_school)
         dongfu_library = bool(r_stage >= INCARNATE_UNLOCK_STAGE)
@@ -3072,7 +3071,7 @@ class SwordWorldEngine:
                 "dongfu": "将本命飞剑淬炼至 +1（或炼体四层），即可开辟【洞府】种药炼丹！",
                 "dongfu_farm": "淬剑 +1 或炼体四层解锁【仙田种药】",
                 "dongfu_alchemy": "淬剑 +1 或炼体四层解锁【丹房炼丹】",
-                "sword_tomb": "突破至【金丹境】解锁【剑冢妖王】限时挑战",
+                "sword_tomb": "突破至【炼气境】解锁【剑冢妖王】分重限时挑战",
                 "dongfu_craft": "突破至【炼气境】解锁【炼器工坊】灵材锻造",
                 "spirit_realms": "突破至【炼气境】解锁【山海灵境】秘境副本",
                 "sword_school": "突破至【炼气境】解锁【六大飞剑道统功法】",
@@ -5444,7 +5443,10 @@ class SwordWorldEngine:
         r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
         eff_stage = r_stage
         if gear_tier_override is not None:
-            eff_stage = max(eff_stage, max(0, int(gear_tier_override) - 1))
+            eff_stage = min(r_stage + 1, max(eff_stage, max(0, int(gear_tier_override) - 1)))
+
+        xx_st = _XX_ENG.ensure_xx_state(st)
+        forge_sk_lv = int((xx_st.get("life_skills") or {}).get("forge", {}).get("lv", 1))
 
         if eff_stage <= 0:
             mat_pool = ["beast_bone", "beast_hide", "copper_ore", "tin_ore", "bronze_ingot"]
@@ -5456,7 +5458,10 @@ class SwordWorldEngine:
             mat_pool = ["spirit_bone", "spirit_hide", "dark_iron_ore", "dark_iron_ingot", "jade_shard"]
             sand_id = "sand_t3"
         else:
-            mat_pool = ["spirit_bone", "spirit_hide", "spirit_silver_ore", "star_iron_ore", "mithril_ingot", "jade_shard"]
+            # sw158: Only drop Lv.54 star_iron_ore once player's forge skill is high enough (>= Lv.38), else keep usable T3/T4 mats
+            mat_pool = ["spirit_bone", "spirit_hide", "spirit_silver_ore", "mithril_ingot", "dark_iron_ingot", "jade_shard"]
+            if r_stage >= 3 and forge_sk_lv >= 38:
+                mat_pool.append("star_iron_ore")
             sand_id = "sand_t3"
 
         mat_id = random.choice(mat_pool)
@@ -5705,33 +5710,55 @@ class SwordWorldEngine:
         r_stg = max(0, min(9, int(st.get("realm_stage", 0))))
         mats_dropped: list[str] = []
 
-        # T4 monster materials (Wave 1: 28%, Wave 2: 65%, Wave 3: 100% x1-2)
-        t4_chance = (0.28 if w_idx == 1 else (0.65 if w_idx == 2 else 1.0)) * rare_mult
-        if random.random() < t4_chance:
-            mid = random.choice(_XX_CAT.BOSS_MATS_T4)
-            qty = 2 if (w_idx >= 3 and random.random() < 0.45) else 1
-            _XX_ENG.add_item(xx_st, r_stg, mid, qty, quality="rare")
-            m_name = _XX_CAT.ITEMS[mid]["name"]
-            mats_dropped.append(f"{m_name}×{qty}")
+        # sw158: Layered wave material drops aligned with Boss Layer & Player Realm (no T5/ultra mats on Layer 1~2!)
+        if layer <= 1:
+            # 1重（炼气圆满）：掉落二阶实用锻材（精铁锭/韧骨/韧皮/玉简）
+            w_pool = ["iron_ingot", "hard_bone", "hard_hide", "jade_shard"]
+            if random.random() < (0.35 if w_idx == 1 else (0.70 if w_idx == 2 else 1.0)) * rare_mult:
+                mid = random.choice(w_pool)
+                qty = 2 if w_idx >= 3 else 1
+                _XX_ENG.add_item(xx_st, r_stg, mid, qty, quality="uncommon" if w_idx < 3 else "rare")
+                mats_dropped.append(f"{_XX_CAT.ITEMS[mid]['name']}×{qty}")
+        elif layer == 2:
+            # 2重（筑基圆满）：主掉三阶锻材 + 第3轮领主 28% 小概率尝鲜 T4 妖材（不掉 T5）
+            w_pool = ["dark_iron_ingot", "spirit_bone", "spirit_hide", "jade_shard"]
+            if random.random() < (0.40 if w_idx == 1 else (0.75 if w_idx == 2 else 1.0)) * rare_mult:
+                mid = random.choice(w_pool)
+                qty = 2 if w_idx >= 3 else 1
+                _XX_ENG.add_item(xx_st, r_stg, mid, qty, quality="rare")
+                mats_dropped.append(f"{_XX_CAT.ITEMS[mid]['name']}×{qty}")
+            if w_idx >= 3 and random.random() < 0.28 * rare_mult:
+                mid4 = random.choice(_XX_CAT.BOSS_MATS_T4)
+                _XX_ENG.add_item(xx_st, r_stg, mid4, 1, quality="rare")
+                mats_dropped.append(f"{_XX_CAT.ITEMS[mid4]['name']}×1")
+        else:
+            # 3~5重（金丹~化神）：主产 T4 妖材，3重第3轮起小概率出 T5，4~5重稳产 T5 与极稀核心材
+            t4_chance = (0.30 if w_idx == 1 else (0.68 if w_idx == 2 else 1.0)) * rare_mult
+            if random.random() < t4_chance:
+                mid = random.choice(_XX_CAT.BOSS_MATS_T4)
+                qty = 2 if (w_idx >= 3 and (layer >= 4 or random.random() < 0.45)) else 1
+                _XX_ENG.add_item(xx_st, r_stg, mid, qty, quality="rare")
+                mats_dropped.append(f"{_XX_CAT.ITEMS[mid]['name']}×{qty}")
 
-        # T5 monster materials (Wave 2 layer>=3: 10%, Wave 3: 26% + layer*5%)
-        t5_chance = ((0.10 if layer >= 3 else 0.0) if w_idx == 2 else ((0.26 + layer * 0.05) if w_idx >= 3 else 0.0)) * rare_mult
-        if t5_chance > 0 and random.random() < t5_chance:
-            mid5 = random.choice(_XX_CAT.BOSS_MATS_T5)
-            _XX_ENG.add_item(xx_st, r_stg, mid5, 1, quality="epic")
-            m5_name = _XX_CAT.ITEMS[mid5]["name"]
-            mats_dropped.append(f"{m5_name}×1")
-            self._record_ground_drop(name=m5_name, tier=5, kind="mat", slot="五阶妖材", affix_summary="殿前领主稀有掉落")
+            t5_chance = (
+                (0.12 if (w_idx == 2 and layer >= 4) else 0.0)
+                + ((0.14 if layer == 3 else (0.32 + (layer - 3) * 0.08)) if w_idx >= 3 else 0.0)
+            ) * rare_mult
+            if t5_chance > 0 and random.random() < t5_chance:
+                mid5 = random.choice(_XX_CAT.BOSS_MATS_T5)
+                _XX_ENG.add_item(xx_st, r_stg, mid5, 1, quality="epic")
+                m5_name = _XX_CAT.ITEMS[mid5]["name"]
+                mats_dropped.append(f"{m5_name}×1")
+                self._record_ground_drop(name=m5_name, tier=5, kind="mat", slot="五阶妖材", affix_summary="殿前领主稀有掉落")
 
-        # Ultra-rare Core Material roll (Wave 2: 0.18%, Wave 3: 0.55% + layer*0.14%)
-        ur_chance = ((0.0018 if w_idx == 2 else (0.0055 + layer * 0.0014 if w_idx >= 3 else 0.0)) * rare_mult)
-        if ur_chance > 0 and random.random() < ur_chance:
-            umid = random.choice(_XX_CAT.ULTRA_RARE_CORE_MATS)
-            _XX_ENG.add_item(xx_st, r_stg, umid, 1, quality="legendary")
-            u_name = _XX_CAT.ITEMS[umid]["name"]
-            mats_dropped.append(f"【极稀】{u_name}×1")
-            self._record_ground_drop(name=u_name, tier=5, kind="exotic", slot="极稀核心材料", affix_summary="引仙剑格升星至宝")
-            self._log(f"🌟 极稀降世！击破{wave_spec['role_label']}「{wave_spec['name']}」爆出核心珍材「{u_name}」×1！")
+            ur_chance = ((0.0020 if (w_idx == 2 and layer >= 4) else (0.0035 + (layer - 2) * 0.0018 if w_idx >= 3 else 0.0)) * rare_mult)
+            if ur_chance > 0 and random.random() < ur_chance:
+                umid = random.choice(_XX_CAT.ULTRA_RARE_CORE_MATS)
+                _XX_ENG.add_item(xx_st, r_stg, umid, 1, quality="legendary")
+                u_name = _XX_CAT.ITEMS[umid]["name"]
+                mats_dropped.append(f"【极稀】{u_name}×1")
+                self._record_ground_drop(name=u_name, tier=5, kind="exotic", slot="极稀核心材料", affix_summary="引仙剑格升星至宝")
+                self._log(f"🌟 极稀降世！击破{wave_spec['role_label']}「{wave_spec['name']}」爆出核心珍材「{u_name}」×1！")
 
         # Inner Core drop per wave (Wave 1: 42% 凡/灵; Wave 2: 62% 灵/玄 + 10%地; Wave 3: 82% 玄/地特殊丹)
         dropped_core = None
@@ -5782,18 +5809,23 @@ class SwordWorldEngine:
                 self._add_inner_core(_IC.spawn_wild_inner_core(m_name, m_stage, 3))
             elif roll < 0.34 * rare_mult:
                 self._add_inner_core(_IC.spawn_wild_inner_core(m_name, m_stage, 2))
-            # Elite rare T4 monster mat (3.5% if stage>=2) & ultra-rare core mat (0.12%)
+            # sw158: Gate T4 monster mats & T5 ultra-rare core mats strictly to JinDan+ (stage >= 3) elites;
+            # lower-realm elites drop realm-matched forging ingots/jade instead of unusable endgame mats!
             xx_st = _XX_ENG.ensure_xx_state(st)
             r_stg = max(0, min(9, int(st.get("realm_stage", 0))))
-            if m_stage >= 2 and random.random() < 0.035 * rare_mult:
-                mid = random.choice(_XX_CAT.BOSS_MATS_T4)
-                _XX_ENG.add_item(xx_st, r_stg, mid, 1, quality="rare")
-            if random.random() < 0.0012 * rare_mult:
-                umid = random.choice(_XX_CAT.ULTRA_RARE_CORE_MATS)
-                _XX_ENG.add_item(xx_st, r_stg, umid, 1, quality="legendary")
-                u_name = _XX_CAT.ITEMS[umid]["name"]
-                self._record_ground_drop(name=u_name, tier=5, kind="exotic", slot="极稀核心材料", affix_summary="精英妖兽极稀掉落")
-                self._log(f"🌟 鸿运齐天！斩杀精英「{m_name}」爆出极稀核心材料「{u_name}」×1！")
+            if m_stage >= 3 and r_stg >= 3:
+                if random.random() < 0.035 * rare_mult:
+                    mid = random.choice(_XX_CAT.BOSS_MATS_T4)
+                    _XX_ENG.add_item(xx_st, r_stg, mid, 1, quality="rare")
+                if random.random() < 0.0015 * rare_mult:
+                    umid = random.choice(_XX_CAT.ULTRA_RARE_CORE_MATS)
+                    _XX_ENG.add_item(xx_st, r_stg, umid, 1, quality="legendary")
+                    u_name = _XX_CAT.ITEMS[umid]["name"]
+                    self._record_ground_drop(name=u_name, tier=5, kind="exotic", slot="极稀核心材料", affix_summary="精英妖兽极稀掉落")
+                    self._log(f"🌟 鸿运齐天！斩杀金丹以上精英「{m_name}」爆出极稀核心材料「{u_name}」×1！")
+            elif m_stage >= 1 and random.random() < 0.08 * rare_mult:
+                mid = random.choice(["dark_iron_ingot", "jade_shard"] if m_stage >= 2 else ["iron_ingot", "jade_shard"])
+                _XX_ENG.add_item(xx_st, r_stg, mid, 1, quality="uncommon" if m_stage == 1 else "rare")
         else:
             if roll < 0.005 * rare_mult:
                 self._add_inner_core(_IC.spawn_wild_inner_core(m_name, m_stage, 3))
@@ -5921,38 +5953,50 @@ class SwordWorldEngine:
                 )
                 self._log(f"✨ 剑冢妖王遗宝！喜获稀世工具「{rt_spec['name']}」×1！")
 
-        # sw152: Demon King Final Wave T4/T5 Monster Materials + Ultra-Rare Core Materials + King/Mythic Inner Core
+        # sw152/sw158: Layered Demon King Final Wave Material Drops (strictly matched to Boss Layer!)
         core_bon_v = self._guard_core_bonuses(st)
         rare_mult_v = 1.0 + float(core_bon_v.get("rare_drop_pct", 0.0)) / 100.0
         xx_st_v = _XX_ENG.ensure_xx_state(st)
         r_stg_v = max(0, min(9, int(st.get("realm_stage", 0))))
         boss_mats_dropped: list[dict] = []
-
-        # Guaranteed T4 monster material (1-2)
-        t4_id = random.choice(_XX_CAT.BOSS_MATS_T4)
-        t4_qty = 2 if (layer >= 3 or first_clear) else 1
-        _XX_ENG.add_item(xx_st_v, r_stg_v, t4_id, t4_qty, quality="rare")
-        boss_mats_dropped.append({"id": t4_id, "name": _XX_CAT.ITEMS[t4_id]["name"], "qty": t4_qty, "tier": 4})
-
-        # T5 monster material (48% + layer*12%, 100% on first_clear or layer>=4)
-        if first_clear or layer >= 4 or random.random() < (0.48 + layer * 0.12) * rare_mult_v:
-            t5_id = random.choice(_XX_CAT.BOSS_MATS_T5)
-            t5_qty = 2 if (layer >= 5 and first_clear) else 1
-            _XX_ENG.add_item(xx_st_v, r_stg_v, t5_id, t5_qty, quality="epic")
-            t5_name = _XX_CAT.ITEMS[t5_id]["name"]
-            boss_mats_dropped.append({"id": t5_id, "name": t5_name, "qty": t5_qty, "tier": 5})
-            self._record_ground_drop(name=t5_name, tier=5, kind="mat", slot="五阶妖王材", affix_summary=f"{spec['name']}本源材料")
-
-        # Ultra-rare Core Material OR Universal Immortal Crystal (1.8% + layer*0.45%, 18% on first clear of Layer 4-5)
         dropped_ultra_mat = None
-        ur_p = (0.18 if (first_clear and layer >= 4) else (0.018 + layer * 0.0045)) * rare_mult_v
-        if random.random() < ur_p:
-            um_id = "universal_taixu_crystal" if random.random() < 0.28 else random.choice(_XX_CAT.ULTRA_RARE_CORE_MATS)
-            _XX_ENG.add_item(xx_st_v, r_stg_v, um_id, 1, quality="legendary")
-            um_spec = _XX_CAT.ITEMS[um_id]
-            dropped_ultra_mat = {"id": um_id, "name": um_spec["name"], "tier": 5, "desc": um_spec.get("desc", "")}
-            self._record_ground_drop(name=um_spec["name"], tier=5, kind="exotic", slot="极稀核心材料", affix_summary="引仙剑格升星至宝")
-            self._log(f"🌟 绝世奇珍！斩杀妖王「{spec['name']}」爆出极稀核心材料「{um_spec['name']}」×1！")
+
+        if layer <= 1:
+            # 第1重（炼气圆满）：稳掉二/三阶实用灵锭与玉简（不越级掉 T4/T5）
+            m_id = random.choice(["iron_ingot", "dark_iron_ingot", "jade_shard"])
+            m_qty = 3 if first_clear else 2
+            _XX_ENG.add_item(xx_st_v, r_stg_v, m_id, m_qty, quality="rare")
+            boss_mats_dropped.append({"id": m_id, "name": _XX_CAT.ITEMS[m_id]["name"], "qty": m_qty, "tier": int(_XX_CAT.ITEMS[m_id].get("tier", 2))})
+        elif layer == 2:
+            # 第2重（筑基圆满）：稳掉 1~2 枚 T4 妖材（不掉 T5 与五阶极稀材）
+            t4_id = random.choice(_XX_CAT.BOSS_MATS_T4)
+            t4_qty = 2 if first_clear else 1
+            _XX_ENG.add_item(xx_st_v, r_stg_v, t4_id, t4_qty, quality="rare")
+            boss_mats_dropped.append({"id": t4_id, "name": _XX_CAT.ITEMS[t4_id]["name"], "qty": t4_qty, "tier": 4})
+        else:
+            # 第3~5重（金丹/元婴/化神）：稳掉 T4 妖材；第3重起概率掉 T5（4~5重必掉 T5）；第3重起开放极稀核心材与太虚混元晶
+            t4_id = random.choice(_XX_CAT.BOSS_MATS_T4)
+            t4_qty = 2 if (layer >= 4 or first_clear) else 1
+            _XX_ENG.add_item(xx_st_v, r_stg_v, t4_id, t4_qty, quality="rare")
+            boss_mats_dropped.append({"id": t4_id, "name": _XX_CAT.ITEMS[t4_id]["name"], "qty": t4_qty, "tier": 4})
+
+            t5_prob = 1.0 if (layer >= 4 or first_clear) else (0.38 * rare_mult_v)
+            if random.random() < t5_prob:
+                t5_id = random.choice(_XX_CAT.BOSS_MATS_T5)
+                t5_qty = 2 if (layer >= 5 and first_clear) else 1
+                _XX_ENG.add_item(xx_st_v, r_stg_v, t5_id, t5_qty, quality="epic")
+                t5_name = _XX_CAT.ITEMS[t5_id]["name"]
+                boss_mats_dropped.append({"id": t5_id, "name": t5_name, "qty": t5_qty, "tier": 5})
+                self._record_ground_drop(name=t5_name, tier=5, kind="mat", slot="五阶妖王材", affix_summary=f"{spec['name']}本源材料")
+
+            ur_p = (0.18 if (first_clear and layer >= 4) else (0.015 + (layer - 2) * 0.005)) * rare_mult_v
+            if random.random() < ur_p:
+                um_id = "universal_taixu_crystal" if random.random() < 0.28 else random.choice(_XX_CAT.ULTRA_RARE_CORE_MATS)
+                _XX_ENG.add_item(xx_st_v, r_stg_v, um_id, 1, quality="legendary")
+                um_spec = _XX_CAT.ITEMS[um_id]
+                dropped_ultra_mat = {"id": um_id, "name": um_spec["name"], "tier": 5, "desc": um_spec.get("desc", "")}
+                self._record_ground_drop(name=um_spec["name"], tier=5, kind="exotic", slot="极稀核心材料", affix_summary="引仙剑格升星至宝")
+                self._log(f"🌟 绝世奇珍！斩杀妖王「{spec['name']}」爆出极稀核心材料「{um_spec['name']}」×1！")
 
         # Demon King Inner Core (First clear 100% 天品王丹; repeat 45%+layer*6% 天品王丹; ultra-rare 0.5%+layer*0.14% 仙品神丹!)
         dropped_boss_core = None
@@ -7597,8 +7641,8 @@ class SwordWorldEngine:
             else:
                 issue = f"「{ult['name']}」降世，斩出 {actual_ult_dmg} 点剑意巨伤！"
         elif act == "boss_challenge":
-            if int(st.get("realm_stage", 0)) < 3:
-                raise ValueError("境界不足，剑冢妖王需突破至【金丹境】方可开启挑战！")
+            if int(st.get("realm_stage", 0)) < 1:
+                raise ValueError("境界不足，剑冢妖王需突破至【炼气境】方可分重开启挑战！")
             now = time.time()
             self._check_boss_timeout()
             if st.get("endless_active"):
@@ -7620,9 +7664,12 @@ class SwordWorldEngine:
                     raise ValueError("未找到对应剑冢妖王")
                 if int(spec["layer"]) > int(st.get("tomb_cleared", 0)) + 1:
                     raise ValueError("需先镇压前一重剑冢妖王，方可开启此层封印")
+                b_stage = int(spec.get("realm_stage", 1))
+                if int(st.get("realm_stage", 0)) < b_stage:
+                    req_r_nm = REALMS[min(len(REALMS) - 1, b_stage)]["name"]
+                    raise ValueError(f"境界不足，挑战剑冢第 {spec['layer']} 重「{spec['name']}」需突破至【{req_r_nm}】！")
                 if int(st["level"]) < int(spec["req_lv"]):
                     raise ValueError(f"修为不足，挑战「{spec['name']}」需达到 Lv.{spec['req_lv']}")
-                b_stage = int(spec.get("realm_stage", 2))
                 b_realm_name = str(spec.get("realm_name", ""))
                 _, sup_lbl, _ = self._boss_realm_status(b_stage)
                 waves = _IC.get_boss_waves(spec["id"], spec["name"])
@@ -10329,7 +10376,7 @@ class SwordWorldEngine:
                 "realm_crush": r_crush,
                 "unlocked": layer <= tomb_cleared + 1,
                 "cleared": layer <= tomb_cleared,
-                "lv_ok": int(st["level"]) >= int(b["req_lv"]),
+                "lv_ok": int(st["level"]) >= int(b["req_lv"]) and int(st.get("realm_stage", 0)) >= b_stage,
                 "kills": int(tomb_kills.get(b["id"], 0)),
             })
 
