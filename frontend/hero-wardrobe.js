@@ -2,19 +2,19 @@
 (function (root) {
   'use strict';
   const skins = [
-    { id:'bamboo', name:'青篁客', note:'交领青袍 · 松束长发', swatch:'#39645b', costGold:0, costLingfu:0,
+    { id:'bamboo', name:'青篁客', note:'交领青袍 · 松束长发', swatch:'#39645b', costGold:0, costXianyu:0,
       robe:['#a3c2ae','#648d7c','#294a43'], trim:['#496c5d','#2d5146','#152e2b'],
       silk:['#f2e9d1','#c6c9af','#7e9786'], metal:['#bdb68d','#8b805d','#4a4937'] },
-    { id:'mist', name:'鹤归云', note:'霜发玉笠 · 流云长袖', swatch:'#74b5c9', costGold:28000, costLingfu:0,
+    { id:'mist', name:'鹤归云', note:'霜发玉笠 · 流云长袖', swatch:'#74b5c9', costGold:28000, costXianyu:0,
       robe:['#fcffff','#c7e8ee','#739aaa'], trim:['#40819a','#214e68','#142a42'],
       silk:['#ecffff','#92dcdf','#4387a0'], metal:['#ffffff','#aedee6','#47909b'] },
-    { id:'lotus', name:'月下芙蕖', note:'藕荷纱笠 · 花瓣长裙', swatch:'#b57399', costGold:58000, costLingfu:0,
+    { id:'lotus', name:'月下芙蕖', note:'藕荷纱笠 · 花瓣长裙', swatch:'#b57399', costGold:58000, costXianyu:0,
       robe:['#fff2f3','#eebcd0','#9c6484'], trim:['#854f79','#552f56','#281c39'],
       silk:['#ffece8','#ec98ad','#ae4e74'], metal:['#fff4cf','#e8b078','#7c4555'] },
-    { id:'sun', name:'曜金君', note:'金沿轻笠 · 重叠云肩', swatch:'#cc8c29', costGold:0, costLingfu:1500,
+    { id:'sun', name:'曜金君', note:'金沿轻笠 · 重叠云肩', swatch:'#cc8c29', costGold:0, costXianyu:180,
       robe:['#ffdf82','#d28a25','#814420'], trim:['#424050','#24232f','#100f1b'],
       silk:['#fff0ac','#edb142','#965420'], metal:['#fff7c3','#f5c252','#ab641d'] },
-    { id:'ember', name:'丹枫影', note:'朱衣高束 · 燕尾短氅', swatch:'#b23831', costGold:0, costLingfu:2800,
+    { id:'ember', name:'丹枫影', note:'朱衣高束 · 燕尾短氅', swatch:'#b23831', costGold:0, costXianyu:320,
       robe:['#f8523b','#b11e29','#621523'], trim:['#452936','#2a1c29','#130f1d'],
       silk:['#ff9e63','#ec4129','#9b1422'], metal:['#ffe8aa','#de9355','#913522'] }
   ];
@@ -25,7 +25,7 @@
   let apiCfg = { doAction: null, toast: () => {} };
 
   function fmtCost(s) {
-    if (s.costLingfu > 0) return `${s.costLingfu.toLocaleString()} 灵符`;
+    if (s.costXianyu > 0) return `${s.costXianyu.toLocaleString()} 仙玉`;
     if (s.costGold > 0) return s.costGold >= 10000 ? `${(s.costGold / 10000).toFixed(1).replace(/\.0$/, '')}万 灵金` : `${s.costGold.toLocaleString()} 灵金`;
     return '默认自带';
   }
@@ -70,7 +70,7 @@
         const sk = skins.find((s) => s.id === c.id);
         if (sk) {
           sk.costGold = Number(c.cost_gold || 0);
-          sk.costLingfu = Number(c.cost_lingfu || 0);
+          sk.costXianyu = Number(c.cost_xianyu || 0);
         }
       });
     }

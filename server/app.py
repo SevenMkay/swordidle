@@ -612,8 +612,8 @@ SPIRIT_GIFTS = {
         "id": "star_jade",
         "name": "太虚星玉",
         "desc": "+65好感 · +200剑灵",
-        "cost_type": "lingfu",
-        "cost": 15,
+        "cost_type": "gold",
+        "cost": 680,
         "aff": 65,
         "spirit": 200,
         "sense": 30,
@@ -627,40 +627,40 @@ SPIRIT_STORIES = [
         "need_aff": 0,
         "title": "第一章 · 剑冢初鸣",
         "text": "千年前一场仙魔大战崩碎了九霄剑阵，这柄无名古剑坠入青竹山深处的残碑之下。直到主人以凡胎之躯强行拔剑，沉眠的剑胚才第一次听见了心跳。",
-        "reward": {"gold": 300, "spirit": 60, "lingfu": 10},
-        "reward_text": "灵金+300 · 剑灵+60 · 灵元+10",
+        "reward": {"gold": 380, "spirit": 60, "xianyu": 5},
+        "reward_text": "灵金+380 · 剑灵+60 · 仙玉+5",
     },
     {
         "id": "ch_2",
         "need_aff": 40,
         "title": "第二章 · 断碑旧主",
         "text": "残碑上未刻完的半句铭文，其实是上一任剑主留下的遗愿——『莫令此剑再孤独于荒冢』。如今剑锋重燃，旧主若在天有灵，也当含笑。",
-        "reward": {"gold": 520, "spirit": 120, "lingfu": 15},
-        "reward_text": "灵金+520 · 剑灵+120 · 灵元+15",
+        "reward": {"gold": 680, "spirit": 120, "xianyu": 8},
+        "reward_text": "灵金+680 · 剑灵+120 · 仙玉+8",
     },
     {
         "id": "ch_3",
         "need_aff": 120,
         "title": "第三章 · 青莲之约",
         "text": "剑灵曾在梦中见过一片无边青莲海。她低声问你：『若有一日我们登临化神绝巅，主人可愿带我回青莲海看一场不落的水墨雪？』",
-        "reward": {"gold": 880, "spirit": 200, "lingfu": 22},
-        "reward_text": "灵金+880 · 剑灵+200 · 灵元+22",
+        "reward": {"gold": 1150, "spirit": 200, "xianyu": 12},
+        "reward_text": "灵金+1150 · 剑灵+200 · 仙玉+12",
     },
     {
         "id": "ch_4",
         "need_aff": 260,
         "title": "第四章 · 剑墟星陨",
         "text": "原来剑冢五重妖王并非山野精怪，而是镇守古剑墟封印的远古妖煞。每一次斩妖封碑，都是在帮剑灵找回散落山海的星辰碎片。",
-        "reward": {"gold": 1500, "spirit": 320, "lingfu": 35},
-        "reward_text": "灵金+1500 · 剑灵+320 · 灵元+35",
+        "reward": {"gold": 1950, "spirit": 320, "xianyu": 18},
+        "reward_text": "灵金+1950 · 剑灵+320 · 仙玉+18",
     },
     {
         "id": "ch_5",
         "need_aff": 480,
         "title": "第五章 · 一剑开天",
         "text": "人剑合一，万古同辉。剑灵微笑着将掌心贴上你的剑脊：『从此山河为纸，剑气为墨，无论前路是九霄天劫还是太古妖帝，我都与主人共赴！』",
-        "reward": {"gold": 2800, "spirit": 520, "lingfu": 60},
-        "reward_text": "灵金+2800 · 剑灵+520 · 灵元+60",
+        "reward": {"gold": 3600, "spirit": 520, "xianyu": 30},
+        "reward_text": "灵金+3600 · 剑灵+520 · 仙玉+30",
     },
 ]
 
@@ -699,7 +699,7 @@ SPIRIT_ACTIVE_SKILLS = {
 
 SPIRIT_SKILL_COOLDOWN = 10.0
 
-ELIXIR_LINGFU_COST = 15
+ELIXIR_GOLD_COST = 360
 
 # SCHOOL_UNLOCK_STAGE (= 1, 炼气境) loaded from server/balance_config.py
 
@@ -1050,7 +1050,7 @@ ADVENTURE_POOL = [
         "desc": "青竹林深处立着一座劈痕纵横的古剑碑，碑文在宣纸晨雾中隐隐发光。",
         "choices": [
             {"label": "⚔️ 以杀证道（领悟剑意）", "hint": "大涨修为与剑灵", "effect": {"exp_mult": 2.4, "spirit": 120}},
-            {"label": "☯️ 清心观碑（滋养灵识）", "hint": "灵识与灵元大增", "effect": {"sense": 55, "lingfu": 16, "spirit": 70}},
+            {"label": "☯️ 清心观碑（滋养灵识）", "hint": "灵识与灵金大增", "effect": {"sense": 55, "gold": 280, "spirit": 70}},
         ],
     },
     {
@@ -1058,7 +1058,7 @@ ADVENTURE_POOL = [
         "desc": "路畔一名蓑衣老者摊开油布，上面摆着几截蒙尘残剑：『小友，120灵金挑一截，是废铁还是绝世法宝全凭造化！』",
         "choices": [
             {"label": "🎲 120金开残剑盲盒", "hint": "必出精良~绝世法宝!", "effect": {"gold_cost": 120, "loot_tier": 2, "spirit": 90}},
-            {"label": "🙏 拱手作揖谢绝", "hint": "老者赞你心性稳健赠灵金", "effect": {"gold": 260, "lingfu": 8}},
+            {"label": "🙏 拱手作揖谢绝", "hint": "老者赞你心性稳健赠灵金", "effect": {"gold": 360}},
         ],
     },
     {
@@ -1066,7 +1066,7 @@ ADVENTURE_POOL = [
         "desc": "一汪碧玉清泉从青石缝中涌出，泉面飘着点点金翠灵雾，本命剑发出渴望的轻鸣。",
         "choices": [
             {"label": "🗡️ 将本命剑浸入灵泉", "hint": "剑灵修为与灵识暴涨", "effect": {"spirit": 180, "sense": 45}},
-            {"label": "🍵 掬一捧灵泉饮下", "hint": "修为与灵元丰厚增长", "effect": {"exp_mult": 2.8, "lingfu": 14}},
+            {"label": "🍵 掬一捧灵泉饮下", "hint": "修为与灵金丰厚增长", "effect": {"exp_mult": 2.8, "gold": 260}},
         ],
     },
     {
@@ -1074,7 +1074,7 @@ ADVENTURE_POOL = [
         "desc": "荒坡上遇到一名双目赤红的散修挥剑乱斩，腰间悬着一只灵气四溢的储物剑囊。",
         "choices": [
             {"label": "⚔️ 拔剑切磋点醒对方", "hint": "获赠稀有以上法宝", "effect": {"loot_tier": 2, "exp_mult": 1.8}},
-            {"label": "❀ 以青莲剑意安抚心神", "hint": "获大量灵识与灵元", "effect": {"sense": 60, "lingfu": 18, "spirit": 85}},
+            {"label": "❀ 以青莲剑意安抚心神", "hint": "获大量灵识与灵金", "effect": {"sense": 60, "gold": 320, "spirit": 85}},
         ],
     },
     {
@@ -1082,7 +1082,7 @@ ADVENTURE_POOL = [
         "desc": "绝壁古藤上结着一颗火红千年朱果，旁侧石叶上凝着三滴剔透青莲露。",
         "choices": [
             {"label": "🔥 凌空摘取千年朱果", "hint": "巨量修为与灵金", "effect": {"exp_mult": 3.0, "gold": 320}},
-            {"label": "💧 稳妥采集青莲灵露", "hint": "剑灵暴涨且灵元+15", "effect": {"spirit": 165, "lingfu": 15}},
+            {"label": "💧 稳妥采集青莲灵露", "hint": "剑灵暴涨且赠灵金", "effect": {"spirit": 165, "gold": 280}},
         ],
     },
     {
@@ -1106,14 +1106,14 @@ ADVENTURE_POOL = [
         "desc": "循着妖气摸到一处隐秘石洞，几只赤爪山魈正围着一堆亮闪闪的灵金与玉佩打盹。",
         "choices": [
             {"label": "⚡ 一剑端窝尽收囊中", "hint": "巨额灵金 + 随机法宝", "effect": {"gold": 520, "loot_tier": 1}},
-            {"label": "✨ 只取洞中聚灵玉髓", "hint": "灵元 +22 · 剑灵 +120", "effect": {"lingfu": 22, "spirit": 120}},
+            {"label": "✨ 只取洞中聚灵玉髓", "hint": "仙玉 +2 · 剑灵 +120", "effect": {"xianyu": 2, "spirit": 120}},
         ],
     },
     {
         "id": "adv_array", "title": "残破剑阵遗址", "tag": "剑阵传承",
         "desc": "山巅巨石间残留着一座五人合击的古代剑阵，阵眼犹有余温流转。",
         "choices": [
-            {"label": "🤝 携五人小队演练阵纹", "hint": "在队道友同步升层 + 修为!", "effect": {"party_boost": 1, "exp_mult": 2.2, "lingfu": 12}},
+            {"label": "🤝 携五人小队演练阵纹", "hint": "在队道友同步升层 + 修为!", "effect": {"party_boost": 1, "exp_mult": 2.2, "gold": 220}},
             {"label": "💥 强破阵眼夺取古宝", "hint": "必出绝世/稀有法宝!", "effect": {"loot_tier": 3, "gold": 240}},
         ],
     },
@@ -1121,7 +1121,7 @@ ADVENTURE_POOL = [
         "id": "adv_alchemist", "title": "云游丹师赠丹", "tag": "仙丹结缘",
         "desc": "青衫丹师路过见你剑气澄澈，微笑递出两个玉瓶：『有缘相逢，择一瓶助你破境吧。』",
         "choices": [
-            {"label": "💊 收下护体灵元丹", "hint": "灵元 +28（可护法渡劫）", "effect": {"lingfu": 28, "spirit": 60}},
+            {"label": "💊 收下护体玉髓囊", "hint": "灵金 +420 · 仙玉 +2", "effect": {"gold": 420, "xianyu": 2, "spirit": 60}},
             {"label": "✨ 收下聚灵悟道丹", "hint": "丰厚修为 + 灵识大涨", "effect": {"exp_mult": 3.2, "sense": 50}},
         ],
     },
@@ -1130,7 +1130,7 @@ ADVENTURE_POOL = [
         "desc": "一只墨羽白鹤盘旋落于肩头，喙中衔着一卷泛黄的《山海剑录》残页。",
         "choices": [
             {"label": "📖 拆阅上古剑录残页", "hint": "运剑时长+45s · 修为大涨", "effect": {"wield_add": 45, "exp_mult": 2.5, "spirit": 100}},
-            {"label": "🌾 赠灵金答谢仙鹤", "hint": "白鹤回赠高阶灵宝!", "effect": {"loot_tier": 2, "lingfu": 14}},
+            {"label": "🌾 赠灵金答谢仙鹤", "hint": "白鹤回赠高阶灵宝!", "effect": {"loot_tier": 2, "gold": 240}},
         ],
     },
     {
@@ -1138,14 +1138,14 @@ ADVENTURE_POOL = [
         "desc": "空山幽谷中忽闻万剑齐鸣，你手中的本命剑剧烈震颤，似在呼应千年前的旧友。",
         "choices": [
             {"label": "🗡️ 拔剑长啸回应剑鸣", "hint": "剑灵修为 +210", "effect": {"spirit": 210, "wield_add": 25}},
-            {"label": "🔮 闭目静听温养灵识", "hint": "灵识 +70 · 灵元 +14", "effect": {"sense": 70, "lingfu": 14}},
+            {"label": "🔮 闭目静听温养灵识", "hint": "灵识 +70 · 灵金 +260", "effect": {"sense": 70, "gold": 260}},
         ],
     },
     {
         "id": "adv_bell", "title": "古刹残钟", "tag": "古迹寻幽",
         "desc": "半塌的青砖古刹里悬着一口青铜大钟，钟壁刻满密密麻麻的降魔剑咒。",
         "choices": [
-            {"label": "🔔 以剑鞘撞钟三响", "hint": "震落灵金+460与灵元+16", "effect": {"gold": 460, "lingfu": 16}},
+            {"label": "🔔 以剑鞘撞钟三响", "hint": "震落大量灵金 +680", "effect": {"gold": 680}},
             {"label": "✍️ 拓印钟壁降魔剑咒", "hint": "丰厚修为与剑灵+130", "effect": {"exp_mult": 2.4, "spirit": 130}},
         ],
     },
@@ -1162,7 +1162,7 @@ ADVENTURE_POOL = [
         "desc": "一道流火划破宣纸夜空坠入山谷，滚烫的星辰陨铁正散发着令人心悸的锋锐之气。",
         "choices": [
             {"label": "🔥 趁热将陨铁融入本命剑", "hint": "剑灵 +240 · 灵识 +50", "effect": {"spirit": 240, "sense": 50}},
-            {"label": "💰 收入剑匣转售仙坊", "hint": "直接暴富 灵金 +720 · 灵元 +12", "effect": {"gold": 720, "lingfu": 12}},
+            {"label": "💰 收入剑匣转售仙坊", "hint": "直接暴富 灵金 +920 · 仙玉 +2", "effect": {"gold": 920, "xianyu": 2}},
         ],
     },
 ]
@@ -1194,10 +1194,10 @@ def _calc_feed_spirit(realm_stage: int, tier: int) -> int:
 
 
 CODEX_MILESTONES = [
-    {"id": "cx_5", "need": 5, "reward": {"gold": 120, "spirit": 80, "lingfu": 12}, "reward_text": "灵金+120 · 剑魂+80 · 灵元+12"},
-    {"id": "cx_12", "need": 12, "reward": {"gold": 360, "spirit": 180, "lingfu": 24}, "reward_text": "灵金+360 · 剑魂+180 · 灵元+24"},
-    {"id": "cx_20", "need": 20, "reward": {"gold": 900, "spirit": 360, "lingfu": 45}, "reward_text": "灵金+900 · 剑魂+360 · 灵元+45"},
-    {"id": "cx_30", "need": 30, "reward": {"gold": 2200, "spirit": 700, "lingfu": 80}, "reward_text": "灵金+2200 · 剑魂+700 · 灵元+80"},
+    {"id": "cx_5",  "need": 5,  "reward": {"gold": 240,  "spirit": 80,  "xianyu": 5},  "reward_text": "灵金+240 · 剑魂+80 · 仙玉+5"},
+    {"id": "cx_12", "need": 12, "reward": {"gold": 680,  "spirit": 180, "xianyu": 10}, "reward_text": "灵金+680 · 剑魂+180 · 仙玉+10"},
+    {"id": "cx_20", "need": 20, "reward": {"gold": 1500, "spirit": 360, "xianyu": 18}, "reward_text": "灵金+1500 · 剑魂+360 · 仙玉+18"},
+    {"id": "cx_30", "need": 30, "reward": {"gold": 3200, "spirit": 700, "xianyu": 30}, "reward_text": "灵金+3200 · 剑魂+700 · 仙玉+30"},
 ]
 
 DONGFU_MAX_SOULS = 4
@@ -1532,8 +1532,8 @@ CRAFT_CATALOG = [
         "id": "ward_talisman",
         "name": "护身灵符",
         "cycle_sec": 90,
-        "desc": "道门护法灵符，使用获灵元并护持下次破境渡劫",
-        "use_desc": "灵元 +18 · 激活护体渡劫符",
+        "desc": "道门护法灵符，使用获灵金并护持下次破境渡劫",
+        "use_desc": "灵金 +360 · 激活护体渡劫符",
     },
     {
         "id": "array_jade",
@@ -1650,7 +1650,7 @@ class SwordWorldEngine:
             "exp": 0,
             "hp": 115,
             "gold": 120,
-            "lingfu": 20,
+            "lingfu": 0,
             "area": "0:稻草人",
             "world_map": "fishing_village",
             "hunting": False,
@@ -1675,7 +1675,7 @@ class SwordWorldEngine:
                 "success_count": 0,
                 "fail_count": 0,
                 "total_gold": 0,
-                "total_lingfu": 0,
+                "total_xianyu": 0,
                 "title": "",
                 "reports": [],
                 "unread_count": 0,
@@ -2818,15 +2818,16 @@ class SwordWorldEngine:
         if can_reward:
             st["endless_reward_used"] = reward_used + 1
             et_rew = _BC.calc_endless_rewards(r_stage, max(1, kills))
-            gold = max(25, int(et_rew["gold"]))
+            gold = max(25, int(et_rew["gold"])) + max(4, kills // 4) * 18 * (2 if is_record else 1)
             spirit = max(18, int(et_rew["spirit"]))
-            lingfu = max(4, kills // 4) * (2 if is_record else 1)
+            xianyu = (3 if is_record else 1) if kills >= 10 else 0
             exp_raw = max(25, int(et_rew["exp"]))
             exp = self._grant_exp(exp_raw)
             self._grant_sword_art_xp(max(12, kills * 2))
 
             st["gold"] += gold
-            st["lingfu"] += lingfu
+            if xianyu > 0:
+                self._grant_xianyu(xianyu)
             fs["spirit"] = int(fs.get("spirit", 0)) + spirit
 
             loot_name = None
@@ -2843,7 +2844,7 @@ class SwordWorldEngine:
         else:
             gold = 0
             spirit = 0
-            lingfu = 0
+            xianyu = 0
             exp = 0
             loot_name = None
             gift_name = None
@@ -2856,7 +2857,7 @@ class SwordWorldEngine:
             "best_kills": int(st.get("endless_best", 0)),
             "gold": gold,
             "spirit": spirit,
-            "lingfu": lingfu,
+            "xianyu": xianyu,
             "exp": exp,
             "loot_name": loot_name,
             "gift_name": gift_name,
@@ -2874,9 +2875,10 @@ class SwordWorldEngine:
             if gift_name:
                 extra_parts.append(f"灵礼「{gift_name}」×1")
             extra_str = (" · " + " · ".join(extra_parts)) if extra_parts else ""
+            xy_str = f" · 仙玉+{xianyu}" if xianyu > 0 else ""
             self._log(
                 f"{rec_tag}30秒斩妖 {kills} 只（最高 {outcome['best_kills']} · 今日赏赐 {outcome['daily_reward_used']}/{reward_max}）："
-                f"灵金+{gold} · 剑灵+{spirit} · 灵元+{lingfu} · 修为+{exp}{extra_str}"
+                f"灵金+{gold} · 剑灵+{spirit}{xy_str} · 修为+{exp}{extra_str}"
             )
         else:
             self._log(
@@ -5273,6 +5275,14 @@ class SwordWorldEngine:
             self._log("✨ 剑识圆满！灵剑已孕育剑灵雏形，炼气九层圆满即可渡筑基劫唤醒剑灵！")
         return nxt - prev
 
+    def _grant_xianyu(self, amount: int) -> int:
+        amt = max(0, int(amount))
+        if amt <= 0:
+            return 0
+        xx = _XX_ENG.ensure_xx_state(self.state)
+        xx["xianyu"] = int(xx.get("xianyu", 0)) + amt
+        return amt
+
     def _grant_exp(self, amount: int) -> int:
         st = self.state
         fs = st["flying_sword"]
@@ -5827,7 +5837,7 @@ class SwordWorldEngine:
                 "layer": layer,
                 "gold": 0,
                 "spirit": 0,
-                "lingfu": 0,
+                "xianyu": 0,
                 "exp": 0,
                 "loot_name": "",
                 "loot_tier": "",
@@ -5841,13 +5851,13 @@ class SwordWorldEngine:
             self._log(f"⚔️ 斩破剑冢第{layer}重「{spec['name']}」！剑冢战令（0/{reward_max}，每8h自动回1枚）暂空，本次仅作试剑历练。")
             return outcome
         rew = spec["rewards"]
-        gold_gain = int(rew["gold"] * (1.5 if first_clear else 1.0))
+        gold_gain = int(rew["gold"] * (1.5 if first_clear else 1.0)) + int(rew.get("lingfu", 0)) * 18
         spirit_gain = int(rew["spirit"] * (1.4 if first_clear else 1.0))
-        lingfu_gain = int(rew["lingfu"] * (2 if first_clear else 1))
+        xianyu_gain = max(2, int(rew.get("lingfu", 15)) // 5) * (2 if first_clear else 1)
         exp_gain = self._grant_exp(int(rew["exp"] * (1.3 if first_clear else 1.0)))
 
         st["gold"] += gold_gain
-        st["lingfu"] += lingfu_gain
+        self._grant_xianyu(xianyu_gain)
         st["flying_sword"]["spirit"] += spirit_gain
         self._sync_spirit_tier()
         boss_gt = int(_gear_tier_for_stage(int(spec.get("realm_stage", 2)))["tier"])
@@ -6042,7 +6052,7 @@ class SwordWorldEngine:
             "layer": layer,
             "gold": gold_gain,
             "spirit": spirit_gain,
-            "lingfu": lingfu_gain,
+            "xianyu": xianyu_gain,
             "exp": exp_gain,
             "loot_name": loot["name"],
             "loot_tier": loot["aff_tier_name"],
@@ -6062,7 +6072,7 @@ class SwordWorldEngine:
         scroll_tail = f" · 阵图「{dropped_scroll['scroll_name']}」×1" if dropped_scroll else ""
         core_tail = f" · {dropped_boss_core['rarity_label']}内丹「{dropped_boss_core['name']}」" if dropped_boss_core else ""
         mat_tail = (" · 妖材 " + "、".join(f"{m['name']}×{m['qty']}" for m in boss_mats_dropped)) if boss_mats_dropped else ""
-        self._log(f"⚔️ {tag}斩杀四轮剑冢妖王「{spec['name']}」！灵金+{gold_gain} · 剑灵+{spirit_gain} · 灵元+{lingfu_gain}{core_tail}{mat_tail}{scroll_tail}！")
+        self._log(f"⚔️ {tag}斩杀四轮剑冢妖王「{spec['name']}」！灵金+{gold_gain} · 剑灵+{spirit_gain} · 仙玉+{xianyu_gain}{core_tail}{mat_tail}{scroll_tail}！")
         return outcome
 
     def _check_boss_timeout(self) -> bool:
@@ -6283,7 +6293,9 @@ class SwordWorldEngine:
         target = int(spec["target"])
         ready = cur >= target
         rew = spec["reward"]
-        rew_txt = f"灵金+{rew['gold']} · 剑灵+{rew['spirit']} · 灵元+{rew['lingfu']}"
+        rew_gold = int(rew["gold"]) + int(rew.get("lingfu", 0)) * 18
+        rew_xy = max(2, int(rew.get("lingfu", 0)) // 4)
+        rew_txt = f"灵金+{rew_gold} · 剑灵+{rew['spirit']} · 仙玉+{rew_xy}"
         return {
             "id": spec["id"],
             "index": idx + 1,
@@ -6322,7 +6334,7 @@ class SwordWorldEngine:
         g["success_count"] = max(0, int(g.get("success_count", 0) or 0))
         g["fail_count"] = max(0, int(g.get("fail_count", 0) or 0))
         g["total_gold"] = max(0, int(g.get("total_gold", 0) or 0))
-        g["total_lingfu"] = max(0, int(g.get("total_lingfu", 0) or 0))
+        g["total_xianyu"] = max(0, int(g.get("total_xianyu", g.get("total_lingfu", 0)) or 0))
         g["title"] = cls._guardian_title_for(g["success_count"])
         reps = g.get("reports")
         if not isinstance(reps, list):
@@ -6342,7 +6354,7 @@ class SwordWorldEngine:
     @staticmethod
     def _guardian_reward_for_stage(next_stage: int) -> tuple[int, int]:
         ns = max(1, min(9, int(next_stage)))
-        return 120 + ns * 80, 12 + ns * 6
+        return 260 + ns * 140, 3 + ns * 2
 
     def _iter_peer_account_sources(self) -> list[tuple[str, Path, SwordWorldEngine | None]]:
         """Return (account_id, path, live_engine_or_none) for all peer accounts in the active save scope."""
@@ -6417,7 +6429,7 @@ class SwordWorldEngine:
                 "fail_count": g_fail,
                 "bonus_rate": bonus_rate,
                 "reward_gold": rew_gold,
-                "reward_lingfu": rew_lf,
+                "reward_xianyu": rew_lf,
             })
         out.sort(key=lambda x: (-int(x["bonus_rate"]), -int(x["stage"]), -int(x["online"]), x["name"]))
         return out[:24]
@@ -6446,7 +6458,7 @@ class SwordWorldEngine:
         if target_path is None and target_eng is None:
             return None
 
-        rew_gold, rew_lf = self._guardian_reward_for_stage(next_stage) if success else (0, 0)
+        rew_gold, rew_xy = self._guardian_reward_for_stage(next_stage) if success else (0, 0)
         ts_str = time.strftime("%m-%d %H:%M")
 
         def _apply_to_state(g_st: dict) -> dict | None:
@@ -6457,10 +6469,11 @@ class SwordWorldEngine:
                 g["success_count"] += 1
                 g["title"] = self._guardian_title_for(g["success_count"])
                 g["total_gold"] += rew_gold
-                g["total_lingfu"] += rew_lf
+                g["total_xianyu"] += rew_xy
                 g_st["gold"] = int(g_st.get("gold", 0)) + rew_gold
-                g_st["lingfu"] = int(g_st.get("lingfu", 0)) + rew_lf
-                msg = f"为「{breaker_name}」护法渡过「{trib_name}」晋入{to_realm}！获灵金+{rew_gold}、灵元+{rew_lf}" + (f" · 称号【{g['title']}】" if g["title"] else "")
+                g_xx = _XX_ENG.ensure_xx_state(g_st)
+                g_xx["xianyu"] = int(g_xx.get("xianyu", 0)) + rew_xy
+                msg = f"为「{breaker_name}」护法渡过「{trib_name}」晋入{to_realm}！获灵金+{rew_gold}、仙玉+{rew_xy}" + (f" · 称号【{g['title']}】" if g["title"] else "")
             else:
                 g["fail_count"] += 1
                 reason_txt = "；".join(failure_reasons) if failure_reasons else "天威反噬未能破劫"
@@ -6475,7 +6488,7 @@ class SwordWorldEngine:
                 "success": bool(success),
                 "rate": int(final_rate),
                 "reward_gold": rew_gold,
-                "reward_lingfu": rew_lf,
+                "reward_xianyu": rew_xy,
                 "failure_reasons": list(failure_reasons) if not success else [],
                 "message": msg,
             }
@@ -6492,7 +6505,7 @@ class SwordWorldEngine:
                 "title": g["title"] or "挂牌道友",
                 "success_count": g["success_count"],
                 "reward_gold": rew_gold,
-                "reward_lingfu": rew_lf,
+                "reward_xianyu": rew_xy,
             }
 
         if target_eng is not None:
@@ -6529,7 +6542,7 @@ class SwordWorldEngine:
             "success_count": int(g_self["success_count"]),
             "fail_count": int(g_self["fail_count"]),
             "total_gold": int(g_self["total_gold"]),
-            "total_lingfu": int(g_self["total_lingfu"]),
+            "total_xianyu": int(g_self["total_xianyu"]),
             "title": str(g_self["title"]),
             "unread_count": int(g_self["unread_count"]),
             "reports": list(reversed(g_self["reports"][-8:])),
@@ -6553,7 +6566,7 @@ class SwordWorldEngine:
                 "can_attempt": False,
                 "base_rate": 100,
                 "elixir_rate": 100,
-                "elixir_cost": ELIXIR_LINGFU_COST,
+                "elixir_cost": ELIXIR_GOLD_COST,
                 "pity_bonus": pity,
                 "realm_atk": stats["realm_atk"],
                 "realm_hp": stats["realm_hp"],
@@ -6655,7 +6668,7 @@ class SwordWorldEngine:
             "all_recommended": lv_ok and pw_ok and tb_ok and sense_ok,
             "base_rate": base_rate,
             "elixir_rate": elixir_rate,
-            "elixir_cost": ELIXIR_LINGFU_COST,
+            "elixir_cost": ELIXIR_GOLD_COST,
             "dongfu_jindan_buff": has_jindan_buff,
             "pity_bonus": pity,
             "realm_atk": stats["realm_atk"],
@@ -6701,7 +6714,7 @@ class SwordWorldEngine:
                 "bonus_atk": nxt["bonus_atk"],
                 "bonus_hp": nxt["bonus_hp"],
                 "reward_spirit": nxt["reward_spirit"],
-                "reward_lingfu": nxt["reward_lingfu"],
+                "reward_xianyu": max(5, int(nxt.get("reward_lingfu", 15)) // 3),
                 "desc": nxt["desc"],
             },
         }
@@ -7406,16 +7419,13 @@ class SwordWorldEngine:
                     sp_cnt = min(rem_sp, _clamp_sp(raw_special.get("split", 0)))
 
                 if t_cnt > 0 or sh_cnt > 0 or sp_cnt > 0:
-                    bonus_gold = t_cnt * max(90, int(area["gold"] * 2.8)) if t_cnt > 0 else 0
-                    bonus_lingfu = t_cnt * (2 + r_stage) if t_cnt > 0 else 0
+                    bonus_gold = t_cnt * max(130, int(area["gold"] * 3.4)) if t_cnt > 0 else 0
                     bonus_spirit = sh_cnt * (28 + r_stage * 10) if sh_cnt > 0 else 0
                     bonus_exp = 0
                     bonus_sense = 0
                     if bonus_gold > 0:
                         st["gold"] += bonus_gold
                         gold_gain += bonus_gold
-                    if bonus_lingfu > 0:
-                        st["lingfu"] += bonus_lingfu
                     if bonus_spirit > 0:
                         fs["spirit"] += bonus_spirit
                         spirit_gain += bonus_spirit
@@ -7428,7 +7438,6 @@ class SwordWorldEngine:
                         "shield": sh_cnt,
                         "split": sp_cnt,
                         "gold": bonus_gold,
-                        "lingfu": bonus_lingfu,
                         "spirit": bonus_spirit,
                         "exp": bonus_exp,
                     }
@@ -7442,8 +7451,6 @@ class SwordWorldEngine:
                     sp_parts = []
                     if bonus_gold > 0:
                         sp_parts.append(f"灵金+{bonus_gold}")
-                    if bonus_lingfu > 0:
-                        sp_parts.append(f"灵元+{bonus_lingfu}")
                     if bonus_spirit > 0:
                         sp_parts.append(f"剑灵+{bonus_spirit}")
                     if bonus_exp > 0:
@@ -7755,7 +7762,7 @@ class SwordWorldEngine:
             g["listed"] = (not g["listed"]) if want is None else bool(want)
             self._save(force=True)
             if g["listed"]:
-                issue = "已开启「护道挂牌」：在线或离线时同道均可邀请你的元神护法渡劫，成则共赢灵金、灵元与护道称号！"
+                issue = "已开启「护道挂牌」：在线或离线时同道均可邀请你的元神护法渡劫，成则共赢灵金、仙玉与护道称号！"
                 self._log("🛡️ " + issue)
             else:
                 issue = "已关闭「护道挂牌」，暂不再接受同道渡劫护法邀请。"
@@ -7839,14 +7846,14 @@ class SwordWorldEngine:
                     cp_bag["jindan"] = int(cp_bag["jindan"]) - 1
                     jindan_protected = True
                     rate = 100
-                elif int(df["pills"].get("jindan", 0)) > 0 and int(st["lingfu"]) < ELIXIR_LINGFU_COST:
+                elif int(df["pills"].get("jindan", 0)) > 0 and int(st["gold"]) < ELIXIR_GOLD_COST:
                     df["pills"]["jindan"] -= 1
                     jindan_protected = True
                     rate = 100
                 else:
-                    if int(st["lingfu"]) < ELIXIR_LINGFU_COST:
-                        raise ValueError(f"灵元不足，祭出护体金丹需要 {ELIXIR_LINGFU_COST} 灵元")
-                    st["lingfu"] -= ELIXIR_LINGFU_COST
+                    if int(st["gold"]) < ELIXIR_GOLD_COST:
+                        raise ValueError(f"灵金不足，祭出护体金丹需要 {ELIXIR_GOLD_COST} 灵金")
+                    st["gold"] -= ELIXIR_GOLD_COST
                     rate = min(100, asc["elixir_rate"] + extra_pill_bonus + guardian_bonus)
             else:
                 rate = min(98, asc["base_rate"] + extra_pill_bonus + guardian_bonus)
@@ -7861,7 +7868,7 @@ class SwordWorldEngine:
             trial_grade = ""
             trial_bonus_rate = 0
             trial_bonus_spirit = 0
-            trial_bonus_lingfu = 0
+            trial_bonus_xianyu = 0
 
             if trial_played:
                 if not trial_survived:
@@ -7882,11 +7889,11 @@ class SwordWorldEngine:
                     if trial_grade == "S":
                         trial_bonus_rate = 25
                         trial_bonus_spirit = max(1, int(round(int(nxt["reward_spirit"]) * 0.25)))
-                        trial_bonus_lingfu = 10
+                        trial_bonus_xianyu = 5
                     elif trial_grade == "A":
                         trial_bonus_rate = 16
                         trial_bonus_spirit = max(1, int(round(int(nxt["reward_spirit"]) * 0.15)))
-                        trial_bonus_lingfu = 5
+                        trial_bonus_xianyu = 2
                     elif trial_grade == "B":
                         trial_bonus_rate = 8
                     else:
@@ -7940,9 +7947,9 @@ class SwordWorldEngine:
                 if is_incarnate:
                     st["combat_form_pref"] = "incarnate"
                 total_reward_spirit = int(nxt["reward_spirit"]) + trial_bonus_spirit
-                total_reward_lingfu = int(nxt["reward_lingfu"]) + trial_bonus_lingfu
+                total_reward_xianyu = max(5, int(nxt.get("reward_lingfu", 15)) // 3) + trial_bonus_xianyu
                 fs["spirit"] += total_reward_spirit
-                st["lingfu"] += total_reward_lingfu
+                self._grant_xianyu(total_reward_xianyu)
                 self._grant_sword_art_xp(60 + st["realm_stage"] * 35)
                 self._sync_spirit_tier()
                 after_stats = self._stats()
@@ -7954,7 +7961,7 @@ class SwordWorldEngine:
                 elif st["realm_stage"] == SCHOOL_UNLOCK_STAGE:
                     self._log(f"✨ 脱胎炼体，引气入剑！晋入【炼气境·一层】，开启「六大飞剑道统功法」择派，可任择一脉精修飞剑三式！{guard_note}")
                 else:
-                    grade_note = f"（升仙台评级 {trial_grade}，额外赏赐剑魂+{trial_bonus_spirit}、灵元+{trial_bonus_lingfu}）" if trial_played and (trial_bonus_spirit > 0 or trial_bonus_lingfu > 0) else ""
+                    grade_note = f"（升仙台评级 {trial_grade}，额外赏赐剑魂+{trial_bonus_spirit}、仙玉+{trial_bonus_xianyu}）" if trial_played and (trial_bonus_spirit > 0 or trial_bonus_xianyu > 0) else ""
                     self._log(f"⚡ 渡劫飞升！成功抗过「{nxt['trib_name']}」，晋入【{nxt['name']}·一层】！战力 +{after_stats['power'] - before_power}！{guard_note}{grade_note}")
                 if prev_stage < 2 and st["realm_stage"] >= 2:
                     self._log("☁️ 【筑基境】已成！现已解锁「青云仙镇 · 山海大世界」，可经村口渡口或世界地图切换御剑飞升入驻！")
@@ -7973,7 +7980,7 @@ class SwordWorldEngine:
                     "guardian_name": guardian_outcome["name"] if guardian_outcome else "",
                     "guardian_bonus": guardian_bonus,
                     "guardian_reward": (
-                        {"gold": guardian_outcome["reward_gold"], "lingfu": guardian_outcome["reward_lingfu"], "title": guardian_outcome["title"]}
+                        {"gold": guardian_outcome["reward_gold"], "xianyu": guardian_outcome["reward_xianyu"], "title": guardian_outcome["title"]}
                         if guardian_outcome else None
                     ),
                     "failure_reasons": [],
@@ -7982,7 +7989,7 @@ class SwordWorldEngine:
                     "bonus_atk": nxt["bonus_atk"],
                     "bonus_hp": nxt["bonus_hp"],
                     "reward_spirit": total_reward_spirit,
-                    "reward_lingfu": total_reward_lingfu,
+                    "reward_xianyu": total_reward_xianyu,
                     "desc": nxt["desc"],
                     "trial_played": trial_played,
                     "trial_survived": trial_survived,
@@ -7990,7 +7997,7 @@ class SwordWorldEngine:
                     "trial_score": trial_score,
                     "trial_bonus_rate": trial_bonus_rate,
                     "trial_bonus_spirit": trial_bonus_spirit,
-                    "trial_bonus_lingfu": trial_bonus_lingfu,
+                    "trial_bonus_xianyu": trial_bonus_xianyu,
                 }
                 issue = f"以身化剑成功！晋入【{nxt['name']}】！{guard_note}" if is_incarnate else f"渡劫成功！境界晋升【{nxt['name']}】！{guard_note}"
             else:
@@ -8029,7 +8036,7 @@ class SwordWorldEngine:
                     "trial_score": trial_score,
                     "trial_bonus_rate": trial_bonus_rate,
                     "trial_bonus_spirit": 0,
-                    "trial_bonus_lingfu": 0,
+                    "trial_bonus_xianyu": 0,
                 }
         elif act == "stage_task_claim":
             task = self._current_stage_task()
@@ -8038,12 +8045,14 @@ class SwordWorldEngine:
             if not task["ready"]:
                 raise ValueError(f"尚未达成「{task['title']}」目标（当前 {task['progress_text']}）")
             rew = task["reward"]
-            st["gold"] += int(rew["gold"])
-            st["lingfu"] += int(rew["lingfu"])
+            rew_gold = int(rew["gold"]) + int(rew.get("lingfu", 0)) * 18
+            rew_xy = max(2, int(rew.get("lingfu", 0)) // 4)
+            st["gold"] += rew_gold
+            self._grant_xianyu(rew_xy)
             fs["spirit"] += int(rew["spirit"])
             st["task_idx"] = int(st.get("task_idx", 0)) + 1
             self._sync_spirit_tier()
-            issue = f"大道赏赐！「{task['title']}」完成：灵金+{rew['gold']} · 剑灵+{rew['spirit']} · 灵元+{rew['lingfu']}"
+            issue = f"大道赏赐！「{task['title']}」完成：灵金+{rew_gold} · 剑灵+{rew['spirit']} · 仙玉+{rew_xy}"
             self._log("🎁 " + issue)
         elif act == "loot_equip":
             pending = st.setdefault("pending_loot", [])
@@ -8103,14 +8112,9 @@ class SwordWorldEngine:
             else:
                 used_inv = False
                 cost = int(gift["cost"])
-                if gift["cost_type"] == "lingfu":
-                    if int(st["lingfu"]) < cost:
-                        raise ValueError(f"灵元不足，购买「{gift['name']}」需要 {cost} 灵元")
-                    st["lingfu"] -= cost
-                else:
-                    if int(st["gold"]) < cost:
-                        raise ValueError(f"灵金不足，购买「{gift['name']}」需要 {cost} 灵金")
-                    st["gold"] -= cost
+                if int(st["gold"]) < cost:
+                    raise ValueError(f"灵金不足，购买「{gift['name']}」需要 {cost} 灵金")
+                st["gold"] -= cost
             aff_gain = int(gift["aff"])
             spirit_gain = int(gift["spirit"])
             st["spirit_affinity"] = int(st.get("spirit_affinity", 0)) + aff_gain
@@ -8126,7 +8130,7 @@ class SwordWorldEngine:
                 "used_inv": used_inv,
                 "quote": gift["quote"],
             }
-            src_txt = "消耗库存" if used_inv else ("消耗灵元" if gift["cost_type"] == "lingfu" else "消耗灵金")
+            src_txt = "消耗库存" if used_inv else "消耗灵金"
             issue = (
                 f"赠予剑灵「{gift['name']}」（{src_txt}）！好感+{aff_gain} · 剑灵+{spirit_gain}"
                 + (f" · 灵识+{sense_gain}" if sense_gain else "")
@@ -8146,7 +8150,8 @@ class SwordWorldEngine:
             rew = spec["reward"]
             st["gold"] += int(rew.get("gold", 0))
             fs["spirit"] = int(fs.get("spirit", 0)) + int(rew.get("spirit", 0))
-            st["lingfu"] += int(rew.get("lingfu", 0))
+            if int(rew.get("xianyu", 0)) > 0:
+                self._grant_xianyu(int(rew.get("xianyu", 0)))
             claimed.append(chapter_id)
             self._sync_spirit_tier()
             extra["story_reward"] = {
@@ -8293,11 +8298,11 @@ class SwordWorldEngine:
             first_draw = not bool(st.get("sword_drawn", True))
             st["sword_drawn"] = True
             if first_draw:
-                st["gold"] += 120
-                st["lingfu"] += 8
+                st["gold"] += 260
+                self._grant_xianyu(5)
                 fs["spirit"] += 30
                 self._sync_spirit_tier()
-                issue = "⚔️ 裂碑拔剑！神秘剑胚破石而出：灵金+120 · 灵元+8 · 剑灵+30！"
+                issue = "⚔️ 裂碑拔剑！神秘剑胚破石而出：灵金+260 · 仙玉+5 · 剑灵+30！"
                 self._log(issue)
             else:
                 issue = "重温剑冢拔剑，剑心澄明！"
@@ -8347,10 +8352,10 @@ class SwordWorldEngine:
                 sp = int(eff["spirit"] * (1.0 + r_stage * 0.4))
                 fs["spirit"] += sp
                 parts.append(f"剑灵+{sp}")
-            if eff.get("lingfu"):
-                lf = int(eff["lingfu"])
-                st["lingfu"] += lf
-                parts.append(f"灵元+{lf}")
+            if eff.get("xianyu"):
+                xy = int(eff["xianyu"])
+                self._grant_xianyu(xy)
+                parts.append(f"仙玉+{xy}")
             if eff.get("sense"):
                 sa = self._add_spirit_sense(int(eff["sense"]))
                 if sa > 0:
@@ -8403,11 +8408,12 @@ class SwordWorldEngine:
             fs["forge_lv"] += 1
             rew_map = _calc_forge_rewards(r_stage)
             sp_gain = int(rew_map[grade]["spirit"])
-            lf_gain = int(rew_map[grade]["lingfu"])
+            gold_bonus = int(rew_map[grade]["lingfu"]) * 20
             art_xp_gain = int(rew_map[grade].get("art_xp", 25))
             sense_base = 18 if grade == "perfect" else (12 if grade == "great" else 8)
             fs["spirit"] += sp_gain
-            st["lingfu"] += lf_gain
+            if gold_bonus > 0:
+                st["gold"] += gold_bonus
             self._grant_sword_art_xp(art_xp_gain)
             if grade == "perfect":
                 st["forge_crits"] = int(st.get("forge_crits", 0)) + 1
@@ -8429,14 +8435,14 @@ class SwordWorldEngine:
                 "grade": grade,
                 "forge_lv": fs["forge_lv"],
                 "spirit_gain": sp_gain,
-                "lingfu_gain": lf_gain,
+                "gold_bonus": gold_bonus,
                 "art_xp_gain": art_xp_gain,
                 "sense_gain": sense_add,
             }
             if grade == "perfect":
-                issue = f"🔥 神匠暴击！本命剑淬炼至 +{fs['forge_lv']}，剑魂 +{sp_gain} · 功法熟练 +{art_xp_gain} · 灵元 +{lf_gain}" + (f" · 剑识+{sense_add}" if sense_add else "")
+                issue = f"🔥 神匠暴击！本命剑淬炼至 +{fs['forge_lv']}，剑魂 +{sp_gain} · 功法熟练 +{art_xp_gain} · 返灵金 +{gold_bonus}" + (f" · 剑识+{sense_add}" if sense_add else "")
             elif grade == "great":
-                issue = f"✨ 良匠成锋！本命剑提升至 +{fs['forge_lv']}，剑魂 +{sp_gain} · 功法熟练 +{art_xp_gain} · 灵元 +{lf_gain}"
+                issue = f"✨ 良匠成锋！本命剑提升至 +{fs['forge_lv']}，剑魂 +{sp_gain} · 功法熟练 +{art_xp_gain} · 返灵金 +{gold_bonus}"
             else:
                 issue = f"铸剑成功！本命剑提升至 +{fs['forge_lv']}，剑魂 +{sp_gain} · 功法熟练 +{art_xp_gain}" + (f"，剑识 +{sense_add}" if sense_add else "")
         elif act == "sword_commune":
@@ -9084,9 +9090,10 @@ class SwordWorldEngine:
                 outcome = self._finish_endless_trial()
                 extra["trial_outcome"] = outcome
                 rec = "（新纪录！）" if outcome and outcome.get("is_record") else ""
+                xy_tail = f" · 仙玉+{outcome['xianyu']}" if int(outcome.get("xianyu", 0)) > 0 else ""
                 issue = (
                     f"🔥 无尽试炼结算{rec}：斩妖 {outcome['kills']} 只 · "
-                    f"灵金+{outcome['gold']} · 剑灵+{outcome['spirit']} · 灵元+{outcome['lingfu']}"
+                    f"灵金+{outcome['gold']} · 剑灵+{outcome['spirit']}{xy_tail}"
                 )
             else:
                 outcome = st.get("last_trial_outcome")
@@ -9110,7 +9117,8 @@ class SwordWorldEngine:
             rew = spec["reward"]
             st["gold"] += int(rew.get("gold", 0))
             fs["spirit"] = int(fs.get("spirit", 0)) + int(rew.get("spirit", 0))
-            st["lingfu"] += int(rew.get("lingfu", 0))
+            if int(rew.get("xianyu", 0)) > 0:
+                self._grant_xianyu(int(rew.get("xianyu", 0)))
             claimed.append(milestone_id)
             self._sync_spirit_tier()
             extra["codex_reward"] = {
@@ -9886,13 +9894,13 @@ class SwordWorldEngine:
                 extra["craft_use_result"] = {"item_id": item_id, "gold": gd_gain, "spirit": sp_gain}
                 issue = f"✨ 炼化「装备重铸石」：灵金 +{gd_gain:,} · 剑灵 +{sp_gain}！"
             elif item_id == "ward_talisman":
-                lf_gain = 18
-                st["lingfu"] += lf_gain
+                gold_gain = 360
+                st["gold"] += gold_gain
                 st["dongfu_jindan_buff"] = True
                 df = self._ensure_dongfu(st)
                 df["jindan_buff"] = True
-                extra["craft_use_result"] = {"item_id": item_id, "lingfu": lf_gain, "jindan_buff": True}
-                issue = f"🛡️ 催动「护身灵符」：灵元 +{lf_gain}，并激活渡劫护体金光（下次渡劫必成）！"
+                extra["craft_use_result"] = {"item_id": item_id, "gold": gold_gain, "jindan_buff": True}
+                issue = f"🛡️ 催动「护身灵符」：灵金 +{gold_gain}，并激活渡劫护体金光（下次渡劫必成）！"
             else:
                 sp_gain = 160 + r_stage * 50
                 fs["spirit"] = int(fs.get("spirit", 0)) + sp_gain
@@ -10404,7 +10412,7 @@ class SwordWorldEngine:
             "view": {
                 "character": st["name"],
                 "level": st["level"],
-                "currencies": {"gold": st["gold"], "lingfu": st["lingfu"]},
+                "currencies": {"gold": st["gold"], "xianyu": int((st.get("xx") or {}).get("xianyu", 0))},
                 "saved_ability": {
                     **stats,
                     "exp": st["exp"],
@@ -10442,7 +10450,7 @@ class SwordWorldEngine:
                 "equip_sets_catalog": [copy.deepcopy(v) for v in EQUIP_SETS.values()],
                 "chapter_charter": chapter_charter_view,
                 "cultivation_chapters": [copy.deepcopy(c) for c in CULTIVATION_CHAPTERS],
-                "growth": {"gold": st["gold"], "lingfu": st["lingfu"]},
+                "growth": {"gold": st["gold"], "xianyu": int((st.get("xx") or {}).get("xianyu", 0))},
                 "skills": [
                     {"id": "basic", "name": active_school["skills"]["basic"]["name"], "tag": active_school["skills"]["basic"]["tag"]},
                     {"id": "skill", "name": active_school["skills"]["skill"]["name"], "tag": active_school["skills"]["skill"]["tag"]},
@@ -10522,7 +10530,6 @@ class SwordWorldEngine:
                 "currencies": {
                     "gold": int(st["gold"]),
                     "xianyu": int((st.get("xx") or {}).get("xianyu", 0)),
-                    "lingfu": int(st["lingfu"]),
                 },
                 "party": self._party_info(stats),
                 "spirit_bond": self._spirit_bond_info(),

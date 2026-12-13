@@ -1092,18 +1092,18 @@ LIFE_SKILLS_META: dict[str, dict] = {
     "cook":     {"id": "cook",     "name": "剑厨灵膳", "has_tool": False},
 }
 
-# Sword Cultivator Wardrobe Catalog (default first outfit free; others require expensive gold or lingfu)
+# Sword Cultivator Wardrobe Catalog (default first outfit free; others require gold or xianyu)
 WARDROBE_SKINS: list[dict] = [
-    {"id": "bamboo", "name": "青篁客",   "note": "青竹垂纱 · 素衣墨摆", "cost_gold": 0,     "cost_lingfu": 0,    "default": True},
-    {"id": "mist",   "name": "鹤归云",   "note": "霜发玉笠 · 流云长袖", "cost_gold": 28000, "cost_lingfu": 0,    "default": False},
-    {"id": "lotus",  "name": "月下芙蕖", "note": "藕荷纱笠 · 花瓣长裙", "cost_gold": 58000, "cost_lingfu": 0,    "default": False},
-    {"id": "sun",    "name": "曜金君",   "note": "金沿轻笠 · 重叠云肩", "cost_gold": 0,     "cost_lingfu": 480,  "default": False},
-    {"id": "ember",  "name": "丹枫影",   "note": "朱衣高束 · 燕尾短氅", "cost_gold": 0,     "cost_lingfu": 980,  "default": False},
+    {"id": "bamboo", "name": "青篁客",   "note": "青竹垂纱 · 素衣墨摆", "cost_gold": 0,     "cost_xianyu": 0,   "default": True},
+    {"id": "mist",   "name": "鹤归云",   "note": "霜发玉笠 · 流云长袖", "cost_gold": 28000, "cost_xianyu": 0,   "default": False},
+    {"id": "lotus",  "name": "月下芙蕖", "note": "藕荷纱笠 · 花瓣长裙", "cost_gold": 58000, "cost_xianyu": 0,   "default": False},
+    {"id": "sun",    "name": "曜金君",   "note": "金沿轻笠 · 重叠云肩", "cost_gold": 0,     "cost_xianyu": 180, "default": False},
+    {"id": "ember",  "name": "丹枫影",   "note": "朱衣高束 · 燕尾短氅", "cost_gold": 0,     "cost_xianyu": 320, "default": False},
 ]
 WARDROBE_SKIN_MAP: dict[str, dict] = {s["id"]: s for s in WARDROBE_SKINS}
 
 # ---------------------------------------------------------------------------
-# 10. Qingyun Daily Commissions (青云剑令), Active Chests, Merit Shop & Offline Modes
+# 10. Qingyun Daily Commissions (青云剑令), Active Chests & Unified Trading Market (sw156)
 # ---------------------------------------------------------------------------
 
 DAILY_COMMISSIONS: list[dict] = [
@@ -1114,8 +1114,7 @@ DAILY_COMMISSIONS: list[dict] = [
         "counter": "gather",
         "target": 6,
         "activity": 30,
-        "gold": 40,
-        "merit": 15,
+        "gold": 120,
     },
     {
         "id": "c_craft",
@@ -1124,8 +1123,7 @@ DAILY_COMMISSIONS: list[dict] = [
         "counter": "craft",
         "target": 2,
         "activity": 30,
-        "gold": 50,
-        "merit": 20,
+        "gold": 160,
     },
     {
         "id": "c_hunt",
@@ -1134,8 +1132,7 @@ DAILY_COMMISSIONS: list[dict] = [
         "counter": "hunt",
         "target": 10,
         "activity": 30,
-        "gold": 60,
-        "merit": 25,
+        "gold": 200,
     },
     {
         "id": "c_meditate",
@@ -1144,8 +1141,7 @@ DAILY_COMMISSIONS: list[dict] = [
         "counter": "meditate",
         "target": 1,
         "activity": 20,
-        "gold": 30,
-        "merit": 10,
+        "gold": 90,
     },
 ]
 
@@ -1155,77 +1151,44 @@ DAILY_CHESTS: list[dict] = [
     {
         "at": 30,
         "label": "30 活跃剑匣",
-        "gold": 60,
+        "gold": 180,
+        "xianyu": 0,
         "items": [{"item_id": "sand_t1", "qty": 2}],
-        "reward_text": "灵金+60 · 淬火砂×2",
+        "reward_text": "灵金+180 · 淬火砂×2",
     },
     {
         "at": 60,
         "label": "60 活跃剑匣",
-        "gold": 100,
+        "gold": 320,
+        "xianyu": 5,
         "items": [{"item_id": "tal_appraise", "qty": 1}, {"item_id": "pill_cult_t1", "qty": 2}],
-        "reward_text": "灵金+100 · 鉴宝符×1 · 聚气丹×2",
+        "reward_text": "灵金+320 · 仙玉+5 · 鉴宝符×1 · 聚气丹×2",
     },
     {
         "at": 90,
         "label": "90 活跃剑匣",
-        "gold": 160,
+        "gold": 520,
+        "xianyu": 10,
         "items": [{"item_id": "tal_protect", "qty": 1}, {"item_id": "__stage_break_pill__", "qty": 2}],
-        "reward_text": "灵金+160 · 护器符×1 · 当前境晋阶丹×2",
+        "reward_text": "灵金+520 · 仙玉+10 · 护器符×1 · 当前境晋阶丹×2",
     },
 ]
 
 DAILY_CHEST_MAP: dict[int, dict] = {int(c["at"]): c for c in DAILY_CHESTS}
 
-MERIT_SHOP: list[dict] = [
-    {
-        "id": "m_sand",
-        "name": "本境强化砂×3",
-        "cost_merit": 20,
-        "item_id": "__stage_sand__",
-        "qty": 3,
-        "desc": "按当前境界发放淬火砂 / 精钢砂 / 玄晶砂",
-    },
-    {
-        "id": "m_appraise",
-        "name": "鉴宝符×2",
-        "cost_merit": 30,
-        "item_id": "tal_appraise",
-        "qty": 2,
-        "desc": "鉴定装备额外激发五行剑威/会心破甲灵纹",
-    },
-    {
-        "id": "m_protect",
-        "name": "护器符×1",
-        "cost_merit": 45,
-        "item_id": "tal_protect",
-        "qty": 1,
-        "desc": "装备强化 +5 以上失败保底不掉级",
-    },
-    {
-        "id": "m_wh_expand",
-        "name": "洞府灵仓扩容券",
-        "cost_merit": 80,
-        "wh_expand": 10,
-        "max_extra": 100,
-        "desc": "永久扩充洞府灵仓上限 +10 格（最高 +100 格）",
-    },
-]
-
-MERIT_SHOP_MAP: dict[str, dict] = {m["id"]: m for m in MERIT_SHOP}
-
-# 青云交易行 · 坊市常备货架（灵金购入灵材、丹符与砂锭；购价严格高于售价，零刷金套利）
+# 青云交易行 · 坊市统一货架（灵金购入常规灵材、丹符、强化砂与灵仓扩容券；购价严格高于售价，零刷金套利）
 TOWN_MARKET_GOODS: list[dict] = [
-    {"id": "mk_spirit_grass",  "item_id": "spirit_grass",  "name": "灵草",   "price": 18,  "cat": "灵材", "desc": "炼制聚气丹的基础灵草，急缺时可在交易行速购"},
-    {"id": "mk_pine_wood",     "item_id": "pine_wood",     "name": "灵松木", "price": 18,  "cat": "灵材", "desc": "锻造采集工具与起火炼炉常用良木"},
-    {"id": "mk_copper_ore",    "item_id": "copper_ore",    "name": "赤铜矿", "price": 22,  "cat": "矿石", "desc": "熔炼青铜锭的基础原矿"},
-    {"id": "mk_iron_ore",      "item_id": "iron_ore",      "name": "精铁矿", "price": 46,  "cat": "矿石", "desc": "炼气与筑基期锻剑炼甲所需精铁"},
-    {"id": "mk_spirit_crucian","item_id": "spirit_crucian","name": "灵鲫",   "price": 24,  "cat": "灵膳", "desc": "可入剑厨烹制灵膳，亦可替代灵草炼丹"},
-    {"id": "mk_cinnabar",      "item_id": "cinnabar",      "name": "朱砂",   "price": 48,  "cat": "符材", "desc": "画符与破境丹常用灵材；也可免费在「洞府→采矿」挖 Lv.6 丹砂古矿主产，或挖各矿脉 12% 伴生，急缺再购"},
-    {"id": "mk_bronze_ingot",  "item_id": "bronze_ingot",  "name": "青铜锭", "price": 68,  "cat": "锻材", "desc": "已熔炼成形的青铜锭，可直接锻器或淬炼飞剑"},
-    {"id": "mk_sand_t1",       "item_id": "sand_t1",       "name": "淬火砂", "price": 55,  "cat": "强化", "desc": "用于强化初阶剑器与防具"},
-    {"id": "mk_tal_appraise",  "item_id": "tal_appraise",  "name": "鉴宝符", "price": 85,  "cat": "符箓", "desc": "鉴定法宝激发额外五行剑威或会心破甲灵纹"},
-    {"id": "mk_tal_protect",   "item_id": "tal_protect",   "name": "护器符", "price": 135, "cat": "符箓", "desc": "强化 +5 以上失败时保底不掉级"},
+    {"id": "mk_spirit_grass",  "item_id": "spirit_grass",  "name": "灵草",       "price": 18,   "cat": "灵材", "group": "mat",     "glyph": "草", "desc": "炼制聚气丹的基础灵草，急缺时可在交易行速购"},
+    {"id": "mk_pine_wood",     "item_id": "pine_wood",     "name": "灵松木",     "price": 18,   "cat": "灵材", "group": "mat",     "glyph": "木", "desc": "锻造采集工具与起火炼炉常用良木"},
+    {"id": "mk_copper_ore",    "item_id": "copper_ore",    "name": "赤铜矿",     "price": 22,   "cat": "矿石", "group": "mat",     "glyph": "铜", "desc": "熔炼青铜锭的基础原矿"},
+    {"id": "mk_iron_ore",      "item_id": "iron_ore",      "name": "精铁矿",     "price": 46,   "cat": "矿石", "group": "mat",     "glyph": "铁", "desc": "炼气与筑基期锻剑炼甲所需精铁"},
+    {"id": "mk_bronze_ingot",  "item_id": "bronze_ingot",  "name": "青铜锭",     "price": 68,   "cat": "锻材", "group": "mat",     "glyph": "锭", "desc": "已熔炼成形的青铜锭，可直接锻器或淬炼飞剑"},
+    {"id": "mk_spirit_crucian","item_id": "spirit_crucian","name": "灵鲫",       "price": 24,   "cat": "灵膳", "group": "talisman","glyph": "鱼", "desc": "可入剑厨烹制灵膳，亦可替代灵草炼丹"},
+    {"id": "mk_cinnabar",      "item_id": "cinnabar",      "name": "朱砂",       "price": 48,   "cat": "符材", "group": "talisman","glyph": "砂", "desc": "画符与破境丹常用灵材；也可在「洞府→采矿」挖丹砂古矿免费获取"},
+    {"id": "mk_tal_appraise",  "item_id": "tal_appraise",  "name": "鉴宝符",     "price": 85,   "cat": "符箓", "group": "talisman","glyph": "鉴", "desc": "鉴定法宝激发额外五行剑威或会心破甲灵纹"},
+    {"id": "mk_tal_protect",   "item_id": "tal_protect",   "name": "护器符",     "price": 135,  "cat": "符箓", "group": "talisman","glyph": "护", "desc": "强化 +5 以上失败时保底不掉级"},
+    {"id": "mk_stage_sand",    "item_id": "__stage_sand__","name": "本境强化砂", "price": 55,   "cat": "强化", "group": "upgrade", "glyph": "淬", "desc": "按当前境界自动发放淬火砂 / 精钢砂 / 玄晶砂，用于装备强化"},
+    {"id": "mk_wh_expand",     "item_id": "",              "name": "灵仓扩容券", "price": 1800, "cat": "扩容", "group": "upgrade", "glyph": "仓", "wh_expand": 10, "max_extra": 100, "single_buy": True, "desc": "永久扩充洞府灵仓上限 +10 格（最高灵金扩容 +100 格）"},
 ]
 TOWN_MARKET_MAP: dict[str, dict] = {m["id"]: m for m in TOWN_MARKET_GOODS}
 

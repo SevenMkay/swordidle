@@ -1610,9 +1610,19 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
     if str(ai_cfg.get("preset") or "balanced") not in COMBAT_AI_PRESETS:
         ai_cfg["preset"] = "balanced"
     # Commissions day refresh & offline_mode validation
-    _refresh_daily_commissions(xx)
+    comm = _refresh_daily_commissions(xx)
     _refresh_mall_week(xx)
     xx["xianyu"] = max(0, int(xx.get("xianyu", 0)))
+    # sw156: One-time migration of legacy lingfu (灵元/灵符) & merit (剑功) into strict 2-currency (灵金 + 仙玉)
+    legacy_lf = max(0, int(st.get("lingfu", 0) or 0))
+    if legacy_lf > 0:
+        st["gold"] = int(st.get("gold", 0)) + legacy_lf * 25
+        xx["xianyu"] = int(xx.get("xianyu", 0)) + max(1, legacy_lf // 5)
+        st["lingfu"] = 0
+    legacy_merit = max(0, int(comm.get("merit", 0) or 0))
+    if legacy_merit > 0:
+        st["gold"] = int(st.get("gold", 0)) + legacy_merit * 25
+        comm["merit"] = 0
     xx["monthly_card_until"] = max(0.0, float(xx.get("monthly_card_until", 0.0)))
     xx["monthly_claim_day"] = str(xx.get("monthly_claim_day") or "")
     if not isinstance(xx.get("mall_bought_account"), dict):
@@ -3746,19 +3756,19 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             wd["equipped"] = sid
             return True, f"已拥有「{spec['name']}」，已为你换上", extra
         cost_g = int(spec.get("cost_gold", 0))
-        cost_f = int(spec.get("cost_lingfu", 0))
+        cost_xy = int(spec.get("cost_xianyu", 0))
         if cost_g > 0:
             if int(st.get("gold", 0)) < cost_g:
                 raise ValueError(f"灵金不足（购置「{spec['name']}」需 {cost_g:,} 灵金）")
             st["gold"] = int(st.get("gold", 0)) - cost_g
-        if cost_f > 0:
-            if int(st.get("lingfu", 0)) < cost_f:
-                raise ValueError(f"灵符不足（购置「{spec['name']}」需 {cost_f:,} 灵符）")
-            st["lingfu"] = int(st.get("lingfu", 0)) - cost_f
+        if cost_xy > 0:
+            if int(xx.get("xianyu", 0)) < cost_xy:
+                raise ValueError(f"仙玉不足（购置「{spec['name']}」需 {cost_xy:,} 仙玉）")
+            xx["xianyu"] = int(xx.get("xianyu", 0)) - cost_xy
         owned.append(sid)
         wd["owned"] = owned
         wd["equipped"] = sid
-        cost_str = f"{cost_f:,} 灵符" if cost_f > 0 else f"{cost_g:,} 灵金"
+        cost_str = f"{cost_xy:,} 仙玉" if cost_xy > 0 else f"{cost_g:,} 灵金"
         engine._log(f"👘 购置华服「{spec['name']}」（耗 {cost_str}），已自动穿戴！")
         return True, f"已购置并换上「{spec['name']}」！", extra
 
@@ -4584,7 +4594,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         st["exp"] = max(0, cur_exp - need_exp)
         st["sub_layer"] = sub_l + 1
         st["level"] = BC.cumulative_level(r_stage, st["sub_layer"])
-        st["lingfu"] = int(st.get("lingfu", 0)) + 3
+        break_gold = 60 + r_stage * 40
+        st["gold"] = int(st.get("gold", 0)) + break_gold
         xx["cult"]["cap_notified_layer"] = ""
         # Restore HP & MP on breakthrough
         new_stats = engine._stats()
@@ -4592,7 +4603,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         xx["combat"]["mp"] = max_mp_for(r_stage, st["sub_layer"])
 
         r_name = engine._realm_display_name()
-        engine._log(f"✨ 服「{pill_name}（{'+'.join(used_desc)}）」破境成功！晋升至【{r_name}】，灵元 +3（保留溢出修为 {st['exp']}）")
+        engine._log(f"✨ 服「{pill_name}（{'+'.join(used_desc)}）」破境成功！晋升至【{r_name}】，赏灵金 +{break_gold}（保留溢出修为 {st['exp']}）")
         extra["new_sub_layer"] = st["sub_layer"]
         extra["overflow_exp"] = st["exp"]
         return True, f"破境成功！晋升至【{r_name}】", extra
@@ -4720,15 +4731,14 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 raise ValueError(f"「{spec['title']}」尚未达成（{cur_v}/{spec['target']}）")
             comm["claimed"].append(cid)
             comm["activity"] = int(comm.get("activity", 0)) + int(spec["activity"])
-            comm["merit"] = int(comm.get("merit", 0)) + int(spec["merit"])
             comm_gold = int(round(int(spec["gold"]) * (1.0 + r_stage * 0.85)))
             st["gold"] = int(st.get("gold", 0)) + comm_gold
             extra["commission_reward"] = {
                 "id": cid, "activity": int(spec["activity"]),
-                "gold": comm_gold, "merit": int(spec["merit"]),
+                "gold": comm_gold,
             }
-            engine._log(f"📜 完成青云剑令「{spec['title']}」：活跃 +{spec['activity']} · 灵金 +{comm_gold} · 剑功 +{spec['merit']}")
-            return True, f"已领取「{spec['title']}」：活跃 +{spec['activity']} · 灵金 +{comm_gold} · 剑功 +{spec['merit']}", extra
+            engine._log(f"📜 完成青云剑令「{spec['title']}」：活跃 +{spec['activity']} · 灵金 +{comm_gold}")
+            return True, f"已领取「{spec['title']}」：活跃 +{spec['activity']} · 灵金 +{comm_gold}", extra
 
         if chest_at_raw is not None:
             chest_at = int(chest_at_raw)
@@ -4741,7 +4751,10 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 raise ValueError(f"活跃度不足（需 {chest_at}，当前 {int(comm.get('activity', 0))}）")
             comm["chests_claimed"].append(chest_at)
             chest_gold = int(round(int(chest["gold"]) * (1.0 + r_stage * 0.85)))
+            chest_xy = int(chest.get("xianyu", 0))
             st["gold"] = int(st.get("gold", 0)) + chest_gold
+            if chest_xy > 0:
+                xx["xianyu"] = int(xx.get("xianyu", 0)) + chest_xy
             granted_items: list[dict] = []
             for it in chest["items"]:
                 raw_iid = str(it["item_id"])
@@ -4749,59 +4762,52 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 q_n = int(it["qty"])
                 add_item(xx, r_stage, resolved_iid, q_n, "common")
                 granted_items.append({"item_id": resolved_iid, "name": CAT.ITEMS[resolved_iid]["name"], "qty": q_n})
-            extra["chest_reward"] = {"at": chest_at, "gold": chest_gold, "items": granted_items}
+            extra["chest_reward"] = {"at": chest_at, "gold": chest_gold, "xianyu": chest_xy, "items": granted_items}
             it_str = " · ".join(f"{x['name']}×{x['qty']}" for x in granted_items)
-            engine._log(f"🎁 开启「{chest['label']}」：灵金 +{chest_gold} · {it_str}")
-            return True, f"已开启「{chest['label']}」：灵金 +{chest_gold} · {it_str}", extra
+            xy_str = f" · 仙玉 +{chest_xy}" if chest_xy > 0 else ""
+            engine._log(f"🎁 开启「{chest['label']}」：灵金 +{chest_gold}{xy_str} · {it_str}")
+            return True, f"已开启「{chest['label']}」：灵金 +{chest_gold}{xy_str} · {it_str}", extra
 
         raise ValueError("请指定 commission_id 或 chest_at")
 
-    # 27. xx_merit_buy — Spend 剑功 in MERIT_SHOP (incl. +10 permanent warehouse slots up to +100)
-    if act == "xx_merit_buy":
-        comm = _refresh_daily_commissions(xx)
-        shop_id = str(body.get("shop_id") or "").strip()
-        spec = CAT.MERIT_SHOP_MAP.get(shop_id)
-        if not spec:
-            raise ValueError("未找到对应的剑功坊商品")
-        cost = int(spec["cost_merit"])
-        if int(comm.get("merit", 0)) < cost:
-            raise ValueError(f"剑功不足（需 {cost} 剑功，当前 {int(comm.get('merit', 0))}）")
-        if spec.get("wh_expand"):
-            max_ex = int(spec.get("max_extra", 100))
-            cur_ex = int(comm.get("wh_extra_slots", 0))
-            if cur_ex >= max_ex:
-                raise ValueError(f"洞府灵仓扩容已达上限（+{max_ex} 格）")
-            add_ex = min(int(spec["wh_expand"]), max_ex - cur_ex)
-            comm["merit"] = int(comm["merit"]) - cost
-            comm["wh_extra_slots"] = cur_ex + add_ex
-            new_cap = warehouse_max_slots(xx)
-            extra["warehouse_max"] = new_cap
-            engine._log(f"🏛️ 消耗 {cost} 剑功扩充洞府灵仓 +{add_ex} 格，当前上限 {new_cap} 格！")
-            return True, f"洞府灵仓扩容成功！上限提升至 {new_cap} 格", extra
-        comm["merit"] = int(comm["merit"]) - cost
-        raw_sid = str(spec["item_id"])
-        resolved_sid = ("sand_t1" if r_stage <= 0 else ("sand_t2" if r_stage == 1 else "sand_t3")) if raw_sid == "__stage_sand__" else raw_sid
-        add_item(xx, r_stage, resolved_sid, int(spec["qty"]), "common")
-        r_nm = CAT.ITEMS[resolved_sid]["name"]
-        extra["bought"] = {"shop_id": shop_id, "item_id": resolved_sid, "qty": int(spec["qty"])}
-        return True, f"消耗 {cost} 剑功兑换「{r_nm}×{int(spec['qty'])}」成功！", extra
-
-    # 27B. xx_market_buy — Buy materials/consumables from 青云交易行 with 灵金
+    # 27B. xx_market_buy — Buy materials/consumables/warehouse expansion from 青云交易行 with 灵金
     if act == "xx_market_buy":
         good_id = str(body.get("good_id") or "").strip()
         qty = max(1, min(50, int(body.get("qty", 1) or 1)))
         spec = CAT.TOWN_MARKET_MAP.get(good_id)
         if not spec:
             raise ValueError("未找到对应的青云交易行货品")
+        if spec.get("wh_expand"):
+            qty = 1
+            comm = _refresh_daily_commissions(xx)
+            max_ex = int(spec.get("max_extra", 100))
+            cur_ex = int(comm.get("wh_extra_slots", 0))
+            if cur_ex >= max_ex:
+                raise ValueError(f"洞府灵仓灵金扩容已达上限（+{max_ex} 格）")
+            total_cost = int(spec["price"])
+            cur_gold = int(st.get("gold", 0))
+            if cur_gold < total_cost:
+                raise ValueError(f"灵金不足（需 {total_cost:,} 灵金，当前 {cur_gold:,} 灵金）")
+            add_ex = min(int(spec["wh_expand"]), max_ex - cur_ex)
+            st["gold"] = cur_gold - total_cost
+            comm["wh_extra_slots"] = cur_ex + add_ex
+            new_cap = warehouse_max_slots(xx)
+            extra["warehouse_max"] = new_cap
+            extra["bought"] = {"good_id": good_id, "qty": 1, "cost": total_cost, "wh_expand": add_ex}
+            engine._log(f"🏪 于青云交易行花费 {total_cost:,} 灵金购入「灵仓扩容券」，洞府灵仓上限提升至 {new_cap} 格！")
+            return True, f"洞府灵仓扩容 +{add_ex} 格！当前上限 {new_cap} 格", extra
         total_cost = int(spec["price"]) * qty
         cur_gold = int(st.get("gold", 0))
         if cur_gold < total_cost:
-            raise ValueError(f"灵金不足（需 {total_cost} 灵金，当前 {cur_gold} 灵金）")
+            raise ValueError(f"灵金不足（需 {total_cost:,} 灵金，当前 {cur_gold:,} 灵金）")
+        raw_iid = str(spec["item_id"])
+        resolved_iid = ("sand_t1" if r_stage <= 0 else ("sand_t2" if r_stage == 1 else "sand_t3")) if raw_iid == "__stage_sand__" else raw_iid
         st["gold"] = cur_gold - total_cost
-        add_item(xx, r_stage, str(spec["item_id"]), qty, "common")
-        extra["bought"] = {"good_id": good_id, "item_id": spec["item_id"], "qty": qty, "cost": total_cost}
-        engine._log(f"🏪 于青云交易行花费 {total_cost} 灵金购入「{spec['name']}」×{qty}")
-        return True, f"购入「{spec['name']}」×{qty} 成功（消耗 {total_cost} 灵金）", extra
+        add_item(xx, r_stage, resolved_iid, qty, "common")
+        disp_name = CAT.ITEMS.get(resolved_iid, {}).get("name") or spec["name"]
+        extra["bought"] = {"good_id": good_id, "item_id": resolved_iid, "qty": qty, "cost": total_cost}
+        engine._log(f"🏪 于青云交易行花费 {total_cost:,} 灵金购入「{disp_name}」×{qty}")
+        return True, f"购入「{disp_name}」×{qty} 成功（消耗 {total_cost:,} 灵金）", extra
 
     # 28. xx_item_appraise — Consume 1 tal_appraise (鉴宝符) to add prized resonance affix to gear
     if act == "xx_item_appraise":
@@ -6555,8 +6561,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "claimed": is_claimed,
             "can_claim": is_done and not is_claimed,
             "activity": int(c["activity"]),
-            "gold": int(c["gold"]),
-            "merit": int(c["merit"]),
+            "gold": int(round(int(c["gold"]) * (1.0 + r_stage * 0.85))),
         })
     chests_view: list[dict] = []
     for ch in CAT.DAILY_CHESTS:
@@ -6567,26 +6572,19 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "at": at_v,
             "label": ch["label"],
             "reward_text": ch["reward_text"],
-            "gold": int(ch["gold"]),
+            "gold": int(round(int(ch["gold"]) * (1.0 + r_stage * 0.85))),
+            "xianyu": int(ch.get("xianyu", 0)),
             "unlocked": is_unl,
             "claimed": is_clm,
             "can_claim": is_unl and not is_clm,
         })
-    merit_shop_view: list[dict] = []
-    for sh in CAT.MERIT_SHOP:
-        can_b = int(comm.get("merit", 0)) >= int(sh["cost_merit"])
-        if sh.get("wh_expand") and int(comm.get("wh_extra_slots", 0)) >= int(sh.get("max_extra", 100)):
-            can_b = False
-        merit_shop_view.append({**sh, "can_buy": can_b})
     commissions_view = {
         "day": str(comm["day"]),
         "activity": int(comm.get("activity", 0)),
         "max_activity": 90,
-        "merit": int(comm.get("merit", 0)),
         "wh_extra_slots": int(comm.get("wh_extra_slots", 0)),
         "items": comm_items_view,
         "chests": chests_view,
-        "shop": merit_shop_view,
     }
 
     # Codex mastery snapshot (include authoritative Chinese display names so UI never leaks raw English IDs)
@@ -7039,11 +7037,30 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "exp_by_qual": dict(SWORD_TEMPER_EXP_BY_QUAL),
         },
         "market_goods": [
-            {
-                **g,
-                "owned": count_item(xx, g["item_id"], include_warehouse=True),
-                "can_buy": int(st.get("gold", 0)) >= int(g["price"]),
-            }
+            (lambda g: (
+                {
+                    **g,
+                    "resolved_item_id": "",
+                    "display_name": g["name"],
+                    "owned": int(comm.get("wh_extra_slots", 0)),
+                    "max_extra": int(g.get("max_extra", 100)),
+                    "can_buy": (
+                        int(st.get("gold", 0)) >= int(g["price"])
+                        and int(comm.get("wh_extra_slots", 0)) < int(g.get("max_extra", 100))
+                    ),
+                }
+                if g.get("wh_expand") else
+                (lambda rid: {
+                    **g,
+                    "resolved_item_id": rid,
+                    "display_name": (CAT.ITEMS.get(rid) or {}).get("name") or g["name"],
+                    "owned": count_item(xx, rid, include_warehouse=True),
+                    "can_buy": int(st.get("gold", 0)) >= int(g["price"]),
+                })(
+                    ("sand_t1" if r_stage <= 0 else ("sand_t2" if r_stage == 1 else "sand_t3"))
+                    if g["item_id"] == "__stage_sand__" else str(g["item_id"])
+                )
+            ))(g)
             for g in CAT.TOWN_MARKET_GOODS
         ],
         "divine_hall": _DC.get_divine_hall_view(16),

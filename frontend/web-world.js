@@ -844,14 +844,14 @@
   const DONGFU_CRAFT_RECIPES_DEFAULT = [
     { id: 'xuantie',       name: '淬剑玄铁',   use_desc: '锻锋+3 · 剑灵+45',  cycle_sec: 60 },
     { id: 'recast_stone',  name: '装备重铸石', use_desc: '灵金+420 · 剑灵+120', cycle_sec: 120 },
-    { id: 'ward_talisman', name: '护身灵符',   use_desc: '灵元+18 · 渡劫护符', cycle_sec: 90 },
+    { id: 'ward_talisman', name: '护身灵符',   use_desc: '灵金+360 · 渡劫护符', cycle_sec: 90 },
     { id: 'array_jade',    name: '阵盘灵玉',   use_desc: '剑灵+160 · 灵识+45', cycle_sec: 150 },
   ];
 
   const CRAFT_SHORT_EFFECT = {
     xuantie: '锻锋+3 · 剑灵+45',
     recast_stone: '灵金+420 · 剑灵+120',
-    ward_talisman: '灵元+18 · 渡劫护符',
+    ward_talisman: '灵金+360 · 渡劫护符',
     array_jade: '剑灵+160 · 灵识+45',
   };
 
@@ -2670,10 +2670,10 @@
       const parts = [];
       const goldVal = Number(opened?.bonus_gold ?? opened?.gold ?? res.gold ?? 0);
       const spiritVal = Number(opened?.bonus_spirit ?? opened?.spirit ?? res.spirit ?? 0);
-      const lingfuVal = Number(opened?.lingfu ?? res.lingfu ?? 0);
+      const xianyuVal = Number(opened?.xianyu ?? res.xianyu ?? 0);
       if (goldVal > 0) parts.push(`灵金+${fmtNum(goldVal)}`);
       if (spiritVal > 0) parts.push(`剑灵+${fmtNum(spiritVal)}`);
-      if (lingfuVal > 0) parts.push(`灵元+${fmtNum(lingfuVal)}`);
+      if (xianyuVal > 0) parts.push(`仙玉+${fmtNum(xianyuVal)}`);
       if (opened?.bonus_mat_name) parts.push(`${loreText(opened.bonus_mat_name)}×1`);
       if (opened?.bonus_pill_name) parts.push(`${loreText(opened.bonus_pill_name)}×1`);
       if (opened?.scroll_name) parts.push(loreText(opened.scroll_name));
@@ -4339,17 +4339,17 @@
     const name = self.name || v.character || v.name || '无名剑修';
     const realm = w.ascension?.realm_name || realmByLevel(ab.lv);
     const gold = v.currencies?.gold ?? growth.gold ?? self.gold ?? 0;
-    const lingfu = growth.lingfu ?? v.currencies?.lingfu ?? self.lingfu ?? 0;
+    const xianyu = Number(w.currencies?.xianyu ?? w.xx?.xianyu ?? v.currencies?.xianyu ?? growth.xianyu ?? 0);
     const powerTxt = fmtNum(ab.power);
     const goldTxt = fmtNum(gold);
 
-    // 1. 顶部左上剑修 HUD
+    // 1. 顶部左上剑修 HUD（严格双货币：灵金 + 仙玉）
     setTextIfChanged('hud-name', name);
     setTextIfChanged('hud-seal', (name || '剑').slice(0, 1));
     setTextIfChanged('hud-realm', realm);
     setTextIfChanged('hud-power', powerTxt);
     setTextIfChanged('hud-gold', goldTxt);
-    setTextIfChanged('hud-jade', fmtNum(lingfu));
+    setTextIfChanged('hud-jade', fmtNum(xianyu));
 
     // 水墨气血条同步
     const curMaxHp = Math.max(1, ab.maxHp);
@@ -9445,7 +9445,7 @@
     const v = state.view || {};
     const ab = readAbility();
     const gold = v.currencies?.gold ?? w.growth?.gold ?? w.self?.gold ?? 0;
-    const lingfu = w.growth?.lingfu ?? v.currencies?.lingfu ?? w.self?.lingfu ?? 0;
+    const xianyu = Number(w.currencies?.xianyu ?? w.xx?.xianyu ?? v.currencies?.xianyu ?? 0);
     const accKey = Array.from(state.openAccordions).sort().join(',');
     if (tab === 'bag') {
       const worn = w.equipment || v.equipment || w.worn || {};
@@ -9458,10 +9458,10 @@
       const mall = xx.mall || {};
       const resn = xx.enhance_resonance || {};
       return [
-        'bag', state.bagSeg, state.whFilter, state.selectedWornSlot || '',
+        'bag', state.bagSeg, state.whFilter, state.marketCatFilter || 'all', state.selectedWornSlot || '',
         state.enhUseProtect ? 1 : 0, state.enhUseLucky ? 1 : 0, state.enhTransferFromId || '',
         ab.power, ab.dcMin, ab.dcMax, ab.maxHp, gold,
-        Number(xx.xianyu || 0),
+        Number(xx.xianyu || 0), Number(xx.commissions?.wh_extra_slots || 0),
         mc.active ? 1 : 0, Number(mc.days_left || 0), mc.daily_claimed ? 1 : 0,
         resn.active_tier || 0, resn.min_lv || 0, resn.worn_count || 0,
         (mall.items || []).map((m) => `${m.id}:${m.bought || 0}:${m.can_buy ? 1 : 0}`).join(','),
@@ -9487,7 +9487,7 @@
       return [
         'cultivate', state.cultivateSeg, state.meridianPickPrimary, state.meridianPickSecondary,
         state.meridianRepickOpen ? 1 : 0, state.selectedSpellSlotIdx,
-        accKey, ab.power, gold, lingfu,
+        accKey, ab.power, gold, xianyu,
         w.self?.exp || 0, asc.stage || 0, asc.sub_layer || 0, asc.can_attempt ? 1 : 0,
         asc.jindan_active ? 1 : 0, asc.base_rate || 0,
         fs.forge_lv || 0, fs.spirit || 0, fs.intent || '', fs.morph || '', fs.spirit_form || '',
@@ -11922,39 +11922,67 @@
     `;
     if (seg === 'market') {
       const mGoods = Array.isArray(xx.market_goods) ? xx.market_goods : [];
+      const mCat = ['all', 'mat', 'talisman', 'upgrade'].includes(state.marketCatFilter) ? state.marketCatFilter : 'all';
+      state.marketCatFilter = mCat;
+      const filteredGoods = mCat === 'all' ? mGoods : mGoods.filter((g) => (g.group || 'mat') === mCat);
       const sellableInv = (inv.items || []).filter((it) => !it.locked && Number(it.qty || 0) > 0);
       body.innerHTML = `
         ${segBarHtml}
         <section class="web-core-card xx-card">
           <div class="v-card-head">
-            <div class="v-card-title">青云交易行 · 坊市购入</div>
+            <div class="v-card-title">青云交易行 · 灵金坊市</div>
             <div style="display:inline-flex;gap:6px;align-items:center;">
-              <span class="v-pill is-jade" data-bag-seg="mall" style="cursor:pointer;">仙玉 ${fmtNum(xianyu)}</span>
               <span class="v-pill is-gold">灵金 ${fmtNum(curGold)}</span>
+              <span class="v-pill is-jade" data-bag-seg="mall" style="cursor:pointer;" title="前往仙玉阁">仙玉 ${fmtNum(xianyu)}</span>
               <button type="button" class="btn-ink btn-xs" data-open-town-tour="1">城坊导览</button>
             </div>
           </div>
-          <div class="xx-storage-list">
-            ${mGoods.length ? mGoods.map((g) => {
+          <div class="xx-filter-row" role="tablist" aria-label="交易行分类" style="margin-bottom:4px;">
+            <button type="button" class="xx-filter-chip ${mCat === 'all' ? 'is-active' : ''}" data-xx-market-cat="all">全部 (${mGoods.length})</button>
+            <button type="button" class="xx-filter-chip ${mCat === 'mat' ? 'is-active' : ''}" data-xx-market-cat="mat">灵材矿石</button>
+            <button type="button" class="xx-filter-chip ${mCat === 'talisman' ? 'is-active' : ''}" data-xx-market-cat="talisman">丹符灵膳</button>
+            <button type="button" class="xx-filter-chip ${mCat === 'upgrade' ? 'is-active' : ''}" data-xx-market-cat="upgrade">强化扩容</button>
+          </div>
+          <div class="xx-market-grid">
+            ${filteredGoods.length ? filteredGoods.map((g) => {
               const p1 = Number(g.price || 0);
               const p5 = p1 * 5;
+              const grp = g.group || 'mat';
+              const isExpand = Boolean(g.wh_expand);
+              const isSingle = Boolean(g.single_buy || isExpand);
+              const maxEx = Number(g.max_extra || 100);
+              const curEx = Number(g.owned || 0);
+              const maxed = isExpand && curEx >= maxEx;
+              const dispName = g.display_name || g.name;
+              const ownLabel = isExpand ? `+${curEx}/${maxEx}格` : `有 ${fmtNum(curEx)}`;
+              const glyph = g.glyph || (dispName || '物').slice(0, 1);
               return `
-                <div class="xx-storage-row">
-                  <div class="xx-storage-info">
-                    <div class="xx-storage-top">
-                      <span class="v-pill">${esc(g.cat || '灵材')}</span>
-                      <strong>${esc(g.name)}</strong>
-                      <span class="xx-qty">已有 ${fmtNum(g.owned || 0)}</span>
-                      <span class="xx-price">${fmtNum(p1)}金</span>
+                <div class="xx-shop-cell ${grp === 'upgrade' ? 'is-upgrade' : ''}" title="${esc(g.desc || dispName)}">
+                  <div class="xx-shop-cell-top">
+                    <span class="xx-shop-cell-cat">${esc(g.cat || '灵材')}</span>
+                    <span class="xx-shop-cell-own">${ownLabel}</span>
+                  </div>
+                  <div class="xx-shop-cell-mid">
+                    <span class="xx-shop-glyph is-${esc(grp)}" aria-hidden="true">${esc(glyph)}</span>
+                    <div class="xx-shop-cell-meta">
+                      <span class="xx-shop-cell-name">${esc(dispName)}</span>
+                      <span class="xx-shop-cell-desc">${esc(g.desc || '')}</span>
                     </div>
                   </div>
-                  <div class="xx-storage-acts">
-                    <button type="button" class="btn-ink ${curGold >= p1 ? 'is-primary' : ''} btn-xs" data-xx-market-buy="${esc(g.id)}" data-xx-qty="1" ${curGold >= p1 ? '' : 'disabled'}>买1</button>
-                    <button type="button" class="btn-ink btn-xs" data-xx-market-buy="${esc(g.id)}" data-xx-qty="5" ${curGold >= p5 ? '' : 'disabled'}>买5</button>
+                  <div class="xx-shop-cell-foot">
+                    <span class="xx-shop-price">${fmtNum(p1)} 金</span>
+                    <div class="xx-shop-acts">
+                      ${isSingle ? `
+                        <button type="button" class="btn-ink ${(!maxed && curGold >= p1) ? 'is-primary' : ''} btn-xs" data-xx-market-buy="${esc(g.id)}" data-xx-qty="1" ${(!maxed && curGold >= p1) ? '' : 'disabled'}>${maxed ? '已满' : '购入'}</button>
+                      ` : `
+                        <button type="button" class="btn-ink ${curGold >= p1 ? 'is-primary' : ''} btn-xs" data-xx-market-buy="${esc(g.id)}" data-xx-qty="1" ${curGold >= p1 ? '' : 'disabled'}>买1</button>
+                        <button type="button" class="btn-ink btn-xs" data-xx-market-buy="${esc(g.id)}" data-xx-qty="5" ${curGold >= p5 ? '' : 'disabled'}>×5</button>
+                      `}
+                    </div>
                   </div>
                 </div>
               `;
-            }).join('') : '<div class="bag-empty-hint">交易行货架暂未开启</div>'}
+            }).join('') : '<div class="bag-empty-hint" style="grid-column:1/-1;">该分类暂无货品</div>'}
           </div>
         </section>
         <section class="web-core-card xx-card">
@@ -11962,23 +11990,23 @@
             <div class="v-card-title">行囊寄售 · 变现灵金</div>
             <span class="v-pill">${sellableInv.length} 类可售</span>
           </div>
-          <div class="xx-storage-list">
+          <div class="xx-sell-grid">
             ${sellableInv.length ? sellableInv.slice(0, 12).map((it) => `
-              <div class="xx-storage-row is-q-${esc(it.quality)}">
-                <div class="xx-storage-info">
-                  <div class="xx-storage-top">
-                    <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name || '凡品')}</span>
-                    <strong>${esc(it.name)}</strong>
-                    <span class="xx-qty">×${fmtNum(it.qty)}</span>
-                    <span class="xx-price">${fmtNum(it.sell_price)}金/件</span>
+              <div class="xx-sell-cell is-q-${esc(it.quality)}">
+                <div class="xx-sell-cell-top">
+                  <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name || '凡品')}</span>
+                  <strong>${esc(it.name)}</strong>
+                  <span class="xx-qty">×${fmtNum(it.qty)}</span>
+                </div>
+                <div class="xx-sell-cell-foot">
+                  <span class="xx-shop-price">${fmtNum(it.sell_price)}金/件</span>
+                  <div class="xx-shop-acts">
+                    <button type="button" class="btn-ink btn-xs" data-xx-bag-sell="inventory|${esc(it.item_id)}|${esc(it.quality)}|1">售1</button>
+                    <button type="button" class="btn-ink is-primary btn-xs" data-xx-bag-sell="inventory|${esc(it.item_id)}|${esc(it.quality)}|${it.qty}">全售</button>
                   </div>
                 </div>
-                <div class="xx-storage-acts">
-                  <button type="button" class="btn-ink btn-xs" data-xx-bag-sell="inventory|${esc(it.item_id)}|${esc(it.quality)}|1">售1</button>
-                  <button type="button" class="btn-ink is-primary btn-xs" data-xx-bag-sell="inventory|${esc(it.item_id)}|${esc(it.quality)}|${it.qty}">全售</button>
-                </div>
               </div>
-            `).join('') : '<div class="bag-empty-hint">随身行囊暂无未锁定可售物品</div>'}
+            `).join('') : '<div class="bag-empty-hint" style="grid-column:1/-1;">随身行囊暂无未锁定可售物品</div>'}
           </div>
         </section>
       `;
@@ -12955,17 +12983,15 @@
       const actVal = Number(xxComm.activity || 0);
       const actMax = Math.max(90, Number(xxComm.max_activity || 90));
       const actPct = Math.max(0, Math.min(100, Math.round((actVal / actMax) * 100)));
-      const meritVal = Number(xxComm.merit || 0);
       const commItems = Array.isArray(xxComm.items) ? xxComm.items : [];
       const chests = Array.isArray(xxComm.chests) ? xxComm.chests : [];
-      const shop = Array.isArray(xxComm.shop) ? xxComm.shop : [];
 
       body.innerHTML = `
         ${advSegBarHtml}
         <section class="web-core-card xx-card">
           <div class="v-card-head">
             <div class="v-card-title">${uiIcoBox('adventure', 'gold')}<span>青云剑令 · 今日活跃</span></div>
-            <span class="v-pill is-gold">剑功 ${fmtNum(meritVal)}</span>
+            <button type="button" class="btn-ink btn-xs is-primary" data-go-market-tab="upgrade">交易行购砂/扩容 ›</button>
           </div>
           <div class="xx-exp-head">
             <span>今日活跃度 <b>${actVal}</b> / ${actMax}</span>
@@ -13010,31 +13036,11 @@
                       ${c.claimed ? '已领赏' : c.can_claim ? '领赏' : '进行中'}
                     </button>
                   </div>
-                  <div class="xx-recipe-desc">${esc(c.desc)} · 赏：活跃+${c.activity} · 灵金+${c.gold} · 剑功+${c.merit}</div>
+                  <div class="xx-recipe-desc">${esc(c.desc)} · 赏：活跃+${c.activity} · 灵金+${fmtNum(c.gold)}</div>
                   <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${cpct}%"></div></div>
                 </div>
               `;
             }).join('')}
-          </div>
-        </section>
-
-        <section class="web-core-card xx-card">
-          <div class="v-card-head">
-            <div class="v-card-title">${uiIcoBox('forge', 'gold')}<span>剑功兑换坊</span></div>
-            <span class="v-pill is-gold">持有 ${fmtNum(meritVal)} 剑功</span>
-          </div>
-          <div class="xx-node-list">
-            ${shop.map((sh) => `
-              <div class="xx-merit-row">
-                <div class="xx-merit-info">
-                  <strong>${esc(sh.name)}</strong>
-                  <small>${esc(sh.desc || '')}</small>
-                </div>
-                <button type="button" class="btn-ink ${sh.can_buy ? 'is-primary' : ''} btn-xs" data-xx-merit-buy="${esc(sh.id)}" ${sh.can_buy ? '' : 'disabled'}>
-                  ${sh.cost_merit} 剑功兑
-                </button>
-              </div>
-            `).join('')}
           </div>
         </section>
       `;
@@ -13718,7 +13724,7 @@
         <div class="modal-reward-grid">
           <div class="modal-rew-box">灵金<b>+${fmtNum(outcome.gold)}</b></div>
           <div class="modal-rew-box">剑灵修为<b>+${fmtNum(outcome.spirit)}</b></div>
-          <div class="modal-rew-box">灵元<b>+${fmtNum(outcome.lingfu)}</b></div>
+          <div class="modal-rew-box">仙玉<b>+${fmtNum(outcome.xianyu || 0)}</b></div>
           <div class="modal-rew-box">必掉法宝<b>${esc(outcome.loot_tier || '')}·${esc(outcome.loot_name || '')}</b></div>
         </div>
         ${(outcome.dropped_boss_core || outcome.dropped_ultra_mat || (Array.isArray(outcome.boss_mats_dropped) && outcome.boss_mats_dropped.length)) ? `
@@ -13770,7 +13776,7 @@
       <div class="modal-reward-grid">
         <div class="modal-rew-box">灵金<b>+${fmtNum(outcome.gold || 0)}</b></div>
         <div class="modal-rew-box">剑灵修为<b>+${fmtNum(outcome.spirit || 0)}</b></div>
-        <div class="modal-rew-box">灵元<b>+${fmtNum(outcome.lingfu || 0)}</b></div>
+        <div class="modal-rew-box">仙玉<b>+${fmtNum(outcome.xianyu || 0)}</b></div>
         <div class="modal-rew-box">主角修为<b>+${fmtNum(outcome.exp || 0)}</b></div>
       </div>
       ${dropsHtml}
@@ -14071,7 +14077,7 @@
     body.innerHTML = `
       <span class="modal-seal">铸剑炉 · 淬火打铁</span>
       <h3>引仙剑 铸+${fs.forge_lv || 0} → +${(fs.forge_lv || 0) + 1}</h3>
-      <p>看准准星滑入<b>朱砂红心</b>时落锤，触发「神匠暴击」双倍剑灵与灵元！（消耗 ${fmtNum(cost)} 金 · 现有 ${fmtNum(gold)} 金）</p>
+      <p>看准准星滑入<b>朱砂红心</b>时落锤，触发「神匠暴击」双倍剑灵并返还灵金！（消耗 ${fmtNum(cost)} 金 · 现有 ${fmtNum(gold)} 金）</p>
       <div class="forge-anvil-box">
         <div class="forge-gauge">
           <div class="forge-zone-great"></div>
@@ -14079,16 +14085,16 @@
           <div class="forge-pointer" id="forge-pointer" style="left:${state.forgePos.toFixed(1)}%;"></div>
         </div>
         <div class="forge-legend">
-          <span>普通 (+${fmtNum(rNorm.spirit)}灵${rNorm.lingfu ? ` · +${fmtNum(rNorm.lingfu)}元` : ''})</span>
-          <span style="color:var(--jade-deep);">良匠 (+${fmtNum(rGreat.spirit)}灵${rGreat.lingfu ? ` · +${fmtNum(rGreat.lingfu)}元` : ''})</span>
-          <b>🔥 神匠 (+${fmtNum(rPerf.spirit)}灵${rPerf.lingfu ? ` · +${fmtNum(rPerf.lingfu)}元` : ''})</b>
+          <span>普通 (+${fmtNum(rNorm.spirit)}灵)</span>
+          <span style="color:var(--jade-deep);">良匠 (+${fmtNum(rGreat.spirit)}灵${rGreat.lingfu ? ` · 返${fmtNum(rGreat.lingfu * 20)}金` : ''})</span>
+          <b>🔥 神匠 (+${fmtNum(rPerf.spirit)}灵${rPerf.lingfu ? ` · 返${fmtNum(rPerf.lingfu * 20)}金` : ''})</b>
         </div>
         ${last ? `
           <div class="forge-result-banner ${last.grade === 'perfect' ? 'is-perfect' : ''}">
             ${last.grade === 'perfect'
-              ? `🔥 神匠暴击！铸剑 +${last.forge_lv} · 剑灵 +${last.spirit_gain} · 灵元 +${last.lingfu_gain}`
+              ? `🔥 神匠暴击！铸剑 +${last.forge_lv} · 剑灵 +${last.spirit_gain} · 返灵金 +${last.gold_bonus || 0}`
               : last.grade === 'great'
-                ? `✨ 良匠成锋！铸剑 +${last.forge_lv} · 剑灵 +${last.spirit_gain} · 灵元 +${last.lingfu_gain}`
+                ? `✨ 良匠成锋！铸剑 +${last.forge_lv} · 剑灵 +${last.spirit_gain} · 返灵金 +${last.gold_bonus || 0}`
                 : `🔨 淬火成功！铸剑 +${last.forge_lv} · 剑灵 +${last.spirit_gain}`}
           </div>
         ` : ''}
@@ -14630,7 +14636,7 @@
               <div class="modal-rew-box">战力飞跃<b>+${fmtNum(powerJump)}</b></div>
               <div class="modal-rew-box">永久加成<b>攻+${trib.bonus_atk} · 血+${trib.bonus_hp}</b></div>
               <div class="modal-rew-box">剑灵灌顶<b>+${fmtNum(trib.reward_spirit)}</b></div>
-              <div class="modal-rew-box">${isIncarnateTrib ? '形态蜕变' : '天道赏赐'}<b>${isIncarnateTrib ? '人剑合一·剑灵出世' : '+' + fmtNum(trib.reward_lingfu) + ' 灵元'}</b></div>
+              <div class="modal-rew-box">${isIncarnateTrib ? '形态蜕变' : '天道赏赐'}<b>${isIncarnateTrib ? '人剑合一·剑灵出世' : '+' + fmtNum(trib.reward_xianyu || 0) + ' 仙玉'}</b></div>
             </div>
             <button type="button" class="btn-ink is-red" style="width:100%;" id="btn-close-trib">${allowSchoolChoice ? '引气入剑 · 炼气择派' : '收剑出关'}</button>
           `;
@@ -15125,6 +15131,12 @@
 
   function bindUiEvents() {
     // 右上老板键与界面控制工具条
+    $('#hud-jade-chip')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.bagSeg = 'mall';
+      openDrawer('bag');
+      playSwordChime('normal');
+    });
     $('#btn-boss-key')?.addEventListener('click', () => setMoyuMode(2));
     $('#btn-toggle-junk-drops')?.addEventListener('click', () => void toggleHideJunkDrops());
     $('#btn-toggle-hud')?.addEventListener('click', () => toggleHudHidden());
@@ -16590,10 +16602,19 @@
         if (res) { triggerSpiritBurstFx(); playSwordChime('victory'); }
         return;
       }
-      const meritBuyBtn = e.target.closest('[data-xx-merit-buy]');
-      if (meritBuyBtn && !meritBuyBtn.disabled) {
-        const res = await doAction('xx_merit_buy', { shop_id: meritBuyBtn.dataset.xxMeritBuy });
-        if (res) { triggerSpiritBurstFx(); playSwordChime('crit'); }
+      const marketCatBtn = e.target.closest('[data-xx-market-cat]');
+      if (marketCatBtn) {
+        state.marketCatFilter = marketCatBtn.dataset.xxMarketCat || 'all';
+        playSwordChime('normal');
+        renderDrawer(true);
+        return;
+      }
+      const goMarketBtn = e.target.closest('[data-go-market-tab]');
+      if (goMarketBtn) {
+        state.bagSeg = 'market';
+        state.marketCatFilter = goMarketBtn.dataset.goMarketTab || 'all';
+        openDrawer('bag');
+        playSwordChime('normal');
         return;
       }
       const marketBuyBtn = e.target.closest('[data-xx-market-buy]');

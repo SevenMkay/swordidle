@@ -88,7 +88,7 @@ EXPECTED_WEB_HTML_ASSETS = (
     "./assets/hero-heads/qing-head-data.js?v=qing2",
     "./assets/hero-heads/lotus-head-data.js?v=wardrobe3",
     "./hero-heads.js?v=wardrobe4",
-    "./hero-wardrobe.js?v=wardrobe4",
+    "./hero-wardrobe.js?v=sw156",
     "./ink-flying-swords.js?v=sw143",
     "./ink-king-arts.js?v=sw145",
     "./ink-sword-arts.js?v=sw145",
@@ -101,7 +101,7 @@ EXPECTED_WEB_HTML_ASSETS = (
     "./ink-ascension.js?v=sw153",
     "./webgl-big-world.js?v=sw146",
     "./sword-spirit-art.js?v=sw54",
-    "./web-world.js?v=sw155",
+    "./web-world.js?v=sw156",
 )
 
 VIEWPORT_W = 1280
