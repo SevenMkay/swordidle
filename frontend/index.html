@@ -202,6 +202,53 @@
           <canvas id="swipe-trail-canvas" class="swipe-trail-canvas" aria-hidden="true"></canvas>
           <div class="float-layer" id="float-layer" aria-hidden="true"></div>
 
+          <!-- 极简卡牌撞击省电切换按钮（手机端一键免 3D 卡顿） -->
+          <button type="button" class="card-lite-toggle-btn" id="btn-card-lite-toggle" aria-pressed="false" title="切换极简头像卡牌撞击模式，极大降低手机耗电与卡顿">
+            <span class="clt-dot" aria-hidden="true"></span>
+            <span id="card-lite-toggle-lbl">卡牌省电</span>
+          </button>
+
+          <!-- 极简头像卡牌撞击舞台（开启省电卡牌模式后替代 3D 画卷，纯轻量 CSS 撞击） -->
+          <div class="card-clash-arena" id="card-clash-arena" hidden role="button" tabindex="0" aria-label="极简卡牌撞击战场，点击出剑撞击">
+            <div class="cc-arena-bar">
+              <span class="cc-arena-area" id="cc-arena-area">青竹山径 · 单刷</span>
+              <span class="cc-arena-mode">极简卡牌 · 0 GPU</span>
+            </div>
+            <div class="cc-duel-row">
+              <div class="cc-card is-hero" id="cc-hero-card">
+                <div class="cc-avatar-ring is-hero">
+                  <img id="cc-hero-avatar" src="./assets/hero-ink/hero_bamboo.png?v=hero2" alt="剑修">
+                  <span class="cc-lv-chip" id="cc-hero-sword">+0</span>
+                </div>
+                <strong class="cc-name" id="cc-hero-name">无名剑修</strong>
+                <span class="cc-sub" id="cc-hero-realm">炼体·一层</span>
+                <div class="cc-hp-track"><div class="cc-hp-fill is-hero" id="cc-hero-hp-fill" style="width:100%"></div></div>
+                <span class="cc-hp-txt" id="cc-hero-hp-txt">100 / 100</span>
+              </div>
+
+              <div class="cc-vs-zone">
+                <span class="cc-vs-emblem" id="cc-vs-emblem" aria-hidden="true">⚔</span>
+                <span class="cc-clash-dmg" id="cc-clash-dmg">轻点出剑</span>
+                <span class="cc-clash-skill" id="cc-clash-skill">御剑对决</span>
+              </div>
+
+              <div class="cc-card is-foe" id="cc-foe-card">
+                <div class="cc-avatar-ring is-foe">
+                  <img id="cc-foe-avatar" src="./assets/pixel-atlas/mobs/scarecrow.png" alt="妖兽">
+                  <span class="cc-foe-badge" id="cc-foe-badge">妖</span>
+                </div>
+                <strong class="cc-name" id="cc-foe-name">枯木剑傀</strong>
+                <span class="cc-sub" id="cc-foe-realm">炼体境·一层</span>
+                <div class="cc-hp-track"><div class="cc-hp-fill is-foe" id="cc-foe-hp-fill" style="width:100%"></div></div>
+                <span class="cc-hp-txt" id="cc-foe-hp-txt">100 / 100</span>
+              </div>
+            </div>
+            <div class="cc-foot-strip">
+              <span id="cc-wave-txt">波次 0/10</span>
+              <span id="cc-kills-txt">已斩 0</span>
+            </div>
+          </div>
+
           <!-- 动态非战斗场景舞台：静室吐纳 / 野外采药伐木采矿垂钓 / 洞府炼丹锻器烹膳制符 (sw74) -->
           <div class="activity-stage-scene" id="activity-stage-scene" hidden></div>
 
@@ -739,6 +786,6 @@
   <script defer src="./raid-arena.js?v=sw140"></script>
   <script defer src="./item-inspector.js?v=sw146"></script>
   <script defer src="./ink-bagua.js?v=sw161"></script>
-  <script defer src="./sword-idle.js?v=sw161"></script>
+  <script defer src="./sword-idle.js?v=sw162"></script>
 </body>
 </html>

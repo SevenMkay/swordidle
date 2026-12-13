@@ -5553,6 +5553,11 @@
     logs: ['欢迎踏入一剑修仙之路，点击「挥剑」或开启御剑自动历练。'],
     soundOn: readPrefBool('swordidle_sound', false),
     showFloatText: readPrefBool('swordidle_float', true),
+    cardLiteMode: readPrefBool('swordidle_card_lite', false),
+    cardLiteFoeHp: 0,
+    cardLiteFoeMaxHp: 0,
+    cardLiteAreaKey: '',
+    cardLiteHitSeq: 0,
     floatLane: 0,
     audioCtx: null,
     toastTimer: null,
@@ -7447,7 +7452,7 @@
       toast('升仙台暂未开启，请重试', true);
     } finally {
       state.tribulating = false;
-      root.WebGLInkStage?.setPaused?.(document.hidden || state.tab !== 'dao');
+      root.WebGLInkStage?.setPaused?.(shouldPauseWebGL());
       renderAll();
       root.ScheduleModal?.refresh?.();
     }
@@ -8314,7 +8319,9 @@
     const pal = MORPH_PALETTES[state.world?.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
     const vfxColor = sch.color || pal.vfx;
     const ultOpt = { schoolId: sch.id, vfxStyle: sch.vfx_style, skillName: ultNameInit };
-    const clearedRaw = InkVfx.castUlt(vfxColor, ultOpt);
+    const clearedRaw = state.cardLiteMode
+      ? cardLiteHit(Math.round((readAbility().dcMax || 20) * 4.5), true, ultNameInit, true)
+      : InkVfx.castUlt(vfxColor, ultOpt);
     const clearedCnt = typeof clearedRaw === 'number' ? clearedRaw : Number(clearedRaw?.slain || clearedRaw?.cleared || 0);
     if (clearedCnt > 0) {
       addCombo(clearedCnt);
@@ -8370,27 +8377,199 @@
     );
   }
 
+  function shouldPauseWebGL(tabOverride) {
+    const activeTab = tabOverride || state.tab;
+    return Boolean(state.cardLiteMode || document.hidden || activeTab !== 'dao');
+  }
+
+  function syncCardLiteModeUI() {
+    const on = Boolean(state.cardLiteMode);
+    document.body.classList.toggle('is-card-lite', on);
+    const stage = $('#sword-stage');
+    if (stage) stage.classList.toggle('is-card-lite', on);
+    const btn = $('#btn-card-lite-toggle');
+    if (btn) {
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    const lbl = $('#card-lite-toggle-lbl');
+    if (lbl) lbl.textContent = on ? '切3D画卷' : '卡牌省电';
+    root.WebGLInkStage?.setPaused?.(shouldPauseWebGL());
+    const arena = $('#card-clash-arena');
+    const actScene = $('#activity-stage-scene');
+    if (arena) {
+      const inNonCombat = Boolean(actScene && !actScene.hidden);
+      arena.hidden = !on || inNonCombat;
+    }
+  }
+
+  function renderCardClashArena(w) {
+    if (!state.cardLiteMode || !w) return;
+    const arena = $('#card-clash-arena');
+    if (!arena) return;
+    const actScene = $('#activity-stage-scene');
+    const inNonCombat = Boolean(actScene && !actScene.hidden);
+    arena.hidden = inNonCombat;
+    if (inNonCombat) return;
+
+    const self = w.self || {};
+    const zone = w.zone || {};
+    const fs = w.flying_sword || {};
+    const ab = readAbility();
+    const tgt = currentTarget();
+    const activeBoss = w.sword_tomb?.active_battle || null;
+    const activeTrial = !activeBoss ? (w.endless_trial?.active || null) : null;
+    const areaLabel = loreText(String(zone.area_name || zone.area || '青竹山径').replace(/^\d+:/, ''));
+
+    // Hero card
+    const heroAvatar = selfAvatarUrl(w);
+    const hImg = $('#cc-hero-avatar');
+    if (hImg && state.hudCache.ccHeroSrc !== heroAvatar) {
+      state.hudCache.ccHeroSrc = heroAvatar;
+      hImg.src = heroAvatar;
+    }
+    setTextIfChanged('cc-hero-name', String(self.name || '无名剑修').slice(0, 8));
+    setTextIfChanged('cc-hero-realm', String(w.ascension?.realm_name || realmByLevel(ab.lv)));
+    setTextIfChanged('cc-hero-sword', `+${Number(fs.forge_lv || 0)}`);
+    const heroHp = Math.max(0, Math.round(Number(self.hp ?? ab.hp ?? ab.maxHp ?? 100)));
+    const heroMaxHp = Math.max(1, Math.round(Number(self.max_hp ?? ab.maxHp ?? 100)));
+    const heroPct = Math.max(0, Math.min(100, Math.round((heroHp / heroMaxHp) * 100)));
+    const hFill = $('#cc-hero-hp-fill');
+    if (hFill) hFill.style.width = `${heroPct}%`;
+    setTextIfChanged('cc-hero-hp-txt', `${fmtNum(heroHp)} / ${fmtNum(heroMaxHp)}`);
+
+    // Foe card
+    const mobSprite = mobSpriteUrl(tgt.name);
+    const fImg = $('#cc-foe-avatar');
+    if (fImg && state.hudCache.ccFoeSrc !== mobSprite) {
+      state.hudCache.ccFoeSrc = mobSprite;
+      fImg.src = mobSprite;
+    }
+    const foeCard = $('#cc-foe-card');
+    if (foeCard) foeCard.classList.toggle('is-boss', Boolean(tgt.boss || activeTrial));
+    const areaKey = `${zone.area || ''}:${tgt.name || ''}:${activeBoss ? activeBoss.boss_id : ''}`;
+    const foeBaseMax = tgt.boss
+      ? Math.max(1, Number(activeBoss?.max_hp ?? tgt.maxHp ?? 1000))
+      : Math.max(60, Number(tgt.maxHp || 100), Math.round((ab.dcMax || 18) * 3.8));
+    if (state.cardLiteAreaKey !== areaKey || state.cardLiteFoeMaxHp <= 0) {
+      state.cardLiteAreaKey = areaKey;
+      state.cardLiteFoeMaxHp = foeBaseMax;
+      state.cardLiteFoeHp = tgt.boss ? Math.max(1, Number(activeBoss?.hp ?? tgt.hp ?? foeBaseMax)) : foeBaseMax;
+    } else if (tgt.boss) {
+      state.cardLiteFoeMaxHp = foeBaseMax;
+      state.cardLiteFoeHp = Math.max(0, Number(activeBoss?.hp ?? tgt.hp ?? 0));
+    }
+    const fPct = Math.max(0, Math.min(100, Math.round((state.cardLiteFoeHp / Math.max(1, state.cardLiteFoeMaxHp)) * 100)));
+    const fFill = $('#cc-foe-hp-fill');
+    if (fFill) fFill.style.width = `${fPct}%`;
+    setTextIfChanged('cc-foe-name', String(tgt.name || '山海妖兽'));
+    setTextIfChanged('cc-foe-badge', tgt.boss ? '王' : (activeTrial ? '潮' : (tgt.elite ? '精' : '妖')));
+    setTextIfChanged('cc-foe-realm', String(w.target?.realm_name || tgt.realmName || areaLabel));
+    setTextIfChanged('cc-foe-hp-txt', `${fmtNum(Math.max(0, Math.round(state.cardLiteFoeHp)))} / ${fmtNum(Math.round(state.cardLiteFoeMaxHp))}`);
+
+    const sqCnt = Number(w.squad_idle?.member_count || 1);
+    const modeLbl = activeBoss
+      ? `剑冢第${activeBoss.layer}重 · 妖王战`
+      : activeTrial
+        ? '无尽试炼 · 30秒割草'
+        : `${areaLabel} · ${w.squad_idle?.mode === 'squad' ? `组队 ${sqCnt}/5` : '单刷'}`;
+    setTextIfChanged('cc-arena-area', modeLbl);
+    const waveSlain = Number(zone.wave_slain || 0);
+    const waveTarget = Math.max(1, Number(zone.wave_target || 10));
+    setTextIfChanged('cc-wave-txt', tgt.boss ? '妖王攻坚中' : `妖潮波次 ${waveSlain}/${waveTarget}`);
+    setTextIfChanged('cc-kills-txt', `已斩 ${fmtNum(zone.kills || zone.session_kills || state.localKills || 0)}`);
+  }
+
+  function triggerCardClashAnim(dmg, crit, skillLabel, slain, doCounter) {
+    const hCard = $('#cc-hero-card');
+    const fCard = $('#cc-foe-card');
+    const dmgEl = $('#cc-clash-dmg');
+    const skEl = $('#cc-clash-skill');
+    const vsEl = $('#cc-vs-emblem');
+    if (hCard) {
+      hCard.classList.remove('is-bump-right', 'is-hit-left');
+      void hCard.offsetWidth;
+      hCard.classList.add('is-bump-right');
+    }
+    if (fCard) {
+      fCard.classList.remove('is-hit-right', 'is-bump-left', 'is-ko');
+      void fCard.offsetWidth;
+      fCard.classList.add(slain > 0 ? 'is-ko' : 'is-hit-right');
+    }
+    if (dmgEl) {
+      dmgEl.textContent = crit ? `暴击 -${fmtNum(dmg)}!` : `-${fmtNum(dmg)}`;
+      dmgEl.classList.toggle('is-crit', Boolean(crit));
+      dmgEl.classList.remove('is-pop');
+      void dmgEl.offsetWidth;
+      dmgEl.classList.add('is-pop');
+    }
+    if (skEl) skEl.textContent = slain > 0 ? `斩杀 ×${slain}` : String(skillLabel || '御剑撞击');
+    if (vsEl) {
+      vsEl.classList.remove('is-pop');
+      void vsEl.offsetWidth;
+      vsEl.classList.add('is-pop');
+    }
+    if (doCounter && slain === 0 && fCard && hCard) {
+      setTimeout(() => {
+        if (!state.cardLiteMode) return;
+        fCard.classList.remove('is-hit-right', 'is-bump-left');
+        hCard.classList.remove('is-bump-right', 'is-hit-left');
+        void fCard.offsetWidth;
+        fCard.classList.add('is-bump-left');
+        hCard.classList.add('is-hit-left');
+      }, 170);
+    }
+  }
+
+  function cardLiteHit(dmg, crit, skillLabel, isUlt = false) {
+    const w = state.world;
+    const isBoss = Boolean(w?.sword_tomb?.active_battle);
+    const isTrial = Boolean(w?.endless_trial?.active);
+    let slain = 0;
+    if (state.cardLiteFoeMaxHp <= 0) {
+      const ab = readAbility();
+      state.cardLiteFoeMaxHp = Math.max(60, Math.round((ab.dcMax || 18) * 3.8));
+      state.cardLiteFoeHp = state.cardLiteFoeMaxHp;
+    }
+    if (!isBoss) {
+      state.cardLiteFoeHp = Math.max(0, state.cardLiteFoeHp - dmg);
+      if (state.cardLiteFoeHp <= 0) {
+        slain = isUlt ? 3 : (isTrial ? 2 : 1);
+        state.cardLiteFoeHp = state.cardLiteFoeMaxHp;
+      }
+      const fPct = Math.max(0, Math.min(100, Math.round((state.cardLiteFoeHp / Math.max(1, state.cardLiteFoeMaxHp)) * 100)));
+      const fFill = $('#cc-foe-hp-fill');
+      if (fFill) fFill.style.width = `${fPct}%`;
+      setTextIfChanged('cc-foe-hp-txt', `${fmtNum(Math.round(state.cardLiteFoeHp))} / ${fmtNum(Math.round(state.cardLiteFoeMaxHp))}`);
+    }
+    state.cardLiteHitSeq = (state.cardLiteHitSeq || 0) + 1;
+    triggerCardClashAnim(dmg, crit, skillLabel, slain, (state.cardLiteHitSeq % 2) === 0);
+    return { slain, hitCount: 1, specialSlain: null, shieldBroken: false };
+  }
+
   function triggerSlashVisual(manual = true, swipeAngle = null) {
     const center = $('#sword-center');
     const arc = $('#slash-arc');
     const foe = $('#foe-panel');
     const pal = MORPH_PALETTES[state.world?.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
-    if (center) {
-      center.classList.remove('is-slashing');
-      void center.offsetWidth;
-      center.classList.add('is-slashing');
-      setTimeout(() => center.classList.remove('is-slashing'), 160);
-    }
-    if (arc) {
-      arc.classList.remove('play');
-      void arc.offsetWidth;
-      arc.classList.add('play');
-    }
-    if (foe) {
-      foe.classList.remove('is-hit');
-      void foe.offsetWidth;
-      foe.classList.add('is-hit');
-      setTimeout(() => foe.classList.remove('is-hit'), 130);
+    if (!state.cardLiteMode) {
+      if (center) {
+        center.classList.remove('is-slashing');
+        void center.offsetWidth;
+        center.classList.add('is-slashing');
+        setTimeout(() => center.classList.remove('is-slashing'), 160);
+      }
+      if (arc) {
+        arc.classList.remove('play');
+        void arc.offsetWidth;
+        arc.classList.add('play');
+      }
+      if (foe) {
+        foe.classList.remove('is-hit');
+        void foe.offsetWidth;
+        foe.classList.add('is-hit');
+        setTimeout(() => foe.classList.remove('is-hit'), 130);
+      }
     }
     const crit = manual ? Math.random() < 0.32 : Math.random() < 0.22;
     const ab = readAbility();
@@ -8400,7 +8579,9 @@
     const angleArg = (typeof swipeAngle === 'number' && Number.isFinite(swipeAngle)) ? swipeAngle : undefined;
     const vfxColor = sch.color || pal.vfx;
     const schoolOpt = { schoolId: sch.id, vfxStyle: sch.vfx_style, skillName: sch.skills.basic?.name || '淬锋剑斩' };
-    const cleave = InkVfx.cleaveHorde(dmg, crit, isIncarnateMode(), vfxColor, pal.vfx2, angleArg, schoolOpt) || { slain: 0, hitCount: 0 };
+    const cleave = state.cardLiteMode
+      ? cardLiteHit(dmg, crit, schoolOpt.skillName, false)
+      : (InkVfx.cleaveHorde(dmg, crit, isIncarnateMode(), vfxColor, pal.vfx2, angleArg, schoolOpt) || { slain: 0, hitCount: 0 });
     const spSlain = cleave.specialSlain || null;
     const hasSpecialSlain = Boolean(
       spSlain && ((spSlain.treasure || 0) > 0 || (spSlain.shield || 0) > 0 || (spSlain.split || 0) > 0)
@@ -9577,8 +9758,12 @@
 
     if (spec.mode === 'hunt') {
       sceneEl.hidden = true;
+      syncCardLiteModeUI();
+      if (state.cardLiteMode) renderCardClashArena(w);
       return;
     }
+    const ccArenaHide = $('#card-clash-arena');
+    if (ccArenaHide) ccArenaHide.hidden = true;
     sceneEl.hidden = false;
     const sch = w.xx?.schedule || {};
     const expHr = Number(sch.exp_per_hr || 0);
@@ -10426,36 +10611,41 @@
       ? String(activeBoss.realm_name || matchedActiveBoss?.realm_name || getBossRealmName(activeBoss))
       : '';
 
-    // 同步 60fps WebGL 三渲二水墨主舞台配置（三段式演化 + 六大专精 3D 飞剑 + 5 人剑阵 + 妖王/无尽狂潮 + 异兽事件）
-    InkVfx.syncHordeConfig({
-      spriteUrl: mobSprite,
-      areaId: zone.area,
-      areaName: tgt.name,
-      areaSpecies: w.target?.species || curAreaObj?.species || '',
-      realmStage: rStage,
-      onSpecialSpawn: handleSpecialSpawnNotice,
-      eliteWave: !!zone.elite_wave || tgt.elite || !!activeTrial,
-      bossMode: !!activeBoss || !!tgt.boss,
-      bossLife: Number(activeBoss?.hp ?? tgt.hp) / Math.max(1, Number(activeBoss?.max_hp ?? tgt.maxHp)),
-      bossRealmStage,
-      bossFormStage,
-      bossSpecies: activeBoss?.species || '',
-      bossRealmName,
-      trialMode: !!activeTrial,
-      baseHp: tgt.boss ? Math.max(40, Math.round(tgt.maxHp * 0.16)) : Math.max(tgt.maxHp, Math.round((readAbility()?.dcMax || 18) * 4.8)),
-      arcUnlocked: unlockedSkills.includes('arc'),
-      wheelEnabled: unlockedSkills.includes('wheel'),
-      bladeColor: curSpecFor3D?.color || sch.color || pal.vfx,
-      schoolId: sch.id,
-      vfxStyle: sch.vfx_style,
-      schoolColor: sch.color,
-      partyAllies: isSquadActive(w) ? (party.allies || []) : [],
-      isIncarnate: incarnateFor3D,
-      swordShape: swordShapeFor3D,
-      customSword: fs.custom_sword || null,
-      palette: { ...pal, edge: curSpecFor3D?.color || pal.edge, vfx: curSpecFor3D?.color || pal.vfx },
-      hideJunkDrops: readHideJunkDrops(w),
-    });
+    syncCardLiteModeUI();
+    if (state.cardLiteMode) {
+      renderCardClashArena(w);
+    } else {
+      // 同步 60fps WebGL 三渲二水墨主舞台配置（三段式演化 + 六大专精 3D 飞剑 + 5 人剑阵 + 妖王/无尽狂潮 + 异兽事件）
+      InkVfx.syncHordeConfig({
+        spriteUrl: mobSprite,
+        areaId: zone.area,
+        areaName: tgt.name,
+        areaSpecies: w.target?.species || curAreaObj?.species || '',
+        realmStage: rStage,
+        onSpecialSpawn: handleSpecialSpawnNotice,
+        eliteWave: !!zone.elite_wave || tgt.elite || !!activeTrial,
+        bossMode: !!activeBoss || !!tgt.boss,
+        bossLife: Number(activeBoss?.hp ?? tgt.hp) / Math.max(1, Number(activeBoss?.max_hp ?? tgt.maxHp)),
+        bossRealmStage,
+        bossFormStage,
+        bossSpecies: activeBoss?.species || '',
+        bossRealmName,
+        trialMode: !!activeTrial,
+        baseHp: tgt.boss ? Math.max(40, Math.round(tgt.maxHp * 0.16)) : Math.max(tgt.maxHp, Math.round((readAbility()?.dcMax || 18) * 4.8)),
+        arcUnlocked: unlockedSkills.includes('arc'),
+        wheelEnabled: unlockedSkills.includes('wheel'),
+        bladeColor: curSpecFor3D?.color || sch.color || pal.vfx,
+        schoolId: sch.id,
+        vfxStyle: sch.vfx_style,
+        schoolColor: sch.color,
+        partyAllies: isSquadActive(w) ? (party.allies || []) : [],
+        isIncarnate: incarnateFor3D,
+        swordShape: swordShapeFor3D,
+        customSword: fs.custom_sword || null,
+        palette: { ...pal, edge: curSpecFor3D?.color || pal.edge, vfx: curSpecFor3D?.color || pal.vfx },
+        hideJunkDrops: readHideJunkDrops(w),
+      });
+    }
     updateMobileBossChestButton();
 
     const tagEl = $('#foe-tag');
@@ -14959,6 +15149,12 @@
               <span>${state.showFloatText ? '开' : '关'}</span>
             </button>
           </div>
+          <div class="v2-zen-row">
+            <span>极简卡牌撞击（省电防卡顿）</span>
+            <button type="button" class="settings-switch ${state.cardLiteMode ? 'is-on' : ''}" data-set-act="toggle_card_lite" aria-pressed="${state.cardLiteMode ? 'true' : 'false'}">
+              <span>${state.cardLiteMode ? '开' : '关'}</span>
+            </button>
+          </div>
         </div>
 
         <div class="v2-zen-sec-title">存档与重温</div>
@@ -15094,7 +15290,7 @@
       settingsBtn.classList.toggle('is-active', next === 'settings');
       settingsBtn.setAttribute('aria-pressed', next === 'settings' ? 'true' : 'false');
     }
-    root.WebGLInkStage?.setPaused?.(document.hidden || next !== 'dao');
+    root.WebGLInkStage?.setPaused?.(shouldPauseWebGL(next));
     if (next !== 'dao') {
       SwipeTrail.clear();
       closeMobileStateSwitcher();
@@ -15159,7 +15355,29 @@
       }
     });
     document.addEventListener('visibilitychange', () => {
-      root.WebGLInkStage?.setPaused?.(document.hidden || state.tab !== 'dao');
+      root.WebGLInkStage?.setPaused?.(shouldPauseWebGL());
+    });
+
+    // 极简头像卡牌撞击模式一键切换 + 卡牌舞台轻点出剑
+    $('#btn-card-lite-toggle')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.cardLiteMode = !state.cardLiteMode;
+      writePrefBool('swordidle_card_lite', state.cardLiteMode);
+      syncCardLiteModeUI();
+      if (state.cardLiteMode && state.world) renderCardClashArena(state.world);
+      else setTimeout(() => { InkVfx.resize(); SwipeTrail.resize(); }, 50);
+      playSwordChime('normal');
+      toast(state.cardLiteMode ? '已切至「极简卡牌撞击」模式（0 GPU 极致省电）' : '已切回「3D 水墨画卷」模式');
+    });
+    $('#card-clash-arena')?.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      void handleManualSlash();
+    });
+    $('#card-clash-arena')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        void handleManualSlash();
+      }
     });
 
     // 指尖划剑 + 舞台轻点锁敌连续御剑施法 (sw63)
@@ -15961,7 +16179,7 @@
           $$('.tab-pane').forEach((p) => p.classList.toggle('is-active', p.id === 'pane-dao'));
           $$('.nav-item').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === 'dao'));
           $('#btn-open-settings')?.classList.remove('is-active');
-          root.WebGLInkStage?.setPaused?.(false);
+          root.WebGLInkStage?.setPaused?.(shouldPauseWebGL('dao'));
           applySession(res);
           const tombOv = $('#tomb-draw-overlay');
           if (tombOv && tombOv.hidden) openTombDraw();
@@ -16238,6 +16456,15 @@
         }
         renderSettingsTab();
         toast(state.showFloatText ? '已开启战斗飘字' : '已关闭战斗飘字（纯粹水墨）');
+        return;
+      }
+
+      if (act === 'toggle_card_lite') {
+        state.cardLiteMode = !state.cardLiteMode;
+        writePrefBool('swordidle_card_lite', state.cardLiteMode);
+        syncCardLiteModeUI();
+        renderSettingsTab();
+        toast(state.cardLiteMode ? '已开启极简头像卡牌撞击（省电防卡顿）' : '已切回 3D 水墨画卷舞台');
         return;
       }
 
@@ -18238,7 +18465,7 @@
 
     // 三段式实时自动助战与剑技演武定时器（剑胚助战 / 游龙穿刺 / 回旋剑轮）
     state.skillTickTimer = setInterval(() => {
-      if (document.hidden || state.tribulating || state.tab !== 'dao' || !state.world) return;
+      if (document.hidden || state.tribulating || state.tab !== 'dao' || !state.world || state.cardLiteMode) return;
       const now = Date.now();
       const evo = state.world.sword_evolution || {};
       const rStage = Number(evo.realm_stage ?? 0);
