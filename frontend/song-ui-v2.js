@@ -258,20 +258,15 @@
     return `<img class="v2-equip-ink-img${isEmpty ? ' is-empty-ghost' : ''}" src="${url}" alt="${alt}" loading="eager" decoding="async">`;
   }
 
-  function craftEmblemSvg(station, itemHint) {
+  function craftEmblemSvg(station, itemHint, itemId) {
     const key = String(station || 'herb').toLowerCase();
     const hint = String(itemHint || '');
+    const rawId = String(itemId || '');
 
-    // 锻造/炼金若对应真实装备、灵饰或五艺工具，直接使用全量水墨图谱 PNG
-    if (key === 'forge' || key === 'smelt' || key === 'alchemy' || key === 'jewelry') {
-      const toolId = resolveToolId('', hint);
-      if (toolId) {
-        return `<span class="v2-craft-art-wrap"><img class="v2-craft-ink-img" src="./assets/equip-ink/${toolId}.png?v=${EQUIP_ART_VER}" alt="${esc(hint)}" loading="lazy" decoding="async"></span>`;
-      }
-      if (/剑|袍|冠|腕|带|履|佩|戒|链/.test(hint) && !/丹|散|露|膏|符|锭|砂|液|茶|羹|汤/.test(hint)) {
-        const eqUrl = resolveEquipArtUrl('', null, hint);
-        return `<span class="v2-craft-art-wrap"><img class="v2-craft-ink-img" src="${eqUrl}" alt="${esc(hint)}" loading="lazy" decoding="async"></span>`;
-      }
+    // 优先解析为全量水墨实图（五艺工具 / 装备灵饰 / 120 种物品材料）
+    const artUrl = resolveItemArtUrl(rawId, hint, key);
+    if (artUrl) {
+      return `<span class="v2-craft-art-wrap"><img class="v2-craft-ink-img" src="${artUrl}" alt="${esc(hint)}" loading="lazy" decoding="async"></span>`;
     }
 
     if (key === 'herb') {
@@ -738,6 +733,343 @@
     return '太极·主角';
   }
 
+  const MOB_INK_VER = 'mob1';
+  const MOB_INK_SPECIES = new Set([
+    'moss_stag', 'jade_mantis', 'brocade_koi', 'reed_heron', 'tea_badger', 'flame_fox',
+    'spider_demon', 'river_crab', 'serpent_demon', 'grave_raven', 'soul_lamp', 'cave_bat',
+    'stone_ram', 'bronze_beetle', 'seal_turtle', 'ember_newt', 'ash_scorpion', 'sun_kite',
+    'snow_wolf', 'moon_owl', 'ice_hare', 'lotus_moth', 'pod_imp', 'lotus_demon',
+    'old_huai', 'bone_regent', 'rime_ape', 'cinder_lord', 'ink_jiao', 'shield_guard',
+    'jade_qilin', 'nine_marsh', 'west_tiger', 'dawn_feng', 'storm_long', 'taixu_lord',
+    'bamboo_puppet', 'boar_demon', 'ink_toad', 'treasure_toad', 'sword_ghost', 'golem',
+    'frost_wraith', 'sun_coil', 'shade_parasol', 'moon_ribs',
+  ]);
+  const MOB_INK_ALIAS = {
+    treasure: 'treasure_toad',
+    shield: 'shield_guard',
+    split: 'taixu_lord',
+    mini: 'taixu_lord',
+    boss: 'old_huai',
+    tomb_1: 'old_huai',
+    tomb_2: 'bone_regent',
+    tomb_3: 'rime_ape',
+    tomb_4: 'cinder_lord',
+    tomb_5: 'ink_jiao',
+    bamboo_realm: 'bamboo_puppet',
+    frost_realm: 'frost_wraith',
+    taixu_realm: 'taixu_lord',
+  };
+  const MOB_INK_NAME_RULES = [
+    [/苍木麒麟|麒麟/, 'jade_qilin'],
+    [/千年枯槐|枯槐妖王|枯槐/, 'old_huai'],
+    [/九泽三首蛇|三首蛇/, 'nine_marsh'],
+    [/幽冥剑骨|剑骨王|古冢剑骨|剑骨|骷髅/, 'bone_regent'],
+    [/凛天白虎|白虎|虎/, 'west_tiger'],
+    [/霜甲玄猿|玄猿|雪猿|猿/, 'rime_ape'],
+    [/焚天丹凰|丹凰|凤凰|凰/, 'dawn_feng'],
+    [/赤炎古魔|古魔尊|魔尊|古魔/, 'cinder_lord'],
+    [/应天金鳞龙|金鳞龙|鸿蒙妖龙|妖龙/, 'storm_long'],
+    [/太虚玄墨蛟龙|玄墨蛟龙|蛟龙|蛟|龙/, 'ink_jiao'],
+    [/妖王护卫|玄甲魔将|黑风妖卒|妖卒|妖将|护卫/, 'shield_guard'],
+    [/太虚阵尊|裂魂墨影|鸿蒙道影|子影|道影|墨影/, 'taixu_lord'],
+    [/玄霜阵魔|霜灵|九霄雷灵/, 'frost_wraith'],
+    [/食日环虺|环虺|虺/, 'sun_coil'],
+    [/夜游伞灵|伞灵/, 'shade_parasol'],
+    [/镂月骨鲲|骨鲲|鲲/, 'moon_ribs'],
+    [/苔角灵鹿|灵鹿|鹿/, 'moss_stag'],
+    [/翠刃螳|螳螂|螳/, 'jade_mantis'],
+    [/洄波锦鲤|锦鲤|鲤/, 'brocade_koi'],
+    [/寒芦鹭|芦鹭|鹭/, 'reed_heron'],
+    [/茶山獾|獾/, 'tea_badger'],
+    [/赤狐|多钩猫|钉耙猫|狐|狸|山魈|猫/, 'flame_fox'],
+    [/蚀骨玄蛛|毒母|蜘蛛|玄蛛|蛛/, 'spider_demon'],
+    [/青岩河将|河将|蟹/, 'river_crab'],
+    [/寒潭玄蛇|潭蛇|玄蛇|蛇/, 'serpent_demon'],
+    [/衔骨鸦|乌鸦|鸦/, 'grave_raven'],
+    [/引魂灯|魂灯|灯/, 'soul_lamp'],
+    [/赤耳夜蝠|夜蝠|蝙蝠|蝠/, 'cave_bat'],
+    [/盘角岩羊|岩羊|羊/, 'stone_ram'],
+    [/铜甲兜虫|兜虫|甲虫|虫/, 'bronze_beetle'],
+    [/负印龟|玄龟|龟/, 'seal_turtle'],
+    [/火纹蜥|火蜥|蜥/, 'ember_newt'],
+    [/焦尾蝎|毒蝎|蝎/, 'ash_scorpion'],
+    [/赤羽鸢|血鸢|鸢|鹰/, 'sun_kite'],
+    [/踏雪狼|雪狼|狼/, 'snow_wolf'],
+    [/望月枭|夜枭|枭/, 'moon_owl'],
+    [/霜耳玉兔|玉兔|兔/, 'ice_hare'],
+    [/碧翅莲蝶|莲蝶|蝶|蛾/, 'lotus_moth'],
+    [/莲蓬童子|莲童|童子/, 'pod_imp'],
+    [/妖莲魔将|妖莲|莲妖|莲|花|藤/, 'lotus_demon'],
+    [/聚宝蟾|金蟾/, 'treasure_toad'],
+    [/墨蟾|蛤蟆|蟾|蛙/, 'ink_toad'],
+    [/妖彘|野猪|猪/, 'boar_demon'],
+    [/残剑魂|剑魂|阴煞尸傀|尸傀|僵尸/, 'sword_ghost'],
+    [/太虚石傀|太虚石魔|太虚神傀|石傀|石魔|巨像|石/, 'golem'],
+    [/青竹剑灵傀|枯木剑傀|竹傀|枯木|稻草|剑傀|傀/, 'bamboo_puppet'],
+  ];
+
+  function resolveMobArtUrl(name, species) {
+    const sp = String(species || '').trim().toLowerCase();
+    if (sp) {
+      if (MOB_INK_SPECIES.has(sp)) return `./assets/mob-ink/mob_${sp}.png?v=${MOB_INK_VER}`;
+      if (MOB_INK_ALIAS[sp]) return `./assets/mob-ink/mob_${MOB_INK_ALIAS[sp]}.png?v=${MOB_INK_VER}`;
+    }
+    const s = String(name || '');
+    for (const [re, id] of MOB_INK_NAME_RULES) {
+      if (re.test(s)) return `./assets/mob-ink/mob_${id}.png?v=${MOB_INK_VER}`;
+    }
+    return `./assets/mob-ink/mob_bamboo_puppet.png?v=${MOB_INK_VER}`;
+  }
+
+  const ITEM_INK_VER = 'item1';
+  const ITEM_INK_IDS = new Set([
+    'copper_ore', 'tin_ore', 'iron_ore', 'dark_iron_ore', 'spirit_silver_ore', 'star_iron_ore',
+    'pine_wood', 'birch_wood', 'green_bamboo', 'ancient_sandalwood', 'thunder_wood', 'cinnabar',
+    'spirit_grass', 'cloud_flower', 'red_ganoderma', 'nine_leaf_ginseng', 'heaven_lotus', 'essence_refine_dew',
+    'spirit_crucian', 'spirit_carp', 'silver_trout', 'gold_carp', 'taixu_fish', 'jade_shard',
+    'bronze_ingot', 'iron_ingot', 'dark_iron_ingot', 'mithril_ingot', 'star_ingot', 'pill_dreg',
+    'ess_metal', 'ess_wood', 'ess_water', 'ess_fire', 'ess_earth', 'universal_taixu_crystal',
+    'sand_t1', 'sand_t2', 'sand_t3', 'repair_paste_t1', 'repair_paste_t2', 'repair_paste_t3',
+    'beast_bone', 'hard_bone', 'spirit_bone', 'beast_hide', 'hard_hide', 'spirit_hide',
+    'beast_meat', 'hard_meat', 'spirit_meat', 'yao_bone_t4', 'yao_blood_t4', 'yao_scale_t4',
+    'yao_heart_t5', 'yao_horn_t5', 'yao_feather_t5', 'core_taichu_marrow', 'core_chaos_star', 'core_thunder_crystal',
+    'gem_qingtian', 'gem_agate', 'gem_pearl', 'gem_star', 'exotic_ice', 'exotic_soil',
+    'chest_wood', 'chest_bronze', 'chest_jade', 'manual_sword_scroll', 'recast_stone', 'array_jade',
+    'lotus_dew', 'sword_tea', 'crimson_fruit', 'star_jade', 'xuantie', 'jindan',
+    'talisman_paper', 'tal_appraise', 'tal_protect', 'tal_lucky', 'tal_metal', 'tal_wood',
+    'tal_water', 'tal_fire', 'tal_earth', 'monthly_card', 'wh_expand', 'bag_expand',
+    'pill_cult_t1', 'pill_cult_t2', 'pill_cult_t3', 'pill_cult_t4', 'bagua_reset_pill', 'rename_scroll',
+    'pill_break_t0', 'pill_break_t1', 'pill_break_t2', 'pill_break_t3', 'pill_trib_t1', 'pill_trib_t2',
+    'pill_trib_t3', 'pill_trib_t4', 'pill_hp_t1', 'pill_mp_t1', 'pill_hp_t2', 'pill_mp_t2',
+    'pill_hp_t3', 'pill_mp_t3', 'food_hp_t1', 'food_combat_t1', 'food_qi_t1', 'food_hp_t2',
+    'food_combat_t2', 'food_hp_t3', 'food_qi_t3', 'food_combat_t4', 'food_hp_t4', 'food_qi_t4',
+  ]);
+  const ITEM_INK_ALIAS = {
+    cinnabar_vein: 'cinnabar',
+    treasure_t1: 'chest_wood',
+    treasure_t2: 'chest_bronze',
+    treasure_t3: 'chest_jade',
+    treasure_t4: 'gem_star',
+    mk_spirit_grass: 'spirit_grass',
+    mk_pine_wood: 'pine_wood',
+    mk_copper_ore: 'copper_ore',
+    mk_iron_ore: 'iron_ore',
+    mk_bronze_ingot: 'bronze_ingot',
+    mk_spirit_crucian: 'spirit_crucian',
+    mk_cinnabar: 'cinnabar',
+    mk_tal_appraise: 'tal_appraise',
+    mk_tal_protect: 'tal_protect',
+    mk_stage_sand: 'sand_t1',
+    mk_wh_expand: 'wh_expand',
+    wh_expand_20: 'wh_expand',
+    bag_expand_12: 'bag_expand',
+    tal_protect_pack: 'tal_protect',
+    tal_lucky_pack: 'tal_lucky',
+    tal_thunder_lucky: 'tal_lucky',
+    tal_thunder_paper: 'talisman_paper',
+    tal_paper: 'talisman_paper',
+    refine_dew_pack: 'essence_refine_dew',
+    alch_yao_blood_hp: 'pill_hp_t3',
+    forge_repair_t1: 'repair_paste_t1',
+    forge_repair_t2: 'repair_paste_t2',
+    forge_repair_t3: 'repair_paste_t3',
+    forge_star_sand: 'sand_t3',
+    smelt_silver_ingot: 'dark_iron_ingot',
+    hp_small: 'pill_hp_t1',
+    hp_mid: 'pill_hp_t2',
+    mp_spirit: 'pill_mp_t1',
+    buff_atk: 'pill_break_t1',
+    buff_def: 'pill_break_t2',
+    buff_exp: 'pill_cult_t2',
+    break_pill: 'pill_break_t0',
+    peiyuan: 'pill_cult_t1',
+    juling: 'pill_cult_t2',
+    ward_talisman: 'tal_protect',
+    qingling: 'spirit_grass',
+    lingcao: 'spirit_grass',
+    qinglian: 'heaven_lotus',
+    ninglu: 'cloud_flower',
+    zhusha: 'crimson_fruit',
+    chiyan: 'crimson_fruit',
+    lingzhi: 'red_ganoderma',
+    binglian: 'exotic_ice',
+    xuanbing: 'exotic_ice',
+    jianlan: 'nine_leaf_ginseng',
+    hongmeng: 'heaven_lotus',
+  };
+  const ITEM_INK_NAME_RULES = [
+    [/太虚龙鱼宴/, 'food_hp_t4'],
+    [/金鳞淬剑炙/, 'food_combat_t4'],
+    [/九叶养神汤/, 'food_qi_t4'],
+    [/灵兽参王汤/, 'food_qi_t3'],
+    [/银鳟玉芝羹/, 'food_hp_t3'],
+    [/玄火灵肉炙/, 'food_combat_t2'],
+    [/云花灵鲤煲/, 'food_hp_t2'],
+    [/青草养气汤/, 'food_qi_t1'],
+    [/炙烤妖兽肉/, 'food_combat_t1'],
+    [/清炖灵鲫羹/, 'food_hp_t1'],
+    [/赤渊妖血回春丹|筑基回春丹/, 'pill_hp_t3'],
+    [/筑基回灵丹/, 'pill_mp_t3'],
+    [/赤芝回春丹/, 'pill_hp_t2'],
+    [/赤芝回灵丹/, 'pill_mp_t2'],
+    [/回春丹|止血散/, 'pill_hp_t1'],
+    [/回灵丹|聚气散/, 'pill_mp_t1'],
+    [/结婴丹/, 'pill_trib_t4'],
+    [/金液还丹/, 'pill_trib_t3'],
+    [/筑基丹/, 'pill_trib_t2'],
+    [/引气破境丹/, 'pill_trib_t1'],
+    [/金丹晋阶丹/, 'pill_break_t3'],
+    [/筑基晋阶丹/, 'pill_break_t2'],
+    [/炼气晋阶丹|破甲丹/, 'pill_break_t1'],
+    [/炼体晋阶丹|聚气晋阶丹|金刚丹/, 'pill_break_t0'],
+    [/养婴丹/, 'pill_cult_t4'],
+    [/凝元丹/, 'pill_cult_t3'],
+    [/养元丹|聚灵丹/, 'pill_cult_t2'],
+    [/聚气丹|培元丹/, 'pill_cult_t1'],
+    [/易脉洗髓丹/, 'bagua_reset_pill'],
+    [/护体金丹|金丹/, 'jindan'],
+    [/丹渣/, 'pill_dreg'],
+    [/青云仙籍月卡|仙玉月卡|月卡/, 'monthly_card'],
+    [/灵仓扩充|灵仓扩容|扩容券/, 'wh_expand'],
+    [/乾坤行囊袋|行囊袋/, 'bag_expand'],
+    [/易名青玉帖|易名/, 'rename_scroll'],
+    [/鉴宝符/, 'tal_appraise'],
+    [/护器符|护身灵符/, 'tal_protect'],
+    [/幸运符/, 'tal_lucky'],
+    [/锐金符/, 'tal_metal'],
+    [/青木符/, 'tal_wood'],
+    [/玄水符/, 'tal_water'],
+    [/烈火符/, 'tal_fire'],
+    [/厚土符/, 'tal_earth'],
+    [/紫霄符纸|符纸/, 'talisman_paper'],
+    [/玄灵养器膏/, 'repair_paste_t3'],
+    [/精炼养器膏/, 'repair_paste_t2'],
+    [/养器膏/, 'repair_paste_t1'],
+    [/玄晶砂/, 'sand_t3'],
+    [/精钢砂/, 'sand_t2'],
+    [/淬火砂|强化砂/, 'sand_t1'],
+    [/星辰锭/, 'star_ingot'],
+    [/秘银锭/, 'mithril_ingot'],
+    [/玄铁锭/, 'dark_iron_ingot'],
+    [/铁锭/, 'iron_ingot'],
+    [/青铜锭/, 'bronze_ingot'],
+    [/星辰铁/, 'star_iron_ore'],
+    [/秘银矿/, 'spirit_silver_ore'],
+    [/玄铁矿/, 'dark_iron_ore'],
+    [/精铁矿/, 'iron_ore'],
+    [/白锡矿/, 'tin_ore'],
+    [/赤铜矿/, 'copper_ore'],
+    [/淬剑玄铁/, 'xuantie'],
+    [/装备重铸石|重铸石/, 'recast_stone'],
+    [/阵盘灵玉/, 'array_jade'],
+    [/太虚混元晶/, 'universal_taixu_crystal'],
+    [/金精/, 'ess_metal'],
+    [/木灵/, 'ess_wood'],
+    [/水魄/, 'ess_water'],
+    [/火晶/, 'ess_fire'],
+    [/土髓/, 'ess_earth'],
+    [/雷击木|雷击枯林/, 'thunder_wood'],
+    [/古檀木|古檀/, 'ancient_sandalwood'],
+    [/青竹|幽篁青竹/, 'green_bamboo'],
+    [/灵桦木|灵桦/, 'birch_wood'],
+    [/灵松木|灵松/, 'pine_wood'],
+    [/朱砂|丹砂/, 'cinnabar'],
+    [/天灵芝|碧叶青莲|鸿蒙仙芽/, 'heaven_lotus'],
+    [/九叶参|九叶剑兰/, 'nine_leaf_ginseng'],
+    [/赤芝|紫霄灵芝/, 'red_ganoderma'],
+    [/云花|凝露草/, 'cloud_flower'],
+    [/灵草|青灵草|灵叶草/, 'spirit_grass'],
+    [/凝品灵露/, 'essence_refine_dew'],
+    [/青莲灵露/, 'lotus_dew'],
+    [/剑冢寒茶/, 'sword_tea'],
+    [/千年朱果|朱砂灵果|赤炎花/, 'crimson_fruit'],
+    [/太虚星玉/, 'star_jade'],
+    [/太虚龙鱼|太虚仙瀑/, 'taixu_fish'],
+    [/金鳞灵鱼|星渊灵池/, 'gold_carp'],
+    [/银鳟|寒渊深水/, 'silver_trout'],
+    [/灵鲤|云雾灵潭/, 'spirit_carp'],
+    [/灵鲫|墨溪浅滩/, 'spirit_crucian'],
+    [/玉简残片/, 'jade_shard'],
+    [/太虚妖皇心/, 'yao_heart_t5'],
+    [/鸿蒙真龙角/, 'yao_horn_t5'],
+    [/焚天凰羽/, 'yao_feather_t5'],
+    [/太初剑髓/, 'core_taichu_marrow'],
+    [/混沌星核/, 'core_chaos_star'],
+    [/天劫雷晶/, 'core_thunder_crystal'],
+    [/玄煞妖骨/, 'yao_bone_t4'],
+    [/赤渊妖血/, 'yao_blood_t4'],
+    [/星渊魔鳞/, 'yao_scale_t4'],
+    [/灵兽骨/, 'spirit_bone'],
+    [/坚兽骨/, 'hard_bone'],
+    [/兽骨/, 'beast_bone'],
+    [/灵兽皮/, 'spirit_hide'],
+    [/坚兽皮/, 'hard_hide'],
+    [/兽皮/, 'beast_hide'],
+    [/灵兽肉/, 'spirit_meat'],
+    [/坚兽肉/, 'hard_meat'],
+    [/兽肉/, 'beast_meat'],
+    [/青田玉髓/, 'gem_qingtian'],
+    [/赤霞玛瑙/, 'gem_agate'],
+    [/沧溟灵珠/, 'gem_pearl'],
+    [/星陨晶核|太虚遗迹/, 'gem_star'],
+    [/万年玄冰|玄冰玉莲|寒髓冰花/, 'exotic_ice'],
+    [/九天息壤/, 'exotic_soil'],
+    [/玄玉密匣|剑冢外陵/, 'chest_jade'],
+    [/青铜古匣|灵溪沉沙/, 'chest_bronze'],
+    [/蒙尘木匣|古道荒冢/, 'chest_wood'],
+    [/剑诀残卷|残卷/, 'manual_sword_scroll'],
+  ];
+
+  function resolveItemArtUrl(itemId, itemName, stationHint) {
+    const rawId = String(itemId || '').trim().toLowerCase();
+    const nm = String(itemName || '').trim();
+    const st = String(stationHint || '').trim().toLowerCase();
+
+    // 1. 五艺采集工具优先走 equip-ink 实图
+    const toolId = resolveToolId('', rawId) || resolveToolId('', nm);
+    if (toolId) return `./assets/equip-ink/${toolId}.png?v=${EQUIP_ART_VER}`;
+
+    // 2. 精确 ID / 别名匹配（含去配方前缀）
+    const idCandidates = [];
+    if (rawId) {
+      idCandidates.push(rawId);
+      const stripped = rawId.replace(/^(mk_|smelt_|alch_|forge_|cook_|craft_)/, '');
+      if (stripped !== rawId) idCandidates.push(stripped);
+      if (rawId.startsWith('cook_')) idCandidates.push('food_' + rawId.slice(5));
+    }
+    for (const cid of idCandidates) {
+      if (ITEM_INK_IDS.has(cid)) return `./assets/item-ink/item_${cid}.png?v=${ITEM_INK_VER}`;
+      if (ITEM_INK_ALIAS[cid]) return `./assets/item-ink/item_${ITEM_INK_ALIAS[cid]}.png?v=${ITEM_INK_VER}`;
+    }
+
+    // 3. 锻造/炼金装备与灵饰配方走 equip-ink 76 件实图
+    if (rawId.startsWith('gear_') || (/剑|袍|冠|腕|带|履|佩|戒|链|甲/.test(nm) && !/丹|散|露|膏|符|锭|砂|液|茶|羹|汤|炙|煲|宴|残卷|剑髓|矿|木|草|骨|皮|肉/.test(nm))) {
+      return resolveEquipArtUrl('', null, nm || rawId);
+    }
+
+    // 4. 中文名精确规则匹配
+    for (const [re, id] of ITEM_INK_NAME_RULES) {
+      if (re.test(nm)) return `./assets/item-ink/item_${id}.png?v=${ITEM_INK_VER}`;
+    }
+
+    // 5. 按工坊兜底，确保永不空图
+    const fallbackMap = {
+      mine: 'copper_ore', wood: 'pine_wood', herb: 'spirit_grass', fish: 'spirit_crucian',
+      treasure: 'chest_bronze', smelt: 'bronze_ingot', forge: 'iron_ingot',
+      alchemy: 'pill_cult_t1', cook: 'food_hp_t1', talisman: 'tal_appraise',
+    };
+    const fb = fallbackMap[st] || 'spirit_grass';
+    return `./assets/item-ink/item_${fb}.png?v=${ITEM_INK_VER}`;
+  }
+
+  function itemArtHtml(itemId, itemName, opts = {}) {
+    const url = resolveItemArtUrl(itemId, itemName, opts.station || '');
+    const size = opts.size || 'md';
+    const qual = opts.quality ? ` is-q-${esc(opts.quality)}` : '';
+    const extra = opts.cls ? ` ${esc(opts.cls)}` : '';
+    return `<span class="v2-item-art-box is-${esc(size)}${qual}${extra}" aria-hidden="true"><img class="v2-item-ink-img" src="${url}" alt="${esc(itemName || '')}" loading="lazy" decoding="async"></span>`;
+  }
+
   root.SongUiV2 = {
     currencyIcoSvg,
     realmRingSvg,
@@ -748,10 +1080,13 @@
     resolveEquipArtUrl,
     equipArtHtml,
     resolveToolArtUrl,
+    resolveItemArtUrl,
+    itemArtHtml,
     resolveHeroSkinId,
     heroPortraitHtml,
     allyBaguaMeta,
     selfBaguaShort,
+    resolveMobArtUrl,
     regionLandscapeSvg,
     chestSvg,
     adventureTileSvg,

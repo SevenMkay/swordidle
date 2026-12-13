@@ -6651,6 +6651,129 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
 .cc-card.is-bump-down { animation: cc-lunge-down 0.22s ease-out; }
 .cc-card.is-hit-down  { animation: cc-hit-down 0.2s ease-out; }
 .cc-card.is-ko        { animation: cc-ko-flash 0.28s ease-out; }
+
+/* ==================== 18. 全量物品与材料水墨图标框 (sw166-item120) ==================== */
+.v2-item-art-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 7px;
+  background: radial-gradient(circle at 50% 44%, #fdfaf1 0%, #f1e8d3 100%);
+  border: 1px solid rgba(164, 140, 98, 0.48);
+  box-shadow: inset 0 0 0 1px rgba(255, 253, 247, 0.7);
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.v2-item-art-box.is-xs {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border-color: rgba(164, 140, 98, 0.34);
+  background: rgba(250, 245, 232, 0.85);
+}
+
+.v2-item-art-box.is-sm {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.v2-item-art-box.is-md {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+}
+
+.v2-item-art-box.is-lg {
+  width: 46px;
+  height: 46px;
+  border-radius: 9px;
+}
+
+.v2-item-art-box.is-q-inferior { border-color: rgba(138, 132, 122, 0.45); }
+.v2-item-art-box.is-q-common   { border-color: rgba(154, 134, 98, 0.48); }
+.v2-item-art-box.is-q-uncommon { border-color: rgba(43, 122, 92, 0.56); background: radial-gradient(circle at 50% 44%, #f9fdfb 0%, #e5f2ec 100%); }
+.v2-item-art-box.is-q-rare     { border-color: rgba(46, 98, 148, 0.56); background: radial-gradient(circle at 50% 44%, #f8fbfe 0%, #e4eef7 100%); }
+.v2-item-art-box.is-q-epic     { border-color: rgba(114, 62, 152, 0.56); background: radial-gradient(circle at 50% 44%, #fcf9fe 0%, #efe6f6 100%); }
+.v2-item-art-box.is-q-legendary,
+.v2-item-art-box.is-q-heavenly { border-color: rgba(186, 128, 36, 0.68); background: radial-gradient(circle at 50% 44%, #fffcf2 0%, #f5e6c4 100%); }
+
+.v2-item-ink-img {
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+  image-rendering: auto !important;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.xx-item-row,
+.xx-storage-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.xx-ing-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.xx-ing-chip .v2-item-art-box.is-xs {
+  flex-shrink: 0;
+}
+
+.v2-craft-out-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.xx-shop-cell-mid {
+  align-items: center;
+  gap: 8px;
+}
+
+.xx-sell-cell-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.v2-mall-head-ico {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.v2-git-head-l,
+.v2-idm-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.v2-idm-ing-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.m-gs-cost-cell small,
+.v2-enh-cost-item,
+.m-gs-charm-btn,
+.v2-enh-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .cc-clash-dmg.is-pop  { animation: cc-spark-pop 0.22s ease-out; }
 .cc-vs-emblem.is-pop  { animation: cc-spark-pop 0.2s ease-out; }
 
@@ -6962,4 +7085,344 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   .gf-icon-col { flex: 0 0 44px; }
   .gf-seal-box { width: 42px; height: 42px; font-size: 18px; }
   .gf-card { padding: 8px; gap: 8px; }
+}
+
+/* ==========================================================================
+   sw166 · 洞府四页重构（日程/五艺/四司/开炉）· 物品横卡 · 仙途消息中心
+   ========================================================================== */
+.df-top-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.df-top-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fbf7ec 0%, #efe6d2 100%);
+  border: 1px solid rgba(168, 144, 100, 0.45);
+  color: #54493a;
+  font-family: var(--v2-song-serif);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.df-top-tab.is-active {
+  background: linear-gradient(180deg, #255d4f 0%, #1b453a 100%);
+  border-color: #163a30;
+  color: #fff9ec;
+  box-shadow: 0 3px 8px rgba(27, 69, 58, 0.22);
+}
+.df-top-tab .df-tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c83b2b;
+  display: inline-block;
+}
+.df-top-tab.is-active .df-tab-dot {
+  background: #ffd778;
+}
+
+/* 新版采集/锻造横版清晰物品卡（左水墨大图标 · 右清晰参数、材料与操作） */
+.df-item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+}
+.df-item-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fdfaf2 0%, #f3ecda 100%);
+  border: 1px solid rgba(162, 138, 94, 0.46);
+  box-shadow: 0 2px 5px rgba(24, 20, 14, 0.05), inset 0 1px 0 rgba(255, 253, 247, 0.85);
+  min-width: 0;
+  box-sizing: border-box;
+}
+.df-item-card.is-active,
+.df-item-card.is-running {
+  border-color: #255d4f;
+  background: linear-gradient(180deg, #f2faf6 0%, #e4f1eb 100%);
+  box-shadow: 0 0 0 1px rgba(37, 93, 79, 0.2);
+}
+.df-item-card.is-locked {
+  opacity: 0.72;
+  background: linear-gradient(180deg, #f6f2e8 0%, #ece6d9 100%);
+}
+.df-item-left {
+  flex: 0 0 50px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.df-item-left .v2-item-art-box.is-lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 9px;
+}
+.df-item-tier {
+  font-size: 9px;
+  font-weight: 800;
+  color: #6b5e4a;
+  background: rgba(164, 140, 98, 0.16);
+  padding: 0 5px;
+  border-radius: 99px;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.df-item-right {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.df-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.df-item-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #1f1b16;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.df-item-badges {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.df-item-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11px;
+  color: #5b5144;
+}
+.df-ing-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.df-ing-row .xx-ing-chip {
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(255, 253, 247, 0.88);
+  border: 1px solid rgba(154, 132, 92, 0.34);
+}
+.df-ing-row .xx-ing-chip.is-ok {
+  border-color: rgba(37, 93, 79, 0.36);
+  color: #1c4e41;
+}
+.df-ing-row .xx-ing-chip.is-short,
+.df-ing-row .xx-ing-chip.is-lack {
+  border-color: rgba(168, 50, 38, 0.34);
+  background: rgba(254, 244, 241, 0.9);
+  color: #9e2d22;
+}
+.df-item-acts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 1px;
+}
+.df-item-acts .btn-ink.is-main {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.df-item-acts .btn-ink.btn-xs {
+  padding: 4px 7px;
+  font-size: 10.5px;
+}
+
+/* 开炉独立专页：区别对比 + 可视化配方/灵引点选（取代超长下拉） */
+.df-furnace-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.df-cmp-col {
+  padding: 8px 9px;
+  border-radius: 7px;
+  background: rgba(250, 246, 236, 0.9);
+  border: 1px solid rgba(154, 132, 92, 0.34);
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #5a5042;
+}
+.df-cmp-col.is-highlight {
+  background: linear-gradient(180deg, #fff8ec 0%, #f8ead2 100%);
+  border-color: rgba(178, 114, 26, 0.52);
+  color: #3f2e18;
+}
+.df-cmp-col strong {
+  display: block;
+  font-size: 11.5px;
+  color: #1f1a14;
+  margin-bottom: 2px;
+}
+.df-cmp-col.is-highlight strong {
+  color: #8f2a1d;
+}
+.df-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 8px 0 5px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #241f18;
+}
+.df-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.df-pick-card {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 7px;
+  border-radius: 7px;
+  background: #fbf8ef;
+  border: 1px solid rgba(154, 132, 92, 0.34);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.df-pick-card.is-selected {
+  border-color: #a83226;
+  background: linear-gradient(180deg, #fff6ee 0%, #fae4d4 100%);
+  box-shadow: 0 0 0 1px rgba(168, 50, 38, 0.28);
+}
+.df-pick-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.df-pick-meta strong {
+  font-size: 11.5px;
+  color: #1f1b16;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.df-pick-meta small {
+  font-size: 9.5px;
+  color: #6b6050;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.df-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* 重构「仙途消息」四分栏结构 */
+.msg-tabs-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.msg-tab-btn {
+  padding: 6px 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(164, 140, 98, 0.42);
+  background: #f8f3e6;
+  color: #5b5040;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+}
+.msg-tab-btn.is-active {
+  background: #221d17;
+  border-color: #16130f;
+  color: #f8e7be;
+}
+.msg-log-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(252, 249, 241, 0.94);
+  border: 1px solid rgba(164, 140, 98, 0.24);
+  font-size: 11px;
+  line-height: 1.42;
+  color: #312a21;
+}
+.msg-log-tag {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  background: rgba(37, 93, 79, 0.12);
+  color: #1d5244;
+}
+.msg-log-tag.is-red { background: rgba(168, 50, 38, 0.14); color: #9c2419; }
+.msg-log-tag.is-gold { background: rgba(184, 130, 32, 0.18); color: #8c5a0e; }
+.msg-log-tag.is-ink { background: rgba(36, 31, 24, 0.1); color: #40382e; }
+.msg-todo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.msg-todo-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: rgba(250, 246, 236, 0.92);
+  border: 1px solid rgba(164, 140, 98, 0.34);
+  font-size: 11px;
+  cursor: pointer;
+  text-align: left;
+}
+.msg-todo-card.is-hot {
+  border-color: rgba(168, 50, 38, 0.48);
+  background: #fff7f2;
+}
+
+@media (max-width: 420px) {
+  .df-furnace-compare { grid-template-columns: 1fr; }
+  .df-pick-grid { grid-template-columns: 1fr; }
+  .df-cat-grid { grid-template-columns: 1fr; }
+  .df-item-left { flex: 0 0 44px; }
+  .df-item-left .v2-item-art-box.is-lg { width: 42px; height: 42px; }
 }

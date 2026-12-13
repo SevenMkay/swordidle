@@ -32,7 +32,7 @@
   <link rel="stylesheet" href="./sword-idle.css?v=sw84">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw146">
   <link rel="stylesheet" href="./hero-wardrobe.css?v=sw92-wardrobe">
-  <link rel="stylesheet" href="./song-ui-v2.css?v=sw165-gf1">
+  <link rel="stylesheet" href="./song-ui-v2.css?v=sw166">
 </head>
 <body data-game-platform="original" data-world-host="static">
   <div id="moyu-loader" role="status" aria-live="polite">
@@ -681,40 +681,23 @@
     <!-- 稀世奇珍 / 仙品 / 阵图降世 · 宋版水墨御敕横幅（非遮挡） -->
     <div class="rare-drop-banner is-mobile" id="mob-rare-drop-banner" hidden role="status" aria-live="polite"></div>
 
-    <!-- 手机端统一「消息与日程」收纳弹窗（整合修为进度、日程挂起、任务领奖、新手引导与动态战报） -->
+    <!-- 手机端统一「仙途消息」四分栏中心（引导 · 动态 · 全服仙讯 · 同城传音） -->
     <div id="mobile-inbox-modal" class="ink-modal-backdrop" hidden>
-      <div class="ink-modal-card mob-inbox-card" role="dialog" aria-modal="true" aria-label="消息与日程">
+      <div class="ink-modal-card mob-inbox-card" role="dialog" aria-modal="true" aria-label="仙途消息">
         <div class="ink-help-head">
-          <h3>消息与日程</h3>
+          <h3>仙途消息</h3>
           <button type="button" class="icon-btn-sm" id="btn-close-mobile-inbox" aria-label="关闭消息">×</button>
         </div>
-        <div class="mob-inbox-tabs" role="tablist" aria-label="消息与聊天切换">
-          <button type="button" class="mob-inbox-tab is-active" data-mob-inbox-tab="main" role="tab" aria-selected="true">消息日程</button>
-          <button type="button" class="mob-inbox-tab" data-mob-inbox-tab="chat" role="tab" aria-selected="false" id="btn-mob-inbox-chat-tab">同城聊天</button>
+        <div class="msg-tabs-4" role="tablist" aria-label="消息频道切换">
+          <button type="button" class="msg-tab-btn is-active" data-mob-inbox-tab="guide" role="tab" aria-selected="true">引导</button>
+          <button type="button" class="msg-tab-btn" data-mob-inbox-tab="logs" role="tab" aria-selected="false">动态</button>
+          <button type="button" class="msg-tab-btn" data-mob-inbox-tab="server" role="tab" aria-selected="false">全服</button>
+          <button type="button" class="msg-tab-btn" data-mob-inbox-tab="chat" role="tab" aria-selected="false" id="btn-mob-inbox-chat-tab">传音</button>
         </div>
-        <div class="mob-inbox-stack" id="mob-inbox-pane-main">
-          <div class="mob-inbox-sec-lbl">当前日程与修为</div>
-          <div class="mobile-schedule-strip" id="mobile-schedule-strip" hidden>
-            <div class="sched-strip-main" id="sched-strip-main" role="button" tabindex="0" title="前往当前日程所在页">
-              <span class="sched-mode-ico" id="sched-mode-ico">吐</span>
-              <span class="sched-label" id="sched-label">静室吐纳</span>
-              <div class="sched-mini-track" aria-hidden="true"><div class="sched-mini-fill" id="sched-mini-fill"></div></div>
-              <span class="sched-rate" id="sched-rate">+12修/时</span>
-            </div>
-            <div class="sched-strip-acts">
-              <button type="button" class="sched-pill-btn" id="btn-sched-quick">吐纳</button>
-              <button type="button" class="sched-pill-btn is-resume" id="btn-sched-resume" hidden>恢复</button>
-            </div>
-          </div>
-          <button type="button" class="mobile-prog-strip" id="mobile-prog-strip" title="查看修炼进度与效率分析">
-            <div class="mobile-prog-top">
-              <span class="mobile-prog-exp" id="mobile-prog-exp">修为 0/100 (0%)</span>
-              <span class="mobile-prog-eta" id="mobile-prog-eta">测算中 · 分析 ›</span>
-            </div>
-            <div class="mobile-prog-track"><div class="mobile-prog-fill" id="mobile-prog-fill"></div></div>
-          </button>
 
-          <div class="mob-inbox-sec-lbl">问道指引与待领赏</div>
+        <!-- 频道 1：引导与待办提醒 -->
+        <div class="mob-inbox-stack" id="mob-inbox-pane-guide">
+          <div class="mob-inbox-sec-lbl">问道指引与领赏</div>
           <div class="quest-strip" id="quest-strip" role="button" tabindex="0" hidden>
             <span class="quest-tag" id="quest-tag">可领奖</span>
             <span class="quest-txt" id="quest-txt">挥剑斩妖积攒修为，淬炼本命引仙剑</span>
@@ -737,11 +720,44 @@
             </div>
           </div>
 
-          <div class="mob-inbox-sec-lbl">近期修行动态</div>
+          <div class="mob-inbox-sec-lbl">待办速览与修为进度</div>
+          <div class="msg-todo-grid" id="mob-msg-todos"></div>
+          <button type="button" class="mobile-prog-strip" id="mobile-prog-strip" title="查看修炼进度与效率分析">
+            <div class="mobile-prog-top">
+              <span class="mobile-prog-exp" id="mobile-prog-exp">修为 0/100 (0%)</span>
+              <span class="mobile-prog-eta" id="mobile-prog-eta">测算中 · 分析 ›</span>
+            </div>
+            <div class="mobile-prog-track"><div class="mobile-prog-fill" id="mobile-prog-fill"></div></div>
+          </button>
+          <div class="mobile-schedule-strip" id="mobile-schedule-strip" hidden>
+            <div class="sched-strip-main" id="sched-strip-main" role="button" tabindex="0" title="前往洞府日程">
+              <span class="sched-mode-ico" id="sched-mode-ico">吐</span>
+              <span class="sched-label" id="sched-label">静室吐纳</span>
+              <div class="sched-mini-track" aria-hidden="true"><div class="sched-mini-fill" id="sched-mini-fill"></div></div>
+              <span class="sched-rate" id="sched-rate">+12修/时</span>
+            </div>
+            <div class="sched-strip-acts">
+              <button type="button" class="sched-pill-btn" id="btn-sched-quick">吐纳</button>
+              <button type="button" class="sched-pill-btn is-resume" id="btn-sched-resume" hidden>恢复</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 频道 2：个人修行动态 -->
+        <div class="mob-inbox-stack" id="mob-inbox-pane-logs" hidden>
+          <div class="mob-inbox-sec-lbl">近期修行战报与所得</div>
           <div class="mob-inbox-logs" id="mobile-inbox-logs">
             <div class="mob-inbox-log-row">初临青云，静候剑缘。</div>
           </div>
         </div>
+
+        <!-- 频道 3：全服仙讯 · 山海神兵榜 -->
+        <div class="mob-inbox-stack" id="mob-inbox-pane-server" hidden>
+          <div class="mob-inbox-sec-lbl">全服仙讯 · 山海神兵出世录</div>
+          <div id="mob-inbox-server-hall"></div>
+        </div>
+
+        <!-- 频道 4：同城传音 -->
         <div class="mob-inbox-chat-pane" id="mob-inbox-pane-chat" hidden>
           <div class="mob-chat-meta">
             <span id="mob-chat-online">同城传音 · 在线 1 人</span>
@@ -792,11 +808,11 @@
   <script defer src="./ink-ascension.js?v=sw153"></script>
   <script defer src="./sword-spirit-art.js?v=sw54"></script>
   <script defer src="./ink-audio.js?v=sw149"></script>
-  <script defer src="./song-ui-v2.js?v=sw165-mob46"></script>
+  <script defer src="./song-ui-v2.js?v=sw166"></script>
   <script defer src="./schedule-modal.js?v=sw91-treasure"></script>
   <script defer src="./raid-arena.js?v=sw140"></script>
-  <script defer src="./item-inspector.js?v=sw146"></script>
+  <script defer src="./item-inspector.js?v=sw166-item120"></script>
   <script defer src="./ink-bagua.js?v=sw161"></script>
-  <script defer src="./sword-idle.js?v=sw165-gf1"></script>
+  <script defer src="./sword-idle.js?v=sw166"></script>
 </body>
 </html>
