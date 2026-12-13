@@ -7426,11 +7426,16 @@
       const ty = target === 'boss' ? (bossMesh ? bossMesh.position.y + 1.25 : 0.4) : (target.y + 0.78);
       const tz = target === 'boss' ? (bossMesh ? bossMesh.position.z : -3.1) : target.z;
 
-      castTimer = Math.max(castTimer, 0.40);
-      slashSwing = Math.max(slashSwing, 0.78);
-      arrayPulse = Math.max(arrayPulse, crit ? 0.95 : 0.62);
-      shakeAmt = Math.max(shakeAmt, crit ? 0.22 : 0.08);
-      if (crit) hitstopSec = Math.max(hitstopSec, 0.028);
+      castTimer = Math.max(castTimer, 0.44);
+      slashSwing = Math.max(slashSwing, 0.92);
+      arrayPulse = Math.max(arrayPulse, crit ? 1.0 : 0.74);
+      shakeAmt = Math.max(shakeAmt, serverKilled ? 0.46 : (crit ? 0.34 : 0.15));
+      hitstopSec = Math.max(hitstopSec, serverKilled ? 0.088 : (crit ? 0.062 : 0.026));
+      if (crit || serverKilled) {
+        flashColor.set(serverKilled ? '#f6d488' : '#f2c872');
+        flashVal = Math.max(flashVal, serverKilled ? 0.28 : 0.20);
+        spawn3DRing(tx, STAGE_GROUND_Y + 0.06, tz, serverKilled ? 3.2 : 2.5, '#c83824');
+      }
 
       const art = swordArts?.emit(opts.spellId || el+'_basic', {x:0,y:STAGE_GROUND_Y,z:0},
         {x:tx,y:STAGE_GROUND_Y,z:tz}, opts);
@@ -7449,7 +7454,7 @@
 
       const pMat1 = getSharedBasicMat(c1, false, 0.92);
       const pMat2 = getSharedBasicMat(c2, false, 0.92);
-      const pCount = crit ? 12 : 8;
+      const pCount = serverKilled ? 18 : (crit ? 16 : 10);
       for (let i = 0; i < pCount; i++) {
         const p = new THREE.Mesh(sharedDropGeo, i % 2 === 0 ? pMat1 : pMat2);
         p.position.set(tx, ty, tz);
@@ -7474,10 +7479,11 @@
       let visualKilled = false;
       if (target !== 'boss') {
         target.hitFlash = 1.0;
-        target.recoilFrames = Math.max(target.recoilFrames || 0, 10);
+        target.recoilFrames = Math.max(target.recoilFrames || 0, crit ? 15 : 11);
         const dist = Math.hypot(target.x, target.z) || 1;
-        target.vx += (target.x / dist) * 0.08;
-        target.vz += (target.z / dist) * 0.08;
+        const pushM = target.elite ? 0.05 : 0.095;
+        target.vx += (target.x / dist) * pushM;
+        target.vz += (target.z / dist) * pushM;
         if (serverKilled) {
           visualKilled = true;
           const idx = horde.indexOf(target);

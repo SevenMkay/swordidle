@@ -142,6 +142,42 @@
     src.start(now, 0, 0.042);
   }
 
+  // 传奇/暗黑厚重钝击体（紧实低频冲击 + 刃锋切肉爆裂声，绝不尖锐刺耳）
+  function playImpactThud(ctx, now, weight = 1.0) {
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    const startFreq = 122 - Math.min(28, weight * 14);
+    const endFreq = Math.max(28, 46 - weight * 8);
+    const dur = 0.085 + weight * 0.045;
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(Math.min(0.24, 0.125 * weight), now + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    osc.connect(g);
+    g.connect(_masterIn);
+    osc.start(now);
+    osc.stop(now + dur + 0.015);
+
+    // 剑刃咬入甲壳的短促脆裂噪音
+    const src = ctx.createBufferSource();
+    src.buffer = getNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(920 + weight * 240, now);
+    bp.frequency.exponentialRampToValueAtTime(340, now + 0.055);
+    bp.Q.setValueAtTime(1.4, now);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(Math.min(0.16, 0.075 * weight), now);
+    ng.gain.exponentialRampToValueAtTime(0.0008, now + 0.06);
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(_masterIn);
+    src.start(now, 0, 0.065);
+  }
+
   // 古剑破风（低沉竹风扫掠 + 温润剑身低鸣）
   function playWindBlade(ctx, now, strong = false) {
     const dur = strong ? 0.19 : 0.13;
@@ -215,11 +251,36 @@
       return;
     }
 
+    if (mode === 'hit' || mode === 'slash') {
+      // 传奇/暗黑式刀剑入肉：破风 + 沉实钝击 + 清脆钢锋余颤
+      playWindBlade(ctx, now, false);
+      playImpactThud(ctx, now + 0.006, 0.88);
+      pluckGuqin(ctx, 261.63 + Math.random() * 14, now + 0.012, 0.14, 0.036);
+      return;
+    }
+
+    if (mode === 'hurt' || mode === 'block') {
+      // 护体格挡/受创金铁闷响
+      playImpactThud(ctx, now, 0.95);
+      playWoodTap(ctx, now + 0.008, 178, 0.09);
+      return;
+    }
+
+    if (mode === 'kill') {
+      // 斩杀终结重击：深沉战鼓低震 + 烈锋收剑清吟
+      playImpactThud(ctx, now, 1.55);
+      playWindBlade(ctx, now + 0.01, true);
+      pluckGuqin(ctx, 196.0, now + 0.015, 0.42, 0.068);
+      pluckGuqin(ctx, 392.0, now + 0.065, 0.36, 0.048);
+      return;
+    }
+
     if (mode === 'crit' || mode === 'skill' || mode === 'ult') {
-      // 古琴双拨 + 劲风剑啸
-      playWindBlade(ctx, now, true);
-      pluckGuqin(ctx, 293.66, now + 0.015, 0.38, 0.065);
-      pluckGuqin(ctx, 329.63, now + 0.07, 0.42, 0.052);
+      // 烈火重击感：厚重低频冲击 + 劲风剑啸 + 金石双鸣
+      playImpactThud(ctx, now, mode === 'ult' ? 1.50 : 1.28);
+      playWindBlade(ctx, now + 0.005, true);
+      pluckGuqin(ctx, 293.66, now + 0.018, 0.38, 0.068);
+      pluckGuqin(ctx, 440.0, now + 0.065, 0.40, 0.052);
       return;
     }
 

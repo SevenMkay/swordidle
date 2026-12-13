@@ -1987,6 +1987,8 @@
     let flashHex = '#f2d084';
     let arrayPulse = 0;
     let shakeAmt = 0;
+    let camKickX = 0;
+    let camKickZ = 0;
 
     // 预分配复用对象（彻底消除 loop() 内 GC 分配；无 THREE 时安全回退为 null / 轻量对象）
     const _v1 = THREE ? new THREE.Vector3() : null;
@@ -5561,19 +5563,27 @@
       hpBg.renderOrder = 21;
       hpBarGroup.add(hpBg);
 
+      // 暗黑/魂系延迟金白扣血缓冲条（零额外几何/纹理，直观看见每一剑削掉的血块）
+      const hpTrail = new THREE.Mesh(geo.mobHpFillGeo, getSharedBasicMat('#f1d494', true, 0.94));
+      hpTrail.position.z = 0.013;
+      hpTrail.renderOrder = 22;
+      hpBarGroup.add(hpTrail);
+
       const hpFill = new THREE.Mesh(geo.mobHpFillGeo, getSharedBasicMat(isSpecialFill ? '#8a6f42' : '#9e2e1d', true, 0.96));
-      hpFill.position.z = 0.016;
-      hpFill.renderOrder = 22;
+      hpFill.position.z = 0.018;
+      hpFill.renderOrder = 23;
       hpBarGroup.add(hpFill);
 
       const nameplateMesh = new THREE.Mesh(geo.mobNameplateGeo, getSharedBasicMat('#f6f1e8', true, 0.0));
-      nameplateMesh.position.set(0, 0.42, 0.02);
-      nameplateMesh.renderOrder = 23;
+      nameplateMesh.position.set(0, 0.42, 0.022);
+      nameplateMesh.renderOrder = 24;
       nameplateMesh.visible = false;
       hpBarGroup.add(nameplateMesh);
 
       g.add(hpBarGroup);
       ud.hpBarGroup = hpBarGroup;
+      ud.hpBarBaseScale = (isBoss ? 1.28 : (elite ? 1.10 : 1.02)) / sc;
+      ud.hpTrailMesh = hpTrail;
       ud.hpFillMesh = hpFill;
       ud.nameplateMesh = nameplateMesh;
 
@@ -11127,6 +11137,10 @@
       if (ud.hitFlashMesh) ud.hitFlashMesh.visible = false;
       if (ud.telegraphRing) ud.telegraphRing.visible = false;
       if (ud.hpBarGroup) ud.hpBarGroup.visible = true;
+      if (ud.hpTrailMesh) {
+        ud.hpTrailMesh.scale.x = 1;
+        ud.hpTrailMesh.position.x = 0;
+      }
       if (ud.hpFillMesh) {
         ud.hpFillMesh.scale.x = 1;
         ud.hpFillMesh.position.x = 0;
@@ -16600,11 +16614,15 @@
       } else {
         const defDiv = (m.defMult && m.defMult > 1.0) ? (1.0 + (m.defMult - 1.0) * 0.45) : 1.0;
         const effDmg = Math.max(1, Math.round(cappedDmg / defDiv));
+        if (!Number.isFinite(m.hpTrail)) m.hpTrail = m.hp;
         m.hp -= effDmg;
+        m.hpTrailHold = Math.max(m.hpTrailHold || 0, isUlt ? 0.30 : 0.22);
+        m.hpBarPop = Math.max(m.hpBarPop || 0, isUlt ? 1.0 : 0.68);
         if (m.isBoss && m.hp>0 && m.hp<=m.maxHp*.5 && m.hp+effDmg>m.maxHp*.5) refreshBossForm(m);
         m.hitFlash = 1.0;
         m.hitRecoil = 1.0;
-        m.recoilTimer = Math.max(m.recoilTimer || 0, 0.24);
+        m.hitSquash = Math.max(m.hitSquash || 0, isUlt ? 0.26 : 0.16);
+        m.recoilTimer = Math.max(m.recoilTimer || 0, isUlt ? 0.30 : 0.26);
       }
 
       if (m.hp <= 0) {
@@ -16614,6 +16632,13 @@
         if (m.specialKind && specialSlain && Object.prototype.hasOwnProperty.call(specialSlain, m.specialKind)) {
           specialSlain[m.specialKind] += 1;
         }
+        // 传奇/暗黑式斩杀终结重顿帧与地面爆裂冲击
+        hitstopSec = Math.max(hitstopSec, m.isBoss ? 0.11 : 0.088);
+        shakeAmt = Math.max(shakeAmt, m.isBoss ? 0.56 : 0.44);
+        flashVal = Math.max(flashVal, m.isBoss ? 0.32 : 0.20);
+        flashHex = '#f5d28c';
+        spawn3DRing(deathX, m.y + 0.12, deathZ, m.isBoss ? 5.6 : 3.2, '#b83224', 1.9);
+        spawnParticles(deathX, m.y + 0.95, deathZ, m.isBoss ? 18 : 12, '#241f1c', '#e6a84c', 1.35, true);
         spawnDeathBurst(m, color1);
         if (m.isBoss) {
           spawnBossChest({
@@ -17489,16 +17514,25 @@
         (Math.random() - 0.5) * 0.28,
         false
       );
-      spawnDirectionalInkSparks(tx, ty, tz, aim, 0.85, isBasic ? (crit ? 7 : 4) : (crit ? 10 : 7), c1, c2, crit ? 1.35 : 1.12, 0.95);
-      if (!art) spawn3DRing(target.x, target.y + 0.14, target.z, target.isBoss ? 2.8 : (isBasic ? 1.8 : 2.5), c1, 3.6);
+      spawnDirectionalInkSparks(tx, ty, tz, aim, 0.92, isBasic ? (crit ? 14 : 7) : (crit ? 18 : 11), c1, c2, crit ? 1.52 : 1.18, 1.05);
+      // 传奇/暗黑暴击交叉裂斩 + 地面震荡波（直观看见暴击入肉感）
+      if (crit) {
+        spawn3DSlash(tx, ty + 0.08, tz, aim, '#d43c28', '#f6d680', 1.32, 0.56, true);
+        spawn3DSlash(tx, ty + 0.08, tz, aim, '#f6d680', '#2a1d19', 1.24, -0.56, true);
+        spawn3DRing(target.x, target.y + 0.14, target.z, target.isBoss ? 4.2 : 2.9, '#c83824', 2.4);
+        flashVal = Math.max(flashVal, 0.18);
+        flashHex = '#f5d48a';
+      } else if (!art) {
+        spawn3DRing(target.x, target.y + 0.14, target.z, target.isBoss ? 2.8 : (isBasic ? 1.85 : 2.55), c1, 3.4);
+      }
 
       if (o.reaction) {
         const reactColor = (typeof o.reaction === 'object' && o.reaction.color) ? o.reaction.color : c2;
         spawn3DRing(target.x, target.y + 0.22, target.z, target.isBoss ? 4.4 : 3.2, reactColor, 2.3);
         spawn3DRing(target.x, target.y + 0.16, target.z, target.isBoss ? 3.2 : 2.3, c1, 2.9);
-        spawnParticles(target.x, target.y + 1.0, target.z, 12, reactColor, c1, 1.35, true);
-        shakeAmt = Math.max(shakeAmt, 0.28);
-        hitstopSec = Math.max(hitstopSec, 0.036);
+        spawnParticles(target.x, target.y + 1.0, target.z, 14, reactColor, c1, 1.42, true);
+        shakeAmt = Math.max(shakeAmt, 0.34);
+        hitstopSec = Math.max(hitstopSec, 0.056);
       }
 
       // 伤害前投影目标头顶屏幕坐标，保证击杀瞬间也能在准确头顶位置弹出飘字与五行反应提示
@@ -17509,12 +17543,17 @@
       const targetName = getMobDisplayName(target);
       const targetMaxHp = Math.max(1, Math.round(target.maxHp));
 
+      // 紧实顿挫击退（精英与妖王具备沉重抗击退，杜绝浮飘割草感）+ 定向镜头顿冲
       const invD = 1 / Math.max(0.5, dist);
-      const kb = target.isBoss ? (crit ? 1.6 : 0.8) : (crit ? 6.2 : 3.6);
+      const kb = target.isBoss ? (crit ? 1.6 : 0.7) : (target.elite ? (crit ? 3.0 : 1.5) : (crit ? 4.4 : 2.3));
       target.vx += dx * invD * kb;
       target.vz += dz * invD * kb;
-      shakeAmt = Math.max(shakeAmt, crit ? 0.24 : (isBasic ? 0.09 : 0.16));
-      hitstopSec = Math.max(hitstopSec, crit ? 0.032 : (isBasic ? 0.018 : 0.026));
+      target.hitSquash = Math.max(target.hitSquash || 0, crit ? 0.26 : (isBasic ? 0.14 : 0.20));
+      const punch = crit ? 0.60 : (isBasic ? 0.26 : 0.42);
+      camKickX += dx * invD * punch;
+      camKickZ += dz * invD * punch;
+      shakeAmt = Math.max(shakeAmt, crit ? 0.36 : (isBasic ? 0.16 : 0.25));
+      hitstopSec = Math.max(hitstopSec, crit ? 0.068 : (isBasic ? 0.032 : 0.048));
 
       const specialSlain = { treasure: 0, shield: 0, split: 0 };
       const flags = { shieldBroken: false };
@@ -23909,8 +23948,10 @@
         ctx.stroke();
       }
 
-      // 细墨画卷妖物气血条 + 悬浮书法题款「名称 · 境界」（缓存位图零每帧分配）
+      // 细墨画卷妖物气血条 + 暗黑式延迟白金扣血条 + 悬浮书法题款（缓存位图零每帧分配）
       const hpRatio = m.maxHp > 0 ? Math.max(0, Math.min(1, m.hp / m.maxHp)) : 1;
+      const trailVal2d = Number.isFinite(m.hpTrail) ? m.hpTrail : m.hp;
+      const trailRatio2d = m.maxHp > 0 ? Math.max(hpRatio, Math.min(1, trailVal2d / m.maxHp)) : 1;
       const isSpecialOrBoss = Boolean(m.isBoss || m.elite || m.specialKind || sp === 'treasure' || sp === 'shield' || sp === 'split' || sp === 'lotus_demon');
       const bw = Math.max(m.isBoss ? 52 : 34, sc * (m.isBoss ? 1.56 : 1.38));
       const bh = Math.max(m.isBoss ? 3.8 : 2.8, (m.isBoss ? 4.2 : 3.2) * ps);
@@ -23919,6 +23960,10 @@
       ctx.fillRect(-bw * 0.5 - 0.9, by - 0.9, bw + 1.8, bh + 1.8);
       ctx.fillStyle = '#ebe4d5';
       ctx.fillRect(-bw * 0.5, by, bw, bh);
+      if (trailRatio2d > hpRatio + 0.005) {
+        ctx.fillStyle = '#f1d494';
+        ctx.fillRect(-bw * 0.5, by, bw * trailRatio2d, bh);
+      }
       ctx.fillStyle = m.isBoss ? '#9e2e1d' : (isSpecialOrBoss ? '#8a6f42' : '#9e2e1d');
       ctx.fillRect(-bw * 0.5, by, bw * hpRatio, bh);
 
@@ -26204,7 +26249,20 @@
           const coilWave = m.windupTimer > 0 ? Math.sin(wProg * Math.PI) : 0;
           const windupLift = m.windupTimer > 0 ? coilWave * (m.isBoss ? 0.22 : 0.12) : 0;
           const baseSc = encounter ? 1.42 : (ud.baseScale || (m.isBoss ? 2.05 : (m.elite ? 1.46 : (sp === 'mini' ? 0.82 : 1.18))));
-          const recoilAmt = (m.hitRecoil || 0) * (m.hitRecoil || 0);
+          if (m.hitSquash > 0.002) m.hitSquash *= Math.exp(-12.5 * dt);
+          else m.hitSquash = 0;
+          if (m.hpBarPop > 0.002) m.hpBarPop *= Math.exp(-11.0 * dt);
+          else m.hpBarPop = 0;
+          if (!Number.isFinite(m.hpTrail)) m.hpTrail = m.hp;
+          if (m.hpTrailHold > 0) {
+            m.hpTrailHold = Math.max(0, m.hpTrailHold - dt);
+          } else if (m.hpTrail > m.hp) {
+            m.hpTrail += (m.hp - m.hpTrail) * (1 - Math.exp(-5.8 * dt));
+            if (m.hpTrail - m.hp < 0.5) m.hpTrail = m.hp;
+          } else {
+            m.hpTrail = m.hp;
+          }
+          const recoilAmt = (m.hitRecoil || 0) * (m.hitRecoil || 0) + (m.hitSquash || 0) * 0.75;
 
           // 精准对齐模型局部 +Z 朝向移动/战斗目标方向（InkMob3D 模型朝 +Z）
           const faceDx = lookX - m.x;
@@ -26394,15 +26452,22 @@
               }
             }
           }
-          // 60fps 零分配水墨血条朝向相机更新（仅 36 单位内可见，零纹理/零分配）
+          // 60fps 零分配水墨血条朝向相机更新 + 暗黑延迟扣血缓冲条 + 受击微震
           if (ud.hpBarGroup && ud.hpFillMesh) {
             if (distH < 36.0 && camera && _qInv) {
               ud.hpBarGroup.visible = true;
               _qInv.copy(m.mesh.quaternion).invert().multiply(camera.quaternion);
               ud.hpBarGroup.quaternion.copy(_qInv);
+              const popSc = (ud.hpBarBaseScale || ((m.isBoss ? 1.28 : (m.elite ? 1.10 : 1.02)) / Math.max(0.5, baseSc))) * (1.0 + (m.hpBarPop || 0) * 0.16);
+              ud.hpBarGroup.scale.setScalar(popSc);
               const ratio = m.maxHp > 0 ? Math.max(0.001, Math.min(1, m.hp / m.maxHp)) : 1;
               ud.hpFillMesh.scale.x = ratio;
               ud.hpFillMesh.position.x = -(1 - ratio) * 0.67;
+              if (ud.hpTrailMesh) {
+                const tRatio = m.maxHp > 0 ? Math.max(ratio, Math.min(1, (m.hpTrail ?? m.hp) / m.maxHp)) : 1;
+                ud.hpTrailMesh.scale.x = tRatio;
+                ud.hpTrailMesh.position.x = -(1 - tRatio) * 0.67;
+              }
             } else {
               ud.hpBarGroup.visible = false;
             }
@@ -26596,14 +26661,19 @@
         skyDome.position.set(heroPos.x, heroPos.y, heroPos.z);
       }
       const camLerp = 1 - Math.exp(-7.8 * dt);
+      const kickDamp = Math.exp(-14.0 * dt);
+      camKickX *= kickDamp;
+      camKickZ *= kickDamp;
+      if (Math.abs(camKickX) < 0.002) camKickX = 0;
+      if (Math.abs(camKickZ) < 0.002) camKickZ = 0;
       const viewDist = cfgBossMode ? Math.max(camDist,72) : camDist;
       const shakeX = shakeAmt > 0.005 ? (Math.random() - 0.5) * shakeAmt * 0.9 : 0;
       const shakeY = shakeAmt > 0.005 ? (Math.random() - 0.5) * shakeAmt * 0.6 : 0;
 
       _v4.set(
-        heroPos.x + heroVel.x * 0.10 + shakeX,
+        heroPos.x + heroVel.x * 0.10 + shakeX + camKickX,
         heroPos.y + viewDist * 0.78 + shakeY,
-        heroPos.z + viewDist * 0.62 + heroVel.z * 0.10
+        heroPos.z + viewDist * 0.62 + heroVel.z * 0.10 + camKickZ
       );
       if (encounter) {
         encounter.stage.update(clockTime);

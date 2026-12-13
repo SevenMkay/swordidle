@@ -4736,6 +4736,7 @@
     updateHeroHpHud(nextHp, maxHp);
 
     if (state.moyuMode > 0) return;
+    playSwordChime(Number(info?.absorbed || 0) > 0 && dmg <= 1 ? 'block' : 'hurt');
     const card = $('.web-hero-card');
     if (card) {
       card.classList.remove('is-hurt');
@@ -7080,7 +7081,8 @@
         reaction: cr.reaction || '',
       }) || null;
 
-      playSwordChime(cr.reaction ? 'victory' : (cr.crit ? 'crit' : 'normal'));
+      const isKillHit = Boolean(vis?.killed || cr.killed);
+      playSwordChime(isKillHit ? 'kill' : (cr.reaction ? 'ult' : (cr.crit ? 'crit' : (cr.is_basic ? 'hit' : 'skill'))));
       chargeIntent(cr.is_basic ? 8 : 14);
       state.combatEngageUntil = Date.now() + 4500;
 
@@ -7088,12 +7090,21 @@
       const sy = typeof vis?.screenY === 'number' ? vis.screenY : null;
       const spShort = cr.spell_name ? ` ${cr.spell_name}` : '';
       spawnFloat(
-        `${cr.crit ? '暴击 ' : ''}-${fmtNum(cr.dmg)}${spShort}`,
+        `${cr.crit ? '烈斩暴击 ' : ''}-${fmtNum(cr.dmg)}${spShort}`,
         cr.crit ? 'is-crit' : 'is-dmg',
         0,
         sx,
         sy
       );
+      if (isKillHit) {
+        spawnFloat(
+          '⚔ 斩杀！',
+          'is-crit',
+          0,
+          sx,
+          sy !== null ? Math.max(36, sy - 34) : null
+        );
+      }
       if (cr.reaction) {
         spawnFloat(
           `⚡ ${cr.reaction}`,

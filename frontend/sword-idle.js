@@ -8422,7 +8422,7 @@
       } else {
         spawnFloat(crit ? '剑意暴击 ' + fmtNum(dmg) + '!' : '-' + fmtNum(dmg), crit ? 'is-crit' : '');
       }
-      playSwordChime(crit || cleave.slain >= 2 ? 'crit' : 'normal');
+      playSwordChime(cleave.slain >= 1 ? 'kill' : (crit ? 'crit' : 'hit'));
       chargeIntent((crit ? 20 : 12) + Math.min(12, cleave.slain * 3));
       if (Date.now() - state.spiritSpeakAt > 6500 && Math.random() < 0.35) {
         state.spiritSpeakAt = Date.now();
@@ -8710,10 +8710,11 @@
       if (cr.reaction) {
         spawnFloat(String(cr.reaction), 'is-exp', Math.round((Math.random() - 0.5) * 32));
       }
-      playSwordChime(cr.crit ? 'crit' : 'normal');
+      playSwordChime(cr.killed ? 'kill' : (cr.reaction ? 'ult' : (cr.crit ? 'crit' : (cr.is_basic ? 'hit' : 'skill'))));
       chargeIntent(cr.crit ? 14 : 9);
 
       if (cr.killed) {
+        spawnFloat('⚔ 斩杀！', 'is-crit', 0);
         addCombo(1);
         if (state.mobileLockCasting) {
           const nextMob = InkVfx.setLockedMob('auto');
