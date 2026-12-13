@@ -328,6 +328,16 @@ body.web-world-body .web-util-btn.is-mobile:hover {
   #boss-key-overlay .bk-sync-time {
     display: none;
   }
+
+  /* Prevent desktop calc(100vw - 620px / 680px) from crushing center overlays */
+  body.web-world-body .web-top-center {
+    max-width: calc(100vw - 440px);
+  }
+
+  body.web-world-body .web-offline-banner {
+    width: min(404px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px) !important;
+  }
 }
 
 /* ==========================================================================
@@ -520,13 +530,22 @@ body.web-world-body .web-util-btn.is-mobile:hover {
 
   /* Top center banners & offline banner fit comfortably */
   body.web-world-body .web-top-center {
-    max-width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px) !important;
   }
 
   body.web-world-body .web-offline-banner {
-    width: min(380px, calc(100vw - 20px));
-    max-width: calc(100vw - 20px);
-    bottom: 86px;
+    width: min(392px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px) !important;
+    bottom: 88px !important;
+    z-index: 45;
+  }
+
+  /* Touch-friendly tap toggle for guide hover panel on tablets/phones */
+  body.web-world-body #guide-strip.web-guide-card.is-tap-open .web-guide-hover-panel {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
   }
 
   body.web-world-body .web-target-bar {
@@ -771,5 +790,422 @@ body.web-world-body .web-util-btn.is-mobile:hover {
   /* Boss key single-column KPI on narrow screens */
   #boss-key-overlay .bk-kpi-grid {
     grid-template-columns: 1fr !important;
+  }
+
+  /* Narrow screens & phones: move adventure pill below top-right bar so it NEVER collides with hero card */
+  body.web-world-body .web-top-center {
+    top: 76px;
+    right: 6px;
+    left: auto;
+    transform: none;
+    align-items: flex-end;
+    max-width: calc(100vw - 12px) !important;
+    z-index: 29;
+  }
+
+  body.web-world-body .web-boss-banner {
+    position: fixed;
+    top: 158px;
+    left: 6px;
+    right: 6px;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0;
+  }
+
+  /* Offline settlement banner: full-width readable card above bottom dock (never crushed vertically) */
+  body.web-world-body .web-offline-banner {
+    left: 8px !important;
+    right: 8px !important;
+    width: auto !important;
+    max-width: none !important;
+    transform: none !important;
+    bottom: 88px !important;
+    z-index: 46;
+    padding: 10px 12px;
+  }
+}
+
+/* ==========================================================================
+   6. Breakpoint D · Smartphone Open-World Portrait (<= 480px, e.g. 390x844 / 375x812)
+      Purpose-built mobile-native HUD for players who prefer the 3D/2D Open World on phones
+   ========================================================================== */
+@media (max-width: 480px) {
+  html,
+  body.web-world-body {
+    overscroll-behavior: none;
+  }
+
+  body.web-world-body #web-world-canvas {
+    touch-action: none;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  /* Top-Left Hero HUD: clean compact stack leaving right 128px free */
+  body.web-world-body .web-hero-hud {
+    top: max(6px, env(safe-area-inset-top));
+    left: 6px;
+    width: calc(100vw - 134px);
+    max-width: 256px;
+    gap: 3px;
+  }
+
+  body.web-world-body .web-hero-card {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 5px 7px;
+    border-radius: 6px;
+  }
+
+  body.web-world-body .web-hero-top {
+    gap: 6px;
+  }
+
+  body.web-world-body .web-seal-avatar {
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  body.web-world-body .web-hero-name-row {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+
+  body.web-world-body .web-hero-card .hero-name {
+    font-size: 11.5px;
+    max-width: 82px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  body.web-world-body .web-hero-card .realm-pill {
+    font-size: 9.5px;
+    padding: 1px 4px;
+    white-space: nowrap;
+  }
+
+  body.web-world-body .web-hero-stats {
+    font-size: 10px;
+    gap: 2px 4px;
+    flex-wrap: wrap;
+    line-height: 1.25;
+  }
+
+  body.web-world-body .web-stat-sep {
+    display: none;
+  }
+
+  body.web-world-body .web-hp-row {
+    gap: 4px;
+    margin-top: 3px;
+  }
+
+  body.web-world-body .web-hp-track {
+    height: 14px;
+  }
+
+  body.web-world-body .web-hp-txt {
+    font-size: 9.5px;
+  }
+
+  body.web-world-body .web-mp-badge {
+    font-size: 9px;
+    padding: 1px 4px;
+    white-space: nowrap;
+  }
+
+  /* Compact location + schedule + dual-world pills with ellipsis (zero right-edge spill) */
+  body.web-world-body .web-hero-pills {
+    width: 100%;
+    gap: 3px;
+  }
+
+  body.web-world-body .web-pills-row {
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 3px;
+  }
+
+  body.web-world-body .web-landmark-pill {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 48%;
+    overflow: hidden;
+    padding: 3px 6px;
+    font-size: 10px;
+    gap: 3px;
+  }
+
+  body.web-world-body #web-landmark-txt {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  body.web-world-body .web-landmark-pill .web-landmark-sep,
+  body.web-world-body .web-landmark-pill .web-danger-pill {
+    display: none;
+  }
+
+  body.web-world-body .web-schedule-pill {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 3px 6px;
+    font-size: 10px;
+    gap: 3px;
+    overflow: hidden;
+  }
+
+  body.web-world-body .web-sched-lbl {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  body.web-world-body #web-world-map-pills.wm-dual-strip {
+    max-width: 100%;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  body.web-world-body #web-world-map-pills .wm-dual-pill {
+    padding: 2px 6px;
+    font-size: 10px;
+    gap: 3px;
+  }
+
+  body.web-world-body #web-world-map-pills .wm-dual-sub {
+    display: none;
+  }
+
+  /* Compact guide strip */
+  body.web-world-body #guide-strip.web-guide-card {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  body.web-world-body .web-guide-compact-bar {
+    padding: 3px 6px;
+    gap: 4px;
+    font-size: 10.5px;
+  }
+
+  body.web-world-body .web-guide-quick-btn {
+    padding: 2px 6px;
+    font-size: 10px;
+  }
+
+  body.web-world-body .web-guide-hover-panel {
+    width: min(336px, calc(100vw - 12px)) !important;
+    max-width: calc(100vw - 12px) !important;
+  }
+
+  /* Top-Right Compact Strip: minimized minimap + clean 2-button [隐UI | 轻量版] */
+  body.web-world-body .web-right-top {
+    top: max(6px, env(safe-area-inset-top));
+    right: 6px;
+    gap: 4px;
+  }
+
+  body.web-world-body .web-minimap-shell,
+  body.web-world-body .web-stealth-dock {
+    width: 118px;
+  }
+
+  body.web-world-body .web-minimap-head {
+    padding: 4px 5px 4px 6px;
+    gap: 3px;
+  }
+
+  body.web-world-body .web-minimap-loc {
+    font-size: 10px;
+  }
+
+  body.web-world-body #btn-minimap-zoom {
+    display: none;
+  }
+
+  body.web-world-body #web-minimap-canvas {
+    width: 110px !important;
+    height: 88px !important;
+  }
+
+  body.web-world-body .web-stealth-dock {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 3px;
+  }
+
+  body.web-world-body #btn-boss-key,
+  body.web-world-body #btn-toggle-junk-drops {
+    display: none;
+  }
+
+  body.web-world-body .web-stealth-dock .web-util-btn {
+    padding: 4px 7px;
+    font-size: 10.5px;
+    min-height: 26px;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  /* Adventure pill sits cleanly right below top-right controls (zero overlap with hero card!) */
+  body.web-world-body .web-top-center {
+    top: max(72px, calc(66px + env(safe-area-inset-top)));
+    right: 6px;
+    left: auto;
+    transform: none;
+    align-items: flex-end;
+    gap: 5px;
+  }
+
+  body.web-world-body .web-top-center .adventure-float-btn,
+  body.web-world-body #btn-adventure-pill {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  body.web-world-body .web-boss-banner {
+    top: max(154px, calc(148px + env(safe-area-inset-top)));
+  }
+
+  /* Lower-right 5-tile nav: crisp 38x38 touch tiles cleanly above bottom dock */
+  body.web-world-body #web-right-nav-dock.web-right-nav-dock,
+  body.web-world-body.is-minimap-min:not(.is-drawer-open) #web-right-nav-dock.web-right-nav-dock {
+    right: 6px;
+    top: auto;
+    bottom: max(84px, calc(78px + env(safe-area-inset-bottom)));
+    height: auto !important;
+    gap: 4px;
+  }
+
+  body.web-world-body #web-right-nav-dock .web-drawer-tab {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    padding: 2px;
+  }
+
+  body.web-world-body #web-right-nav-dock .web-drawer-tab .web-tab-ico {
+    width: 15px;
+    height: 15px;
+  }
+
+  body.web-world-body #web-right-nav-dock .web-drawer-tab .web-tab-lbl {
+    font-size: 9px;
+  }
+
+  /* Lower-left town chat: sits cleanly above bottom dock */
+  body.web-world-body .web-town-chat-box {
+    left: 6px;
+    bottom: max(84px, calc(78px + env(safe-area-inset-bottom)));
+    max-width: calc(100vw - 56px);
+  }
+
+  body.web-world-body .web-town-chat-box.is-collapsed .web-chat-head {
+    padding: 3px 6px;
+    gap: 4px;
+  }
+
+  body.web-world-body .web-town-chat-box.is-collapsed .web-chat-title {
+    font-size: 10px;
+  }
+
+  /* Bottom Combat Dock + Brush-Ink EXP bar: full-bleed edge-to-edge on phones */
+  body.web-world-body .web-bottom-dock,
+  body.web-world-body.is-drawer-open .web-bottom-dock {
+    left: 6px !important;
+    right: 6px !important;
+    width: auto !important;
+    max-width: none !important;
+    transform: none !important;
+    bottom: max(4px, env(safe-area-inset-bottom));
+    gap: 3px;
+  }
+
+  body.web-world-body .web-bottom-dock .web-combat-row {
+    height: 35px;
+    min-height: 35px;
+    gap: 3px;
+    padding: 0;
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn {
+    flex: 1 0 auto;
+    min-width: 62px;
+    height: 34px;
+    padding: 0 5px;
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn.is-basic {
+    min-width: 64px;
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn.is-roam {
+    min-width: 54px;
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn .ink-slot-ico {
+    width: 16px;
+    height: 16px;
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn .web-act-main {
+    font-size: 10.5px;
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn .web-act-meta {
+    font-size: 9px;
+  }
+
+  body.web-world-body #web-bottom-cult-bar.web-bottom-cult-bar {
+    height: 20px;
+    padding: 0 4px;
+    gap: 4px;
+  }
+
+  body.web-world-body #web-bottom-cult-bar .web-bbar-realm,
+  body.web-world-body #web-bottom-cult-bar .web-bbar-ascend-btn {
+    height: 17px;
+    line-height: 16px;
+    font-size: 9.5px;
+    padding: 0 5px;
+  }
+
+  body.web-world-body #web-bottom-cult-bar .web-bbar-track {
+    min-width: 60px;
+  }
+
+  /* Full-screen safe-area drawer on smartphones */
+  body.web-world-body #web-drawer.web-drawer,
+  body.web-world-body.is-drawer-open.is-drawer-wide #web-drawer.web-drawer {
+    top: max(6px, env(safe-area-inset-top));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    left: 6px;
+    right: 6px;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    border-radius: 8px;
+  }
+
+  body.web-world-body .web-offline-banner {
+    bottom: max(84px, calc(78px + env(safe-area-inset-bottom))) !important;
+  }
+
+  body.web-world-body .web-off-stats {
+    gap: 6px;
+  }
+
+  body.web-world-body .web-off-stat {
+    padding: 5px 6px;
+    font-size: 11px;
   }
 }

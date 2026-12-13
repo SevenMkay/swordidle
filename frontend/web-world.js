@@ -15668,6 +15668,20 @@
       location.href = './?mode=mobile';
     });
 
+    // 触屏端点击问道目标条支持点开/收起详情（手机无悬停态）
+    $('#guide-compact-bar')?.addEventListener('click', (e) => {
+      if (e.target.closest('#btn-guide-quick')) return;
+      if ((window.innerWidth || 1280) <= 960) {
+        $('#guide-strip')?.classList.toggle('is-tap-open');
+      }
+    });
+    document.addEventListener('pointerdown', (e) => {
+      const gs = $('#guide-strip');
+      if (gs && gs.classList.contains('is-tap-open') && !e.target.closest('#guide-strip')) {
+        gs.classList.remove('is-tap-open');
+      }
+    }, { passive: true });
+
     let _respResizeTimer = 0;
     const syncResponsiveViewport = () => {
       const vw = window.innerWidth || 1280;
