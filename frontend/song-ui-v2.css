@@ -6133,17 +6133,17 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
 .card-clash-arena {
   position: relative;
   z-index: 6;
-  width: calc(100% - 16px);
-  max-width: 420px;
-  margin: 34px auto 46px;
-  padding: 12px 10px 10px;
+  width: calc(100% - 14px);
+  max-width: 432px;
+  margin: 34px auto 44px;
+  padding: 10px 9px 9px;
   border-radius: 8px;
   background: rgba(252, 249, 241, 0.96);
   border: 1px solid rgba(36, 31, 24, 0.22);
   box-shadow: 0 4px 12px rgba(24, 20, 15, 0.08), inset 0 0 0 1px rgba(255, 252, 244, 0.8);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   cursor: pointer;
   user-select: none;
   box-sizing: border-box;
@@ -6157,7 +6157,7 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   justify-content: space-between;
   gap: 6px;
   font-size: 11px;
-  padding-bottom: 6px;
+  padding-bottom: 5px;
   border-bottom: 1px dashed rgba(36, 31, 24, 0.15);
 }
 .cc-arena-area {
@@ -6176,39 +6176,88 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   border-radius: 99px;
   background: rgba(37, 93, 79, 0.1);
 }
-.cc-duel-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr);
+.cc-side-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.cc-side-head {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
+  font-size: 10px;
+  color: #6b6153;
+}
+.cc-side-lbl {
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.cc-side-lbl.is-foe {
+  background: rgba(156, 51, 38, 0.1);
+  color: #8f2a1f;
+}
+.cc-side-lbl.is-hero {
+  background: rgba(37, 93, 79, 0.12);
+  color: #1f5346;
+}
+.cc-side-meta {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cc-row {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cc-row.is-compact {
+  gap: 4px;
 }
 .cc-card {
+  flex: 0 1 116px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 9px 7px 8px;
+  gap: 3px;
+  padding: 7px 6px 6px;
   min-width: 0;
-  border-radius: 8px;
+  border-radius: 7px;
   background: linear-gradient(180deg, #faf6ec 0%, #efe7d5 100%);
   border: 1.5px solid rgba(36, 31, 24, 0.24);
-  box-shadow: 0 3px 8px rgba(20, 17, 13, 0.08);
+  box-shadow: 0 2px 6px rgba(20, 17, 13, 0.08);
   will-change: transform;
 }
+.cc-row.is-solo .cc-card {
+  flex: 0 1 156px;
+  padding: 8px 10px 7px;
+}
+.cc-row.is-compact .cc-card {
+  flex: 1 1 0;
+  padding: 5px 3px 5px;
+}
 .cc-card.is-hero {
-  border-color: rgba(37, 93, 79, 0.45);
+  border-color: rgba(37, 93, 79, 0.48);
+}
+.cc-card.is-hero.is-self {
+  border-color: #255d4f;
+  background: linear-gradient(180deg, #f3faf7 0%, #e4f0ea 100%);
 }
 .cc-card.is-foe {
   border-color: rgba(156, 51, 38, 0.36);
 }
 .cc-card.is-foe.is-boss {
+  flex: 0 1 168px;
   border-color: #a83226;
   background: linear-gradient(180deg, #fdf3ef 0%, #f3ddd4 100%);
 }
 .cc-avatar-ring {
   position: relative;
-  width: 58px;
-  height: 58px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   background: #f5eedf;
   border: 2px solid #255d4f;
@@ -6216,31 +6265,46 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+}
+.cc-row.is-compact .cc-avatar-ring {
+  width: 36px;
+  height: 36px;
+}
+.cc-card.is-foe.is-boss .cc-avatar-ring {
+  width: 54px;
+  height: 54px;
 }
 .cc-avatar-ring.is-foe {
   border-color: #9c3326;
   background: #f3eae0;
 }
 .cc-avatar-ring img {
-  width: 52px;
-  height: 52px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
   border-radius: 50%;
   object-fit: cover;
   object-position: center top;
   display: block;
+}
+.cc-avatar-glyph {
+  font-size: 16px;
+  font-weight: 800;
+  color: #255d4f;
 }
 .cc-lv-chip,
 .cc-foe-badge {
   position: absolute;
   right: -4px;
   bottom: -2px;
-  padding: 1px 5px;
+  padding: 0 4px;
   border-radius: 99px;
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 800;
   color: #fffaf0;
   background: #255d4f;
   border: 1px solid #faf5ea;
+  line-height: 1.35;
 }
 .cc-foe-badge {
   background: #9c3326;
@@ -6248,17 +6312,20 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
 .cc-name {
   width: 100%;
   text-align: center;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
   color: #1e1a15;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.cc-row.is-compact .cc-name {
+  font-size: 10px;
+}
 .cc-sub {
   width: 100%;
   text-align: center;
-  font-size: 10px;
+  font-size: 9.5px;
   color: #6b6153;
   white-space: nowrap;
   overflow: hidden;
@@ -6266,7 +6333,7 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
 }
 .cc-hp-track {
   width: 100%;
-  height: 7px;
+  height: 6px;
   border-radius: 99px;
   background: rgba(36, 31, 24, 0.14);
   overflow: hidden;
@@ -6274,7 +6341,7 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
 .cc-hp-fill {
   height: 100%;
   border-radius: 99px;
-  transition: width 0.18s ease-out;
+  transition: width 0.16s ease-out;
 }
 .cc-hp-fill.is-hero {
   background: linear-gradient(90deg, #2b7a64 0%, #44a083 100%);
@@ -6283,34 +6350,40 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   background: linear-gradient(90deg, #a83226 0%, #d45842 100%);
 }
 .cc-hp-txt {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #4f463b;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.cc-vs-zone {
+.cc-mid-clash {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-width: 0;
-  text-align: center;
+  gap: 7px;
+  padding: 4px 2px;
+  min-height: 28px;
+}
+.cc-mid-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(36, 31, 24, 0.04) 0%, rgba(36, 31, 24, 0.24) 50%, rgba(36, 31, 24, 0.04) 100%);
 }
 .cc-vs-emblem {
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 12px;
   background: #1f1c18;
   color: #f3d792;
-  box-shadow: 0 2px 6px rgba(20, 17, 13, 0.18);
+  box-shadow: 0 2px 5px rgba(20, 17, 13, 0.16);
 }
 .cc-clash-dmg {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 900;
   color: #201c17;
   font-variant-numeric: tabular-nums;
@@ -6318,64 +6391,51 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
 }
 .cc-clash-dmg.is-crit {
   color: #b02a1e;
-  font-size: 13px;
+  font-size: 13.5px;
 }
 .cc-clash-skill {
-  font-size: 9.5px;
+  font-size: 10px;
+  font-weight: 700;
   color: #6d6355;
   white-space: nowrap;
-  max-width: 74px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cc-foot-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 10.5px;
-  font-weight: 700;
-  color: #5c5346;
-  padding-top: 6px;
-  border-top: 1px dashed rgba(36, 31, 24, 0.15);
-  font-variant-numeric: tabular-nums;
 }
 
-/* 纯 CSS 硬件加速卡牌撞击帧 */
-@keyframes cc-lunge-right {
-  0%   { transform: translateX(0) rotate(0deg) scale(1); }
-  38%  { transform: translateX(24px) rotate(4.5deg) scale(1.04); }
-  100% { transform: translateX(0) rotate(0deg) scale(1); }
+/* 上下结构 · 纯 CSS 硬件加速垂直撞击帧（我方向上冲撞 · 敌方向上受击/向下反撞） */
+@keyframes cc-lunge-up {
+  0%   { transform: translateY(0) scale(1); }
+  38%  { transform: translateY(-18px) scale(1.05); }
+  100% { transform: translateY(0) scale(1); }
 }
-@keyframes cc-hit-right {
-  0%   { transform: translateX(0) rotate(0deg); }
-  30%  { transform: translateX(11px) rotate(-4deg); border-color: #c23526; }
-  65%  { transform: translateX(-3px) rotate(1.5deg); }
-  100% { transform: translateX(0) rotate(0deg); }
+@keyframes cc-hit-up {
+  0%   { transform: translateY(0) rotate(0deg); }
+  32%  { transform: translateY(-9px) rotate(-3deg); border-color: #c23526; }
+  66%  { transform: translateY(2px) rotate(1.5deg); }
+  100% { transform: translateY(0) rotate(0deg); }
 }
-@keyframes cc-lunge-left {
-  0%   { transform: translateX(0) rotate(0deg) scale(1); }
-  40%  { transform: translateX(-20px) rotate(-4deg) scale(1.03); }
-  100% { transform: translateX(0) rotate(0deg) scale(1); }
+@keyframes cc-lunge-down {
+  0%   { transform: translateY(0) scale(1); }
+  40%  { transform: translateY(15px) scale(1.04); }
+  100% { transform: translateY(0) scale(1); }
 }
-@keyframes cc-hit-left {
-  0%   { transform: translateX(0); }
-  35%  { transform: translateX(-8px) rotate(2.5deg); }
-  100% { transform: translateX(0); }
+@keyframes cc-hit-down {
+  0%   { transform: translateY(0); }
+  35%  { transform: translateY(7px) rotate(2deg); }
+  100% { transform: translateY(0); }
 }
 @keyframes cc-spark-pop {
   0%   { transform: scale(0.75); opacity: 0.5; }
-  45%  { transform: scale(1.22); opacity: 1; }
+  45%  { transform: scale(1.2); opacity: 1; }
   100% { transform: scale(1); opacity: 1; }
 }
 @keyframes cc-ko-flash {
   0%   { opacity: 1; transform: scale(1); }
-  45%  { opacity: 0.25; transform: scale(0.92); }
+  45%  { opacity: 0.22; transform: translateY(-8px) scale(0.9); }
   100% { opacity: 1; transform: scale(1); }
 }
-.cc-card.is-bump-right { animation: cc-lunge-right 0.23s ease-out; }
-.cc-card.is-hit-right  { animation: cc-hit-right 0.22s ease-out; }
-.cc-card.is-bump-left  { animation: cc-lunge-left 0.23s ease-out; }
-.cc-card.is-hit-left   { animation: cc-hit-left 0.2s ease-out; }
-.cc-card.is-ko         { animation: cc-ko-flash 0.28s ease-out; }
-.cc-clash-dmg.is-pop   { animation: cc-spark-pop 0.22s ease-out; }
-.cc-vs-emblem.is-pop   { animation: cc-spark-pop 0.2s ease-out; }
+.cc-card.is-bump-up   { animation: cc-lunge-up 0.22s ease-out; }
+.cc-card.is-hit-up    { animation: cc-hit-up 0.22s ease-out; }
+.cc-card.is-bump-down { animation: cc-lunge-down 0.22s ease-out; }
+.cc-card.is-hit-down  { animation: cc-hit-down 0.2s ease-out; }
+.cc-card.is-ko        { animation: cc-ko-flash 0.28s ease-out; }
+.cc-clash-dmg.is-pop  { animation: cc-spark-pop 0.22s ease-out; }
+.cc-vs-emblem.is-pop  { animation: cc-spark-pop 0.2s ease-out; }

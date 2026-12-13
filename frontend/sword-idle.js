@@ -5554,10 +5554,10 @@
     soundOn: readPrefBool('swordidle_sound', false),
     showFloatText: readPrefBool('swordidle_float', true),
     cardLiteMode: readPrefBool('swordidle_card_lite', false),
-    cardLiteFoeHp: 0,
-    cardLiteFoeMaxHp: 0,
+    cardLiteFoes: [],
     cardLiteAreaKey: '',
     cardLiteHitSeq: 0,
+    cardLiteRowKey: '',
     floatLane: 0,
     audioCtx: null,
     toastTimer: null,
@@ -8403,6 +8403,57 @@
     }
   }
 
+  function buildCardLiteFoes(w, tgt, ab) {
+    const activeBoss = w.sword_tomb?.active_battle || null;
+    const activeTrial = !activeBoss ? (w.endless_trial?.active || null) : null;
+    const mobSprite = mobSpriteUrl(tgt.name);
+    const areaLabel = loreText(String(w.zone?.area_name || w.zone?.area || '青竹山径').replace(/^\d+:/, ''));
+    const foeRealm = String(w.target?.realm_name || tgt.realmName || areaLabel);
+
+    if (activeBoss) {
+      const bMax = Math.max(1, Number(activeBoss.max_hp ?? tgt.maxHp ?? 1000));
+      const bHp = Math.max(0, Number(activeBoss.hp ?? tgt.hp ?? bMax));
+      const waveIdx = Number(activeBoss.wave_idx ?? 0);
+      const waveTotal = Number(activeBoss.wave_total ?? 4);
+      const isFinalBoss = waveIdx >= Math.max(1, waveTotal - 1);
+      const foes = [{
+        id: 'boss_main',
+        name: String(tgt.name || activeBoss.name || '剑冢妖王'),
+        badge: '王',
+        sub: foeRealm,
+        img: mobSprite,
+        hp: bHp,
+        maxHp: bMax,
+        isBoss: true,
+      }];
+      if (!isFinalBoss) {
+        const gMax = Math.max(120, Math.round(bMax * 0.25));
+        foes.unshift({ id: 'guard_l', name: '妖王护卫', badge: '卫', sub: '护法', img: mobSprite, hp: gMax, maxHp: gMax, isBoss: false });
+        foes.push({ id: 'guard_r', name: '妖王护卫', badge: '卫', sub: '护法', img: mobSprite, hp: gMax, maxHp: gMax, isBoss: false });
+      }
+      return foes;
+    }
+
+    const baseMax = Math.max(60, Number(tgt.maxHp || 100), Math.round((ab.dcMax || 18) * 3.6));
+    const count = activeTrial ? 4 : 3;
+    const baseName = String(tgt.name || '山海妖兽');
+    return Array.from({ length: count }, (_, idx) => {
+      const isMid = idx === Math.floor(count / 2);
+      const scale = isMid ? 1.15 : 0.85;
+      const mHp = Math.max(40, Math.round(baseMax * scale));
+      return {
+        id: `mob_${idx}`,
+        name: baseName,
+        badge: activeTrial ? '潮' : (isMid && tgt.elite ? '精' : '妖'),
+        sub: isMid ? foeRealm : `${areaLabel}·${idx + 1}`,
+        img: mobSprite,
+        hp: mHp,
+        maxHp: mHp,
+        isBoss: false,
+      };
+    });
+  }
+
   function renderCardClashArena(w) {
     if (!state.cardLiteMode || !w) return;
     const arena = $('#card-clash-arena');
@@ -8421,130 +8472,216 @@
     const activeTrial = !activeBoss ? (w.endless_trial?.active || null) : null;
     const areaLabel = loreText(String(zone.area_name || zone.area || '青竹山径').replace(/^\d+:/, ''));
 
-    // Hero card
-    const heroAvatar = selfAvatarUrl(w);
-    const hImg = $('#cc-hero-avatar');
-    if (hImg && state.hudCache.ccHeroSrc !== heroAvatar) {
-      state.hudCache.ccHeroSrc = heroAvatar;
-      hImg.src = heroAvatar;
+    // 1. 维护上阵敌方列表（1~4 张敌方卡）
+    const areaKey = `${zone.area || ''}:${tgt.name || ''}:${activeBoss ? `${activeBoss.boss_id}:${activeBoss.wave_idx || 0}` : (activeTrial ? 'trial' : 'hunt')}`;
+    if (state.cardLiteAreaKey !== areaKey || !Array.isArray(state.cardLiteFoes) || !state.cardLiteFoes.length) {
+      state.cardLiteAreaKey = areaKey;
+      state.cardLiteFoes = buildCardLiteFoes(w, tgt, ab);
+      state.cardLiteRowKey = '';
+    } else if (activeBoss) {
+      const bNode = state.cardLiteFoes.find((f) => f.isBoss);
+      if (bNode) {
+        bNode.maxHp = Math.max(1, Number(activeBoss.max_hp ?? tgt.maxHp ?? bNode.maxHp));
+        bNode.hp = Math.max(0, Number(activeBoss.hp ?? tgt.hp ?? 0));
+      }
     }
-    setTextIfChanged('cc-hero-name', String(self.name || '无名剑修').slice(0, 8));
-    setTextIfChanged('cc-hero-realm', String(w.ascension?.realm_name || realmByLevel(ab.lv)));
-    setTextIfChanged('cc-hero-sword', `+${Number(fs.forge_lv || 0)}`);
+
+    // 2. 维护下阵我方列表（单刷 1 人 / 玩家组队最多 5 人）
+    const sq = w.squad_idle || {};
     const heroHp = Math.max(0, Math.round(Number(self.hp ?? ab.hp ?? ab.maxHp ?? 100)));
     const heroMaxHp = Math.max(1, Math.round(Number(self.max_hp ?? ab.maxHp ?? 100)));
-    const heroPct = Math.max(0, Math.min(100, Math.round((heroHp / heroMaxHp) * 100)));
-    const hFill = $('#cc-hero-hp-fill');
-    if (hFill) hFill.style.width = `${heroPct}%`;
-    setTextIfChanged('cc-hero-hp-txt', `${fmtNum(heroHp)} / ${fmtNum(heroMaxHp)}`);
+    const heroAvatar = selfAvatarUrl(w);
+    const selfRealmShort = String(w.ascension?.realm_name || realmByLevel(ab.lv)).replace(/境·/, '·');
+    const squadMems = (sq.mode === 'squad' && Array.isArray(sq.members) && sq.members.length > 0)
+      ? sq.members.slice(0, 5)
+      : [{
+          account_id: 'self',
+          name: String(self.name || '无名剑修'),
+          realm: selfRealmShort,
+          power: ab.power,
+          is_leader: true,
+          is_self: true,
+        }];
+    const allyCards = squadMems.map((m, idx) => ({
+      id: String(m.account_id || `ally_${idx}`),
+      name: String(m.name || '道友').slice(0, 6),
+      sub: String(m.realm || selfRealmShort).replace(/境·/, '·'),
+      isSelf: Boolean(m.is_self),
+      isLeader: Boolean(m.is_leader),
+      badge: m.is_self ? `+${Number(fs.forge_lv || 0)}` : (m.is_leader ? '队' : '友'),
+      avatar: m.is_self ? heroAvatar : '',
+      glyph: String(m.name || '剑').slice(0, 1),
+      hp: m.is_self ? heroHp : 100,
+      maxHp: m.is_self ? heroMaxHp : 100,
+    }));
 
-    // Foe card
-    const mobSprite = mobSpriteUrl(tgt.name);
-    const fImg = $('#cc-foe-avatar');
-    if (fImg && state.hudCache.ccFoeSrc !== mobSprite) {
-      state.hudCache.ccFoeSrc = mobSprite;
-      fImg.src = mobSprite;
+    const foeRowEl = $('#cc-foe-row');
+    const heroRowEl = $('#cc-hero-row');
+    const structKey = `${areaKey}|f:${state.cardLiteFoes.map((f) => f.id).join(',')}|a:${allyCards.map((a) => `${a.id}:${a.name}:${a.badge}:${a.avatar}`).join(',')}`;
+    if (state.cardLiteRowKey !== structKey) {
+      state.cardLiteRowKey = structKey;
+      if (foeRowEl) {
+        foeRowEl.className = `cc-row is-foe-row ${state.cardLiteFoes.length === 1 ? 'is-solo' : (state.cardLiteFoes.length >= 4 ? 'is-compact' : '')}`;
+        foeRowEl.innerHTML = state.cardLiteFoes.map((f) => {
+          const pct = Math.max(0, Math.min(100, Math.round((f.hp / Math.max(1, f.maxHp)) * 100)));
+          return `
+            <div class="cc-card is-foe ${f.isBoss ? 'is-boss' : ''}" data-cc-foe="${esc(f.id)}">
+              <div class="cc-avatar-ring is-foe">
+                <img src="${esc(f.img)}" alt="${esc(f.name)}">
+                <span class="cc-foe-badge">${esc(f.badge)}</span>
+              </div>
+              <strong class="cc-name">${esc(f.name)}</strong>
+              <span class="cc-sub">${esc(f.sub)}</span>
+              <div class="cc-hp-track"><div class="cc-hp-fill is-foe" data-cc-foe-fill="${esc(f.id)}" style="width:${pct}%"></div></div>
+              <span class="cc-hp-txt" data-cc-foe-txt="${esc(f.id)}">${fmtNum(Math.round(f.hp))}/${fmtNum(Math.round(f.maxHp))}</span>
+            </div>
+          `;
+        }).join('');
+      }
+      if (heroRowEl) {
+        heroRowEl.className = `cc-row is-hero-row ${allyCards.length === 1 ? 'is-solo' : (allyCards.length >= 4 ? 'is-compact' : '')}`;
+        heroRowEl.innerHTML = allyCards.map((a) => {
+          const pct = Math.max(0, Math.min(100, Math.round((a.hp / Math.max(1, a.maxHp)) * 100)));
+          return `
+            <div class="cc-card is-hero ${a.isSelf ? 'is-self' : ''}" data-cc-ally="${esc(a.id)}">
+              <div class="cc-avatar-ring is-hero">
+                ${a.avatar
+                  ? `<img src="${esc(a.avatar)}" alt="${esc(a.name)}">`
+                  : `<span class="cc-avatar-glyph">${esc(a.glyph)}</span>`}
+                <span class="cc-lv-chip">${esc(a.badge)}</span>
+              </div>
+              <strong class="cc-name">${esc(a.name)}</strong>
+              <span class="cc-sub">${esc(a.sub)}</span>
+              <div class="cc-hp-track"><div class="cc-hp-fill is-hero" data-cc-ally-fill="${esc(a.id)}" style="width:${pct}%"></div></div>
+              <span class="cc-hp-txt" data-cc-ally-txt="${esc(a.id)}">${a.isSelf ? `${fmtNum(a.hp)}/${fmtNum(a.maxHp)}` : '协同中'}</span>
+            </div>
+          `;
+        }).join('');
+      }
+    } else {
+      // Lightweight live HP bar update without rebuilding DOM
+      for (const f of state.cardLiteFoes) {
+        const pct = Math.max(0, Math.min(100, Math.round((f.hp / Math.max(1, f.maxHp)) * 100)));
+        const fill = foeRowEl?.querySelector(`[data-cc-foe-fill="${CSS.escape(f.id)}"]`);
+        const txt = foeRowEl?.querySelector(`[data-cc-foe-txt="${CSS.escape(f.id)}"]`);
+        if (fill) fill.style.width = `${pct}%`;
+        if (txt) txt.textContent = `${fmtNum(Math.round(f.hp))}/${fmtNum(Math.round(f.maxHp))}`;
+      }
+      for (const a of allyCards) {
+        if (!a.isSelf) continue;
+        const pct = Math.max(0, Math.min(100, Math.round((a.hp / Math.max(1, a.maxHp)) * 100)));
+        const fill = heroRowEl?.querySelector(`[data-cc-ally-fill="${CSS.escape(a.id)}"]`);
+        const txt = heroRowEl?.querySelector(`[data-cc-ally-txt="${CSS.escape(a.id)}"]`);
+        if (fill) fill.style.width = `${pct}%`;
+        if (txt) txt.textContent = `${fmtNum(a.hp)}/${fmtNum(a.maxHp)}`;
+      }
     }
-    const foeCard = $('#cc-foe-card');
-    if (foeCard) foeCard.classList.toggle('is-boss', Boolean(tgt.boss || activeTrial));
-    const areaKey = `${zone.area || ''}:${tgt.name || ''}:${activeBoss ? activeBoss.boss_id : ''}`;
-    const foeBaseMax = tgt.boss
-      ? Math.max(1, Number(activeBoss?.max_hp ?? tgt.maxHp ?? 1000))
-      : Math.max(60, Number(tgt.maxHp || 100), Math.round((ab.dcMax || 18) * 3.8));
-    if (state.cardLiteAreaKey !== areaKey || state.cardLiteFoeMaxHp <= 0) {
-      state.cardLiteAreaKey = areaKey;
-      state.cardLiteFoeMaxHp = foeBaseMax;
-      state.cardLiteFoeHp = tgt.boss ? Math.max(1, Number(activeBoss?.hp ?? tgt.hp ?? foeBaseMax)) : foeBaseMax;
-    } else if (tgt.boss) {
-      state.cardLiteFoeMaxHp = foeBaseMax;
-      state.cardLiteFoeHp = Math.max(0, Number(activeBoss?.hp ?? tgt.hp ?? 0));
-    }
-    const fPct = Math.max(0, Math.min(100, Math.round((state.cardLiteFoeHp / Math.max(1, state.cardLiteFoeMaxHp)) * 100)));
-    const fFill = $('#cc-foe-hp-fill');
-    if (fFill) fFill.style.width = `${fPct}%`;
-    setTextIfChanged('cc-foe-name', String(tgt.name || '山海妖兽'));
-    setTextIfChanged('cc-foe-badge', tgt.boss ? '王' : (activeTrial ? '潮' : (tgt.elite ? '精' : '妖')));
-    setTextIfChanged('cc-foe-realm', String(w.target?.realm_name || tgt.realmName || areaLabel));
-    setTextIfChanged('cc-foe-hp-txt', `${fmtNum(Math.max(0, Math.round(state.cardLiteFoeHp)))} / ${fmtNum(Math.round(state.cardLiteFoeMaxHp))}`);
 
-    const sqCnt = Number(w.squad_idle?.member_count || 1);
+    const sqCnt = allyCards.length;
     const modeLbl = activeBoss
       ? `剑冢第${activeBoss.layer}重 · 妖王战`
       : activeTrial
         ? '无尽试炼 · 30秒割草'
-        : `${areaLabel} · ${w.squad_idle?.mode === 'squad' ? `组队 ${sqCnt}/5` : '单刷'}`;
+        : `${areaLabel} · ${sq.mode === 'squad' ? `组队 ${sqCnt}/5` : '单刷'}`;
     setTextIfChanged('cc-arena-area', modeLbl);
+    setTextIfChanged('cc-foe-side-lbl', activeBoss ? `敌阵 · 剑冢妖王 (${state.cardLiteFoes.length}敌)` : `敌阵 · ${tgt.name || '妖潮'} (${state.cardLiteFoes.length}敌)`);
+    setTextIfChanged('cc-hero-side-lbl', sqCnt > 1 ? `我方 · ${sqCnt}人玩家剑队` : '我方 · 独行剑修');
     const waveSlain = Number(zone.wave_slain || 0);
     const waveTarget = Math.max(1, Number(zone.wave_target || 10));
-    setTextIfChanged('cc-wave-txt', tgt.boss ? '妖王攻坚中' : `妖潮波次 ${waveSlain}/${waveTarget}`);
+    setTextIfChanged('cc-wave-txt', activeBoss ? '妖王攻坚中' : `波次 ${waveSlain}/${waveTarget}`);
     setTextIfChanged('cc-kills-txt', `已斩 ${fmtNum(zone.kills || zone.session_kills || state.localKills || 0)}`);
   }
 
-  function triggerCardClashAnim(dmg, crit, skillLabel, slain, doCounter) {
-    const hCard = $('#cc-hero-card');
-    const fCard = $('#cc-foe-card');
+  function triggerCardClashAnim(dmg, crit, skillLabel, hitFoeIds, koFoeIds, doCounter) {
+    const heroCards = [...$$('#cc-hero-row .cc-card')];
+    const foeRowEl = $('#cc-foe-row');
     const dmgEl = $('#cc-clash-dmg');
     const skEl = $('#cc-clash-skill');
     const vsEl = $('#cc-vs-emblem');
-    if (hCard) {
-      hCard.classList.remove('is-bump-right', 'is-hit-left');
-      void hCard.offsetWidth;
-      hCard.classList.add('is-bump-right');
-    }
-    if (fCard) {
-      fCard.classList.remove('is-hit-right', 'is-bump-left', 'is-ko');
-      void fCard.offsetWidth;
-      fCard.classList.add(slain > 0 ? 'is-ko' : 'is-hit-right');
-    }
+
+    heroCards.forEach((hc) => {
+      hc.classList.remove('is-bump-up', 'is-hit-down');
+      void hc.offsetWidth;
+      hc.classList.add('is-bump-up');
+    });
+
+    const koSet = new Set(koFoeIds || []);
+    (hitFoeIds || []).forEach((fid) => {
+      const fc = foeRowEl?.querySelector(`[data-cc-foe="${CSS.escape(fid)}"]`);
+      if (!fc) return;
+      fc.classList.remove('is-hit-up', 'is-bump-down', 'is-ko');
+      void fc.offsetWidth;
+      fc.classList.add(koSet.has(fid) ? 'is-ko' : 'is-hit-up');
+    });
+
     if (dmgEl) {
-      dmgEl.textContent = crit ? `暴击 -${fmtNum(dmg)}!` : `-${fmtNum(dmg)}`;
+      const multiTag = (hitFoeIds && hitFoeIds.length > 1) ? `×${hitFoeIds.length} ` : '';
+      dmgEl.textContent = crit ? `暴击 ${multiTag}-${fmtNum(dmg)}!` : `${multiTag}-${fmtNum(dmg)}`;
       dmgEl.classList.toggle('is-crit', Boolean(crit));
       dmgEl.classList.remove('is-pop');
       void dmgEl.offsetWidth;
       dmgEl.classList.add('is-pop');
     }
-    if (skEl) skEl.textContent = slain > 0 ? `斩杀 ×${slain}` : String(skillLabel || '御剑撞击');
+    if (skEl) skEl.textContent = koSet.size > 0 ? `斩杀 ×${koSet.size}` : String(skillLabel || '御剑撞击');
     if (vsEl) {
       vsEl.classList.remove('is-pop');
       void vsEl.offsetWidth;
       vsEl.classList.add('is-pop');
     }
-    if (doCounter && slain === 0 && fCard && hCard) {
-      setTimeout(() => {
-        if (!state.cardLiteMode) return;
-        fCard.classList.remove('is-hit-right', 'is-bump-left');
-        hCard.classList.remove('is-bump-right', 'is-hit-left');
-        void fCard.offsetWidth;
-        fCard.classList.add('is-bump-left');
-        hCard.classList.add('is-hit-left');
-      }, 170);
+
+    if (doCounter && koSet.size === 0 && foeRowEl && heroCards.length) {
+      const attackerId = hitFoeIds?.[0];
+      const attackerEl = attackerId ? foeRowEl.querySelector(`[data-cc-foe="${CSS.escape(attackerId)}"]`) : foeRowEl.querySelector('.cc-card');
+      const targetHero = heroCards[0];
+      if (attackerEl && targetHero) {
+        setTimeout(() => {
+          if (!state.cardLiteMode) return;
+          attackerEl.classList.remove('is-hit-up', 'is-bump-down');
+          targetHero.classList.remove('is-bump-up', 'is-hit-down');
+          void attackerEl.offsetWidth;
+          attackerEl.classList.add('is-bump-down');
+          targetHero.classList.add('is-hit-down');
+        }, 170);
+      }
     }
   }
 
   function cardLiteHit(dmg, crit, skillLabel, isUlt = false) {
     const w = state.world;
-    const isBoss = Boolean(w?.sword_tomb?.active_battle);
-    const isTrial = Boolean(w?.endless_trial?.active);
-    let slain = 0;
-    if (state.cardLiteFoeMaxHp <= 0) {
-      const ab = readAbility();
-      state.cardLiteFoeMaxHp = Math.max(60, Math.round((ab.dcMax || 18) * 3.8));
-      state.cardLiteFoeHp = state.cardLiteFoeMaxHp;
+    if (!w) return { slain: 0, hitCount: 0, specialSlain: null, shieldBroken: false };
+    const isBoss = Boolean(w.sword_tomb?.active_battle);
+    if (!Array.isArray(state.cardLiteFoes) || !state.cardLiteFoes.length) {
+      renderCardClashArena(w);
     }
-    if (!isBoss) {
-      state.cardLiteFoeHp = Math.max(0, state.cardLiteFoeHp - dmg);
-      if (state.cardLiteFoeHp <= 0) {
-        slain = isUlt ? 3 : (isTrial ? 2 : 1);
-        state.cardLiteFoeHp = state.cardLiteFoeMaxHp;
-      }
-      const fPct = Math.max(0, Math.min(100, Math.round((state.cardLiteFoeHp / Math.max(1, state.cardLiteFoeMaxHp)) * 100)));
-      const fFill = $('#cc-foe-hp-fill');
-      if (fFill) fFill.style.width = `${fPct}%`;
-      setTextIfChanged('cc-foe-hp-txt', `${fmtNum(Math.round(state.cardLiteFoeHp))} / ${fmtNum(Math.round(state.cardLiteFoeMaxHp))}`);
-    }
+    const foes = state.cardLiteFoes || [];
     state.cardLiteHitSeq = (state.cardLiteHitSeq || 0) + 1;
-    triggerCardClashAnim(dmg, crit, skillLabel, slain, (state.cardLiteHitSeq % 2) === 0);
-    return { slain, hitCount: 1, specialSlain: null, shieldBroken: false };
+    // AoE/Ult hits all enemies in top row; regular slash hits primary or 2 foes
+    const targets = isUlt
+      ? foes
+      : [foes[(state.cardLiteHitSeq - 1) % Math.max(1, foes.length)]].filter(Boolean);
+    const hitIds = [];
+    const koIds = [];
+    let slain = 0;
+    const foeRowEl = $('#cc-foe-row');
+
+    for (const f of targets) {
+      hitIds.push(f.id);
+      if (!f.isBoss || !isBoss) {
+        f.hp = Math.max(0, f.hp - dmg);
+        if (f.hp <= 0) {
+          slain += 1;
+          koIds.push(f.id);
+          f.hp = f.maxHp;
+        }
+        const pct = Math.max(0, Math.min(100, Math.round((f.hp / Math.max(1, f.maxHp)) * 100)));
+        const fill = foeRowEl?.querySelector(`[data-cc-foe-fill="${CSS.escape(f.id)}"]`);
+        const txt = foeRowEl?.querySelector(`[data-cc-foe-txt="${CSS.escape(f.id)}"]`);
+        if (fill) fill.style.width = `${pct}%`;
+        if (txt) txt.textContent = `${fmtNum(Math.round(f.hp))}/${fmtNum(Math.round(f.maxHp))}`;
+      }
+    }
+    triggerCardClashAnim(dmg, crit, skillLabel, hitIds, koIds, (state.cardLiteHitSeq % 2) === 0);
+    return { slain, hitCount: hitIds.length, specialSlain: null, shieldBroken: false };
   }
 
   function triggerSlashVisual(manual = true, swipeAngle = null) {
