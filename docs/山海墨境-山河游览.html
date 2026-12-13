@@ -4,30 +4,81 @@
 <style>
 *{box-sizing:border-box}body{margin:0;color:#213f39;background:#efece0;font:15px system-ui}
 canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
-header,nav{position:fixed;background:#faf6ebec;box-shadow:0 5px 28px #223e3920;border:1px solid #c2bdac;border-radius:5px}
+header,nav,aside{position:fixed;background:#faf6ebec;box-shadow:0 5px 28px #223e3920;border:1px solid #c2bdac;border-radius:5px}
 header{top:18px;left:18px;padding:13px 18px;pointer-events:none}h1{font:normal 26px serif;margin:0 0 6px;letter-spacing:4px}
 small{color:#645f4c}nav{bottom:18px;left:50%;transform:translateX(-50%);padding:8px;display:flex;align-items:center;gap:6px;white-space:nowrap}
 select,button{padding:6px 10px;background:transparent;color:inherit;font:inherit;border:1px solid #b9b6a9;border-radius:4px;cursor:pointer}
 button:hover,button:focus{background:#31574d;color:#fff}input{accent-color:#386352;width:98px}output{position:fixed;inset:46% 0 auto;text-align:center}
 @media(max-width:790px){nav{width:94vw;flex-wrap:wrap;justify-content:center}header{left:10px;top:10px;padding:10px}h1{font-size:21px}}
+aside{position:fixed;right:18px;top:18px;padding:12px 15px;max-width:calc(100% - 20px);font-size:13px}
+aside summary{cursor:pointer;letter-spacing:2px;color:#725331}
+#skyTitle{margin-left:10px;letter-spacing:1px;color:#204741}
+#skyGrid{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:9px 8px}
+#skyGrid label{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#skyGrid select{min-width:0;width:100%;padding:5px}
+#skyGrid input{width:81px;margin:0}#skyGrid [type=checkbox]{width:auto}
+#skyGrid button:disabled{opacity:.42;cursor:default;background:none;color:inherit}
+@media(max-width:790px){aside{right:10px;top:10px;padding:9px 12px}header{max-width:42vw}header small{display:none}
+#skyTitle{display:none}aside:has(details[open]){top:58px}
+nav{font-size:13px;gap:4px;bottom:9px}nav button,nav select{padding:5px 7px}nav select{max-width:42vw}}
+@media(max-height:520px){aside:has(details[open]){top:8px}header{display:none}}
 </style>
 <canvas></canvas>
 <header><h1>山河游览</h1><small>拖动环视 · 滚轮缩放 · 方向键移步 · H 隐藏控件</small></header>
-<nav><button id="chapters">剑冢十境</button><button id="prev" aria-label="上一处">‹</button><select aria-label="地点"></select><button id="next" aria-label="下一处">›</button>
+<nav><button onclick="location.href='山海墨境-十境渡劫.html'">十境渡劫</button><button id="chapters">剑冢十境</button><button id="prev" aria-label="上一处">‹</button><select aria-label="地点"></select><button id="next" aria-label="下一处">›</button>
 <label>俯角 <input type="range" min="24" max="74" value="45"></label>
 <button id="beast" hidden>隐去妖王</button><button id="near">近观</button><button id="far">远眺</button><button id="reset">复位</button></nav>
+<aside data-sky-preview><details open><summary>天象<span id="skyTitle"></span></summary>
+<div id="skyGrid">
+<select aria-label="天气" id="weather"></select><select aria-label="画风" id="style"></select>
+<label>浓淡 <input type="range" min="0" max="100" value="100" id="intensity"></label>
+<label>风向 <input type="range" min="-150" max="150" value="100" id="wind"></label>
+<button id="call">引雷</button><button id="peak">落雷定格</button>
+<button id="pause">暂停</button><button id="clear">还原天象</button>
+<label style="grid-column:span 2">减弱雷光与动效<input type="checkbox" id="soft"></label>
+</div></details></aside>
 <output>正在铺开山河画卷…</output>
 <script src="../frontend/vendor/three.min.js"></script>
 <script src="../frontend/ink-expansion.js"></script>
 <script src="../frontend/ink-wilds.js"></script>
+<script src="../frontend/ink-weather.js"></script>
 <script src="../frontend/webgl-ink-stage.js"></script>
 <script src="../frontend/ink-domains.js"></script>
+<script src="../frontend/ink-ascension.js"></script>
 <script src="../frontend/ink-mob-3d.js"></script>
 <script src="../frontend/ink-landscape.js"></script>
 <script src="../frontend/ink-architecture.js"></script>
 <script src="../frontend/webgl-big-world.js"></script>
 <script>
 const $=s=>document.querySelector(s), canvas=$('canvas'),world=WebGLBigWorld;
+const sky=InkWeather,params=new URLSearchParams(location.search);
+const keysSky=['weather','style','intensity','wind','soft'];
+let frozen=false,elapsed=0;
+if(innerWidth<790||innerHeight<520)$('details').open=false;
+for(const key of ['weather','style'])$('#'+key).innerHTML=sky.options(key);
+function setSky(change){
+  const value=sky.set(change);
+  for(const key of keysSky){
+    const el=$('#'+key);
+    if(key==='soft')el.checked=value[key];
+    else el.value=typeof value[key]==='number'?Math.round(value[key]*100):value[key];
+  }
+  $('#call').disabled=$('#peak').disabled=!sky.skies[value.weather].bolt||!value.intensity;
+  $('#skyTitle').textContent=sky.skies[value.weather].name+' · '+sky.styles[value.style];
+}
+for(const key of keysSky){
+  $('#'+key).oninput=e=>{
+    const el=e.target;
+    if(key==='weather')pause(false);
+    setSky({[key]:el.type==='range'?el.value/100:el.type==='checkbox'?el.checked:el.value});
+  };
+}
+function pause(next){frozen=next;$('#pause').textContent=frozen?'继续':'暂停';}
+$('#pause').onclick=()=>pause(!frozen);
+$('#call').onclick=()=>{pause(false);sky.strike();};
+$('#peak').onclick=()=>{pause(true);sky.strike(true);};
+$('#clear').onclick=()=>{pause(false);setSky({weather:'clear',style:'natural',wind:1,intensity:1});};
+setSky({weather:params.get('weather'),style:params.get('style')});
 const domains=Object.values(InkDomains.byId).map(s=>({
   id:s.id,name:s.name,domain:true,x:0,z:-5.7,pitch:35,layer:1+Math.floor(s.index/2),phase:s.index%2+1
 }));
@@ -91,7 +142,7 @@ canvas.onpointerup=canvas.onpointercancel=()=>drag=null;
 const keys=new Set();
 window.onkeydown=e=>{
   if(e.key.toLowerCase()==='h'&&!e.repeat){
-    hide=!hide;for(const el of document.querySelectorAll('header,nav'))el.style.display=hide?'none':'';
+    hide=!hide;for(const el of document.querySelectorAll('header,nav,aside'))el.style.display=hide?'none':'';
   }
   if(e.key.startsWith('Arrow')&&e.target===document.body){e.preventDefault();keys.add(e.key)}
 };
@@ -107,7 +158,8 @@ try{
     const u=keys.has('ArrowRight')-keys.has('ArrowLeft'),v=keys.has('ArrowDown')-keys.has('ArrowUp');
     x+=dt*10*(u*Math.cos(yaw)+v*Math.sin(yaw));z+=dt*10*(v*Math.cos(yaw)-u*Math.sin(yaw));
     const f=Math.min(1,(domainId?13:world.WORLD_RADIUS)/Math.max(1,Math.hypot(x,z)));x*=f;z*=f;
-    render(x,z,yaw,pitch.value*Math.PI/180,distance,now/1000,domainId,showBoss,!hide);requestAnimationFrame(tick);
+    if(!frozen)elapsed+=dt;
+    render(x,z,yaw,pitch.value*Math.PI/180,distance,elapsed,domainId,showBoss,!hide);requestAnimationFrame(tick);
   }
   tick(0);
 }catch(err){$('output').hidden=false;$('output').textContent=err.message;throw err}

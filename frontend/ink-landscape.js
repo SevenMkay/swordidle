@@ -86,6 +86,7 @@
     #endif
     uniform vec3 hero,mood,fogColor;
     uniform bool protectActor;
+    uniform float uSnow,uRain;
     float hash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
     float grain(vec2 p){
       vec2 i=floor(p),s=fract(p);s=s*s*(3.-2.*s);
@@ -113,6 +114,17 @@
       col=mix(col,vec3(.99,.956,.86),smoothstep(.68,.97,dry)*(.08+.13*soak));
       col=mix(col,vec3(.15,.23,.23),smoothstep(.68,.92,grainLine)*.19);
       #endif
+      if(uSnow+uRain>.001){
+        float textureWash=grain(world.xz*2.8+world.y);
+        float frost=smoothstep(.25,.91,textureWash+.24*col.g);
+        #ifdef BRUSH
+        frost*=smoothstep(.28,.85,ink.r);
+        #else
+        frost*=.69;
+        #endif
+        col=mix(col,vec3(.94,.97,1.),uSnow*frost);
+        col*=1.-.24*uRain;
+      }
       float haze=smoothstep(10.,42.,length(delta.xz));
       vec3 hazeCol=mix(vec3(.89,.90,.83),fogColor,.52);
       col=mix(col,hazeCol,haze*.63);
@@ -131,12 +143,19 @@
     }`;
   function waterMaterial(clock,body){
     return new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
-      uniforms:{time:clock},
+      uniforms:{time:clock,uRain:root.InkWeather?.rain||{value:0}},
       vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader:`varying vec2 v;uniform float time;
+      fragmentShader:`varying vec2 v;uniform float time,uRain;
         float h(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
         float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
           return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+        float rings(vec2 xy){
+          vec2 cell=floor(xy);
+          float t=fract(time*1.46+h(cell+3.));
+          vec2 p=fract(xy)-.5+.26*(vec2(h(cell),h(cell-1.))-.5);
+          float r=length(p);
+          return (1.-smoothstep(.008,.044,abs(r-.36*t)))*(1.-t)*step(h(cell+1.),uRain);
+        }
         void main(){${body}}`});
   }
   function cove(clock){
@@ -153,6 +172,10 @@
       // Broken ink reflections of the Y-shaped boardwalk and the two verandas.
       vec2 q=vec2(abs(p.x)*27.45,15.5-p.y*17.55);
       q+=vec2(.26*broken,.46*rip)-.19;
+      if(uRain>0.){
+        vec2 impact=p*vec2(27.45,17.55);
+        col+=uRain*.46*(rings(impact*1.08)+.64*rings(impact*.76));
+      }
       float dock=length(vec2(q.x,max(q.y-17.47,0.)));
       float arm=length(q-vec2(1.52,11.33)-vec2(10.63,-3.53)*clamp(dot(q-vec2(1.52,11.33),vec2(10.63,-3.53))/125.45,0.,1.));
       float cabin=length((q-vec2(14.3,5.67))*vec2(.8,1.));
@@ -172,6 +195,7 @@
       c*=.68+.32*smoothstep(.0,.46,edge);
       c*=.52+.48*smoothstep(.91,1.95,bridge);
       c+=vec3(.24,.22,.18)*smoothstep(.77,.94,wave);
+      if(uRain>0.)c+=uRain*.68*(rings(q*1.24)+.55*rings(q*2.07+2.6));
       gl_FragColor=vec4(c,.96);`);
   }
   function cascade(clock){
@@ -211,7 +235,7 @@
     terrain,hero,mood,clock,pois,groundSize,segments,groundPositions,sceneryOnly,fogColor
   }){
     const mat=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,transparent:true,
-      uniforms:{time:clock,hero:{value:hero},mood:{value:mood},fogColor:{value:fogColor||new T.Color(0xe3e6d4)},protectActor:{value:!sceneryOnly}}});
+      uniforms:{uSnow:root.InkWeather?.snow||{value:0},uRain:root.InkWeather?.rain||{value:0},time:clock,hero:{value:hero},mood:{value:mood},fogColor:{value:fogColor||new T.Color(0xe3e6d4)},protectActor:{value:!sceneryOnly}}});
     const foliage=new T.ShaderMaterial({
       defines:{BRUSH:1},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,
       transparent:true,uniforms:{...mat.uniforms,atlas:{value:brushAtlas()}}

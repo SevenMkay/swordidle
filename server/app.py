@@ -1815,7 +1815,7 @@ class SwordWorldEngine:
                     max_l = _BC.realm_layers(r_st)
                     st["sub_layer"] = max(1, min(max_l, int(st.get("sub_layer", 1))))
                     st["level"] = _BC.cumulative_level(r_st, st["sub_layer"])
-                    st["exp"] = min(int(st.get("exp", 0)), _BC.max_exp_for(r_st, st["sub_layer"]))
+                    st["exp"] = min(int(st.get("exp", 0)), _XX_CAT.get_layer_exp(r_st, st["sub_layer"]))
                     anc = STAGE_ANCHORS[r_st]
                     st["gold"] = min(int(st.get("gold", 0)), int(anc["gold_per_hr"] * 8))
                     fs_m = st.setdefault("flying_sword", {})
@@ -2994,15 +2994,16 @@ class SwordWorldEngine:
 
         # Progressive Disclosure aligned with Guide8 (xxidle Minute-0 onboarding):
         # 1) Start (炼体1层): 修行(本命飞剑/吐纳/剑脉) + 洞府(采药/伐木/采矿/炼丹/锻造) + 行囊(行囊+灵仓) + 历练 + 设置 ALL unlocked!
-        # 2) 炼气境 (Stage 1): 解锁【六大飞剑道统功法】+【剑冢妖王】+【山海灵境】
+        # 2) 炼气境 (Stage 1): 解锁【六大飞剑道统功法】+【山海灵境】+【协作秘境】
         # 3) 筑基境 (Stage 2): 解锁【剑灵化形/羁绊/人剑合一】+【藏经阁/分魂】+【同门组队】+【无尽试炼】
+        # 4) 金丹境 (Stage 3): 解锁【剑冢妖王】五重限时挑战 (aligned with boss_challenge & song-ui-v2)
         cultivate = True
         sword_forge = True
         dongfu = True
         dongfu_farm = True
         dongfu_alchemy = True
         dongfu_craft = True
-        sword_tomb = bool(r_stage >= 1 or tomb_cleared >= 1)
+        sword_tomb = bool(r_stage >= 3 or tomb_cleared >= 1)
         spirit_realms = bool(r_stage >= 1)
         sword_school = bool(r_stage >= SCHOOL_UNLOCK_STAGE or has_school)
         dongfu_library = bool(r_stage >= INCARNATE_UNLOCK_STAGE)
@@ -3048,7 +3049,7 @@ class SwordWorldEngine:
                 "dongfu": "将本命飞剑淬炼至 +1（或炼体四层），即可开辟【洞府】种药炼丹！",
                 "dongfu_farm": "淬剑 +1 或炼体四层解锁【仙田种药】",
                 "dongfu_alchemy": "淬剑 +1 或炼体四层解锁【丹房炼丹】",
-                "sword_tomb": "突破至【炼气境】解锁【剑冢妖王】限时挑战",
+                "sword_tomb": "突破至【金丹境】解锁【剑冢妖王】限时挑战",
                 "dongfu_craft": "突破至【炼气境】解锁【炼器工坊】灵材锻造",
                 "spirit_realms": "突破至【炼气境】解锁【山海灵境】秘境副本",
                 "sword_school": "突破至【炼气境】解锁【六大飞剑道统功法】",
@@ -3062,7 +3063,7 @@ class SwordWorldEngine:
                 "dongfu": "淬剑启",
                 "dongfu_farm": "淬剑启",
                 "dongfu_alchemy": "淬剑启",
-                "sword_tomb": "炼气启",
+                "sword_tomb": "金丹启",
                 "dongfu_craft": "炼气启",
                 "spirit_realms": "炼气启",
                 "sword_school": "炼气启",
@@ -6278,7 +6279,7 @@ class SwordWorldEngine:
         active_exp_hr = hunt_exp_hr if mode == "hunting" else meditate_exp_hr
         rem_layer_exp = max(0, self._max_exp() - int(st.get("exp", 0)))
         eta_layer_sec = int(round((rem_layer_exp / max(1.0, active_exp_hr)) * 3600.0)) if sub < max_l else 0
-        rem_realm_exp = rem_layer_exp + sum(_BC.max_exp_for(r_stage, l) for l in range(sub + 1, max_l))
+        rem_realm_exp = rem_layer_exp + sum(_XX_CAT.get_layer_exp(r_stage, l) for l in range(sub + 1, max_l))
         eta_realm_sec = int(round((rem_realm_exp / max(1.0, active_exp_hr)) * 3600.0)) if sub < max_l else 0
 
         return {

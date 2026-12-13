@@ -149,7 +149,7 @@
       gl_FragColor=vec4(mix(col,air,clamp(fade,0.,.96)),1.);
     }`;
 
-  function create(id){
+  function create(id,ascent=null){
     const spec=byId[id], {index:k,colors}=spec;
     const [air,deep,rock,stone,light,red]=colors;
     const group=new T.Group();group.name='剑冢/'+spec.name;
@@ -338,6 +338,7 @@
         face(mix(outA,baseA,t),mix(outB,baseB,t),mix(outB,baseB,t+.017),mix(outA,baseA,t+.017),
           built?brass:light,1,.85,2);
       }
+      if(ascent&&sin(a)>.56)continue;
       if(i%16===0 && ![0,3,4].includes(k)){
         const [x,,z]=polar(a,da+.39);
         lamp(x,ha,z,sin(a)>.42?.55:.93);
@@ -566,6 +567,81 @@
           pole(p(j/32),p((j+1)/32),.12-j*.003,.12-j*.003,brass,4);
         }
       }
+    }
+    if(ascent){
+      // The two side islands and the southern gate are connected by five
+      // suspension bridges. Keep their routes open across the old rim.
+      const glow=parseInt(ascent.color.slice(1),16);
+      const points=ascent.nodes;
+      const platform=(x,z,rad,gate)=>{
+        post(x,-9,z,rad*.53,8.38,rock,rad*.94,9);
+        post(x,-.65,z,rad,.62,stone,rad,12);
+        post(x,-.5,z,rad+.04,.081,brass,rad+.04,12);
+        ring(x,.014,z,rad*.77,.047,brass);
+        ring(x,.022,z,rad*.72,.081,glow);
+        for(let i=0;i<12;i++){
+          const a=TAU*i/12;
+          ring(x,.03,z,rad*.56,.13,light,false,a,a+.33);
+        }
+        for(const s of [-1,1])lamp(x+s*rad*.58,0,z+rad*.56,.84,glow);
+        if(gate){
+          for(const s of [-1,1]){
+            post(x+s*2.8,0,z+.9,.24,4.99,night,.2);
+            post(x+s*2.8,4.31,z+.9,.32,.39,brass);
+            post(x+s*2.1,2.4,z+.9,.18,.68,glow,.21,8,2);
+          }
+          for(let j=-10;j<10;j++){
+            const ridge=i=>[x+i*.47,4.99+.72*(i/10)**4,z+.89];
+            pole(ridge(j),ridge(j+1),.31,.33,night);
+            const lip=i=>[x+i*.47,5.23+.72*(i/10)**4,z+.75];
+            pole(lip(j),lip(j+1),.059,.062,brass);
+          }
+        }else{
+          cliff(x*1.39,z+1.6,4.03,.91);
+          tree(x*1.39,.8,z+1.6,1.09,k===6||k===7?red:k===4?air:0x498176);
+          pagoda(x*1.71,1.75,z-4,.98,2);
+          cliff(x*1.71,z-4,4.7,1.83);
+          stream(x*1.08,-.28,z+2.72,.84,k===6?red:light);
+        }
+      };
+      platform(...points[0],4.9,true);
+      for(const pt of points.slice(1,3))platform(...pt,3.9,false);
+      for(const [from,to] of [[0,1],[0,2],[1,2],[1,3],[2,3]]){
+        const [x,z]=points[from],[u,v]=points[to],len=Math.hypot(u-x,v-z);
+        const width=from===1&&to===2?.94:1.33;
+        const f0=(from===0?4.1:3.22)/len,f1=1-(to===3?11.67:3.22)/len;
+        const at=(f,off,h=0)=>{
+          const t=f0+(f1-f0)*f;
+          return [x+(u-x)*t+(z-v)*off/len,.085+h+.29*sin(f*PI),z+(v-z)*t+(u-x)*off/len];
+        };
+        const n=2*Math.ceil((f1-f0)*len*.86);
+        for(let i=0;i<n;i++){
+          const a=i/n,b=(i+.973)/n;
+          face(at(a,-width),at(a,width),at(b,width),at(b,-width),i%3?stone:rock,.89,1.05);
+          for(const s of [-1,1]){
+            const w=s*width;
+            pole(at(a,w,-.07),at((i+1)/n,w,-.07),.17,.17,night,5);
+            pole(at(a,w*.88,.04),at((i+1)/n,w*.88,.04),.036,.036,glow,4,2);
+            if(!(i%2)){
+              pole(at(a,w),at(a,w,.76),.088,.07,rock);
+              pole(at(a,w,.72),at(a,w,.88),.135,.026,brass);
+              pole(at(a,w,.63),at((i+2)/n,w,.63),.044,.044,brass,4);
+            }
+          }
+        }
+      }
+      // Eight bronze lightning rods, separated from the walking lanes.
+      for(let i=0;i<8;i++){
+        const a=(i+.5)*PI/4;
+        const [x,,z]=polar(a,9.75);
+        const h=z>0?1.58:3.3;
+        post(x,.02,z,.58,.32,rock,.48);
+        post(x,.3,z,.29,h,night,.16,6);
+        post(x,h+.12,z,.36,.18,brass);
+        post(x,h+.3,z,.16,.56,glow,.005,5,2);
+        ring(x,.027,z,.79,.063,glow);
+      }
+      for(let j=0;j<4;j++)ring(0,.04,0,3.27+j*.18,.049,j%2?brass:glow);
     }
     const solid=new T.BufferGeometry();
     solid.setAttribute('position',new T.Float32BufferAttribute(xyz,3));

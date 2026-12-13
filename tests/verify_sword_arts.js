@@ -4,6 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 global.window = global;
 global.THREE = require('../frontend/vendor/three.min.js');
+require('../frontend/ink-expansion.js');
+require('../frontend/ink-wilds.js');
+require('../frontend/ink-king-arts.js');
 require('../frontend/ink-flying-swords.js');
 require('../frontend/ink-sword-arts.js');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
@@ -80,3 +83,47 @@ gl.clear();
 assert.equal(blades.count,0);
 assert(!blades.visible && !ribbon.visible);
 console.log('[PASS] Ten formations, distinct moving tips, 90 simultaneous swords and cleanup');
+
+const {kits,plan,hits}=InkKingArts;
+assert.deepEqual(Object.keys(kits).sort(),Object.keys(InkExpansion.bosses).sort());
+for(const id of Object.keys(kits)){
+  const names=new Set();
+  for(let index=0;index<3;index++){
+    const cast=plan(id,index,from,to);
+    names.add(cast.name);
+    assert.equal(plan(id,index+3,from,to).name,cast.name);
+    assert(plan(id,index,from,to,true).time<cast.time);
+    assert(!hits(cast,50,50));
+    const enemy={hp:1,kingCast:cast,windupMax:cast.time,windupTimer:cast.time*.28};
+    for(const stage of [gl,canvas]){
+      stage.update(.01,[enemy]);
+      if(stage===gl)assert(ribbon.visible && !blades.visible);
+      else stage.render2D(ctx,(x,y,z)=>({x:x*20,y:(z-y)*20}));
+      assert.equal(stage.kick.y,0);
+      stage.burst(cast);
+      stage.update(.015);
+      assert(stage.kick.y>0 && stage.kick.y<=1);
+      stage.update(.14);
+      if(stage===gl){
+        const n=ribbon.geometry.drawRange.count;
+        assert(n>0&&n<data.count);
+        assert(data.array.subarray(0,n*data.stride).every(Number.isFinite));
+      }else stage.render2D(ctx,(x,y,z)=>({x:x*20,y:(z-y)*20}));
+      stage.update(1);
+      assert.equal(stage.kick.y,0);
+    }
+  }
+  assert.equal(names.size,3,id);
+}
+const boss={x:0,y:0,z:0},hero={x:3.6,y:0,z:0};
+const cone=plan('abyss_ray',0,boss,hero),ring=plan('abyss_ray',1,boss,hero);
+const wells=plan('abyss_ray',2,boss,hero),lane=plan('funeral_bell',1,boss,hero);
+const cross=plan('funeral_bell',2,boss,hero),bloom=plan('ember_queen',0,boss,hero);
+hero.z=10;
+assert(hits(cone,3,0)&&!hits(cone,-3,0)&&!hits(cone,0,3));
+assert(hits(ring,-3,0)&&!hits(ring,1,0)&&!hits(ring,7,0));
+assert(hits(wells,3.6,3)&&!hits(wells,3.6,hero.z));
+assert(hits(lane,7,0)&&!hits(lane,7,2)&&!hits(lane,-1,0));
+assert(hits(cross,0,5)&&hits(cross,-5,0)&&!hits(cross,3,3));
+assert(hits(bloom,3.6,0)&&!hits(bloom,0,0));
+console.log('[PASS] Boss rotations, telegraphs, six hit shapes, recoil and recovery');

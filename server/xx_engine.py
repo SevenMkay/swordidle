@@ -2331,21 +2331,24 @@ def _drop_monster_mats(xx: dict, st: dict, area_id: str, beast_el: str, elite: b
         return "common"
 
     bonus = 0.15 if elite else 0.0
-    if random.random() < 0.45 + bonus:
-        add_item(xx, r_stage, bone, 1, _mob_drop_qual())
-        drops.append(CAT.ITEMS[bone]["name"])
-    if random.random() < 0.45 + bonus:
-        add_item(xx, r_stage, hide, 1, _mob_drop_qual())
-        drops.append(CAT.ITEMS[hide]["name"])
-    # Meat drops for LingShan cooking (1/6 at S0, +8% for elites)
-    if random.random() < (1.0 / 6.0) + (0.08 if elite else 0.0):
+    # Scaled proportionally for 3.6-4.5x sturdy mob HP so hourly material yield stays unchanged!
+    if random.random() < min(0.98, 0.85 + bonus):
+        qty_b = 2 if (elite or random.random() < 0.45) else 1
+        add_item(xx, r_stage, bone, qty_b, _mob_drop_qual())
+        drops.append(f"{CAT.ITEMS[bone]['name']}×{qty_b}" if qty_b > 1 else CAT.ITEMS[bone]["name"])
+    if random.random() < min(0.98, 0.85 + bonus):
+        qty_h = 2 if (elite or random.random() < 0.45) else 1
+        add_item(xx, r_stage, hide, qty_h, _mob_drop_qual())
+        drops.append(f"{CAT.ITEMS[hide]['name']}×{qty_h}" if qty_h > 1 else CAT.ITEMS[hide]["name"])
+    # Meat drops for LingShan cooking (scaled to preserve hourly yield)
+    if random.random() < min(0.92, 0.55 + (0.20 if elite else 0.0)):
         add_item(xx, r_stage, meat, 1, _mob_drop_qual())
         drops.append(CAT.ITEMS[meat]["name"])
     ess_id = CAT.ELEMENTS.get(beast_el, CAT.ELEMENTS["wood"])["essence_id"]
-    if random.random() < 0.22 + bonus:
+    if random.random() < min(0.95, 0.62 + bonus):
         add_item(xx, r_stage, ess_id, 1, "common")
         drops.append(CAT.ITEMS[ess_id]["name"])
-    if random.random() < 0.08 + bonus * 0.5:
+    if random.random() < min(0.65, 0.25 + bonus):
         add_item(xx, r_stage, "jade_shard", 1, "common")
         drops.append(CAT.ITEMS["jade_shard"]["name"])
     # 以战养战：仅低概率掉落最基础的凡品止血散/回气散维持续航，绝不掉高品/破境/增伤丹药，保护炼丹与灵草生态 (sw86)
@@ -2569,17 +2572,17 @@ def _resolve_single_spell_cast(
                         elif new_d == 0:
                             engine._log(f"💢 「{w_it.get('name', '装备')}」耐久归零（属性暂时折半），修复后立即恢复！")
             st["gold"] = int(st.get("gold", 0)) + max(1, int(area["gold"]))
-            st["flying_sword"]["spirit"] = int(st["flying_sword"].get("spirit", 0)) + 6 + (4 if area["elite"] else 0)
-            engine._grant_sword_art_xp(4 + (3 if area["elite"] else 0))
-            engine._add_spirit_sense(3 if area["elite"] else 2)
+            st["flying_sword"]["spirit"] = int(st["flying_sword"].get("spirit", 0)) + (36 if area["elite"] else 20)
+            engine._grant_sword_art_xp(26 if area["elite"] else 14)
+            engine._add_spirit_sense(11 if area["elite"] else 7)
             engine._unlock_codex("codex_mobs", area_id)
             _record_codex_mob(xx, area_id)
             _inc_commission(xx, "hunt", 1)
             engine._sync_spirit_tier()
             engine._try_paced_idle_drop(elite=bool(area["elite"]))
 
-            # Split elemental combat XP proportionally
-            total_el_xp = 12 + r_stage * 8 + (6 if area["elite"] else 0)
+            # Split elemental combat XP proportionally (scaled for sturdy mob HP so hourly XP stays invariant)
+            total_el_xp = (36 + r_stage * 24) + (20 if area["elite"] else 0)
             tot_dmg = sum(float(v) for v in share.values())
             if tot_dmg > 0:
                 for s_el, s_d in list(share.items()):
@@ -3087,9 +3090,10 @@ def compute_hunt_preview(engine: object, st: dict, area_id: str) -> dict:
         pill_runout_min = int(round((owned_hp_pills / pills_per_hr) * 60.0))
 
     max_hp = max(1.0, float(stats["max_hp"]))
-    if dmg_per_kill < max_hp * 0.18:
+    dmg_per_sec = dmg_per_hr / 3600.0
+    if dmg_per_sec < max_hp * 0.015:
         risk_level = "安稳"
-    elif dmg_per_kill < max_hp * 0.45:
+    elif dmg_per_sec < max_hp * 0.045:
         risk_level = "可控"
     else:
         risk_level = "凶险"

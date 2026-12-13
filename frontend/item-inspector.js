@@ -147,18 +147,27 @@
     const skMap = { herb: '采药', wood: '伐木', mine: '采矿', fish: '垂钓', treasure: '寻宝' };
     const stMap = { smelt: '锻器·熔炼', forge: '洞府·锻器', alchemy: '洞府·炼丹', cook: '洞府·灵膳', talisman: '洞府·炼金' };
 
-    const gNode = (Array.isArray(xx.gather_nodes) ? xx.gather_nodes : []).find((n) => String(n.item_id) === id);
-    if (gNode) {
-      sources.push(`洞府·${skMap[gNode.skill] || '采集'}（${gNode.name || gNode.item_name}）`);
+    const gNodes = Array.isArray(xx.gather_nodes) ? xx.gather_nodes : [];
+    const mainNodes = gNodes.filter((n) => String(n.item_id) === id);
+    mainNodes.forEach((gNode) => {
+      const lvTag = Number(gNode.req_lv || 0) > 1 ? ` Lv.${gNode.req_lv}` : '';
+      sources.push(`洞府·${skMap[gNode.skill] || '采集'}${lvTag}（${gNode.name || gNode.item_name}主产）`);
+    });
+    const bonusNodes = gNodes.filter((n) => String(n.bonus_item_id || '') === id);
+    if (bonusNodes.length) {
+      const sampleNames = bonusNodes.slice(0, 3).map((n) => n.name || n.item_name).filter(Boolean).join('/');
+      const pct = Math.round(Number(bonusNodes[0].bonus_chance || 0) * 100);
+      const pctStr = pct > 0 ? ` ${pct}%` : '';
+      sources.push(`采矿/采集伴生（${sampleNames}${bonusNodes.length > 3 ? '等' : ''}${pctStr}）`);
     }
 
-    const cRec = (Array.isArray(xx.craft_recipes) ? xx.craft_recipes : []).find((r) => String(r.output_id) === id);
-    if (cRec) {
+    const cRecs = (Array.isArray(xx.craft_recipes) ? xx.craft_recipes : []).filter((r) => String(r.output_id) === id);
+    cRecs.slice(0, 2).forEach((cRec) => {
       const subMats = Array.isArray(cRec.ingredients) && cRec.ingredients.length
         ? `：${cRec.ingredients.map((m) => m.name).join('+')}`
         : '';
       sources.push(`${stMap[cRec.station] || '洞府炼制'}（${cRec.name}${subMats}）`);
-    }
+    });
 
     const combatFallback = {
       beast_bone: '野外斩妖（墨溪渔村妖兽）/ 妖王掉落',
@@ -190,6 +199,30 @@
     }
 
     return sources.length ? sources.join(' · ') : `洞府采集 / 野外斩妖 / 交易行获取「${itemName || id}」`;
+  }
+
+  function resolveMaterialUses(itemId) {
+    const xx = getXx();
+    const id = String(itemId || '');
+    if (!id) return [];
+    const stMap = { smelt: '熔炼', forge: '锻器', alchemy: '炼丹', cook: '灵膳', talisman: '炼金' };
+    const recipes = Array.isArray(xx.craft_recipes) ? xx.craft_recipes : [];
+    const matched = [];
+    for (const r of recipes) {
+      const ings = Array.isArray(r.ingredients) ? r.ingredients : [];
+      if (ings.some((m) => String(m.item_id || '') === id)) {
+        const stLbl = stMap[r.station] || '炼制';
+        matched.push(`${stLbl}·${r.name}`);
+      }
+    }
+    const workshops = xx.workshops && typeof xx.workshops === 'object' ? Object.values(xx.workshops) : [];
+    for (const ws of workshops) {
+      const nextMats = Array.isArray(ws?.next_mats) ? ws.next_mats : [];
+      if (nextMats.some((m) => String(m.item_id || '') === id)) {
+        matched.push(`升阶·${ws.base_name || ws.display_name || '洞府工坊'}`);
+      }
+    }
+    return matched;
   }
 
   function resolveInspectData(cardEl) {
@@ -256,14 +289,20 @@
     if (cardEl.classList.contains('xx-market-row') || cardEl.classList.contains('xx-item-row') || cardEl.classList.contains('xx-storage-row')) {
       const mg = findMarketGoodFromRow(cardEl);
       if (mg) {
+        const mgSources = mg.item_id ? resolveMaterialSource(mg.item_id, mg.name) : '青云交易行 · 买单';
+        const mgUses = mg.item_id ? resolveMaterialUses(mg.item_id) : [];
+        const mgUsesLine = mgUses.length
+          ? `可合成：${mgUses.slice(0, 6).join('、')}${mgUses.length > 6 ? ` 等 ${mgUses.length} 项` : ''}`
+          : '';
         return {
           title: mg.name || '商行货品',
           badge: mg.cat || '交易行',
           badgeTone: 'gold',
           desc: mg.desc || '青云交易行常备物资，急缺时可直接以灵金购入。',
           chips: [`单价 ${mg.price || 0} 灵金`, `当前持有 ${mg.owned || 0}`],
-          extraMeta: [],
-          source: '青云交易行 · 买单',
+          extraMeta: mgUsesLine ? [mgUsesLine] : [],
+          source: mgSources,
+          uses: mgUses,
         };
       }
       const it = findStorageItemFromRow(cardEl);
@@ -272,6 +311,7 @@
           pill_cult: '修为丹药', pill_hp: '回血丹药', pill_mp: '回灵丹药',
           food: '洞府灵膳', talisman: '炼金灵符', tool: '五艺工具',
           mat: '锻炼灵材', ore: '矿石灵材', ingot: '熔炼灵锭',
+          wood: '灵木木材', herb: '灵草药材', fish: '灵鱼水产',
           treasure: '堪舆奇珍', exotic: '天材地宝', gift: '试炼灵珍',
           manual: '古籍残卷', chest: '封蜡密匣', junk: '杂物',
         };
@@ -285,14 +325,20 @@
           if (decayPct < 100) extraChips.push(`⚠ 跨境药力衰减至 ${decayPct}%`);
           if (ovRatePct < 100) extraChips.push(`⚠ 修为溢出吸收 ${ovRatePct}%`);
         }
+        const itUses = it.item_id ? resolveMaterialUses(it.item_id) : [];
+        const itSources = it.item_id ? resolveMaterialSource(it.item_id, it.name) : '';
+        const isCraftMatOnly = !it.usable && itUses.length > 0;
         const descTail = isCultPill
           ? '\n【药力衰减说明】① 跨境界衰减：高出丹阶 1 / 2 / 3+ 个大境界服用低阶修为丹，药力分别衰减至 50% / 25% / 10%；② 溢出衰减：修为超过本层上限 150% / 300% / 1000% 未突破时，吸收分别衰减至 50% / 20% / 10%。'
           : '';
+        const usesMeta = itUses.length
+          ? [`合成用途：${itUses.slice(0, 6).join('、')}${itUses.length > 6 ? ` 等 ${itUses.length} 项` : ''}`]
+          : [];
         return {
           title: it.name || '灵物',
           badge: (it.cat === 'tool' || isCultPill) && it.tier_label
             ? `${it.tier_label} · ${it.quality_name || '凡品'}`
-            : (it.quality_name || catMap[it.cat] || '凡品'),
+            : (isCraftMatOnly ? `${it.quality_name || '凡品'} · 合成原料` : (it.quality_name || catMap[it.cat] || '凡品')),
           badgeTone: (isCultPill && (decayPct < 100 || ovRatePct < 100)) ? 'red' : (it.quality === 'legendary' || it.quality === 'epic' ? 'gold' : 'jade'),
           desc: (it.desc || '山海修行所得灵物，可用于洞府炼制、温养引仙剑或交易行出售。') + descTail,
           chips: [
@@ -300,10 +346,11 @@
             `持有 ×${it.qty || 1}`,
             `商行回收 ${it.sell_price || 0} 金/个`,
             ...extraChips,
-            ...(it.usable ? ['可直接点击「使用」'] : []),
+            ...(it.usable ? ['可直接点击「使用」'] : (isCraftMatOnly ? ['合成原料 · 不可直接使用'] : [])),
           ],
-          extraMeta: [],
-          source: it.locked ? '已锁定保护' : '随身行囊 / 洞府灵仓',
+          extraMeta: usesMeta,
+          source: itSources || (it.locked ? '已锁定保护' : '随身行囊 / 洞府灵仓'),
+          uses: itUses,
         };
       }
     }
@@ -407,6 +454,8 @@
         ${info.badge ? `<span class="v2-git-badge is-${esc(info.badgeTone || 'jade')}">${esc(info.badge)}</span>` : ''}
       </div>
       <div class="v2-git-desc">${esc(info.desc)}</div>
+      ${info.source ? `<div class="v2-git-foot" style="border-top:none;padding-top:2px;color:#3d5a4c;">获取：${esc(info.source)}</div>` : ''}
+      ${info.uses?.length ? `<div class="v2-git-foot" style="border-top:none;padding-top:2px;color:#7a5628;">用途：${esc(info.uses.slice(0, 4).join('、'))}${info.uses.length > 4 ? ` 等${info.uses.length}项` : ''}</div>` : ''}
       ${info.chips?.length ? `<div class="v2-git-chips">${info.chips.slice(0, 4).map((c) => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
       <div class="v2-git-foot">点击卡片可查看完整详情</div>
     `;
@@ -465,15 +514,21 @@
         </div>
         <button type="button" class="v2-idm-close" data-close-item-detail="1" aria-label="关闭">×</button>
       </div>
-      ${info.source ? `<div class="v2-idm-source">归属：${esc(info.source)}</div>` : ''}
+      ${info.source ? `<div class="v2-idm-source">获取途径：${esc(info.source)}</div>` : ''}
       <div class="v2-idm-desc">${esc(info.desc)}</div>
       ${ingHtml}
+      ${!ingHtml && Array.isArray(info.uses) && info.uses.length ? `
+        <div class="v2-idm-sec-title">合成与升阶用途（共 ${info.uses.length} 项）</div>
+        <div class="v2-idm-chips">
+          ${info.uses.map((u) => `<span class="v2-idm-chip">${esc(u)}</span>`).join('')}
+        </div>
+      ` : ''}
       ${!ingHtml && info.chips?.length ? `
         <div class="v2-idm-chips">
           ${info.chips.map((c) => `<span class="v2-idm-chip">${esc(c)}</span>`).join('')}
         </div>
       ` : ''}
-      ${info.extraMeta?.length ? `
+      ${info.extraMeta?.length && !(Array.isArray(info.uses) && info.uses.length) ? `
         <div class="v2-idm-meta">${info.extraMeta.map((m) => `<span>${esc(m)}</span>`).join(' · ')}</div>
       ` : ''}
       <button type="button" class="btn-ink is-primary" style="width:100%;margin-top:10px;" data-close-item-detail="1">知道了</button>

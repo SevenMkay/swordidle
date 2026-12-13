@@ -13,7 +13,15 @@ Design principles:
 
 from __future__ import annotations
 
+import importlib.util
 import math
+from pathlib import Path
+
+_XX_CAT_PATH = Path(__file__).resolve().with_name("xx_catalog.py")
+_XX_CAT_SPEC = importlib.util.spec_from_file_location("swordidle_bc_xx_catalog", _XX_CAT_PATH)
+assert _XX_CAT_SPEC is not None and _XX_CAT_SPEC.loader is not None
+_XX_CAT = importlib.util.module_from_spec(_XX_CAT_SPEC)
+_XX_CAT_SPEC.loader.exec_module(_XX_CAT)
 
 BALANCE_VERSION = "sw60"
 
@@ -50,40 +58,32 @@ def _make_layer_exps(layers: int, total_exp: int, ratio: float) -> list[int]:
     return out
 
 
-# Hand-tuned early realms matching xxidle slow-burn feel, smooth curves for higher realms
+# Single source of truth: delegate layer EXP thresholds directly to xx_catalog.REALM_BREAK_TABLE
 STAGE_LAYER_EXPS: dict[int, list[int]] = {
-    0: [60, 90, 120, 160, 210, 260, 320, 380, 400],                     # 炼体 9层 (total 2,000)
-    1: [100, 150, 200, 300, 450, 650, 900, 1200, 1600],                 # 炼气 9层 (total 5,550, exact xxidle)
-    2: [1200, 1600, 2100, 2700, 3400, 4200, 5000, 5400, 5500],          # 筑基 9层 (total 31,100, exact xxidle)
-    3: _make_layer_exps(12, 180_000, 1.24),                             # 金丹 12层
-    4: _make_layer_exps(15, 960_000, 1.20),                             # 元婴 15层
-    5: _make_layer_exps(18, 4_800_000, 1.16),                           # 化神 18层
-    6: _make_layer_exps(18, 22_000_000, 1.16),                          # 炼虚 18层
-    7: _make_layer_exps(18, 95_000_000, 1.16),                          # 合体 18层
-    8: _make_layer_exps(18, 380_000_000, 1.16),                         # 大乘 18层
-    9: _make_layer_exps(9, 1_200_000_000, 1.25),                        # 渡劫 9层
+    int(stage): list(spec["exps"])
+    for stage, spec in _XX_CAT.REALM_BREAK_TABLE.items()
 }
 
 # Single Source of Truth rate anchors per stage (online standard hunting pace)
 # Meditation (吐纳) = 1.15x exp_per_hr; Offline (up to 24h) = 0.85x hunting rate.
 STAGE_ANCHORS: dict[int, dict] = {
-    0: {"exp_per_hr": 240,       "gold_per_hr": 180,     "base_hp": 80,    "base_atk": 8,    "base_def": 4,    "l_hp": 6,    "l_atk": 0.6,  "l_def": 0.3,  "kpm": 7.5},
-    1: {"exp_per_hr": 360,       "gold_per_hr": 420,     "base_hp": 135,   "base_atk": 13,   "base_def": 7,    "l_hp": 9,    "l_atk": 0.9,  "l_def": 0.5,  "kpm": 7.5},
-    2: {"exp_per_hr": 1_080,     "gold_per_hr": 1_100,   "base_hp": 220,   "base_atk": 22,   "base_def": 11,   "l_hp": 14,   "l_atk": 1.4,  "l_def": 0.7,  "kpm": 7.2},
-    3: {"exp_per_hr": 2_400,     "gold_per_hr": 2_400,   "base_hp": 350,   "base_atk": 35,   "base_def": 18,   "l_hp": 18,   "l_atk": 1.8,  "l_def": 0.9,  "kpm": 7.0},
-    4: {"exp_per_hr": 5_400,     "gold_per_hr": 5_000,   "base_hp": 560,   "base_atk": 56,   "base_def": 28,   "l_hp": 24,   "l_atk": 2.4,  "l_def": 1.2,  "kpm": 6.8},
-    5: {"exp_per_hr": 11_500,    "gold_per_hr": 10_000,  "base_hp": 880,   "base_atk": 88,   "base_def": 44,   "l_hp": 32,   "l_atk": 3.2,  "l_def": 1.6,  "kpm": 6.6},
-    6: {"exp_per_hr": 23_000,    "gold_per_hr": 19_000,  "base_hp": 1_360, "base_atk": 136,  "base_def": 68,   "l_hp": 46,   "l_atk": 4.6,  "l_def": 2.3,  "kpm": 6.5},
-    7: {"exp_per_hr": 44_000,    "gold_per_hr": 35_000,  "base_hp": 2_080, "base_atk": 208,  "base_def": 104,  "l_hp": 68,   "l_atk": 6.8,  "l_def": 3.4,  "kpm": 6.4},
-    8: {"exp_per_hr": 82_000,    "gold_per_hr": 62_000,  "base_hp": 3_150, "base_atk": 315,  "base_def": 158,  "l_hp": 100,  "l_atk": 10.0, "l_def": 5.0,  "kpm": 6.2},
-    9: {"exp_per_hr": 145_000,   "gold_per_hr": 108_000, "base_hp": 4_750, "base_atk": 475,  "base_def": 238,  "l_hp": 220,  "l_atk": 22.0, "l_def": 11.0, "kpm": 6.0},
+    0: {"exp_per_hr": 240,       "gold_per_hr": 180,     "base_hp": 80,    "base_atk": 8,    "base_def": 4,    "l_hp": 6,    "l_atk": 0.6,  "l_def": 0.3,  "kpm": 2.1},
+    1: {"exp_per_hr": 360,       "gold_per_hr": 420,     "base_hp": 135,   "base_atk": 13,   "base_def": 7,    "l_hp": 9,    "l_atk": 0.9,  "l_def": 0.5,  "kpm": 2.1},
+    2: {"exp_per_hr": 1_080,     "gold_per_hr": 1_100,   "base_hp": 220,   "base_atk": 22,   "base_def": 11,   "l_hp": 14,   "l_atk": 1.4,  "l_def": 0.7,  "kpm": 2.0},
+    3: {"exp_per_hr": 2_400,     "gold_per_hr": 2_400,   "base_hp": 350,   "base_atk": 35,   "base_def": 18,   "l_hp": 18,   "l_atk": 1.8,  "l_def": 0.9,  "kpm": 1.95},
+    4: {"exp_per_hr": 5_400,     "gold_per_hr": 5_000,   "base_hp": 560,   "base_atk": 56,   "base_def": 28,   "l_hp": 24,   "l_atk": 2.4,  "l_def": 1.2,  "kpm": 1.9},
+    5: {"exp_per_hr": 11_500,    "gold_per_hr": 10_000,  "base_hp": 880,   "base_atk": 88,   "base_def": 44,   "l_hp": 32,   "l_atk": 3.2,  "l_def": 1.6,  "kpm": 1.85},
+    6: {"exp_per_hr": 23_000,    "gold_per_hr": 19_000,  "base_hp": 1_360, "base_atk": 136,  "base_def": 68,   "l_hp": 46,   "l_atk": 4.6,  "l_def": 2.3,  "kpm": 1.8},
+    7: {"exp_per_hr": 44_000,    "gold_per_hr": 35_000,  "base_hp": 2_080, "base_atk": 208,  "base_def": 104,  "l_hp": 68,   "l_atk": 6.8,  "l_def": 3.4,  "kpm": 1.75},
+    8: {"exp_per_hr": 82_000,    "gold_per_hr": 62_000,  "base_hp": 3_150, "base_atk": 315,  "base_def": 158,  "l_hp": 100,  "l_atk": 10.0, "l_def": 5.0,  "kpm": 1.7},
+    9: {"exp_per_hr": 145_000,   "gold_per_hr": 108_000, "base_hp": 4_750, "base_atk": 475,  "base_def": 238,  "l_hp": 220,  "l_atk": 22.0, "l_def": 11.0, "kpm": 1.65},
 }
 
-# Pacing constants (slow-burn grounded combat: ~6-9 kills/min, ~6.5-10s per monster)
+# Pacing constants (sturdy grounded combat: ~1.7-2.2 kills/min, ~22-35s per monster; per-sec EXP/Gold invariant)
 MOB_BASE_INTERVAL = 2.0
 MOB_ENGAGE_SEC = 3.2
-MIN_SEC_PER_KILL = 5.5
-MAX_KILLS_PER_MIN = 11.0
+MIN_SEC_PER_KILL = 16.0
+MAX_KILLS_PER_MIN = 3.75
 OFFLINE_MIN_SEC = 300.0
 OFFLINE_MAX_SEC = 24.0 * 3600.0
 OFFLINE_EFFICIENCY = 0.85
@@ -128,7 +128,7 @@ REALMS: list[dict] = [
         "reward_spirit": 90,
         "reward_lingfu": 15,
         "is_body_temper": False,
-        "desc": "脱胎炼体引天地灵气入剑！正式择定「六大飞剑道统功法」，开启剑冢与工坊。",
+        "desc": "脱胎炼体引天地灵气入剑！正式择定「六大飞剑道统功法」，开启五人协作秘境与山海灵境。",
     },
     {
         "stage": 2,
@@ -270,9 +270,9 @@ REALMS: list[dict] = [
 ]
 
 NEXT_REALM_UNLOCK_NOTES: dict[int, str] = {
-    1: "引气入剑 · 开启六大飞剑道统功法、剑冢妖王与炼器工坊",
-    2: "人剑合一 · 唤醒剑灵化形、洞府藏经阁与山海灵境",
-    3: "九转剑丹 · 解锁三阶古冢/四阶太虚装与高阶剑诀",
+    1: "引气入剑 · 开启六大飞剑道统功法、五人协作秘境与山海灵境",
+    2: "人剑合一 · 唤醒剑灵化形、洞府藏经阁与无尽试炼",
+    3: "九转剑丹 · 开启剑冢妖王限时挑战、三阶古冢/四阶太虚装与高阶剑诀",
     4: "剑婴出窍 · 开启赤谷/玄霜高阶灵境与神通突破",
     5: "化神归真 · 青莲秘境与五重妖王绝巅挑战",
     6: "炼虚破界 · 踏入太虚星海，领悟虚空剑道",
@@ -532,11 +532,12 @@ def _area_entry(
     """Compute area mob HP/ATK/EXP/Gold directly from STAGE_ANCHORS (Single Source of Truth)."""
     anc = STAGE_ANCHORS[stage]
     kpm = anc["kpm"]
-    # Geared player mid-stage ATK is ~2.5x-3.2x base_atk; target 3.5-5.5 hits normal, 6-8 elite
+    # Sturdy combat feel (3.6x normal HP / 4.5x elite HP) for rich multi-rotation exchanges,
+    # with proportional per-kill EXP/Gold scaling so per-second EXP & Gold stay strictly invariant!
     stage_scale = 1.0 + stage * 0.12
-    hp_base = anc["base_atk"] * (13.5 if elite else 9.0) * tier_mult * stage_scale
-    atk_base = anc["base_atk"] * (0.35 if elite else 0.24) * tier_mult * stage_scale
-    # Strictly monotonic gentle per-kill EXP & Gold curve across S0..S9 (no S1->S2 inversion or S8->S9 cliff)
+    hp_base = anc["base_atk"] * (60.5 if elite else 32.5) * tier_mult * stage_scale
+    atk_base = anc["base_atk"] * (0.29 if elite else 0.20) * tier_mult * stage_scale
+    # Strictly monotonic gentle per-kill EXP & Gold curve scaled proportionally (3.6x normal / 4.5x elite)
     _stage_exp_gold = {
         0: (1.5, 2.2),
         1: (4.2, 5.2),
@@ -550,16 +551,17 @@ def _area_entry(
         9: (420.0, 340.0),
     }
     b_exp, b_gold = _stage_exp_gold.get(int(stage), (1.5, 2.2))
+    dur_reward_mult = 4.5 if elite else 3.6
     el_m = 1.28 if elite else 1.0
-    exp_val = max(1, int(round(b_exp * tier_mult * el_m)))
-    gold_val = max(1, int(round(b_gold * tier_mult * el_m)))
+    exp_val = max(4, int(round(b_exp * tier_mult * el_m * dur_reward_mult)))
+    gold_val = max(4, int(round(b_gold * tier_mult * el_m * dur_reward_mult)))
     return key, {
         "name": name,
         "map": map_name,
         "lv": lv_label,
         "mob_realm": mob_realm,
         "mob_realm_stage": stage,
-        "hp": max(32, int(round(hp_base))),
+        "hp": max(120, int(round(hp_base))),
         "atk": max(2, int(round(atk_base))),
         "exp": exp_val,
         "gold": gold_val,
@@ -879,28 +881,28 @@ STAGE_TASKS: list[dict] = [
         "reward": {"gold": 220, "spirit": 120, "lingfu": 18},
     },
     {
-        "id": "task_6", "title": "剑冢首战",
-        "desc": "前往「历练」剑冢秘境，斩杀一重妖王「千年枯槐妖王」",
-        "metric": "tomb_cleared", "target": 1,
-        "reward": {"gold": 320, "spirit": 160, "lingfu": 22},
-    },
-    {
-        "id": "task_7", "title": "人剑合一 · 问道筑基",
+        "id": "task_6", "title": "人剑合一 · 问道筑基",
         "desc": "炼气九层圆满并渡「筑基化剑劫」晋入筑基境，唤醒剑灵化形",
         "metric": "realm_stage", "target": 2,
         "reward": {"gold": 580, "spirit": 260, "lingfu": 30},
     },
     {
-        "id": "task_8", "title": "镇压残剑古冢",
-        "desc": "挑战并斩杀剑冢二重妖王「幽冥剑骨王」",
-        "metric": "tomb_cleared", "target": 2,
-        "reward": {"gold": 900, "spirit": 380, "lingfu": 40},
+        "id": "task_7", "title": "九转结金丹",
+        "desc": "筑基圆满渡「九转剑丹劫」晋入「金丹境」，开启剑冢妖王试炼",
+        "metric": "realm_stage", "target": 3,
+        "reward": {"gold": 1_200, "spirit": 460, "lingfu": 45},
     },
     {
-        "id": "task_9", "title": "九转结金丹",
-        "desc": "筑基圆满渡「九转剑丹劫」晋入「金丹境」",
-        "metric": "realm_stage", "target": 3,
-        "reward": {"gold": 1_800, "spirit": 600, "lingfu": 55},
+        "id": "task_8", "title": "剑冢首战",
+        "desc": "前往「历练」剑冢秘境，斩杀一重妖王「千年枯槐妖王」",
+        "metric": "tomb_cleared", "target": 1,
+        "reward": {"gold": 1_500, "spirit": 520, "lingfu": 50},
+    },
+    {
+        "id": "task_9", "title": "镇压残剑古冢",
+        "desc": "挑战并斩杀剑冢二重妖王「幽冥剑骨王」",
+        "metric": "tomb_cleared", "target": 2,
+        "reward": {"gold": 2_200, "spirit": 720, "lingfu": 60},
     },
     {
         "id": "task_10", "title": "寒渊斩猿王",

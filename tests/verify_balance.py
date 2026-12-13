@@ -2581,10 +2581,20 @@ def test_sw51_gear_tiers_sets_charter_and_unlocks(app_mod: types.ModuleType, tmp
 def test_sw53_tribulation_trial_backend(app_mod: types.ModuleType, tmp_dir: Path) -> None:
     eng = make_engine(app_mod, tmp_dir / "sw53_trib_trial.json")
     st = eng.state
+
+    def prepare_terrace(stage: int, attempts: int) -> None:
+        spec = app_mod.REALMS[stage + 1]
+        st["exp"] = app_mod._XX_CAT.get_layer_exp(stage, app_mod._BC.realm_layers(stage))
+        st["spirit_sense"] = spec.get("req_sense", 0)
+        st["tomb_cleared"] = spec["req_tomb"]
+        pill = app_mod._XX_CAT.REALM_BREAK_TABLE[stage]["trib_pill"]
+        app_mod._XX_ENG.add_item(app_mod._XX_ENG.ensure_xx_state(st), stage, pill, qty=attempts)
+
     nxt = app_mod.REALMS[1]
     st["realm_stage"] = 0
     st["sub_layer"] = 10
     st["level"] = 10
+    prepare_terrace(0, 2)
     st["trib_pity"] = 0
     while eng.snapshot()["world"]["self"]["power"] < int(nxt["req_power"]) * 2:
         st["flying_sword"]["forge_lv"] = int(st["flying_sword"].get("forge_lv", 0)) + 15
@@ -2646,6 +2656,7 @@ def test_sw53_tribulation_trial_backend(app_mod: types.ModuleType, tmp_dir: Path
     st["sub_layer"] = 10
     st["level"] = 20
     st["trib_pity"] = 30
+    prepare_terrace(1, 1)
     while eng.snapshot()["world"]["self"]["power"] < int(nxt2["req_power"]) * 2:
         st["flying_sword"]["forge_lv"] = int(st["flying_sword"].get("forge_lv", 0)) + 15
     spirit_pre_a = int(st["flying_sword"]["spirit"])

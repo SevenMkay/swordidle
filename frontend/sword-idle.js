@@ -4163,6 +4163,7 @@
       else shakeAmt = 0;
 
       ctx.save();
+      if(swordArts)ctx.translate(swordArts.kick.x*3.8,swordArts.kick.y*3.8);
       if (shakeAmt > 0.05) {
         ctx.translate((Math.random() - 0.5) * shakeAmt, (Math.random() - 0.5) * shakeAmt);
       }
@@ -4315,14 +4316,14 @@
         ctx.strokeStyle = st.c;
         ctx.lineWidth = 4.2 * st.life;
         ctx.beginPath();
-        ctx.moveTo(st.x1, st.y1);
-        ctx.lineTo(st.x2, st.y2);
+        const dx=st.x2-st.x1,dy=st.y2-st.y1;
+        const head=1-Math.min(1,st.life)**2;
+        const tail=Math.max(0,head-Math.min(.24,38/Math.max(1,Math.hypot(dx,dy))));
+        ctx.moveTo(st.x1+tail*dx,st.y1+tail*dy);
+        ctx.lineTo(st.x1+head*dx,st.y1+head*dy);
         ctx.stroke();
         ctx.strokeStyle = '#fff9ee';
         ctx.lineWidth = 1.5 * st.life;
-        ctx.beginPath();
-        ctx.moveTo(st.x1, st.y1);
-        ctx.lineTo(st.x2, st.y2);
         ctx.stroke();
         ctx.restore();
       }
@@ -4621,6 +4622,7 @@
       ctx.fillRect(0, 0, w, h);
 
       ctx.restore();
+      root.InkWeather?.paint(ctx,w,h,clockTime,hc);
     }
 
     function format2DMob(mob) {
@@ -4719,7 +4721,7 @@
       castColor = col;
       arrayPulse = Math.max(arrayPulse, crit ? 0.9 : 0.55);
       if (crit) shakeAmt = Math.max(shakeAmt, 4.5);
-      if (!swordArts || !root.InkSwordArts.formations[opts.spellId]) {
+      if (!swordArts) {
         streaks.push({ x1: hc.x, y1: hc.y - 12, x2: target.x, y2: target.y, c: col, life: 1.0 });
         rings.push({ x: target.x, y: target.y, r: 6, maxR: crit ? 54 : 38, life: 1.0, c: col });
       }
@@ -7388,127 +7390,56 @@
     }
   }
 
-  async function triggerAscension({ useElixir = false, useJindan = false } = {}) {
-    if (state.tribulating) return false;
-    const w = state.world || {};
-    const asc = w.ascension || {};
-    const nxt = asc.next || null;
-    const df = w.dongfu || null;
-    const jindanActive = Boolean(
-      useJindan
-      || asc.dongfu_jindan_buff
-      || asc.jindan_active
-      || asc.jindan_protected
-      || asc.has_jindan
-      || asc.has_jindan_buff
-      || asc.dongfu_jindan
-      || asc.body_elixir_ready
-      || df?.jindan_buff
-      || df?.jindan_active
-    );
-    const elixirFlag = Boolean(useElixir);
-
-    if (
-      asc.can_attempt
-      && nxt
-      && root.TribulationTrial
-      && typeof root.TribulationTrial.runInteractive === 'function'
-    ) {
-      const baseRate = jindanActive
-        ? 100
-        : elixirFlag
-          ? Math.min(100, Number(asc.elixir_rate ?? Math.min(100, Number(asc.base_rate || 75) + 20)))
-          : Math.max(0, Math.min(100, Number(asc.base_rate || 75)));
-      const fromRealm = asc.major_name || asc.realm_name || '当前境界';
-      const toRealm = nxt.name || '下一境界';
-      const tribName = nxt.trib_name || '九重玄雷劫';
-      const bolts = Math.max(3, Math.min(9, Number(nxt.bolts || 3)));
-      const isIncarnate = Boolean(nxt.is_sword_incarnation);
-      const swordShape = w.class_talent?.current?.sword_shape || 'classic';
-      const basePal = MORPH_PALETTES[w.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
-      const palette = {
-        ...basePal,
-        edge: w.class_talent?.current?.color || basePal.edge,
-      };
-
-      state.tribulating = true;
-      try {
-        root.TribulationTrial.runInteractive({
-          fromRealm,
-          toRealm,
-          tribName,
-          baseRate,
-          bolts,
-          isIncarnate,
-          useElixir: elixirFlag,
-          useJindan: jindanActive,
-          swordShape,
-          palette,
-          onThunderSound: () => playSwordChime('thunder'),
-          onVictorySound: () => playSwordChime('victory'),
-          onParrySound: () => playSwordChime('crit'),
-          onShatterSound: () => playSwordChime('shatter'),
-          onSubmitResult: async ({ trial_played, trial_survived, trial_score, trial_grade } = {}) => {
-            const res = await doAction('ascension_start', {
-              use_body_elixir: elixirFlag,
-              use_elixir: elixirFlag,
-              use_jindan: jindanActive,
-              trial_played: Boolean(trial_played),
-              trial_survived: Boolean(trial_survived),
-              trial_score: Number(trial_score || 0),
-              trial_grade: String(trial_grade || ''),
-            }, true);
-            const trib = res?.tribulation || null;
-            if (trib?.success) {
-              spiritSay(trib.is_sword_incarnation
-                ? '人剑合一！主人与我终成一体，纵横山海！'
-                : `恭贺主人渡过「${trib.trib_name || tribName}」，晋入${trib.to_realm || toRealm}！`);
-            } else if (!trib && res?.issue) {
-              toast(res.issue, true);
-            }
-            return trib;
-          },
-          onClosed: (tribRes) => {
-            state.tribulating = false;
-            renderAll();
-    root.ScheduleModal?.refresh?.();
-            const curSpec = state.world?.class_talent?.current?.id;
-            const toStage = Number(tribRes?.to_stage ?? state.world?.ascension?.stage ?? 0);
-            const allowSchoolChoice = Boolean(
-              tribRes?.success
-              && toStage === 4
-              && (tribRes?.unlock_talent_choice || state.world?.class_talent?.pending_choice)
-              && !curSpec
-            );
-            if (allowSchoolChoice) {
-              setTimeout(() => openTalentModal(true), 120);
-            }
-          },
-        });
-        return true;
-      } catch (err) {
-        console.warn('[TribulationTrial] fallback to playTribulationSequence:', err);
-        state.tribulating = false;
-      }
+  async function triggerAscension({ useElixir = false, useJindan = false, siteId = null } = {}) {
+    if (state.tribulating || !state.world) return false;
+    const w = state.world, asc = w.ascension || {};
+    if (w.sword_tomb?.active_battle || w.endless_trial?.active) {
+      toast('请先结束当前挑战再登台');
+      return false;
     }
-
-    const res = await doAction('ascension_start', {
-      use_body_elixir: elixirFlag,
-      use_elixir: elixirFlag,
-      use_jindan: jindanActive,
-    }, true);
-    if (res?.tribulation) {
-      playTribulationSequence(res.tribulation);
-      return true;
+    const site = root.InkAscension.resolve(siteId ?? asc.stage ?? getCurrentRealmStage());
+    if (site.stage > Number(asc.stage ?? 0)) return false;
+    const basePal = MORPH_PALETTES[w.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
+    const talent = w.class_talent?.current;
+    root.WebGLInkStage?.setPaused?.(true);
+    state.tribulating = true;
+    let result;
+    try {
+      result = await root.InkAscension.enter({
+        site, asc, useElixir, useJindan: Boolean(useJindan || asc.dongfu_jindan_buff || w.dongfu?.jindan_buff || asc.jindan_active),
+        palette: { ...basePal, edge: talent?.color || basePal.edge },
+        swordShape: talent?.sword_shape || 'classic',
+        sound: playSwordChime,
+        submit: async (stats) => {
+          if (state.world?.ascension?.stage !== site.stage || !state.world.ascension.can_attempt)
+            throw new Error('境界或渡劫条件已变化，请重新登台');
+          const res = await doAction('ascension_start', stats, true);
+          if (!res?.tribulation) throw new Error(res?.issue || '未收到渡劫结算，请返回查看当前境界');
+          return res.tribulation;
+        },
+      });
+    } catch (err) {
+      console.warn('[升仙台]', err);
+      toast('升仙台暂未开启，请重试', true);
+    } finally {
+      state.tribulating = false;
+      root.WebGLInkStage?.setPaused?.(document.hidden || state.tab !== 'dao');
+      renderAll();
+      root.ScheduleModal?.refresh?.();
     }
-    if (res?.issue) toast(res.issue);
-    return false;
+    if (result?.success) {
+      spiritSay(result.is_sword_incarnation ? '人剑合一，剑灵化形出世！' : `恭贺主人渡过「${result.trib_name}」，晋入${result.to_realm}！`);
+      if ((result.unlock_talent_choice || state.world?.class_talent?.pending_choice) && !state.world?.class_talent?.current?.id)
+        setTimeout(() => openTalentModal(true), 120);
+    }
+    return true;
   }
 
   function playTribulationSequence(trib) {
     const overlay = $('#tribulation-overlay');
     if (!overlay || !trib) return;
     state.tribulating = true;
+    root.InkWeather?.trial(true);
     const totalBolts = Math.max(3, Math.min(9, Number(trib.bolts || 3)));
     const titleEl = $('#trib-title');
     const subEl = $('#trib-sub');
@@ -10945,6 +10876,7 @@
               `}
             </div>
           </div>
+          <button type="button" class="btn-ink" data-rl-act="terrace">登升仙台 · ${root.InkAscension.resolve(asc.stage).name}</button>
           ${realmLadderHtml}
         </div>
 
@@ -14777,6 +14709,7 @@
         </div>
         <div class="v2-zen-seg-desc">${esc(activeOffObj.desc)}</div>
 
+        ${root.InkWeather?.settings()||''}
         <div class="v2-zen-sec-title">清心设置</div>
         <div class="v2-zen-rows">
           <div class="v2-zen-row">
@@ -15421,6 +15354,7 @@
         const shouldOpenTalent = state.openTalentAfterTrib;
         state.openTalentAfterTrib = false;
         state.tribulating = false;
+        root.InkWeather?.trial(false);
         root.WebGLCeremonies?.stopTribulation?.();
         TribulationFx.stop();
         const ov = $('#tribulation-overlay');
@@ -16268,7 +16202,7 @@
       }
       const rlAct = e.target.closest('[data-rl-act]')?.dataset.rlAct;
       if (rlAct) {
-        if (rlAct === 'ascension_start' || rlAct === 'ascension_elixir') {
+        if (rlAct === 'terrace' || rlAct === 'ascension_start' || rlAct === 'ascension_elixir') {
           await triggerAscension({ useElixir: rlAct === 'ascension_elixir' });
         } else if (rlAct === 'stage_task_claim') {
           const st = state.world?.stage_task || state.world?.progression?.stage_task;

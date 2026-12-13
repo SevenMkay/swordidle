@@ -5494,8 +5494,22 @@
     return _paintedMobSharedGeos;
   }
 
+  const MOBILE_ELITE_TAGS = { ember: '丹砂', dusk: '暮紫', jade: '苍玉' };
+  let _mobileElitePalSeq = 0;
+
+  function pickMobileElitePalette(species, zoneStr) {
+    const z = String(zoneStr || '');
+    const choices = /赤|火|炎|熔|落霞/i.test(z)
+      ? ['dusk', 'jade']
+      : (/竹|莲|花|草|青|碧/i.test(z) ? ['ember', 'dusk'] : ['ember', 'dusk', 'jade']);
+    let h = 0;
+    const s = String(species || '');
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return choices[Math.abs(h + (_mobileElitePalSeq++)) % choices.length];
+  }
+
   /* 构建全系山海妖兽（优先 InkMob3D 立体墨兽 + 湿墨接触脚影；无 3D 时回退宣纸手绘广告牌 + 视差墨雾） */
-  function build3DInkDemon(kind = 'wraith', eliteFlag = false, bossFlag = false) {
+  function build3DInkDemon(kind = 'wraith', eliteFlag = false, bossFlag = false, palette = 'original') {
     let species = kind;
     let isElite = Boolean(eliteFlag);
     if (kind === 'normal') { species = 'wraith'; isElite = false; }
@@ -5507,7 +5521,7 @@
     const g = new THREE.Group();
     g.rotation.order = 'YXZ';
     const pGeos = getPaintedMobSharedGeos();
-    const sc = isBoss ? 2.08 : (isElite ? 1.46 : (species === 'mini' ? 0.85 : 1.18));
+    const sc = isBoss ? 2.08 : (isElite ? 1.54 : (species === 'mini' ? 0.85 : 1.18));
     const footScale = isBoss ? 1.45 : (isElite ? 1.18 : (species === 'mini' ? 0.78 : 1.04));
     const footVariant = isBoss ? 'boss' : (species === 'treasure' ? 'treasure' : (isElite ? 'elite' : 'normal'));
     const auraVariant = isBoss
@@ -5546,7 +5560,8 @@
     g.userData.inkBackAura = backAura;
 
     if (useVolume3D) {
-      const volume = g.userData.volume = root.InkMob3D.create(normSp, isElite);
+      const elitePal = (isElite && !isBoss) ? (palette || 'ember') : 'original';
+      const volume = g.userData.volume = root.InkMob3D.create(normSp, isElite, elitePal);
       g.add(volume.group);
       g.userData.inkMats = [trackShaderMat(volume.material)];
       backAura.visible = false;
@@ -5646,6 +5661,35 @@
     let incarnateSilkMats = [];
     let partyGroup = null;
     let bossMesh = null;
+    // The mobile encounter is server-scored. This only animates its visible king.
+    const royalPose = {id:'',hp:1,turn:0,cooldown:1.5,windupTimer:0,kingCast:null};
+    const royalActors = [royalPose];
+    function advanceKing(dt){
+      const ud=bossMesh?.userData;
+      const id=bossMesh?.visible&&cfgBossMode&&bossLife>0 ? ud.volume?.id : '';
+      const r=royalPose;
+      if(r.id!==id){
+        Object.assign(r,{id,turn:0,cooldown:1.5,windupTimer:0,kingCast:null});
+        if(ud){ud.atkLunge=0;ud.atkWindup=0;}
+      }
+      if(!id||!root.InkKingArts?.kits[id]||!swordArts)return;
+      ud.atkLunge=Math.max(0,(ud.atkLunge||0)-dt);
+      if(r.kingCast){
+        r.windupTimer=Math.max(0,r.windupTimer-dt);
+        ud.atkWindup=.36*r.windupTimer/r.windupMax;
+        if(r.windupTimer===0){
+          ud.atkLunge=.22;
+          swordArts.burst(r.kingCast);
+          r.kingCast=null;r.cooldown=2.24;
+        }
+      }else if((r.cooldown-=dt)<=0){
+        const p=bossMesh.position;
+        r.kingCast=root.InkKingArts.plan(id,r.turn++,{x:p.x,y:STAGE_GROUND_Y,z:p.z},
+          {x:0,y:STAGE_GROUND_Y,z:0},bossLife<=.5);
+        r.windupTimer=r.windupMax=r.kingCast.time;
+        ud.atkWindup=.36;
+      }
+    }
     let bossLife = 1;
     let bossView = 0;
     let bossPhaseTransformed = false;
@@ -6008,21 +6052,25 @@
       else mat.dispose();
     }
 
-    function acquireDemonMesh(species = 'wraith', elite = false) {
+    function acquireDemonMesh(species = 'wraith', elite = false, palette = 'original') {
       let sp = species;
       let isElite = Boolean(elite);
       if (sp === 'normal') { sp = 'wraith'; isElite = false; }
       else if (sp === 'elite') { sp = 'wraith'; isElite = true; }
       const isSpecialOrFixed = (sp === 'treasure' || sp === 'shield' || sp === 'split' || sp === 'mini' || sp === 'boss');
       const poolKey = isSpecialOrFixed ? sp : `${sp}${isElite ? '_elite' : ''}`;
+      const palKey = (isElite && sp !== 'boss') ? (palette || 'ember') : 'original';
       if (!demonPool[poolKey]) demonPool[poolKey] = [];
       const pool = demonPool[poolKey];
       let mesh = pool.pop();
       if (!mesh) {
-        mesh = build3DInkDemon(sp, isElite);
+        mesh = build3DInkDemon(sp, isElite, false, palKey);
       } else {
         mesh.rotation.set(0, 0, 0);
-        mesh.scale.setScalar(mesh.userData.baseScale || (isElite ? 1.24 : 0.96));
+        mesh.scale.setScalar(mesh.userData.baseScale || (isElite ? 1.54 : 1.18));
+        if (mesh.userData.volume && root.InkMob3D && typeof root.InkMob3D.setPalette === 'function') {
+          root.InkMob3D.setPalette(mesh.userData.volume, palKey);
+        }
         if (mesh.userData.sh) {
           mesh.userData.sh.position.y = 0.022;
           mesh.userData.sh.scale.setScalar(mesh.userData.shBaseScale || 1.0);
@@ -7006,8 +7054,8 @@
       horde.push({
         id: 'mob_' + (nextMobId++),
         mesh,
-        slotX,
-        slotZ,
+        slotX: x,
+        slotZ: z,
         species: 'mini',
         specialKind: null,
         name: '裂魂分影',
@@ -7048,7 +7096,8 @@
         }
       }
 
-      const mesh = acquireDemonMesh(species, elite);
+      const elitePalette = elite ? pickMobileElitePalette(species, cfgAreaName) : 'original';
+      const mesh = acquireDemonMesh(species, elite, elitePalette);
 
       // 手机端正面迎敌阵型：所有妖兽统一从正前方（-Z）云海列阵涌来，杜绝绕后与串位 (sw79)
       let x, z;
@@ -7079,9 +7128,9 @@
         20,
         cfgHeroDmgRef || 0,
         Math.round(Math.pow(Math.max(100, cfgHeroPower), 0.72)),
-        Math.round(cfgBaseHp * 0.24)
+        Math.round(cfgBaseHp * 0.068)
       );
-      let hitCountTarget = elite ? (10.2 + Math.random() * 1.8) : (5.2 + Math.random() * 1.0);
+      let hitCountTarget = elite ? (42.0 + Math.random() * 7.0) : (18.0 + Math.random() * 4.0);
       let spd = baseSpeed;
       if (species === 'golem') { hitCountTarget *= 1.18; spd *= 0.82; }
       else if (species === 'boar') { hitCountTarget *= 1.12; spd *= 0.94; }
@@ -7089,17 +7138,21 @@
       else if (species === 'spider') { hitCountTarget *= 0.90; spd *= 1.24; }
       else if (species === 'serpent') { hitCountTarget *= 0.98; spd *= 1.10; }
       else if (species === 'lotus') { hitCountTarget *= 1.08; spd *= 0.86; }
-      else if (species === 'treasure') { hitCountTarget = 7.2 + Math.random() * 1.4; spd = baseSpeed * 1.40; }
-      else if (species === 'shield') { hitCountTarget = 10.6 + Math.random() * 1.6; spd = baseSpeed * 0.85; elite = true; }
-      else if (species === 'split') { hitCountTarget = 5.8 + Math.random() * 1.0; spd = baseSpeed * 1.06; }
+      else if (species === 'treasure') { hitCountTarget = 24.0 + Math.random() * 4.5; spd = baseSpeed * 1.40; }
+      else if (species === 'shield') { hitCountTarget = 44.0 + Math.random() * 6.5; spd = baseSpeed * 0.85; elite = true; }
+      else if (species === 'split') { hitCountTarget = 20.0 + Math.random() * 3.5; spd = baseSpeed * 1.06; }
 
       if (cfgBossMode) {
-        hitCountTarget = Math.max(hitCountTarget, 42);
+        hitCountTarget = Math.max(hitCountTarget, 65);
       }
 
-      const baseHpFloor = Math.round(cfgBaseHp * (cfgBossMode ? 4.5 : elite ? 1.85 : species === 'treasure' ? 1.35 : 1.0));
-      const hp = Math.max(cfgBossMode ? 800 : 96, baseHpFloor, Math.round(refHit * hitCountTarget));
+      const baseHpFloor = Math.round(cfgBaseHp * (cfgBossMode ? 4.5 : elite ? 2.2 : species === 'treasure' ? 1.5 : 1.0));
+      const hp = Math.max(cfgBossMode ? 1200 : 200, baseHpFloor, Math.round(refHit * hitCountTarget));
       mesh.visible = (activityMode === 'hunt');
+      const mobBaseName = specialKind
+        ? (SPECIAL_LABELS[specialKind] || cfgAreaName || '妖兽')
+        : (root.InkExpansion?.small?.[species] || cfgAreaName || '妖兽');
+      const palTagM = (elite && MOBILE_ELITE_TAGS[elitePalette]) ? MOBILE_ELITE_TAGS[elitePalette] : '';
       horde.push({
         id: 'mob_' + (nextMobId++),
         mesh,
@@ -7107,7 +7160,8 @@
         slotZ,
         species,
         specialKind,
-        name: specialKind ? (SPECIAL_LABELS[specialKind] || cfgAreaName || '妖兽') : (cfgAreaName || '妖兽'),
+        palette: elitePalette,
+        name: (elite && palTagM && !cfgBossMode) ? `【${palTagM}精英】${mobBaseName}` : mobBaseName,
         isBoss: Boolean(cfgBossMode),
         realmStage: cfgBossMode ? cfgBossRealmStage : Math.max(0, cfgRealmStage),
         realmName: cfgBossMode ? cfgBossRealmName : '',
@@ -7380,7 +7434,7 @@
 
       const art = swordArts?.emit(opts.spellId || el+'_basic', {x:0,y:STAGE_GROUND_Y,z:0},
         {x:tx,y:STAGE_GROUND_Y,z:tz}, opts);
-      if (!art || !root.InkSwordArts.formations[opts.spellId]) {
+      if (!art) {
         _spellFromVec.set(0, 0.35, 0.25);
         _spellToVec.set(tx, ty, tz);
         spawn3DStreak(_spellFromVec, _spellToVec, c1);
@@ -7481,18 +7535,19 @@
       rings.push({ mesh, mat, maxScale, life: 1.0 });
     }
 
-    /* 3D 穿刺剑虹连线（复用单位柱几何体 + 共享材质池，零创建零销毁） */
+    /* 3D 飞掠的短剑芒，沿实际轨迹移动。 */
     function spawn3DStreak(p1, p2, color) {
       if (!scene || !sharedStreakGeo) return;
       _v1.subVectors(p2, p1);
       const len = Math.max(0.2, _v1.length());
       const mat = getSharedBasicMat(color || '#2b6b5c', false, 0.92);
       const mesh = new THREE.Mesh(sharedStreakGeo, mat);
-      mesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+      const span = Math.min(.24, 1.46 / len);
+      mesh.position.lerpVectors(p1,p2,span*.5);
       mesh.lookAt(p2);
-      mesh.scale.set(1, 1, len);
+      mesh.scale.set(1,1,len*span);
       scene.add(mesh);
-      streaks.push({ mesh, len, life: 1.0 });
+      streaks.push({mesh,from:p1.clone(),to:p2.clone(),span,len,life:1.0});
     }
 
     /* 妖物溃散成 3D 飞墨 + 灵珠磁吸（针对聚宝蟾/裂魂墨影/玄甲魔将定制专属爆裂特效） */
@@ -11654,6 +11709,7 @@
       }
 
       // 剑冢妖尊悬浮压迫感 + 有机吐纳缩放 + 朱金妖轮垂直旋转 + 魔翼舒展 + 流墨烟缕游弋
+      advanceKing(dt);
       if (bossMesh && bossMesh.visible) {
         bossMesh.position.y = -0.92 + Math.sin(clockTime * 1.9) * 0.15;
         bossMesh.rotation.set(0, Math.sin(clockTime * 0.65) * 0.08, 0);
@@ -12036,7 +12092,10 @@
           scene.remove(st.mesh);
           streaks.splice(i, 1);
         } else {
-          st.mesh.scale.set(st.life, st.life, st.len);
+          const head=1-st.life*st.life;
+          const width=st.span*Math.min(1,st.life*3);
+          st.mesh.position.lerpVectors(st.from,st.to,width*.5+(1-width)*head);
+          st.mesh.scale.set(st.life,st.life,st.len*width);
         }
       }
 
@@ -12135,9 +12194,14 @@
       _stageLootTimeUniform.value = clockTime;
       updateStageDropsAndChests(dtNorm / 60);
       updateStageSchoolVfx(dtNorm / 60);
-      swordArts?.update(dt);
+      swordArts?.update(dt,royalActors);
+      if(swordArts){
+        camera.translateX(swordArts.kick.x*.08);
+        camera.translateY(swordArts.kick.y*.08);
+      }
 
-      renderer.render(scene, camera);
+      if (root.InkWeather) root.InkWeather.render(renderer,scene,camera,clockTime,{x:0,y:STAGE_GROUND_Y,z:0});
+      else renderer.render(scene, camera);
     }
 
     return {

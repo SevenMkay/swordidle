@@ -249,6 +249,7 @@
               <div class="tt-pill-row">
                 <span class="tt-phase-pill" id="tt-phase-pill">第一阶 · 聚灵引阵</span>
                 <span class="tt-rate-chip" id="tt-rate-chip">基础成率 75%</span>
+                <button type="button" class="tt-exit" hidden>退出试演</button>
                 <span class="tt-pill-buff" id="tt-pill-buff" hidden>护体金丹加持 · 减伤 30%</span>
               </div>
               <div class="tt-title-row">
@@ -473,7 +474,7 @@
     const d = ensureMounted();
     const bolts = Math.max(3, Math.min(9, Number(opts.bolts || 4)));
     const p1Waves = [1.80, 1.64, 1.50];
-    const p2WaveCount = bolts >= 6 ? 5 : 4;
+    const p2WaveCount = opts.field ? bolts : (bolts >= 6 ? 5 : 4);
     const p2Waves = [];
     for (let i = 0; i < p2WaveCount; i++) {
       p2Waves.push(Math.max(1.48, 1.78 - i * 0.06));
@@ -698,7 +699,9 @@
 
     function fireVisualThunder(isFinal) {
       s.strikeSeq += 1;
-      if (useWebGL) {
+      if (opts.field) {
+        opts.field.strike(false);
+      } else if (useWebGL) {
         root.WebGLCeremonies?.strikeTribulation?.(s.strikeSeq - 1, bolts + 3, Boolean(isFinal));
       } else {
         d.fallback2d.strike(Boolean(isFinal));
@@ -709,7 +712,7 @@
     function fireVisualParry(isPerfect) {
       if (useWebGL) {
         root.WebGLCeremonies?.pulseTribulationParry?.(Boolean(isPerfect));
-      } else {
+      } else if (!opts.field) {
         d.fallback2d.parry(Boolean(isPerfect));
       }
       try { opts.onParrySound?.(Boolean(isPerfect)); } catch (_e) {}
@@ -934,6 +937,7 @@
 
         if (p >= 0.75 && p <= 0.89) {
           // 完美格挡
+          opts.field?.strike(true);
           s.perfects += 1;
           s.qi = Math.min(100, s.qi + 6);
           applyScore(14);
@@ -945,6 +949,7 @@
           spawnFloat('完美格挡! +14', 'is-perfect', 50, 38);
         } else if (p >= 0.64 && p <= 0.94) {
           // 稳妥格挡
+          opts.field?.strike(true);
           s.goods += 1;
           applyScore(7);
           const dmg = Math.max(1, Math.round(5 * (1 - dmgReduction)));
@@ -981,7 +986,7 @@
         triggerParryKick();
         if (useWebGL) {
           root.WebGLCeremonies?.pulseTribulationClash?.(s.clashPct / 100);
-        } else {
+        } else if (!opts.field) {
           d.fallback2d.clash(s.clashPct / 100);
         }
         try { opts.onParrySound?.(false); } catch (_e) {}
@@ -1022,7 +1027,7 @@
         fireVisualParry(true);
         if (useWebGL) {
           root.WebGLCeremonies?.pulseTribulationClash?.(s.clashPct / 100);
-        } else {
+        } else if (!opts.field) {
           d.fallback2d.clash(s.clashPct / 100);
         }
         spawnFloat('剑意爆发 +18%!', 'is-perfect', 50, 34);
@@ -1066,6 +1071,7 @@
       lastTs = ts;
 
       s.elapsed += dt;
+      opts.field?.update(s);
       s.qCd = Math.max(0, s.qCd - dt);
       s.eCd = Math.max(0, s.eCd - dt);
 
@@ -1174,7 +1180,7 @@
           s.clashPulseCd = 0.14;
           if (useWebGL) {
             root.WebGLCeremonies?.pulseTribulationClash?.(s.clashPct / 100);
-          } else {
+          } else if (!opts.field) {
             d.fallback2d.clash(s.clashPct / 100);
           }
         }
@@ -1274,7 +1280,14 @@
       s.tribResult = res;
 
       const isSuccess = Boolean(res.success);
-      if (useWebGL) {
+      if (opts.field) {
+        opts.field.finish(isSuccess);
+        d.settlementWrap.hidden = true;
+        d.ringStage.hidden = d.clashStage.hidden = d.waveCounter.hidden = true;
+        await new Promise(done => setTimeout(done, isSuccess ? 1350 : 420));
+        if (closed || aborted) return;
+        d.settlementWrap.hidden = false;
+      } else if (useWebGL) {
         root.WebGLCeremonies?.finishTribulation?.(isSuccess);
       } else {
         d.fallback2d.finish(isSuccess);
@@ -1305,6 +1318,18 @@
       const toR = escHtml(res.to_realm || opts.toRealm || '');
       const tribN = escHtml(res.trib_name || opts.tribName || '天劫');
 
+      if (opts.practice || res.error) {
+        const title = res.error ? '未能确认结算' : isSuccess ? '试演通过' : '试演未过';
+        const desc = res.error || '本次试演不消耗材料，不改变境界、奖励或保底。';
+        d.settlementCard.innerHTML = `
+          <div class="tt-settle-realm">${tribN} · ${title}</div>
+          <div class="tt-settle-grade"><span class="tt-settle-grade-badge">${escHtml(grade)}</span>
+          ${score} 分　·　完美格挡 ${s.perfects}　·　真元 ${remainingQi}%</div>
+          <p class="tt-settle-desc">${escHtml(desc)}</p>
+          <button type="button" class="tt-close-btn" id="tt-btn-close-settle">收剑入世</button>`;
+        d.settlementCard.querySelector('button').onclick = () => closeSession(false);
+        return;
+      }
       let rewardsHtml = '';
       if (isSuccess) {
         const pBefore = Number(res.power_before || 0);
@@ -1399,6 +1424,7 @@
         useWebGL = false;
       }
       d.fallback2d.stop();
+      d.modal.querySelector('.tt-exit').onclick = null;
       d.floats.innerHTML = '';
       d.settlementWrap.hidden = true;
       d.modal.hidden = true;
@@ -1427,6 +1453,11 @@
       d.sub.textContent = `${opts.fromRealm || '当前境界'} → ${opts.toRealm || '下一境界'}`;
       d.rateChip.textContent = `基础成率 ${Math.round(Number(opts.baseRate || 65))}%`;
       d.pillBuff.hidden = !hasProtection;
+      d.modal.classList.toggle('tt-in-field', !!opts.field);
+      const quit = d.modal.querySelector('.tt-exit');
+      quit.hidden = !opts.practice;
+      quit.onclick = opts.practice ? () => closeSession(true) : null;
+      if (opts.practice) d.rateChip.textContent = '试演';
       d.settlementWrap.hidden = true;
       d.ringStage.hidden = false;
       d.waveCounter.hidden = false;
@@ -1437,31 +1468,35 @@
       d.seg3.style.width = '0%';
       d.modal.hidden = false;
 
-      // 启动 3D WebGL 雷劫剧场（失败时无缝切入 2D 暗墨雷云兜底）
-      try {
-        useWebGL = Boolean(
-          root.WebGLCeremonies
-          && typeof root.WebGLCeremonies.startTribulation === 'function'
-          && root.WebGLCeremonies.startTribulation(d.webglCanvas, {
-            swordShape: opts.swordShape || 'classic',
-            palette: opts.palette || {},
-          })
-        );
-      } catch (_err) {
-        useWebGL = false;
-      }
-
-      if (useWebGL) {
-        d.webglCanvas.style.display = 'block';
-        d.fallbackCanvas.style.display = 'none';
+      // 在升仙台内只挂载交互层，场景与雷光由升仙台驱动。
+      if (opts.field) {
+        d.webglCanvas.style.display = d.fallbackCanvas.style.display = 'none';
       } else {
-        d.webglCanvas.style.display = 'none';
-        d.fallbackCanvas.style.display = 'block';
-        d.fallback2d.start();
+        try {
+          useWebGL = Boolean(
+            root.WebGLCeremonies
+            && typeof root.WebGLCeremonies.startTribulation === 'function'
+            && root.WebGLCeremonies.startTribulation(d.webglCanvas, {
+              swordShape: opts.swordShape || 'classic',
+              palette: opts.palette || {},
+            })
+          );
+        } catch (_err) {
+          useWebGL = false;
+        }
+
+        if (useWebGL) {
+          d.webglCanvas.style.display = 'block';
+          d.fallbackCanvas.style.display = 'none';
+        } else {
+          d.webglCanvas.style.display = 'none';
+          d.fallbackCanvas.style.display = 'block';
+          d.fallback2d.start();
+        }
       }
 
       resizeHandler = () => {
-        if (!useWebGL) d.fallback2d.resize();
+        if (!opts.field && !useWebGL) d.fallback2d.resize();
       };
       root.addEventListener('resize', resizeHandler);
 

@@ -9,14 +9,27 @@ require('../frontend/ink-bestiary.js');
 require('../frontend/ink-mob-3d.js');
 const {small,bosses,habitats,patrols,field,gait} = InkWilds;
 assert.equal(Object.keys(small).length,20);
-assert.equal(Object.keys(bosses).length,10);
-assert.equal(Object.keys(InkBestiary.names).length,75);
+assert.equal(Object.keys(bosses).length,13);
+assert.equal(Object.keys(InkBestiary.names).length,81);
+for (const [id,zone,part] of [['sun_coil','crimson','orbit'],['shade_parasol','tomb','canopy'],['moon_ribs','stream','throat']]) {
+  assert.equal(InkExpansion.phantoms[id],InkBestiary.names[id]);
+  assert.equal(gait[id],'glide');
+  const pool=InkExpansion.pools[zone];
+  assert.equal(InkExpansion.pick(zone,(pool.indexOf(id)+.5)/pool.length),id);
+  const model=InkMob3D.create(id),joint=model.group.getObjectByName(part);
+  const scaleAt=pose=>{
+    InkMob3D.animate(model,{x:0,z:0,...pose},.45,false);
+    return joint.scale.x;
+  };
+  assert.notEqual(scaleAt({atkWindup:.05}),scaleAt({atkLunge:.24}),id+' static attack');
+  model.material.dispose();
+}
 for (const [zone,ids] of Object.entries(habitats)) {
   for (const id in ids) assert(InkExpansion.pools[zone].includes(id));
 }
 for (const [zone,pair] of Object.entries(patrols)) {
   assert.notEqual(field(zone),field(zone,1));
-  for(let i=0;i<6;i++)assert.equal(field(zone,i),pair[i%2][0]);
+  for(let i=0;i<6;i++)assert.equal(field(zone,i),pair[i%pair.length][0]);
 }
 function span(group) {
   group.updateMatrixWorld(true);
@@ -61,7 +74,7 @@ for (const id of [...Object.keys(small), ...Object.keys(bosses)]) {
   poses.add(svg);
   model.material.dispose();
 }
-console.log('PASS 30 articulated species, 7 habitats, 5 rotating patrols, size and awakening');
+console.log('PASS 33 articulated species, 7 habitats, 5 rotating patrols, size and awakening');
 
 // The renderer batches by bone. Check the entire catalogue, including the two older volumes.
 for(const id of Object.keys(InkBestiary.names)){
@@ -94,7 +107,7 @@ for(const id of Object.keys(InkBestiary.names)){
   }
   model.material.dispose();
 }
-console.log('PASS 75 indexed models, pigments, eye anchors and 5 combat poses');
+console.log('PASS 81 indexed models, pigments, eye anchors and 5 combat poses');
 
 // A detail drawn before the next bone() inside both() can end up on the opposite leg.
 for (const id of InkExpansion.contoured) {
@@ -110,6 +123,13 @@ for (const id of InkExpansion.contoured) {
 }
 const jade=InkMob3D.create('west_tiger',false,'jade');
 const ember=InkMob3D.create('west_tiger',false,'ember');
+assert.equal(jade.jaw.parent,jade.group.getObjectByName('head'));
+InkMob3D.animate(jade,{x:0,z:0,isBoss:true,atkWindup:.03},.42,false);
+const closed=jade.jaw.rotation.x;
+InkMob3D.animate(jade,{x:0,z:0,isBoss:true,atkLunge:.32},.42,false);
+assert(jade.jaw.rotation.x>closed+.4);
+jade.group.updateMatrixWorld(true);
+assert(jade.jaw.matrixWorld.elements.every(Number.isFinite));
 for (const mesh of jade.group.children) {
   assert.equal(mesh.geometry,ember.group.getObjectByName(mesh.name).geometry);
 }

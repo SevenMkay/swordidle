@@ -1364,3 +1364,84 @@
     padding: 16px 14px 14px;
   }
 }
+
+
+/* 十境升仙台 · 保留天空与主坛中央的视野 */
+#ascension-field {
+  position:fixed; inset:0; z-index:100000; isolation:isolate; overflow:hidden;
+  color:#fff4d8; font:16px/1.5 "Songti SC","SimSun",serif;
+  text-shadow:0 1px 6px #0a1112; background:#17272b; user-select:none; touch-action:manipulation;
+}
+#ascension-field > canvas, #ascension-field .af-pre {
+  display:block; position:absolute; inset:0; width:100%; height:100%;
+}
+#ascension-field .af-pre {
+  background:linear-gradient(#070f18bf,transparent 24%,transparent 75%,#060f14db);
+}
+#ascension-field [hidden], #trib-trial-modal .tt-exit[hidden] {display:none!important}
+#ascension-field .af-heading {position:absolute;left:4%;top:4%;letter-spacing:.18em}
+#ascension-field .af-heading small {color:#ede0c5;letter-spacing:.22em;font-size:14px}
+#ascension-field h1 {
+  color:#fff5d9; font:normal clamp(26px,3vw,42px)/1.36 "Songti SC","SimSun",serif;
+  letter-spacing:.15em;margin:.17em 0; text-shadow:0 2px 8px #12252b
+}
+#ascension-field .af-heading span {color:var(--omen);font-size:16px;text-shadow:0 1px 4px black}
+#ascension-field .af-tools {position:absolute;top:4%;right:3%;display:flex;gap:8px;align-items:center}
+#ascension-field :is(button,select), #trib-trial-modal .tt-exit {
+  appearance:auto; min-height:36px; padding:7px 14px; background:#11242aed;
+  color:#ffeac3;border:1px solid #d8b5759c;border-radius:3px;font:inherit;letter-spacing:.06em;
+  cursor:pointer;box-shadow:inset 0 0 0 3px #15282b, inset 0 0 0 4px #e2c78c25,0 3px 12px #060e1240;
+}
+#ascension-field button:hover:enabled {color:white;border-color:var(--omen);background:#27484a}
+#ascension-field button:disabled {cursor:default}
+#ascension-field .af-eye {
+  position:absolute;transform:translate(-50%,-110%);color:#fff1cc;
+  white-space:nowrap; border-bottom:2px solid var(--omen);z-index:1;
+}
+#ascension-field .af-eye::after {
+  position:absolute;content:'';width:8px;height:8px;left:calc(50% - 4px);bottom:-12px;
+  background:var(--omen);box-shadow:0 0 13px var(--omen);transform:rotate(45deg)
+}
+#ascension-field .af-eye.af-lit {opacity:.76;color:var(--omen)}
+#ascension-field .af-eye.af-lit::before {content:'✓ '}
+#ascension-field .af-path {
+  position:absolute;bottom:max(2%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  width:min(100%,740px); padding:12px 8px;box-sizing:border-box;text-align:center;
+  background:linear-gradient(90deg,transparent,#0a181fc9 23%,#0a181fc9 77%,transparent)
+}
+#ascension-field .af-path strong {font-size:21px;letter-spacing:.17em;font-weight:400}
+#ascension-field .af-path p {line-height:1.5;font:14px/1.55 "Microsoft YaHei",sans-serif;color:#e3e1d4;margin:5px auto 11px}
+#ascension-field .af-actions {display:flex;gap:10px;justify-content:center}
+#ascension-field .af-actions button {min-width:132px; min-height:42px;font-weight:bold}
+#ascension-field .af-actions :is([data-next]:has(+ [hidden]),[data-begin]) {
+  background:#eed7a2;color:#312922;box-shadow:inset 0 0 0 3px #eed7a2,inset 0 0 0 4px #98754496;
+}
+#ascension-field .af-actions button:hover:enabled {filter:brightness(1.13)}
+#trib-trial-modal.tt-in-field {z-index:100001;background:transparent}
+.tt-in-field :is(.tt-scrim,.tt-arena::before,.tt-arena::after,.tt-medallion-icon) {display:none}
+.tt-in-field .tt-arena {border:0;background:none;max-height:none;min-height:0}
+.tt-in-field .tt-medallion:not(.is-hurt) {background:transparent}
+.tt-in-field .tt-medallion-tag {position:absolute;top:103%;text-shadow:0 1px 4px black}
+.tt-in-field .tt-phase-banner {background:radial-gradient(ellipse,#0a1120e0,transparent 76%)}
+#trib-trial-modal .tt-exit {min-height:26px;padding:2px 9px;font-size:12px}
+@media (max-width:720px) {
+  #ascension-field .af-heading {top:calc(12px + env(safe-area-inset-top));left:15px}
+  #ascension-field .af-heading :is(small,span) {font-size:12px}
+  #ascension-field .af-tools {top:calc(12px + env(safe-area-inset-top));flex-direction:column;align-items:flex-end;gap:5px}
+  #ascension-field :is(button,select) {font-size:13px;padding:5px 9px;letter-spacing:0}
+  #ascension-field .af-path {background:#0a181f9e}
+  #ascension-field .af-path strong {font-size:18px}
+  #ascension-field .af-path p {font-size:12px}
+}
+@media(max-height:550px){
+  #ascension-field .af-path {padding:3px 0;bottom:3px;display:flex;gap:12px;align-items:center;justify-content:center}
+  #ascension-field .af-path strong {font-size:14px}
+  #ascension-field .af-path:has([data-begin][hidden]) p {display:none}
+  #ascension-field .af-path p {max-width:34vw;font-size:11px;margin:0}
+  #ascension-field .af-heading span {font-size:12px}
+  #ascension-field h1 {font-size:22px}
+  .tt-in-field .tt-stage {padding:4px;gap:3px}
+  .tt-in-field .tt-header {padding:3px 8px}
+  .tt-in-field .tt-ring-stage {width:150px;height:150px}
+  .tt-in-field .tt-deck .tt-btn {min-height:44px;padding:2px}
+}

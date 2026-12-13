@@ -1194,7 +1194,7 @@
 
   function getRegionEntrySubtitle(nameOrId, engineLm = null) {
     const rawName = String(engineLm?.name || nameOrId || '青云仙镇').trim() || '青云仙镇';
-    if (rawName === '升仙台' || nameOrId === 'ascension_terrace') return '渡劫破境 · 北巅仙坛';
+    if (rawName === '升仙台' || nameOrId === 'ascension_terrace') return '渡劫破境 · 十境仙台';
     const cid = resolveRegionCanonicalId(nameOrId, engineLm);
     const meta = WORLD_MAP_REGIONS_META.find((r) => r.id === cid);
     if (meta) return meta.realmSub;
@@ -5100,12 +5100,7 @@
   };
 
   function warpToAscensionTerrace() {
-    flyToAscensionTerrace();
-    if (state.world?.ascension?.can_attempt) {
-      void triggerAscensionFromTerrace();
-    } else if (isFeatureUnlocked('cultivate')) {
-      openDrawer('cultivate');
-    }
+    void triggerAscension();
   }
 
   function openAnalyticsModal() {
@@ -5659,12 +5654,7 @@
     if (!ov || !stage) return;
     const idx = Math.max(0, Math.min(2, Number(pageIdx || 0)));
     const curStage = getCurrentRealmStage();
-    const terraces = BW()?.ASCENSION_TERRACES || [
-      { id: 'ascend_t1', tier: 1, name: '一阶·启灵升仙台', sub: '炼体 → 炼气', region: '青云仙镇', minStage: 0, maxStage: 0 },
-      { id: 'ascend_t2', tier: 2, name: '二阶·寒潭引雷台', sub: '炼气 → 筑基', region: '墨溪寒潭', minStage: 1, maxStage: 1 },
-      { id: 'ascend_t3', tier: 3, name: '三阶·剑冢太虚台', sub: '筑基 → 元婴', region: '古剑冢', minStage: 2, maxStage: 3 },
-      { id: 'ascend_t4', tier: 4, name: '四阶·九霄飞仙台', sub: '元婴 → 渡劫', region: '青莲秘境', minStage: 4, maxStage: 9 },
-    ];
+    const terraces = root.InkAscension.sites;
     const myTerrace = terraces.find((t) => curStage >= t.minStage && curStage <= t.maxStage) || terraces[0];
 
     const pages = [
@@ -5702,11 +5692,11 @@
       },
       {
         chop: '升仙 · 叁',
-        badge: '四阶分域 · 跨区渡劫',
-        title: '四阶山海升仙台 · 接引谱',
-        lore: '「大道登仙非一隅可成。随着境界精进，须前往山海不同疆域的对应升仙台引动九重天雷，方能破境飞升！」',
+        badge: '十境分域 · 天雷问道',
+        title: '山海升仙台 · 十境接引谱',
+        lore: '按当前境界登台，御剑过桥，点亮两仪阵眼。修为未满时可试演，渡劫境可重温终劫。',
         bodyHtml: `
-          <div class="g8f-terrace-list">
+          <div class="g8f-terrace-list" style="max-height:36vh;overflow-y:auto">
             ${terraces.map((t) => {
               const isMine = t.id === myTerrace.id;
               return `
@@ -5715,7 +5705,7 @@
                     <strong>${esc(t.name)} ${isMine ? '<em>当前适用</em>' : ''}</strong>
                     <span>${esc(t.region)} · ${esc(t.sub)}</span>
                   </div>
-                  <button type="button" class="g8f-mini-warp" data-g8f-act="tour-terrace" data-g8f-val="${esc(t.id)}">御剑前往</button>
+                  <button type="button" class="g8f-mini-warp" data-g8f-act="tour-terrace" data-g8f-val="${esc(t.id)}" ${t.stage>curStage?'disabled':''}>${t.stage>curStage?'未至'+t.realm:'登台'}</button>
                 </div>
               `;
             }).join('')}
@@ -5742,7 +5732,7 @@
       ${p.bodyHtml}
       <div class="g8f-prog-row">
         <div class="g8f-dots" aria-hidden="true">${dotsHtml}</div>
-        <span class="g8f-status">${idx < 2 ? '可点击下方切换或直接体验' : '点击任意升仙台可直接御剑抵达'}</span>
+        <span class="g8f-status">${idx < 2 ? '可点击下方切换或直接体验' : '当前与过往境界均可登台'}</span>
       </div>
       <div class="g8f-acts">
         <div class="g8f-sub-acts">
@@ -7221,168 +7211,72 @@
     });
   }
 
-  function flyToAscensionTerrace(stageOrId = null) {
-    if (state.moyuMode > 0) return;
-    dismissOfflineBanner(true);
-    if (state.autoRoam) setAutoRoam(false, false);
-    const bw = BW();
-    const targetArg = (stageOrId !== null && stageOrId !== undefined) ? stageOrId : getCurrentRealmStage();
-    let landed = { x: 0, z: -39, name: '一阶·启灵升仙台' };
-    if (bw && typeof bw.teleportToAscensionTerrace === 'function') {
-      landed = bw.teleportToAscensionTerrace(targetArg) || landed;
-    } else if (bw && typeof bw.teleportToLandmark === 'function') {
-      bw.teleportToLandmark('ascension_terrace');
-    } else if (bw && typeof bw.moveToWorldPoint === 'function') {
-      bw.moveToWorldPoint(0, -39);
-    }
-    const label = landed.name || '升仙台';
-    triggerWarpFlash();
-    playSwordChime('dash');
-    state.lastLandmarkName = label;
-    setTextIfChanged('web-landmark-txt', label);
-    setTextIfChanged('minimap-loc', formatMinimapLocLabel(label));
-    showRegionEntryBanner(label, null, true);
-    closeRegionPopover();
-    toast(`御剑直抵【${label}】${landed.sub ? `（${landed.sub}）` : ''}· 聚气渡劫破境`);
-    renderMinimap();
-    return landed;
+  function flyToAscensionTerrace(siteId = null) {
+    return triggerAscension({siteId});
   }
 
-  async function triggerAscension({ useElixir = false, useJindan = false } = {}) {
-    if (state.tribulating) return false;
-    const w = state.world || {};
-    const asc = w.ascension || {};
-    const nxt = asc.next || null;
-    const df = w.dongfu || null;
-    const jindanActive = Boolean(
-      useJindan
-      || asc.dongfu_jindan_buff
-      || asc.jindan_active
-      || asc.jindan_protected
-      || asc.has_jindan
-      || asc.has_jindan_buff
-      || asc.dongfu_jindan
-      || asc.body_elixir_ready
-      || df?.jindan_buff
-      || df?.jindan_active
-    );
-    const elixirFlag = Boolean(useElixir);
-
-    if (
-      asc.can_attempt
-      && nxt
-      && root.TribulationTrial
-      && typeof root.TribulationTrial.runInteractive === 'function'
-    ) {
-      const baseRate = jindanActive
-        ? 100
-        : elixirFlag
-          ? Math.min(100, Number(asc.elixir_rate ?? Math.min(100, Number(asc.base_rate || 75) + 20)))
-          : Math.max(0, Math.min(100, Number(asc.base_rate || 75)));
-      const fromRealm = asc.major_name || asc.realm_name || '当前境界';
-      const toRealm = nxt.name || '下一境界';
-      const tribName = nxt.trib_name || '九重玄雷劫';
-      const bolts = Math.max(3, Math.min(9, Number(nxt.bolts || 3)));
-      const isIncarnate = Boolean(nxt.is_sword_incarnation);
-      const swordShape = w.class_talent?.current?.sword_shape || 'classic';
-      const basePal = MORPH_PALETTES[w.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
-      const palette = { ...basePal, edge: w.class_talent?.current?.color || basePal.edge };
-
-      state.tribulating = true;
-      dismissOfflineBanner(true);
-      closeRegionPopover();
-      closeDrawer();
-      BW()?.teleportToAscensionTerrace?.();
-      BW()?.setWorldStorm?.(true);
-
-      try {
-        root.TribulationTrial.runInteractive({
-          fromRealm,
-          toRealm,
-          tribName,
-          baseRate,
-          bolts,
-          isIncarnate,
-          useElixir: elixirFlag,
-          useJindan: jindanActive,
-          swordShape,
-          palette,
-          onThunderSound: () => playSwordChime('thunder'),
-          onVictorySound: () => playSwordChime('victory'),
-          onParrySound: () => playSwordChime('crit'),
-          onShatterSound: () => playSwordChime('shatter'),
-          onSubmitResult: async ({ trial_played, trial_survived, trial_score, trial_grade } = {}) => {
-            const res = await doAction('ascension_start', {
-              use_body_elixir: elixirFlag,
-              use_elixir: elixirFlag,
-              use_jindan: jindanActive,
-              trial_played: Boolean(trial_played),
-              trial_survived: Boolean(trial_survived),
-              trial_score: Number(trial_score || 0),
-              trial_grade: String(trial_grade || ''),
-            }, true);
-            const trib = res?.tribulation || null;
-            if (trib?.success) {
-              spiritSay(trib.is_sword_incarnation
-                ? '人剑合一！主人与我终成一体，纵横山海！'
-                : `恭贺主人渡过「${trib.trib_name || tribName}」，晋入${trib.to_realm || toRealm}！`);
-            } else if (!trib && res?.issue) {
-              toast(res.issue, true);
-            }
-            return trib;
-          },
-          onClosed: (tribRes) => {
-            state.tribulating = false;
-            BW()?.setWorldStorm?.(false);
-            renderHud();
-            syncOpenWorldEngine();
-            if (state.drawerOpen) renderDrawer();
-            const curSpec = state.world?.class_talent?.current?.id;
-            const toStage = Number(tribRes?.to_stage ?? state.world?.ascension?.stage ?? 0);
-            const allowSchoolChoice = Boolean(
-              tribRes?.success
-              && toStage === 4
-              && (tribRes?.unlock_talent_choice || state.world?.class_talent?.pending_choice)
-              && !curSpec
-            );
-            if (allowSchoolChoice) {
-              setTimeout(() => openTalentModal(true), 120);
-            }
-          },
-        });
-        return true;
-      } catch (err) {
-        console.warn('[TribulationTrial] fallback to playTribulationSequence:', err);
-        state.tribulating = false;
-        BW()?.setWorldStorm?.(false);
+  async function triggerAscension({ useElixir = false, useJindan = false, siteId = null } = {}) {
+    if (state.tribulating || !state.world || state.moyuMode > 0) return false;
+    const w = state.world, asc = w.ascension || {};
+    const site = root.InkAscension.resolve(siteId ?? asc.stage ?? getCurrentRealmStage());
+    const basePal = MORPH_PALETTES[w.flying_sword?.morph || 'qing'] || MORPH_PALETTES.qing;
+    const talent = w.class_talent?.current;
+    if (site.stage > Number(asc.stage ?? 0)) {
+      toast(`需达到${site.realm}境，再往${site.region}登台`);
+      return false;
+    }
+    if (w.sword_tomb?.active_battle || w.endless_trial?.active) {
+      toast('请先结束当前挑战再登台');
+      return false;
+    }
+    closeDrawer();
+    closeRegionPopover();
+    dismissOfflineBanner(true);
+    stopLeftHoldSlash();
+    stopContinuousTargetCast(true);
+    clearMovementInputs();
+    if (state.autoRoam) setAutoRoam(false, false);
+    // Remote entry is an instanced trip. A server map switch would cancel the current schedule.
+    const bw = BW();
+    if (bw?.getWorldMap?.() === site.worldMap) {
+      if (!bw.teleportToAscensionTerrace(site.id)) {
+        toast('请先离开当前战场再登台');
+        return false;
       }
     }
-
-    const res = await doAction('ascension_start', {
-      use_body_elixir: elixirFlag,
-      use_elixir: elixirFlag,
-      use_jindan: jindanActive,
-    }, true);
-    if (res?.tribulation) {
-      playTribulationSequence(res.tribulation);
-      return true;
+    bw?.setStealthMode?.(2);
+    state.tribulating = true;
+    let result;
+    try {
+      result = await root.InkAscension.enter({
+        site, asc, useElixir, useJindan: Boolean(useJindan || asc.dongfu_jindan_buff || w.dongfu?.jindan_buff || asc.jindan_active),
+        palette: { ...basePal, edge: talent?.color || basePal.edge },
+        swordShape: talent?.sword_shape || 'classic',
+        sound: playSwordChime,
+        submit: async (stats) => {
+          if (state.world?.ascension?.stage !== site.stage || !state.world.ascension.can_attempt)
+            throw new Error('境界或渡劫条件已变化，请重新登台');
+          const res = await doAction('ascension_start', stats, true);
+          if (!res?.tribulation) throw new Error(res?.issue || '未收到渡劫结算，请返回查看当前境界');
+          return res.tribulation;
+        },
+      });
+    } catch (err) {
+      console.warn('[升仙台]', err);
+      toast('升仙台暂未开启，请重试', true);
+    } finally {
+      state.tribulating = false;
+      bw?.setStealthMode?.(state.moyuMode || 0);
+      renderHud();
+      syncOpenWorldEngine();
+      if (state.drawerOpen) renderDrawer();
     }
-    if (res?.issue) toast(res.issue);
-    return false;
-  }
-
-  async function triggerAscensionFromTerrace() {
-    closeRegionPopover();
-    dismissOfflineBanner(true);
-    const asc = state.world?.ascension || {};
-    if (asc.can_attempt) {
-      playSwordChime('ult');
-      const launched = await triggerAscension({ useElixir: false });
-      if (launched) return;
+    if (result?.success) {
+      spiritSay(result.is_sword_incarnation ? '人剑合一，剑灵化形出世！' : `恭贺主人渡过「${result.trib_name}」，晋入${result.to_realm}！`);
+      if ((result.unlock_talent_choice || state.world?.class_talent?.pending_choice) && !state.world?.class_talent?.current?.id)
+        setTimeout(() => openTalentModal(true), 120);
     }
-    if (!openDrawer('cultivate')) return;
-    playSwordChime('crit');
-    toast('步入【升仙台】· 聚满修为即可引动九重天雷破境！');
+    return true;
   }
 
   function closeSchedulePopover() {
@@ -7610,14 +7504,11 @@
 
     if (drawer === 'ascend' || kind === 'town_ascend' || kind === 'ascension_terrace' || poi.id === 'ascension_terrace') {
       const curStage = getCurrentRealmStage();
-      const minS = Number.isFinite(Number(poi.minStage)) ? Number(poi.minStage) : 0;
-      const maxS = Number.isFinite(Number(poi.maxStage)) ? Number(poi.maxStage) : 9;
-      if (curStage < minS || curStage > maxS) {
-        toast(`【${poiName}】对应 ${poi.sub || '高阶境界'}，已为你展开四阶升仙台接引谱！`);
-        openTownTourOverlay(2);
+      if (curStage < poi.minStage) {
+        toast(`${poiName} · ${poi.sub}，请先提升境界`);
         return;
       }
-      void triggerAscensionFromTerrace();
+      void flyToAscensionTerrace(poi.id);
       return;
     }
 
@@ -7771,6 +7662,7 @@
   }
 
   async function triggerSpiritAssistCast() {
+    if (state.tribulating) return;
     const su = readSkillUnlocks();
     if (!su.spirit_skill_q) {
       toast(su.hints?.spirit_skill_q || '突破至【炼体六层】即可领悟剑气绝技 (Q)！');
@@ -8433,7 +8325,7 @@
     }
     ctx.restore();
 
-    // 6. 青云仙镇城郭（方城双垣 + 四门 + 十字坊街 + 北侧升仙台）
+    // 6. 青云仙镇城郭（方城双垣 + 四门 + 十字坊街）
     const tx = townRegion ? townRegion.x : originPx.x;
     const ty = townRegion ? townRegion.y : originPx.y;
     const townR = Math.max(9, snap.townSafeRadius * scale);
@@ -8460,25 +8352,13 @@
       ctx.beginPath();
       ctx.arc(tx, ty, isLocal ? 2.8 : 2.1, 0, Math.PI * 2);
       ctx.fill();
-      // 北升仙台金菱
-      const tY = ty - wallHalf - (isLocal ? 4.8 : 3.2);
-      ctx.fillStyle = '#c49132';
-      ctx.strokeStyle = '#faf6ec';
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(tx, tY - 2.8);
-      ctx.lineTo(tx + 2.8, tY);
-      ctx.lineTo(tx, tY + 2.8);
-      ctx.lineTo(tx - 2.8, tY);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
       ctx.restore();
     }
 
-    // 6B. 四阶山海分域升仙台金菱印（当前适用阶位带古金脉冲环）
+    // 6B. 十境山海升仙台金菱印（当前适用阶位带古金脉冲环）
     const terraces = BW()?.ASCENSION_TERRACES || [];
     for (const tr of terraces) {
+      if (tr.worldMap !== getActiveWorldMapId()) continue;
       const tp = toPx(tr.x, tr.z);
       if (tp.x < -8 || tp.x > w + 8 || tp.y < -8 || tp.y > h + 8) continue;
       const isCurTier = realmStage >= tr.minStage && realmStage <= tr.maxStage;
@@ -9214,13 +9094,7 @@
     // 蜿蜒墨溪青绿河道（串联雪峰西麓 -> 寒潭 -> 青莲秘境）
     const streamPathD = 'M116 42 C104 114 148 176 136 248 C124 316 154 358 170 408 C178 434 166 458 158 474';
 
-    // 四阶分域升仙台清晰金菱坐标（紧邻各自所在域，零重叠，支持一键御剑直达）
-    const terracePins = [
-      { id: 'ascend_t1', label: '一阶升仙台', sx: 410, sy: 204, minStage: 0, maxStage: 0 },
-      { id: 'ascend_t2', label: '二阶升仙台', sx: 186, sy: 212, minStage: 1, maxStage: 1 },
-      { id: 'ascend_t3', label: '三阶升仙台', sx: 492, sy: 102, minStage: 2, maxStage: 3 },
-      { id: 'ascend_t4', label: '四阶升仙台', sx: 224, sy: 372, minStage: 4, maxStage: 9 },
-    ];
+    const terracePins = root.InkAscension.sites.map(t=>({...t,label:t.realm+'仙台'}));
 
     const dangerColors = {
       safe: '#255d4f',
@@ -9296,7 +9170,7 @@
           <text x="0" y="20" text-anchor="middle" font-size="9.5" fill="#3a5962" font-weight="600">东海古剑礁</text>
         </g>
 
-        <!-- 四阶分域升仙台（金菱微标，可一键御剑前往） -->
+        <!-- 十境升仙台 -->
         ${terracePins.map((t) => {
           const isMine = realmStage >= t.minStage && realmStage <= t.maxStage;
           return `
@@ -9765,8 +9639,8 @@
                     ? `渡劫破境 · 成率 ${ascRate}%`
                     : (!expReady ? '本层修为未满' : (!(ownedEff + 1e-6 >= needEff) ? `缺「${esc(pillName)}」` : (!asc.next?.tomb_ok ? `需镇压剑冢第${asc.next?.req_tomb || 1}重` : '战力/剑识不足')))}
                 </button>
-                <button type="button" class="btn-ink" data-go-terrace="1">升仙台</button>
               `}
+              <button type="button" class="btn-ink" data-go-terrace="1">${esc(root.InkAscension.resolve(asc.stage).name)} · 登台</button>
             </div>
           </div>
         </section>
@@ -13370,6 +13244,7 @@
         </div>
         <div class="v2-zen-seg-desc">${esc(activeOffObj.desc || '')}</div>
 
+        ${root.InkWeather?.settings()||''}
         <div class="v2-zen-sec-title">清心设置</div>
         <div class="v2-zen-rows">
           <div class="v2-zen-row">
@@ -14978,7 +14853,7 @@
       }
     });
 
-    // 升仙台传送按钮点击 -> 直抵青云北巅升仙台
+    // 按当前境界赴对应升仙台
     $('#btn-warp-terrace')?.addEventListener('click', (e) => {
       e.stopPropagation();
       flyToAscensionTerrace();
@@ -17659,7 +17534,7 @@
         state.autoRoam
         && state.moyuMode === 0
         && !isAnyModalOpen()
-        && ask
+        && ask?.ready
         && state.spiritSkillReadyAt <= Date.now()
         && Date.now() - state.lastSpiritCastAt >= 2500
       ) {

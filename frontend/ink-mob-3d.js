@@ -651,7 +651,7 @@
       g.rotation.y=.206*Math.sin(t*1.63);
     }else if(model.id==='shade_parasol'){
       g.position.y=.127+.107*Math.sin(3*t)+.143*attack;
-      g.rotation.x+=.174*lean;
+      g.rotation.x-=.094*lean;
     }else if(model.id==='moon_ribs'){
       g.position.y=.081*Math.sin(2.7*t);
       g.rotation.x+=.079*breath+.19*lean;
@@ -674,7 +674,9 @@
         p.rotation.z=t*.47;
         p.scale.setScalar(.91+.04*breath+.12*charge);
       }else if(n==='canopy'){
-        p.rotation.y=.4*Math.sin(t*2.5)+1.2*lean;
+        // 俯视时露出伞下的眼睛，蓄势压檐，出手掀伞。
+        p.rotation.x=-.398+.15*charge-.165*attack;
+        p.rotation.y=.4*Math.sin(t*2.5)+.62*lean;
         p.rotation.z=.117*breath;
         const open=1-.29*charge+.14*attack;
         p.scale.set(open,1+.22*charge-.19*attack,open);

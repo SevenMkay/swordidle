@@ -79,10 +79,10 @@ EXPECTED_WEB_HTML_ASSETS = (
     "./vendor/three.min.js?v=r147",
     "./ink-icons.js?v=sw68",
     "./cultivation-analytics.js?v=sw60",
-    "./ink-expansion.js?v=beasts4",
-    "./ink-wilds.js?v=brush2",
+    "./ink-expansion.js?v=phantom1",
+    "./ink-wilds.js?v=sw145",
     "./ink-bestiary.js?v=beasts4",
-    "./ink-mob-3d.js?v=beasts4",
+    "./ink-mob-3d.js?v=phantom1",
     "./hero-wardrobe.css?v=sw92-wardrobe",
     "./assets/hero-heads/mh08-data.js?v=wuxia1",
     "./assets/hero-heads/qing-head-data.js?v=qing2",
@@ -90,15 +90,18 @@ EXPECTED_WEB_HTML_ASSETS = (
     "./hero-heads.js?v=wardrobe4",
     "./hero-wardrobe.js?v=wardrobe4",
     "./ink-flying-swords.js?v=sw143",
-    "./ink-sword-arts.js?v=sw143",
-    "./webgl-ink-stage.js?v=sw143",
+    "./ink-king-arts.js?v=sw145",
+    "./ink-sword-arts.js?v=sw145",
+    "./ink-weather.js?v=sw146",
+    "./webgl-ink-stage.js?v=sw146",
     "./webgl-ceremonies.js?v=sw54",
-    "./ink-landscape.js?v=sw141",
+    "./ink-landscape.js?v=sw144",
     "./ink-architecture.js?v=sw141",
-    "./ink-domains.js?v=sw140",
-    "./webgl-big-world.js?v=sw143",
+    "./ink-domains.js?v=sw146",
+    "./ink-ascension.js?v=sw146",
+    "./webgl-big-world.js?v=sw146",
     "./sword-spirit-art.js?v=sw54",
-    "./web-world.js?v=sw142",
+    "./web-world.js?v=sw146",
 )
 
 VIEWPORT_W = 1280
@@ -1012,6 +1015,9 @@ async def verify_pc_launch(
                     not any(ov.values()),
                     f"[{mode_tag}] HUD/Drawer/Dock overlap with drawer {tab_id} open: overlaps={ov}, rects={d_info['rects']}",
                 )
+                if tab_id == "settings":
+                    sky = await cdp.eval_js(Path(__file__).with_name("check_ink_weather.js").read_text(encoding="utf8"))
+                    check_true(sky == "ok", f"Weather: {sky}")
                 if tab_id == "settings" and not expect_2d_fallback:
                     robe = await cdp.eval_js(Path(__file__).with_name("check_hero_wardrobe.js").read_text(encoding="utf8"))
                     check_true(robe == "ok", f"Hero wardrobe: {robe}")
@@ -1025,6 +1031,14 @@ async def verify_pc_launch(
             drawer_closed = await cdp.eval_js("document.querySelector('#web-drawer')?.hidden")
             check_true(drawer_closed is True, f"[{mode_tag}] Drawer failed to close on #btn-close-drawer")
             print(f"[PASS] {mode_tag} drawers 1-5 open/overflow/images/typography/close verified")
+
+            sky_result = await cdp.eval_js(Path(__file__).with_name("check_weather_render.js").read_text(encoding="utf8"))
+            check_true(sky_result == 'ok', f"Weather render/restore failed: {sky_result}")
+            print("[PASS] Weather controls, rain/snow and temporary tribulation override")
+
+            terrace = await cdp.eval_js(Path(__file__).with_name("check_ascension.js").read_text(encoding="utf8"), timeout=45.0)
+            check_true(terrace == ("canvas" if expect_2d_fallback else "webgl"), f"Unexpected terrace engine {terrace}")
+            print(f"[PASS] {mode_tag} realm entry, two seals, trial and retreat")
 
             # Controls test 5: H hide/show HUD
             await cdp.key_press("KeyH", "h", 72)
@@ -1198,6 +1212,10 @@ async def verify_pc_launch(
 
             # Exercise every transformation without mutating server progression.
             forms = await cdp.eval_js("""(async () => {
+              // Exiting Boss Key enables auto-roam. A live assist cast can freeze the preview
+              // boss and cancel the windup that this test needs to observe.
+              const roam=document.querySelector('#btn-auto-roam');
+              if(roam?.getAttribute('aria-pressed')==='true')roam.click();
               const world = window.WebGLBigWorld, ids = [];
               const sync=world.syncConfig;
               let encounter;
@@ -1235,17 +1253,49 @@ async def verify_pc_launch(
             await asyncio.sleep(.32)
             if screenshot_dir is not None:
                 await cdp.capture_screenshot(screenshot_dir / f"{prefix}_wings.png")
+            # Observe a real telegraph and its resolution in the existing preview.
+            await cdp.eval_js("""(() => {
+              const k=InkKingArts, hits=k.hits;
+              window.kingPreview={};
+              k.hits=(cast,x,z)=>{
+                const hit=hits(cast,x,z);
+                window.kingPreview.contact={id:cast.id,name:cast.name,hit};
+                return hit;
+              };
+              const paint=k.paint;
+              k.paint=(cast,t,tell,tools)=>{
+                if(tell)window.kingPreview.warning=cast.name;
+                return paint(cast,t,tell,tools);
+              };
+              const finish=window.finishBossPreview;
+              window.finishBossPreview=()=>{k.hits=hits;k.paint=paint;finish()};
+            })()""")
+            for _ in range(80):
+                if await cdp.eval_js("!!window.kingPreview.warning"):
+                    break
+                await asyncio.sleep(.1)
+            if screenshot_dir is not None:
+                await asyncio.sleep(.32)
+                await cdp.capture_screenshot(screenshot_dir / f"{prefix}_warning.png")
+            for _ in range(32):
+                if await cdp.eval_js("!!window.kingPreview.contact"):
+                    break
+                await asyncio.sleep(.1)
+            preview = await cdp.eval_js("window.kingPreview")
             await cdp.eval_js("window.finishBossPreview()")
+            check_true(preview.get("warning") and preview["warning"] == preview.get("contact", {}).get("name"),
+                       f"[{mode_tag}] Boss skill telegraph / impact mismatch: {preview}")
+            print(f"[PASS] {mode_tag} king skill {preview['contact']}")
             check_true(await cdp.eval_js("!WebGLBigWorld.getWorldState().domainId && WebGLBigWorld.getMinimapData().mobs.some(m=>!m.isBoss)"),
                        "Open world not restored on leaving the tomb")
             print(f"[PASS] {mode_tag} ten distinct boss forms and return to world")
 
-            # Exercise both patrol rotations without awarding loot or changing the player's save.
+            # Exercise all three patrol rotations without awarding loot or changing the player's save.
             patrol = await cdp.eval_js("""(() => {
               const world=WebGLBigWorld, map=world.getWorldMap(), field=InkWilds.field;
-              const seen=new Set(), small=new Set(), counts=[];
+              const seen=new Set(), small=new Set(), phantoms=new Set(), counts=[];
               try {
-                for (const round of [0,1]) {
+                for (const round of [0,1,2]) {
                   InkWilds.field=zone=>field(zone,round);
                   for (const next of ['qingyun_world','fishing_village']) {
                     world.setWorldMap(next);
@@ -1254,15 +1304,17 @@ async def verify_pc_launch(
                     for(const m of mobs){
                       if(m.isFieldBoss && InkWilds.bosses[m.species]) seen.add(m.species);
                       if(InkWilds.small[m.species])small.add(m.species);
+                      if(InkExpansion.phantoms[m.species])phantoms.add(m.species);
                     }
                   }
                 }
               } finally { InkWilds.field=field; world.setWorldMap(map); }
-              return {count:seen.size,small:small.size,counts};
+              return {count:seen.size,small:small.size,phantoms:phantoms.size,counts};
             })()""")
-            check_true(patrol["count"] == 10 and patrol["counts"] == [4, 1, 4, 1] and patrol["small"] == 20,
+            check_true(patrol["count"] == 13 and patrol["counts"] == [4, 1, 4, 1, 4, 1] and patrol["small"] == 20,
                        f"[{mode_tag}] wild patrol spawns: {patrol}")
-            print(f"[PASS] {mode_tag} 20 wild beasts and 10 field bosses across both maps")
+            check_true(patrol["phantoms"] == 3, f"[{mode_tag}] phantom spawns: {patrol}")
+            print(f"[PASS] {mode_tag} 3 phantoms, 20 wild beasts and 13 field bosses across both maps")
 
             # Final error assertions (including WebGL shader compilation / runtime errors)
             shader_errs = [e for e in cdp.console_errors if "shader" in e.lower() or "webgl" in e.lower() or "glsl" in e.lower()]

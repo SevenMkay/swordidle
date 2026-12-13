@@ -11,12 +11,12 @@
     frost:{snow_yak:'披霜牦牛',ice_narwhal:'冰角鲸',snow_marten:'雪绒貂'},
     lotus:{twin_bloom:'并蒂花灵',jade_peafowl:'翠屏灵孔雀'}
   };
-  // 两位各有完整血条的巡山妖王。按击败次数轮值，与剑冢阶段表相互独立。
+  // 各区域的巡山妖王。按击败次数轮值，与剑冢阶段表相互独立。
   const patrols={
-    stream:[['tide_whale','覆海龙鲸',2.76],['black_tortoise','盘渊玄武',2.65]],
-    tomb:[['hundred_eyes','百目蜈皇',2.62],['nine_tails','九尾冥狐',2.55]],
+    stream:[['tide_whale','覆海龙鲸',2.76],['black_tortoise','盘渊玄武',2.65],['abyss_ray','沧澜烛鳐王',2.97]],
+    tomb:[['hundred_eyes','百目蜈皇',2.62],['nine_tails','九尾冥狐',2.55],['funeral_bell','黄泉葬钟王',2.71]],
     pillars:[['six_arms','六臂镇岳尊',2.58],['thunder_kui','震霄雷夔',2.44]],
-    crimson:[['sun_crow','吞日金乌',2.91],['taotie','焚谷饕餮',2.68]],
+    crimson:[['sun_crow','吞日金乌',2.91],['taotie','焚谷饕餮',2.68],['ember_queen','焚业莲母',2.88]],
     lotus:[['lotus_mayura','青莲孔雀明王',2.86],['twin_chi','双生玉螭',2.98]]
   };
   const small=Object.assign({},...Object.values(habitats));
@@ -29,12 +29,12 @@
   Object.assign(book.bosses,bosses);
   Object.assign(book.names,small);
   for(const [key,spec] of Object.entries(bosses))book.names[key]=spec.name;
-  const field=(zone,round=0)=>patrols[zone]?.[round%2][0];
+  const field=(zone,round=0)=>patrols[zone]?.[round%patrols[zone].length][0];
   // 靠近目标后停止侧移，给近战动作留出稳定的落点。
   const gait={};
   for(const [style,ids] of Object.entries({
     weave:['leaf_viper','grave_pede','bone_hound','snow_marten','sprout_cat','nine_tails','hundred_eyes','twin_chi'],
-    glide:['bell_jelly','mist_ray','paper_shade','lodestone','fire_wasp','ice_narwhal','tide_whale','sun_crow',...Object.keys(book.phantoms)],
+    glide:['abyss_ray','funeral_bell','ember_queen','bell_jelly','mist_ray','paper_shade','lodestone','fire_wasp','ice_narwhal','tide_whale','sun_crow',...Object.keys(book.phantoms)],
     rush:['vine_imp','magma_rhino','snow_yak','thunder_kui','taotie'],
     guard:['pearl_clam','bell_pangolin','rune_snail','kiln_imp','twin_bloom','jade_peafowl','black_tortoise','six_arms','lotus_mayura']
   }))for(const key of ids)gait[key]=style;
@@ -703,7 +703,115 @@
         }
       });
     }
+    // 三处巡山地的第三位妖王。投影画稿与立体骨架共用笔触与转轴。
+    function abyssRay(){
+      const night=0x173548,surf=0x3b9896;
+      stroke(night,[[0,1,-1.06],[0,1,-.44],[0,1,.25],[0,.95,.81],[0,.83,1.07]],[.074,.31,.51,.33,.012],.76,32,surf);
+      stroke(ivory,[[0,.94,-.58],[0,.73,.06],[0,.69,.59],[0,.81,1.03]],[.039,.261,.154,.01],.7);
+      for(let j=0;j<6;j++){
+        const z=.48-.193*j;
+        arc(j%2?surf:gold,[0,1.32-.041*j,z],[0,1.54-.033*j,z-.16],[0,1.49-.025*j,z-.51],.083,.065);
+      }
+      both(s=>{
+        eye(.254*s,1.08,.872,s,.067);
+        arc(gold,[.09*s,1.19,.86],[.34*s,1.217,.741],[.62*s,1.34,.55],.019,.061);
+        stroke(surf,[[.18*s,.85,.739],[.45*s,.82,1.23],[.83*s,1.04,1.32],[.92*s,1.3,1.08]],[.117,.093,.047,.002],.78,17,gold);
+        arc(ivory,[.25*s,.76,.87],[.64*s,.56,.99],[1.05*s,.62,.67],.034,.016);
+      });
+      bone('tail',0,1,-.68);
+      stroke(night,[[0,1,-.61],[0,.96,-1.45],[0,1.33,-1.99],[0,1.47,-2.49]],[.161,.072,.037,.002],1,17,aqua);
+      both(s=>arc(surf,[0,1.18,-1.78],[s*.17,1.31,-2],[s*.34,1.41,-2.36],.05,.103));
+      both(s=>{
+        bone('wing'+s,s*.26,1,.15);
+        for(let j=0;j<12;j++){
+          const u=j/11,v=1-u;
+          const edge=[s*(.68+1.35*v**.76),.68+.98*v*v,.51-1.73*u-.6*Math.sin(PI*u)];
+          const root=[s*.15,.98,.54-u*1.18],mid=[s*(.66+.51*v),.87+.27*v,.72-1.48*u];
+          stroke(j<2?teal:j%2?night:0x205067,[root,mid,edge],[.147,.149,.004],.43,16,j%3?surf:aqua);
+          if(j%2===0)stroke(j?surf:gold,[[root[0],1.13,root[2]],[mid[0],mid[1]+.11,mid[2]],edge],[.013,.029,.003]);
+          if(j>1&&j<9)bead(aqua,.84*edge[0],edge[1]*.8+mid[1]*.2+.048,edge[2]*.8+mid[2]*.2,.032);
+        }
+      });
+    }
+    function funeralBell(){
+      const verdigris=0x47716c,brass=0xbc8647;
+      // A flared bronze bell, three relief bands, and a suspended clapper.
+      stroke(coal,[[0,.55,0],[0,.67,0],[0,1.08,0],[0,1.67,0],[0,1.98,0],[0,2.05,0]],
+        [.81,.739,.603,.56,.38,.09],1,38,verdigris);
+      for(const [y,r,w] of [[.56,.824,.068],[.73,.749,.035],[1.63,.561,.061],[1.81,.503,.034],[1.99,.315,.044]]){
+        ring(brass,0,y,0,r,w,false);
+      }
+      for(let i=0;i<16;i++){
+        const q=i*PI/8,p=(y,r)=>[r*sin(q),y,r*cos(q)];
+        arc(verdigris,p(.72,.74),p(1,.635),p(1.59,.573),.023,.039,.012);
+        crag(gold,...p(.635,.784),.05,.113,.05,.19);
+        bead(gold,...p(1.755,.542),.041);
+      }
+      ring(brass,0,2.18,0,.228,.07);
+      bone('seal',0,.58,0);
+      stroke(gold,[[0,.62,0],[0,.29,0],[0,.159,0],[0,.013,0]],[.053,.07,.16,.003]);
+      bone('head',0,1.26,.48);
+      stroke(ivory,[[0,.74,.67],[0,1.07,.65],[0,1.4,.583],[0,1.64,.53]],[.072,.273,.347,.04],.74);
+      crag(red,0,1.472,.891,.069,.178,.06,.08);
+      both(s=>{
+        eye(.154*s,1.24,.91,s,.079);
+        arc(ink,[s*.038,1.26,.98],[s*.186,1.352,.914],[s*.41,1.48,.74],.028,.069);
+        tip(ivory,[s*.19,1.08,.86],[s*.23,.813,.958],.072);
+        arc(gold,[s*.25,1.41,.632],[s*.542,1.71,.588],[s*.612,2.19,.345],.116,.078);
+      });
+      both(s=>{
+        bone('arm'+s,s*.42,1.58,0);
+        arc(verdigris,[s*.344,1.4,.08],[s*.887,1.963,0],[s*1.13,1.48,.16],.163,.111,.052);
+        for(let j=0;j<5;j++)ring(j%2?gold:brass,s*(1.1+.038*j),1.48-j*.127,.167,.094,.018,j%2===0);
+        const x=s*1.26;
+        stroke(red,[[x,1,.15],[x,.72,.15],[x,.451,.15],[x,.24,.15]],[.059,.208,.119,.003],1,15,gold);
+        ring(gold,x,.911,.15,.163,.031,false);ring(gold,x,.456,.15,.124,.024,false);
+        arc(0xfec769,[x,.48,.254],[x,.699,.357],[x,.89,.283],.008,.046);
+        for(let j=-1;j<=1;j++)arc(plum,[x,.476,.15],[x+j*.109,.16,.18],[x+j*.171,.086,-.05],.042,.029);
+      });
+    }
+    function emberQueen(){
+      const wine=0x721e38,fire=0xff7637;
+      bone('petal',0,.44,0);
+      for(let j=0;j<16;j++){
+        const q=j*PI/8,R=j%2?1.23:.87,H=j%2?.65:1.04;
+        const p=(r,y)=>[r*sin(q),y,r*cos(q)];
+        stroke(j%2?wine:red,[p(.048,.414),p(.42,.21),p(.82*R,.321),p(R,H)],[.127,.239,.17,.005],.55,16,j%2?rust:fire);
+        stroke(gold,[p(.42,.401),p(.77*R,.431),p(R,H)],[.021,.033,.002]);
+      }
+      bone('core',0,.7,0);
+      stroke(ink,[[0,.33,0],[0,.69,0],[0,1,0],[0,1.25,0],[0,1.49,0]],[.49,.365,.155,.303,.092]);
+      for(let i=0;i<3;i++)ring(gold,0,.74+i*.093,0,.341-.049*i,.024,false);
+      ring(wine,0,1.47,-.37,.878,.078);ring(gold,0,1.47,-.37,.844,.028);
+      for(let i=-6;i<=6;i++){
+        const p=r=>[r*sin(i*PI/9),1.47+r*cos(i*PI/9),-.369];
+        arc(i%2?gold:rust,p(.851),p(.998),p(i%2?1.08:1.22),.035,.084);
+      }
+      bone('head',0,1.39,.03);
+      stroke(ivory,[[0,1.342,.165],[0,1.63,.096],[0,1.84,.046],[0,1.98,0]],[.04,.281,.267,.061],.94);
+      both(s=>{
+        eye(s*.121,1.613,.344,s,.045);
+        arc(wine,[s*.029,1.64,.381],[s*.153,1.708,.334],[s*.333,1.783,.185],.016,.043);
+        arc(gold,[s*.029,1.722,.338],[s*.255,1.927,.192],[s*.37,2.18,.024],.027,.078);
+        arc(wine,[s*.163,1.804,0],[s*.448,1.375,-.135],[s*.584,.733,-.51],.132,.116);
+        bead(fire,s*.271,1.474,.194,.052);
+      });
+      crag(red,0,1.926,.294,.076,.242,.052,.08);
+      both(s=>{
+        bone('arm'+s,s*.24,1.26,0);
+        for(let i=0;i<3;i++){
+          const y=.9+i*.458,x=s*(i===1?1.23:.919);
+          stroke(wine,[[s*.19,1.291,0],[s*.58,.96+.211*i,.021],[x,y,.282]],[.144,.082,.042],.93,15,fire);
+          ring(gold,x,y,.299,.129,.019);
+          bead(fire,x,y,.299,.081);
+          for(let j=-1;j<=1;j++)arc(i%2?red:gold,[x,y-.106,.3],[x+s*(.087+.055*j),y+.043,.33],[x+s*(.084+.107*j),y+.26+.06*j,.28],.029,.039);
+        }
+      });
+    }
     switch(id){
+      case 'abyss_ray':return abyssRay();
+      case 'funeral_bell':return funeralBell();
+      case 'ember_queen':return emberQueen();
       case 'tide_whale':return dragonWhale();
       case 'mist_ray':case 'ice_narwhal':return waters();
       case 'sun_crow':case 'jade_peafowl':case 'lotus_mayura':return birds();

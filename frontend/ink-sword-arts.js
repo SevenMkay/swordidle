@@ -42,7 +42,9 @@
   };
   const copy=p=>[p.x,p.y,p.z];
   function create(scene){
-    const T=root.THREE,events=[];
+    const T=root.THREE,events=[],warnings=[];
+    const reduced=root.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const kick={x:0,y:0};
     let mesh,geo,buffer,cursor=0,ctx=null,project=null,canvasScale=1;
     // One streaming strip batch regardless of the number of simultaneous sword trails.
     const limit=24576,stride=12;
@@ -144,6 +146,10 @@
         line(q,l,.109*size,light);
         line(grip,tail,.081*size,dark,.97,false);
       }
+      if(e.king){
+        root.InkKingArts.paint(e.king,t,e.tell,{loc,polar,stroke,main,light,dark});
+        return;
+      }
       if(e.formation){
         flying.draw(e,{stroke,loc,polar,line,circle,arc,main,light,dark,power,ctx,sword});
         return;
@@ -160,12 +166,17 @@
         if(!e.hit)return;
       }else{
         const shield=['guard','wall','mirror','aurora'].includes(kind);
-        // The filament leading the cast and the slower after-image share the same endpoint.
-        const launch=clamp(t*3.15);
-        const travel=(s,j)=>loc(mix(a,b,s),0,1.02+sin(s*PI)*(.53+.37*j),sin(PI*s)*j*.67);
-        for(let j=0;j<(rank>=2?2:1);j++){
-          const head=clamp(launch*1.27-j*.17),tail=clamp(t*1.87-.69);
-          if(head-tail>.02)stroke(s=>travel(tail+s*(head-tail),j),14,j ? .124:.256,j?light:main,power,.64);
+        // A moving crescent with a short, distance-limited tail. No persistent
+        // caster-to-target strand, even when a spell is cast across the map.
+        const distance=Math.hypot(b[0]-a[0],b[2]-a[2]);
+        const head=clamp(t*3.64),span=Math.min(.24,1.76/Math.max(1,distance));
+        const travel=s=>loc(mix(a,b,s),0,1.06+sin(PI*s)*.64,sin(PI*s)*.47);
+        if(t<.355&&!shield&&distance>.15){
+          const opacity=power*clamp((.355-t)*12.4);
+          const tail=Math.max(0,head-span);
+          const point=travel(head);
+          stroke(s=>travel(tail+s*(head-tail)),9,.233,main,opacity,.68);
+          stroke(s=>loc(point,-.42*(2*s-1)**2,.54*(s-.5),1.21*(s-.5)),9,.142,light,opacity,.6);
         }
         if(rank>=1){
           const q=t*4;
@@ -183,8 +194,12 @@
         }
         if(shield||['bud','bloom','garden','return','stream','tide','grove','vine'].includes(kind)){
           for(let j=0;j<3;j++){
-            stroke(s=>loc(mix(b,a,s),0,.51+sin(s*PI)*(1.36+.79*cos(s*6+j*2+t*6)),
-              sin(s*PI)*1.43*sin(s*6+j*2+t*6)),21,.122,light,power*.91,.87);
+            const u=clamp((t-.13-j*.051)*1.9);
+            if(u===0||u===1)continue;
+            const center=mix(b,a,u);
+            const puff=s=>polar(center,(.14+.52*s)*sin(u*PI),
+              .79+sin(u*PI)*(1.31+.54*cos(j*2))+.72*s,u*7+j*TAU/3+1.37*s);
+            stroke(puff,9,.152,light,power*sin(u*PI),.74);
           }
           for(let j=0;j<5;j++){
             const q=j*TAU/5+t*3;
@@ -211,8 +226,11 @@
             const end=polar(b,rain?1.79:.41,.48,q+PI);
             const arcAt=s=>loc(mix(start,end,s),0,sin(s*PI)*(rain ? .4:2+cos(q)),
               sin(s*PI)*sin(q)*(kind==='cross3'?-4.6:2.85));
-            stroke(s=>arcAt(s*h),18,.143,j%2?light:main,power*.8,.62);
-            const head=arcAt(h),tail=arcAt(Math.max(0,h-.21));
+            if(h<=0||h>=1)continue;
+            const length=Math.min(.205,1.87/Math.max(1,distance));
+            const back=Math.max(0,h-length*1.57);
+            stroke(s=>arcAt(back+(h-back)*s),12,.152,j%2?light:main,power*.82,.62);
+            const head=arcAt(h),tail=arcAt(Math.max(0,h-length));
             sword(head,tail,rain?1.26:.93,main);
           }
         }
@@ -313,7 +331,18 @@
         }
       }
       // Contact marks and scattering ink flecks. Never drive damage from rendering.
-      const age=clamp((t-.12)*1.53);
+      const age=clamp((t-e.contact)*1.92);
+      if(age<=0)return;
+      // Broken arcs and an off-axis brush cut expand only around the impact.
+      if(age<.77){
+        const u=age/.77,r=(.38+rise(u)*(big?3.47:2.18))*scale;
+        for(let i=0;i<(big?5:3);i++){
+          const q=2.37*i+u*.69;
+          arc(b,r,.17+i*.033,q,1.59-.41*u,.092,.19*(1-u),i%2?light:main,1-u);
+          const cut=s=>loc(b,(s-.5)*r*.53,.95+(s-.5)*r*sin(q),r*(s-.5)*cos(q));
+          stroke(cut,9,.217*(1-u),i%2?main:light,power*(1-u),.59);
+        }
+      }
       const count=rank===0?6:big?23:13;
       for(let i=0;i<count;i++){
         const q=i*2.4,l=(.58+.42*cos(i*6.71))*rise(age)*scale;
@@ -334,7 +363,7 @@
         for(let i=0;i<3;i++){
           const q=i*PI/3+.34;
           const ray=s=>loc(b,0,1.21+sin(q)*s,cos(q)*s);
-          const len=1.83*scale*clamp(1.18-t*2.48);
+          const len=1.83*scale*clamp(1-age*3.18);
           if(len>.02)line(ray(-len),ray(len),.146,light);
         }
       }
@@ -352,18 +381,52 @@
       const a=copy(from),b=copy(to);
       const aim=opts.aim??Math.atan2(b[2]-a[2],b[0]-a[0]);
       if(events.length===(mesh?5:3))events.shift();
-      events.push({...art,a,b,aim,time:0,life:art.formation?.life ?? (id==='attack' ? .39:.55+art.rank*.119),
+      const contact=art.formation?({gate:.47,wedge:.55,swallows:.45,petals:.67,current:.48,helix:.51,
+        comets:.52,wings:.57,compass:.63,rampart:.54})[art.kind]:id==='attack'?.175:.272;
+      events.push({...art,a,b,aim,time:0,contact,life:art.formation?.life ?? (id==='attack' ? .39:.55+art.rank*.119),
         crit:!!opts.crit,react:!!opts.reaction,hit:opts.hit!==false});
       return true;
     }
-    function update(dt){
+    function royal(king,time,tell){
+      return {king,tell,time,life:tell?1:.76,el:king.el,aim:king.aim,a:king.a,b:king.b,rank:4,contact:0,hit:true};
+    }
+    function burst(king){
+      if(events.length===(mesh?5:3))events.shift();
+      events.push(royal(king,0,false));
+    }
+    function shake(e){
+      if(!e.hit||reduced?.matches)return;
+      let age=e.time-e.contact*e.life;
+      if(age<0)return;
+      const gate=e.formation?.shape==='gate';
+      if(gate)age-=Math.min(2,Math.floor(age/(.118*e.life)))*.118*e.life;
+      const strength=(e.king?.awake?1.3:e.king?1.08:.16+.147*e.rank+(e.formation?.count||0)*.023)
+        +(e.crit?.21:0)+(e.react?.14:0);
+      const u=age/(.104+.128*strength);
+      if(u>=1)return;
+      const weight=(1-u)**2*strength;
+      kick.x+=weight*(.63*sin(14*u)+.37*cos(e.aim)*cos(9*u));
+      kick.y+=weight*(gate?1.19:.81)*cos(12*u);
+    }
+    function update(dt,casters=[]){
+      kick.x=0;kick.y=0;
+      warnings.length=0;
+      for(const m of casters){
+        if(m.kingCast&&m.hp>0&&m.windupTimer>0){
+          warnings.push(royal(m.kingCast,clamp(1-m.windupTimer/m.windupMax),true));
+        }
+      }
       for(let i=events.length-1;i>=0;i--){
         const e=events[i];e.time+=dt;
         if(e.time>=e.life)events.splice(i,1);
+        else shake(e);
       }
+      kick.x=Math.max(-1,Math.min(1,kick.x));
+      kick.y=Math.max(-1,Math.min(1,kick.y));
       if(!mesh)return;
       cursor=0;
       flying?.begin();
+      for(const e of warnings)draw(e);
       for(let i=events.length-1;i>=0;i--)draw(events[i]);
       flying?.finish();
       mesh.visible=cursor>0;
@@ -374,16 +437,17 @@
       }
     }
     function render2D(context,projection){
-      if(!events.length)return;
+      if(!events.length&&!warnings.length)return;
       ctx=context;project=projection;
-      const p=events[0].a,o=project(...p),px=project(p[0]+1,p[1],p[2]);
+      const p=(events[0]||warnings[0]).a,o=project(...p),px=project(p[0]+1,p[1],p[2]);
       canvasScale=Math.hypot(px.x-o.x,px.y-o.y);
       ctx.save();ctx.lineCap='round';
+      for(const e of warnings)draw(e);
       for(const e of events)draw(e);
       ctx.restore();ctx=null;project=null;
     }
-    function clear(){events.length=0;flying?.begin();if(mesh)mesh.visible=false;}
-    return {emit,update,render2D,clear};
+    function clear(){events.length=warnings.length=0;kick.x=kick.y=0;flying?.begin();if(mesh)mesh.visible=false;}
+    return {emit,update,render2D,clear,kick,burst};
   }
   root.InkSwordArts={create,skills,schools,formations};
 })(window);

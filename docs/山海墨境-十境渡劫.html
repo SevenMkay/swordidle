@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>山海墨境 · 十境渡劫</title>
+<link rel="stylesheet" href="../frontend/tribulation-trial.css">
+<style>body{margin:0;background:#132022;color:#ffefc8}</style>
+<body>
+<script src="../frontend/vendor/three.min.js"></script>
+<script src="../frontend/ink-expansion.js"></script>
+<script src="../frontend/ink-wilds.js"></script>
+<script src="../frontend/ink-weather.js"></script>
+<script src="../frontend/webgl-ink-stage.js"></script>
+<script src="../frontend/ink-domains.js"></script>
+<script src="../frontend/tribulation-trial.js"></script>
+<script src="../frontend/ink-ascension.js"></script>
+<script>
+  function visit(stage,peak=false){
+    const site=InkAscension.resolve(stage);
+    history.replaceState(null,'','#'+site.id);
+    InkAscension.enter({site,preview:true,peak,onReplay:visit,
+      onExit:()=>location.href='山海墨境-山河游览.html'}).catch(e=>{
+      document.body.textContent='载入失败 · '+e.message;
+      console.error(e);
+    });
+  }
+  visit(location.hash.slice(1));
+</script>
+</body></html>

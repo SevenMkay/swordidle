@@ -312,7 +312,13 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
             robe = await cdp.eval_js(Path(__file__).with_name("check_hero_wardrobe.js").read_text(encoding="utf8"))
             check_true(robe == "ok", f"Hero wardrobe: {robe}")
             print("[PASS] All five wardrobe selections updated the live hero")
+            sky = await cdp.eval_js(Path(__file__).with_name("check_ink_weather.js").read_text(encoding="utf8"))
+            check_true(sky == "ok", f"Weather: {sky}")
             await cdp.eval_js("document.querySelector('#btn-open-settings').click()")
+
+            sky_result = await cdp.eval_js(Path(__file__).with_name("check_weather_render.js").read_text(encoding="utf8"))
+            check_true(sky_result == 'ok', f"Weather render/restore failed: {sky_result}")
+            print("[PASS] Weather controls, rain/snow and temporary tribulation override")
 
             # 1. Active combat on Tab 1 + 60+ requestAnimationFrame timestamps
             for _ in range(5):
@@ -394,6 +400,10 @@ async def run_browser_checks(base_url: str, edge_path: str, timeout: float) -> N
                     not layout["badImgs"],
                     f"Tab '{tab}' broken visible images: {layout['badImgs']}",
                 )
+                if tab == "cultivate":
+                    terrace = await cdp.eval_js(Path(__file__).with_name("check_ascension.js").read_text(encoding="utf8"), timeout=45.0)
+                    check_true(terrace == "webgl", f"Unexpected mobile terrace engine {terrace}")
+                    print("[PASS] Mobile realm entry, two seals, trial and retreat")
                 if tab == "adventure":
                     # The adventure hub now opens dedicated views. Exercise the
                     # hunting/casting settings and return without changing progress.
