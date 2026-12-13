@@ -11763,6 +11763,27 @@
                   `).join('') : `<div style="font-size:10.5px;color:#7c7468;text-align:center;padding:6px 0;">斩杀妖兽或挑战四轮妖王即可掉落内丹。</div>`}
                 </div>
               </div>
+              ${(() => {
+                const mr = xx.mat_recycle_preview || {};
+                const t1 = Number(mr.t1_count || 0);
+                const t2 = Number(mr.t2_count || 0);
+                return `
+                  <div class="recycle-mats-box" id="m-sword-recycle-mats">
+                    <div class="recycle-mats-head">
+                      <span>引仙剑 · 万材归炉（旧材回收）</span>
+                      <span class="v-pill" style="font-size:9.5px;">保护朱砂/符纸/妖材</span>
+                    </div>
+                    <div class="recycle-mats-acts">
+                      <button type="button" class="btn-ink btn-xs ${t1 > 0 ? 'is-primary' : ''}" style="flex:1;" data-recycle-mats="1" ${t1 > 0 ? '' : 'disabled'}>
+                        归炉一阶(${t1}) · 髓+${mr.t1_essence || 0}
+                      </button>
+                      <button type="button" class="btn-ink btn-xs" style="flex:1;" data-recycle-mats="2" ${(t1 + t2) > 0 ? '' : 'disabled'}>
+                        归炉一二阶(${t1 + t2}) · 髓+${(mr.t1_essence || 0) + (mr.t2_essence || 0)}
+                      </button>
+                    </div>
+                  </div>
+                `;
+              })()}
             `;
           })()}
         </div>
@@ -12469,6 +12490,18 @@
 
       <!-- 洞府百艺水墨器物主栏（筑基未铸魂时展示独立「铸魂●」分页，完成后自动隐藏） -->
       <div class="ink-card xx-card" id="dongfu-main-card">
+        ${(() => {
+          const en = xx.energy_pool || w.energy_pool || { energy: 100, max_energy: 100 };
+          return `
+            <div class="energy-strip-bar">
+              <div class="energy-strip-meta">
+                <span>山海精力 <b class="num-jade">${Math.floor(Number(en.energy || 0))}/${Math.max(1, Number(en.max_energy || 100))}</b>（+6/时 · 吐纳+25%）</span>
+                <small>仅限游历采集与额外剑冢 · 挂机/炼丹/锻造 0 消耗</small>
+              </div>
+              <button type="button" class="btn-ink btn-xs is-primary" data-use-energy-pill="1">服精力丹</button>
+            </div>
+          `;
+        })()}
         <div class="v2-df-nav ${soulQuestActive ? 'is-6' : 'is-5'}" role="tablist" aria-label="洞府百艺">
           ${[
             { id: 'gather', label: '采集' },
@@ -12485,6 +12518,102 @@
           `).join('')}
         </div>
         ${segBodyHtml}
+        ${(() => {
+          const cats = Array.isArray(xx.catalysts_owned) ? xx.catalysts_owned : [];
+          const uniQty = Number(xx.universal_crystal_qty || 0);
+          const roamLv = Number(xx.roam_unlock_lv || 25);
+          const roamCost = Number(xx.roam_energy_cost || 20);
+          const pityMax = Number(xx.roam_pity_max || 10);
+          const pityMap = xx.roam_pity || {};
+          const hall = Array.isArray(xx.divine_hall) ? xx.divine_hall : [];
+          const allRecs = Array.isArray(xx.craft_recipes) ? xx.craft_recipes : [];
+          const stationRecs = allRecs.filter((r) => r.unlocked !== false && (seg === 'gather' || seg === 'soul_quest' ? Boolean(r.gear_spec) : (r.station === seg || r.skill === seg)));
+          const craftOpts = stationRecs.length ? stationRecs : allRecs.filter((r) => r.unlocked !== false).slice(0, 12);
+          const lifeSkills = xx.life_skills || {};
+          const roamSkills = [
+            { id: 'mine', name: '采矿' }, { id: 'wood', name: '伐木' },
+            { id: 'herb', name: '采药' }, { id: 'fish', name: '垂钓' }, { id: 'treasure', name: '寻宝' },
+          ];
+          const myHeavenly = [
+            ...(Array.isArray(w.bag) ? w.bag : []),
+            ...Object.values(w.worn || {}),
+          ].filter((it) => it && it.quality === 'heavenly');
+
+          const roamHtml = seg === 'gather' ? `
+            <div class="divine-furnace-card" style="border-color:rgba(37,93,79,0.34);">
+              <div class="divine-furnace-head">
+                <span class="divine-furnace-title"><span class="sword-guard-chop" aria-hidden="true">游</span>高阶山海游历采集（Lv.${roamLv}启）</span>
+                <span class="v-pill is-jade">宝品起步</span>
+              </div>
+              <div class="roam-gather-grid">
+                ${roamSkills.map((sk) => {
+                  const lv = Number(lifeSkills[sk.id]?.lv || 1);
+                  const unl = lv >= roamLv;
+                  const pt = Number(pityMap[sk.id] || 0);
+                  return `
+                    <div class="roam-skill-card">
+                      <div class="roam-skill-head"><span>${sk.name} Lv.${lv}</span><span class="v-pill" style="font-size:9px;">福${pt}/${pityMax}</span></div>
+                      <button type="button" class="btn-ink btn-xs ${unl ? 'is-primary' : ''}" data-roam-gather="${sk.id}" ${unl ? '' : 'disabled'}>
+                        ${unl ? `游历 (${roamCost}精)` : `Lv.${roamLv}解`}
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : '';
+
+          const furnaceHtml = craftOpts.length ? `
+            <div class="divine-furnace-card" id="m-catalyst-furnace">
+              <div class="divine-furnace-head">
+                <span class="divine-furnace-title"><span class="divine-furnace-chop" aria-hidden="true">炉</span>开炉灵引精铸（冲天地级）</span>
+                <span class="v-pill is-gold">万能晶 ×${uniQty}</span>
+              </div>
+              <div class="divine-furnace-form">
+                <select class="divine-furnace-select" id="m-cat-recipe">
+                  ${craftOpts.slice(0, 26).map((r) => `<option value="${esc(r.id)}">${esc(r.name)}（Lv.${r.req_lv || 1}）</option>`).join('')}
+                </select>
+                <select class="divine-furnace-select" id="m-cat-catalyst">
+                  <option value="">不投入灵引（按底料品质正常成器）</option>
+                  ${cats.map((c) => `<option value="${esc(c.id)}">[${esc(c.tier_label)}] ${esc(c.name)} ×${c.qty}</option>`).join('')}
+                </select>
+                <label class="divine-furnace-check">
+                  <input type="checkbox" id="m-cat-use-uni" ${uniQty > 0 ? '' : 'disabled'}>
+                  <span>缺材用万能仙材「太虚混元晶」替代（余 ${uniQty}）</span>
+                </label>
+                <button type="button" class="btn-ink btn-xs is-primary" data-catalyst-craft="1">🔥 立即灵引开炉精铸</button>
+              </div>
+            </div>
+          ` : '';
+
+          const hallHtml = `
+            <details class="divine-furnace-card" style="border-color:rgba(184,118,24,0.34);">
+              <summary style="cursor:pointer;font-size:11.5px;font-weight:800;color:#2b1f14;">🏆 全服 · 山海神兵榜（仙品/天地级铭刻法号 · ${hall.length}件）</summary>
+              ${myHeavenly.length ? `
+                <div style="margin-top:5px;padding:5px 6px;border-radius:4px;background:rgba(168,32,26,0.08);font-size:10.5px;">
+                  ${myHeavenly.map((it) => `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:3px;">
+                      <span>【天地级】<b>${esc(it.name)}</b></span>
+                      <button type="button" class="btn-ink btn-xs is-primary" data-rename-divine="${esc(it.id)}" data-cur-name="${esc(it.name)}">铭名</button>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+              <div class="divine-hall-list">
+                ${hall.length ? hall.map((h, i) => `
+                  <div class="divine-hall-row ${h.quality === 'heavenly' ? 'is-heavenly' : ''}">
+                    <div class="divine-hall-meta">
+                      <strong>#${i + 1} 【${esc(h.tier)}】${esc(h.unique_name)}</strong>
+                      <small>法号：<b>${esc(h.crafted_by)}</b> · ${esc(h.slot)}</small>
+                    </div>
+                    <span class="v-pill ${h.quality === 'heavenly' ? 'is-red' : 'is-gold'}">${fmtNum(h.score)}</span>
+                  </div>
+                `).join('') : '<div style="font-size:10.5px;color:#7a7266;text-align:center;padding:6px 0;">尚无仙品/天地级神兵入榜，待君开炉！</div>'}
+              </div>
+            </details>
+          `;
+          return `${roamHtml}${furnaceHtml}${hallHtml}`;
+        })()}
       </div>
     `;
     setPaneHtmlIfChanged('dongfu', pane, html);
@@ -14636,20 +14765,22 @@
         </div>
       `;
     } else if (hubView === 'tomb') {
-      const tombRewUsed = Number(tomb.daily_reward_used ?? 0);
-      const tombRewMax = Number(tomb.daily_reward_max ?? 3);
-      const tombRewLeft = Math.max(0, tombRewMax - tombRewUsed);
+      const tPoolM = tomb.tomb_tokens || null;
+      const tombRewMax = Number(tPoolM?.max_tokens ?? tomb.daily_reward_max ?? 9);
+      const tombRewLeft = tPoolM ? Number(tPoolM.tokens ?? 0) : Math.max(0, tombRewMax - Number(tomb.daily_reward_used ?? 0));
+      const mEnCur = Math.floor(Number(w.energy_pool?.energy ?? w.xx?.energy_pool?.energy ?? 0));
+      const mExtraCost = Number(tomb.extra_energy_cost ?? 35);
       advBodyHtml = `
         <div class="ink-card adv-dungeon-card">
           <div class="v-card-head">
             <span class="v-card-title">${uiIco('tomb', 'red')}<span>剑冢妖王</span></span>
-            <span class="v-pill ${tombRewLeft > 0 ? 'is-jade' : 'is-red'}">今日赏赐 ${tombRewLeft}/${tombRewMax}</span>
+            <span class="v-pill ${tombRewLeft > 0 ? 'is-jade' : 'is-gold'}">战令 ${tombRewLeft}/${tombRewMax} · 精${mEnCur}</span>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--ink-2);margin-bottom:6px;">
-            <span>封印进度 ${tombCleared}/${tombTotal}重</span>
-            <span class="v-pill is-red">永久剑攻 +${tomb.atk_bonus_pct || 0}%</span>
+            <span>封印 ${tombCleared}/${tombTotal}重 · 8h回1令(3日囤9)</span>
+            <span class="v-pill is-red">剑攻 +${tomb.atk_bonus_pct || 0}%</span>
           </div>
-          ${tombRewLeft <= 0 ? '<div class="xx-muted-tip" style="color:#9a3425;margin-bottom:6px;">今日 3 次妖王赏赐已领满，继续挑战仅作试剑历练与破重，不发放战利品。</div>' : ''}
+          ${tombRewLeft <= 0 ? `<div class="xx-muted-tip" style="color:#7a4b16;margin-bottom:6px;">战令已空，当前精力 ${mEnCur}（耗 ${mExtraCost} 精力可续领全奖，或前往洞府服精力丹）。</div>` : ''}
           <div class="v-stepper steps-5">
             ${Array.from({ length: 5 }, (_, idx) => {
               const layer = idx + 1;
@@ -16515,6 +16646,12 @@
         if (res) { playSwordChime('normal'); renderCultivateTab(); }
         return;
       }
+      const recycleTier = e.target.closest('[data-recycle-mats]')?.dataset.recycleMats;
+      if (recycleTier) {
+        const res = await doAction('sword_recycle_mats', { max_tier: Number(recycleTier) || 1 });
+        if (res) { playSwordChime('crit'); renderCultivateTab(); }
+        return;
+      }
       if (e.target.closest('[data-replay-draw]')) {
         openTombDraw();
         return;
@@ -16611,6 +16748,36 @@
     });
 
     $('#pane-dongfu')?.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-use-energy-pill]')) {
+        const res = await doAction('use_energy_pill', {});
+        if (res) { playSwordChime('normal'); renderDongfuTab(); }
+        return;
+      }
+      const roamSk = e.target.closest('[data-roam-gather]')?.dataset.roamGather;
+      if (roamSk) {
+        const res = await doAction('life_roam_gather', { skill_id: roamSk });
+        if (res) { playSwordChime('crit'); renderDongfuTab(); }
+        return;
+      }
+      if (e.target.closest('[data-catalyst-craft]')) {
+        const recId = $('#m-cat-recipe')?.value || '';
+        const catId = $('#m-cat-catalyst')?.value || '';
+        const useUni = Boolean($('#m-cat-use-uni')?.checked);
+        const res = await doAction('xx_catalyst_craft', { recipe_id: recId, catalyst_id: catId, use_universal: useUni });
+        if (res) { playSwordChime('victory'); InkVfx.spawnSpiritBurst(); renderDongfuTab(); }
+        return;
+      }
+      const renDivBtn = e.target.closest('[data-rename-divine]');
+      if (renDivBtn) {
+        const itemId = renDivBtn.dataset.renameDivine || '';
+        const curNm = renDivBtn.dataset.curName || '';
+        const nextNm = window.prompt('为天地级神兵镌刻全服唯一名号（2~12字）：', curNm);
+        if (nextNm && nextNm.trim() && nextNm.trim() !== curNm) {
+          const res = await doAction('divine_weapon_rename', { item_id: itemId, name: nextNm.trim() });
+          if (res) { playSwordChime('victory'); renderDongfuTab(); }
+        }
+        return;
+      }
       const segBtn = e.target.closest('[data-df-seg]');
       if (segBtn) {
         const nextSeg = segBtn.dataset.dfSeg;

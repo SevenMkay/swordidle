@@ -36,6 +36,12 @@ assert _BC_SPEC is not None and _BC_SPEC.loader is not None
 BC = importlib.util.module_from_spec(_BC_SPEC)
 _BC_SPEC.loader.exec_module(BC)
 
+_DC_PATH = Path(__file__).resolve().with_name("divine_craft.py")
+_DC_SPEC = importlib.util.spec_from_file_location("swordidle_divine_craft", _DC_PATH)
+assert _DC_SPEC is not None and _DC_SPEC.loader is not None
+_DC = importlib.util.module_from_spec(_DC_SPEC)
+_DC_SPEC.loader.exec_module(_DC)
+
 INVENTORY_MAX_SLOTS = 28
 WAREHOUSE_MAX_SLOTS = 100
 QUEUE_MAX_LEN = 12
@@ -1667,20 +1673,23 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
 # 3. Unified Cultivation Formula (行中修) & Daily Quota Refill
 # ---------------------------------------------------------------------------
 
-def _refill_daily_quota(xx: dict) -> None:
+def _refill_daily_quota(xx: dict, realm_stage: int = 0) -> None:
     cult = xx["cult"]
+    r_stg = max(0, min(9, int(realm_stage)))
+    # Phase 3: Daily cult pill refill & 3-day accumulation cap grow with realm stage!
+    daily_add = 50.0 + r_stg * 20.0
+    max_q = 150.0 + r_stg * 60.0
+    cult["cult_pill_max"] = max_q
     today = time.strftime("%Y-%m-%d")
     prev = str(cult.get("daily_day") or "")
     if prev != today:
         try:
-            # Compute days elapsed safely via struct_time
             t_prev = time.mktime(time.strptime(prev, "%Y-%m-%d")) if prev else time.time() - 86400
             t_now = time.mktime(time.strptime(today, "%Y-%m-%d"))
             days = max(1, min(3, int(round((t_now - t_prev) / 86400.0))))
         except Exception:
             days = 1
-        max_q = float(cult.get("cult_pill_max", 150.0))
-        cult["cult_pill_quota"] = min(max_q, float(cult.get("cult_pill_quota", 50.0)) + 50.0 * days)
+        cult["cult_pill_quota"] = min(max_q, float(cult.get("cult_pill_quota", daily_add)) + daily_add * days)
         cult["cult_pill_used_today"] = 0.0
         cult["daily_day"] = today
 
@@ -2079,14 +2088,14 @@ def _craft_real_equipment(engine: object, st: dict, recipe: dict, quality: str) 
     gt = BC.GEAR_TIERS.get(gt_num, BC.GEAR_TIERS[1])
     es = BC.EQUIP_SETS[str(gt["set_id"])]
     q_rank = int(CAT.QUALITIES.get(quality, CAT.QUALITIES["common"])["rank"])
-    # Map quality rank (0..5) cleanly onto 凡/灵/玄/天/仙 (no skipping 玄品)
-    tier_map = {0: 0, 1: 0, 2: 1, 3: 2, 4: 4, 5: 5}
-    tier = tier_map.get(q_rank, max(0, min(5, q_rank)))
-    tier_names = ["凡品", "灵品", "玄品", "地品", "天品", "仙品"]
-    tier_label = tier_names[tier]
+    # Map quality rank (0..6) cleanly onto 凡/灵/玄/地/天/仙/天地级
+    tier_map = {0: 0, 1: 0, 2: 1, 3: 2, 4: 4, 5: 5, 6: 6}
+    tier = tier_map.get(q_rank, max(0, min(6, q_rank)))
+    tier_names = ["凡品", "灵品", "玄品", "地品", "天品", "仙品", "天地级"]
+    tier_label = tier_names[min(6, tier)]
     p_mult = float(gt["power_mult"])
-    # Match dropped gear's (1 + tier * 0.22) scale with a modest 1.06x master-craft edge (no tier × q_mult double-dip!)
-    tier_scale = (1.0 + tier * 0.22) * 1.06
+    # Match dropped gear's (1 + tier * 0.22) scale; 天地级 (tier 6) breaks above 仙品!
+    tier_scale = ((1.0 + 6 * 0.26) * 1.15) if quality == "heavenly" else ((1.0 + tier * 0.22) * 1.06)
 
     atk_w = 1.35 if slot in ("武器", "玉戒") else (0.65 if slot in ("道袍", "护腕", "腰带") else 1.0)
     hp_w = 1.45 if slot in ("道袍", "护腕", "腰带") else (0.65 if slot in ("武器", "玉戒") else 1.0)
@@ -2128,6 +2137,11 @@ def _craft_real_equipment(engine: object, st: dict, recipe: dict, quality: str) 
             engine._ensure_item_affixes(item)
         except Exception:
             pass
+    # Phase 1B: Engrave maker's 法号 on 仙品 & 天地级 and register into 山海神兵榜!
+    if quality in ("legendary", "heavenly"):
+        maker_name = str((st.get("self") or {}).get("name") or st.get("name") or "无名剑修")
+        acc_id = str(getattr(engine, "account_id", "") or st.get("account_id") or "")
+        _DC.register_divine_item(item, maker_name, acc_id)
     bag = st.setdefault("bag", [])
     if len(bag) < 36:
         bag.append(item)
@@ -2751,7 +2765,7 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
     Returns True if tick_xx handled active wild hunting this tick.
     """
     xx = ensure_xx_state(st, now=now)
-    _refill_daily_quota(xx)
+    _refill_daily_quota(xx, int(st.get("realm_stage", 0)))
     _refresh_daily_commissions(xx)
 
     dt_eff = max(0.0, min(300.0, float(dt)))
@@ -3115,7 +3129,7 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
     """24h 100% equivalent offline simulation respecting offline_mode (wander / meditate / rest)."""
     ts = time.time() if now is None else float(now)
     xx = ensure_xx_state(st, now=ts)
-    _refill_daily_quota(xx)
+    _refill_daily_quota(xx, int(st.get("realm_stage", 0)))
     _refresh_daily_commissions(xx)
 
     elapsed = max(0.0, min(OFFLINE_CAP_SEC, float(offline_sec)))
@@ -3501,7 +3515,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
     st = engine.state
     now = time.time()
     xx = ensure_xx_state(st, now=now)
-    _refill_daily_quota(xx)
+    _refill_daily_quota(xx, int(st.get("realm_stage", 0)))
     _refresh_daily_commissions(xx)
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
     sub_l = max(1, int(st.get("sub_layer", 1)))
@@ -4036,6 +4050,18 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 extra["food_buff"] = {"type": "cult_exp", "pct": eff_pct, "minutes": int(dur // 60)}
                 return True, f"享用灵膳「{spec['name']}」，30分钟内吐纳与行中修修为 +{eff_pct}%！", extra
             raise ValueError(f"「{spec['name']}」效果未定义")
+
+        if cat == "pill_energy":
+            en = _DC.ensure_energy_state(st, now)
+            if int(en.get("pill_used_today", 0)) >= int(en.get("pill_daily_max", 4)):
+                raise ValueError(f"今日精力丹已服至上限（{en['pill_daily_max']} 枚），可静室吐纳自然回复精力")
+            taken = consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
+            q_used = taken[0][0]
+            q_m = float(CAT.QUALITIES.get(q_used, CAT.QUALITIES["common"])["mult"])
+            val = max(10, int(round(float(spec.get("energy_val", 35)) * min(1.8, q_m))))
+            en["energy"] = min(float(en["max_energy"]) * 1.5, float(en["energy"]) + val)
+            en["pill_used_today"] = int(en.get("pill_used_today", 0)) + 1
+            return True, f"服用「{spec['name']}」，山海精力 +{val}（当前 {int(en['energy'])}/{en['max_energy']}）", extra
 
         if cat in ("pill_hp", "pill_mp"):
             comb = xx["combat"]
@@ -4853,6 +4879,79 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         xx["offline_mode"] = off_mode
         meta = CAT.OFFLINE_MODES[off_mode]
         return True, f"已将离线策略设为「{meta['name']}」", extra
+
+    if act == "xx_catalyst_craft":
+        # Phase 2A: Instant Masterwork Craft with optional 「开炉灵引槽」 & 万能仙材「太虚混元晶」
+        rec_id = str(body.get("recipe_id") or "")
+        cat_id = str(body.get("catalyst_id") or "")
+        use_uni = bool(body.get("use_universal", False))
+        recipe = CAT.CRAFT_RECIPE_MAP.get(rec_id)
+        if not recipe:
+            raise ValueError("未找到对应开炉配方")
+        sk = str(recipe["skill"])
+        sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
+        if sk_lv < int(recipe["req_lv"]):
+            raise ValueError(f"生活技能等级不足（需 Lv.{recipe['req_lv']}，当前 Lv.{sk_lv}）")
+        if cat_id:
+            if cat_id not in CAT.SPIRIT_CATALYSTS:
+                raise ValueError("所选物品并非有效的开炉灵引")
+            if count_item(xx, cat_id, include_warehouse=True) < 1:
+                raise ValueError(f"缺少所选灵引「{CAT.ITEMS[cat_id]['name']}」")
+
+        pref = _normalize_craft_pref(xx.get("craft_quality_pref") or "high")
+        req_ing = dict(recipe.get("ingredients") or {})
+        uni_owned = count_item(xx, "universal_taixu_crystal", include_warehouse=True)
+        # Reserve 1 universal crystal if it's ALSO chosen as catalyst!
+        uni_avail = max(0, uni_owned - (1 if cat_id == "universal_taixu_crystal" else 0))
+        uni_need = 0
+        consume_plan: list[tuple[str, int]] = []
+        for iid, r_qty in req_ing.items():
+            have = count_item(xx, iid, include_warehouse=True)
+            if have >= int(r_qty):
+                consume_plan.append((iid, int(r_qty)))
+            elif use_uni and uni_avail > uni_need:
+                # 1 万能仙材「太虚混元晶」can substitute 1 missing material requirement (and counts as rank 5 精材!)
+                uni_need += 1
+            else:
+                m_name = CAT.ITEMS.get(iid, {}).get("name", iid)
+                raise ValueError(f"材料不足：缺「{m_name}」×{int(r_qty) - have}" + ("（可勾选万能仙材替代）" if uni_avail > uni_need else ""))
+
+        tot_rank = 0.0
+        tot_qty = 0
+        for iid, r_qty in consume_plan:
+            taken = _consume_item_by_pref(xx, iid, r_qty, pref)
+            for t_q, t_c in taken:
+                tot_rank += float(CAT.QUALITIES.get(t_q, CAT.QUALITIES["common"]).get("rank", 1)) * int(t_c)
+                tot_qty += int(t_c)
+        if uni_need > 0:
+            consume_item(xx, "universal_taixu_crystal", qty=uni_need, include_warehouse=True)
+            tot_rank += 5.0 * uni_need
+            tot_qty += uni_need
+        if cat_id:
+            consume_item(xx, cat_id, qty=1, include_warehouse=True)
+
+        avg_rank = (tot_rank / tot_qty) if tot_qty > 0 else 1.0
+        _award_life_xp(xx, sk, int(recipe["xp"]) * 2, engine=engine)
+        _, ws_qb, _, _ = _workshop_bonuses(xx, str(recipe.get("station") or sk))
+        base_q = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_rank, workshop_qual_bonus=ws_qb)
+        final_q, cat_note = _DC.apply_catalyst_to_quality(base_q, avg_rank, cat_id, CAT)
+        uni_note = f"（以「太虚混元晶」×{uni_need}替代缺材）" if uni_need > 0 else ""
+
+        if recipe.get("gear_spec"):
+            gear = _craft_real_equipment(engine, st, recipe, final_q)
+            xx["guide8"]["counters"]["forged_once"] += 1
+            maker_tag = f" · 铭刻法号「{gear['crafted_by']}」" if gear.get("crafted_by") else ""
+            msg = f"🔥 灵引开炉成器！获【{gear['tier']}】「{gear['name']}」（攻+{gear['atk']} 防+{gear['def']} 血+{gear['hp']}）{maker_tag}{uni_note} {cat_note}".strip()
+            engine._log(msg)
+            return True, msg, {"crafted_gear": gear, "quality": final_q}
+        else:
+            out_q = "legendary" if final_q == "heavenly" else final_q
+            add_item(xx, r_stage, recipe["output_id"], int(recipe["output_qty"]), out_q)
+            out_name = CAT.ITEMS.get(recipe["output_id"], {}).get("name", recipe["name"])
+            q_lbl = CAT.QUALITIES.get(out_q, {}).get("name", "凡品")
+            msg = f"🔥 灵引开炉成功！炼得【{q_lbl}】「{out_name}」×{int(recipe['output_qty'])}{uni_note} {cat_note}".strip()
+            engine._log(msg)
+            return True, msg, {"output_id": recipe["output_id"], "quality": out_q}
 
     if act == "xx_craft_locked_pref_set":
         allow = bool(body.get("allow", False))
@@ -6223,7 +6322,7 @@ def _compute_bagua_view(st: dict, xx: dict) -> dict:
 
 def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict:
     xx = ensure_xx_state(st, now=now)
-    _refill_daily_quota(xx)
+    _refill_daily_quota(xx, int(st.get("realm_stage", 0)))
     _refresh_daily_commissions(xx)
     r_stage = max(0, min(9, int(st.get("realm_stage", 0))))
     tbl = CAT.REALM_BREAK_TABLE[r_stage]
@@ -6959,6 +7058,26 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             }
             for g in CAT.TOWN_MARKET_GOODS
         ],
+        "divine_hall": _DC.get_divine_hall_view(16),
+        "catalysts_owned": [
+            {
+                "id": cid,
+                "name": CAT.ITEMS[cid]["name"],
+                "tier": cspec["tier"],
+                "tier_label": cspec["tier_label"],
+                "desc": cspec["desc"],
+                "qty": count_item(xx, cid, include_warehouse=True),
+            }
+            for cid, cspec in CAT.SPIRIT_CATALYSTS.items()
+            if cid in CAT.ITEMS and count_item(xx, cid, include_warehouse=True) > 0
+        ],
+        "universal_crystal_qty": count_item(xx, "universal_taixu_crystal", include_warehouse=True),
+        "roam_unlock_lv": _DC.ROAM_UNLOCK_LV,
+        "roam_energy_cost": _DC.ROAM_ENERGY_COST,
+        "roam_pity_max": _DC.ROAM_PITY_MAX,
+        "roam_pity": dict(xx.get("roam_pity") or {}),
+        "mat_recycle_preview": _DC.preview_mat_recycle(xx, CAT),
+        "energy_pool": _DC.ensure_energy_state(st, now),
         "offline_report": xx.get("offline_last_report"),
     }
 

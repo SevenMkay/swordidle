@@ -59,6 +59,8 @@ assert _IC_SPEC is not None and _IC_SPEC.loader is not None
 _IC = importlib.util.module_from_spec(_IC_SPEC)
 _IC_SPEC.loader.exec_module(_IC)
 
+_DC = _XX_ENG._DC
+
 BALANCE_VERSION = _BC.BALANCE_VERSION
 CN_NUMS = _BC.CN_NUMS
 STAGE_ANCHORS = _BC.STAGE_ANCHORS
@@ -5796,14 +5798,22 @@ class SwordWorldEngine:
         layer = int(spec["layer"])
         first_clear = layer > int(st.get("tomb_cleared", 0))
 
-        # 剑冢妖王每日赏赐上限：每日最多领取 3 次奖励
-        today_str = time.strftime("%Y-%m-%d")
-        if str(st.get("tomb_reward_day") or "") != today_str:
-            st["tomb_reward_day"] = today_str
-            st["tomb_reward_used"] = 0
-        reward_max = 3
-        reward_used = int(st.get("tomb_reward_used", 0))
-        reward_allowed = reward_used < reward_max
+        # Phase 3: 3-day accumulating Sword Tomb Token Pool (max 9, +1/8h; never expires at midnight!)
+        # If tokens == 0, player may still spend 35 山海精力 to claim full rewards!
+        now_v = time.time()
+        t_pool = _DC.ensure_tomb_tokens(st, now_v)
+        en_pool = _DC.ensure_energy_state(st, now_v)
+        used_extra_energy = False
+        reward_allowed = False
+        if int(t_pool["tokens"]) > 0:
+            t_pool["tokens"] = int(t_pool["tokens"]) - 1
+            reward_allowed = True
+        elif float(en_pool["energy"]) >= _DC.TOMB_ENERGY_EXTRA_COST:
+            en_pool["energy"] = max(0.0, float(en_pool["energy"]) - _DC.TOMB_ENERGY_EXTRA_COST)
+            used_extra_energy = True
+            reward_allowed = True
+        reward_max = int(t_pool["max_tokens"])
+        reward_used = reward_max - int(t_pool["tokens"])
 
         st["kills"] += 1
         if first_clear:
@@ -5836,10 +5846,11 @@ class SwordWorldEngine:
             }
             st["boss_battle"] = None
             st["last_boss_outcome"] = outcome
-            self._log(f"⚔️ 斩破剑冢第{layer}重「{spec['name']}」！今日剑冢妖王赏赐次数（{reward_max}/{reward_max}）已耗尽，本次仅作试剑历练，不发放战利品。")
+            self._log(f"⚔️ 斩破剑冢第{layer}重「{spec['name']}」！剑冢战令（0/{reward_max}，每8h自动回1枚）与精力均已耗尽，可服精力丹续刷。")
             return outcome
 
-        st["tomb_reward_used"] = reward_used + 1
+        if used_extra_energy:
+            self._log(f"⚡ 剑冢战令已用尽，自动消耗 {_DC.TOMB_ENERGY_EXTRA_COST} 点山海精力领取「{spec['name']}」完整战利品！")
         rew = spec["rewards"]
         gold_gain = int(rew["gold"] * (1.5 if first_clear else 1.0))
         spirit_gain = int(rew["spirit"] * (1.4 if first_clear else 1.0))
@@ -5933,11 +5944,11 @@ class SwordWorldEngine:
             boss_mats_dropped.append({"id": t5_id, "name": t5_name, "qty": t5_qty, "tier": 5})
             self._record_ground_drop(name=t5_name, tier=5, kind="mat", slot="五阶妖王材", affix_summary=f"{spec['name']}本源材料")
 
-        # Ultra-rare Core Material (1.4% + layer*0.4%, 15% on first clear of Layer 4-5)
+        # Ultra-rare Core Material OR Universal Immortal Crystal (1.8% + layer*0.45%, 18% on first clear of Layer 4-5)
         dropped_ultra_mat = None
-        ur_p = (0.15 if (first_clear and layer >= 4) else (0.014 + layer * 0.004)) * rare_mult_v
+        ur_p = (0.18 if (first_clear and layer >= 4) else (0.018 + layer * 0.0045)) * rare_mult_v
         if random.random() < ur_p:
-            um_id = random.choice(_XX_CAT.ULTRA_RARE_CORE_MATS)
+            um_id = "universal_taixu_crystal" if random.random() < 0.28 else random.choice(_XX_CAT.ULTRA_RARE_CORE_MATS)
             _XX_ENG.add_item(xx_st_v, r_stg_v, um_id, 1, quality="legendary")
             um_spec = _XX_CAT.ITEMS[um_id]
             dropped_ultra_mat = {"id": um_id, "name": um_spec["name"], "tier": 5, "desc": um_spec.get("desc", "")}
@@ -7006,7 +7017,7 @@ class SwordWorldEngine:
         }
 
     def _tick_adventure_charges(self, now: float | None = None) -> None:
-        """Daily Adventure Cap = 10, Cadence = 1~2/hr (30-50 min per charge), buffer <= 5."""
+        """Phase 3: 3-Day Accumulating Adventure Charge Pool (cap = 30, regen 1 every ~40 min; never wastes offline days!)."""
         ts = time.time() if now is None else float(now)
         st = self.state
         today = time.strftime("%Y-%m-%d", time.localtime(ts))
@@ -7015,26 +7026,26 @@ class SwordWorldEngine:
             st["adventure_daily_earned"] = 0
             st["adventure_daily_done"] = 0
             if float(st.get("adventure_next_at", 0.0)) <= ts:
-                st["adventure_next_at"] = ts + random.uniform(1800.0, 3000.0)
+                st["adventure_next_at"] = ts + 2400.0
 
         st.setdefault("adventure_daily_earned", 0)
         st.setdefault("adventure_daily_done", 0)
         next_at = float(st.get("adventure_next_at", 0.0))
         if next_at <= 0.0:
-            next_at = ts + random.uniform(1800.0, 3000.0)
+            next_at = ts + 2400.0
             st["adventure_next_at"] = next_at
 
-        while ts >= next_at:
-            if int(st.get("adventure_daily_earned", 0)) >= 10:
-                break
+        cap = 30
+        if ts >= next_at:
             cur_charges = int(st.get("adventure_charges", 0))
-            if cur_charges < 5:
-                st["adventure_charges"] = cur_charges + 1
-                st["adventure_daily_earned"] = int(st.get("adventure_daily_earned", 0)) + 1
-                next_at += random.uniform(1800.0, 3000.0)
+            if cur_charges < cap:
+                gained = max(1, int((ts - next_at) // 2400.0) + 1)
+                add_c = min(cap - cur_charges, gained)
+                st["adventure_charges"] = cur_charges + add_c
+                st["adventure_daily_earned"] = int(st.get("adventure_daily_earned", 0)) + add_c
+                next_at = ts + 2400.0
             else:
-                next_at = ts + random.uniform(1800.0, 3000.0)
-                break
+                next_at = ts + 2400.0
         st["adventure_next_at"] = next_at
 
     def tick(self, force_hit: bool = False) -> None:
@@ -7730,6 +7741,44 @@ class SwordWorldEngine:
             rare_tail = f"（融合「{used_rare_name}」）" if used_rare_name else ""
             issue = f"引仙剑格淬丹成功！「{guard_core['name']}」升至 +{guard_core['star']}★{rare_tail}，属性与特效大幅跃升！"
             self._log(f"✨ {issue}")
+        elif act == "sword_recycle_mats":
+            xx_st = _XX_ENG.ensure_xx_state(st)
+            max_t = int(body.get("max_tier") or 1)
+            res_rec = _DC.execute_mat_recycle(st, xx_st, _XX_CAT, max_tier=max_t)
+            self._sync_spirit_tier()
+            issue = f"万材归炉完成！熔炼 {res_rec['melted_qty']} 份旧材 → 丹髓 +{res_rec['essence_gain']} · 剑灵 +{res_rec['spirit_gain']} · 铸剑灵韵 +{res_rec['temper_gain']}！"
+            self._log(f"🔥 {issue}")
+        elif act == "divine_weapon_rename":
+            item_id = str(body.get("item_id") or "")
+            new_nm = str(body.get("name") or "")
+            clean_nm = _DC.rename_divine_item(st, item_id, new_nm, str(getattr(self, "account_id", "") or ""))
+            issue = f"天地神兵铭名成功！全服唯一威名「{clean_nm}」已登【山海神兵榜】！"
+            self._log(f"🏆 {issue}")
+        elif act == "life_roam_gather":
+            xx_st = _XX_ENG.ensure_xx_state(st)
+            sk_id = str(body.get("skill_id") or "")
+            res_roam = _DC.perform_roam_gather(st, xx_st, _XX_ENG, _XX_CAT, sk_id)
+            issue = res_roam["message"]
+            self._log(issue)
+        elif act == "use_energy_pill":
+            xx_st = _XX_ENG.ensure_xx_state(st)
+            en_p = _DC.ensure_energy_state(st)
+            if int(en_p.get("pill_used_today", 0)) >= int(en_p.get("pill_daily_max", 4)):
+                raise ValueError(f"今日精力丹已服至上限（{en_p['pill_daily_max']} 枚），可静室吐纳自然回复精力")
+            pref_pid = str(body.get("pill_id") or "")
+            candidates = [pref_pid] if pref_pid in ("pill_energy_t1", "pill_energy_t2") else ["pill_energy_t2", "pill_energy_t1"]
+            chosen = next((p for p in candidates if _XX_ENG.count_item(xx_st, p, include_warehouse=True) > 0), "")
+            if not chosen:
+                raise ValueError("行囊与灵仓中暂无精力丹（可在洞府→炼丹炼制「清神精力丹 / 紫府元神丹」）")
+            taken = _XX_ENG.consume_item(xx_st, chosen, qty=1, include_warehouse=True)
+            q_used = taken[0][0]
+            q_m = float(_XX_CAT.QUALITIES.get(q_used, _XX_CAT.QUALITIES["common"])["mult"])
+            spec_e = _XX_CAT.ITEMS[chosen]
+            gain_e = max(10, int(round(float(spec_e.get("energy_val", 35)) * min(1.8, q_m))))
+            en_p["energy"] = min(float(en_p["max_energy"]) * 1.5, float(en_p["energy"]) + gain_e)
+            en_p["pill_used_today"] = int(en_p.get("pill_used_today", 0)) + 1
+            issue = f"服用「{spec_e['name']}」，山海精力 +{gain_e}（当前 {int(en_p['energy'])}/{en_p['max_energy']}）"
+            self._log(f"💊 {issue}")
         elif act == "boss_retreat":
             if st.get("boss_battle"):
                 nm = st["boss_battle"]["name"]
@@ -10489,11 +10538,11 @@ class SwordWorldEngine:
                 "sword_drawn": bool(st.get("sword_drawn", True)),
                 "adventures": {
                     "charges": int(st.get("adventure_charges", 0)),
-                    "max_charges": 5,
+                    "max_charges": 30,
                     "done": int(st.get("adventures_done", 0)),
                     "daily_done": int(st.get("adventure_daily_done", 0)),
                     "daily_earned": int(st.get("adventure_daily_earned", 0)),
-                    "daily_max": 10,
+                    "daily_max": 30,
                     "next_in_sec": 0 if int(st.get("adventure_daily_earned", 0)) >= 10 else max(0, int(float(st.get("adventure_next_at", 0.0)) - now)),
                     "active": next((a for a in ADVENTURE_POOL if a["id"] == st.get("active_adventure")), None),
                 },
@@ -10524,12 +10573,15 @@ class SwordWorldEngine:
                     "cleared": tomb_cleared,
                     "total": len(SWORD_TOMB_BOSSES),
                     "atk_bonus_pct": tomb_cleared * 8,
-                    "daily_reward_used": int(st.get("tomb_reward_used", 0)) if str(st.get("tomb_reward_day") or "") == time.strftime("%Y-%m-%d") else 0,
-                    "daily_reward_max": 3,
+                    "tomb_tokens": _DC.ensure_tomb_tokens(st, now),
+                    "extra_energy_cost": _DC.TOMB_ENERGY_EXTRA_COST,
+                    "daily_reward_used": _DC.TOMB_TOKEN_MAX - int(_DC.ensure_tomb_tokens(st, now)["tokens"]),
+                    "daily_reward_max": _DC.TOMB_TOKEN_MAX,
                     "active_battle": boss_view,
                     "last_outcome": st.get("last_boss_outcome"),
                     "bosses": tomb_list,
                 },
+                "energy_pool": _DC.ensure_energy_state(st, now),
                 "target": dict(field_mob),
                 "zone": {
                     "area": st["area"],

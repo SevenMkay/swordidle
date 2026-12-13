@@ -24,6 +24,38 @@ QUALITIES: dict[str, dict] = {
     "rare":      {"id": "rare",      "name": "珍品", "pill_name": "珍丹", "mult": 1.5, "price_mult": 2.30, "color": "#2d689c", "rank": 3},
     "epic":      {"id": "epic",      "name": "宝品", "pill_name": "宝丹", "mult": 2.0, "price_mult": 4.20, "color": "#7b3fa0", "rank": 4},
     "legendary": {"id": "legendary", "name": "仙品", "pill_name": "仙丹", "mult": 3.0, "price_mult": 8.50, "color": "#c97a16", "rank": 5},
+    "heavenly":  {"id": "heavenly",  "name": "天地级", "pill_name": "神丹", "mult": 4.2, "price_mult": 16.0, "color": "#9b1b1b", "rank": 6},
+}
+
+# Simplified Base Material Grade Labels (Phase 2: clear separation from Treasure/Catalyst tiers)
+BASE_MAT_GRADE_LABELS: dict[str, str] = {
+    "inferior": "劣材",
+    "common":   "凡材",
+    "uncommon": "良材",
+    "rare":     "良材+",
+    "epic":     "精材",
+    "legendary":"极精材",
+}
+
+# Spirit Catalyst Tiers for the Optional 「开炉灵引槽」
+SPIRIT_CATALYSTS: dict[str, dict] = {
+    "gem_qingtian":       {"tier": "rare",      "tier_label": "珍品灵引", "bump_chance": 0.72, "heavenly_chance": 0.0,  "desc": "72% 概率成品 +1 阶（最高冲仙品）"},
+    "gem_agate":          {"tier": "rare",      "tier_label": "珍品灵引", "bump_chance": 0.78, "heavenly_chance": 0.0,  "desc": "78% 概率成品 +1 阶（最高冲仙品）"},
+    "essence_refine_dew": {"tier": "rare",      "tier_label": "珍品灵引", "bump_chance": 0.75, "heavenly_chance": 0.0,  "desc": "75% 概率成品 +1 阶（最高冲仙品）"},
+    "yao_bone_t4":        {"tier": "rare",      "tier_label": "珍品灵引", "bump_chance": 0.75, "heavenly_chance": 0.0,  "desc": "四阶妖骨：75% 概率成品 +1 阶"},
+    "yao_blood_t4":       {"tier": "rare",      "tier_label": "珍品灵引", "bump_chance": 0.75, "heavenly_chance": 0.0,  "desc": "四阶妖血：75% 概率成品 +1 阶"},
+    "yao_scale_t4":       {"tier": "rare",      "tier_label": "珍品灵引", "bump_chance": 0.78, "heavenly_chance": 0.0,  "desc": "四阶魔鳞：78% 概率成品 +1 阶"},
+    "gem_pearl":          {"tier": "epic",      "tier_label": "宝品灵引", "bump_chance": 1.00, "heavenly_chance": 0.16, "desc": "必 +1 阶，16% 天地共鸣直冲【天地级】"},
+    "gem_star":           {"tier": "epic",      "tier_label": "宝品灵引", "bump_chance": 1.00, "heavenly_chance": 0.20, "desc": "必 +1 阶，20% 天地共鸣直冲【天地级】"},
+    "exotic_ice":         {"tier": "epic",      "tier_label": "宝品灵引", "bump_chance": 1.00, "heavenly_chance": 0.18, "desc": "必 +1 阶，18% 天地共鸣直冲【天地级】"},
+    "exotic_soil":        {"tier": "epic",      "tier_label": "宝品灵引", "bump_chance": 1.00, "heavenly_chance": 0.20, "desc": "必 +1 阶，20% 天地共鸣直冲【天地级】"},
+    "yao_heart_t5":       {"tier": "epic",      "tier_label": "宝品灵引", "bump_chance": 1.00, "heavenly_chance": 0.22, "desc": "五阶妖皇心：必 +1 阶，22% 冲【天地级】"},
+    "yao_horn_t5":        {"tier": "epic",      "tier_label": "宝品灵引", "bump_chance": 1.00, "heavenly_chance": 0.24, "desc": "五阶真龙角：必 +1 阶，24% 冲【天地级】"},
+    "yao_feather_t5":     {"tier": "epic",      "tier_label": "宝品灵引", "bump_chance": 1.00, "heavenly_chance": 0.22, "desc": "五阶凰羽：必 +1 阶，22% 冲【天地级】"},
+    "core_taichu_marrow":      {"tier": "legendary", "tier_label": "仙品灵引", "bump_chance": 1.00, "heavenly_chance": 1.00, "desc": "配精材底料 100% 铸成【天地级】并铭刻法号上榜！"},
+    "core_chaos_star":         {"tier": "legendary", "tier_label": "仙品灵引", "bump_chance": 1.00, "heavenly_chance": 1.00, "desc": "配精材底料 100% 铸成【天地级】并铭刻法号上榜！"},
+    "core_thunder_crystal":    {"tier": "legendary", "tier_label": "仙品灵引", "bump_chance": 1.00, "heavenly_chance": 1.00, "desc": "配精材底料 100% 铸成【天地级】并铭刻法号上榜！"},
+    "universal_taixu_crystal": {"tier": "legendary", "tier_label": "仙品灵引", "bump_chance": 1.00, "heavenly_chance": 1.00, "desc": "万能仙材亦可作灵引：配精材 100% 铸成【天地级】！"},
 }
 
 QUALITY_ORDER: list[str] = ["inferior", "common", "uncommon", "rare", "epic", "legendary"]
@@ -281,6 +313,7 @@ ITEMS: dict[str, dict] = dict([
     _item("core_taichu_marrow",   "太初剑髓", "exotic", 5, 2400, "【极稀世核心材料】鸿蒙初开所凝一缕太初剑髓，可在引仙剑「剑格」处淬炼升星任意内丹，或直接投剑淬锋（+460灵韵）", temper_xp=460, rare_drop=True),
     _item("core_chaos_star",      "混沌星核", "exotic", 5, 2800, "【极稀世核心材料】万妖陨落方有一线机缘诞生的混沌星核，蕴藏周天星轨之力，用于引仙剑格核心升星或大幅淬剑（+520灵韵）", temper_xp=520, rare_drop=True),
     _item("core_thunder_crystal", "天劫雷晶", "exotic", 5, 2600, "【极稀世核心材料】九霄神雷劈落妖王残骸结晶而成，引仙剑格淬丹必备至宝，亦可直接淬剑（+480灵韵）", temper_xp=480, rare_drop=True),
+    _item("universal_taixu_crystal", "太虚混元晶", "exotic", 5, 3600, "【万能仙材 · 必为仙品】开炉可一键替代任意缺失基础材料并视作最高精材；亦可作为仙品灵引冲击天地级神兵或淬剑（+600灵韵）", temper_xp=600, rare_drop=True, universal_mat=True),
     _item("jade_shard",  "玉简残片", "mat", 2, 22, "记载古剑修心得的玉简碎片，可悟道或交易"),
     _item("essence_refine_dew", "凝品灵露", "mat", 3, 55, "洞府炼制与锻造时的稀有凝品露，使用可获高品灵韵"),
     # Five-Element Essences
@@ -356,6 +389,9 @@ ITEMS: dict[str, dict] = dict([
     _item("pill_mp_t2", "赤芝回灵丹", "pill_mp", 2, 58, "回复剑意 +55 及 25% 最大剑意", mp_val=55, mp_pct=0.25),
     _item("pill_hp_t3", "筑基回春丹", "pill_hp", 3, 110,"回复气血 +180 及 30% 最大气血", hp_val=180, hp_pct=0.30),
     _item("pill_mp_t3", "筑基回灵丹", "pill_mp", 3, 110,"回复剑意 +90 及 35% 最大剑意", mp_val=90, mp_pct=0.35),
+    # Energy Recovery Pills (Phase 3: active Boss / Roam Gather burst sustain without locking idle)
+    _item("pill_energy_t1", "清神精力丹", "pill_energy", 2, 75,  "回复山海精力 +35（用于额外剑冢妖王攻坚或高阶游历采集，绝不锁常规挂机）", energy_val=35),
+    _item("pill_energy_t2", "紫府元神丹", "pill_energy", 4, 210, "回复山海精力 +70（高阶精力秘丹，适合囤丹连刷妖王与游历寻宝）", energy_val=70),
     # LingShan Cooking Foods (高额回血 / 30分钟剑艺与修为增益)
     _item("food_hp_t1",     "清炖灵鲫羹", "food", 1, 22, "立即恢复 60 + 12% 最大气血", food_type="hp", hp_val=60, hp_pct=0.12),
     _item("food_combat_t1", "炙烤妖兽肉", "food", 1, 24, "30分钟内实战五行剑艺经验 +18%", food_type="combat_xp", buff_pct=18, duration_sec=1800),
@@ -556,6 +592,8 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("alch_pill_mp_t2", "炼制赤芝回灵丹", "alchemy", "alchemy", 16, 1, 4.2, 14, {"cloud_flower": 1, "red_ganoderma": 1},  "pill_mp_t2", success_rate=0.90, inferior_ok=True, desc="战斗回复剑意 +55"),
     _recipe("alch_pill_hp_t3", "炼制筑基回春丹", "alchemy", "alchemy", 30, 2, 5.2, 24, {"red_ganoderma": 2, "nine_leaf_ginseng": 1}, "pill_hp_t3", success_rate=0.90, inferior_ok=True, desc="战斗回复气血 +150"),
     _recipe("alch_pill_mp_t3", "炼制筑基回灵丹", "alchemy", "alchemy", 30, 2, 5.2, 24, {"red_ganoderma": 2, "green_bamboo": 1},      "pill_mp_t3", success_rate=0.90, inferior_ok=True, desc="战斗回复剑意 +80"),
+    _recipe("alch_pill_energy_t1", "炼制清神精力丹", "alchemy", "alchemy", 12, 1, 5.0, 20, {"cloud_flower": 2, "spirit_crucian": 1}, "pill_energy_t1", success_rate=0.92, inferior_ok=False, desc="回复山海精力 +35（用于额外妖王与游历采集）"),
+    _recipe("alch_pill_energy_t2", "炼制紫府元神丹", "alchemy", "alchemy", 30, 2, 6.6, 36, {"nine_leaf_ginseng": 1, "red_ganoderma": 2}, "pill_energy_t2", success_rate=0.88, inferior_ok=False, desc="回复山海精力 +70（囤丹爆发必备）"),
 
     # --- Forging Tools, Sands & Repair Paste (锻造器具) ---
     _recipe("forge_pick_bronze",   "锻造青铜矿镐", "forge", "forge", 1,  0, 4.2,  8, {"bronze_ingot": 1, "pine_wood": 1},    "pick_bronze",   desc="一阶采矿工具 · 提速 +8% / 高品 +1%（随品质倍增）"),
