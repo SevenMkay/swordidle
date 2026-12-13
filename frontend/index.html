@@ -11,8 +11,18 @@
       try {
         var params = new URLSearchParams(location.search);
         var mode = params.get('mode');
+        if (mode === 'mobile' || mode === 'web') {
+          try { localStorage.setItem('swordidle_ui_mode', mode); } catch (e) {}
+        }
+        var savedMode = '';
+        try { savedMode = localStorage.getItem('swordidle_ui_mode') || ''; } catch (e) {}
+        var effectiveMode = mode || savedMode;
         var isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|MicroMessenger/i.test(navigator.userAgent || '');
-        if (mode !== 'mobile' && !isMobileUA && window.innerWidth >= 900) {
+        if (effectiveMode === 'web') {
+          location.replace('./web.html' + location.search);
+          return;
+        }
+        if (effectiveMode !== 'mobile' && !isMobileUA && window.innerWidth >= 900) {
           location.replace('./web.html' + location.search);
         }
       } catch (e) {}

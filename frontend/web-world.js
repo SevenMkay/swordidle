@@ -3567,6 +3567,11 @@
       const locked = !u.all_unlocked && !u[feat];
       btn.classList.toggle('is-feat-locked', locked);
       btn.setAttribute('aria-disabled', locked ? 'true' : 'false');
+      const dqBtn = $(`.web-dq-tab[data-drawer="${feat}"]`);
+      if (dqBtn) {
+        dqBtn.classList.toggle('is-feat-locked', locked);
+        dqBtn.setAttribute('aria-disabled', locked ? 'true' : 'false');
+      }
       if (locked) {
         btn.dataset.lockTag = getUnlockShortTag(feat);
         btn.title = getUnlockHint(feat);
@@ -9361,13 +9366,17 @@
       drawer.hidden = false;
       drawer.classList.add('is-open');
     }
+    const drawerBackdrop = $('#web-drawer-backdrop');
+    if (drawerBackdrop) drawerBackdrop.hidden = false;
     const titleEl = $('#web-drawer-title');
     if (titleEl) titleEl.textContent = valid.title;
     const sealEl = drawer?.querySelector('.web-drawer-seal');
     if (sealEl) sealEl.textContent = valid.seal;
 
-    $$('.web-drawer-tab').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.drawer === valid.id);
+    $$('.web-drawer-tab, .web-dq-tab').forEach((btn) => {
+      const active = btn.dataset.drawer === valid.id;
+      btn.classList.toggle('is-active', active);
+      if (btn.classList.contains('web-dq-tab')) btn.setAttribute('aria-selected', active ? 'true' : 'false');
     });
     state.lastDrawerRenderKey = '';
     hideArtifactTooltip();
@@ -9385,7 +9394,12 @@
       drawer.classList.remove('is-open');
       drawer.hidden = true;
     }
-    $$('.web-drawer-tab').forEach((btn) => btn.classList.remove('is-active'));
+    const drawerBackdrop = $('#web-drawer-backdrop');
+    if (drawerBackdrop) drawerBackdrop.hidden = true;
+    $$('.web-drawer-tab, .web-dq-tab').forEach((btn) => {
+      btn.classList.remove('is-active');
+      if (btn.classList.contains('web-dq-tab')) btn.setAttribute('aria-selected', 'false');
+    });
   }
 
   function toggleDrawer(tabId) {
@@ -13351,6 +13365,15 @@
         <div class="v2-zen-seg-desc">${esc(activeOffObj.desc || '')}</div>
 
         ${root.InkWeather?.settings()||''}
+        <div class="v2-zen-sec-title">视图与轻量模式</div>
+        <div class="web-mode-switch-box">
+          <div class="web-mode-switch-meta">
+            <strong>轻量手机竖屏版</strong>
+            <small>小屏、平板或办公摸鱼更省电，进度互通，随时可切回大世界</small>
+          </div>
+          <a class="web-mode-switch-cta" href="./?mode=mobile" data-switch-mode="mobile">切轻量版</a>
+        </div>
+
         <div class="v2-zen-sec-title">清心设置</div>
         <div class="v2-zen-rows">
           <div class="v2-zen-row">
@@ -13373,7 +13396,7 @@
           <button type="button" class="v2-zen-pill-btn" data-set-act="replay_intro">重温序章</button>
           <button type="button" class="v2-zen-pill-btn" data-set-act="replay_guide">新手引导</button>
           <button type="button" class="v2-zen-pill-btn" data-set-act="replay_draw">重温拔剑</button>
-          <a class="v2-zen-pill-btn" href="./?mode=mobile">切换手机版</a>
+          <a class="v2-zen-pill-btn" href="./?mode=mobile" data-switch-mode="mobile">轻量手机版</a>
           <button type="button" class="v2-zen-pill-btn is-danger" data-set-act="fresh_reset">重开新号</button>
         </div>
       </section>
@@ -15040,7 +15063,9 @@
       e.stopPropagation();
       const shell = $('.web-minimap-shell');
       if (!shell) return;
+      state.userToggledMinimap = true;
       const minimized = shell.classList.toggle('is-minimized');
+      document.body.classList.toggle('is-minimap-min', minimized);
       const btn = $('#btn-minimap-min');
       if (btn) btn.textContent = minimized ? '+' : '−';
     });
@@ -15048,6 +15073,7 @@
       e.stopPropagation();
       const box = $('#web-town-chat-box');
       if (!box) return;
+      state.userToggledChat = true;
       const collapsed = box.classList.toggle('is-collapsed');
       const btn = $('#btn-town-chat-toggle');
       if (btn) btn.textContent = collapsed ? '+' : '−';
@@ -15603,11 +15629,78 @@
       }
     });
 
-    // 右侧宣纸抽屉切换 & 关闭
+    // 右侧宣纸抽屉切换 & 关闭 & 宽卷展开 & 响应式适配 & 轻量手机版切换 (sw150)
     $$('.web-drawer-tab').forEach((btn) => {
       btn.addEventListener('click', () => toggleDrawer(btn.dataset.drawer));
     });
+    $$('.web-dq-tab').forEach((btn) => {
+      btn.addEventListener('click', () => openDrawer(btn.dataset.drawer));
+    });
     $('#btn-close-drawer')?.addEventListener('click', () => closeDrawer());
+    $('#web-drawer-backdrop')?.addEventListener('click', () => closeDrawer());
+
+    const setDrawerWide = (wide) => {
+      const isWide = Boolean(wide);
+      document.body.classList.toggle('is-drawer-wide', isWide);
+      const expBtn = $('#btn-drawer-expand');
+      if (expBtn) {
+        expBtn.classList.toggle('is-wide', isWide);
+        expBtn.setAttribute('aria-pressed', isWide ? 'true' : 'false');
+        expBtn.textContent = isWide ? '收窄' : '展宽';
+      }
+      try { localStorage.setItem('swordidle_drawer_wide', isWide ? '1' : '0'); } catch (_) {}
+    };
+    $('#btn-drawer-expand')?.addEventListener('click', () => {
+      setDrawerWide(!document.body.classList.contains('is-drawer-wide'));
+    });
+
+    // 记录显式进入大世界模式（?mode=web），以及点击切轻量手机版时持久化偏好
+    try {
+      const pMode = new URLSearchParams(location.search).get('mode');
+      if (pMode === 'web') localStorage.setItem('swordidle_ui_mode', 'web');
+    } catch (_) {}
+
+    document.addEventListener('click', (e) => {
+      const swBtn = e.target.closest('[data-switch-mode="mobile"]');
+      if (!swBtn) return;
+      e.preventDefault();
+      try { localStorage.setItem('swordidle_ui_mode', 'mobile'); } catch (_) {}
+      location.href = './?mode=mobile';
+    });
+
+    let _respResizeTimer = 0;
+    const syncResponsiveViewport = () => {
+      const vw = window.innerWidth || 1280;
+      const isCompact = vw <= 960;
+      document.body.classList.toggle('is-compact-viewport', isCompact);
+      if (!state.userToggledMinimap) {
+        const shell = $('.web-minimap-shell');
+        const mBtn = $('#btn-minimap-min');
+        if (shell) {
+          shell.classList.toggle('is-minimized', isCompact);
+          document.body.classList.toggle('is-minimap-min', isCompact);
+          if (mBtn) mBtn.textContent = isCompact ? '+' : '−';
+        }
+      }
+      if (!state.userToggledChat) {
+        const box = $('#web-town-chat-box');
+        const cBtn = $('#btn-town-chat-toggle');
+        if (box) {
+          box.classList.toggle('is-collapsed', isCompact);
+          if (cBtn) cBtn.textContent = isCompact ? '+' : '−';
+        }
+      }
+    };
+    syncResponsiveViewport();
+    const onViewportResize = () => {
+      if (_respResizeTimer) clearTimeout(_respResizeTimer);
+      _respResizeTimer = setTimeout(() => {
+        syncResponsiveViewport();
+        try { root.WebGLBigWorld?.resize?.(); } catch (_) {}
+      }, 120);
+    };
+    window.addEventListener('resize', onViewportResize, { passive: true });
+    window.addEventListener('orientationchange', onViewportResize, { passive: true });
 
     // 右侧抽屉法器多词条悬浮浮窗事件委托（支持悬停 / 移动跟随 / 键盘聚焦，自动避让视口边缘）
     const drawerEl = $('#web-drawer');

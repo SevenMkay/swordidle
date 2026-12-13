@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="./web-world.css?v=sw97-maiden">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw146">
   <link rel="stylesheet" href="./song-ui-v2.css?v=sw140-baguaRole">
+  <link rel="stylesheet" href="./web-responsive.css?v=sw150">
   <style>
     .in-tomb-domain .web-minimap-shell,
     .in-tomb-domain .web-pills-row,
@@ -852,7 +853,7 @@
         <button type="button" class="web-util-btn" id="btn-toggle-hud" title="隐藏/恢复界面 (快捷键 H)">
           <span>隐UI</span><kbd>H</kbd>
         </button>
-        <a class="web-util-btn is-mobile" id="btn-to-mobile" href="./?mode=mobile" title="切换回手机竖屏画卷">手机</a>
+        <a class="web-util-btn is-mobile" id="btn-to-mobile" href="./?mode=mobile" data-switch-mode="mobile" title="切换为轻量手机竖屏版（小屏/平板/摸鱼更省电）">轻量版</a>
       </div>
     </aside>
 
@@ -1041,6 +1042,9 @@
       </div>
     </div>
 
+    <!-- 平板/小屏/宽卷抽屉遮罩（点空白处收起抽屉） -->
+    <div class="web-drawer-backdrop" id="web-drawer-backdrop" hidden aria-hidden="true"></div>
+
     <!-- 右侧可折叠宣纸抽屉（默认收起） -->
     <aside class="web-drawer" id="web-drawer" hidden aria-label="系统抽屉面板">
       <div class="web-drawer-head">
@@ -1048,9 +1052,19 @@
           <span class="web-drawer-seal" aria-hidden="true">修</span>
           <h2 class="web-drawer-title" id="web-drawer-title">修行</h2>
         </div>
-        <button type="button" class="web-drawer-close" id="btn-close-drawer" aria-label="关闭面板">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg>
-        </button>
+        <div class="web-drawer-head-acts">
+          <button type="button" class="web-drawer-expand" id="btn-drawer-expand" aria-pressed="false" title="展宽/还原卷宗视图，方便浏览全部信息">展宽</button>
+          <button type="button" class="web-drawer-close" id="btn-close-drawer" aria-label="关闭面板">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="web-drawer-quick-tabs" id="web-drawer-quick-tabs" role="tablist" aria-label="卷宗快切">
+        <button type="button" class="web-dq-tab" data-drawer="cultivate" role="tab">修行</button>
+        <button type="button" class="web-dq-tab" data-drawer="dongfu" role="tab">洞府</button>
+        <button type="button" class="web-dq-tab" data-drawer="bag" role="tab">行囊</button>
+        <button type="button" class="web-dq-tab" data-drawer="adventure" role="tab">历练</button>
+        <button type="button" class="web-dq-tab" data-drawer="settings" role="tab">设置</button>
       </div>
       <div class="web-drawer-body" id="web-drawer-body"></div>
     </aside>

@@ -1,0 +1,775 @@
+/* ==========================================================================
+   SwordIdle · sw150 Responsive PC Layout, Wide Drawer & Lightweight Mode Switch
+   Preserves 100% of 1280x800 desktop invariants while adapting cleanly to
+   small laptops, tablets (landscape & portrait), and narrow windows.
+   ========================================================================== */
+
+/* 1. Drawer Backdrop & Header Action Cluster (Expand + Close) */
+.web-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(18, 17, 15, 0.34);
+  pointer-events: auto;
+  display: none;
+}
+
+.web-drawer-backdrop[hidden] {
+  display: none !important;
+}
+
+.web-drawer-head-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.web-drawer-expand {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(28, 26, 23, 0.28);
+  background: #f6f1e6;
+  color: #2b2722;
+  font-family: var(--web-sans, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.web-drawer-expand:hover {
+  background: #eae2d1;
+  border-color: #1c1a17;
+  color: #141311;
+}
+
+.web-drawer-expand.is-wide {
+  background: #1c1a17;
+  border-color: #141311;
+  color: #f6f0e4;
+}
+
+/* Mobile/Tablet in-drawer 5-tab quick switcher (hidden on desktop > 960px) */
+.web-drawer-quick-tabs {
+  display: none;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px 10px;
+  background: #ede6d7;
+  border-bottom: 1px solid rgba(28, 26, 23, 0.14);
+}
+
+.web-dq-tab {
+  position: relative;
+  height: 32px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(28, 26, 23, 0.2);
+  background: rgba(250, 246, 238, 0.92);
+  color: #2c2721;
+  font-family: var(--web-sans, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.web-dq-tab.is-active {
+  background: #1c1a17;
+  border-color: #141311;
+  color: #f6f0e4;
+}
+
+.web-dq-tab.is-feat-locked {
+  opacity: 0.56;
+  border-style: dashed;
+}
+
+/* 2. Desktop & Large-Screen Wide Drawer Mode (User toggled via #btn-drawer-expand) */
+body.web-world-body.is-drawer-open.is-drawer-wide #web-drawer.web-drawer {
+  width: min(700px, calc(100vw - 88px));
+  max-width: calc(100vw - 24px);
+  z-index: 65;
+}
+
+body.web-world-body.is-drawer-open.is-drawer-wide #web-right-nav-dock.web-right-nav-dock {
+  right: calc(min(700px, calc(100vw - 88px)) + 20px);
+}
+
+body.web-world-body.is-drawer-open.is-drawer-wide .web-drawer-backdrop {
+  display: block;
+}
+
+body.web-world-body.is-drawer-wide #web-drawer-body .web-land-grid,
+body.web-world-body.is-drawer-wide #web-drawer-body .v2-life-grid {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+
+body.web-world-body.is-drawer-wide #web-drawer-body .v-key-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Minimap minimized -> raise right nav dock gently so it feels balanced */
+body.web-world-body.is-minimap-min:not(.is-drawer-open) #web-right-nav-dock.web-right-nav-dock {
+  top: 112px;
+}
+
+/* Settings mode-switch card (PC & Mobile unified clarity) */
+.web-mode-switch-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(239, 246, 242, 0.92) 0%, rgba(232, 241, 236, 0.9) 100%);
+  border: 1px solid rgba(37, 93, 79, 0.34);
+}
+
+.web-mode-switch-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.web-mode-switch-meta strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1a3f35;
+}
+
+.web-mode-switch-meta small {
+  font-size: 11px;
+  color: #465a53;
+  line-height: 1.35;
+}
+
+.web-mode-switch-cta {
+  flex-shrink: 0;
+  padding: 6px 11px;
+  border-radius: 4px;
+  border: 1px solid #1e4f42;
+  background: #255d4f;
+  color: #f8f5ec;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, transform 0.12s ease;
+}
+
+.web-mode-switch-cta:hover {
+  background: #1b4a3e;
+  color: #ffffff;
+}
+
+/* Slight accent on lightweight mobile button so it is easy to spot */
+body.web-world-body .web-util-btn.is-mobile {
+  border-color: rgba(37, 93, 79, 0.45);
+  color: #1f5043;
+  font-weight: 700;
+}
+
+body.web-world-body .web-util-btn.is-mobile:hover {
+  background: #255d4f;
+  border-color: #1c463b;
+  color: #f7f4eb;
+}
+
+/* ==========================================================================
+   3. Breakpoint A · Small Laptop & Tablet Landscape (<= 1180px, e.g. 1024x768)
+   ========================================================================== */
+@media (max-width: 1180px) {
+  body.web-world-body .web-hero-hud {
+    top: 10px;
+    left: 10px;
+    gap: 5px;
+  }
+
+  body.web-world-body .web-hero-card {
+    min-width: 224px;
+    max-width: 266px;
+    padding: 7px 9px;
+  }
+
+  body.web-world-body #guide-strip.web-guide-card {
+    max-width: min(296px, calc(100vw - 260px));
+  }
+
+  body.web-world-body .web-right-top {
+    top: 10px;
+    right: 10px;
+    gap: 5px;
+  }
+
+  body.web-world-body .web-minimap-shell,
+  body.web-world-body .web-stealth-dock {
+    width: 210px;
+  }
+
+  body.web-world-body .web-stealth-dock {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 3px;
+  }
+
+  body.web-world-body .web-stealth-dock .web-util-btn {
+    padding: 3px 5px;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+
+  body.web-world-body .web-stealth-dock .web-util-btn kbd {
+    display: none;
+  }
+
+  body.web-world-body #web-minimap-canvas {
+    width: 200px;
+    height: 142px;
+  }
+
+  body.web-world-body #web-right-nav-dock.web-right-nav-dock {
+    right: 10px;
+    top: 254px;
+    bottom: auto;
+    height: auto !important;
+    gap: 5px;
+  }
+
+  body.web-world-body.is-minimap-min:not(.is-drawer-open) #web-right-nav-dock.web-right-nav-dock {
+    top: 96px;
+    bottom: auto;
+    height: auto !important;
+  }
+
+  body.web-world-body #web-right-nav-dock .web-drawer-tab {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+
+  body.web-world-body #web-drawer.web-drawer {
+    top: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: min(408px, calc(100vw - 74px));
+  }
+
+  body.web-world-body.is-drawer-open #web-right-nav-dock.web-right-nav-dock {
+    right: calc(min(408px, calc(100vw - 74px)) + 16px);
+  }
+
+  body.web-world-body.is-drawer-open.is-drawer-wide #web-drawer.web-drawer {
+    width: min(640px, calc(100vw - 76px));
+  }
+
+  body.web-world-body.is-drawer-open.is-drawer-wide #web-right-nav-dock.web-right-nav-dock {
+    right: calc(min(640px, calc(100vw - 76px)) + 16px);
+  }
+
+  body.web-world-body .web-town-chat-box {
+    left: 10px;
+    bottom: 10px;
+    width: 214px;
+  }
+
+  body.web-world-body.is-drawer-open .web-town-chat-box {
+    display: none;
+  }
+
+  body.web-world-body .web-bottom-dock {
+    bottom: 8px;
+    width: min(540px, calc(100vw - 260px));
+    max-width: min(540px, calc(100vw - 260px));
+  }
+
+  body.web-world-body.is-drawer-open .web-bottom-dock {
+    left: calc(50% - 216px);
+    width: min(492px, calc(100vw - 492px));
+    max-width: min(492px, calc(100vw - 492px));
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn {
+    min-width: 62px;
+    padding: 0 7px;
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn.is-basic {
+    min-width: 74px;
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn.is-roam {
+    min-width: 56px;
+  }
+
+  /* Boss key compact header on small laptops */
+  #boss-key-overlay .bk-header {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  #boss-key-overlay .bk-subtitle,
+  #boss-key-overlay .bk-sync-time {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   4. Breakpoint B · Tablet Portrait & Split-Screen (<= 960px, e.g. 768x1024)
+   ========================================================================== */
+@media (max-width: 960px) {
+  /* Hide desktop keyboard keycaps to keep buttons clean & touch-friendly */
+  body.web-world-body .web-keycap,
+  body.web-world-body .web-tab-key,
+  body.web-world-body .web-util-btn kbd,
+  body.web-world-body .web-controls-hint {
+    display: none !important;
+  }
+
+  body.web-world-body .web-hero-hud {
+    top: 8px;
+    left: 8px;
+    max-width: calc(100vw - 204px);
+    gap: 4px;
+  }
+
+  body.web-world-body .web-hero-card {
+    min-width: 0;
+    width: min(252px, calc(100vw - 204px));
+    max-width: calc(100vw - 204px);
+    padding: 6px 8px;
+  }
+
+  body.web-world-body .web-hero-stats {
+    flex-wrap: wrap;
+    gap: 3px 5px;
+    font-size: 10.5px;
+  }
+
+  body.web-world-body .web-pills-row {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  body.web-world-body .web-landmark-pill,
+  body.web-world-body .web-schedule-pill {
+    max-width: 100%;
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+
+  body.web-world-body #guide-strip.web-guide-card {
+    max-width: min(280px, calc(100vw - 204px));
+  }
+
+  body.web-world-body .web-region-popover,
+  body.web-world-body .web-schedule-popover {
+    width: min(360px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+  }
+
+  body.web-world-body .web-right-top {
+    top: 8px;
+    right: 8px;
+    gap: 4px;
+  }
+
+  body.web-world-body .web-minimap-shell,
+  body.web-world-body .web-stealth-dock {
+    width: 178px;
+  }
+
+  body.web-world-body .web-minimap-ring {
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  body.web-world-body #web-minimap-canvas {
+    width: 168px !important;
+    height: 126px !important;
+  }
+
+  body.web-world-body .web-stealth-dock {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    padding: 0;
+  }
+
+  body.web-world-body .web-stealth-dock .web-util-btn {
+    padding: 4px 7px;
+    font-size: 11px;
+    min-height: 26px;
+  }
+
+  /* Right nav dock sits comfortably above bottom dock on right edge (height:auto prevents downward overflow) */
+  body.web-world-body #web-right-nav-dock.web-right-nav-dock,
+  body.web-world-body.is-minimap-min:not(.is-drawer-open) #web-right-nav-dock.web-right-nav-dock {
+    right: 8px;
+    top: auto;
+    bottom: 92px;
+    height: auto !important;
+    max-height: none;
+    transform: none;
+    gap: 5px;
+    z-index: 30;
+  }
+
+  /* On <= 960px, drawer is a clean full-height overlay sheet with quick-tabs inside */
+  body.web-world-body.is-drawer-open #web-right-nav-dock.web-right-nav-dock {
+    display: none !important;
+  }
+
+  body.web-world-body.is-drawer-open .web-drawer-backdrop {
+    display: block;
+  }
+
+  body.web-world-body #web-drawer.web-drawer,
+  body.web-world-body.is-drawer-open.is-drawer-wide #web-drawer.web-drawer {
+    top: 8px;
+    right: 8px;
+    bottom: 8px;
+    left: auto;
+    width: min(520px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    z-index: 65;
+    border-radius: 10px;
+  }
+
+  body.web-world-body.is-drawer-open.is-drawer-wide #web-drawer.web-drawer {
+    width: calc(100vw - 16px);
+  }
+
+  body.web-world-body .web-drawer-quick-tabs {
+    display: grid;
+  }
+
+  body.web-world-body .web-drawer-body {
+    padding: 10px 12px 24px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Keep town chat above bottom dock so it never collides */
+  body.web-world-body .web-town-chat-box {
+    left: 8px;
+    bottom: 84px;
+    width: 210px;
+    max-width: calc(100vw - 74px);
+    z-index: 27;
+  }
+
+  body.web-world-body .web-town-chat-box.is-collapsed {
+    width: auto;
+  }
+
+  /* Bottom dock: centered full-width-capped, never shifted off-screen by drawer */
+  body.web-world-body .web-bottom-dock,
+  body.web-world-body.is-drawer-open .web-bottom-dock {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 6px;
+    width: calc(100vw - 16px);
+    max-width: 680px;
+    gap: 4px;
+  }
+
+  body.web-world-body .web-bottom-dock .web-combat-row {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    justify-content: flex-start;
+    padding: 0 2px;
+  }
+
+  body.web-world-body .web-bottom-dock .web-combat-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn {
+    flex: 1 0 auto;
+    min-width: 66px;
+    padding: 0 8px;
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn.is-basic {
+    min-width: 78px;
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn.is-roam {
+    min-width: 58px;
+    max-width: none;
+  }
+
+  /* Top center banners & offline banner fit comfortably */
+  body.web-world-body .web-top-center {
+    max-width: calc(100vw - 24px);
+  }
+
+  body.web-world-body .web-offline-banner {
+    width: min(380px, calc(100vw - 20px));
+    max-width: calc(100vw - 20px);
+    bottom: 86px;
+  }
+
+  body.web-world-body .web-target-bar {
+    max-width: calc(100vw - 24px);
+  }
+
+  /* Modals fit cleanly inside tablet viewport */
+  body.web-world-body .ink-modal-card,
+  body.web-world-body #world-map-card.world-map-card,
+  body.web-world-body .world-map-card,
+  body.web-world-body .web-intro-card {
+    width: calc(100vw - 18px) !important;
+    max-width: calc(100vw - 18px) !important;
+    max-height: calc(100dvh - 18px) !important;
+  }
+
+  /* Boss key overlay responsive 2-col KPI + 1-col detail stack */
+  #boss-key-overlay {
+    overflow-y: auto;
+  }
+  #boss-key-overlay .bk-header {
+    height: auto;
+    min-height: 46px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+  }
+  #boss-key-overlay .bk-main {
+    padding: 12px;
+    overflow-y: auto;
+  }
+  #boss-key-overlay .bk-meta-strip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  #boss-key-overlay .bk-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  #boss-key-overlay .bk-two-col {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ==========================================================================
+   5. Breakpoint C · Narrow Window / Small Screen (<= 640px, e.g. 520x840)
+   ========================================================================== */
+@media (max-width: 640px) {
+  body.web-world-body .web-hero-hud {
+    top: 6px;
+    left: 6px;
+    max-width: calc(100vw - 152px);
+  }
+
+  body.web-world-body .web-hero-card {
+    width: min(226px, calc(100vw - 152px));
+    max-width: calc(100vw - 152px);
+    padding: 5px 7px;
+  }
+
+  body.web-world-body .web-seal-avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 13px;
+  }
+
+  body.web-world-body .web-hero-card .hero-name {
+    font-size: 12px;
+  }
+
+  body.web-world-body .web-hp-row {
+    gap: 4px;
+  }
+
+  body.web-world-body .web-mp-badge {
+    font-size: 9.5px;
+    padding: 1px 4px;
+  }
+
+  body.web-world-body #guide-strip.web-guide-card {
+    max-width: calc(100vw - 152px);
+  }
+
+  body.web-world-body .web-right-top {
+    top: 6px;
+    right: 6px;
+  }
+
+  body.web-world-body .web-minimap-shell,
+  body.web-world-body .web-stealth-dock {
+    width: 138px;
+  }
+
+  body.web-world-body #web-minimap-canvas {
+    width: 128px !important;
+    height: 100px !important;
+  }
+
+  body.web-world-body .web-minimap-loc {
+    font-size: 10px;
+  }
+
+  body.web-world-body .web-minimap-tool-btn,
+  body.web-world-body .web-minimap-fullmap-btn {
+    padding: 2px 4px;
+    font-size: 9.5px;
+  }
+
+  body.web-world-body .web-stealth-dock .web-util-btn {
+    padding: 3px 6px;
+    font-size: 10.5px;
+  }
+
+  /* Hide non-essential junk-drop toggle in top strip on narrow screens (still in Bag) */
+  body.web-world-body #btn-toggle-junk-drops {
+    display: none;
+  }
+
+  /* Right nav dock: compact 40x40 touch tiles */
+  body.web-world-body #web-right-nav-dock.web-right-nav-dock,
+  body.web-world-body.is-minimap-min:not(.is-drawer-open) #web-right-nav-dock.web-right-nav-dock {
+    right: 6px;
+    top: auto;
+    bottom: 86px;
+    height: auto !important;
+    gap: 4px;
+  }
+
+  body.web-world-body #web-right-nav-dock .web-drawer-tab {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    padding: 2px;
+  }
+
+  body.web-world-body #web-right-nav-dock .web-drawer-tab .web-tab-ico {
+    width: 16px;
+    height: 16px;
+  }
+
+  body.web-world-body #web-right-nav-dock .web-drawer-tab .web-tab-lbl {
+    font-size: 9.5px;
+  }
+
+  /* Town chat: super compact collapsed chip at bottom-left above dock */
+  body.web-world-body .web-town-chat-box {
+    left: 6px;
+    bottom: 82px;
+    max-width: calc(100vw - 62px);
+  }
+
+  body.web-world-body .web-town-chat-box.is-collapsed .web-chat-emo[data-world-emote] {
+    display: none;
+  }
+
+  /* Drawer expands to full viewport cleanly on narrow screens */
+  body.web-world-body #web-drawer.web-drawer,
+  body.web-world-body.is-drawer-open.is-drawer-wide #web-drawer.web-drawer {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 12px);
+    border-radius: 8px;
+  }
+
+  /* Already full width on <= 640px, hide expand toggle */
+  body.web-world-body #btn-drawer-expand {
+    display: none;
+  }
+
+  body.web-world-body .web-drawer-head {
+    height: 44px;
+    padding: 0 10px;
+  }
+
+  body.web-world-body .web-drawer-quick-tabs {
+    padding: 5px 8px;
+    gap: 3px;
+  }
+
+  body.web-world-body .web-dq-tab {
+    height: 30px;
+    font-size: 11.5px;
+  }
+
+  body.web-world-body .web-drawer-body {
+    padding: 8px 10px 20px;
+  }
+
+  /* Prevent inner drawer grids from overflowing horizontally on narrow screens */
+  body.web-world-body #web-drawer-body .web-region-grid,
+  body.web-world-body #web-drawer-body .v-key-grid,
+  body.web-world-body #web-drawer-body .web-land-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body.web-world-body #web-drawer-body .v2-zen-pills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body.web-world-body #web-drawer-body .web-mode-switch-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  body.web-world-body #web-drawer-body .web-mode-switch-cta {
+    text-align: center;
+  }
+
+  /* Compact bottom combat dock + EXP bar */
+  body.web-world-body .web-bottom-dock,
+  body.web-world-body.is-drawer-open .web-bottom-dock {
+    width: calc(100vw - 12px);
+    bottom: 5px;
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn {
+    min-width: 56px;
+    padding: 0 6px;
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn .ink-slot-ico {
+    width: 18px;
+    height: 18px;
+  }
+
+  body.web-world-body .web-combat-row .web-act-btn .web-act-main {
+    font-size: 11px;
+  }
+
+  body.web-world-body #web-bottom-cult-bar .web-bbar-realm {
+    font-size: 9.5px;
+    padding: 0 5px;
+  }
+
+  body.web-world-body #web-bottom-cult-bar .web-bbar-track {
+    min-width: 80px;
+  }
+
+  /* Boss key single-column KPI on narrow screens */
+  #boss-key-overlay .bk-kpi-grid {
+    grid-template-columns: 1fr !important;
+  }
+}

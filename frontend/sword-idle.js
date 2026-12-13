@@ -14784,6 +14784,15 @@
         <div class="v2-zen-seg-desc">${esc(activeOffObj.desc)}</div>
 
         ${root.InkWeather?.settings()||''}
+        <div class="v2-zen-sec-title">视图模式（轻量版 / 电脑大世界）</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;margin-bottom:10px;border-radius:6px;background:rgba(236,244,240,0.92);border:1px solid rgba(37,93,79,0.34);">
+          <div style="min-width:0;">
+            <div style="font-size:12.5px;font-weight:800;color:#1a3f35;">山海大世界 · 电脑版</div>
+            <div style="font-size:11px;color:#465a53;line-height:1.35;">支持自适应平板与小窗，全屏御剑探索，存档完全互通</div>
+          </div>
+          <button type="button" class="btn-ink is-primary" style="flex-shrink:0;white-space:nowrap;" data-set-act="switch_web">切大世界</button>
+        </div>
+
         <div class="v2-zen-sec-title">清心设置</div>
         <div class="v2-zen-rows">
           <div class="v2-zen-row">
@@ -14806,6 +14815,7 @@
           <button type="button" class="v2-zen-pill-btn" id="btn-replay-intro" data-set-act="replay_intro">重温序章</button>
           <button type="button" class="v2-zen-pill-btn" id="btn-replay-guide" data-set-act="replay_guide">新手引导</button>
           <button type="button" class="v2-zen-pill-btn" data-set-act="replay_draw">重温拔剑</button>
+          <button type="button" class="v2-zen-pill-btn" data-set-act="switch_web">电脑大世界</button>
           <button type="button" class="v2-zen-pill-btn is-danger" data-set-act="fresh_reset">凡胎新号重置</button>
         </div>
 
@@ -16003,6 +16013,12 @@
       if (act === 'replay_draw') {
         switchTab('dao');
         openTombDraw();
+        return;
+      }
+
+      if (act === 'switch_web') {
+        try { localStorage.setItem('swordidle_ui_mode', 'web'); } catch (_) {}
+        location.href = './web.html?mode=web';
         return;
       }
 
