@@ -6334,7 +6334,16 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   border-radius: 50%;
   object-fit: cover;
   object-position: center top;
+  image-rendering: auto !important;
   display: block;
+}
+.cc-avatar-ring.is-foe img {
+  object-position: center center;
+}
+.codex-thumb img,
+#foe-img {
+  image-rendering: auto !important;
+  object-fit: contain;
 }
 .cc-avatar-glyph {
   font-size: 17px;
@@ -6644,3 +6653,313 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
 .cc-card.is-ko        { animation: cc-ko-flash 0.28s ease-out; }
 .cc-clash-dmg.is-pop  { animation: cc-spark-pop 0.22s ease-out; }
 .cc-vs-emblem.is-pop  { animation: cc-spark-pop 0.2s ease-out; }
+
+/* ==========================================================================
+   sw165 · 独立「功法」页（左图标 · 右介绍与升级）& 万材熔炉锻剑统一布局
+   ========================================================================== */
+.seg-switch.cols-5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+.seg-switch.cols-5 .seg-btn {
+  padding: 6px 2px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.web-seg-bar.is-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.gf-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.gf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.gf-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fbf8f0 0%, #f2ead8 100%);
+  border: 1px solid rgba(36, 31, 24, 0.2);
+  box-shadow: 0 2px 6px rgba(24, 20, 15, 0.05), inset 0 1px 0 rgba(255, 253, 246, 0.8);
+  min-width: 0;
+  box-sizing: border-box;
+}
+.gf-card.is-hero {
+  background: linear-gradient(180deg, #f3faf7 0%, #e7f1ec 100%);
+  border-color: rgba(37, 93, 79, 0.42);
+}
+.gf-card.is-done {
+  border-color: rgba(37, 93, 79, 0.34);
+}
+.gf-card.is-locked {
+  background: linear-gradient(180deg, #f7f4ec 0%, #eee8dc 100%);
+  opacity: 0.84;
+}
+.gf-icon-col {
+  flex: 0 0 50px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.gf-seal-box {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--v2-song-serif);
+  font-size: 21px;
+  font-weight: 900;
+  color: #fff9ee;
+  background: linear-gradient(145deg, #322c24 0%, #1d1914 100%);
+  border: 1.5px solid rgba(202, 168, 102, 0.72);
+  box-shadow: 0 2px 6px rgba(20, 17, 13, 0.16), inset 0 1px 0 rgba(255, 248, 226, 0.25);
+  flex-shrink: 0;
+}
+.gf-seal-box.is-jade {
+  background: linear-gradient(145deg, #2d7360 0%, #1c4d40 100%);
+  border-color: rgba(154, 212, 192, 0.65);
+}
+.gf-seal-box.is-red {
+  background: linear-gradient(145deg, #b2372a 0%, #7d2117 100%);
+  border-color: rgba(242, 196, 140, 0.72);
+}
+.gf-seal-box.is-gold {
+  background: linear-gradient(145deg, #b88424 0%, #805712 100%);
+  border-color: rgba(252, 228, 168, 0.8);
+}
+.gf-seal-box.is-muted {
+  background: linear-gradient(145deg, #8b8274 0%, #686055 100%);
+  border-color: rgba(220, 212, 198, 0.6);
+  color: #f3eee4;
+}
+.gf-lv-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: #1f1b16;
+  color: #f8e4b0;
+  border: 1px solid #faf5ea;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.gf-body-col {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.gf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.gf-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #1e1a15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gf-desc {
+  font-size: 11px;
+  color: #5c5346;
+  line-height: 1.42;
+}
+.gf-prog-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.gf-prog-row .v-prog-bar {
+  flex: 1;
+  margin: 0;
+}
+.gf-prog-txt {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  color: #255d4f;
+  font-variant-numeric: tabular-nums;
+}
+.gf-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 1px;
+}
+.gf-meta-txt {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #6a5f50;
+}
+.gf-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.gf-sect-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: rgba(37, 93, 79, 0.07);
+  border: 1px dashed rgba(37, 93, 79, 0.3);
+  font-size: 11px;
+  color: #254f44;
+  margin-top: 8px;
+}
+
+/* 锻剑统一「万材熔炉淬炼」模块 */
+.sf-furnace-box {
+  margin-top: 6px;
+  padding: 9px 9px 8px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(251, 247, 237, 0.96) 0%, rgba(242, 234, 217, 0.94) 100%);
+  border: 1px solid rgba(154, 126, 78, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.sf-furnace-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #231e18;
+}
+.sf-mat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 224px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.sf-mat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 7px;
+  border-radius: 6px;
+  background: rgba(255, 253, 247, 0.92);
+  border: 1px solid rgba(36, 31, 24, 0.14);
+  min-width: 0;
+}
+.sf-mat-row.is-ingot {
+  border-color: rgba(176, 128, 38, 0.42);
+  background: linear-gradient(180deg, #fffbf0 0%, #f8eed9 100%);
+}
+.sf-mat-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sf-mat-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.sf-mat-tag {
+  flex-shrink: 0;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 9.5px;
+  font-weight: 800;
+  background: rgba(37, 93, 79, 0.12);
+  color: #1f5346;
+}
+.sf-mat-row.is-ingot .sf-mat-tag {
+  background: rgba(184, 130, 32, 0.18);
+  color: #8c5a0e;
+}
+.sf-mat-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #1f1b16;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sf-mat-sub {
+  font-size: 10px;
+  color: #6b6153;
+  font-variant-numeric: tabular-nums;
+}
+.sf-mat-acts {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.sf-mat-acts .btn-ink {
+  padding: 3px 6px;
+  font-size: 10.5px;
+  min-width: 0;
+}
+.sf-batch-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(36, 31, 24, 0.16);
+}
+.sf-batch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  color: #6b6153;
+}
+.sf-batch-btns {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.sf-batch-btns .btn-ink {
+  flex: 1 1 90px;
+  font-size: 10.5px;
+  padding: 5px 6px;
+}
+
+@media (max-width: 420px) {
+  .gf-icon-col { flex: 0 0 44px; }
+  .gf-seal-box { width: 42px; height: 42px; font-size: 18px; }
+  .gf-card { padding: 8px; gap: 8px; }
+}

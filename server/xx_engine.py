@@ -4622,7 +4622,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         extra["overflow_exp"] = st["exp"]
         return True, f"破境成功！晋升至【{r_name}】", extra
 
-    # 24. xx_sword_forge_xx — Slow-burn quality-weighted Natal Sword tempering (+1/+2 = weighty milestone!)
+    # 24. xx_sword_forge_xx — Unified Natal Sword tempering (kept compatible with ingot feeding)
     if act == "xx_sword_forge_xx":
         fs = st["flying_sword"]
         lv = max(0, int(fs.get("forge_lv", 0)))
@@ -4638,8 +4638,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         taken = _consume_item_by_pref(xx, ingot_id, ingot_qty, pref)
         used_q = taken[0][0] if taken else "common"
         q_name = str(CAT.QUALITIES.get(used_q, CAT.QUALITIES["common"]).get("name", "凡品"))
-        ingot_tier_mult = 1.0 if ingot_id == "bronze_ingot" else (2.2 if ingot_id == "iron_ingot" else 4.5)
-        gain_exp = max(6, int(round(int(SWORD_TEMPER_EXP_BY_QUAL.get(used_q, 10)) * ingot_tier_mult)))
+        u_tp, u_sp = _DC.compute_mat_temper_unit(CAT.ITEMS[ingot_id], used_q)
+        gain_exp = max(12, u_tp)
         st["gold"] = int(st.get("gold", 0)) - gold_cost
 
         cur_exp = max(0, int(fs.get("temper_exp", 0))) + gain_exp
@@ -4650,7 +4650,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             leveled += 1
         fs["forge_lv"] = lv
         fs["temper_exp"] = cur_exp
-        fs["spirit"] = int(fs.get("spirit", 0)) + 16 + gain_exp // 2 + r_stage * 10
+        fs["spirit"] = int(fs.get("spirit", 0)) + max(16, u_sp) + r_stage * 8
+        st["core_essence"] = int(st.get("core_essence", 0)) + max(1, int(CAT.ITEMS[ingot_id].get("tier", 1)))
         engine._grant_sword_art_xp(20 + gain_exp // 2 + r_stage * 8)
         engine._add_spirit_sense(8 + (12 if leveled else 0))
         engine._sync_spirit_tier()
@@ -4664,6 +4665,103 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         need_now = _sword_temper_need(lv)
         engine._log(f"⚒️ 投入【{q_name}】{CAT.ITEMS[ingot_id]['name']}，本命剑胚灵韵 +{gain_exp}（{cur_exp}/{need_now}）")
         return True, f"铸剑灵韵 +{gain_exp}（{cur_exp}/{need_now}）", extra
+
+    # 24b. xx_sword_feed_mat — Unified All-Basic-Materials Sword Furnace (ingot / ore / wood / herb / fish / mat / junk)
+    if act == "xx_sword_feed_mat":
+        item_id = str(body.get("item_id") or "").strip()
+        spec = CAT.ITEMS.get(item_id)
+        if not _DC.is_sword_feedable_spec(item_id, spec):
+            raise ValueError("该物品不可投入铸剑熔炉（珍稀妖材、朱砂、符纸与灵露受保护）")
+        pref = _normalize_craft_pref(xx.get("craft_quality_pref"))
+        exact_q = pref if pref in CAT.QUALITIES else None
+        avail = count_item(xx, item_id, quality=exact_q, include_warehouse=True, respect_locks=True)
+        if avail <= 0:
+            raise ValueError(f"当前品质筛选下暂无可投入的「{spec['name']}」")
+        raw_qty = body.get("qty", 1)
+        if str(raw_qty).lower() == "all":
+            qty = min(avail, 500)
+        else:
+            qty = max(1, min(avail, min(500, int(raw_qty or 1))))
+        taken = _consume_item_by_pref(xx, item_id, qty, pref)
+        if not taken:
+            raise ValueError(f"「{spec['name']}」库存不足或已锁定")
+        used_qty = sum(int(c) for _, c in taken)
+        tier = max(1, min(5, int(spec.get("tier", 1))))
+        temper_gain = 0
+        spirit_gain = 0
+        for uq, ucnt in taken:
+            u_tp, u_sp = _DC.compute_mat_temper_unit(spec, uq)
+            temper_gain += u_tp * int(ucnt)
+            spirit_gain += u_sp * int(ucnt)
+        if spec.get("cat") == "ingot":
+            essence_gain = max(1, used_qty * tier)
+        else:
+            essence_gain = max(1, (used_qty * tier) // 3)
+
+        fs = st["flying_sword"]
+        lv = max(0, int(fs.get("forge_lv", 0)))
+        cur_exp = max(0, int(fs.get("temper_exp", 0))) + temper_gain
+        leveled = 0
+        while cur_exp >= _sword_temper_need(lv):
+            cur_exp -= _sword_temper_need(lv)
+            lv += 1
+            leveled += 1
+        fs["forge_lv"] = lv
+        fs["temper_exp"] = cur_exp
+        fs["spirit"] = int(fs.get("spirit", 0)) + spirit_gain
+        st["core_essence"] = int(st.get("core_essence", 0)) + essence_gain
+        engine._grant_sword_art_xp(min(260, 10 + temper_gain // 4))
+        engine._add_spirit_sense(min(40, 3 + leveled * 12 + used_qty // 8))
+        engine._sync_spirit_tier()
+        xx["guide8"]["counters"]["forged_once"] += 1
+        _inc_commission(xx, "craft", 1)
+        _award_life_xp(xx, "forge", min(180, 6 + temper_gain // 5), engine=engine)
+        need_now = _sword_temper_need(lv)
+        extra["feed_result"] = {
+            "item_id": item_id,
+            "qty": used_qty,
+            "temper_gain": temper_gain,
+            "essence_gain": essence_gain,
+            "spirit_gain": spirit_gain,
+            "leveled": leveled,
+            "forge_lv": lv,
+        }
+        if leveled > 0:
+            r_title = _sword_rank_title(lv)
+            msg = f"🔥 熔入「{spec['name']}×{used_qty}」（灵韵+{temper_gain} · 丹髓+{essence_gain}），本命飞剑突破至 +{lv}（{r_title}）！"
+            engine._log(msg)
+            return True, msg, extra
+        msg = f"⚒️ 熔入「{spec['name']}×{used_qty}」→ 铸剑灵韵 +{temper_gain}（{cur_exp}/{need_now}）· 丹髓 +{essence_gain}"
+        engine._log(msg)
+        return True, msg, extra
+
+    # 24c. xx_cult_art_upgrade — Active enlightenment/upgrade for 青云吐纳诀 on the Gongfa page
+    if act == "xx_cult_art_upgrade":
+        cult = xx["cult"]
+        art_lv = max(1, int(cult.get("art_lv", 1)))
+        max_art_lv = 20 + r_stage * 10
+        if art_lv >= max_art_lv:
+            raise ValueError(f"当前境界《{cult.get('art_name', '青云吐纳诀')}》已修至上限 Lv.{max_art_lv}，突破大境后可继续精进")
+        use_manual = bool(body.get("use_manual", False))
+        art_name = str(cult.get("art_name", "青云吐纳诀"))
+        if use_manual:
+            if count_item(xx, "manual_sword_scroll", include_warehouse=True, respect_locks=True) < 1:
+                raise ValueError("行囊/灵仓中暂无「上古剑诀残卷」")
+            consume_item(xx, "manual_sword_scroll", qty=1, include_warehouse=True, respect_locks=True)
+            cult["art_lv"] = art_lv + 1
+            cult["art_xp"] = 0.0
+            msg = f"📖 研读「上古剑诀残卷」，《{art_name}》顿悟突破至 Lv.{art_lv + 1}（吐纳效率 +{(art_lv) * 4}%）！"
+            engine._log(msg)
+            return True, msg, extra
+        gold_cost = int(round(120.0 * (1.35 ** (art_lv - 1))))
+        if int(st.get("gold", 0)) < gold_cost:
+            raise ValueError(f"灵金不足（参悟升至 Lv.{art_lv + 1} 需 {gold_cost:,} 灵金）")
+        st["gold"] = int(st.get("gold", 0)) - gold_cost
+        cult["art_lv"] = art_lv + 1
+        cult["art_xp"] = 0.0
+        msg = f"✨ 凝神参悟《{art_name}》，功法晋升至 Lv.{art_lv + 1}（吐纳效率 +{(art_lv) * 4}%）！"
+        engine._log(msg)
+        return True, msg, extra
 
     # 25. xx_cast_spell — Server-authoritative single-target spell cast for click-to-lock & hotbar 1~6
     if act == "xx_cast_spell":
@@ -5735,7 +5833,8 @@ SWORD_TEMPER_EXP_BY_QUAL: dict[str, int] = {
 
 
 def _sword_temper_need(lv: int) -> int:
-    return int(round(100.0 * (1.24 ** max(0, int(lv)))))
+    # 提高整体本命剑铸阶升级难度（全基础材万材熔炉长期养成曲线）
+    return int(round(320.0 * (1.42 ** max(0, int(lv)))))
 
 
 def _sword_rank_title(lv: int) -> str:
@@ -6379,7 +6478,13 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
     cult = xx["cult"]
     art_lv = int(cult.get("art_lv", 1))
     art_next = 100.0 * (1.15 ** (art_lv - 1))
-    art_pct = int(max(0, min(100, round((float(cult.get("art_xp", 0.0)) / art_next) * 100.0))))
+    art_xp_now = float(cult.get("art_xp", 0.0))
+    art_pct = int(max(0, min(100, round((art_xp_now / art_next) * 100.0))))
+    art_max_lv = 20 + r_stage * 10
+    art_up_gold = int(round(120.0 * (1.35 ** (art_lv - 1))))
+    art_manuals = count_item(xx, "manual_sword_scroll", include_warehouse=True, respect_locks=True)
+    art_bonus_pct = min(80, (art_lv - 1) * 4)
+    art_can_up = art_lv < art_max_lv and (int(st.get("gold", 0)) >= art_up_gold or art_manuals > 0)
 
     # Sword Elements snapshot
     se = xx["sword_elements"]
@@ -6542,7 +6647,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
     inv_items = _serialize_storage(xx["inventory"], set(), r_stage=r_stage)
     wh_items = _serialize_storage(xx["warehouse"], set(xx["locks"].get("warehouse") or []), r_stage=r_stage)
 
-    # Sword forge xx view (slow-burn quality-weighted tempering)
+    # Sword forge xx view (unified all-basic-materials furnace + raised progression difficulty)
     f_lv = max(0, int((st.get("flying_sword") or {}).get("forge_lv", 0)))
     f_temper_exp = max(0, int((st.get("flying_sword") or {}).get("temper_exp", 0)))
     f_temper_need = _sword_temper_need(f_lv)
@@ -6550,6 +6655,37 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
     f_iq = 1
     f_gold = 25 + 18 * f_lv
     owned_ingot = count_item(xx, f_ingot, quality=exact_q_pref, include_warehouse=True)
+    _cat_rank = {"ingot": 0, "ore": 1, "wood": 2, "herb": 3, "fish": 4, "mat": 5, "junk": 6}
+    feedable_mats_view: list[dict] = []
+    for iid, ispec in CAT.ITEMS.items():
+        if not _DC.is_sword_feedable_spec(iid, ispec):
+            continue
+        q_avail = count_item(xx, iid, quality=exact_q_pref, include_warehouse=True, respect_locks=True)
+        if q_avail <= 0:
+            continue
+        sample_q = exact_q_pref if exact_q_pref else ("legendary" if craft_pref == "high" else "common")
+        # Use actual lowest/highest owned quality for accurate unit temper preview
+        for _cand_q in (reversed(CAT.QUALITY_ORDER) if craft_pref == "high" else CAT.QUALITY_ORDER):
+            if exact_q_pref and _cand_q != exact_q_pref:
+                continue
+            if count_item(xx, iid, quality=_cand_q, include_warehouse=True, respect_locks=True) > 0:
+                sample_q = _cand_q
+                break
+        u_tp, u_sp = _DC.compute_mat_temper_unit(ispec, sample_q)
+        cat_k = str(ispec.get("cat") or "mat")
+        feedable_mats_view.append({
+            "item_id": iid,
+            "name": str(ispec["name"]),
+            "cat": cat_k,
+            "cat_label": _DC.SWORD_FEED_CAT_LABELS.get(cat_k, "基础材"),
+            "tier": int(ispec.get("tier", 1)),
+            "qty": int(q_avail),
+            "unit_temper": int(u_tp),
+            "unit_spirit": int(u_sp),
+            "sample_qual": sample_q,
+            "sample_qual_name": str((CAT.QUALITIES.get(sample_q) or {}).get("name", "凡品")),
+        })
+    feedable_mats_view.sort(key=lambda m: (_cat_rank.get(m["cat"], 9), -m["tier"], -m["qty"], m["item_id"]))
 
     guide8_view = evaluate_guide8(st, xx)
 
@@ -6720,12 +6856,12 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         },
     }
     skill_milestones_view = [
-        {"id": "basic", "req": "炼体一层", "name": "淬锋剑斩", "key": "␣", "unlocked": True},
-        {"id": "elements", "req": "测定剑脉", "name": "五行剑诀", "key": "剑脉", "unlocked": se_chosen},
-        {"id": "spirit_q", "req": "炼体六层", "name": "剑气绝技", "key": "Q", "unlocked": q_unlocked},
-        {"id": "ult_e", "req": "炼气一层", "name": "万剑归宗", "key": "E", "unlocked": e_unlocked},
-        {"id": "slot7", "req": "筑基四层", "name": "七槽·精研", "key": "7槽", "unlocked": slot7_unlocked},
-        {"id": "slot8", "req": "金丹一层", "name": "八槽·绝学", "key": "8槽", "unlocked": slot8_unlocked},
+        {"id": "basic", "req": "炼体一层", "name": "淬锋剑斩", "key": "␣", "glyph": "斩", "tone": "ink", "desc": "基础御剑挥斩，积蓄剑意并触发连斩。", "unlocked": True},
+        {"id": "elements", "req": "测定剑脉", "name": "五行剑诀", "key": "剑脉", "glyph": "脉", "tone": "gold", "desc": "在太极八卦定主/辅灵脉，习得五行相生相克法术。", "unlocked": se_chosen},
+        {"id": "spirit_q", "req": "炼体六层", "name": "剑气绝技", "key": "Q", "glyph": "绝", "tone": "jade", "desc": "释放流派专属剑气绝技，附带破甲/回春/定身特效。", "unlocked": q_unlocked},
+        {"id": "ult_e", "req": "炼气一层", "name": "万剑归宗", "key": "E", "glyph": "万", "tone": "red", "desc": "剑意满格后召唤漫天飞剑齐发，清场妖潮或重创妖王。", "unlocked": e_unlocked},
+        {"id": "slot7", "req": "筑基四层", "name": "七槽·精研", "key": "7槽", "glyph": "七", "tone": "jade", "desc": "解锁第七法术槽位，容纳更多高阶五行连携剑诀。", "unlocked": slot7_unlocked},
+        {"id": "slot8", "req": "金丹一层", "name": "八槽·绝学", "key": "8槽", "glyph": "八", "tone": "gold", "desc": "解锁第八法术槽位，圆满全套金丹御剑法阵。", "unlocked": slot8_unlocked},
     ]
 
     # Xianyu, Monthly Card, Mall & Enhancement Resonance / Preview snapshots
@@ -6864,7 +7000,14 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "cult_art_name": str(cult.get("art_name", "青云吐纳诀")),
             "cult_art_tier": str(cult.get("art_tier", "黄阶")),
             "cult_art_lv": art_lv,
+            "cult_art_max_lv": art_max_lv,
+            "cult_art_xp": int(round(art_xp_now)),
+            "cult_art_next": int(round(art_next)),
             "cult_art_pct": art_pct,
+            "cult_art_bonus_pct": art_bonus_pct,
+            "cult_art_up_gold": art_up_gold,
+            "cult_art_manuals": art_manuals,
+            "cult_art_can_up": art_can_up,
         },
         "sword_elements": {
             "chosen": bool(se.get("chosen", False)),
@@ -7059,6 +7202,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "need_gold": f_gold,
             "can_forge": owned_ingot >= f_iq and int(st.get("gold", 0)) >= f_gold,
             "exp_by_qual": dict(SWORD_TEMPER_EXP_BY_QUAL),
+            "feedable_mats": feedable_mats_view,
         },
         "market_goods": [
             (lambda g: (

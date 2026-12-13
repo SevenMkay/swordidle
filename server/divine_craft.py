@@ -25,99 +25,175 @@ _HALL_LOCK = threading.Lock()
 # Phase 1A · 万材归炉 (Surplus Low-Tier Material Recycling into 引仙剑)
 # ---------------------------------------------------------------------------
 RECYCLE_ELIGIBLE_CATS = {"ore", "wood", "herb", "fish", "mat", "junk"}
+SWORD_FEED_ELIGIBLE_CATS = {"ingot", "ore", "wood", "herb", "fish", "mat", "junk"}
+SWORD_FEED_CAT_LABELS = {
+    "ingot": "矿锭",
+    "ore": "原矿",
+    "wood": "灵木",
+    "herb": "灵草",
+    "fish": "灵鱼",
+    "mat": "妖材",
+    "junk": "丹渣",
+}
 RECYCLE_PROTECTED_IDS = {
     "cinnabar", "talisman_paper", "jade_shard", "essence_refine_dew",
     "yao_bone_t4", "yao_blood_t4", "yao_scale_t4",
     "yao_heart_t5", "yao_horn_t5", "yao_feather_t5",
 }
+_QUAL_TEMPER_MULT = {
+    "inferior": 0.7,
+    "common": 1.0,
+    "uncommon": 1.5,
+    "rare": 2.4,
+    "epic": 3.9,
+    "legendary": 6.8,
+}
+_TIER_TEMPER_MULT = {1: 1.0, 2: 1.85, 3: 3.3, 4: 5.8, 5: 9.5}
+
+
+def compute_mat_temper_unit(spec: dict[str, Any], quality: str = "common") -> tuple[int, int]:
+    """Return (temper_exp, spirit_gain) per unit of a basic material fed into 引仙剑."""
+    cat = str(spec.get("cat") or "mat")
+    tier = max(1, min(5, int(spec.get("tier", 1))))
+    q_mult = float(_QUAL_TEMPER_MULT.get(str(quality or "common"), 1.0))
+    t_mult = float(_TIER_TEMPER_MULT.get(tier, 1.0))
+    if cat == "ingot":
+        base_tp, base_sp = 16.0, 12.0
+    elif cat == "junk":
+        base_tp, base_sp = 2.0, 2.0
+    else:
+        base_tp, base_sp = 4.0, 3.0
+    tp = max(2, int(round(base_tp * t_mult * q_mult)))
+    sp = max(2, int(round(base_sp * t_mult * q_mult)))
+    return tp, sp
+
+
+def is_sword_feedable_spec(iid: str, spec: dict[str, Any] | None) -> bool:
+    if not spec or iid in RECYCLE_PROTECTED_IDS or spec.get("rare_drop"):
+        return False
+    return str(spec.get("cat") or "") in SWORD_FEED_ELIGIBLE_CATS
+
+
+def _split_storage_key(key: str) -> tuple[str, str]:
+    s = str(key)
+    if "@" in s:
+        iid, q = s.split("@", 1)
+        return iid, q or "common"
+    if ":" in s:
+        iid, q = s.split(":", 1)
+        return iid, q or "common"
+    return s, "common"
 
 
 def preview_mat_recycle(xx: dict, catalog: Any) -> dict[str, Any]:
-    """Compute preview counts & yields for recycling surplus T1 / T2 materials into 引仙剑."""
+    """Compute preview counts & yields for batch-melting surplus basic materials into 引仙剑."""
     raw_inv = xx.get("inventory") or {}
     inv_items = raw_inv.get("items") if isinstance(raw_inv.get("items"), dict) else raw_inv
     t1_cnt = t1_es = t1_sp = t1_tp = 0
     t2_cnt = t2_es = t2_sp = t2_tp = 0
+    all_cnt = all_es = all_sp = all_tp = 0
     for key, qty in inv_items.items():
         if not isinstance(qty, (int, float)):
             continue
         q_num = int(qty or 0)
         if q_num <= 0:
             continue
-        iid = str(key).split(":", 1)[0].split("@", 1)[0]
+        iid, qual = _split_storage_key(key)
         if iid in RECYCLE_PROTECTED_IDS:
             continue
         spec = catalog.ITEMS.get(iid)
         if not spec or spec.get("rare_drop") or spec.get("cat") not in RECYCLE_ELIGIBLE_CATS:
             continue
-        t = int(spec.get("tier", 1))
+        t = max(1, min(5, int(spec.get("tier", 1))))
+        u_tp, u_sp = compute_mat_temper_unit(spec, qual)
+        es = max(1, (q_num * t) // 3)
+        sp = q_num * u_sp
+        tp = q_num * u_tp
+        all_cnt += q_num
+        all_es += es
+        all_sp += sp
+        all_tp += tp
         if t == 1:
             t1_cnt += q_num
-            t1_es += max(1, q_num // 3)
-            t1_sp += q_num * 3
-            t1_tp += q_num * 2
+            t1_es += es
+            t1_sp += sp
+            t1_tp += tp
         elif t == 2:
             t2_cnt += q_num
-            t2_es += max(1, q_num // 2)
-            t2_sp += q_num * 7
-            t2_tp += q_num * 4
+            t2_es += es
+            t2_sp += sp
+            t2_tp += tp
     return {
         "t1_count": t1_cnt, "t1_essence": t1_es, "t1_spirit": t1_sp, "t1_temper": t1_tp,
         "t2_count": t2_cnt, "t2_essence": t2_es, "t2_spirit": t2_sp, "t2_temper": t2_tp,
+        "all_count": all_cnt, "all_essence": all_es, "all_spirit": all_sp, "all_temper": all_tp,
     }
 
 
-def execute_mat_recycle(st: dict, xx: dict, catalog: Any, max_tier: int = 1) -> dict[str, Any]:
-    """Melt all eligible surplus materials with tier <= max_tier into 丹髓, 剑灵 & 铸剑灵韵."""
-    max_t = max(1, min(2, int(max_tier)))
+def execute_mat_recycle(
+    st: dict,
+    xx: dict,
+    catalog: Any,
+    max_tier: int = 1,
+    temper_need_fn: Any = None,
+) -> dict[str, Any]:
+    """Melt all eligible surplus basic materials with tier <= max_tier into 铸剑灵韵, 丹髓 & 剑灵 (auto-upgrades forge_lv)."""
+    max_t = max(1, min(5, int(max_tier)))
     raw_inv = xx.get("inventory") or {}
     inv_items = raw_inv.get("items") if isinstance(raw_inv.get("items"), dict) else raw_inv
-    to_remove: list[tuple[str, int, int]] = []
+    to_remove: list[tuple[str, int, int, dict[str, Any], str]] = []
     for key, qty in list(inv_items.items()):
         if not isinstance(qty, (int, float)):
             continue
         q_num = int(qty or 0)
         if q_num <= 0:
             continue
-        iid = str(key).split(":", 1)[0].split("@", 1)[0]
+        iid, qual = _split_storage_key(key)
         if iid in RECYCLE_PROTECTED_IDS:
             continue
         spec = catalog.ITEMS.get(iid)
         if not spec or spec.get("rare_drop") or spec.get("cat") not in RECYCLE_ELIGIBLE_CATS:
             continue
-        t = int(spec.get("tier", 1))
+        t = max(1, min(5, int(spec.get("tier", 1))))
         if t <= max_t:
-            to_remove.append((key, q_num, t))
+            to_remove.append((key, q_num, t, spec, qual))
 
     if not to_remove:
-        raise ValueError(f"随身行囊中暂无可归炉的 {max_t} 阶及以下闲置基础材料")
+        lbl = "闲置基础材料" if max_t >= 5 else f"{max_t} 阶及以下闲置基础材料"
+        raise ValueError(f"随身行囊中暂无可入炉的{lbl}")
 
     total_qty = 0
     essence_gain = 0
     spirit_gain = 0
     temper_gain = 0
-    for key, q_num, t in to_remove:
+    for key, q_num, t, spec, qual in to_remove:
         inv_items.pop(key, None)
         total_qty += q_num
-        if t == 1:
-            essence_gain += max(1, q_num // 3)
-            spirit_gain += q_num * 3
-            temper_gain += q_num * 2
-        else:
-            essence_gain += max(1, q_num // 2)
-            spirit_gain += q_num * 7
-            temper_gain += q_num * 4
+        u_tp, u_sp = compute_mat_temper_unit(spec, qual)
+        essence_gain += max(1, (q_num * t) // 3)
+        spirit_gain += q_num * u_sp
+        temper_gain += q_num * u_tp
 
     st["core_essence"] = int(st.get("core_essence", 0)) + essence_gain
     fs = st.setdefault("flying_sword", {})
     fs["spirit"] = int(fs.get("spirit", 0)) + spirit_gain
-    sf = xx.setdefault("sword_forge", {})
-    sf["temper_exp"] = int(sf.get("temper_exp", 0)) + temper_gain
+    lv = max(0, int(fs.get("forge_lv", 0)))
+    cur_exp = max(0, int(fs.get("temper_exp", 0))) + temper_gain
+    need_fn = temper_need_fn or (lambda x: int(round(320.0 * (1.42 ** max(0, int(x))))))
+    leveled = 0
+    while cur_exp >= int(need_fn(lv)):
+        cur_exp -= int(need_fn(lv))
+        lv += 1
+        leveled += 1
+    fs["forge_lv"] = lv
+    fs["temper_exp"] = cur_exp
     return {
         "melted_qty": total_qty,
         "essence_gain": essence_gain,
         "spirit_gain": spirit_gain,
         "temper_gain": temper_gain,
+        "leveled": leveled,
+        "forge_lv": lv,
     }
 
 

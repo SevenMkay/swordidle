@@ -149,25 +149,11 @@
     { key: 'treasure', label: '罗盘', skill: '堪舆寻宝' },
   ];
 
-  const MOB_SPRITES = [
-    [/枯槐妖王|妖莲|莲|花|藤/, './assets/pixel-atlas/mobs/plant.png'],
-    [/蛟龙|龙/, './assets/pixel-atlas/mobs/dragon.png'],
-    [/魔尊|古魔/, './assets/pixel-atlas/mobs/demon.png'],
-    [/剑骨|骷髅/, './assets/pixel-atlas/mobs/skeleton.png'],
-    [/玄猿|雪猿|石|巨像/, './assets/pixel-atlas/mobs/golem.png'],
-    [/枯木|槐|稻草|傀/, './assets/pixel-atlas/mobs/scarecrow.png'],
-    [/蟾|蛤蟆|蛙/, './assets/pixel-atlas/mobs/lizard.png'],
-    [/狸|山魈|猫|狐/, './assets/pixel-atlas/mobs/fox.png'],
-    [/玄蛛|毒母|蜘蛛/, './assets/pixel-atlas/mobs/spider.png'],
-    [/妖卒|妖将|黑风/, './assets/pixel-atlas/mobs/orc.png'],
-    [/尸傀|僵尸/, './assets/pixel-atlas/mobs/zombie.png'],
-    [/妖彘|野猪/, './assets/pixel-atlas/mobs/boar.png'],
-  ];
-
-  function mobSpriteUrl(name) {
-    const s = String(name || '');
-    for (const [re, url] of MOB_SPRITES) if (re.test(s)) return url;
-    return './assets/pixel-atlas/mobs/scarecrow.png';
+  function mobSpriteUrl(name, species) {
+    if (root.SongUiV2 && typeof root.SongUiV2.resolveMobArtUrl === 'function') {
+      return root.SongUiV2.resolveMobArtUrl(name, species);
+    }
+    return './assets/mob-ink/mob_bamboo_puppet.png?v=mob1';
   }
 
   function itemIconUrl(slot, name, tierOrItem) {
@@ -3791,7 +3777,7 @@
     const areaSpecies = state.world?.target?.species || curAreaObj?.species || '';
 
     const cfg = {
-      spriteUrl: mobSpriteUrl(tgt.name),
+      spriteUrl: mobSpriteUrl(tgt.name, areaSpecies),
       areaId: zone.area,
       areaName: tgt.name,
       areaSpecies,
@@ -9638,16 +9624,19 @@
     const subNow = Number(bt.sub_layer ?? asc.sub_layer ?? evo.sub_layer ?? 1);
     const maxLayer = Number(bt.max_layer ?? evo.max_layer ?? 9);
     const realmLabel = String(bt.realm_name || asc.realm_name || realmByLevel(ab.lv));
-    const seg = ['realm', 'elements', 'sword'].includes(state.cultivateSeg) ? state.cultivateSeg : 'realm';
+    const seg = ['realm', 'gongfa', 'elements', 'sword'].includes(state.cultivateSeg) ? state.cultivateSeg : 'realm';
     state.cultivateSeg = seg;
     const bgData = xx.bagua || {};
     const bgHasAlert = !bgData.polarity || Number(bgData.points_avail || 0) > 0;
+    const sectTechs = Array.isArray(w.sect?.techs) ? w.sect.techs : [];
+    const gfHasAlert = Boolean(bt.cult_art_can_up) || sectTechs.some((t) => Boolean(t.can_learn));
 
     const segBarHtml = `
-      <div class="web-seg-bar is-3 cult-seg-bar" role="tablist" aria-label="修行分页">
-        <button type="button" class="web-seg-btn ${seg === 'realm' ? 'is-active' : ''}" data-cult-seg="realm" role="tab" aria-selected="${seg === 'realm'}"><span>境界破境</span>${bt.can_break_layer || bt.can_tribulation ? '<i class="cult-tab-dot is-jade" aria-hidden="true"></i>' : ''}</button>
-        <button type="button" class="web-seg-btn ${seg === 'elements' ? 'is-active' : ''}" data-cult-seg="elements" role="tab" aria-selected="${seg === 'elements'}"><span>太极八卦</span>${bgHasAlert ? '<i class="cult-tab-dot is-crimson" aria-hidden="true"></i>' : ''}</button>
-        <button type="button" class="web-seg-btn ${seg === 'sword' ? 'is-active' : ''}" data-cult-seg="sword" role="tab" aria-selected="${seg === 'sword'}"><span>本命锻剑</span></button>
+      <div class="web-seg-bar is-4 cult-seg-bar" role="tablist" aria-label="修行分页">
+        <button type="button" class="web-seg-btn ${seg === 'realm' ? 'is-active' : ''}" data-cult-seg="realm" role="tab" aria-selected="${seg === 'realm'}"><span>境界</span>${bt.can_break_layer || bt.can_tribulation ? '<i class="cult-tab-dot is-jade" aria-hidden="true"></i>' : ''}</button>
+        <button type="button" class="web-seg-btn ${seg === 'gongfa' ? 'is-active' : ''}" data-cult-seg="gongfa" role="tab" aria-selected="${seg === 'gongfa'}"><span>功法</span>${gfHasAlert ? '<i class="cult-tab-dot is-jade" aria-hidden="true"></i>' : ''}</button>
+        <button type="button" class="web-seg-btn ${seg === 'elements' ? 'is-active' : ''}" data-cult-seg="elements" role="tab" aria-selected="${seg === 'elements'}"><span>八卦</span>${bgHasAlert ? '<i class="cult-tab-dot is-crimson" aria-hidden="true"></i>' : ''}</button>
+        <button type="button" class="web-seg-btn ${seg === 'sword' ? 'is-active' : ''}" data-cult-seg="sword" role="tab" aria-selected="${seg === 'sword'}"><span>锻剑</span></button>
       </div>
     `;
 
@@ -9833,48 +9822,6 @@
 
         <section class="web-core-card xx-card">
           <div class="v-card-head">
-            <div class="v-card-title">${uiIcoBox('realm', 'jade')}<span>吐纳功法</span></div>
-            <div style="display:inline-flex;align-items:center;gap:5px;">
-              <span class="v-pill is-jade">+${expPerHr.toFixed(1)} 修/时</span>
-              <button type="button" class="ink-help-btn" data-help-topic="realm" title="查看境界与吐纳说明">?</button>
-            </div>
-          </div>
-          <div class="xx-art-row">
-            <div class="xx-art-meta">
-              <strong>${esc(bt.cult_art_name || '青云吐纳诀')}</strong>
-              <span class="v-pill">${esc(bt.cult_art_tier || '黄阶')} · Lv.${bt.cult_art_lv || 1}</span>
-            </div>
-            <span class="xx-muted-txt">熟练 ${bt.cult_art_pct || 0}%</span>
-          </div>
-          <div class="v-prog-bar" style="margin:5px 0 8px;">
-            <div class="v-prog-fill is-jade" style="width:${bt.cult_art_pct || 0}%"></div>
-          </div>
-          <div class="xx-quota-strip">
-            <span>修为丹额度</span>
-            <b>已服 ${bt.daily_cult_pill_used ?? 0} · 余 ${bt.daily_cult_pill_quota ?? 50} / ${bt.daily_cult_pill_max ?? 150}</b>
-          </div>
-        </section>
-
-        <section class="web-core-card xx-card">
-          <div class="v-card-head">
-            <div class="v-card-title">${uiIcoBox('sword', 'jade')}<span>晋升悟技路标</span></div>
-            <span class="v-pill">随境渐悟</span>
-          </div>
-          <div class="xx-skill-roadmap">
-            ${(Array.isArray(bt.skill_milestones) ? bt.skill_milestones : []).map((m) => `
-              <div class="xx-skill-mile ${m.unlocked ? 'is-done' : ''}">
-                <div class="xx-skill-mile-top">
-                  <span class="xx-skill-mile-key">${esc(m.key)}</span>
-                  <strong>${esc(m.name)}</strong>
-                </div>
-                <span class="xx-skill-mile-req">${m.unlocked ? '✓ 已悟' : esc(m.req)}</span>
-              </div>
-            `).join('')}
-          </div>
-        </section>
-
-        <section class="web-core-card xx-card">
-          <div class="v-card-head">
             <div class="v-card-title">${uiIcoBox('evolution', 'gold')}<span>仙途十境</span></div>
             <span class="v-pill">${rStage + 1}/10境</span>
           </div>
@@ -9883,6 +9830,153 @@
               <div class="v2-ladder-bead ${idx < rStage ? 'is-done' : idx === rStage ? 'is-cur' : ''}">
                 <span class="v2-ladder-dot" aria-hidden="true"></span>
                 <span class="v2-ladder-lbl">${esc(nm)}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="gf-sect-hint">
+            <span>吐纳功法、宗门心法与晋升悟技已整合至【功法】页</span>
+            <button type="button" class="btn-ink btn-xs is-primary" data-cult-seg="gongfa">前往功法 ›</button>
+          </div>
+        </section>
+      `;
+      return;
+    }
+
+    // ==================== TAB 2: 功法（吐纳诀 · 宗门心法 · 晋升悟技） ====================
+    if (seg === 'gongfa') {
+      const expPerHr = Number(sched.exp_per_hr || 0);
+      const artLv = Number(bt.cult_art_lv || 1);
+      const artMaxLv = Number(bt.cult_art_max_lv || (20 + rStage * 10));
+      const artPct = Math.min(100, Number(bt.cult_art_pct || 0));
+      const artBonusPct = Number(bt.cult_art_bonus_pct ?? Math.min(80, Math.max(0, artLv - 1) * 4));
+      const artUpGold = Number(bt.cult_art_up_gold || Math.round(120 * Math.pow(1.35, Math.max(0, artLv - 1))));
+      const artManuals = Number(bt.cult_art_manuals || 0);
+      const artMaxed = artLv >= artMaxLv;
+      const canUpGold = !artMaxed && gold >= artUpGold;
+      const canUpManual = !artMaxed && artManuals > 0;
+      const sc = w.sect || {};
+      const contrib = Number(sc.contrib || 0);
+      const allStore = [
+        ...(Array.isArray(xx.inventory?.items) ? xx.inventory.items : []),
+        ...(Array.isArray(xx.warehouse?.items) ? xx.warehouse.items : []),
+      ];
+      const cultPill = allStore.find((it) => it && it.cat === 'pill_cult' && Number(it.qty || 0) > 0) || null;
+      const milestones = Array.isArray(bt.skill_milestones) ? bt.skill_milestones : [];
+
+      body.innerHTML = `
+        ${segBarHtml}
+
+        <section class="web-core-card xx-card gf-section">
+          <div class="v-card-head">
+            <div class="v-card-title">${uiIcoBox('realm', 'jade')}<span>本命吐纳主功法</span></div>
+            <span class="v-pill is-jade">+${expPerHr >= 100 ? fmtNum(expPerHr) : expPerHr.toFixed(1).replace(/\.0$/, '')} 修/时</span>
+          </div>
+
+          <div class="gf-card is-hero">
+            <div class="gf-icon-col">
+              <div class="gf-seal-box is-jade" aria-hidden="true">
+                吐
+                <span class="gf-lv-badge">Lv.${artLv}</span>
+              </div>
+              <span class="v-pill is-gold" style="font-size:9.5px;padding:1px 5px;">${esc(bt.cult_art_tier || '黄阶')}</span>
+            </div>
+            <div class="gf-body-col">
+              <div class="gf-head">
+                <strong class="gf-title">${esc(bt.cult_art_name || '青云吐纳诀')}</strong>
+                <span class="v-pill is-jade">效率 +${artBonusPct}%</span>
+              </div>
+              <div class="gf-desc">静修打坐或参悟残卷可精进本命吐纳，每级永久提升吐纳修为速率 +4%（当前上限 Lv.${artMaxLv}）。</div>
+              <div class="gf-prog-row">
+                <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${artPct}%"></div></div>
+                <span class="gf-prog-txt">熟练 ${artPct}%</span>
+              </div>
+              <div class="gf-foot">
+                <span class="gf-meta-txt">修为丹余 ${Number(bt.daily_cult_pill_quota ?? 50).toFixed(1).replace(/\.0$/, '')}/${Number(bt.daily_cult_pill_max ?? 150).toFixed(0)}</span>
+                <div class="gf-acts">
+                  ${cultPill ? `<button type="button" class="btn-ink btn-xs" data-xx-use-item="${esc(cultPill.item_id)}" data-xx-item-qual="${esc(cultPill.quality || 'common')}">服${esc(cultPill.name)}(${cultPill.qty})</button>` : ''}
+                  ${canUpManual ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-cult-art-up="manual">残卷顿悟(×${artManuals})</button>` : ''}
+                  <button type="button" class="btn-ink btn-xs ${canUpGold ? 'is-primary' : ''}" data-xx-cult-art-up="gold" ${canUpGold ? '' : 'disabled'}>
+                    ${artMaxed ? '已达本境上限' : `参悟升级 (${fmtNum(artUpGold)}金)`}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="web-core-card xx-card gf-section">
+          <div class="v-card-head">
+            <div class="v-card-title">${uiIcoBox('rune', 'gold')}<span>宗门秘传心法（退宗保留）</span></div>
+            <div style="display:inline-flex;align-items:center;gap:5px;">
+              <span class="v-pill is-gold">贡献 ${fmtNum(contrib)}</span>
+              <button type="button" class="btn-ink btn-xs" data-go-sect="1">宗门赚贡 ›</button>
+            </div>
+          </div>
+          <div class="gf-list">
+            ${sectTechs.map((t) => {
+              const lv = Number(t.lv || 0);
+              const maxLv = Number(t.max_lv || 10);
+              const maxed = lv >= maxLv;
+              const canLearn = Boolean(t.can_learn);
+              const pct = Math.min(100, Math.round((lv / Math.max(1, maxLv)) * 100));
+              return `
+                <div class="gf-card ${lv > 0 ? 'is-done' : ''}">
+                  <div class="gf-icon-col">
+                    <div class="gf-seal-box is-${esc(t.tone || 'jade')}" aria-hidden="true">
+                      ${esc(t.glyph || '诀')}
+                      <span class="gf-lv-badge">Lv.${lv}</span>
+                    </div>
+                  </div>
+                  <div class="gf-body-col">
+                    <div class="gf-head">
+                      <strong class="gf-title">${esc(t.name)}</strong>
+                      <span class="v-pill is-jade">已生效 +${Number(t.bonus_pct || 0)}%</span>
+                    </div>
+                    <div class="gf-desc">${esc(t.desc || '')}</div>
+                    <div class="gf-prog-row">
+                      <div class="v-prog-bar"><div class="v-prog-fill is-gold" style="width:${pct}%"></div></div>
+                      <span class="gf-prog-txt">${lv}/${maxLv}级</span>
+                    </div>
+                    <div class="gf-foot">
+                      <span class="gf-meta-txt">${maxed ? '心法圆满 · 永久加持' : `下级 +${Number(t.per_lv_pct || 2)}%`}</span>
+                      <button type="button" class="btn-ink btn-xs ${canLearn ? 'is-primary' : ''}" data-sect-learn-tech="${esc(t.id)}" ${canLearn ? '' : 'disabled'}>
+                        ${maxed ? '已臻圆满' : `研习晋升 (${fmtNum(t.cost_contrib || 0)}贡)`}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+
+        <section class="web-core-card xx-card gf-section">
+          <div class="v-card-head">
+            <div class="v-card-title">${uiIcoBox('sword', 'jade')}<span>晋升悟技（随境渐悟）</span></div>
+            <span class="v-pill">${milestones.filter((m) => m.unlocked).length}/${milestones.length} 已悟</span>
+          </div>
+          <div class="gf-list">
+            ${milestones.map((m) => `
+              <div class="gf-card ${m.unlocked ? 'is-done' : 'is-locked'}">
+                <div class="gf-icon-col">
+                  <div class="gf-seal-box ${m.unlocked ? `is-${esc(m.tone || 'jade')}` : 'is-muted'}" aria-hidden="true">
+                    ${esc(m.glyph || m.key || '技')}
+                    <span class="gf-lv-badge">${esc(m.key || '')}</span>
+                  </div>
+                </div>
+                <div class="gf-body-col">
+                  <div class="gf-head">
+                    <strong class="gf-title">${esc(m.name)}</strong>
+                    <span class="v-pill ${m.unlocked ? 'is-jade' : ''}">${m.unlocked ? '✓ 已领悟' : esc(m.req)}</span>
+                  </div>
+                  <div class="gf-desc">${esc(m.desc || `达到「${m.req}」即可自动领悟此剑道神通。`)}</div>
+                  ${!m.unlocked && m.id === 'elements' ? `
+                    <div class="gf-foot">
+                      <span class="gf-meta-txt">需测定五行灵脉</span>
+                      <button type="button" class="btn-ink btn-xs is-primary" data-cult-seg="elements">前往八卦 ›</button>
+                    </div>
+                  ` : ''}
+                </div>
               </div>
             `).join('')}
           </div>
@@ -10235,34 +10329,74 @@
           <span class="bagua-soul-chip">剑魂代劳效率 <b>${swSoulEff}%</b> (+3%/级)</span>
         </div>
 
-        <div class="xx-forge-box">
-          <div class="xx-forge-row">
-            <span>铸剑灵韵 (+${forgeLv} → +${forgeLv + 1})</span>
-            <b class="web-num-gold">${fmtNum(swTemperExp)} / ${fmtNum(swTemperNeed)} (${swTemperPct}%)</b>
-          </div>
-          <div class="v-prog-bar" style="margin:4px 0 6px;"><div class="v-prog-fill is-gold" style="width:${swTemperPct}%"></div></div>
-          <div class="xx-cq-row" style="margin-bottom:6px;">
-            ${[
-              { id: 'low', lbl: '优先低品' },
-              { id: 'high', lbl: '优先高品' },
-              { id: 'common', lbl: '凡品+10' },
-              { id: 'uncommon', lbl: '良品+16' },
-              { id: 'rare', lbl: '珍品+26' },
-              { id: 'epic', lbl: '宝品+44' },
-              { id: 'legendary', lbl: '仙品+80' },
-            ].map((opt) => `<button type="button" class="xx-cq-chip is-q-${opt.id} ${swQualPref === opt.id ? 'is-active' : ''}" data-xx-craft-qual="${opt.id}">${opt.lbl}</button>`).join('')}
-          </div>
-          <div class="xx-forge-mats">
-            <span class="xx-ing-chip ${ownedIngot >= needIngot ? 'is-ok' : 'is-lack'}">${esc(needIngotName)} ${ownedIngot}/${needIngot}</span>
-            <span class="xx-ing-chip ${gold >= needGold ? 'is-ok' : 'is-lack'}">灵金 ${fmtNum(gold)}/${fmtNum(needGold)}</span>
-          </div>
-          <div class="xx-break-acts">
-            <button type="button" class="btn-ink ${canForgeXx ? 'is-primary' : ''}" style="flex:1;" data-xx-sword-forge="1" ${canForgeXx ? '' : 'disabled'}>
-              投料铸剑 · 消耗 1 矿锭
-            </button>
-            <button type="button" class="btn-ink" data-xx-jump-dongfu="forge">去熔炼矿锭</button>
-          </div>
-        </div>
+        ${(() => {
+          const feedMats = Array.isArray(sf.feedable_mats) ? sf.feedable_mats : [];
+          const mr = xx.mat_recycle_preview || {};
+          const t1 = Number(mr.t1_count || 0);
+          const t2 = Number(mr.t2_count || 0);
+          const allIdle = Number(mr.all_count ?? (t1 + t2));
+          return `
+            <div class="sf-furnace-box" id="web-sword-furnace">
+              <div class="sf-furnace-head">
+                <span>引仙剑 · 万材熔炉淬炼（可投全部基础材）</span>
+                <b class="web-num-gold">${fmtNum(swTemperExp)} / ${fmtNum(swTemperNeed)} (${swTemperPct}%)</b>
+              </div>
+              <div class="v-prog-bar" style="margin:0;"><div class="v-prog-fill is-gold" style="width:${swTemperPct}%"></div></div>
+              <div class="xx-cq-row" style="margin:0;">
+                ${[
+                  { id: 'low', lbl: '优先低品' },
+                  { id: 'high', lbl: '优先高品' },
+                  { id: 'common', lbl: '凡品' },
+                  { id: 'uncommon', lbl: '良品' },
+                  { id: 'rare', lbl: '珍品' },
+                  { id: 'epic', lbl: '宝品' },
+                  { id: 'legendary', lbl: '仙品' },
+                ].map((opt) => `<button type="button" class="xx-cq-chip is-q-${opt.id} ${swQualPref === opt.id ? 'is-active' : ''}" data-xx-craft-qual="${opt.id}">${opt.lbl}</button>`).join('')}
+              </div>
+              <div class="sf-mat-list">
+                ${feedMats.length ? feedMats.map((m) => `
+                  <div class="sf-mat-row ${m.cat === 'ingot' ? 'is-ingot' : ''}">
+                    <div class="sf-mat-info">
+                      <div class="sf-mat-top">
+                        <span class="sf-mat-tag">${esc(m.tier)}阶·${esc(m.cat_label)}</span>
+                        <strong class="sf-mat-name">${esc(m.name)}</strong>
+                        <span class="sf-mat-sub">×${fmtNum(m.qty)}</span>
+                      </div>
+                      <div class="sf-mat-sub">每份灵韵 +${m.unit_temper} · 剑魂 +${m.unit_spirit}（${esc(m.sample_qual_name)}优先）</div>
+                    </div>
+                    <div class="sf-mat-acts">
+                      <button type="button" class="btn-ink btn-xs" data-xx-sword-feed="${esc(m.item_id)}" data-feed-qty="1">+1</button>
+                      ${m.qty >= 10 ? `<button type="button" class="btn-ink btn-xs" data-xx-sword-feed="${esc(m.item_id)}" data-feed-qty="10">+10</button>` : ''}
+                      <button type="button" class="btn-ink btn-xs is-primary" data-xx-sword-feed="${esc(m.item_id)}" data-feed-qty="all">全投</button>
+                    </div>
+                  </div>
+                `).join('') : `
+                  <div style="font-size:11px;color:#787064;text-align:center;padding:8px 0;">
+                    当前品质筛选下暂无可入炉基础材（矿锭/原矿/灵木/灵草/灵鱼/妖兽基础材/丹渣皆可淬剑）
+                    <button type="button" class="xx-mini-link" data-xx-jump-dongfu="gather" style="margin-left:6px;">去洞府采集 ›</button>
+                  </div>
+                `}
+              </div>
+              <div class="sf-batch-bar">
+                <div class="sf-batch-head">
+                  <span>一键万材归炉（自动融行囊闲材升剑阶 · 附赠丹髓）</span>
+                  <span>保护矿锭/朱砂/符纸/妖皇材</span>
+                </div>
+                <div class="sf-batch-btns">
+                  <button type="button" class="btn-ink btn-xs ${t1 > 0 ? 'is-primary' : ''}" data-recycle-mats="1" ${t1 > 0 ? '' : 'disabled'}>
+                    归炉一阶(${t1}) · +${fmtNum(mr.t1_temper || 0)}韵
+                  </button>
+                  <button type="button" class="btn-ink btn-xs" data-recycle-mats="2" ${(t1 + t2) > 0 ? '' : 'disabled'}>
+                    一二阶(${t1 + t2}) · +${fmtNum((mr.t1_temper || 0) + (mr.t2_temper || 0))}韵
+                  </button>
+                  <button type="button" class="btn-ink btn-xs" data-recycle-mats="5" ${allIdle > 0 ? '' : 'disabled'}>
+                    全部闲材(${allIdle}) · +${fmtNum(mr.all_temper || 0)}韵
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        })()}
 
         ${(() => {
           const gc = fs.guard_core || null;
@@ -10332,27 +10466,6 @@
                 `).join('') : `<div style="font-size:11px;color:#7c7468;text-align:center;padding:8px 0;">暂未收录内丹，斩杀野外妖兽或挑战四轮剑冢妖王即可掉落！</div>`}
               </div>
             </div>
-            ${(() => {
-              const mr = xx.mat_recycle_preview || {};
-              const t1 = Number(mr.t1_count || 0);
-              const t2 = Number(mr.t2_count || 0);
-              return `
-                <div class="recycle-mats-box" id="web-sword-recycle-mats">
-                  <div class="recycle-mats-head">
-                    <span>引仙剑 · 万材归炉（旧材回收）</span>
-                    <span class="v-pill" style="font-size:10px;">安全保留朱砂/符纸/妖材/稀材</span>
-                  </div>
-                  <div class="recycle-mats-acts">
-                    <button type="button" class="btn-ink btn-xs ${t1 > 0 ? 'is-primary' : ''}" style="flex:1;" data-recycle-mats="1" ${t1 > 0 ? '' : 'disabled'}>
-                      归炉一阶旧材(${t1}) → 髓+${mr.t1_essence || 0}·灵韵+${mr.t1_temper || 0}
-                    </button>
-                    <button type="button" class="btn-ink btn-xs" style="flex:1;" data-recycle-mats="2" ${(t1 + t2) > 0 ? '' : 'disabled'}>
-                      归炉一二阶(${t1 + t2}) → 髓+${(mr.t1_essence || 0) + (mr.t2_essence || 0)}
-                    </button>
-                  </div>
-                </div>
-              `;
-            })()}
           `;
         })()}
       </section>
@@ -13412,37 +13525,11 @@
     const viewMode = (joined && state.sectView === 'catalog') ? 'catalog' : (joined ? 'mine' : 'catalog');
     state.sectView = viewMode;
 
-    const techsHtml = `
-      <section class="web-core-card">
-        <div class="v-card-head">
-          <div class="v-card-title">
-            <span class="sect-chop is-sm is-ink" aria-hidden="true">诀</span>
-            <span>宗门秘传心法（退宗永久保留）</span>
-          </div>
-          <span class="v-pill is-gold">贡献 ${fmtNum(contrib)}</span>
-        </div>
-        <div class="sect-grid-2">
-          ${techs.map((t) => {
-            const maxed = Number(t.lv || 0) >= Number(t.max_lv || 10);
-            const canLearn = Boolean(t.can_learn);
-            return `
-              <div class="sect-tech-card">
-                <div class="sect-item-head">
-                  <span class="sect-chop is-sm is-${esc(t.tone || 'jade')}">${esc(t.glyph || '诀')}</span>
-                  <div class="sect-item-meta">
-                    <strong>${esc(t.name)} Lv.${Number(t.lv || 0)}/${Number(t.max_lv || 10)}</strong>
-                    <small>已生效 +${Number(t.bonus_pct || 0)}%</small>
-                  </div>
-                </div>
-                <div class="sect-item-desc">${esc(t.desc || '')}</div>
-                <button type="button" class="btn-ink btn-xs ${canLearn ? 'is-primary' : ''}" data-sect-learn-tech="${esc(t.id)}" ${canLearn ? '' : 'disabled'}>
-                  ${maxed ? '已臻圆满' : `研习（${fmtNum(t.cost_contrib || 0)} 贡献）`}
-                </button>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      </section>
+    const gongfaHintHtml = `
+      <div class="gf-sect-hint">
+        <span>宗门秘传心法（贡献 ${fmtNum(contrib)}）已移至【修行 → 功法】研习晋升</span>
+        <button type="button" class="btn-ink btn-xs is-primary" data-go-gongfa="1">前往功法 ›</button>
+      </div>
     `;
 
     if (joined && viewMode === 'mine') {
@@ -13532,9 +13619,8 @@
               `;
             }).join('')}
           </div>
+          ${gongfaHintHtml}
         </section>
-
-        ${techsHtml}
 
         <section class="web-core-card">
           <div class="v-card-head">
@@ -13604,8 +13690,8 @@
             <button type="button" class="btn-ink btn-xs is-primary" data-sect-create="1" ${gold >= createCost ? '' : 'disabled'}>开宗立派</button>
           </div>
         </div>
+        ${gongfaHintHtml}
       </section>
-      ${techsHtml}
     `;
   }
 
@@ -13987,7 +14073,7 @@
         return `
           <div class="codex-item ${m.unlocked ? 'is-unlocked' : 'is-locked'}">
             <span class="codex-corner">${m.unlocked ? '✓' : '🔒'}</span>
-            <div class="codex-thumb"><img src="${esc(mobSpriteUrl(nm))}" alt="${esc(nm)}"></div>
+            <div class="codex-thumb"><img src="${esc(mobSpriteUrl(nm, m.species || m.id))}" alt="${esc(nm)}"></div>
             <div class="codex-item-meta">
               <strong>${esc(nm)}</strong>
               <small>${esc(loreText(m.sub || m.tag || '山海妖物'))}</small>
@@ -16170,11 +16256,39 @@
       const cultSegBtn = e.target.closest('[data-cult-seg]');
       if (cultSegBtn) {
         const nextSeg = cultSegBtn.dataset.cultSeg;
-        if (['realm', 'elements', 'sword'].includes(nextSeg) && state.cultivateSeg !== nextSeg) {
+        if (['realm', 'gongfa', 'elements', 'sword'].includes(nextSeg) && state.cultivateSeg !== nextSeg) {
           state.cultivateSeg = nextSeg;
           state.meridianRepickOpen = false;
           playSwordChime('normal');
           renderDrawer(true);
+        }
+        return;
+      }
+      if (e.target.closest('[data-go-gongfa]')) {
+        state.cultivateSeg = 'gongfa';
+        openDrawer('cultivate');
+        playSwordChime('normal');
+        return;
+      }
+      if (e.target.closest('[data-go-sect]')) {
+        openDrawer('sect');
+        playSwordChime('normal');
+        return;
+      }
+      const cultArtUpBtn = e.target.closest('[data-xx-cult-art-up]');
+      if (cultArtUpBtn && !cultArtUpBtn.disabled) {
+        const mode = String(cultArtUpBtn.dataset.xxCultArtUp || 'gold');
+        const res = await doAction('xx_cult_art_upgrade', { use_manual: mode === 'manual' });
+        if (res) { triggerSpiritBurstFx(); playSwordChime('victory'); state.lastDrawerRenderKey = ''; renderDrawer(true); }
+        return;
+      }
+      const quickUseBtn = e.target.closest('[data-xx-use-item]');
+      if (quickUseBtn && !quickUseBtn.disabled) {
+        const item_id = String(quickUseBtn.dataset.xxUseItem || '');
+        const quality = String(quickUseBtn.dataset.xxItemQual || 'common');
+        if (item_id) {
+          const res = await doAction('xx_bag_use', { item_id, quality, qty: 1 });
+          if (res) { triggerSpiritBurstFx(); playSwordChime('victory'); state.lastDrawerRenderKey = ''; renderDrawer(true); }
         }
         return;
       }
@@ -16404,7 +16518,19 @@
         return;
       }
 
-      // 矿锭锻剑
+      // 全基础材万材熔炉淬剑
+      const xxSwordFeedBtn = e.target.closest('[data-xx-sword-feed]');
+      if (xxSwordFeedBtn && !xxSwordFeedBtn.disabled) {
+        const iid = String(xxSwordFeedBtn.dataset.xxSwordFeed || '');
+        const qty = String(xxSwordFeedBtn.dataset.feedQty || '1');
+        if (iid) {
+          const res = await doAction('xx_sword_feed_mat', { item_id: iid, qty: qty === 'all' ? 'all' : Number(qty) || 1 });
+          if (res) { triggerSpiritBurstFx(); playSwordChime('victory'); renderDrawer(true); }
+        }
+        return;
+      }
+
+      // 矿锭锻剑（兼容旧入口）
       const xxSwordForgeBtn = e.target.closest('[data-xx-sword-forge]');
       if (xxSwordForgeBtn && !xxSwordForgeBtn.disabled) {
         const res = await doAction('xx_sword_forge_xx', {});

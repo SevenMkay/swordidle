@@ -7971,9 +7971,12 @@ class SwordWorldEngine:
         elif act == "sword_recycle_mats":
             xx_st = _XX_ENG.ensure_xx_state(st)
             max_t = int(body.get("max_tier") or 1)
-            res_rec = _DC.execute_mat_recycle(st, xx_st, _XX_CAT, max_tier=max_t)
+            res_rec = _DC.execute_mat_recycle(
+                st, xx_st, _XX_CAT, max_tier=max_t, temper_need_fn=_XX_ENG._sword_temper_need
+            )
             self._sync_spirit_tier()
-            issue = f"万材归炉完成！熔炼 {res_rec['melted_qty']} 份旧材 → 丹髓 +{res_rec['essence_gain']} · 剑灵 +{res_rec['spirit_gain']} · 铸剑灵韵 +{res_rec['temper_gain']}！"
+            lv_up_msg = f" · 本命剑晋升至 +{res_rec['forge_lv']}！" if int(res_rec.get("leveled", 0)) > 0 else ""
+            issue = f"万材熔炉淬炼完成！熔入 {res_rec['melted_qty']} 份基础材 → 铸剑灵韵 +{res_rec['temper_gain']} · 丹髓 +{res_rec['essence_gain']} · 剑魂 +{res_rec['spirit_gain']}{lv_up_msg}"
             self._log(f"🔥 {issue}")
         elif act == "divine_weapon_rename":
             item_id = str(body.get("item_id") or "")
