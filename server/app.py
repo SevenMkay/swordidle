@@ -1660,6 +1660,16 @@ class SwordWorldEngine:
             "wield_seconds": 0.0,
             "spirit_sense": 0,
             "trib_pity": 0,
+            "guardian": {
+                "listed": False,
+                "success_count": 0,
+                "fail_count": 0,
+                "total_gold": 0,
+                "total_lingfu": 0,
+                "title": "",
+                "reports": [],
+                "unread_count": 0,
+            },
             "class_spec": None,
             "pending_talent_choice": False,
             "shield": 0,
@@ -1858,6 +1868,7 @@ class SwordWorldEngine:
                 st.setdefault("spirit_sense", 120 if r_st >= INCARNATE_UNLOCK_STAGE else 0)
                 st.setdefault("daily_break_pills", {"day": time.strftime("%Y-%m-%d"), "used": 0})
                 st.setdefault("trib_pity", 0)
+                self._ensure_guardian(st)
                 st.setdefault("class_spec", None)
                 st.setdefault("pending_talent_choice", False)
                 if st.get("class_spec") or int(st.get("realm_stage", 0)) < SCHOOL_UNLOCK_STAGE:
@@ -5904,12 +5915,248 @@ class SwordWorldEngine:
             "can_claim": ready,
         }
 
+    @staticmethod
+    def _guardian_title_for(success_count: int) -> str:
+        c = max(0, int(success_count or 0))
+        if c >= 30:
+            return "万劫护法圣尊"
+        if c >= 10:
+            return "镇劫剑尊"
+        if c >= 3:
+            return "护道真人"
+        if c >= 1:
+            return "护法新锐"
+        return ""
+
+    @classmethod
+    def _ensure_guardian(cls, st: dict) -> dict:
+        g = st.get("guardian")
+        if not isinstance(g, dict):
+            g = {}
+            st["guardian"] = g
+        g["listed"] = bool(g.get("listed", False))
+        g["success_count"] = max(0, int(g.get("success_count", 0) or 0))
+        g["fail_count"] = max(0, int(g.get("fail_count", 0) or 0))
+        g["total_gold"] = max(0, int(g.get("total_gold", 0) or 0))
+        g["total_lingfu"] = max(0, int(g.get("total_lingfu", 0) or 0))
+        g["title"] = cls._guardian_title_for(g["success_count"])
+        reps = g.get("reports")
+        if not isinstance(reps, list):
+            reps = []
+        g["reports"] = reps[-12:]
+        g["unread_count"] = max(0, min(len(g["reports"]), int(g.get("unread_count", 0) or 0)))
+        return g
+
+    @staticmethod
+    def _calc_guardian_bonus(g_stage: int, g_success: int, breaker_stage: int) -> int:
+        # Base +10%, scales cleanly up to +20% with guardian realm advantage and guardian experience
+        stage_adv = max(0, int(g_stage) - int(breaker_stage))
+        base_stage_b = min(4, max(0, int(g_stage)))
+        exp_b = 3 if g_success >= 10 else (2 if g_success >= 3 else (1 if g_success >= 1 else 0))
+        return int(max(10, min(20, 10 + stage_adv * 3 + base_stage_b + exp_b)))
+
+    @staticmethod
+    def _guardian_reward_for_stage(next_stage: int) -> tuple[int, int]:
+        ns = max(1, min(9, int(next_stage)))
+        return 120 + ns * 80, 12 + ns * 6
+
+    def _iter_peer_account_sources(self) -> list[tuple[str, Path, SwordWorldEngine | None]]:
+        """Return (account_id, path, live_engine_or_none) for all peer accounts in the active save scope."""
+        sources: dict[str, tuple[Path, SwordWorldEngine | None]] = {}
+        in_prod_scope = (self.save_path == SAVE_FILE) or (self.save_path.parent == SAVES_DIR)
+
+        if in_prod_scope:
+            with _SESSION_LOCK:
+                for aid, eng in _SESSION_ENGINES.items():
+                    if aid and aid != self.account_id and eng is not self:
+                        sources[aid] = (eng.save_path, eng)
+            if SAVE_FILE.exists() and self.account_id != "default" and "default" not in sources:
+                sources["default"] = (SAVE_FILE, None)
+            if SAVES_DIR.is_dir():
+                for p in sorted(SAVES_DIR.glob("*.json")):
+                    aid = p.stem
+                    if aid and aid != self.account_id and aid not in sources:
+                        sources[aid] = (p, None)
+        else:
+            # Isolated directory (unit tests / sandbox): scan sibling json saves only
+            parent = self.save_path.parent
+            if parent.is_dir():
+                for p in sorted(parent.glob("*.json")):
+                    if p.resolve() == self.save_path.resolve():
+                        continue
+                    aid = p.stem
+                    if aid and aid != self.account_id and aid not in sources:
+                        sources[aid] = (p, None)
+
+        return [(aid, p, eng) for aid, (p, eng) in sources.items()]
+
+    def _list_guardian_candidates(self, breaker_stage: int) -> list[dict]:
+        now = time.time()
+        rew_gold, rew_lf = self._guardian_reward_for_stage(breaker_stage + 1)
+        out: list[dict] = []
+        for aid, path, live_eng in self._iter_peer_account_sources():
+            data: dict | None = None
+            is_online = False
+            if live_eng is not None and hasattr(live_eng, "state") and isinstance(live_eng.state, dict):
+                data = live_eng.state
+                last_t = float(data.get("last_tick", 0) or 0)
+                is_online = (now - last_t) < 300.0
+            elif path.exists():
+                try:
+                    loaded = json.loads(path.read_text(encoding="utf-8"))
+                    if isinstance(loaded, dict):
+                        data = loaded
+                        last_t = float(data.get("last_tick", 0) or 0)
+                        is_online = (now - last_t) < 300.0
+                except Exception:
+                    data = None
+            if not data:
+                continue
+            g = data.get("guardian")
+            if not isinstance(g, dict) or not bool(g.get("listed", False)):
+                continue
+            g_stage = max(0, min(len(REALMS) - 1, int(data.get("realm_stage", 0) or 0)))
+            g_sub = max(1, min(_BC.realm_layers(g_stage), int(data.get("sub_layer", 1) or 1)))
+            g_succ = max(0, int(g.get("success_count", 0) or 0))
+            g_fail = max(0, int(g.get("fail_count", 0) or 0))
+            g_title = self._guardian_title_for(g_succ)
+            bonus_rate = self._calc_guardian_bonus(g_stage, g_succ, breaker_stage)
+            out.append({
+                "account_id": aid,
+                "name": str(data.get("name") or aid),
+                "stage": g_stage,
+                "realm_name": f"{REALMS[g_stage]['name']}·{_BC.layer_cn(g_sub)}层",
+                "online": is_online,
+                "status_label": "在线" if is_online else "离线元神",
+                "title": g_title or "挂牌道友",
+                "success_count": g_succ,
+                "fail_count": g_fail,
+                "bonus_rate": bonus_rate,
+                "reward_gold": rew_gold,
+                "reward_lingfu": rew_lf,
+            })
+        out.sort(key=lambda x: (-int(x["bonus_rate"]), -int(x["stage"]), -int(x["online"]), x["name"]))
+        return out[:24]
+
+    def _settle_guardian_outcome(
+        self,
+        guardian_id: str,
+        breaker_name: str,
+        trib_name: str,
+        to_realm: str,
+        next_stage: int,
+        success: bool,
+        final_rate: int,
+        failure_reasons: list[str],
+    ) -> dict | None:
+        gid = str(guardian_id or "").strip()
+        if not gid or gid == self.account_id:
+            return None
+        target_path: Path | None = None
+        target_eng: SwordWorldEngine | None = None
+        for aid, path, live_eng in self._iter_peer_account_sources():
+            if aid == gid:
+                target_path = path
+                target_eng = live_eng
+                break
+        if target_path is None and target_eng is None:
+            return None
+
+        rew_gold, rew_lf = self._guardian_reward_for_stage(next_stage) if success else (0, 0)
+        ts_str = time.strftime("%m-%d %H:%M")
+
+        def _apply_to_state(g_st: dict) -> dict | None:
+            g = self._ensure_guardian(g_st)
+            if not g["listed"]:
+                return None
+            if success:
+                g["success_count"] += 1
+                g["title"] = self._guardian_title_for(g["success_count"])
+                g["total_gold"] += rew_gold
+                g["total_lingfu"] += rew_lf
+                g_st["gold"] = int(g_st.get("gold", 0)) + rew_gold
+                g_st["lingfu"] = int(g_st.get("lingfu", 0)) + rew_lf
+                msg = f"为「{breaker_name}」护法渡过「{trib_name}」晋入{to_realm}！获灵金+{rew_gold}、灵元+{rew_lf}" + (f" · 称号【{g['title']}】" if g["title"] else "")
+            else:
+                g["fail_count"] += 1
+                reason_txt = "；".join(failure_reasons) if failure_reasons else "天威反噬未能破劫"
+                msg = f"为「{breaker_name}」护法渡「{trib_name}」惜败（无赏赐）。失败原因：{reason_txt}"
+            report = {
+                "id": secrets.token_hex(4),
+                "ts": round(time.time(), 1),
+                "time_str": ts_str,
+                "breaker_name": breaker_name,
+                "trib_name": trib_name,
+                "to_realm": to_realm,
+                "success": bool(success),
+                "rate": int(final_rate),
+                "reward_gold": rew_gold,
+                "reward_lingfu": rew_lf,
+                "failure_reasons": list(failure_reasons) if not success else [],
+                "message": msg,
+            }
+            g["reports"] = (g["reports"] + [report])[-12:]
+            g["unread_count"] = min(len(g["reports"]), int(g.get("unread_count", 0)) + 1)
+            logs = g_st.get("logs")
+            if isinstance(logs, list):
+                logs.append({"ts": round(time.time(), 2), "text": ("🛡️ " if success else "⚠️ ") + msg})
+                if len(logs) > 80:
+                    del logs[:-80]
+            return {
+                "account_id": gid,
+                "name": str(g_st.get("name") or gid),
+                "title": g["title"] or "挂牌道友",
+                "success_count": g["success_count"],
+                "reward_gold": rew_gold,
+                "reward_lingfu": rew_lf,
+            }
+
+        if target_eng is not None:
+            with target_eng._lock:
+                res = _apply_to_state(target_eng.state)
+                if res:
+                    target_eng._save(force=True)
+                return res
+
+        if target_path is not None and target_path.exists():
+            try:
+                loaded = json.loads(target_path.read_text(encoding="utf-8"))
+                if not isinstance(loaded, dict):
+                    return None
+                res = _apply_to_state(loaded)
+                if res:
+                    tmp = target_path.with_suffix(".tmp")
+                    tmp.write_text(json.dumps(loaded, ensure_ascii=False, indent=2), encoding="utf-8")
+                    tmp.replace(target_path)
+                return res
+            except Exception:
+                return None
+        return None
+
     def _ascension_info(self, stats: dict) -> dict:
         st = self.state
         cur_idx = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
         cur = REALMS[cur_idx]
         nxt = REALMS[cur_idx + 1] if cur_idx + 1 < len(REALMS) else None
         pity = int(st.get("trib_pity", 0))
+        g_self = self._ensure_guardian(st)
+        guardian_self_view = {
+            "listed": bool(g_self["listed"]),
+            "success_count": int(g_self["success_count"]),
+            "fail_count": int(g_self["fail_count"]),
+            "total_gold": int(g_self["total_gold"]),
+            "total_lingfu": int(g_self["total_lingfu"]),
+            "title": str(g_self["title"]),
+            "unread_count": int(g_self["unread_count"]),
+            "reports": list(reversed(g_self["reports"][-8:])),
+            "next_title": (
+                "护法新锐（1次）" if g_self["success_count"] < 1
+                else "护道真人（3次）" if g_self["success_count"] < 3
+                else "镇劫剑尊（10次）" if g_self["success_count"] < 10
+                else "万劫护法圣尊（30次）" if g_self["success_count"] < 30
+                else "已达绝巅"
+            ),
+        }
 
         if not nxt:
             return {
@@ -5926,6 +6173,9 @@ class SwordWorldEngine:
                 "pity_bonus": pity,
                 "realm_atk": stats["realm_atk"],
                 "realm_hp": stats["realm_hp"],
+                "guardian_self": guardian_self_view,
+                "guardian_candidates": [],
+                "plan": None,
                 "next": None,
             }
 
@@ -5953,9 +6203,61 @@ class SwordWorldEngine:
         can_attempt = lv_ok and exp_ok and trib_pill_ok and tb_ok and sense_ok and (int(stats["power"]) >= int(nxt["req_power"] * 0.70))
 
         ratio = int(stats["power"]) / max(1, nxt["req_power"])
-        base_rate = int(max(45, min(95, round(58 + (ratio - 0.75) * 70 + pity))))
+        power_delta = int(round((ratio - 0.75) * 70))
+        base_rate = int(max(45, min(95, round(58 + power_delta + pity))))
         has_jindan_buff = bool(st.get("dongfu_jindan_buff", False))
         elixir_rate = 100 if has_jindan_buff else min(100, base_rate + 20)
+
+        # Dual-track tribulation plan: extra pills (1.0 -> 3.0 eff, +12% per extra 1.0 eff, max +24%) + optional opted-in guardian (+10%..+20%)
+        min_pill_eff = 1.0
+        max_pill_eff = 3.0
+        per_extra_pill_bonus = 12
+        max_pill_bonus = 24
+        max_self_rate = 100 if has_jindan_buff else min(98, base_rate + max_pill_bonus)
+        guardian_candidates = self._list_guardian_candidates(cur_idx)
+        best_guardian_bonus = max((int(c["bonus_rate"]) for c in guardian_candidates), default=20)
+        max_total_rate = 100 if has_jindan_buff else min(100, base_rate + max_pill_bonus + best_guardian_bonus)
+
+        factors = [
+            {"id": "base", "label": "大境天劫基准", "value": "58%", "note": "各境渡劫基础通率"},
+            {
+                "id": "power",
+                "label": "战力抗劫修正",
+                "value": f"{'+' if power_delta >= 0 else ''}{power_delta}%",
+                "note": f"当前战力 {int(stats['power'])} / 建议 {int(nxt['req_power'])}" + ("（低于建议值将拉低成率）" if not pw_ok else "（已达稳渡标准）"),
+                "warn": not pw_ok,
+            },
+            {
+                "id": "pity",
+                "label": "历劫天道保底",
+                "value": f"+{pity}%",
+                "note": "每次失败自动叠加 +10%~15%，最高 +45%",
+            },
+            {
+                "id": "pills",
+                "label": f"多备{trib_pill_name}",
+                "value": f"0% ~ +{max_pill_bonus}%",
+                "note": f"最低 {min_pill_eff:.0f} 效力起渡，每多投 1 效力 +{per_extra_pill_bonus}%，最高投 {max_pill_eff:.0f} 效力封顶（自渡最高 {max_self_rate}%）",
+            },
+            {
+                "id": "guardian",
+                "label": "道友元神护道",
+                "value": "+10% ~ +20%",
+                "note": "邀请已同意挂牌的在线/离线道友护法；成功给护道者赏赐与称号，失败无赏但发原因战报",
+            },
+            {
+                "id": "trial",
+                "label": "升仙台交互试炼",
+                "value": "S:+25% / A:+16% / B:+8%",
+                "note": "格挡天雷并斩除心魔可提成率；若真元归零溃散则直接渡劫失败！",
+            },
+        ]
+        fail_risks = [
+            f"① 破境丹仅投最低 1 效力时成率较低（当前单丹 {base_rate}%），建议多备至 3 效力（自渡可达 {max_self_rate}%）或邀挂牌道友护法",
+            f"② 当前战力若低于推荐值（{int(nxt['req_power'])}），抗劫修正为负，失败风险显著升高",
+            "③ 升仙台试炼中未及时格挡天雷、真元归零溃散将直接导致渡劫失败，护道者亦无法获得赏赐",
+            "④ 最终成率未达 100% 时仍存在天威反噬几率；失败不降境界，每次叠加保底，下次更稳",
+        ]
 
         return {
             "stage": cur_idx,
@@ -5974,6 +6276,20 @@ class SwordWorldEngine:
             "pity_bonus": pity,
             "realm_atk": stats["realm_atk"],
             "realm_hp": stats["realm_hp"],
+            "guardian_self": guardian_self_view,
+            "guardian_candidates": guardian_candidates,
+            "plan": {
+                "min_pill_eff": min_pill_eff,
+                "max_pill_eff": max_pill_eff,
+                "owned_pill_eff": round(trib_owned_eff, 2),
+                "per_extra_pill_bonus": per_extra_pill_bonus,
+                "max_pill_bonus": max_pill_bonus,
+                "min_rate": base_rate,
+                "max_self_rate": max_self_rate,
+                "max_total_rate": max_total_rate,
+                "factors": factors,
+                "fail_risks": fail_risks,
+            },
             "next": {
                 "stage": nxt["stage"],
                 "name": nxt["name"],
@@ -6935,6 +7251,22 @@ class SwordWorldEngine:
                 st["boss_battle"] = None
                 self._log(f"已暂退剑冢，脱离与「{nm}」的对决。")
                 issue = "已安全撤出剑冢秘境"
+        elif act == "guardian_toggle":
+            g = self._ensure_guardian(st)
+            want = body.get("listed")
+            g["listed"] = (not g["listed"]) if want is None else bool(want)
+            self._save(force=True)
+            if g["listed"]:
+                issue = "已开启「护道挂牌」：在线或离线时同道均可邀请你的元神护法渡劫，成则共赢灵金、灵元与护道称号！"
+                self._log("🛡️ " + issue)
+            else:
+                issue = "已关闭「护道挂牌」，暂不再接受同道渡劫护法邀请。"
+                self._log("🛡️ " + issue)
+        elif act == "guardian_reports_read":
+            g = self._ensure_guardian(st)
+            g["unread_count"] = 0
+            self._save(force=True)
+            issue = "已阅全部护道战报。"
         elif act == "ascension_start":
             stats = self._stats()
             asc = self._ascension_info(stats)
@@ -6955,22 +7287,45 @@ class SwordWorldEngine:
             if not asc["can_attempt"]:
                 raise ValueError(f"当前战力过低（建议 {nxt['req_power']}），恐难抗天雷，请先铸剑换装！")
 
-            # 实际消耗大境界破境丹（至少 1.0 效力：优先凡丹及以上，避免白嫖渡劫）
+            # 校验可选护道道友（必须已主动挂牌）
+            req_guardian_id = str(body.get("guardian_id") or "").strip()
+            selected_guardian: dict | None = None
+            guardian_bonus = 0
+            if req_guardian_id:
+                cands = asc.get("guardian_candidates") or []
+                selected_guardian = next((c for c in cands if str(c["account_id"]) == req_guardian_id), None)
+                if selected_guardian is None:
+                    raise ValueError("所选护道道友未挂牌或已撤回护法许可，请刷新护道列表后重试")
+                guardian_bonus = int(selected_guardian.get("bonus_rate", 10))
+
+            # 解析渡劫丹投入效力（最低 1.0 起渡，最高 3.0 封顶；每多 1.0 效力 +12%，上限 +24%）
+            try:
+                raw_pill_target = float(body.get("pill_eff_target", 1.0) or 1.0)
+            except (TypeError, ValueError):
+                raw_pill_target = 1.0
+            pill_target = max(1.0, min(3.0, raw_pill_target))
+            owned_eff_now = float(nxt.get("trib_owned_eff", 0.0) or 0.0)
+            if pill_target > owned_eff_now + 1e-6:
+                pill_target = max(1.0, min(3.0, math.floor(owned_eff_now + 1e-6)))
+
+            # 实际消耗大境界破境丹（按 pill_target 效力扣除）
             xx_st_trib = _XX_ENG.ensure_xx_state(st)
             t_pid = str(nxt.get("trib_pill_id") or "")
+            consumed_pill_eff = 0.0
             if t_pid:
-                acc_eff = 0.0
                 for _q in ("common", "uncommon", "rare", "epic", "legendary", "inferior"):
-                    if acc_eff + 1e-6 >= 1.0:
+                    if consumed_pill_eff + 1e-6 >= pill_target:
                         break
                     _c = _XX_ENG.count_item(xx_st_trib, t_pid, quality=_q, include_warehouse=True)
                     if _c <= 0:
                         continue
                     _u = float(_XX_CAT.QUALITIES[_q]["mult"])
-                    _need_c = min(_c, int(math.ceil((1.0 - acc_eff - 1e-6) / _u)))
+                    _need_c = min(_c, int(math.ceil((pill_target - consumed_pill_eff - 1e-6) / _u)))
                     if _need_c > 0:
                         _XX_ENG.consume_item(xx_st_trib, t_pid, qty=_need_c, quality=_q, include_warehouse=True)
-                        acc_eff += _need_c * _u
+                        consumed_pill_eff += _need_c * _u
+            extra_pill_eff = max(0.0, min(2.0, consumed_pill_eff - 1.0))
+            extra_pill_bonus = min(24, int(round(extra_pill_eff * 12.0)))
 
             use_elixir = bool(body.get("use_body_elixir"))
             df = self._ensure_dongfu(st)
@@ -6994,9 +7349,9 @@ class SwordWorldEngine:
                     if int(st["lingfu"]) < ELIXIR_LINGFU_COST:
                         raise ValueError(f"灵元不足，祭出护体金丹需要 {ELIXIR_LINGFU_COST} 灵元")
                     st["lingfu"] -= ELIXIR_LINGFU_COST
-                    rate = asc["elixir_rate"]
+                    rate = min(100, asc["elixir_rate"] + extra_pill_bonus + guardian_bonus)
             else:
-                rate = asc["base_rate"]
+                rate = min(98, asc["base_rate"] + extra_pill_bonus + guardian_bonus)
 
             trial_played = bool(body.get("trial_played", False))
             trial_survived = bool(body.get("trial_survived", True))
@@ -7047,6 +7402,32 @@ class SwordWorldEngine:
                 success = True if jindan_protected else (roll <= rate)
             before_power = stats["power"]
 
+            failure_reasons: list[str] = []
+            if not success:
+                if trial_played and not trial_survived:
+                    failure_reasons.append("升仙台试炼中真元归零溃散，未能扛过天雷")
+                if not nxt["power_ok"]:
+                    failure_reasons.append(f"渡劫时战力（{before_power}）低于推荐值（{nxt['req_power']}）")
+                if extra_pill_bonus <= 0 and not jindan_protected:
+                    failure_reasons.append(f"{nxt['trib_pill_name']}仅投入基础 1 效力，未叠满多丹加成")
+                if not selected_guardian and not jindan_protected:
+                    failure_reasons.append("未邀请已挂牌道友元神护法")
+                if not (trial_played and not trial_survived):
+                    failure_reasons.append(f"天劫反噬（本次综合成率 {rate}%，差之毫厘）")
+
+            guardian_outcome = None
+            if selected_guardian:
+                guardian_outcome = self._settle_guardian_outcome(
+                    guardian_id=str(selected_guardian["account_id"]),
+                    breaker_name=str(st.get("name") or self.account_id),
+                    trib_name=str(nxt["trib_name"]),
+                    to_realm=str(nxt["name"]),
+                    next_stage=int(nxt["stage"]),
+                    success=success,
+                    final_rate=rate,
+                    failure_reasons=failure_reasons,
+                )
+
             if success:
                 prev_stage = int(st.get("realm_stage", 0))
                 is_incarnate = bool(nxt.get("is_sword_incarnation", False))
@@ -7069,13 +7450,14 @@ class SwordWorldEngine:
                 after_stats = self._stats()
                 st["hp"] = after_stats["max_hp"]
                 st["resting"] = False
+                guard_note = f"（得道友「{guardian_outcome['name']}」元神护道 +{guardian_bonus}%）" if guardian_outcome else ""
                 if is_incarnate:
-                    self._log(f"⚔️ 剑灵出世 · 人剑合一！肉身化作剑光融入灵剑，晋入【{nxt['name']}·一层】！")
+                    self._log(f"⚔️ 剑灵出世 · 人剑合一！肉身化作剑光融入灵剑，晋入【{nxt['name']}·一层】！{guard_note}")
                 elif st["realm_stage"] == SCHOOL_UNLOCK_STAGE:
-                    self._log("✨ 脱胎炼体，引气入剑！晋入【炼气境·一层】，开启「六大飞剑道统功法」择派，可任择一脉精修飞剑三式！")
+                    self._log(f"✨ 脱胎炼体，引气入剑！晋入【炼气境·一层】，开启「六大飞剑道统功法」择派，可任择一脉精修飞剑三式！{guard_note}")
                 else:
                     grade_note = f"（升仙台评级 {trial_grade}，额外赏赐剑魂+{trial_bonus_spirit}、灵元+{trial_bonus_lingfu}）" if trial_played and (trial_bonus_spirit > 0 or trial_bonus_lingfu > 0) else ""
-                    self._log(f"⚡ 渡劫飞升！成功抗过「{nxt['trib_name']}」，晋入【{nxt['name']}·一层】！战力 +{after_stats['power'] - before_power}！{grade_note}")
+                    self._log(f"⚡ 渡劫飞升！成功抗过「{nxt['trib_name']}」，晋入【{nxt['name']}·一层】！战力 +{after_stats['power'] - before_power}！{guard_note}{grade_note}")
                 if prev_stage < 2 and st["realm_stage"] >= 2:
                     self._log("☁️ 【筑基境】已成！现已解锁「青云仙镇 · 山海大世界」，可经村口渡口或世界地图切换御剑飞升入驻！")
                 extra["tribulation"] = {
@@ -7088,6 +7470,15 @@ class SwordWorldEngine:
                     "to_realm": nxt["name"],
                     "rate": rate,
                     "used_elixir": use_elixir,
+                    "consumed_pill_eff": round(consumed_pill_eff, 2),
+                    "extra_pill_bonus": extra_pill_bonus,
+                    "guardian_name": guardian_outcome["name"] if guardian_outcome else "",
+                    "guardian_bonus": guardian_bonus,
+                    "guardian_reward": (
+                        {"gold": guardian_outcome["reward_gold"], "lingfu": guardian_outcome["reward_lingfu"], "title": guardian_outcome["title"]}
+                        if guardian_outcome else None
+                    ),
+                    "failure_reasons": [],
                     "power_before": before_power,
                     "power_after": after_stats["power"],
                     "bonus_atk": nxt["bonus_atk"],
@@ -7103,7 +7494,7 @@ class SwordWorldEngine:
                     "trial_bonus_spirit": trial_bonus_spirit,
                     "trial_bonus_lingfu": trial_bonus_lingfu,
                 }
-                issue = f"以身化剑成功！晋入【{nxt['name']}】！" if is_incarnate else f"渡劫成功！境界晋升【{nxt['name']}】！"
+                issue = f"以身化剑成功！晋入【{nxt['name']}】！{guard_note}" if is_incarnate else f"渡劫成功！境界晋升【{nxt['name']}】！{guard_note}"
             else:
                 qi_shattered = trial_played and not trial_survived
                 pity_gain = 10 if qi_shattered else 15
@@ -7111,12 +7502,13 @@ class SwordWorldEngine:
                 consolation_spirit = 45 + int(nxt["stage"]) * 15
                 fs["spirit"] += consolation_spirit
                 self._sync_spirit_tier()
+                reason_summary = "；".join(failure_reasons[:2])
                 if qi_shattered:
-                    self._log(f"⚡ 升仙台渡劫真元溃散，未能抗过「{nxt['trib_name']}」，天道保底 +10%！")
-                    issue = f"升仙台渡劫真元溃散，未能抗过「{nxt['trib_name']}」，天道保底 +10%（累计 +{st['trib_pity']}%）"
+                    self._log(f"⚡ 升仙台渡劫真元溃散，未能抗过「{nxt['trib_name']}」，天道保底 +10%！（原因：{reason_summary}）")
+                    issue = f"升仙台渡劫真元溃散（{reason_summary}），天道保底 +10%（累计 +{st['trib_pity']}%）"
                 else:
-                    self._log(f"⚡ 渡「{nxt['trib_name']}」功亏一篑！修为无损，剑灵+{consolation_spirit}，心境磨砺下次成功率 +15%（累计 +{st['trib_pity']}%）。")
-                    issue = f"天雷余威震散灵气，剑灵+{consolation_spirit}，心境磨砺下次成功率 +{st['trib_pity']}%"
+                    self._log(f"⚡ 渡「{nxt['trib_name']}」功亏一篑！修为无损，剑灵+{consolation_spirit}，心境磨砺下次成功率 +15%（累计 +{st['trib_pity']}%）。原因：{reason_summary}")
+                    issue = f"天雷余威震散灵气（{reason_summary}），下次成率 +{st['trib_pity']}%"
                 extra["tribulation"] = {
                     "success": False,
                     "trib_name": nxt["trib_name"],
@@ -7125,6 +7517,12 @@ class SwordWorldEngine:
                     "to_realm": nxt["name"],
                     "rate": rate,
                     "used_elixir": use_elixir,
+                    "consumed_pill_eff": round(consumed_pill_eff, 2),
+                    "extra_pill_bonus": extra_pill_bonus,
+                    "guardian_name": guardian_outcome["name"] if guardian_outcome else "",
+                    "guardian_bonus": guardian_bonus,
+                    "guardian_reward": None,
+                    "failure_reasons": failure_reasons,
                     "pity_bonus": st["trib_pity"],
                     "reward_spirit": consolation_spirit,
                     "trial_played": trial_played,

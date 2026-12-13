@@ -393,11 +393,16 @@
         next.textContent='返回布阵';
       }else if(center){
         label.textContent=(n.trib_name||site.tribName)+'　·　'+(eligible?'可破境':site.stage===9?'终境试炼':'试演');
-        const cost=(n.trib_pill_name||'破境丹')+' × 1 效力'+(opts.useJindan?' · 消耗已激活的护体金丹':
-          opts.useElixir?' · 护体金丹或 '+asc.elixir_cost+' 灵元':'');
-        info.textContent=(eligible?'正式消耗 '+cost+'　|　':requirements(n)+'　')+'试演无消耗、无奖励';
+        const pillEff=Math.max(1,Math.min(3,Number(opts.pillEffTarget||1)));
+        const pillExtraBonus=Math.min(24,Math.round(Math.max(0,pillEff-1)*12));
+        const guardBonus=opts.guardianId?Math.max(0,Number(opts.guardianBonus||0)):0;
+        const estRate=opts.useJindan?100:Math.min(opts.useElixir?100:98,(opts.useElixir?asc.elixir_rate:asc.base_rate)+pillExtraBonus+guardBonus);
+        const cost=(n.trib_pill_name||'破境丹')+' × '+pillEff+' 效力'+(pillExtraBonus>0?' (+'+pillExtraBonus+'%)':'')
+          +(opts.guardianName?' · 护道「'+opts.guardianName+'」 (+'+guardBonus+'%)':'')
+          +(opts.useJindan?' · 消耗护体金丹':opts.useElixir?' · 灵元护体 '+asc.elixir_cost:'');
+        info.textContent=(eligible?'正式方案：'+cost+'　|　真元溃散将直接失败，':requirements(n)+'　')+'试演无消耗、无奖励';
         next.textContent=site.stage===9?'挑战终雷':'试演雷劫';
-        begin.textContent='正式渡劫 · '+(opts.useJindan?100:opts.useElixir?asc.elixir_rate:asc.base_rate)+'%';
+        begin.textContent='正式渡劫 · '+estRate+'%';
       }else{
         label.textContent=ready?'双仪已合　·　归阵引雷':'点亮两仪阵眼　'+s.lit.size+' / 2';
         info.textContent=ready?'入主坛后，可试演聚灵、抗雷与破劫三关':'点选阵眼御剑前往，两处皆明方可引动劫云';
@@ -459,15 +464,19 @@
       active=true;practice=rehearse;s.phase=1;
       q('.af-pre').hidden=true;
       try{
+        const pillEff=Math.max(1,Math.min(3,Number(opts.pillEffTarget||1)));
+        const pillExtraBonus=Math.min(24,Math.round(Math.max(0,pillEff-1)*12));
+        const guardBonus=opts.guardianId?Math.max(0,Number(opts.guardianBonus||0)):0;
+        const estBaseRate=opts.useJindan?100:Math.min(opts.useElixir?100:98,(opts.useElixir?asc.elixir_rate:asc.base_rate)+pillExtraBonus+guardBonus);
         const res=await root.TribulationTrial.runInteractive({
           field,practice,fromRealm:site.realm,toRealm:realms[site.stage+1]||'终境试炼',
           tribName:n.trib_name||site.tribName,bolts:n.bolts||site.bolts,
-          baseRate:opts.useJindan?100:opts.useElixir?asc.elixir_rate:asc.base_rate,
+          baseRate:estBaseRate,
           useElixir:!practice&&opts.useElixir,useJindan:!practice&&opts.useJindan,isIncarnate:n.is_sword_incarnation,
           onThunderSound:()=>opts.sound?.('crit'),onParrySound:()=>opts.sound?.('normal'),
           onVictorySound:()=>opts.sound?.('victory'),
           onSubmitResult:async stats=>practice?{success:stats.trial_survived,...stats}:
-            opts.submit({...stats,use_body_elixir:!!opts.useElixir})
+            opts.submit({...stats,use_body_elixir:!!opts.useElixir,pill_eff_target:pillEff,guardian_id:String(opts.guardianId||'')})
         });
         leave(practice?null:res);
         if(preview)opts.onReplay?.(site.stage);

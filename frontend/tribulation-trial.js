@@ -1341,21 +1341,28 @@
         const rewLingfu = Number(res.reward_lingfu || 0);
         const tBonusSpirit = Number(res.trial_bonus_spirit || 0);
         const tBonusLingfu = Number(res.trial_bonus_lingfu || 0);
+        const gRew = res.guardian_reward || null;
+        const extraPillB = Number(res.extra_pill_bonus || 0);
         rewardsHtml = `
           <div class="tt-rewards-box">
             ${pAfter > 0 ? `<div class="tt-reward-line"><span>战力飞跃</span><strong>${pBefore.toLocaleString()} → ${pAfter.toLocaleString()} (+${pDelta.toLocaleString()})</strong></div>` : ''}
             ${(bonusAtk > 0 || bonusHp > 0) ? `<div class="tt-reward-line"><span>永久攻血</span><strong>攻击 +${bonusAtk} · 气血 +${bonusHp}</strong></div>` : ''}
             <div class="tt-reward-line"><span>渡劫赏赐</span><strong>剑灵 +${rewSpirit} · 灵元 +${rewLingfu}</strong></div>
+            ${extraPillB > 0 ? `<div class="tt-reward-line"><span>多备破境丹助力</span><strong class="is-bonus">+${extraPillB}% 成率</strong></div>` : ''}
+            ${res.guardian_name && gRew ? `<div class="tt-reward-line"><span>道友护道 · ${escHtml(res.guardian_name)}</span><strong class="is-bonus">已赠灵金+${gRew.gold} · 灵元+${gRew.lingfu}${gRew.title ? ` · 【${escHtml(gRew.title)}】` : ''}</strong></div>` : ''}
             ${(tBonusSpirit > 0 || tBonusLingfu > 0) ? `<div class="tt-reward-line"><span>试炼评级 ${escHtml(grade)} 额外赏赐</span><strong class="is-bonus">剑灵 +${tBonusSpirit} · 灵元 +${tBonusLingfu}</strong></div>` : ''}
           </div>
         `;
       } else {
         const pityBonus = Number(res.pity_bonus || 0);
         const consSpirit = Number(res.reward_spirit || 0);
+        const failReasons = Array.isArray(res.failure_reasons) ? res.failure_reasons.filter(Boolean) : [];
         rewardsHtml = `
           <div class="tt-rewards-box">
             <div class="tt-reward-line"><span>天道保底</span><strong class="is-bonus">${!survived ? '真元溃散 · 保底 +10%' : '心境磨砺 · 保底 +15%'}${pityBonus > 0 ? `（累计 +${pityBonus}%）` : ''}</strong></div>
             ${consSpirit > 0 ? `<div class="tt-reward-line"><span>雷劫余韵</span><strong>慰藉剑灵 +${consSpirit} · 修为无损</strong></div>` : ''}
+            ${failReasons.length ? `<div class="tt-reward-line"><span>惜败原因</span><strong>${escHtml(failReasons.join('；'))}</strong></div>` : ''}
+            ${res.guardian_name ? `<div class="tt-reward-line"><span>护道战报</span><strong>已通知护道道友「${escHtml(res.guardian_name)}」失败原因（无赏赐）</strong></div>` : ''}
             ${res.error ? `<div class="tt-reward-line"><span>提示</span><strong class="is-bonus">${escHtml(res.error)}</strong></div>` : ''}
           </div>
         `;

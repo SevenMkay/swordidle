@@ -5574,6 +5574,9 @@
     trialAutoFinishing: false,
     codexTab: 'mobs',
     tribulating: false,
+    tribPillEffTarget: 1,
+    tribGuardianId: '',
+    showGuardianReports: false,
     lastUltAt: 0,
     combo: 0,
     comboTimer: null,
@@ -7405,8 +7408,17 @@
     state.tribulating = true;
     let result;
     try {
+      const cands = Array.isArray(asc.guardian_candidates) ? asc.guardian_candidates : [];
+      const chosenGuard = cands.find((c) => String(c.account_id) === String(state.tribGuardianId || '')) || null;
+      const ownedTribEff = Number(asc.next?.trib_owned_eff ?? 0);
+      const maxAffordEff = Math.max(1, Math.min(3, Math.floor(ownedTribEff + 1e-6)));
+      const pillEffTarget = Math.max(1, Math.min(maxAffordEff, Number(state.tribPillEffTarget || 1)));
       result = await root.InkAscension.enter({
         site, asc, useElixir, useJindan: Boolean(useJindan || asc.dongfu_jindan_buff || w.dongfu?.jindan_buff || asc.jindan_active),
+        pillEffTarget,
+        guardianId: chosenGuard ? chosenGuard.account_id : '',
+        guardianName: chosenGuard ? chosenGuard.name : '',
+        guardianBonus: chosenGuard ? Number(chosenGuard.bonus_rate || 0) : 0,
         palette: { ...basePal, edge: talent?.color || basePal.edge },
         swordShape: talent?.sword_shape || 'classic',
         sound: playSwordChime,
@@ -10825,6 +10837,65 @@
         </div>
       `;
 
+      const tribPlanM = asc.plan || null;
+      const gSelfM = asc.guardian_self || { listed: false, success_count: 0, fail_count: 0, title: '', unread_count: 0, reports: [], next_title: '护法新锐（1次）' };
+      const gCandsM = Array.isArray(asc.guardian_candidates) ? asc.guardian_candidates : [];
+      const selGuardM = gCandsM.find((c) => String(c.account_id) === String(state.tribGuardianId || '')) || null;
+      if (state.tribGuardianId && !selGuardM) state.tribGuardianId = '';
+      const maxAffordPillM = Math.max(1, Math.min(3, Math.floor(ownedEff + 1e-6)));
+      const selPillEffM = Math.max(1, Math.min(maxAffordPillM, Number(state.tribPillEffTarget || 1)));
+      const extraPillBM = Math.min(24, Math.round(Math.max(0, selPillEffM - 1) * 12));
+      const guardBM = selGuardM ? Number(selGuardM.bonus_rate || 0) : 0;
+      const estTribRateM = Math.min(98, Number(baseRate || 60) + extraPillBM + guardBM);
+      const tribPrepHtmlM = (isMajor && tribPlanM) ? `
+        <div class="xx-break-box" style="margin-top:8px;border-top:1px dashed rgba(34,30,24,0.16);padding-top:8px;">
+          <div class="xx-break-row" style="margin-bottom:6px;">
+            <span class="xx-break-k">渡劫丹投入</span>
+            <span class="v-pill is-jade" style="font-size:11px;">1效起渡 · 3效封顶(自渡${tribPlanM.max_self_rate}%)</span>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
+            ${[1, 2, 3].map((eff) => {
+              const afford = ownedEff + 1e-6 >= eff;
+              const active = selPillEffM === eff;
+              return `<button type="button" class="btn-ink ${active ? 'is-primary' : ''}" style="flex:1;min-width:74px;padding:5px 4px;font-size:11.5px;" data-trib-pill-eff="${eff}" ${afford ? '' : 'disabled'}>${eff}效(${eff === 1 ? '基础' : `+${(eff - 1) * 12}%`})</button>`;
+            }).join('')}
+          </div>
+          <select data-trib-guardian="1" style="width:100%;max-width:100%;padding:6px 8px;border:1px solid var(--line-strong);border-radius:4px;background:var(--paper-solid,#f7f3ea);color:var(--ink);font-size:12px;margin-bottom:7px;">
+            <option value="">不邀护道（多备丹药自渡 · +0%）</option>
+            ${gCandsM.map((c) => `<option value="${esc(c.account_id)}" ${selGuardM && selGuardM.account_id === c.account_id ? 'selected' : ''}>${esc(c.name)} · ${esc(c.realm_name)} · ${esc(c.status_label)} (+${c.bonus_rate}%)</option>`).join('')}
+          </select>
+          <details style="font-size:11.5px;color:var(--ink-2);background:rgba(36,90,78,0.05);border:1px solid rgba(36,90,78,0.16);border-radius:4px;padding:5px 7px;">
+            <summary style="cursor:pointer;font-weight:700;color:var(--ink);">成率明细与失败原因（预计 ${estTribRateM}%）</summary>
+            <div style="margin-top:5px;display:flex;flex-direction:column;gap:3px;">
+              ${(tribPlanM.factors || []).map((f) => `<div style="display:flex;justify-content:space-between;gap:6px;${f.warn ? 'color:#a83226;' : ''}"><span>${esc(f.label)}</span><strong>${esc(f.value)}</strong></div>`).join('')}
+            </div>
+            <div style="margin-top:5px;padding-top:5px;border-top:1px dashed rgba(34,30,24,0.14);color:#8a2c22;line-height:1.45;">
+              ${(tribPlanM.fail_risks || []).map((r) => `<div>${esc(r)}</div>`).join('')}
+            </div>
+          </details>
+        </div>
+      ` : '';
+      const guardianBarHtmlM = `
+        <div class="xx-break-box" style="margin-top:8px;border-top:1px dashed rgba(34,30,24,0.16);padding-top:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <div style="font-size:12px;color:var(--ink-2);">
+              <strong>道友护道挂牌</strong>
+              ${gSelfM.title ? `<span class="v-pill is-gold" style="margin-left:4px;font-size:10.5px;">${esc(gSelfM.title)}</span>` : ''}
+              <small style="display:block;color:var(--ink-3);margin-top:2px;">成${gSelfM.success_count} · 败${gSelfM.fail_count} · ${esc(gSelfM.next_title || '')}</small>
+            </div>
+            <div style="display:flex;gap:5px;align-items:center;">
+              <button type="button" class="btn-ink ${gSelfM.listed ? 'is-primary' : ''}" style="padding:5px 8px;font-size:11.5px;" data-guardian-toggle="1">${gSelfM.listed ? '已挂牌护道 ✓' : '开启挂牌护道'}</button>
+              ${(gSelfM.reports && gSelfM.reports.length) ? `<button type="button" class="btn-ink" style="padding:5px 8px;font-size:11.5px;" data-guardian-reports-toggle="1">战报(${gSelfM.reports.length})${gSelfM.unread_count > 0 ? `·新${gSelfM.unread_count}` : ''}</button>` : ''}
+            </div>
+          </div>
+          ${state.showGuardianReports && gSelfM.reports && gSelfM.reports.length ? `
+            <div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto;">
+              ${gSelfM.reports.map((rep) => `<div style="font-size:11px;padding:4px 6px;border-radius:4px;border:1px solid ${rep.success ? 'rgba(36,98,78,0.24)' : 'rgba(168,50,38,0.26)'};background:${rep.success ? 'rgba(36,98,78,0.06)' : 'rgba(168,50,38,0.06)'};"><strong>${rep.success ? '✓ 护道成功' : '✕ 护道惜败（无赏）'}</strong> <span style="color:var(--ink-3);">${esc(rep.time_str || '')}</span><div>${esc(rep.message || '')}</div></div>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+
       const ringHtml = root.SongUiV2?.realmRingSvg
         ? root.SongUiV2.realmRingSvg(expPct, expReady, `${expPct}%`, expReady ? (isMajor ? '圆满破境' : '修为已满') : `${subNow}/${maxLayer}层`)
         : `<div class="cult-zen-ink-bar" aria-label="修为进度"><div class="cult-zen-ink-fill ${expReady ? 'is-ready' : ''}" style="width:${expPct}%"></div><span class="cult-zen-ink-pct">${expPct}%</span></div>`;
@@ -10865,7 +10936,7 @@
             <div class="xx-btn-pair">
               ${isMajor ? `
                 <button type="button" class="btn-ink is-primary ${canTrib ? 'is-ascend-ready' : ''}" data-rl-act="ascension_start" ${canTrib ? '' : 'disabled'}>
-                  ${canTrib ? `渡劫破境 → ${esc(nextRealmName)} (${baseRate}%)` : (!expReady ? '本层修为未满' : (!(ownedEff + 1e-6 >= needEff) ? `缺「${esc(needPillName)}」` : '渡劫条件未齐'))}
+                  ${canTrib ? `渡劫破境 → ${esc(nextRealmName)} (${estTribRateM}%)` : (!expReady ? '本层修为未满' : (!(ownedEff + 1e-6 >= needEff) ? `缺「${esc(needPillName)}」` : '渡劫条件未齐'))}
                 </button>
                 ${canTrib && lingfu >= elixirCost ? `<button type="button" class="btn-ink" data-rl-act="ascension_elixir">灵符稳破 (${elixirCost}灵)</button>` : `<button type="button" class="btn-ink" data-go-dongfu="alchemy">洞府炼丹</button>`}
               ` : `
@@ -10877,6 +10948,8 @@
             </div>
           </div>
           <button type="button" class="btn-ink" data-rl-act="terrace">登升仙台 · ${root.InkAscension.resolve(asc.stage).name}</button>
+          ${tribPrepHtmlM}
+          ${guardianBarHtmlM}
           ${realmLadderHtml}
         </div>
 
@@ -16200,6 +16273,28 @@
         }
         return;
       }
+      const tribEffBtnM = e.target.closest('[data-trib-pill-eff]');
+      if (tribEffBtnM) {
+        state.tribPillEffTarget = Math.max(1, Math.min(3, Number(tribEffBtnM.dataset.tribPillEff || 1)));
+        playSwordChime('normal');
+        renderCultivateTab();
+        return;
+      }
+      if (e.target.closest('[data-guardian-toggle]')) {
+        const curListed = Boolean(state.world?.ascension?.guardian_self?.listed);
+        const res = await doAction('guardian_toggle', { listed: !curListed }, true);
+        if (res?.issue) toast(res.issue);
+        renderCultivateTab();
+        return;
+      }
+      if (e.target.closest('[data-guardian-reports-toggle]')) {
+        state.showGuardianReports = !state.showGuardianReports;
+        if (state.showGuardianReports && Number(state.world?.ascension?.guardian_self?.unread_count || 0) > 0) {
+          await doAction('guardian_reports_read', {}, false);
+        }
+        renderCultivateTab();
+        return;
+      }
       const rlAct = e.target.closest('[data-rl-act]')?.dataset.rlAct;
       if (rlAct) {
         if (rlAct === 'terrace' || rlAct === 'ascension_start' || rlAct === 'ascension_elixir') {
@@ -16327,6 +16422,14 @@
       const intent = e.target.closest('[data-sw-intent]')?.dataset.swIntent;
       if (intent) {
         await doAction('sword_intent', { intent });
+      }
+    });
+
+    $('#pane-cultivate')?.addEventListener('change', (e) => {
+      const tribGuardSel = e.target.closest('[data-trib-guardian]');
+      if (tribGuardSel) {
+        state.tribGuardianId = String(tribGuardSel.value || '');
+        renderCultivateTab();
       }
     });
 
@@ -17221,6 +17324,14 @@
     };
     gearSheetClickHandler = handleBagPaneClick;
     $('#pane-bag')?.addEventListener('click', handleBagPaneClick);
+
+    $('#pane-cultivate')?.addEventListener('change', (e) => {
+      const tribGuardSel = e.target.closest('[data-trib-guardian]');
+      if (tribGuardSel) {
+        state.tribGuardianId = String(tribGuardSel.value || '');
+        renderCultivateTab();
+      }
+    });
 
     $('#pane-dongfu')?.addEventListener('change', async (e) => {
       const ingSel = e.target.closest('[data-xx-ing-qual]');
