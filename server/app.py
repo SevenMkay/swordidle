@@ -7599,54 +7599,67 @@ class SwordWorldEngine:
         elif act == "boss_challenge":
             if int(st.get("realm_stage", 0)) < 3:
                 raise ValueError("境界不足，剑冢妖王需突破至【金丹境】方可开启挑战！")
-            boss_id = str(body.get("boss_id") or "")
-            spec = self._get_boss_spec(boss_id)
-            if not spec:
-                raise ValueError("未找到对应剑冢妖王")
-            if int(spec["layer"]) > int(st.get("tomb_cleared", 0)) + 1:
-                raise ValueError("需先镇压前一重剑冢妖王，方可开启此层封印")
-            if int(st["level"]) < int(spec["req_lv"]):
-                raise ValueError(f"修为不足，挑战「{spec['name']}」需达到 Lv.{spec['req_lv']}")
             now = time.time()
-            b_stage = int(spec.get("realm_stage", 2))
-            b_realm_name = str(spec.get("realm_name", ""))
-            _, sup_lbl, _ = self._boss_realm_status(b_stage)
-            waves = _IC.get_boss_waves(spec["id"], spec["name"])
-            w1 = waves[0]
-            w1_hp = max(120, int(round(int(spec["hp"]) * float(w1["hp_ratio"]))))
-            total_time = int(spec["time_limit"]) * 2
-            st["endless_active"] = None
-            st["boss_battle"] = {
-                "boss_id": spec["id"],
-                "layer": spec["layer"],
-                "name": spec["name"],
-                "title": spec["title"],
-                "realm_stage": b_stage,
-                "realm_name": b_realm_name,
-                "boss_form_stage": int(spec.get("boss_form_stage", b_stage + 1)),
-                "species_p1": str(spec.get("species_p1", "old_huai")),
-                "species_p2": str(spec.get("species_p2", "jade_qilin")),
-                "true_form_name": str(spec.get("true_form_name", spec["name"])),
-                "wave_idx": 1,
-                "wave_total": len(waves),
-                "wave_role": str(w1["role"]),
-                "wave_role_label": str(w1["role_label"]),
-                "wave_name": str(w1["name"]),
-                "wave_rewards": [],
-                "pills_used": 0,
-                "hp": w1_hp,
-                "max_hp": w1_hp,
-                "started_at": now,
-                "expires_at": now + total_time,
-                "time_limit": total_time,
-                "last_hit_ts": 0.0,
-                "hits_landed": 0,
-            }
-            st["meditating"] = False
-            st["hunting"] = True
-            st["last_tick"] = now
-            self._log(f"⚔️ 踏入剑冢第 {spec['layer']} 重，开启四轮攻坚（小怪→精英→领主→{spec['name']}及护法 · {sup_lbl}）！首轮迎战「{w1['name']}」！")
-            issue = f"已闯入第 {spec['layer']} 重剑冢四轮攻坚！第 1/4 轮：{w1['name']}！"
+            self._check_boss_timeout()
+            if st.get("endless_active"):
+                if now >= float(st["endless_active"].get("expires_at", 0.0)):
+                    self._finish_endless_trial()
+                else:
+                    rem_et = max(1, int(math.ceil(float(st["endless_active"].get("expires_at", now)) - now)))
+                    raise ValueError(f"当前正处于「无尽试炼」独立战线（剩余 {rem_et} 秒），请先完成或结束试炼后再挑战剑冢妖王！")
+            boss_id = str(body.get("boss_id") or "")
+            bb_cur = st.get("boss_battle")
+            if bb_cur:
+                if str(bb_cur.get("boss_id") or "") == boss_id:
+                    issue = f"当前正处于剑冢第 {bb_cur['layer']} 重「{bb_cur['name']}」独立战线，已切回战场！"
+                else:
+                    raise ValueError(f"当前正处于剑冢第 {bb_cur['layer']} 重「{bb_cur['name']}」独立战线，请先击败或撤出后再挑战其他妖王！")
+            else:
+                spec = self._get_boss_spec(boss_id)
+                if not spec:
+                    raise ValueError("未找到对应剑冢妖王")
+                if int(spec["layer"]) > int(st.get("tomb_cleared", 0)) + 1:
+                    raise ValueError("需先镇压前一重剑冢妖王，方可开启此层封印")
+                if int(st["level"]) < int(spec["req_lv"]):
+                    raise ValueError(f"修为不足，挑战「{spec['name']}」需达到 Lv.{spec['req_lv']}")
+                b_stage = int(spec.get("realm_stage", 2))
+                b_realm_name = str(spec.get("realm_name", ""))
+                _, sup_lbl, _ = self._boss_realm_status(b_stage)
+                waves = _IC.get_boss_waves(spec["id"], spec["name"])
+                w1 = waves[0]
+                w1_hp = max(120, int(round(int(spec["hp"]) * float(w1["hp_ratio"]))))
+                total_time = int(spec["time_limit"]) * 2
+                st["boss_battle"] = {
+                    "boss_id": spec["id"],
+                    "layer": spec["layer"],
+                    "name": spec["name"],
+                    "title": spec["title"],
+                    "realm_stage": b_stage,
+                    "realm_name": b_realm_name,
+                    "boss_form_stage": int(spec.get("boss_form_stage", b_stage + 1)),
+                    "species_p1": str(spec.get("species_p1", "old_huai")),
+                    "species_p2": str(spec.get("species_p2", "jade_qilin")),
+                    "true_form_name": str(spec.get("true_form_name", spec["name"])),
+                    "wave_idx": 1,
+                    "wave_total": len(waves),
+                    "wave_role": str(w1["role"]),
+                    "wave_role_label": str(w1["role_label"]),
+                    "wave_name": str(w1["name"]),
+                    "wave_rewards": [],
+                    "pills_used": 0,
+                    "hp": w1_hp,
+                    "max_hp": w1_hp,
+                    "started_at": now,
+                    "expires_at": now + total_time,
+                    "time_limit": total_time,
+                    "last_hit_ts": 0.0,
+                    "hits_landed": 0,
+                }
+                st["meditating"] = False
+                st["hunting"] = True
+                st["last_tick"] = now
+                self._log(f"⚔️ 踏入剑冢第 {spec['layer']} 重，开启四轮攻坚（小怪→精英→领主→{spec['name']}及护法 · {sup_lbl}）！首轮迎战「{w1['name']}」！")
+                issue = f"已闯入第 {spec['layer']} 重剑冢四轮攻坚！第 1/4 轮：{w1['name']}！"
         elif act == "boss_use_hp_pill":
             stats = self._stats()
             pid, heal_amt = self._consume_one_hp_pill(stats, manual=True)
@@ -9073,18 +9086,27 @@ class SwordWorldEngine:
             if _rs < 2 or (_rs == 2 and _sl < 3):
                 raise ValueError("境界不足，无尽试炼需达到【筑基三层】方可开启！")
             now = time.time()
-            st["boss_battle"] = None
-            st["endless_active"] = {
-                "started_at": now,
-                "expires_at": now + ENDLESS_TRIAL_SEC,
-                "time_limit": int(ENDLESS_TRIAL_SEC),
-                "kills": 0,
-            }
-            st["meditating"] = False
-            st["hunting"] = True
-            st["last_tick"] = now
-            issue = "🔥 开启 30 秒无尽五人割草试炼！全队火力全开！"
-            self._log(issue)
+            self._check_boss_timeout()
+            bb_cur = st.get("boss_battle")
+            if bb_cur:
+                raise ValueError(f"当前正处于剑冢第 {bb_cur['layer']} 重「{bb_cur['name']}」独立战线中，请先击败或撤出妖王后再开启无尽试炼！")
+            if st.get("endless_active"):
+                if now >= float(st["endless_active"].get("expires_at", 0.0)):
+                    self._finish_endless_trial()
+                else:
+                    issue = "无尽试炼正在进行中，已切回试炼战场！"
+            if not st.get("endless_active"):
+                st["endless_active"] = {
+                    "started_at": now,
+                    "expires_at": now + ENDLESS_TRIAL_SEC,
+                    "time_limit": int(ENDLESS_TRIAL_SEC),
+                    "kills": 0,
+                }
+                st["meditating"] = False
+                st["hunting"] = True
+                st["last_tick"] = now
+                issue = "🔥 开启 30 秒无尽五人割草试炼！全队火力全开！"
+                self._log(issue)
         elif act == "endless_trial_finish":
             if st.get("endless_active"):
                 outcome = self._finish_endless_trial()

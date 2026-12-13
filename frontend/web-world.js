@@ -6713,7 +6713,7 @@
   function setAutoRoam(enabled, showHint = false) {
     const next = !!enabled;
     const schedMode = String(state.world?.xx?.schedule?.mode || '');
-    if (next && (schedMode === 'gather' || schedMode === 'craft') && !state.world?.boss_battle) {
+    if (next && (schedMode === 'gather' || schedMode === 'craft') && !state.world?.sword_tomb?.active_battle && !state.world?.endless_trial?.active) {
       if (showHint && state.moyuMode === 0) {
         const lbl = String(state.world?.xx?.schedule?.label || '洞府采炼');
         toast(`主身正在「${lbl}」中，不可同时自动御敌（请先停止当前日程，或交由剑魂代劳）`, true);
@@ -12725,8 +12725,10 @@
     const playerStage = getCurrentRealmStage();
     let bossHeroHtml = '';
     if (selBoss) {
-      const isFighting = activeBattle && activeBattle.boss_id === selBoss.id;
-      const canFight = selBoss.unlocked && selBoss.lv_ok;
+      const isFighting = Boolean(activeBattle && activeBattle.boss_id === selBoss.id);
+      const otherBossBusy = Boolean(activeBattle && activeBattle.boss_id !== selBoss.id);
+      const trialBusy = Boolean(trialInfo.active);
+      const canFight = isFighting || (selBoss.unlocked && selBoss.lv_ok && !trialBusy && !otherBossBusy);
       const lootTierIdx = Math.min(4, Number(selBoss.guaranteed_tier || 2));
       const lootTierTxt = tierNames[lootTierIdx] || '稀有';
       const recPwr = Math.max(1, Number(selBoss.rec_power || 100));
@@ -12785,7 +12787,7 @@
           </div>
 
           <button type="button" class="btn-ink ${isFighting || canFight ? 'is-primary' : ''}" style="width:100%;padding:6px 10px;font-size:12px;" data-boss-id="${esc(selBoss.id)}" ${canFight ? '' : 'disabled'}>
-            ${isFighting ? '激战中 · 切回战场' : !selBoss.unlocked ? '未解锁' : !selBoss.lv_ok ? `需 Lv.${selBoss.req_lv}` : `挑战妖王 · 第${selBoss.layer}重`}
+            ${isFighting ? '激战中 · 切回战场' : trialBusy ? '无尽试炼激战中 · 不可同开' : otherBossBusy ? `剑冢第${activeBattle.layer}重激战中` : !selBoss.unlocked ? '未解锁' : !selBoss.lv_ok ? `需 Lv.${selBoss.req_lv}` : `挑战妖王 · 第${selBoss.layer}重`}
           </button>
         </div>
       `;
@@ -13347,6 +13349,15 @@
             <span class="v-row-l"><span>封印进度 ${tomb.cleared || 0}/${tomb.total || 5} 重 · 每8h回1令（3日不打不亏）</span></span>
             <span class="v-pill is-red">永久剑攻 +${tomb.atk_bonus_pct || 0}%</span>
           </div>
+          ${trialInfo.active ? `
+            <div class="boss-king-core-box" style="margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;border-color:rgba(168,50,38,0.45);background:rgba(168,50,38,0.08);color:#7c1f17;">
+              <span>⚔️ 正处于「无尽试炼」独立战线，不可同时挑战妖王</span>
+              <span style="display:inline-flex;gap:5px;">
+                <button type="button" class="btn-ink btn-xs is-primary" data-return-battle="1">切回试炼</button>
+                <button type="button" class="btn-ink btn-xs" data-finish-trial="1">结束试炼</button>
+              </span>
+            </div>
+          ` : ''}
           ${tombRewLeft <= 0 ? `<div class="xx-muted-txt" style="margin-bottom:8px;color:#7a4b16;">剑冢战令暂空（每 8 小时自动回复 1 枚，最多囤积 ${tombRewMax} 枚），当前挑战仅作试剑历练与破重。</div>` : ''}
           ${bosses.length ? `
             <div class="v-stepper" role="tablist" aria-label="剑冢五重封印">
@@ -13395,6 +13406,7 @@
     }
 
     if (hubView === 'endless') {
+      const blockedByBoss = Boolean(activeBattle);
       body.innerHTML = `
         ${advBackBarHtml}
         <section class="web-core-card xx-card">
@@ -13402,6 +13414,15 @@
             <div class="v-card-title">${uiIcoBox('trial', 'red')}<span>无尽试炼 · 30秒冲层</span></div>
             <span class="v-pill is-jade">永久剑攻 +${trialInfo.bonus_pct || 0}%</span>
           </div>
+          ${blockedByBoss ? `
+            <div class="boss-king-core-box" style="margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;border-color:rgba(168,50,38,0.45);background:rgba(168,50,38,0.08);color:#7c1f17;">
+              <span>⚔️ 正处于剑冢第 ${activeBattle.layer} 重「${esc(activeBattle.name)}」独立战线，不可同时开启试炼</span>
+              <span style="display:inline-flex;gap:5px;">
+                <button type="button" class="btn-ink btn-xs is-primary" data-return-battle="1">切回剑冢</button>
+                <button type="button" class="btn-ink btn-xs" data-retreat-boss="1">撤出妖王</button>
+              </span>
+            </div>
+          ` : ''}
           <div class="v-row-item" style="margin-bottom:6px;">
             <span class="v-row-l"><span>历史最高斩杀</span></span>
             <strong class="web-num-red">${fmtNum(trialInfo.best_kills || 0)} 斩</strong>
@@ -13411,8 +13432,8 @@
             <strong>${fmtNum(trialInfo.runs || 0)} 次</strong>
           </div>
           <div class="xx-muted-txt" style="margin-bottom:10px;">限时 30 秒迎战无尽妖潮，检验群攻清场极限，斩杀纪录越高永久剑攻增幅越强。</div>
-          <button type="button" class="btn-ink is-primary" style="width:100%;padding:8px 12px;" data-start-trial="1">
-            ${trialInfo.active ? '继续无尽试炼' : '开启 30秒 无尽试炼'}
+          <button type="button" class="btn-ink ${blockedByBoss ? '' : 'is-primary'}" style="width:100%;padding:8px 12px;" data-start-trial="1" ${blockedByBoss ? 'disabled' : ''}>
+            ${blockedByBoss ? '剑冢妖王激战中 · 不可同开' : (trialInfo.active ? '继续无尽试炼' : '开启 30秒 无尽试炼')}
           </button>
         </section>
       `;
@@ -13828,6 +13849,11 @@
   async function startEndlessTrial() {
     if (state.world?.endless_trial?.active) {
       closeDrawer();
+      return;
+    }
+    const activeBoss = state.world?.sword_tomb?.active_battle;
+    if (activeBoss) {
+      toast(`当前正处于剑冢第 ${activeBoss.layer} 重「${activeBoss.name}」独立战线，请先击败或撤出妖王后再开无尽试炼！`, true);
       return;
     }
     const res = await doAction('endless_trial_start', {});
@@ -17428,6 +17454,9 @@
         if (res) { playSwordChime('victory'); toast('已拾取护城天女地面宝箱！'); renderDrawer(true); }
         return;
       }
+      if (e.target.closest('[data-return-battle]')) { closeDrawer(); playSwordChime('normal'); return; }
+      if (e.target.closest('[data-retreat-boss]')) { await doAction('boss_retreat', {}); renderDrawer(true); return; }
+      if (e.target.closest('[data-finish-trial]')) { await finishEndlessTrial(false); renderDrawer(true); return; }
       if (e.target.closest('[data-start-trial]')) { await startEndlessTrial(); return; }
       if (e.target.closest('[data-open-adventure]')) { await triggerAndOpenAdventure(); return; }
       if (e.target.closest('[data-party-trinity]')) {
@@ -17451,7 +17480,21 @@
       if (kickId) { await doAction('party_dismiss', { ally_id: kickId }); return; }
       const bossBtn = e.target.closest('[data-boss-id]');
       if (bossBtn && !bossBtn.disabled) {
-        const res = await doAction('boss_challenge', { boss_id: bossBtn.dataset.bossId });
+        const bossId = bossBtn.dataset.bossId;
+        const activeBoss = state.world?.sword_tomb?.active_battle || null;
+        if (activeBoss && activeBoss.boss_id === bossId) {
+          closeDrawer();
+          return;
+        }
+        if (state.world?.endless_trial?.active) {
+          toast('当前正处于「无尽试炼」独立战线，请先结束试炼后再挑战剑冢妖王！', true);
+          return;
+        }
+        if (activeBoss) {
+          toast(`当前正处于剑冢第 ${activeBoss.layer} 重「${activeBoss.name}」独立战线，请先击败或撤出！`, true);
+          return;
+        }
+        const res = await doAction('boss_challenge', { boss_id: bossId });
         if (res) {
           playSwordChime('ult');
           spiritSay('剑冢妖王现身！快挥剑与万剑归宗合力斩之！');

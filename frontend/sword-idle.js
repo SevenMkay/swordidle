@@ -6542,6 +6542,11 @@
       switchTab('dao');
       return;
     }
+    const activeBoss = state.world?.sword_tomb?.active_battle;
+    if (activeBoss) {
+      toast(`当前正处于剑冢第 ${activeBoss.layer} 重「${activeBoss.name}」独立战线，请先击败或撤出妖王后再开无尽试炼！`, true);
+      return;
+    }
     const res = await doAction('endless_trial_start', {});
     if (res) {
       state.trialAutoFinishing = false;
@@ -8949,8 +8954,12 @@
 
   function resolveActivitySceneSpec(w) {
     if (!w) return { mode: 'hunt', key: 'hunt', loc: '青石古道 · 斩妖', action: '挥剑斩妖' };
-    if (w.boss_battle || w.endless_active) {
-      return { mode: 'hunt', key: 'hunt', loc: '剑冢妖阵 · 决战', action: '御剑破敌' };
+    const activeBoss = w.sword_tomb?.active_battle || null;
+    if (activeBoss) {
+      return { mode: 'hunt', key: 'hunt', loc: `剑冢第${activeBoss.layer || 1}重 · ${activeBoss.name || '妖王'}`, action: '四轮攻坚' };
+    }
+    if (w.endless_trial?.active) {
+      return { mode: 'hunt', key: 'hunt', loc: '无尽试炼 · 30秒妖潮', action: '全力清场' };
     }
     const sch = w.xx?.schedule || {};
     const mode = String(sch.mode || 'meditate');
@@ -14729,12 +14738,22 @@
       const tPoolM = tomb.tomb_tokens || null;
       const tombRewMax = Number(tPoolM?.max_tokens ?? tomb.daily_reward_max ?? 9);
       const tombRewLeft = tPoolM ? Number(tPoolM.tokens ?? 0) : Math.max(0, tombRewMax - Number(tomb.daily_reward_used ?? 0));
+      const trialActiveM = Boolean(w.endless_trial?.active);
       advBodyHtml = `
         <div class="ink-card adv-dungeon-card">
           <div class="v-card-head">
             <span class="v-card-title">${uiIco('tomb', 'red')}<span>剑冢妖王</span></span>
             <span class="v-pill ${tombRewLeft > 0 ? 'is-jade' : 'is-gold'}">战令 ${tombRewLeft}/${tombRewMax}</span>
           </div>
+          ${trialActiveM ? `
+            <div class="boss-king-core-box" style="margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;border-color:rgba(168,50,38,0.45);background:rgba(168,50,38,0.08);color:#7c1f17;">
+              <span>⚔️ 正处于「无尽试炼」独立战线，不可同时挑战妖王</span>
+              <span style="display:inline-flex;gap:5px;">
+                <button type="button" class="btn-ink btn-xs is-primary" data-return-battle="1">切回试炼</button>
+                <button type="button" class="btn-ink btn-xs" data-finish-trial="1">结束试炼</button>
+              </span>
+            </div>
+          ` : ''}
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--ink-2);margin-bottom:6px;">
             <span>封印 ${tombCleared}/${tombTotal}重 · 8h回1令(3日囤9)</span>
             <span class="v-pill is-red">剑攻 +${tomb.atk_bonus_pct || 0}%</span>
@@ -14750,15 +14769,28 @@
           </div>
           <div class="tomb-list">
             ${bosses.map((b) => {
-              const isFighting = activeBattle && activeBattle.boss_id === b.id;
+              const isFighting = Boolean(activeBattle && activeBattle.boss_id === b.id);
+              const otherBossBusy = Boolean(activeBattle && activeBattle.boss_id !== b.id);
+              const blockedByOther = trialActiveM || otherBossBusy;
               const isNext = b.unlocked && !b.cleared;
-              const canFight = b.unlocked && b.lv_ok;
+              const canFight = isFighting || (b.unlocked && b.lv_ok && !blockedByOther);
               const stateCls = b.cleared ? 'is-cleared' : isNext ? 'is-next' : 'is-locked';
               const lootTierTxt = tierNames[Math.min(4, Number(b.guaranteed_tier || 2))] || '珍品';
               const reqP = Math.max(1, Number(b.rec_power || 1));
               const ratioPct = Math.min(100, Math.round((ab.power / reqP) * 100));
               const bossRealmTxt = getBossRealmName(b);
               const bossCmp = getBossRealmCompare(b, getCurrentRealmStage(), false);
+              const btnLabel = isFighting
+                ? '切回战场'
+                : trialActiveM
+                  ? '试炼中'
+                  : otherBossBusy
+                    ? `第${activeBattle.layer}重激战`
+                    : !b.unlocked
+                      ? '未解'
+                      : !b.lv_ok
+                        ? `Lv.${b.req_lv}`
+                        : '挑战妖王';
               return `
                 <div class="v-boss-card ${stateCls}">
                   <div class="v-boss-top">
@@ -14780,7 +14812,7 @@
                         <span class="tomb-chip is-gold">战 ${fmtNum(ab.power)}/${fmtNum(reqP)}</span>
                       </div>
                     </div>
-                    <button type="button" class="btn-ink btn-xs ${isFighting || canFight ? 'is-primary' : ''}" data-boss-id="${esc(b.id)}" ${canFight ? '' : 'disabled'}>${isFighting ? '激战' : !b.unlocked ? '未解' : !b.lv_ok ? `Lv.${b.req_lv}` : '挑战妖王'}</button>
+                    <button type="button" class="btn-ink btn-xs ${isFighting || canFight ? 'is-primary' : ''}" data-boss-id="${esc(b.id)}" ${canFight ? '' : 'disabled'}>${btnLabel}</button>
                   </div>
                   <div class="v-prog-bar"><div class="v-prog-fill ${ratioPct >= 100 ? 'is-jade' : 'is-gold'}" style="width:${ratioPct}%"></div></div>
                   ${b.king_core_preview?.name ? `<div class="boss-king-core-box"><b>四轮攻坚</b>（小怪→精英→领主→妖王护法 · 掉T4/T5材）· 王丹：<b>${esc(b.king_core_preview.name)}</b>【${esc(b.king_core_preview.effect_name)}】</div>` : ''}
@@ -14812,12 +14844,22 @@
         </div>
       `;
     } else if (hubView === 'endless') {
+      const blockedByBoss = Boolean(activeBattle);
       advBodyHtml = `
         <div class="ink-card xx-card">
           <div class="v-card-head">
             <span class="v-card-title">${uiIco('trial', 'red', 'is-sm')}<span>无尽试炼 · 30秒爬塔</span></span>
             <span class="v-pill is-jade">永久剑攻 +${w.endless_trial?.bonus_pct || 0}%</span>
           </div>
+          ${blockedByBoss ? `
+            <div class="boss-king-core-box" style="margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;border-color:rgba(168,50,38,0.45);background:rgba(168,50,38,0.08);color:#7c1f17;">
+              <span>⚔️ 正处于剑冢第 ${activeBattle.layer} 重「${esc(activeBattle.name)}」独立战线，不可同时开试炼</span>
+              <span style="display:inline-flex;gap:5px;">
+                <button type="button" class="btn-ink btn-xs is-primary" data-return-battle="1">切回剑冢</button>
+                <button type="button" class="btn-ink btn-xs" data-retreat-boss="1">撤出妖王</button>
+              </span>
+            </div>
+          ` : ''}
           <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
             <span>历史最高斩杀</span>
             <strong class="num-gold">${fmtNum(w.endless_trial?.best_kills || 0)} 斩</strong>
@@ -14827,8 +14869,8 @@
             <strong>${fmtNum(w.endless_trial?.runs || 0)} 次</strong>
           </div>
           <div class="xx-muted-tip" style="margin-bottom:8px;">30 秒无尽妖潮限时割草试炼，检验群攻清场极限，永久叠加试炼剑攻增幅。</div>
-          <button type="button" class="btn-ink is-primary" style="width:100%;" data-start-trial="1">
-            ${w.endless_trial?.active ? '返回无尽试炼' : '开启 30秒 无尽试炼'}
+          <button type="button" class="btn-ink ${blockedByBoss ? '' : 'is-primary'}" style="width:100%;" data-start-trial="1" ${blockedByBoss ? 'disabled' : ''}>
+            ${blockedByBoss ? '剑冢妖王激战中 · 不可同开' : (w.endless_trial?.active ? '切回无尽试炼战场' : '开启 30秒 无尽试炼')}
           </button>
         </div>
       `;
@@ -17957,6 +17999,21 @@
         openCodexModal(state.codexTab || 'mobs');
         return;
       }
+      if (e.target.closest('[data-return-battle]')) {
+        switchTab('dao');
+        playSwordChime('normal');
+        return;
+      }
+      if (e.target.closest('[data-retreat-boss]')) {
+        await doAction('boss_retreat', {});
+        renderAdventureTab();
+        return;
+      }
+      if (e.target.closest('[data-finish-trial]')) {
+        await finishEndlessTrial(false);
+        renderAdventureTab();
+        return;
+      }
       if (e.target.closest('[data-start-trial]')) {
         await startEndlessTrial();
         return;
@@ -17991,8 +18048,21 @@
         return;
       }
       const bossBtn = e.target.closest('[data-boss-id]');
-      if (bossBtn) {
+      if (bossBtn && !bossBtn.disabled) {
         const bossId = bossBtn.dataset.bossId;
+        const activeBoss = state.world?.sword_tomb?.active_battle || null;
+        if (activeBoss && activeBoss.boss_id === bossId) {
+          switchTab('dao');
+          return;
+        }
+        if (state.world?.endless_trial?.active) {
+          toast('当前正处于「无尽试炼」独立战线，请先结束试炼后再挑战剑冢妖王！', true);
+          return;
+        }
+        if (activeBoss) {
+          toast(`当前正处于剑冢第 ${activeBoss.layer} 重「${activeBoss.name}」独立战线，请先击败或撤出！`, true);
+          return;
+        }
         const res = await doAction('boss_challenge', { boss_id: bossId });
         if (res) {
           playSwordChime('ult');
