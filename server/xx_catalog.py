@@ -270,6 +270,17 @@ ITEMS: dict[str, dict] = dict([
     _item("spirit_bone", "灵兽骨",   "mat", 3, 34, "筑基期灵兽骨骼，锻造高阶法器"),
     _item("spirit_hide", "灵兽皮",   "mat", 3, 34, "流转灵纹的灵兽皮"),
     _item("spirit_meat", "灵兽肉",   "mat", 3, 34, "筑基以上灵兽宝肉，灵气充沛"),
+    # T4 / T5 Demon King & High-Tier Monster Materials (sw152)
+    _item("yao_bone_t4",  "玄煞妖骨", "mat", 4, 180, "四阶妖王护卫与精英遗骨，高阶锻造、炼器与剑格内丹淬炼珍材"),
+    _item("yao_blood_t4", "赤渊妖血", "mat", 4, 195, "四阶妖将精血，可入高阶炼丹、制符或温养剑格内丹"),
+    _item("yao_scale_t4", "星渊魔鳞", "mat", 4, 210, "四阶殿前领主脱落的坚韧魔鳞，四阶护具与剑格淬炼重料"),
+    _item("yao_heart_t5",   "太虚妖皇心", "mat", 5, 520, "五阶妖王本源心核，蕴含磅礴妖力，五阶神兵与绝世内丹升华稀材", rare_drop=True),
+    _item("yao_horn_t5",    "鸿蒙真龙角", "mat", 5, 580, "五阶洪荒妖王独角，蕴含破碎虚空之威，顶级锻造与剑格升华秘材", rare_drop=True),
+    _item("yao_feather_t5", "焚天凰羽",   "mat", 5, 550, "五阶真身妖王涅槃羽翎，至阳至烈，五阶仙器与内丹觉醒珍材", rare_drop=True),
+    # Ultra-Rare Mythic Core Materials (极极极稀有核心材料 · 妖王攻坚/领主极低概率掉落)
+    _item("core_taichu_marrow",   "太初剑髓", "exotic", 5, 2400, "【极稀世核心材料】鸿蒙初开所凝一缕太初剑髓，可在引仙剑「剑格」处淬炼升星任意内丹，或直接投剑淬锋（+460灵韵）", temper_xp=460, rare_drop=True),
+    _item("core_chaos_star",      "混沌星核", "exotic", 5, 2800, "【极稀世核心材料】万妖陨落方有一线机缘诞生的混沌星核，蕴藏周天星轨之力，用于引仙剑格核心升星或大幅淬剑（+520灵韵）", temper_xp=520, rare_drop=True),
+    _item("core_thunder_crystal", "天劫雷晶", "exotic", 5, 2600, "【极稀世核心材料】九霄神雷劈落妖王残骸结晶而成，引仙剑格淬丹必备至宝，亦可直接淬剑（+480灵韵）", temper_xp=480, rare_drop=True),
     _item("jade_shard",  "玉简残片", "mat", 2, 22, "记载古剑修心得的玉简碎片，可悟道或交易"),
     _item("essence_refine_dew", "凝品灵露", "mat", 3, 55, "洞府炼制与锻造时的稀有凝品露，使用可获高品灵韵"),
     # Five-Element Essences
@@ -398,6 +409,11 @@ RARE_TOOLS_T4: list[str] = [
 RARE_TOOLS_T5: list[str] = [
     "pick_immortal", "axe_immortal", "sickle_immortal", "rod_immortal", "compass_immortal",
 ]
+
+# T4 / T5 Monster Materials & Ultra-Rare Core Materials dropped in multi-wave Demon King battles (sw152)
+BOSS_MATS_T4: list[str] = ["yao_bone_t4", "yao_blood_t4", "yao_scale_t4"]
+BOSS_MATS_T5: list[str] = ["yao_heart_t5", "yao_horn_t5", "yao_feather_t5"]
+ULTRA_RARE_CORE_MATS: list[str] = ["core_taichu_marrow", "core_chaos_star", "core_thunder_crystal"]
 
 # ---------------------------------------------------------------------------
 # 4. Gathering Nodes (mine / wood / herb / fish)

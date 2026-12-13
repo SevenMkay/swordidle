@@ -51,6 +51,14 @@ assert _XX_ENG_SPEC is not None and _XX_ENG_SPEC.loader is not None
 _XX_ENG = importlib.util.module_from_spec(_XX_ENG_SPEC)
 _XX_ENG_SPEC.loader.exec_module(_XX_ENG)
 
+_IC_SPEC = importlib.util.spec_from_file_location(
+    "swordidle_inner_cores",
+    Path(__file__).resolve().parent / "inner_cores.py",
+)
+assert _IC_SPEC is not None and _IC_SPEC.loader is not None
+_IC = importlib.util.module_from_spec(_IC_SPEC)
+_IC_SPEC.loader.exec_module(_IC)
+
 BALANCE_VERSION = _BC.BALANCE_VERSION
 CN_NUMS = _BC.CN_NUMS
 STAGE_ANCHORS = _BC.STAGE_ANCHORS
@@ -4898,10 +4906,11 @@ class SwordWorldEngine:
         form_bon = self._active_formation_bonuses(st=st)
         scrip_bon = self._scripture_bonuses(st=st)
         set_totals = self._active_set_bonuses()["totals"]
+        core_bon = self._guard_core_bonuses(st)
 
         total_atk_pct = round(
             min(
-                180.0,
+                210.0,
                 tomb_atk_pct
                 + intent_atk_pct
                 + spec_atk_pct
@@ -4914,7 +4923,8 @@ class SwordWorldEngine:
                 + float(pill_buffs["atk_pct"])
                 + float(form_bon["atk_pct"])
                 + min(30.0, float(scrip_bon["atk_pct"]))
-                + float(set_totals["atk_pct"]),
+                + float(set_totals["atk_pct"])
+                + float(core_bon["atk_pct"]),
             ),
             1,
         )
@@ -4923,7 +4933,7 @@ class SwordWorldEngine:
         synergy_hp_pct = int(syn["team_dr_pct"] * 0.3 + syn["team_heal_pct"] * 0.25)
         total_hp_pct = round(
             min(
-                140.0,
+                170.0,
                 intent_hp_pct
                 + spec_hp_pct
                 + codex_bonus_pct
@@ -4932,7 +4942,8 @@ class SwordWorldEngine:
                 + float(form_bon["hp_pct"])
                 + min(30.0, float(scrip_bon["hp_pct"]))
                 + float(set_totals["hp_pct"])
-                + min(45.0, appraise_hp_pct),
+                + min(45.0, appraise_hp_pct)
+                + float(core_bon["hp_pct"]),
             ),
             1,
         )
@@ -4940,42 +4951,44 @@ class SwordWorldEngine:
 
         enh_res = _XX_ENG.compute_enhance_resonance(st)
         enh_stat_mult = 1.0 + float(enh_res.get("all_stat_pct", 0.0)) / 100.0
-        raw_atk = realm_base_atk + forge_atk + tier_atk + temper_bonus_atk + gear_atk
+        raw_atk = realm_base_atk + forge_atk + tier_atk + temper_bonus_atk + gear_atk + int(core_bon["flat_atk"])
         dc_min = max(1, int(round(raw_atk * 0.88 * atk_mult * enh_stat_mult)))
         dc_max = max(dc_min + 1, int(round(raw_atk * 1.08 * atk_mult * enh_stat_mult)))
-        def_mult = (1.0 + (intent_hp_pct + float(set_totals["dr_pct"])) / 100.0) * enh_stat_mult
-        ac_max = max(1, int(round((realm_base_def + gear_def) * def_mult)))
+        def_mult = (1.0 + (intent_hp_pct + float(set_totals["dr_pct"]) + float(core_bon["def_pct"])) / 100.0) * enh_stat_mult
+        ac_max = max(1, int(round((realm_base_def + gear_def + int(core_bon["flat_def"])) * def_mult)))
         ac_min = max(1, int(round(ac_max * 0.85)))
-        max_hp = max(20, int(round((realm_base_hp + gear_hp) * hp_mult * enh_stat_mult)))
+        max_hp = max(20, int(round((realm_base_hp + gear_hp + int(core_bon["flat_hp"])) * hp_mult * enh_stat_mult)))
 
         crit_rate = round(
             min(
-                75.0,
+                82.0,
                 10.0
                 + (5.0 if fs.get("intent") == "slay" else 0.0)
                 + float(affix_stats["crit_pct"])
                 + min(15.0, float(rune_stats["crit_pct"]))
                 + float(form_bon["crit_pct"])
                 + float(scrip_bon["crit_pct"])
-                + float(set_totals["crit_pct"]),
+                + float(set_totals["crit_pct"])
+                + float(core_bon["crit_pct"]),
             ),
             1,
         )
-        crit_dmg = round(150.0 + float(affix_stats["crit_dmg"]) + float(set_totals["crit_dmg_pct"]), 1)
+        crit_dmg = round(150.0 + float(affix_stats["crit_dmg"]) + float(set_totals["crit_dmg_pct"]) + float(core_bon["crit_dmg_pct"]), 1)
         atk_speed = round(
-            min(80.0, float(min(25, forge_lv) + (int(fs.get("tier", 1)) - 1) * 3 + min(20, rune_stats["speed_pct"])) + float(affix_stats["atk_speed"])),
+            min(90.0, float(min(25, forge_lv) + (int(fs.get("tier", 1)) - 1) * 3 + min(20, rune_stats["speed_pct"])) + float(affix_stats["atk_speed"]) + float(core_bon["atk_speed"])),
             1,
         )
-        lifesteal = round(min(28.0, float(affix_stats["lifesteal_pct"]) + float(set_totals["lifesteal_pct"])), 1)
+        lifesteal = round(min(32.0, float(affix_stats["lifesteal_pct"]) + float(set_totals["lifesteal_pct"]) + float(core_bon["lifesteal_pct"])), 1)
         exp_bonus = round(
             min(
-                120.0,
+                140.0,
                 (12.0 if fs.get("intent") == "dao" else 0.0)
                 + float(affix_stats["exp_pct"])
                 + min(20.0, float(rune_stats["exp_pct"]))
                 + float(pill_buffs["exp_pct"])
                 + float(form_bon["exp_pct"])
-                + float(scrip_bon["exp_pct"]),
+                + float(scrip_bon["exp_pct"])
+                + float(core_bon["exp_pct"]),
             ),
             1,
         )
@@ -5026,7 +5039,7 @@ class SwordWorldEngine:
             "armor_pen": 0,
             "lifesteal_pct": int(round(lifesteal)),
             "exp_bonus_pct": int(round(exp_bonus)),
-            "team_dr_pct": min(55, syn["team_dr_pct"] + int(form_bon["dmg_reduce_pct"]) + int(round(float(set_totals["dr_pct"])))),
+            "team_dr_pct": min(60, syn["team_dr_pct"] + int(form_bon["dmg_reduce_pct"]) + int(round(float(set_totals["dr_pct"]) + float(core_bon["dr_pct"])))),
             "team_heal_pct": syn["team_heal_pct"],
             "speed_bonus": int(round(atk_speed)),
             "realm_atk": realm_atk,
@@ -5054,27 +5067,145 @@ class SwordWorldEngine:
             },
         }
 
+    # =========================================================================
+    # sw152 · 引仙剑「剑格」内丹镶嵌 & 多轮妖王攻坚补给工具方法
+    # =========================================================================
+    def _ensure_sword_guard(self, st: dict | None = None) -> tuple[dict | None, list[dict], int]:
+        target = st if st is not None else self.state
+        fs = target.setdefault("flying_sword", {})
+        guard_core = fs.get("guard_core")
+        if not isinstance(guard_core, dict):
+            guard_core = None
+            fs["guard_core"] = None
+        core_bag = target.get("inner_cores")
+        if not isinstance(core_bag, list):
+            core_bag = []
+            target["inner_cores"] = core_bag
+        essence = max(0, int(target.get("core_essence", 0)))
+        target["core_essence"] = essence
+        return guard_core, core_bag, essence
+
+    def _guard_core_bonuses(self, st: dict | None = None) -> dict:
+        guard_core, _, _ = self._ensure_sword_guard(st)
+        return _IC.compute_core_effective_bonuses(guard_core)
+
+    def _count_rare_core_mats(self, st: dict | None = None) -> dict[str, int]:
+        target = st if st is not None else self.state
+        xx_st = _XX_ENG.ensure_xx_state(target)
+        out: dict[str, int] = {}
+        for mid in _XX_CAT.ULTRA_RARE_CORE_MATS:
+            out[mid] = _XX_ENG.count_item(xx_st, mid, include_warehouse=True)
+        return out
+
+    def _add_inner_core(self, core_obj: dict, announce: bool = True) -> dict:
+        st = self.state
+        _, core_bag, _ = self._ensure_sword_guard(st)
+        core_bag.append(core_obj)
+        core_bag.sort(key=_IC.core_sort_key)
+        # Keep core bag tidy: auto-salvage lowest-rarity excess core if > CORE_BAG_MAX
+        while len(core_bag) > _IC.CORE_BAG_MAX:
+            dropped = core_bag.pop()
+            rm = _IC.CORE_RARITIES.get(int(dropped.get("rarity", 1)), _IC.CORE_RARITIES[1])
+            st["flying_sword"]["spirit"] = int(st["flying_sword"].get("spirit", 0)) + int(rm["salvage_spirit"])
+            st["core_essence"] = int(st.get("core_essence", 0)) + int(rm["salvage_essence"])
+        r_num = int(core_obj.get("rarity", 1))
+        if announce and r_num >= 4:
+            self._record_ground_drop(
+                name=f"{core_obj['rarity_label']}内丹·{core_obj['name']}",
+                tier=min(5, r_num),
+                kind="core",
+                slot="剑格内丹",
+                affix_summary=core_obj.get("effect_name") or _IC.core_stat_summary(core_obj),
+            )
+        if announce and r_num >= 5:
+            eff_tag = f"（特效【{core_obj['effect_name']}】）" if core_obj.get("effect_name") else ""
+            self._log(f"🌟 惊世奇缘！斩获{core_obj['rarity_label']}内丹「{core_obj['name']}」{eff_tag}，可镶嵌至引仙剑【剑格】！")
+        return core_obj
+
+    def _count_recovery_hp_pills(self, st: dict | None = None) -> int:
+        target = st if st is not None else self.state
+        bag, _, _ = self._ensure_combat_pills(target)
+        total = int(bag.get("hp_small", 0)) + int(bag.get("hp_mid", 0))
+        xx_st = _XX_ENG.ensure_xx_state(target)
+        for pid in ("pill_hp_t3", "pill_hp_t2", "pill_hp_t1"):
+            total += _XX_ENG.count_item(xx_st, pid, include_warehouse=False)
+        return total
+
+    def _consume_one_hp_pill(self, stats: dict, manual: bool = False) -> tuple[str | None, int]:
+        """Consume 1 HP recovery pill (combat_pills first or xx alchemy pill_hp_t3/t2/t1), boosted by Guard Core."""
+        st = self.state
+        bag, strat, _ = self._ensure_combat_pills(st)
+        core_bon = self._guard_core_bonuses(st)
+        heal_mult = 1.0 + float(core_bon.get("pill_heal_pct", 0.0)) / 100.0
+        max_hp = max(1, int(stats["max_hp"]))
+        cur_hp = max_hp if st.get("hp") is None else max(0, min(max_hp, int(st["hp"])))
+        if manual and cur_hp >= max_hp:
+            return None, 0
+
+        # 1) Try xx alchemy HP recovery pills (pill_hp_t3 -> t2 -> t1) when in boss battle or higher potency
+        xx_st = _XX_ENG.ensure_xx_state(st)
+        xx_hp_order = ("pill_hp_t3", "pill_hp_t2", "pill_hp_t1")
+        if manual or st.get("boss_battle"):
+            for xpid in xx_hp_order:
+                if _XX_ENG.count_item(xx_st, xpid, include_warehouse=False) > 0:
+                    _XX_ENG.consume_item(xx_st, xpid, 1, include_warehouse=False)
+                    spec = _XX_CAT.ITEMS[xpid]
+                    base_heal = int(spec.get("hp_val", 40)) + int(round(max_hp * float(spec.get("hp_pct", 0.15))))
+                    heal_amt = max(1, int(round(base_heal * heal_mult)))
+                    st["hp"] = min(max_hp, cur_hp + heal_amt)
+                    rem = _XX_ENG.count_item(xx_st, xpid, include_warehouse=False)
+                    tag = "急服回血丹" if manual else "自动服丹"
+                    self._log(f"💊 {tag}：「{spec['name']}」回复气血 +{heal_amt}（余 {rem}）")
+                    if st.get("boss_battle"):
+                        st["boss_battle"]["pills_used"] = int(st["boss_battle"].get("pills_used", 0)) + 1
+                    return xpid, heal_amt
+
+        # 2) Combat pills bag (hp_small / hp_mid)
+        pref = str(strat.get("hp_pill_id") or "hp_mid")
+        candidates = [pref] + [pid for pid in ("hp_mid", "hp_small") if pid != pref]
+        for pid in candidates:
+            if int(bag.get(pid, 0)) > 0:
+                spec = COMBAT_PILL_MAP[pid]
+                bag[pid] = int(bag[pid]) - 1
+                base_heal = max(1, int(round(max_hp * (int(spec["restore_pct"]) / 100.0))))
+                heal_amt = max(1, int(round(base_heal * heal_mult)))
+                st["hp"] = min(max_hp, cur_hp + heal_amt)
+                tag = "急服回血丹" if manual else "自动服丹"
+                self._log(f"💊 {tag}：「{spec['name']}」回复气血 +{heal_amt}（余 {bag[pid]}）")
+                if st.get("boss_battle"):
+                    st["boss_battle"]["pills_used"] = int(st["boss_battle"].get("pills_used", 0)) + 1
+                return pid, heal_amt
+
+        # 3) Fallback to xx alchemy HP pills outside boss battle too
+        for xpid in xx_hp_order:
+            if _XX_ENG.count_item(xx_st, xpid, include_warehouse=False) > 0:
+                _XX_ENG.consume_item(xx_st, xpid, 1, include_warehouse=False)
+                spec = _XX_CAT.ITEMS[xpid]
+                base_heal = int(spec.get("hp_val", 40)) + int(round(max_hp * float(spec.get("hp_pct", 0.15))))
+                heal_amt = max(1, int(round(base_heal * heal_mult)))
+                st["hp"] = min(max_hp, cur_hp + heal_amt)
+                rem = _XX_ENG.count_item(xx_st, xpid, include_warehouse=False)
+                self._log(f"💊 自动服丹：「{spec['name']}」回复气血 +{heal_amt}（余 {rem}）")
+                return xpid, heal_amt
+
+        return None, 0
+
     def _check_auto_combat_pills(self, stats: dict) -> list[str]:
-        """Real auto-potion execution for HP and Sword Intent (MP)."""
+        """Real auto-potion execution for HP (combat pills + xx alchemy pills) and Sword Intent (MP)."""
         st = self.state
         bag, strat, _ = self._ensure_combat_pills(st)
         used: list[str] = []
         max_hp = max(1, int(stats["max_hp"]))
         cur_hp = max_hp if st.get("hp") is None else max(0, min(max_hp, int(st["hp"])))
         hp_pct_now = (cur_hp * 100.0) / max_hp
-        if strat.get("auto_hp_enabled", True) and hp_pct_now <= float(strat.get("hp_threshold_pct", 45)):
-            pref = str(strat.get("hp_pill_id") or "hp_small")
-            candidates = [pref] + [pid for pid in ("hp_small", "hp_mid") if pid != pref]
-            for pid in candidates:
-                if int(bag.get(pid, 0)) > 0:
-                    spec = COMBAT_PILL_MAP[pid]
-                    bag[pid] = int(bag[pid]) - 1
-                    heal_amt = max(1, int(round(max_hp * (int(spec["restore_pct"]) / 100.0))))
-                    cur_hp = min(max_hp, cur_hp + heal_amt)
-                    st["hp"] = cur_hp
-                    used.append(pid)
-                    self._log(f"💊 自动服丹：「{spec['name']}」回复气血 +{heal_amt}（余 {bag[pid]}）")
-                    break
+        # During multi-wave Boss Gauntlet, trigger auto-healing slightly earlier (+10% safety threshold)
+        hp_thresh = float(strat.get("hp_threshold_pct", 45))
+        if st.get("boss_battle"):
+            hp_thresh = max(hp_thresh, 55.0)
+        if strat.get("auto_hp_enabled", True) and hp_pct_now <= hp_thresh:
+            pid, _ = self._consume_one_hp_pill(stats, manual=False)
+            if pid:
+                used.append(pid)
         cur_intent = max(0, min(100, int(st.get("sword_intent_charge", 0))))
         if strat.get("auto_mp_enabled", False) and cur_intent <= float(strat.get("mp_threshold_pct", 30)):
             mp_pid = str(strat.get("mp_pill_id") or "mp_spirit")
@@ -5106,6 +5237,10 @@ class SwordWorldEngine:
             st["hp"] = cur_hp
 
         auto_used = self._check_auto_combat_pills(stats)
+        # Guard Core passive: 玄冰护罡 thorns_intent restores sword intent when taking hits
+        core_bon = self._guard_core_bonuses(st)
+        if hp_dmg > 0 and int(core_bon.get("thorns_intent", 0)) > 0:
+            st["sword_intent_charge"] = min(100, int(st.get("sword_intent_charge", 0)) + int(core_bon["thorns_intent"]))
         cur_hp = max(1, min(max_hp, int(st.get("hp", cur_hp))))
         entered_rest = False
         if (cur_hp / max_hp) <= REST_ENTER_HP_RATIO:
@@ -5537,6 +5672,124 @@ class SwordWorldEngine:
             dmg = int(round(base * 4.50))
         return max(1, dmg), realm_diff, label
 
+    def _grant_boss_wave_rewards(self, bb: dict, spec: dict, wave_spec: dict) -> dict:
+        """Grant per-wave kill rewards for Demon King Waves 1-3 (gold/exp/spirit + T4/T5 mats + Inner Cores + ultra-rare roll)."""
+        st = self.state
+        layer = int(spec["layer"])
+        w_idx = int(wave_spec["wave"])
+        rew = spec["rewards"]
+        ratio = float(wave_spec.get("rew_ratio", 0.20))
+        core_bon = self._guard_core_bonuses(st)
+        rare_mult = 1.0 + float(core_bon.get("rare_drop_pct", 0.0)) / 100.0
+
+        gold_g = max(12, int(round(rew["gold"] * ratio)))
+        spirit_g = max(8, int(round(rew["spirit"] * ratio)))
+        exp_g = self._grant_exp(max(15, int(round(rew["exp"] * ratio))))
+        st["gold"] += gold_g
+        st["flying_sword"]["spirit"] += spirit_g
+        self._sync_spirit_tier()
+
+        xx_st = _XX_ENG.ensure_xx_state(st)
+        r_stg = max(0, min(9, int(st.get("realm_stage", 0))))
+        mats_dropped: list[str] = []
+
+        # T4 monster materials (Wave 1: 28%, Wave 2: 65%, Wave 3: 100% x1-2)
+        t4_chance = (0.28 if w_idx == 1 else (0.65 if w_idx == 2 else 1.0)) * rare_mult
+        if random.random() < t4_chance:
+            mid = random.choice(_XX_CAT.BOSS_MATS_T4)
+            qty = 2 if (w_idx >= 3 and random.random() < 0.45) else 1
+            _XX_ENG.add_item(xx_st, r_stg, mid, qty, quality="rare")
+            m_name = _XX_CAT.ITEMS[mid]["name"]
+            mats_dropped.append(f"{m_name}×{qty}")
+
+        # T5 monster materials (Wave 2 layer>=3: 10%, Wave 3: 26% + layer*5%)
+        t5_chance = ((0.10 if layer >= 3 else 0.0) if w_idx == 2 else ((0.26 + layer * 0.05) if w_idx >= 3 else 0.0)) * rare_mult
+        if t5_chance > 0 and random.random() < t5_chance:
+            mid5 = random.choice(_XX_CAT.BOSS_MATS_T5)
+            _XX_ENG.add_item(xx_st, r_stg, mid5, 1, quality="epic")
+            m5_name = _XX_CAT.ITEMS[mid5]["name"]
+            mats_dropped.append(f"{m5_name}×1")
+            self._record_ground_drop(name=m5_name, tier=5, kind="mat", slot="五阶妖材", affix_summary="殿前领主稀有掉落")
+
+        # Ultra-rare Core Material roll (Wave 2: 0.18%, Wave 3: 0.55% + layer*0.14%)
+        ur_chance = ((0.0018 if w_idx == 2 else (0.0055 + layer * 0.0014 if w_idx >= 3 else 0.0)) * rare_mult)
+        if ur_chance > 0 and random.random() < ur_chance:
+            umid = random.choice(_XX_CAT.ULTRA_RARE_CORE_MATS)
+            _XX_ENG.add_item(xx_st, r_stg, umid, 1, quality="legendary")
+            u_name = _XX_CAT.ITEMS[umid]["name"]
+            mats_dropped.append(f"【极稀】{u_name}×1")
+            self._record_ground_drop(name=u_name, tier=5, kind="exotic", slot="极稀核心材料", affix_summary="引仙剑格升星至宝")
+            self._log(f"🌟 极稀降世！击破{wave_spec['role_label']}「{wave_spec['name']}」爆出核心珍材「{u_name}」×1！")
+
+        # Inner Core drop per wave (Wave 1: 42% 凡/灵; Wave 2: 62% 灵/玄 + 10%地; Wave 3: 82% 玄/地特殊丹)
+        dropped_core = None
+        c_roll = random.random()
+        if w_idx == 1 and c_roll < 0.42 * rare_mult:
+            r_pick = 2 if random.random() < 0.35 else 1
+            dropped_core = self._add_inner_core(_IC.spawn_wild_inner_core(wave_spec["name"], int(spec.get("realm_stage", 2)), r_pick))
+        elif w_idx == 2 and c_roll < 0.62 * rare_mult:
+            r_sub = random.random()
+            r_pick = 4 if r_sub < 0.12 * rare_mult else (3 if r_sub < 0.50 else 2)
+            dropped_core = self._add_inner_core(_IC.spawn_wild_inner_core(wave_spec["name"], int(spec.get("realm_stage", 2)), r_pick))
+        elif w_idx >= 3 and c_roll < 0.82 * rare_mult:
+            r_pick = 4 if random.random() < 0.38 * rare_mult else 3
+            dropped_core = self._add_inner_core(_IC.spawn_wild_inner_core(wave_spec["name"], int(spec.get("realm_stage", 2)), r_pick))
+
+        summary_item = {
+            "wave": w_idx,
+            "name": wave_spec["name"],
+            "role_label": wave_spec["role_label"],
+            "gold": gold_g,
+            "exp": exp_g,
+            "spirit": spirit_g,
+            "mats": mats_dropped,
+            "core_name": f"{dropped_core['rarity_label']}·{dropped_core['name']}" if dropped_core else "",
+        }
+        bb.setdefault("wave_rewards", []).append(summary_item)
+        extra_bits = list(mats_dropped)
+        if dropped_core:
+            extra_bits.append(f"{dropped_core['rarity_label']}内丹「{dropped_core['name']}」")
+        tail = (" · 掉落 " + "、".join(extra_bits)) if extra_bits else ""
+        self._log(f"⚔️ 斩破【{wave_spec['role_label']}】「{wave_spec['name']}」！修为+{exp_g} · 灵金+{gold_g} · 剑灵+{spirit_g}{tail}")
+        return summary_item
+
+    def _try_wild_core_and_rare_drop(self, area: dict) -> None:
+        """Every wild monster kill rolls for monster-specific Inner Cores; elites also roll T4 mats & ultra-rare core mats."""
+        st = self.state
+        elite = bool(area.get("elite", False))
+        m_name = str(area.get("mob") or area.get("name") or "山海妖兽")
+        m_stage = max(0, int(area.get("req_stage", st.get("realm_stage", 0))))
+        core_bon = self._guard_core_bonuses(st)
+        rare_mult = 1.0 + float(core_bon.get("rare_drop_pct", 0.0)) / 100.0
+
+        roll = random.random()
+        if elite:
+            if roll < 0.022 * rare_mult:
+                self._add_inner_core(_IC.spawn_wild_inner_core(m_name, m_stage, 4))
+            elif roll < 0.11 * rare_mult:
+                self._add_inner_core(_IC.spawn_wild_inner_core(m_name, m_stage, 3))
+            elif roll < 0.34 * rare_mult:
+                self._add_inner_core(_IC.spawn_wild_inner_core(m_name, m_stage, 2))
+            # Elite rare T4 monster mat (3.5% if stage>=2) & ultra-rare core mat (0.12%)
+            xx_st = _XX_ENG.ensure_xx_state(st)
+            r_stg = max(0, min(9, int(st.get("realm_stage", 0))))
+            if m_stage >= 2 and random.random() < 0.035 * rare_mult:
+                mid = random.choice(_XX_CAT.BOSS_MATS_T4)
+                _XX_ENG.add_item(xx_st, r_stg, mid, 1, quality="rare")
+            if random.random() < 0.0012 * rare_mult:
+                umid = random.choice(_XX_CAT.ULTRA_RARE_CORE_MATS)
+                _XX_ENG.add_item(xx_st, r_stg, umid, 1, quality="legendary")
+                u_name = _XX_CAT.ITEMS[umid]["name"]
+                self._record_ground_drop(name=u_name, tier=5, kind="exotic", slot="极稀核心材料", affix_summary="精英妖兽极稀掉落")
+                self._log(f"🌟 鸿运齐天！斩杀精英「{m_name}」爆出极稀核心材料「{u_name}」×1！")
+        else:
+            if roll < 0.005 * rare_mult:
+                self._add_inner_core(_IC.spawn_wild_inner_core(m_name, m_stage, 3))
+            elif roll < 0.042 * rare_mult:
+                self._add_inner_core(_IC.spawn_wild_inner_core(m_name, m_stage, 2))
+            elif roll < 0.18 * rare_mult:
+                self._add_inner_core(_IC.spawn_wild_inner_core(m_name, m_stage, 1))
+
     def _resolve_boss_victory(self, bb: dict) -> dict:
         st = self.state
         spec = self._get_boss_spec(bb["boss_id"]) or SWORD_TOMB_BOSSES[0]
@@ -5658,6 +5911,51 @@ class SwordWorldEngine:
                 )
                 self._log(f"✨ 剑冢妖王遗宝！喜获稀世工具「{rt_spec['name']}」×1！")
 
+        # sw152: Demon King Final Wave T4/T5 Monster Materials + Ultra-Rare Core Materials + King/Mythic Inner Core
+        core_bon_v = self._guard_core_bonuses(st)
+        rare_mult_v = 1.0 + float(core_bon_v.get("rare_drop_pct", 0.0)) / 100.0
+        xx_st_v = _XX_ENG.ensure_xx_state(st)
+        r_stg_v = max(0, min(9, int(st.get("realm_stage", 0))))
+        boss_mats_dropped: list[dict] = []
+
+        # Guaranteed T4 monster material (1-2)
+        t4_id = random.choice(_XX_CAT.BOSS_MATS_T4)
+        t4_qty = 2 if (layer >= 3 or first_clear) else 1
+        _XX_ENG.add_item(xx_st_v, r_stg_v, t4_id, t4_qty, quality="rare")
+        boss_mats_dropped.append({"id": t4_id, "name": _XX_CAT.ITEMS[t4_id]["name"], "qty": t4_qty, "tier": 4})
+
+        # T5 monster material (48% + layer*12%, 100% on first_clear or layer>=4)
+        if first_clear or layer >= 4 or random.random() < (0.48 + layer * 0.12) * rare_mult_v:
+            t5_id = random.choice(_XX_CAT.BOSS_MATS_T5)
+            t5_qty = 2 if (layer >= 5 and first_clear) else 1
+            _XX_ENG.add_item(xx_st_v, r_stg_v, t5_id, t5_qty, quality="epic")
+            t5_name = _XX_CAT.ITEMS[t5_id]["name"]
+            boss_mats_dropped.append({"id": t5_id, "name": t5_name, "qty": t5_qty, "tier": 5})
+            self._record_ground_drop(name=t5_name, tier=5, kind="mat", slot="五阶妖王材", affix_summary=f"{spec['name']}本源材料")
+
+        # Ultra-rare Core Material (1.4% + layer*0.4%, 15% on first clear of Layer 4-5)
+        dropped_ultra_mat = None
+        ur_p = (0.15 if (first_clear and layer >= 4) else (0.014 + layer * 0.004)) * rare_mult_v
+        if random.random() < ur_p:
+            um_id = random.choice(_XX_CAT.ULTRA_RARE_CORE_MATS)
+            _XX_ENG.add_item(xx_st_v, r_stg_v, um_id, 1, quality="legendary")
+            um_spec = _XX_CAT.ITEMS[um_id]
+            dropped_ultra_mat = {"id": um_id, "name": um_spec["name"], "tier": 5, "desc": um_spec.get("desc", "")}
+            self._record_ground_drop(name=um_spec["name"], tier=5, kind="exotic", slot="极稀核心材料", affix_summary="引仙剑格升星至宝")
+            self._log(f"🌟 绝世奇珍！斩杀妖王「{spec['name']}」爆出极稀核心材料「{um_spec['name']}」×1！")
+
+        # Demon King Inner Core (First clear 100% 天品王丹; repeat 45%+layer*6% 天品王丹; ultra-rare 0.5%+layer*0.14% 仙品神丹!)
+        dropped_boss_core = None
+        mythic_p = (0.005 + layer * 0.0014) * rare_mult_v
+        king_p = 1.0 if first_clear else min(0.88, (0.45 + layer * 0.06) * rare_mult_v)
+        if random.random() < mythic_p:
+            dropped_boss_core = self._add_inner_core(_IC.spawn_boss_inner_core(spec["id"], int(spec.get("realm_stage", 3)), mythic=True))
+        elif random.random() < king_p:
+            dropped_boss_core = self._add_inner_core(_IC.spawn_boss_inner_core(spec["id"], int(spec.get("realm_stage", 3)), mythic=False))
+        else:
+            # Even when King Core doesn't drop on repeat clear, drop a guaranteed 地品 Special Core!
+            dropped_boss_core = self._add_inner_core(_IC.spawn_wild_inner_core(spec["name"], int(spec.get("realm_stage", 3)), 4))
+
         # sw46: Spawn Ground Boss Treasure Chest
         chest_items: list[dict] = []
         if loot:
@@ -5689,6 +5987,34 @@ class SwordWorldEngine:
                 "tier": rt_t,
                 "tier_label": XIANXIA_TIER_NAMES[rt_t],
                 "affix_summary": str(dropped_rare_tool["desc"]),
+            })
+        if dropped_boss_core:
+            bc_t = min(5, int(dropped_boss_core.get("rarity", 5)))
+            chest_items.append({
+                "name": f"{dropped_boss_core['rarity_label']}内丹·{dropped_boss_core['name']}",
+                "kind": "core",
+                "slot": "剑格内丹",
+                "tier": bc_t,
+                "tier_label": dropped_boss_core["rarity_label"],
+                "affix_summary": dropped_boss_core.get("effect_name") or _IC.core_stat_summary(dropped_boss_core),
+            })
+        if dropped_ultra_mat:
+            chest_items.append({
+                "name": str(dropped_ultra_mat["name"]),
+                "kind": "exotic",
+                "slot": "极稀核心材",
+                "tier": 5,
+                "tier_label": XIANXIA_TIER_NAMES[5],
+                "affix_summary": "引仙剑格升星至宝",
+            })
+        for bm in boss_mats_dropped:
+            chest_items.append({
+                "name": f"{bm['name']}×{bm['qty']}",
+                "kind": "mat",
+                "slot": f"T{bm['tier']}妖材",
+                "tier": bm["tier"],
+                "tier_label": XIANXIA_TIER_NAMES[min(5, bm["tier"])],
+                "affix_summary": "剑冢妖王专属高阶妖材",
             })
         chest_items.append({
             "name": f"剑灵灵礼·{gift_name}",
@@ -5722,6 +6048,11 @@ class SwordWorldEngine:
             "loot_tier": loot["aff_tier_name"],
             "gift_drop": gift_name,
             "dropped_scroll": dropped_scroll,
+            "dropped_boss_core": dropped_boss_core,
+            "dropped_ultra_mat": dropped_ultra_mat,
+            "boss_mats_dropped": boss_mats_dropped,
+            "wave_rewards": list(bb.get("wave_rewards") or []),
+            "pills_used": int(bb.get("pills_used", 0)),
             "boss_chest": boss_chest,
             "at": time.time(),
         }
@@ -5729,7 +6060,9 @@ class SwordWorldEngine:
         st["last_boss_outcome"] = outcome
         tag = "首通封碑！" if first_clear else "再次镇压！"
         scroll_tail = f" · 阵图「{dropped_scroll['scroll_name']}」×1" if dropped_scroll else ""
-        self._log(f"⚔️ {tag}斩杀剑冢妖王「{spec['name']}」！灵金+{gold_gain} · 剑灵+{spirit_gain} · 灵元+{lingfu_gain} · 必掉「{loot['name']}」· 灵礼「{gift_name}」×1{scroll_tail}！")
+        core_tail = f" · {dropped_boss_core['rarity_label']}内丹「{dropped_boss_core['name']}」" if dropped_boss_core else ""
+        mat_tail = (" · 妖材 " + "、".join(f"{m['name']}×{m['qty']}" for m in boss_mats_dropped)) if boss_mats_dropped else ""
+        self._log(f"⚔️ {tag}斩杀四轮剑冢妖王「{spec['name']}」！灵金+{gold_gain} · 剑灵+{spirit_gain} · 灵元+{lingfu_gain}{core_tail}{mat_tail}{scroll_tail}！")
         return outcome
 
     def _check_boss_timeout(self) -> bool:
@@ -5793,19 +6126,40 @@ class SwordWorldEngine:
         st = self.state
         dmg = max(1, int(dmg))
         stats_now = stats if stats is not None else self._stats()
+        core_bon = self._guard_core_bonuses(st)
+        # Guard Core combat passives: skill_dmg_pct on ult, echo follow-up strike, and hit_heal / lifesteal!
+        if is_ult and float(core_bon.get("skill_dmg_pct", 0.0)) > 0.0:
+            dmg = max(1, int(round(dmg * (1.0 + float(core_bon["skill_dmg_pct"]) / 100.0))))
+        if float(core_bon.get("echo_chance", 0.0)) > 0.0 and random.random() < float(core_bon["echo_chance"]):
+            dmg = max(1, int(round(dmg * (1.0 + float(core_bon.get("echo_mult", 0.50))))))
+        ls_pct = float(stats_now.get("lifesteal", 0.0))
+        hit_heal_pct = float(core_bon.get("hit_heal_pct", 0.0))
+        if (ls_pct > 0.0 or hit_heal_pct > 0.0) and not passive_idle:
+            max_hp_now = max(1, int(stats_now["max_hp"]))
+            cur_hp_now = max_hp_now if st.get("hp") is None else max(0, min(max_hp_now, int(st["hp"])))
+            heal_from_ls = int(round(dmg * (ls_pct / 100.0))) if ls_pct > 0.0 else 0
+            heal_from_core = int(round(max_hp_now * (hit_heal_pct / 100.0))) if hit_heal_pct > 0.0 else 0
+            tot_hit_heal = heal_from_ls + heal_from_core
+            if tot_hit_heal > 0 and cur_hp_now < max_hp_now:
+                st["hp"] = min(max_hp_now, cur_hp_now + tot_hit_heal)
         bb = st.get("boss_battle")
         if bb:
             if self._check_boss_timeout():
                 return {"dmg": 0, "killed": False, "is_boss": True, "timeout": True}
+            spec_b = self._get_boss_spec(str(bb.get("boss_id") or "")) or SWORD_TOMB_BOSSES[0]
             if "realm_stage" not in bb or "realm_name" not in bb:
-                spec_b = self._get_boss_spec(str(bb.get("boss_id") or "")) or SWORD_TOMB_BOSSES[0]
                 bb.setdefault("realm_stage", int(spec_b.get("realm_stage", 1)))
                 bb.setdefault("realm_name", str(spec_b.get("realm_name", "")))
+            waves = _IC.get_boss_waves(spec_b["id"], spec_b["name"])
+            wave_idx = max(1, min(len(waves), int(bb.get("wave_idx", len(waves)))))
+            cur_wave = waves[wave_idx - 1]
+
             syn = self._party_synergy()
             raw_dmg = int(dmg * 1.15) if syn.get("has_debuff") else dmg
             set_boss_pct = float(self._active_set_bonuses()["totals"].get("boss_dmg_pct", 0.0))
             res_boss_pct = float(_XX_ENG.compute_enhance_resonance(st).get("boss_dmg_pct", 0.0))
-            total_boss_pct = set_boss_pct + res_boss_pct
+            core_boss_pct = float(core_bon.get("boss_dmg_pct", 0.0))
+            total_boss_pct = set_boss_pct + res_boss_pct + core_boss_pct
             if total_boss_pct > 0.0:
                 raw_dmg = max(1, int(raw_dmg * (1.0 + total_boss_pct / 100.0)))
             final_dmg, realm_diff, suppress_label = self._calc_boss_damage(bb, raw_dmg, is_ult=is_ult)
@@ -5815,6 +6169,35 @@ class SwordWorldEngine:
             bb["hp"] = max(0, int(bb["hp"]) - final_dmg)
             self._grant_sword_art_xp(2)
             if bb["hp"] <= 0:
+                if wave_idx < len(waves):
+                    # Multi-wave transition: grant this wave's rewards, preserve hero HP, advance to next wave!
+                    wave_rew = self._grant_boss_wave_rewards(bb, spec_b, cur_wave)
+                    next_wave = waves[wave_idx]
+                    next_hp = max(120, int(round(int(spec_b["hp"]) * float(next_wave["hp_ratio"]))))
+                    bb["wave_idx"] = int(next_wave["wave"])
+                    bb["wave_total"] = len(waves)
+                    bb["wave_role"] = str(next_wave["role"])
+                    bb["wave_role_label"] = str(next_wave["role_label"])
+                    bb["wave_name"] = str(next_wave["name"])
+                    bb["hp"] = next_hp
+                    bb["max_hp"] = next_hp
+                    bonus_sec = int(cur_wave.get("bonus_sec", 20))
+                    if bonus_sec > 0:
+                        bb["expires_at"] = float(bb.get("expires_at", now)) + bonus_sec
+                        bb["time_limit"] = int(bb.get("time_limit", spec_b["time_limit"])) + bonus_sec
+                    self._log(f"🔥 【{next_wave['role_label']}】「{next_wave['name']}」现身截杀！时限+{bonus_sec}s，注意气血与回血丹药！")
+                    return {
+                        "dmg": final_dmg,
+                        "killed": True,
+                        "wave_cleared": True,
+                        "wave_reward": wave_rew,
+                        "next_wave": next_wave,
+                        "is_boss": True,
+                        "target_name": next_wave["name"],
+                        "realm_diff": realm_diff,
+                        "suppress_label": suppress_label,
+                        "realm_crush": bool(realm_diff >= 2),
+                    }
                 outcome = self._resolve_boss_victory(bb)
                 return {
                     "dmg": final_dmg,
@@ -5825,14 +6208,14 @@ class SwordWorldEngine:
                     "suppress_label": suppress_label,
                     "realm_crush": bool(realm_diff >= 2),
                 }
-            # Boss counter-attack
-            spec_b = self._get_boss_spec(str(bb.get("boss_id") or "")) or SWORD_TOMB_BOSSES[0]
-            retal = self._apply_enemy_retaliation(stats_now, int(spec_b.get("atk", 12)), is_boss=True)
+            # Boss counter-attack scaled by wave intensity (makes healing pills truly matter across 4 waves!)
+            wave_atk = max(4, int(round(int(spec_b.get("atk", 12)) * float(cur_wave.get("atk_mult", 1.0)))))
+            retal = self._apply_enemy_retaliation(stats_now, wave_atk, is_boss=True)
             return {
                 "dmg": final_dmg,
                 "killed": False,
                 "is_boss": True,
-                "target_name": bb["name"],
+                "target_name": bb.get("wave_name") or bb["name"],
                 "realm_diff": realm_diff,
                 "suppress_label": suppress_label,
                 "realm_crush": bool(realm_diff >= 2),
@@ -5858,6 +6241,7 @@ class SwordWorldEngine:
             self._heal_player_hp(stats_now, heal_pct=3.5)
             self._sync_spirit_tier()
             self._try_paced_idle_drop(elite=bool(area["elite"]))
+            self._try_wild_core_and_rare_drop(area)
             st["mob_hp"] = area["hp"]
             return {"dmg": dmg, "killed": True, "is_boss": False, "target_name": area["name"], "dmg_taken": 0}
         # Surviving mob counter-attacks
@@ -7220,6 +7604,10 @@ class SwordWorldEngine:
             b_stage = int(spec.get("realm_stage", 2))
             b_realm_name = str(spec.get("realm_name", ""))
             _, sup_lbl, _ = self._boss_realm_status(b_stage)
+            waves = _IC.get_boss_waves(spec["id"], spec["name"])
+            w1 = waves[0]
+            w1_hp = max(120, int(round(int(spec["hp"]) * float(w1["hp_ratio"]))))
+            total_time = int(spec["time_limit"]) * 2
             st["endless_active"] = None
             st["boss_battle"] = {
                 "boss_id": spec["id"],
@@ -7232,19 +7620,116 @@ class SwordWorldEngine:
                 "species_p1": str(spec.get("species_p1", "old_huai")),
                 "species_p2": str(spec.get("species_p2", "jade_qilin")),
                 "true_form_name": str(spec.get("true_form_name", spec["name"])),
-                "hp": spec["hp"],
-                "max_hp": spec["hp"],
+                "wave_idx": 1,
+                "wave_total": len(waves),
+                "wave_role": str(w1["role"]),
+                "wave_role_label": str(w1["role_label"]),
+                "wave_name": str(w1["name"]),
+                "wave_rewards": [],
+                "pills_used": 0,
+                "hp": w1_hp,
+                "max_hp": w1_hp,
                 "started_at": now,
-                "expires_at": now + spec["time_limit"],
-                "time_limit": spec["time_limit"],
+                "expires_at": now + total_time,
+                "time_limit": total_time,
                 "last_hit_ts": 0.0,
                 "hits_landed": 0,
             }
             st["meditating"] = False
             st["hunting"] = True
             st["last_tick"] = now
-            self._log(f"⚔️ 踏入剑冢第 {spec['layer']} 重，迎战【{b_realm_name}】妖王「{spec['name']}」（{sup_lbl} · 限时 {spec['time_limit']} 秒）！")
-            issue = f"已闯入剑冢，限时 {spec['time_limit']} 秒斩杀「{spec['name']}」【{b_realm_name}】！"
+            self._log(f"⚔️ 踏入剑冢第 {spec['layer']} 重，开启四轮攻坚（小怪→精英→领主→{spec['name']}及护法 · {sup_lbl}）！首轮迎战「{w1['name']}」！")
+            issue = f"已闯入第 {spec['layer']} 重剑冢四轮攻坚！第 1/4 轮：{w1['name']}！"
+        elif act == "boss_use_hp_pill":
+            stats = self._stats()
+            pid, heal_amt = self._consume_one_hp_pill(stats, manual=True)
+            if not pid:
+                if int(st.get("hp", stats["max_hp"])) >= int(stats["max_hp"]):
+                    issue = "当前气血充盈，无需急服回血丹。"
+                else:
+                    raise ValueError("随身行囊与战丹袋中暂无可用回血丹（可前往洞府炼丹或商号补给）")
+            else:
+                issue = f"急服回血丹生效！气血 +{heal_amt}"
+        elif act == "sword_core_equip":
+            core_id = str(body.get("core_id") or "")
+            guard_core, core_bag, _ = self._ensure_sword_guard(st)
+            idx = next((i for i, c in enumerate(core_bag) if str(c.get("id")) == core_id), -1)
+            if idx < 0:
+                raise ValueError("未在内丹匣中找到该内丹")
+            new_core = core_bag.pop(idx)
+            if guard_core:
+                core_bag.append(guard_core)
+                core_bag.sort(key=_IC.core_sort_key)
+            st["flying_sword"]["guard_core"] = new_core
+            eff_tag = f" · 激活【{new_core['effect_name']}】" if new_core.get("effect_name") else ""
+            issue = f"已将{new_core['rarity_label']}内丹「{new_core['name']}」镶嵌至引仙剑【剑格】{eff_tag}！"
+            self._log(f"💎 {issue}")
+        elif act == "sword_core_unequip":
+            guard_core, core_bag, _ = self._ensure_sword_guard(st)
+            if not guard_core:
+                raise ValueError("引仙剑【剑格】当前未镶嵌内丹")
+            core_bag.append(guard_core)
+            core_bag.sort(key=_IC.core_sort_key)
+            st["flying_sword"]["guard_core"] = None
+            issue = f"已从剑格卸下「{guard_core['name']}」并收入内丹匣。"
+        elif act == "sword_core_salvage":
+            core_id = str(body.get("core_id") or "")
+            max_r = int(body.get("max_rarity") or 0)
+            _, core_bag, essence = self._ensure_sword_guard(st)
+            removed: list[dict] = []
+            if core_id:
+                idx = next((i for i, c in enumerate(core_bag) if str(c.get("id")) == core_id), -1)
+                if idx < 0:
+                    raise ValueError("未找到要融炼的内丹")
+                removed.append(core_bag.pop(idx))
+            elif max_r >= 1:
+                kept = []
+                for c in core_bag:
+                    if int(c.get("rarity", 1)) <= max_r:
+                        removed.append(c)
+                    else:
+                        kept.append(c)
+                core_bag[:] = kept
+            if not removed:
+                raise ValueError("当前没有符合融丹条件的多余内丹")
+            sp_gain = 0
+            es_gain = 0
+            for c in removed:
+                rm = _IC.CORE_RARITIES.get(int(c.get("rarity", 1)), _IC.CORE_RARITIES[1])
+                sp_gain += int(rm["salvage_spirit"])
+                es_gain += int(rm["salvage_essence"])
+            st["flying_sword"]["spirit"] = int(st["flying_sword"].get("spirit", 0)) + sp_gain
+            st["core_essence"] = essence + es_gain
+            self._sync_spirit_tier()
+            issue = f"已融炼 {len(removed)} 枚内丹，获丹髓 +{es_gain}、剑灵 +{sp_gain}！"
+            self._log(f"🔥 {issue}")
+        elif act == "sword_core_upgrade":
+            guard_core, _, essence = self._ensure_sword_guard(st)
+            if not guard_core:
+                raise ValueError("请先在引仙剑【剑格】中镶嵌一枚内丹后再淬炼升星")
+            cost = _IC.core_upgrade_cost(guard_core)
+            if cost.get("maxed"):
+                raise ValueError("该剑格内丹已达 +5★ 圆满之境！")
+            if essence < int(cost["essence"]):
+                raise ValueError(f"丹髓不足（需 {cost['essence']}，当前 {essence}，可融炼多余内丹获取）")
+            if int(st.get("gold", 0)) < int(cost["gold"]):
+                raise ValueError(f"灵金不足（需 {cost['gold']}）")
+            used_rare_name = ""
+            if cost.get("rare_mat_required") or bool(body.get("use_rare_mat")):
+                xx_st = _XX_ENG.ensure_xx_state(st)
+                chosen_mid = next((mid for mid in _XX_CAT.ULTRA_RARE_CORE_MATS if _XX_ENG.count_item(xx_st, mid, include_warehouse=True) > 0), "")
+                if not chosen_mid:
+                    if cost.get("rare_mat_required"):
+                        raise ValueError("升至 +4★ / +5★ 需消耗 1 枚极稀核心材料（太初剑髓 / 混沌星核 / 天劫雷晶）")
+                else:
+                    _XX_ENG.consume_item(xx_st, chosen_mid, 1, include_warehouse=True)
+                    used_rare_name = _XX_CAT.ITEMS[chosen_mid]["name"]
+            st["core_essence"] = essence - int(cost["essence"])
+            st["gold"] = int(st.get("gold", 0)) - int(cost["gold"])
+            guard_core["star"] = int(guard_core.get("star", 0)) + 1
+            rare_tail = f"（融合「{used_rare_name}」）" if used_rare_name else ""
+            issue = f"引仙剑格淬丹成功！「{guard_core['name']}」升至 +{guard_core['star']}★{rare_tail}，属性与特效大幅跃升！"
+            self._log(f"✨ {issue}")
         elif act == "boss_retreat":
             if st.get("boss_battle"):
                 nm = st["boss_battle"]["name"]
@@ -9674,17 +10159,31 @@ class SwordWorldEngine:
             r_diff, sup_lbl, r_crush = self._boss_realm_status(b_stage)
             b_hp = max(1, int(bb["hp"]))
             b_max_hp = max(1, int(bb["max_hp"]))
-            b_is_p2 = (b_hp * 2 <= b_max_hp)
+            b_waves = _IC.get_boss_waves(spec_b["id"], spec_b["name"])
+            b_wave_idx = max(1, min(len(b_waves), int(bb.get("wave_idx", len(b_waves)))))
+            b_cur_wave = b_waves[b_wave_idx - 1]
+            b_is_final_wave = (b_wave_idx >= len(b_waves))
+            b_is_p2 = bool(b_is_final_wave and (b_hp * 2 <= b_max_hp))
             b_species_p1 = str(bb.get("species_p1") or spec_b.get("species_p1") or "old_huai")
             b_species_p2 = str(bb.get("species_p2") or spec_b.get("species_p2") or "jade_qilin")
             b_true_form = str(bb.get("true_form_name") or spec_b.get("true_form_name") or bb["name"])
             b_species = b_species_p2 if b_is_p2 else b_species_p1
             b_phase = 2 if b_is_p2 else 1
             b_form_stage = int(bb.get("boss_form_stage") or spec_b.get("boss_form_stage") or (b_stage + 1))
+            b_display_name = b_true_form if b_is_p2 else str(bb.get("wave_name") or b_cur_wave["name"] or bb["name"])
             boss_view = {
                 "boss_id": bb["boss_id"],
                 "layer": bb["layer"],
                 "name": bb["name"],
+                "wave_name": b_display_name,
+                "wave_idx": b_wave_idx,
+                "wave_total": len(b_waves),
+                "wave_role": str(bb.get("wave_role") or b_cur_wave["role"]),
+                "wave_role_label": str(bb.get("wave_role_label") or b_cur_wave["role_label"]),
+                "wave_rewards": list(bb.get("wave_rewards") or []),
+                "waves_preview": [{"wave": wv["wave"], "role": wv["role"], "short": ("小怪" if wv["wave"] == 1 else ("精英" if wv["wave"] == 2 else ("领主" if wv["wave"] == 3 else "妖王护法")))} for wv in b_waves],
+                "hp_pill_stock": self._count_recovery_hp_pills(st),
+                "pills_used": int(bb.get("pills_used", 0)),
                 "title": bb["title"],
                 "realm_stage": b_stage,
                 "boss_form_stage": b_form_stage,
@@ -9706,7 +10205,7 @@ class SwordWorldEngine:
             }
             field_mob = {
                 "id": bb["boss_id"],
-                "name": b_true_form if b_is_p2 else bb["name"],
+                "name": b_display_name,
                 "species": b_species,
                 "species_p1": b_species_p1,
                 "species_p2": b_species_p2,
@@ -9768,8 +10267,15 @@ class SwordWorldEngine:
             layer = int(b["layer"])
             b_stage = int(b.get("realm_stage", 2))
             r_diff, sup_lbl, r_crush = self._boss_realm_status(b_stage)
+            k_tpl = _IC.BOSS_KING_CORES.get(b["id"]) or {}
             tomb_list.append({
                 **b,
+                "wave_total": 4,
+                "king_core_preview": {
+                    "name": k_tpl.get("name", ""),
+                    "effect_name": k_tpl.get("effect_name", ""),
+                    "effect_desc": k_tpl.get("effect_desc", ""),
+                },
                 "realm_stage": b_stage,
                 "realm_name": str(b.get("realm_name", "")),
                 "species_p1": str(b.get("species_p1", "old_huai")),
@@ -10050,6 +10556,20 @@ class SwordWorldEngine:
                 },
                 "flying_sword": {
                     **fs,
+                    "guard_core": (
+                        {
+                            **fs["guard_core"],
+                            "stat_summary": _IC.core_stat_summary(fs["guard_core"]),
+                            "upgrade_cost": _IC.core_upgrade_cost(fs["guard_core"]),
+                        }
+                        if isinstance(fs.get("guard_core"), dict) else None
+                    ),
+                    "core_bag": [
+                        {**c, "stat_summary": _IC.core_stat_summary(c)}
+                        for c in (st.get("inner_cores") or [])
+                    ],
+                    "core_essence": int(st.get("core_essence", 0)),
+                    "rare_core_mats": self._count_rare_core_mats(st),
                     "custom_sword": dict(self._ensure_custom_sword(fs)),
                     "custom_sword_catalog": CUSTOM_SWORD_CATALOG,
                     "forge_cost": _calc_forge_cost(fs.get("forge_lv", 0)),

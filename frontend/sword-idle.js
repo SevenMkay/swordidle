@@ -6476,6 +6476,13 @@
           <div class="modal-rew-box">灵元<b>+${fmtNum(outcome.lingfu)}</b></div>
           <div class="modal-rew-box">必掉法宝<b>${esc(outcome.loot_tier || '')}·${esc(outcome.loot_name || '')}</b></div>
         </div>
+        ${(outcome.dropped_boss_core || outcome.dropped_ultra_mat || (Array.isArray(outcome.boss_mats_dropped) && outcome.boss_mats_dropped.length)) ? `
+          <div class="trial-drop-list" style="margin:6px 0 8px;">
+            ${outcome.dropped_boss_core ? `<div class="trial-drop-row"><span>💎 剑格内丹</span><b>${esc(outcome.dropped_boss_core.rarity_label)}·${esc(outcome.dropped_boss_core.name)}${outcome.dropped_boss_core.effect_name ? `【${esc(outcome.dropped_boss_core.effect_name)}】` : ''}</b></div>` : ''}
+            ${outcome.dropped_ultra_mat ? `<div class="trial-drop-row"><span>🌟 极稀核心材料</span><b style="color:#a83226;">${esc(outcome.dropped_ultra_mat.name)} ×1</b></div>` : ''}
+            ${Array.isArray(outcome.boss_mats_dropped) && outcome.boss_mats_dropped.length ? `<div class="trial-drop-row"><span>🦴 T4/T5 妖王材料</span><b>${outcome.boss_mats_dropped.map((m) => `${esc(m.name)}×${m.qty}`).join('、')}</b></div>` : ''}
+          </div>
+        ` : ''}
         <button type="button" class="btn-ink is-red" style="width:100%;" id="btn-close-boss-modal">收剑查看战利品</button>
       `;
     } else {
@@ -10184,13 +10191,38 @@
     const timerTxt = $('#boss-timer-txt');
     const timeFill = $('#boss-time-fill');
     const retreatBtn = $('#btn-boss-retreat');
+    const healBtn = $('#btn-boss-hp-pill');
+    const waveStrip = $('#boss-wave-strip');
 
     if (activeBattle) {
       banner.hidden = false;
       banner.classList.remove('is-trial');
       const isPhase2 = Number(activeBattle.phase || 1) >= 2 && Boolean(activeBattle.true_form_name);
-      if (badgeEl) badgeEl.textContent = isPhase2 ? '真身化形' : '剑冢妖王';
-      if (nameEl) nameEl.textContent = `${isPhase2 ? activeBattle.true_form_name : activeBattle.name} · 第${activeBattle.layer}重`;
+      const wIdx = Number(activeBattle.wave_idx || 4);
+      const wTot = Number(activeBattle.wave_total || 4);
+      if (badgeEl) badgeEl.textContent = isPhase2 ? '真身化形' : (wTot > 1 ? `第${wIdx}/${wTot}轮` : '剑冢妖王');
+      const dispName = isPhase2 ? activeBattle.true_form_name : (activeBattle.wave_name || activeBattle.name);
+      if (nameEl) nameEl.textContent = `${dispName} · 第${activeBattle.layer}重`;
+      if (waveStrip) {
+        const wList = Array.isArray(activeBattle.waves_preview) && activeBattle.waves_preview.length
+          ? activeBattle.waves_preview
+          : [{ wave: 1, short: '小怪' }, { wave: 2, short: '精英' }, { wave: 3, short: '领主' }, { wave: 4, short: '妖王护法' }];
+        waveStrip.hidden = false;
+        const wKey = `${wIdx}/${wTot}`;
+        if (waveStrip.dataset.wKey !== wKey) {
+          waveStrip.dataset.wKey = wKey;
+          waveStrip.innerHTML = wList.map((wv) => {
+            const cls = wv.wave < wIdx ? 'is-done' : (wv.wave === wIdx ? 'is-cur' : '');
+            return `<span class="boss-wave-pill ${cls}">${wv.wave < wIdx ? '✓' : wv.wave}.${esc(wv.short)}</span>`;
+          }).join('');
+        }
+      }
+      if (healBtn) {
+        const pStock = Number(activeBattle.hp_pill_stock ?? 0);
+        healBtn.hidden = false;
+        healBtn.disabled = pStock <= 0;
+        healBtn.textContent = pStock > 0 ? `回血丹(${pStock})` : '无丹';
+      }
       if (suppressEl) {
         const bosses = Array.isArray(state.world?.sword_tomb?.bosses) ? state.world.sword_tomb.bosses : [];
         const matched = bosses.find((b) => b.id === activeBattle.boss_id) || null;
@@ -10212,6 +10244,8 @@
     if (activeTrial) {
       banner.hidden = false;
       banner.classList.add('is-trial');
+      if (waveStrip) waveStrip.hidden = true;
+      if (healBtn) healBtn.hidden = true;
       if (badgeEl) badgeEl.textContent = '无尽试炼';
       const kills = Number(activeTrial.kills || 0);
       const best = Math.max(kills, Number(trial?.best_kills || 0));
@@ -11660,6 +11694,77 @@
               <button type="button" class="btn-ink btn-xs ${curMorph === id ? 'is-primary' : ''}" data-sw-morph="${id}">${esc(pal.name)}</button>
             `).join('')}
           </div>
+
+          ${(() => {
+            const gc = fs.guard_core || null;
+            const coreBag = Array.isArray(fs.core_bag) ? fs.core_bag : [];
+            const essence = Number(fs.core_essence || 0);
+            const rmats = fs.rare_core_mats || {};
+            const rareMatTotal = Number(rmats.core_taichu_marrow || 0) + Number(rmats.core_chaos_star || 0) + Number(rmats.core_thunder_crystal || 0);
+            const upCost = gc?.upgrade_cost || null;
+            const canUp = Boolean(gc && upCost && !upCost.maxed && essence >= Number(upCost.essence || 0) && gold >= Number(upCost.gold || 0) && (!upCost.rare_mat_required || rareMatTotal > 0));
+            const lowCnt = coreBag.filter((c) => Number(c.rarity || 1) <= 2).length;
+            return `
+              <div class="sword-guard-card" id="m-sword-guard-card">
+                <div class="sword-guard-head">
+                  <div class="sword-guard-title">
+                    <span class="sword-guard-chop" aria-hidden="true">格</span>
+                    <span>引仙剑 · 剑格（内丹核心）</span>
+                  </div>
+                  <span class="v-pill is-gold">丹髓 ${fmtNum(essence)}</span>
+                </div>
+                <div class="sword-guard-slot ${gc ? 'is-filled' : ''}" style="--core-color:${esc(gc?.color || '#6b655a')};">
+                  <div class="sword-guard-orb" aria-hidden="true">${gc ? esc((gc.rarity_label || '丹').slice(0, 1)) : '空'}</div>
+                  <div class="sword-guard-info">
+                    ${gc ? `
+                      <div class="sword-guard-name-row">
+                        <strong>${esc(gc.name)}</strong>
+                        <span class="sword-core-tag">${esc(gc.rarity_label || '内丹')}${Number(gc.star || 0) > 0 ? ` +${gc.star}★` : ''}</span>
+                      </div>
+                      <div class="sword-guard-stats">${esc(gc.stat_summary || '')}</div>
+                      ${gc.effect_name ? `<div class="sword-guard-effect"><strong>【${esc(gc.effect_name)}】</strong>${esc(gc.effect_desc || '')}</div>` : `<div class="sword-guard-stats" style="color:#787064;">${esc(gc.effect_desc || '')}</div>`}
+                    ` : `
+                      <div class="sword-guard-name-row"><strong>空剑格 · 待镶嵌内丹</strong></div>
+                      <div class="sword-guard-stats">斩妖与四轮妖王均会掉落内丹，妖王/特殊内丹附带专属玩法特效。</div>
+                    `}
+                  </div>
+                </div>
+                ${gc ? `
+                  <div class="sword-guard-acts">
+                    ${upCost && !upCost.maxed ? `
+                      <button type="button" class="btn-ink btn-xs ${canUp ? 'is-primary' : ''}" style="flex:1;" data-core-upgrade="1" ${canUp ? '' : 'disabled'}>
+                        淬炼 +${upCost.next_star}★（${upCost.essence}髓·${fmtNum(upCost.gold)}金${upCost.rare_mat_required ? '·1极稀材' : ''}）
+                      </button>
+                    ` : `<span class="v-pill is-gold" style="flex:1;text-align:center;">+5★ 圆满</span>`}
+                    <button type="button" class="btn-ink btn-xs" data-core-unequip="1">卸下</button>
+                  </div>
+                ` : ''}
+                <div class="sword-rare-mats-row">
+                  <span class="v-pill ${Number(rmats.core_taichu_marrow || 0) > 0 ? 'is-red' : ''}" style="font-size:9.5px;">太初剑髓 ×${Number(rmats.core_taichu_marrow || 0)}</span>
+                  <span class="v-pill ${Number(rmats.core_chaos_star || 0) > 0 ? 'is-red' : ''}" style="font-size:9.5px;">混沌星核 ×${Number(rmats.core_chaos_star || 0)}</span>
+                  <span class="v-pill ${Number(rmats.core_thunder_crystal || 0) > 0 ? 'is-red' : ''}" style="font-size:9.5px;">天劫雷晶 ×${Number(rmats.core_thunder_crystal || 0)}</span>
+                </div>
+                <div class="sword-core-bag-head">
+                  <span>内丹匣（${coreBag.length}/36）</span>
+                  ${lowCnt > 0 ? `<button type="button" class="btn-ink btn-xs" data-core-salvage-low="2">一键融凡/灵(${lowCnt})</button>` : ''}
+                </div>
+                <div class="sword-core-list">
+                  ${coreBag.length ? coreBag.slice(0, 16).map((c) => `
+                    <div class="sword-core-row" style="--core-color:${esc(c.color || '#6b655a')};">
+                      <div class="sword-core-row-meta">
+                        <strong><span class="sword-core-tag" style="margin-right:4px;">${esc(c.rarity_label || '丹')}</span>${esc(c.name)}${Number(c.star || 0) > 0 ? ` +${c.star}★` : ''}</strong>
+                        <small>${esc(c.stat_summary || '')}${c.effect_name ? ` · <b>【${esc(c.effect_name)}】</b>` : ''}</small>
+                      </div>
+                      <div class="sword-core-row-acts">
+                        <button type="button" class="btn-ink btn-xs is-primary" data-core-equip="${esc(c.id)}">镶嵌</button>
+                        <button type="button" class="btn-ink btn-xs" data-core-salvage="${esc(c.id)}">融丹</button>
+                      </div>
+                    </div>
+                  `).join('') : `<div style="font-size:10.5px;color:#7c7468;text-align:center;padding:6px 0;">斩杀妖兽或挑战四轮妖王即可掉落内丹。</div>`}
+                </div>
+              </div>
+            `;
+          })()}
         </div>
       `;
     }
@@ -14588,6 +14693,7 @@
                     <button type="button" class="btn-ink btn-xs ${isFighting || canFight ? 'is-primary' : ''}" data-boss-id="${esc(b.id)}" ${canFight ? '' : 'disabled'}>${isFighting ? '激战' : !b.unlocked ? '未解' : !b.lv_ok ? `Lv.${b.req_lv}` : '挑战妖王'}</button>
                   </div>
                   <div class="v-prog-bar"><div class="v-prog-fill ${ratioPct >= 100 ? 'is-jade' : 'is-gold'}" style="width:${ratioPct}%"></div></div>
+                  ${b.king_core_preview?.name ? `<div class="boss-king-core-box"><b>四轮攻坚</b>（小怪→精英→领主→妖王护法 · 掉T4/T5材）· 王丹：<b>${esc(b.king_core_preview.name)}</b>【${esc(b.king_core_preview.effect_name)}】</div>` : ''}
                 </div>
               `;
             }).join('')}
@@ -15260,6 +15366,13 @@
         openStoryModal(chapterId);
       } else if (res?.issue) {
         toast(res.issue, true);
+      }
+    });
+    $('#btn-boss-hp-pill')?.addEventListener('click', async () => {
+      const res = await doAction('boss_use_hp_pill', {});
+      if (res) {
+        playSwordChime('normal');
+        if (res.issue) toast(res.issue);
       }
     });
     $('#btn-boss-retreat')?.addEventListener('click', async () => {
@@ -16372,6 +16485,34 @@
       }
       if (e.target.closest('[data-open-sword-studio]')) {
         openSwordStudio();
+        return;
+      }
+      const coreEquipId = e.target.closest('[data-core-equip]')?.dataset.coreEquip;
+      if (coreEquipId) {
+        const res = await doAction('sword_core_equip', { core_id: coreEquipId });
+        if (res) { playSwordChime('crit'); renderCultivateTab(); }
+        return;
+      }
+      if (e.target.closest('[data-core-unequip]')) {
+        const res = await doAction('sword_core_unequip', {});
+        if (res) { playSwordChime('normal'); renderCultivateTab(); }
+        return;
+      }
+      if (e.target.closest('[data-core-upgrade]')) {
+        const res = await doAction('sword_core_upgrade', {});
+        if (res) { playSwordChime('victory'); InkVfx.spawnSpiritBurst(); renderCultivateTab(); }
+        return;
+      }
+      const coreSalvageId = e.target.closest('[data-core-salvage]')?.dataset.coreSalvage;
+      if (coreSalvageId) {
+        const res = await doAction('sword_core_salvage', { core_id: coreSalvageId });
+        if (res) { playSwordChime('normal'); renderCultivateTab(); }
+        return;
+      }
+      const coreSalvageLow = e.target.closest('[data-core-salvage-low]')?.dataset.coreSalvageLow;
+      if (coreSalvageLow) {
+        const res = await doAction('sword_core_salvage', { max_rarity: Number(coreSalvageLow) || 2 });
+        if (res) { playSwordChime('normal'); renderCultivateTab(); }
         return;
       }
       if (e.target.closest('[data-replay-draw]')) {

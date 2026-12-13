@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="./web-world.css?v=sw97-maiden">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw146">
   <link rel="stylesheet" href="./song-ui-v2.css?v=sw140-baguaRole">
-  <link rel="stylesheet" href="./web-responsive.css?v=sw151">
+  <link rel="stylesheet" href="./web-responsive.css?v=sw152">
   <style>
     .in-tomb-domain .web-minimap-shell,
     .in-tomb-domain .web-pills-row,
@@ -732,10 +732,12 @@
             <span class="boss-suppress-tag" id="boss-suppress-tag" hidden>同境死斗</span>
           </div>
           <div class="boss-banner-right">
+            <button type="button" class="boss-heal-btn" id="btn-boss-hp-pill" hidden title="紧急服用回血丹回复气血">回血丹</button>
             <span class="boss-timer" id="boss-timer-txt">90.0s</span>
             <button type="button" class="boss-retreat-btn" id="btn-boss-retreat">撤出</button>
           </div>
         </div>
+        <div class="boss-wave-strip" id="boss-wave-strip" hidden aria-label="妖王攻坚轮次"></div>
         <div class="boss-hp-row" id="boss-hp-row" hidden>
           <div class="web-ink-bar-frame is-boss-hp">
             <div class="boss-hp-fill" id="boss-hp-fill" style="width:100%"></div>
@@ -1461,6 +1463,6 @@
   <script defer src="./schedule-modal.js?v=sw91-treasure"></script>
   <script defer src="./raid-arena.js?v=sw140"></script>
   <script defer src="./item-inspector.js?v=sw146"></script>
-  <script defer src="./web-world.js?v=sw151"></script>
+  <script defer src="./web-world.js?v=sw152"></script>
 </body>
 </html>
