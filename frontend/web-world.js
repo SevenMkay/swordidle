@@ -9545,7 +9545,8 @@
         'adventure', state.advSeg, state.adventureSeg, state.adventureMode || sq.mode || 'solo', state.squadTargetArea || sq.target_area || '',
         state.selectedTombLayer || 0, accKey, ab.power, getCurrentRealmStage(),
         ul.squad ? 1 : 0, ul.advanced ? 1 : 0, ul.short_tags?.squad || '', ul.hints?.advanced || '',
-        w.zone?.area || '', sq.mode || 'solo', sq.room_code || '', sq.target_area || '', sq.synergy_exp_pct || 20,
+        w.zone?.area || '', sq.mode || 'solo', sq.room_code || '', sq.target_area || '', sq.synergy_exp_pct || 0,
+        sq.member_count || 1, JSON.stringify((sq.members || []).map((m) => m.account_id)), (sq.open_rooms || []).length,
         sf.selected_id || '', sf.activated ? 1 : 0,
         (sf.missing_members || []).join(','), (sf.learned || []).join(','),
         JSON.stringify(sf.scrolls || {}),
@@ -12047,6 +12048,9 @@
           <div class="v-card-title">${uiIcoBox('soul', 'gold')}<span>山海协作秘境 · 五职配合本</span></div>
           <span class="v-pill ${dailyLeft > 0 ? 'is-jade' : 'is-red'}">今日余 ${dailyLeft}/${dailyMax}</span>
         </div>
+        <div style="font-size:11px;color:#23574a;background:rgba(38,100,86,0.08);border:1px solid rgba(38,100,86,0.22);border-radius:5px;padding:5px 8px;margin-bottom:7px;">
+          协作秘境专属：可自由搭配<b>系统同道助战</b>补齐五职（野外猎妖需玩家自行组队）
+        </div>
 
         <div class="v2-raid-coverage" aria-label="五职覆盖灯条">
           ${rolesDef.map((r) => {
@@ -12305,15 +12309,20 @@
 
   function renderAdventureDrawer(body) {
     if (document.activeElement?.classList?.contains('v2-raid-mate-sel')) return;
+    if (document.activeElement?.id === 'web-squad-join-code') return;
     const w = state.world;
-    const hubView = String(state.advHubView || 'hub');
+    let hubView = String(state.advHubView || 'hub');
+    if (hubView === 'squad') {
+      hubView = 'hunt';
+      state.advHubView = 'hunt';
+      state.adventureMode = 'squad';
+    }
     const hubTitleMap = {
-      hunt: '山海猎妖 · 双界地图与策略',
+      hunt: '山海猎妖 · 单刷与组队',
       commission: '青云剑令 · 每日委托',
       qi_yu: '山海奇遇',
       maiden: '守护天女 · 兽潮来袭',
       coop_raid: '山海协作秘境 · 五职配合本',
-      squad: '五人剑阵 · 组队历练',
       tomb: '剑冢妖王 · 五重镇守',
       endless: '无尽试炼 · 30秒冲层',
       codex: '山海剑藏录',
@@ -12535,9 +12544,7 @@
     const spiritRealmsUnlocked = unlocks.all_unlocked || unlocks.spirit_realms;
     const squadIdle = w.squad_idle || {};
     const squadActive = isSquadActive(w);
-    const advMode = squadUnlocked
-      ? (state.adventureMode || (squadActive ? 'squad' : 'solo'))
-      : 'solo';
+    const advMode = state.adventureMode || (squadActive ? 'squad' : 'solo');
     const unlockedAreas = areaList.filter((z) => z.unlocked !== false);
     const defaultSquadArea = (
       unlockedAreas.find((z) => String(z.id) === String(state.squadTargetArea || ''))?.id
@@ -12549,13 +12556,10 @@
     const selectedSquadAreaObj = unlockedAreas.find((z) => String(z.id) === String(defaultSquadArea)) || unlockedAreas[0] || areaList[0];
     const selectedSquadAreaName = loreText(selectedSquadAreaObj?.name || String(defaultSquadArea).replace(/^\d+:/, '') || '幽篁竹海');
     const roomCode = String(squadIdle.room_code || `青云-${String(state.session?.account_id || '8848').slice(-4).toUpperCase()}`);
-    const squadBonusPct = Number(squadIdle.synergy_exp_pct ?? 20);
-    const squadTeammates = [
-      { name: '玄墨剑客', badge: '🛡护盾', cls: 'is-role-tank' },
-      { name: '太虚道姑', badge: '✚治疗', cls: 'is-role-heal' },
-      { name: '青莲剑子', badge: '⚔群剑', cls: 'is-role-aoe' },
-      { name: '赤霄散人', badge: '🔥爆发', cls: 'is-role-burst' },
-    ];
+    const squadMembers = Array.isArray(squadIdle.members) ? squadIdle.members : [];
+    const squadMemberCount = Number(squadIdle.member_count || (squadMembers.length || 1));
+    const squadOpenRooms = Array.isArray(squadIdle.open_rooms) ? squadIdle.open_rooms : [];
+    const squadBonusPct = Number(squadIdle.synergy_exp_pct ?? 0);
     const selfShortName = String(w.self?.name || '你').slice(0, 6);
 
     // 团队阵法（Upgrade 3）
@@ -12975,34 +12979,84 @@
       return { ring: 3, label: '外环绝域', cls: 'is-ring-3' };
     };
 
+    const huntTopModeBarHtml = `
+      <div class="hunt-mode-seg" role="tablist" aria-label="山海猎妖模式">
+        <button type="button" class="hunt-mode-btn ${advMode === 'solo' ? 'is-active' : ''}" data-adv-mode="solo" role="tab" aria-selected="${advMode === 'solo' ? 'true' : 'false'}">
+          <span>单刷猎妖</span>
+          ${!squadActive && w.zone?.hunting ? '<span class="hunt-mode-pill">进行中</span>' : ''}
+        </button>
+        <button type="button" class="hunt-mode-btn ${advMode === 'squad' ? 'is-active' : ''}" data-adv-mode="squad" role="tab" aria-selected="${advMode === 'squad' ? 'true' : 'false'}">
+          <span>组队猎妖</span>
+          <span class="hunt-mode-pill">${squadActive ? `${squadMemberCount}/5人` : '玩家组队'}</span>
+        </button>
+      </div>
+    `;
+
+    const realSquadDisplayMembers = squadMembers.length
+      ? squadMembers
+      : [{ account_id: 'self', name: selfShortName, realm: String(w.ascension?.realm_name || '炼体·一层'), power: ab.power, is_leader: true, is_self: true }];
+    const realSquadEmptyCnt = Math.max(0, 5 - realSquadDisplayMembers.length);
+
     const huntModeBodyHtml = advMode === 'squad'
       ? `
         <div class="squad-board">
+          <div class="real-squad-rule-tip">
+            <span>⚔️ 野外组队仅限真实玩家自行结队，无系统助战</span>
+            <button type="button" class="btn-ink btn-xs" data-adv-hub-enter="coop_raid">去协作秘境用助战 ›</button>
+          </div>
+
           <div class="squad-room-bar">
             <div class="squad-room-left">
               <span class="squad-room-code">剑队口令 #${esc(roomCode)}</span>
-              <button type="button" class="squad-copy-btn" data-copy-room="${esc(roomCode)}">复制约战</button>
+              <button type="button" class="squad-copy-btn" data-copy-room="${esc(roomCode)}">复制口令</button>
+              <button type="button" class="squad-copy-btn" data-squad-create="1">新建</button>
+              ${squadActive ? `<button type="button" class="squad-copy-btn" data-squad-leave="1">离队</button>` : ''}
             </div>
-            <span class="v-pill is-jade">+${squadBonusPct}% 组队修为</span>
+            <span class="v-pill ${squadBonusPct > 0 ? 'is-jade' : ''}">${squadBonusPct > 0 ? `+${squadBonusPct}% 组队修为` : '2人起+10%~25%修'}</span>
           </div>
 
-          <div class="squad-roster-strip" aria-label="五人剑队分工">
-            <div class="squad-member-chip is-self">
-              <span class="squad-member-name">你 · ${esc(selfShortName)}</span>
-              <span class="squad-role-tag is-role-self">主剑</span>
-            </div>
-            ${squadTeammates.map((m) => `
-              <div class="squad-member-chip">
-                <span class="squad-member-name">${esc(m.name)}</span>
-                <span class="squad-role-tag ${m.cls}">${esc(m.badge)}</span>
+          <div class="real-squad-join-bar">
+            <input type="text" id="web-squad-join-code" maxlength="12" placeholder="输入同道剑队口令加入（如：青云-XXXX）">
+            <button type="button" class="btn-ink btn-xs is-primary" data-squad-join-input="1">加入剑队</button>
+          </div>
+
+          <div class="real-squad-slots" aria-label="真实玩家五人剑队席位">
+            ${realSquadDisplayMembers.map((m) => `
+              <div class="real-squad-slot ${m.is_self ? 'is-self' : ''}">
+                <strong>${m.is_leader ? '👑' : ''}${esc(String(m.name || '道友').slice(0, 5))}</strong>
+                <small>${esc(String(m.realm || '').replace(/境·/, ''))}</small>
+                <small>${m.is_self ? '本尊' : `战${fmtNum(m.power || 0)}`}</small>
+              </div>
+            `).join('')}
+            ${Array.from({ length: realSquadEmptyCnt }, () => `
+              <div class="real-squad-slot is-empty">
+                <strong>+ 虚位</strong>
+                <small>待玩家加入</small>
+                <small>无AI助战</small>
               </div>
             `).join('')}
           </div>
 
+          ${squadOpenRooms.filter((rm) => !rm.is_mine).length ? `
+            <div class="real-squad-rooms" aria-label="全服公开玩家剑队">
+              ${squadOpenRooms.filter((rm) => !rm.is_mine).slice(0, 4).map((rm) => `
+                <div class="real-squad-room-row">
+                  <div class="real-squad-room-meta">
+                    <strong>#${esc(rm.room_code)} · ${esc(rm.leader_name)}的剑队 (${rm.member_count}/${rm.max_members})</strong>
+                    <small>目标：${esc(rm.area_name || '山海秘境')}</small>
+                  </div>
+                  <button type="button" class="btn-ink btn-xs is-primary" data-squad-join-code="${esc(rm.room_code)}" ${rm.member_count >= rm.max_members ? 'disabled' : ''}>
+                    ${rm.member_count >= rm.max_members ? '已满' : '加入'}
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
           ${squadFormationHtml}
 
           <div class="squad-area-grid" role="radiogroup" aria-label="选择组队集结秘境">
-            ${unlockedAreas.map((z, idx) => {
+            ${mapUnlockedAreas.map((z, idx) => {
               const dispName = loreText(z.name || String(z.id || '').replace(/^\d+:/, ''));
               const dispMap = loreText(z.map || dispName);
               const mobRealm = resolveAreaMobRealm(z, idx);
@@ -13027,7 +13081,7 @@
           </div>
 
           <button type="button" class="btn-ink is-primary squad-rally-cta" data-squad-rally="1" data-rally-area="${esc(defaultSquadArea)}" data-rally-name="${esc(selectedSquadAreaName)}">
-            全队集结出征
+            ${squadMemberCount >= 2 ? `剑队集结出征（${squadMemberCount}/5人 · +${squadBonusPct}%修）` : `建队前往「${esc(selectedSquadAreaName)}」（1/5 等同道加入）`}
           </button>
         </div>
       `
@@ -13175,69 +13229,18 @@
       return;
     }
 
-    if (hubView === 'squad') {
-      body.innerHTML = `
-        ${advBackBarHtml}
-        <section class="web-core-card xx-card">
-          <div class="v-card-head">
-            <div class="v-card-title">${uiIcoBox('soul', 'jade')}<span>五人剑阵 · 同道助战</span></div>
-            <span class="v-pill is-jade">${party.count || 1}/${party.max || 5} 人 · 战 ${fmtNum(partyPower)}</span>
-          </div>
-          ${extraBodyHtml}
-        </section>
-        <section class="web-core-card xx-card">
-          <div class="v-card-head">
-            <div class="v-card-title">${uiIcoBox('map', 'jade')}<span>剑队集结挂机</span></div>
-            <span class="v-pill is-jade">+${squadBonusPct}% 组队修为</span>
-          </div>
-          <div class="squad-board">
-            <div class="squad-room-bar">
-              <div class="squad-room-left">
-                <span class="squad-room-code">剑队口令 #${esc(roomCode)}</span>
-                <button type="button" class="squad-copy-btn" data-copy-room="${esc(roomCode)}">复制约战</button>
-              </div>
-              <span class="v-pill is-jade">+${squadBonusPct}% 修为</span>
-            </div>
-            ${squadFormationHtml}
-            <div class="squad-area-grid" role="radiogroup" aria-label="选择组队集结秘境">
-              ${unlockedAreas.map((z, idx) => {
-                const dispName = loreText(z.name || String(z.id || '').replace(/^\d+:/, ''));
-                const dispMap = loreText(z.map || dispName);
-                const mobRealm = resolveAreaMobRealm(z, idx);
-                const ringMeta = resolveAreaRingMeta(z, idx);
-                const expPerKill = Number(z.exp || z.exp_gain || 0);
-                const isSel = String(z.id) === String(defaultSquadArea);
-                return `
-                  <button type="button" class="squad-area-chip ${isSel ? 'is-selected' : ''}" data-squad-area="${esc(z.id)}" data-squad-name="${esc(dispName)}" aria-pressed="${isSel ? 'true' : 'false'}">
-                    <div class="squad-area-chip-top">
-                      <span class="squad-area-chip-name">${esc(dispMap)}</span>
-                      <span class="area-ring-tag ${ringMeta.cls}">${ringMeta.label}</span>
-                    </div>
-                    <div class="squad-area-chip-mob">${esc(dispName)}${mobRealm ? ` · ${esc(mobRealm)}` : ''}${expPerKill > 0 ? ` · +${fmtNum(Math.round(expPerKill * (1 + squadBonusPct / 100)))}修` : ''}</div>
-                  </button>
-                `;
-              }).join('')}
-            </div>
-            <button type="button" class="btn-ink is-primary squad-rally-cta" data-squad-rally="1" data-rally-area="${esc(defaultSquadArea)}" data-rally-name="${esc(selectedSquadAreaName)}">
-              全队集结出征
-            </button>
-          </div>
-        </section>
-      `;
-      return;
-    }
-
-    // 默认 hubView === 'hunt'：仅展示山海猎妖（双界地图 + 挂机策略 + 御剑心法）
+    // 默认 hubView === 'hunt'：山海猎妖（顶部 单刷/组队 + 双界地图 + 挂机策略 + 御剑心法）
     body.innerHTML = `
       ${advBackBarHtml}
       <section class="web-core-card xx-card">
         <div class="v-card-head">
           <div class="v-card-title">
             ${uiIcoBox('map', 'jade')}
-            <span>山海猎妖 · 野外刷怪</span>
+            <span>山海猎妖 · ${advMode === 'squad' ? '玩家组队' : '单刷历练'}</span>
           </div>
-          <span class="v-pill is-jade">${activeBattle ? `剑冢第${activeBattle.layer}重` : (squadActive ? `组队·${esc(curAreaName)}` : esc(curAreaName))}</span>
+          <span class="v-pill is-jade">${activeBattle ? `剑冢第${activeBattle.layer}重` : (squadActive ? `组队 ${squadMemberCount}/5` : esc(curAreaName))}</span>
         </div>
+        ${huntTopModeBarHtml}
         ${advDualTabsHtml}
         ${huntModeBodyHtml}
       </section>
@@ -17137,18 +17140,68 @@
         return;
       }
 
-      // 4 历练：单刷历练 / 组队挂机 分段切换
+      // 4 历练：山海猎妖顶部 单刷 / 组队 切换（玩家自主组队，无系统助战）
       const advModeBtn = e.target.closest('[data-adv-mode]');
       if (advModeBtn) {
         const nextMode = advModeBtn.dataset.advMode === 'squad' ? 'squad' : 'solo';
-        if (nextMode === 'squad' && !isFeatureUnlocked('squad')) {
+        state.adventureMode = nextMode;
+        playSwordChime('normal');
+        const res = await doAction('squad_set_mode', { mode: nextMode }, true);
+        if (res || true) {
+          state.lastDrawerRenderKey = '';
+          renderDrawer(true);
+        }
+        return;
+      }
+
+      if (e.target.closest('[data-squad-create]')) {
+        const res = await doAction('squad_create_room', {});
+        if (res) {
+          state.adventureMode = 'squad';
+          playSwordChime('crit');
+          state.lastDrawerRenderKey = '';
+          renderDrawer(true);
+        }
+        return;
+      }
+
+      if (e.target.closest('[data-squad-leave]')) {
+        const res = await doAction('squad_leave_room', {});
+        if (res) {
+          state.adventureMode = 'solo';
           playSwordChime('normal');
-          toast(getUnlockHint('squad'));
+          state.lastDrawerRenderKey = '';
+          renderDrawer(true);
+        }
+        return;
+      }
+
+      if (e.target.closest('[data-squad-join-input]')) {
+        const inp = $('#web-squad-join-code');
+        const code = (inp?.value || '').trim();
+        if (!code) {
+          toast('请输入同道分享的剑队口令', true);
+          inp?.focus();
           return;
         }
-        if (state.adventureMode !== nextMode) {
-          state.adventureMode = nextMode;
-          playSwordChime('normal');
+        const res = await doAction('squad_join_room', { room_code: code });
+        if (res) {
+          state.adventureMode = 'squad';
+          playSwordChime('victory');
+          state.lastDrawerRenderKey = '';
+          renderDrawer(true);
+        }
+        return;
+      }
+
+      const joinRoomBtn = e.target.closest('[data-squad-join-code]');
+      if (joinRoomBtn) {
+        const code = joinRoomBtn.dataset.squadJoinCode || '';
+        const res = await doAction('squad_join_room', { room_code: code });
+        if (res) {
+          state.adventureMode = 'squad';
+          playSwordChime('victory');
+          state.lastDrawerRenderKey = '';
           renderDrawer(true);
         }
         return;

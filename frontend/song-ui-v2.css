@@ -5912,3 +5912,173 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   font-size: 11.5px;
   color: #776d5f;
 }
+
+/* ==========================================================================
+   sw160 · 山海猎妖顶部「单刷 / 组队」切换 + 玩家自主五人剑队（无系统助战）
+   ========================================================================== */
+.hunt-mode-seg {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 9px;
+  padding: 3px;
+  border-radius: 6px;
+  background: rgba(36, 31, 24, 0.08);
+  border: 1px solid rgba(36, 31, 24, 0.16);
+}
+.hunt-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 6px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #463e34;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.hunt-mode-btn.is-active {
+  background: #1e1b17;
+  border-color: #12100d;
+  color: #f7f0e2;
+  box-shadow: 0 2px 6px rgba(20, 17, 13, 0.18);
+}
+.hunt-mode-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: rgba(38, 100, 86, 0.16);
+  color: #205448;
+}
+.hunt-mode-btn.is-active .hunt-mode-pill {
+  background: rgba(232, 200, 126, 0.22);
+  color: #f4d892;
+}
+.real-squad-rule-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 9px;
+  margin-bottom: 8px;
+  border-radius: 5px;
+  background: rgba(156, 51, 38, 0.08);
+  border: 1px solid rgba(156, 51, 38, 0.25);
+  color: #7d251b;
+  font-size: 11px;
+  font-weight: 700;
+}
+.real-squad-join-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+.real-squad-join-bar input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(36, 31, 24, 0.25);
+  background: #fdfbf5;
+  color: #1e1a15;
+  font-size: 11.5px;
+}
+.real-squad-slots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.real-squad-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 3px;
+  min-width: 0;
+  border-radius: 6px;
+  background: rgba(252, 249, 242, 0.95);
+  border: 1px solid rgba(36, 31, 24, 0.2);
+  text-align: center;
+}
+.real-squad-slot.is-self {
+  border-color: #266456;
+  background: rgba(233, 244, 240, 0.94);
+}
+.real-squad-slot.is-empty {
+  border-style: dashed;
+  background: rgba(244, 239, 228, 0.65);
+  color: #847a6b;
+}
+.real-squad-slot strong {
+  display: block;
+  width: 100%;
+  font-size: 11px;
+  font-weight: 800;
+  color: #1e1a15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.real-squad-slot.is-empty strong {
+  color: #847a6b;
+  font-weight: 600;
+}
+.real-squad-slot small {
+  display: block;
+  width: 100%;
+  font-size: 9.5px;
+  color: #5e5548;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.real-squad-rooms {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.real-squad-room-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: rgba(251, 247, 239, 0.92);
+  border: 1px solid rgba(36, 31, 24, 0.16);
+  font-size: 11px;
+  min-width: 0;
+}
+.real-squad-room-meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.real-squad-room-meta strong {
+  display: block;
+  color: #1e1a15;
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.real-squad-room-meta small {
+  display: block;
+  color: #6a6052;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

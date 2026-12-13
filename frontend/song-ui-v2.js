@@ -484,11 +484,13 @@
       {
         id: 'hunt',
         name: '山海猎妖',
-        shortDesc: '野外刷怪',
+        shortDesc: '单刷·组队',
         reqStage: 0, reqSub: 1, reqLabel: '炼体境',
-        badge: w?.zone?.hunting ? '御敌中' : '双界地图',
+        badge: w?.squad_idle?.mode === 'squad'
+          ? `组队 ${Number(w?.squad_idle?.member_count || 1)}/5`
+          : (w?.zone?.hunting ? '单刷中' : '单刷·组队'),
         hot: Boolean(w?.zone?.hunting),
-        desc: '含墨溪渔村（炼体·炼气）与青云仙镇（筑基+）双界猎妖地图，并可配置自动吃药与施法策略。',
+        desc: '含墨溪渔村与青云仙镇双界猎场，顶部可切换「单刷 / 组队」（玩家自主组队与结阵，无系统助战），并配置自动吃药心法。',
       },
       {
         id: 'commission',
@@ -521,20 +523,11 @@
       {
         id: 'coop_raid',
         name: '协作秘境',
-        shortDesc: '五人副本',
+        shortDesc: '五职副本',
         reqStage: 1, reqSub: 5, reqLabel: '炼气五层',
         badge: `余 ${raidLeft}/${raidMax}`,
         hot: raidLeft > 0,
-        desc: '五职高难配合本（坦/奶/拐/群/爆），依八卦剑盘组队破解 Boss 点名重击、毒雾瘴气与妖潮召唤。',
-      },
-      {
-        id: 'squad',
-        name: '五人剑阵',
-        shortDesc: '同道助战',
-        reqStage: 1, reqSub: 1, reqLabel: '炼气境',
-        badge: `${w?.party?.count || 1}/5 人`,
-        hot: false,
-        desc: '结成五人剑修小队，享同屏协同修为与战力共鸣加成，轻松推进高阶区域。',
+        desc: '五职高难配合本（仅此玩法支持系统助战补齐五职），依八卦剑盘破除 Boss 点名重击、毒雾瘴气与妖潮召唤。',
       },
       {
         id: 'tomb',

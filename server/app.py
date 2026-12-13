@@ -119,6 +119,10 @@ _STATIC_CACHE: dict[str, tuple[float, bytes, bytes | None, str]] = {}
 _STATIC_CACHE_LOCK = threading.Lock()
 _LIVE_PEERS_LOCK = threading.Lock()
 _LIVE_PEERS: dict[str, dict] = {}
+_SQUAD_ROOMS_LOCK = threading.Lock()
+_SQUAD_ROOMS: dict[str, dict] = {}
+SQUAD_ROOM_TTL_SEC = 1800.0
+SQUAD_MAX_MEMBERS = 5
 _WORLD_CHAT_LOCK = threading.Lock()
 _WORLD_CHAT_LOG: list[dict] = []
 _WORLD_EMOTE_MAP: dict[str, str] = {
@@ -2976,16 +2980,195 @@ class SwordWorldEngine:
         sq["drop_scale"] = round(ds, 2)
         return sq
 
+    @staticmethod
+    def _prune_squad_rooms_unlocked(now_ts: float) -> None:
+        dead_rooms = []
+        for rc, room in _SQUAD_ROOMS.items():
+            mems = room.get("members") or {}
+            expired_ids = [
+                aid for aid, m in mems.items()
+                if (now_ts - float(m.get("updated_at", 0.0))) > SQUAD_ROOM_TTL_SEC
+            ]
+            for aid in expired_ids:
+                mems.pop(aid, None)
+            if not mems:
+                dead_rooms.append(rc)
+            elif room.get("leader_id") not in mems:
+                new_lid = next(iter(mems.keys()))
+                room["leader_id"] = new_lid
+                room["leader_name"] = str(mems[new_lid].get("name") or "队长")
+        for rc in dead_rooms:
+            _SQUAD_ROOMS.pop(rc, None)
+
+    def _leave_all_squad_rooms_unlocked(self, keep_code: str = "") -> None:
+        aid = str(self.account_id)
+        dead = []
+        for rc, room in _SQUAD_ROOMS.items():
+            if keep_code and rc == keep_code:
+                continue
+            mems = room.get("members") or {}
+            if aid in mems:
+                mems.pop(aid, None)
+                if not mems:
+                    dead.append(rc)
+                elif room.get("leader_id") == aid:
+                    new_lid = next(iter(mems.keys()))
+                    room["leader_id"] = new_lid
+                    room["leader_name"] = str(mems[new_lid].get("name") or "队长")
+        for rc in dead:
+            _SQUAD_ROOMS.pop(rc, None)
+
+    def _build_self_squad_member_rec(self, now_ts: float) -> dict:
+        st = self.state
+        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+        sub_l = max(1, min(_BC.realm_layers(r_stage), int(st.get("sub_layer", 1))))
+        _, learned, _ = self._ensure_formations(st)
+        c_spec = self._class_spec()
+        _, role_lbl, _ = self._live_peer_role(c_spec)
+        return {
+            "account_id": str(self.account_id),
+            "name": str(st.get("name") or self.account_id),
+            "realm": f"{REALMS[r_stage]['name']}·{_BC.layer_cn(sub_l)}层",
+            "realm_stage": r_stage,
+            "power": int(st.get("last_power", 0) or 0),
+            "role_label": role_lbl,
+            "learned_formations": list(learned),
+            "updated_at": now_ts,
+        }
+
+    def _sync_squad_room(self, force_remove: bool = False) -> None:
+        st = self.state
+        sq = self._ensure_squad_idle(st)
+        now_ts = time.time()
+        aid = str(self.account_id)
+        with _SQUAD_ROOMS_LOCK:
+            self._prune_squad_rooms_unlocked(now_ts)
+            if force_remove or sq.get("mode") != "squad":
+                self._leave_all_squad_rooms_unlocked()
+                return
+            rc = str(sq.get("room_code") or self._default_room_code())
+            self._leave_all_squad_rooms_unlocked(keep_code=rc)
+            room = _SQUAD_ROOMS.get(rc)
+            rec = self._build_self_squad_member_rec(now_ts)
+            if room is None:
+                _SQUAD_ROOMS[rc] = {
+                    "room_code": rc,
+                    "leader_id": aid,
+                    "leader_name": rec["name"],
+                    "target_area": str(sq.get("target_area") or st.get("area") or "0:稻草人"),
+                    "updated_at": now_ts,
+                    "members": {aid: rec},
+                }
+            else:
+                mems = room.setdefault("members", {})
+                if aid not in mems and len(mems) >= SQUAD_MAX_MEMBERS:
+                    # Room full: fall back to own room
+                    own_rc = self._default_room_code()
+                    sq["room_code"] = own_rc
+                    _SQUAD_ROOMS[own_rc] = {
+                        "room_code": own_rc,
+                        "leader_id": aid,
+                        "leader_name": rec["name"],
+                        "target_area": str(sq.get("target_area") or st.get("area") or "0:稻草人"),
+                        "updated_at": now_ts,
+                        "members": {aid: rec},
+                    }
+                    return
+                mems[aid] = rec
+                room["updated_at"] = now_ts
+                if room.get("leader_id") == aid:
+                    room["leader_name"] = rec["name"]
+                    room["target_area"] = str(sq.get("target_area") or st.get("area") or room.get("target_area") or "0:稻草人")
+
+    def _real_squad_members(self) -> list[dict]:
+        st = self.state
+        sq = self._ensure_squad_idle(st)
+        if sq.get("mode") != "squad":
+            return []
+        self._sync_squad_room()
+        rc = str(sq.get("room_code") or "")
+        aid = str(self.account_id)
+        now_ts = time.time()
+        with _SQUAD_ROOMS_LOCK:
+            room = _SQUAD_ROOMS.get(rc)
+            if not room:
+                return []
+            lid = str(room.get("leader_id") or "")
+            out = []
+            for mid, m in (room.get("members") or {}).items():
+                out.append({
+                    "account_id": str(mid),
+                    "name": str(m.get("name") or "道友"),
+                    "realm": str(m.get("realm") or "炼体·一层"),
+                    "realm_stage": int(m.get("realm_stage", 0)),
+                    "power": int(m.get("power", 0)),
+                    "role_label": str(m.get("role_label") or "剑修"),
+                    "learned_formations": list(m.get("learned_formations") or []),
+                    "is_leader": str(mid) == lid,
+                    "is_self": str(mid) == aid,
+                    "online": (now_ts - float(m.get("updated_at", 0.0))) <= 90.0,
+                })
+        out.sort(key=lambda x: (0 if x["is_leader"] else 1, 0 if x["is_self"] else 1, -x["power"]))
+        return out[:SQUAD_MAX_MEMBERS]
+
+    def _real_squad_exp_pct(self, st: dict | None = None) -> int:
+        target = st if st is not None else self.state
+        sq = self._ensure_squad_idle(target)
+        if sq.get("mode") != "squad":
+            return 0
+        mems = self._real_squad_members() if target is self.state else []
+        cnt = len(mems)
+        if cnt < 2:
+            return 0
+        bonus_table = {2: 10, 3: 15, 4: 20, 5: 25}
+        return bonus_table.get(min(5, cnt), 25)
+
     def _squad_idle_info(self, unlocks: dict | None = None) -> dict:
         sq = self._ensure_squad_idle(self.state)
         squad_active = bool(sq.get("mode") == "squad")
+        now_ts = time.time()
+        if squad_active:
+            self._sync_squad_room()
+        members = self._real_squad_members() if squad_active else []
+        member_count = len(members) if squad_active else 1
+        real_exp_pct = self._real_squad_exp_pct()
+        cur_rc = str(sq["room_code"])
+        is_leader = True
+        open_rooms: list[dict] = []
+        with _SQUAD_ROOMS_LOCK:
+            self._prune_squad_rooms_unlocked(now_ts)
+            cur_room = _SQUAD_ROOMS.get(cur_rc)
+            if cur_room:
+                is_leader = str(cur_room.get("leader_id") or "") == str(self.account_id)
+            for rc, room in _SQUAD_ROOMS.items():
+                m_dict = room.get("members") or {}
+                if not m_dict:
+                    continue
+                t_area = str(room.get("target_area") or "0:稻草人")
+                a_spec = AREAS.get(t_area, AREAS["0:稻草人"])
+                open_rooms.append({
+                    "room_code": rc,
+                    "leader_name": str(room.get("leader_name") or "队长"),
+                    "target_area": t_area,
+                    "area_name": f"{a_spec.get('map', '')}·{a_spec.get('name', '')}".strip("·"),
+                    "member_count": len(m_dict),
+                    "max_members": SQUAD_MAX_MEMBERS,
+                    "is_mine": squad_active and rc == cur_rc,
+                })
+        open_rooms.sort(key=lambda r: (0 if r["is_mine"] else 1, -r["member_count"], r["room_code"]))
         return {
             "mode": sq["mode"],
             "squad_active": squad_active,
-            "room_code": sq["room_code"],
+            "room_code": cur_rc,
             "target_area": sq["target_area"] or self.state.get("area", "0:稻草人"),
             "rallied_once": bool(sq.get("rallied_once", False)),
-            "synergy_exp_pct": int(sq.get("synergy_exp_pct", 20)),
+            "system_assist_allowed": False,
+            "member_count": member_count,
+            "max_members": SQUAD_MAX_MEMBERS,
+            "is_leader": is_leader,
+            "members": members,
+            "open_rooms": open_rooms[:8],
+            "synergy_exp_pct": real_exp_pct,
             "drop_scale": float(sq.get("drop_scale", 0.65)),
         }
 
@@ -3030,7 +3213,7 @@ class SwordWorldEngine:
         spirit_realms = bool(r_stage >= 1)
         sword_school = bool(r_stage >= SCHOOL_UNLOCK_STAGE or has_school)
         dongfu_library = bool(r_stage >= INCARNATE_UNLOCK_STAGE)
-        squad = bool(r_stage >= INCARNATE_UNLOCK_STAGE or rallied_once or party_cnt >= 2)
+        squad = True
         spirit_bond = bool(r_stage >= INCARNATE_UNLOCK_STAGE)
         advanced = bool(r_stage >= INCARNATE_UNLOCK_STAGE)
         all_unlocked = bool(
@@ -3254,75 +3437,39 @@ class SwordWorldEngine:
                 if len(live_peers) >= 16:
                     break
 
-        # Unified Party Model: live online peers first, then player's recruited party_allies,
-        # falling back to COOP_AI_PEERS only when zero allies recruited.
+        # Real-player-only peer list in wild hunting / open world:
+        # System AI allies are strictly reserved for 协作秘境 (coop_raid), never auto-filled in wild squads.
         peers = list(live_peers)
-        roster_map = {r["id"]: r for r in ALLY_ROSTER}
-        recruited_allies = list(st.get("party_allies") or [])[:4]
-        for idx, ally in enumerate(recruited_allies):
-            if len(peers) >= 4:
-                break
-            sp = CLASS_SPECS.get(str(ally.get("spec_id") or "war_tank"), CLASS_SPECS["war_tank"])
-            r_meta = roster_map.get(str(ally.get("id") or ""), {})
-            p_stage = max(0, min(len(REALMS) - 1, int(ally.get("realm_stage", cur_stage))))
-            sub_n = max(1, min(_BC.realm_layers(p_stage), int(ally.get("sub_layer", 1))))
-            ang = now_ts * (0.36 + idx * 0.05) + idx * 1.55
-            rad = 7.6 + idx * 1.1
-            x = round(math.cos(ang) * rad, 2)
-            z = round(math.sin(ang * 0.85) * (rad * 0.78), 2)
-            facing = round(math.atan2(-math.sin(ang), math.cos(ang * 0.85)), 3)
-            role_k, role_lbl, sk_nm = self._live_peer_role(sp)
-            peers.append({
-                "id": str(ally["id"]),
-                "name": str(ally.get("name") or r_meta.get("name") or "道友"),
-                "realm": f"{REALMS[p_stage]['name']}·{_BC.layer_cn(sub_n)}层",
-                "realm_stage": p_stage,
-                "sword_shape": sp["sword_shape"],
-                "is_yujian": p_stage >= INCARNATE_UNLOCK_STAGE,
-                "x": x,
-                "z": z,
-                "facing": facing,
-                "slashing": (int(now_ts * 2.0 + idx * 1.7) % 5) == 0,
-                "color": sp["color"],
-                "role": role_k,
-                "role_label": role_lbl,
-                "skill_name": sk_nm,
-                "learned_formations": list(r_meta.get("learned_formations") or ["liangyi", "sancai"]),
-                "is_live": False,
-            })
-
-        need_npc = max(0, 4 - len(peers))
-        if not recruited_allies:
-            for idx in range(need_npc):
-                spec = COOP_AI_PEERS[idx]
-                p_stage = max(0, min(len(REALMS) - 1, cur_stage + int(spec["realm_offset"])))
-                sub_n = ((idx * 3 + int(st.get("sub_layer", 1)) - 1) % _BC.realm_layers(p_stage)) + 1
-                ang = now_ts * float(spec["speed"]) + float(spec["phase"])
-                r = float(spec["orbit_r"])
-                x = round(math.cos(ang) * r, 2)
-                z = round(math.sin(ang * 0.85) * (r * 0.78), 2)
-                dx = -math.sin(ang) * r * float(spec["speed"])
-                dz = math.cos(ang * 0.85) * (r * 0.78) * float(spec["speed"]) * 0.85
-                facing = round(math.atan2(dx, dz), 3)
-                slashing = (int(now_ts * 2.0 + float(spec["phase"]) * 3.0) % 5) == 0
+        seen_ids = {str(p.get("id") or "") for p in peers}
+        sq = self._ensure_squad_idle(st)
+        if sq.get("mode") == "squad":
+            room_mems = self._real_squad_members()
+            for idx, m in enumerate(room_mems):
+                if m.get("is_self") or m["account_id"] in seen_ids:
+                    continue
+                if len(peers) >= 16:
+                    break
+                ang = now_ts * (0.32 + idx * 0.05) + idx * 1.6
+                rad = 7.4 + idx * 1.0
                 peers.append({
-                    "id": spec["id"],
-                    "name": spec["name"],
-                    "realm": f"{REALMS[p_stage]['name']}·{_BC.layer_cn(sub_n)}层",
-                    "realm_stage": p_stage,
-                    "sword_shape": spec["sword_shape"],
-                    "is_yujian": p_stage >= INCARNATE_UNLOCK_STAGE,
-                    "x": x,
-                    "z": z,
-                    "facing": facing,
-                    "slashing": slashing,
-                    "color": spec["color"],
-                    "role": spec["role"],
-                    "role_label": spec["role_label"],
-                    "skill_name": spec["skill_name"],
-                    "learned_formations": list(spec.get("learned_formations") or []),
-                    "is_live": False,
+                    "id": str(m["account_id"]),
+                    "name": str(m["name"]),
+                    "realm": str(m["realm"]),
+                    "realm_stage": int(m.get("realm_stage", 0)),
+                    "sword_shape": "lotus",
+                    "is_yujian": int(m.get("realm_stage", 0)) >= INCARNATE_UNLOCK_STAGE,
+                    "x": round(math.cos(ang) * rad, 2),
+                    "z": round(math.sin(ang * 0.85) * (rad * 0.78), 2),
+                    "facing": round(math.atan2(-math.sin(ang), math.cos(ang * 0.85)), 3),
+                    "slashing": (int(now_ts * 2.0 + idx * 1.7) % 5) == 0,
+                    "color": "#2b6b5c",
+                    "role": "aoe",
+                    "role_label": str(m.get("role_label") or "同道"),
+                    "skill_name": "青莲剑诀",
+                    "learned_formations": list(m.get("learned_formations") or []),
+                    "is_live": True,
                 })
+                seen_ids.add(str(m["account_id"]))
         return peers
 
     def _parse_worn_affixes(self, worn: dict) -> dict:
@@ -4323,10 +4470,12 @@ class SwordWorldEngine:
                 "learned": bool(sel_id and sel_id in learned_set),
             }
         ]
-        for p in peers:
-            p_learned = set(p.get("learned_formations") or [])
+        # Only check real player teammates in the current squad room (no fake NPC allies)
+        room_teammates = [m for m in (self._real_squad_members() if target is self.state and squad_active else []) if not m.get("is_self")]
+        for m in room_teammates:
+            p_learned = set(m.get("learned_formations") or [])
             member_states.append({
-                "name": str(p.get("name") or "道友"),
+                "name": str(m.get("name") or "道友"),
                 "is_self": False,
                 "learned": bool(sel_id and sel_id in p_learned),
             })
@@ -6160,7 +6309,7 @@ class SwordWorldEngine:
         syn = self._party_synergy()
         party_mult = 1.0 + syn["offline_bonus_pct"] / 100.0
         sq = self._ensure_squad_idle(st)
-        squad_exp_mult = (1.0 + int(sq.get("synergy_exp_pct", 15)) / 100.0) if sq.get("mode") == "squad" else 1.0
+        squad_exp_mult = 1.0 + self._real_squad_exp_pct(st) / 100.0
         form_exp_pct = int(self._active_formation_bonuses(st=st)["exp_pct"])
         pill_exp_pct = int(self._active_pill_buff_bonuses(st=st)["exp_pct"])
         scrip_exp_pct = float(self._scripture_bonuses(st=st)["exp_pct"])
@@ -6990,7 +7139,7 @@ class SwordWorldEngine:
         anc = STAGE_ANCHORS[r_stage]
         exp_mult = 1.0 + float(stats["exp_bonus"]) / 100.0
         sq = self._ensure_squad_idle(st)
-        squad_mult = (1.0 + int(sq.get("synergy_exp_pct", 15)) / 100.0) if sq.get("mode") == "squad" else 1.0
+        squad_mult = 1.0 + self._real_squad_exp_pct(st) / 100.0
 
         # Expected combat metrics in current area
         avg_hit = ((stats["dc_min"] + stats["dc_max"]) * 0.5) * float(stats.get("sword_art_mult", 1.0))
@@ -8972,10 +9121,68 @@ class SwordWorldEngine:
                 clean_rc = re.sub(r"[^\w\u4e00-\u9fff\-]", "", str(raw_rc).strip())[:12]
                 if clean_rc:
                     sq["room_code"] = clean_rc
+            if sq["mode"] == "solo":
+                self._sync_squad_room(force_remove=True)
+            else:
+                self._sync_squad_room(force_remove=False)
             sq_info = self._squad_idle_info()
             extra["squad_idle"] = sq_info
-            mode_cn = "组队挂机（修为+20%）" if sq_info["mode"] == "squad" else "单人历练"
-            issue = f"已切换至{mode_cn} · 房号 {sq_info['room_code']}"
+            if sq_info["mode"] == "squad":
+                cnt = sq_info["member_count"]
+                exp_p = sq_info["synergy_exp_pct"]
+                issue = (
+                    f"已切入组队猎妖 · 房号 #{sq_info['room_code']}（{cnt}/5 真实同道 · 修为+{exp_p}%）"
+                    if cnt >= 2
+                    else f"已切入组队猎妖 · 房号 #{sq_info['room_code']}（1/5，仅玩家自行组队，分享口令邀同道加入即启组队加成）"
+                )
+            else:
+                issue = "已切回单刷猎妖模式"
+        elif act == "squad_create_room":
+            sq = self._ensure_squad_idle(st)
+            raw_rc = str(body.get("room_code") or "").strip()
+            clean_rc = re.sub(r"[^\w\u4e00-\u9fff\-]", "", raw_rc)[:12]
+            if not clean_rc:
+                clean_rc = f"青云-{secrets.token_hex(2).upper()}"
+            sq["room_code"] = clean_rc
+            sq["mode"] = "squad"
+            self._sync_squad_room(force_remove=False)
+            sq_info = self._squad_idle_info()
+            extra["squad_idle"] = sq_info
+            issue = f"已创建新剑队 #{sq_info['room_code']}（1/5，无系统助战，可复制口令邀同道加入）"
+        elif act == "squad_join_room":
+            sq = self._ensure_squad_idle(st)
+            raw_rc = str(body.get("room_code") or "").strip().lstrip("#")
+            clean_rc = re.sub(r"[^\w\u4e00-\u9fff\-]", "", raw_rc)[:12]
+            if len(clean_rc) < 2:
+                raise ValueError("请输入有效的剑队口令（至少 2 个字符）")
+            now_ts = time.time()
+            aid = str(self.account_id)
+            with _SQUAD_ROOMS_LOCK:
+                self._prune_squad_rooms_unlocked(now_ts)
+                room = _SQUAD_ROOMS.get(clean_rc)
+                if room and aid not in (room.get("members") or {}) and len(room.get("members") or {}) >= SQUAD_MAX_MEMBERS:
+                    raise ValueError(f"剑队 #{clean_rc} 已满编（5/5 真实道友）")
+                room_area = str(room.get("target_area") or "") if room else ""
+            sq["room_code"] = clean_rc
+            sq["mode"] = "squad"
+            if room_area and room_area in AREAS:
+                req_st = int(AREAS[room_area].get("req_stage", 0))
+                if int(st.get("realm_stage", 0)) >= req_st:
+                    sq["target_area"] = room_area
+            self._sync_squad_room(force_remove=False)
+            sq_info = self._squad_idle_info()
+            extra["squad_idle"] = sq_info
+            issue = f"🤝 已加入剑队 #{sq_info['room_code']}（{sq_info['member_count']}/5 真实同道 · 组队修为+{sq_info['synergy_exp_pct']}%）！"
+            self._log(issue)
+        elif act == "squad_leave_room":
+            sq = self._ensure_squad_idle(st)
+            old_rc = sq["room_code"]
+            sq["mode"] = "solo"
+            sq["room_code"] = self._default_room_code()
+            self._sync_squad_room(force_remove=True)
+            sq_info = self._squad_idle_info()
+            extra["squad_idle"] = sq_info
+            issue = f"已离开剑队 #{old_rc}，切回单刷猎妖"
         elif act == "squad_rally":
             sq = self._ensure_squad_idle(st)
             mode_val = str(body.get("mode") or "squad").strip().lower()
@@ -9008,14 +9215,20 @@ class SwordWorldEngine:
             _xx_sr["target_id"] = st["area"]
             _xx_sr["label"] = _XX_ENG._schedule_label("hunt", st["area"])
             st["last_tick"] = time.time()
+            self._sync_squad_room(force_remove=(mode_val != "squad"))
             sq_info = self._squad_idle_info()
             extra["squad_idle"] = sq_info
             extra["rallied"] = True
             area_now = AREAS.get(st["area"], AREAS["0:稻草人"])
             if mode_val == "squad":
-                issue = f"⚔️ 全队集结出城！前往「{area_now['map']}·{area_now['name']}」开启组队挂机（修为+{sq_info['synergy_exp_pct']}%）"
+                cnt = sq_info["member_count"]
+                exp_p = sq_info["synergy_exp_pct"]
+                if cnt >= 2:
+                    issue = f"⚔️ 剑队集结出征（{cnt}/5 真实同道）！前往「{area_now['map']}·{area_now['name']}」挂机（组队修为+{exp_p}%）"
+                else:
+                    issue = f"⚔️ 已建队前往「{area_now['map']}·{area_now['name']}」（当前 1/5，无系统助战，邀同道凭口令 #{sq_info['room_code']} 入队即可激活组队修为）"
             else:
-                issue = f"⚔️ 御剑出城！前往「{area_now['map']}·{area_now['name']}」开启单人历练"
+                issue = f"⚔️ 御剑出城！前往「{area_now['map']}·{area_now['name']}」开启单刷猎妖"
             self._log(issue)
         elif act == "mir_idle_config":
             if "auto_equip" in body:

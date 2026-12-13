@@ -101,7 +101,7 @@ EXPECTED_WEB_HTML_ASSETS = (
     "./ink-ascension.js?v=sw153",
     "./webgl-big-world.js?v=sw146",
     "./sword-spirit-art.js?v=sw54",
-    "./web-world.js?v=sw159",
+    "./web-world.js?v=sw160",
 )
 
 VIEWPORT_W = 1280
