@@ -5558,6 +5558,9 @@
     cardLiteAreaKey: '',
     cardLiteHitSeq: 0,
     cardLiteRowKey: '',
+    cardLiteRewExp: 0,
+    cardLiteRewGold: 0,
+    cardLiteRewChips: [],
     floatLane: 0,
     audioCtx: null,
     toastTimer: null,
@@ -5706,6 +5709,52 @@
     return state.world?.combat_form?.mode === 'incarnate';
   }
 
+  function syncCardComboPill() {
+    const pill = $('#cc-combo-pill');
+    const numEl = $('#cc-combo-num');
+    const lblEl = $('#cc-combo-lbl');
+    if (!pill || !numEl || !lblEl) return;
+    if (state.combo < 2) {
+      pill.hidden = true;
+      return;
+    }
+    pill.hidden = false;
+    pill.classList.toggle('is-high', state.combo >= 20);
+    numEl.textContent = String(state.combo);
+    lblEl.textContent = state.combo >= 50 ? '剑意无双!' : state.combo >= 20 ? '连斩如虹' : '连斩';
+    pill.classList.remove('is-pop');
+    void pill.offsetWidth;
+    pill.classList.add('is-pop');
+  }
+
+  function renderCardRewardBar() {
+    const chipsEl = $('#cc-reward-chips');
+    const tallyEl = $('#cc-session-tally');
+    if (chipsEl) {
+      const list = Array.isArray(state.cardLiteRewChips) ? state.cardLiteRewChips : [];
+      if (!list.length) {
+        chipsEl.innerHTML = '<span class="cc-rew-chip is-muted">斩妖获取修为、灵金与稀世掉落…</span>';
+      } else {
+        chipsEl.innerHTML = list.map((c) => `<span class="cc-rew-chip ${esc(c.cls || 'is-exp')}">${esc(c.text)}</span>`).join('');
+      }
+    }
+    if (tallyEl) {
+      tallyEl.textContent = `本场 +${fmtNum(state.cardLiteRewExp || 0)}修 · +${fmtNum(state.cardLiteRewGold || 0)}金`;
+    }
+  }
+
+  function pushCardRewardChips(chips, addExp = 0, addGold = 0) {
+    const dExp = Math.max(0, Math.round(Number(addExp || 0)));
+    const dGold = Math.max(0, Math.round(Number(addGold || 0)));
+    state.cardLiteRewExp = (state.cardLiteRewExp || 0) + dExp;
+    state.cardLiteRewGold = (state.cardLiteRewGold || 0) + dGold;
+    const valid = (Array.isArray(chips) ? chips : []).filter((c) => c && c.text);
+    if (valid.length) {
+      state.cardLiteRewChips = [...valid, ...(state.cardLiteRewChips || [])].slice(0, 3);
+    }
+    if (state.cardLiteMode) renderCardRewardBar();
+  }
+
   function addCombo(delta) {
     if (!delta || delta <= 0) return;
     state.combo += delta;
@@ -5720,11 +5769,14 @@
       void badge.offsetWidth;
       badge.classList.add('is-pop');
     }
+    syncCardComboPill();
     clearTimeout(state.comboTimer);
     state.comboTimer = setTimeout(() => {
       state.combo = 0;
       const b = $('#combo-badge');
       if (b) b.hidden = true;
+      const cp = $('#cc-combo-pill');
+      if (cp) cp.hidden = true;
     }, 4500);
   }
 
@@ -5756,12 +5808,29 @@
         combo: state.combo,
         special_kills: specialKills,
       }, true);
-      if (res?.sweep_result?.wave_cleared) {
-        spawnFloat(`第 ${Math.max(1, (res.sweep_result.wave_no || 2) - 1)} 波妖潮清扫!`, 'is-loot', 0);
+      const sr = res?.sweep_result || null;
+      if (sr) {
+        const chips = [];
+        const eg = Math.max(0, Math.round(Number(sr.exp_gain || 0)));
+        const gg = Math.max(0, Math.round(Number(sr.gold_gain || 0)));
+        if (sr.wave_cleared) {
+          chips.push({ text: `清波·第${Math.max(1, (sr.wave_no || 2) - 1)}波`, cls: 'is-drop' });
+        }
+        if (eg > 0) chips.push({ text: `+${fmtNum(eg)}修`, cls: 'is-exp' });
+        if (gg > 0) chips.push({ text: `+${fmtNum(gg)}金`, cls: 'is-gold' });
+        if (sr.special_bonus_text) {
+          chips.push({ text: loreText(String(sr.special_bonus_text)).slice(0, 14), cls: 'is-drop' });
+        }
+        if (chips.length || eg > 0 || gg > 0) {
+          pushCardRewardChips(chips, eg, gg);
+        }
+      }
+      if (sr?.wave_cleared) {
+        spawnFloat(`第 ${Math.max(1, (sr.wave_no || 2) - 1)} 波妖潮清扫!`, 'is-loot', 0);
         playSwordChime('crit');
       }
-      if (res?.sweep_result?.special_bonus_text) {
-        spawnSpecialFloat(res.sweep_result.special_bonus_text, 'is-special-gold');
+      if (sr?.special_bonus_text) {
+        spawnSpecialFloat(sr.special_bonus_text, 'is-special-gold');
       }
     }, 320);
   }
@@ -6391,6 +6460,10 @@
         if (!did || state.seenDropIds.has(did)) continue;
         state.seenDropIds.add(did);
         InkVfx.spawnGroundDrop?.(d);
+        const dropNm = loreText(d?.name || d?.item_name || d?.title || '').trim();
+        if (dropNm) {
+          pushCardRewardChips([{ text: `${isDropRare(d) ? '珍·' : '得·'}${dropNm.slice(0, 10)}`, cls: 'is-drop' }], 0, 0);
+        }
         if (isDropRare(d)) {
           showRareDropBanner(d);
           playSwordChime('rare');
@@ -7713,6 +7786,10 @@
     state.mobileLockedMob = null;
     state.mobileCastInFlight = false;
     state.mobileLastSeal = { element: null, expiresAt: 0 };
+    state.cardLiteRewExp = 0;
+    state.cardLiteRewGold = 0;
+    state.cardLiteRewChips = [];
+    state.cardLiteRowKey = '';
     state.mobileSpellCooldowns = {};
     InkVfx.clearLockedMob?.();
     const fl = $('#float-layer');
@@ -8320,7 +8397,7 @@
     const vfxColor = sch.color || pal.vfx;
     const ultOpt = { schoolId: sch.id, vfxStyle: sch.vfx_style, skillName: ultNameInit };
     const clearedRaw = state.cardLiteMode
-      ? cardLiteHit(Math.round((readAbility().dcMax || 20) * 4.5), true, ultNameInit, true)
+      ? cardLiteHit(Math.round((readAbility().dcMax || 20) * 4.5), true, ultNameInit, true, 'ult', vfxColor)
       : InkVfx.castUlt(vfxColor, ultOpt);
     const clearedCnt = typeof clearedRaw === 'number' ? clearedRaw : Number(clearedRaw?.slain || clearedRaw?.cleared || 0);
     if (clearedCnt > 0) {
@@ -8353,6 +8430,13 @@
     }
     const ab = readAbility();
     const realDmg = Number(ur.dmg || Math.round(ab.dcMax * (3.6 + Math.random() * 0.8)));
+    if (state.cardLiteMode) {
+      pushCardRewardChips(
+        [{ text: ur.is_boss ? `${ultName}·重创妖王` : `${ultName}·清场×${Math.max(1, clearedCnt)}`, cls: 'is-drop' }],
+        Number(ur.exp_gain || 0),
+        Number(ur.gold_gain || 0)
+      );
+    }
     spawnFloat(`${ultName} · -${fmtNum(realDmg)}!`, 'is-crit', 0);
     const healAmt = Number(ur.heal_amt || 0);
     const shieldPct = Number(ur.shield_pct || 0);
@@ -8590,14 +8674,90 @@
     const waveTarget = Math.max(1, Number(zone.wave_target || 10));
     setTextIfChanged('cc-wave-txt', activeBoss ? '妖王攻坚中' : `波次 ${waveSlain}/${waveTarget}`);
     setTextIfChanged('cc-kills-txt', `已斩 ${fmtNum(zone.kills || zone.session_kills || state.localKills || 0)}`);
+    syncCardComboPill();
+    renderCardRewardBar();
   }
 
-  function triggerCardClashAnim(dmg, crit, skillLabel, hitFoeIds, koFoeIds, doCounter) {
+  function resolveCardFxKind(hint, isUlt = false, crit = false) {
+    if (isUlt) return 'ult';
+    const raw = String(hint || '').toLowerCase();
+    if (/fire|flame|crimson|chiyan|burn|灼|火|赤/.test(raw)) return 'fire';
+    if (/thunder|lightning|metal|gold|leiting|金|雷|锋/.test(raw)) return 'thunder';
+    if (/water|wood|ice|frost|lotus|jade|bing|shui|水|木|霜|莲/.test(raw)) return 'water';
+    if (crit) return (state.cardLiteHitSeq % 2) === 0 ? 'thunder' : 'fire';
+    return 'slash';
+  }
+
+  function spawnCardSpellVfx(kind = 'slash', color = '') {
+    const layer = $('#cc-fx-layer');
+    if (!layer || !state.cardLiteMode) return;
+    while (layer.children.length >= 3) {
+      layer.firstElementChild?.remove();
+    }
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 320 280');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    const cMain = color || (
+      kind === 'fire' ? '#b83224'
+      : kind === 'thunder' ? '#b8861c'
+      : kind === 'water' ? '#256b5c'
+      : kind === 'ult' ? '#a8281c'
+      : '#26211c'
+    );
+    const cSub = kind === 'thunder' ? '#fff4cc' : (kind === 'water' ? '#79bda9' : '#d69c3c');
+
+    if (kind === 'ult') {
+      svg.setAttribute('class', 'cc-fx-svg cc-fx-ult');
+      svg.innerHTML = `
+        <g>
+          <path d="M56 238 L64 62 L72 238 L64 214 Z" fill="${cMain}" opacity="0.88"/>
+          <path d="M106 250 L114 48 L122 250 L114 224 Z" fill="#1e1a16" opacity="0.9"/>
+          <path d="M150 258 L160 28 L170 258 L160 226 Z" fill="${cMain}" opacity="0.96"/>
+          <path d="M198 250 L206 48 L214 250 L206 224 Z" fill="#1e1a16" opacity="0.9"/>
+          <path d="M248 238 L256 62 L264 238 L256 214 Z" fill="${cMain}" opacity="0.88"/>
+          <path d="M36 96 Q160 54 284 96" fill="none" stroke="${cSub}" stroke-width="5" stroke-linecap="round" opacity="0.86"/>
+        </g>
+      `;
+    } else if (kind === 'thunder') {
+      svg.setAttribute('class', 'cc-fx-svg cc-fx-bolt');
+      svg.innerHTML = `
+        <path d="M174 8 L138 62 L172 68 L130 124 L182 114 L148 160" fill="none" stroke="${cMain}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+        <path d="M174 8 L138 62 L172 68 L130 124 L182 114 L148 160" fill="none" stroke="${cSub}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      `;
+    } else if (kind === 'fire') {
+      svg.setAttribute('class', 'cc-fx-svg cc-fx-burst');
+      svg.innerHTML = `
+        <circle cx="160" cy="92" r="42" fill="none" stroke="${cMain}" stroke-width="6" opacity="0.9"/>
+        <circle cx="160" cy="92" r="24" fill="none" stroke="${cSub}" stroke-width="4" opacity="0.86"/>
+        <circle cx="160" cy="92" r="12" fill="${cMain}" opacity="0.28"/>
+      `;
+    } else if (kind === 'water') {
+      svg.setAttribute('class', 'cc-fx-svg cc-fx-wave');
+      svg.innerHTML = `
+        <path d="M26 112 Q92 64 160 96 T294 82" fill="none" stroke="${cMain}" stroke-width="8" stroke-linecap="round" opacity="0.86"/>
+        <path d="M40 132 Q108 86 168 112 T280 100" fill="none" stroke="${cSub}" stroke-width="4" stroke-linecap="round" opacity="0.82"/>
+      `;
+    } else {
+      svg.setAttribute('class', 'cc-fx-svg cc-fx-slash');
+      svg.innerHTML = `
+        <path d="M44 134 Q158 46 278 88" fill="none" stroke="${cMain}" stroke-width="7.5" stroke-linecap="round" opacity="0.9"/>
+        <path d="M62 146 Q164 68 264 102" fill="none" stroke="${cSub}" stroke-width="3" stroke-linecap="round" opacity="0.82"/>
+      `;
+    }
+    layer.appendChild(svg);
+    setTimeout(() => svg.remove(), 480);
+  }
+
+  function triggerCardClashAnim(dmg, crit, skillLabel, hitFoeIds, koFoeIds, doCounter, fxKind = 'slash', fxColor = '') {
     const heroCards = [...$$('#cc-hero-row .cc-card')];
     const foeRowEl = $('#cc-foe-row');
     const dmgEl = $('#cc-clash-dmg');
     const skEl = $('#cc-clash-skill');
     const vsEl = $('#cc-vs-emblem');
+    const hintEl = $('#cc-tap-hint');
+
+    spawnCardSpellVfx(fxKind, fxColor);
 
     heroCards.forEach((hc) => {
       hc.classList.remove('is-bump-up', 'is-hit-down');
@@ -8612,6 +8772,13 @@
       fc.classList.remove('is-hit-up', 'is-bump-down', 'is-ko');
       void fc.offsetWidth;
       fc.classList.add(koSet.has(fid) ? 'is-ko' : 'is-hit-up');
+      const oldPops = fc.querySelectorAll('.cc-card-pop');
+      if (oldPops.length >= 2) oldPops[0].remove();
+      const pop = document.createElement('span');
+      pop.className = `cc-card-pop ${crit || koSet.has(fid) ? 'is-crit' : ''}`;
+      pop.textContent = koSet.has(fid) ? `斩 -${fmtNum(dmg)}` : (crit ? `暴 -${fmtNum(dmg)}` : `-${fmtNum(dmg)}`);
+      fc.appendChild(pop);
+      setTimeout(() => pop.remove(), 560);
     });
 
     if (dmgEl) {
@@ -8623,6 +8790,9 @@
       dmgEl.classList.add('is-pop');
     }
     if (skEl) skEl.textContent = koSet.size > 0 ? `斩杀 ×${koSet.size}` : String(skillLabel || '御剑撞击');
+    if (hintEl && skillLabel) {
+      hintEl.textContent = `施放「${skillLabel}」 · 点击战场或剑诀可连招`;
+    }
     if (vsEl) {
       vsEl.classList.remove('is-pop');
       void vsEl.offsetWidth;
@@ -8646,7 +8816,7 @@
     }
   }
 
-  function cardLiteHit(dmg, crit, skillLabel, isUlt = false) {
+  function cardLiteHit(dmg, crit, skillLabel, isUlt = false, fxHint = '', fxColor = '') {
     const w = state.world;
     if (!w) return { slain: 0, hitCount: 0, specialSlain: null, shieldBroken: false };
     const isBoss = Boolean(w.sword_tomb?.active_battle);
@@ -8655,7 +8825,7 @@
     }
     const foes = state.cardLiteFoes || [];
     state.cardLiteHitSeq = (state.cardLiteHitSeq || 0) + 1;
-    // AoE/Ult hits all enemies in top row; regular slash hits primary or 2 foes
+    // AoE/Ult hits all enemies in top row; regular slash hits primary foe
     const targets = isUlt
       ? foes
       : [foes[(state.cardLiteHitSeq - 1) % Math.max(1, foes.length)]].filter(Boolean);
@@ -8680,7 +8850,8 @@
         if (txt) txt.textContent = `${fmtNum(Math.round(f.hp))}/${fmtNum(Math.round(f.maxHp))}`;
       }
     }
-    triggerCardClashAnim(dmg, crit, skillLabel, hitIds, koIds, (state.cardLiteHitSeq % 2) === 0);
+    const fxKind = resolveCardFxKind(fxHint || skillLabel, isUlt, crit);
+    triggerCardClashAnim(dmg, crit, skillLabel, hitIds, koIds, (state.cardLiteHitSeq % 2) === 0, fxKind, fxColor);
     return { slain, hitCount: hitIds.length, specialSlain: null, shieldBroken: false };
   }
 
@@ -8717,7 +8888,7 @@
     const vfxColor = sch.color || pal.vfx;
     const schoolOpt = { schoolId: sch.id, vfxStyle: sch.vfx_style, skillName: sch.skills.basic?.name || '淬锋剑斩' };
     const cleave = state.cardLiteMode
-      ? cardLiteHit(dmg, crit, schoolOpt.skillName, false)
+      ? cardLiteHit(dmg, crit, schoolOpt.skillName, false, sch.vfx_style || sch.id, vfxColor)
       : (InkVfx.cleaveHorde(dmg, crit, isIncarnateMode(), vfxColor, pal.vfx2, angleArg, schoolOpt) || { slain: 0, hitCount: 0 });
     const spSlain = cleave.specialSlain || null;
     const hasSpecialSlain = Boolean(
@@ -9018,18 +9189,38 @@
       }
 
       const elColor = MOB_EL_COLOR[cr.element] || '#c99a2e';
-      const vfxRes = InkVfx.castElementalSpellAtLocked({
-        spellId: cr.spell_id,
-        reaction: cr.reaction,
-        element: cr.element,
-        color: elColor,
-        dmg: cr.dmg,
-        crit: Boolean(cr.crit),
-        killed: Boolean(cr.killed),
-        mobHp: cr.mob_hp,
-        mobMaxHp: cr.mob_max_hp,
-        autoChain: Boolean(state.mobileLockCasting),
-      });
+      let vfxRes = null;
+      if (state.cardLiteMode) {
+        cardLiteHit(
+          Number(cr.dmg || 0),
+          Boolean(cr.crit),
+          cr.spell_name || '五行剑诀',
+          Boolean(cr.is_aoe || cr.reaction),
+          cr.element || cr.spell_id || 'slash',
+          elColor
+        );
+        const chips = [];
+        const eg = Math.max(0, Math.round(Number(cr.exp_gain || 0)));
+        const gg = Math.max(0, Math.round(Number(cr.gold_gain || 0)));
+        if (cr.reaction) chips.push({ text: String(cr.reaction).slice(0, 12), cls: 'is-drop' });
+        if (eg > 0) chips.push({ text: `+${fmtNum(eg)}修`, cls: 'is-exp' });
+        if (gg > 0) chips.push({ text: `+${fmtNum(gg)}金`, cls: 'is-gold' });
+        if (cr.killed && !chips.length) chips.push({ text: `斩杀·${cr.spell_name || '剑诀'}`, cls: 'is-exp' });
+        if (chips.length || eg > 0 || gg > 0) pushCardRewardChips(chips, eg, gg);
+      } else {
+        vfxRes = InkVfx.castElementalSpellAtLocked({
+          spellId: cr.spell_id,
+          reaction: cr.reaction,
+          element: cr.element,
+          color: elColor,
+          dmg: cr.dmg,
+          crit: Boolean(cr.crit),
+          killed: Boolean(cr.killed),
+          mobHp: cr.mob_hp,
+          mobMaxHp: cr.mob_max_hp,
+          autoChain: Boolean(state.mobileLockCasting),
+        });
+      }
 
       const dmgPrefix = cr.crit ? '暴击 ' : '';
       spawnFloat(
@@ -10442,7 +10633,16 @@
       vfxStyle: sr.vfx_style || sch.vfx_style,
       skillName,
     };
-    const vfx = InkVfx.castSpiritSkill(form, vfxColor, Number(sr.freeze_sec || 0), skillOpt) || { slain: 0 };
+    const vfx = state.cardLiteMode
+      ? cardLiteHit(Number(sr.dmg || 0), true, skillName, true, sr.vfx_style || sch.vfx_style || form, vfxColor)
+      : (InkVfx.castSpiritSkill(form, vfxColor, Number(sr.freeze_sec || 0), skillOpt) || { slain: 0 });
+    if (state.cardLiteMode) {
+      pushCardRewardChips(
+        [{ text: sr.is_boss ? `${skillName}·重创妖王` : `${skillName}·绝技斩妖`, cls: 'is-drop' }],
+        Number(sr.exp_gain || 0),
+        Number(sr.gold_gain || 0)
+      );
+    }
 
     playSwordChime(form === 'primordial' || sr.killed ? 'victory' : 'ult');
     const stg = $('#sword-stage');

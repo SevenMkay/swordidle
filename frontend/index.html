@@ -208,11 +208,13 @@
             <span id="card-lite-toggle-lbl">卡牌省电</span>
           </button>
 
-          <!-- 极简头像卡牌撞击舞台（上下结构：上·敌阵多敌 / 中·交锋 / 下·我方单人或五人剑队） -->
+          <!-- 极简头像卡牌撞击舞台（满屏上下结构：上·敌阵多敌 / 中·施法特效与连斩 / 下·我方阵营 / 底·战利品奖励条） -->
           <div class="card-clash-arena" id="card-clash-arena" hidden role="button" tabindex="0" aria-label="极简卡牌撞击战场，点击出剑撞击">
+            <div class="cc-fx-layer" id="cc-fx-layer" aria-hidden="true"></div>
+
             <div class="cc-arena-bar">
               <span class="cc-arena-area" id="cc-arena-area">青竹山径 · 单刷</span>
-              <span class="cc-arena-mode">极简卡牌 · 0 GPU</span>
+              <span class="cc-arena-mode">0 GPU 极简卡牌</span>
             </div>
 
             <!-- 上阵：敌方阵营（支持单妖王 / 多敌妖潮 1~5 席） -->
@@ -224,13 +226,20 @@
               <div class="cc-row is-foe-row" id="cc-foe-row" aria-label="敌方阵营"></div>
             </div>
 
-            <!-- 中线：交锋撞击区 -->
-            <div class="cc-mid-clash">
-              <span class="cc-mid-line" aria-hidden="true"></span>
-              <span class="cc-vs-emblem" id="cc-vs-emblem" aria-hidden="true">⚔</span>
-              <span class="cc-clash-dmg" id="cc-clash-dmg">轻点出剑</span>
-              <span class="cc-clash-skill" id="cc-clash-skill">御剑对决</span>
-              <span class="cc-mid-line" aria-hidden="true"></span>
+            <!-- 中区：施法交锋与连斩印章（自动撑开舒展留白） -->
+            <div class="cc-mid-stage">
+              <div class="cc-combo-pill" id="cc-combo-pill" hidden>
+                <span class="cc-combo-num" id="cc-combo-num">0</span>
+                <span class="cc-combo-lbl" id="cc-combo-lbl">连斩</span>
+              </div>
+              <div class="cc-mid-clash">
+                <span class="cc-mid-line" aria-hidden="true"></span>
+                <span class="cc-vs-emblem" id="cc-vs-emblem" aria-hidden="true">⚔</span>
+                <span class="cc-clash-dmg" id="cc-clash-dmg">轻点出剑</span>
+                <span class="cc-clash-skill" id="cc-clash-skill">御剑对决</span>
+                <span class="cc-mid-line" aria-hidden="true"></span>
+              </div>
+              <div class="cc-tap-hint" id="cc-tap-hint">点击战场挥剑 · 施放剑诀触发法术特效</div>
             </div>
 
             <!-- 下阵：我方阵营（单刷 1 人居中 / 组队自动展开至最多 5 人剑队） -->
@@ -240,6 +249,14 @@
                 <span class="cc-side-lbl is-hero" id="cc-hero-side-lbl">我方 · 独行剑修</span>
                 <span class="cc-side-meta" id="cc-kills-txt">已斩 0</span>
               </div>
+            </div>
+
+            <!-- 底部：专属战利品与实时收益条 -->
+            <div class="cc-reward-bar" id="cc-reward-bar" aria-live="polite">
+              <div class="cc-reward-chips" id="cc-reward-chips">
+                <span class="cc-rew-chip is-muted">斩妖获取修为、灵金与稀世掉落…</span>
+              </div>
+              <span class="cc-session-tally" id="cc-session-tally">本场 +0修 · +0金</span>
             </div>
           </div>
 
@@ -780,6 +797,6 @@
   <script defer src="./raid-arena.js?v=sw140"></script>
   <script defer src="./item-inspector.js?v=sw146"></script>
   <script defer src="./ink-bagua.js?v=sw161"></script>
-  <script defer src="./sword-idle.js?v=sw163"></script>
+  <script defer src="./sword-idle.js?v=sw164"></script>
 </body>
 </html>
