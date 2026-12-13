@@ -5511,3 +5511,404 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   gap: 4px;
   font-size: 10.5px;
 }
+
+/* ==========================================================================
+   sw159 · 宗门与全服排行榜（宋刻宣纸水墨样式 · PC 独立页 & 轻版共用）
+   ========================================================================== */
+.sect-hero-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, rgba(251, 247, 238, 0.96) 0%, rgba(237, 229, 212, 0.94) 100%);
+  border: 1px solid rgba(36, 31, 24, 0.24);
+  margin-bottom: 8px;
+}
+.sect-chop {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 800;
+  color: #faf5ea;
+  background: #2b6b5c;
+  border: 1px solid rgba(20, 17, 13, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(255, 250, 240, 0.28);
+}
+.sect-chop.is-sm { width: 32px; height: 32px; font-size: 14px; border-radius: 5px; }
+.sect-chop.is-jade { background: #266456; }
+.sect-chop.is-red { background: #9c3326; }
+.sect-chop.is-gold { background: #9b6c1e; }
+.sect-chop.is-ink { background: #292520; }
+.sect-hero-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sect-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sect-hero-top strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: #1c1915;
+}
+.sect-hero-motto {
+  font-size: 11px;
+  color: #5d5549;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sect-hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 3px;
+}
+.sect-bonus-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: rgba(38, 100, 86, 0.08);
+  border: 1px solid rgba(38, 100, 86, 0.22);
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: #1f4f44;
+  font-weight: 700;
+}
+.sect-donate-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.sect-donate-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 4px;
+  border-radius: 5px;
+  border: 1px solid rgba(36, 31, 24, 0.22);
+  background: rgba(251, 247, 239, 0.94);
+  color: #201c17;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.sect-donate-btn:hover {
+  border-color: #266456;
+  background: #f4efe2;
+}
+.sect-donate-btn strong {
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.sect-donate-btn small {
+  font-size: 10px;
+  color: #6a6052;
+  white-space: nowrap;
+}
+.sect-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.sect-hall-card,
+.sect-tech-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 8px;
+  min-width: 0;
+  border-radius: 6px;
+  background: rgba(252, 249, 242, 0.95);
+  border: 1px solid rgba(36, 31, 24, 0.18);
+}
+.sect-item-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.sect-item-meta {
+  flex: 1;
+  min-width: 0;
+}
+.sect-item-meta strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  color: #1e1a15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sect-item-meta small {
+  display: block;
+  font-size: 10px;
+  color: #266456;
+  font-weight: 700;
+}
+.sect-item-desc {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #635b4e;
+}
+.sect-catalog-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.sect-cat-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  min-width: 0;
+  border-radius: 6px;
+  background: rgba(252, 249, 242, 0.95);
+  border: 1px solid rgba(36, 31, 24, 0.18);
+}
+.sect-cat-card.is-mine {
+  border-color: #266456;
+  background: rgba(235, 245, 241, 0.92);
+}
+.sect-cat-info {
+  flex: 1;
+  min-width: 0;
+}
+.sect-cat-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.sect-cat-top strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1d1a15;
+}
+.sect-cat-sub {
+  font-size: 10.5px;
+  color: #665d50;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sect-create-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px;
+  border-radius: 6px;
+  background: rgba(246, 240, 228, 0.92);
+  border: 1px dashed rgba(156, 51, 38, 0.36);
+  margin-bottom: 8px;
+}
+.sect-create-row {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.sect-create-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(36, 31, 24, 0.25);
+  background: #fdfbf5;
+  color: #1e1a15;
+  font-size: 12px;
+}
+.sect-member-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.sect-member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(251, 247, 239, 0.88);
+  border: 1px solid rgba(36, 31, 24, 0.12);
+  font-size: 11px;
+  min-width: 0;
+}
+.sect-member-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+.sect-member-left strong {
+  color: #1e1a15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sect-member-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: #665d50;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 排行榜（5榜共用样式） */
+.lb-tab-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.lb-tab-btn {
+  padding: 6px 2px;
+  border-radius: 5px;
+  border: 1px solid rgba(36, 31, 24, 0.22);
+  background: rgba(251, 247, 239, 0.94);
+  color: #3a332a;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  min-width: 0;
+  text-align: center;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.lb-tab-btn.is-active {
+  background: #1f1c18;
+  border-color: #141210;
+  color: #f6efe2;
+}
+.lb-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+  font-size: 11px;
+  color: #635b4e;
+}
+.lb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.lb-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  min-width: 0;
+  border-radius: 6px;
+  background: rgba(252, 249, 242, 0.95);
+  border: 1px solid rgba(36, 31, 24, 0.15);
+}
+.lb-row.is-self {
+  border-color: #266456;
+  background: rgba(232, 244, 239, 0.94);
+  box-shadow: inset 3px 0 0 #266456;
+}
+.lb-rank-medal {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #4d453a;
+  background: rgba(36, 31, 24, 0.08);
+  font-variant-numeric: tabular-nums;
+}
+.lb-rank-medal.is-top1 {
+  background: linear-gradient(135deg, #c9922b 0%, #9b6612 100%);
+  color: #fffaf0;
+}
+.lb-rank-medal.is-top2 {
+  background: linear-gradient(135deg, #7f8c94 0%, #58636b 100%);
+  color: #fffaf0;
+}
+.lb-rank-medal.is-top3 {
+  background: linear-gradient(135deg, #a85e38 0%, #7d3e1e 100%);
+  color: #fffaf0;
+}
+.lb-row-main {
+  flex: 1;
+  min-width: 0;
+}
+.lb-row-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.lb-row-top strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1c1915;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lb-row-sub {
+  font-size: 10.5px;
+  color: #6a6052;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lb-row-val {
+  flex-shrink: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.lb-row-val strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #966010;
+}
+.lb-row-val small {
+  display: block;
+  font-size: 10px;
+  color: #6c6356;
+}
+.lb-empty {
+  text-align: center;
+  padding: 16px 8px;
+  font-size: 11.5px;
+  color: #776d5f;
+}

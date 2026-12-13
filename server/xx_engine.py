@@ -42,6 +42,12 @@ assert _DC_SPEC is not None and _DC_SPEC.loader is not None
 _DC = importlib.util.module_from_spec(_DC_SPEC)
 _DC_SPEC.loader.exec_module(_DC)
 
+_SR_PATH = Path(__file__).resolve().with_name("sect_rank.py")
+_SR_SPEC = importlib.util.spec_from_file_location("swordidle_sect_rank", _SR_PATH)
+assert _SR_SPEC is not None and _SR_SPEC.loader is not None
+_SR = importlib.util.module_from_spec(_SR_SPEC)
+_SR_SPEC.loader.exec_module(_SR)
+
 INVENTORY_MAX_SLOTS = 28
 WAREHOUSE_MAX_SLOTS = 100
 QUEUE_MAX_LEN = 12
@@ -1783,8 +1789,10 @@ def calc_cult_exp_per_hr(
         food_cult_mult += int(fb["cult_exp_pct"]) / 100.0
     bg_bon = _calc_bagua_bonuses(xx, forge_lv=int((st.get("flying_sword") or {}).get("forge_lv", 0)))
     bagua_cult_mult = 1.0 + (float(bg_bon.get("cult_pct", 0.0)) / 100.0)
+    sect_bon = _SR.get_sect_bonuses(st)
+    sect_cult_mult = 1.0 + (float(sect_bon.get("cult_exp_pct", 0.0)) / 100.0)
 
-    exp_hr = 12.0 * stage_mult * spirit_loc_mult * art_tier_mult * meridian_mult * (1.0 + art_prof_bonus) * act_factor * food_cult_mult * bagua_cult_mult
+    exp_hr = 12.0 * stage_mult * spirit_loc_mult * art_tier_mult * meridian_mult * (1.0 + art_prof_bonus) * act_factor * food_cult_mult * bagua_cult_mult * sect_cult_mult
     if cur_mode == "hunt" and area_id:
         exp_hr *= calc_area_hunt_exp_mult(st, area_id, now=ts)
     if _is_player_defending_maiden(st, now=ts):

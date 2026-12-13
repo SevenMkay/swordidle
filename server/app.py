@@ -60,6 +60,7 @@ _IC = importlib.util.module_from_spec(_IC_SPEC)
 _IC_SPEC.loader.exec_module(_IC)
 
 _DC = _XX_ENG._DC
+_SR = _XX_ENG._SR
 
 BALANCE_VERSION = _BC.BALANCE_VERSION
 CN_NUMS = _BC.CN_NUMS
@@ -4927,16 +4928,18 @@ class SwordWorldEngine:
                 + float(form_bon["atk_pct"])
                 + min(30.0, float(scrip_bon["atk_pct"]))
                 + float(set_totals["atk_pct"])
-                + float(core_bon["atk_pct"]),
+                + float(core_bon["atk_pct"])
+                + float(_SR.get_sect_bonuses(st)["atk_pct"]),
             ),
             1,
         )
         atk_mult = 1.0 + total_atk_pct / 100.0
 
         synergy_hp_pct = int(syn["team_dr_pct"] * 0.3 + syn["team_heal_pct"] * 0.25)
+        sect_bon_cur = _SR.get_sect_bonuses(st)
         total_hp_pct = round(
             min(
-                170.0,
+                185.0,
                 intent_hp_pct
                 + spec_hp_pct
                 + codex_bonus_pct
@@ -4946,7 +4949,8 @@ class SwordWorldEngine:
                 + min(30.0, float(scrip_bon["hp_pct"]))
                 + float(set_totals["hp_pct"])
                 + min(45.0, appraise_hp_pct)
-                + float(core_bon["hp_pct"]),
+                + float(core_bon["hp_pct"])
+                + float(sect_bon_cur["hp_pct"]),
             ),
             1,
         )
@@ -4957,7 +4961,7 @@ class SwordWorldEngine:
         raw_atk = realm_base_atk + forge_atk + tier_atk + temper_bonus_atk + gear_atk + int(core_bon["flat_atk"])
         dc_min = max(1, int(round(raw_atk * 0.88 * atk_mult * enh_stat_mult)))
         dc_max = max(dc_min + 1, int(round(raw_atk * 1.08 * atk_mult * enh_stat_mult)))
-        def_mult = (1.0 + (intent_hp_pct + float(set_totals["dr_pct"]) + float(core_bon["def_pct"])) / 100.0) * enh_stat_mult
+        def_mult = (1.0 + (intent_hp_pct + float(set_totals["dr_pct"]) + float(core_bon["def_pct"]) + float(sect_bon_cur["def_pct"])) / 100.0) * enh_stat_mult
         ac_max = max(1, int(round((realm_base_def + gear_def + int(core_bon["flat_def"])) * def_mult)))
         ac_min = max(1, int(round(ac_max * 0.85)))
         max_hp = max(20, int(round((realm_base_hp + gear_hp + int(core_bon["flat_hp"])) * hp_mult * enh_stat_mult)))
@@ -5014,6 +5018,7 @@ class SwordWorldEngine:
                 )
             ),
         )
+        st["last_power"] = power
         return {
             "dc_min": dc_min,
             "dc_max": dc_max,
@@ -7797,6 +7802,23 @@ class SwordWorldEngine:
             rare_tail = f"（融合「{used_rare_name}」）" if used_rare_name else ""
             issue = f"引仙剑格淬丹成功！「{guard_core['name']}」升至 +{guard_core['star']}★{rare_tail}，属性与特效大幅跃升！"
             self._log(f"✨ {issue}")
+        elif act in ("sect_join", "sect_create", "sect_leave", "sect_donate", "sect_salary_claim", "sect_upgrade_hall", "sect_learn_tech"):
+            cur_stats_sec = self._stats()
+            _, issue, sec_extra = _SR.handle_sect_action(
+                act,
+                body,
+                st,
+                self.account_id,
+                int(cur_stats_sec["power"]),
+                self._realm_display_name(),
+                _XX_ENG,
+                _XX_CAT,
+            )
+            extra.update(sec_extra)
+            self._log(issue)
+        elif act == "leaderboard_refresh":
+            _SR.invalidate_lb_cache()
+            issue = "已刷新全服山海排行榜！"
         elif act == "sword_recycle_mats":
             xx_st = _XX_ENG.ensure_xx_state(st)
             max_t = int(body.get("max_tier") or 1)
@@ -10601,6 +10623,8 @@ class SwordWorldEngine:
                     "xianyu": int((st.get("xx") or {}).get("xianyu", 0)),
                 },
                 "party": self._party_info(stats),
+                "sect": _SR.build_sect_snapshot(st, self.account_id, int(stats["power"]), self._realm_display_name()),
+                "leaderboards": _SR.build_global_leaderboards(self, self._iter_peer_account_sources(), REALMS, _BC, _DC),
                 "spirit_bond": self._spirit_bond_info(),
                 "endless_trial": self._endless_trial_info(),
                 "codex": self._codex_info(),

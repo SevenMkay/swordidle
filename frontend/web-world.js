@@ -706,6 +706,8 @@
     { id: 'bag',       title: '行囊', seal: '囊' },
     { id: 'adventure', title: '历练', seal: '历' },
     { id: 'settings',  title: '设置', seal: '印' },
+    { id: 'sect',      title: '宗门', seal: '宗' },
+    { id: 'rank',      title: '排行榜', seal: '榜' },
   ];
 
   const DRAWER_ALIASES = {
@@ -9569,6 +9571,29 @@
         w.xx?.offline_mode || 'wander',
       ].join('|');
     }
+    if (tab === 'sect') {
+      const sc = w.sect || {};
+      const ms = sc.my_sect || {};
+      return [
+        'sect', state.sectView || 'mine', sc.joined ? 1 : 0, sc.sect_id || '',
+        sc.contrib || 0, sc.total_contrib || 0, sc.donate_count_today || 0,
+        ms.exp || 0, ms.level || 0, ms.salary_claimed ? 1 : 0, ms.member_count || 0,
+        JSON.stringify((ms.halls || []).map((h) => h.lv)),
+        JSON.stringify((sc.techs || []).map((t) => t.lv)),
+        (sc.sects_catalog || []).length,
+        Number(w.self?.gold ?? w.growth?.gold ?? 0),
+      ].join('|');
+    }
+    if (tab === 'rank') {
+      const lb = w.leaderboards || {};
+      const curTab = state.lbTab || 'realm';
+      const bd = lb[curTab] || {};
+      return [
+        'rank', curTab, lb.updated_at || '', lb.total_players || 0,
+        bd.my_rank || 0, bd.total || 0,
+        JSON.stringify((bd.rows || []).slice(0, 6).map((r) => [r.rank, r.name || r.item_name || '', r.power || r.realm_stage || r.life_total || r.total_power || r.score || 0])),
+      ].join('|');
+    }
     return tab + '|' + Date.now();
   }
 
@@ -9586,6 +9611,8 @@
     else if (tab === 'bag') renderBagDrawer(body);
     else if (tab === 'adventure') renderAdventureDrawer(body);
     else if (tab === 'settings') renderSettingsDrawer(body);
+    else if (tab === 'sect') renderSectDrawer(body);
+    else if (tab === 'rank') renderRankDrawer(body);
   }
 
   function renderCultivateDrawer(body) {
@@ -9880,212 +9907,7 @@
       }
       const selNode = nodeMap[selId] || bgNodes[0] || null;
 
-      // ==================== V2 Octagonal-Dodecagonal Bagua Geomancy SVG + Ergonomic Flow ====================
-      const CX = 230;
-      const CY = 230;
-      const RING_R = [0, 46, 90, 136, 182];
-      const posOf = (n) => {
-        const r = RING_R[Number(n.ring || 0)] || 0;
-        if (r === 0) return { x: CX, y: CY };
-        const rad = ((Number(n.angle || 0) - 90) * Math.PI) / 180;
-        return { x: +(CX + r * Math.cos(rad)).toFixed(1), y: +(CY + r * Math.sin(rad)).toFixed(1) };
-      };
-      const polyPts = (cx, cy, r, sides, offsetDeg = 0) => Array.from({ length: sides }, (_, i) => {
-        const rad = ((offsetDeg + i * (360 / sides) - 90) * Math.PI) / 180;
-        return `${(cx + r * Math.cos(rad)).toFixed(1)},${(cy + r * Math.sin(rad)).toFixed(1)}`;
-      }).join(' ');
-      const arcBandPath = (cx, cy, rIn, rOut, degA, degB) => {
-        const toXY = (r, deg) => {
-          const rad = ((deg - 90) * Math.PI) / 180;
-          return [+(cx + r * Math.cos(rad)).toFixed(1), +(cy + r * Math.sin(rad)).toFixed(1)];
-        };
-        const [x1, y1] = toXY(rOut, degA);
-        const [x2, y2] = toXY(rOut, degB);
-        const [x3, y3] = toXY(rIn, degB);
-        const [x4, y4] = toXY(rIn, degA);
-        const sweep = degB >= degA ? 1 : 0;
-        const large = Math.abs(degB - degA) > 180 ? 1 : 0;
-        return `M ${x1},${y1} A ${rOut},${rOut} 0 ${large},${sweep} ${x2},${y2} L ${x3},${y3} A ${rIn},${rIn} 0 ${large},${1 - sweep} ${x4},${y4} Z`;
-      };
-      // Authentic 3-bar Yao trigram definitions (top -> bottom: 1=Yang solid bar, 0=Yin split bar)
-      const GUA_YAO = {
-        gua_qian: [1, 1, 1],
-        gua_dui:  [0, 1, 1],
-        gua_li:   [1, 0, 1],
-        gua_zhen: [0, 0, 1],
-        gua_xun:  [1, 1, 0],
-        gua_kan:  [0, 1, 0],
-        gua_gen:  [1, 0, 0],
-        gua_kun:  [0, 0, 0],
-      };
-      const renderYaoBars = (bars, w, h, col) => {
-        const rowH = Math.max(1.8, h * 0.24);
-        const gapX = Math.max(2, w * 0.2);
-        const halfW = (w - gapX) / 2;
-        const ys = [-h * 0.36, 0, h * 0.36];
-        return bars.map((b, idx) => {
-          const yy = +(ys[idx] - rowH / 2).toFixed(1);
-          if (b === 1) {
-            return `<rect x="${(-w / 2).toFixed(1)}" y="${yy}" width="${w}" height="${rowH.toFixed(1)}" rx="0.7" fill="${col}" />`;
-          }
-          return `<rect x="${(-w / 2).toFixed(1)}" y="${yy}" width="${halfW.toFixed(1)}" height="${rowH.toFixed(1)}" rx="0.6" fill="${col}" /><rect x="${(gapX / 2).toFixed(1)}" y="${yy}" width="${halfW.toFixed(1)}" height="${rowH.toFixed(1)}" rx="0.6" fill="${col}" />`;
-        }).join('');
-      };
-
-      // 12-gon faceted bronze outer bezel + 12 corner diamond studs + 8 Bagua Palace radial sector lines
-      const outerPoly12 = polyPts(CX, CY, 218, 12, 0);
-      const innerBezelPoly12 = polyPts(CX, CY, 204, 12, 0);
-      const bezelStudsSvg = Array.from({ length: 12 }, (_, i) => {
-        const deg = i * 30;
-        const isCardinal = i % 3 === 0;
-        return `
-          <g transform="rotate(${deg} ${CX} ${CY})">
-            <path d="M ${CX},${CY - (isCardinal ? 226 : 221)} L ${CX + (isCardinal ? 5.2 : 3.8)},${CY - 214} L ${CX},${CY - 203} L ${CX - (isCardinal ? 5.2 : 3.8)},${CY - 214} Z" fill="url(#bgBronzeBezel)" stroke="#6c5024" stroke-width="0.9" />
-            ${isCardinal ? `<circle cx="${CX}" cy="${CY - 213.5}" r="1.8" fill="#fdf2cf" stroke="#7c5d2a" stroke-width="0.6" />` : ''}
-          </g>
-        `;
-      }).join('');
-      const palaceSectorsSvg = Array.from({ length: 8 }, (_, i) => {
-        const deg = i * 45 - 180;
-        const rad = ((deg - 90) * Math.PI) / 180;
-        const x1 = +(CX + 62 * Math.cos(rad)).toFixed(1);
-        const y1 = +(CY + 62 * Math.sin(rad)).toFixed(1);
-        const x2 = +(CX + 201 * Math.cos(rad)).toFixed(1);
-        const y2 = +(CY + 201 * Math.sin(rad)).toFixed(1);
-        const onYin = (deg > 0 && deg < 180);
-        return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${onYin ? 'rgba(218,194,132,0.20)' : 'rgba(138,108,58,0.22)'}" stroke-width="0.85" />`;
-      }).join('');
-
-      // SVG edges from parent -> child
-      const edgesSvg = [];
-      for (const n of bgNodes) {
-        const p2 = posOf(n);
-        for (const pid of (n.parents || [])) {
-          const pn = nodeMap[pid];
-          if (!pn) continue;
-          const p1 = posOf(pn);
-          const bothLit = Boolean(pn.unlocked && n.unlocked);
-          const canLit = Boolean(pn.unlocked && n.can_unlock);
-          const isYinSide = n.polarity === 'yin' || (n.polarity === 'both' && Number(n.angle || 0) > 0);
-          const cls = bothLit ? 'bg-edge is-lit' : (canLit ? 'bg-edge is-avail' : 'bg-edge is-dim');
-          const strokeCol = bothLit
-            ? (isYinSide ? '#e2c074' : (n.color || '#b88228'))
-            : (canLit ? (isYinSide ? '#e8a855' : '#a63226') : (isYinSide ? 'rgba(214,194,142,0.34)' : 'rgba(136,110,68,0.34)'));
-          if (bothLit) {
-            edgesSvg.push(`<line class="bg-edge-glow" x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${esc(strokeCol)}" />`);
-          }
-          edgesSvg.push(`<line class="${cls}" x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${esc(strokeCol)}" />`);
-        }
-      }
-
-      // Build V2 SVG nodes (Taiji core, Sweeping Crescent Arcs for Polarity, Octagonal Plaques for Xiang & Bagua Yao, Outer Hexagram Seals)
-      const nodesSvg = bgNodes.map((n) => {
-        const { x, y } = posOf(n);
-        const ring = Number(n.ring || 0);
-        const isSel = n.id === selId;
-        const isLit = Boolean(n.unlocked);
-        const isAvail = Boolean(n.can_unlock);
-        const isCross = n.polarity === 'both' || n.polarity === 'cross';
-        const onYinHalf = x > CX + 2;
-        const cls = [
-          'bg-node',
-          `is-ring-${ring}`,
-          isLit ? 'is-lit' : (isAvail ? 'is-avail' : 'is-locked'),
-          isSel ? 'is-selected' : '',
-          n.polarity === 'yang' ? 'is-yang' : (n.polarity === 'yin' ? 'is-yin' : 'is-neutral'),
-        ].filter(Boolean).join(' ');
-
-        if (ring === 0) {
-          const r0 = 24;
-          return `
-            <g class="${cls}" data-bagua-select="${esc(n.id)}" transform="translate(${x},${y})" role="button" tabindex="0">
-              <circle class="bg-taiji-orbit" r="${r0 + 5.5}" fill="none" stroke="url(#bgGoldRim)" stroke-width="1.2" stroke-dasharray="3.5 3" />
-              ${isSel ? `<circle class="bg-sel-halo" r="${r0 + 8}" />` : ''}
-              <circle r="${r0 + 2}" fill="none" stroke="url(#bgGoldRim)" stroke-width="2" />
-              <g filter="url(#bgNodeShadow)">
-                <circle r="${r0}" fill="url(#bgYangJade)" stroke="#2b2319" stroke-width="1.1" />
-                <path d="M 0,-${r0} A ${r0},${r0} 0 0,1 0,${r0} A ${r0 / 2},${r0 / 2} 0 0,1 0,0 A ${r0 / 2},${r0 / 2} 0 0,0 0,-${r0} Z" fill="url(#bgYinObsidian)" />
-                <circle cx="0" cy="${-r0 / 2}" r="3.9" fill="#faf4e4" stroke="rgba(168,128,54,0.45)" stroke-width="0.6" />
-                <circle cx="0" cy="${r0 / 2}" r="3.9" fill="#1a1c1a" stroke="rgba(224,196,132,0.45)" stroke-width="0.6" />
-              </g>
-            </g>
-          `;
-        }
-
-        // Ring 1: Two Sweeping Curved Crescent Jade/Gold Arcs embracing the Taiji Core!
-        if (ring === 1) {
-          const isYang = n.polarity === 'yang';
-          const dArc = isYang ? arcBandPath(CX, CY, 33, 59, -150, -30) : arcBandPath(CX, CY, 33, 59, 30, 150);
-          const dInner = isYang ? arcBandPath(CX, CY, 35.5, 56.5, -147, -33) : arcBandPath(CX, CY, 35.5, 56.5, 33, 147);
-          const fillArc = isLit
-            ? (isYang ? 'url(#bgYangLit)' : 'url(#bgYinLit)')
-            : (isAvail ? (isYang ? 'url(#bgAvailYang)' : 'url(#bgAvailYin)') : (isYang ? 'url(#bgLockedYang)' : 'url(#bgLockedYin)'));
-          const strokeArc = isLit ? (isYang ? '#c88d26' : '#e0bc6c') : (isAvail ? (isYang ? '#b23326' : '#ebb352') : (isYang ? '#a58c5a' : '#8da397'));
-          const tx = isYang ? CX - 46 : CX + 46;
-          const tCol = isLit ? (isYang ? '#7a3f0a' : '#f8ecd2') : (isYang ? '#584426' : '#dfebd9');
-          return `
-            <g class="${cls}" data-bagua-select="${esc(n.id)}" role="button" tabindex="0">
-              ${isSel ? `<path class="bg-sel-halo" d="${dArc}" stroke-width="2.6" />` : ''}
-              ${isAvail && !isLit ? `<path class="bg-avail-pulse" d="${dArc}" stroke-width="2.4" />` : ''}
-              <path d="${dArc}" fill="${esc(fillArc)}" stroke="${esc(strokeArc)}" stroke-width="${isLit || isAvail ? 1.8 : 1.2}" filter="url(#bgNodeShadow)" />
-              <path d="${dInner}" fill="none" stroke="${isYang ? 'rgba(255,250,236,0.65)' : 'rgba(226,196,126,0.34)'}" stroke-width="0.75" />
-              <text x="${tx}" y="${CY - 7}" text-anchor="middle" dominant-baseline="central" font-size="13.5" fill="${esc(tCol)}" font-weight="800">${isYang ? '阳' : '阴'}</text>
-              <text x="${tx}" y="${CY + 8}" text-anchor="middle" dominant-baseline="central" font-size="7.6" fill="${esc(tCol)}" font-weight="700" opacity="0.9">${isYang ? '爆发' : '续航'}</text>
-            </g>
-          `;
-        }
-
-        // Rings 2..4: Octagonal Carved Medallions (Ring 3 renders authentic 3-bar SVG Yao glyphs!)
-        const nr = ring === 2 ? 17.5 : (ring === 3 ? 17.5 : 14);
-        const octOuter = polyPts(0, 0, nr, 8, 22.5);
-        const octInner = polyPts(0, 0, nr - 2.6, 8, 22.5);
-        const octSel = polyPts(0, 0, nr + 4.2, 8, 22.5);
-        const octPulse = polyPts(0, 0, nr + 2.8, 8, 22.5);
-
-        let fillCol = onYinHalf ? 'url(#bgLockedYin)' : 'url(#bgLockedYang)';
-        let txtCol = onYinHalf ? '#dfd2b0' : '#4a3f2f';
-        let strokeCol = onYinHalf ? '#b89b62' : '#9c8356';
-        let innerRingCol = onYinHalf ? 'rgba(232,202,130,0.34)' : 'rgba(255,250,238,0.65)';
-        if (isLit) {
-          fillCol = onYinHalf ? 'url(#bgYinNodeLit)' : (n.color || '#a67422');
-          txtCol = '#fffaf0';
-          strokeCol = '#ebd08b';
-          innerRingCol = 'rgba(255,246,220,0.52)';
-        } else if (isAvail) {
-          fillCol = onYinHalf ? 'url(#bgAvailYin)' : 'url(#bgAvailYang)';
-          txtCol = onYinHalf ? '#fdf3d6' : '#2b1e12';
-          strokeCol = onYinHalf ? '#ebb352' : '#b23326';
-          innerRingCol = onYinHalf ? 'rgba(250,224,154,0.65)' : 'rgba(255,250,238,0.85)';
-        }
-
-        const yaoBars = GUA_YAO[n.id];
-        const innerContent = yaoBars
-          ? renderYaoBars(yaoBars, 16, 14, txtCol)
-          : `<text text-anchor="middle" dominant-baseline="central" font-size="${ring === 2 ? 10 : 8.4}" fill="${esc(txtCol)}" font-weight="800">${esc(n.glyph || n.short || '')}</text>`;
-
-        const lvBadge = (Number(n.max_lv || 1) > 1 && isLit)
-          ? `<g transform="translate(0,${nr + 5.5})"><rect x="-11" y="-4.8" width="22" height="9.6" rx="4" fill="#1b1814" stroke="#d4aa54" stroke-width="0.7" /><text text-anchor="middle" y="2.6" font-size="7" fill="#f7de96" font-weight="700">${n.lv}/${n.max_lv}</text></g>`
-          : '';
-        const guaChar = String(n.short || '').replace(/^[☰☱☲☳☴☵☶☷]\s*/, '');
-        const subLbl = ring === 3
-          ? `<text class="bg-gua-sub" text-anchor="middle" y="${nr + (isLit ? 15.5 : 9)}" font-size="8.6" fill="${onYinHalf ? '#f0e2c0' : '#3a2f20'}" font-weight="800">${esc(guaChar)}</text>`
-          : '';
-
-        return `
-          <g class="${cls}" data-bagua-select="${esc(n.id)}" transform="translate(${x},${y})" role="button" tabindex="0">
-            ${isLit ? `<polygon points="${octSel}" fill="${onYinHalf ? '#d8b462' : esc(n.color || '#c88d26')}" opacity="0.22" />` : ''}
-            ${isSel ? `<polygon class="bg-sel-halo" points="${octSel}" />` : ''}
-            ${isAvail && !isLit ? `<polygon class="bg-avail-pulse" points="${octPulse}" />` : ''}
-            ${isCross ? `<circle r="${nr + 2.5}" fill="none" stroke="#d8b25c" stroke-width="1" stroke-dasharray="2.5 2" />` : ''}
-            <polygon points="${octOuter}" fill="${esc(fillCol)}" stroke="${esc(strokeCol)}" stroke-width="${isLit ? 1.9 : (isAvail ? 1.75 : 1.15)}" ${isLit || isAvail ? 'filter="url(#bgNodeShadow)"' : ''} />
-            <polygon points="${octInner}" fill="none" stroke="${innerRingCol}" stroke-width="0.8" />
-            ${innerContent}
-            ${lvBadge}
-            ${subLbl}
-          </g>
-        `;
-      }).join('');
-
+      const baguaSvg = window.InkBagua.render(bgNodes, selId);
       const RING_NAMES = ['太极本胚', '一环·两仪', '二环·四象', '三环·八脉', '四环·重卦'];
       const STAT_LABELS = {
         atk_pct: '攻', hp_pct: '血', def_pct: '防',
@@ -10136,7 +9958,7 @@
       state.selectedSpellSlotIdx = selSlot;
       const filledCount = activeSlots.filter(Boolean).length;
       const detailOpen = Boolean(state.baguaDetailOpen);
-      const selYaoBars = selNode ? GUA_YAO[selNode.id] : null;
+      const selYaoBars = window.InkBagua.byId[selNode?.id]?.bits;
       const summaryMeta = [
         bg.polarity_label && bg.polarity ? bg.polarity_label : '',
         bg.xiang_label && bg.xiang ? bg.xiang_label : '',
@@ -10168,101 +9990,14 @@
             ${summaryMeta ? `<span class="bagua-sum-meta">${esc(summaryMeta)}</span>` : ''}
           </div>
 
-          <div class="bagua-wheel-wrap">
-            <svg class="bagua-wheel-svg" viewBox="0 0 460 460" aria-label="太极八卦剑盘">
-              <defs>
-                <linearGradient id="bgBronzeBezel" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#e5c882" />
-                  <stop offset="32%" stop-color="#b48f4c" />
-                  <stop offset="68%" stop-color="#d8b66c" />
-                  <stop offset="100%" stop-color="#8b6b33" />
-                </linearGradient>
-                <linearGradient id="bgGoldRim" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#ecd084" />
-                  <stop offset="50%" stop-color="#a87928" />
-                  <stop offset="100%" stop-color="#e6c474" />
-                </linearGradient>
-                <radialGradient id="bgYangHalfGrad" cx="38%" cy="46%" r="68%">
-                  <stop offset="0%" stop-color="#fdf9ec" />
-                  <stop offset="62%" stop-color="#f5ebd0" />
-                  <stop offset="100%" stop-color="#e3d2ab" />
-                </radialGradient>
-                <radialGradient id="bgYinHalfGrad" cx="62%" cy="50%" r="68%">
-                  <stop offset="0%" stop-color="#3c544e" />
-                  <stop offset="58%" stop-color="#263934" />
-                  <stop offset="100%" stop-color="#172420" />
-                </radialGradient>
-                <radialGradient id="bgYangJade" cx="35%" cy="30%" r="72%">
-                  <stop offset="0%" stop-color="#fffdf6" />
-                  <stop offset="100%" stop-color="#e8dcc0" />
-                </radialGradient>
-                <radialGradient id="bgYinObsidian" cx="65%" cy="70%" r="72%">
-                  <stop offset="0%" stop-color="#353b37" />
-                  <stop offset="100%" stop-color="#141614" />
-                </radialGradient>
-                <radialGradient id="bgYangLit" cx="32%" cy="28%" r="74%">
-                  <stop offset="0%" stop-color="#fffdf2" />
-                  <stop offset="68%" stop-color="#f7e5b8" />
-                  <stop offset="100%" stop-color="#e3be72" />
-                </radialGradient>
-                <radialGradient id="bgYinLit" cx="32%" cy="28%" r="74%">
-                  <stop offset="0%" stop-color="#2f433d" />
-                  <stop offset="100%" stop-color="#141e1b" />
-                </radialGradient>
-                <radialGradient id="bgYinNodeLit" cx="32%" cy="28%" r="74%">
-                  <stop offset="0%" stop-color="#3b5f55" />
-                  <stop offset="100%" stop-color="#1d332d" />
-                </radialGradient>
-                <radialGradient id="bgAvailYang" cx="35%" cy="30%" r="72%">
-                  <stop offset="0%" stop-color="#fffcf2" />
-                  <stop offset="100%" stop-color="#f2e2be" />
-                </radialGradient>
-                <radialGradient id="bgAvailYin" cx="35%" cy="30%" r="72%">
-                  <stop offset="0%" stop-color="#354d46" />
-                  <stop offset="100%" stop-color="#20302b" />
-                </radialGradient>
-                <radialGradient id="bgLockedYang" cx="35%" cy="30%" r="72%">
-                  <stop offset="0%" stop-color="#f7f1e0" />
-                  <stop offset="100%" stop-color="#e4d6b6" />
-                </radialGradient>
-                <radialGradient id="bgLockedYin" cx="35%" cy="30%" r="72%">
-                  <stop offset="0%" stop-color="#2b3d38" />
-                  <stop offset="100%" stop-color="#1c2a26" />
-                </radialGradient>
-                <clipPath id="bgDiscClip"><circle cx="${CX}" cy="${CY}" r="200" /></clipPath>
-                <filter id="bgNodeShadow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feDropShadow dx="0" dy="1.8" stdDeviation="2.2" flood-color="#181209" flood-opacity="0.30" />
-                </filter>
-              </defs>
-              <!-- Faceted 12-sided Antique Bronze Bezel -->
-              <polygon points="${outerPoly12}" fill="url(#bgBronzeBezel)" stroke="#6c5024" stroke-width="1.4" />
-              <polygon points="${innerBezelPoly12}" fill="#efe7d4" stroke="#856530" stroke-width="1" />
-              <!-- Dual Hemisphere Disc + Palace Sectors -->
-              <g clip-path="url(#bgDiscClip)">
-                <path d="M ${CX},${CY - 201} A 201,201 0 0,0 ${CX},${CY + 201} Z" fill="url(#bgYangHalfGrad)" />
-                <path d="M ${CX},${CY - 201} A 201,201 0 0,1 ${CX},${CY + 201} Z" fill="url(#bgYinHalfGrad)" />
-                <path d="M 80,148 Q 134,112 178,144 T 218,196" fill="none" stroke="rgba(222,184,102,0.32)" stroke-width="9" stroke-linecap="round" />
-                <path d="M 288,108 Q 354,152 342,228 T 274,344" fill="none" stroke="rgba(148,198,184,0.16)" stroke-width="14" stroke-linecap="round" />
-                ${palaceSectorsSvg}
-                <line x1="${CX}" y1="${CY - 200}" x2="${CX}" y2="${CY + 200}" stroke="url(#bgGoldRim)" stroke-width="1.2" opacity="0.75" />
-                <circle cx="${CX}" cy="${CY}" r="90" fill="none" stroke="rgba(196,158,82,0.46)" stroke-width="1" />
-                <circle cx="${CX}" cy="${CY}" r="136" fill="none" stroke="rgba(196,158,82,0.44)" stroke-width="1" />
-                <circle cx="${CX}" cy="${CY}" r="182" fill="none" stroke="rgba(196,158,82,0.48)" stroke-width="1" />
-              </g>
-              <circle cx="${CX}" cy="${CY}" r="200" fill="none" stroke="#8f6e34" stroke-width="1.25" />
-              <g class="bagua-ornaments" pointer-events="none">${bezelStudsSvg}</g>
-              <g class="bagua-edges">${edgesSvg.join('')}</g>
-              <g class="bagua-nodes">${nodesSvg}</g>
-            </svg>
-          </div>
-
+          <div class="bagua-wheel-wrap">${baguaSvg}</div>
           ${renderBaguaCoopStripHtml(bg.coop_profile)}
 
           ${selNode ? `
             <div class="bagua-dock">
               <div class="bagua-dock-row1">
                 <span class="bagua-dock-glyph" style="background:${esc(selNode.color || '#8a611c')}">
-                  ${selYaoBars ? `<svg width="16" height="14" viewBox="-10 -9 20 18">${renderYaoBars(selYaoBars, 16, 13, '#fffaf0')}</svg>` : esc(selNode.glyph || '卦')}
+                  ${selYaoBars ? `<svg width="16" height="14" viewBox="-10 -9 20 18">${window.InkBagua.bars(selYaoBars, 16, 13, '#fffaf0')}</svg>` : esc(selNode.glyph || '卦')}
                 </span>
                 <div class="bagua-dock-title">
                   <div class="bagua-dock-name-line">
@@ -13646,9 +13381,341 @@
           <div class="v-key-item"><kbd>空格</kbd><span>挥剑斩妖</span></div>
           <div class="v-key-item"><kbd>Q / E</kbd><span>绝技/万剑</span></div>
           <div class="v-key-item"><kbd>R</kbd><span>自动御敌</span></div>
-          <div class="v-key-item"><kbd>1 ~ 5</kbd><span>切换卷宗</span></div>
+          <div class="v-key-item"><kbd>1 ~ 7</kbd><span>切换卷宗</span></div>
           <div class="v-key-item"><kbd>H</kbd><span>隐/显UI</span></div>
           <div class="v-key-item is-accent"><kbd>Esc</kbd><span>解锁/老板键</span></div>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderSectDrawer(body) {
+    const focusId = document.activeElement?.id || '';
+    if (focusId === 'web-sect-create-name' || focusId === 'web-sect-create-motto') return;
+    const w = state.world || {};
+    const sc = w.sect || {};
+    const mySect = sc.my_sect || null;
+    const joined = Boolean(sc.joined && mySect);
+    const contrib = Number(sc.contrib || 0);
+    const totalContrib = Number(sc.total_contrib || 0);
+    const bonuses = sc.bonuses || {};
+    const techs = Array.isArray(sc.techs) ? sc.techs : [];
+    const catalog = Array.isArray(sc.sects_catalog) ? sc.sects_catalog : [];
+    const gold = Number(state.view?.currencies?.gold ?? w.growth?.gold ?? w.self?.gold ?? 0);
+    const createCost = Number(sc.create_gold_cost || 5000);
+    const viewMode = (joined && state.sectView === 'catalog') ? 'catalog' : (joined ? 'mine' : 'catalog');
+    state.sectView = viewMode;
+
+    const techsHtml = `
+      <section class="web-core-card">
+        <div class="v-card-head">
+          <div class="v-card-title">
+            <span class="sect-chop is-sm is-ink" aria-hidden="true">诀</span>
+            <span>宗门秘传心法（退宗永久保留）</span>
+          </div>
+          <span class="v-pill is-gold">贡献 ${fmtNum(contrib)}</span>
+        </div>
+        <div class="sect-grid-2">
+          ${techs.map((t) => {
+            const maxed = Number(t.lv || 0) >= Number(t.max_lv || 10);
+            const canLearn = Boolean(t.can_learn);
+            return `
+              <div class="sect-tech-card">
+                <div class="sect-item-head">
+                  <span class="sect-chop is-sm is-${esc(t.tone || 'jade')}">${esc(t.glyph || '诀')}</span>
+                  <div class="sect-item-meta">
+                    <strong>${esc(t.name)} Lv.${Number(t.lv || 0)}/${Number(t.max_lv || 10)}</strong>
+                    <small>已生效 +${Number(t.bonus_pct || 0)}%</small>
+                  </div>
+                </div>
+                <div class="sect-item-desc">${esc(t.desc || '')}</div>
+                <button type="button" class="btn-ink btn-xs ${canLearn ? 'is-primary' : ''}" data-sect-learn-tech="${esc(t.id)}" ${canLearn ? '' : 'disabled'}>
+                  ${maxed ? '已臻圆满' : `研习（${fmtNum(t.cost_contrib || 0)} 贡献）`}
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </section>
+    `;
+
+    if (joined && viewMode === 'mine') {
+      const halls = Array.isArray(mySect.halls) ? mySect.halls : [];
+      const members = Array.isArray(mySect.members) ? mySect.members : [];
+      body.innerHTML = `
+        <section class="web-core-card">
+          <div class="v-card-head">
+            <div class="v-card-title">
+              <span class="sect-chop is-sm is-${esc(mySect.tone || 'jade')}" aria-hidden="true">${esc(mySect.glyph || '宗')}</span>
+              <span>${esc(mySect.name)} · Lv.${Number(mySect.level || 1)}</span>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button type="button" class="btn-ink btn-xs" data-sect-view="catalog">诸宗名录</button>
+              <button type="button" class="btn-ink btn-xs is-danger" data-sect-leave="1">退宗</button>
+            </div>
+          </div>
+
+          <div class="sect-hero-banner">
+            <div class="sect-chop is-${esc(mySect.tone || 'jade')}">${esc(mySect.glyph || '宗')}</div>
+            <div class="sect-hero-meta">
+              <div class="sect-hero-top">
+                <strong>${esc(mySect.name)}</strong>
+                <span class="v-pill is-jade">${esc(mySect.my_rank || '外门弟子')}</span>
+                <span class="v-pill">${Number(mySect.member_count || 0)}/${Number(mySect.max_members || 60)}人</span>
+              </div>
+              <div class="sect-hero-motto">「${esc(mySect.motto || '剑心通明，共证长生')}」</div>
+              <div class="sect-hero-stats">
+                <span class="v-pill is-gold">宗门底蕴 ${fmtNum(mySect.exp || 0)}</span>
+                <span class="v-pill">个人贡献 ${fmtNum(contrib)} (累${fmtNum(totalContrib)})</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sect-bonus-strip">
+            <span>全宗加持：修炼 +${Number(bonuses.cult_exp_pct || 0)}%</span>
+            <span>· 攻击 +${Number(bonuses.atk_pct || 0)}%</span>
+            <span>· 气血 +${Number(bonuses.hp_pct || 0)}%</span>
+            <span>· 百艺 +${Number(bonuses.life_speed_pct || 0)}%</span>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:7px 9px;border-radius:6px;background:rgba(250,245,233,0.92);border:1px solid rgba(155,108,30,0.32);">
+            <div style="font-size:11.5px;min-width:0;">
+              <strong>每日宗门俸禄</strong>
+              <div style="font-size:10.5px;color:#665c4f;">灵金 +${fmtNum(mySect.salary_gold || 0)} · 贡献 +${fmtNum(mySect.salary_contrib || 0)}</div>
+            </div>
+            <button type="button" class="btn-ink btn-xs ${mySect.salary_claimed ? '' : 'is-primary'}" data-sect-salary="1" ${mySect.salary_claimed ? 'disabled' : ''}>
+              ${mySect.salary_claimed ? '今日已领' : '领取俸禄'}
+            </button>
+          </div>
+
+          <div class="v2-zen-sec-title" style="margin-top:2px;">宗门捐献（增宗门底蕴 · 赚个人贡献）</div>
+          <div class="sect-donate-row">
+            <button type="button" class="sect-donate-btn" data-sect-donate="gold_sm">
+              <strong>500 灵金</strong>
+              <small>底蕴/贡献 +50</small>
+            </button>
+            <button type="button" class="sect-donate-btn" data-sect-donate="gold_lg">
+              <strong>2,000 灵金</strong>
+              <small>底蕴/贡献 +220</small>
+            </button>
+            <button type="button" class="sect-donate-btn" data-sect-donate="mats">
+              <strong>5 份基础材</strong>
+              <small>底蕴/贡献 +55</small>
+            </button>
+          </div>
+
+          <div class="v2-zen-sec-title">宗门灵殿（全宗共建共享）</div>
+          <div class="sect-grid-2">
+            ${halls.map((h) => {
+              const maxed = Number(h.lv || 1) >= Number(h.max_lv || 10);
+              const canUp = Boolean(h.can_upgrade);
+              return `
+                <div class="sect-hall-card">
+                  <div class="sect-item-head">
+                    <span class="sect-chop is-sm is-${esc(h.tone || 'jade')}">${esc(h.glyph || '殿')}</span>
+                    <div class="sect-item-meta">
+                      <strong>${esc(h.name)} Lv.${Number(h.lv || 1)}/${Number(h.max_lv || 10)}</strong>
+                      <small>当前 +${Number(h.bonus_pct || 0)}%</small>
+                    </div>
+                  </div>
+                  <div class="sect-item-desc">${esc(h.desc || '')}</div>
+                  <button type="button" class="btn-ink btn-xs ${canUp ? 'is-primary' : ''}" data-sect-up-hall="${esc(h.id)}" ${canUp ? '' : 'disabled'}>
+                    ${maxed ? '灵殿满级' : `修缮升级（${fmtNum(h.upgrade_exp || 0)} 底蕴）`}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+
+        ${techsHtml}
+
+        <section class="web-core-card">
+          <div class="v-card-head">
+            <div class="v-card-title"><span>同门弟子录</span></div>
+            <span class="v-pill">共 ${members.length} 人</span>
+          </div>
+          <div class="sect-member-list">
+            ${members.length ? members.map((m) => `
+              <div class="sect-member-row">
+                <div class="sect-member-left">
+                  <span class="v-pill" style="font-size:10px;padding:1px 5px;">${esc(m.rank || '外门')}</span>
+                  <strong>${esc(m.name || '道友')}</strong>
+                  <span style="color:#6d6457;font-size:10.5px;">${esc(m.realm_name || '')}</span>
+                </div>
+                <div class="sect-member-right">
+                  <span>战 ${fmtNum(m.power || 0)}</span>
+                  <span>贡 ${fmtNum(m.total_contrib || 0)}</span>
+                </div>
+              </div>
+            `).join('') : '<div class="lb-empty">暂无同门记录</div>'}
+          </div>
+        </section>
+      `;
+      return;
+    }
+
+    body.innerHTML = `
+      <section class="web-core-card">
+        <div class="v-card-head">
+          <div class="v-card-title">
+            <span class="sect-chop is-sm is-jade" aria-hidden="true">宗</span>
+            <span>山海仙门 · 拜师择宗</span>
+          </div>
+          ${joined ? `<button type="button" class="btn-ink btn-xs is-primary" data-sect-view="mine">返回本宗</button>` : `<span class="v-pill">散修自由身</span>`}
+        </div>
+
+        <div class="sect-catalog-grid">
+          ${catalog.map((s) => `
+            <div class="sect-cat-card ${s.is_mine ? 'is-mine' : ''}">
+              <span class="sect-chop is-sm is-${esc(s.tone || 'jade')}">${esc(s.glyph || '宗')}</span>
+              <div class="sect-cat-info">
+                <div class="sect-cat-top">
+                  <strong>${esc(s.name)}</strong>
+                  <span class="v-pill">Lv.${Number(s.level || 1)}</span>
+                  <span class="v-pill is-jade">${esc(s.tag || '仙门')}</span>
+                </div>
+                <div class="sect-cat-sub">${esc(s.motto || '')}</div>
+                <div class="sect-cat-sub">弟子 ${Number(s.member_count || 0)}/${Number(s.max_members || 60)} · 总战力 ${fmtNum(s.total_power || 0)} · 底蕴 ${fmtNum(s.exp || 0)}</div>
+              </div>
+              <button type="button" class="btn-ink btn-xs ${s.is_mine ? '' : 'is-primary'}" data-sect-join="${esc(s.id)}" ${s.is_mine ? 'disabled' : ''}>
+                ${s.is_mine ? '已在本宗' : '拜入宗门'}
+              </button>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="sect-create-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <strong style="font-size:12.5px;color:#1e1a15;">开宗立派 · 自创仙门</strong>
+            <span class="v-pill ${gold >= createCost ? 'is-gold' : 'is-red'}">需 ${fmtNum(createCost)} 灵金</span>
+          </div>
+          <div class="sect-create-row">
+            <input type="text" id="web-sect-create-name" maxlength="8" placeholder="输入宗门名号（2~8字，如：太白剑宗）">
+          </div>
+          <div class="sect-create-row">
+            <input type="text" id="web-sect-create-motto" maxlength="32" placeholder="宗门宗旨（可选）">
+            <button type="button" class="btn-ink btn-xs is-primary" data-sect-create="1" ${gold >= createCost ? '' : 'disabled'}>开宗立派</button>
+          </div>
+        </div>
+      </section>
+      ${techsHtml}
+    `;
+  }
+
+  function renderRankDrawer(body) {
+    const w = state.world || {};
+    const lb = w.leaderboards || {};
+    const tabs = [
+      { id: 'realm',  label: '境界榜' },
+      { id: 'power',  label: '战力榜' },
+      { id: 'divine', label: '神兵榜' },
+      { id: 'life',   label: '百艺榜' },
+      { id: 'sect',   label: '宗门榜' },
+    ];
+    const curTab = tabs.some((t) => t.id === state.lbTab) ? state.lbTab : 'realm';
+    state.lbTab = curTab;
+    const board = lb[curTab] || { rows: [], my_rank: 0, total: 0 };
+    const rows = Array.isArray(board.rows) ? board.rows : [];
+
+    const renderRow = (r) => {
+      const rank = Number(r.rank || 0);
+      const medalCls = rank === 1 ? 'is-top1' : rank === 2 ? 'is-top2' : rank === 3 ? 'is-top3' : '';
+      if (curTab === 'divine') {
+        const tierLabel = r.tier_cn || (r.tier === 'tiandi' ? '天地级' : '仙品');
+        return `
+          <div class="lb-row">
+            <span class="lb-rank-medal ${medalCls}">${rank}</span>
+            <div class="lb-row-main">
+              <div class="lb-row-top">
+                <strong>${esc(r.item_name || '无名神兵')}</strong>
+                <span class="v-pill ${r.tier === 'tiandi' ? 'is-red' : 'is-gold'}" style="font-size:10px;">${esc(tierLabel)}</span>
+              </div>
+              <div class="lb-row-sub">铭刻法号：${esc(r.maker_name || '佚名')} · ${esc(r.stat_line || r.cat_cn || '精铸器物')}</div>
+            </div>
+            <div class="lb-row-val">
+              <strong>${fmtNum(r.score || 0)}</strong>
+              <small>器韵评分</small>
+            </div>
+          </div>
+        `;
+      }
+      if (curTab === 'sect') {
+        return `
+          <div class="lb-row ${r.is_self ? 'is-self' : ''}">
+            <span class="lb-rank-medal ${medalCls}">${rank}</span>
+            <span class="sect-chop is-sm is-${esc(r.tone || 'jade')}">${esc(r.glyph || '宗')}</span>
+            <div class="lb-row-main">
+              <div class="lb-row-top">
+                <strong>${esc(r.name || '仙门')}</strong>
+                <span class="v-pill" style="font-size:10px;">Lv.${Number(r.level || 1)}</span>
+                ${r.is_self ? '<span class="v-pill is-jade" style="font-size:10px;">本宗</span>' : ''}
+              </div>
+              <div class="lb-row-sub">宗主 ${esc(r.founder_name || '祖师')} · 弟子 ${Number(r.member_count || 0)}人 · 底蕴 ${fmtNum(r.exp || 0)}</div>
+            </div>
+            <div class="lb-row-val">
+              <strong>${fmtNum(r.total_power || 0)}</strong>
+              <small>全宗战力</small>
+            </div>
+          </div>
+        `;
+      }
+      const primaryVal = curTab === 'realm'
+        ? esc(r.realm_name || '炼体·一层')
+        : curTab === 'life'
+          ? `总级 ${Number(r.life_total || 9)}`
+          : fmtNum(r.power || 0);
+      const subVal = curTab === 'realm'
+        ? `战力 ${fmtNum(r.power || 0)}`
+        : curTab === 'life'
+          ? esc(r.best_skill || '九艺修习')
+          : esc(r.realm_name || '');
+      return `
+        <div class="lb-row ${r.is_self ? 'is-self' : ''}">
+          <span class="lb-rank-medal ${medalCls}">${rank}</span>
+          <div class="lb-row-main">
+            <div class="lb-row-top">
+              <strong>${esc(r.name || '无名剑修')}</strong>
+              ${r.is_self ? '<span class="v-pill is-jade" style="font-size:10px;">我</span>' : ''}
+              ${r.online ? '<span class="v-pill" style="font-size:9.5px;color:#266456;">在线</span>' : ''}
+            </div>
+            <div class="lb-row-sub">${esc(r.sect_name || '散修')} · 飞剑 +${Number(r.forge_lv || 0)}</div>
+          </div>
+          <div class="lb-row-val">
+            <strong>${primaryVal}</strong>
+            <small>${subVal}</small>
+          </div>
+        </div>
+      `;
+    };
+
+    body.innerHTML = `
+      <section class="web-core-card">
+        <div class="v-card-head">
+          <div class="v-card-title">
+            <span class="sect-chop is-sm is-gold" aria-hidden="true">榜</span>
+            <span>全服 · 山海金榜</span>
+          </div>
+          <button type="button" class="btn-ink btn-xs" data-lb-refresh="1">刷新榜单</button>
+        </div>
+
+        <div class="lb-tab-row" role="tablist" aria-label="全服排行榜分页">
+          ${tabs.map((t) => `
+            <button type="button" class="lb-tab-btn ${curTab === t.id ? 'is-active' : ''}" data-lb-tab="${t.id}" role="tab" aria-selected="${curTab === t.id ? 'true' : 'false'}">${t.label}</button>
+          `).join('')}
+        </div>
+
+        <div class="lb-meta-bar">
+          <span>
+            ${curTab === 'divine'
+              ? `收录仙品/天地级神兵 <b>${Number(board.total || 0)}</b> 件`
+              : `我的排名：<b>${Number(board.my_rank || 0) > 0 ? `第 ${board.my_rank} 名` : '未上榜'}</b> / 共 ${Number(board.total || 0)} ${curTab === 'sect' ? '宗' : '位修士'}`}
+          </span>
+          <span>更新 ${esc(lb.updated_at || '--:--:--')}</span>
+        </div>
+
+        <div class="lb-list">
+          ${rows.length ? rows.map(renderRow).join('') : `<div class="lb-empty">${curTab === 'divine' ? '尚无仙品/天地级神兵出世，去洞府灵引精铸抢占首铭！' : '暂无上榜数据，点击刷新试试'}</div>`}
         </div>
       </section>
     `;
@@ -14705,6 +14772,8 @@
     Digit3: 'bag',
     Digit4: 'adventure',
     Digit5: 'settings',
+    Digit6: 'sect',
+    Digit7: 'rank',
   };
 
   function installBrowserGestureShield() {
@@ -16238,9 +16307,9 @@
         renderDrawer(true);
         return;
       }
-      const bgSel = e.target.closest('[data-bagua-select]');
+      const bgSel = e.target.closest('[data-bagua-select], [data-bagua-jump]');
       if (bgSel) {
-        const nid = bgSel.getAttribute('data-bagua-select');
+        const nid = bgSel.dataset.baguaSelect || bgSel.dataset.baguaJump;
         if (nid) {
           state.baguaSelectedNode = nid;
           playSwordChime('normal');
@@ -17527,6 +17596,111 @@
           setAutoRoam(true, false);
           toast('已御剑飞抵【' + name + '】· 开始狩猎历练！');
           spiritSay('已抵达「' + name + '」，前方妖气涌动，主人小心！');
+        }
+        return;
+      }
+
+      // === 宗门与排行榜 (sw159) ===
+      const sectViewBtn = e.target.closest('[data-sect-view]');
+      if (sectViewBtn) {
+        state.sectView = sectViewBtn.dataset.sectView || 'mine';
+        state.lastDrawerRenderKey = '';
+        renderDrawer(true);
+        return;
+      }
+      const sectJoinBtn = e.target.closest('[data-sect-join]');
+      if (sectJoinBtn) {
+        const res = await doAction('sect_join', { sect_id: sectJoinBtn.dataset.sectJoin });
+        if (res) {
+          state.sectView = 'mine';
+          playSwordChime('victory');
+          state.lastDrawerRenderKey = '';
+          renderDrawer(true);
+        }
+        return;
+      }
+      if (e.target.closest('[data-sect-create]')) {
+        const nameEl = $('#web-sect-create-name');
+        const mottoEl = $('#web-sect-create-motto');
+        const name = (nameEl?.value || '').trim();
+        const motto = (mottoEl?.value || '').trim();
+        if (name.length < 2 || name.length > 8) {
+          toast('宗门名号须为 2~8 个字', true);
+          nameEl?.focus();
+          return;
+        }
+        const res = await doAction('sect_create', { name, motto });
+        if (res) {
+          state.sectView = 'mine';
+          playSwordChime('victory');
+          state.lastDrawerRenderKey = '';
+          renderDrawer(true);
+        }
+        return;
+      }
+      if (e.target.closest('[data-sect-leave]')) {
+        const res = await doAction('sect_leave', {});
+        if (res) {
+          state.sectView = 'catalog';
+          playSwordChime('normal');
+          state.lastDrawerRenderKey = '';
+          renderDrawer(true);
+        }
+        return;
+      }
+      const sectDonateBtn = e.target.closest('[data-sect-donate]');
+      if (sectDonateBtn) {
+        const res = await doAction('sect_donate', { kind: sectDonateBtn.dataset.sectDonate || 'gold_sm' });
+        if (res) {
+          playSwordChime('crit');
+          state.lastDrawerRenderKey = '';
+          renderDrawer(true);
+        }
+        return;
+      }
+      if (e.target.closest('[data-sect-salary]')) {
+        const res = await doAction('sect_salary_claim', {});
+        if (res) {
+          playSwordChime('victory');
+          state.lastDrawerRenderKey = '';
+          renderDrawer(true);
+        }
+        return;
+      }
+      const sectHallBtn = e.target.closest('[data-sect-up-hall]');
+      if (sectHallBtn) {
+        const res = await doAction('sect_upgrade_hall', { hall_id: sectHallBtn.dataset.sectUpHall });
+        if (res) {
+          playSwordChime('victory');
+          state.lastDrawerRenderKey = '';
+          renderDrawer(true);
+        }
+        return;
+      }
+      const sectTechBtn = e.target.closest('[data-sect-learn-tech]');
+      if (sectTechBtn) {
+        const res = await doAction('sect_learn_tech', { tech_id: sectTechBtn.dataset.sectLearnTech });
+        if (res) {
+          playSwordChime('crit');
+          state.lastDrawerRenderKey = '';
+          renderDrawer(true);
+        }
+        return;
+      }
+      const lbTabBtn = e.target.closest('[data-lb-tab]');
+      if (lbTabBtn) {
+        state.lbTab = lbTabBtn.dataset.lbTab || 'realm';
+        playSwordChime('normal');
+        state.lastDrawerRenderKey = '';
+        renderDrawer(true);
+        return;
+      }
+      if (e.target.closest('[data-lb-refresh]')) {
+        const res = await doAction('leaderboard_refresh', {});
+        if (res) {
+          playSwordChime('normal');
+          state.lastDrawerRenderKey = '';
+          renderDrawer(true);
         }
         return;
       }
