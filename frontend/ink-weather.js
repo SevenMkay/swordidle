@@ -506,9 +506,12 @@
     }
     return (renderer,camera,s,anchor,playing)=>{
       const size=renderer.getDrawingBufferSize(uniforms.size.value);
-      if(!frame||frame.image.width!==size.x||frame.image.height!==size.y){
+      const glCtx=renderer.getContext?.();
+      const hasAlpha=glCtx?.getContextAttributes?.()?.alpha!==false;
+      const texFmt=hasAlpha?T.RGBAFormat:T.RGBFormat;
+      if(!frame||frame.image.width!==size.x||frame.image.height!==size.y||frame.format!==texFmt){
         frame?.dispose();
-        frame=new T.FramebufferTexture(size.x,size.y,T.RGBAFormat);
+        frame=new T.FramebufferTexture(size.x,size.y,texFmt);
         uniforms.sceneTex.value=frame;
       }
       renderer.copyFramebufferToTexture(zero,frame);

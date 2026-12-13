@@ -32,11 +32,12 @@
     if(display)return display;
     let el=document.createElement('canvas'),renderer;
     if(T)try{
-      const config={antialias:true,alpha:false};
+      const config={antialias:true,alpha:true};
       const context=el.getContext('webgl2',config)||el.getContext('webgl',config);
       if(context){
         renderer=new T.WebGLRenderer({canvas:el,context,...config});
         renderer.outputEncoding=T.sRGBEncoding;
+        renderer.setClearColor(0x17272b,1);
       }
     }catch(_){el=document.createElement('canvas');}
     display={el,renderer,ctx:renderer?null:el.getContext('2d')};
