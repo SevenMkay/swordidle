@@ -9909,7 +9909,7 @@
       const selNode = nodeMap[selId] || bgNodes[0] || null;
 
       const baguaSvg = window.InkBagua.render(bgNodes, selId);
-      const RING_NAMES = ['太极本胚', '一环·两仪', '二环·四象', '三环·八脉', '四环·重卦'];
+      const RING_NAMES = ['太极本胚', '一环·两仪', '二环·四象', '三环·八脉', '四环·重卦', '脉窍·基础点', '地支·基础点'];
       const STAT_LABELS = {
         atk_pct: '攻', hp_pct: '血', def_pct: '防',
         crit_pct: '暴', crit_dmg_pct: '爆伤', spell_pct: '剑威',
@@ -9925,14 +9925,16 @@
       };
       const totalBonusChips = fmtStats(bg.bonuses, 1);
 
-      // 4-Step Ergonomic Flow Stepper state
+      // 6-Step Ergonomic Flow Stepper state (核心环 + 基础脉窍 + 外圈地支)
       const stepDefs = [
-        { ring: 1, label: '① 定两仪', done: Boolean(bg.polarity) },
-        { ring: 2, label: '② 择四象', done: Boolean(bg.xiang) },
-        { ring: 3, label: '③ 悟八脉', done: bgNodes.some((n) => n.ring === 3 && n.unlocked) },
-        { ring: 4, label: '④ 衍重卦', done: bgNodes.some((n) => n.ring === 4 && n.unlocked) },
+        { ring: 1, label: '①两仪', done: Boolean(bg.polarity) },
+        { ring: 2, label: '②四象', done: Boolean(bg.xiang) },
+        { ring: 3, label: '③八脉', done: bgNodes.some((n) => n.ring === 3 && n.unlocked) },
+        { ring: 4, label: '④重卦', done: bgNodes.some((n) => n.ring === 4 && n.unlocked) },
+        { ring: 5, label: '⑤脉窍', done: bgNodes.some((n) => n.ring === 5 && n.unlocked) },
+        { ring: 6, label: '⑥地支', done: bgNodes.some((n) => n.ring === 6 && n.unlocked) },
       ];
-      const activeStepRing = !bg.polarity ? 1 : (!bg.xiang ? 2 : (!stepDefs[2].done ? 3 : 4));
+      const activeStepRing = !bg.polarity ? 1 : (!bg.xiang ? 2 : (!stepDefs[2].done ? 3 : (!stepDefs[4].done ? 5 : 4)));
 
       // Concise 1-line summary helper (strip verbose lore brackets)
       const shortNodeSummary = (n) => {
@@ -9963,7 +9965,7 @@
       const summaryMeta = [
         bg.polarity_label && bg.polarity ? bg.polarity_label : '',
         bg.xiang_label && bg.xiang ? bg.xiang_label : '',
-        bg.cross_unlocked ? '太极鱼眼已通' : '',
+        bg.cross_unlocked ? '合体·阴阳已合' : '合体境启阴阳合并',
       ].filter(Boolean).join(' · ');
 
       body.innerHTML = `
@@ -10003,6 +10005,7 @@
                 <div class="bagua-dock-title">
                   <div class="bagua-dock-name-line">
                     <strong>${esc(selNode.name)}</strong>
+                    <span class="v-pill ${selNode.node_tier === 'minor' ? '' : 'is-gold'}" style="font-size:9.5px;padding:1px 5px;">${selNode.node_tier === 'minor' ? '基础卦点' : '核心点位'}</span>
                     <span class="bagua-dock-ring">${esc(RING_NAMES[selNode.ring] || '')}${selNode.max_lv > 1 ? ` · Lv.${selNode.lv}/${selNode.max_lv}` : ''}</span>
                     ${selNode.unlocked && selNode.maxed ? '<span class="bagua-seal-stamp">圆满</span>' : ''}
                   </div>
@@ -18526,10 +18529,10 @@
       bagua: {
         title: '太极八卦剑盘规则',
         items: [
-          '<b>五环同心</b>：圆心太极 → 第一环黑白两仪（爆发阳/持续阴）→ 第二环四象流派 → 第三环先天八卦（Lv.1-5）→ 第四环十二重卦。',
-          '<b>固定流派</b>：选定黑白两仪与四象核心流派后即固定不可随意洗点。',
-          '<b>元婴跨黑白</b>：突破至【元婴境】开启太极鱼眼，方可跨阴阳兼修对立卦脉与阴阳合璧重卦。',
-          '<b>卦点来源</b>：初始赠 1 点，每破 1 小层 +1 点，每渡劫 1 大境界 +3 点。',
+          '<b>核心点位</b>：两仪、四象、先天八卦（Lv.1-6）与十二重卦（Lv.1-3）为带流派/剑诀/共斗机制的核心卦位。',
+          '<b>基础卦点</b>：环线 16 枚脉窍珠点与外圈 12 枚地支消息卦（均 Lv.1-6）为纯基础伤害/属性强化点位，前中期持续深耕。',
+          '<b>单仪深修 · 合体合并</b>：炼体至炼虚专修单仪（元婴境可兼修同仪副四象）；突破至【合体境】开启太极鱼眼，方可阴阳合并跨修对立卦脉与四大至尊重卦。',
+          '<b>卦点来源</b>：初始赠 1 点，每突破 1 个境界小层累进 +1 卦点（全十境共 135 卦点）。',
         ],
       },
     };

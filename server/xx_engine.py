@@ -6228,12 +6228,14 @@ def _compute_bagua_view(st: dict, xx: dict) -> dict:
     if int(nodes_map.get("taiji_core", 0)) < 1:
         nodes_map["taiji_core"] = 1
 
-    points_total = 1 + r_stage * 3 + max(0, sub_l - 1)
+    cum_layers = sum(int(CAT.REALM_BREAK_TABLE[s]["layers"]) for s in range(r_stage)) + max(0, sub_l - 1)
+    points_total = 1 + cum_layers
     points_spent = sum(max(0, int(lv or 0)) for nid, lv in nodes_map.items() if nid != "taiji_core")
     points_avail = max(0, points_total - points_spent)
     polarity = bg.get("polarity")  # None | "yang" | "yin"
     xiang = bg.get("xiang")        # None | "xiang_taiyang" | ...
-    cross_unlocked = r_stage >= 4  # 元婴境解锁太极鱼眼跨黑白
+    sibling_xiang_unlocked = r_stage >= 4  # 元婴境可兼修同仪另一四象，拓展单仪全脉
+    cross_unlocked = r_stage >= 7          # 合体境解锁太极鱼眼 · 阴阳合并
 
     realm_names = {int(k): str(v.get("name", f"第{k}境")) for k, v in CAT.REALM_BREAK_TABLE.items()}
     nodes_view: list[dict] = []
@@ -6264,25 +6266,25 @@ def _compute_bagua_view(st: dict, xx: dict) -> dict:
             lock_reason = f"需达到「{req_r_name}」方可参悟"
         elif ring == 1 and polarity and n_pol != polarity and not cross_unlocked:
             can_unlock = False
-            lock_reason = "两仪已定，须至「元婴境」借太极鱼眼跨黑白参悟"
+            lock_reason = "两仪已定，须至「合体境」借太极鱼眼阴阳合并"
         elif ring == 2:
             if xiang and xiang != nid:
-                if n_pol == polarity:
+                if n_pol == polarity and not sibling_xiang_unlocked:
                     can_unlock = False
-                    lock_reason = "核心流派已定，大道专精不可轻改"
-                elif not cross_unlocked:
+                    lock_reason = "主四象已定，须至「元婴境」方可兼修同仪副四象"
+                elif n_pol != polarity and not cross_unlocked:
                     can_unlock = False
-                    lock_reason = "对立两仪流派须至「元婴境」方可跨界兼修"
+                    lock_reason = "对立两仪流派须至「合体境」方可阴阳合并"
             elif polarity and n_pol != polarity and not cross_unlocked:
                 can_unlock = False
-                lock_reason = "须至「元婴境」方可跨黑白参悟对立流派"
-        elif ring in (3, 4):
-            if n_pol == "both" and not cross_unlocked:
+                lock_reason = "须至「合体境」方可阴阳合并参悟对立流派"
+        elif ring in (3, 4, 5, 6):
+            if n_pol in ("both", "cross") and not cross_unlocked:
                 can_unlock = False
-                lock_reason = "阴阳合璧重卦须至「元婴境」解锁太极鱼眼"
+                lock_reason = "阴阳合璧至尊重卦须至「合体境」解锁太极鱼眼"
             elif polarity and n_pol in ("yang", "yin") and n_pol != polarity and not cross_unlocked:
                 can_unlock = False
-                lock_reason = "须至「元婴境」方可跨黑白参悟对立卦脉"
+                lock_reason = "须至「合体境」方可阴阳合并参悟对立卦脉"
 
         if can_unlock and parents:
             if pmode == "all":
@@ -6298,10 +6300,11 @@ def _compute_bagua_view(st: dict, xx: dict) -> dict:
 
         if can_unlock and points_avail <= 0:
             can_unlock = False
-            lock_reason = "卦点不足（突破境界小层或大境渡劫可获卦点）"
+            lock_reason = "卦点不足（突破境界小层可累进获卦点）"
 
         nodes_view.append({
             **spec,
+            "node_tier": str(spec.get("node_tier") or "core"),
             "role_tag": str(spec.get("role_tag") or ""),
             "coop_desc": str(spec.get("coop_desc") or ""),
             "lv": lv,
@@ -6324,7 +6327,9 @@ def _compute_bagua_view(st: dict, xx: dict) -> dict:
         "polarity_label": pol_label,
         "xiang": xiang,
         "xiang_label": xiang_label,
+        "sibling_xiang_unlocked": sibling_xiang_unlocked,
         "cross_unlocked": cross_unlocked,
+        "cross_unlock_realm": "合体境",
         "active_hexagrams": active_hexagrams,
         "bonuses": _calc_bagua_bonuses(xx, forge_lv=int((st.get("flying_sword") or {}).get("forge_lv", 0))),
         "forge_amp_pct": max(0, int((st.get("flying_sword") or {}).get("forge_lv", 0))) * 5,
