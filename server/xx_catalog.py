@@ -1104,8 +1104,19 @@ WARDROBE_SKINS: list[dict] = [
     {"id": "lotus",  "name": "月下芙蕖", "note": "藕荷纱笠 · 花瓣长裙", "cost_gold": 58000, "cost_xianyu": 0,   "default": False},
     {"id": "sun",    "name": "曜金君",   "note": "金沿轻笠 · 重叠云肩", "cost_gold": 0,     "cost_xianyu": 180, "default": False},
     {"id": "ember",  "name": "丹枫影",   "note": "朱衣高束 · 燕尾短氅", "cost_gold": 0,     "cost_xianyu": 320, "default": False},
+    {"id": "magpie", "name": "玄翎使", "note": "乌纱展翅 · 飞鱼窄袖", "cost_gold": 0, "cost_xianyu": 0, "default": True},
+    {"id": "sirocco", "name": "朔风游侠", "note": "缠巾覆面 · 斜肩长围", "cost_gold": 0, "cost_xianyu": 0, "default": True},
+    {"id": "jadepeak", "name": "玉虚真君", "note": "莲冠银簪 · 鹤羽宽袍", "cost_gold": 0, "cost_xianyu": 0, "default": True},
+    {"id": "snowfall", "name": "雪岭侯", "note": "貂帽垂缨 · 雪裘披风", "cost_gold": 0, "cost_xianyu": 0, "default": True},
+    {"id": "river", "name": "听潮客", "note": "平檐竹笠 · 半蓑长衫", "cost_gold": 0, "cost_xianyu": 0, "default": True},
+    {"id": "phoenix", "name": "丹凤仪", "note": "凤冠流苏 · 重羽霞帔", "cost_gold": 0, "cost_xianyu": 0, "default": True},
+    {"id": "crescent", "name": "月照纱", "note": "弯月银冠 · 星纱长帔", "cost_gold": 0, "cost_xianyu": 0, "default": True},
+    {"id": "butterfly", "name": "蝶梦引", "note": "蝶翅双髻 · 燕尾花裙", "cost_gold": 0, "cost_xianyu": 0, "default": True},
+    {"id": "camellia", "name": "绯花令", "note": "山茶斜笠 · 叠瓣绣裙", "cost_gold": 0, "cost_xianyu": 0, "default": True},
+    {"id": "sandstar", "name": "飞天谣", "note": "珠链额饰 · 双环舞帛", "cost_gold": 0, "cost_xianyu": 0, "default": True},
 ]
 WARDROBE_SKIN_MAP: dict[str, dict] = {s["id"]: s for s in WARDROBE_SKINS}
+WARDROBE_DEFAULTS = [s["id"] for s in WARDROBE_SKINS if s["default"]]
 
 # ---------------------------------------------------------------------------
 # 10. Qingyun Daily Commissions (青云剑令), Active Chests & Unified Trading Market (sw156)
