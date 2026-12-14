@@ -433,6 +433,7 @@ TOOL_QUALITY_MULTS: dict[str, float] = {
     "rare": 1.35,
     "epic": 1.60,
     "legendary": 1.90,
+    "heavenly": 2.35,
 }
 
 # Rare non-craftable T4 / T5 tools dropped exclusively by Bosses, Coop Raids, Maiden Event & Jade Chests

@@ -9476,3 +9476,139 @@ body.web-world-body #web-loot-feed .wlf-row.is-rare::after {
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+/* ==========================================================================
+   sw183 · 宗门每日限次 + 全材征集令 & 开炉精铸（图谱新铸 / 已有器物冲阶）
+   ========================================================================== */
+.sect-donate-row.is-2col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sect-donate-btn.is-done,
+.sect-donate-btn:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+  background: rgba(235, 229, 217, 0.72);
+}
+.sect-collect-box {
+  margin-bottom: 10px;
+  padding: 9px 10px;
+  border-radius: 7px;
+  background: rgba(251, 248, 240, 0.96);
+  border: 1px solid rgba(138, 114, 74, 0.36);
+}
+.sect-collect-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.sect-collect-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.sect-collect-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.sect-collect-meta strong {
+  font-size: 12.5px;
+  color: #1f1b16;
+  font-weight: 800;
+}
+.sect-collect-meta small {
+  font-size: 10.5px;
+  color: #6b6154;
+}
+.sect-collect-quals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.sect-qual-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(138, 114, 74, 0.34);
+  background: #f8f3e7;
+  color: #2c241b;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sect-qual-chip.is-ready {
+  border-color: rgba(45, 115, 86, 0.58);
+  background: rgba(232, 246, 239, 0.96);
+  color: #174f3b;
+}
+.sect-qual-chip:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.sect-qual-chip small {
+  font-size: 10px;
+  font-weight: 600;
+  color: #8a5b12;
+}
+.df-furnace-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.df-mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(138, 114, 74, 0.36);
+  background: rgba(250, 246, 236, 0.92);
+  color: #3a3126;
+  cursor: pointer;
+}
+.df-mode-btn strong {
+  font-size: 12px;
+  font-weight: 800;
+}
+.df-mode-btn small {
+  font-size: 10px;
+  color: #726657;
+}
+.df-mode-btn.is-active {
+  border-color: #9b2c1d;
+  background: linear-gradient(180deg, #fdf3ea 0%, #f5e2d2 100%);
+  color: #6b1b10;
+}
+.df-mode-btn.is-active small {
+  color: #8b3626;
+}
+.df-owned-tag {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(31, 92, 74, 0.12);
+  color: #1c5846;
+  margin-right: 3px;
+}
+.df-owned-enh {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(168, 108, 22, 0.16);
+  color: #8a4f0a;
+  margin-left: 3px;
+}

@@ -199,6 +199,282 @@ def _sync_gear_enh_stats(item: dict) -> None:
     item["score"] = max(1, int(item["base_score"]) + lv_n * (10 + gt * 4))
 
 
+def calc_cult_art_bonus_pct(art_lv: int) -> int:
+    """Option B segmented 《青云吐纳诀》 bonus: Lv.1->0%, Lv.2..21 +4%/lv (+80%), Lv.22+ +2%/lv (uncapped)."""
+    lv = max(1, int(art_lv or 1))
+    if lv <= 21:
+        return (lv - 1) * 4
+    return 80 + (lv - 21) * 2
+
+
+def calc_cult_art_gold_cost(art_lv: int) -> int:
+    """High-sink polynomial gold curve replacing broken 1.35^lv exponential overflow.
+    Lv.1=120, Lv.10~1.7万, Lv.20~13.5万, Lv.30~61万, Lv.43~214万, Lv.50~356万, Lv.70~1089万."""
+    lv = max(1, int(art_lv or 1))
+    if lv <= 1:
+        return 120
+    return int(round(120.0 * (lv ** 2.15) * (1.0 + max(0, lv - 15) * 0.16)))
+
+
+_FURNACE_EXCLUDED_OUT_CATS = {
+    "ingot", "essence", "sand", "repair", "talisman",
+    "mat", "ore", "herb", "wood", "fish", "junk",
+}
+
+_TIER_LABEL_TO_QUAL = {
+    "劣品": "inferior",
+    "凡品": "common",
+    "良品": "uncommon",
+    "灵品": "uncommon",
+    "珍品": "rare",
+    "玄品": "rare",
+    "宝品": "epic",
+    "地品": "epic",
+    "天品": "epic",
+    "仙品": "legendary",
+    "天地级": "heavenly",
+}
+
+_QUAL_TO_GEAR_TIER = {
+    "inferior": (0, "凡品", 0.92),
+    "common": (0, "凡品", 1.06),
+    "uncommon": (1, "灵品", 1.2932),
+    "rare": (2, "玄品", 1.5264),
+    "epic": (4, "天品", 1.9928),
+    "legendary": (5, "仙品", 2.2260),
+    "heavenly": (6, "天地级", 2.9440),
+}
+
+_TOOL_SLOT_CN = {
+    "mine": "采矿",
+    "wood": "伐木",
+    "herb": "采药",
+    "fish": "垂钓",
+    "treasure": "寻宝",
+}
+
+
+def _is_furnace_finished_recipe(recipe: dict | None) -> bool:
+    """Only finished products (gear, tools, pills, food) belong in 开炉精铸; raw/intermediate materials do not."""
+    if not recipe:
+        return False
+    if recipe.get("gear_spec"):
+        return True
+    out_id = str(recipe.get("output_id") or "")
+    out_spec = CAT.ITEMS.get(out_id) or {}
+    return str(out_spec.get("cat") or "") not in _FURNACE_EXCLUDED_OUT_CATS
+
+
+def _infer_gear_quality(item: dict) -> str:
+    q = str(item.get("quality") or "").strip().lower()
+    if q in _DC.QUALITY_LADDER:
+        return q
+    t_lbl = str(item.get("tier") or "").strip()
+    if t_lbl in _TIER_LABEL_TO_QUAL:
+        return _TIER_LABEL_TO_QUAL[t_lbl]
+    aff = int(item.get("aff_tier", 0) or 0)
+    return {0: "common", 1: "uncommon", 2: "rare", 3: "epic", 4: "epic", 5: "legendary", 6: "heavenly"}.get(aff, "common")
+
+
+def _reforge_gold_cost(is_tool: bool, tier_num: int, cur_idx: int) -> int:
+    t = max(1, min(7, int(tier_num or 1)))
+    if is_tool:
+        return int(t * 1200 + (cur_idx + 1) * 700)
+    return int(t * 800 + (cur_idx + 1) * 600)
+
+
+def _apply_catalyst_to_owned_quality(cur_q: str, catalyst_id: str) -> tuple[bool, str, str]:
+    """Resolve quality upgrade for an existing owned gear/tool using a Spirit Catalyst."""
+    cspec = CAT.SPIRIT_CATALYSTS.get(catalyst_id)
+    if not cspec:
+        raise ValueError("所选物品并非有效的开炉灵引")
+    ladder = _DC.QUALITY_LADDER
+    cur_idx = ladder.index(cur_q) if cur_q in ladder else 1
+    if cur_idx >= len(ladder) - 1:
+        raise ValueError("该器物已达绝世【天地级】，无可再冲阶")
+    c_tier = str(cspec["tier"])
+    if c_tier == "rare":
+        if cur_idx >= 5:
+            raise ValueError("珍品灵引最高冲至【仙品】；仙品冲【天地级】请投入宝品灵引或仙品灵引")
+        chance = float(cspec.get("bump_chance", 0.75))
+        if random.random() < chance:
+            new_q = ladder[min(5, cur_idx + 1)]
+            return True, new_q, "珍品灵引融汇器身，品阶跃升一重！"
+        return False, cur_q, "珍品灵引火候稍欠，原器物安然无损（未掉阶、保留强化）。"
+    if c_tier == "epic":
+        if cur_idx < 5:
+            new_idx = min(5, cur_idx + 1)
+            if cur_idx == 4 and random.random() < float(cspec.get("heavenly_chance", 0.20)):
+                return True, "heavenly", "✨ 宝品灵引激发【天地共鸣】，宝品器物直破极限晋升【天地级】！"
+            return True, ladder[new_idx], "宝品灵引定鼎炉火，器物品阶必定跃升一重！"
+        # Already legendary -> 38% direct breakthrough to heavenly!
+        if random.random() < 0.38:
+            return True, "heavenly", "✨ 宝品灵引引动九霄雷火，仙品器物破境晋升【天地级】！"
+        return False, cur_q, "宝品灵引冲击天地桎梏未成，仙品原器完好无损（改用仙品灵引可 100% 必成）。"
+    if c_tier == "legendary":
+        if cur_idx >= 4:
+            return True, "heavenly", "🌟 仙品灵引贯入器魂，100% 冲破极限晋升绝世【天地级】！"
+        new_idx = min(5, max(5, cur_idx + 2))
+        return True, ladder[new_idx], "🌟 仙品灵引淬炼器魂，品阶直跃【仙品】！"
+    return False, cur_q, "灵引火候未足。"
+
+
+def _build_furnace_owned_targets(st: dict, xx: dict) -> list[dict]:
+    """Collect all upgradable (< heavenly) owned equipment (worn + bag) & gathering tools (equipped + stored)."""
+    ladder = _DC.QUALITY_LADDER
+    out: list[dict] = []
+
+    def _next_q_name(cur_q: str) -> str:
+        idx = ladder.index(cur_q) if cur_q in ladder else 1
+        nxt = ladder[min(len(ladder) - 1, idx + 1)]
+        return str((CAT.QUALITIES.get(nxt) or {}).get("name") or nxt)
+
+    # 1. Worn equipment
+    for slot_k, g in (st.get("worn") or {}).items():
+        if not isinstance(g, dict) or not g.get("id"):
+            continue
+        cq = _infer_gear_quality(g)
+        if cq == "heavenly":
+            continue
+        gt = max(1, int(g.get("gear_tier", 1) or 1))
+        idx = ladder.index(cq) if cq in ladder else 1
+        enh = max(0, int(g.get("enhance_lv", 0) or 0))
+        q_nm = str((CAT.QUALITIES.get(cq) or {}).get("name") or g.get("tier") or "凡品")
+        out.append({
+            "key": f"gear:{g['id']}",
+            "target_type": "gear",
+            "target_id": str(g["id"]),
+            "name": str(g.get("name") or slot_k),
+            "slot_label": str(g.get("slot") or slot_k),
+            "location_label": "已穿戴",
+            "is_worn": True,
+            "is_tool": False,
+            "tier_num": gt,
+            "tier_label": str(g.get("gear_tier_code") or f"{gt}阶"),
+            "quality": cq,
+            "quality_name": q_nm,
+            "quality_rank": idx,
+            "next_quality_name": _next_q_name(cq),
+            "enhance_lv": enh,
+            "gold_cost": _reforge_gold_cost(False, gt, idx),
+            "stat_summary": f"攻+{int(g.get('atk', 0))} 防+{int(g.get('def', g.get('ac', 0)))} 血+{int(g.get('hp', 0))}",
+        })
+
+    # 2. Bag equipment
+    for g in (st.get("bag") or []):
+        if not isinstance(g, dict) or not g.get("id"):
+            continue
+        cq = _infer_gear_quality(g)
+        if cq == "heavenly":
+            continue
+        gt = max(1, int(g.get("gear_tier", 1) or 1))
+        idx = ladder.index(cq) if cq in ladder else 1
+        enh = max(0, int(g.get("enhance_lv", 0) or 0))
+        q_nm = str((CAT.QUALITIES.get(cq) or {}).get("name") or g.get("tier") or "凡品")
+        out.append({
+            "key": f"gear:{g['id']}",
+            "target_type": "gear",
+            "target_id": str(g["id"]),
+            "name": str(g.get("name") or "装备"),
+            "slot_label": str(g.get("slot") or "装备"),
+            "location_label": "行囊",
+            "is_worn": False,
+            "is_tool": False,
+            "tier_num": gt,
+            "tier_label": str(g.get("gear_tier_code") or f"{gt}阶"),
+            "quality": cq,
+            "quality_name": q_nm,
+            "quality_rank": idx,
+            "next_quality_name": _next_q_name(cq),
+            "enhance_lv": enh,
+            "gold_cost": _reforge_gold_cost(False, gt, idx),
+            "stat_summary": f"攻+{int(g.get('atk', 0))} 防+{int(g.get('def', g.get('ac', 0)))} 血+{int(g.get('hp', 0))}",
+        })
+
+    # 3. Equipped gathering/treasure tools
+    tools_d = xx.get("tools") or {}
+    tquals_d = xx.get("tools_qual") or {}
+    for t_slot, t_iid in tools_d.items():
+        if not t_iid or t_iid not in CAT.ITEMS:
+            continue
+        cq = str(tquals_d.get(t_slot) or "common")
+        if cq == "heavenly":
+            continue
+        spec = CAT.ITEMS[t_iid]
+        t_tier = max(1, min(5, int(spec.get("tier", 1) or 1)))
+        idx = ladder.index(cq) if cq in ladder else 1
+        q_nm = str((CAT.QUALITIES.get(cq) or {}).get("name") or "凡品")
+        spd, qb, _ = _equipped_tool_bonuses(xx, t_slot)
+        out.append({
+            "key": f"tool_equipped:{t_slot}",
+            "target_type": "tool_equipped",
+            "target_id": str(t_slot),
+            "item_id": str(t_iid),
+            "name": str(spec["name"]),
+            "slot_label": f"{_TOOL_SLOT_CN.get(t_slot, t_slot)}工具",
+            "location_label": "已装备",
+            "is_worn": True,
+            "is_tool": True,
+            "tier_num": t_tier,
+            "tier_label": ("", "一阶", "二阶", "三阶", "四阶", "五阶")[t_tier],
+            "quality": cq,
+            "quality_name": q_nm,
+            "quality_rank": idx,
+            "next_quality_name": _next_q_name(cq),
+            "enhance_lv": 0,
+            "gold_cost": _reforge_gold_cost(True, t_tier, idx),
+            "stat_summary": f"提速+{round(spd * 100, 1)}% · 高品+{round(qb * 100, 1)}%",
+        })
+
+    # 4. Stored tools in inventory / warehouse (deduped by iid@qual)
+    seen_tools: set[str] = set()
+    for loc_key, loc_lbl in (("inventory", "行囊工具"), ("warehouse", "灵仓工具")):
+        bag_d = xx.get(loc_key) or {}
+        for k, qty in bag_d.items():
+            if int(qty or 0) <= 0:
+                continue
+            iid, cq = _parse_ikey(k)
+            if cq == "heavenly":
+                continue
+            spec = CAT.ITEMS.get(iid)
+            if not spec or spec.get("cat") != "tool":
+                continue
+            tk = f"{iid}@{cq}"
+            if tk in seen_tools:
+                continue
+            seen_tools.add(tk)
+            t_tier = max(1, min(5, int(spec.get("tier", 1) or 1)))
+            idx = ladder.index(cq) if cq in ladder else 1
+            q_nm = str((CAT.QUALITIES.get(cq) or {}).get("name") or "凡品")
+            q_m = float(CAT.TOOL_QUALITY_MULTS.get(cq, 1.0))
+            spd = round(float(spec.get("speed_bonus", 0.0)) * q_m * 100.0, 1)
+            qb = round(float(spec.get("quality_bonus", 0.0)) * q_m * 100.0, 1)
+            t_slot = str(spec.get("tool_slot") or "mine")
+            out.append({
+                "key": f"tool_stored:{tk}",
+                "target_type": "tool_stored",
+                "target_id": tk,
+                "item_id": str(iid),
+                "name": str(spec["name"]),
+                "slot_label": f"{_TOOL_SLOT_CN.get(t_slot, t_slot)}工具",
+                "location_label": loc_lbl,
+                "is_worn": False,
+                "is_tool": True,
+                "tier_num": t_tier,
+                "tier_label": ("", "一阶", "二阶", "三阶", "四阶", "五阶")[t_tier],
+                "quality": cq,
+                "quality_name": q_nm,
+                "quality_rank": idx,
+                "next_quality_name": _next_q_name(cq),
+                "enhance_lv": 0,
+                "gold_cost": _reforge_gold_cost(True, t_tier, idx),
+                "stat_summary": f"提速+{spd}% · 高品+{qb}%",
+            })
+
+    out.sort(key=lambda x: (0 if x["is_worn"] else 1, -x["tier_num"], -x["quality_rank"], -x["enhance_lv"], x["name"]))
+    return out
+
+
 def enhance_cost_preview(
     cur_lv: int,
     gear_tier: int = 1,
@@ -1806,7 +2082,7 @@ def calc_cult_exp_per_hr(
     cult = xx["cult"]
     art_tier_mult = max(1.0, float(cult.get("art_tier_mult", 1.0)))
     art_lv = max(1, int(cult.get("art_lv", 1)))
-    art_prof_bonus = min(0.80, (art_lv - 1) * 0.04)
+    art_prof_bonus = calc_cult_art_bonus_pct(art_lv) / 100.0
 
     # Meridian resonance multiplier (primary 1.25x * secondary 1.10x; forge_lv now amplifies Bagua wheel uniformly)
     se = xx["sword_elements"]
@@ -4410,7 +4686,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 raise ValueError(f"未拥有「{spec['name']}」")
             # Default to equipping the highest quality copy owned
             best_q = None
-            for qk in ("legendary", "epic", "rare", "uncommon", "common", "inferior"):
+            for qk in ("heavenly", "legendary", "epic", "rare", "uncommon", "common", "inferior"):
                 if count_item(xx, iid, quality=qk, include_warehouse=True) > 0:
                     best_q = qk
                     break
@@ -4966,16 +5242,18 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             consume_item(xx, "manual_sword_scroll", qty=1, include_warehouse=True, respect_locks=True)
             cult["art_lv"] = art_lv + 1
             cult["art_xp"] = 0.0
-            msg = f"📖 研读「上古剑诀残卷」，《{art_name}》顿悟突破至 Lv.{art_lv + 1}（全玩法修为 +{(art_lv) * 4}%）！"
+            new_bonus = calc_cult_art_bonus_pct(art_lv + 1)
+            msg = f"📖 研读「上古剑诀残卷」，《{art_name}》顿悟突破至 Lv.{art_lv + 1}（全玩法修为 +{new_bonus}%）！"
             engine._log(msg)
             return True, msg, extra
-        gold_cost = int(round(120.0 * (1.35 ** (art_lv - 1))))
+        gold_cost = calc_cult_art_gold_cost(art_lv)
         if int(st.get("gold", 0)) < gold_cost:
             raise ValueError(f"灵金不足（参悟升至 Lv.{art_lv + 1} 需 {gold_cost:,} 灵金）")
         st["gold"] = int(st.get("gold", 0)) - gold_cost
         cult["art_lv"] = art_lv + 1
         cult["art_xp"] = 0.0
-        msg = f"✨ 凝神参悟《{art_name}》，功法晋升至 Lv.{art_lv + 1}（全玩法修为 +{(art_lv) * 4}%）！"
+        new_bonus = calc_cult_art_bonus_pct(art_lv + 1)
+        msg = f"✨ 凝神参悟《{art_name}》，功法晋升至 Lv.{art_lv + 1}（全玩法修为 +{new_bonus}%）！"
         engine._log(msg)
         return True, msg, extra
 
@@ -5210,6 +5488,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         recipe = CAT.CRAFT_RECIPE_MAP.get(rec_id)
         if not recipe:
             raise ValueError("未找到对应开炉配方")
+        if not _is_furnace_finished_recipe(recipe):
+            raise ValueError("开炉精铸仅限成品（装备/工具/丹药/灵膳），矿锭、金精等基础材料请在洞府常规炼制")
         sk = str(recipe["skill"])
         sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
         if sk_lv < int(recipe["req_lv"]):
@@ -5274,6 +5554,171 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             msg = f"🔥 灵引开炉成功！炼得【{q_lbl}】「{out_name}」×{int(recipe['output_qty'])}{uni_note} {cat_note}".strip()
             engine._log(msg)
             return True, msg, {"output_id": recipe["output_id"], "quality": out_q}
+
+    if act == "xx_furnace_reforge_owned":
+        # Reforge an already-owned equipment (worn or bag, preserving enhance_lv!) or gathering tool (T1~T5) with a Spirit Catalyst!
+        target_type = str(body.get("target_type") or "").strip()
+        target_id = str(body.get("target_id") or "").strip()
+        raw_key = str(body.get("target_key") or "").strip()
+        if raw_key and ":" in raw_key and (not target_type or not target_id):
+            target_type, target_id = raw_key.split(":", 1)
+        cat_id = str(body.get("catalyst_id") or "").strip()
+        if not cat_id or cat_id not in CAT.SPIRIT_CATALYSTS:
+            raise ValueError("已有器物冲阶必须投入 1 枚开炉灵引（珍品/宝品/仙品灵引）")
+        if count_item(xx, cat_id, include_warehouse=True) < 1:
+            raise ValueError(f"缺少所选灵引「{CAT.ITEMS[cat_id]['name']}」")
+
+        ladder = _DC.QUALITY_LADDER
+        maker_name = str((st.get("self") or {}).get("name") or st.get("name") or "无名剑修")
+        acc_id = str(getattr(engine, "account_id", "") or st.get("account_id") or "")
+
+        if target_type == "gear":
+            gear = _find_gear_item(st, target_id)
+            if not gear:
+                raise ValueError("未找到要冲阶的装备（请确认装备在穿戴栏或行囊中）")
+            old_q = _infer_gear_quality(gear)
+            if old_q == "heavenly":
+                raise ValueError("该装备已达绝世【天地级】，无可再冲阶")
+            gt = max(1, int(gear.get("gear_tier", 1) or 1))
+            old_idx = ladder.index(old_q) if old_q in ladder else 1
+            gold_fee = _reforge_gold_cost(False, gt, old_idx)
+            if int(st.get("gold", 0)) < gold_fee:
+                raise ValueError(f"灵金不足（冲阶开炉费需 {gold_fee:,} 灵金）")
+
+            ok_up, new_q, cat_note = _apply_catalyst_to_owned_quality(old_q, cat_id)
+            consume_item(xx, cat_id, qty=1, include_warehouse=True)
+            st["gold"] = int(st.get("gold", 0)) - gold_fee
+            enh_lv = max(0, int(gear.get("enhance_lv", 0) or 0))
+            enh_tag = f"（保留 +{enh_lv} 强化）" if enh_lv > 0 else ""
+
+            if not ok_up:
+                msg = f"🔥 器物冲阶未成：「{gear['name']}」{enh_tag} · {cat_note}"
+                engine._log(msg)
+                return True, msg, {"success": False, "quality": old_q, "gear": gear}
+
+            _ensure_gear_base_stats(gear)
+            _, _, old_scale = _QUAL_TO_GEAR_TIER.get(old_q, (0, "凡品", 1.06))
+            new_aff, new_tier_lbl, new_scale = _QUAL_TO_GEAR_TIER.get(new_q, (5, "仙品", 2.226))
+            ratio = new_scale / max(0.5, old_scale)
+            gear["base_atk"] = max(int(gear["base_atk"]) + 1, int(round(int(gear["base_atk"]) * ratio)))
+            gear["base_def"] = max(int(gear["base_def"]) + 1, int(round(int(gear["base_def"]) * ratio)))
+            gear["base_hp"] = max(int(gear["base_hp"]) + 4, int(round(int(gear["base_hp"]) * ratio)))
+            gear["base_score"] = max(int(gear["base_score"]) + 10, int(round(int(gear["base_score"]) * ratio)))
+            gear["quality"] = new_q
+            gear["tier"] = new_tier_lbl
+            gear["aff_tier"] = new_aff
+            _sync_gear_enh_stats(gear)
+            if new_q in ("legendary", "heavenly"):
+                _DC.register_divine_item(gear, maker_name, acc_id)
+            maker_tag = f" · 铭刻法号「{gear['crafted_by']}」" if gear.get("crafted_by") else ""
+            msg = (
+                f"🔥 器物冲阶大成！「{gear['name']}」跃升【{new_tier_lbl}】"
+                f"（攻+{gear['atk']} 防+{gear['def']} 血+{gear['hp']}）{enh_tag}{maker_tag} · {cat_note}"
+            )
+            engine._log(msg)
+            return True, msg, {"success": True, "quality": new_q, "gear": gear}
+
+        if target_type == "tool_equipped":
+            t_slot = target_id
+            t_iid = (xx.get("tools") or {}).get(t_slot)
+            if not t_iid or t_iid not in CAT.ITEMS:
+                raise ValueError("该采集槽位尚未装备工具")
+            spec = CAT.ITEMS[t_iid]
+            tq_map = xx.setdefault("tools_qual", {"mine": "common", "wood": "common", "herb": "common", "fish": "common", "treasure": "common"})
+            old_q = str(tq_map.get(t_slot) or "common")
+            if old_q == "heavenly":
+                raise ValueError("该采集工具已达绝世【天地级】，无可再冲阶")
+            t_tier = max(1, min(5, int(spec.get("tier", 1) or 1)))
+            old_idx = ladder.index(old_q) if old_q in ladder else 1
+            gold_fee = _reforge_gold_cost(True, t_tier, old_idx)
+            if int(st.get("gold", 0)) < gold_fee:
+                raise ValueError(f"灵金不足（工具冲阶需 {gold_fee:,} 灵金）")
+
+            ok_up, new_q, cat_note = _apply_catalyst_to_owned_quality(old_q, cat_id)
+            consume_item(xx, cat_id, qty=1, include_warehouse=True)
+            st["gold"] = int(st.get("gold", 0)) - gold_fee
+            if not ok_up:
+                msg = f"🔥 工具冲阶未成：「{spec['name']}」保持原品质 · {cat_note}"
+                engine._log(msg)
+                return True, msg, {"success": False, "quality": old_q, "item_id": t_iid}
+
+            tq_map[t_slot] = new_q
+            spd, qb, _ = _equipped_tool_bonuses(xx, t_slot)
+            q_lbl = str((CAT.QUALITIES.get(new_q) or {}).get("name") or new_q)
+            if new_q == "heavenly":
+                _DC.register_divine_item(
+                    {
+                        "id": f"tool-{t_iid}-{secrets.token_hex(3)}",
+                        "name": f"{spec['name']}",
+                        "unique_name": f"天地·{spec['name']}",
+                        "slot": "器工具",
+                        "tier": "天地级",
+                        "quality": "heavenly",
+                        "score": t_tier * 1200 + 800,
+                        "atk": int(round(spd * 100)),
+                        "def": int(round(qb * 100)),
+                        "hp": 0,
+                    },
+                    maker_name,
+                    acc_id,
+                )
+            msg = f"🔥 工具冲阶大成！「{spec['name']}」晋升【{q_lbl}】（提速 +{round(spd * 100, 1)}% · 高品 +{round(qb * 100, 1)}%）· {cat_note}"
+            engine._log(msg)
+            return True, msg, {"success": True, "quality": new_q, "item_id": t_iid}
+
+        if target_type == "tool_stored":
+            if "@" not in target_id:
+                raise ValueError("无效的库存工具标识")
+            t_iid, old_q = target_id.split("@", 1)
+            spec = CAT.ITEMS.get(t_iid)
+            if not spec or spec.get("cat") != "tool":
+                raise ValueError("所选物品并非采集工具")
+            if old_q == "heavenly":
+                raise ValueError("该采集工具已达绝世【天地级】，无可再冲阶")
+            if count_item(xx, t_iid, quality=old_q, include_warehouse=True) < 1:
+                raise ValueError(f"未在行囊/灵仓中找到该品质的「{spec['name']}」")
+            t_tier = max(1, min(5, int(spec.get("tier", 1) or 1)))
+            old_idx = ladder.index(old_q) if old_q in ladder else 1
+            gold_fee = _reforge_gold_cost(True, t_tier, old_idx)
+            if int(st.get("gold", 0)) < gold_fee:
+                raise ValueError(f"灵金不足（工具冲阶需 {gold_fee:,} 灵金）")
+
+            ok_up, new_q, cat_note = _apply_catalyst_to_owned_quality(old_q, cat_id)
+            consume_item(xx, cat_id, qty=1, include_warehouse=True)
+            st["gold"] = int(st.get("gold", 0)) - gold_fee
+            if not ok_up:
+                msg = f"🔥 工具冲阶未成：「{spec['name']}」保持原品质 · {cat_note}"
+                engine._log(msg)
+                return True, msg, {"success": False, "quality": old_q, "item_id": t_iid}
+
+            consume_item(xx, t_iid, qty=1, quality=old_q, include_warehouse=True)
+            add_item(xx, r_stage, t_iid, 1, new_q, prefer_warehouse=True)
+            q_m = float(CAT.TOOL_QUALITY_MULTS.get(new_q, 1.0))
+            spd = round(float(spec.get("speed_bonus", 0.0)) * q_m * 100.0, 1)
+            qb = round(float(spec.get("quality_bonus", 0.0)) * q_m * 100.0, 1)
+            q_lbl = str((CAT.QUALITIES.get(new_q) or {}).get("name") or new_q)
+            if new_q == "heavenly":
+                _DC.register_divine_item(
+                    {
+                        "id": f"tool-{t_iid}-{secrets.token_hex(3)}",
+                        "name": f"{spec['name']}",
+                        "unique_name": f"天地·{spec['name']}",
+                        "slot": "器工具",
+                        "tier": "天地级",
+                        "quality": "heavenly",
+                        "score": t_tier * 1200 + 800,
+                        "atk": int(round(spd)),
+                        "def": int(round(qb)),
+                        "hp": 0,
+                    },
+                    maker_name,
+                    acc_id,
+                )
+            msg = f"🔥 工具冲阶大成！「{spec['name']}」晋升【{q_lbl}】（提速 +{spd}% · 高品 +{qb}%）· {cat_note}"
+            engine._log(msg)
+            return True, msg, {"success": True, "quality": new_q, "item_id": t_iid}
+
+        raise ValueError("请选择有效的已有装备或采集工具")
 
     if act == "xx_craft_locked_pref_set":
         allow = bool(body.get("allow", False))
@@ -6698,9 +7143,9 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
     art_xp_now = float(cult.get("art_xp", 0.0))
     art_pct = int(max(0, min(100, round((art_xp_now / art_next) * 100.0))))
     art_max_lv = 20 + r_stage * 10
-    art_up_gold = int(round(120.0 * (1.35 ** (art_lv - 1))))
+    art_up_gold = calc_cult_art_gold_cost(art_lv)
     art_manuals = count_item(xx, "manual_sword_scroll", include_warehouse=True, respect_locks=True)
-    art_bonus_pct = min(80, (art_lv - 1) * 4)
+    art_bonus_pct = calc_cult_art_bonus_pct(art_lv)
     art_can_up = art_lv < art_max_lv and (int(st.get("gold", 0)) >= art_up_gold or art_manuals > 0)
 
     # Sword Elements snapshot
@@ -6852,6 +7297,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "output_id": r["output_id"],
             "output_qty": int(r["output_qty"]),
             "is_gear": bool(r.get("gear_spec")),
+            "furnace_eligible": _is_furnace_finished_recipe(r),
             "gear_preview": _gear_preview_for_recipe(r),
             "ingredients": ing_info,
             "has_alt": bool(r.get("alt_ingredients")),
@@ -7464,6 +7910,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             for cid, cspec in CAT.SPIRIT_CATALYSTS.items()
             if cid in CAT.ITEMS and count_item(xx, cid, include_warehouse=True) > 0
         ],
+        "furnace_owned_targets": _build_furnace_owned_targets(st, xx),
         "universal_crystal_qty": count_item(xx, "universal_taixu_crystal", include_warehouse=True),
         "mat_recycle_preview": _DC.preview_mat_recycle(xx, CAT),
         "offline_report": xx.get("offline_last_report"),
