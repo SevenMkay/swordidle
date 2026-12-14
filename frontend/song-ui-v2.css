@@ -8001,3 +8001,276 @@ body:not(.web-world-body) #pane-dao .slash-main-btn {
 body:not(.web-world-body) #pane-dao .slash-main-btn span {
   color: rgba(235, 212, 162, 0.88) !important;
 }
+
+/* ==========================================================================
+   sw174 · 卡片内置血灵双条 + 去底栏重复血灵 + RPG水墨方印技能格 + 统一竖卡阵型
+   ========================================================================== */
+
+/* 1. 统一竖卡阵型（无论单人独行还是 2~5 人剑队，均保持与敌阵一致的竖排战卡，方便后续组队平铺 5 席） */
+#sword-stage.is-card-lite .cc-row.is-solo .cc-card {
+  flex: 0 1 124px !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  padding: 6px 6px 5px !important;
+  gap: 3px !important;
+}
+#sword-stage.is-card-lite .cc-row.is-solo .cc-card-meta {
+  align-items: center !important;
+  width: 100%;
+}
+#sword-stage.is-card-lite .cc-row.is-solo .cc-name,
+#sword-stage.is-card-lite .cc-row.is-solo .cc-sub {
+  text-align: center !important;
+}
+#sword-stage.is-card-lite .cc-row.is-hero-row.is-compact .cc-card {
+  flex: 1 1 0 !important;
+  padding: 4px 3px 4px !important;
+}
+#sword-stage.is-card-lite .cc-row.is-hero-row.is-compact .cc-avatar-ring {
+  width: 30px !important;
+  height: 30px !important;
+}
+
+/* 卡内紧凑血/灵双条 */
+.cc-vitals-stack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 1px;
+}
+.cc-mp-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(34, 62, 76, 0.14);
+  overflow: hidden;
+  margin-top: 1px;
+}
+.cc-mp-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #27687a 0%, #4495ab 100%);
+  transition: width 0.16s ease-out;
+}
+.cc-mp-txt {
+  font-size: 9px;
+  font-weight: 700;
+  color: #2c5f6e;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1.1;
+}
+#sword-stage.is-card-lite .cc-row.is-compact .cc-hp-txt,
+#sword-stage.is-card-lite .cc-row.is-compact .cc-mp-txt {
+  font-size: 8.5px;
+}
+
+/* 2. 卡牌模式下隐藏底部重复的「血/灵」栏，让境界修为条全宽舒展显示 */
+body:not(.web-world-body) #pane-dao:has(#sword-stage.is-card-lite) .mob-unified-status-row #mobile-combat-vitals {
+  display: none !important;
+}
+body:not(.web-world-body) #pane-dao:has(#sword-stage.is-card-lite) .mob-unified-status-row #mob-bottom-cult-bar {
+  flex: 1 1 100% !important;
+  width: 100% !important;
+}
+body:not(.web-world-body) #pane-dao:has(#sword-stage.is-card-lite) .mob-unified-status-row .cult-head {
+  margin-bottom: 3px;
+}
+
+/* 3. RPG 水墨方印技能格子（普攻 / 绝技 / 万剑 / 五行飞剑法术统一成 52×52 方印技能槽） */
+body:not(.web-world-body) #pane-dao .mob-unified-skill-dock {
+  justify-content: center !important;
+  gap: 6px !important;
+  padding: 5px 7px !important;
+}
+body:not(.web-world-body) #pane-dao .mob-unified-skill-dock #stage-skill-cluster {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px !important;
+}
+body:not(.web-world-body) #pane-dao .mob-unified-skill-dock #btn-mob-basic-tag {
+  display: flex !important;
+}
+body:not(.web-world-body) #pane-dao .mob-unified-skill-dock .mob-skill-slot {
+  position: relative !important;
+  flex: 0 0 58px !important;
+  width: 58px !important;
+  height: 54px !important;
+  min-height: 54px !important;
+  padding: 4px 3px 3px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 1px !important;
+  overflow: hidden !important;
+  border-radius: 6px !important;
+  border: 1px solid rgba(148, 124, 82, 0.56) !important;
+  border-left-width: 1px !important;
+  background: linear-gradient(180deg, #fdfaf3 0%, #efe6d2 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    inset 0 -1px 0 rgba(148, 124, 82, 0.2),
+    0 2px 5px rgba(34, 26, 14, 0.08) !important;
+  color: #241e17 !important;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+body:not(.web-world-body) #pane-dao .mob-unified-skill-dock .mob-skill-slot:active:not(:disabled) {
+  transform: scale(0.94);
+}
+body:not(.web-world-body) #pane-dao .mob-skill-slot .sk-ico {
+  position: absolute !important;
+  top: 2px;
+  left: 2px;
+  z-index: 3;
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 15px !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 9px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  border-radius: 3px !important;
+  border: 1px solid rgba(148, 124, 82, 0.44) !important;
+  background: rgba(247, 241, 228, 0.94) !important;
+  color: #5b4d3a !important;
+}
+body:not(.web-world-body) #pane-dao .mob-skill-slot .sk-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 3;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 13px;
+  color: #5a4f3f;
+  background: rgba(54, 44, 30, 0.08);
+  font-variant-numeric: tabular-nums;
+  max-width: 34px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body:not(.web-world-body) #pane-dao .mob-skill-slot .sk-svg {
+  position: relative;
+  z-index: 2;
+  margin-top: 10px;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #2b241c;
+}
+body:not(.web-world-body) #pane-dao .mob-skill-slot .sk-svg svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+body:not(.web-world-body) #pane-dao .mob-skill-slot .sk-txt,
+body:not(.web-world-body) #pane-dao .mob-skill-slot .ult-lbl {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: block !important;
+  text-align: center !important;
+  font-size: 9.5px !important;
+  font-weight: 800 !important;
+  line-height: 1.15 !important;
+  color: #241e17 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body:not(.web-world-body) #pane-dao .mob-skill-slot .sk-txt strong {
+  font-size: 9.5px !important;
+  font-weight: 800 !important;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 绝技格：就绪青碧辉印，冷却淡墨灰蒙 */
+body:not(.web-world-body) #pane-dao .spirit-skill-btn.mob-skill-slot.is-ready {
+  border-color: rgba(37, 93, 79, 0.72) !important;
+  background: linear-gradient(180deg, #f4fbf8 0%, #e1f0ea 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(37, 93, 79, 0.18), 0 2px 6px rgba(37, 93, 79, 0.14) !important;
+}
+body:not(.web-world-body) #pane-dao .spirit-skill-btn.mob-skill-slot.is-ready .sk-ico {
+  background: #255d4f !important;
+  border-color: #1c473c !important;
+  color: #f8f4e8 !important;
+}
+body:not(.web-world-body) #pane-dao .spirit-skill-btn.mob-skill-slot.is-ready .sk-badge {
+  background: rgba(37, 93, 79, 0.16);
+  color: #1a4e40;
+}
+body:not(.web-world-body) #pane-dao .spirit-skill-btn.mob-skill-slot.is-ready .sk-svg {
+  color: #1f5346;
+}
+body:not(.web-world-body) #pane-dao .spirit-skill-btn.mob-skill-slot.is-cd {
+  opacity: 0.76;
+  filter: saturate(0.55);
+}
+body:not(.web-world-body) #pane-dao .spirit-skill-btn.mob-skill-slot.is-cd .sk-badge {
+  background: rgba(36, 31, 24, 0.75);
+  color: #fbf5e6;
+}
+
+/* 万剑绝学格：竖向从底向上蓄能鎏金水墨槽，满蓄朱砂金辉 */
+body:not(.web-world-body) #pane-dao .stage-ult-btn.mob-skill-slot .ult-prog {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  top: auto !important;
+  width: 100% !important;
+  height: var(--ult-pct, 0%) !important;
+  z-index: 1 !important;
+  background: linear-gradient(0deg, rgba(196, 146, 54, 0.34) 0%, rgba(218, 174, 86, 0.16) 100%) !important;
+  transition: height 0.2s ease-out !important;
+}
+body:not(.web-world-body) #pane-dao .stage-ult-btn.mob-skill-slot .sk-ico {
+  background: rgba(159, 45, 33, 0.12) !important;
+  border-color: rgba(159, 45, 33, 0.36) !important;
+  color: #8f251a !important;
+}
+body:not(.web-world-body) #pane-dao .stage-ult-btn.mob-skill-slot .sk-svg {
+  color: #8c5a14;
+}
+body:not(.web-world-body) #pane-dao .stage-ult-btn.mob-skill-slot.is-ready {
+  border-color: rgba(159, 45, 33, 0.78) !important;
+  background: linear-gradient(180deg, #fff6eb 0%, #f5dbc4 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 0 0 1px rgba(159, 45, 33, 0.24), 0 2px 8px rgba(159, 45, 33, 0.22) !important;
+}
+body:not(.web-world-body) #pane-dao .stage-ult-btn.mob-skill-slot.is-ready .sk-ico,
+body:not(.web-world-body) #pane-dao .stage-ult-btn.mob-skill-slot.is-ready .sk-badge {
+  background: #9f2d21 !important;
+  border-color: #7d1f15 !important;
+  color: #fff6e2 !important;
+}
+body:not(.web-world-body) #pane-dao .stage-ult-btn.mob-skill-slot.is-ready .sk-svg {
+  color: #9f2d21;
+}
+
+/* 飞剑五行法术槽同步对齐 58×54 方印尺寸，与普/技/绝组成一整排齐整 RPG 技能格 */
+body:not(.web-world-body) #pane-dao .mob-unified-skill-dock .mob-xx-spell-btn.is-ink-seal {
+  width: 54px !important;
+  min-width: 54px !important;
+  height: 54px !important;
+  border-radius: 6px !important;
+  border: 1px solid rgba(148, 124, 82, 0.56) !important;
+  background: linear-gradient(180deg, #fdfaf3 0%, #efe6d2 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 2px 5px rgba(34, 26, 14, 0.08) !important;
+}

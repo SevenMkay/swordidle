@@ -8368,12 +8368,20 @@
     if (fill) fill.style.width = state.intentCharge + '%';
     syncMobileSkillNextHint(su);
     if (btn) {
-      const ready = state.intentCharge >= 100;
+      const pct = Math.max(0, Math.min(100, Math.round(Number(state.intentCharge || 0))));
+      const ready = pct >= 100;
       btn.classList.toggle('is-ready', ready);
-      const shortUlt = ultName.length > 5 ? ultName.slice(0, 5) : ultName;
-      const txt = ready ? `${shortUlt}!` : `${shortUlt} ${state.intentCharge}%`;
-      if (lbl) lbl.textContent = txt;
-      else btn.textContent = txt;
+      btn.style.setProperty('--ult-pct', `${pct}%`);
+      const shortUlt = ultName.length > 4 ? ultName.slice(0, 4) : ultName;
+      const pctEl = $('#ult-pct');
+      if (pctEl) {
+        pctEl.textContent = ready ? '满蓄' : `${pct}%`;
+        if (lbl) lbl.textContent = shortUlt;
+      } else {
+        const txt = ready ? `${shortUlt}!` : `${shortUlt} ${pct}%`;
+        if (lbl) lbl.textContent = txt;
+        else btn.textContent = txt;
+      }
     }
   }
 
@@ -8569,10 +8577,13 @@
       }
     }
 
-    // 2. 维护下阵我方列表（单刷 1 人 / 玩家组队最多 5 人）
+    // 2. 维护下阵我方列表（单刷 1 人 / 玩家组队最多 5 人，主角卡内置气血 + 灵力双条）
     const sq = w.squad_idle || {};
-    const heroHp = Math.max(0, Math.round(Number(self.hp ?? ab.hp ?? ab.maxHp ?? 100)));
-    const heroMaxHp = Math.max(1, Math.round(Number(self.max_hp ?? ab.maxHp ?? 100)));
+    const cb = (w.xx && w.xx.combat) ? w.xx.combat : {};
+    const heroHp = Math.max(0, Math.round(Number(cb.hp ?? self.hp ?? ab.hp ?? ab.maxHp ?? 100)));
+    const heroMaxHp = Math.max(1, Math.round(Number(cb.max_hp ?? self.max_hp ?? ab.maxHp ?? 100)));
+    const heroMp = Math.max(0, Math.round(Number(cb.mp ?? self.mp ?? 50)));
+    const heroMaxMp = Math.max(1, Math.round(Number(cb.max_mp ?? self.max_mp ?? 50)));
     const heroAvatar = selfAvatarUrl(w);
     const selfRealmShort = String(w.ascension?.realm_name || realmByLevel(ab.lv)).replace(/境·/, '·');
     const squadMems = (sq.mode === 'squad' && Array.isArray(sq.members) && sq.members.length > 0)
@@ -8596,6 +8607,8 @@
       glyph: String(m.name || '剑').slice(0, 1),
       hp: m.is_self ? heroHp : 100,
       maxHp: m.is_self ? heroMaxHp : 100,
+      mp: m.is_self ? heroMp : 100,
+      maxMp: m.is_self ? heroMaxMp : 100,
     }));
 
     const foeRowEl = $('#cc-foe-row');
@@ -8627,6 +8640,7 @@
         heroRowEl.className = `cc-row is-hero-row ${allyCards.length === 1 ? 'is-solo' : (allyCards.length >= 4 ? 'is-compact' : '')}`;
         heroRowEl.innerHTML = allyCards.map((a) => {
           const pct = Math.max(0, Math.min(100, Math.round((a.hp / Math.max(1, a.maxHp)) * 100)));
+          const mpPct = Math.max(0, Math.min(100, Math.round((a.mp / Math.max(1, a.maxMp)) * 100)));
           return `
             <div class="cc-card is-hero ${a.isSelf ? 'is-self' : ''}" data-cc-ally="${esc(a.id)}">
               <div class="cc-avatar-ring is-hero">
@@ -8638,15 +8652,21 @@
               <div class="cc-card-meta">
                 <strong class="cc-name">${esc(a.name)}</strong>
                 <span class="cc-sub">${esc(a.sub)}</span>
-                <div class="cc-hp-track"><div class="cc-hp-fill is-hero" data-cc-ally-fill="${esc(a.id)}" style="width:${pct}%"></div></div>
-                <span class="cc-hp-txt" data-cc-ally-txt="${esc(a.id)}">${a.isSelf ? `${fmtNum(a.hp)}/${fmtNum(a.maxHp)}` : '协同中'}</span>
+                <div class="cc-vitals-stack">
+                  <div class="cc-hp-track"><div class="cc-hp-fill is-hero" data-cc-ally-fill="${esc(a.id)}" style="width:${pct}%"></div></div>
+                  <span class="cc-hp-txt" data-cc-ally-txt="${esc(a.id)}">${a.isSelf ? `血 ${fmtNum(a.hp)}/${fmtNum(a.maxHp)}` : '协同中'}</span>
+                  ${a.isSelf ? `
+                  <div class="cc-mp-track"><div class="cc-mp-fill" data-cc-ally-mp-fill="${esc(a.id)}" style="width:${mpPct}%"></div></div>
+                  <span class="cc-mp-txt" data-cc-ally-mp-txt="${esc(a.id)}">灵 ${fmtNum(a.mp)}/${fmtNum(a.maxMp)}</span>
+                  ` : ''}
+                </div>
               </div>
             </div>
           `;
         }).join('');
       }
     } else {
-      // Lightweight live HP bar update without rebuilding DOM
+      // Lightweight live HP & MP bar update without rebuilding DOM
       for (const f of state.cardLiteFoes) {
         const pct = Math.max(0, Math.min(100, Math.round((f.hp / Math.max(1, f.maxHp)) * 100)));
         const fill = foeRowEl?.querySelector(`[data-cc-foe-fill="${CSS.escape(f.id)}"]`);
@@ -8657,10 +8677,15 @@
       for (const a of allyCards) {
         if (!a.isSelf) continue;
         const pct = Math.max(0, Math.min(100, Math.round((a.hp / Math.max(1, a.maxHp)) * 100)));
+        const mpPct = Math.max(0, Math.min(100, Math.round((a.mp / Math.max(1, a.maxMp)) * 100)));
         const fill = heroRowEl?.querySelector(`[data-cc-ally-fill="${CSS.escape(a.id)}"]`);
         const txt = heroRowEl?.querySelector(`[data-cc-ally-txt="${CSS.escape(a.id)}"]`);
+        const mpFill = heroRowEl?.querySelector(`[data-cc-ally-mp-fill="${CSS.escape(a.id)}"]`);
+        const mpTxt = heroRowEl?.querySelector(`[data-cc-ally-mp-txt="${CSS.escape(a.id)}"]`);
         if (fill) fill.style.width = `${pct}%`;
-        if (txt) txt.textContent = `${fmtNum(a.hp)}/${fmtNum(a.maxHp)}`;
+        if (txt) txt.textContent = `血 ${fmtNum(a.hp)}/${fmtNum(a.maxHp)}`;
+        if (mpFill) mpFill.style.width = `${mpPct}%`;
+        if (mpTxt) mpTxt.textContent = `灵 ${fmtNum(a.mp)}/${fmtNum(a.maxMp)}`;
       }
     }
 
@@ -11267,7 +11292,8 @@
       skillCluster.style.setProperty('--school-accent', sch.color);
     }
     const basicName = sch.skills.basic?.name || '淬锋剑斩';
-    const basicTag = sch.skills.basic?.tag || '稳健挥斩';
+    const basicTagRaw = String(sch.skills.basic?.tag || '挥斩').trim();
+    const basicTag = basicTagRaw.length > 2 ? basicTagRaw.slice(0, 2) : basicTagRaw;
     setTextIfChanged('mob-basic-name', basicName);
     setTextIfChanged('mob-basic-tag', basicTag);
     syncDaoActionDeckButtons(w);

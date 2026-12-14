@@ -32,7 +32,7 @@
   <link rel="stylesheet" href="./sword-idle.css?v=sw84">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw146">
   <link rel="stylesheet" href="./hero-wardrobe.css?v=attire1">
-  <link rel="stylesheet" href="./song-ui-v2.css?v=sw173">
+  <link rel="stylesheet" href="./song-ui-v2.css?v=sw174">
 </head>
 <body data-game-platform="original" data-world-host="static">
   <div id="moyu-loader" role="status" aria-live="polite">
@@ -435,20 +435,24 @@
             </div>
             <div class="mob-xx-spell-strip" id="mobile-xx-spell-strip" aria-label="飞剑法术快捷槽" hidden></div>
             <div class="stage-skill-cluster mobile-skill-bar" id="stage-skill-cluster" data-vfx-style="ink_steel" aria-label="流派绝技">
-              <button type="button" class="mob-basic-skill-btn" id="btn-mob-basic-tag" hidden aria-label="流派普攻">
+              <button type="button" class="mob-basic-skill-btn mob-skill-slot" id="btn-mob-basic-tag" aria-label="流派普攻">
                 <span class="sk-ico">普</span>
-                <span class="sk-txt"><strong id="mob-basic-name">淬锋剑斩</strong><small id="mob-basic-tag">挥斩</small></span>
+                <span class="sk-badge" id="mob-basic-tag">挥斩</span>
+                <span class="sk-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 19L19 5M14.5 5H19V9.5M8 12.5L11.5 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span class="sk-txt"><strong id="mob-basic-name">淬锋剑斩</strong></span>
               </button>
-              <button type="button" class="spirit-skill-btn" id="btn-spirit-skill" aria-label="释放流派绝技">
+              <button type="button" class="spirit-skill-btn mob-skill-slot" id="btn-spirit-skill" aria-label="释放流派绝技">
                 <span class="sk-ico">技</span>
-                <span class="sk-txt">
-                  <strong id="spirit-skill-name">古胚震岳</strong>
-                  <small id="spirit-skill-cd">就绪</small>
-                </span>
+                <span class="sk-badge" id="spirit-skill-cd">就绪</span>
+                <span class="sk-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2.5"/><path d="M12 4.5V19.5M5.5 12H18.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg></span>
+                <span class="sk-txt"><strong id="spirit-skill-name">古胚震岳</strong></span>
               </button>
-              <button type="button" class="stage-ult-btn" id="btn-ult" aria-label="释放万剑绝学">
+              <button type="button" class="stage-ult-btn mob-skill-slot" id="btn-ult" aria-label="释放万剑绝学">
                 <span class="ult-prog" id="intent-fill"></span>
-                <span class="ult-lbl" id="ult-lbl">万剑 0%</span>
+                <span class="sk-ico">绝</span>
+                <span class="sk-badge" id="ult-pct">0%</span>
+                <span class="sk-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5V19.5M9.5 6.5L12 3.5L14.5 6.5M6.5 8.5V17.5M17.5 8.5V17.5M8.5 16H15.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span class="ult-lbl" id="ult-lbl">万剑归宗</span>
               </button>
             </div>
           </div>
@@ -813,6 +817,6 @@
   <script defer src="./raid-arena.js?v=sw171"></script>
   <script defer src="./item-inspector.js?v=sw169"></script>
   <script defer src="./ink-bagua.js?v=sw168"></script>
-  <script defer src="./sword-idle.js?v=sw171"></script>
+  <script defer src="./sword-idle.js?v=sw174"></script>
 </body>
 </html>
