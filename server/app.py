@@ -3415,6 +3415,7 @@ class SwordWorldEngine:
         cur_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
         cn = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
 
+        my_world_map = str(st.get("world_map") or ("fishing_village" if cur_stage <= 1 else "qingyun_world"))
         live_peers: list[dict] = []
         with _LIVE_PEERS_LOCK:
             expired = [pid for pid, rec in _LIVE_PEERS.items() if (now_ts - float(rec.get("updated_at", 0.0))) > PEER_TTL_SEC]
@@ -3423,6 +3424,9 @@ class SwordWorldEngine:
             for pid, rec in _LIVE_PEERS.items():
                 if pid == self.account_id:
                     continue
+                rec_map = str(rec.get("world_map") or "")
+                if rec_map and rec_map != my_world_map:
+                    continue
                 live_peers.append({
                     "id": str(rec.get("id") or pid),
                     "name": str(rec.get("name") or "道友"),
@@ -3430,6 +3434,9 @@ class SwordWorldEngine:
                     "realm_stage": int(rec.get("realm_stage", 0)),
                     "sword_shape": str(rec.get("sword_shape") or "lotus"),
                     "is_yujian": bool(rec.get("is_yujian", False)),
+                    "wardrobe_skin": str(rec.get("wardrobe_skin") or "bamboo"),
+                    "wardrobe_dyes": list(rec.get("wardrobe_dyes") or [0, 0, 0, 0, 0])[:5],
+                    "world_map": rec_map or my_world_map,
                     "x": float(rec.get("x", 0.0)),
                     "z": float(rec.get("z", 0.0)),
                     "facing": float(rec.get("facing", 0.0)),
@@ -3467,6 +3474,9 @@ class SwordWorldEngine:
                     "realm_stage": int(m.get("realm_stage", 0)),
                     "sword_shape": "lotus",
                     "is_yujian": int(m.get("realm_stage", 0)) >= INCARNATE_UNLOCK_STAGE,
+                    "wardrobe_skin": str(m.get("wardrobe_skin") or "bamboo"),
+                    "wardrobe_dyes": list(m.get("wardrobe_dyes") or [0, 0, 0, 0, 0])[:5],
+                    "world_map": my_world_map,
                     "x": round(math.cos(ang) * rad, 2),
                     "z": round(math.sin(ang * 0.85) * (rad * 0.78), 2),
                     "facing": round(math.atan2(-math.sin(ang), math.cos(ang * 0.85)), 3),
@@ -8977,6 +8987,14 @@ class SwordWorldEngine:
             is_yujian = bool(r_stage >= 5 and st.get("combat_form_pref", "auto") != "mortal")
             p_role, p_role_label, p_skill = self._live_peer_role(c_spec)
             _, my_learned, _ = self._ensure_formations(st)
+            xx_w = _XX_ENG.ensure_xx_state(st)
+            wd = xx_w.get("wardrobe") or {}
+            w_skin = str(wd.get("equipped") or "bamboo")
+            w_dyes_raw = (wd.get("dyes") or {}).get(w_skin)
+            w_dyes = list(w_dyes_raw)[:5] if isinstance(w_dyes_raw, list) else [0, 0, 0, 0, 0]
+            w_map = str(body.get("world_map") or st.get("world_map") or ("fishing_village" if r_stage <= 1 else "qingyun_world"))
+            if w_map in ("fishing_village", "qingyun_world"):
+                st["world_map"] = w_map
             with _LIVE_PEERS_LOCK:
                 prev_peer = _LIVE_PEERS.get(self.account_id) or {}
                 _LIVE_PEERS[self.account_id] = {
@@ -8986,6 +9004,9 @@ class SwordWorldEngine:
                     "realm_stage": r_stage,
                     "sword_shape": c_spec["sword_shape"] if c_spec else "lotus",
                     "is_yujian": is_yujian,
+                    "wardrobe_skin": w_skin,
+                    "wardrobe_dyes": w_dyes,
+                    "world_map": w_map,
                     "x": x,
                     "z": z,
                     "facing": facing,

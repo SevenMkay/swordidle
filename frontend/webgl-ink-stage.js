@@ -1530,6 +1530,7 @@
     blade.position.y = 0.08;
     group.add(blade);
     group.userData.bladeMat = blade.userData.bladeMat;
+    group.userData.footing = thk * .51;
 
     // 1b. 本命主飞剑极薄流光剑气外芒（仅 withAura 开启，挥斩时骤燃，副剑不挂载以保持 60fps 极速干净）
     if (withAura) {
@@ -2396,7 +2397,7 @@
     if (o.lite) {
       return build3DPeerSwordsman(pal, realmStage, o);
     }
-    const skin = root.HeroWardrobe?.resolve(o.skinId);
+    const skin = root.HeroWardrobe?.resolve(o.skinId,o.dyes);
     const isLite = false;
     const swordShape = String(o.swordShape || 'classic');
     const isYujian = Boolean(o.isYujian);
@@ -2475,6 +2476,7 @@
       rideSword.scale.setScalar(1.04);
       rideSword.rotation.set(Math.PI * 0.5, 0, 0);
       rideSword.position.set(0, -0.04, 0.06);
+      rideSwordAnchor.userData.deckHeight = rideSword.position.y + rideSword.scale.z * rideSword.userData.footing;
       rideSwordAnchor.add(rideSword);
 
       rideSlipstream = new THREE.Group();
@@ -2897,7 +2899,7 @@
     headGroup.position.set(0, 0.82, 0);
     torsoGroup.add(headGroup);
 
-    if (skin) {
+    if (skin && !o.peerLod) {
       headGroup.add(root.HeroWardrobe.buildFace(skin.id));
     } else {
       const neck = makeOutlinedMesh(
@@ -3318,6 +3320,7 @@
     rootG.userData.realmStage = rStage;
     rootG.userData.isLite = isLite;
 
+    if (o.peerLod) rootG.userData._peerLod = true;
     if (skin) root.HeroWardrobe.dress(rootG, skin, G, makeInkMat);
     // 初始归位至标准待机姿态
     animate3DSwordsman(rootG, { mode: 'idle', time: 0, isYujian });
@@ -3579,10 +3582,11 @@
       const phase = t * 11.0;
       const s = Math.sin(phase);
       const c = Math.cos(phase);
-      const strideAmp = 0.58 * Math.max(0.55, Math.min(1.18, spd || 0.92));
+      const strideAmp = (ud.anatomy ? .45 : .58) * Math.max(0.55, Math.min(1.18, spd || 0.92));
 
       if (bodyPivot) {
-        bodyPivot.position.set(0, Math.abs(s) * 0.075, 0);
+        const stepHeight = ud.anatomy ? .895 * (Math.cos(s * strideAmp) - 1) : Math.abs(s) * .075;
+        bodyPivot.position.set(0, stepHeight, 0);
         bodyPivot.rotation.set(0, s * 0.045, -s * 0.028);
       }
       if (leftLeg) leftLeg.rotation.set(-s * strideAmp, 0, -0.03);
@@ -3860,7 +3864,12 @@
       if (piboTailR) piboTailR.rotation.set(0.14 + Math.cos(t * 2.1) * 0.10, 0, -0.14 - Math.sin(t * 1.8) * 0.08);
     }
 
-    if (ud.anatomy) root.HeroWardrobe.animateAnatomy(ud.anatomy, mode, isYujian, t);
+    if (ud.anatomy) {
+      if (isYujian && (mode === 'idle' || mode === 'yujian_ride')) {
+        rideSwordAnchor.position.set(0, .024 - ud.anatomy.deck, -.035);
+      }
+      root.HeroWardrobe.animateAnatomy(ud.anatomy, mode, isYujian, t);
+    }
     if (ud.costumeLayers) {
       const strike = mode.startsWith('slash') ? Math.sin(Math.PI * sp) : 0;
       root.HeroWardrobe.animateFabric(ud.costumeLayers, t, mode, spd, strike);
@@ -6918,7 +6927,7 @@
       const yujian = isHeroYujianMode();
       const headTier = cfgRealmStage <= 1 ? 'hat' : 'crown';
       const skinId = root.HeroWardrobe?.current.id;
-      const sig = `${skinId}|${yujian ? 'yujian' : 'hold'}|${headTier}|${cfgSwordShape}|${cfgPalette.edge || ''}|${cfgPalette.blade || ''}`;
+      const sig = `${root.HeroWardrobe?.current.key}|${yujian ? 'yujian' : 'hold'}|${headTier}|${cfgSwordShape}|${cfgPalette.edge || ''}|${cfgPalette.blade || ''}`;
       if (sig === cfgHeroSig) return;
       cfgHeroSig = sig;
 
@@ -12249,6 +12258,7 @@
       // 供仪式引擎与网页端大世界复用的三渲二水墨建模与角色动作工具
       build3DSword,
       build3DSwordsman,
+      disposeSwordsman: disposeGroupResources,
       build3DPeerSwordsman,
       animate3DSwordsman,
       build3DInkDemon,

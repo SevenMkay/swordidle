@@ -18962,6 +18962,7 @@
           z: Math.round(hs.z * 100) / 100,
           facing: Math.round((hs.facing || 0) * 100) / 100,
           slashing: Boolean(hs.slashing),
+          world_map: bw?.getWorldMap?.() || state.world?.world_map || 'fishing_village',
         });
         const nextPeers = Array.isArray(res?.peers) ? res.peers : (Array.isArray(res?.world?.peers) ? res.world.peers : null);
         if (nextPeers) {

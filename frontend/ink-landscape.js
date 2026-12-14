@@ -73,8 +73,10 @@
       tip=uv;
       #endif
       vec3 p=position;
-      float gust=sin(p.x*.61+p.z*.33+time*1.41)+.41*sin(p.x*1.4+time*2.08);
-      p.x+=bend*gust;p.z+=bend*.32*sin(time*1.43+p.z*.5);
+      if(bend>.001){
+        float gust=sin(p.x*.61+p.z*.33+time*1.41)+.41*sin(p.x*1.4+time*2.08);
+        p.x+=bend*gust;p.z+=bend*.32*sin(time*1.43+p.z*.5);
+      }
       world=p;wash=dye;
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`;
@@ -97,11 +99,16 @@
       vec4 ink=texture2D(atlas,tip);
       if(ink.a<.45)discard;
       #endif
-      vec3 ray=normalize(cameraPosition-hero);
       vec3 delta=world-hero;
-      float along=dot(ray,delta);
-      float sight=length(delta-ray*along);
-      float occlAlpha=(protectActor && along>.45) ? mix(.26, 1., smoothstep(.55, 2.85, sight)) : 1.;
+      float occlAlpha=1.;
+      if(protectActor && dot(delta.xz,delta.xz)<64.){
+        vec3 ray=normalize(cameraPosition-hero);
+        float along=dot(ray,delta);
+        if(along>.45){
+          float sight=length(delta-ray*along);
+          occlAlpha=mix(.26,1.,smoothstep(.55,2.85,sight));
+        }
+      }
       #ifdef BRUSH
       vec3 col=wash*(.34+ink.r*.85);
       occlAlpha*=smoothstep(.18,.49,ink.a);
@@ -292,6 +299,20 @@
       }
       if(flowers)grass(x,z,s,pal,true,y);
     }
+    const worldChunks=[];
+    function registerChunk(mesh,parent){
+      mesh.matrixAutoUpdate=false;
+      mesh.updateMatrix();
+      if(parent===scene && mesh.geometry){
+        mesh.geometry.computeBoundingSphere();
+        const bs=mesh.geometry.boundingSphere;
+        if(bs){
+          const cx=bs.center.x+mesh.position.x, cz=bs.center.z+mesh.position.z;
+          const sr=Math.max(mesh.scale.x,mesh.scale.y,mesh.scale.z);
+          worldChunks.push({mesh,cx,cz,cr:bs.radius*sr});
+        }
+      }
+    }
     function flush(name,parent=scene){
       if(indices.length){
         const geo=new T.BufferGeometry();
@@ -299,7 +320,7 @@
         geo.setAttribute('tint',new T.Float32BufferAttribute(tones,4));
         geo.setAttribute('uv',new T.Float32BufferAttribute(coords,2));
         geo.setIndex(indices);
-        const mesh=new T.Mesh(geo,foliage);mesh.name='点叶/'+name;parent.add(mesh);
+        const mesh=new T.Mesh(geo,foliage);mesh.name='点叶/'+name;parent.add(mesh);registerChunk(mesh,parent);
         stamps=[];tones=[];coords=[];indices=[];
       }
       if(xyz.length){
@@ -307,7 +328,7 @@
         geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
         geo.setAttribute('dye',new T.Float32BufferAttribute(rgb,3));
         geo.setAttribute('bend',new T.Float32BufferAttribute(wind,1));
-        const mesh=new T.Mesh(geo,mat);mesh.name='山色/'+name;parent.add(mesh);
+        const mesh=new T.Mesh(geo,mat);mesh.name='山色/'+name;parent.add(mesh);registerChunk(mesh,parent);
       }
       if(shadow.length){
         const geo=new T.BufferGeometry();
@@ -315,7 +336,7 @@
         geo.setAttribute('uv',new T.Float32BufferAttribute(st,2));
         geo.setAttribute('alpha',new T.Float32BufferAttribute(alpha,1));
         geo.setAttribute('inkColor',new T.Float32BufferAttribute(pigment,3));
-        const mesh=new T.Mesh(geo,shade);mesh.name='墨脚/'+name;mesh.renderOrder=1;parent.add(mesh);
+        const mesh=new T.Mesh(geo,shade);mesh.name='墨脚/'+name;mesh.renderOrder=1;parent.add(mesh);registerChunk(mesh,parent);
       }
       xyz=[];rgb=[];wind=[];shadow=[];st=[];alpha=[];pigment=[];
     }
@@ -556,6 +577,7 @@
       mesh.name='山岚';mesh.position.set(x,floor(x,z)+lift,z);
       mesh.rotation.set(-1.03,0,angle);mesh.scale.set(w,h,1);mesh.renderOrder=4;
       scene.add(mesh);
+      registerChunk(mesh,scene);
     }
     const autumn=[0x735032,0x9b733e,0xc29750,0xe4be74];
     const ash=[0x443539,0x74514b,0xad6b50,0xda9968];
@@ -1008,7 +1030,7 @@
       }
       flush('远岫'+i+','+j);
     }
-
+    return { chunks: worldChunks };
   }
   root.InkLandscape={create,cascade,spray,cove,gardenWater};
 })(window);

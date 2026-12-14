@@ -23,28 +23,28 @@ _NEXT_AUTO_CHAT_GAP = 42.0
 _PENDING_REPLIES: list[dict[str, Any]] = []
 _BOOT_SEEDED = False
 
-# 20 位常驻江湖道友（前 10 位与 PC 主城 3D 同城道友一一对应，实现频道传音 <-> 主城人物气泡同步！）
+# 20 位常驻江湖道友（前 6 位与 PC 主城 3D 同城道友一一对应，使用真实衣橱装扮并同步频道传音气泡！）
 JIANGHU_ROSTER: list[dict[str, Any]] = [
-    {"id": "jh_01", "name": "青衫听雨", "stage": 0, "sub": 5, "power": 420,    "forge": 2,  "sect_id": "sect_qingyun",  "sect_name": "青云剑宗", "role_label": "青霜剑", "best_skill": "采药 Lv.14", "life_tot": 48,  "color": "#2b6b5c", "area": "0:稻草人"},
-    {"id": "jh_02", "name": "墨竹剑客", "stage": 1, "sub": 2, "power": 1180,   "forge": 4,  "sect_id": "sect_qingyun",  "sect_name": "青云剑宗", "role_label": "天雷剑", "best_skill": "锻器 Lv.18", "life_tot": 64,  "color": "#3b5878", "area": "1:黑风妖卒"},
-    {"id": "jh_03", "name": "云溪小道", "stage": 0, "sub": 3, "power": 260,    "forge": 1,  "sect_id": "sect_xiaoyao",  "sect_name": "逍遥散仙盟", "role_label": "灵泉剑", "best_skill": "垂钓 Lv.11", "life_tot": 32,  "color": "#4d6f56", "area": "0:蛤蟆"},
-    {"id": "jh_04", "name": "疏影横斜", "stage": 1, "sub": 6, "power": 2350,   "forge": 7,  "sect_id": "sect_danxia",   "sect_name": "丹霞药谷",   "role_label": "霜莲剑", "best_skill": "炼丹 Lv.24", "life_tot": 88,  "color": "#7a4a5e", "area": "1:潭蛇精"},
-    {"id": "jh_05", "name": "孤舟蓑笠", "stage": 2, "sub": 1, "power": 4680,   "forge": 10, "sect_id": "sect_hanyuan",  "sect_name": "寒渊剑派",   "role_label": "玄岳剑", "best_skill": "垂钓 Lv.32", "life_tot": 115, "color": "#566473", "area": "2:古冢剑骨"},
-    {"id": "jh_06", "name": "问剑南山", "stage": 1, "sub": 4, "power": 1720,   "forge": 5,  "sect_id": "sect_tiangong", "sect_name": "天工铸剑阁", "role_label": "烈阳剑", "best_skill": "采矿 Lv.21", "life_tot": 76,  "color": "#8f5236", "area": "1:黑风妖卒"},
-    {"id": "jh_07", "name": "清风徐来", "stage": 0, "sub": 7, "power": 640,    "forge": 3,  "sect_id": "sect_danxia",   "sect_name": "丹霞药谷",   "role_label": "疾风剑", "best_skill": "炼丹 Lv.15", "life_tot": 54,  "color": "#2f6d6a", "area": "0:多钩猫"},
-    {"id": "jh_08", "name": "沧溟客",   "stage": 2, "sub": 5, "power": 7850,   "forge": 14, "sect_id": "sect_taixu",    "sect_name": "太虚星宫",   "role_label": "太虚剑", "best_skill": "锻器 Lv.35", "life_tot": 142, "color": "#42526b", "area": "2:引魂灯"},
-    {"id": "jh_09", "name": "踏雪寻梅", "stage": 0, "sub": 4, "power": 350,    "forge": 2,  "sect_id": "sect_xiaoyao",  "sect_name": "逍遥散仙盟", "role_label": "冰魄剑", "best_skill": "采药 Lv.12", "life_tot": 41,  "color": "#6b4c70", "area": "0:稻草人"},
-    {"id": "jh_10", "name": "竹林听风", "stage": 2, "sub": 3, "power": 6120,   "forge": 12, "sect_id": "sect_qingyun",  "sect_name": "青云剑宗",   "role_label": "青莲剑", "best_skill": "灵膳 Lv.29", "life_tot": 126, "color": "#356652", "area": "2:古冢剑骨"},
-    {"id": "jh_11", "name": "赤霞真人", "stage": 3, "sub": 4, "power": 18600,  "forge": 19, "sect_id": "sect_danxia",   "sect_name": "丹霞药谷",   "role_label": "赤霄剑", "best_skill": "炼丹 Lv.46", "life_tot": 205, "color": "#a83226", "area": "3:阴煞尸傀"},
-    {"id": "jh_12", "name": "玄霜剑主", "stage": 3, "sub": 8, "power": 26400,  "forge": 23, "sect_id": "sect_hanyuan",  "sect_name": "寒渊剑派",   "role_label": "玄霜剑", "best_skill": "锻器 Lv.51", "life_tot": 236, "color": "#2f5f88", "area": "3:铜甲兜虫"},
-    {"id": "jh_13", "name": "太虚散人", "stage": 4, "sub": 3, "power": 48900,  "forge": 28, "sect_id": "sect_taixu",    "sect_name": "太虚星宫",   "role_label": "星陨剑", "best_skill": "炼金 Lv.58", "life_tot": 282, "color": "#58488a", "area": "4:赤炎古魔"},
-    {"id": "jh_14", "name": "青莲居士", "stage": 3, "sub": 2, "power": 14200,  "forge": 17, "sect_id": "sect_qingyun",  "sect_name": "青云剑宗",   "role_label": "青莲剑", "best_skill": "采药 Lv.44", "life_tot": 188, "color": "#2c7361", "area": "3:阴煞尸傀"},
-    {"id": "jh_15", "name": "北溟鱼",   "stage": 2, "sub": 8, "power": 10400,  "forge": 15, "sect_id": "sect_xiaoyao",  "sect_name": "逍遥散仙盟", "role_label": "寒渊剑", "best_skill": "寻宝 Lv.39", "life_tot": 162, "color": "#3d6a78", "area": "2:赤耳夜蝠"},
-    {"id": "jh_16", "name": "寒江雪",   "stage": 4, "sub": 7, "power": 69200,  "forge": 33, "sect_id": "sect_hanyuan",  "sect_name": "寒渊剑派",   "role_label": "霜天剑", "best_skill": "锻器 Lv.64", "life_tot": 324, "color": "#456880", "area": "4:焦尾蝎"},
-    {"id": "jh_17", "name": "南柯一梦", "stage": 5, "sub": 2, "power": 118000, "forge": 40, "sect_id": "sect_taixu",    "sect_name": "太虚星宫",   "role_label": "混元剑", "best_skill": "炼丹 Lv.72", "life_tot": 388, "color": "#6e5282", "area": "5:太虚石魔"},
-    {"id": "jh_18", "name": "白衣渡江", "stage": 5, "sub": 6, "power": 162000, "forge": 45, "sect_id": "sect_qingyun",  "sect_name": "青云剑宗",   "role_label": "万剑归", "best_skill": "锻器 Lv.78", "life_tot": 426, "color": "#2f5d52", "area": "5:望月枭"},
-    {"id": "jh_19", "name": "紫霄长老", "stage": 6, "sub": 4, "power": 285000, "forge": 54, "sect_id": "sect_tiangong", "sect_name": "天工铸剑阁", "role_label": "紫霄雷", "best_skill": "炼金 Lv.85", "life_tot": 495, "color": "#8b3a2e", "area": "6:鸿蒙妖龙"},
-    {"id": "jh_20", "name": "星河剑圣", "stage": 7, "sub": 3, "power": 520000, "forge": 66, "sect_id": "sect_taixu",    "sect_name": "太虚星宫",   "role_label": "阴阳剑", "best_skill": "百艺 Lv.92", "life_tot": 560, "color": "#9e7528", "area": "7:九霄雷灵"},
+    {"id": "jh_01", "name": "青衫听雨", "stage": 0, "sub": 5, "power": 420,    "forge": 2,  "sect_id": "sect_qingyun",  "sect_name": "青云剑宗",   "role_label": "青霜剑", "best_skill": "采药 Lv.14", "life_tot": 48,  "color": "#2b6b5c", "area": "0:稻草人",   "skin": "river",     "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_02", "name": "墨竹剑客", "stage": 1, "sub": 2, "power": 1180,   "forge": 4,  "sect_id": "sect_qingyun",  "sect_name": "青云剑宗",   "role_label": "天雷剑", "best_skill": "锻器 Lv.18", "life_tot": 64,  "color": "#3b5878", "area": "1:黑风妖卒", "skin": "bamboo",    "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_03", "name": "云溪小道", "stage": 0, "sub": 3, "power": 260,    "forge": 1,  "sect_id": "sect_xiaoyao",  "sect_name": "逍遥散仙盟", "role_label": "灵泉剑", "best_skill": "垂钓 Lv.11", "life_tot": 32,  "color": "#4d6f56", "area": "0:蛤蟆",     "skin": "jadepeak",  "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_04", "name": "疏影横斜", "stage": 1, "sub": 6, "power": 2350,   "forge": 7,  "sect_id": "sect_danxia",   "sect_name": "丹霞药谷",   "role_label": "霜莲剑", "best_skill": "炼丹 Lv.24", "life_tot": 88,  "color": "#7a4a5e", "area": "1:潭蛇精",   "skin": "camellia",  "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_05", "name": "孤舟蓑笠", "stage": 2, "sub": 1, "power": 4680,   "forge": 10, "sect_id": "sect_hanyuan",  "sect_name": "寒渊剑派",   "role_label": "玄岳剑", "best_skill": "垂钓 Lv.32", "life_tot": 115, "color": "#566473", "area": "2:古冢剑骨", "skin": "snowfall",  "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_06", "name": "问剑南山", "stage": 1, "sub": 4, "power": 1720,   "forge": 5,  "sect_id": "sect_tiangong", "sect_name": "天工铸剑阁", "role_label": "烈阳剑", "best_skill": "采矿 Lv.21", "life_tot": 76,  "color": "#8f5236", "area": "1:黑风妖卒", "skin": "magpie",    "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_07", "name": "清风徐来", "stage": 0, "sub": 7, "power": 640,    "forge": 3,  "sect_id": "sect_danxia",   "sect_name": "丹霞药谷",   "role_label": "疾风剑", "best_skill": "炼丹 Lv.15", "life_tot": 54,  "color": "#2f6d6a", "area": "0:多钩猫",   "skin": "mist",      "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_08", "name": "沧溟客",   "stage": 2, "sub": 5, "power": 7850,   "forge": 14, "sect_id": "sect_taixu",    "sect_name": "太虚星宫",   "role_label": "太虚剑", "best_skill": "锻器 Lv.35", "life_tot": 142, "color": "#42526b", "area": "2:引魂灯",   "skin": "sirocco",   "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_09", "name": "踏雪寻梅", "stage": 0, "sub": 4, "power": 350,    "forge": 2,  "sect_id": "sect_xiaoyao",  "sect_name": "逍遥散仙盟", "role_label": "冰魄剑", "best_skill": "采药 Lv.12", "life_tot": 41,  "color": "#6b4c70", "area": "0:稻草人",   "skin": "crescent",  "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_10", "name": "竹林听风", "stage": 2, "sub": 3, "power": 6120,   "forge": 12, "sect_id": "sect_qingyun",  "sect_name": "青云剑宗",   "role_label": "青莲剑", "best_skill": "灵膳 Lv.29", "life_tot": 126, "color": "#356652", "area": "2:古冢剑骨", "skin": "butterfly", "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_11", "name": "赤霞真人", "stage": 3, "sub": 4, "power": 18600,  "forge": 19, "sect_id": "sect_danxia",   "sect_name": "丹霞药谷",   "role_label": "赤霄剑", "best_skill": "炼丹 Lv.46", "life_tot": 205, "color": "#a83226", "area": "3:阴煞尸傀", "skin": "ember",     "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_12", "name": "玄霜剑主", "stage": 3, "sub": 8, "power": 26400,  "forge": 23, "sect_id": "sect_hanyuan",  "sect_name": "寒渊剑派",   "role_label": "玄霜剑", "best_skill": "锻器 Lv.51", "life_tot": 236, "color": "#2f5f88", "area": "3:铜甲兜虫", "skin": "mist",      "dyes": [1, 1, 0, 0, 1]},
+    {"id": "jh_13", "name": "太虚散人", "stage": 4, "sub": 3, "power": 48900,  "forge": 28, "sect_id": "sect_taixu",    "sect_name": "太虚星宫",   "role_label": "星陨剑", "best_skill": "炼金 Lv.58", "life_tot": 282, "color": "#58488a", "area": "4:赤炎古魔", "skin": "jadepeak",  "dyes": [2, 2, 0, 0, 0]},
+    {"id": "jh_14", "name": "青莲居士", "stage": 3, "sub": 2, "power": 14200,  "forge": 17, "sect_id": "sect_qingyun",  "sect_name": "青云剑宗",   "role_label": "青莲剑", "best_skill": "采药 Lv.44", "life_tot": 188, "color": "#2c7361", "area": "3:阴煞尸傀", "skin": "lotus",     "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_15", "name": "北溟鱼",   "stage": 2, "sub": 8, "power": 10400,  "forge": 15, "sect_id": "sect_xiaoyao",  "sect_name": "逍遥散仙盟", "role_label": "寒渊剑", "best_skill": "寻宝 Lv.39", "life_tot": 162, "color": "#3d6a78", "area": "2:赤耳夜蝠", "skin": "sandstar",  "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_16", "name": "寒江雪",   "stage": 4, "sub": 7, "power": 69200,  "forge": 33, "sect_id": "sect_hanyuan",  "sect_name": "寒渊剑派",   "role_label": "霜天剑", "best_skill": "锻器 Lv.64", "life_tot": 324, "color": "#456880", "area": "4:焦尾蝎",   "skin": "snowfall",  "dyes": [1, 1, 1, 0, 1]},
+    {"id": "jh_17", "name": "南柯一梦", "stage": 5, "sub": 2, "power": 118000, "forge": 40, "sect_id": "sect_taixu",    "sect_name": "太虚星宫",   "role_label": "混元剑", "best_skill": "炼丹 Lv.72", "life_tot": 388, "color": "#6e5282", "area": "5:太虚石魔", "skin": "phoenix",   "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_18", "name": "白衣渡江", "stage": 5, "sub": 6, "power": 162000, "forge": 45, "sect_id": "sect_qingyun",  "sect_name": "青云剑宗",   "role_label": "万剑归", "best_skill": "锻器 Lv.78", "life_tot": 426, "color": "#2f5d52", "area": "5:望月枭",   "skin": "jadepeak",  "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_19", "name": "紫霄长老", "stage": 6, "sub": 4, "power": 285000, "forge": 54, "sect_id": "sect_tiangong", "sect_name": "天工铸剑阁", "role_label": "紫霄雷", "best_skill": "炼金 Lv.85", "life_tot": 495, "color": "#8b3a2e", "area": "6:鸿蒙妖龙", "skin": "sun",       "dyes": [0, 0, 0, 0, 0]},
+    {"id": "jh_20", "name": "星河剑圣", "stage": 7, "sub": 3, "power": 520000, "forge": 66, "sect_id": "sect_taixu",    "sect_name": "太虚星宫",   "role_label": "阴阳剑", "best_skill": "百艺 Lv.92", "life_tot": 560, "color": "#9e7528", "area": "7:九霄雷灵", "skin": "sun",       "dyes": [2, 2, 0, 0, 0]},
 ]
 
 _STAGE_REALM_NAMES = ["炼体境", "炼气境", "筑基境", "金丹境", "元婴境", "化神境", "炼虚境", "合体境", "大乘境", "渡劫境"]
@@ -282,6 +282,8 @@ def ensure_jianghu_squad_rooms(squad_rooms: dict[str, dict[str, Any]], now: floa
                     "realm_stage": b["stage"],
                     "power": b["power"],
                     "role_label": b["role_label"],
+                    "wardrobe_skin": str(b.get("skin") or "bamboo"),
+                    "wardrobe_dyes": list(b.get("dyes") or [0, 0, 0, 0, 0]),
                     "learned_formations": ["liangyi", "sancai"],
                     "updated_at": ts,
                     "is_bot": True,

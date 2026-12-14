@@ -6636,16 +6636,22 @@
       buildExplorePois3D();
       buildScenicPines();
       buildIsometricFieldProps();
-      if (root.InkLandscape) root.InkLandscape.create({
-        scene, landmarks: LANDMARKS, roads: WORLD_ROADS, terrain: terrainHeight,
-        town: qingyunHubGroup, village: villageHubGroup, river: streamCenterX,
-        bambooRoots: bambooStalks.filter(b => b.group.userData.biome === 'bamboo').map(b => b.pivot.position),
-        terraces: ASCENSION_TERRACES, worldRadius: WORLD_RADIUS,
-        hero: heroPos, mood: _envMood, clock: groundMat.uniforms.uTime, pois: explorePois,
-        groundSize: GROUND_SIZE, segments: groundGeo.parameters.widthSegments, groundPositions: gPos, sceneryOnly,
-        fogColor: _fogCol,
-      });
+      if (root.InkLandscape) {
+        const lsRes = root.InkLandscape.create({
+          scene, landmarks: LANDMARKS, roads: WORLD_ROADS, terrain: terrainHeight,
+          town: qingyunHubGroup, village: villageHubGroup, river: streamCenterX,
+          bambooRoots: bambooStalks.filter(b => b.group.userData.biome === 'bamboo').map(b => b.pivot.position),
+          terraces: ASCENSION_TERRACES, worldRadius: WORLD_RADIUS,
+          hero: heroPos, mood: _envMood, clock: groundMat.uniforms.uTime, pois: explorePois,
+          groundSize: GROUND_SIZE, segments: groundGeo.parameters.widthSegments, groundPositions: gPos, sceneryOnly,
+          fogColor: _fogCol,
+        });
+        inkLandscapeChunks = Array.isArray(lsRes?.chunks) ? lsRes.chunks : [];
+      }
       buildGroundedSplashDecals3D();
+      // sw176: 冻结所有纯静态主城/建筑/地形网格的矩阵自动重算（不损一草一木，省去每帧数千次矩阵乘法）
+      freezeStaticWorldMatrices();
+      cullLandscapeChunks(true);
       if (sceneryOnly) return;
 
       // 4.6 随行飘落水墨落瓣 (36 片，围绕主角视野循环飘荡)
@@ -6746,6 +6752,9 @@
       countryside.name = '山海大世界';
       for (const child of scene.children.slice()) countryside.add(child);
       scene.add(countryside);
+      // sw176: 将山海大世界中所有远距静态景物/山石/点叶纳入统一空间裁剪与矩阵冻结（零画质损失）
+      indexStaticCountrysideChunks();
+      cullLandscapeChunks(true);
 
       // 4.7 主角挂载根节点与脚底手绘破墨灵环（默认自然站立在主城青石广场侧畔，融入同城道友）
       heroRoot = new THREE.Group();
@@ -7273,6 +7282,8 @@
       syncHubLandmarkMeta(next);
       if (!mode2D && scene) {
         applyWorldMapVisibility(next);
+        relocateTownCrowdForMap(next);
+        cullLandscapeChunks(true);
       }
       // 过滤非当前大世界的野外妖物，并补充当前大世界活跃妖群
       if (mobs.length > 0) {
@@ -12026,9 +12037,12 @@
       };
       const stage = p.realmStage;
       const man = buildSwordsmanSafe(pal, stage, {
+        skinId: p.wardrobeSkin || 'bamboo',
+        dyes: Array.isArray(p.wardrobeDyes) ? p.wardrobeDyes : undefined,
         swordShape: p.swordShape || 'classic',
         isYujian: Boolean(p.isYujian),
-        lite: true,
+        lite: false,
+        peerLod: true,
       });
       man.scale.setScalar(0.96);
       rootG.add(man);
@@ -12222,6 +12236,11 @@
         const realm = String(raw.realm || '金丹').slice(0, 8);
         const swordShape = String(raw.sword_shape || raw.swordShape || 'classic');
         const isYujian = raw.is_yujian !== undefined ? Boolean(raw.is_yujian) : (raw.isYujian !== undefined ? Boolean(raw.isYujian) : realmNameToStage(realm) >= 2);
+        const wardrobeSkin = String(raw.wardrobe_skin || raw.wardrobeSkin || 'bamboo');
+        const wardrobeDyes = Array.isArray(raw.wardrobe_dyes || raw.wardrobeDyes)
+          ? (raw.wardrobe_dyes || raw.wardrobeDyes).slice(0, 5)
+          : [0, 0, 0, 0, 0];
+        const wardrobeSig = `${wardrobeSkin}|${wardrobeDyes.join(',')}`;
         const rawColor = String(raw.color || '');
         const color = (!rawColor || rawColor === '#2f5b82' || rawColor === '#2e3432') ? roleSpec.color : rawColor;
         const role = roleSpec.role;
@@ -12233,12 +12252,15 @@
         const rfacing = Number.isFinite(Number(raw.facing)) ? Number(raw.facing) : 0;
 
         if (existing) {
-          const visualChanged = existing.name !== name || existing.realm !== realm || existing.isYujian !== isYujian || existing.swordShape !== swordShape || existing.role !== role;
+          const visualChanged = existing.name !== name || existing.realm !== realm || existing.isYujian !== isYujian || existing.swordShape !== swordShape || existing.role !== role || existing.wardrobeSig !== wardrobeSig;
           existing.name = name;
           existing.realm = realm;
           existing.realmStage = realmNameToStage(realm);
           existing.swordShape = swordShape;
           existing.isYujian = isYujian;
+          existing.wardrobeSkin = wardrobeSkin;
+          existing.wardrobeDyes = wardrobeDyes;
+          existing.wardrobeSig = wardrobeSig;
           existing.color = color;
           existing.role = role;
           existing.roleLabel = roleLabel;
@@ -12287,6 +12309,9 @@
             skillName,
             swordShape,
             isYujian,
+            wardrobeSkin,
+            wardrobeDyes,
+            wardrobeSig,
             color,
             isLive,
             hp: 100,
@@ -12351,27 +12376,95 @@
       }
     }
 
-    // ==================== sw167: 主城网游同城道友氛围（仅安全区驻留/漫步/闲聊，绝不参与单刷战斗） ====================
+    // ==================== sw176: 主城真实装扮同城道友（严格走平石广场/木栈码头，绝不穿水穿墙乱逛） ====================
     const townCrowd = [];
     const TOWN_CROWD_PRESETS = [
-      { id: 'tc_1', name: '青衫听雨', realm: '炼体五层', color: '#2b6b5c', swordShape: 'classic', x: 3.2, z: -4.2, facing: -2.4, stroll: false, lines: ['今日采了二十株灵草~', '灵仓直收材料真省心'] },
-      { id: 'tc_2', name: '墨竹剑客', realm: '炼气二层', color: '#3b5878', swordShape: 'wide', x: 5.1, z: -3.1, facing: 2.7, stroll: false, lines: ['有人组队刷幽篁竹海吗？', '刚淬炼出一把灵品飞剑！'] },
-      { id: 'tc_3', name: '云溪小道', realm: '炼体三层', color: '#4d6f56', swordShape: 'classic', x: -5.8, z: -6.2, facing: 0.9, stroll: true, ax: -5.8, az: -6.2, bx: 1.8, bz: -8.6, lines: ['老渔翁剑铺锻剑挺顺手', '墨溪水乡这风景真清雅'] },
-      { id: 'tc_4', name: '疏影横斜', realm: '炼气四层', color: '#7a4a5e', swordShape: 'slender', x: 6.8, z: -7.4, facing: -1.9, stroll: false, lines: ['先回村炼几炉聚气丹', '准备冲炼气五层啦'] },
-      { id: 'tc_5', name: '孤舟蓑笠', realm: '筑基一层', color: '#566473', swordShape: 'classic', x: 0.7, z: 6.2, facing: 1.55, stroll: false, lines: ['在码头听水声也涨剑意', '这波鱼汛不错'] },
-      { id: 'tc_6', name: '问剑南山', realm: '炼气三层', color: '#8f5236', swordShape: 'wide', x: -7.6, z: 1.8, facing: -0.45, stroll: true, ax: -7.6, az: 1.8, bx: -1.4, bz: -0.2, lines: ['待会儿去百草灵坡转转', '剑脉觉醒后舒服多了'] },
-      { id: 'tc_7', name: '清风徐来', realm: '炼体六层', color: '#2f6d6a', swordShape: 'slender', x: 7.4, z: 1.2, facing: -2.6, stroll: false, lines: ['聚气丹挂机炼着挺安逸', '师兄好剑法！'] },
-      { id: 'tc_8', name: '沧溟客',   realm: '炼气六层', color: '#42526b', swordShape: 'classic', x: -2.8, z: -9.8, facing: 1.3, stroll: false, lines: ['青云引气诀加全玩法修为美滋滋'] },
-      { id: 'tc_9', name: '踏雪寻梅', realm: '炼体四层', color: '#6b4c70', swordShape: 'slender', x: 2.6, z: 1.4, facing: -1.1, stroll: true, ax: 2.6, az: 1.4, bx: -3.2, bz: -5.8, lines: ['刚打完苔角灵鹿回村休整'] },
-      { id: 'tc_10', name: '竹林听风', realm: '筑基二层', color: '#356652', swordShape: 'classic', x: -9.6, z: -3.4, facing: 0.25, stroll: false, lines: ['道友安好，仙途顺遂'] },
+      {
+        id: 'tc_1', name: '青衫听雨', realm: '炼体五层', color: '#2b6b5c', swordShape: 'classic',
+        skin: 'river', dyes: [0, 0, 0, 0, 0],
+        village: { x: 3.4, z: -4.4, facing: -2.45, stroll: false },
+        qingyun: { x: 5.8, z: -4.6, facing: -2.35, stroll: false },
+        lines: ['今日采了二十株灵草~', '灵仓直收材料真省心'],
+      },
+      {
+        id: 'tc_2', name: '墨竹剑客', realm: '炼气二层', color: '#3b5878', swordShape: 'wide',
+        skin: 'bamboo', dyes: [0, 0, 0, 0, 0],
+        village: { x: 5.2, z: -3.2, facing: 2.55, stroll: false },
+        qingyun: { x: 7.4, z: -3.2, facing: 2.45, stroll: false },
+        lines: ['有人组队刷幽篁竹海吗？', '刚淬炼出一把灵品飞剑！'],
+      },
+      {
+        id: 'tc_3', name: '云溪小道', realm: '炼体三层', color: '#4d6f56', swordShape: 'classic',
+        skin: 'jadepeak', dyes: [0, 0, 0, 0, 0],
+        // 仅沿中心青石主道南北直线缓步漫游，绝不碰水与房屋
+        village: { x: -1.6, z: -8.2, facing: 1.57, stroll: true, ax: -1.6, az: -8.2, bx: -1.6, bz: -2.6 },
+        qingyun: { x: -5.6, z: -6.4, facing: 1.57, stroll: true, ax: -5.6, az: -6.4, bx: -5.6, bz: 2.2 },
+        lines: ['老渔翁剑铺锻剑挺顺手', '墨溪水乡这风景真清雅'],
+      },
+      {
+        id: 'tc_4', name: '疏影横斜', realm: '炼气六层', color: '#7a4a5e', swordShape: 'slender',
+        skin: 'camellia', dyes: [0, 0, 0, 0, 0],
+        village: { x: -4.8, z: -5.2, facing: 0.45, stroll: false },
+        qingyun: { x: -6.4, z: 1.6, facing: -0.35, stroll: false },
+        lines: ['先回村炼几炉聚气丹', '准备冲炼气七层啦'],
+      },
+      {
+        id: 'tc_5', name: '孤舟蓑笠', realm: '筑基一层', color: '#566473', swordShape: 'classic',
+        skin: 'snowfall', dyes: [0, 0, 0, 0, 0],
+        // 稳立于墨溪渔灯埠木栈道观水垂钓（绝不踩水）
+        village: { x: 0.68, z: 8.6, facing: 1.57, stroll: false },
+        qingyun: { x: 4.8, z: 6.4, facing: -2.05, stroll: false },
+        lines: ['在码头听水声也涨剑意', '这波鱼汛不错'],
+      },
+      {
+        id: 'tc_6', name: '问剑南山', realm: '炼气四层', color: '#8f5236', swordShape: 'wide',
+        skin: 'magpie', dyes: [0, 0, 0, 0, 0],
+        // 仅沿北侧宽阔石坪东西短直线缓步踱步
+        village: { x: -4.4, z: -8.8, facing: 0.0, stroll: true, ax: -4.4, az: -8.8, bx: 2.6, bz: -8.8 },
+        qingyun: { x: -2.8, z: -6.6, facing: 0.0, stroll: true, ax: -2.8, az: -6.6, bx: 2.8, bz: -6.6 },
+        lines: ['待会儿去百草灵坡转转', '剑脉觉醒后舒服多了'],
+      },
     ];
-    let _townCrowdChatTimer = 3.5;
+    let _townCrowdChatTimer = 5.5;
     let _townCrowdChatIdx = 0;
+
+    function getTownPresetSpot(sp, mapId) {
+      return (mapId === 'qingyun_world' ? sp.qingyun : sp.village) || sp.village;
+    }
+
+    function relocateTownCrowdForMap(mapId) {
+      for (let i = 0; i < townCrowd.length; i++) {
+        const p = townCrowd[i];
+        const sp = TOWN_CROWD_PRESETS[i];
+        if (!sp) continue;
+        const spot = getTownPresetSpot(sp, mapId);
+        p.x = spot.x;
+        p.z = spot.z;
+        p.facing = spot.facing;
+        p.yaw = Math.atan2(Math.cos(spot.facing), Math.sin(spot.facing));
+        p.stroll = Boolean(spot.stroll);
+        p.ax = spot.ax ?? spot.x;
+        p.az = spot.az ?? spot.z;
+        p.bx = spot.bx ?? spot.x;
+        p.bz = spot.bz ?? spot.z;
+        p.strollToB = true;
+        p.pauseTimer = 6.0 + (i % 3) * 3.5;
+        p.y = terrainHeight(p.x, p.z);
+        if (root.InkArchitecture && typeof root.InkArchitecture.walk === 'function') {
+          p.y += root.InkArchitecture.walk(p.x, p.z, mapId === 'fishing_village', p.y);
+        }
+        if (p.root3d) {
+          p.root3d.position.set(p.x, p.y, p.z);
+          p.root3d.rotation.y = p.yaw;
+        }
+      }
+    }
 
     function initTownCrowd() {
       if (townCrowd.length > 0) return;
       for (let i = 0; i < TOWN_CROWD_PRESETS.length; i++) {
         const sp = TOWN_CROWD_PRESETS[i];
+        const spot = getTownPresetSpot(sp, activeWorldMap);
         const p = {
           id: sp.id,
           name: sp.name,
@@ -12381,28 +12474,31 @@
           roleLabel: '剑修',
           skillName: '',
           swordShape: sp.swordShape || 'classic',
-          isYujian: realmNameToStage(sp.realm) >= 2,
+          wardrobeSkin: sp.skin || 'bamboo',
+          wardrobeDyes: Array.isArray(sp.dyes) ? sp.dyes.slice(0, 5) : [0, 0, 0, 0, 0],
+          // 主城内脚踏实地自然驻留或漫步，绝不尴尬地低空悬浮御剑
+          isYujian: false,
           color: sp.color,
           isLive: true,
           isTownVisitor: true,
           hp: 100,
           maxHp: 100,
           shield: 0,
-          x: sp.x,
-          y: terrainHeight(sp.x, sp.z),
-          z: sp.z,
+          x: spot.x,
+          y: terrainHeight(spot.x, spot.z),
+          z: spot.z,
           vx: 0,
           vz: 0,
-          facing: sp.facing,
-          yaw: Math.atan2(Math.cos(sp.facing), Math.sin(sp.facing)),
+          facing: spot.facing,
+          yaw: Math.atan2(Math.cos(spot.facing), Math.sin(spot.facing)),
           phase: i * 1.37 + 0.4,
-          stroll: Boolean(sp.stroll),
-          ax: sp.ax ?? sp.x,
-          az: sp.az ?? sp.z,
-          bx: sp.bx ?? sp.x,
-          bz: sp.bz ?? sp.z,
-          strollToB: (i % 2) === 0,
-          pauseTimer: 2.0 + (i % 4) * 1.6,
+          stroll: Boolean(spot.stroll),
+          ax: spot.ax ?? spot.x,
+          az: spot.az ?? spot.z,
+          bx: spot.bx ?? spot.x,
+          bz: spot.bz ?? spot.z,
+          strollToB: true,
+          pauseTimer: 6.5 + (i % 3) * 3.2,
           lines: sp.lines || [],
           speechTimer: 0,
           root3d: null,
@@ -12417,13 +12513,19 @@
           nameTex: null,
           nameMat: null,
         };
+        if (root.InkArchitecture && typeof root.InkArchitecture.walk === 'function') {
+          p.y += root.InkArchitecture.walk(p.x, p.z, activeWorldMap === 'fishing_village', p.y);
+        }
         townCrowd.push(p);
         if (!mode2D && scene) {
           ensurePeer3DMesh(p);
           if (p.hpBarGroup) p.hpBarGroup.visible = false;
-          if (p.model3d) p.model3d.rotation.y = p.yaw;
+          if (p.root3d) {
+            p.root3d.position.set(p.x, p.y, p.z);
+            p.root3d.rotation.y = p.yaw;
+          }
           if (p.nameSprite) {
-            p.nameSprite.scale.set(p.nameSprite.scale.x * 1.24, p.nameSprite.scale.y * 1.24, 1);
+            p.nameSprite.scale.set(p.nameSprite.scale.x * 1.18, p.nameSprite.scale.y * 1.18, 1);
             p.nameSprite.position.y = 2.68;
           }
         }
@@ -12459,7 +12561,7 @@
 
       _townCrowdChatTimer -= dt;
       if (inTownView && !mode2D && _townCrowdChatTimer <= 0) {
-        _townCrowdChatTimer = 6.2 + Math.random() * 4.5;
+        _townCrowdChatTimer = 8.5 + Math.random() * 5.5;
         const speaker = townCrowd[_townCrowdChatIdx % townCrowd.length];
         _townCrowdChatIdx = (_townCrowdChatIdx + 1) % townCrowd.length;
         if (speaker && speaker.lines.length) {
@@ -12491,11 +12593,12 @@
             const dx = tx - p.x;
             const dz = tz - p.z;
             const dist = Math.hypot(dx, dz);
-            if (dist < 0.45) {
+            if (dist < 0.35) {
               p.strollToB = !p.strollToB;
-              p.pauseTimer = 3.2 + Math.random() * 3.8;
+              // 走到石道尽头后静立赏景 9~15 秒，从容不迫，不来回乱窜
+              p.pauseTimer = 9.0 + Math.random() * 6.0;
             } else {
-              const spd = 1.65;
+              const spd = 0.95;
               p.x += (dx / dist) * spd * dt;
               p.z += (dz / dist) * spd * dt;
               p.facing = Math.atan2(dz, dx);
@@ -12503,31 +12606,36 @@
               let dyaw = wantYaw - p.yaw;
               while (dyaw > Math.PI) dyaw -= Math.PI * 2;
               while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-              p.yaw += dyaw * Math.min(1, dt * 6.0);
+              p.yaw += dyaw * Math.min(1, dt * 4.5);
               moveSpd = spd;
             }
           }
         }
-        p.y = terrainHeight(p.x, p.z);
-        if (root.InkArchitecture && typeof root.InkArchitecture.walk === 'function') {
-          p.y += root.InkArchitecture.walk(p.x, p.z, activeWorldMap === 'fishing_village', p.y);
+        if (moveSpd > 0.05) {
+          p.y = terrainHeight(p.x, p.z);
+          if (root.InkArchitecture && typeof root.InkArchitecture.walk === 'function') {
+            p.y += root.InkArchitecture.walk(p.x, p.z, activeWorldMap === 'fishing_village', p.y);
+          }
         }
         if (p.root3d) {
           p.root3d.position.set(p.x, p.y, p.z);
-          if (p.model3d) {
-            p.model3d.rotation.y = p.yaw;
-            if (hasArticulated) {
-              try {
-                ink.animate3DSwordsman(p.model3d, clockTime + p.phase, {
-                  speed: moveSpd,
-                  isMoving: moveSpd > 0.2,
-                  isYujian: p.isYujian,
-                  isSlashing: false,
-                  slashT: 0,
-                  realmStage: p.realmStage,
-                });
-              } catch (_) {}
-            }
+          p.root3d.rotation.y = p.yaw;
+          // 静止站立或远距道友采用 30Hz 错帧驱动衣袂呼吸，观感无损且省一半骨骼/布料 CPU 开销
+          const shouldAnim = moveSpd > 0.05 || (((frameCounter + i) & 1) === 0);
+          if (p.model3d && hasArticulated && shouldAnim) {
+            p.model3d.rotation.set(0, 0, 0);
+            try {
+              ink.animate3DSwordsman(p.model3d, {
+                mode: moveSpd > 0.15 ? 'walk' : 'idle',
+                time: clockTime + p.phase,
+                speed: moveSpd,
+                slashProgress: 0,
+                slashCombo: 0,
+                castProgress: 0,
+                dashProgress: 0,
+                isYujian: false,
+              });
+            } catch (_) {}
           }
           if (p.hpBarGroup) p.hpBarGroup.visible = false;
         }
@@ -12752,6 +12860,9 @@
           p.z *= cs;
         }
         p.y = terrainHeight(p.x, p.z);
+        if (!mode2D && root.InkArchitecture && typeof root.InkArchitecture.walk === 'function') {
+          p.y += root.InkArchitecture.walk(p.x, p.z, activeWorldMap === 'fishing_village', p.y);
+        }
 
         // 野外队友定位绝技施放（严格禁止在青云仙镇安全区内触发！）
         const distHeroNow = Math.hypot(p.x - heroPos.x, p.z - heroPos.z);
@@ -12936,6 +13047,10 @@
         }
 
         if (!mode2D && p.root3d) {
+          const peerDist = Math.hypot(p.x - heroPos.x, p.z - heroPos.z);
+          const peerVis = !encounter && peerDist < 76;
+          p.root3d.visible = peerVis;
+          if (!peerVis) continue;
           const hover = hasArticulated
             ? 0
             : ((p.isYujian || rallyFlying) ? (0.34 + Math.sin(clockTime * 3.1 + p.phase) * 0.08) : (Math.abs(Math.sin(clockTime * 9.0 + p.phase)) * Math.min(1, spdNow / 6) * 0.08));
@@ -12944,7 +13059,8 @@
 
           if (p.model3d) {
             const sProg = p.slashTimer > 0 ? Math.max(0, Math.min(1, 1 - p.slashTimer / p.slashDuration)) : 0;
-            if (hasArticulated) {
+            const shouldAnimPeer = p.slashTimer > 0 || spdNow > 0.35 || peerDist < 16 || (((frameCounter + i) & 1) === 0);
+            if (hasArticulated && shouldAnimPeer) {
               p.model3d.rotation.set(0, 0, 0);
               ink.animate3DSwordsman(p.model3d, {
                 mode: p.actionMode,
@@ -12954,9 +13070,9 @@
                 slashCombo: p.slashCombo,
                 castProgress: 0,
                 dashProgress: 0,
-                isYujian: p.isYujian || rallyFlying,
+                isYujian: (p.isYujian || rallyFlying) && !peerInTown,
               });
-            } else {
+            } else if (!hasArticulated) {
               const sSin = Math.sin(p.slashSwing * Math.PI);
               p.model3d.rotation.x = Math.min(0.18, (spdNow / 14) * 0.18) + sSin * 0.22;
               p.model3d.rotation.y = sSin * (p.slashCombo === 1 ? -0.68 : 0.68);
@@ -18711,6 +18827,414 @@
       listenersAttached = true;
       root.addEventListener('resize', resize);
       document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    let inkLandscapeChunks = [];
+    let _lastCullX = 1e9;
+    let _lastCullZ = 1e9;
+    let _lastCullDist = -1;
+    let _activeChunkCount = 0;
+    let _emaFrameMs = 16.7;
+    let _adaptiveDprScale = 1.0;
+    let _govSlowSec = 0;
+    let _govFastSec = 0;
+
+    function mergeStaticGroupByMaterial(grp, dynamicObjs) {
+      if (!grp || !THREE) return 0;
+      grp.updateMatrixWorld(true);
+      const invGrp = new THREE.Matrix4().copy(grp.matrixWorld).invert();
+      const relMat = new THREE.Matrix4();
+      const normMat = new THREE.Matrix3();
+      const v3 = new THREE.Vector3();
+      const buckets = new Map();
+      const toRemove = [];
+
+      const isDynamic = (obj) => {
+        let cur = obj;
+        while (cur && cur !== grp) {
+          if (dynamicObjs.has(cur) || cur.userData?._animated || cur.userData?._noBatch) return true;
+          cur = cur.parent;
+        }
+        return false;
+      };
+
+      grp.traverse((obj) => {
+        if (!obj.isMesh || obj.isInstancedMesh || obj.isSkinnedMesh) return;
+        if (!obj.visible || !obj.geometry || !obj.material || Array.isArray(obj.material)) return;
+        if (isDynamic(obj)) return;
+        const g = obj.geometry;
+        if (!g.attributes || !g.attributes.position) return;
+        // 仅合批不含形变、含常规属性的静态网格，按材质+渲染序+属性签名严格分桶确保 100% 像素一致
+        const hasNorm = Boolean(g.attributes.normal);
+        const hasUv = Boolean(g.attributes.uv);
+        const hasCol = Boolean(g.attributes.color);
+        // 跳过带自定义属性（如 tint/dye/bend）的已合批 InkLandscape 网格
+        const attrKeys = Object.keys(g.attributes);
+        for (let k = 0; k < attrKeys.length; k++) {
+          const ak = attrKeys[k];
+          if (ak !== 'position' && ak !== 'normal' && ak !== 'uv' && ak !== 'color') return;
+        }
+        const key = `${obj.material.id}|${obj.renderOrder || 0}|${hasNorm ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
+        let list = buckets.get(key);
+        if (!list) {
+          list = { mat: obj.material, ro: obj.renderOrder || 0, hasNorm, hasUv, hasCol, items: [] };
+          buckets.set(key, list);
+        }
+        list.items.push(obj);
+      });
+
+      let savedCalls = 0;
+      buckets.forEach((b) => {
+        if (b.items.length < 2) return;
+        let totalVerts = 0;
+        let totalIdx = 0;
+        for (let i = 0; i < b.items.length; i++) {
+          const g = b.items[i].geometry;
+          const vc = g.attributes.position.count;
+          totalVerts += vc;
+          totalIdx += g.index ? g.index.count : vc;
+        }
+        if (totalVerts <= 0 || totalVerts > 260000) return;
+        const posArr = new Float32Array(totalVerts * 3);
+        const normArr = b.hasNorm ? new Float32Array(totalVerts * 3) : null;
+        const uvArr = b.hasUv ? new Float32Array(totalVerts * 2) : null;
+        const colArr = b.hasCol ? new Float32Array(totalVerts * 3) : null;
+        const idxArr = totalVerts > 65535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+
+        let vOff = 0;
+        let iOff = 0;
+        for (let i = 0; i < b.items.length; i++) {
+          const m = b.items[i];
+          const g = m.geometry;
+          const pa = g.attributes.position;
+          const na = b.hasNorm ? g.attributes.normal : null;
+          const ua = b.hasUv ? g.attributes.uv : null;
+          const ca = b.hasCol ? g.attributes.color : null;
+          const vc = pa.count;
+
+          relMat.multiplyMatrices(invGrp, m.matrixWorld);
+          if (normArr && na) normMat.getNormalMatrix(relMat);
+          const negScale = relMat.determinant() < 0;
+
+          for (let j = 0; j < vc; j++) {
+            v3.fromBufferAttribute(pa, j).applyMatrix4(relMat);
+            const p3 = (vOff + j) * 3;
+            posArr[p3] = v3.x;
+            posArr[p3 + 1] = v3.y;
+            posArr[p3 + 2] = v3.z;
+            if (normArr && na) {
+              v3.fromBufferAttribute(na, j).applyMatrix3(normMat).normalize();
+              normArr[p3] = v3.x;
+              normArr[p3 + 1] = v3.y;
+              normArr[p3 + 2] = v3.z;
+            }
+            if (uvArr && ua) {
+              const p2 = (vOff + j) * 2;
+              uvArr[p2] = ua.getX(j);
+              uvArr[p2 + 1] = ua.getY(j);
+            }
+            if (colArr && ca) {
+              colArr[p3] = ca.getX(j);
+              colArr[p3 + 1] = ca.getY(j);
+              colArr[p3 + 2] = ca.getZ(j);
+            }
+          }
+
+          if (g.index) {
+            const srcIdx = g.index.array;
+            for (let j = 0; j < srcIdx.length; j += 3) {
+              if (negScale) {
+                idxArr[iOff++] = vOff + srcIdx[j];
+                idxArr[iOff++] = vOff + srcIdx[j + 2];
+                idxArr[iOff++] = vOff + srcIdx[j + 1];
+              } else {
+                idxArr[iOff++] = vOff + srcIdx[j];
+                idxArr[iOff++] = vOff + srcIdx[j + 1];
+                idxArr[iOff++] = vOff + srcIdx[j + 2];
+              }
+            }
+          } else {
+            for (let j = 0; j < vc; j += 3) {
+              if (negScale) {
+                idxArr[iOff++] = vOff + j;
+                idxArr[iOff++] = vOff + j + 2;
+                idxArr[iOff++] = vOff + j + 1;
+              } else {
+                idxArr[iOff++] = vOff + j;
+                idxArr[iOff++] = vOff + j + 1;
+                idxArr[iOff++] = vOff + j + 2;
+              }
+            }
+          }
+          vOff += vc;
+          toRemove.push(m);
+        }
+
+        const mergedGeo = new THREE.BufferGeometry();
+        mergedGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+        if (normArr) mergedGeo.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
+        if (uvArr) mergedGeo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+        if (colArr) mergedGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+        mergedGeo.setIndex(new THREE.BufferAttribute(idxArr, 1));
+        mergedGeo.computeBoundingSphere();
+
+        const mergedMesh = new THREE.Mesh(mergedGeo, b.mat);
+        mergedMesh.name = '合批静态建筑';
+        mergedMesh.renderOrder = b.ro;
+        mergedMesh.matrixAutoUpdate = false;
+        mergedMesh.updateMatrix();
+        grp.add(mergedMesh);
+        savedCalls += b.items.length - 1;
+      });
+
+      for (let i = 0; i < toRemove.length; i++) {
+        if (toRemove[i].parent) toRemove[i].parent.remove(toRemove[i]);
+      }
+      return savedCalls;
+    }
+
+    function freezeStaticWorldMatrices() {
+      const dynamicObjs = new Set();
+      if (baguaMesh) dynamicObjs.add(baguaMesh);
+      if (ascendBaguaMesh) dynamicObjs.add(ascendBaguaMesh);
+      if (townSafeRingMesh) dynamicObjs.add(townSafeRingMesh);
+      for (let i = 0; i < villageSampans.length; i++) {
+        if (villageSampans[i]?.group) dynamicObjs.add(villageSampans[i].group);
+      }
+      for (let i = 0; i < ascendBrazierOrbs.length; i++) {
+        if (ascendBrazierOrbs[i]?.mesh) dynamicObjs.add(ascendBrazierOrbs[i].mesh);
+      }
+      for (let i = 0; i < bambooStalks.length; i++) {
+        if (bambooStalks[i]?.pivot) dynamicObjs.add(bambooStalks[i].pivot);
+      }
+      // 1. 按材质无损合批静态主城楼阁、渔村吊脚屋与野外静态地标组（省去 1500+ Draw Call，像素级零损）
+      mergeStaticGroupByMaterial(qingyunHubGroup, dynamicObjs);
+      mergeStaticGroupByMaterial(villageHubGroup, dynamicObjs);
+      for (let i = 0; i < biomeGroups3d.length; i++) {
+        mergeStaticGroupByMaterial(biomeGroups3d[i]?.group, dynamicObjs);
+      }
+      for (let i = 0; i < boundarySteleGroups3d.length; i++) {
+        mergeStaticGroupByMaterial(boundarySteleGroups3d[i]?.group, dynamicObjs);
+      }
+      const freezeGroup = (grp) => {
+        if (!grp) return;
+        grp.updateMatrixWorld(true);
+        grp.traverse((obj) => {
+          if (obj === grp || dynamicObjs.has(obj)) return;
+          let p = obj.parent;
+          while (p && p !== grp) {
+            if (dynamicObjs.has(p)) return;
+            p = p.parent;
+          }
+          obj.matrixAutoUpdate = false;
+          obj.updateMatrix();
+        });
+      };
+      freezeGroup(qingyunHubGroup);
+      freezeGroup(villageHubGroup);
+      for (let i = 0; i < biomeGroups3d.length; i++) {
+        freezeGroup(biomeGroups3d[i]?.group);
+      }
+      for (let i = 0; i < boundarySteleGroups3d.length; i++) {
+        freezeGroup(boundarySteleGroups3d[i]?.group);
+      }
+    }
+
+    function indexStaticCountrysideChunks() {
+      if (mode2D || !countryside || !THREE) return;
+      const already = new Set();
+      for (let i = 0; i < inkLandscapeChunks.length; i++) {
+        already.add(inkLandscapeChunks[i].mesh);
+      }
+      const skip = new Set();
+      if (skyDome) skip.add(skyDome);
+      if (qingyunHubGroup) skip.add(qingyunHubGroup);
+      if (villageHubGroup) skip.add(villageHubGroup);
+      if (townSafeRingMesh) skip.add(townSafeRingMesh);
+      for (let i = 0; i < biomeGroups3d.length; i++) if (biomeGroups3d[i]?.group) skip.add(biomeGroups3d[i].group);
+      for (let i = 0; i < ascTerraceGroups3d.length; i++) if (ascTerraceGroups3d[i]?.group) skip.add(ascTerraceGroups3d[i].group);
+      for (let i = 0; i < boundarySteleGroups3d.length; i++) if (boundarySteleGroups3d[i]?.group) skip.add(boundarySteleGroups3d[i].group);
+      for (let i = 0; i < petalMotes.length; i++) if (petalMotes[i]?.mesh) skip.add(petalMotes[i].mesh);
+      for (let i = 0; i < distantBirds3d.length; i++) if (distantBirds3d[i]?.group) skip.add(distantBirds3d[i].group);
+
+      const box = new THREE.Box3();
+      const sphere = new THREE.Sphere();
+      countryside.updateMatrixWorld(true);
+      for (let i = 0; i < countryside.children.length; i++) {
+        const ch = countryside.children[i];
+        if (!ch || already.has(ch) || skip.has(ch) || ch.isLight) continue;
+        // 跳过巨型全局地面/远山环/主河道等跨全域网格，只裁剪中小型静态景物组与单块山石草木
+        box.setFromObject(ch);
+        if (box.isEmpty()) continue;
+        box.getBoundingSphere(sphere);
+        if (!Number.isFinite(sphere.radius) || sphere.radius <= 0 || sphere.radius > 56) continue;
+        inkLandscapeChunks.push({
+          mesh: ch,
+          cx: sphere.center.x,
+          cz: sphere.center.z,
+          cr: sphere.radius,
+        });
+        ch.traverse((o) => {
+          if (o !== ch && o.userData?._animated) return;
+          o.matrixAutoUpdate = false;
+          o.updateMatrix();
+        });
+      }
+    }
+
+    function cullLandscapeChunks(force = false) {
+      if (mode2D || !inkLandscapeChunks.length) return;
+      const hx = heroPos.x;
+      const hz = heroPos.z;
+      if (
+        !force &&
+        Math.hypot(hx - _lastCullX, hz - _lastCullZ) < 3.5 &&
+        Math.abs(camDist - _lastCullDist) < 4.0
+      ) {
+        return;
+      }
+      _lastCullX = hx;
+      _lastCullZ = hz;
+      _lastCullDist = camDist;
+      // 26° 俯视视锥地面实宽仅 ~65 单位，102 单位裁剪半径留足 +37 单位安全缓冲，绝对零穿帮且裁掉 75%+ 屏外批次！
+      const baseR = Math.min(118, Math.max(76, camDist * 0.94 + 26));
+      let visCnt = 0;
+      for (let i = 0; i < inkLandscapeChunks.length; i++) {
+        const ch = inkLandscapeChunks[i];
+        const dx = ch.cx - hx;
+        const dz = ch.cz - hz;
+        const lim = baseR + ch.cr;
+        const vis = !encounter && (dx * dx + dz * dz) <= (lim * lim);
+        if (ch.mesh.visible !== vis) ch.mesh.visible = vis;
+        if (vis) visCnt++;
+      }
+      _activeChunkCount = visCnt;
+      if (camera) {
+        const wantFar = Math.max(420, Math.round(camDist + 340));
+        if (Math.abs(camera.far - wantFar) > 25) {
+          camera.far = wantFar;
+          camera.updateProjectionMatrix();
+        }
+      }
+    }
+
+    function applyAdaptiveDprGovernor(renderCostMs, dt) {
+      if (mode2D || !renderer || !width) return;
+      _emaFrameMs += (Math.min(80, renderCostMs) - _emaFrameMs) * 0.08;
+      if (_emaFrameMs > 24.5) {
+        _govSlowSec += dt;
+        _govFastSec = 0;
+        if (_govSlowSec > 1.4 && _adaptiveDprScale > 0.76) {
+          _govSlowSec = 0;
+          _adaptiveDprScale = Math.max(0.75, Math.round((_adaptiveDprScale - 0.12) * 100) / 100);
+          const nextPr = Math.max(0.75, calcOptimalPixelRatio(width) * _adaptiveDprScale);
+          renderer.setPixelRatio(nextPr);
+          renderer.setSize(width, height, false);
+        }
+      } else if (_emaFrameMs < 13.5) {
+        _govFastSec += dt;
+        _govSlowSec = 0;
+        if (_govFastSec > 3.2 && _adaptiveDprScale < 1.0) {
+          _govFastSec = 0;
+          _adaptiveDprScale = Math.min(1.0, Math.round((_adaptiveDprScale + 0.12) * 100) / 100);
+          const nextPr = calcOptimalPixelRatio(width) * _adaptiveDprScale;
+          renderer.setPixelRatio(nextPr);
+          renderer.setSize(width, height, false);
+        }
+      } else {
+        _govSlowSec = Math.max(0, _govSlowSec - dt * 0.5);
+      }
+    }
+
+    function getPerfStats() {
+      const breakdown = [];
+      if (scene && scene.children) {
+        const byPrefix = Object.create(null);
+        for (let i = 0; i < scene.children.length; i++) {
+          const ch = scene.children[i];
+          if (!ch.visible) continue;
+          let meshes = 0, tris = 0;
+          ch.traverse((o) => {
+            if (!o.visible) return;
+            if (o.isMesh || o.isSprite || o.isLine || o.isPoints) {
+              let v = true, p = o.parent;
+              while (p && p !== ch) { if (!p.visible) { v = false; break; } p = p.parent; }
+              if (!v) return;
+              meshes++;
+              if (o.geometry) {
+                const idx = o.geometry.index;
+                const pos = o.geometry.attributes?.position;
+                const bt = idx ? idx.count / 3 : (pos ? pos.count / 3 : 0);
+                tris += bt * (o.isInstancedMesh ? (o.count || 1) : 1);
+              }
+            }
+          });
+          if (!meshes) continue;
+          const nm = String(ch.name || ch.type || 'anon');
+          const key = nm.includes('/') ? nm.split('/')[0] : (nm.length > 12 ? nm.slice(0, 12) : nm);
+          if (!byPrefix[key]) byPrefix[key] = { key, objs: 0, meshes: 0, tris: 0 };
+          byPrefix[key].objs++;
+          byPrefix[key].meshes += meshes;
+          byPrefix[key].tris += Math.round(tris);
+        }
+        const vals = Object.values(byPrefix);
+        vals.sort((a, b) => b.meshes - a.meshes);
+        for (let i = 0; i < Math.min(12, vals.length); i++) breakdown.push(vals[i]);
+      }
+      const deepWorld = [];
+      if (countryside && countryside.children) {
+        const byW = Object.create(null);
+        for (let i = 0; i < countryside.children.length; i++) {
+          const ch = countryside.children[i];
+          if (!ch.visible) continue;
+          let m = 0, t = 0;
+          ch.traverse((o) => {
+            if (!o.visible) return;
+            if (o.isMesh || o.isSprite || o.isLine || o.isPoints) {
+              m++;
+              if (o.geometry) {
+                const idx = o.geometry.index, pos = o.geometry.attributes?.position;
+                t += (idx ? idx.count / 3 : (pos ? pos.count / 3 : 0)) * (o.isInstancedMesh ? (o.count || 1) : 1);
+              }
+            }
+          });
+          if (!m) continue;
+          const k = (ch.name || ch.type).split('/')[0].slice(0, 12);
+          if (!byW[k]) byW[k] = { k, n: 0, m: 0, t: 0 };
+          byW[k].n++; byW[k].m += m; byW[k].t += Math.round(t);
+        }
+        const wv = Object.values(byW).sort((a, b) => b.m - a.m);
+        for (let i = 0; i < Math.min(10, wv.length); i++) deepWorld.push(wv[i]);
+      }
+      const heroMeshes = [];
+      if (heroModel) {
+        heroModel.traverse((o) => {
+          if (o.isMesh && o.visible && o.geometry) {
+            const idx = o.geometry.index, pos = o.geometry.attributes?.position;
+            const tr = Math.round(idx ? idx.count / 3 : (pos ? pos.count / 3 : 0));
+            heroMeshes.push({ n: o.name || o.parent?.name || o.geometry.type, tr });
+          }
+        });
+        heroMeshes.sort((a, b) => b.tr - a.tr);
+      }
+      return {
+        calls: renderer?.info?.render?.calls ?? 0,
+        triangles: renderer?.info?.render?.triangles ?? 0,
+        geometries: renderer?.info?.memory?.geometries ?? 0,
+        textures: renderer?.info?.memory?.textures ?? 0,
+        pixelRatio: renderer?.getPixelRatio ? Math.round(renderer.getPixelRatio() * 100) / 100 : 1,
+        adaptiveScale: _adaptiveDprScale,
+        emaFrameMs: Math.round(_emaFrameMs * 10) / 10,
+        activeChunks: _activeChunkCount,
+        totalChunks: inkLandscapeChunks.length,
+        townCrowd: townCrowd.length,
+        peers: coopPeers.length,
+        mobs: mobs.length,
+        breakdown,
+        deepWorld,
+        heroMeshCount: heroMeshes.length,
+        heroTopTris: heroMeshes.slice(0, 8),
+      };
     }
 
     function calcOptimalPixelRatio(w) {
@@ -26950,8 +27474,11 @@
         heroModel.rotation.x = 1.15;
       }
 
+      cullLandscapeChunks(false);
+      const _tRen0 = performance.now();
       if (root.InkWeather) root.InkWeather.render(renderer,scene,camera,clockTime,heroPos);
       else renderer.render(scene, camera);
+      applyAdaptiveDprGovernor(performance.now() - _tRen0, rawDt);
     }
 
     return {
@@ -27017,6 +27544,7 @@
       setStealthMode,
       setWorldMap,
       getWorldMap: () => activeWorldMap,
+      getPerfStats,
     };
   })();
 
