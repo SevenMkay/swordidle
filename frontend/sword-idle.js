@@ -8942,7 +8942,7 @@
     const inSpecialFight = Boolean(state.world.sword_tomb?.active_battle || state.world.endless_trial?.active);
     if (schedModeNow !== 'hunt' && !inSpecialFight) {
       root.WebGLInkStage?.pulseActivityAction?.();
-      toast(schedModeNow === 'meditate' ? '静室打坐中不可同时打怪，点左下「切境」可切回御敌斩妖' : '洞府采炼中不可同时打怪，点左下「切境」可切回御敌斩妖');
+      toast(schedModeNow === 'meditate' ? '静室修心中不可同时打怪，点左下「切境」可切回御敌斩妖' : '洞府采炼中不可同时打怪，点左下「切境」可切回御敌斩妖');
       return;
     }
     const cleave = triggerSlashVisual(true, angle);
@@ -11645,7 +11645,7 @@
       bodyHtml = `
         <div class="ink-card xx-card gf-section">
           <div class="v-card-head">
-            <span class="v-card-title">${uiIco('soul', 'jade', 'is-sm')}<span>本命吐纳主功法</span></span>
+            <span class="v-card-title">${uiIco('soul', 'jade', 'is-sm')}<span>本命修心主功法</span></span>
             <span class="v-pill is-jade">+${expHr >= 100 ? fmtNum(expHr) : expHr.toFixed(1).replace(/\.0$/, '')}修/时</span>
           </div>
           <div class="gf-card is-hero">
@@ -11661,7 +11661,7 @@
                 <strong class="gf-title">${esc(bt?.cult_art_name || '青云吐纳诀')}</strong>
                 <span class="v-pill is-jade">效率 +${artBonusPct}%</span>
               </div>
-              <div class="gf-desc">静修打坐或参悟可精进本命吐纳，每级永久提升吐纳修为速率 +4%（上限 Lv.${artMaxLv}）。</div>
+              <div class="gf-desc">斩妖、采炼、挂机与参悟皆可精进，每级永久提升全玩法修为速率 +4%（上限 Lv.${artMaxLv}）。</div>
               <div class="gf-prog-row">
                 <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${artPct}%"></div></div>
                 <span class="gf-prog-txt">熟练 ${artPct}%</span>
@@ -16629,8 +16629,8 @@
           state.gatherFilter = 'wood';
           switchTab('dongfu');
           renderDongfuTab();
-        } else if (stepId === 'g4_deposit' || gTarget === 'bag_deposit') {
-          state.bagSeg = 'inv';
+        } else if (stepId === 'g4_deposit' || gTarget === 'bag_deposit' || gTarget === 'bag_wh') {
+          state.bagSeg = 'wh';
           switchTab('bag');
           renderBagTab();
         } else if (stepId === 'g5_alchemy' || gTarget === 'dongfu_craft_cult_pill') {

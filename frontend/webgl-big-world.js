@@ -2027,21 +2027,24 @@
       if (_flashColor) _flashColor.set(flashHex);
     }
 
-    // 玩家状态与相机状态（高俯视水墨长卷全景镜头：~52°俯角，默认 camDist=57.5 缩小画面30%完整收入青云仙镇与远山）
-    const heroPos = THREE ? new THREE.Vector3(0, 0, 0) : { x: 0, y: 0, z: 0 };
+    // 玩家状态与相机状态（高俯视水墨长卷全景镜头：~52°俯角，sw167 默认 camDist=80.0 拉远主城全景、凸显网游群体氛围）
+    const DEFAULT_CAM_DIST = 80.0;
+    const TOWN_SPAWN_X = -2.4;
+    const TOWN_SPAWN_Z = -2.8;
+    const heroPos = THREE ? new THREE.Vector3(TOWN_SPAWN_X, 0, TOWN_SPAWN_Z) : { x: TOWN_SPAWN_X, y: 0, z: TOWN_SPAWN_Z };
     const heroVel = THREE ? new THREE.Vector3(0, 0, 0) : { x: 0, y: 0, z: 0 };
-    const camPos = THREE ? new THREE.Vector3(0, 57.5 * 0.78, 57.5 * 0.62) : { x: 0, y: 57.5 * 0.78, z: 57.5 * 0.62 };
-    const camLook = THREE ? new THREE.Vector3(0, 0.55, 0) : { x: 0, y: 0.55, z: 0 };
-    let cam2dX = 0;
-    let cam2dZ = 0;
+    const camPos = THREE ? new THREE.Vector3(TOWN_SPAWN_X, DEFAULT_CAM_DIST * 0.78, TOWN_SPAWN_Z + DEFAULT_CAM_DIST * 0.62) : { x: TOWN_SPAWN_X, y: DEFAULT_CAM_DIST * 0.78, z: TOWN_SPAWN_Z + DEFAULT_CAM_DIST * 0.62 };
+    const camLook = THREE ? new THREE.Vector3(TOWN_SPAWN_X, 0.55, TOWN_SPAWN_Z) : { x: TOWN_SPAWN_X, y: 0.55, z: TOWN_SPAWN_Z };
+    let cam2dX = TOWN_SPAWN_X;
+    let cam2dZ = TOWN_SPAWN_Z;
     let shake2dX = 0;
     let shake2dY = 0;
     const Y_SQUASH_2D = 0.64;
     const PERSP_K_2D = 0.004;
     const HORIZON_Y_RATIO_2D = 0.50;
-    let heroFacing = -Math.PI * 0.5; // 标准 XZ 极角 atan2(dz, dx)，默认朝北(-Z)
-    let heroYaw = Math.PI;           // Three.js rotation.y = atan2(dx, dz)
-    let camDist = 57.5;
+    let heroFacing = 0.62;           // 标准 XZ 极角，默认斜向主城广场与同城道友方向
+    let heroYaw = Math.atan2(Math.cos(0.62), Math.sin(0.62));
+    let camDist = DEFAULT_CAM_DIST;
     let inputVx = 0;
     let inputVz = 0;
     let moveTarget = null;           // { x, z } 点击寻路目标
@@ -6744,9 +6747,9 @@
       for (const child of scene.children.slice()) countryside.add(child);
       scene.add(countryside);
 
-      // 4.7 主角挂载根节点与脚底手绘破墨灵环
+      // 4.7 主角挂载根节点与脚底手绘破墨灵环（默认自然站立在主城青石广场侧畔，融入同城道友）
       heroRoot = new THREE.Group();
-      heroPos.set(0, terrainHeight(0, 0), 0);
+      heroPos.set(TOWN_SPAWN_X, terrainHeight(TOWN_SPAWN_X, TOWN_SPAWN_Z), TOWN_SPAWN_Z);
       heroRoot.position.copy(heroPos);
       scene.add(heroRoot);
 
@@ -12149,13 +12152,14 @@
     }
 
     function updatePeerSpeechBubble(p, text, sayAt) {
-      if (!p || !p.mesh || mode2D || !THREE) return;
+      const hostObj = p && (p.root3d || p.mesh);
+      if (!p || !hostObj || mode2D || !THREE) return;
       const clean = String(text || '').trim();
       const key = clean ? `${sayAt || 0}|${clean}` : '';
       if (p._speechKey === key) return;
       p._speechKey = key;
       if (p._speechSprite) {
-        p.mesh.remove(p._speechSprite);
+        hostObj.remove(p._speechSprite);
         if (p._speechSprite.material?.map) p._speechSprite.material.map.dispose();
         if (p._speechSprite.material) p._speechSprite.material.dispose();
         p._speechSprite = null;
@@ -12164,10 +12168,10 @@
       const tex = makeSpeechBubbleTexture(clean);
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
       const sp = new THREE.Sprite(mat);
-      sp.scale.set(4.6, 1.15, 1);
-      sp.position.set(0, 3.85, 0);
+      sp.scale.set(4.4, 1.08, 1);
+      sp.position.set(0, 3.65, 0);
       sp.renderOrder = 32;
-      p.mesh.add(sp);
+      hostObj.add(sp);
       p._speechSprite = sp;
     }
 
@@ -12344,6 +12348,176 @@
       if (!hasSupportPeer) {
         heroShield = 0;
         heroShieldTimer = 0;
+      }
+    }
+
+    // ==================== sw167: 主城网游同城道友氛围（仅安全区驻留/漫步/闲聊，绝不参与单刷战斗） ====================
+    const townCrowd = [];
+    const TOWN_CROWD_PRESETS = [
+      { id: 'tc_1', name: '青衫听雨', realm: '炼体五层', color: '#2b6b5c', swordShape: 'classic', x: 3.2, z: -4.2, facing: -2.4, stroll: false, lines: ['今日采了二十株灵草~', '灵仓直收材料真省心'] },
+      { id: 'tc_2', name: '墨竹剑客', realm: '炼气二层', color: '#3b5878', swordShape: 'wide', x: 5.1, z: -3.1, facing: 2.7, stroll: false, lines: ['有人组队刷幽篁竹海吗？', '刚淬炼出一把灵品飞剑！'] },
+      { id: 'tc_3', name: '云溪小道', realm: '炼体三层', color: '#4d6f56', swordShape: 'classic', x: -5.8, z: -6.2, facing: 0.9, stroll: true, ax: -5.8, az: -6.2, bx: 1.8, bz: -8.6, lines: ['老渔翁剑铺锻剑挺顺手', '墨溪水乡这风景真清雅'] },
+      { id: 'tc_4', name: '疏影横斜', realm: '炼气四层', color: '#7a4a5e', swordShape: 'slender', x: 6.8, z: -7.4, facing: -1.9, stroll: false, lines: ['先回村炼几炉聚气丹', '准备冲炼气五层啦'] },
+      { id: 'tc_5', name: '孤舟蓑笠', realm: '筑基一层', color: '#566473', swordShape: 'classic', x: 0.7, z: 6.2, facing: 1.55, stroll: false, lines: ['在码头听水声也涨剑意', '这波鱼汛不错'] },
+      { id: 'tc_6', name: '问剑南山', realm: '炼气三层', color: '#8f5236', swordShape: 'wide', x: -7.6, z: 1.8, facing: -0.45, stroll: true, ax: -7.6, az: 1.8, bx: -1.4, bz: -0.2, lines: ['待会儿去百草灵坡转转', '剑脉觉醒后舒服多了'] },
+      { id: 'tc_7', name: '清风徐来', realm: '炼体六层', color: '#2f6d6a', swordShape: 'slender', x: 7.4, z: 1.2, facing: -2.6, stroll: false, lines: ['聚气丹挂机炼着挺安逸', '师兄好剑法！'] },
+      { id: 'tc_8', name: '沧溟客',   realm: '炼气六层', color: '#42526b', swordShape: 'classic', x: -2.8, z: -9.8, facing: 1.3, stroll: false, lines: ['青云引气诀加全玩法修为美滋滋'] },
+      { id: 'tc_9', name: '踏雪寻梅', realm: '炼体四层', color: '#6b4c70', swordShape: 'slender', x: 2.6, z: 1.4, facing: -1.1, stroll: true, ax: 2.6, az: 1.4, bx: -3.2, bz: -5.8, lines: ['刚打完苔角灵鹿回村休整'] },
+      { id: 'tc_10', name: '竹林听风', realm: '筑基二层', color: '#356652', swordShape: 'classic', x: -9.6, z: -3.4, facing: 0.25, stroll: false, lines: ['道友安好，仙途顺遂'] },
+    ];
+    let _townCrowdChatTimer = 3.5;
+    let _townCrowdChatIdx = 0;
+
+    function initTownCrowd() {
+      if (townCrowd.length > 0) return;
+      for (let i = 0; i < TOWN_CROWD_PRESETS.length; i++) {
+        const sp = TOWN_CROWD_PRESETS[i];
+        const p = {
+          id: sp.id,
+          name: sp.name,
+          realm: sp.realm,
+          realmStage: realmNameToStage(sp.realm),
+          role: 'dps',
+          roleLabel: '剑修',
+          skillName: '',
+          swordShape: sp.swordShape || 'classic',
+          isYujian: realmNameToStage(sp.realm) >= 2,
+          color: sp.color,
+          isLive: true,
+          isTownVisitor: true,
+          hp: 100,
+          maxHp: 100,
+          shield: 0,
+          x: sp.x,
+          y: terrainHeight(sp.x, sp.z),
+          z: sp.z,
+          vx: 0,
+          vz: 0,
+          facing: sp.facing,
+          yaw: Math.atan2(Math.cos(sp.facing), Math.sin(sp.facing)),
+          phase: i * 1.37 + 0.4,
+          stroll: Boolean(sp.stroll),
+          ax: sp.ax ?? sp.x,
+          az: sp.az ?? sp.z,
+          bx: sp.bx ?? sp.x,
+          bz: sp.bz ?? sp.z,
+          strollToB: (i % 2) === 0,
+          pauseTimer: 2.0 + (i % 4) * 1.6,
+          lines: sp.lines || [],
+          speechTimer: 0,
+          root3d: null,
+          model3d: null,
+          hpBarGroup: null,
+          hpFill: null,
+          shieldFill: null,
+          shieldDomeMesh: null,
+          skillSprite: null,
+          skillMat: null,
+          nameSprite: null,
+          nameTex: null,
+          nameMat: null,
+        };
+        townCrowd.push(p);
+        if (!mode2D && scene) {
+          ensurePeer3DMesh(p);
+          if (p.hpBarGroup) p.hpBarGroup.visible = false;
+          if (p.model3d) p.model3d.rotation.y = p.yaw;
+          if (p.nameSprite) {
+            p.nameSprite.scale.set(p.nameSprite.scale.x * 1.24, p.nameSprite.scale.y * 1.24, 1);
+            p.nameSprite.position.y = 2.68;
+          }
+        }
+      }
+      // 开场随机 1 位广场道友轻语寒暄，登录即有鲜活网游气息
+      if (!mode2D && townCrowd.length > 0) {
+        const first = townCrowd[0];
+        if (first.lines.length) {
+          updatePeerSpeechBubble(first, first.lines[0], 1);
+          first.speechTimer = 6.5;
+        }
+      }
+    }
+
+    function updateTownCrowd(dt) {
+      if (!townCrowd.length) return;
+      const inTownView = !encounter && Math.hypot(heroPos.x, heroPos.z) < 58;
+      const ink = !mode2D ? getInkStage() : null;
+      const hasArticulated = Boolean(ink && typeof ink.animate3DSwordsman === 'function');
+
+      _townCrowdChatTimer -= dt;
+      if (inTownView && !mode2D && _townCrowdChatTimer <= 0) {
+        _townCrowdChatTimer = 6.2 + Math.random() * 4.5;
+        const speaker = townCrowd[_townCrowdChatIdx % townCrowd.length];
+        _townCrowdChatIdx = (_townCrowdChatIdx + 1) % townCrowd.length;
+        if (speaker && speaker.lines.length) {
+          const line = speaker.lines[Math.floor(Math.random() * speaker.lines.length)];
+          updatePeerSpeechBubble(speaker, line, Math.floor(clockTime * 10));
+          speaker.speechTimer = 5.4;
+        }
+      }
+
+      for (let i = 0; i < townCrowd.length; i++) {
+        const p = townCrowd[i];
+        if (p.root3d) {
+          p.root3d.visible = inTownView;
+        }
+        if (!inTownView) continue;
+
+        if (p.speechTimer > 0) {
+          p.speechTimer -= dt;
+          if (p.speechTimer <= 0) updatePeerSpeechBubble(p, '', 0);
+        }
+
+        let moveSpd = 0;
+        if (p.stroll) {
+          if (p.pauseTimer > 0) {
+            p.pauseTimer -= dt;
+          } else {
+            const tx = p.strollToB ? p.bx : p.ax;
+            const tz = p.strollToB ? p.bz : p.az;
+            const dx = tx - p.x;
+            const dz = tz - p.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < 0.45) {
+              p.strollToB = !p.strollToB;
+              p.pauseTimer = 3.2 + Math.random() * 3.8;
+            } else {
+              const spd = 1.65;
+              p.x += (dx / dist) * spd * dt;
+              p.z += (dz / dist) * spd * dt;
+              p.facing = Math.atan2(dz, dx);
+              const wantYaw = Math.atan2(Math.cos(p.facing), Math.sin(p.facing));
+              let dyaw = wantYaw - p.yaw;
+              while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+              while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+              p.yaw += dyaw * Math.min(1, dt * 6.0);
+              moveSpd = spd;
+            }
+          }
+        }
+        p.y = terrainHeight(p.x, p.z);
+        if (root.InkArchitecture && typeof root.InkArchitecture.walk === 'function') {
+          p.y += root.InkArchitecture.walk(p.x, p.z, activeWorldMap === 'fishing_village', p.y);
+        }
+        if (p.root3d) {
+          p.root3d.position.set(p.x, p.y, p.z);
+          if (p.model3d) {
+            p.model3d.rotation.y = p.yaw;
+            if (hasArticulated) {
+              try {
+                ink.animate3DSwordsman(p.model3d, clockTime + p.phase, {
+                  speed: moveSpd,
+                  isMoving: moveSpd > 0.2,
+                  isYujian: p.isYujian,
+                  isSlashing: false,
+                  slashT: 0,
+                  realmStage: p.realmStage,
+                });
+              } catch (_) {}
+            }
+          }
+          if (p.hpBarGroup) p.hpBarGroup.visible = false;
+        }
       }
     }
 
@@ -16680,8 +16854,8 @@
        8. 屏幕射线投射（地面点击寻路 + 鼠标指向挥斩；自动适配 3D 与 2D 模式）
        ---------------------------------------------------------------------- */
     function getPxPerUnit2D() {
-      const clamped = Math.max(26, Math.min(82, camDist));
-      return 700 / clamped; // 物理透视反比缩放：26->26.9, 默认 57.5->~12.17 px/unit（较原视角缩小30%）, 82->8.54
+      const clamped = Math.max(30, Math.min(118, camDist));
+      return 700 / clamped; // 物理透视反比缩放：30->23.3, 默认 80->8.75 px/unit（全景主城视角）, 118->5.93
     }
 
     function raycastScreenToGround(clientX, clientY) {
@@ -16862,8 +17036,8 @@
 
     function zoomBy(delta) {
       const d = Number(delta) || 0;
-      const step = Math.abs(d) > 10 ? Math.sign(d) * 2.2 : d;
-      camDist = Math.max(26, Math.min(82, camDist + step));
+      const step = Math.abs(d) > 10 ? Math.sign(d) * 2.6 : d;
+      camDist = Math.max(30, Math.min(118, camDist + step));
     }
 
     function cleaveDirection(angleRad, dmg, crit, color1, color2, vfxOpts) {
@@ -18308,6 +18482,8 @@
       }
       base.groundDropCount = visDropCount;
       base.bossChestCount = bossChests.length;
+      base.camDist = Math.round(camDist * 10) / 10;
+      base.townCrowdCount = townCrowd.length;
       base.hideJunkDrops = hideJunkDrops;
       return base;
     }
@@ -19746,10 +19922,10 @@
             }
 
             scene = new THREE.Scene();
-            scene.fog = new THREE.Fog('#ece5d6', camDist + 92, camDist + 295);
-            camera = new THREE.PerspectiveCamera(26, 16 / 9, 0.5, 1150);
-            camPos.set(0, camDist * 0.78, camDist * 0.62);
-            camLook.set(0, 0.55, 0);
+            scene.fog = new THREE.Fog('#ece5d6', camDist + 112, camDist + 335);
+            camera = new THREE.PerspectiveCamera(26, 16 / 9, 0.5, 1250);
+            camPos.set(TOWN_SPAWN_X, camDist * 0.78, TOWN_SPAWN_Z + camDist * 0.62);
+            camLook.set(TOWN_SPAWN_X, 0.55, TOWN_SPAWN_Z);
             camera.position.copy(camPos);
             camera.lookAt(camLook);
 
@@ -19761,6 +19937,8 @@
             populateInitialMobs();
             // 默认纯独行修仙：coopPeers 保持空置，仅在组队显式调用 syncPeers(nonEmpty) 后渲染道友
             for (let i = 0; i < coopPeers.length; i++) ensurePeer3DMesh(coopPeers[i]);
+            // sw167: 初始化安全主城同城道友群体（仅安全区视觉网游氛围，不参战）
+            initTownCrowd();
             resize();
             attachWindowListeners();
             root.addEventListener('hero-skin-change', rebuildHeroModel);
@@ -25143,8 +25321,8 @@
 
       if (!mode2D) {
         _fogCol.copy(_fogPeace).lerp(_fogDanger, dangerLerp).lerp(_fogStealth, stealthLerp * 0.72).lerp(_fogStorm, worldStormFactor * 0.76);
-        const dynFogNear = camDist + 76;
-        const dynFogFar = dynFogNear + 150;
+        const dynFogNear = camDist + 96;
+        const dynFogFar = dynFogNear + 185;
         if (scene && scene.fog) {
           scene.fog.color.copy(_fogCol);
           scene.fog.near = dynFogNear;
@@ -26146,7 +26324,11 @@
                 const mobTierDiff = Math.max(dangerState.dangerDiff, (m.reqStage || 0) - cfgRealmStage);
                 effDangerLv = mobTierDiff >= 2 ? 3 : mobTierDiff === 1 ? 2 : 1;
                 if (effDangerLv === 1) {
-                  hitPct = 0.014 + Math.random() * 0.008; // 适宜: 1.4%~2.2% 最大生命
+                  // sw167: 降低首图/炼体初境小怪攻击力，保证新手单刷平稳流畅
+                  const isRookieMob = Number(m.reqStage || 0) === 0 && !m.elite;
+                  hitPct = isRookieMob
+                    ? (0.0065 + Math.random() * 0.004)
+                    : (0.014 + Math.random() * 0.008);
                 } else if (effDangerLv === 2) {
                   hitPct = 0.08 + Math.random() * 0.04; // 凶险: 8%~12% 最大生命
                 } else {
@@ -26481,8 +26663,9 @@
         updateCombatFeelVfx3D();
       }
 
-      // 10.6B 同屏共战道友游走、对敌挥斩与动画更新（3D 与 2D 共享）
+      // 10.6B 同屏共战道友游走、对敌挥斩与动画更新 + 主城安全区网游同城道友氛围（3D 与 2D 共享）
       updateCoopPeers(dt);
+      updateTownCrowd(dt);
 
       // 10.6C 小队阵法脚下淡墨虚影质心实时跟随更新（3D 与 2D 共享，60fps 零每帧分配）
       updateSquadFormationAura(dt);

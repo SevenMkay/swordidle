@@ -1025,9 +1025,9 @@ GUIDE8_STEPS: list[dict] = [
     {
         "id": "g4_deposit",
         "no": 4,
-        "title": "存入洞府灵仓",
-        "desc": "打开【行囊】点击「一键全部存入灵仓」，加工时可自动联动取料",
-        "target": "bag_deposit",
+        "title": "查验洞府灵仓",
+        "desc": "采集所得灵材已自动直入【洞府灵仓】，打开【行囊 → 洞府灵仓】可随时查验，炼丹锻器将自动取料",
+        "target": "bag_wh",
         "target_tab": "bag",
         "reward_gold": 50,
         "goal": 1,

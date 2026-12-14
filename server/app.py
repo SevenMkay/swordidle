@@ -5382,7 +5382,10 @@ class SwordWorldEngine:
         cur_hp = max_hp if st.get("hp") is None else max(1, min(max_hp, int(st["hp"])))
         mit = _BC.defense_mitigation(stats["ac_max"], r_stage)
         dr = max(0.25, 1.0 - float(stats.get("team_dr_pct", 0)) / 100.0)
-        raw = max(1, int(round(float(mob_atk) * mit * dr * random.uniform(0.90, 1.10))))
+        raw_f = float(mob_atk) * mit * dr * random.uniform(0.90, 1.10)
+        if not is_boss and str(st.get("area") or "") == "0:稻草人":
+            raw_f *= 0.52
+        raw = (1 if random.random() < raw_f else 0) if raw_f < 1.0 else max(1, int(round(raw_f)))
         shield = max(0, int(st.get("shield", 0)))
         if shield >= raw:
             st["shield"] = shield - raw
@@ -5630,12 +5633,12 @@ class SwordWorldEngine:
         tier_name = XIANXIA_TIER_NAMES[max(0, min(len(XIANXIA_TIER_NAMES) - 1, tier))]
 
         xx_st = _XX_ENG.ensure_xx_state(st)
-        _XX_ENG.add_item(xx_st, r_stage, mat_id, qty, quality=qual, prefer_warehouse=False)
+        _XX_ENG.add_item(xx_st, r_stage, mat_id, qty, quality=qual, prefer_warehouse=True)
 
         sand_tail = ""
         if elite:
             sand_qty = 2 if tier >= 3 else 1
-            _XX_ENG.add_item(xx_st, r_stage, sand_id, sand_qty, quality="common", prefer_warehouse=False)
+            _XX_ENG.add_item(xx_st, r_stage, sand_id, sand_qty, quality="common", prefer_warehouse=True)
             sand_name = str((_XX_CAT.ITEMS.get(sand_id) or {}).get("name", "淬火砂"))
             sand_tail = f" · {sand_name}×{sand_qty}"
 
@@ -5648,7 +5651,7 @@ class SwordWorldEngine:
             slot="锻材",
             affix_summary=aff_summary,
         )
-        self._log(f"斩妖拾得锻材「{display_name}」({tier_name}){sand_tail}，已收入行囊（成品装备请前往洞府锻造）。")
+        self._log(f"斩妖拾得锻材「{display_name}」({tier_name}){sand_tail}，已直入洞府灵仓（成品装备请前往洞府锻造）。")
         return {
             "id": f"mat_{mat_id}_{secrets.token_hex(3)}",
             "item_id": mat_id,

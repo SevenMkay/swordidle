@@ -348,15 +348,21 @@ def _inc_commission(xx: dict, kind: str, amount: int = 1) -> None:
     comm["progress"][kind] = int(comm["progress"].get(kind, 0)) + int(amount)
 
 
+_WAREHOUSE_DIRECT_CATS = frozenset({
+    "herb", "wood", "ore", "fish", "mat", "ingot", "essence", "sand",
+    "exotic", "treasure", "repair", "junk",
+})
+
+
 def add_item(
     xx: dict,
     stage: int,
     item_id: str,
     qty: int = 1,
     quality: str = "common",
-    prefer_warehouse: bool = False,
+    prefer_warehouse: bool | None = None,
 ) -> dict:
-    """Add item to inventory (auto-overflow to warehouse when 28 slots full)."""
+    """Add item to warehouse (auto-direct for gathered/crafting materials) or inventory."""
     qty = max(0, int(qty))
     if qty <= 0 or item_id not in CAT.ITEMS:
         return {"to_inv": 0, "to_wh": 0, "overflowed": False}
@@ -366,10 +372,23 @@ def add_item(
     wh = xx.setdefault("warehouse", {})
     wh_cap = warehouse_max_slots(xx)
 
+    if prefer_warehouse is None:
+        item_cat = str((CAT.ITEMS.get(item_id) or {}).get("cat") or "")
+        prefer_warehouse = item_cat in _WAREHOUSE_DIRECT_CATS
+
     if prefer_warehouse:
         if key in wh or wh_used_slots(xx) < wh_cap:
             wh[key] = int(wh.get(key, 0)) + qty
             return {"to_inv": 0, "to_wh": qty, "overflowed": False}
+        # Warehouse full: gracefully fall back to inventory instead of losing items
+        cap_fb = max(1, _stack_cap_for(item_id, stage))
+        cur_inv_fb = int(inv.get(key, 0))
+        cur_slots_fb = inv_used_slots(xx, stage)
+        cur_ks = int(math.ceil(cur_inv_fb / float(cap_fb))) if cur_inv_fb > 0 else 0
+        new_ks = int(math.ceil((cur_inv_fb + qty) / float(cap_fb)))
+        if cur_slots_fb + (new_ks - cur_ks) <= inventory_max_slots(xx):
+            inv[key] = cur_inv_fb + qty
+            return {"to_inv": qty, "to_wh": 0, "overflowed": True}
         return {"to_inv": 0, "to_wh": 0, "overflowed": True}
 
     cap = max(1, _stack_cap_for(item_id, stage))
@@ -2754,11 +2773,19 @@ def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: floa
         if combo_active and combo and combo["id"] == "fire_earth":
             dr_mult *= 0.90
 
-        inc = max(1, int(round(mob_atk * mit * g_mult * slow_red * dr_mult * random.uniform(0.90, 1.10))))
-        if combo_active and combo and combo["id"] == "earth_water":
+        raw_inc = mob_atk * mit * g_mult * slow_red * dr_mult * random.uniform(0.90, 1.10)
+        if area_id == "0:稻草人":
+            raw_inc *= 0.52
+        if raw_inc < 1.0:
+            inc = 1 if random.random() < raw_inc else 0
+        else:
+            inc = max(1, int(round(raw_inc)))
+        if inc > 0 and combo_active and combo and combo["id"] == "earth_water":
             st["shield"] = min(max_hp, int(st.get("shield", 0)) + max(1, int(round(inc * 0.12))))
         sh = int(st.get("shield", 0))
-        if sh >= inc:
+        if inc <= 0:
+            pass
+        elif sh >= inc:
             st["shield"] = sh - inc
         else:
             st["shield"] = 0
@@ -3104,7 +3131,10 @@ def compute_hunt_preview(engine: object, st: dict, area_id: str) -> dict:
     g_mult = 1.15 if (primary and CAT.ELEMENT_CTR.get(beast_el) == primary) else (
         0.85 if (primary and CAT.ELEMENT_CTR.get(primary) == beast_el) else 1.0
     )
-    dmg_per_hit = max(1.0, float(area.get("atk", 5)) * mit * g_mult)
+    raw_hit = float(area.get("atk", 5)) * mit * g_mult
+    if area_id == "0:稻草人":
+        raw_hit *= 0.52
+    dmg_per_hit = max(0.35, raw_hit)
     hits_taken_per_kill = max(0.0, hits_to_kill - 1.0)
     dmg_per_hr = dmg_per_kill = dmg_per_hit * hits_taken_per_kill
     dmg_per_hr = dmg_per_kill * kills_per_hr
@@ -3472,7 +3502,12 @@ def evaluate_guide8(st: dict, xx: dict) -> dict:
         elif sid == "g3_wood":
             cur, goal = min(2, int(cnt.get("wood_gathered", 0))), 2
         elif sid == "g4_deposit":
-            cur, goal = (1 if int(cnt.get("deposited", 0)) >= 1 else 0), 1
+            wh_ready = (
+                int(cnt.get("deposited", 0)) >= 1
+                or wh_used_slots(xx) >= 2
+                or (int(cnt.get("herb_gathered", 0)) >= 1 and int(cnt.get("wood_gathered", 0)) >= 1 and wh_used_slots(xx) >= 1)
+            )
+            cur, goal = (1 if wh_ready else 0), 1
         elif sid == "g5_alchemy":
             cur, goal = (1 if int(cnt.get("crafted_cult_pill", 0)) >= 1 else 0), 1
         elif sid == "g6_meditate":
@@ -4750,7 +4785,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             consume_item(xx, "manual_sword_scroll", qty=1, include_warehouse=True, respect_locks=True)
             cult["art_lv"] = art_lv + 1
             cult["art_xp"] = 0.0
-            msg = f"📖 研读「上古剑诀残卷」，《{art_name}》顿悟突破至 Lv.{art_lv + 1}（吐纳效率 +{(art_lv) * 4}%）！"
+            msg = f"📖 研读「上古剑诀残卷」，《{art_name}》顿悟突破至 Lv.{art_lv + 1}（全玩法修为 +{(art_lv) * 4}%）！"
             engine._log(msg)
             return True, msg, extra
         gold_cost = int(round(120.0 * (1.35 ** (art_lv - 1))))
@@ -4759,7 +4794,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         st["gold"] = int(st.get("gold", 0)) - gold_cost
         cult["art_lv"] = art_lv + 1
         cult["art_xp"] = 0.0
-        msg = f"✨ 凝神参悟《{art_name}》，功法晋升至 Lv.{art_lv + 1}（吐纳效率 +{(art_lv) * 4}%）！"
+        msg = f"✨ 凝神参悟《{art_name}》，功法晋升至 Lv.{art_lv + 1}（全玩法修为 +{(art_lv) * 4}%）！"
         engine._log(msg)
         return True, msg, extra
 

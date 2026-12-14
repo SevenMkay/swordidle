@@ -83,7 +83,7 @@ SECT_TECH_SPECS: list[dict[str, Any]] = [
         "per_lv_pct": 2.0,
         "base_cost": 60,
         "step_cost": 45,
-        "desc": "永久提升吐纳与挂机修为速率 +2%/级（退宗保留）",
+        "desc": "永久提升全玩法（斩妖/采炼/挂机）修为速率 +2%/级（退宗保留）",
     },
     {
         "id": "tech_atk",

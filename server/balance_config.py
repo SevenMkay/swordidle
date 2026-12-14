@@ -537,6 +537,14 @@ def _area_entry(
     stage_scale = 1.0 + stage * 0.12
     hp_base = anc["base_atk"] * (60.5 if elite else 32.5) * tier_mult * stage_scale
     atk_base = anc["base_atk"] * (0.29 if elite else 0.20) * tier_mult * stage_scale
+    # sw167: Ease the first solo hunt spot (0:稻草人) and early Ring-1 rookie mobs so new players can solo comfortably
+    if key == "0:稻草人":
+        hp_base *= 0.72
+        atk_base *= 0.45
+    elif key == "0:蛤蟆":
+        atk_base *= 0.65
+    elif stage == 0 and not elite:
+        atk_base *= 0.78
     # Strictly monotonic gentle per-kill EXP & Gold curve scaled proportionally (3.6x normal / 4.5x elite)
     _stage_exp_gold = {
         0: (1.5, 2.2),
@@ -561,8 +569,8 @@ def _area_entry(
         "lv": lv_label,
         "mob_realm": mob_realm,
         "mob_realm_stage": stage,
-        "hp": max(120, int(round(hp_base))),
-        "atk": max(2, int(round(atk_base))),
+        "hp": max(110, int(round(hp_base))),
+        "atk": max(1, int(round(atk_base))),
         "exp": exp_val,
         "gold": gold_val,
         "elite": elite,

@@ -1522,7 +1522,7 @@
   }
 
   const PAGE_TITLES = {
-    0: '墨鱼修仙 · 山海大世界',
+    0: '墨鱼修仙',
     2: 'Q4 研发进度与集群监控报表 — 研发效能监控台',
   };
 
@@ -5554,10 +5554,10 @@
     },
     g4_deposit: {
       chop: '第 肆 步',
-      lore: '「随身行囊仅二十八格，久行易满；洞府百格灵仓则可安放万材，且炼丹锻器可直接取用仓中灵物。」',
-      directive: '点击下方按钮打开 <strong>【行囊】</strong>，点击任意材料的 <strong>「存仓」</strong> 或顶部 <strong>「一键存材」</strong> 即可完成。',
-      cta: '立即前往 · 存入灵仓',
-      spotSelector: '[data-xx-deposit-all], [data-xx-deposit]',
+      lore: '「随身行囊主放丹药与法宝，洞府百格灵仓则自动收纳全部采集与锻造灵材，炼丹锻器可直接取用仓中灵物。」',
+      directive: '采集所得灵草与灵松木已自动直入 <strong>【行囊 → 洞府灵仓】</strong>，点击下方按钮可随时前往查验并领取本步赏赐。',
+      cta: '立即前往 · 查验灵仓',
+      spotSelector: '[data-bag-seg="wh"]',
     },
     g5_alchemy: {
       chop: '第 伍 步',
@@ -5932,7 +5932,7 @@
       return;
     }
     if (id === 'g4_deposit') {
-      state.bagSeg = 'inv';
+      state.bagSeg = 'wh';
       openDrawer('bag');
       renderDrawer(true);
       return;
@@ -9888,7 +9888,7 @@
 
         <section class="web-core-card xx-card gf-section">
           <div class="v-card-head">
-            <div class="v-card-title">${uiIcoBox('realm', 'jade')}<span>本命吐纳主功法</span></div>
+            <div class="v-card-title">${uiIcoBox('realm', 'jade')}<span>本命修心主功法</span></div>
             <span class="v-pill is-jade">+${expPerHr >= 100 ? fmtNum(expPerHr) : expPerHr.toFixed(1).replace(/\.0$/, '')} 修/时</span>
           </div>
 
@@ -9905,7 +9905,7 @@
                 <strong class="gf-title">${esc(bt.cult_art_name || '青云吐纳诀')}</strong>
                 <span class="v-pill is-jade">效率 +${artBonusPct}%</span>
               </div>
-              <div class="gf-desc">静修打坐或参悟残卷可精进本命吐纳，每级永久提升吐纳修为速率 +4%（当前上限 Lv.${artMaxLv}）。</div>
+              <div class="gf-desc">斩妖、采炼、挂机与参悟残卷皆可精进，每级永久提升全玩法修为获取速率 +4%（当前上限 Lv.${artMaxLv}）。</div>
               <div class="gf-prog-row">
                 <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${artPct}%"></div></div>
                 <span class="gf-prog-txt">熟练 ${artPct}%</span>
@@ -10583,7 +10583,7 @@
     if (document.activeElement?.matches?.('[data-xx-ing-qual]')) return;
     const w = state.world;
     const xx = w.xx || {};
-    const sched = xx.schedule || { mode: 'meditate', label: '吐纳打坐', progress_pct: 0, remaining_count: 0, exp_per_hr: 0, shelved: null, queue: [] };
+    const sched = xx.schedule || { mode: 'meditate', label: '静室吐纳', progress_pct: 0, remaining_count: 0, exp_per_hr: 0, shelved: null, queue: [] };
     const lifeSkills = xx.life_skills || {};
     const gatherNodes = Array.isArray(xx.gather_nodes) ? xx.gather_nodes : [];
     const craftRecipes = Array.isArray(xx.craft_recipes) ? xx.craft_recipes : [];
