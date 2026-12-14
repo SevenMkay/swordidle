@@ -13304,11 +13304,11 @@
     }
 
     const html = `
-      <div class="df-top-nav" role="tablist" aria-label="洞府四大分页">
-        <button type="button" class="df-top-tab ${page === 'schedule' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'schedule'}" data-df-page="schedule">日程${soulQuestActive ? '<i class="df-tab-dot"></i>' : ''}</button>
-        <button type="button" class="df-top-tab ${page === 'gather' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'gather'}" data-df-page="gather">五艺</button>
-        <button type="button" class="df-top-tab ${page === 'craft' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'craft'}" data-df-page="craft">四司</button>
-        <button type="button" class="df-top-tab ${page === 'furnace' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'furnace'}" data-df-page="furnace">开炉${catsOwned.length ? '<i class="df-tab-dot"></i>' : ''}</button>
+      <div class="seg-switch cols-4 xx-top-seg" role="tablist" aria-label="洞府分页">
+        <button type="button" class="seg-btn ${page === 'schedule' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'schedule' ? 'true' : 'false'}" data-df-page="schedule">日程${soulQuestActive ? '·!' : ''}</button>
+        <button type="button" class="seg-btn ${page === 'gather' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'gather' ? 'true' : 'false'}" data-df-page="gather">五艺</button>
+        <button type="button" class="seg-btn ${page === 'craft' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'craft' ? 'true' : 'false'}" data-df-page="craft">四司</button>
+        <button type="button" class="seg-btn ${page === 'furnace' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'furnace' ? 'true' : 'false'}" data-df-page="furnace">开炉${catsOwned.length ? '·!' : ''}</button>
       </div>
       ${pageBodyHtml}
     `;

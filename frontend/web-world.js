@@ -10775,11 +10775,11 @@
     };
 
     const topNavHtml = `
-      <div class="df-top-nav" role="tablist" aria-label="洞府四大分页">
-        <button type="button" class="df-top-tab ${page === 'schedule' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'schedule'}" data-df-page="schedule">日程${soulQuestActive ? '<i class="df-tab-dot"></i>' : ''}</button>
-        <button type="button" class="df-top-tab ${page === 'gather' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'gather'}" data-df-page="gather">五艺</button>
-        <button type="button" class="df-top-tab ${page === 'craft' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'craft'}" data-df-page="craft">四司</button>
-        <button type="button" class="df-top-tab ${page === 'furnace' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'furnace'}" data-df-page="furnace">开炉${catsOwned.length ? '<i class="df-tab-dot"></i>' : ''}</button>
+      <div class="web-seg-bar is-4 cult-seg-bar" role="tablist" aria-label="洞府分页">
+        <button type="button" class="web-seg-btn ${page === 'schedule' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'schedule'}" data-df-page="schedule"><span>日程</span>${soulQuestActive ? '<i class="cult-tab-dot is-crimson" aria-hidden="true"></i>' : ''}</button>
+        <button type="button" class="web-seg-btn ${page === 'gather' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'gather'}" data-df-page="gather"><span>五艺</span></button>
+        <button type="button" class="web-seg-btn ${page === 'craft' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'craft'}" data-df-page="craft"><span>四司</span></button>
+        <button type="button" class="web-seg-btn ${page === 'furnace' ? 'is-active' : ''}" role="tab" aria-selected="${page === 'furnace'}" data-df-page="furnace"><span>开炉</span>${catsOwned.length ? '<i class="cult-tab-dot is-jade" aria-hidden="true"></i>' : ''}</button>
       </div>
     `;
 
