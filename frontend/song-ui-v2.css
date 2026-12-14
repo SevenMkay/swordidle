@@ -6586,6 +6586,125 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   100% { opacity: 1; transform: translateY(0); }
 }
 
+/* ==================== sw171: PixelFX (patch-gg/pixelfx) 21帧像素卡牌特效与碰撞动画 ==================== */
+.cc-card,
+.ra-cc-boss,
+.ra-cc-mem {
+  overflow: visible !important;
+}
+.pfx-sprite {
+  position: absolute;
+  z-index: 18;
+  top: 46%;
+  left: 50%;
+  width: var(--pfx-span, 136%);
+  max-width: 196px;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+  background-image: var(--pfx-image);
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: 2100% 100%;
+  /* 宣纸浅底高对比像素显影：墨韵微描边 + 色光外晕（绝不用 screen 混合防止浅底泛白隐身） */
+  filter: drop-shadow(0 0 1.5px rgba(24, 18, 12, 0.72)) drop-shadow(0 0 7px var(--pfx-glow, #d98a22)) contrast(1.16) saturate(1.32);
+  animation:
+    pfx-strip-frames var(--pfx-duration, 340ms) steps(20, end) var(--pfx-delay, 0ms) forwards,
+    pfx-strip-pop var(--pfx-duration, 340ms) cubic-bezier(0.22, 1, 0.36, 1) var(--pfx-delay, 0ms) forwards;
+}
+.pfx-sprite.is-luminous {
+  filter: drop-shadow(0 0 2px rgba(28, 18, 12, 0.78)) drop-shadow(0 0 9px var(--pfx-glow, #e86b24)) contrast(1.22) saturate(1.42);
+}
+.pfx-sprite.is-crit {
+  filter: drop-shadow(0 0 2px rgba(32, 16, 10, 0.85)) drop-shadow(0 0 12px #d98218) drop-shadow(0 0 5px var(--pfx-glow, #ff5e2b)) contrast(1.26) saturate(1.48);
+}
+.pfx-sprite.is-ult {
+  max-width: 220px;
+  filter: drop-shadow(0 0 2.5px rgba(26, 14, 10, 0.88)) drop-shadow(0 0 14px #c93822) drop-shadow(0 0 7px var(--pfx-glow, #f59e2d)) contrast(1.28) saturate(1.52);
+}
+@keyframes pfx-strip-frames {
+  to { background-position: 100% 0; }
+}
+@keyframes pfx-strip-pop {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.74); }
+  12%  { opacity: 1; transform: translate(-50%, -50%) scale(1.14); }
+  76%  { opacity: 1; transform: translate(-50%, -50%) scale(1.02); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.08); }
+}
+
+/* 真实卡面物理撞击：蓄力回拉 -> 高速撞向目标边缘 -> 顿帧定格 -> 弹性回位 */
+.is-pfx-lunge {
+  z-index: 15 !important;
+  animation: pfx-card-lunge 430ms cubic-bezier(0.22, 0.9, 0.28, 1) !important;
+}
+@keyframes pfx-card-lunge {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  18%  { transform: translate3d(calc(var(--pfx-dx, 0px) * -0.10), calc(var(--pfx-dy, -24px) * -0.14), 0) scale(0.95); }
+  36%  { transform: translate3d(var(--pfx-dx, 0px), var(--pfx-dy, -24px), 0) scale(1.07); }
+  50%  { transform: translate3d(var(--pfx-dx, 0px), var(--pfx-dy, -24px), 0) scale(1.04); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+.is-pfx-cast {
+  z-index: 14 !important;
+  animation: pfx-card-cast 400ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+@keyframes pfx-card-cast {
+  0%   { transform: translateY(0) scale(1); box-shadow: 0 3px 8px rgba(20, 17, 13, 0.08); }
+  32%  { transform: translateY(-7px) scale(1.06); box-shadow: 0 8px 18px rgba(196, 142, 44, 0.36); }
+  100% { transform: translateY(0) scale(1); box-shadow: 0 3px 8px rgba(20, 17, 13, 0.08); }
+}
+.is-pfx-recoil {
+  animation: pfx-card-recoil 295ms cubic-bezier(0.18, 0.9, 0.32, 1) !important;
+}
+@keyframes pfx-card-recoil {
+  0%   { transform: translate3d(0, 0, 0) scale(1); filter: brightness(1); }
+  18%  { transform: translate3d(-4px, -7px, 0) scale(0.94); filter: brightness(1.38) contrast(1.12); border-color: #c83224; }
+  42%  { transform: translate3d(4px, -3px, 0) scale(0.97); filter: brightness(1.15); }
+  72%  { transform: translate3d(-2px, 1px, 0) scale(0.99); filter: brightness(1.04); }
+  100% { transform: translate3d(0, 0, 0) scale(1); filter: brightness(1); }
+}
+.is-pfx-ko {
+  animation: pfx-card-ko 420ms ease-out !important;
+}
+@keyframes pfx-card-ko {
+  0%   { transform: scale(1); filter: brightness(1.4); }
+  26%  { transform: translateY(-10px) scale(0.88) rotate(-4deg); filter: brightness(1.6) saturate(0.25); opacity: 0.48; }
+  65%  { transform: translateY(2px) scale(0.96); opacity: 0.85; }
+  100% { transform: scale(1); filter: brightness(1); opacity: 1; }
+}
+.is-pfx-buff {
+  animation: pfx-card-buff 360ms ease-out !important;
+}
+@keyframes pfx-card-buff {
+  0%   { transform: scale(1); }
+  35%  { transform: translateY(-4px) scale(1.05); box-shadow: 0 0 14px rgba(47, 158, 102, 0.42); }
+  100% { transform: scale(1); }
+}
+.is-pfx-shake {
+  animation: pfx-arena-shake 240ms ease-out;
+}
+.is-pfx-shake-big {
+  animation: pfx-arena-shake-big 340ms ease-out;
+}
+@keyframes pfx-arena-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-3px, 2px, 0); }
+  55% { transform: translate3d(3px, -2px, 0); }
+  80% { transform: translate3d(-1px, 1px, 0); }
+}
+@keyframes pfx-arena-shake-big {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-5px, 3px, 0); }
+  45% { transform: translate3d(5px, -3px, 0); }
+  70% { transform: translate3d(-3px, 2px, 0); }
+  88% { transform: translate3d(2px, -1px, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pfx-sprite { display: none !important; }
+}
+
 /* 轻量纯 CSS + SVG 施法特效（0 GPU 粒子负担） */
 .cc-fx-svg {
   position: absolute;

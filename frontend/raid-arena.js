@@ -600,7 +600,7 @@
       return eff;
     }
 
-    function flashMemberSkill(m, tag) {
+    function flashMemberSkill(m, tag, fxArt = '') {
       if (!m) return;
       m.lunge = 0.28;
       m.skillTag = tag;
@@ -609,11 +609,33 @@
         const cardEl = el.querySelector(`#ra-ccm-${m.idx}`);
         const tagEl = el.querySelector(`#ra-ccm-tag-${m.idx}`);
         if (tagEl) tagEl.textContent = tag;
-        if (cardEl) {
+        if (cardEl && root.InkPixelFx && fxArt) {
+          root.InkPixelFx.playOnCard(cardEl, fxArt, { scale: 1.05 });
+        } else if (cardEl) {
           cardEl.classList.add('is-lunge');
           setTimeout(() => cardEl.classList.remove('is-lunge'), 220);
         }
       }
+    }
+
+    function playRaidCardStrike(caster, art, isCast = true, isCrit = false, isUlt = false) {
+      if (!cardMode || !root.InkPixelFx || !ccBossEl) return;
+      const srcEl = caster ? el.querySelector(`#ra-ccm-${caster.idx}`) : null;
+      root.InkPixelFx.choreographStrike({
+        arenaEl: cardStage,
+        attackerEl: srcEl,
+        targetEls: [ccBossEl],
+        art: art || 'slash',
+        isCast,
+        isCrit,
+        isUlt,
+      });
+    }
+
+    function playRaidCardSupport(art) {
+      if (!cardMode || !root.InkPixelFx) return;
+      const cards = members.map((m) => el.querySelector(`#ra-ccm-${m.idx}`)).filter(Boolean);
+      root.InkPixelFx.choreographSupport({ targetEls: cards, art });
     }
 
     function pushLog(msg) {
@@ -679,6 +701,8 @@
         cds.shield = 9.5;
         const tk = members.find((m) => m.role === 'tank') || members[1] || members[0];
         flashMemberSkill(tk, '🛡玄岳盾');
+        playRaidCardSupport('ward');
+        playRaidCardStrike(tk, 'slash', false, !isAuto, false);
         members.forEach((m, i) => {
           m.shield = m.maxHp * 0.38;
           const p = getMemberPos(i, w, h);
@@ -698,6 +722,8 @@
         cds.cleanse = 9.5;
         const hl = members.find((m) => m.role === 'healer') || members[2] || members[0];
         flashMemberSkill(hl, '💚净灵回春');
+        playRaidCardSupport('heal');
+        playRaidCardStrike(hl, 'frost', true, !isAuto, false);
         const hadPoison = members.some((m) => m.poison > 0);
         members.forEach((m, i) => {
           m.poison = 0;
@@ -719,6 +745,7 @@
         cds.aoe = 8.0;
         const aoeM = members.find((m) => m.role === 'aoe' || m.role === 'burst') || members[4] || members[0];
         flashMemberSkill(aoeM, '🌪疾风剑雨');
+        playRaidCardStrike(aoeM, 'lightning', true, true, false);
         const hadAdds = adds.length > 0;
         adds.forEach((ad) => {
           spawnRipple(ad.x * w, ad.y * h, 46, '#d98a22');
@@ -741,8 +768,10 @@
         screenShake = 12;
         bossShield = 0;
         const ultDmg = applyBossDamage(totalDealt * 0.145 * manualMult, `🔥 ${prefix}五人八卦合击`, true);
+        const selfM = members.find((m) => m.isPlayer) || members[0];
+        playRaidCardStrike(selfM, 'arcane', true, true, true);
         members.forEach((m, i) => {
-          flashMemberSkill(m, '⚡八卦合击');
+          flashMemberSkill(m, '⚡八卦合击', m !== selfM ? 'charge' : '');
           const p = getMemberPos(i, w, h);
           projectiles.push({ x: p.x, y: p.y - 12, tx: bp.x, ty: bp.y, p: 0, col: m.col, size: 12, isUlt: true });
         });
@@ -757,6 +786,7 @@
       manualStrikeCd = 0.42;
       const selfM = members.find((m) => m.isPlayer) || members[0];
       flashMemberSkill(selfM, '⚔御剑破锋');
+      playRaidCardStrike(selfM, 'slash', false, true, false);
       const w = canvas.clientWidth || 640;
       const h = canvas.clientHeight || 320;
       const bp = getBossPos(w, h);
@@ -847,15 +877,16 @@
         if (m.autoSkillCd <= 0) {
           m.autoSkillCd = 4.6 + Math.random() * 2.4;
           const skMap = {
-            tank: ['🛡玄岳裂地', 0.014],
-            healer: ['💚青莲剑诀', 0.012],
-            buff: ['✨离火增伤阵', 0.016],
-            aoe: ['🌪万剑归宗', 0.022],
-            burst: ['🔥天火斩', 0.025],
-            balanced: ['⚔太虚剑气', 0.018],
+            tank: ['🛡玄岳裂地', 0.014, 'slash'],
+            healer: ['💚青莲剑诀', 0.012, 'frost'],
+            buff: ['✨离火增伤阵', 0.016, 'fire'],
+            aoe: ['🌪万剑归宗', 0.022, 'lightning'],
+            burst: ['🔥天火斩', 0.025, 'fire'],
+            balanced: ['⚔太虚剑气', 0.018, 'arcane'],
           };
-          const [skName, skRatio] = skMap[m.role] || skMap.balanced;
+          const [skName, skRatio, skArt] = skMap[m.role] || skMap.balanced;
           flashMemberSkill(m, skName);
+          playRaidCardStrike(m, skArt, skArt !== 'slash', false, false);
           if (m.role === 'buff') buffLinkGlow = 0.85;
           const dmg = applyBossDamage(totalDealt * skRatio, `${m.name}·${skName}`, false);
           const sp = getMemberPos(m.idx, w, h);
@@ -983,6 +1014,19 @@
         }
         const p = getMemberPos(tIdx, w, h);
         spawnFloat(p.x, p.y - 18, `-${fmt(hit)}`, '#9e2a22');
+        if (cardMode && root.InkPixelFx && ccBossEl) {
+          const tgtCard = el.querySelector(`#ra-ccm-${m.idx}`);
+          if (tgtCard) {
+            root.InkPixelFx.choreographStrike({
+              arenaEl: null,
+              attackerEl: ccBossEl,
+              targetEls: [tgtCard],
+              art: m.shield > 0 ? 'ward' : 'shadow',
+              isCast: false,
+              isCrit: false,
+            });
+          }
+        }
       }
 
       // Update projectiles, floats, ripples, lunges

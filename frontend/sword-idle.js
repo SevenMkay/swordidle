@@ -8682,106 +8682,75 @@
   }
 
   function resolveCardFxKind(hint, isUlt = false, crit = false) {
-    if (isUlt) return 'ult';
+    if (root.InkPixelFx && typeof root.InkPixelFx.resolveArt === 'function') {
+      return root.InkPixelFx.resolveArt(hint, isUlt, crit);
+    }
+    if (isUlt) return 'arcane';
     const raw = String(hint || '').toLowerCase();
     if (/fire|flame|crimson|chiyan|burn|灼|火|赤/.test(raw)) return 'fire';
-    if (/thunder|lightning|metal|gold|leiting|金|雷|锋/.test(raw)) return 'thunder';
-    if (/water|wood|ice|frost|lotus|jade|bing|shui|水|木|霜|莲/.test(raw)) return 'water';
-    if (crit) return (state.cardLiteHitSeq % 2) === 0 ? 'thunder' : 'fire';
+    if (/thunder|lightning|metal|gold|leiting|金|雷|锋/.test(raw)) return 'lightning';
+    if (/water|wood|ice|frost|lotus|jade|bing|shui|水|木|霜|莲/.test(raw)) return 'frost';
+    if (crit) return 'arcane';
     return 'slash';
   }
 
-  function spawnCardSpellVfx(kind = 'slash', color = '') {
-    const layer = $('#cc-fx-layer');
-    if (!layer || !state.cardLiteMode) return;
-    while (layer.children.length >= 3) {
-      layer.firstElementChild?.remove();
-    }
-    const NS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 320 280');
-    svg.setAttribute('preserveAspectRatio', 'none');
-    const cMain = color || (
-      kind === 'fire' ? '#b83224'
-      : kind === 'thunder' ? '#b8861c'
-      : kind === 'water' ? '#256b5c'
-      : kind === 'ult' ? '#a8281c'
-      : '#26211c'
-    );
-    const cSub = kind === 'thunder' ? '#fff4cc' : (kind === 'water' ? '#79bda9' : '#d69c3c');
-
-    if (kind === 'ult') {
-      svg.setAttribute('class', 'cc-fx-svg cc-fx-ult');
-      svg.innerHTML = `
-        <g>
-          <path d="M56 238 L64 62 L72 238 L64 214 Z" fill="${cMain}" opacity="0.88"/>
-          <path d="M106 250 L114 48 L122 250 L114 224 Z" fill="#1e1a16" opacity="0.9"/>
-          <path d="M150 258 L160 28 L170 258 L160 226 Z" fill="${cMain}" opacity="0.96"/>
-          <path d="M198 250 L206 48 L214 250 L206 224 Z" fill="#1e1a16" opacity="0.9"/>
-          <path d="M248 238 L256 62 L264 238 L256 214 Z" fill="${cMain}" opacity="0.88"/>
-          <path d="M36 96 Q160 54 284 96" fill="none" stroke="${cSub}" stroke-width="5" stroke-linecap="round" opacity="0.86"/>
-        </g>
-      `;
-    } else if (kind === 'thunder') {
-      svg.setAttribute('class', 'cc-fx-svg cc-fx-bolt');
-      svg.innerHTML = `
-        <path d="M174 8 L138 62 L172 68 L130 124 L182 114 L148 160" fill="none" stroke="${cMain}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
-        <path d="M174 8 L138 62 L172 68 L130 124 L182 114 L148 160" fill="none" stroke="${cSub}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      `;
-    } else if (kind === 'fire') {
-      svg.setAttribute('class', 'cc-fx-svg cc-fx-burst');
-      svg.innerHTML = `
-        <circle cx="160" cy="92" r="42" fill="none" stroke="${cMain}" stroke-width="6" opacity="0.9"/>
-        <circle cx="160" cy="92" r="24" fill="none" stroke="${cSub}" stroke-width="4" opacity="0.86"/>
-        <circle cx="160" cy="92" r="12" fill="${cMain}" opacity="0.28"/>
-      `;
-    } else if (kind === 'water') {
-      svg.setAttribute('class', 'cc-fx-svg cc-fx-wave');
-      svg.innerHTML = `
-        <path d="M26 112 Q92 64 160 96 T294 82" fill="none" stroke="${cMain}" stroke-width="8" stroke-linecap="round" opacity="0.86"/>
-        <path d="M40 132 Q108 86 168 112 T280 100" fill="none" stroke="${cSub}" stroke-width="4" stroke-linecap="round" opacity="0.82"/>
-      `;
-    } else {
-      svg.setAttribute('class', 'cc-fx-svg cc-fx-slash');
-      svg.innerHTML = `
-        <path d="M44 134 Q158 46 278 88" fill="none" stroke="${cMain}" stroke-width="7.5" stroke-linecap="round" opacity="0.9"/>
-        <path d="M62 146 Q164 68 264 102" fill="none" stroke="${cSub}" stroke-width="3" stroke-linecap="round" opacity="0.82"/>
-      `;
-    }
-    layer.appendChild(svg);
-    setTimeout(() => svg.remove(), 480);
-  }
-
-  function triggerCardClashAnim(dmg, crit, skillLabel, hitFoeIds, koFoeIds, doCounter, fxKind = 'slash', fxColor = '') {
+  function triggerCardClashAnim(dmg, crit, skillLabel, hitFoeIds, koFoeIds, doCounter, fxKind = 'slash', _fxColor = '', isUlt = false) {
+    const arenaEl = $('#card-clash-arena');
     const heroCards = [...$$('#cc-hero-row .cc-card')];
     const foeRowEl = $('#cc-foe-row');
     const dmgEl = $('#cc-clash-dmg');
     const skEl = $('#cc-clash-skill');
     const vsEl = $('#cc-vs-emblem');
     const hintEl = $('#cc-tap-hint');
-
-    spawnCardSpellVfx(fxKind, fxColor);
-
-    heroCards.forEach((hc) => {
-      hc.classList.remove('is-bump-up', 'is-hit-down');
-      void hc.offsetWidth;
-      hc.classList.add('is-bump-up');
-    });
+    const pfx = root.InkPixelFx;
 
     const koSet = new Set(koFoeIds || []);
-    (hitFoeIds || []).forEach((fid) => {
-      const fc = foeRowEl?.querySelector(`[data-cc-foe="${CSS.escape(fid)}"]`);
-      if (!fc) return;
-      fc.classList.remove('is-hit-up', 'is-bump-down', 'is-ko');
-      void fc.offsetWidth;
-      fc.classList.add(koSet.has(fid) ? 'is-ko' : 'is-hit-up');
-      const oldPops = fc.querySelectorAll('.cc-card-pop');
-      if (oldPops.length >= 2) oldPops[0].remove();
-      const pop = document.createElement('span');
-      pop.className = `cc-card-pop ${crit || koSet.has(fid) ? 'is-crit' : ''}`;
-      pop.textContent = koSet.has(fid) ? `斩 -${fmtNum(dmg)}` : (crit ? `暴 -${fmtNum(dmg)}` : `-${fmtNum(dmg)}`);
-      fc.appendChild(pop);
-      setTimeout(() => pop.remove(), 560);
+    const targetEls = (hitFoeIds || [])
+      .map((fid) => foeRowEl?.querySelector(`[data-cc-foe="${CSS.escape(fid)}"]`))
+      .filter(Boolean);
+    const primaryHero = heroCards.find((hc) => hc.classList.contains('is-self')) || heroCards[0] || null;
+    const isSpellCast = Boolean(isUlt || (fxKind && fxKind !== 'slash'));
+
+    // 1. 像素特效引擎（patch-gg/pixelfx 21帧图集 + 卡牌边缘物理撞击 + 顿帧反震）
+    if (pfx && typeof pfx.choreographStrike === 'function') {
+      pfx.choreographStrike({
+        arenaEl,
+        attackerEl: primaryHero,
+        targetEls,
+        art: fxKind || 'slash',
+        isCast: isSpellCast,
+        isCrit: Boolean(crit),
+        isUlt: Boolean(isUlt),
+        koSet,
+      });
+      // 若组队有其他同门道友，同步轻抬施法呼应
+      heroCards.forEach((hc, idx) => {
+        if (hc !== primaryHero && (isUlt || idx % 2 === 0)) {
+          pfx.playOnCard(hc, 'charge', { scale: 0.84, delayMs: idx * 35 });
+        }
+      });
+    } else {
+      heroCards.forEach((hc) => {
+        hc.classList.remove('is-bump-up', 'is-hit-down');
+        void hc.offsetWidth;
+        hc.classList.add('is-bump-up');
+      });
+    }
+
+    // 2. 精准卡点飘血（在撞击接触帧 145ms 后弹出，与 PixelFX 爆发完全同步）
+    const popDelay = isSpellCast ? 150 : 140;
+    targetEls.forEach((fc, idx) => {
+      const fid = fc.dataset?.ccFoe || '';
+      setTimeout(() => {
+        if (!fc.isConnected) return;
+        const oldPops = fc.querySelectorAll('.cc-card-pop');
+        if (oldPops.length >= 2) oldPops[0].remove();
+        const pop = document.createElement('span');
+        pop.className = `cc-card-pop ${crit || koSet.has(fid) ? 'is-crit' : ''}`;
+        pop.textContent = koSet.has(fid) ? `斩 -${fmtNum(dmg)}` : (crit ? `暴 -${fmtNum(dmg)}` : `-${fmtNum(dmg)}`);
+        fc.appendChild(pop);
+        setTimeout(() => pop.remove(), 580);
+      }, popDelay + idx * 45);
     });
 
     if (dmgEl) {
@@ -8802,19 +8771,31 @@
       vsEl.classList.add('is-pop');
     }
 
-    if (doCounter && koSet.size === 0 && foeRowEl && heroCards.length) {
-      const attackerId = hitFoeIds?.[0];
-      const attackerEl = attackerId ? foeRowEl.querySelector(`[data-cc-foe="${CSS.escape(attackerId)}"]`) : foeRowEl.querySelector('.cc-card');
-      const targetHero = heroCards[0];
-      if (attackerEl && targetHero) {
+    // 3. 敌方受击后反扑撞击（敌卡高速下扑触碰主角卡边缘 + 暗影/斩击像素特效）
+    if (doCounter && koSet.size === 0 && foeRowEl && primaryHero) {
+      const attackerEl = targetEls[0] || foeRowEl.querySelector('.cc-card');
+      if (attackerEl) {
         setTimeout(() => {
-          if (!state.cardLiteMode) return;
-          attackerEl.classList.remove('is-hit-up', 'is-bump-down');
-          targetHero.classList.remove('is-bump-up', 'is-hit-down');
-          void attackerEl.offsetWidth;
-          attackerEl.classList.add('is-bump-down');
-          targetHero.classList.add('is-hit-down');
-        }, 170);
+          if (!state.cardLiteMode || !attackerEl.isConnected || !primaryHero.isConnected) return;
+          if (pfx && typeof pfx.choreographStrike === 'function') {
+            const enemyArt = attackerEl.classList.contains('is-boss') ? 'shadow' : 'slash';
+            pfx.choreographStrike({
+              arenaEl: null,
+              attackerEl,
+              targetEls: [primaryHero],
+              art: enemyArt,
+              isCast: attackerEl.classList.contains('is-boss'),
+              isCrit: false,
+              isUlt: false,
+            });
+          } else {
+            attackerEl.classList.remove('is-hit-up', 'is-bump-down');
+            primaryHero.classList.remove('is-bump-up', 'is-hit-down');
+            void attackerEl.offsetWidth;
+            attackerEl.classList.add('is-bump-down');
+            primaryHero.classList.add('is-hit-down');
+          }
+        }, 280);
       }
     }
   }
@@ -8854,7 +8835,7 @@
       }
     }
     const fxKind = resolveCardFxKind(fxHint || skillLabel, isUlt, crit);
-    triggerCardClashAnim(dmg, crit, skillLabel, hitIds, koIds, (state.cardLiteHitSeq % 2) === 0, fxKind, fxColor);
+    triggerCardClashAnim(dmg, crit, skillLabel, hitIds, koIds, (state.cardLiteHitSeq % 2) === 0, fxKind, fxColor, isUlt);
     return { slain, hitCount: hitIds.length, specialSlain: null, shieldBroken: false };
   }
 

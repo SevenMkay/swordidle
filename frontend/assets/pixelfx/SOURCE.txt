@@ -1,0 +1,10 @@
+Rendered from https://github.com/patch-gg/pixelfx/tree/5294518ce7c72e48b6100a744596e0acf57f2826
+slash.png: melee/sword-slash
+charge.png: arcane/spell-charge
+fire.png: explosions/small-explosion
+frost.png: ice/frost-nova
+lightning.png: lightning/zap-hit
+arcane.png: impacts/crit-hit
+heal.png: holy/heal
+ward.png: impacts/shield-block
+shadow.png: shadow/curse
