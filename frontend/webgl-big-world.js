@@ -2535,6 +2535,8 @@
     const _mobNameplateCanvasCache = Object.create(null);
     const _mobNameplateTexCache = Object.create(null);
     const _mobNameplateMatCache = Object.create(null);
+    const CLEAR_LABEL_FONT = '"PingFang SC", "Microsoft YaHei", "Microsoft YaHei UI", "Noto Sans SC", system-ui, -apple-system, sans-serif';
+    const townPlaqueSprites3d = [];
     const watercolorMistPlanes3d = [];
     let _bambooLeafSprigMat = null;
     let _inkShadowBlotMat = null;
@@ -5132,7 +5134,7 @@
         mobHpFrameGeo: markSharedGeo(new THREE.PlaneGeometry(1.39, 0.125)),
         mobHpBgGeo: markSharedGeo(new THREE.PlaneGeometry(1.35, 0.088)),
         mobHpFillGeo: markSharedGeo(new THREE.PlaneGeometry(1.34, 0.075)),
-        mobNameplateGeo: markSharedGeo(new THREE.PlaneGeometry(4.65, 0.86)),
+        mobNameplateGeo: markSharedGeo(new THREE.PlaneGeometry(4.6, 1.15)),
       };
       mobSharedGeos.shadow.rotateX(-Math.PI * 0.5);
       mobSharedGeos.auraRing.rotateX(-Math.PI * 0.5);
@@ -5149,62 +5151,80 @@
       const key = `${safeName}|${safeRealm}|${specFlag}`;
       if (_mobNameplateCanvasCache[key]) return _mobNameplateCanvasCache[key];
 
+      // sw180: Power-of-two 512x128 + trilinear mipmaps + 清晰无衬线粗黑字体 + 柔和宣纸铭牌底托
+      const W = 512;
+      const H = 128;
       const c = document.createElement('canvas');
-      c.width = 384;
-      c.height = 72;
+      c.width = W;
+      c.height = H;
       const ctx = c.getContext('2d');
       if (!ctx) return null;
 
-      ctx.clearRect(0, 0, 384, 72);
+      ctx.clearRect(0, 0, W, H);
       const sepText = safeRealm ? ' · ' : '';
-      let nameFontPx = 33;
-      let realmFontPx = 24;
-      const fontFamily = INK_CALLIGRAPHY_FONT;
+      let nameFontPx = 40;
+      let realmFontPx = 30;
+      const fontFamily = CLEAR_LABEL_FONT;
 
-      ctx.font = `700 ${nameFontPx}px ${fontFamily}`;
+      ctx.font = `800 ${nameFontPx}px ${fontFamily}`;
       let nameW = ctx.measureText(safeName).width;
-      ctx.font = `600 ${realmFontPx}px ${fontFamily}`;
+      ctx.font = `700 ${realmFontPx}px ${fontFamily}`;
       let sepW = sepText ? ctx.measureText(sepText).width : 0;
       let realmW = safeRealm ? ctx.measureText(safeRealm).width : 0;
       let totalW = nameW + sepW + realmW;
 
-      if (totalW > 348) {
-        const shrink = Math.max(0.68, 348 / totalW);
-        nameFontPx = Math.max(20, Math.floor(nameFontPx * shrink));
-        realmFontPx = Math.max(16, Math.floor(realmFontPx * shrink));
-        ctx.font = `700 ${nameFontPx}px ${fontFamily}`;
+      const maxTextW = W - 56;
+      if (totalW > maxTextW) {
+        const shrink = Math.max(0.58, maxTextW / totalW);
+        nameFontPx = Math.max(24, Math.floor(nameFontPx * shrink));
+        realmFontPx = Math.max(19, Math.floor(realmFontPx * shrink));
+        ctx.font = `800 ${nameFontPx}px ${fontFamily}`;
         nameW = ctx.measureText(safeName).width;
-        ctx.font = `600 ${realmFontPx}px ${fontFamily}`;
+        ctx.font = `700 ${realmFontPx}px ${fontFamily}`;
         sepW = sepText ? ctx.measureText(sepText).width : 0;
         realmW = safeRealm ? ctx.measureText(safeRealm).width : 0;
         totalW = nameW + sepW + realmW;
       }
 
-      // 高清宣纸厚描边 + 浓墨朱砂题款，俯视远距清晰可辨
-      const textStartX = -totalW * 0.5;
+      // 柔和半透宣纸签底（衬托深墨/朱砂文字，彻底摆脱竹林与水墨底图干扰）
+      const padX = 22;
+      const pillW = Math.min(W - 10, totalW + padX * 2);
+      const pillH = 74;
+      const px = (W - pillW) * 0.5;
+      const py = (H - pillH) * 0.5;
+      const pr = 16;
       ctx.save();
-      ctx.translate(192, 37);
+      ctx.beginPath();
+      ctx.moveTo(px + pr, py);
+      ctx.lineTo(px + pillW - pr, py);
+      ctx.quadraticCurveTo(px + pillW, py, px + pillW, py + pr);
+      ctx.lineTo(px + pillW, py + pillH - pr);
+      ctx.quadraticCurveTo(px + pillW, py + pillH, px + pillW - pr, py + pillH);
+      ctx.lineTo(px + pr, py + pillH);
+      ctx.quadraticCurveTo(px, py + pillH, px, py + pillH - pr);
+      ctx.lineTo(px, py + pr);
+      ctx.quadraticCurveTo(px, py, px + pr, py);
+      ctx.closePath();
+      ctx.fillStyle = specFlag ? 'rgba(255, 248, 238, 0.95)' : 'rgba(251, 248, 240, 0.92)';
+      ctx.fill();
+      ctx.lineWidth = specFlag ? 3.5 : 2.5;
+      ctx.strokeStyle = specFlag ? 'rgba(176, 38, 24, 0.78)' : 'rgba(38, 35, 30, 0.38)';
+      ctx.stroke();
+
+      const textStartX = -totalW * 0.5;
+      ctx.translate(W * 0.5, H * 0.5 + 2);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round';
-      ctx.miterLimit = 2;
 
-      ctx.font = `700 ${nameFontPx}px ${fontFamily}`;
-      ctx.lineWidth = 6.5;
-      ctx.strokeStyle = 'rgba(250, 246, 236, 0.96)';
-      ctx.strokeText(safeName, textStartX, 0);
-      ctx.fillStyle = specFlag ? '#7a1f16' : '#141311';
+      ctx.font = `800 ${nameFontPx}px ${fontFamily}`;
+      ctx.fillStyle = specFlag ? '#9c1e14' : '#141311';
       ctx.fillText(safeName, textStartX, 0);
 
       if (safeRealm) {
-        ctx.font = `600 ${realmFontPx}px ${fontFamily}`;
-        ctx.lineWidth = 5.2;
-        ctx.strokeStyle = 'rgba(250, 246, 236, 0.96)';
-        ctx.strokeText(sepText, textStartX + nameW, 0);
-        ctx.fillStyle = '#5c554b';
+        ctx.font = `700 ${realmFontPx}px ${fontFamily}`;
+        ctx.fillStyle = '#736a5e';
         ctx.fillText(sepText, textStartX + nameW, 0);
-        ctx.strokeText(safeRealm, textStartX + nameW + sepW, 0);
-        ctx.fillStyle = specFlag ? '#a82c1c' : '#324a42';
+        ctx.fillStyle = specFlag ? '#b82e1e' : '#255d4f';
         ctx.fillText(safeRealm, textStartX + nameW + sepW, 0);
       }
       ctx.restore();
@@ -5224,9 +5244,10 @@
       const c = getMobNameplateCanvas(safeName, safeRealm, Boolean(specFlag));
       if (!c) return null;
       const tex = new THREE.CanvasTexture(c);
-      tex.minFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
-      tex.generateMipmaps = false;
+      tex.anisotropy = 4;
       _mobNameplateTexCache[key] = tex;
       return tex;
     }
@@ -6275,19 +6296,20 @@
 
     function makeTownPlaqueSprite(title, sub, accentColor) {
       if (!THREE || typeof document === 'undefined') return null;
+      // sw180: Power-of-two 1024x256 + trilinear mipmaps + 清晰无衬线粗体匾额，缩放顺滑零锯齿
+      const W = 1024;
+      const H = 256;
       const c = document.createElement('canvas');
-      c.width = 384;
-      c.height = 116;
-      const ctx = inkify2D(c.getContext('2d'));
+      c.width = W;
+      c.height = H;
+      const ctx = c.getContext('2d');
       if (!ctx) return null;
 
-      ctx.clearRect(0, 0, 384, 116);
-      const bx = 14, by = 10, bw = 356, bh = 94, r = 16;
-      // 柔和宣纸水墨匾额底色（高对比清晰可辨）
-      const bgWash = ctx.createRadialGradient(192, 57, 16, 192, 57, 186);
-      bgWash.addColorStop(0.0, 'rgba(252, 248, 238, 0.97)');
-      bgWash.addColorStop(0.80, 'rgba(244, 237, 223, 0.94)');
-      bgWash.addColorStop(1.0, 'rgba(232, 222, 204, 0.88)');
+      ctx.clearRect(0, 0, W, H);
+      const bx = 26, by = 20, bw = W - 52, bh = H - 40, r = 28;
+      const bgWash = ctx.createLinearGradient(0, by, 0, by + bh);
+      bgWash.addColorStop(0.0, 'rgba(253, 250, 243, 0.98)');
+      bgWash.addColorStop(1.0, 'rgba(243, 236, 222, 0.96)');
       ctx.fillStyle = bgWash;
       ctx.beginPath();
       ctx.moveTo(bx + r, by);
@@ -6302,43 +6324,59 @@
       ctx.closePath();
       ctx.fill();
 
-      // 清晰乌墨金韵边框
+      // 清晰主题色外框与左侧竖条
       ctx.save();
-      ctx.globalAlpha = 0.78;
+      ctx.globalAlpha = 0.88;
       ctx.strokeStyle = accentColor || '#2b6b5c';
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 6.5;
       ctx.stroke();
       ctx.restore();
 
-      // 左侧朱印水墨竖条
       ctx.fillStyle = accentColor || '#2b6b5c';
-      ctx.fillRect(bx + 14, by + 16, 7, bh - 32);
+      ctx.fillRect(bx + 28, by + 30, 14, bh - 60);
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round';
 
-      ctx.font = `800 38px ${INK_CALLIGRAPHY_FONT}`;
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(252, 248, 238, 0.95)';
-      ctx.strokeText(String(title || ''), 198, by + 35);
-      ctx.fillStyle = '#151412';
-      ctx.fillText(String(title || ''), 198, by + 35);
+      const titleStr = String(title || '');
+      const subStr = String(sub || '');
+      let titlePx = 82;
+      ctx.font = `800 ${titlePx}px ${CLEAR_LABEL_FONT}`;
+      const tw = ctx.measureText(titleStr).width;
+      if (tw > bw - 128) {
+        titlePx = Math.max(52, Math.floor(titlePx * ((bw - 128) / tw)));
+        ctx.font = `800 ${titlePx}px ${CLEAR_LABEL_FONT}`;
+      }
+      ctx.fillStyle = '#12110f';
+      ctx.fillText(titleStr, W * 0.5 + 10, subStr ? (by + 74) : (by + bh * 0.5));
 
-      ctx.font = `700 22px ${INK_CALLIGRAPHY_FONT}`;
-      ctx.fillStyle = '#4a4339';
-      ctx.fillText(String(sub || ''), 198, by + 72);
+      if (subStr) {
+        let subPx = 46;
+        ctx.font = `700 ${subPx}px ${CLEAR_LABEL_FONT}`;
+        const sw = ctx.measureText(subStr).width;
+        if (sw > bw - 128) {
+          subPx = Math.max(32, Math.floor(subPx * ((bw - 128) / sw)));
+          ctx.font = `700 ${subPx}px ${CLEAR_LABEL_FONT}`;
+        }
+        ctx.fillStyle = '#3c362d';
+        ctx.fillText(subStr, W * 0.5 + 10, by + 156);
+      }
 
       const tex = new THREE.CanvasTexture(c);
-      tex.minFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = 4;
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
       const spr = new THREE.Sprite(mat);
-      spr.scale.set(4.85, 1.46, 1);
+      spr.scale.set(5.2, 1.32, 1);
+      spr.renderOrder = 18;
+      townPlaqueSprites3d.push(spr);
       return spr;
     }
 
     function buildOpenWorld(sceneryOnly = false) {
+      townPlaqueSprites3d.length = 0;
       biomeGroups3d.length = 0;
       explorePoiMeshes3d.length = 0;
       ascendBrazierOrbs.length = 0;
@@ -11879,73 +11917,92 @@
 
     function makePeerNameplateSprite(name, realm, accentColor, isLive) {
       if (!THREE || typeof document === 'undefined') return null;
+      const W = 512;
+      const H = 128;
       const c = document.createElement('canvas');
-      c.width = 256;
-      c.height = 48;
+      c.width = W;
+      c.height = H;
       const ctx = c.getContext('2d');
       if (!ctx) return null;
 
       const safeName = String(name || '同道剑修').trim() || '同道剑修';
       const safeRealm = String(realm || '').trim();
       const sepText = safeRealm ? ' · ' : '';
-      const fontFamily = INK_CALLIGRAPHY_FONT;
-      ctx.clearRect(0, 0, 256, 48);
+      const fontFamily = CLEAR_LABEL_FONT;
+      ctx.clearRect(0, 0, W, H);
 
-      let namePx = 21;
-      let realmPx = 16;
-      ctx.font = `italic 700 ${namePx}px ${fontFamily}`;
+      let namePx = 40;
+      let realmPx = 30;
+      ctx.font = `800 ${namePx}px ${fontFamily}`;
       let nameW = ctx.measureText(safeName).width;
-      ctx.font = `italic 600 ${realmPx}px ${fontFamily}`;
+      ctx.font = `700 ${realmPx}px ${fontFamily}`;
       let sepW = sepText ? ctx.measureText(sepText).width : 0;
       let realmW = safeRealm ? ctx.measureText(safeRealm).width : 0;
       let totalW = nameW + sepW + realmW;
 
-      if (totalW > 220) {
-        const shrink = Math.max(0.68, 220 / totalW);
-        namePx = Math.max(13, Math.floor(namePx * shrink));
-        realmPx = Math.max(12, Math.floor(realmPx * shrink));
-        ctx.font = `italic 700 ${namePx}px ${fontFamily}`;
+      if (totalW > W - 56) {
+        const shrink = Math.max(0.60, (W - 56) / totalW);
+        namePx = Math.max(24, Math.floor(namePx * shrink));
+        realmPx = Math.max(19, Math.floor(realmPx * shrink));
+        ctx.font = `800 ${namePx}px ${fontFamily}`;
         nameW = ctx.measureText(safeName).width;
-        ctx.font = `italic 600 ${realmPx}px ${fontFamily}`;
+        ctx.font = `700 ${realmPx}px ${fontFamily}`;
         sepW = sepText ? ctx.measureText(sepText).width : 0;
         realmW = safeRealm ? ctx.measureText(safeRealm).width : 0;
         totalW = nameW + sepW + realmW;
       }
 
-      // 飘逸行草凌空题款（微斜笔意 + 暖宣墨晕光环）
-      const startX = -totalW * 0.5;
+      const padX = 22;
+      const pillW = Math.min(W - 12, totalW + padX * 2);
+      const pillH = 72;
+      const px = (W - pillW) * 0.5;
+      const py = (H - pillH) * 0.5;
+      const pr = 16;
       ctx.save();
-      ctx.translate(128, 25);
-      ctx.transform(1, 0, -0.07, 1, 0, 0);
+      ctx.beginPath();
+      ctx.moveTo(px + pr, py);
+      ctx.lineTo(px + pillW - pr, py);
+      ctx.quadraticCurveTo(px + pillW, py, px + pillW, py + pr);
+      ctx.lineTo(px + pillW, py + pillH - pr);
+      ctx.quadraticCurveTo(px + pillW, py + pillH, px + pillW - pr, py + pillH);
+      ctx.lineTo(px + pr, py + pillH);
+      ctx.quadraticCurveTo(px, py + pillH, px, py + pillH - pr);
+      ctx.lineTo(px, py + pr);
+      ctx.quadraticCurveTo(px, py, px + pr, py);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(251, 248, 240, 0.92)';
+      ctx.fill();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = isLive ? 'rgba(37, 93, 79, 0.52)' : 'rgba(38, 35, 30, 0.34)';
+      ctx.stroke();
+
+      const startX = -totalW * 0.5;
+      ctx.translate(W * 0.5, H * 0.5 + 1);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.shadowColor = 'rgba(244, 239, 228, 0.98)';
-      ctx.shadowBlur = 9;
-      ctx.shadowOffsetX = 0;
-      ctx.shadowOffsetY = 0;
-
-      for (let pass = 0; pass < 2; pass++) {
-        ctx.font = `italic 700 ${namePx}px ${fontFamily}`;
-        ctx.fillStyle = '#141311';
-        ctx.fillText(safeName, startX, 0);
-        if (safeRealm) {
-          ctx.font = `italic 600 ${realmPx}px ${fontFamily}`;
-          ctx.fillStyle = '#6e685e';
-          ctx.fillText(sepText, startX + nameW, 0);
-          ctx.fillStyle = isLive ? '#265446' : '#4c4740';
-          ctx.fillText(safeRealm, startX + nameW + sepW, 0);
-        }
+      ctx.font = `800 ${namePx}px ${fontFamily}`;
+      ctx.fillStyle = '#141311';
+      ctx.fillText(safeName, startX, 0);
+      if (safeRealm) {
+        ctx.font = `700 ${realmPx}px ${fontFamily}`;
+        ctx.fillStyle = '#736a5e';
+        ctx.fillText(sepText, startX + nameW, 0);
+        ctx.fillStyle = isLive ? '#255d4f' : '#4a453e';
+        ctx.fillText(safeRealm, startX + nameW + sepW, 0);
       }
       ctx.restore();
 
       const tex = new THREE.CanvasTexture(c);
-      tex.minFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
-      tex.generateMipmaps = false;
+      tex.anisotropy = 4;
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
       const spr = new THREE.Sprite(mat);
-      spr.scale.set(2.75, 0.52, 1);
-      spr.position.set(0, 2.72, 0);
+      spr.scale.set(3.2, 0.80, 1);
+      spr.userData._baseW = 3.2;
+      spr.userData._baseH = 0.80;
+      spr.position.set(0, 2.76, 0);
       return { sprite: spr, tex, mat };
     }
 
@@ -13082,10 +13139,17 @@
             }
           }
 
-          // 60fps 轻量队友 3D 血条/护盾条朝向相机更新（零分配）
+          // 60fps 轻量队友 3D 血条/护盾条与铭牌缩放补偿（零分配）
+          const peerLabelZoom = Math.max(0.46, Math.min(1.42, camDist / 74.0));
+          if (p.nameSprite) {
+            const bw = p.nameSprite.userData._baseW || 2.85;
+            const bh = p.nameSprite.userData._baseH || 0.54;
+            p.nameSprite.scale.set(bw * peerLabelZoom, bh * peerLabelZoom, 1);
+          }
           if (p.hpBarGroup && camera && _qInv) {
             _qInv.copy(p.root3d.quaternion).invert().multiply(camera.quaternion);
             p.hpBarGroup.quaternion.copy(_qInv);
+            p.hpBarGroup.scale.setScalar(peerLabelZoom);
             const hpRatio = p.maxHp > 0 ? Math.max(0.001, Math.min(1, p.hp / p.maxHp)) : 1;
             if (p.hpFill) {
               p.hpFill.scale.x = hpRatio;
@@ -16495,53 +16559,14 @@
     }
 
     function spawnMobNaturalDrops(m, deathX, deathZ) {
+      // sw180: 普通与精英怪物不再在前端伪造装备/杂物掉落，真实锻材、内丹与宝箱统一由服务端派发；
+      // 仅保留特殊聚宝灵蟾击破时的灵金视觉晶石飞溅
       if (!m || m.isBoss) return;
-      const sp = m.species || '';
-      const roll = Math.random();
-      if (sp === 'treasure') {
-        spawnGroundDrop({
-          x: deathX, z: deathZ, name: '聚宝古玉', tier: roll < 0.35 ? 4 : 3,
-          tier_label: roll < 0.35 ? '仙品' : '珍品', kind: 'equip', is_rare: true,
-        });
+      if (m.species === 'treasure') {
         spawnGroundDrop({
           x: deathX, z: deathZ, name: '鎏金灵石', tier: 2,
-          tier_label: '良品', kind: 'gold', is_junk: false,
+          tier_label: '灵金', kind: 'gold', is_junk: false,
         });
-        return;
-      }
-      if (sp === 'shield') {
-        spawnGroundDrop({
-          x: deathX, z: deathZ, name: '玄甲寒铁剑胚', tier: 3,
-          tier_label: '珍品', kind: 'equip', is_rare: true,
-        });
-        return;
-      }
-      if (sp === 'split' && !m.isMiniSplit) {
-        spawnGroundDrop({
-          x: deathX, z: deathZ, name: '裂魂玄晶', tier: roll < 0.5 ? 3 : 2,
-          tier_label: roll < 0.5 ? '珍品' : '良品', kind: 'mat',
-        });
-        return;
-      }
-      if (m.elite) {
-        if (roll < 0.65) {
-          const isHigh = roll < 0.24;
-          spawnGroundDrop({
-            x: deathX, z: deathZ,
-            name: isHigh ? '紫府玄锋' : '青纹剑穗',
-            tier: isHigh ? 3 : 2,
-            tier_label: isHigh ? '珍品' : '良品',
-            kind: isHigh ? 'equip' : 'mat',
-          });
-        }
-        return;
-      }
-      if (roll < 0.025) {
-        spawnGroundDrop({ x: deathX, z: deathZ, name: '残霞灵玉', tier: 3, tier_label: '珍品', kind: 'equip' });
-      } else if (roll < 0.09) {
-        spawnGroundDrop({ x: deathX, z: deathZ, name: '青铜剑鞘', tier: 2, tier_label: '良品', kind: 'mat' });
-      } else if (roll < 0.28) {
-        spawnGroundDrop({ x: deathX, z: deathZ, name: '碎裂妖甲', tier: 1, tier_label: '凡品', kind: 'mat', is_junk: true });
       }
     }
 
@@ -27229,13 +27254,14 @@
               }
             }
           }
-          // 60fps 零分配水墨血条朝向相机更新 + 暗黑延迟扣血缓冲条 + 受击微震
+          // 60fps 零分配水墨血条/铭牌朝向相机更新 + 镜头缩放恒定屏显尺寸补偿
           if (ud.hpBarGroup && ud.hpFillMesh) {
-            if (distH < 36.0 && camera && _qInv) {
+            if (distH < 42.0 && camera && _qInv) {
               ud.hpBarGroup.visible = true;
               _qInv.copy(m.mesh.quaternion).invert().multiply(camera.quaternion);
               ud.hpBarGroup.quaternion.copy(_qInv);
-              const popSc = (ud.hpBarBaseScale || ((m.isBoss ? 1.28 : (m.elite ? 1.10 : 1.02)) / Math.max(0.5, baseSc))) * (1.0 + (m.hpBarPop || 0) * 0.16);
+              const labelZoomComp = Math.max(0.46, Math.min(1.42, camDist / 74.0));
+              const popSc = (ud.hpBarBaseScale || ((m.isBoss ? 1.24 : (m.elite ? 1.08 : 1.0)) / Math.max(0.5, baseSc))) * labelZoomComp * (1.0 + (m.hpBarPop || 0) * 0.14);
               ud.hpBarGroup.scale.setScalar(popSc);
               const ratio = m.maxHp > 0 ? Math.max(0.001, Math.min(1, m.hp / m.maxHp)) : 1;
               ud.hpFillMesh.scale.x = ratio;
@@ -27256,6 +27282,17 @@
       focusedCombatMob = resolveFocusedCombatMob();
       if (!mode2D) {
         updateCombatFeelVfx3D();
+        // sw180: 主城建筑与地标匾额按 camDist 补偿缩放，放大缩小镜头时保持舒适稳定的屏显尺寸
+        const plaqueZoom = Math.max(0.46, Math.min(1.42, camDist / 74.0));
+        for (let i = 0; i < townPlaqueSprites3d.length; i++) {
+          const sp = townPlaqueSprites3d[i];
+          if (!sp || !sp.parent) continue;
+          if (!sp.userData._baseW) {
+            sp.userData._baseW = sp.scale.x || 4.5;
+            sp.userData._baseH = sp.scale.y || 1.28;
+          }
+          sp.scale.set(sp.userData._baseW * plaqueZoom, sp.userData._baseH * plaqueZoom, 1);
+        }
       }
 
       // 10.6B 同屏共战道友游走、对敌挥斩与动画更新 + 主城安全区网游同城道友氛围（3D 与 2D 共享）

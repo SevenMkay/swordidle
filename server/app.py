@@ -10414,8 +10414,8 @@ class SwordWorldEngine:
                     g_tier = max(0, min(5, int(gear_item.get("aff_tier", 2))))
                     sr_chest_items.append({
                         "name": str(gear_item["name"]),
-                        "kind": "equip",
-                        "slot": str(gear_item.get("slot", "")),
+                        "kind": str(gear_item.get("kind") or "mat"),
+                        "slot": str(gear_item.get("slot", "锻材")),
                         "tier": g_tier,
                         "tier_label": str(gear_item.get("tier") or XIANXIA_TIER_NAMES[g_tier]),
                         "affix_summary": str(gear_item.get("aff_summary", "")),

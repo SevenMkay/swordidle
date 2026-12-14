@@ -9589,3 +9589,74 @@ body.web-world-body #float-layer .float-num.is-v3-float.is-text-tag .flt-val {
 body.web-world-body #float-layer .float-num.is-v3-float.is-text-tag.is-finisher .flt-val {
   font-size: 24px;
 }
+
+/* ==========================================================================
+   sw180 · 灵仓/随身行囊多按钮条目防挤压双行网格布局
+   - 彻底解决 5 按钮（徒手开/鉴宝×2/取出/锁定/出售）横向挤压导致物品名竖排断行问题
+   ========================================================================== */
+.xx-storage-row {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) !important;
+  align-items: center;
+  gap: 6px 10px !important;
+  padding: 8px 10px !important;
+}
+
+.xx-storage-row > .v2-item-art-box {
+  grid-column: 1;
+  grid-row: 1;
+  flex-shrink: 0;
+}
+
+.xx-storage-row > .xx-storage-info {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.xx-storage-row > .xx-storage-info:first-child {
+  grid-column: 1 / -1;
+}
+
+.xx-storage-row .xx-storage-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.xx-storage-row .xx-storage-top strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: #1f1c18;
+  white-space: nowrap;
+  word-break: keep-all;
+}
+
+.xx-storage-row .xx-q-badge,
+.xx-storage-row .xx-tier-badge,
+.xx-storage-row .xx-qty,
+.xx-storage-row .xx-price {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.xx-storage-row > .xx-storage-acts {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(138, 114, 74, 0.22);
+}
+
+.xx-storage-row > .xx-storage-acts .btn-ink {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
