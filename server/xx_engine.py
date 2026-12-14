@@ -2118,6 +2118,50 @@ def _tick_schedule_duration(engine: object, st: dict, xx: dict, dt_eff: float) -
 # 5. Crafted Real Equipment Factory (directly into st["bag"])
 # ---------------------------------------------------------------------------
 
+def _gear_preview_for_recipe(recipe: dict) -> dict | None:
+    """Compute exact preview stats across qualities (凡/灵/天/仙/天地级) for gear crafting UI."""
+    gs = recipe.get("gear_spec")
+    if not isinstance(gs, dict):
+        return None
+    slot = str(gs["slot"])
+    gt_num = max(1, min(7, int(gs.get("gear_tier", 1))))
+    gt = BC.GEAR_TIERS.get(gt_num, BC.GEAR_TIERS[1])
+    es = BC.EQUIP_SETS[str(gt["set_id"])]
+    p_mult = float(gt["power_mult"])
+    atk_w = 1.35 if slot in ("武器", "玉戒") else (0.65 if slot in ("道袍", "护腕", "腰带") else 1.0)
+    hp_w = 1.45 if slot in ("道袍", "护腕", "腰带") else (0.65 if slot in ("武器", "玉戒") else 1.0)
+    def_w = 1.35 if slot in ("道袍", "护腕", "腰带") else (0.95 if slot in ("剑冠", "玉佩", "剑履") else 0.65)
+    tier_defs = [
+        ("common", "凡品", 0),
+        ("uncommon", "灵品", 1),
+        ("rare", "玄品", 2),
+        ("epic", "天品", 4),
+        ("legendary", "仙品", 5),
+        ("heavenly", "天地级", 6),
+    ]
+    tiers_out: list[dict] = []
+    for q_key, t_lbl, t_idx in tier_defs:
+        t_scale = ((1.0 + 6 * 0.26) * 1.15) if q_key == "heavenly" else ((1.0 + t_idx * 0.22) * 1.06)
+        atk = max(1, int(round(3.8 * t_scale * p_mult * atk_w)))
+        hp = max(6, int(round(16.0 * t_scale * p_mult * hp_w)))
+        defense = max(1, int(round(2.1 * t_scale * p_mult * def_w)))
+        tiers_out.append({"quality": q_key, "label": t_lbl, "atk": atk, "def": defense, "hp": hp})
+    b2_raw = es.get("bonus_2")
+    b4_raw = es.get("bonus_4")
+    b2 = f"2件：{b2_raw.get('desc', '')}" if isinstance(b2_raw, dict) and b2_raw.get("desc") else (str(b2_raw) if isinstance(b2_raw, str) and b2_raw else "")
+    b4 = f"4件：{b4_raw.get('desc', '')}" if isinstance(b4_raw, dict) and b4_raw.get("desc") else (str(b4_raw) if isinstance(b4_raw, str) and b4_raw else "")
+    return {
+        "name": str(gs["name"]),
+        "slot": slot,
+        "gear_tier": gt_num,
+        "tier_code": str(gt.get("code") or f"{gt_num}阶"),
+        "era_name": str(gt.get("era_name") or ""),
+        "set_name": str(es.get("name") or ""),
+        "set_bonus": " · ".join([x for x in (b2, b4) if x]),
+        "tiers": tiers_out,
+    }
+
+
 def _craft_real_equipment(engine: object, st: dict, recipe: dict, quality: str) -> dict:
     gs = recipe["gear_spec"]
     slot = str(gs["slot"])
@@ -6671,6 +6715,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "output_id": r["output_id"],
             "output_qty": int(r["output_qty"]),
             "is_gear": bool(r.get("gear_spec")),
+            "gear_preview": _gear_preview_for_recipe(r),
             "ingredients": ing_info,
             "has_alt": bool(r.get("alt_ingredients")),
             "success_rate_pct": int(round(s_rate * 100)),

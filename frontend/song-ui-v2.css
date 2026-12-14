@@ -7165,6 +7165,109 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   gap: 7px;
   margin-top: 8px;
 }
+/* 锻造装备各品阶属性预览表（ItemInspector 弹窗） + 开炉本炉预估卡 */
+.v2-idm-gear-box {
+  margin: 6px 0 8px;
+  padding: 8px 9px;
+  border-radius: 7px;
+  background: rgba(247, 241, 228, 0.88);
+  border: 1px solid rgba(138, 109, 59, 0.32);
+}
+.v2-idm-gear-set {
+  font-size: 11px;
+  font-weight: 700;
+  color: #255d4f;
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+.v2-idm-gear-table {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.v2-idm-gear-row {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr 1fr;
+  align-items: center;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 253, 248, 0.72);
+}
+.v2-idm-gear-row.is-head {
+  background: rgba(36, 31, 24, 0.08);
+  font-weight: 800;
+  color: #5b5143;
+  font-size: 10.5px;
+}
+.v2-idm-gear-row.is-q-uncommon strong { color: #2b7a5e; }
+.v2-idm-gear-row.is-q-rare strong { color: #2b5f94; }
+.v2-idm-gear-row.is-q-epic strong { color: #7a3e94; }
+.v2-idm-gear-row.is-q-legendary strong { color: #b56c12; }
+.v2-idm-gear-row.is-q-heavenly {
+  background: linear-gradient(90deg, rgba(168, 44, 32, 0.12), rgba(212, 160, 56, 0.14));
+  border: 1px solid rgba(168, 44, 32, 0.28);
+}
+.v2-idm-gear-row.is-q-heavenly strong { color: #a8281c; }
+.v2-idm-gear-note {
+  margin-top: 6px;
+  font-size: 10px;
+  color: #6d6150;
+  line-height: 1.4;
+}
+.df-item-card .df-item-art,
+.df-item-card .v2-item-art {
+  cursor: pointer;
+}
+.df-furnace-preview {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #faf5e8 0%, #f1e7d2 100%);
+  border: 1px solid rgba(138, 109, 59, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11px;
+  color: #2c261f;
+}
+.df-fp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 800;
+}
+.df-fp-line {
+  font-size: 10.5px;
+  color: #53483b;
+  line-height: 1.45;
+}
+.df-fp-outcome {
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: rgba(37, 93, 79, 0.1);
+  color: #1f5346;
+  font-size: 11px;
+  font-weight: 800;
+}
+.df-fp-outcome.is-heavenly {
+  background: rgba(168, 44, 32, 0.12);
+  color: #9e2418;
+}
+.df-fp-gear-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: rgba(255, 253, 248, 0.84);
+  border: 1px dashed rgba(36, 31, 24, 0.18);
+  font-size: 10.5px;
+}
+
 .df-item-card {
   display: flex;
   align-items: flex-start;

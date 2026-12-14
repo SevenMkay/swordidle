@@ -12796,9 +12796,12 @@
       const sw = swInfo;
       const isSoulHere = sw.unlocked && sw.mode === 'craft' && sw.target_id === r.id;
       const secStr = `${Number(r.eff_cycle_sec || 3.5).toFixed(1).replace(/\.0$/, '')}s`;
+      const gp = r.gear_preview && typeof r.gear_preview === 'object' ? r.gear_preview : null;
+      const gpLo = gp?.tiers?.[0];
+      const gpHi = gp?.tiers?.[gp.tiers.length - 2] || gp?.tiers?.[gp.tiers.length - 1];
       return `
-        <div class="df-item-card ${isActive ? 'is-running' : ''} ${unlocked ? '' : 'is-locked'}" title="${esc(r.desc || '')}">
-          <div class="df-item-left">
+        <div class="df-item-card ${isActive ? 'is-running' : ''} ${unlocked ? '' : 'is-locked'}" data-xx-recipe-id="${esc(r.id)}" title="${esc(r.desc || '')}">
+          <div class="df-item-left" data-inspect-recipe="${esc(r.id)}" title="点击查看成器属性详情">
             ${renderItemArt(r.output_id || r.output_item_id || r.id, r.name, r.station, 'lg')}
             <span class="df-item-tier">${unlocked ? secStr : `Lv.${r.req_lv}`}</span>
           </div>
@@ -12806,6 +12809,7 @@
             <div class="df-item-head">
               <strong class="df-item-title">${esc(r.name)}${r.output_qty > 1 ? ` ×${r.output_qty}` : ''}</strong>
               <div class="df-item-badges">
+                ${gp ? `<button type="button" class="v-pill is-gold" style="font-size:9.5px;cursor:pointer;border:none;" data-inspect-recipe="${esc(r.id)}">${esc(gp.slot)}·查属性</button>` : ''}
                 ${!unlocked
                   ? `<span class="v-pill is-red" style="font-size:9.5px;">需Lv.${r.req_lv}</span>`
                   : (r.station === 'alchemy'
@@ -12814,6 +12818,7 @@
                 ${isActive ? '<span class="v-pill is-jade" style="font-size:9.5px;">进行中</span>' : ''}
               </div>
             </div>
+            ${gp && gpLo && gpHi ? `<div style="font-size:10px;color:#554a3d;line-height:1.3;">${esc(gp.tier_code)} ${esc(gp.set_name || '')} · 攻+${gpLo.atk}~${gpHi.atk} 防+${gpLo.def}~${gpHi.def} 血+${gpLo.hp}~${gpHi.hp}</div>` : ''}
             <div class="df-ing-row">
               ${ings.map((ing) => {
                 const ok = Number(ing.owned || 0) >= Number(ing.need || 1);
@@ -13192,28 +13197,36 @@
       }
       const selRec = filteredRecs.find((r) => r.id === state.furnaceRecipeId) || null;
       const selCat = catsOwned.find((c) => c.id === state.furnaceCatalystId) || null;
+      const selGp = selRec?.gear_preview || null;
+      const selOutcome = !selCat
+        ? { txt: '本炉预估：单炉秒出（无额外升阶加成，按底料品质最高出【仙品】；想冲【天地级】请放宝/仙品灵引）', cls: '' }
+        : (selCat.tier === 'legendary'
+          ? { txt: '本炉预估：保底【仙品】；底料平均 ≥ 珍品（或混元晶代料）时 100% 必成【天地级】并铭刻法号登全服榜！', cls: 'is-heavenly' }
+          : (selCat.tier === 'epic'
+            ? { txt: '本炉预估：成品 100% 必升 +1 阶，且 16%~24% 概率直冲【天地级】铭刻法号！', cls: 'is-heavenly' }
+            : { txt: '本炉预估：72%~78% 概率让成品品质 +1 阶（最高冲【仙品】）', cls: '' }));
 
       pageBodyHtml = `
         <div class="ink-card xx-card" id="m-catalyst-furnace">
           <div class="v-card-head">
-            <span class="v-card-title"><span class="divine-furnace-chop" aria-hidden="true">炉</span><span>天材地宝 · 开炉灵引精铸</span></span>
+            <span class="v-card-title"><span class="divine-furnace-chop" aria-hidden="true">炉</span><span>天材地宝 · 开炉精铸成品</span></span>
             <span class="v-pill is-gold">太虚混元晶 ×${uniQty}</span>
           </div>
 
           <div class="df-furnace-compare">
             <div class="df-cmp-col">
-              <strong>四司日常炼制</strong>
-              挂机批量产出，按底料常规波动，最高成【仙品】；适合日常屯丹与换装。
+              <strong>四司制作（日常批量）</strong>
+              挂机持续量产装备/丹药，只用基础底料，最高成【仙品】。
             </div>
             <div class="df-cmp-col is-highlight">
-              <strong>天材地宝开炉（本页）</strong>
-              单炉投入<b>珍/宝/仙品灵引</b>或万能<b>太虚混元晶</b>定向突破上限：珍品提阶概率、宝品必升一阶、<b>仙品+优秀精材 100% 铸成【天地级】铭刻法号登榜</b>！
+              <strong>开炉精铸（冲顶成品 · 非升材料）</strong>
+              单炉秒出<b>一件成品</b>，额外塞入 1 件<b>灵引</b>可让成品强制升阶：珍品概率+1阶、宝品必+1阶且可冲【天地级】、<b>仙品灵引+珍品以上精材 100% 必出【天地级】铭刻法号</b>！
             </div>
           </div>
 
           <div class="df-step-head">
-            <span>一、择定炼制图谱（点击卡片选中）</span>
-            <span style="font-size:10px;color:#74695a;">${selRec ? `已选：${esc(selRec.name)}` : '请选配方'}</span>
+            <span>一、选择要打造的成品图谱</span>
+            ${selRec ? `<button type="button" class="btn-ink btn-xs" data-inspect-recipe="${esc(selRec.id)}">查看「${esc(selRec.name)}」属性</button>` : '<span style="font-size:10px;color:#74695a;">请选配方</span>'}
           </div>
           <div class="xx-filter-row" style="margin-bottom:6px;">
             ${[
@@ -13237,15 +13250,15 @@
           </div>
 
           <div class="df-step-head">
-            <span>二、投入天材地宝灵引</span>
-            <span style="font-size:10px;color:#74695a;">${selCat ? `已投：[${esc(selCat.tier_label)}] ${esc(selCat.name)}` : '未投灵引（常规精铸）'}</span>
+            <span>二、选择灵引（提升本炉成品的品阶）</span>
+            <span style="font-size:10px;color:#74695a;">${selCat ? `已放：[${esc(selCat.tier_label)}] ${esc(selCat.name)}` : '未放灵引（无升阶）'}</span>
           </div>
           <div class="df-cat-grid">
             <button type="button" class="df-pick-card ${!state.furnaceCatalystId ? 'is-selected' : ''}" data-furnace-catalyst="">
               <span class="sect-chop is-sm is-ink">常</span>
               <div class="df-pick-meta">
-                <strong>不投入灵引</strong>
-                <small>按底料品质正常成器</small>
+                <strong>不放灵引（常规秒铸）</strong>
+                <small>不耗天材地宝，无升阶加成，按底料正常出货</small>
               </div>
             </button>
             ${catsOwned.map((c) => `
@@ -13253,17 +13266,33 @@
                 ${renderItemArt(c.id, c.name, 'forge', 'sm')}
                 <div class="df-pick-meta">
                   <strong>[${esc(c.tier_label)}] ${esc(c.name)} ×${c.qty}</strong>
-                  <small>${esc(c.desc || '提升成器品阶')}</small>
+                  <small>${esc(c.desc || '提升成品品阶')}</small>
                 </div>
               </button>
             `).join('')}
           </div>
           ${!catsOwned.length ? '<div style="font-size:10.5px;color:#787064;margin-top:4px;">暂未持有天材地宝灵引（可通过寻宝、剑冢妖王与奇遇获取珍/宝/仙品灵引）。</div>' : ''}
 
+          ${selRec ? `
+            <div class="df-furnace-preview">
+              <div class="df-fp-head">
+                <span>本炉成器预估 · ${esc(selRec.name)}</span>
+                <button type="button" class="btn-ink btn-xs" data-inspect-recipe="${esc(selRec.id)}">各阶属性详情 ›</button>
+              </div>
+              ${selGp && selGp.tiers?.length ? `
+                <div class="df-fp-gear-row">
+                  <span><b>${esc(selGp.slot)}</b> · ${esc(selGp.tier_code)} ${esc(selGp.set_name || '')}</span>
+                  <span>攻+${selGp.tiers[0].atk}~${selGp.tiers[selGp.tiers.length - 1].atk} · 防+${selGp.tiers[0].def}~${selGp.tiers[selGp.tiers.length - 1].def} · 血+${selGp.tiers[0].hp}~${selGp.tiers[selGp.tiers.length - 1].hp}</span>
+                </div>
+              ` : `<div class="df-fp-line">${esc(selRec.desc || '开炉单次秒出成品。')}</div>`}
+              <div class="df-fp-outcome ${selOutcome.cls}">${selOutcome.txt}</div>
+            </div>
+          ` : ''}
+
           <div style="margin-top:9px;padding-top:8px;border-top:1px dashed rgba(36,31,24,0.16);display:flex;flex-direction:column;gap:7px;">
             <label class="divine-furnace-check">
               <input type="checkbox" id="m-cat-use-uni" ${state.furnaceUseUni && uniQty > 0 ? 'checked' : ''} ${uniQty > 0 ? '' : 'disabled'}>
-              <span>缺底料时用万能仙材「太虚混元晶」替代（余 ${uniQty} · 视作最高精材）</span>
+              <span>缺底料时用「太虚混元晶」直接顶替缺料（余 ${uniQty} · 自动按最高仙级精材计算，非升级材料）</span>
             </label>
             <button type="button" class="btn-ink is-primary" style="width:100%;padding:8px;" data-catalyst-craft="1" ${selRec ? '' : 'disabled'}>
               🔥 立即开炉精铸${selRec ? `「${esc(selRec.name)}」` : ''}

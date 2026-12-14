@@ -33,13 +33,18 @@
   function findRecipeFromCard(el) {
     const xx = getXx();
     const recipes = Array.isArray(xx.craft_recipes) ? xx.craft_recipes : [];
-    const btn = el.querySelector('[data-xx-craft],[data-xx-soul-craft],[data-xx-recipe-id]');
-    const rid = btn?.dataset?.xxCraft || btn?.dataset?.xxSoulCraft || btn?.dataset?.xxRecipeId || '';
+    const directRid = el.dataset?.inspectRecipe || el.dataset?.xxRecipeId || el.dataset?.furnaceRec || '';
+    if (directRid) {
+      const r = recipes.find((x) => String(x.id) === String(directRid));
+      if (r) return r;
+    }
+    const btn = el.querySelector('[data-xx-craft],[data-xx-soul-craft],[data-xx-recipe-id],[data-inspect-recipe]');
+    const rid = btn?.dataset?.xxCraft || btn?.dataset?.xxSoulCraft || btn?.dataset?.xxRecipeId || btn?.dataset?.inspectRecipe || '';
     if (rid) {
       const r = recipes.find((x) => String(x.id) === String(rid));
       if (r) return r;
     }
-    const titleTxt = el.querySelector('.v2-craft-title, strong')?.textContent?.trim() || '';
+    const titleTxt = el.querySelector('.df-item-title, .v2-craft-title, strong')?.textContent?.trim() || '';
     if (titleTxt) {
       return recipes.find((x) => String(x.name) === titleTxt) || null;
     }
@@ -228,8 +233,8 @@
   function resolveInspectData(cardEl) {
     if (!cardEl) return null;
 
-    // 1. 洞府生产/打造/采集卡片
-    if (cardEl.classList.contains('v2-craft-tile')) {
+    // 1. 洞府生产/打造/采集卡片 & 开炉配方属性查验
+    if (cardEl.classList.contains('v2-craft-tile') || cardEl.classList.contains('df-item-card') || cardEl.hasAttribute('data-inspect-recipe')) {
       const rec = findRecipeFromCard(cardEl);
       if (rec) {
         const stationName = { smelt: '熔炼', alchemy: '炼丹', forge: '锻器', cook: '灵膳', talisman: '炼金' }[rec.station] || '炼制';
@@ -255,13 +260,26 @@
         if (rec.req_lv) meta.push(`需技艺 Lv.${rec.req_lv}`);
         if (rec.success_rate_pct && Number(rec.success_rate_pct) < 100) meta.push(`成率 ${rec.success_rate_pct}%`);
         if (rec.output_qty && Number(rec.output_qty) > 1) meta.push(`单次产出 ×${rec.output_qty}`);
+        const gp = rec.gear_preview && typeof rec.gear_preview === 'object' ? rec.gear_preview : null;
+        const previewChips = [];
+        if (gp && Array.isArray(gp.tiers) && gp.tiers.length) {
+          const lo = gp.tiers[0];
+          const hi = gp.tiers[gp.tiers.length - 1];
+          previewChips.push(`部位：${gp.slot}`);
+          if (gp.set_name) previewChips.push(`${gp.tier_code} · ${gp.set_name}`);
+          previewChips.push(`攻 ${lo.atk}~${hi.atk} · 防 ${lo.def}~${hi.def} · 血 ${lo.hp}~${hi.hp}`);
+        } else {
+          previewChips.push(...ingredientRows.map((m) => `${m.name} ${m.owned}/${m.need}`));
+        }
         return {
+          itemId: rec.output_id || rec.output_item_id || rec.id || '',
           title: rec.name || '洞府配方',
-          badge: stationName,
-          badgeTone: 'jade',
-          desc: rec.desc || '洞府匠心炼制产物，可投入指定品质材料提升成品品阶。',
+          badge: gp ? `${gp.slot} · ${gp.tier_code}` : stationName,
+          badgeTone: gp ? 'gold' : 'jade',
+          desc: rec.desc || '洞府匠心炼制产物，可投入高品质底料或于【开炉】投入灵引提升成品品阶。',
+          gearPreview: gp,
           ingredients: ingredientRows,
-          chips: ingredientRows.map((m) => `${m.name} ${m.owned}/${m.need}`),
+          chips: previewChips,
           extraMeta: meta,
           source: `洞府 · ${stationName}`,
         };
@@ -274,6 +292,7 @@
         if (node.cycle_sec) meta.push(`耗时 ${Number(node.cycle_sec).toFixed(1)} 秒`);
         if (node.xp) meta.push(`技艺经验 +${node.xp}`);
         return {
+          itemId: node.item_id || node.id || '',
           title: node.name || node.item_name || '灵脉节点',
           badge: skName,
           badgeTone: 'jade',
@@ -295,6 +314,7 @@
           ? `可合成：${mgUses.slice(0, 6).join('、')}${mgUses.length > 6 ? ` 等 ${mgUses.length} 项` : ''}`
           : '';
         return {
+          itemId: mg.item_id || mg.id || '',
           title: mg.name || '商行货品',
           badge: mg.cat || '交易行',
           badgeTone: 'gold',
@@ -335,6 +355,7 @@
           ? [`合成用途：${itUses.slice(0, 6).join('、')}${itUses.length > 6 ? ` 等 ${itUses.length} 项` : ''}`]
           : [];
         return {
+          itemId: it.item_id || '',
           title: it.name || '灵物',
           badge: (it.cat === 'tool' || isCultPill) && it.tier_label
             ? `${it.tier_label} · ${it.quality_name || '凡品'}`
@@ -448,9 +469,10 @@
 
   function showTip(info, x, y) {
     const tip = ensureTipEl();
+    const icoHtml = root.SongUiV2?.itemArtHtml ? root.SongUiV2.itemArtHtml(info.itemId || '', info.title, { size: 'sm' }) : '';
     tip.innerHTML = `
       <div class="v2-git-head">
-        <strong>${esc(info.title)}</strong>
+        <span class="v2-git-head-l">${icoHtml}<strong>${esc(info.title)}</strong></span>
         ${info.badge ? `<span class="v2-git-badge is-${esc(info.badgeTone || 'jade')}">${esc(info.badge)}</span>` : ''}
       </div>
       <div class="v2-git-desc">${esc(info.desc)}</div>
@@ -497,7 +519,7 @@
           ${info.ingredients.map((m) => `
             <div class="v2-idm-ing-row ${m.ok ? 'is-ok' : 'is-lack'}">
               <div class="v2-idm-ing-top">
-                <strong>${esc(m.name)}</strong>
+                <strong class="v2-idm-ing-name">${root.SongUiV2?.itemArtHtml ? root.SongUiV2.itemArtHtml(m.item_id, m.name, { size: 'xs' }) : ''}<span>${esc(m.name)}</span></strong>
                 <span class="v-pill ${m.ok ? 'is-jade' : 'is-red'}">${m.ok ? `已齐 ${m.owned}/${m.need}` : `缺 ${m.need - m.owned}（${m.owned}/${m.need}）`}</span>
               </div>
               <div class="v2-idm-ing-src">来源：${esc(m.source)}</div>
@@ -506,9 +528,32 @@
         </div>
       `
       : '';
+    const gp = info.gearPreview && typeof info.gearPreview === 'object' ? info.gearPreview : null;
+    const gearHtml = gp && Array.isArray(gp.tiers) && gp.tiers.length
+      ? `
+        <div class="v2-idm-sec-title">成器属性预览（${esc(gp.slot)}${gp.set_name ? ` · ${esc(gp.tier_code)} ${esc(gp.set_name)}` : ''}）</div>
+        <div class="v2-idm-gear-box">
+          ${gp.set_bonus ? `<div class="v2-idm-gear-set">套装效果：${esc(gp.set_bonus)}</div>` : ''}
+          <div class="v2-idm-gear-table">
+            <div class="v2-idm-gear-row is-head"><span>成器品阶</span><span>攻击</span><span>防御</span><span>气血</span></div>
+            ${gp.tiers.map((t) => `
+              <div class="v2-idm-gear-row is-q-${esc(t.quality)}">
+                <strong>${esc(t.label)}</strong>
+                <span>+${t.atk}</span>
+                <span>+${t.def}</span>
+                <span>+${t.hp}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="v2-idm-gear-note">四司常规锻造最高【仙品】；【开炉】投入宝/仙品灵引可突破【天地级】并铭刻法号。</div>
+        </div>
+      `
+      : '';
+    const headIco = root.SongUiV2?.itemArtHtml ? root.SongUiV2.itemArtHtml(info.itemId || '', info.title, { size: 'md' }) : '';
     card.innerHTML = `
       <div class="v2-idm-head">
         <div class="v2-idm-title">
+          ${headIco}
           <strong>${esc(info.title)}</strong>
           ${info.badge ? `<span class="v-pill is-${esc(info.badgeTone || 'jade')}">${esc(info.badge)}</span>` : ''}
         </div>
@@ -516,6 +561,7 @@
       </div>
       ${info.source ? `<div class="v2-idm-source">获取途径：${esc(info.source)}</div>` : ''}
       <div class="v2-idm-desc">${esc(info.desc)}</div>
+      ${gearHtml}
       ${ingHtml}
       ${!ingHtml && Array.isArray(info.uses) && info.uses.length ? `
         <div class="v2-idm-sec-title">合成与升阶用途（共 ${info.uses.length} 项）</div>
@@ -536,7 +582,7 @@
     wrap.hidden = false;
   }
 
-  const INSPECT_SELECTOR = '.v2-craft-tile, .xx-market-row, .xx-item-row, .xx-storage-row, .v2-mall-card, .v2-tool-tile';
+  const INSPECT_SELECTOR = '.v2-craft-tile, .df-item-card, [data-inspect-recipe], .xx-market-row, .xx-item-row, .xx-storage-row, .v2-mall-card, .v2-tool-tile';
 
   function bindGlobalInspector() {
     const isFinePointer = window.matchMedia && (window.matchMedia('(pointer: fine)').matches || window.matchMedia('(any-pointer: fine)').matches);
@@ -572,7 +618,17 @@
     document.addEventListener('scroll', hideTip, { capture: true, passive: true });
 
     document.addEventListener('click', (e) => {
-      // 不拦截任何实际操作按钮/下拉框/输入框
+      // 允许显式标有 data-inspect-recipe 的按钮或卡片图标直接弹出属性详情，其余操作按钮不拦截
+      const explicitInspect = e.target?.closest?.('[data-inspect-recipe]');
+      if (explicitInspect) {
+        const info = resolveInspectData(explicitInspect);
+        if (info) {
+          e.preventDefault();
+          e.stopPropagation();
+          showDetailModal(info);
+        }
+        return;
+      }
       if (e.target?.closest?.('button, select, input, textarea, a, label')) return;
       const card = e.target?.closest?.(INSPECT_SELECTOR);
       if (!card) return;
