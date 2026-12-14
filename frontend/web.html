@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="./sword-idle.css?v=sw84">
   <link rel="stylesheet" href="./web-world.css?v=sw97-maiden">
   <link rel="stylesheet" href="./tribulation-trial.css?v=sw146">
-  <link rel="stylesheet" href="./song-ui-v2.css?v=sw175">
+  <link rel="stylesheet" href="./song-ui-v2.css?v=sw177">
   <link rel="stylesheet" href="./web-responsive.css?v=sw152">
   <style>
     .in-tomb-domain .web-minimap-shell,
@@ -1037,22 +1037,29 @@
       </div>
     </footer>
 
-    <!-- 左下角固定悬浮 · 同城传音与互动（独立于底部居中 dock，永不偏移遮挡） -->
-    <div class="web-town-chat-box" id="web-town-chat-box" role="region" aria-label="同城传音与互动">
+    <!-- 左下角固定悬浮 · 仙途四频道传音（附近 / 全服 / 宗门 / 私聊，独立于底部居中 dock） -->
+    <div class="web-town-chat-box" id="web-town-chat-box" role="region" aria-label="仙途传音">
       <div class="web-chat-head">
-        <span class="web-chat-title" id="web-chat-online">同城传音 · 在线 1 人</span>
+        <span class="web-chat-title" id="web-chat-online">仙途传音 · 在线 1 人</span>
         <div class="web-chat-emotes">
-          <button type="button" class="web-chat-emo" data-world-emote="bow" title="拱手作揖">拱手</button>
-          <button type="button" class="web-chat-emo" data-world-emote="greet" title="道友大安">问好</button>
-          <button type="button" class="web-chat-emo" data-world-emote="duel" title="切磋问剑">切磋</button>
-          <button type="button" class="web-chat-emo" data-drawer="messages" title="打开仙途消息中心（引导/动态/全服/传音）" style="background:rgba(37,93,79,0.16);color:#1d5244;font-weight:800;">消息</button>
+          <button type="button" class="web-chat-emo is-msg-btn" data-drawer="messages" title="打开仙途消息中心（引导/动态/全服/传音）">消息</button>
           <button type="button" class="web-chat-emo" id="btn-town-chat-toggle" title="折叠/展开传音栏">−</button>
         </div>
       </div>
       <div class="web-chat-body" id="web-chat-body">
-        <div class="web-chat-msgs" id="web-chat-msgs"><div class="web-chat-empty">暂无人传音，可发言或拱手互动</div></div>
+        <div class="web-chat-tabs" id="web-chat-tabs" role="tablist" aria-label="传音频道">
+          <button type="button" class="web-chat-tab is-active" data-chat-channel="nearby" role="tab" aria-selected="true">附近</button>
+          <button type="button" class="web-chat-tab" data-chat-channel="world" role="tab" aria-selected="false">全服</button>
+          <button type="button" class="web-chat-tab" data-chat-channel="sect" role="tab" aria-selected="false">宗门</button>
+          <button type="button" class="web-chat-tab" data-chat-channel="whisper" role="tab" aria-selected="false">私聊</button>
+        </div>
+        <div class="web-chat-whisper-row" id="web-chat-whisper-row" hidden>
+          <span class="web-chat-whisper-lbl">致道友</span>
+          <select id="web-chat-whisper-select" class="web-chat-whisper-select" aria-label="选择私聊对象"></select>
+        </div>
+        <div class="web-chat-msgs" id="web-chat-msgs"><div class="web-chat-empty">暂无人传音，可发言交流</div></div>
         <form class="web-chat-form" id="web-chat-form">
-          <input type="text" id="web-chat-input" maxlength="48" placeholder="同城传音..." autocomplete="off">
+          <input type="text" id="web-chat-input" maxlength="48" placeholder="附近传音..." autocomplete="off">
           <button type="submit" class="btn-ink btn-xs is-primary">传音</button>
         </form>
       </div>
@@ -1482,6 +1489,6 @@
   <script defer src="./raid-arena.js?v=sw171"></script>
   <script defer src="./item-inspector.js?v=sw169"></script>
   <script defer src="./ink-bagua.js?v=sw168"></script>
-  <script defer src="./web-world.js?v=sw176"></script>
+  <script defer src="./web-world.js?v=sw177"></script>
 </body>
 </html>

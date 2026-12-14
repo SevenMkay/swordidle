@@ -3409,6 +3409,28 @@ class SwordWorldEngine:
             "steps": steps,
         }
 
+    def _filter_world_chat_unlocked(self, sect_id: str, player_name: str, limit: int = 48) -> list[dict]:
+        """Return chat messages visible to this player across nearby/world/sect/whisper channels."""
+        out: list[dict] = []
+        aid = str(self.account_id)
+        sid = str(sect_id or "")
+        pnm = str(player_name or "")
+        for m in _WORLD_CHAT_LOG:
+            ch = str(m.get("channel") or "nearby")
+            if ch in ("nearby", "world"):
+                out.append(m)
+            elif ch == "sect":
+                if sid and str(m.get("sect_id") or "") == sid:
+                    out.append(m)
+            elif ch == "whisper":
+                if (
+                    str(m.get("sender_id") or "") == aid
+                    or str(m.get("target_id") or "") == aid
+                    or (pnm and str(m.get("target_name") or "") == pnm)
+                ):
+                    out.append(m)
+        return out[-limit:]
+
     def _build_peers(self, now: float | None = None) -> list[dict]:
         st = self.state
         now_ts = time.time() if now is None else float(now)
@@ -9021,13 +9043,18 @@ class SwordWorldEngine:
                     "updated_at": now,
                 }
             peers = self._build_peers(now)
+            my_sect_id = str((st.get("sect") or {}).get("sect_id") or "")
+            my_pname = str(st.get("name") or self.account_id)[:12]
             with _WORLD_CHAT_LOCK:
                 _JH_BOTS.tick_jianghu_chat(_WORLD_CHAT_LOG, now)
-                chat_recent = list(_WORLD_CHAT_LOG[-16:])
+                chat_recent = self._filter_world_chat_unlocked(my_sect_id, my_pname)
             online_cnt = sum(1 for p in peers if p.get("is_live")) + 1 + _JH_BOTS.active_bot_count(now)
             return {"ok": True, "peers": peers, "world_chat": chat_recent, "online_count": online_cnt}, "", {"peers": peers, "world_chat": chat_recent, "online_count": online_cnt}
         elif act == "world_say":
             now = time.time()
+            channel = str(body.get("channel") or "nearby").strip().lower()
+            if channel not in ("nearby", "world", "sect", "whisper"):
+                channel = "nearby"
             emote = str(body.get("emote") or "").strip().lower()
             raw_txt = str(body.get("text") or "").strip()
             if emote and emote in _WORLD_EMOTE_MAP:
@@ -9038,52 +9065,87 @@ class SwordWorldEngine:
                 raise ValueError("请输入传音内容")
             p_name = str(st.get("name") or self.account_id)[:12]
             p_realm = self._realm_display_name()
+            my_sect_id = str((st.get("sect") or {}).get("sect_id") or "")
+            target_name = str(body.get("target_name") or "").strip()[:12]
+            target_id = str(body.get("target_id") or "").strip()[:32]
+
+            if channel == "sect" and not my_sect_id:
+                raise ValueError("尚未拜入仙宗，请先前往【宗门】加入仙宗后再传音")
+            if channel == "whisper":
+                if not target_name:
+                    raise ValueError("请先选择或指定私聊对象")
+                if not target_id:
+                    # Try matching online live peer first, then Jianghu roster
+                    with _LIVE_PEERS_LOCK:
+                        for pid, rec in _LIVE_PEERS.items():
+                            if str(rec.get("name") or "") == target_name:
+                                target_id = str(pid)
+                                break
+                    if not target_id:
+                        t_bot = _JH_BOTS.find_bot_by_name(target_name)
+                        if t_bot:
+                            target_id = str(t_bot["id"])
+
             msg_entry = {
                 "id": f"wc_{int(now * 1000)}_{secrets.token_hex(2)}",
                 "sender_id": self.account_id,
                 "name": p_name,
                 "realm": p_realm,
                 "text": say_text,
+                "channel": channel,
+                "sect_id": my_sect_id if channel == "sect" else "",
+                "target_id": target_id if channel == "whisper" else "",
+                "target_name": target_name if channel == "whisper" else "",
                 "emote": emote,
                 "ts": round(now, 2),
             }
             with _WORLD_CHAT_LOCK:
                 _JH_BOTS.tick_jianghu_chat(_WORLD_CHAT_LOG, now)
                 _WORLD_CHAT_LOG.append(msg_entry)
-                if len(_WORLD_CHAT_LOG) > 30:
-                    del _WORLD_CHAT_LOG[:-30]
-                chat_recent = list(_WORLD_CHAT_LOG[-16:])
-            _JH_BOTS.schedule_player_reply(p_name, say_text, emote=emote, now=now)
-            with _LIVE_PEERS_LOCK:
-                rec = _LIVE_PEERS.get(self.account_id)
-                if rec is not None:
-                    rec["say_text"] = say_text
-                    rec["say_at"] = now
-                    rec["updated_at"] = now
-                else:
-                    r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
-                    c_spec = self._class_spec()
-                    p_role, p_role_label, p_skill = self._live_peer_role(c_spec)
-                    _LIVE_PEERS[self.account_id] = {
-                        "id": self.account_id,
-                        "name": p_name,
-                        "realm": p_realm,
-                        "realm_stage": r_stage,
-                        "sword_shape": c_spec["sword_shape"] if c_spec else "lotus",
-                        "is_yujian": bool(r_stage >= 5 and st.get("combat_form_pref", "auto") != "mortal"),
-                        "x": 0.0,
-                        "z": 0.0,
-                        "facing": 0.0,
-                        "slashing": False,
-                        "color": c_spec["color"] if c_spec else "#2b6b5c",
-                        "role": p_role,
-                        "role_label": p_role_label,
-                        "skill_name": p_skill,
-                        "learned_formations": ["liangyi", "sancai"],
-                        "say_text": say_text,
-                        "say_at": now,
-                        "updated_at": now,
-                    }
+                if len(_WORLD_CHAT_LOG) > 80:
+                    del _WORLD_CHAT_LOG[:-80]
+                chat_recent = self._filter_world_chat_unlocked(my_sect_id, p_name)
+            _JH_BOTS.schedule_player_reply(
+                p_name,
+                say_text,
+                emote=emote,
+                now=now,
+                channel=channel,
+                player_id=self.account_id,
+                sect_id=my_sect_id,
+                target_name=target_name,
+            )
+            if channel in ("nearby", "world"):
+                with _LIVE_PEERS_LOCK:
+                    rec = _LIVE_PEERS.get(self.account_id)
+                    if rec is not None:
+                        rec["say_text"] = say_text
+                        rec["say_at"] = now
+                        rec["updated_at"] = now
+                    else:
+                        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
+                        c_spec = self._class_spec()
+                        p_role, p_role_label, p_skill = self._live_peer_role(c_spec)
+                        _LIVE_PEERS[self.account_id] = {
+                            "id": self.account_id,
+                            "name": p_name,
+                            "realm": p_realm,
+                            "realm_stage": r_stage,
+                            "sword_shape": c_spec["sword_shape"] if c_spec else "lotus",
+                            "is_yujian": bool(r_stage >= 5 and st.get("combat_form_pref", "auto") != "mortal"),
+                            "x": 0.0,
+                            "z": 0.0,
+                            "facing": 0.0,
+                            "slashing": False,
+                            "color": c_spec["color"] if c_spec else "#2b6b5c",
+                            "role": p_role,
+                            "role_label": p_role_label,
+                            "skill_name": p_skill,
+                            "learned_formations": ["liangyi", "sancai"],
+                            "say_text": say_text,
+                            "say_at": now,
+                            "updated_at": now,
+                        }
             peers = self._build_peers(now)
             extra["world_chat"] = chat_recent
             extra["say_msg"] = msg_entry
@@ -10750,9 +10812,11 @@ class SwordWorldEngine:
         }
 
         bound_email = _get_bound_email(self.account_id)
+        my_sect_id = str((st.get("sect") or {}).get("sect_id") or "")
+        my_pname = str(st.get("name") or self.account_id)[:12]
         with _WORLD_CHAT_LOCK:
             _JH_BOTS.tick_jianghu_chat(_WORLD_CHAT_LOG, now)
-            world_chat_snap = list(_WORLD_CHAT_LOG[-16:])
+            world_chat_snap = self._filter_world_chat_unlocked(my_sect_id, my_pname)
         return {
             "ok": True,
             "state": "active",

@@ -8554,3 +8554,507 @@ body:not(.web-world-body) #pane-dao .mob-unified-skill-dock .mob-xx-spell-btn.is
   .v2-auto-win-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .v2-auto-quick-btn strong { font-size: 10.5px; }
 }
+
+/* ==========================================================================
+   sw177 · PC 左侧聚合总览卷轴 (.web-hero-hud) + 左下四频道传音盒
+   - 将原本分散的 4 个左上悬浮卡片（名帖 / 域址日程 / 双界切换 / 问道目标）
+     聚合为同一张宋代宣纸卷轴面板，仅以细线分隔、零视觉碎片
+   - 传音盒去除 拱手/问好/切磋，升级为 附近 / 全服 / 宗门 / 私聊 四频道切换
+   ========================================================================== */
+
+/* 1. 左侧聚合总览卷轴 */
+body.web-world-body header.web-hero-hud {
+  width: 312px;
+  max-width: 312px;
+  gap: 0 !important;
+  padding: 0;
+  border-radius: 6px;
+  background-color: #f6f1e6;
+  background-image:
+    var(--v2-xuan-grain),
+    linear-gradient(180deg, rgba(251, 248, 240, 0.97) 0%, rgba(242, 235, 220, 0.96) 100%);
+  border: 1px solid rgba(138, 114, 74, 0.58);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(253, 250, 243, 0.72),
+    0 5px 18px rgba(24, 20, 14, 0.16);
+  pointer-events: auto;
+  overflow: visible;
+}
+
+body.web-world-body .web-combo-badge {
+  left: 342px;
+}
+
+/* 1.1 顶段：剑修名帖（去独立外框，齐宽内嵌） */
+body.web-world-body header.web-hero-hud #web-hero-card.web-hero-card {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  padding: 9px 11px 8px;
+  border: none !important;
+  border-bottom: 1px solid rgba(138, 114, 74, 0.24) !important;
+  border-radius: 5px 5px 0 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  box-sizing: border-box;
+}
+
+/* 1.2 中段：域址 + 日程双列平铺 & 双界切换分栏（齐宽一体） */
+body.web-world-body header.web-hero-hud .web-hero-pills {
+  width: 100%;
+  gap: 0 !important;
+  position: relative;
+}
+
+body.web-world-body header.web-hero-hud .web-pills-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr);
+  width: 100%;
+  max-width: 100% !important;
+  gap: 0 !important;
+  background: rgba(235, 228, 212, 0.42);
+  border-bottom: 1px solid rgba(138, 114, 74, 0.22);
+}
+
+body.web-world-body header.web-hero-hud #web-landmark-pill.web-landmark-pill {
+  width: 100%;
+  min-width: 0;
+  max-width: none !important;
+  padding: 6px 8px;
+  gap: 4px;
+  border: none !important;
+  border-right: 1px solid rgba(138, 114, 74, 0.22) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 11.5px;
+  justify-content: flex-start;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+body.web-world-body header.web-hero-hud #web-landmark-pill.web-landmark-pill:hover,
+body.web-world-body header.web-hero-hud #web-landmark-pill.web-landmark-pill[aria-expanded="true"] {
+  background: rgba(37, 93, 79, 0.09) !important;
+}
+
+body.web-world-body header.web-hero-hud #web-landmark-pill .web-danger-pill {
+  font-size: 10px;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+
+body.web-world-body header.web-hero-hud #web-landmark-pill .web-landmark-warp-tag {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+body.web-world-body header.web-hero-hud #web-schedule-pill.web-schedule-pill {
+  width: 100%;
+  min-width: 0;
+  max-width: none !important;
+  padding: 6px 8px;
+  gap: 4px;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 11.5px;
+  justify-content: flex-start;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+body.web-world-body header.web-hero-hud #web-schedule-pill.web-schedule-pill:hover,
+body.web-world-body header.web-hero-hud #web-schedule-pill.web-schedule-pill[aria-expanded="true"] {
+  background: rgba(37, 93, 79, 0.09) !important;
+}
+
+body.web-world-body header.web-hero-hud #web-schedule-pill .web-sched-lbl {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none !important;
+}
+
+body.web-world-body header.web-hero-hud #web-schedule-pill .web-sched-pct {
+  flex-shrink: 0;
+}
+
+body.web-world-body header.web-hero-hud #web-schedule-pill .web-sched-chev {
+  flex-shrink: 0;
+}
+
+/* 双界切换条：从游离圆角胶囊改为齐宽宋式双分栏 */
+body.web-world-body header.web-hero-hud #web-world-map-pills.wm-dual-strip {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 4px 6px !important;
+  gap: 5px !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(138, 114, 74, 0.22) !important;
+  border-radius: 0 !important;
+  background: rgba(232, 224, 206, 0.48) !important;
+  box-shadow: none !important;
+  box-sizing: border-box;
+}
+
+body.web-world-body header.web-hero-hud #web-world-map-pills .wm-dual-pill {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  padding: 4px 6px !important;
+  border-radius: 4px !important;
+  border: 1px solid rgba(138, 114, 74, 0.26) !important;
+  background: rgba(251, 248, 240, 0.72) !important;
+  color: #4a4236 !important;
+  font-size: 11px !important;
+  gap: 4px !important;
+  box-sizing: border-box;
+}
+
+body.web-world-body header.web-hero-hud #web-world-map-pills .wm-dual-pill:hover {
+  border-color: rgba(37, 93, 79, 0.52) !important;
+  background: rgba(255, 252, 245, 0.95) !important;
+}
+
+body.web-world-body header.web-hero-hud #web-world-map-pills .wm-dual-pill.is-active {
+  background: #255d4f !important;
+  border-color: #1c473c !important;
+  color: #faf6eb !important;
+  box-shadow: 0 1px 3px rgba(24, 54, 46, 0.22);
+}
+
+/* 内嵌可领奖任务条与丹药增益条 */
+body.web-world-body header.web-hero-hud #quest-strip.web-quest-pill {
+  width: 100%;
+  border: none !important;
+  border-bottom: 1px solid rgba(138, 114, 74, 0.22) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: rgba(158, 48, 38, 0.06) !important;
+  margin: 0 !important;
+  box-sizing: border-box;
+}
+
+body.web-world-body header.web-hero-hud #web-pill-buffs-bar.web-pill-buffs-bar {
+  width: 100%;
+  padding: 4px 8px;
+  border-bottom: 1px solid rgba(138, 114, 74, 0.18);
+  box-sizing: border-box;
+}
+
+body.web-world-body header.web-hero-hud #web-pill-buffs-bar[hidden],
+body.web-world-body header.web-hero-hud #quest-strip[hidden] {
+  display: none !important;
+}
+
+/* 传送/日程浮窗悬浮于聚合面板正下方，不破坏一体感 */
+body.web-world-body header.web-hero-hud #web-region-popover,
+body.web-world-body header.web-hero-hud #web-schedule-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 312px;
+  max-width: calc(100vw - 24px);
+  z-index: 48;
+}
+
+/* 1.3 底段：问道目标条（齐宽融为底部收尾栏，悬停仍向下展开详情） */
+body.web-world-body header.web-hero-hud #guide-strip.web-guide-card {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 0 5px 5px !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+body.web-world-body header.web-hero-hud #guide-strip .web-guide-compact-bar {
+  height: 34px;
+  padding: 0 8px 0 8px;
+  border: none !important;
+  border-left: 3px solid #255d4f !important;
+  border-radius: 0 0 5px 5px !important;
+  background: rgba(244, 238, 224, 0.56) !important;
+  box-shadow: none !important;
+}
+
+body.web-world-body header.web-hero-hud #guide-strip:hover .web-guide-compact-bar,
+body.web-world-body header.web-hero-hud #guide-strip:focus-within .web-guide-compact-bar,
+body.web-world-body header.web-hero-hud #guide-strip.is-hover-open .web-guide-compact-bar {
+  background: rgba(251, 248, 240, 0.94) !important;
+}
+
+body.web-world-body header.web-hero-hud #guide-strip.is-claimable .web-guide-compact-bar,
+body.web-world-body header.web-hero-hud #guide-strip.is-break-ready .web-guide-compact-bar {
+  border-left-color: #9e3026 !important;
+  background: rgba(158, 48, 38, 0.06) !important;
+}
+
+body.web-world-body header.web-hero-hud #guide-strip .web-guide-hover-panel {
+  width: 312px;
+  left: -1px;
+}
+
+/* 2. 左下角四频道仙途传音盒 (#web-town-chat-box) */
+body.web-world-body #web-town-chat-box.web-town-chat-box {
+  left: 12px;
+  bottom: 12px;
+  width: 242px;
+  border-radius: 6px;
+  background-color: #f6f1e6;
+  background-image:
+    var(--v2-xuan-grain),
+    linear-gradient(180deg, rgba(251, 248, 240, 0.96) 0%, rgba(242, 235, 220, 0.95) 100%);
+  border: 1px solid rgba(138, 114, 74, 0.56);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(253, 250, 243, 0.7),
+    0 5px 16px rgba(24, 20, 14, 0.15);
+}
+
+body.web-world-body #web-town-chat-box .web-chat-head {
+  padding: 5px 8px;
+  border-bottom: 1px solid rgba(138, 114, 74, 0.22);
+  background: rgba(235, 228, 212, 0.44);
+  border-radius: 5px 5px 0 0;
+}
+
+body.web-world-body #web-town-chat-box .web-chat-emo.is-msg-btn {
+  background: rgba(37, 93, 79, 0.14);
+  border-color: rgba(37, 93, 79, 0.36);
+  color: #1d5244;
+  font-weight: 700;
+}
+
+body.web-world-body #web-town-chat-box .web-chat-emo.is-msg-btn:hover {
+  background: #255d4f;
+  color: #fffdf7;
+}
+
+/* 四频道切换栏（附近 / 全服 / 宗门 / 私聊） */
+body.web-world-body .web-chat-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 4px 6px;
+  background: rgba(232, 224, 206, 0.42);
+  border-bottom: 1px solid rgba(138, 114, 74, 0.2);
+}
+
+body.web-world-body .web-chat-tab {
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 3px;
+  border: 1px solid rgba(138, 114, 74, 0.26);
+  background: rgba(252, 249, 242, 0.78);
+  color: #4f473c;
+  font-family: var(--web-sans);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+body.web-world-body .web-chat-tab:hover {
+  background: #faf6ed;
+  border-color: rgba(28, 26, 23, 0.45);
+  color: #1d1a16;
+}
+
+body.web-world-body .web-chat-tab.is-active[data-chat-channel="nearby"] {
+  background: #255d4f;
+  border-color: #1d4a3f;
+  color: #faf6eb;
+}
+
+body.web-world-body .web-chat-tab.is-active[data-chat-channel="world"] {
+  background: #8a611c;
+  border-color: #6f4c14;
+  color: #fffaf0;
+}
+
+body.web-world-body .web-chat-tab.is-active[data-chat-channel="sect"] {
+  background: #2f5373;
+  border-color: #23405a;
+  color: #f4f8fc;
+}
+
+body.web-world-body .web-chat-tab.is-active[data-chat-channel="whisper"] {
+  background: #9e3026;
+  border-color: #7e231b;
+  color: #fff8f2;
+}
+
+/* 私聊对象选择栏 */
+body.web-world-body .web-chat-whisper-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  background: rgba(158, 48, 38, 0.06);
+  border-bottom: 1px dashed rgba(158, 48, 38, 0.24);
+}
+
+body.web-world-body .web-chat-whisper-row[hidden] {
+  display: none !important;
+}
+
+body.web-world-body .web-chat-whisper-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #8c2a21;
+  white-space: nowrap;
+}
+
+body.web-world-body .web-chat-whisper-select {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(158, 48, 38, 0.34);
+  background: #fffdf7;
+  color: #23201c;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+body.web-world-body #web-town-chat-box .web-chat-msgs {
+  max-height: 92px;
+  min-height: 54px;
+  padding: 5px 8px;
+  gap: 3px;
+}
+
+body.web-world-body .web-chat-ch-badge {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 3px;
+  border-radius: 2px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  vertical-align: 0.5px;
+}
+
+body.web-world-body .web-chat-ch-badge.is-nearby {
+  background: rgba(37, 93, 79, 0.14);
+  color: #1f5346;
+}
+
+body.web-world-body .web-chat-ch-badge.is-world {
+  background: rgba(138, 97, 28, 0.15);
+  color: #7d5515;
+}
+
+body.web-world-body .web-chat-ch-badge.is-sect {
+  background: rgba(47, 83, 115, 0.15);
+  color: #274866;
+}
+
+body.web-world-body .web-chat-ch-badge.is-whisper {
+  background: rgba(158, 48, 38, 0.15);
+  color: #932a21;
+}
+
+body.web-world-body .web-chat-sender {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font-family: var(--web-sans);
+  font-size: inherit;
+  font-weight: 700;
+  color: #255d4f;
+  cursor: pointer;
+}
+
+body.web-world-body .web-chat-sender:hover {
+  text-decoration: underline;
+  color: #9e3026;
+}
+
+body.web-world-body .web-chat-self {
+  color: #8a611c;
+  font-weight: 700;
+}
+
+body.web-world-body .web-chat-whisper-dir {
+  color: #8c2a21;
+  font-weight: 600;
+}
+
+body.web-world-body .web-chat-empty.is-sect-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+body.web-world-body .web-chat-sect-cta {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 3px;
+  border: 1px solid #2f5373;
+  background: #2f5373;
+  color: #f4f8fc;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+body.web-world-body .web-chat-sect-cta:hover {
+  background: #23405a;
+}
+
+body.web-world-body #web-town-chat-box .web-chat-form {
+  padding: 5px 6px 6px;
+  border-top: 1px solid rgba(138, 114, 74, 0.18);
+  background: rgba(244, 238, 224, 0.5);
+  border-radius: 0 0 5px 5px;
+}
+
+/* 响应式窄屏适配聚合左侧栏与传音盒 */
+@media (max-width: 1180px) {
+  body.web-world-body header.web-hero-hud {
+    width: 282px;
+    max-width: 282px;
+  }
+  body.web-world-body #web-town-chat-box.web-town-chat-box {
+    width: 244px;
+  }
+}
+
+@media (max-width: 960px) {
+  body.web-world-body header.web-hero-hud {
+    width: min(276px, calc(100vw - 196px));
+    max-width: calc(100vw - 196px);
+  }
+  body.web-world-body #web-town-chat-box.web-town-chat-box {
+    width: 236px;
+  }
+}
+
+@media (max-width: 640px) {
+  body.web-world-body header.web-hero-hud {
+    width: calc(100vw - 134px);
+    max-width: 256px;
+  }
+  body.web-world-body header.web-hero-hud #web-hero-card.web-hero-card {
+    padding: 5px 7px;
+  }
+  body.web-world-body header.web-hero-hud #web-world-map-pills .wm-dual-sub {
+    display: none;
+  }
+  body.web-world-body #web-town-chat-box.web-town-chat-box {
+    width: min(252px, calc(100vw - 74px));
+  }
+}

@@ -1947,6 +1947,8 @@
     furnaceCatalystId: '',
     furnaceUseUni: false,
     pcMsgTab: 'guide',
+    chatChannel: 'nearby', // 'nearby' | 'world' | 'sect' | 'whisper'
+    chatWhisperTarget: '青衫听雨',
     advSeg: 'hunt',        // 'hunt' | 'commission' | 'codex'
     gatherSkillFilter: 'herb', // 'herb' | 'wood' | 'mine' | 'fish'
     forgeSubFilter: 'all', // 'all' | 'smelt' | 'tool' | 'gear' | 'paste'
@@ -3125,33 +3127,126 @@
     }, 3200);
   }
 
-  function renderTownChatBox(w) {
+  const CHAT_CHANNEL_META = {
+    nearby:  { label: '附近', tag: '近', placeholder: '附近传音，同城道友可见...', empty: '附近暂无人传音，开口招呼同城道友吧' },
+    world:   { label: '全服', tag: '全', placeholder: '全服传音，山海各域皆闻...', empty: '全服暂静，发句传音寻同道组队吧' },
+    sect:    { label: '宗门', tag: '宗', placeholder: '宗门传音，仅同门师兄弟可见...', empty: '宗门传音暂静，向同门问声好吧' },
+    whisper: { label: '私聊', tag: '私', placeholder: '密语传音，仅双方可见...', empty: '暂无密语，选定道友或点击聊天名私聊' },
+  };
+  const DEFAULT_WHISPER_CANDIDATES = ['青衫听雨', '墨竹剑客', '云溪小道', '疏影横斜', '孤舟蓑笠', '问剑南山'];
+
+  function renderTownChatBox(w, force = false) {
     const titleEl = $('#web-chat-online');
     const msgsEl = $('#web-chat-msgs');
     if (!titleEl || !msgsEl || !w) return;
+    const ch = CHAT_CHANNEL_META[state.chatChannel] ? state.chatChannel : 'nearby';
+    const chMeta = CHAT_CHANNEL_META[ch];
     const onlineCnt = Math.max(1, Number(w.online_count || (selectVisiblePeers(w).filter((p) => p.is_live).length + 1)));
-    const nextTitle = `同城传音 · 在线 ${onlineCnt} 人`;
+    const nextTitle = `仙途传音 · 在线 ${onlineCnt} 人`;
     if (titleEl.textContent !== nextTitle) titleEl.textContent = nextTitle;
-    const list = Array.isArray(w.world_chat) ? w.world_chat.slice(-8) : [];
-    const sig = list.map((m) => m.id || `${m.ts}|${m.text}`).join(',');
-    if (state.hudCache.townChatSig === sig) return;
-    const prevLastId = state.hudCache.townChatLastId || '';
-    const newest = list.length ? list[list.length - 1] : null;
-    const newestId = newest ? (newest.id || `${newest.ts}|${newest.text}`) : '';
+
+    // 同步 4 频道页签激活态
+    const tabsEl = $('#web-chat-tabs');
+    if (tabsEl) {
+      tabsEl.querySelectorAll('[data-chat-channel]').forEach((btn) => {
+        const active = btn.dataset.chatChannel === ch;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+    }
+
+    // 私聊对象选择器（在线实人 + 6 位常驻江湖同城道友 + 当前选中对象）
+    const myName = String(w.hero?.name || w.player?.name || w.name || $('#hud-name')?.textContent || '').trim();
+    const whisperRow = $('#web-chat-whisper-row');
+    const whisperSel = $('#web-chat-whisper-select');
+    if (whisperRow) whisperRow.hidden = ch !== 'whisper';
+    if (whisperSel && ch === 'whisper') {
+      const names = [];
+      const seen = new Set();
+      const pushName = (nm) => {
+        const clean = String(nm || '').trim();
+        if (!clean || clean === myName || seen.has(clean)) return;
+        seen.add(clean);
+        names.push(clean);
+      };
+      if (state.chatWhisperTarget) pushName(state.chatWhisperTarget);
+      const rawPeers = Array.isArray(w.peers) ? w.peers : [];
+      rawPeers.forEach((p) => { if (p && p.is_live && p.name) pushName(p.name); });
+      DEFAULT_WHISPER_CANDIDATES.forEach(pushName);
+      if (!state.chatWhisperTarget || !seen.has(state.chatWhisperTarget)) {
+        state.chatWhisperTarget = names[0] || '青衫听雨';
+      }
+      const optSig = names.join('|') + '=>' + state.chatWhisperTarget;
+      if (whisperSel.dataset.optSig !== optSig) {
+        whisperSel.dataset.optSig = optSig;
+        whisperSel.innerHTML = names.map((nm) =>
+          `<option value="${esc(nm)}"${nm === state.chatWhisperTarget ? ' selected' : ''}>${esc(nm)}</option>`
+        ).join('');
+      }
+    }
+
+    // 同步输入框提示与宗门可用态
+    const mySect = w.sect || {};
+    const hasSect = Boolean(mySect.sect_id);
+    const inp = $('#web-chat-input');
+    if (inp) {
+      let ph = chMeta.placeholder;
+      if (ch === 'whisper' && state.chatWhisperTarget) ph = `私聊 ${state.chatWhisperTarget}...`;
+      else if (ch === 'sect' && hasSect && mySect.sect_name) ph = `【${mySect.sect_name}】宗门传音...`;
+      else if (ch === 'sect' && !hasSect) ph = '尚未拜入仙宗，请先加入宗门';
+      if (inp.placeholder !== ph) inp.placeholder = ph;
+    }
+
+    const allChat = Array.isArray(w.world_chat) ? w.world_chat : [];
+    const list = allChat.filter((m) => String(m?.channel || 'nearby') === ch).slice(-14);
+
+    // 3D 主城人物头顶气泡仅同步附近/全服公开传音（绝不泄露宗门与私聊）
+    const publicChat = allChat.filter((m) => {
+      const mc = String(m?.channel || 'nearby');
+      return mc === 'nearby' || mc === 'world';
+    });
+    const newestPub = publicChat.length ? publicChat[publicChat.length - 1] : null;
+    const newestPubId = newestPub ? (newestPub.id || `${newestPub.ts}|${newestPub.text}`) : '';
+    const prevPubId = state.hudCache.townChatLastPubId || '';
+    state.hudCache.townChatLastPubId = newestPubId;
+    if (prevPubId && newestPub && newestPubId !== prevPubId && newestPub.name && newestPub.text) {
+      try { BW()?.showTownCrowdSpeech?.(newestPub.name, newestPub.text, newestPub.ts); } catch {}
+    }
+
+    const sig = `${ch}|${hasSect ? mySect.sect_id : ''}|${state.chatWhisperTarget || ''}|` + list.map((m) => m.id || `${m.ts}|${m.text}`).join(',');
+    if (!force && state.hudCache.townChatSig === sig) return;
     state.hudCache.townChatSig = sig;
-    state.hudCache.townChatLastId = newestId;
-    if (!list.length) {
-      msgsEl.innerHTML = '<div class="web-chat-empty">暂无人传音，可发言或拱手互动</div>';
+
+    if (ch === 'sect' && !hasSect) {
+      msgsEl.innerHTML = `<div class="web-chat-empty is-sect-empty"><span>尚未拜入仙宗，暂无法使用宗门频道</span><button type="button" class="web-chat-sect-cta" data-open-sect-from-chat="1">前往宗门</button></div>`;
       return;
     }
-    msgsEl.innerHTML = list.map((m) =>
-      `<div class="web-chat-line"><b>${esc(m.name || '道友')}</b>：${esc(m.text || '')}</div>`
-    ).join('');
-    msgsEl.scrollTop = msgsEl.scrollHeight;
-    // 若有新传音且发声者正是主城同城道友，同步在 3D 主城人物头顶弹出该条聊天气泡
-    if (prevLastId && newest && newestId !== prevLastId && newest.name && newest.text) {
-      try { BW()?.showTownCrowdSpeech?.(newest.name, newest.text, newest.ts); } catch {}
+    if (!list.length) {
+      msgsEl.innerHTML = `<div class="web-chat-empty">${esc(chMeta.empty)}</div>`;
+      return;
     }
+    msgsEl.innerHTML = list.map((m) => {
+      const mCh = String(m.channel || 'nearby');
+      const sender = String(m.name || '道友');
+      const target = String(m.target_name || '');
+      const isMe = myName && sender === myName;
+      let headHtml = '';
+      if (mCh === 'whisper') {
+        if (isMe && target) {
+          headHtml = `<span class="web-chat-ch-badge is-whisper">私</span><span class="web-chat-whisper-dir">致 <button type="button" class="web-chat-sender" data-whisper-target="${esc(target)}" title="点击继续私聊">${esc(target)}</button></span>`;
+        } else {
+          headHtml = `<span class="web-chat-ch-badge is-whisper">私</span><button type="button" class="web-chat-sender" data-whisper-target="${esc(sender)}" title="点击回复私聊">${esc(sender)}</button><span class="web-chat-whisper-dir"> 密语</span>`;
+        }
+      } else {
+        const tag = (CHAT_CHANNEL_META[mCh] || CHAT_CHANNEL_META.nearby).tag;
+        const senderBtn = isMe
+          ? `<b class="web-chat-self">${esc(sender)}</b>`
+          : `<button type="button" class="web-chat-sender" data-whisper-target="${esc(sender)}" title="点击私聊 ${esc(sender)}">${esc(sender)}</button>`;
+        headHtml = `<span class="web-chat-ch-badge is-${esc(mCh)}">${tag}</span>${senderBtn}`;
+      }
+      return `<div class="web-chat-line is-ch-${esc(mCh)}">${headHtml}：<span class="web-chat-txt">${esc(m.text || '')}</span></div>`;
+    }).join('');
+    msgsEl.scrollTop = msgsEl.scrollHeight;
   }
 
   function selectVisiblePeers(w) {
@@ -15752,30 +15847,63 @@
       const btn = $('#btn-town-chat-toggle');
       if (btn) btn.textContent = collapsed ? '+' : '−';
     });
-    $('#web-town-chat-box')?.addEventListener('click', async (e) => {
-      const emoBtn = e.target.closest('[data-world-emote]');
-      if (!emoBtn) return;
-      const emote = emoBtn.dataset.worldEmote || '';
-      if (!emote) return;
-      const res = await doAction('world_say', { emote });
-      if (res && res.world_chat && state.world) {
-        state.world.world_chat = res.world_chat;
-        renderTownChatBox(state.world);
+    $('#web-town-chat-box')?.addEventListener('click', (e) => {
+      const chBtn = e.target.closest('[data-chat-channel]');
+      if (chBtn) {
+        const nextCh = chBtn.dataset.chatChannel || 'nearby';
+        if (CHAT_CHANNEL_META[nextCh]) {
+          state.chatChannel = nextCh;
+          if (state.world) renderTownChatBox(state.world, true);
+          playSwordChime('normal');
+        }
+        return;
       }
-      setTimeout(() => { try { state._triggerLivePresence?.(); } catch {} }, 3500);
+      const wTargetBtn = e.target.closest('[data-whisper-target]');
+      if (wTargetBtn) {
+        const nm = String(wTargetBtn.dataset.whisperTarget || '').trim();
+        if (nm) {
+          state.chatWhisperTarget = nm;
+          state.chatChannel = 'whisper';
+          if (state.world) renderTownChatBox(state.world, true);
+          $('#web-chat-input')?.focus();
+          playSwordChime('normal');
+        }
+        return;
+      }
+      const openSectBtn = e.target.closest('[data-open-sect-from-chat]');
+      if (openSectBtn) {
+        openDrawer('sect');
+        return;
+      }
+    });
+    $('#web-chat-whisper-select')?.addEventListener('change', (e) => {
+      state.chatWhisperTarget = String(e.target.value || '').trim() || '青衫听雨';
+      if (state.world) renderTownChatBox(state.world, true);
     });
     $('#web-chat-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const inp = $('#web-chat-input');
       const text = String(inp?.value || '').trim();
       if (!text) return;
+      const channel = CHAT_CHANNEL_META[state.chatChannel] ? state.chatChannel : 'nearby';
+      if (channel === 'sect' && !state.world?.sect?.sect_id) {
+        toast('尚未拜入仙宗，请先前往【宗门】加入仙宗', true);
+        return;
+      }
+      const target_name = channel === 'whisper' ? String(state.chatWhisperTarget || '').trim() : '';
+      if (channel === 'whisper' && !target_name) {
+        toast('请先选择私聊对象', true);
+        return;
+      }
       if (inp) inp.value = '';
-      const res = await doAction('world_say', { text });
+      const payload = { channel, text };
+      if (channel === 'whisper') payload.target_name = target_name;
+      const res = await doAction('world_say', payload);
       if (res && res.world_chat && state.world) {
         state.world.world_chat = res.world_chat;
-        renderTownChatBox(state.world);
+        renderTownChatBox(state.world, true);
       }
-      setTimeout(() => { try { state._triggerLivePresence?.(); } catch {} }, 3500);
+      setTimeout(() => { try { state._triggerLivePresence?.(); } catch {} }, 3200);
     });
     $('#minimap-loc')?.addEventListener('click', handleMinimapClick);
     $('#minimap-loc')?.addEventListener('keydown', (e) => {

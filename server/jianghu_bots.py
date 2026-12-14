@@ -74,30 +74,40 @@ JIANGHU_SQUAD_TEMPLATES: list[dict[str, Any]] = [
     },
 ]
 
-_AMBIENT_LINES: list[tuple[str, str]] = [
-    ("jh_01", "刚采完一轮灵草，材料直接进灵仓不用翻包裹太舒服了~"),
-    ("jh_02", "幽篁竹海与墨溪寒潭组队刷怪中，房号 #寒潭-问剑，缺 2 位道友蹭加成！"),
-    ("jh_03", "在墨溪码头钓了半天鱼，顺便悟了一点剑意，惬意~"),
-    ("jh_04", "刚在洞府炼出两颗宝品聚气丹，准备今晚冲炼气七层！"),
-    ("jh_05", "古剑冢单刷太孤单，我开了 #剑冢-孤舟 队，筑基道友直接点加入一起刷"),
-    ("jh_06", "老渔翁剑铺这把剑坯淬到 +5 了，伤害肉眼可见涨了一截"),
-    ("jh_07", "各位师兄安好，刚把八卦盘同仪四象点通，伤害猛涨！"),
-    ("jh_08", "太虚石阵的盘角岩羊掉的精铁真不错，准备凑齐四件太虚套"),
-    ("jh_09", "新手村苔角灵鹿现在温和多了，单刷一点也不掉血哈哈"),
-    ("jh_10", "刚打完青竹妖王协作秘境，五人自动放技+手动补刀二十秒就斩了，爽！"),
-    ("jh_11", "⚡ 传闻：刚在洞府用宝品灵引开炉，差点冲出天地级神兵！差一点点"),
-    ("jh_12", "宗门藏经阁的青云引气诀加全玩法修为，记得每天换贡献点满"),
-    ("jh_14", "手机端切了极简像素卡牌模式，火球雷击劈下来那像素光效真带感"),
-    ("jh_15", "寻宝堪舆挖出个青铜古匣，开出一枚珍品灵引，血赚！"),
-    ("jh_16", "渡元婴雷劫前记得攒几颗护脉丹，或者喊道友护道稳妥得多"),
-    ("jh_18", "白衣执剑行山海，各位道友今日修行可还顺遂？"),
+_AMBIENT_LINES: list[tuple[str, str, str]] = [
+    ("jh_01", "nearby", "刚采完一轮灵草，材料直接进灵仓不用翻包裹太舒服了~"),
+    ("jh_02", "world",  "幽篁竹海与墨溪寒潭组队刷怪中，房号 #寒潭-问剑，缺 2 位道友蹭加成！"),
+    ("jh_03", "nearby", "在墨溪码头钓了半天鱼，顺便悟了一点剑意，惬意~"),
+    ("jh_04", "nearby", "刚在洞府炼出两颗宝品聚气丹，准备今晚冲炼气七层！"),
+    ("jh_05", "world",  "古剑冢单刷太孤单，我开了 #剑冢-孤舟 队，筑基道友直接点加入一起刷"),
+    ("jh_06", "nearby", "老渔翁剑铺这把剑坯淬到 +5 了，伤害肉眼可见涨了一截"),
+    ("jh_07", "world",  "各位师兄安好，刚把八卦盘同仪四象点通，伤害猛涨！"),
+    ("jh_08", "world",  "太虚石阵的盘角岩羊掉的精铁真不错，准备凑齐四件太虚套"),
+    ("jh_09", "nearby", "新手村苔角灵鹿现在温和多了，单刷一点也不掉血哈哈"),
+    ("jh_10", "world",  "刚打完青竹妖王协作秘境，五人自动放技+手动补刀二十秒就斩了，爽！"),
+    ("jh_11", "world",  "⚡ 传闻：刚在洞府用宝品灵引开炉，差点冲出天地级神兵！差一点点"),
+    ("jh_12", "sect",   "宗门藏经阁的青云引气诀加全玩法修为，同门记得每天换贡献点满~"),
+    ("jh_01", "sect",   "同门师兄弟们安好！今日聚灵大殿灵气充沛，祝大家早日破境！"),
+    ("jh_04", "sect",   "丹霞同门需要灵草炼丹的可以排个智能作息，先采后炼不断档~"),
+    ("jh_08", "sect",   "太虚同门今日宗门俸禄别忘了领，顺便捐点余料升藏剑阁！"),
+    ("jh_06", "sect",   "天工同门都在打什么神兵呀，我刚熔完一炉秘银锭准备开炉！"),
+    ("jh_03", "sect",   "逍遥盟的道友们慢修不卷，挂机垂钓也挺快活哈哈~"),
+    ("jh_15", "world",  "寻宝堪舆挖出个青铜古匣，开出一枚珍品灵引，血赚！"),
+    ("jh_16", "world",  "渡元婴雷劫前记得攒几颗护脉丹，或者喊道友护道稳妥得多"),
+    ("jh_18", "world",  "白衣执剑行山海，各位道友今日修行可还顺遂？"),
 ]
 
-_BOOT_LINES: list[tuple[str, str]] = [
-    ("jh_01", "各位道友安好！墨溪渔村今日风清云淡，正是采药砺剑好时节~"),
-    ("jh_02", "我在【历练 → 组队】开了 #寒潭-问剑，想蹭组队修为加成的道友直接加入！"),
-    ("jh_04", "刚在洞府开炉炼出一炉上品聚气丹，祝同道破境顺利！"),
-    ("jh_10", "刚把青竹秘境妖王斩了，队友自动放盾回血真省心哈哈"),
+_BOOT_LINES: list[tuple[str, str, str]] = [
+    ("jh_01", "nearby", "各位道友安好！今日风清云淡，正是采药砺剑好时节~"),
+    ("jh_04", "nearby", "刚在洞府开炉炼出一炉上品聚气丹，祝同道破境顺利！"),
+    ("jh_02", "world",  "我在【历练 → 组队】开了 #寒潭-问剑，想蹭组队修为加成的道友直接加入！"),
+    ("jh_10", "world",  "刚把青竹秘境妖王斩了，队友自动放盾回血真省心哈哈"),
+    ("jh_01", "sect",   "同门安好！青云剑宗聚灵大殿香火正旺，每日俸禄记得领哦~"),
+    ("jh_08", "sect",   "太虚同门今日可顺遂？挂机前记得用智能作息排好采炼斩妖~"),
+    ("jh_04", "sect",   "丹霞药谷炉火正旺，各位同门今日炼丹手气如何？"),
+    ("jh_06", "sect",   "天工同门安好，今日准备熔锭锻器的记得先查灵仓余料！"),
+    ("jh_05", "sect",   "寒渊同门请了，静水寒潭藏剑骨，稳步修行莫急躁~"),
+    ("jh_03", "sect",   "逍遥盟诸位道友安好，佛系挂机垂钓自成仙~"),
 ]
 
 _EMOTE_REPLIES: dict[str, list[tuple[str, str]]] = {
@@ -164,14 +174,38 @@ def active_bot_count(now: float | None = None) -> int:
     return max(11, min(18, int(round(14.5 + wave))))
 
 
-def _make_chat_msg(bot_id: str, text: str, now: float) -> dict[str, Any]:
+def find_bot_by_name(name: str) -> dict[str, Any] | None:
+    nm = str(name or "").strip()
+    if not nm:
+        return None
+    for b in JIANGHU_ROSTER:
+        if b["name"] == nm:
+            return b
+    return None
+
+
+def _make_chat_msg(
+    bot_id: str,
+    text: str,
+    now: float,
+    channel: str = "nearby",
+    sect_id: str = "",
+    target_id: str = "",
+    target_name: str = "",
+) -> dict[str, Any]:
     b = _ROSTER_BY_ID.get(bot_id) or JIANGHU_ROSTER[0]
+    ch = channel if channel in ("nearby", "world", "sect", "whisper") else "nearby"
+    sid = sect_id or (b.get("sect_id") or "") if ch == "sect" else ""
     return {
         "id": f"jh_{int(now * 1000)}_{secrets.token_hex(2)}",
         "sender_id": b["id"],
         "name": b["name"],
         "realm": _realm_label(b["stage"], b["sub"]),
         "text": str(text)[:64],
+        "channel": ch,
+        "sect_id": sid,
+        "target_id": str(target_id or ""),
+        "target_name": str(target_name or ""),
         "emote": "",
         "is_bot": True,
         "ts": round(now, 2),
@@ -179,7 +213,7 @@ def _make_chat_msg(bot_id: str, text: str, now: float) -> dict[str, Any]:
 
 
 def tick_jianghu_chat(world_chat_log: list[dict[str, Any]], now: float | None = None) -> None:
-    """Ensure initial Jianghu chatter exists, deliver scheduled replies, and emit ambient chat every ~45-75s."""
+    """Ensure initial Jianghu chatter exists across channels, deliver scheduled replies, and emit ambient chat."""
     global _LAST_AUTO_CHAT_TS, _NEXT_AUTO_CHAT_GAP, _BOOT_SEEDED
     ts = time.time() if now is None else float(now)
 
@@ -187,9 +221,9 @@ def tick_jianghu_chat(world_chat_log: list[dict[str, Any]], now: float | None = 
         # 1. Seed lively initial messages once on server boot if chat log is empty
         if not _BOOT_SEEDED and len(world_chat_log) == 0:
             _BOOT_SEEDED = True
-            base_t = ts - 180.0
-            for idx, (bid, line) in enumerate(_BOOT_LINES):
-                world_chat_log.append(_make_chat_msg(bid, line, base_t + idx * 42.0))
+            base_t = ts - 220.0
+            for idx, (bid, ch, line) in enumerate(_BOOT_LINES):
+                world_chat_log.append(_make_chat_msg(bid, line, base_t + idx * 18.0, channel=ch))
             _LAST_AUTO_CHAT_TS = ts - 18.0
             _NEXT_AUTO_CHAT_GAP = random.uniform(36.0, 62.0)
 
@@ -198,7 +232,15 @@ def tick_jianghu_chat(world_chat_log: list[dict[str, Any]], now: float | None = 
         if due:
             _PENDING_REPLIES[:] = [r for r in _PENDING_REPLIES if float(r["deliver_at"]) > ts]
             for r in due:
-                world_chat_log.append(_make_chat_msg(r["bot_id"], r["text"], ts))
+                world_chat_log.append(_make_chat_msg(
+                    r["bot_id"],
+                    r["text"],
+                    ts,
+                    channel=str(r.get("channel") or "nearby"),
+                    sect_id=str(r.get("sect_id") or ""),
+                    target_id=str(r.get("target_id") or ""),
+                    target_name=str(r.get("target_name") or ""),
+                ))
 
         # 3. Periodic organic Jianghu ambient chatter (~45-75s interval)
         if _LAST_AUTO_CHAT_TS <= 0.0:
@@ -206,20 +248,82 @@ def tick_jianghu_chat(world_chat_log: list[dict[str, Any]], now: float | None = 
         elif (ts - _LAST_AUTO_CHAT_TS) >= _NEXT_AUTO_CHAT_GAP:
             _LAST_AUTO_CHAT_TS = ts
             _NEXT_AUTO_CHAT_GAP = random.uniform(45.0, 78.0)
-            recent_texts = {str(m.get("text") or "") for m in world_chat_log[-8:]}
-            pool = [x for x in _AMBIENT_LINES if x[1] not in recent_texts] or _AMBIENT_LINES
-            bid, line = random.choice(pool)
-            world_chat_log.append(_make_chat_msg(bid, line, ts))
+            recent_texts = {str(m.get("text") or "") for m in world_chat_log[-10:]}
+            pool = [x for x in _AMBIENT_LINES if x[2] not in recent_texts] or _AMBIENT_LINES
+            bid, ch, line = random.choice(pool)
+            world_chat_log.append(_make_chat_msg(bid, line, ts, channel=ch))
 
-        if len(world_chat_log) > 30:
-            del world_chat_log[:-30]
+        if len(world_chat_log) > 80:
+            del world_chat_log[:-80]
 
 
-def schedule_player_reply(player_name: str, text: str, emote: str = "", now: float | None = None) -> None:
-    """Queue a warm, natural Jianghu companion reply 1.8~3.6s after a player speaks or emotes."""
+def schedule_player_reply(
+    player_name: str,
+    text: str,
+    emote: str = "",
+    now: float | None = None,
+    channel: str = "nearby",
+    player_id: str = "",
+    sect_id: str = "",
+    target_name: str = "",
+) -> None:
+    """Queue a warm, natural Jianghu companion reply in the matching channel (nearby/world/sect/whisper)."""
     ts = time.time() if now is None else float(now)
     p_nm = str(player_name or "道友")[:10]
     clean = str(text or "").strip()
+    ch = channel if channel in ("nearby", "world", "sect", "whisper") else "nearby"
+
+    # Whisper channel: reply only if the target is a Jianghu companion
+    if ch == "whisper":
+        t_bot = find_bot_by_name(target_name)
+        if t_bot is None:
+            return
+        reply_pool = [
+            f"私信收到啦！{p_nm}道友放心，随时可以约我一起组队刷怪~",
+            f"哈哈 {p_nm}道友找我有事？刚收完一轮灵仓，正闲着呢！",
+            f"{p_nm}道友言重了，仙途漫漫互相照应是应该的~",
+        ]
+        for kws, replies in _KEYWORD_REPLIES:
+            if any(k in clean for k in kws):
+                reply_pool = [r[1].replace("@{player} ", "").format(player=p_nm) for r in replies]
+                break
+        with _LOCK:
+            if len(_PENDING_REPLIES) >= 3:
+                return
+            _PENDING_REPLIES.append({
+                "bot_id": t_bot["id"],
+                "text": random.choice(reply_pool)[:64],
+                "channel": "whisper",
+                "target_id": str(player_id or ""),
+                "target_name": p_nm,
+                "deliver_at": ts + random.uniform(1.4, 2.6),
+            })
+        return
+
+    # Sect channel: pick a companion from the same sect
+    if ch == "sect":
+        sect_bots = [b for b in JIANGHU_ROSTER if b.get("sect_id") == sect_id] if sect_id else []
+        speaker = random.choice(sect_bots) if sect_bots else JIANGHU_ROSTER[0]
+        sect_replies = [
+            f"@{p_nm} 同门安好！今日宗门聚灵与藏经阁心法记得兼顾哦~",
+            f"@{p_nm} 收到师兄！一起把咱们宗门推上全服榜首！",
+            f"@{p_nm} 同门有礼了，缺人刷怪随时喊一声，咱们结伴同去！",
+        ]
+        for kws, replies in _KEYWORD_REPLIES:
+            if any(k in clean for k in kws):
+                sect_replies = [r[1].format(player=p_nm) for r in replies]
+                break
+        with _LOCK:
+            if len(_PENDING_REPLIES) >= 3:
+                return
+            _PENDING_REPLIES.append({
+                "bot_id": speaker["id"],
+                "text": random.choice(sect_replies)[:64],
+                "channel": "sect",
+                "sect_id": str(sect_id or speaker.get("sect_id") or ""),
+                "deliver_at": ts + random.uniform(1.6, 3.0),
+            })
+        return
 
     chosen: tuple[str, str] | None = None
     if emote and emote in _EMOTE_REPLIES:
@@ -233,15 +337,18 @@ def schedule_player_reply(player_name: str, text: str, emote: str = "", now: flo
             chosen = random.choice(_FALLBACK_REPLIES)
 
     bid, tmpl = chosen
+    # In nearby channel, prefer one of the 6 town companions so their 3D model pops the reply bubble!
+    if ch == "nearby" and bid not in ("jh_01", "jh_02", "jh_03", "jh_04", "jh_05", "jh_06"):
+        bid = random.choice(["jh_01", "jh_02", "jh_03", "jh_04", "jh_05", "jh_06"])
     reply_txt = tmpl.format(player=p_nm)
     with _LOCK:
-        # Cap pending queue to avoid spam if player clicks rapidly
-        if len(_PENDING_REPLIES) >= 2:
+        if len(_PENDING_REPLIES) >= 3:
             return
         _PENDING_REPLIES.append({
             "bot_id": bid,
             "text": reply_txt,
-            "deliver_at": ts + random.uniform(1.8, 3.4),
+            "channel": ch,
+            "deliver_at": ts + random.uniform(1.8, 3.2),
         })
 
 
@@ -260,6 +367,7 @@ def schedule_squad_welcome(room_code: str, player_name: str, exp_pct: int = 15, 
             _PENDING_REPLIES.append({
                 "bot_id": leader_id,
                 "text": msg,
+                "channel": "world",
                 "deliver_at": ts + random.uniform(1.2, 2.2),
             })
 
