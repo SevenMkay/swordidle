@@ -2025,10 +2025,17 @@
     // 战斗 / 连斩 / 绝技 / 输入缓冲与三式剑韵
     localKills: 0,
     lastExp: 0,
+    lastGold: 0,
+    lastSpirit: 0,
     expSamples: [],
     soundOn: readPrefBool('swordidle_sound', false),
     showFloatText: readPrefBool('swordidle_float', true),
     floatLane: 0,
+    floatHitIdx: 0,
+    lootFeedLastGainEl: null,
+    lootFeedLastGainAt: 0,
+    lootFeedLastGainData: null,
+    lootFeedKeyMap: Object.create(null),
     audioCtx: null,
     toastTimer: null,
     slashCooldown: 0,
@@ -2638,12 +2645,21 @@
     playSwordChime(rare ? 'rare' : 'coin');
     flyLootToBagBtn(drop);
     const nm = loreText(drop.name || drop.item_name || '战利品');
+    const tier = Math.max(0, Math.min(6, Number(drop.tier ?? drop.rarity_tier ?? (rare ? 3 : 1))));
+    const dKey = 'drop_' + String(drop.drop_id || drop.id || nm);
     if (rare) {
       showRareDropBanner(drop);
-      spawnFloat('★ ' + nm + ' 入囊', 'is-crit', 36);
-    } else {
-      spawnFloat(nm + ' 入囊', 'is-gold', 24);
     }
+    pushLootFeed({
+      kind: 'item',
+      name: nm,
+      tier,
+      tierLabel: String(drop.tier_label || ''),
+      count: Number(drop.count || drop.qty || 1),
+      rare,
+      verb: '获得',
+      dedupeKey: dKey,
+    });
   }
 
   async function handleBossChestOpen(chest) {
@@ -2684,6 +2700,15 @@
       const summaryTxt = parts.length ? parts.join(' · ') : '高阶秘宝已收入行囊';
       toast(`首领宝箱已启 · 获 ${summaryTxt}`);
       spiritSay(`首领宝箱大开！斩获 ${summaryTxt}`);
+      pushLootFeed({
+        kind: 'chest',
+        exp: 0,
+        gold: goldVal,
+        spirit: spiritVal,
+        xianyu: xianyuVal,
+        summary: parts.join(' · '),
+        rare: true,
+      });
       const rareItem = lootItems.find((it) => isDropRare(it)) || lootItems[0];
       if (opened?.scroll_name) {
         showRareDropBanner({
@@ -2741,7 +2766,18 @@
         if (!did || state.seenDropIds.has(did)) continue;
         state.seenDropIds.add(did);
         bw?.spawnGroundDrop?.(d);
-        if (isDropRare(d)) {
+        const dropRare = isDropRare(d);
+        pushLootFeed({
+          kind: 'item',
+          name: loreText(d.name || d.item_name || '战利品'),
+          tier: Math.max(0, Math.min(6, Number(d.tier ?? d.rarity_tier ?? (dropRare ? 3 : 1)))),
+          tierLabel: String(d.tier_label || ''),
+          count: Number(d.count || d.qty || 1),
+          rare: dropRare,
+          verb: '掉落',
+          dedupeKey: 'drop_' + did,
+        });
+        if (dropRare) {
           showRareDropBanner(d);
           playSwordChime('rare');
         }
@@ -3256,36 +3292,295 @@
     return raw.filter((p) => p && p.is_live);
   }
 
-  function spawnFloat(text, cls = '', offsetX = 0, screenX = null, screenY = null) {
+  const LOOT_TIER_SEALS = ['凡', '良', '优', '珍', '宝', '仙', '天'];
+
+  function _renderGainChipsHtml(d) {
+    const chips = [];
+    if (d.exp > 0) chips.push(`<span class="wlf-chip is-exp">修为 <b>+${fmtNum(d.exp)}</b></span>`);
+    if (d.gold > 0) chips.push(`<span class="wlf-chip is-gold">灵金 <b>+${fmtNum(d.gold)}</b></span>`);
+    if (d.spirit > 0) chips.push(`<span class="wlf-chip is-spirit">剑灵 <b>+${fmtNum(d.spirit)}</b></span>`);
+    if (d.xianyu > 0) chips.push(`<span class="wlf-chip is-jade">仙玉 <b>+${fmtNum(d.xianyu)}</b></span>`);
+    return chips.join('');
+  }
+
+  function _scheduleLootRowDismiss(row, ttlMs, dedupeKey) {
+    if (row._fadeTimer) clearTimeout(row._fadeTimer);
+    if (row._rmTimer) clearTimeout(row._rmTimer);
+    row._fadeTimer = setTimeout(() => {
+      row.classList.add('is-leaving');
+    }, Math.max(800, ttlMs - 340));
+    row._rmTimer = setTimeout(() => {
+      if (state.lootFeedLastGainEl === row) {
+        state.lootFeedLastGainEl = null;
+        state.lootFeedLastGainData = null;
+      }
+      if (dedupeKey && state.lootFeedKeyMap[dedupeKey] === row) {
+        delete state.lootFeedKeyMap[dedupeKey];
+      }
+      row.remove();
+    }, ttlMs);
+  }
+
+  function pushLootFeed(entry) {
+    if (!entry || state.moyuMode > 0 || state.hudHidden) return;
+    const host = $('#web-loot-feed');
+    if (!host) return;
+    const now = Date.now();
+    const kind = String(entry.kind || 'gain');
+
+    // 1. 斩妖/挂机数值收获（修为+XX / 灵金+XX / 剑灵+XX）：650ms 内自动平滑叠加，手感扎实不刷屏
+    if (kind === 'gain') {
+      const exp = Math.max(0, Math.round(Number(entry.exp || 0)));
+      const gold = Math.max(0, Math.round(Number(entry.gold || 0)));
+      const spirit = Math.max(0, Math.round(Number(entry.spirit || 0)));
+      const xianyu = Math.max(0, Math.round(Number(entry.xianyu || 0)));
+      if (exp <= 0 && gold <= 0 && spirit <= 0 && xianyu <= 0) return;
+
+      const lastEl = state.lootFeedLastGainEl;
+      if (lastEl && lastEl.isConnected && !lastEl.classList.contains('is-leaving') && (now - state.lootFeedLastGainAt) <= 750 && state.lootFeedLastGainData) {
+        const d = state.lootFeedLastGainData;
+        d.exp += exp;
+        d.gold += gold;
+        d.spirit += spirit;
+        d.xianyu += xianyu;
+        const chipsEl = lastEl.querySelector('.wlf-chips');
+        if (chipsEl) chipsEl.innerHTML = _renderGainChipsHtml(d);
+        lastEl.classList.remove('is-bump');
+        void lastEl.offsetWidth;
+        lastEl.classList.add('is-bump');
+        state.lootFeedLastGainAt = now;
+        _scheduleLootRowDismiss(lastEl, 4800, null);
+        return;
+      }
+
+      const data = { exp, gold, spirit, xianyu };
+      const tag = String(entry.tag || '斩').slice(0, 2);
+      const row = document.createElement('div');
+      row.className = 'wlf-row is-gain';
+      row.innerHTML = `<span class="wlf-seal is-gain">${esc(tag)}</span><div class="wlf-chips">${_renderGainChipsHtml(data)}</div>`;
+      host.prepend(row);
+      state.lootFeedLastGainEl = row;
+      state.lootFeedLastGainAt = now;
+      state.lootFeedLastGainData = data;
+      _scheduleLootRowDismiss(row, 4800, null);
+    } else if (kind === 'item') {
+      const name = String(entry.name || '').trim();
+      if (!name) return;
+      const tier = Math.max(0, Math.min(6, Number(entry.tier ?? 1)));
+      const rare = Boolean(entry.rare || tier >= 3);
+      const sealTxt = (String(entry.tierLabel || '').trim() || LOOT_TIER_SEALS[tier] || '物').slice(0, 2);
+      const verb = String(entry.verb || '获得');
+      const count = Math.max(1, Math.round(Number(entry.count || 1)));
+      const dKey = String(entry.dedupeKey || '');
+
+      // 若刚播报过同一件地面掉落，拾取入囊时原地升级为「已入囊 ✓」
+      if (dKey && state.lootFeedKeyMap[dKey] && state.lootFeedKeyMap[dKey].isConnected) {
+        const prev = state.lootFeedKeyMap[dKey];
+        const verbEl = prev.querySelector('.wlf-verb');
+        if (verbEl) verbEl.textContent = verb === '获得' ? '入囊 ✓' : verb;
+        prev.classList.remove('is-leaving', 'is-bump');
+        prev.classList.add('is-picked');
+        void prev.offsetWidth;
+        prev.classList.add('is-bump');
+        _scheduleLootRowDismiss(prev, rare ? 6800 : 5200, dKey);
+        return;
+      }
+
+      const row = document.createElement('div');
+      row.className = `wlf-row is-item is-tier-${tier}${rare ? ' is-rare' : ''}`;
+      row.innerHTML = `
+        <span class="wlf-seal is-tier-${tier}">${esc(sealTxt)}</span>
+        <div class="wlf-item-body">
+          <span class="wlf-verb">${esc(verb)}</span>
+          <b class="wlf-item-name is-tier-${tier}">${esc(name)}</b>
+          ${count > 1 ? `<span class="wlf-qty">×${count}</span>` : ''}
+        </div>
+      `;
+      host.prepend(row);
+      if (dKey) state.lootFeedKeyMap[dKey] = row;
+      _scheduleLootRowDismiss(row, rare ? 7200 : 5400, dKey || null);
+    } else if (kind === 'chest' || kind === 'wave') {
+      const summary = String(entry.summary || '').trim();
+      if (!summary) return;
+      const row = document.createElement('div');
+      row.className = `wlf-row is-chest${entry.rare ? ' is-rare' : ''}`;
+      row.innerHTML = `
+        <span class="wlf-seal is-chest">${kind === 'chest' ? '箱' : '潮'}</span>
+        <div class="wlf-item-body">
+          <span class="wlf-verb">${kind === 'chest' ? '开启首领宝箱' : '清扫妖潮'}</span>
+          <b class="wlf-chest-sum">${esc(summary)}</b>
+        </div>
+      `;
+      host.prepend(row);
+      _scheduleLootRowDismiss(row, 6400, null);
+    }
+
+    // 控制最多显示 5 条，保持左上视域利落不遮挡战斗
+    const rows = $$('.wlf-row', host);
+    while (rows.length > 5) {
+      const old = rows.pop();
+      if (state.lootFeedLastGainEl === old) {
+        state.lootFeedLastGainEl = null;
+        state.lootFeedLastGainData = null;
+      }
+      old.remove();
+    }
+  }
+
+  function _parseFloatPayload(text, cls, meta) {
+    const raw = String(text || '').trim();
+    const cStr = String(cls || '');
+    const m = meta && typeof meta === 'object' ? meta : null;
+    const isCrit = Boolean(m?.crit || cStr.includes('crit') || raw.includes('暴击') || raw.includes('烈斩'));
+    const isFinisher = Boolean(m?.isFinisher || m?.isKill || cStr.includes('finisher') || raw.includes('斩杀') || raw.includes('断浪') || raw.includes('横扫'));
+    const isHeroDmg = Boolean(m?.isHeroDmg || cStr.includes('hero-dmg'));
+    const isHeal = Boolean(m?.isHeal || cStr.includes('heal') || raw.includes('气血+') || raw.startsWith('✚'));
+    const isShield = Boolean(m?.isShield || cStr.includes('shield') || raw.includes('护盾'));
+    const element = String(m?.element || '').toLowerCase();
+
+    if (m && typeof m.dmg === 'number' && m.dmg > 0) {
+      return {
+        num: fmtNum(Math.round(m.dmg)),
+        seal: m.seal || (isFinisher ? (m.isKill ? '斩' : '绝') : (isCrit ? '暴' : '')),
+        sub: String(m.tag || m.skillName || '').slice(0, 8),
+        isCrit,
+        isFinisher,
+        isHeroDmg,
+        isHeal,
+        isShield,
+        element,
+        isPureText: false,
+      };
+    }
+
+    if (isHeroDmg) {
+      const numMatch = raw.match(/-?[\d,万亿.]+/);
+      return {
+        num: numMatch ? (numMatch[0].startsWith('-') ? numMatch[0] : '-' + numMatch[0]) : raw,
+        seal: '',
+        sub: '',
+        isCrit: false,
+        isFinisher: false,
+        isHeroDmg: true,
+        isHeal: false,
+        isShield: false,
+        element: '',
+        isPureText: false,
+      };
+    }
+
+    if (isHeal || isShield) {
+      return {
+        num: raw.replace(/[✚🛡]\s*/g, ''),
+        seal: isShield ? '盾' : '愈',
+        sub: '',
+        isCrit: false,
+        isFinisher: false,
+        isHeroDmg: false,
+        isHeal,
+        isShield,
+        element: '',
+        isPureText: true,
+      };
+    }
+
+    // 智能拆解旧格式文案，例如 "断浪 · -1,280!" / "烈斩暴击 -980 离火焚天" / "剑意暴击 380!" / "-240"
+    const numMatch = raw.match(/-?\d[\d,.]*[万亿]?/);
+    if (numMatch && !raw.includes('波妖潮') && !raw.includes('定身') && !raw.includes('秘境')) {
+      const numStr = numMatch[0].replace(/^-/, '');
+      let rest = raw.replace(numMatch[0], '').replace(/[·!！\-]/g, ' ').replace(/(剑意暴击|烈斩暴击|暴击)/g, '').trim();
+      rest = rest.replace(/\s+/g, ' ').slice(0, 8);
+      let seal = isCrit ? '暴' : '';
+      if (raw.includes('断浪')) { seal = '断'; rest = rest.replace('断浪', '').trim(); }
+      else if (raw.includes('横扫')) { seal = '扫'; }
+      return {
+        num: numStr,
+        seal,
+        sub: rest,
+        isCrit,
+        isFinisher,
+        isHeroDmg: false,
+        isHeal: false,
+        isShield: false,
+        element,
+        isPureText: false,
+      };
+    }
+
+    return {
+      num: raw.replace(/[⚔⚡]/g, '').trim(),
+      seal: raw.includes('斩杀') ? '斩' : (raw.includes('⚡') ? '合' : ''),
+      sub: '',
+      isCrit,
+      isFinisher,
+      isHeroDmg: false,
+      isHeal: false,
+      isShield: false,
+      element,
+      isPureText: true,
+    };
+  }
+
+  function spawnFloat(text, cls = '', offsetX = 0, screenX = null, screenY = null, meta = null) {
     if (!state.showFloatText || state.moyuMode > 0 || state.hudHidden) return;
     const layer = $('#float-layer');
     if (!layer) return;
     const nums = $$('.float-num', layer);
-    while (nums.length >= 8) nums.shift().remove();
+    while (nums.length >= 10) nums.shift().remove();
+
+    const parsed = _parseFloatPayload(text, cls, meta);
+    if (!parsed.num) return;
+
     const div = document.createElement('div');
     const cStr = String(cls || '');
-    const isCrit = cStr.includes('crit') || String(text).includes('暴');
-    const isHeroDmg = cStr.includes('hero-dmg');
-    const isHeal = cStr.includes('heal') || String(text).startsWith('+');
-    div.className = `float-num is-ink-float ${cStr}${isCrit ? ' is-crit' : ''}`;
-    const brushColor = isCrit ? '#a6261a' : (isHeroDmg ? '#8f2218' : (isHeal ? '#2b7a62' : '#23201c'));
-    const brushSvg = `<svg class="float-ink-brush" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><path d="M8 21 Q28 7 62 15 T114 14 Q96 29 58 24 T10 25 Z" fill="${brushColor}" fill-opacity="${isCrit ? '0.26' : '0.16'}"/><circle cx="104" cy="9" r="${isCrit ? '3.2' : '1.8'}" fill="${brushColor}" fill-opacity="${isCrit ? '0.52' : '0.24'}"/><circle cx="16" cy="26" r="${isCrit ? '2.4' : '1.3'}" fill="${brushColor}" fill-opacity="0.32"/></svg>`;
-    div.innerHTML = `${brushSvg}<span class="float-ink-txt">${esc(String(text || ''))}</span>`;
+    const classes = ['float-num', 'is-v3-float'];
+    if (cStr) classes.push(cStr);
+    if (parsed.isCrit) classes.push('is-crit');
+    if (parsed.isFinisher) classes.push('is-finisher');
+    if (parsed.isHeroDmg) classes.push('is-hero-dmg');
+    if (parsed.isHeal) classes.push('is-heal');
+    if (parsed.isShield) classes.push('is-peer-shield');
+    if (parsed.isPureText) classes.push('is-text-tag');
+    if (parsed.element && ['metal', 'wood', 'water', 'fire', 'earth'].includes(parsed.element)) {
+      classes.push(`is-el-${parsed.element}`);
+    }
+    div.className = classes.join(' ');
+
+    const sealHtml = parsed.seal
+      ? `<span class="flt-seal${parsed.isFinisher ? ' is-fin' : (parsed.isCrit ? ' is-crit' : (parsed.isHeal ? ' is-heal' : (parsed.isShield ? ' is-shield' : '')))}">${esc(parsed.seal)}</span>`
+      : '';
+    const subHtml = parsed.sub ? `<span class="flt-sub">${esc(parsed.sub)}</span>` : '';
+    div.innerHTML = `<span class="flt-main">${sealHtml}<span class="flt-val">${esc(parsed.num)}</span></span>${subHtml}`;
+
+    // 5 槽扇形散射，避免高频连击重叠糊成一团
+    const slot = state.floatHitIdx % 5;
+    state.floatHitIdx = (state.floatHitIdx + 1) % 5;
+    const fanAngles = [-26, 22, -12, 30, 4];
+    const fanY = [-6, -14, 2, -10, -18];
+    const dx = parsed.isHeroDmg
+      ? (-18 - Math.round(Math.random() * 18))
+      : (fanAngles[slot] + Math.round((Math.random() - 0.5) * 14));
+    const peak = parsed.isCrit || parsed.isFinisher
+      ? (-56 - Math.round(Math.random() * 14))
+      : (-40 - Math.round(Math.random() * 12));
+    div.style.setProperty('--flt-dx', `${dx}px`);
+    div.style.setProperty('--flt-peak', `${peak}px`);
+
     if (typeof screenX === 'number' && typeof screenY === 'number') {
-      const jitterX = Math.round((Math.random() - 0.5) * 38);
-      const jitterY = Math.round((Math.random() - 0.5) * 20);
-      div.style.left = Math.max(80, Math.min((root.innerWidth || 1280) - 80, screenX + jitterX)) + 'px';
-      div.style.top = Math.max(90, Math.min((root.innerHeight || 720) - 120, screenY - 28 + jitterY)) + 'px';
+      const jitterX = Math.round(fanAngles[slot] * 0.55 + (Math.random() - 0.5) * 14);
+      const jitterY = fanY[slot] + Math.round((Math.random() - 0.5) * 8);
+      div.style.left = Math.max(96, Math.min((root.innerWidth || 1280) - 96, screenX + jitterX)) + 'px';
+      div.style.top = Math.max(96, Math.min((root.innerHeight || 720) - 128, screenY - 30 + jitterY)) + 'px';
     } else {
       const lane = state.floatLane % 3;
       state.floatLane = (state.floatLane + 1) % 3;
-      div.style.top = (34 + lane * 4.5) + '%';
-      const clampedOffset = Math.max(-48, Math.min(48, Number(offsetX || 0)));
-      const jitter = Math.round((Math.random() - 0.5) * 42) + clampedOffset;
+      div.style.top = (36 + lane * 4.2) + '%';
+      const clampedOffset = Math.max(-52, Math.min(52, Number(offsetX || 0)));
+      const jitter = Math.round(fanAngles[slot] * 0.7) + clampedOffset;
       div.style.left = `calc(50% + ${jitter}px)`;
     }
     layer.appendChild(div);
-    setTimeout(() => div.remove(), isCrit ? 1120 : 940);
+    setTimeout(() => div.remove(), (parsed.isCrit || parsed.isFinisher) ? 1050 : 880);
   }
 
   function spawnSpecialFloat(text, cls = 'is-special-gold') {
@@ -3369,7 +3664,8 @@
         special_kills: specialKills,
       }, true);
       if (res?.sweep_result?.wave_cleared) {
-        spawnFloat(`第 ${Math.max(1, (res.sweep_result.wave_no || 2) - 1)} 波妖潮清扫!`, 'is-loot', 0);
+        const wNo = Math.max(1, (res.sweep_result.wave_no || 2) - 1);
+        pushLootFeed({ kind: 'wave', summary: `第 ${wNo} 波妖潮清扫 · 额外赏赐入账`, rare: true });
         playSwordChime('crit');
       }
       if (res?.sweep_result?.special_bonus_text) {
@@ -3443,6 +3739,13 @@
     state.introStoryDismissed = false;
     state.introFreshBubbleShown = false;
     state.lastExp = 0;
+    state.lastGold = 0;
+    state.lastSpirit = 0;
+    state.lootFeedLastGainEl = null;
+    state.lootFeedLastGainData = null;
+    state.lootFeedKeyMap = Object.create(null);
+    const lfHost = $('#web-loot-feed');
+    if (lfHost) lfHost.innerHTML = '';
     state.expSamples = [];
     state.localKills = 0;
     state.lastOrbForm = '';
@@ -3718,6 +4021,8 @@
     state.session = data;
     if (data.view) state.view = data.view;
     const prevExp = state.lastExp;
+    const prevGold = state.lastGold;
+    const prevSpirit = state.lastSpirit;
     state.world = data.world || null;
     root.ItemInspector?.syncWorld?.(state.world);
 
@@ -3725,18 +4030,34 @@
       const authOv = $('#auth-overlay');
       if (authOv) authOv.hidden = true;
       const self = state.world.self || {};
+      const growth = state.world.growth || {};
       const expNow = Number(self.exp ?? state.view?.saved_ability?.exp ?? 0);
+      const goldNow = Number(state.view?.currencies?.gold ?? growth.gold ?? self.gold ?? 0);
+      const spiritNow = Number(state.world.flying_sword?.spirit ?? 0);
 
-      if (prevExp > 0 && expNow > prevExp) {
-        const gain = expNow - prevExp;
+      const expGain = (prevExp > 0 && expNow > prevExp) ? (expNow - prevExp) : 0;
+      const goldGain = (prevGold > 0 && goldNow > prevGold) ? (goldNow - prevGold) : 0;
+      const spiritGain = (prevSpirit > 0 && spiritNow > prevSpirit) ? (spiritNow - prevSpirit) : 0;
+
+      if (expGain > 0) {
         state.localKills += 1;
-        state.expSamples.push({ t: Date.now(), g: gain });
+        state.expSamples.push({ t: Date.now(), g: expGain });
         const cutoff = Date.now() - 60000;
         state.expSamples = state.expSamples.filter((x) => x.t >= cutoff);
-        spawnFloat('+' + fmtNum(gain) + ' 修为', 'is-exp', 32);
         if (!isHeroInTownPeaceZone()) chargeIntent(14);
       }
+      if (expGain > 0 || goldGain > 0 || spiritGain > 0) {
+        pushLootFeed({
+          kind: 'gain',
+          exp: expGain,
+          gold: goldGain,
+          spirit: spiritGain,
+          tag: isHeroInTownPeaceZone() ? '获' : '斩',
+        });
+      }
       state.lastExp = expNow;
+      state.lastGold = goldNow;
+      state.lastSpirit = spiritNow;
 
       // 剑灵绝技冷却同步
       const ask = state.world.spirit_bond?.active_skill || null;
@@ -6974,13 +7295,13 @@
 
     if (manual && state.moyuMode === 0) {
       if (res.isFinisher) {
-        spawnFloat(`断浪 · -${fmtNum(dmg)}!`, 'is-finisher', 0, screenX, screenY);
+        spawnFloat(`-${fmtNum(dmg)}`, 'is-finisher', 0, screenX, screenY, { dmg, crit: true, isFinisher: true, seal: '断', tag: '断浪' });
         playSwordChime('ult');
       } else if (res.slain >= 2) {
-        spawnFloat(`横扫 ×${res.slain} · -${fmtNum(dmg)}!`, 'is-crit', 0, screenX, screenY);
+        spawnFloat(`-${fmtNum(dmg)}`, 'is-crit is-finisher', 0, screenX, screenY, { dmg, crit: true, isFinisher: true, seal: '扫', tag: `横扫×${res.slain}` });
         playSwordChime('crit');
       } else {
-        spawnFloat(crit ? '剑意暴击 ' + fmtNum(dmg) + '!' : '-' + fmtNum(dmg), crit ? 'is-crit' : '', 0, screenX, screenY);
+        spawnFloat(`-${fmtNum(dmg)}`, crit ? 'is-crit' : 'is-dmg', 0, screenX, screenY, { dmg, crit });
         playSwordChime(crit ? 'crit' : 'normal');
       }
       chargeIntent((crit ? 20 : 12) + Math.min(12, res.slain * 3));
@@ -7220,21 +7541,27 @@
 
       const sx = typeof vis?.screenX === 'number' ? vis.screenX : null;
       const sy = typeof vis?.screenY === 'number' ? vis.screenY : null;
-      const spShort = cr.spell_name ? ` ${cr.spell_name}` : '';
       spawnFloat(
-        `${cr.crit ? '烈斩暴击 ' : ''}-${fmtNum(cr.dmg)}${spShort}`,
+        `-${fmtNum(cr.dmg)}`,
         cr.crit ? 'is-crit' : 'is-dmg',
         0,
         sx,
-        sy
+        sy,
+        {
+          dmg: Number(cr.dmg || 0),
+          crit: Boolean(cr.crit),
+          element: String(cr.element || ''),
+          skillName: cr.is_basic ? '' : String(cr.spell_name || ''),
+        }
       );
       if (isKillHit) {
         spawnFloat(
-          '⚔ 斩杀！',
-          'is-crit',
+          '斩杀',
+          'is-finisher',
           0,
           sx,
-          sy !== null ? Math.max(36, sy - 34) : null
+          sy !== null ? Math.max(44, sy - 38) : null,
+          { isKill: true, isFinisher: true }
         );
       }
       if (cr.reaction) {
@@ -7243,7 +7570,7 @@
           'is-exp',
           0,
           sx,
-          sy !== null ? Math.max(48, sy - 26) : null
+          sy !== null ? Math.max(54, sy - 24) : null
         );
       }
       if (vis?.killed || cr.killed) {
@@ -7791,7 +8118,7 @@
     }
     const ab = readAbility();
     const realDmg = Number(ur.dmg || Math.round(ab.dcMax * (3.6 + Math.random() * 0.8)));
-    spawnFloat(`${ultName} · -${fmtNum(realDmg)}!`, 'is-crit', 0);
+    spawnFloat(`-${fmtNum(realDmg)}`, 'is-crit is-finisher', 0, null, null, { dmg: realDmg, crit: true, isFinisher: true, seal: '绝', tag: ultName });
     const healAmt = Number(ur.heal_amt || 0);
     const shieldPct = Number(ur.shield_pct || 0);
     const freezeSec = Number(ur.freeze_sec || 0);
@@ -7886,7 +8213,7 @@
 
     playSwordChime(form === 'primordial' || sr.killed ? 'victory' : 'ult');
     const dmg = Number(sr.dmg || 0);
-    spawnFloat(`${skillName} · -${fmtNum(dmg)}!`, 'is-crit', 0);
+    spawnFloat(`-${fmtNum(dmg)}`, 'is-crit', 0, null, null, { dmg, crit: true, seal: '技', tag: skillName });
     const shieldPct = Number(sr.shield_pct || 0);
     const healAmt = Number(sr.heal_amt || 0);
     const freezeSec = Number(sr.freeze_sec || 0);
