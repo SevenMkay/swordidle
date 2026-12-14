@@ -21,6 +21,7 @@ import random
 import secrets
 import threading
 import time
+import types
 from datetime import date
 from pathlib import Path
 
@@ -47,6 +48,24 @@ _SR_SPEC = importlib.util.spec_from_file_location("swordidle_sect_rank", _SR_PAT
 assert _SR_SPEC is not None and _SR_SPEC.loader is not None
 _SR = importlib.util.module_from_spec(_SR_SPEC)
 _SR_SPEC.loader.exec_module(_SR)
+
+_SS_PATH = Path(__file__).resolve().with_name("smart_scheduler.py")
+_SS_SPEC = importlib.util.spec_from_file_location("swordidle_smart_scheduler", _SS_PATH)
+assert _SS_SPEC is not None and _SS_SPEC.loader is not None
+_SS = importlib.util.module_from_spec(_SS_SPEC)
+_SS_SPEC.loader.exec_module(_SS)
+
+
+def _ss_facade() -> types.SimpleNamespace:
+    return types.SimpleNamespace(
+        count_item=count_item,
+        _find_matching_ingredients=_find_matching_ingredients,
+        calc_gather_cycle_sec=calc_gather_cycle_sec,
+        calc_craft_cycle_sec=calc_craft_cycle_sec,
+        _schedule_label=_schedule_label,
+        queue_max_len=queue_max_len,
+        calc_cult_exp_per_hr=calc_cult_exp_per_hr,
+    )
 
 INVENTORY_MAX_SLOTS = 28
 WAREHOUSE_MAX_SLOTS = 100
@@ -1467,7 +1486,7 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
         "life_skills": life_skills,
         "tools": {"mine": None, "wood": None, "herb": None, "fish": None, "treasure": None},
         "tools_qual": {"mine": "common", "wood": "common", "herb": "common", "fish": "common", "treasure": "common"},
-        "wardrobe": {"owned": ["bamboo"], "equipped": "bamboo"},
+        "wardrobe": {"owned": list(CAT.WARDROBE_DEFAULTS), "equipped": "bamboo", "dyes": {}},
         "inventory": starter_inv,
         "warehouse": {},
         "locks": {"warehouse": [], "bag": []},
@@ -3829,6 +3848,122 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         xx["schedule"]["queue"] = []
         return True, "已清空待办排程队列", extra
 
+    # 4d2. xx_schedule_auto_preview (智能作息排期实时预演，只读不改状态)
+    if act == "xx_schedule_auto_preview":
+        goal = str(body.get("goal") or "smart").strip().lower()
+        hours = body.get("hours", 8)
+        tail_continue = bool(body.get("tail_continue", False))
+        plan = _SS.build_smart_schedule(
+            engine,
+            st,
+            xx,
+            _ss_facade(),
+            CAT,
+            BC,
+            goal=goal,
+            hours=hours,
+            tail_continue=tail_continue,
+            now=now,
+        )
+        extra["auto_schedule_plan"] = plan
+        return True, "", extra
+
+    # 4d3. xx_schedule_auto_apply (一键应用智能作息排期到日程)
+    if act == "xx_schedule_auto_apply":
+        goal = str(body.get("goal") or "smart").strip().lower()
+        hours = body.get("hours", 8)
+        tail_continue = bool(body.get("tail_continue", False))
+        apply_mode = str(body.get("apply_mode") or "replace_start").strip().lower()
+        if apply_mode not in ("replace_start", "replace_queue", "append_queue"):
+            apply_mode = "replace_start"
+
+        plan = _SS.build_smart_schedule(
+            engine,
+            st,
+            xx,
+            _ss_facade(),
+            CAT,
+            BC,
+            goal=goal,
+            hours=hours,
+            tail_continue=tail_continue,
+            now=now,
+        )
+        steps = list(plan.get("steps") or [])
+        if not steps:
+            raise ValueError("未能生成有效排程，请先解锁至少一项采集或斩妖区域")
+
+        sched = xx["schedule"]
+        q_max = queue_max_len(xx, now=now)
+
+        def _to_queue_entry(s: dict) -> dict:
+            return {
+                "mode": str(s["mode"]),
+                "target_id": str(s.get("target_id") or ""),
+                "count": int(s.get("count", 0) or 0),
+                "duration_sec": float(s.get("duration_sec", 0.0) or 0.0),
+                "loop": False,
+                "label": str(s.get("label") or _schedule_label(str(s["mode"]), str(s.get("target_id") or ""))),
+            }
+
+        if apply_mode == "replace_start":
+            first = steps[0]
+            rest = steps[1 : 1 + q_max]
+            cur_m = str(sched.get("mode") or "meditate")
+            cur_t = str(sched.get("target_id") or "")
+            if cur_m != "meditate" and (cur_m != first["mode"] or cur_t != str(first.get("target_id") or "")):
+                sched["shelved"] = {
+                    "mode": cur_m,
+                    "target_id": cur_t,
+                    "label": str(sched.get("label") or _schedule_label(cur_m, cur_t)),
+                    "progress": float(sched.get("progress", 0.0)),
+                    "cycle_sec": float(sched.get("cycle_sec", 3.0)),
+                    "remaining_count": int(sched.get("remaining_count", 0)),
+                    "orig_count": int(sched.get("orig_count", sched.get("remaining_count", 0))),
+                    "remaining_sec": float(sched.get("remaining_sec", 0.0) or 0.0),
+                    "orig_duration_sec": float(sched.get("orig_duration_sec", 0.0) or 0.0),
+                    "loop": bool(sched.get("loop", False)),
+                }
+            f_mode = str(first["mode"])
+            f_tid = str(first.get("target_id") or "")
+            f_dur = float(first.get("duration_sec", 0.0) or 0.0)
+            f_cnt = int(first.get("count", 0) or 0)
+            f_cyc = 3.0
+            if f_mode == "gather" and f_tid in CAT.GATHER_NODE_MAP:
+                f_cyc = calc_gather_cycle_sec(xx, CAT.GATHER_NODE_MAP[f_tid])
+            elif f_mode == "craft" and f_tid in CAT.CRAFT_RECIPE_MAP:
+                f_cyc = calc_craft_cycle_sec(xx, CAT.CRAFT_RECIPE_MAP[f_tid])
+            sched["mode"] = f_mode
+            sched["target_id"] = f_tid
+            sched["label"] = str(first.get("label") or _schedule_label(f_mode, f_tid))
+            sched["progress"] = 0.0
+            sched["cycle_sec"] = f_cyc
+            sched["remaining_count"] = f_cnt
+            sched["orig_count"] = f_cnt
+            sched["remaining_sec"] = f_dur
+            sched["orig_duration_sec"] = f_dur
+            sched["loop"] = False
+            sched["queue"] = [_to_queue_entry(s) for s in rest]
+            xx["combat"]["resting_in_hunt"] = False
+            _sync_legacy_mode_flags(st, f_mode, f_tid)
+            msg = f"✨ 已启动智能作息「{first['label']}」，并排入后续 {len(rest)} 段作息（共 {plan['total_text']}）！"
+        elif apply_mode == "replace_queue":
+            sched["queue"] = [_to_queue_entry(s) for s in steps[:q_max]]
+            msg = f"✨ 已更新智能待办队列（{len(sched['queue'])} 段 · 共 {plan['total_text']}），当前任务不受打断！"
+        else:
+            q = sched.setdefault("queue", [])
+            free_slots = max(0, q_max - len(q))
+            if free_slots <= 0:
+                raise ValueError(f"日程队列已满（最多 {q_max} 项），请先清空或选覆盖排期")
+            added = steps[:free_slots]
+            for s in added:
+                q.append(_to_queue_entry(s))
+            msg = f"✨ 已向队尾追加 {len(added)} 段智能作息（当前队列 {len(q)}/{q_max}）！"
+
+        engine._log(f"🗓️ {msg}")
+        extra["auto_schedule_plan"] = plan
+        return True, msg, extra
+
     # 4e. xx_wardrobe_buy & xx_wardrobe_equip
     if act == "xx_wardrobe_buy":
         sid = str(body.get("skin_id") or "").strip()
@@ -3836,9 +3971,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         if not spec:
             raise ValueError("未知华服款式")
         wd = xx.setdefault("wardrobe", {"owned": ["bamboo"], "equipped": "bamboo"})
-        owned = list(wd.get("owned") or ["bamboo"])
-        if "bamboo" not in owned:
-            owned.insert(0, "bamboo")
+        owned = list(dict.fromkeys(CAT.WARDROBE_DEFAULTS + (wd.get("owned") or [])))
         if sid in owned:
             wd["equipped"] = sid
             return True, f"已拥有「{spec['name']}」，已为你换上", extra
@@ -3865,11 +3998,15 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         if not spec:
             raise ValueError("未知华服款式")
         wd = xx.setdefault("wardrobe", {"owned": ["bamboo"], "equipped": "bamboo"})
-        owned = list(wd.get("owned") or ["bamboo"])
-        if "bamboo" not in owned:
-            owned.insert(0, "bamboo")
+        owned = list(dict.fromkeys(CAT.WARDROBE_DEFAULTS + (wd.get("owned") or [])))
         if sid not in owned:
             raise ValueError(f"尚未购置「{spec['name']}」，请先解锁后再穿戴")
+        if "dyes" in body:
+            # 主衣、镶边、披帛、金饰、头饰，各自使用本套的五档染色。
+            dyes = body["dyes"]
+            if not isinstance(dyes, list) or len(dyes) != 5 or any(type(i) is not int or not 0 <= i < 5 for i in dyes):
+                raise ValueError("无效的衣橱配色")
+            wd.setdefault("dyes", {})[sid] = list(dyes)
         wd["owned"] = owned
         wd["equipped"] = sid
         return True, f"已换上华服「{spec['name']}」", extra
@@ -7043,6 +7180,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "activity_factor": act_factor,
             "shelved": dict(sched["shelved"]) if isinstance(sched.get("shelved"), dict) else None,
             "queue": [dict(x) for x in (sched.get("queue") or [])],
+            "auto_hint": _SS.quick_auto_hint(engine, st, xx, _ss_facade(), CAT, BC),
         },
         "guide8": guide8_view,
         "food_buffs": food_buffs_view,
@@ -7051,7 +7189,8 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
         "offline_mode": str(xx.get("offline_mode") or "wander"),
         "offline_modes_meta": CAT.OFFLINE_MODES,
         "wardrobe": {
-            "owned": list((xx.get("wardrobe") or {}).get("owned") or ["bamboo"]),
+            "owned": list(dict.fromkeys(CAT.WARDROBE_DEFAULTS + ((xx.get("wardrobe") or {}).get("owned") or []))),
+            "dyes": dict((xx.get("wardrobe") or {}).get("dyes") or {}),
             "equipped": str((xx.get("wardrobe") or {}).get("equipped") or "bamboo"),
             "catalog": [dict(s) for s in CAT.WARDROBE_SKINS],
         },

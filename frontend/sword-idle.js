@@ -13014,6 +13014,33 @@
             </div>
           ` : '<div style="font-size:11px;color:#786f62;padding:4px 2px 0;">排程队列为空，前往「五艺」或「四司」点 <b>+队</b> 即可自动排队轮作。</div>'}
         </div>
+        ${(() => {
+          const hint = sched.auto_hint || {};
+          const headline = hint.headline || '按当前境界、灵仓库存与百艺短板，一键生成「采集→炼制→斩妖」全自动作息。';
+          return `
+            <div class="ink-card xx-card v2-auto-quick-card" style="margin-top:8px;">
+              <div class="v-card-head">
+                <span class="v-card-title"><span>智能作息排期</span></span>
+                <button type="button" class="btn-ink btn-xs is-primary" data-open-schedule-smart="1">推演与自定义 ›</button>
+              </div>
+              <div class="v2-auto-quick-diag">${esc(headline)}</div>
+              <div class="v2-auto-quick-grid">
+                <button type="button" class="v2-auto-quick-btn" data-xx-auto-quick="2" data-xx-auto-tail="0">
+                  <strong>2小时 · 午休</strong>
+                  <small>一键启程</small>
+                </button>
+                <button type="button" class="v2-auto-quick-btn is-hot" data-xx-auto-quick="8" data-xx-auto-tail="1">
+                  <strong>8小时 · 上班/安睡</strong>
+                  <small>尾项持续挂机</small>
+                </button>
+                <button type="button" class="v2-auto-quick-btn" data-xx-auto-quick="12" data-xx-auto-tail="1">
+                  <strong>12小时 · 全天</strong>
+                  <small>采炼斩妖闭环</small>
+                </button>
+              </div>
+            </div>
+          `;
+        })()}
         ${soulQuestHtml}
         <div class="ink-card xx-card" style="margin-top:8px;">
           <div class="v-card-head">
@@ -17941,6 +17968,29 @@
           playSwordChime('normal');
           renderDongfuTab();
         }
+        return;
+      }
+
+      const autoQuickBtn = e.target.closest('[data-xx-auto-quick]');
+      if (autoQuickBtn) {
+        const hrs = Number(autoQuickBtn.dataset.xxAutoQuick || 8);
+        const tail = autoQuickBtn.dataset.xxAutoTail === '1';
+        const res = await doAction('xx_schedule_auto_apply', {
+          goal: 'smart',
+          hours: hrs,
+          tail_continue: tail,
+          apply_mode: 'replace_start',
+        });
+        if (res) {
+          playSwordChime('normal');
+          renderDongfuTab();
+          root.ScheduleModal?.refresh?.();
+        }
+        return;
+      }
+
+      if (e.target.closest('[data-open-schedule-smart]')) {
+        root.ScheduleModal?.open?.('smart');
         return;
       }
 

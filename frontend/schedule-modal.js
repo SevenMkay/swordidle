@@ -7,6 +7,12 @@
 
   const modalState = {
     open: false,
+    tab: 'smart',       // 'smart' | 'manual'
+    autoGoal: 'smart',
+    autoHours: 8,
+    autoTailContinue: true,
+    autoPlan: null,
+    autoLoading: false,
     cat: 'herb',
     targetId: '',
     unit: 'hours',      // 'hours' | 'count'
@@ -20,6 +26,22 @@
       toast: () => {},
     },
   };
+
+  async function fetchAutoPreview() {
+    modalState.autoLoading = true;
+    render();
+    try {
+      const res = await modalState.cfg.doAction('xx_schedule_auto_preview', {
+        goal: modalState.autoGoal,
+        hours: modalState.autoHours,
+        tail_continue: modalState.autoTailContinue,
+      }, true);
+      const plan = res?.auto_schedule_plan || res?.extra?.auto_schedule_plan || null;
+      if (plan) modalState.autoPlan = plan;
+    } catch {}
+    modalState.autoLoading = false;
+    render();
+  }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -148,6 +170,100 @@
       modalState.targetId = targets[0]?.id ?? '';
     }
 
+    const autoGoals = [
+      { id: 'smart', name: '智能诊断', badge: '推荐' },
+      { id: 'breakthrough', name: '破境冲关', badge: '修为' },
+      { id: 'gear', name: '铸器提战', badge: '装备' },
+      { id: 'alchemy', name: '丹膳自给', badge: '续航' },
+      { id: 'balanced', name: '百艺均衡', badge: '成长' },
+    ];
+    const autoWindows = [
+      { h: 2, lbl: '2小时', sub: '午休' },
+      { h: 4, lbl: '4小时', sub: '半日' },
+      { h: 8, lbl: '8小时', sub: '上班/安睡' },
+      { h: 12, lbl: '12小时', sub: '全天' },
+      { h: 24, lbl: '24小时', sub: '闭关' },
+    ];
+    const plan = modalState.autoPlan;
+    const hintLine = plan?.diagnosis || sched.auto_hint?.headline || '系统将综合境界、灵仓库存与百艺等级，自动串起「采集→制造→斩妖」闭环。';
+
+    const smartTabHtml = `
+      <section class="v2-sched-sec v2-auto-sched-sec">
+        <div class="v2-auto-diag-banner">
+          <span class="v2-auto-diag-tag">灵识诊断</span>
+          <span>${esc(hintLine)}</span>
+        </div>
+
+        <div class="v2-sched-sec-head" style="margin-top:8px;">
+          <span class="v2-sched-sec-title">1. 选择修行方略</span>
+          <span class="v-pill is-jade">${esc(autoGoals.find((g) => g.id === modalState.autoGoal)?.name || '智能诊断')}</span>
+        </div>
+        <div class="v2-auto-goal-grid">
+          ${autoGoals.map((g) => `
+            <button type="button" class="v2-auto-goal-btn ${modalState.autoGoal === g.id ? 'is-active' : ''}" data-sm-auto-goal="${g.id}">
+              <strong>${esc(g.name)}</strong>
+              <span>${esc(g.badge)}</span>
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="v2-sched-sec-head" style="margin-top:9px;">
+          <span class="v2-sched-sec-title">2. 选择作息时长</span>
+          <label class="v2-auto-tail-chk">
+            <input type="checkbox" id="v2-sm-tail-continue" ${modalState.autoTailContinue ? 'checked' : ''}>
+            <span>尾项持续挂机不中断</span>
+          </label>
+        </div>
+        <div class="v2-auto-win-grid">
+          ${autoWindows.map((win) => `
+            <button type="button" class="v2-auto-win-btn ${Number(modalState.autoHours) === win.h ? 'is-active' : ''}" data-sm-auto-hours="${win.h}">
+              <strong>${esc(win.lbl)}</strong>
+              <small>${esc(win.sub)}</small>
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="v2-sched-sec-head" style="margin-top:10px;">
+          <span class="v2-sched-sec-title">3. 智能排程预演</span>
+          ${plan ? `<span class="v-pill is-gold">约 +${Number(plan.total_exp_est || 0).toLocaleString()} 修为</span>` : ''}
+        </div>
+
+        ${modalState.autoLoading ? `
+          <div class="v2-sched-empty">正在推演灵仓库存与最优作息链路…</div>
+        ` : (plan && Array.isArray(plan.steps) && plan.steps.length ? `
+          <div class="v2-auto-timeline">
+            ${plan.steps.map((s, i) => `
+              <div class="v2-auto-step">
+                <div class="v2-auto-step-time">
+                  <span class="v2-auto-step-idx">${i + 1}</span>
+                  <div class="v2-auto-step-clock">${esc(s.start_time || '')}–${esc(s.end_time || '')}</div>
+                </div>
+                <div class="v2-auto-step-body">
+                  <div class="v2-auto-step-top">
+                    <strong>${esc(s.label || '')}</strong>
+                    <div class="v2-auto-step-badges">
+                      <span class="v2-auto-tag ${s.is_stock_ready ? 'is-ready' : ''}">${esc(s.tag || s.skill_label || '')}</span>
+                      <span class="v2-sched-q-tag is-hour">${esc(s.dur_text || '')}</span>
+                    </div>
+                  </div>
+                  <div class="v2-auto-step-reason">${esc(s.reason || '')}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="v2-auto-apply-bar">
+            <button type="button" class="btn-ink is-primary" data-sm-auto-apply="replace_start">立即启程并排好全套</button>
+            <button type="button" class="btn-ink btn-xs" data-sm-auto-apply="replace_queue">不打断当前·写入队列</button>
+            <button type="button" class="btn-ink btn-xs" data-sm-auto-apply="append_queue">追加到队尾</button>
+          </div>
+        ` : `
+          <div class="v2-sched-empty">
+            <button type="button" class="btn-ink is-primary btn-xs" data-sm-auto-refresh="1">立即推演智能作息</button>
+          </div>
+        `)}
+      </section>
+    `;
+
     body.innerHTML = `
       <div class="v2-sched-head">
         <div class="v2-sched-title-wrap">
@@ -157,7 +273,13 @@
         <button type="button" class="v2-sched-close" data-sm-close="1" aria-label="关闭">×</button>
       </div>
 
+      <div class="v2-sched-tabbar" role="tablist">
+        <button type="button" class="v2-sched-tab ${modalState.tab === 'smart' ? 'is-active' : ''}" data-sm-tab="smart">智能自动排期</button>
+        <button type="button" class="v2-sched-tab ${modalState.tab === 'manual' ? 'is-active' : ''}" data-sm-tab="manual">队列管理与手动编排 (${queue.length}/${qMax})</button>
+      </div>
+
       <div class="v2-sched-scroll">
+        ${modalState.tab === 'smart' ? smartTabHtml : `
         <!-- 1. 当前执行中 -->
         <section class="v2-sched-sec">
           <div class="v2-sched-sec-head">
@@ -217,7 +339,7 @@
                 `;
               }).join('')}
             </div>
-          ` : `<div class="v2-sched-empty">队列暂无排程，可在下方按「小时」或「次数」自由编排（如：2小时采药 → 2小时炼丹 → 4小时斩妖）。</div>`}
+          ` : `<div class="v2-sched-empty">队列暂无排程，可切至「智能自动排期」一键生成，或在下方自由编排。</div>`}
         </section>
 
         <!-- 3. 快速添加新排程 -->
@@ -263,6 +385,7 @@
             <button type="button" class="btn-ink" data-sm-submit="now" ${targets.length ? '' : 'disabled'}>立即执行此项</button>
           </div>
         </section>
+        `}
       </div>
     `;
   }
@@ -271,6 +394,51 @@
     el.addEventListener('click', async (e) => {
       if (e.target === el || e.target.closest('[data-sm-close]')) {
         close();
+        return;
+      }
+
+      const tabBtn = e.target.closest('[data-sm-tab]');
+      if (tabBtn) {
+        modalState.tab = tabBtn.dataset.smTab === 'manual' ? 'manual' : 'smart';
+        render();
+        if (modalState.tab === 'smart' && !modalState.autoPlan) {
+          void fetchAutoPreview();
+        }
+        return;
+      }
+
+      const goalBtn = e.target.closest('[data-sm-auto-goal]');
+      if (goalBtn) {
+        modalState.autoGoal = goalBtn.dataset.smAutoGoal || 'smart';
+        void fetchAutoPreview();
+        return;
+      }
+
+      const winBtn = e.target.closest('[data-sm-auto-hours]');
+      if (winBtn) {
+        modalState.autoHours = Number(winBtn.dataset.smAutoHours || 8);
+        void fetchAutoPreview();
+        return;
+      }
+
+      if (e.target.closest('[data-sm-auto-refresh]')) {
+        void fetchAutoPreview();
+        return;
+      }
+
+      const applyBtn = e.target.closest('[data-sm-auto-apply]');
+      if (applyBtn) {
+        const applyMode = applyBtn.dataset.smAutoApply || 'replace_start';
+        const res = await modalState.cfg.doAction('xx_schedule_auto_apply', {
+          goal: modalState.autoGoal,
+          hours: modalState.autoHours,
+          tail_continue: modalState.autoTailContinue,
+          apply_mode: applyMode,
+        });
+        if (res && res.ok !== false) {
+          modalState.tab = 'manual';
+          render();
+        }
         return;
       }
 
@@ -389,7 +557,10 @@
     });
 
     el.addEventListener('change', (e) => {
-      if (e.target?.id === 'v2-sm-target-select') {
+      if (e.target?.id === 'v2-sm-tail-continue') {
+        modalState.autoTailContinue = Boolean(e.target.checked);
+        void fetchAutoPreview();
+      } else if (e.target?.id === 'v2-sm-target-select') {
         modalState.targetId = e.target.value;
       } else if (e.target?.id === 'v2-sm-hours-input') {
         modalState.hoursVal = Math.max(0.1, Math.min(24, Number(e.target.value || 1)));
@@ -451,12 +622,18 @@
     });
   }
 
-  function open() {
+  function open(initialTab) {
     const el = ensureModalEl();
     modalState.open = true;
     modalState.editingIdx = -1;
+    if (initialTab === 'smart' || initialTab === 'manual') {
+      modalState.tab = initialTab;
+    }
     el.hidden = false;
     render();
+    if (modalState.tab === 'smart') {
+      void fetchAutoPreview();
+    }
   }
 
   function close() {
