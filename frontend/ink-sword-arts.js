@@ -41,8 +41,9 @@
     lotus_jade:['wood','bloom','lotus']
   };
   const copy=p=>[p.x,p.y,p.z];
-  function create(scene){
+  function create(scene,terrainFn){
     const T=root.THREE,events=[],warnings=[];
+    const liftTerrain=typeof terrainFn==='function'?terrainFn:null;
     const reduced=root.matchMedia?.('(prefers-reduced-motion: reduce)');
     const kick={x:0,y:0};
     let mesh,geo,buffer,cursor=0,ctx=null,project=null,canvasScale=1;
@@ -56,6 +57,7 @@
       }
       const mat=new T.ShaderMaterial({
         transparent:true,side:T.DoubleSide,depthWrite:false,
+        polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
         vertexShader:`
           attribute vec3 along,ink,brush;
           varying vec3 hue;varying vec4 f;
@@ -109,8 +111,13 @@
       const r=(color>>16)/255,g=((color>>8)&255)/255,b=(color&255)/255;
       const data=buffer.array;
       function vertex(p,u,v,k){
+        let py=p[1];
+        if(liftTerrain){
+          const gy=liftTerrain(p[0],p[2])+0.18;
+          if(py<gy)py=gy;
+        }
         let i=cursor++*stride;
-        data[i++]=p[0];data[i++]=p[1];data[i++]=p[2];
+        data[i++]=p[0];data[i++]=py;data[i++]=p[2];
         data[i++]=v[0]-u[0];data[i++]=v[1]-u[1];data[i++]=v[2]-u[2];
         data[i++]=r;data[i++]=g;data[i++]=b;data[i++]=k;
         data[i++]=alpha;data[i]=glow?1:0;

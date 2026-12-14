@@ -2682,10 +2682,8 @@
         : (opened?.loot ? [opened.loot] : (res.loot ? [res.loot] : []));
       const parts = [];
       const goldVal = Number(opened?.bonus_gold ?? opened?.gold ?? res.gold ?? 0);
-      const spiritVal = Number(opened?.bonus_spirit ?? opened?.spirit ?? res.spirit ?? 0);
       const xianyuVal = Number(opened?.xianyu ?? res.xianyu ?? 0);
       if (goldVal > 0) parts.push(`灵金+${fmtNum(goldVal)}`);
-      if (spiritVal > 0) parts.push(`剑灵+${fmtNum(spiritVal)}`);
       if (xianyuVal > 0) parts.push(`仙玉+${fmtNum(xianyuVal)}`);
       if (opened?.bonus_mat_name) parts.push(`${loreText(opened.bonus_mat_name)}×1`);
       if (opened?.bonus_pill_name) parts.push(`${loreText(opened.bonus_pill_name)}×1`);
@@ -2704,7 +2702,6 @@
         kind: 'chest',
         exp: 0,
         gold: goldVal,
-        spirit: spiritVal,
         xianyu: xianyuVal,
         summary: parts.join(' · '),
         rare: true,
@@ -3298,7 +3295,6 @@
     const chips = [];
     if (d.exp > 0) chips.push(`<span class="wlf-chip is-exp">修为 <b>+${fmtNum(d.exp)}</b></span>`);
     if (d.gold > 0) chips.push(`<span class="wlf-chip is-gold">灵金 <b>+${fmtNum(d.gold)}</b></span>`);
-    if (d.spirit > 0) chips.push(`<span class="wlf-chip is-spirit">剑灵 <b>+${fmtNum(d.spirit)}</b></span>`);
     if (d.xianyu > 0) chips.push(`<span class="wlf-chip is-jade">仙玉 <b>+${fmtNum(d.xianyu)}</b></span>`);
     return chips.join('');
   }
@@ -3328,20 +3324,18 @@
     const now = Date.now();
     const kind = String(entry.kind || 'gain');
 
-    // 1. 斩妖/挂机数值收获（修为+XX / 灵金+XX / 剑灵+XX）：650ms 内自动平滑叠加，手感扎实不刷屏
+    // 1. 斩妖/挂机数值收获（修为+XX / 灵金+XX）：750ms 内自动平滑叠加，手感扎实不刷屏
     if (kind === 'gain') {
       const exp = Math.max(0, Math.round(Number(entry.exp || 0)));
       const gold = Math.max(0, Math.round(Number(entry.gold || 0)));
-      const spirit = Math.max(0, Math.round(Number(entry.spirit || 0)));
       const xianyu = Math.max(0, Math.round(Number(entry.xianyu || 0)));
-      if (exp <= 0 && gold <= 0 && spirit <= 0 && xianyu <= 0) return;
+      if (exp <= 0 && gold <= 0 && xianyu <= 0) return;
 
       const lastEl = state.lootFeedLastGainEl;
       if (lastEl && lastEl.isConnected && !lastEl.classList.contains('is-leaving') && (now - state.lootFeedLastGainAt) <= 750 && state.lootFeedLastGainData) {
         const d = state.lootFeedLastGainData;
         d.exp += exp;
         d.gold += gold;
-        d.spirit += spirit;
         d.xianyu += xianyu;
         const chipsEl = lastEl.querySelector('.wlf-chips');
         if (chipsEl) chipsEl.innerHTML = _renderGainChipsHtml(d);
@@ -3353,7 +3347,7 @@
         return;
       }
 
-      const data = { exp, gold, spirit, xianyu };
+      const data = { exp, gold, xianyu };
       const tag = String(entry.tag || '斩').slice(0, 2);
       const row = document.createElement('div');
       row.className = 'wlf-row is-gain';
@@ -4022,7 +4016,6 @@
     if (data.view) state.view = data.view;
     const prevExp = state.lastExp;
     const prevGold = state.lastGold;
-    const prevSpirit = state.lastSpirit;
     state.world = data.world || null;
     root.ItemInspector?.syncWorld?.(state.world);
 
@@ -4033,11 +4026,9 @@
       const growth = state.world.growth || {};
       const expNow = Number(self.exp ?? state.view?.saved_ability?.exp ?? 0);
       const goldNow = Number(state.view?.currencies?.gold ?? growth.gold ?? self.gold ?? 0);
-      const spiritNow = Number(state.world.flying_sword?.spirit ?? 0);
 
       const expGain = (prevExp > 0 && expNow > prevExp) ? (expNow - prevExp) : 0;
       const goldGain = (prevGold > 0 && goldNow > prevGold) ? (goldNow - prevGold) : 0;
-      const spiritGain = (prevSpirit > 0 && spiritNow > prevSpirit) ? (spiritNow - prevSpirit) : 0;
 
       if (expGain > 0) {
         state.localKills += 1;
@@ -4046,18 +4037,16 @@
         state.expSamples = state.expSamples.filter((x) => x.t >= cutoff);
         if (!isHeroInTownPeaceZone()) chargeIntent(14);
       }
-      if (expGain > 0 || goldGain > 0 || spiritGain > 0) {
+      if (expGain > 0 || goldGain > 0) {
         pushLootFeed({
           kind: 'gain',
           exp: expGain,
           gold: goldGain,
-          spirit: spiritGain,
           tag: isHeroInTownPeaceZone() ? '获' : '斩',
         });
       }
       state.lastExp = expNow;
       state.lastGold = goldNow;
-      state.lastSpirit = spiritNow;
 
       // 剑灵绝技冷却同步
       const ask = state.world.spirit_bond?.active_skill || null;

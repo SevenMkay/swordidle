@@ -6853,12 +6853,15 @@
       // sw51 四大修仙篇章主角灵环与背后剑轮光相（常驻池化于 heroRoot，rebuildHeroModel 零重建）
       buildHeroRealmHalo3D();
 
-      // 掐诀施法专属扩散水墨灵阵（Q/E 施法时在主角脚底展开旋转，平时隐藏）
+      // 掐诀施法专属扩散水墨灵阵（Q/E 施法时在主角脚底展开旋转，贴合起伏地形绝不穿模）
       heroCastCircleMat = new THREE.ShaderMaterial({
         vertexShader: getShader('SKY_VERT', FALLBACK_SIMPLE_VERT),
         fragmentShader: SANCTUM_CALLIGRAPHY_FRAG,
         transparent: true,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
         side: THREE.DoubleSide,
         uniforms: {
           uTime: { value: 0 },
@@ -6867,11 +6870,11 @@
           uPulse: { value: 0.9 },
         },
       });
-      heroCastCircleMesh = new THREE.Mesh(markSharedGeo(new THREE.PlaneGeometry(5.6, 5.6)), heroCastCircleMat);
-      heroCastCircleMesh.rotation.x = -Math.PI * 0.5;
-      heroCastCircleMesh.position.set(0, 0.09, 0);
+      heroCastCircleMesh = new THREE.Mesh(createTerrainDecalGeo(8), heroCastCircleMat);
+      heroCastCircleMesh.frustumCulled = false;
+      heroCastCircleMesh.renderOrder = 11;
       heroCastCircleMesh.visible = false;
-      heroRoot.add(heroCastCircleMesh);
+      scene.add(heroCastCircleMesh);
 
       // 主角头顶细墨画卷气血条（1.63 x 0.145，细墨 hairline 框 + 宣纸槽）
       heroHpBarGroup = new THREE.Group();
@@ -13872,6 +13875,42 @@
       slashFX.push({ mesh, mat, t: 0, speed: isSpin360 ? 3.8 : 4.4 });
     }
 
+    // sw179 · 贴地曲面化地面阵印/冲击波几何（按地形高度逐顶点贴合，杜绝山坡穿模与法阵缺失）
+    function createTerrainDecalGeo(segs = 10) {
+      const geo = new THREE.PlaneGeometry(2.0, 2.0, segs, segs);
+      geo.rotateX(-Math.PI * 0.5);
+      const pos = geo.attributes.position;
+      const baseX = new Float32Array(pos.count);
+      const baseZ = new Float32Array(pos.count);
+      for (let i = 0; i < pos.count; i++) {
+        baseX[i] = pos.getX(i);
+        baseZ[i] = pos.getZ(i);
+      }
+      geo.userData._baseX = baseX;
+      geo.userData._baseZ = baseZ;
+      return geo;
+    }
+
+    function conformTerrainDecal(mesh, cx, baseY, cz, halfSpan, rotAngle = 0, lift = 0.16) {
+      const geo = mesh && mesh.geometry;
+      if (!geo || !geo.userData || !geo.userData._baseX) return;
+      const baseX = geo.userData._baseX;
+      const baseZ = geo.userData._baseZ;
+      const pos = geo.attributes.position;
+      const cosR = rotAngle ? Math.cos(rotAngle) : 1;
+      const sinR = rotAngle ? Math.sin(rotAngle) : 0;
+      const count = baseX.length;
+      for (let i = 0; i < count; i++) {
+        const lx = baseX[i] * halfSpan;
+        const lz = baseZ[i] * halfSpan;
+        const dx = lx * cosR - lz * sinR;
+        const dz = lx * sinR + lz * cosR;
+        const wy = terrainHeight(cx + dx, cz + dz);
+        pos.setXYZ(i, dx, wy - baseY + lift, dz);
+      }
+      pos.needsUpdate = true;
+    }
+
     function acquireRingMat(color) {
       let mat = ringMatPool.pop();
       if (mat) {
@@ -13886,6 +13925,9 @@
         transparent: true,
         side: THREE.DoubleSide,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
         uniforms: {
           uColor: { value: new THREE.Color(color) },
           uOpacity: { value: 0.78 },
@@ -13907,7 +13949,10 @@
         m.visible = true;
         return m;
       }
-      return new THREE.Mesh(sharedRingGeo, mat);
+      const mNew = new THREE.Mesh(createTerrainDecalGeo(8), mat);
+      mNew.frustumCulled = false;
+      mNew.renderOrder = 11;
+      return mNew;
     }
 
     function releaseRingMesh(m) {
@@ -13926,11 +13971,13 @@
       if (!scene) return;
       const mat = acquireRingMat(color);
       const mesh = acquireRingMesh(mat);
-      mesh.rotation.set(-Math.PI * 0.5, 0, 0);
-      mesh.position.set(x, y + 0.08, z);
-      mesh.scale.setScalar(0.25);
+      const baseY = terrainHeight(x, z);
+      mesh.rotation.set(0, 0, 0);
+      mesh.scale.set(1, 1, 1);
+      mesh.position.set(x, baseY, z);
+      conformTerrainDecal(mesh, x, baseY, z, 0.25, 0, 0.14);
       scene.add(mesh);
-      rings.push({ mesh, mat, life: 1.0, maxScale, decaySpeed });
+      rings.push({ mesh, mat, x, baseY, z, life: 1.0, maxScale, decaySpeed });
     }
 
     function spawnDestinationMarker(x, z) {
@@ -14553,10 +14600,10 @@
       schoolBolts3d.push(entry);
     }
 
-    /* 2. 池化地面流派阵印（3D 缓存 CanvasTexture + 2D 旋转宣纸印章） */
+    /* 2. 池化地面流派阵印（10x10 贴地曲面网格，随山坡起伏完整贴合，绝不穿模缺失） */
     function acquireSchoolDecal3D(kind) {
       const tex = getSchoolDecalTex3D(kind);
-      if (!tex || !sharedRingGeo) return null;
+      if (!tex) return null;
       let entry = schoolDecalPool3d.pop();
       if (entry) {
         entry.mat.map = tex;
@@ -14570,12 +14617,15 @@
         transparent: true,
         opacity: 0.92,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
         side: THREE.DoubleSide,
       });
-      const mesh = new THREE.Mesh(sharedRingGeo, mat);
-      mesh.rotation.x = -Math.PI * 0.5;
+      const mesh = new THREE.Mesh(createTerrainDecalGeo(10), mat);
+      mesh.frustumCulled = false;
       mesh.renderOrder = 12;
-      return { mesh, mat, life: 0, maxLife: 1.5, maxScale: 4.5, rotSpeed: 0.6 };
+      return { mesh, mat, x: 0, baseY: 0, z: 0, rot: 0, life: 0, maxLife: 1.5, maxScale: 4.5, rotSpeed: 0.6 };
     }
 
     function releaseSchoolDecal3D(entry) {
@@ -14583,7 +14633,10 @@
       entry.mesh.visible = false;
       if (scene) scene.remove(entry.mesh);
       if (schoolDecalPool3d.length < 16) schoolDecalPool3d.push(entry);
-      else entry.mat.dispose();
+      else {
+        entry.mesh.geometry?.dispose?.();
+        entry.mat.dispose();
+      }
     }
 
     function spawnSchoolDecal(kind, x, y, z, maxScale = 4.6, durationSec = 1.6, rotSpeed = 0.65) {
@@ -14604,9 +14657,15 @@
       if (!scene || !THREE || schoolDecals3d.length >= 14) return;
       const entry = acquireSchoolDecal3D(kind);
       if (!entry) return;
-      entry.mesh.position.set(x, y + 0.10, z);
-      entry.mesh.rotation.set(-Math.PI * 0.5, 0, 0);
-      entry.mesh.scale.setScalar(0.35);
+      const baseY = terrainHeight(x, z);
+      entry.x = x;
+      entry.baseY = baseY;
+      entry.z = z;
+      entry.rot = 0;
+      entry.mesh.position.set(x, baseY, z);
+      entry.mesh.rotation.set(0, 0, 0);
+      entry.mesh.scale.set(1, 1, 1);
+      conformTerrainDecal(entry.mesh, x, baseY, z, maxScale * 0.35, 0, 0.17);
       entry.life = durationSec;
       entry.maxLife = durationSec;
       entry.maxScale = maxScale;
@@ -15394,8 +15453,8 @@
           const prog = 1 - d.life / d.maxLife;
           const easeIn = Math.min(1, prog * 5.2);
           const sc = d.maxScale * (0.35 + 0.65 * easeIn);
-          d.mesh.scale.setScalar(sc);
-          d.mesh.rotation.z += d.rotSpeed * dt;
+          d.rot = (d.rot || 0) + d.rotSpeed * dt;
+          conformTerrainDecal(d.mesh, d.x, d.baseY, d.z, sc, d.rot, 0.17);
           const fadeOut = d.life < 0.45 ? d.life / 0.45 : 1.0;
           d.mat.opacity = 0.90 * fadeOut;
         }
@@ -20469,7 +20528,7 @@
             initSharedGeos();
             buildOpenWorld(sceneryOnly);
             if (sceneryOnly) return landscapeCamera();
-            swordArts = root.InkSwordArts?.create(scene);
+            swordArts = root.InkSwordArts?.create(scene, terrainHeight);
             initCombatFeelVfx3D();
             populateInitialMobs();
             // 默认纯独行修仙：coopPeers 保持空置，仅在组队显式调用 syncPeers(nonEmpty) 后渲染道友
@@ -26360,10 +26419,9 @@
           if (castTimer > 0) {
             heroCastCircleMesh.visible = true;
             const cEnv = Math.sin(castProgress * Math.PI);
-            const cScale = 0.65 + cEnv * 0.72;
-            heroCastCircleMesh.scale.setScalar(cScale);
-            heroCastCircleMesh.rotation.z = clockTime * 1.85;
-            heroCastCircleMesh.position.y = 0.09 - rootHover;
+            const cSpan = (0.65 + cEnv * 0.72) * 2.8;
+            heroCastCircleMesh.position.set(heroPos.x, heroPos.y, heroPos.z);
+            conformTerrainDecal(heroCastCircleMesh, heroPos.x, heroPos.y, heroPos.z, cSpan, -clockTime * 1.85, 0.15);
             heroCastCircleMat.uniforms.uTime.value = clockTime;
             heroCastCircleMat.uniforms.uPulse.value = 0.5 + cEnv * 0.9;
           } else {
@@ -27293,7 +27351,8 @@
           releaseRingMat(r.mat);
           rings.splice(i, 1);
         } else {
-          r.mesh.scale.setScalar(0.25 + (1.0 - r.life) * r.maxScale);
+          const curSpan = 0.25 + (1.0 - r.life) * r.maxScale;
+          conformTerrainDecal(r.mesh, r.x, r.baseY, r.z, curSpan, 0, 0.14);
           if (r.mat.uniforms && r.mat.uniforms.uOpacity) {
             r.mat.uniforms.uOpacity.value = Math.max(0, r.life * 0.72);
           } else {

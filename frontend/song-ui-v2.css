@@ -9362,25 +9362,30 @@ body.web-world-body #web-loot-feed .wlf-row.is-rare::after {
   }
 }
 
+/* 挂机结算两列对齐（修为 + 灵金） */
+body.web-world-body .web-off-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
 body.web-world-body #float-layer .float-num.is-v3-float {
   position: absolute;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   padding: 0;
   background: none !important;
   border: none !important;
   box-shadow: none !important;
-  font-family: "DIN Alternate", "Bahnschrift", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif !important;
+  font-family: Georgia, "Times New Roman", "Noto Serif SC", "Songti SC", "STSong", serif !important;
   font-style: normal !important;
   font-weight: 900;
   letter-spacing: -0.02em;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums proportional-nums;
   pointer-events: none;
   white-space: nowrap;
-  animation: sw178HitPop 0.88s cubic-bezier(0.2, 0.88, 0.32, 1) forwards !important;
+  animation: sw178HitPop 0.9s cubic-bezier(0.2, 0.88, 0.32, 1) forwards !important;
 }
 
 /* 彻底禁用旧版灰色墨坨伪元素 */
@@ -9395,114 +9400,115 @@ body.web-world-body #float-layer .float-num.is-v3-float .flt-main {
   gap: 4px;
 }
 
-/* 普通普攻：暖象牙白芯 + 8 向锐墨深描边（在深浅水墨地表皆极致清晰） */
+/* 普通普攻：浓徽墨锐字 + 轻盈宣纸亮边（纯正宋刻水墨质感，告别西方街机白字黑框） */
 body.web-world-body #float-layer .float-num.is-v3-float .flt-val {
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 900;
-  color: #fffef9;
+  color: #181613;
   text-shadow:
-    -1.5px -1.5px 0 #181613,
-     1.5px -1.5px 0 #181613,
-    -1.5px  1.5px 0 #181613,
-     1.5px  1.5px 0 #181613,
-     0     -1.5px 0 #181613,
-     0      1.5px 0 #181613,
-    -1.5px  0     0 #181613,
-     1.5px  0     0 #181613,
-     0      3px   6px rgba(15, 13, 10, 0.44);
+    -1.2px -1.2px 0 rgba(248, 243, 232, 0.96),
+     1.2px -1.2px 0 rgba(248, 243, 232, 0.96),
+    -1.2px  1.2px 0 rgba(248, 243, 232, 0.96),
+     1.2px  1.2px 0 rgba(248, 243, 232, 0.96),
+     0      0     6px rgba(248, 243, 232, 0.94),
+     0      2px   4px rgba(18, 16, 13, 0.24);
 }
 
-/* 五行元素技能伤害色彩分级 */
-body.web-world-body #float-layer .float-num.is-v3-float.is-el-metal .flt-val { color: #ffe58f; font-size: 23px; }
-body.web-world-body #float-layer .float-num.is-v3-float.is-el-wood  .flt-val { color: #9af0be; font-size: 23px; }
-body.web-world-body #float-layer .float-num.is-v3-float.is-el-water .flt-val { color: #9ad8ff; font-size: 23px; }
-body.web-world-body #float-layer .float-num.is-v3-float.is-el-fire  .flt-val { color: #ffb37a; font-size: 23px; }
-body.web-world-body #float-layer .float-num.is-v3-float.is-el-earth .flt-val { color: #efd4a4; font-size: 23px; }
+/* 五行剑诀：宋画矿彩色系（古赭金 / 松石绿 / 花石青 / 朱磦红 / 沉赭土） */
+body.web-world-body #float-layer .float-num.is-v3-float.is-el-metal .flt-val { color: #8c5a0f; font-size: 24px; }
+body.web-world-body #float-layer .float-num.is-v3-float.is-el-wood  .flt-val { color: #195e47; font-size: 24px; }
+body.web-world-body #float-layer .float-num.is-v3-float.is-el-water .flt-val { color: #1b4d78; font-size: 24px; }
+body.web-world-body #float-layer .float-num.is-v3-float.is-el-fire  .flt-val { color: #a82e1b; font-size: 24px; }
+body.web-world-body #float-layer .float-num.is-v3-float.is-el-earth .flt-val { color: #6e4a22; font-size: 24px; }
 
-/* 技能名微标签（小巧干净不抢数字主体） */
+/* 技能名微签：宋式宣纸签条（宣纸底 + 墨细框 + 徽墨字，与画卷浑然一体） */
 body.web-world-body #float-layer .float-num.is-v3-float .flt-sub {
   margin-top: 1px;
-  padding: 1px 5px;
+  padding: 1px 6px;
   border-radius: 2px;
-  background: rgba(24, 22, 19, 0.78);
-  border: 1px solid rgba(240, 226, 196, 0.34);
-  color: #f6efe0;
-  font-family: var(--web-sans) !important;
+  background: rgba(249, 244, 234, 0.92);
+  border: 1px solid rgba(28, 25, 21, 0.34);
+  box-shadow: 0 1px 4px rgba(20, 17, 13, 0.14);
+  color: #26221c;
+  font-family: var(--v2-song-serif, "Noto Serif SC", "Songti SC", "STSong", Georgia, serif) !important;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1.2;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
   text-shadow: none;
 }
 
-/* 宋式方印（暴 / 斩 / 断 / 绝 / 愈 / 盾） */
+/* 宋式朱砂/徽墨方印（暴 / 斩 / 断 / 绝 / 愈 / 盾） */
 body.web-world-body #float-layer .float-num.is-v3-float .flt-seal {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 20px;
   height: 20px;
-  border-radius: 3px;
-  font-family: var(--v2-song-serif) !important;
+  border-radius: 2px;
+  font-family: var(--v2-song-serif, "Noto Serif SC", "Songti SC", "STSong", Georgia, serif) !important;
   font-size: 12px;
   font-weight: 800;
   line-height: 1;
   background: #1f1c18;
   color: #faf4e6;
-  border: 1px solid rgba(250, 232, 192, 0.65);
-  box-shadow: 0 2px 6px rgba(15, 12, 9, 0.38);
+  border: 1px solid rgba(248, 242, 228, 0.85);
+  box-shadow: 0 2px 6px rgba(18, 15, 11, 0.28), inset 0 0 0 1px rgba(250, 244, 230, 0.22);
   text-shadow: none;
 }
 
 body.web-world-body #float-layer .float-num.is-v3-float .flt-seal.is-crit {
-  width: 22px;
-  height: 22px;
-  font-size: 13px;
-  background: linear-gradient(135deg, #cf2c1e 0%, #8f180e 100%);
-  color: #fff6dc;
-  border-color: #ffd985;
-  box-shadow: 0 2px 8px rgba(176, 36, 22, 0.52);
+  width: 23px;
+  height: 23px;
+  font-size: 13.5px;
+  background: linear-gradient(145deg, #be2419 0%, #8f160e 100%);
+  color: #fff7e6;
+  border-color: #f7e6c4;
+  box-shadow: 0 2px 8px rgba(164, 28, 18, 0.42), inset 0 0 0 1px rgba(255, 240, 206, 0.28);
 }
 
 body.web-world-body #float-layer .float-num.is-v3-float .flt-seal.is-fin {
-  width: 23px;
-  height: 23px;
-  font-size: 13px;
-  background: linear-gradient(135deg, #c9861a 0%, #9c2216 100%);
-  color: #fff9e8;
-  border-color: #ffe399;
-  box-shadow: 0 2px 10px rgba(184, 62, 18, 0.56);
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+  background: linear-gradient(145deg, #a81c13 0%, #7a120b 100%);
+  color: #fff8e4;
+  border-color: #f2cf83;
+  box-shadow: 0 2px 10px rgba(154, 24, 15, 0.48), inset 0 0 0 1px rgba(246, 214, 144, 0.36);
 }
 
 body.web-world-body #float-layer .float-num.is-v3-float .flt-seal.is-heal {
-  background: #1f7357;
-  border-color: #a6ebd0;
+  background: #1f6850;
+  border-color: #eef8f3;
 }
 
 body.web-world-body #float-layer .float-num.is-v3-float .flt-seal.is-shield {
-  background: #2f5b82;
-  border-color: #b4d8f8;
+  background: #285175;
+  border-color: #edf5fc;
 }
 
-/* 暴击：烈焰鎏金数字 + 极细白金剑光闪切（零灰坨） */
+/* 暴击：印泥朱砂红大字 + 暖宣纸光晕 + 细锋赤墨剑痕闪切 */
 body.web-world-body #float-layer .float-num.is-v3-float.is-crit {
-  animation: sw178CritPop 1.02s cubic-bezier(0.16, 0.92, 0.28, 1) forwards !important;
+  animation: sw178CritPop 1.04s cubic-bezier(0.16, 0.92, 0.28, 1) forwards !important;
 }
 
 body.web-world-body #float-layer .float-num.is-v3-float.is-crit .flt-val {
-  font-size: 31px;
-  color: #ffe078;
+  font-size: 32px;
+  color: #b82016;
   text-shadow:
-    -1.8px -1.8px 0 #4a0e09,
-     1.8px -1.8px 0 #4a0e09,
-    -1.8px  1.8px 0 #4a0e09,
-     1.8px  1.8px 0 #4a0e09,
-     0     -1.8px 0 #4a0e09,
-     0      1.8px 0 #4a0e09,
-    -1.8px  0     0 #4a0e09,
-     1.8px  0     0 #4a0e09,
-     0      0     12px rgba(235, 82, 34, 0.62),
-     0      4px   10px rgba(32, 8, 5, 0.48);
+    -1.6px -1.6px 0 rgba(255, 250, 238, 0.98),
+     1.6px -1.6px 0 rgba(255, 250, 238, 0.98),
+    -1.6px  1.6px 0 rgba(255, 250, 238, 0.98),
+     1.6px  1.6px 0 rgba(255, 250, 238, 0.98),
+     0      0     8px rgba(255, 246, 224, 0.95),
+     0      3px   8px rgba(156, 24, 15, 0.34);
+}
+
+body.web-world-body #float-layer .float-num.is-v3-float.is-crit .flt-sub,
+body.web-world-body #float-layer .float-num.is-v3-float.is-finisher .flt-sub {
+  background: rgba(254, 248, 236, 0.95);
+  border-color: rgba(176, 36, 24, 0.44);
+  color: #8f1a12;
 }
 
 body.web-world-body #float-layer .float-num.is-v3-float.is-crit::after,
@@ -9510,77 +9516,76 @@ body.web-world-body #float-layer .float-num.is-v3-float.is-finisher::after {
   content: "";
   position: absolute;
   left: 50%;
-  top: 46%;
-  width: 96px;
+  top: 44%;
+  width: 102px;
   height: 2px;
   border-radius: 99px;
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 245, 210, 0.95) 50%, transparent 100%);
-  box-shadow: 0 0 8px rgba(255, 196, 86, 0.85);
+  background: linear-gradient(90deg, transparent 0%, rgba(184, 32, 22, 0.85) 32%, rgba(255, 246, 224, 0.96) 50%, rgba(28, 24, 20, 0.78) 68%, transparent 100%);
   pointer-events: none;
-  animation: sw178BladeGlint 0.28s ease-out forwards;
+  animation: sw178BladeGlint 0.3s ease-out forwards;
 }
 
-/* 终结 / 斩杀 / 绝技：更高辨识度赤金重击 */
+/* 终结 / 斩杀 / 绝技：浓朱砂刻字 + 泥金暖边 */
 body.web-world-body #float-layer .float-num.is-v3-float.is-finisher {
-  animation: sw178CritPop 1.06s cubic-bezier(0.16, 0.92, 0.28, 1) forwards !important;
+  animation: sw178CritPop 1.08s cubic-bezier(0.16, 0.92, 0.28, 1) forwards !important;
 }
 
 body.web-world-body #float-layer .float-num.is-v3-float.is-finisher .flt-val {
-  font-size: 33px;
-  color: #fff0ad;
+  font-size: 35px;
+  color: #9e170f;
   text-shadow:
-    -2px -2px 0 #5c120b,
-     2px -2px 0 #5c120b,
-    -2px  2px 0 #5c120b,
-     2px  2px 0 #5c120b,
-     0    0   14px rgba(224, 62, 26, 0.72),
-     0    4px 10px rgba(32, 8, 5, 0.5);
+    -1.8px -1.8px 0 rgba(255, 247, 224, 0.98),
+     1.8px -1.8px 0 rgba(255, 247, 224, 0.98),
+    -1.8px  1.8px 0 rgba(255, 247, 224, 0.98),
+     1.8px  1.8px 0 rgba(255, 247, 224, 0.98),
+     0      0     10px rgba(242, 204, 124, 0.82),
+     0      3px   10px rgba(138, 18, 10, 0.36);
 }
 
-/* 自身受创：朱红锐字，向左下方弧线弹出，与打出的伤害一眼区分 */
+/* 自身受创：沉朱砂暗红，向左下方弧线弹出 */
 body.web-world-body #float-layer .float-num.is-v3-float.is-hero-dmg {
   animation: sw178TakenArc 0.86s cubic-bezier(0.22, 0.8, 0.34, 1) forwards !important;
 }
 
 body.web-world-body #float-layer .float-num.is-v3-float.is-hero-dmg .flt-val {
-  font-size: 19px;
-  color: #ff6b5e;
+  font-size: 20px;
+  color: #9e2219;
   text-shadow:
-    -1.4px -1.4px 0 #2e0907,
-     1.4px -1.4px 0 #2e0907,
-    -1.4px  1.4px 0 #2e0907,
-     1.4px  1.4px 0 #2e0907,
-     0      2px   6px rgba(36, 8, 6, 0.45);
+    -1.2px -1.2px 0 rgba(250, 244, 234, 0.96),
+     1.2px -1.2px 0 rgba(250, 244, 234, 0.96),
+    -1.2px  1.2px 0 rgba(250, 244, 234, 0.96),
+     1.2px  1.2px 0 rgba(250, 244, 234, 0.96),
+     0      2px   5px rgba(118, 22, 16, 0.24);
 }
 
-/* 回血 / 护盾 / 状态文案 */
+/* 回血 / 护盾：松烟青翠 / 花青墨 */
 body.web-world-body #float-layer .float-num.is-v3-float.is-heal .flt-val {
-  font-size: 17px;
-  color: #7df2b8;
+  font-size: 18px;
+  color: #19644c;
   text-shadow:
-    -1.2px -1.2px 0 #103326,
-     1.2px -1.2px 0 #103326,
-    -1.2px  1.2px 0 #103326,
-     1.2px  1.2px 0 #103326,
-     0      2px   5px rgba(10, 32, 24, 0.4);
+    -1.2px -1.2px 0 rgba(248, 244, 234, 0.96),
+     1.2px -1.2px 0 rgba(248, 244, 234, 0.96),
+    -1.2px  1.2px 0 rgba(248, 244, 234, 0.96),
+     1.2px  1.2px 0 rgba(248, 244, 234, 0.96),
+     0      2px   4px rgba(18, 66, 50, 0.22);
 }
 
 body.web-world-body #float-layer .float-num.is-v3-float.is-peer-shield .flt-val {
-  font-size: 16px;
-  color: #a8d8ff;
+  font-size: 17px;
+  color: #254f75;
   text-shadow:
-    -1.2px -1.2px 0 #142a40,
-     1.2px -1.2px 0 #142a40,
-    -1.2px  1.2px 0 #142a40,
-     1.2px  1.2px 0 #142a40;
+    -1.2px -1.2px 0 rgba(248, 244, 234, 0.96),
+     1.2px -1.2px 0 rgba(248, 244, 234, 0.96),
+    -1.2px  1.2px 0 rgba(248, 244, 234, 0.96),
+     1.2px  1.2px 0 rgba(248, 244, 234, 0.96);
 }
 
 body.web-world-body #float-layer .float-num.is-v3-float.is-text-tag .flt-val {
-  font-family: var(--web-sans) !important;
-  font-size: 17px;
-  letter-spacing: 0.06em;
+  font-family: var(--v2-song-serif, "Noto Serif SC", "Songti SC", "STSong", Georgia, serif) !important;
+  font-size: 18px;
+  letter-spacing: 0.08em;
 }
 
 body.web-world-body #float-layer .float-num.is-v3-float.is-text-tag.is-finisher .flt-val {
-  font-size: 22px;
+  font-size: 24px;
 }
