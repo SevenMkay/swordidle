@@ -7201,7 +7201,8 @@
 
     function updateSquadFormationAura(dt) {
       const isActive = Boolean(
-        cfgActiveFormation
+        !cfgBossMode
+        && cfgActiveFormation
         && cfgActiveFormation.activated
         && coopPeers.length > 0
         && !isPeacefulTownMode()
@@ -12251,8 +12252,8 @@
 
     function syncPeers(peerList) {
       coopPeersInitialized = true;
-      // 默认纯独行修仙：未传入有效小队道友列表时彻底清空同屏队友并归零幻影护盾，绝不自动塞入 DEFAULT_COOP_PEERS！
-      if (!Array.isArray(peerList) || peerList.length === 0) {
+      // 剑冢妖王战为纯单人首领挑战，或未传入有效小队道友列表时彻底清空同屏队友并归零幻影护盾
+      if (cfgBossMode || !Array.isArray(peerList) || peerList.length === 0) {
         for (let i = coopPeers.length - 1; i >= 0; i--) {
           disposePeer3D(coopPeers[i]);
         }
@@ -12704,6 +12705,14 @@
 
     function updateCoopPeers(dt) {
       if (!coopPeers.length) return;
+      if (cfgBossMode) {
+        for (let i = 0; i < coopPeers.length; i++) {
+          const p = coopPeers[i];
+          if (p.root3d) p.root3d.visible = false;
+          if (p.hpBarGroup) p.hpBarGroup.visible = false;
+        }
+        return;
+      }
       const ink = !mode2D ? getInkStage() : null;
       const hasArticulated = Boolean(ink && typeof ink.animate3DSwordsman === 'function');
       const peacefulTown = isPeacefulTownMode();

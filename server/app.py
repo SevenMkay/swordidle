@@ -3433,6 +3433,9 @@ class SwordWorldEngine:
 
     def _build_peers(self, now: float | None = None) -> list[dict]:
         st = self.state
+        # 剑冢妖王战为纯单人首领挑战，组队猎妖队友与同城道友均不参战、不进入妖王结界
+        if st.get("boss_battle"):
+            return []
         now_ts = time.time() if now is None else float(now)
         cur_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
         cn = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
@@ -4565,6 +4568,8 @@ class SwordWorldEngine:
 
     def _active_formation_bonuses(self, st: dict | None = None) -> dict:
         target = st if st is not None else self.state
+        if target.get("boss_battle"):
+            return {"atk_pct": 0, "hp_pct": 0, "crit_pct": 0.0, "exp_pct": 0, "dmg_reduce_pct": 0}
         sq = self._ensure_squad_idle(target)
         if sq.get("mode") != "squad":
             return {"atk_pct": 0, "hp_pct": 0, "crit_pct": 0.0, "exp_pct": 0, "dmg_reduce_pct": 0}
@@ -6406,8 +6411,7 @@ class SwordWorldEngine:
             wave_idx = max(1, min(len(waves), int(bb.get("wave_idx", len(waves)))))
             cur_wave = waves[wave_idx - 1]
 
-            syn = self._party_synergy()
-            raw_dmg = int(dmg * 1.15) if syn.get("has_debuff") else dmg
+            raw_dmg = dmg
             set_boss_pct = float(self._active_set_bonuses()["totals"].get("boss_dmg_pct", 0.0))
             res_boss_pct = float(_XX_ENG.compute_enhance_resonance(st).get("boss_dmg_pct", 0.0))
             core_boss_pct = float(core_bon.get("boss_dmg_pct", 0.0))
