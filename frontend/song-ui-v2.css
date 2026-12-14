@@ -6660,9 +6660,9 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
 }
 @keyframes pfx-card-recoil {
   0%   { transform: translate3d(0, 0, 0) scale(1); filter: brightness(1); }
-  18%  { transform: translate3d(-4px, -7px, 0) scale(0.94); filter: brightness(1.38) contrast(1.12); border-color: #c83224; }
-  42%  { transform: translate3d(4px, -3px, 0) scale(0.97); filter: brightness(1.15); }
-  72%  { transform: translate3d(-2px, 1px, 0) scale(0.99); filter: brightness(1.04); }
+  18%  { transform: translate3d(-3px, -2px, 0) scale(0.96); filter: brightness(1.24) contrast(1.06); }
+  42%  { transform: translate3d(3px, -1px, 0) scale(0.98); filter: brightness(1.1); }
+  72%  { transform: translate3d(-1.5px, 0.5px, 0) scale(0.99); filter: brightness(1.02); }
   100% { transform: translate3d(0, 0, 0) scale(1); filter: brightness(1); }
 }
 .is-pfx-ko {
@@ -7675,4 +7675,329 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   .df-cat-grid { grid-template-columns: 1fr; }
   .df-item-left { flex: 0 0 44px; }
   .df-item-left .v2-item-art-box.is-lg { width: 42px; height: 42px; }
+}
+
+/* ==========================================================================
+   sw173 · 问道页「宋刻水墨画卷」全界面深度融合统一（消除卡牌战场/顶栏/底栏割裂感）
+   ========================================================================== */
+
+/* 1. 问道整页共用同一宣纸底色与宋画气韵，彻底抹平舞台与底栏之间的生硬断层 */
+body:not(.web-world-body) #pane-dao {
+  background: linear-gradient(180deg, #f3ecdc 0%, #efe6d3 100%);
+}
+body:not(.web-world-body) #pane-dao #sword-stage.is-card-lite {
+  padding: 4px 8px 4px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+
+/* 2. 顶部双印章按钮对称统一（左·奇遇 / 中·地境名 / 右·切3D画卷），零重叠、去黑胶囊 */
+#sword-stage.is-card-lite .card-clash-arena {
+  padding: 6px 8px 6px;
+  border-radius: 6px !important;
+  border: 1px solid rgba(148, 124, 82, 0.46) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 244, 0.78),
+    inset 0 0 28px rgba(132, 108, 70, 0.1) !important;
+  /* 轻量纯 SVG 远山淡墨 + 中央八卦演武坛暗纹 + 宣纸纤维，0 GPU 负担让留白化为宋画意境 */
+  background-color: #f8f3e6;
+  background-image:
+    var(--v2-xuan-grain),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 520' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='m1' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%2333574c' stop-opacity='0.095'/%3E%3Cstop offset='1' stop-color='%2333574c' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='m2' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%234a4033' stop-opacity='0.075'/%3E%3Cstop offset='1' stop-color='%234a4033' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 155 Q58 102 122 132 T258 112 T400 144 L400 230 L0 230 Z' fill='url(%23m1)'/%3E%3Cpath d='M0 185 Q88 142 175 166 T322 146 T400 174 L400 250 L0 250 Z' fill='url(%23m2)'/%3E%3Cg transform='translate(200 278)' fill='none' stroke='%236c5b42'%3E%3Ccircle r='92' stroke-width='0.9' stroke-opacity='0.14' stroke-dasharray='4 6'/%3E%3Ccircle r='70' stroke-width='1.1' stroke-opacity='0.16'/%3E%3Ccircle r='46' stroke-width='0.75' stroke-opacity='0.11'/%3E%3Cpath d='M-112 0 L-76 0 M76 0 L112 0 M0 -112 L0 -76 M0 76 L0 112' stroke-width='0.9' stroke-opacity='0.14'/%3E%3Cpath d='M-56 -56 L-44 -44 M56 -56 L44 -44 M-56 56 L-44 44 M56 56 L44 44' stroke-width='0.8' stroke-opacity='0.12'/%3E%3C/g%3E%3Cpath d='M12 22 L12 12 L24 12 M388 22 L388 12 L376 12 M12 498 L12 508 L24 508 M388 498 L388 508 L376 508' fill='none' stroke='%23947c52' stroke-width='1.1' stroke-opacity='0.34'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 48%, rgba(255, 252, 244, 0.65) 0%, rgba(238, 229, 210, 0.82) 100%) !important;
+  background-size: auto, 100% 100%, 100% 100% !important;
+  background-position: 0 0, center center, center center !important;
+  background-repeat: repeat, no-repeat, no-repeat !important;
+}
+
+#sword-stage.is-card-lite .cc-arena-bar {
+  min-height: 26px;
+  padding: 2px 86px 5px 86px !important;
+  justify-content: center !important;
+  text-align: center;
+  border-bottom: 1px solid rgba(148, 124, 82, 0.28) !important;
+}
+#sword-stage.is-card-lite .cc-arena-area {
+  font-family: var(--v2-song-serif);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #2b2319;
+}
+#sword-stage.is-card-lite .cc-arena-mode {
+  display: none !important;
+}
+
+/* 左上「奇遇」与右上「切3D画卷」统一成对称宣纸宋刻小印钮，绝对不越界压住下方任何元素 */
+body:not(.web-world-body) #sword-stage.is-card-lite .adventure-float-btn,
+body:not(.web-world-body) #sword-stage.is-card-lite .card-lite-toggle-btn {
+  top: 8px !important;
+  height: 23px !important;
+  min-height: 23px !important;
+  padding: 0 7px !important;
+  border-radius: 4px !important;
+  border: 1px solid rgba(148, 124, 82, 0.56) !important;
+  background: linear-gradient(180deg, #fcf9f1 0%, #efe6d3 100%) !important;
+  color: #2b2319 !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(34, 26, 14, 0.06) !important;
+  gap: 4px !important;
+}
+body:not(.web-world-body) #sword-stage.is-card-lite .adventure-float-btn {
+  left: 15px !important;
+  right: auto !important;
+}
+body:not(.web-world-body) #sword-stage.is-card-lite .adventure-float-btn b {
+  background: #9f2d21 !important;
+  color: #fff7e6 !important;
+  border-radius: 3px !important;
+  padding: 1px 4px !important;
+  font-size: 9.5px !important;
+  min-width: 16px;
+}
+body:not(.web-world-body) #sword-stage.is-card-lite .card-lite-toggle-btn {
+  right: 15px !important;
+  left: auto !important;
+}
+body:not(.web-world-body) #sword-stage.is-card-lite .card-lite-toggle-btn .clt-dot {
+  width: 5px;
+  height: 5px;
+  background: #255d4f !important;
+}
+
+/* 3. 敌我阵营标题与水墨牌位卡片统一为宋刻双线卷轴质感 */
+#sword-stage.is-card-lite .cc-side-wrap.is-enemy {
+  padding-top: 2px;
+  gap: 6px;
+}
+#sword-stage.is-card-lite .cc-side-wrap.is-ally {
+  gap: 5px;
+}
+#sword-stage.is-card-lite .cc-side-head {
+  padding: 0 2px;
+  font-size: 10.5px;
+  color: #6b5f4e;
+}
+#sword-stage.is-card-lite .cc-side-lbl {
+  font-family: var(--v2-song-serif);
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 3px;
+  letter-spacing: 0.04em;
+  border: 1px solid transparent;
+}
+#sword-stage.is-card-lite .cc-side-lbl.is-foe {
+  background: rgba(159, 45, 33, 0.08);
+  border-color: rgba(159, 45, 33, 0.24);
+  color: #8b261b;
+}
+#sword-stage.is-card-lite .cc-side-lbl.is-hero {
+  background: rgba(37, 93, 79, 0.09);
+  border-color: rgba(37, 93, 79, 0.26);
+  color: #1e5245;
+}
+#sword-stage.is-card-lite .cc-card {
+  border-radius: 5px !important;
+  border: 1px solid rgba(148, 124, 82, 0.48) !important;
+  background: linear-gradient(180deg, rgba(253, 250, 243, 0.96) 0%, rgba(242, 234, 217, 0.94) 100%) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 253, 247, 0.86),
+    0 2px 6px rgba(34, 26, 14, 0.07) !important;
+}
+#sword-stage.is-card-lite .cc-card.is-foe {
+  border-color: rgba(159, 45, 33, 0.34) !important;
+}
+#sword-stage.is-card-lite .cc-card.is-foe.is-boss {
+  border-color: rgba(159, 45, 33, 0.62) !important;
+  background: linear-gradient(180deg, #fdf5ef 0%, #f3e0d5 100%) !important;
+}
+#sword-stage.is-card-lite .cc-card.is-hero.is-self {
+  border-color: rgba(37, 93, 79, 0.56) !important;
+  background: linear-gradient(180deg, rgba(248, 252, 249, 0.96) 0%, rgba(234, 243, 237, 0.95) 100%) !important;
+}
+#sword-stage.is-card-lite .cc-hp-track {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(54, 44, 30, 0.13);
+}
+#sword-stage.is-card-lite .cc-hp-fill {
+  border-radius: 3px;
+}
+#sword-stage.is-card-lite .cc-name {
+  font-family: var(--v2-song-serif);
+  letter-spacing: 0.02em;
+}
+
+/* 4. 中央演武交锋区：朱砂方印连斩 + 宣纸墨带战报 */
+#sword-stage.is-card-lite .cc-combo-pill {
+  padding: 2px 10px;
+  border-radius: 4px !important;
+  background: linear-gradient(180deg, #a62d20 0%, #832016 100%);
+  border: 1px solid rgba(232, 198, 126, 0.68);
+  box-shadow: 0 2px 6px rgba(131, 32, 22, 0.22);
+  font-family: var(--v2-song-serif);
+}
+#sword-stage.is-card-lite .cc-mid-clash {
+  padding: 4px 8px;
+  background: linear-gradient(90deg, rgba(248, 243, 230, 0) 0%, rgba(251, 247, 237, 0.84) 18%, rgba(251, 247, 237, 0.84) 82%, rgba(248, 243, 230, 0) 100%);
+}
+#sword-stage.is-card-lite .cc-mid-line {
+  background: linear-gradient(90deg, rgba(148, 124, 82, 0.04) 0%, rgba(148, 124, 82, 0.36) 50%, rgba(148, 124, 82, 0.04) 100%);
+}
+#sword-stage.is-card-lite .cc-vs-emblem {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2d2720 0%, #1d1914 100%);
+  border: 1px solid rgba(196, 158, 86, 0.62);
+  color: #f3d792;
+  font-size: 11.5px;
+  box-shadow: 0 1px 4px rgba(24, 19, 13, 0.16);
+}
+#sword-stage.is-card-lite .cc-clash-dmg {
+  font-family: var(--v2-song-serif);
+}
+#sword-stage.is-card-lite .cc-reward-bar {
+  border-radius: 4px !important;
+  background: rgba(243, 235, 218, 0.9) !important;
+  border: 1px solid rgba(148, 124, 82, 0.34) !important;
+  padding: 3px 7px;
+}
+
+/* 5. 协作秘境卡牌舞台同步享有同一宋画宣纸底纹 */
+#ra-card-stage {
+  background-color: #f8f3e6 !important;
+  background-image:
+    var(--v2-xuan-grain),
+    radial-gradient(ellipse at 50% 44%, rgba(255, 252, 244, 0.72) 0%, rgba(238, 229, 210, 0.88) 100%) !important;
+  border: 1px solid rgba(148, 124, 82, 0.45) !important;
+  border-radius: 6px !important;
+}
+
+/* 6. 底部控剑台全组件视觉融合（血灵条/修为条/技能条/底栏三键同一套宋刻宣纸规范） */
+body:not(.web-world-body) #pane-dao .thumb-controls {
+  padding: 4px 8px 6px !important;
+  gap: 5px !important;
+  background: transparent !important;
+  border-top: none !important;
+  box-shadow: none !important;
+}
+body:not(.web-world-body) #pane-dao .mob-unified-status-row {
+  border-radius: 6px !important;
+  padding: 5px 8px !important;
+  border: 1px solid rgba(148, 124, 82, 0.46) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 253, 246, 0.82), 0 1px 3px rgba(34, 26, 14, 0.05) !important;
+}
+body:not(.web-world-body) #pane-dao .mob-unified-status-row .cult-ascend-btn {
+  border-radius: 4px !important;
+  border: 1px solid rgba(148, 124, 82, 0.52) !important;
+  background: linear-gradient(180deg, #fcf9f1 0%, #efe6d3 100%) !important;
+  color: #2b2319 !important;
+  font-weight: 700 !important;
+}
+/* 修复修为条 7px 过矮导致「修为已满·需炼气进阶丹」黑字糊成一团的问题 */
+body:not(.web-world-body) #pane-dao .mob-unified-status-row .cult-track {
+  height: 14px !important;
+  border-radius: 4px !important;
+  background: rgba(54, 44, 30, 0.14) !important;
+  border: 1px solid rgba(148, 124, 82, 0.34) !important;
+}
+body:not(.web-world-body) #pane-dao .mob-unified-status-row .cult-fill {
+  border-radius: 3px !important;
+  background: linear-gradient(90deg, #215748 0%, #347c68 100%) !important;
+}
+body:not(.web-world-body) #pane-dao .mob-unified-status-row .cult-fill.is-ready {
+  background: linear-gradient(90deg, #8e281d 0%, #b83c2c 100%) !important;
+}
+body:not(.web-world-body) #pane-dao .mob-unified-status-row .cult-track-txt {
+  font-size: 9px !important;
+  line-height: 12px !important;
+  font-weight: 700 !important;
+  color: #241e17 !important;
+  text-shadow: 0 0 3px rgba(252, 248, 239, 0.96), 0 0 2px rgba(252, 248, 239, 0.94) !important;
+}
+body:not(.web-world-body) #pane-dao .mob-unified-status-row .cult-track:has(.cult-fill.is-ready) .cult-track-txt,
+body:not(.web-world-body) #pane-dao .mob-unified-status-row .cult-track:has(.cult-fill[style*="100%"]) .cult-track-txt {
+  color: #fffaf0 !important;
+  text-shadow: 0 1px 2px rgba(18, 14, 10, 0.85) !important;
+}
+
+/* 技能横排统一宋刻宣纸边框，去除突兀纯黑粗底边 */
+body:not(.web-world-body) #pane-dao .mob-unified-skill-dock {
+  border-radius: 6px !important;
+  padding: 4px 6px !important;
+  border: 1px solid rgba(148, 124, 82, 0.46) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 253, 246, 0.82), 0 1px 3px rgba(34, 26, 14, 0.05) !important;
+}
+body:not(.web-world-body) #pane-dao .mob-unified-skill-dock #stage-skill-cluster {
+  flex: 1 1 auto !important;
+  width: 100%;
+  gap: 6px !important;
+}
+body:not(.web-world-body) #pane-dao .spirit-skill-btn,
+body:not(.web-world-body) #pane-dao .stage-ult-btn {
+  flex: 1 1 0 !important;
+  border-radius: 5px !important;
+  border: 1px solid rgba(148, 124, 82, 0.5) !important;
+  border-bottom-width: 1px !important;
+  background: linear-gradient(180deg, #fcf9f1 0%, #efe6d3 100%) !important;
+  color: #241e17 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86) !important;
+}
+body:not(.web-world-body) #pane-dao .spirit-skill-btn:not(.is-cooling):not(:disabled) {
+  border-left: 3px solid #255d4f !important;
+}
+body:not(.web-world-body) #pane-dao .spirit-skill-btn .sk-ico {
+  border-radius: 4px !important;
+  border: 1px solid rgba(37, 93, 79, 0.34) !important;
+  background: rgba(37, 93, 79, 0.1) !important;
+  color: #1f5346 !important;
+  font-family: var(--v2-song-serif);
+}
+body:not(.web-world-body) #pane-dao .stage-ult-btn .ult-prog {
+  background: linear-gradient(90deg, rgba(186, 142, 62, 0.24) 0%, rgba(168, 120, 40, 0.34) 100%) !important;
+}
+body:not(.web-world-body) #pane-dao .stage-ult-btn.is-ready {
+  border-color: rgba(159, 45, 33, 0.62) !important;
+  background: linear-gradient(180deg, #fff5eb 0%, #f6dec8 100%) !important;
+}
+
+/* 底部三键：左右宣纸牌匾 + 中央宋刻鎏金墨印圆钮，浑然一体 */
+body:not(.web-world-body) #pane-dao .action-deck {
+  gap: 8px !important;
+  padding-top: 1px;
+}
+body:not(.web-world-body) #pane-dao .side-act-btn {
+  border-radius: 6px !important;
+  border: 1px solid rgba(148, 124, 82, 0.52) !important;
+  border-bottom-width: 1px !important;
+  background: linear-gradient(180deg, #fcf9f1 0%, #efe6d3 100%) !important;
+  color: #241e17 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 3px rgba(34, 26, 14, 0.06) !important;
+}
+body:not(.web-world-body) #pane-dao .side-act-btn.is-active,
+body:not(.web-world-body) #pane-dao .side-act-btn.is-on {
+  border-color: rgba(37, 93, 79, 0.56) !important;
+  border-left: 3px solid #255d4f !important;
+  background: linear-gradient(180deg, #f6fbf8 0%, #e7f1ec 100%) !important;
+}
+body:not(.web-world-body) #pane-dao .side-act-btn.is-on::after,
+body:not(.web-world-body) #pane-dao .side-act-btn.is-active::after {
+  display: none !important;
+}
+body:not(.web-world-body) #pane-dao .slash-main-btn {
+  background: radial-gradient(circle at 38% 30%, #3a3228 0%, #1c1813 84%) !important;
+  border: 1.5px solid #b8944c !important;
+  box-shadow:
+    0 0 0 2px rgba(243, 236, 220, 0.96),
+    0 0 0 3px rgba(148, 124, 82, 0.45),
+    0 4px 10px rgba(24, 19, 13, 0.24) !important;
+  color: #fbf3e2 !important;
+}
+body:not(.web-world-body) #pane-dao .slash-main-btn span {
+  color: rgba(235, 212, 162, 0.88) !important;
 }
