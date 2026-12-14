@@ -6363,12 +6363,13 @@ def _compute_bagua_view(st: dict, xx: dict) -> dict:
         nodes_map["taiji_core"] = 1
 
     cum_layers = sum(int(CAT.REALM_BREAK_TABLE[s]["layers"]) for s in range(r_stage)) + max(0, sub_l - 1)
-    points_total = 1 + cum_layers
+    # sw168: Tighter, more meaningful Bagua point pacing (e.g. JinDan L6 ~21 pts instead of 33)
+    points_total = 2 + (cum_layers // 2) + r_stage
     points_spent = sum(max(0, int(lv or 0)) for nid, lv in nodes_map.items() if nid != "taiji_core")
     points_avail = max(0, points_total - points_spent)
     polarity = bg.get("polarity")  # None | "yang" | "yin"
     xiang = bg.get("xiang")        # None | "xiang_taiyang" | ...
-    sibling_xiang_unlocked = r_stage >= 4  # 元婴境可兼修同仪另一四象，拓展单仪全脉
+    sibling_xiang_unlocked = r_stage >= 2  # 筑基境即可兼修同仪另一四象，金丹境同仪全脉皆可广点
     cross_unlocked = r_stage >= 7          # 合体境解锁太极鱼眼 · 阴阳合并
 
     realm_names = {int(k): str(v.get("name", f"第{k}境")) for k, v in CAT.REALM_BREAK_TABLE.items()}
@@ -6405,7 +6406,7 @@ def _compute_bagua_view(st: dict, xx: dict) -> dict:
             if xiang and xiang != nid:
                 if n_pol == polarity and not sibling_xiang_unlocked:
                     can_unlock = False
-                    lock_reason = "主四象已定，须至「元婴境」方可兼修同仪副四象"
+                    lock_reason = "主四象已定，须至「筑基境」方可兼修同仪副四象"
                 elif n_pol != polarity and not cross_unlocked:
                     can_unlock = False
                     lock_reason = "对立两仪流派须至「合体境」方可阴阳合并"

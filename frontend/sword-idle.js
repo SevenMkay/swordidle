@@ -8613,10 +8613,12 @@
                 <img src="${esc(f.img)}" alt="${esc(f.name)}">
                 <span class="cc-foe-badge">${esc(f.badge)}</span>
               </div>
-              <strong class="cc-name">${esc(f.name)}</strong>
-              <span class="cc-sub">${esc(f.sub)}</span>
-              <div class="cc-hp-track"><div class="cc-hp-fill is-foe" data-cc-foe-fill="${esc(f.id)}" style="width:${pct}%"></div></div>
-              <span class="cc-hp-txt" data-cc-foe-txt="${esc(f.id)}">${fmtNum(Math.round(f.hp))}/${fmtNum(Math.round(f.maxHp))}</span>
+              <div class="cc-card-meta">
+                <strong class="cc-name">${esc(f.name)}</strong>
+                <span class="cc-sub">${esc(f.sub)}</span>
+                <div class="cc-hp-track"><div class="cc-hp-fill is-foe" data-cc-foe-fill="${esc(f.id)}" style="width:${pct}%"></div></div>
+                <span class="cc-hp-txt" data-cc-foe-txt="${esc(f.id)}">${fmtNum(Math.round(f.hp))}/${fmtNum(Math.round(f.maxHp))}</span>
+              </div>
             </div>
           `;
         }).join('');
@@ -8633,10 +8635,12 @@
                   : `<span class="cc-avatar-glyph">${esc(a.glyph)}</span>`}
                 <span class="cc-lv-chip">${esc(a.badge)}</span>
               </div>
-              <strong class="cc-name">${esc(a.name)}</strong>
-              <span class="cc-sub">${esc(a.sub)}</span>
-              <div class="cc-hp-track"><div class="cc-hp-fill is-hero" data-cc-ally-fill="${esc(a.id)}" style="width:${pct}%"></div></div>
-              <span class="cc-hp-txt" data-cc-ally-txt="${esc(a.id)}">${a.isSelf ? `${fmtNum(a.hp)}/${fmtNum(a.maxHp)}` : '协同中'}</span>
+              <div class="cc-card-meta">
+                <strong class="cc-name">${esc(a.name)}</strong>
+                <span class="cc-sub">${esc(a.sub)}</span>
+                <div class="cc-hp-track"><div class="cc-hp-fill is-hero" data-cc-ally-fill="${esc(a.id)}" style="width:${pct}%"></div></div>
+                <span class="cc-hp-txt" data-cc-ally-txt="${esc(a.id)}">${a.isSelf ? `${fmtNum(a.hp)}/${fmtNum(a.maxHp)}` : '协同中'}</span>
+              </div>
             </div>
           `;
         }).join('');

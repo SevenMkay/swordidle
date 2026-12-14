@@ -6142,11 +6142,12 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
 .card-clash-arena {
   position: relative;
   z-index: 6;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   width: 100%;
-  min-height: 360px;
+  min-height: 0;
+  height: 100%;
   margin: 0;
-  padding: 10px 10px 9px;
+  padding: 6px 8px 6px;
   border-radius: 10px;
   background:
     radial-gradient(ellipse at 50% 48%, rgba(255, 252, 244, 0.92) 0%, rgba(242, 234, 217, 0.96) 100%);
@@ -6155,7 +6156,7 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
   cursor: pointer;
   user-select: none;
   box-sizing: border-box;
@@ -6176,9 +6177,10 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   align-items: center;
   justify-content: flex-start;
   gap: 6px;
-  padding: 2px 84px 7px 2px;
-  font-size: 11.5px;
+  padding: 1px 82px 4px 2px;
+  font-size: 11px;
   border-bottom: 1px dashed rgba(36, 31, 24, 0.16);
+  flex-shrink: 0;
 }
 .cc-arena-area {
   font-weight: 800;
@@ -6201,15 +6203,16 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   z-index: 4;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 3px;
   min-width: 0;
+  flex-shrink: 0;
 }
 .cc-side-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: 10.5px;
+  font-size: 10px;
   color: #6b6153;
 }
 .cc-side-lbl {
@@ -6241,12 +6244,12 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
 }
 .cc-card {
   position: relative;
-  flex: 0 1 122px;
+  flex: 0 1 118px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 9px 7px 8px;
+  gap: 2px;
+  padding: 5px 5px 5px;
   min-width: 0;
   border-radius: 8px;
   background: linear-gradient(180deg, #fbf8f0 0%, #efe7d5 100%);
@@ -6255,12 +6258,35 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   will-change: transform;
 }
 .cc-row.is-solo .cc-card {
-  flex: 0 1 174px;
-  padding: 10px 12px 9px;
+  flex: 0 1 228px;
+  flex-direction: row;
+  align-items: center;
+  padding: 6px 10px;
+  gap: 9px;
+}
+.cc-row.is-solo .cc-card-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.cc-row.is-solo .cc-name,
+.cc-row.is-solo .cc-sub {
+  text-align: left;
+}
+.cc-card-meta {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
 }
 .cc-row.is-compact .cc-card {
   flex: 1 1 0;
-  padding: 6px 3px 6px;
+  padding: 4px 3px 4px;
 }
 .cc-card.is-hero {
   border-color: rgba(37, 93, 79, 0.48);
@@ -6305,8 +6331,8 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
 }
 .cc-avatar-ring {
   position: relative;
-  width: 52px;
-  height: 52px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   background: #f5eedf;
   border: 2px solid #255d4f;
@@ -6317,12 +6343,12 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   flex-shrink: 0;
 }
 .cc-row.is-compact .cc-avatar-ring {
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
 }
 .cc-card.is-foe.is-boss .cc-avatar-ring {
-  width: 60px;
-  height: 60px;
+  width: 44px;
+  height: 44px;
 }
 .cc-avatar-ring.is-foe {
   border-color: #9c3326;
@@ -6415,18 +6441,18 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   white-space: nowrap;
 }
 
-/* 中央舒展交锋区（自动撑起剩余纵向空间 + 整合式连斩印章） */
+/* 中央舒展交锋区（自适应剩余纵向空间，矮屏与试炼横幅下绝不挤出主角卡片） */
 .cc-mid-stage {
   position: relative;
   z-index: 5;
-  flex: 1 1 auto;
-  min-height: 68px;
+  flex: 1 1 28px;
+  min-height: 28px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 6px 4px;
+  gap: 2px;
+  padding: 2px 4px;
 }
 .cc-combo-pill {
   display: inline-flex;
@@ -6503,9 +6529,10 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   white-space: nowrap;
 }
 .cc-tap-hint {
-  font-size: 10px;
+  font-size: 9.5px;
   color: #827768;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.2px;
+  line-height: 1.15;
 }
 
 /* 底部专属战利品与实时收益条 */
@@ -6516,11 +6543,12 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 6px 8px;
+  padding: 3px 7px;
   border-radius: 6px;
   background: rgba(244, 237, 222, 0.92);
   border: 1px solid rgba(36, 31, 24, 0.14);
-  min-height: 28px;
+  min-height: 22px;
+  flex-shrink: 0;
 }
 .cc-reward-chips {
   flex: 1;

@@ -133,10 +133,87 @@
       .ra-cast-fill { height: 100%; background: linear-gradient(90deg, #c93f2b, #f09c32); }
 
       .ra-stage-wrap {
-        position: relative; flex: 1; min-height: 260px; overflow: hidden;
+        position: relative; flex: 1; min-height: 220px; overflow: hidden;
         background: #ece5d5; border-bottom: 1px solid rgba(46, 40, 34, 0.16);
+        display: flex; flex-direction: column;
       }
-      .ra-canvas { width: 100%; height: 100%; display: block; }
+      .ra-canvas { width: 100%; height: 100%; display: block; cursor: pointer; }
+      .ra-canvas[hidden] { display: none !important; }
+      .ra-card-stage {
+        position: relative; flex: 1; min-height: 0; padding: 8px 8px 28px;
+        display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+        background: radial-gradient(ellipse at 50% 45%, #fbf7ee 0%, #ebe1cd 100%);
+        overflow: hidden;
+      }
+      .ra-card-stage[hidden] { display: none !important; }
+      .ra-cc-boss-wrap { display: flex; justify-content: center; flex-shrink: 0; }
+      .ra-cc-boss {
+        position: relative; display: flex; align-items: center; gap: 10px;
+        width: min(340px, 100%); padding: 7px 10px; border-radius: 9px; cursor: pointer;
+        background: linear-gradient(180deg, #fdf3ef 0%, #f3ddd4 100%);
+        border: 1.5px solid #a83226; box-shadow: 0 3px 10px rgba(138, 30, 22, 0.15);
+        transition: transform 0.1s ease;
+      }
+      .ra-cc-boss:active { transform: scale(0.97); }
+      .ra-cc-boss.is-hit { transform: translateY(-2px) scale(0.985); border-color: #d43828; }
+      .ra-cc-boss-ava {
+        width: 50px; height: 50px; border-radius: 50%; flex-shrink: 0;
+        border: 2px solid #9c3326; background: #f5ebe0; overflow: hidden;
+      }
+      .ra-cc-boss-ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .ra-cc-boss-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+      .ra-cc-boss-nm { font-size: 13px; font-weight: 800; color: #2b1814; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+      .ra-cc-boss-sub { font-size: 10px; color: #7a4236; font-weight: 700; }
+      .ra-cc-hp { position: relative; height: 8px; border-radius: 99px; background: rgba(35,31,26,0.16); overflow: hidden; }
+      .ra-cc-hp > i { display: block; height: 100%; background: linear-gradient(90deg, #9e2a22, #d4523b); transition: width 0.14s ease-out; }
+      .ra-cc-mid {
+        flex: 1 1 28px; min-height: 28px; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 2px; text-align: center;
+      }
+      .ra-cc-clash {
+        font-size: 13px; font-weight: 900; color: #8f2218;
+        padding: 2px 10px; border-radius: 99px; background: rgba(255, 250, 240, 0.86);
+        border: 1px solid rgba(158, 42, 34, 0.25); max-width: 96%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .ra-cc-tip { font-size: 9.5px; color: #756857; }
+      .ra-cc-squad {
+        display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; flex-shrink: 0;
+      }
+      .ra-cc-mem {
+        position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+        padding: 5px 3px 4px; border-radius: 7px;
+        background: linear-gradient(180deg, #fbf8f0 0%, #eee5d2 100%);
+        border: 1.5px solid rgba(37, 93, 79, 0.36); transition: transform 0.12s ease, border-color 0.14s ease;
+      }
+      .ra-cc-mem.is-self { border-color: #255d4f; background: linear-gradient(180deg, #f2faf6 0%, #e1efe8 100%); }
+      .ra-cc-mem.is-lunge { transform: translateY(-5px); border-color: #b87c1e; }
+      .ra-cc-mem-ava {
+        position: relative; width: 32px; height: 32px; border-radius: 50%;
+        border: 1.5px solid #255d4f; background: #f5eedf; overflow: hidden; flex-shrink: 0;
+      }
+      .ra-cc-mem-ava img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+      .ra-cc-mem-role {
+        position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%;
+        color: #fff; font-size: 8.5px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+      }
+      .ra-cc-mem-nm { font-size: 9.5px; font-weight: 800; color: #1e1a15; width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ra-cc-mem-hp { width: 100%; height: 5px; border-radius: 99px; background: rgba(35,31,26,0.14); overflow: hidden; }
+      .ra-cc-mem-hp > i { display: block; height: 100%; background: #2b7a64; transition: width 0.14s ease-out; }
+      .ra-cc-mem-tag {
+        font-size: 8.5px; font-weight: 800; color: #255d4f; min-height: 12px; line-height: 1.15;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+      }
+      .ra-cc-pop {
+        position: absolute; top: -8px; right: 8px; z-index: 6;
+        padding: 1px 7px; border-radius: 99px; background: #a8281c; color: #fff8e8;
+        font-size: 11px; font-weight: 900; pointer-events: none;
+        animation: ra-pop-up 0.55s ease-out forwards;
+      }
+      @keyframes ra-pop-up {
+        0% { opacity: 0; transform: translateY(6px) scale(0.85); }
+        25% { opacity: 1; transform: translateY(-4px) scale(1.06); }
+        100% { opacity: 0; transform: translateY(-20px) scale(0.95); }
+      }
       .ra-banner {
         position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
         background: rgba(30, 24, 19, 0.88); color: #ffe7b0; border: 1px solid #b58d47;
@@ -234,10 +311,22 @@
         speedMult = speedMult === 1 ? 2 : (speedMult === 2 ? 3 : 1);
         const b = el.querySelector('[data-ra-speed]');
         if (b) b.textContent = `${speedMult}× 速`;
+      } else if (e.target.closest('[data-ra-auto]')) {
+        if (activeSession && typeof activeSession.toggleAuto === 'function') {
+          activeSession.toggleAuto();
+        }
+      } else if (e.target.closest('[data-ra-view]')) {
+        if (activeSession && typeof activeSession.toggleView === 'function') {
+          activeSession.toggleView();
+        }
+      } else if (e.target.closest('[data-ra-strike]')) {
+        if (activeSession && typeof activeSession.manualStrike === 'function') {
+          activeSession.manualStrike();
+        }
       } else {
         const cmdBtn = e.target.closest('[data-ra-cmd]');
         if (cmdBtn && activeSession) {
-          activeSession.triggerCmd(cmdBtn.getAttribute('data-ra-cmd'));
+          activeSession.triggerCmd(cmdBtn.getAttribute('data-ra-cmd'), false);
         }
       }
     });
@@ -270,11 +359,21 @@
     const bossLeftTarget = Math.max(0, Number(report.boss_hp_left || 0));
     const totalDealt = Math.max(1, bossMax - bossLeftTarget);
     const isWin = Boolean(report.victory);
-    const durationSec = Math.max(185, Number(report.duration_sec || 195));
+    // sw168: Crisp, responsive ~42s raid pacing (down from 195s drag!), and manual skills genuinely accelerate boss kills (~15-22s)!
+    const rawDurationSec = Math.max(40, Number(report.duration_sec || 195));
+    const durationSec = 42;
+    const timeScale = durationSec / rawDurationSec;
     const themeKey = String(report.boss_theme || (report.raid_id === 'raid_blood_abyss' ? 'abyss' : (report.raid_id === 'raid_taixu_titan' ? 'taixu' : 'bamboo')));
     const pal = THEME_PALETTE[themeKey] || THEME_PALETTE.bamboo;
     const bossImgSrc = String(report.boss_img || BOSS_IMG_BY_ID[report.raid_id] || BOSS_IMG_BY_ID.raid_bamboo_demon);
     const bossImg = loadImg(bossImgSrc);
+    let cardMode = (() => {
+      try {
+        if (localStorage.getItem('swordidle_card_lite') === '1') return true;
+      } catch (_) {}
+      return document.body.classList.contains('is-card-lite') || window.innerWidth <= 560;
+    })();
+    let autoCast = true;
 
     const rawMembers = Array.isArray(report.members) && report.members.length ? report.members : [];
     const members = rawMembers.map((m, idx) => {
@@ -287,6 +386,7 @@
         roleShort: rm.short,
         roleName: String(m.role_name || rm.name),
         col: rm.col,
+        imgSrc: rm.hero,
         img: loadImg(rm.hero),
         maxHp: Math.max(1000, Number(m.max_hp || 4500)),
         hp: Math.max(1000, Number(m.max_hp || 4500)),
@@ -294,6 +394,9 @@
         shield: 0,
         poison: 0,
         lunge: 0,
+        skillTag: '',
+        skillTagTimer: 0,
+        autoSkillCd: 2.2 + idx * 1.1,
         finalDmg: Math.max(0, Number(m.dmg || 0)),
         finalHeal: Math.max(0, Number(m.heal || 0)),
         finalShield: Math.max(0, Number(m.shield || 0)),
@@ -303,7 +406,7 @@
     });
 
     const timeline = Array.isArray(report.timeline) && report.timeline.length
-      ? report.timeline.map((ev) => ({ ...ev, fired: false, warnFired: false }))
+      ? report.timeline.map((ev) => ({ ...ev, t: Math.max(1.5, Number(ev.t || 0) * timeScale), fired: false, warnFired: false }))
       : [];
     const missingCn = (Array.isArray(report.missing_roles) ? report.missing_roles : [])
       .map((r) => ROLE_META[r]?.short || ROLE_META[r]?.name || r);
@@ -323,6 +426,8 @@
             <span class="ra-pill is-cohesion" id="ra-cohesion-pill">配合 ${Number(report.cohesion_score || 75)} (${esc(report.cohesion_grade || 'A')})</span>
           </div>
           <div class="ra-head-r">
+            <button type="button" class="ra-btn" data-ra-auto="1" id="ra-btn-auto">自动施法:开</button>
+            <button type="button" class="ra-btn" data-ra-view="1" id="ra-btn-view">${cardMode ? '切画卷' : '切卡牌'}</button>
             <button type="button" class="ra-btn" data-ra-speed="1">${speedMult}× 速</button>
             <button type="button" class="ra-btn is-primary" data-ra-close="1">退出秘境</button>
           </div>
@@ -344,8 +449,38 @@
         </div>
 
         <div class="ra-stage-wrap">
-          <canvas class="ra-canvas" id="ra-canvas"></canvas>
-          <div class="ra-banner" id="ra-banner">五人八卦剑阵已启，正与「${esc(report.boss_name || '妖王')}」展开 3 分钟史诗激战！</div>
+          <canvas class="ra-canvas" id="ra-canvas" data-ra-strike="1" ${cardMode ? 'hidden' : ''}></canvas>
+          <div class="ra-card-stage" id="ra-card-stage" ${cardMode ? '' : 'hidden'}>
+            <div class="ra-cc-boss-wrap">
+              <div class="ra-cc-boss" id="ra-cc-boss" data-ra-strike="1">
+                <div class="ra-cc-boss-ava"><img src="${esc(bossImgSrc)}" alt="${esc(report.boss_name || '秘境妖王')}"></div>
+                <div class="ra-cc-boss-info">
+                  <div class="ra-cc-boss-nm">
+                    <span>${esc(report.boss_name || '秘境妖王')}</span>
+                    <span class="ra-cc-boss-sub" id="ra-cc-phase">一阶段</span>
+                  </div>
+                  <div class="ra-cc-hp"><i id="ra-cc-boss-fill" style="width:100%"></i></div>
+                  <div class="ra-cc-boss-sub" id="ra-cc-boss-hp">${fmt(bossMax)} / ${fmt(bossMax)} (100%)</div>
+                </div>
+              </div>
+            </div>
+            <div class="ra-cc-mid">
+              <div class="ra-cc-clash" id="ra-cc-clash">⚔ 五人剑阵就绪 · 点击妖王或技能可瞬发加速斩杀</div>
+              <div class="ra-cc-tip" id="ra-cc-tip">队员自动释放专属技能 · 手动补刀伤害大幅翻倍</div>
+            </div>
+            <div class="ra-cc-squad" id="ra-cc-squad">
+              ${members.map((m) => `
+                <div class="ra-cc-mem ${m.isPlayer ? 'is-self' : ''}" id="ra-ccm-${m.idx}">
+                  <span class="ra-cc-mem-role" style="background:${m.col}">${esc(m.roleShort)}</span>
+                  <div class="ra-cc-mem-ava"><img src="${esc(m.imgSrc)}" alt="${esc(m.name)}"></div>
+                  <span class="ra-cc-mem-nm">${esc(m.name)}</span>
+                  <div class="ra-cc-mem-hp"><i id="ra-ccm-hp-${m.idx}" style="width:100%"></i></div>
+                  <span class="ra-cc-mem-tag" id="ra-ccm-tag-${m.idx}">${esc(m.roleName)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="ra-banner" id="ra-banner">五人八卦剑阵已启！全队自动施法，手动释放技能可大幅加速斩杀「${esc(report.boss_name || '妖王')}」！</div>
         </div>
 
         <div class="ra-cmd-bar">
@@ -389,6 +524,14 @@
 
     const canvas = el.querySelector('#ra-canvas');
     const ctx = canvas.getContext('2d');
+    const cardStage = el.querySelector('#ra-card-stage');
+    const ccBossEl = el.querySelector('#ra-cc-boss');
+    const ccBossFill = el.querySelector('#ra-cc-boss-fill');
+    const ccBossHpEl = el.querySelector('#ra-cc-boss-hp');
+    const ccPhaseEl = el.querySelector('#ra-cc-phase');
+    const ccClashEl = el.querySelector('#ra-cc-clash');
+    const btnAutoEl = el.querySelector('#ra-btn-auto');
+    const btnViewEl = el.querySelector('#ra-btn-view');
     const clockEl = el.querySelector('#ra-clock');
     const phasePill = el.querySelector('#ra-phase-pill');
     const cohesionPill = el.querySelector('#ra-cohesion-pill');
@@ -409,12 +552,14 @@
       ult:     { btn: el.querySelector('#ra-cmd-ult'),     cd: el.querySelector('#ra-cd-ult') },
     };
 
-    // Real-time simulation state
+    // Real-time HP-driven simulation state (manual skills genuinely accelerate Boss kill!)
     let simTime = 0;
     let finished = false;
+    let bossHpNow = bossMax;
+    let manualStrikeCd = 0;
+    let ultAutoDelay = 0;
     let cohesion = Number(report.cohesion_score || 75);
-    let synergyGauge = 25; // 0..100 for 五人八卦合击
-    let bonusDmgRatio = 0; // small visual burst feedback
+    let synergyGauge = 35; // 0..100 for 五人八卦合击
     let bossHitFlash = 0;
     let bossLunge = 0;
     let bossShield = 0; // 0..1
@@ -428,9 +573,48 @@
     let ripples = []; // { x, y, r, maxR, col, life, maxLife }
     let cds = { shield: 0, cleanse: 0, aoe: 0 };
     let nextAutoShot = 0.25;
-    let nextBossSwing = 2.2;
+    let nextBossSwing = 2.0;
     let lastTs = performance.now();
     let uiAcc = 0;
+
+    function popBossCard(text) {
+      if (!cardMode || !ccBossEl) return;
+      const pop = document.createElement('span');
+      pop.className = 'ra-cc-pop';
+      pop.textContent = text;
+      ccBossEl.appendChild(pop);
+      ccBossEl.classList.add('is-hit');
+      setTimeout(() => ccBossEl.classList.remove('is-hit'), 120);
+      setTimeout(() => pop.remove(), 560);
+    }
+
+    function applyBossDamage(dmg, label, isBig = false) {
+      if (finished || dmg <= 0) return 0;
+      const eff = Math.max(1, Math.round(dmg * (bossShield > 0 ? 0.72 : 1.0)));
+      bossHpNow = Math.max(bossLeftTarget, bossHpNow - eff);
+      bossHitFlash = Math.max(bossHitFlash, isBig ? 0.38 : 0.16);
+      if (cardMode && ccClashEl && label) {
+        ccClashEl.textContent = `${label} -${fmt(eff)}`;
+      }
+      if (isBig) popBossCard(`-${fmt(eff)}`);
+      return eff;
+    }
+
+    function flashMemberSkill(m, tag) {
+      if (!m) return;
+      m.lunge = 0.28;
+      m.skillTag = tag;
+      m.skillTagTimer = 2.4;
+      if (cardMode) {
+        const cardEl = el.querySelector(`#ra-ccm-${m.idx}`);
+        const tagEl = el.querySelector(`#ra-ccm-tag-${m.idx}`);
+        if (tagEl) tagEl.textContent = tag;
+        if (cardEl) {
+          cardEl.classList.add('is-lunge');
+          setTimeout(() => cardEl.classList.remove('is-lunge'), 220);
+        }
+      }
+    }
 
     function pushLog(msg) {
       if (bannerEl) bannerEl.textContent = msg;
@@ -483,79 +667,122 @@
       ripples.push({ x, y, r: 8, maxR, col, life: 0, maxLife: 0.75 });
     }
 
-    function triggerCmd(cmd) {
+    function triggerCmd(cmd, isAuto = false) {
       if (finished) return;
       const w = canvas.clientWidth || 640;
       const h = canvas.clientHeight || 320;
       const bp = getBossPos(w, h);
+      const manualMult = isAuto ? 1.0 : 1.48; // 手动释放享 +48% 爆发伤害加成，显著缩短击杀时间
+      const prefix = isAuto ? '自动' : '手动';
 
       if (cmd === 'shield' && cds.shield <= 0) {
-        cds.shield = 14;
+        cds.shield = 9.5;
+        const tk = members.find((m) => m.role === 'tank') || members[1] || members[0];
+        flashMemberSkill(tk, '🛡玄岳盾');
         members.forEach((m, i) => {
-          m.shield = m.maxHp * 0.35;
+          m.shield = m.maxHp * 0.38;
           const p = getMemberPos(i, w, h);
           spawnRipple(p.x, p.y, 44, '#d4a238');
           spawnFloat(p.x, p.y - 24, '+玄岳盾', '#9e6b14');
         });
-        synergyGauge = Math.min(100, synergyGauge + 14);
+        const burst = applyBossDamage(totalDealt * 0.048 * manualMult, `🛡 ${prefix}玄岳震击`, !isAuto);
+        spawnFloat(bp.x, bp.y - 24, `玄岳震击 -${fmt(burst)}`, '#9e6b14', !isAuto);
+        synergyGauge = Math.min(100, synergyGauge + (isAuto ? 14 : 22));
         if (castState && castState.kind === 'snipe') {
           castState = null;
-          addCohesion(8, '天衣无缝 · 玄岳拦截');
+          addCohesion(8, `${prefix}天衣无缝 · 玄岳拦截`);
         } else {
-          pushLog('🛡 指挥【玄岳举盾】：全队凝聚厚土剑罡护盾！');
+          pushLog(`🛡 ${prefix}【玄岳举盾】：全队护盾并反震妖王 -${fmt(burst)}！`);
         }
       } else if (cmd === 'cleanse' && cds.cleanse <= 0) {
-        cds.cleanse = 14;
+        cds.cleanse = 9.5;
+        const hl = members.find((m) => m.role === 'healer') || members[2] || members[0];
+        flashMemberSkill(hl, '💚净灵回春');
         const hadPoison = members.some((m) => m.poison > 0);
         members.forEach((m, i) => {
           m.poison = 0;
-          m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.26);
+          m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.30);
           const p = getMemberPos(i, w, h);
           spawnRipple(p.x, p.y, 48, '#2f9e66');
-          spawnFloat(p.x, p.y - 24, `+${fmt(m.maxHp * 0.26)}`, '#1f8a4c');
+          spawnFloat(p.x, p.y - 24, `+${fmt(m.maxHp * 0.30)}`, '#1f8a4c');
         });
-        synergyGauge = Math.min(100, synergyGauge + 14);
+        const burst = applyBossDamage(totalDealt * 0.044 * manualMult, `💚 ${prefix}寒渊净灵`, !isAuto);
+        spawnFloat(bp.x, bp.y - 24, `净灵剑波 -${fmt(burst)}`, '#1f8a4c', !isAuto);
+        synergyGauge = Math.min(100, synergyGauge + (isAuto ? 14 : 22));
         if (hadPoison || (castState && castState.kind === 'poison')) {
           castState = null;
-          addCohesion(8, '妙手回春 · 寒渊净灵');
+          addCohesion(8, `${prefix}妙手回春 · 寒渊净灵`);
         } else {
-          pushLog('💚 指挥【寒渊净灵】：青莲甘霖洒满剑阵，全队回春！');
+          pushLog(`💚 ${prefix}【寒渊净灵】：全队回春并涤荡妖王 -${fmt(burst)}！`);
         }
       } else if (cmd === 'aoe' && cds.aoe <= 0) {
-        cds.aoe = 12;
+        cds.aoe = 8.0;
+        const aoeM = members.find((m) => m.role === 'aoe' || m.role === 'burst') || members[4] || members[0];
+        flashMemberSkill(aoeM, '🌪疾风剑雨');
         const hadAdds = adds.length > 0;
         adds.forEach((ad) => {
           spawnRipple(ad.x * w, ad.y * h, 46, '#d98a22');
           spawnFloat(ad.x * w, ad.y * h - 14, '清剿!', '#c47214', true);
         });
         adds = [];
-        bossHitFlash = 0.28;
+        const burst = applyBossDamage(totalDealt * 0.072 * manualMult, `🌪 ${prefix}疾风剑雨`, true);
         spawnRipple(bp.x, bp.y, 70, '#c48324');
-        synergyGauge = Math.min(100, synergyGauge + 16);
+        spawnFloat(bp.x, bp.y - 28, `疾风剑雨 -${fmt(burst)}`, '#b85a14', true);
+        synergyGauge = Math.min(100, synergyGauge + (isAuto ? 16 : 24));
         if (hadAdds) {
-          addCohesion(8, '风卷残云 · 瞬清妖潮');
+          addCohesion(8, `${prefix}风卷残云 · 瞬清妖潮`);
         } else {
-          pushLog('🌪 指挥【疾风清潮】：青霜剑雨横扫全场！');
+          pushLog(`🌪 ${prefix}【疾风清潮】：青霜剑雨轰击妖王 -${fmt(burst)}！`);
         }
       } else if (cmd === 'ult' && synergyGauge >= 100) {
         synergyGauge = 0;
+        ultAutoDelay = 0;
         comboFlash = 1.2;
         screenShake = 12;
-        bossHitFlash = 0.45;
         bossShield = 0;
-        bonusDmgRatio = Math.min(0.06, bonusDmgRatio + 0.02);
+        const ultDmg = applyBossDamage(totalDealt * 0.145 * manualMult, `🔥 ${prefix}五人八卦合击`, true);
         members.forEach((m, i) => {
-          m.lunge = 0.35;
+          flashMemberSkill(m, '⚡八卦合击');
           const p = getMemberPos(i, w, h);
           projectiles.push({ x: p.x, y: p.y - 12, tx: bp.x, ty: bp.y, p: 0, col: m.col, size: 12, isUlt: true });
         });
         spawnRipple(bp.x, bp.y, 130, '#d43828');
-        spawnFloat(bp.x, bp.y - 44, `八卦合击 -${fmt(Math.round(totalDealt * 0.055))}`, '#b81d13', true);
-        addCohesion(10, '五人八卦合击 · 太极破穹斩');
+        spawnFloat(bp.x, bp.y - 44, `八卦合击 -${fmt(ultDmg)}`, '#b81d13', true);
+        addCohesion(10, `${prefix}五人八卦合击 · 太极破穹斩`);
       }
     }
 
-    activeSession = { triggerCmd };
+    function manualStrike() {
+      if (finished || manualStrikeCd > 0) return;
+      manualStrikeCd = 0.42;
+      const selfM = members.find((m) => m.isPlayer) || members[0];
+      flashMemberSkill(selfM, '⚔御剑破锋');
+      const w = canvas.clientWidth || 640;
+      const h = canvas.clientHeight || 320;
+      const bp = getBossPos(w, h);
+      const dmg = applyBossDamage(totalDealt * 0.024, '⚔ 主角御剑破锋', true);
+      synergyGauge = Math.min(100, synergyGauge + 8);
+      if (selfM) {
+        const sp = getMemberPos(selfM.idx, w, h);
+        projectiles.push({ x: sp.x + 18, y: sp.y - 10, tx: bp.x, ty: bp.y, p: 0, col: '#255d4f', size: 8, isUlt: false });
+      }
+      spawnFloat(bp.x, bp.y - 22, `破锋 -${fmt(dmg)}`, '#a8281c', true);
+    }
+
+    function toggleAuto() {
+      autoCast = !autoCast;
+      if (btnAutoEl) btnAutoEl.textContent = `自动施法:${autoCast ? '开' : '关'}`;
+      pushLog(autoCast ? '✨ 已开启【全队自动施法】：队员将按冷却与机制自动释技' : '⏸ 已切换为【手动指挥施法】');
+    }
+
+    function toggleView() {
+      cardMode = !cardMode;
+      if (canvas) canvas.hidden = cardMode;
+      if (cardStage) cardStage.hidden = !cardMode;
+      if (btnViewEl) btnViewEl.textContent = cardMode ? '切画卷' : '切卡牌';
+    }
+
+    activeSession = { triggerCmd, toggleAuto, toggleView, manualStrike };
 
     function resizeCanvas() {
       const rect = canvas.parentElement.getBoundingClientRect();
@@ -580,7 +807,62 @@
       cds.shield = Math.max(0, cds.shield - sDt);
       cds.cleanse = Math.max(0, cds.cleanse - sDt);
       cds.aoe = Math.max(0, cds.aoe - sDt);
-      synergyGauge = Math.min(100, synergyGauge + sDt * 4.2);
+      manualStrikeCd = Math.max(0, manualStrikeCd - dt);
+      synergyGauge = Math.min(100, synergyGauge + sDt * 7.8);
+
+      // sw168: 队友全自动施法（坦/奶/群攻/增伤与合击按机制与冷却自动释放）
+      if (autoCast) {
+        const lowHp = members.some((m) => (m.hp / m.maxHp) < 0.65);
+        const poisoned = members.some((m) => m.poison > 0);
+        if (cds.shield <= 0 && ((castState && castState.kind === 'snipe') || lowHp || simTime > 3.0)) {
+          triggerCmd('shield', true);
+        }
+        if (cds.cleanse <= 0 && ((castState && castState.kind === 'poison') || poisoned || lowHp || simTime > 5.0)) {
+          triggerCmd('cleanse', true);
+        }
+        if (cds.aoe <= 0 && (adds.length > 0 || simTime > 2.2)) {
+          triggerCmd('aoe', true);
+        }
+        if (synergyGauge >= 100) {
+          ultAutoDelay += sDt;
+          if (ultAutoDelay >= 1.1) {
+            triggerCmd('ult', true);
+          }
+        } else {
+          ultAutoDelay = 0;
+        }
+      }
+
+      // 每位非玩家队员各自按独立冷却自动释放本命绝技，并造成真实削血
+      members.forEach((m) => {
+        if (m.skillTagTimer > 0) {
+          m.skillTagTimer -= dt;
+          if (m.skillTagTimer <= 0 && cardMode) {
+            const tagEl = el.querySelector(`#ra-ccm-tag-${m.idx}`);
+            if (tagEl) tagEl.textContent = m.roleName;
+          }
+        }
+        if (!autoCast || m.isPlayer) return;
+        m.autoSkillCd -= sDt;
+        if (m.autoSkillCd <= 0) {
+          m.autoSkillCd = 4.6 + Math.random() * 2.4;
+          const skMap = {
+            tank: ['🛡玄岳裂地', 0.014],
+            healer: ['💚青莲剑诀', 0.012],
+            buff: ['✨离火增伤阵', 0.016],
+            aoe: ['🌪万剑归宗', 0.022],
+            burst: ['🔥天火斩', 0.025],
+            balanced: ['⚔太虚剑气', 0.018],
+          };
+          const [skName, skRatio] = skMap[m.role] || skMap.balanced;
+          flashMemberSkill(m, skName);
+          if (m.role === 'buff') buffLinkGlow = 0.85;
+          const dmg = applyBossDamage(totalDealt * skRatio, `${m.name}·${skName}`, false);
+          const sp = getMemberPos(m.idx, w, h);
+          projectiles.push({ x: sp.x + 18, y: sp.y - 10, tx: bp.x, ty: bp.y, p: 0, col: m.col, size: 8, isUlt: false });
+          spawnFloat(bp.x, bp.y - 18, `${skName} -${fmt(dmg)}`, m.col, false);
+        }
+      });
 
       bossHitFlash = Math.max(0, bossHitFlash - dt);
       bossLunge = Math.max(0, bossLunge - dt);
@@ -663,10 +945,10 @@
         }
       }
 
-      // Continuous 5-cultivator flying sword volleys
+      // Continuous 5-cultivator flying sword volleys (real Boss HP deduction!)
       nextAutoShot -= sDt;
       if (nextAutoShot <= 0 && members.length) {
-        nextAutoShot = 0.42 + Math.random() * 0.25;
+        nextAutoShot = 0.38 + Math.random() * 0.22;
         const shooter = members[Math.floor(Math.random() * members.length)];
         shooter.lunge = 0.18;
         const sp = getMemberPos(shooter.idx, w, h);
@@ -677,8 +959,11 @@
           p: 0, col: shooter.col, size: shooter.role === 'burst' ? 7 : 5, isUlt: false,
         });
         if (adds.length) {
-          adds[0].hp -= 28;
+          adds[0].hp -= 35;
           if (adds[0].hp <= 0) adds.shift();
+        } else {
+          const baseShotDmg = (totalDealt / (durationSec * 2.55)) * (0.8 + Math.random() * 0.45);
+          applyBossDamage(baseShotDmg, `${shooter.name} 飞剑斩击`, false);
         }
       }
 
@@ -724,13 +1009,15 @@
         if (m.poison > 0) m.hp = Math.max(m.maxHp * 0.12, m.hp - m.maxHp * 0.015 * sDt);
       });
 
-      // Throttled HUD updates (6Hz)
+      // Throttled HUD updates (6Hz) — driven by REAL bossHpNow!
       uiAcc += dt;
-      if (uiAcc >= 0.16 || prog >= 1) {
+      const hpProg = Math.min(1, (bossMax - bossHpNow) / Math.max(1, totalDealt));
+      const doneNow = (bossHpNow <= bossLeftTarget) || (prog >= 1);
+      if (uiAcc >= 0.14 || doneNow) {
         uiAcc = 0;
-        const effProg = Math.min(1, prog + bonusDmgRatio * (1 - prog));
-        const hpNow = prog >= 1 ? bossLeftTarget : Math.max(bossLeftTarget, Math.round(bossMax - totalDealt * effProg));
+        const hpNow = doneNow ? bossLeftTarget : Math.max(bossLeftTarget, Math.round(bossHpNow));
         const pct = Math.max(0, Math.min(100, Math.round((hpNow / bossMax) * 100)));
+        const phaseTxt = pct <= 30 ? '三阶段 · 决死狂暴' : (pct <= 65 ? '二阶段 · 真身觉醒' : '一阶段 · 试探');
         if (clockEl) clockEl.textContent = `${fmtClock(simTime)} / ${fmtClock(durationSec)}`;
         if (hpFill) {
           hpFill.style.width = `${pct}%`;
@@ -739,8 +1026,11 @@
         }
         if (hpTxt) hpTxt.textContent = `${fmt(hpNow)} / ${fmt(bossMax)} (${pct}%)`;
         if (shieldBar) shieldBar.style.width = `${Math.round(bossShield * 28)}%`;
-        if (phasePill) {
-          phasePill.textContent = pct <= 30 ? '三阶段 · 决死狂暴' : (pct <= 65 ? '二阶段 · 真身觉醒' : '一阶段 · 试探');
+        if (phasePill) phasePill.textContent = phaseTxt;
+        if (cardMode) {
+          if (ccBossFill) ccBossFill.style.width = `${pct}%`;
+          if (ccBossHpEl) ccBossHpEl.textContent = `${fmt(hpNow)} / ${fmt(bossMax)} (${pct}%)`;
+          if (ccPhaseEl) ccPhaseEl.textContent = phaseTxt.split(' · ')[0];
         }
         if (castWrap) {
           if (castState) {
@@ -772,25 +1062,34 @@
         cmdEls.ult.cd.textContent = ultReady ? '满灵韵·释放!' : `灵韵 ${Math.floor(synergyGauge)}%`;
 
         members.forEach((m) => {
+          const hpPctM = Math.max(0, Math.min(100, Math.round((m.hp / m.maxHp) * 100)));
           const hpEl = el.querySelector(`#ra-mhp-${m.idx}`);
           const stEl = el.querySelector(`#ra-mstat-${m.idx}`);
-          if (hpEl) hpEl.style.width = `${Math.max(0, Math.min(100, Math.round((m.hp / m.maxHp) * 100)))}%`;
+          if (hpEl) hpEl.style.width = `${hpPctM}%`;
+          if (cardMode) {
+            const cHpEl = el.querySelector(`#ra-ccm-hp-${m.idx}`);
+            if (cHpEl) cHpEl.style.width = `${hpPctM}%`;
+          }
           if (stEl) {
-            const parts = [`伤 ${fmt(m.finalDmg * prog)}`];
-            if (m.finalShield > 0) parts.push(`盾 ${fmt(m.finalShield * prog)}`);
-            if (m.finalHeal > 0) parts.push(`疗 ${fmt(m.finalHeal * prog)}`);
-            if (m.finalBuff > 0) parts.push(`拐 ${fmt(m.finalBuff * prog)}`);
+            const parts = [`伤 ${fmt(m.finalDmg * hpProg)}`];
+            if (m.finalShield > 0) parts.push(`盾 ${fmt(m.finalShield * hpProg)}`);
+            if (m.finalHeal > 0) parts.push(`疗 ${fmt(m.finalHeal * hpProg)}`);
+            if (m.finalBuff > 0) parts.push(`拐 ${fmt(m.finalBuff * hpProg)}`);
             stEl.textContent = parts.join(' · ');
           }
         });
       }
 
-      if (prog >= 1 && !finished) {
+      if (doneNow && !finished) {
         finished = true;
+        const actualDur = Math.max(1, Math.round(simTime));
         if (bannerEl) {
           bannerEl.textContent = isWin
-            ? `🏆 破阵告捷！历经 ${fmtClock(durationSec)} 焦灼协作，斩杀「${report.boss_name}」！`
-            : `⚔ 历经 ${fmtClock(durationSec)} 苦战暂未破阵（余血 ${fmt(bossLeftTarget)}），不扣今日次数`;
+            ? `🏆 破阵告捷！历时 ${fmtClock(actualDur)} 斩杀「${report.boss_name}」！`
+            : `⚔ 历时 ${fmtClock(actualDur)} 暂未破阵（余血 ${fmt(bossLeftTarget)}），不扣今日次数`;
+        }
+        if (cardMode && ccClashEl) {
+          ccClashEl.textContent = isWin ? `🏆 斩杀「${report.boss_name}」· 耗时 ${fmtClock(actualDur)}` : `⚔ 暂未破阵（余血 ${fmt(bossLeftTarget)}）`;
         }
         if (resBox) {
           resBox.hidden = false;
@@ -1066,15 +1365,19 @@
     function loop(now) {
       const dt = Math.min(0.08, Math.max(0.004, (now - lastTs) / 1000));
       lastTs = now;
-      const { w, h } = resizeCanvas();
       if (!finished) {
+        const w = cardMode ? 480 : resizeCanvas().w;
+        const h = cardMode ? 280 : resizeCanvas().h;
         stepSimulation(dt, w, h);
+        if (!cardMode) drawFrame(now, w, h);
+      } else if (!cardMode) {
+        const { w, h } = resizeCanvas();
+        drawFrame(now, w, h);
       }
-      drawFrame(now, w, h);
       rafId = requestAnimationFrame(loop);
     }
 
-    pushLog(`⚔ 五人八卦剑阵展开！迎战「${report.boss_name || '秘境妖王'}」（预计激战 ${fmtClock(durationSec)}）`);
+    pushLog(`⚔ 五人八卦剑阵展开！全队自动施法，手动释放技能可快速斩杀「${report.boss_name || '秘境妖王'}」`);
     rafId = requestAnimationFrame(loop);
   }
 

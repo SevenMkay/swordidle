@@ -246,9 +246,9 @@
       const n=branchByIdx.get(i), current=n.id===selected, active=route&&route.has(n.id);
       const st=n.unlocked?'lit':n.can_unlock?'avail':'locked';
       const ringClr=i%6===0?contrast:c;
-      const halo=current?ring(11.2,ringClr,2.1):(n.unlocked?ring(10.1,ringClr,1.45):(n.can_unlock?`<circle r="10.4" fill="none" stroke="${ringClr}" stroke-width="1.2" stroke-dasharray="2.6 2.2"/>`:''));
-      const lvDot=n.unlocked?`<circle cx="0" cy="${r+3.2}" r="1.7" fill="${ringClr}"/>`:'';
-      const face=g(at(210,a),ring(r,c,1.2,back)+path(limb,'none',0,c)+halo+lvDot);
+      const halo=current?ring(12.2,ringClr,2.2):(n.unlocked?ring(10.8,ringClr,1.6):(n.can_unlock?`<circle r="11.2" fill="none" stroke="${contrast}" stroke-width="1.5" stroke-dasharray="2.8 2"/>`:''));
+      const lvBadge=n.unlocked?`<text x="0" y="${r+7.2}" text-anchor="middle" font-size="6.8" font-weight="800" fill="${ringClr}">${n.lv}</text>`:(n.can_unlock?`<circle cx="0" cy="${r+3.4}" r="2.0" fill="${contrast}"/>`:'');
+      const face=g(at(210,a),ring(r,c,1.25,back)+path(limb,'none',0,c)+halo+lvBadge);
       const label=`${n.name||char+' · '+name}${n.lv?` Lv.${n.lv}/${n.max_lv}`:''}${n.unlocked?'，已点亮':n.can_unlock?'，可点亮':'，未点亮'}`;
       return button(n.id,label,path(d,'none',0,'transparent')+`<g class="bw-ink" opacity="${trace&&!active?.2:1}">${face}</g>`+highlight(d),
         `data-bagua-select="${esc(n.id)}"`,current,
@@ -263,13 +263,13 @@
     const strokeClr=isDarkSide?paper:ink, fillOff=isDarkSide?'#252728':'#f8eed9', fillOn=isDarkSide?'url(#bw-pearl)':'url(#bw-drop)';
     const dotClr=isDarkSide?ink:paper;
     const label=`${n.name||n.short||'基础窍'}${n.lv?` Lv.${n.lv}/${n.max_lv}`:''}${n.unlocked?'，已点亮':n.can_unlock?'，可点亮':'，未点亮'}`;
-    const body=`<circle r="12.5" fill="transparent"/>`+
+    const body=`<circle r="15" fill="transparent"/>`+
       `<g class="bw-ink" opacity="${trace&&!active?.22:1}">`+
-      (current?ring(9.2,strokeClr,2):'')+
-      (n.can_unlock&&!n.unlocked&&!current?`<circle r="8.2" fill="none" stroke="${strokeClr}" stroke-width="1.25" stroke-dasharray="2.4 2"/>`:'')+
-      ring(n.unlocked?6.1:5.1,strokeClr,n.unlocked?1.45:1.15,n.unlocked?fillOn:fillOff,n.unlocked?1:(n.can_unlock?.96:.76))+
-      (n.unlocked?`<circle r="${n.maxed?2.5:1.7}" fill="${dotClr}"/>`:'')+
-      `</g><circle r="9" fill="${strokeClr}" class="bw-active"/>`;
+      (current?ring(11.0,contrast,2.2):'')+
+      (n.can_unlock&&!current?`<circle r="9.8" fill="none" stroke="${contrast}" stroke-width="1.5" stroke-dasharray="2.6 2"/>`:'')+
+      ring(n.unlocked?7.6:6.4,strokeClr,n.unlocked?1.6:1.25,n.unlocked?fillOn:fillOff,n.unlocked?1:(n.can_unlock?.98:.78))+
+      (n.unlocked?`<text x="0" y="2.4" text-anchor="middle" font-size="7.2" font-weight="800" fill="${dotClr}">${n.lv}</text>`:(n.can_unlock?`<circle r="2.2" fill="${contrast}"/>`:''))+
+      `</g><circle r="10.5" fill="${strokeClr}" class="bw-active"/>`;
     return g(at(rPos,a),button(n.id,label,body,`data-bagua-select="${esc(n.id)}"`,current,
       `bg-node is-ring-5 is-minor is-${st} is-${n.polarity==='yin'?'yin':'yang'}${current?' is-selected':''}`));
   }
