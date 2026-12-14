@@ -10860,7 +10860,7 @@
       const baseYujian = Boolean(cfgIsIncarnate || cfgRealmStage >= 2);
       const stageTag = `${baseYujian ? 'yujian' : 'chijian'}_${Math.min(2, Math.max(0, cfgRealmStage | 0))}`;
       const skinId = root.HeroWardrobe?.current.id;
-      const sig = `${skinId}|${stageTag}|${cfgSwordShape}|${cfgPalette.edge || ''}|${cfgPalette.blade || ''}|${cfgPalette.guard || ''}|${cfgPalette.vfx || ''}`;
+      const sig = `${root.HeroWardrobe?.current.key}|${stageTag}|${cfgSwordShape}|${cfgPalette.edge || ''}|${cfgPalette.blade || ''}|${cfgPalette.guard || ''}|${cfgPalette.vfx || ''}`;
       if (sig === cfgHeroSig && heroModel) {
         applyHeroCustomSwordScale();
         return;
@@ -12436,6 +12436,19 @@
           first.speechTimer = 6.5;
         }
       }
+    }
+
+    // 供外部频道传音调用：当同城道友在【同城传音】发言或接话时，主城对应的 3D 道友头顶同步弹出气泡
+    function showTownCrowdSpeech(name, text, ts) {
+      if (mode2D || !townCrowd.length) return false;
+      const targetName = String(name || '').trim();
+      const cleanTxt = String(text || '').trim();
+      if (!targetName || !cleanTxt) return false;
+      const speaker = townCrowd.find((p) => p.name === targetName);
+      if (!speaker) return false;
+      updatePeerSpeechBubble(speaker, cleanTxt.slice(0, 28), Number(ts || Date.now()));
+      speaker.speechTimer = 6.8;
+      return true;
     }
 
     function updateTownCrowd(dt) {
@@ -27000,6 +27013,7 @@
       getWorldState,
       getHeroState,
       syncPeers,
+      showTownCrowdSpeech,
       setStealthMode,
       setWorldMap,
       getWorldMap: () => activeWorldMap,

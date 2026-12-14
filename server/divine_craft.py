@@ -321,6 +321,19 @@ def rename_divine_item(st: dict, item_id: str, new_name: str, account_id: str) -
 def get_divine_hall_view(limit: int = 16) -> list[dict[str, Any]]:
     with _HALL_LOCK:
         hall = _load_hall_unlocked()
+    if len(hall) < 3:
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location(
+                "swordidle_jianghu_bots_dc",
+                Path(__file__).resolve().with_name("jianghu_bots.py"),
+            )
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                hall = mod.seed_divine_hall_defaults(hall)
+        except Exception:
+            pass
     return hall[:limit]
 
 

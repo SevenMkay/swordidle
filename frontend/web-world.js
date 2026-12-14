@@ -3135,7 +3135,11 @@
     const list = Array.isArray(w.world_chat) ? w.world_chat.slice(-8) : [];
     const sig = list.map((m) => m.id || `${m.ts}|${m.text}`).join(',');
     if (state.hudCache.townChatSig === sig) return;
+    const prevLastId = state.hudCache.townChatLastId || '';
+    const newest = list.length ? list[list.length - 1] : null;
+    const newestId = newest ? (newest.id || `${newest.ts}|${newest.text}`) : '';
     state.hudCache.townChatSig = sig;
+    state.hudCache.townChatLastId = newestId;
     if (!list.length) {
       msgsEl.innerHTML = '<div class="web-chat-empty">暂无人传音，可发言或拱手互动</div>';
       return;
@@ -3144,6 +3148,10 @@
       `<div class="web-chat-line"><b>${esc(m.name || '道友')}</b>：${esc(m.text || '')}</div>`
     ).join('');
     msgsEl.scrollTop = msgsEl.scrollHeight;
+    // 若有新传音且发声者正是主城同城道友，同步在 3D 主城人物头顶弹出该条聊天气泡
+    if (prevLastId && newest && newestId !== prevLastId && newest.name && newest.text) {
+      try { BW()?.showTownCrowdSpeech?.(newest.name, newest.text, newest.ts); } catch {}
+    }
   }
 
   function selectVisiblePeers(w) {
@@ -15727,6 +15735,7 @@
         state.world.world_chat = res.world_chat;
         renderTownChatBox(state.world);
       }
+      setTimeout(() => { try { state._triggerLivePresence?.(); } catch {} }, 3500);
     });
     $('#web-chat-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -15739,6 +15748,7 @@
         state.world.world_chat = res.world_chat;
         renderTownChatBox(state.world);
       }
+      setTimeout(() => { try { state._triggerLivePresence?.(); } catch {} }, 3500);
     });
     $('#minimap-loc')?.addEventListener('click', handleMinimapClick);
     $('#minimap-loc')?.addEventListener('keydown', (e) => {
@@ -18906,12 +18916,21 @@
           facing: Math.round((hs.facing || 0) * 100) / 100,
           slashing: Boolean(hs.slashing),
         });
-        if (Array.isArray(res?.world?.peers)) {
-          state.world.peers = res.world.peers;
+        const nextPeers = Array.isArray(res?.peers) ? res.peers : (Array.isArray(res?.world?.peers) ? res.world.peers : null);
+        if (nextPeers) {
+          state.world.peers = nextPeers;
           bw?.syncPeers?.(selectVisiblePeers(state.world));
+        }
+        const nextChat = Array.isArray(res?.world_chat) ? res.world_chat : (Array.isArray(res?.world?.world_chat) ? res.world.world_chat : null);
+        const nextOnline = Number(res?.online_count || res?.world?.online_count || 0);
+        if (nextOnline > 0) state.world.online_count = nextOnline;
+        if (nextChat) {
+          state.world.world_chat = nextChat;
+          renderTownChatBox(state.world);
         }
       } catch {}
     };
+    state._triggerLivePresence = () => { void sendLivePresence(true); };
     setTimeout(() => { void sendLivePresence(true); }, 900);
     state.moveSyncTimer = setInterval(() => { void sendLivePresence(false); }, 2000);
   }

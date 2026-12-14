@@ -15,12 +15,32 @@ Stdlib-only module providing:
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import secrets
 import threading
 import time
 from pathlib import Path
 from typing import Any
+
+_JH_BOTS_MOD: Any = None
+
+
+def _get_jh_bots() -> Any:
+    global _JH_BOTS_MOD
+    if _JH_BOTS_MOD is None:
+        try:
+            spec = importlib.util.spec_from_file_location(
+                "swordidle_jianghu_bots_sr",
+                Path(__file__).resolve().with_name("jianghu_bots.py"),
+            )
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                _JH_BOTS_MOD = mod
+        except Exception:
+            _JH_BOTS_MOD = False
+    return _JH_BOTS_MOD or None
 
 ROOT = Path(__file__).resolve().parents[1]
 SECTS_FILE = ROOT / "data" / "sects.json"
@@ -769,6 +789,13 @@ def build_global_leaderboards(
                 except Exception:
                     continue
 
+        jh_bots = _get_jh_bots()
+        if jh_bots is not None:
+            for row in jh_bots.leaderboard_bot_rows(now):
+                bid = str(row.get("account_id") or "")
+                if bid and bid not in records:
+                    records[bid] = row
+
         all_rows = list(records.values())
         realm_sorted = sorted(all_rows, key=lambda r: (-r["realm_stage"], -r["sub_layer"], -r["exp"], -r["power"]))
         power_sorted = sorted(all_rows, key=lambda r: (-r["power"], -r["realm_stage"], -r["sub_layer"]))
@@ -806,6 +833,8 @@ def build_global_leaderboards(
         sect_rows.sort(key=lambda x: (-x["level"], -x["total_power"], -x["member_count"], x["id"]))
 
         divine_rows = dc_mod.get_divine_hall_view(30) if dc_mod else []
+        if jh_bots is not None:
+            divine_rows = jh_bots.seed_divine_hall_defaults(divine_rows)
 
         boards = {
             "realm": realm_sorted,

@@ -62,6 +62,14 @@ _IC_SPEC.loader.exec_module(_IC)
 _DC = _XX_ENG._DC
 _SR = _XX_ENG._SR
 
+_JH_BOTS_SPEC = importlib.util.spec_from_file_location(
+    "swordidle_jianghu_bots",
+    Path(__file__).resolve().parent / "jianghu_bots.py",
+)
+assert _JH_BOTS_SPEC is not None and _JH_BOTS_SPEC.loader is not None
+_JH_BOTS = importlib.util.module_from_spec(_JH_BOTS_SPEC)
+_JH_BOTS_SPEC.loader.exec_module(_JH_BOTS)
+
 BALANCE_VERSION = _BC.BALANCE_VERSION
 CN_NUMS = _BC.CN_NUMS
 STAGE_ANCHORS = _BC.STAGE_ANCHORS
@@ -2999,6 +3007,7 @@ class SwordWorldEngine:
                 room["leader_name"] = str(mems[new_lid].get("name") or "队长")
         for rc in dead_rooms:
             _SQUAD_ROOMS.pop(rc, None)
+        _JH_BOTS.ensure_jianghu_squad_rooms(_SQUAD_ROOMS, now_ts)
 
     def _leave_all_squad_rooms_unlocked(self, keep_code: str = "") -> None:
         aid = str(self.account_id)
@@ -8992,8 +9001,10 @@ class SwordWorldEngine:
                 }
             peers = self._build_peers(now)
             with _WORLD_CHAT_LOCK:
+                _JH_BOTS.tick_jianghu_chat(_WORLD_CHAT_LOG, now)
                 chat_recent = list(_WORLD_CHAT_LOG[-16:])
-            return {"ok": True, "peers": peers, "world_chat": chat_recent}, "", {"peers": peers, "world_chat": chat_recent}
+            online_cnt = sum(1 for p in peers if p.get("is_live")) + 1 + _JH_BOTS.active_bot_count(now)
+            return {"ok": True, "peers": peers, "world_chat": chat_recent, "online_count": online_cnt}, "", {"peers": peers, "world_chat": chat_recent, "online_count": online_cnt}
         elif act == "world_say":
             now = time.time()
             emote = str(body.get("emote") or "").strip().lower()
@@ -9016,10 +9027,12 @@ class SwordWorldEngine:
                 "ts": round(now, 2),
             }
             with _WORLD_CHAT_LOCK:
+                _JH_BOTS.tick_jianghu_chat(_WORLD_CHAT_LOG, now)
                 _WORLD_CHAT_LOG.append(msg_entry)
                 if len(_WORLD_CHAT_LOG) > 30:
                     del _WORLD_CHAT_LOG[:-30]
                 chat_recent = list(_WORLD_CHAT_LOG[-16:])
+            _JH_BOTS.schedule_player_reply(p_name, say_text, emote=emote, now=now)
             with _LIVE_PEERS_LOCK:
                 rec = _LIVE_PEERS.get(self.account_id)
                 if rec is not None:
@@ -9137,9 +9150,9 @@ class SwordWorldEngine:
                 cnt = sq_info["member_count"]
                 exp_p = sq_info["synergy_exp_pct"]
                 issue = (
-                    f"已切入组队猎妖 · 房号 #{sq_info['room_code']}（{cnt}/5 真实同道 · 修为+{exp_p}%）"
+                    f"已切入组队猎妖 · 房号 #{sq_info['room_code']}（{cnt}/5 同道 · 修为+{exp_p}%）"
                     if cnt >= 2
-                    else f"已切入组队猎妖 · 房号 #{sq_info['room_code']}（1/5，仅玩家自行组队，分享口令邀同道加入即启组队加成）"
+                    else f"已切入组队猎妖 · 房号 #{sq_info['room_code']}（1/5，可加入下方江湖剑队或分享口令邀同道共刷）"
                 )
             else:
                 issue = "已切回单刷猎妖模式"
@@ -9178,7 +9191,13 @@ class SwordWorldEngine:
             self._sync_squad_room(force_remove=False)
             sq_info = self._squad_idle_info()
             extra["squad_idle"] = sq_info
-            issue = f"🤝 已加入剑队 #{sq_info['room_code']}（{sq_info['member_count']}/5 真实同道 · 组队修为+{sq_info['synergy_exp_pct']}%）！"
+            _JH_BOTS.schedule_squad_welcome(
+                sq_info["room_code"],
+                str(st.get("name") or self.account_id),
+                sq_info["synergy_exp_pct"],
+                now=now_ts,
+            )
+            issue = f"🤝 已加入剑队 #{sq_info['room_code']}（{sq_info['member_count']}/5 同道 · 组队修为+{sq_info['synergy_exp_pct']}%）！"
             self._log(issue)
         elif act == "squad_leave_room":
             sq = self._ensure_squad_idle(st)
@@ -10710,6 +10729,9 @@ class SwordWorldEngine:
         }
 
         bound_email = _get_bound_email(self.account_id)
+        with _WORLD_CHAT_LOCK:
+            _JH_BOTS.tick_jianghu_chat(_WORLD_CHAT_LOG, now)
+            world_chat_snap = list(_WORLD_CHAT_LOG[-16:])
         return {
             "ok": True,
             "state": "active",
@@ -10777,8 +10799,8 @@ class SwordWorldEngine:
                 "junk_summary": junk_summary,
                 "equip_recommend": equip_recommend,
                 "peers": peers_view,
-                "online_count": sum(1 for p in peers_view if p.get("is_live")) + 1,
-                "world_chat": (lambda: (_WORLD_CHAT_LOG[-16:] if _WORLD_CHAT_LOG else []))(),
+                "online_count": sum(1 for p in peers_view if p.get("is_live")) + 1 + _JH_BOTS.active_bot_count(now),
+                "world_chat": world_chat_snap,
                 "guide": guide_view,
                 "intro_story": {
                     "seen": bool(st.get("intro_story_seen", False)),
