@@ -5991,7 +5991,7 @@
             void doAction('sword_draw_complete', {}, true);
           }
         },
-        onComplete: () => completeIntroStory(true, { skipGuideModal: true }),
+        onComplete: () => completeIntroStory(true),
       });
       return;
     }
@@ -6005,11 +6005,19 @@
 
   const GUIDE8_STEP_SCRIPTS = {
     g1_intro: {
-      chop: '第 壹 步',
-      lore: '「大道初开，须知万法归一。此间修仙采用单线程日程：吐纳 1.0×、狩猎 0.8×、采集 0.5×、加工 0.4×，同刻专精一事，方得真功。」',
-      directive: '点击下方 <strong>「踏入剑途 · 开启指引」</strong>，正式开启八步问道，随后我将逐一指引你采药、伐木、炼丹与觉醒本命飞剑。',
-      cta: '踏入剑途 · 开启指引',
+      chop: '初 入 山 海',
+      lore: '「引仙剑已出鞘，先天八卦初转。以洞府日程蓄材炼丹、以吐纳功法增幅修为、以八卦剑脉破敌斩妖，杂根凡胎亦可步步登仙。」',
+      directive: '起步路线：<strong>① 洞府采药伐木</strong> → <strong>② 开炉炼丹破境</strong> → <strong>③ 点亮引仙剑八卦、出城斩妖</strong>。点击下方按钮正式开启八步新手问道指引（左上角引导栏随时可一键直达）。',
+      cta: '踏入剑途 · 开启第一步指引',
       spotSelector: null,
+      controlsHtml: `
+        <div class="g8f-tour-grid">
+          <div class="g8f-tour-item"><strong>御剑游走 · WASD / 右键点地</strong><span>自由穿梭墨溪渔村、青云仙镇与山海荒野，点击城中坊阁直达对应功能。</span></div>
+          <div class="g8f-tour-item"><strong>斩妖挂机 · 左键点怪 / 空格 / R</strong><span>点击妖兽即刻挥剑，Q / E 释绝技，按 R 开启自动巡航御敌积修为。</span></div>
+          <div class="g8f-tour-item"><strong>修行成长 · 1 修行 · 2 洞府 · 3 行囊</strong><span>修行点亮引仙剑八卦盘与吐纳功法；洞府排日程采药炼丹；行囊快捷服丹穿装。</span></div>
+          <div class="g8f-tour-item"><strong>摸鱼与百科 · Esc 老板键 · 8 典籍</strong><span>随时 Esc 切极简摸鱼日程，遇不解玩法随时翻阅「典籍」查攻略。</span></div>
+        </div>
+      `,
     },
     g2_herb: {
       chop: '第 贰 步',
@@ -6041,9 +6049,9 @@
     },
     g6_meditate: {
       chop: '第 陆 步',
-      lore: '「外丹入腹，须以静室吐纳化开药力。吐纳拥有最高 1.0× 修为效率，服丹后破层水到渠成。」',
-      directive: '点击下方按钮前往 <strong>服用聚气丹</strong> 或在 <strong>【修行】</strong> 中静室吐纳、尝试突破下一层。',
-      cta: '立即前往 · 服丹吐纳',
+      lore: '「灵丹既成，当服丹化气、勤修吐纳功法。吐纳功法可为全玩法修为提供全局加成，丹气充盈便可破层登阶。」',
+      directive: '点击下方按钮前往 <strong>行囊服用聚气丹</strong>，或在 <strong>【修行 → 功法 / 境界】</strong> 升级吐纳决并尝试突破下一层。',
+      cta: '立即前往 · 服丹破境',
       spotSelector: '[data-xx-use], [data-xx-break], [data-xx-meditate]',
     },
     g7_meridian: {
@@ -6132,8 +6140,9 @@
         </div>
         <span class="g8f-reward">${curStep.reward_gold > 0 ? `赏 +${curStep.reward_gold} 灵金` : '入门启程'}</span>
       </div>
-      <h2 class="g8f-title">${esc(curStep.title || '踏入剑途')}</h2>
+      <h2 class="g8f-title">${esc(curStep.id === 'g1_intro' ? '初入山海 · 操作与修行指引' : (curStep.title || '踏入剑途'))}</h2>
       <p class="g8f-lore">${esc(script.lore)}</p>
+      ${script.controlsHtml || ''}
       <div class="g8f-directive">
         <span class="g8f-dir-lbl">${isClaimable ? '本步已成 · 领取赏赐' : '本步操作指引'}</span>
         <p class="g8f-dir-txt">${isClaimable ? `你已完成 <strong>「${esc(curStep.title)}」</strong>（${esc(curStep.progress_text || '达成')}），点击下方按钮领赏并开启下一步指引。` : script.directive}</p>
@@ -6268,7 +6277,9 @@
       if (ov && ov.hidden) openTombDraw();
     } else if (!opts.skipGuideModal && state.world?.xx?.guide8?.active && !state.world?.xx?.guide8?.dismissed && state.moyuMode === 0) {
       const g8Cur = state.world.xx.guide8.current_step;
-      if (g8Cur && g8Cur.id === 'g1_intro' && !g8Cur.done) {
+      if (g8Cur && !g8Cur.done) {
+        openGuide8FocusOverlay(g8Cur.id);
+      } else {
         openGuide8FocusOverlay('g1_intro');
       }
     } else if (isFreshAccount(state.world)) {
@@ -18974,7 +18985,9 @@
           if (res) {
             state.guideCacheKey = '';
             renderGuideCard();
-            toast('已重新展开新手问道引导');
+            closeDrawer();
+            openGuide8FocusOverlay('g1_intro');
+            toast('已重新展开新手操作与问道指引');
           }
         } else if (act === 'replay_draw') {
           closeDrawer();

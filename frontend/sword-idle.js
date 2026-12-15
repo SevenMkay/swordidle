@@ -7075,6 +7075,79 @@
     playSwordChime('normal');
   }
 
+  // sw213: 手机轻量版「初入山海 · 操作与问道指引」直出弹层（序幕拔剑后自动呈现，也可在设置重开）
+  function openMobileNewbieGuideOverlay() {
+    if (!document.getElementById('m-newbie-guide-style')) {
+      const st = document.createElement('style');
+      st.id = 'm-newbie-guide-style';
+      st.textContent = `
+        #m-newbie-guide-ov{position:fixed;inset:0;z-index:9980;background:rgba(12,11,9,.78);display:flex;align-items:center;justify-content:center;padding:16px}
+        #m-newbie-guide-ov[hidden]{display:none!important}
+        .mng-card{width:min(94vw,430px);max-height:86vh;overflow-y:auto;background:#fbf7ee;border:1.5px solid #c7b48b;border-radius:10px;padding:16px 15px 14px;box-shadow:0 16px 42px rgba(0,0,0,.42);color:#231f1a}
+        .mng-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+        .mng-chop{display:inline-flex;align-items:center;padding:2px 8px;border-radius:4px;background:#a82d20;color:#fff9ee;font-size:11px;font-weight:800;letter-spacing:1.5px}
+        .mng-tag{font-size:11px;color:#7a6c56;font-weight:700}
+        .mng-title{margin:0 0 6px;font-size:18px;font-weight:800;color:#1d1a16}
+        .mng-lore{margin:0 0 10px;font-size:12.5px;line-height:1.55;color:#5a4f40}
+        .mng-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
+        .mng-cell{background:#f3ecdc;border:1px solid #dfd3b8;border-radius:6px;padding:8px 9px;display:flex;flex-direction:column;gap:3px}
+        .mng-cell strong{font-size:12px;color:#1f5e4b}
+        .mng-cell span{font-size:11px;line-height:1.42;color:#52493d}
+        .mng-route{background:#efe7d4;border-left:3px solid #2b6f5b;border-radius:4px;padding:7px 9px;font-size:11.5px;line-height:1.5;color:#2f2922;margin-bottom:12px}
+        .mng-acts{display:flex;align-items:center;justify-content:space-between;gap:8px}
+        .mng-sub{border:0;background:transparent;color:#7a6d59;font-size:12px;padding:6px 4px;cursor:pointer}
+        .mng-cta{border:1px solid #8c2318;background:#a82d20;color:#fffaf0;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:800;cursor:pointer}
+      `;
+      document.head.appendChild(st);
+    }
+    let ov = $('#m-newbie-guide-ov');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'm-newbie-guide-ov';
+      ov.setAttribute('role', 'dialog');
+      ov.setAttribute('aria-modal', 'true');
+      ov.innerHTML = `
+        <div class="mng-card">
+          <div class="mng-head">
+            <span class="mng-chop">初入山海</span>
+            <span class="mng-tag">新手操作与修行指引</span>
+          </div>
+          <h3 class="mng-title">引仙剑已醒 · 极速上手指南</h3>
+          <p class="mng-lore">杂根凡胎执引仙剑入道，先熟悉四大核心界面，随后沿顶部八步指引轻松起手：</p>
+          <div class="mng-grid">
+            <div class="mng-cell"><strong>① 问道台 · 挥剑挂机</strong><span>点底部挥剑斩妖，右上角可随时切「极简卡牌 / 3D画卷 / 大世界」。</span></div>
+            <div class="mng-cell"><strong>② 修行 · 八卦与功法</strong><span>点亮引仙剑八卦宝盘、升级吐纳功法、突破境界与加入宗门。</span></div>
+            <div class="mng-cell"><strong>③ 洞府 · 智能排日程</strong><span>采药、伐木、炼丹、锻器与天材地宝开炉，支持一键智能排期。</span></div>
+            <div class="mng-cell"><strong>④ 行囊与历练 · 典籍</strong><span>方格行囊选中即用；历练打妖王爬塔；设置页可查「山海典籍」。</span></div>
+          </div>
+          <div class="mng-route"><strong>推荐起步：</strong>先去【洞府】采药伐木 → 炼成聚气丹 → 【行囊】服丹破层 → 点亮引仙剑八卦！</div>
+          <div class="mng-acts">
+            <button type="button" class="mng-sub" data-mng-act="later">稍后再看</button>
+            <button type="button" class="mng-cta" data-mng-act="start">踏入剑途 · 开启指引</button>
+          </div>
+        </div>
+      `;
+      ov.addEventListener('click', async (e) => {
+        if (e.target === ov) { ov.hidden = true; return; }
+        const btn = e.target.closest('[data-mng-act]');
+        if (!btn) return;
+        const a = btn.dataset.mngAct;
+        ov.hidden = true;
+        if (a === 'start') {
+          const cur = state.world?.xx?.guide8?.current_step;
+          if (cur && cur.id === 'g1_intro' && !cur.done) {
+            await doAction('xx_guide8_ack', {}, true);
+          }
+          switchTab('dao');
+          playSwordChime('victory');
+          toast('新手问道指引已开启，可点击顶部指引条一键前往！');
+        }
+      });
+      document.body.appendChild(ov);
+    }
+    ov.hidden = false;
+  }
+
   function completeIntroStory(markBackend = true) {
     const modal = $('#intro-dialogue-modal');
     if (modal) modal.hidden = true;
@@ -7088,8 +7161,13 @@
     if (state.world?.sword_drawn === false && !state.drawDone) {
       const ov = $('#tomb-draw-overlay');
       if (ov && ov.hidden) openTombDraw();
+    } else if (state.world?.xx?.guide8?.active && !state.world?.xx?.guide8?.dismissed) {
+      const g8Cur = state.world.xx.guide8.current_step;
+      if (!g8Cur || (g8Cur.id === 'g1_intro' && !g8Cur.done)) {
+        openMobileNewbieGuideOverlay();
+      }
     } else if (isFreshAccount(state.world)) {
-      spiritSay('初临青云，拔剑问道。');
+      spiritSay('引仙剑已出鞘，先天八卦初转。');
     }
   }
 
@@ -17297,6 +17375,9 @@
         if (res && state.world?.guide) state.world.guide.dismissed = false;
         state.hudCache.guideRoute = '';
         state.hudCache.guideGoLbl = '';
+        switchTab('dao');
+        openMobileNewbieGuideOverlay();
+        toast('已重新展开新手操作与问道指引');
         renderMobileGuideStrip();
         playSwordChime('normal');
         switchTab('dao');
