@@ -741,7 +741,7 @@
   if (!root.InkIntroCinema && typeof document !== 'undefined' && !document.querySelector('script[src*="ink-intro-cinema.js"]')) {
     const s2 = document.createElement('script');
     s2.defer = true;
-    s2.src = './ink-intro-cinema.js?v=sw211';
+    s2.src = './ink-intro-cinema.js?v=sw212';
     document.head.appendChild(s2);
   }
 })(window);

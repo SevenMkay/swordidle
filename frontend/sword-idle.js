@@ -7048,11 +7048,21 @@
   }
 
   function openIntroStory(sceneIdx = 0) {
-    // sw210: 优先启用全屏纯黑影院水墨序幕（大江湖杂根 -> 碎剑谷墨石 -> 引仙剑 -> 八卦宝盘）
+    // sw212: 全屏纯黑极致电影序幕 -> 自动渐变无缝拔剑 -> 直接消融入山海（零对话框、零「下一步」）
     if (root.InkIntroCinema && typeof root.InkIntroCinema.play === 'function') {
       if (root.InkIntroCinema.isPlaying?.()) return;
-      playSwordChime('normal');
+      const needSwordCommit = Boolean(state.world?.sword_drawn === false && !state.drawDone);
       root.InkIntroCinema.play({
+        withSwordDraw: true,
+        onSwordDrawn: () => {
+          const tombOv = $('#tomb-draw-overlay');
+          if (tombOv) tombOv.hidden = true;
+          if (needSwordCommit || (state.world?.sword_drawn === false && !state.drawDone)) {
+            state.drawDone = true;
+            if (state.world) state.world.sword_drawn = true;
+            void doAction('sword_draw_complete', {}, true);
+          }
+        },
         onComplete: () => completeIntroStory(true),
       });
       return;

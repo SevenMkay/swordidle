@@ -5976,12 +5976,22 @@
   }
 
   function openIntroStory(sceneIdx = 0) {
-    // sw210: 优先启用全屏纯黑影院水墨序幕（大江湖杂根 -> 碎剑谷墨石 -> 引仙剑 -> 八卦宝盘）
+    // sw212: 全屏纯黑极致电影序幕 -> 自动渐变无缝拔剑 -> 直接消融入大世界（零对话框、零「下一步」）
     if (root.InkIntroCinema && typeof root.InkIntroCinema.play === 'function') {
       if (root.InkIntroCinema.isPlaying?.()) return;
-      playSwordChime('normal');
+      const needSwordCommit = Boolean(state.world?.sword_drawn === false && !state.drawDone);
       root.InkIntroCinema.play({
-        onComplete: () => completeIntroStory(true),
+        withSwordDraw: true,
+        onSwordDrawn: () => {
+          const tombOv = $('#tomb-draw-overlay');
+          if (tombOv) tombOv.hidden = true;
+          if (needSwordCommit || (state.world?.sword_drawn === false && !state.drawDone)) {
+            state.drawDone = true;
+            if (state.world) state.world.sword_drawn = true;
+            void doAction('sword_draw_complete', {}, true);
+          }
+        },
+        onComplete: () => completeIntroStory(true, { skipGuideModal: true }),
       });
       return;
     }
@@ -6256,13 +6266,13 @@
     if (state.world?.sword_drawn === false && !state.drawDone && state.moyuMode === 0) {
       const ov = $('#tomb-draw-overlay');
       if (ov && ov.hidden) openTombDraw();
-    } else if (state.world?.xx?.guide8?.active && !state.world?.xx?.guide8?.dismissed && state.moyuMode === 0) {
+    } else if (!opts.skipGuideModal && state.world?.xx?.guide8?.active && !state.world?.xx?.guide8?.dismissed && state.moyuMode === 0) {
       const g8Cur = state.world.xx.guide8.current_step;
       if (g8Cur && g8Cur.id === 'g1_intro' && !g8Cur.done) {
         openGuide8FocusOverlay('g1_intro');
       }
     } else if (isFreshAccount(state.world)) {
-      spiritSay('初临青云，拔剑问道。');
+      spiritSay('引仙剑已出鞘，先天八卦初转。');
     }
   }
 
