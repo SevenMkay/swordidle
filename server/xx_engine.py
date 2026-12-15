@@ -346,10 +346,13 @@ def _apply_catalyst_to_owned_quality(cur_q: str, catalyst_id: str) -> tuple[bool
             return True, "heavenly", "✨ 宝品灵引引动九霄雷火，仙品器物破境晋升【天地级】！"
         return False, cur_q, "宝品灵引冲击天地桎梏未成，仙品原器完好无损（改用仙品灵引可 100% 必成）。"
     if c_tier == "legendary":
-        if cur_idx >= 4:
-            return True, "heavenly", "🌟 仙品灵引贯入器魂，100% 冲破极限晋升绝世【天地级】！"
-        new_idx = min(5, max(5, cur_idx + 2))
-        return True, ladder[new_idx], "🌟 仙品灵引淬炼器魂，品阶直跃【仙品】！"
+        if cur_idx >= 5:
+            return True, "heavenly", "🌟 仙品原器配仙品灵引，100% 冲破极限晋升绝世【天地级】！"
+        if cur_idx == 4:
+            if random.random() < 0.35:
+                return True, "heavenly", "🌟 仙品灵引引动天地共鸣，宝品器物越阶直破绝世【天地级】！"
+            return True, "legendary", "🌟 仙品灵引淬炼器魂，器物稳升【仙品】！（仙品原器再投仙品灵引可 100% 必成天地级）"
+        return True, "legendary", "🌟 仙品灵引淬炼器魂，品阶直跃【仙品】！（仙品原器再投仙品灵引可 100% 必成天地级）"
     return False, cur_q, "灵引火候未足。"
 
 

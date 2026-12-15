@@ -52,10 +52,10 @@ SPIRIT_CATALYSTS: dict[str, dict] = {
     "yao_heart_t5":       {"tier": "epic",      "tier_label": "宝品灵引", "bump_chance": 1.00, "heavenly_chance": 0.22, "desc": "五阶妖皇心：必 +1 阶，22% 冲【天地级】"},
     "yao_horn_t5":        {"tier": "epic",      "tier_label": "宝品灵引", "bump_chance": 1.00, "heavenly_chance": 0.24, "desc": "五阶真龙角：必 +1 阶，24% 冲【天地级】"},
     "yao_feather_t5":     {"tier": "epic",      "tier_label": "宝品灵引", "bump_chance": 1.00, "heavenly_chance": 0.22, "desc": "五阶凰羽：必 +1 阶，22% 冲【天地级】"},
-    "core_taichu_marrow":      {"tier": "legendary", "tier_label": "仙品灵引", "bump_chance": 1.00, "heavenly_chance": 1.00, "desc": "配精材底料 100% 铸成【天地级】并铭刻法号上榜！"},
-    "core_chaos_star":         {"tier": "legendary", "tier_label": "仙品灵引", "bump_chance": 1.00, "heavenly_chance": 1.00, "desc": "配精材底料 100% 铸成【天地级】并铭刻法号上榜！"},
-    "core_thunder_crystal":    {"tier": "legendary", "tier_label": "仙品灵引", "bump_chance": 1.00, "heavenly_chance": 1.00, "desc": "配精材底料 100% 铸成【天地级】并铭刻法号上榜！"},
-    "universal_taixu_crystal": {"tier": "legendary", "tier_label": "仙品灵引", "bump_chance": 1.00, "heavenly_chance": 1.00, "desc": "万能仙材亦可作灵引：配精材 100% 铸成【天地级】！"},
+    "core_taichu_marrow":      {"tier": "legendary", "tier_label": "仙品灵引", "bump_chance": 1.00, "heavenly_chance": 1.00, "desc": "配仙品原器/全仙底料 100% 必成【天地级】；宝品则保底仙品并 35% 冲天地！"},
+    "core_chaos_star":         {"tier": "legendary", "tier_label": "仙品灵引", "bump_chance": 1.00, "heavenly_chance": 1.00, "desc": "配仙品原器/全仙底料 100% 必成【天地级】；宝品则保底仙品并 35% 冲天地！"},
+    "core_thunder_crystal":    {"tier": "legendary", "tier_label": "仙品灵引", "bump_chance": 1.00, "heavenly_chance": 1.00, "desc": "配仙品原器/全仙底料 100% 必成【天地级】；宝品则保底仙品并 35% 冲天地！"},
+    "universal_taixu_crystal": {"tier": "legendary", "tier_label": "仙品灵引", "bump_chance": 1.00, "heavenly_chance": 1.00, "desc": "万能仙材作灵引：配仙品原器/全仙底料 100% 必成【天地级】，其余保底仙品概率冲天地！"},
 }
 
 QUALITY_ORDER: list[str] = ["inferior", "common", "uncommon", "rare", "epic", "legendary"]

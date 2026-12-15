@@ -366,12 +366,13 @@ def apply_catalyst_to_quality(base_qual: str, avg_mat_rank: float, catalyst_id: 
         return QUALITY_LADDER[idx], "宝品灵引生效，成品必定跃升一阶！"
 
     if tier == "legendary":
-        # If base materials are 精材 (avg_mat_rank >= 3.0) -> 100% Heavenly!
-        if avg_mat_rank >= 3.0:
-            return "heavenly", "🌟 仙品灵引合精材底料，100% 冲破极限铸成【天地级】绝世神兵！"
-        if random.random() < 0.45:
-            return "heavenly", "🌟 仙品灵引强引天雷，铸成【天地级】神兵！"
-        return "legendary", "仙品灵引定鼎炉火，必成【仙品】！（改用精材底料可 100% 冲天地级）"
+        # Only 仙品 base craft or 仙品 average materials (>= 4.5, e.g. 太虚混元晶/仙材) guarantees 100% Heavenly!
+        if base_qual == "legendary" or avg_mat_rank >= 4.5:
+            return "heavenly", "🌟 仙品底胚合仙品灵引，100% 冲破极限铸成【天地级】绝世神兵！"
+        chance = 0.55 if avg_mat_rank >= 3.5 else 0.35
+        if random.random() < chance:
+            return "heavenly", "🌟 仙品灵引强引天雷，破格铸成【天地级】神兵！"
+        return "legendary", "仙品灵引定鼎炉火，稳成【仙品】！（需仙品底料/仙品原器配合仙品灵引方可 100% 必成天地级）"
 
     return QUALITY_LADDER[idx], ""
 
