@@ -9987,3 +9987,342 @@ body.web-world-body #web-loot-feed .wlf-row.is-rare::after {
   font-size: 12px;
   color: #656d76;
 }
+
+/* ==================== 妖王破势条 & 默认折叠三榜职业分析 (sw186) ==================== */
+.boss-el-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fffdf7;
+  background: #2b6782;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  flex-shrink: 0;
+  line-height: 1;
+}
+.boss-el-badge.is-wood  { background: #266b4e; }
+.boss-el-badge.is-metal { background: #8f6b24; }
+.boss-el-badge.is-earth { background: #755331; }
+.boss-el-badge.is-fire  { background: #a83324; }
+.boss-el-badge.is-water { background: #235d82; }
+
+.boss-phase-diamonds {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 2px;
+  font-size: 10px;
+  line-height: 1;
+}
+.boss-phase-diamond {
+  color: rgba(180, 165, 140, 0.35);
+}
+.boss-phase-diamond.is-lit {
+  color: #4db3d8;
+}
+.boss-phase-diamond.is-done {
+  color: #d6a449;
+}
+
+.boss-hp-row .is-boss-hp {
+  position: relative;
+  overflow: visible;
+}
+.boss-hp-tick {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 1.5px;
+  background: rgba(255, 248, 228, 0.72);
+  pointer-events: none;
+  z-index: 3;
+}
+.boss-hp-tick-lbl {
+  position: absolute;
+  top: 1px;
+  left: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  color: rgba(255, 248, 228, 0.85);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.boss-hp-pct-l {
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fffdf7;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  z-index: 4;
+  font-variant-numeric: tabular-nums;
+}
+.boss-hp-txt.is-right {
+  left: auto;
+  right: 7px;
+  transform: translateY(-50%);
+  text-align: right;
+}
+
+.boss-stagger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(182, 148, 92, 0.24);
+  flex-wrap: nowrap;
+}
+.boss-stagger-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 118px;
+  flex: 0 1 180px;
+}
+.boss-stagger-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: #d8c7a3;
+  white-space: nowrap;
+}
+.boss-stagger-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(20, 17, 14, 0.65);
+  border: 1px solid rgba(190, 152, 92, 0.38);
+  overflow: hidden;
+  min-width: 56px;
+}
+.boss-stagger-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #b87c2a 0%, #e4a948 100%);
+  transition: width 0.2s ease;
+}
+.boss-stagger-fill.is-broken {
+  background: linear-gradient(90deg, #c73828 0%, #f0b94b 100%);
+}
+.boss-stagger-state {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #e8b65a;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.boss-stagger-state.is-broken {
+  color: #ff7e66;
+}
+.boss-rank-brief {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11px;
+  color: #d8ccb8;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.boss-meter-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 4px;
+  border: 1px solid rgba(204, 168, 108, 0.58);
+  background: rgba(34, 28, 22, 0.92);
+  color: #f3e4c2;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.boss-meter-toggle-btn:hover {
+  background: rgba(58, 46, 34, 0.96);
+  border-color: #e2bd78;
+}
+.boss-meter-toggle-btn.is-open {
+  background: rgba(138, 102, 46, 0.34);
+  border-color: #e2bd78;
+  color: #fff4d6;
+}
+
+.boss-meter-panel {
+  margin-top: 7px;
+  padding: 8px 9px 7px;
+  border-radius: 6px;
+  background: rgba(24, 21, 18, 0.94);
+  border: 1px solid rgba(188, 152, 92, 0.42);
+  color: #ede3d0;
+}
+.boss-meter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.boss-meter-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.boss-meter-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbb998;
+  padding: 0 2px 2px;
+  border-bottom: 1px solid rgba(188, 152, 92, 0.22);
+}
+.boss-meter-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: rgba(42, 37, 32, 0.72);
+  border: 1px solid transparent;
+  overflow: hidden;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.boss-meter-row.is-self {
+  border-color: #d8ae5e;
+  box-shadow: inset 0 0 0 1px rgba(216, 174, 94, 0.22);
+}
+.boss-meter-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+.boss-meter-col.is-dps  .boss-meter-bar { background: rgba(154, 48, 40, 0.62); }
+.boss-meter-col.is-tank .boss-meter-bar { background: rgba(138, 96, 48, 0.58); }
+.boss-meter-col.is-heal .boss-meter-bar { background: rgba(40, 114, 96, 0.58); }
+.boss-meter-l,
+.boss-meter-v {
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+}
+.boss-meter-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #e6dac4;
+}
+.boss-meter-row.is-self .boss-meter-l,
+.boss-meter-row.is-self .boss-meter-v {
+  color: #ffe299;
+  font-weight: 700;
+}
+.boss-meter-rk {
+  width: 12px;
+  text-align: center;
+  font-weight: 700;
+  color: #b7a88f;
+  flex-shrink: 0;
+}
+.boss-meter-row.is-self .boss-meter-rk {
+  color: #f3c868;
+}
+.boss-meter-role-tag {
+  font-size: 9.5px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.34);
+  color: #cbbba0;
+  flex-shrink: 0;
+}
+.boss-meter-v {
+  font-weight: 600;
+  color: #f5ecdc;
+  flex-shrink: 0;
+}
+.boss-meter-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(188, 152, 92, 0.22);
+  font-size: 10.5px;
+  color: #cab99b;
+}
+.boss-meter-foot b {
+  color: #f3cf7c;
+}
+
+/* Light-parchment banner adaptation (mobile index.html .boss-banner) */
+.boss-banner:not(.web-boss-banner) .boss-stagger-lbl {
+  color: #5b4c39;
+}
+.boss-banner:not(.web-boss-banner) .boss-stagger-track {
+  background: rgba(74, 58, 38, 0.16);
+}
+.boss-banner:not(.web-boss-banner) .boss-stagger-state {
+  color: #8c5310;
+}
+.boss-banner:not(.web-boss-banner) .boss-stagger-state.is-broken {
+  color: #b52b1d;
+}
+.boss-banner:not(.web-boss-banner) .boss-rank-brief {
+  color: #4f4232;
+}
+.boss-banner:not(.web-boss-banner) .boss-hp-row {
+  margin-top: 4px;
+}
+.boss-banner:not(.web-boss-banner) .boss-hp-row .is-boss-hp {
+  height: 16px;
+  border-radius: 4px;
+  background: rgba(46, 38, 29, 0.82);
+  border: 1px solid rgba(154, 122, 72, 0.55);
+}
+.boss-banner:not(.web-boss-banner) .boss-hp-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #a62b22 0%, #c94735 100%);
+  transition: width 0.18s ease;
+}
+
+@media (max-width: 560px) {
+  .boss-meter-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .boss-rank-brief {
+    display: none;
+  }
+  .boss-stagger-left {
+    flex: 1 1 auto;
+  }
+}

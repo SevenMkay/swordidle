@@ -5339,7 +5339,9 @@ class SwordWorldEngine:
         st = self.state
         bag, strat, _ = self._ensure_combat_pills(st)
         core_bon = self._guard_core_bonuses(st)
-        heal_mult = 1.0 + float(core_bon.get("pill_heal_pct", 0.0)) / 100.0
+        role_inf = self._player_tomb_role(st) if st.get("boss_battle") else None
+        role_hmult = float(role_inf["heal_mult"]) if role_inf else 1.0
+        heal_mult = (1.0 + float(core_bon.get("pill_heal_pct", 0.0)) / 100.0) * role_hmult
         max_hp = max(1, int(stats["max_hp"]))
         cur_hp = max_hp if st.get("hp") is None else max(0, min(max_hp, int(st["hp"])))
         if manual and cur_hp >= max_hp:
@@ -5360,7 +5362,9 @@ class SwordWorldEngine:
                     tag = "急服回血丹" if manual else "自动服丹"
                     self._log(f"💊 {tag}：「{spec['name']}」回复气血 +{heal_amt}（余 {rem}）")
                     if st.get("boss_battle"):
+                        bb_m = self._ensure_boss_meter(st["boss_battle"])
                         st["boss_battle"]["pills_used"] = int(st["boss_battle"].get("pills_used", 0)) + 1
+                        bb_m["self_heal"] = int(bb_m.get("self_heal", 0)) + int(heal_amt)
                     return xpid, heal_amt
 
         # 2) Combat pills bag (hp_small / hp_mid)
@@ -5376,7 +5380,9 @@ class SwordWorldEngine:
                 tag = "急服回血丹" if manual else "自动服丹"
                 self._log(f"💊 {tag}：「{spec['name']}」回复气血 +{heal_amt}（余 {bag[pid]}）")
                 if st.get("boss_battle"):
+                    bb_m = self._ensure_boss_meter(st["boss_battle"])
                     st["boss_battle"]["pills_used"] = int(st["boss_battle"].get("pills_used", 0)) + 1
+                    bb_m["self_heal"] = int(bb_m.get("self_heal", 0)) + int(heal_amt)
                 return pid, heal_amt
 
         # 3) Fallback to xx alchemy HP pills outside boss battle too
@@ -5427,20 +5433,35 @@ class SwordWorldEngine:
         max_hp = max(1, int(stats["max_hp"]))
         cur_hp = max_hp if st.get("hp") is None else max(1, min(max_hp, int(st["hp"])))
         mit = _BC.defense_mitigation(stats["ac_max"], r_stage)
-        dr = max(0.25, 1.0 - float(stats.get("team_dr_pct", 0)) / 100.0)
+        team_dr_pct = float(stats.get("team_dr_pct", 0))
+        boss_bb = st.get("boss_battle") if is_boss else None
+        if boss_bb:
+            r_inf = self._player_tomb_role(st)
+            team_dr_pct += float(r_inf.get("dr_pct", 0.0))
+        dr = max(0.22, 1.0 - team_dr_pct / 100.0)
         raw_f = float(mob_atk) * mit * dr * random.uniform(0.90, 1.10)
+        if boss_bb and time.time() < float(boss_bb.get("stagger_broken_until", 0.0)):
+            raw_f *= 0.70
         if not is_boss and str(st.get("area") or "") == "0:稻草人":
             raw_f *= 0.52
         raw = (1 if random.random() < raw_f else 0) if raw_f < 1.0 else max(1, int(round(raw_f)))
         shield = max(0, int(st.get("shield", 0)))
+        shield_absorbed = 0
         if shield >= raw:
             st["shield"] = shield - raw
+            shield_absorbed = raw
             hp_dmg = 0
         else:
             st["shield"] = 0
+            shield_absorbed = shield
             hp_dmg = raw - shield
             cur_hp = max(1, cur_hp - hp_dmg)
             st["hp"] = cur_hp
+        if boss_bb:
+            bb_m = self._ensure_boss_meter(boss_bb)
+            mitigated_amt = max(0, int(round(float(mob_atk) - raw_f)))
+            tank_credit = max(1, int(round(mitigated_amt * 0.75)) + int(round(shield_absorbed * 1.45)) + int(hp_dmg))
+            bb_m["self_tank"] = int(bb_m.get("self_tank", 0)) + tank_credit
 
         auto_used = self._check_auto_combat_pills(stats)
         # Guard Core passive: 玄冰护罡 thorns_intent restores sword intent when taking hits
@@ -5860,6 +5881,186 @@ class SwordWorldEngine:
     def _get_boss_spec(self, boss_id: str) -> dict | None:
         return next((b for b in SWORD_TOMB_BOSSES if b["id"] == boss_id), None)
 
+    _BOSS_ELEMENT_MAP: dict[str, tuple[str, str]] = {
+        "tomb_1": ("wood", "木"),
+        "tomb_2": ("metal", "金"),
+        "tomb_3": ("earth", "土"),
+        "tomb_4": ("fire", "火"),
+        "tomb_5": ("water", "水"),
+    }
+
+    _TOMB_ROLE_PROFILES: dict[str, dict] = {
+        "burst": {
+            "id": "burst", "name": "破穹爆发", "short": "爆发", "category": "dps",
+            "dmg_mult": 1.12, "break_dmg_mult": 1.15, "dr_pct": 0.0,
+            "shield_pct": 0.0, "heal_mult": 1.0, "regen_pct": 0.0, "stagger_mult": 1.25,
+            "passive_desc": "对妖王伤害+12% · 破势虚弱增伤+15% · 破势+25%（主攻输出榜）",
+        },
+        "aoe": {
+            "id": "aoe", "name": "疾风群攻", "short": "群攻", "category": "dps",
+            "dmg_mult": 1.10, "break_dmg_mult": 1.12, "dr_pct": 0.0,
+            "shield_pct": 0.0, "heal_mult": 1.0, "regen_pct": 0.008, "stagger_mult": 1.18,
+            "passive_desc": "对妖王伤害+10% · 破势虚弱增伤+12% · 破势+18%（主攻输出榜）",
+        },
+        "tank": {
+            "id": "tank", "name": "玄岳护盾", "short": "护盾", "category": "tank",
+            "dmg_mult": 0.98, "break_dmg_mult": 1.08, "dr_pct": 18.0,
+            "shield_pct": 0.045, "heal_mult": 1.05, "regen_pct": 0.008, "stagger_mult": 1.45,
+            "passive_desc": "妖王反击减伤+18% · 攻聚剑罡护盾 · 撼岳破势+45%（主攻承伤榜）",
+        },
+        "healer": {
+            "id": "healer", "name": "寒渊治疗", "short": "治疗", "category": "heal",
+            "dmg_mult": 0.96, "break_dmg_mult": 1.10, "dr_pct": 6.0,
+            "shield_pct": 0.012, "heal_mult": 1.32, "regen_pct": 0.036, "stagger_mult": 1.10,
+            "passive_desc": "丹药与回春疗效+32% · 每次攻伐触发甘霖回血（主攻治疗榜）",
+        },
+        "buffer": {
+            "id": "buffer", "name": "灵韵增益", "short": "增益", "category": "heal",
+            "dmg_mult": 1.04, "break_dmg_mult": 1.15, "dr_pct": 5.0,
+            "shield_pct": 0.015, "heal_mult": 1.24, "regen_pct": 0.028, "stagger_mult": 1.20,
+            "passive_desc": "回春疗效+24% · 破势增伤+15% · 兼具续航与辅助（主攻治疗/破势）",
+        },
+        "balanced": {
+            "id": "balanced", "name": "太极均衡", "short": "均衡", "category": "balanced",
+            "dmg_mult": 1.06, "break_dmg_mult": 1.08, "dr_pct": 8.0,
+            "shield_pct": 0.022, "heal_mult": 1.14, "regen_pct": 0.018, "stagger_mult": 1.12,
+            "passive_desc": "攻+6% · 减伤+8% · 攻聚薄盾与微澜回春（三榜均衡兼修）",
+        },
+    }
+
+    def _player_tomb_role(self, st: dict) -> dict:
+        """Resolve player's active combat class/role from Bagua specialization or primary Five-Element meridian."""
+        xx = _XX_ENG.ensure_xx_state(st)
+        try:
+            bg = _XX_ENG._compute_bagua_view(st, xx)
+            pr = str(bg.get("primary_role") or "balanced")
+        except Exception:
+            pr = "balanced"
+        if pr == "balanced":
+            el = str((xx.get("sword_elements") or {}).get("primary") or "")
+            el_map = {"metal": "burst", "fire": "aoe", "earth": "tank", "water": "healer", "wood": "buffer"}
+            pr = el_map.get(el, "balanced")
+        return dict(self._TOMB_ROLE_PROFILES.get(pr, self._TOMB_ROLE_PROFILES["balanced"]))
+
+    def _ensure_boss_meter(self, bb: dict) -> dict:
+        m = bb.setdefault("meter", {"self_dps": 0, "self_tank": 0, "self_heal": 0})
+        bb.setdefault("stagger", 0.0)
+        bb.setdefault("stagger_max", 100.0)
+        bb.setdefault("stagger_broken_until", 0.0)
+        bb.setdefault("break_count", 0)
+        return m
+
+    def _build_boss_analytics(self, bb: dict, spec: dict, now: float | None = None) -> dict:
+        """Build 3-board Role Contribution Meter (输出榜 / 承伤榜 / 治疗榜) + Stagger + Element metadata."""
+        now_t = float(now if now is not None else time.time())
+        st = self.state
+        m = self._ensure_boss_meter(bb)
+        role_inf = self._player_tomb_role(st)
+        bid = str(bb.get("boss_id") or spec.get("id") or "tomb_1")
+        el_id, el_cn = self._BOSS_ELEMENT_MAP.get(bid, ("water", "水"))
+
+        stag_max = max(1.0, float(bb.get("stagger_max", 100.0)))
+        broken_until = float(bb.get("stagger_broken_until", 0.0))
+        stag_broken = now_t < broken_until
+        stag_rem = round(max(0.0, broken_until - now_t), 1)
+        stag_pct = 100 if stag_broken else max(0, min(100, int(round((float(bb.get("stagger", 0.0)) / stag_max) * 100.0))))
+
+        # Compute overall 4-wave fight progress [0.05..1.0] to pace peer role benchmarks cleanly
+        waves = _IC.get_boss_waves(spec["id"], spec["name"])
+        w_tot = max(1, len(waves))
+        w_idx = max(1, min(w_tot, int(bb.get("wave_idx", 1))))
+        cur_hp_frac = 1.0 - (max(0, int(bb.get("hp", 0))) / max(1, int(bb.get("max_hp", 1))))
+        prog = max(0.06, min(1.0, ((w_idx - 1) + cur_hp_frac) / w_tot))
+        elapsed = max(1.0, now_t - float(bb.get("started_at", now_t)))
+        t_factor = max(prog, min(1.0, elapsed / max(25.0, float(spec.get("time_limit", 90)) * 0.65)))
+
+        boss_base_hp = max(300, int(spec.get("hp", 2000)))
+        boss_base_atk = max(8, int(spec.get("atk", 16)))
+        dps_scale = boss_base_hp * 1.15 * t_factor
+        tank_scale = boss_base_atk * 22.0 * t_factor
+        heal_scale = boss_base_atk * 14.0 * t_factor
+
+        # 4 distinct class-archetype realm peers so DPS / Tank / Healer roles clearly shine on their own boards
+        peer_specs = [
+            ("沧溟剑客", "爆发", 0.96, 0.34, 0.18),
+            ("凌霄青锋", "群攻", 0.88, 0.40, 0.24),
+            ("镇岳铁壁", "护盾", 0.56, 0.96, 0.42),
+            ("素心灵医", "治疗", 0.44, 0.48, 0.94),
+        ]
+        # Deterministic micro-jitter per battle so numbers feel live without flickering every poll
+        seed_val = int(float(bb.get("started_at", 1.0))) % 97
+        self_name = str(st.get("name") or "本尊剑修")
+        self_dps = max(0, int(m.get("self_dps", 0)))
+        self_tank = max(0, int(m.get("self_tank", 0)))
+        self_heal = max(0, int(m.get("self_heal", 0)))
+
+        def _make_board(key_idx: int, scale: float, self_val: int) -> tuple[list[dict], int]:
+            rows = [{"name": self_name, "role_short": role_inf["short"], "value": self_val, "is_self": True}]
+            for i, ps in enumerate(peer_specs):
+                jit = 0.94 + (((seed_val + i * 17 + key_idx * 13) % 13) * 0.01)
+                val = max(1, int(round(scale * ps[key_idx] * jit)))
+                rows.append({"name": ps[0], "role_short": ps[1], "value": val, "is_self": False})
+            rows.sort(key=lambda r: (-r["value"], 0 if r["is_self"] else 1))
+            top_v = max(1, rows[0]["value"])
+            self_rk = 5
+            out = []
+            for idx, r in enumerate(rows[:5], start=1):
+                if r["is_self"]:
+                    self_rk = idx
+                out.append({
+                    "rank": idx,
+                    "name": r["name"],
+                    "role_short": r["role_short"],
+                    "value": r["value"],
+                    "pct": max(4, min(100, int(round((r["value"] / top_v) * 100.0)))) if r["value"] > 0 else 0,
+                    "is_self": r["is_self"],
+                })
+            return out, self_rk
+
+        dps_rows, dps_rk = _make_board(2, dps_scale, self_dps)
+        tank_rows, tank_rk = _make_board(3, tank_scale, self_tank)
+        heal_rows, heal_rk = _make_board(4, heal_scale, self_heal)
+
+        board_ranks = [
+            (dps_rk, "dps", "输出首席"),
+            (tank_rk, "tank", "承伤首席"),
+            (heal_rk, "heal", "治疗首席"),
+        ]
+        # Prefer player's own primary category on ties
+        pref_cat = role_inf.get("category", "dps")
+        board_ranks.sort(key=lambda x: (x[0], 0 if x[1] == pref_cat else 1))
+        best_rank, best_board, best_title = board_ranks[0]
+
+        return {
+            "element": el_id,
+            "element_name": el_cn,
+            "phase_markers": [35, 70],
+            "stagger_pct": stag_pct,
+            "stagger_broken": stag_broken,
+            "stagger_broken_rem": stag_rem,
+            "break_count": int(bb.get("break_count", 0)),
+            "role": {
+                "id": role_inf["id"],
+                "name": role_inf["name"],
+                "short": role_inf["short"],
+                "category": role_inf["category"],
+                "passive_desc": role_inf["passive_desc"],
+            },
+            "ranks": {
+                "dps": dps_rk,
+                "tank": tank_rk,
+                "heal": heal_rk,
+                "best_rank": best_rank,
+                "best_board": best_board,
+                "best_title": best_title if best_rank == 1 else ("三榜前三" if best_rank <= 3 else "稳步参战"),
+            },
+            "boards": {
+                "dps": dps_rows,
+                "tank": tank_rows,
+                "heal": heal_rows,
+            },
+        }
+
     def _boss_realm_status(self, boss_stage: int) -> tuple[int, str, bool]:
         player_stage = int(self.state.get("realm_stage", 0))
         realm_diff = player_stage - int(boss_stage)
@@ -6089,11 +6290,23 @@ class SwordWorldEngine:
             self._log(f"⚔️ 斩破剑冢第{layer}重「{spec['name']}」！剑冢战令（0/{reward_max}，每8h自动回1枚）暂空，本次仅作试剑历练。")
             return outcome
         rew = spec["rewards"]
-        gold_gain = int(rew["gold"] * (1.5 if first_clear else 1.0)) + int(rew.get("lingfu", 0)) * 18
+        final_analytics = self._build_boss_analytics(bb, spec, now=now_v)
+        best_rk = int(final_analytics["ranks"]["best_rank"])
+        best_title = str(final_analytics["ranks"]["best_title"])
+        role_gold_mult = 1.20 if best_rk == 1 else (1.10 if best_rk <= 3 else 1.0)
+        role_exp_mult = 1.15 if best_rk == 1 else (1.08 if best_rk <= 3 else 1.0)
+        role_award = {
+            "rank": best_rk,
+            "board": final_analytics["ranks"]["best_board"],
+            "title": best_title,
+            "gold_bonus_pct": int(round((role_gold_mult - 1.0) * 100)),
+            "exp_bonus_pct": int(round((role_exp_mult - 1.0) * 100)),
+        }
+        gold_gain = int(round((int(rew["gold"] * (1.5 if first_clear else 1.0)) + int(rew.get("lingfu", 0)) * 18) * role_gold_mult))
         spirit_gain = int(rew["spirit"] * (1.4 if first_clear else 1.0))
         xianyu_gain = max(2, int(rew.get("lingfu", 15)) // 5) * (2 if first_clear else 1)
         base_hr_cl, _ = _XX_ENG.calc_cult_exp_per_hr(st, mode="hunt", area_id=str(st.get("area") or "0:稻草人"))
-        boss_exp_raw = max(20, int(round(base_hr_cl * (1.25 if first_clear else 0.85))))
+        boss_exp_raw = max(20, int(round(base_hr_cl * (1.25 if first_clear else 0.85) * role_exp_mult)))
         exp_gain = self._grant_exp(boss_exp_raw)
 
         st["gold"] += gold_gain
@@ -6316,6 +6529,8 @@ class SwordWorldEngine:
             "wave_rewards": list(bb.get("wave_rewards") or []),
             "pills_used": int(bb.get("pills_used", 0)),
             "boss_chest": boss_chest,
+            "analytics": final_analytics,
+            "role_award": role_award,
             "at": time.time(),
         }
         st["boss_battle"] = None
@@ -6324,7 +6539,8 @@ class SwordWorldEngine:
         scroll_tail = f" · 阵图「{dropped_scroll['scroll_name']}」×1" if dropped_scroll else ""
         core_tail = f" · {dropped_boss_core['rarity_label']}内丹「{dropped_boss_core['name']}」" if dropped_boss_core else ""
         mat_tail = (" · 妖材 " + "、".join(f"{m['name']}×{m['qty']}" for m in boss_mats_dropped)) if boss_mats_dropped else ""
-        self._log(f"⚔️ {tag}斩杀四轮剑冢妖王「{spec['name']}」！灵金+{gold_gain} · 剑灵+{spirit_gain} · 仙玉+{xianyu_gain}{core_tail}{mat_tail}{scroll_tail}！")
+        role_tail = f" · 【{best_title}】功勋加赏+{role_award['gold_bonus_pct']}%金" if role_award["gold_bonus_pct"] > 0 else ""
+        self._log(f"⚔️ {tag}斩杀四轮剑冢妖王「{spec['name']}」！灵金+{gold_gain} · 剑灵+{spirit_gain} · 仙玉+{xianyu_gain}{role_tail}{core_tail}{mat_tail}{scroll_tail}！")
         return outcome
 
     def _check_boss_timeout(self) -> bool:
@@ -6404,6 +6620,9 @@ class SwordWorldEngine:
             tot_hit_heal = heal_from_ls + heal_from_core
             if tot_hit_heal > 0 and cur_hp_now < max_hp_now:
                 st["hp"] = min(max_hp_now, cur_hp_now + tot_hit_heal)
+            if tot_hit_heal > 0 and st.get("boss_battle"):
+                bb_m0 = self._ensure_boss_meter(st["boss_battle"])
+                bb_m0["self_heal"] = int(bb_m0.get("self_heal", 0)) + tot_hit_heal
         bb = st.get("boss_battle")
         if bb:
             if self._check_boss_timeout():
@@ -6415,6 +6634,10 @@ class SwordWorldEngine:
             waves = _IC.get_boss_waves(spec_b["id"], spec_b["name"])
             wave_idx = max(1, min(len(waves), int(bb.get("wave_idx", len(waves)))))
             cur_wave = waves[wave_idx - 1]
+            bb_m = self._ensure_boss_meter(bb)
+            role_inf = self._player_tomb_role(st)
+            now = time.time()
+            is_broken_now = now < float(bb.get("stagger_broken_until", 0.0))
 
             raw_dmg = dmg
             set_boss_pct = float(self._active_set_bonuses()["totals"].get("boss_dmg_pct", 0.0))
@@ -6423,11 +6646,42 @@ class SwordWorldEngine:
             total_boss_pct = set_boss_pct + res_boss_pct + core_boss_pct
             if total_boss_pct > 0.0:
                 raw_dmg = max(1, int(raw_dmg * (1.0 + total_boss_pct / 100.0)))
+            # Apply tactical role damage multiplier + stagger-broken vulnerability (+35% base * role break mult)
+            raw_dmg = max(1, int(round(raw_dmg * float(role_inf.get("dmg_mult", 1.0)))))
+            if is_broken_now:
+                raw_dmg = max(1, int(round(raw_dmg * 1.35 * float(role_inf.get("break_dmg_mult", 1.0)))))
             final_dmg, realm_diff, suppress_label = self._calc_boss_damage(bb, raw_dmg, is_ult=is_ult)
-            now = time.time()
             bb["last_hit_ts"] = now
             bb["hits_landed"] = int(bb.get("hits_landed", 0)) + 1
             bb["hp"] = max(0, int(bb["hp"]) - final_dmg)
+            bb_m["self_dps"] = int(bb_m.get("self_dps", 0)) + final_dmg
+
+            # Role combat passives during boss fight: Tank sword-shield & Healer/Buffer spirit-regen
+            max_hp_r = max(1, int(stats_now["max_hp"]))
+            sh_pct = float(role_inf.get("shield_pct", 0.0))
+            if sh_pct > 0.0:
+                add_sh = max(1, int(round(max_hp_r * sh_pct)))
+                cap_sh = max(add_sh, int(round(max_hp_r * 0.35)))
+                st["shield"] = min(cap_sh, max(0, int(st.get("shield", 0))) + add_sh)
+            rg_pct = float(role_inf.get("regen_pct", 0.0))
+            if rg_pct > 0.0:
+                rg_amt = max(1, int(round(max_hp_r * rg_pct * float(role_inf.get("heal_mult", 1.0)))))
+                cur_hp_r = max_hp_r if st.get("hp") is None else max(0, min(max_hp_r, int(st["hp"])))
+                actual_rg = max(0, min(max_hp_r, cur_hp_r + rg_amt) - cur_hp_r)
+                st["hp"] = min(max_hp_r, cur_hp_r + rg_amt)
+                # Count actual heal + 55% overheal ward so healers keeping HP full still rank properly
+                bb_m["self_heal"] = int(bb_m.get("self_heal", 0)) + actual_rg + int(round((rg_amt - actual_rg) * 0.55))
+
+            # Stagger (破势) accumulation & Break trigger
+            if not is_broken_now:
+                base_stag = 14.0 if is_ult else 6.8
+                add_stag = base_stag * float(role_inf.get("stagger_mult", 1.0))
+                bb["stagger"] = float(bb.get("stagger", 0.0)) + add_stag
+                if bb["stagger"] >= float(bb.get("stagger_max", 100.0)):
+                    bb["stagger"] = 0.0
+                    bb["stagger_broken_until"] = now + 8.0
+                    bb["break_count"] = int(bb.get("break_count", 0)) + 1
+                    self._log(f"💥 破势击溃！「{bb.get('wave_name') or bb['name']}」陷入 8 秒虚弱（承伤+35% · 反击-30%）！")
             self._grant_sword_art_xp(2)
             if bb["hp"] <= 0:
                 if wave_idx < len(waves):
@@ -7919,6 +8173,11 @@ class SwordWorldEngine:
                     "time_limit": total_time,
                     "last_hit_ts": 0.0,
                     "hits_landed": 0,
+                    "stagger": 0.0,
+                    "stagger_max": 100.0,
+                    "stagger_broken_until": 0.0,
+                    "break_count": 0,
+                    "meter": {"self_dps": 0, "self_tank": 0, "self_heal": 0},
                 }
                 st["meditating"] = False
                 st["hunting"] = True
@@ -10569,10 +10828,19 @@ class SwordWorldEngine:
             b_phase = 2 if b_is_p2 else 1
             b_form_stage = int(bb.get("boss_form_stage") or spec_b.get("boss_form_stage") or (b_stage + 1))
             b_display_name = b_true_form if b_is_p2 else str(bb.get("wave_name") or b_cur_wave["name"] or bb["name"])
+            b_analytics = self._build_boss_analytics(bb, spec_b, now=now)
             boss_view = {
                 "boss_id": bb["boss_id"],
                 "layer": bb["layer"],
                 "name": bb["name"],
+                "element": b_analytics["element"],
+                "element_name": b_analytics["element_name"],
+                "phase_markers": b_analytics["phase_markers"],
+                "stagger_pct": b_analytics["stagger_pct"],
+                "stagger_broken": b_analytics["stagger_broken"],
+                "stagger_broken_rem": b_analytics["stagger_broken_rem"],
+                "break_count": b_analytics["break_count"],
+                "analytics": b_analytics,
                 "wave_name": b_display_name,
                 "wave_idx": b_wave_idx,
                 "wave_total": len(b_waves),
