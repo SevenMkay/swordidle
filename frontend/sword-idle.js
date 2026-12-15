@@ -12647,18 +12647,39 @@
             </div>
             <div class="v2-zen-sec-title">同门录（${members.length}人）</div>
             <div class="sect-member-list">
-              ${members.slice(0, 12).map((m) => `
-                <div class="sect-member-row">
-                  <div class="sect-member-left">
-                    <span class="v-pill" style="font-size:9.5px;padding:1px 4px;">${esc(m.rank || '外门')}</span>
-                    <strong>${esc(m.name || '道友')}</strong>
+              ${members.slice(0, 20).map((m) => {
+                const mId = String(m.account_id || '');
+                const mRole = String(m.role || 'member');
+                const roleTone = mRole === 'master' ? 'is-red' : (mRole === 'vice' ? 'is-gold' : (mRole === 'elder' ? 'is-jade' : ''));
+                const canKick = !m.is_self && (isMaster || (mySect.my_role === 'vice' && (mRole === 'elder' || mRole === 'member')));
+                const confirmKick = state.confirmSectKickId === mId;
+                const confirmTrans = state.confirmSectTransferId === mId;
+                return `
+                  <div class="sect-member-row-v2">
+                    <div class="sect-member-main">
+                      <div class="sect-member-left">
+                        <span class="v-pill ${roleTone}" style="font-size:9.5px;padding:1px 4px;">${esc(m.rank || '外门')}</span>
+                        <strong>${esc(m.name || '道友')}${m.is_self ? '(我)' : ''}</strong>
+                      </div>
+                      <div class="sect-member-right">
+                        <span>战 ${fmtNum(m.power || 0)}</span>
+                        <span>贡 ${fmtNum(m.total_contrib || 0)}</span>
+                      </div>
+                    </div>
+                    ${(isMaster && !m.is_self) || canKick ? `
+                      <div class="sect-mem-ops">
+                        ${isMaster && !m.is_self ? `
+                          ${mRole !== 'vice' ? `<button type="button" class="btn-ink btn-xs" data-sect-role="vice" data-sect-target="${esc(mId)}">副宗</button>` : ''}
+                          ${mRole !== 'elder' ? `<button type="button" class="btn-ink btn-xs" data-sect-role="elder" data-sect-target="${esc(mId)}">长老</button>` : ''}
+                          ${mRole !== 'member' ? `<button type="button" class="btn-ink btn-xs" data-sect-role="member" data-sect-target="${esc(mId)}">弟子</button>` : ''}
+                          <button type="button" class="btn-ink btn-xs ${confirmTrans ? 'is-danger' : ''}" data-sect-transfer="${esc(mId)}">${confirmTrans ? '确认禅让' : '禅让'}</button>
+                        ` : ''}
+                        ${canKick ? `<button type="button" class="btn-ink btn-xs is-danger" data-sect-kick="${esc(mId)}">${confirmKick ? '确认逐出' : '逐出'}</button>` : ''}
+                      </div>
+                    ` : ''}
                   </div>
-                  <div class="sect-member-right">
-                    <span>战 ${fmtNum(m.power || 0)}</span>
-                    <span>贡 ${fmtNum(m.total_contrib || 0)}</span>
-                  </div>
-                </div>
-              `).join('') || '<div class="lb-empty">暂无同门记录</div>'}
+                `;
+              }).join('') || '<div class="lb-empty">暂无同门记录</div>'}
             </div>
             ${gongfaHintHtmlM}
           </div>
