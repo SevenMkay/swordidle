@@ -591,8 +591,8 @@ def _area_entry(
 AREAS: dict[str, dict] = dict([
     # Ring 1 (近城新手环 · 炼体境 S0, 4 concentric beginner biomes around town)
     _area_entry("0:稻草人",       "苔角灵鹿",       "幽篁竹海", "炼体初阶", "炼体境·一层", 0,  1, 0.78, False, 1, "bamboo_body",     "青竹锻体套", "bamboo",   "moss_stag",     1),
-    _area_entry("0:稻草人(精英)", "翠刃螳(精英)",   "幽篁竹海", "炼体三层", "炼体境·三层", 0,  3, 0.95, True,  1, "bamboo_body",     "青竹锻体套", "bamboo",   "jade_mantis",   1),
     _area_entry("0:蛤蟆",         "洄波锦鲤",       "碧溪浅滩", "炼体二层", "炼体境·二层", 0,  2, 0.88, False, 1, "bamboo_body",     "青竹锻体套", "brook",    "brocade_koi",   1),
+    _area_entry("0:稻草人(精英)", "翠刃螳(精英)",   "幽篁竹海", "炼体三层", "炼体境·三层", 0,  3, 0.95, True,  1, "bamboo_body",     "青竹锻体套", "bamboo",   "jade_mantis",   1),
     _area_entry("0:寒芦鹭",       "寒芦鹭",         "碧溪浅滩", "炼体四层", "炼体境·四层", 0,  4, 1.02, False, 1, "bamboo_body",     "青竹锻体套", "brook",    "reed_heron",    1),
     _area_entry("0:多钩猫",       "茶山獾",         "百草灵坡", "炼体五层", "炼体境·五层", 0,  5, 1.12, False, 1, "bamboo_body",     "青竹锻体套", "grove",    "tea_badger",    1),
     _area_entry("0:钉耙猫(精英)", "赤狐妖(精英)",   "百草灵坡", "炼体七层", "炼体境·七层", 0,  7, 1.26, True,  1, "bamboo_body",     "青竹锻体套", "grove",    "flame_fox",     1),
