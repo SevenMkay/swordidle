@@ -9993,14 +9993,15 @@ class SwordWorldEngine:
             issue = f"山海图鉴里程碑（{spec['need']}条）领奖成功：{spec['reward_text']}"
             self._log("📚 " + issue)
         elif act == "reincarnate_new":
-            # 重修轮回：从淬皮一层「人+剑胚」重新体验完整十境修仙路
+            # 重修轮回 / 重开新号：清空进度，从碎剑谷初遇墨石 + 凡胎一层「人+剑胚」重新体验完整序幕与十境修仙路
             old_name = st.get("name") or f"剑修{random.randint(1000, 9999)}"
             self.state = self._default_state()
             self.state["name"] = old_name
+            self.state["intro_story_seen"] = False
             self.state["sword_drawn"] = False
-            self.state["events"] = ["重返古剑冢！拾起蒙尘剑胚，从淬皮一层再启问道之路！"]
+            self.state["events"] = ["重入碎剑谷！断骨墨石微裂，古剑胚初鸣，从凡胎一层再启问道之路！"]
             self._save(force=True)
-            return self.snapshot(), "已重修轮回，重返淬皮一层「人+剑胚」之境！", extra
+            return self.snapshot(), "已重开新局，重返碎剑谷初遇墨石之境！", extra
         elif act == "rename_hero":
             raw_name = str(body.get("name") or "").strip()
             clean_name = re.sub(r"\s+", " ", raw_name).strip()[:12]

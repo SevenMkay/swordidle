@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
 
-  if (root.InkIntroCinema && root.InkIntroCinema.__ver === 'sw210') return;
+  if (root.InkIntroCinema && root.InkIntroCinema.__ver === 'sw211') return;
 
   const SCENES = [
     {
@@ -89,7 +89,7 @@
 #ink-cinema-overlay {
   position: fixed;
   inset: 0;
-  z-index: 2600;
+  z-index: 10500;
   background: #030403;
   display: flex;
   flex-direction: column;
@@ -1101,7 +1101,7 @@
   }
 
   root.InkIntroCinema = {
-    __ver: 'sw210',
+    __ver: 'sw211',
     play,
     finish,
     isPlaying: () => running,

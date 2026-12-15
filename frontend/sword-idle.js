@@ -6882,6 +6882,43 @@
     } catch {}
   }
 
+  function clearIntroSeenLocal() {
+    try {
+      root.localStorage?.removeItem(introSeenStorageKey());
+      root.localStorage?.removeItem('swordidle_intro_seen_default');
+    } catch {}
+  }
+
+  function isIntroStoryOpen() {
+    const modal = $('#intro-dialogue-modal');
+    return Boolean((modal && !modal.hidden) || root.InkIntroCinema?.isPlaying?.());
+  }
+
+  // sw211: 重开新号 / 新建账号统一开局体验（清旧弹层 -> 回问道台 -> 先播全屏水墨序幕 -> 序幕毕无缝衔拔剑仪式）
+  function launchFreshOpeningSequence({ forceIntro = true } = {}) {
+    try { switchTab('dao'); } catch {}
+    try { root.InkWiki?.close?.(); } catch {}
+    ['#tomb-draw-overlay', '#boss-outcome-modal', '#trial-outcome-modal', '#auth-overlay'].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.hidden = true;
+    });
+    try { root.WebGLCeremonies?.stopTombDraw?.(); } catch {}
+    if (forceIntro) {
+      clearIntroSeenLocal();
+      state.introStoryDismissed = false;
+      state.introStoryScene = 0;
+    }
+    state.drawDone = false;
+    state.drawProgress = 0;
+    const needsIntro = forceIntro || (state.world?.intro_story?.seen === false && !state.introStoryDismissed && !readIntroSeenLocal());
+    if (needsIntro) {
+      if (!isIntroStoryOpen()) openIntroStory(0);
+    } else if (state.world?.sword_drawn === false && !state.drawDone) {
+      const tombOv = $('#tomb-draw-overlay');
+      if (tombOv && tombOv.hidden) openTombDraw();
+    }
+  }
+
   function introSwordOrbSvg(variant = 'remnant') {
     const stroke = variant === 'spirit' ? '#7fc3ae' : '#e6c88a';
     const accent = variant === 'spirit' ? '#c84532' : '#d6b06a';
@@ -8083,19 +8120,17 @@
         }
       }
 
-      // 新账号自动弹出「初临青云·问道序章」三幕叙事卷（仅当服务端明确标记 seen === false 且本地未读）
-      const introModal = $('#intro-dialogue-modal');
+      // sw211: 新账号自动弹出全屏纯黑水墨序幕（服务端未读且本地未读，且当前未在播放）
       if (
         state.world.intro_story?.seen === false
         && !state.introStoryDismissed
         && !readIntroSeenLocal()
       ) {
-        if (introModal && introModal.hidden) openIntroStory(0);
+        if (!isIntroStoryOpen()) openIntroStory(0);
       }
 
-      // 新入世或重修轮回时，自动触发古剑冢拔剑开场仪式（等待开篇叙事卷收起后）
-      const introOpen = Boolean(introModal && !introModal.hidden);
-      if (!introOpen && state.world.sword_drawn === false && !state.drawDone) {
+      // sw211: 新入世或重修轮回时，自动触发碎剑谷拔剑仪式（严格等待全屏水墨序幕播毕/跳过后才弹出）
+      if (!isIntroStoryOpen() && state.world.sword_drawn === false && !state.drawDone) {
         const ov = $('#tomb-draw-overlay');
         if (ov && ov.hidden) openTombDraw();
       }
@@ -15924,7 +15959,7 @@
           <button type="button" class="v2-zen-pill-btn" id="btn-replay-guide" data-set-act="replay_guide">新手引导</button>
           <button type="button" class="v2-zen-pill-btn" data-set-act="replay_draw">重温拔剑</button>
           <button type="button" class="v2-zen-pill-btn" data-set-act="switch_web">电脑大世界</button>
-          <button type="button" class="v2-zen-pill-btn is-danger" data-set-act="fresh_reset">凡胎新号重置</button>
+          <button type="button" class="v2-zen-pill-btn is-danger" data-set-act="fresh_reset">${state.confirmFreshReset ? '确认重开(清进度)' : '重开新号'}</button>
         </div>
 
         <button type="button" class="btn-ink is-primary v2-zen-back-cta" data-set-act="back_dao">重返道台</button>
@@ -16930,6 +16965,7 @@
         const origTxt = freshBtn.textContent;
         freshBtn.textContent = '正在重塑凡胎…';
         try {
+          clearIntroSeenLocal();
           resetLocalRunState();
           const res = await api('guest', { fresh: true });
           const ov = $('#auth-overlay');
@@ -16941,8 +16977,7 @@
           $('#btn-open-settings')?.classList.remove('is-active');
           root.WebGLInkStage?.setPaused?.(shouldPauseWebGL('dao'));
           applySession(res);
-          const tombOv = $('#tomb-draw-overlay');
-          if (tombOv && tombOv.hidden) openTombDraw();
+          launchFreshOpeningSequence({ forceIntro: true });
           toast('已开启全新凡胎一层存档！');
         } catch (err) {
           toast(err.message, true);
@@ -17039,6 +17074,7 @@
         const btn = $('#btn-auth-register');
         if (btn) btn.disabled = true;
         try {
+          clearIntroSeenLocal();
           resetLocalRunState();
           const res = await api('register', { email, password, username });
           if (pwEl) pwEl.value = '';
@@ -17046,9 +17082,8 @@
           if (ov) ov.hidden = true;
           applySession(res);
           switchTab('dao');
-          if (res?.world?.sword_drawn === false) {
-            const tombOv = $('#tomb-draw-overlay');
-            if (tombOv && tombOv.hidden) openTombDraw();
+          if (res?.world?.intro_story?.seen === false || res?.world?.sword_drawn === false) {
+            launchFreshOpeningSequence({ forceIntro: res?.world?.intro_story?.seen === false });
           }
           toast('注册成功（免验证码直通），欢迎踏入仙途！');
         } catch (err) {
@@ -17079,9 +17114,8 @@
         if (ov) ov.hidden = true;
         applySession(res);
         switchTab('dao');
-        if (res?.world?.sword_drawn === false) {
-          const tombOv = $('#tomb-draw-overlay');
-          if (tombOv && tombOv.hidden) openTombDraw();
+        if (res?.world?.intro_story?.seen === false || res?.world?.sword_drawn === false) {
+          launchFreshOpeningSequence({ forceIntro: res?.world?.intro_story?.seen === false });
         }
         toast(`欢迎「${username}」踏入仙途！`);
       } catch (err) {
@@ -17168,13 +17202,25 @@
       }
 
       if (act === 'fresh_reset') {
+        if (!state.confirmFreshReset) {
+          state.confirmFreshReset = true;
+          clearTimeout(state.confirmFreshResetTimer);
+          state.confirmFreshResetTimer = setTimeout(() => {
+            state.confirmFreshReset = false;
+            if (state.tab === 'settings') renderSettingsTab();
+          }, 6000);
+          renderSettingsTab();
+          toast('再点一次确认重开：将清空当前进度，从开篇水墨序幕与碎剑谷拔剑重新体验');
+          return;
+        }
+        state.confirmFreshReset = false;
+        clearTimeout(state.confirmFreshResetTimer);
+        clearIntroSeenLocal();
         resetLocalRunState();
         const res = await doAction('reincarnate_new', {});
         if (res) {
           playSwordChime('ult');
-          switchTab('dao');
-          const tombOv = $('#tomb-draw-overlay');
-          if (tombOv && tombOv.hidden) openTombDraw();
+          launchFreshOpeningSequence({ forceIntro: true });
         }
         return;
       }
@@ -17761,14 +17807,12 @@
           return;
         }
         state.confirmReincarnate = false;
-        state.lastOrbForm = '';
-        state.combo = 0;
-        state.lastGiftQuote = '';
-        state.spiritSkillReadyAt = 0;
+        clearIntroSeenLocal();
+        resetLocalRunState();
         const ok = await doAction('reincarnate_new', {});
         if (ok) {
           playSwordChime('ult');
-          switchTab('dao');
+          launchFreshOpeningSequence({ forceIntro: true });
         }
         return;
       }
