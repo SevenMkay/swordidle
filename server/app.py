@@ -70,6 +70,14 @@ assert _JH_BOTS_SPEC is not None and _JH_BOTS_SPEC.loader is not None
 _JH_BOTS = importlib.util.module_from_spec(_JH_BOTS_SPEC)
 _JH_BOTS_SPEC.loader.exec_module(_JH_BOTS)
 
+_TW_SPEC = importlib.util.spec_from_file_location(
+    "swordidle_tower_engine",
+    Path(__file__).resolve().parent / "tower_engine.py",
+)
+assert _TW_SPEC is not None and _TW_SPEC.loader is not None
+_TW = importlib.util.module_from_spec(_TW_SPEC)
+_TW_SPEC.loader.exec_module(_TW)
+
 BALANCE_VERSION = _BC.BALANCE_VERSION
 CN_NUMS = _BC.CN_NUMS
 STAGE_ANCHORS = _BC.STAGE_ANCHORS
@@ -2685,26 +2693,7 @@ class SwordWorldEngine:
         return False
 
     def _endless_trial_info(self) -> dict:
-        st = self.state
-        best = int(st.get("endless_best", 0))
-        runs = int(st.get("endless_runs", 0))
-        bonus_pct = min(30, best // 10)
-        et = st.get("endless_active")
-        active_view = None
-        if et:
-            rem = max(0.0, float(et.get("expires_at", 0.0)) - time.time())
-            active_view = {
-                "kills": int(et.get("kills", 0)),
-                "remain_sec": round(rem, 1),
-                "time_limit": int(et.get("time_limit", int(ENDLESS_TRIAL_SEC))),
-            }
-        return {
-            "best_kills": best,
-            "runs": runs,
-            "bonus_pct": bonus_pct,
-            "active": active_view,
-            "last_outcome": st.get("last_trial_outcome"),
-        }
+        return _TW.build_tower_info(self)
 
     def _codex_info(self) -> dict:
         st = self.state
@@ -2805,98 +2794,44 @@ class SwordWorldEngine:
             "milestones": milestones,
         }
 
-    def _finish_endless_trial(self) -> dict | None:
+    def _finish_endless_trial(self, reason: str = "timeout") -> dict | None:
         st = self.state
         et = st.get("endless_active")
         if not et:
             return st.get("last_trial_outcome")
-        fs = st["flying_sword"]
-        kills = max(0, int(et.get("kills", 0)))
         st["endless_active"] = None
-        st["endless_runs"] = int(st.get("endless_runs", 0)) + 1
-
-        is_record = kills > int(st.get("endless_best", 0))
-        if is_record:
-            st["endless_best"] = kills
-
-        r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
-        today = time.strftime("%Y-%m-%d")
-        if str(st.get("endless_reward_day") or "") != today:
-            st["endless_reward_day"] = today
-            st["endless_reward_used"] = 0
-        reward_used = int(st.get("endless_reward_used", 0))
-        reward_max = 3
-        can_reward = reward_used < reward_max
-
-        if can_reward:
-            st["endless_reward_used"] = reward_used + 1
-            et_rew = _BC.calc_endless_rewards(r_stage, max(1, kills))
-            gold = max(25, int(et_rew["gold"])) + max(4, kills // 4) * 18 * (2 if is_record else 1)
-            spirit = max(18, int(et_rew["spirit"]))
-            xianyu = (3 if is_record else 1) if kills >= 10 else 0
-            exp_raw = max(25, int(et_rew["exp"]))
-            exp = self._grant_exp(exp_raw)
-            self._grant_sword_art_xp(max(12, kills * 2))
-
-            st["gold"] += gold
-            if xianyu > 0:
-                self._grant_xianyu(xianyu)
-            fs["spirit"] = int(fs.get("spirit", 0)) + spirit
-
-            loot_name = None
-            if kills >= 15:
-                loot = self._spawn_loot(elite=True, min_tier=2, force_pending=True)
-                loot_name = loot["name"]
-
-            gift_name = None
-            if kills >= 20:
-                gift_id = random.choice(list(SPIRIT_GIFTS.keys()))
-                xx_st = _XX_ENG.ensure_xx_state(st)
-                _XX_ENG.add_item(xx_st, r_stage, gift_id, 1, quality="rare", prefer_warehouse=False)
-                gift_name = SPIRIT_GIFTS[gift_id]["name"]
-        else:
-            gold = 0
-            spirit = 0
-            xianyu = 0
-            exp = 0
-            loot_name = None
-            gift_name = None
-
-        self._sync_spirit_tier()
+        tw = _TW.ensure_tower_state(st)
+        floor = int(et.get("floor", max(1, int(tw.get("max_floor", 0)) + 1)))
+        g_name = str(et.get("name") or "镇塔守卫")
+        rem_hp = max(1, int(et.get("hp", 1)))
+        max_hp = max(1, int(et.get("max_hp", 1)))
+        reason_lbl = {
+            "timeout": "时限已至",
+            "retreat": "主动撤出",
+            "hp_low": "气血告急",
+            "heaven_annihilate": "天道压制天劫镇杀",
+        }.get(reason, "挑战中止")
         outcome = {
             "id": secrets.token_hex(4),
-            "kills": kills,
-            "is_record": is_record,
-            "best_kills": int(st.get("endless_best", 0)),
-            "gold": gold,
-            "spirit": spirit,
-            "xianyu": xianyu,
-            "exp": exp,
-            "loot_name": loot_name,
-            "gift_name": gift_name,
-            "reward_granted": can_reward,
-            "daily_reward_used": int(st.get("endless_reward_used", 0)),
-            "daily_reward_max": reward_max,
+            "mode": "tower",
+            "victory": False,
+            "reason": reason,
+            "reason_label": reason_lbl,
+            "floor": floor,
+            "guardian_name": g_name,
+            "remain_hp": rem_hp,
+            "max_hp": max_hp,
+            "max_floor": int(tw.get("max_floor", 0)),
+            "gold": 0,
+            "dan_sui": 0,
+            "xianyu": 0,
+            "spirit": 0,
+            "exp": 0,
+            "items": [],
             "at": time.time(),
         }
         st["last_trial_outcome"] = outcome
-        rec_tag = "🏆 刷新无尽试炼纪录！" if is_record else "🔥 无尽试炼结算！"
-        if can_reward:
-            extra_parts = []
-            if loot_name:
-                extra_parts.append(f"必掉「{loot_name}」")
-            if gift_name:
-                extra_parts.append(f"灵礼「{gift_name}」×1")
-            extra_str = (" · " + " · ".join(extra_parts)) if extra_parts else ""
-            xy_str = f" · 仙玉+{xianyu}" if xianyu > 0 else ""
-            self._log(
-                f"{rec_tag}30秒斩妖 {kills} 只（最高 {outcome['best_kills']} · 今日赏赐 {outcome['daily_reward_used']}/{reward_max}）："
-                f"灵金+{gold} · 剑灵+{spirit}{xy_str} · 修为+{exp}{extra_str}"
-            )
-        else:
-            self._log(
-                f"{rec_tag}30秒斩妖 {kills} 只（最高 {outcome['best_kills']}）：今日 {reward_max}/{reward_max} 次试炼赏赐已领完，本次仅记纪录。"
-            )
+        self._log(f"🗼 通天塔第 {floor} 层「{g_name}」挑战止步（{reason_lbl}，余血 {rem_hp:,}/{max_hp:,}），整备构筑后再登塔！")
         return outcome
 
     @staticmethod
@@ -5094,7 +5029,9 @@ class SwordWorldEngine:
         _, _, aff_atk_pct = self._affinity_stats()
         spec_atk_pct = int(round(int(c_spec["atk_pct"]) * 0.7)) if c_spec else 0
         spec_hp_pct = int(round(int(c_spec["hp_pct"]) * 0.7)) if c_spec else 0
-        trial_bonus_pct = min(15, int(st.get("endless_best", 0)) // 15)
+        stele_bon = _TW.calc_stele_bonus(st)
+        trial_bonus_pct = float(stele_bon["atk_pct"])
+        trial_hp_bonus_pct = float(stele_bon["hp_pct"])
         codex_unlocked = (
             len(set(st.get("codex_mobs") or []))
             + len(set(st.get("codex_swords") or []))
@@ -5145,7 +5082,8 @@ class SwordWorldEngine:
                 + float(set_totals["hp_pct"])
                 + min(45.0, appraise_hp_pct)
                 + float(core_bon["hp_pct"])
-                + float(sect_bon_cur["hp_pct"]),
+                + float(sect_bon_cur["hp_pct"])
+                + trial_hp_bonus_pct,
             ),
             1,
         )
@@ -5339,9 +5277,15 @@ class SwordWorldEngine:
         st = self.state
         bag, strat, _ = self._ensure_combat_pills(st)
         core_bon = self._guard_core_bonuses(st)
-        role_inf = self._player_tomb_role(st) if st.get("boss_battle") else None
+        et_pill = st.get("endless_active") if isinstance(st.get("endless_active"), dict) and st["endless_active"].get("mode") == "tower" else None
+        if et_pill and int(et_pill.get("pill_limit", 0)) > 0 and int(et_pill.get("pills_used", 0)) >= int(et_pill["pill_limit"]):
+            if manual:
+                raise ValueError(f"本层受【断药禁制】限制，最多服用 {et_pill['pill_limit']} 颗回血丹（已用尽）！")
+            return None, 0
+        role_inf = self._player_tomb_role(st) if (st.get("boss_battle") or et_pill) else None
         role_hmult = float(role_inf["heal_mult"]) if role_inf else 1.0
-        heal_mult = (1.0 + float(core_bon.get("pill_heal_pct", 0.0)) / 100.0) * role_hmult
+        miasma_mult = 0.70 if (et_pill and "miasma" in (et_pill.get("affixes") or [])) else 1.0
+        heal_mult = (1.0 + float(core_bon.get("pill_heal_pct", 0.0)) / 100.0) * role_hmult * miasma_mult
         max_hp = max(1, int(stats["max_hp"]))
         cur_hp = max_hp if st.get("hp") is None else max(0, min(max_hp, int(st["hp"])))
         if manual and cur_hp >= max_hp:
@@ -5365,6 +5309,8 @@ class SwordWorldEngine:
                         bb_m = self._ensure_boss_meter(st["boss_battle"])
                         st["boss_battle"]["pills_used"] = int(st["boss_battle"].get("pills_used", 0)) + 1
                         bb_m["self_heal"] = int(bb_m.get("self_heal", 0)) + int(heal_amt)
+                    elif et_pill:
+                        et_pill["pills_used"] = int(et_pill.get("pills_used", 0)) + 1
                     return xpid, heal_amt
 
         # 2) Combat pills bag (hp_small / hp_mid)
@@ -5383,6 +5329,8 @@ class SwordWorldEngine:
                     bb_m = self._ensure_boss_meter(st["boss_battle"])
                     st["boss_battle"]["pills_used"] = int(st["boss_battle"].get("pills_used", 0)) + 1
                     bb_m["self_heal"] = int(bb_m.get("self_heal", 0)) + int(heal_amt)
+                elif et_pill:
+                    et_pill["pills_used"] = int(et_pill.get("pills_used", 0)) + 1
                 return pid, heal_amt
 
         # 3) Fallback to xx alchemy HP pills outside boss battle too
@@ -5477,6 +5425,8 @@ class SwordWorldEngine:
                 nm = st["boss_battle"]["name"]
                 st["boss_battle"] = None
                 self._log(f"🩸 气血告急且丹药不足，暂退剑冢「{nm}」回城吐纳调息...")
+            elif isinstance(st.get("endless_active"), dict) and st["endless_active"].get("mode") == "tower":
+                self._finish_endless_trial(reason="hp_low")
             else:
                 self._log("🩸 气血低于警戒线且回血丹耗尽，自动转入【吐纳调息】快速回血（回满 85% 后自动续战）")
         return {"dmg_taken": hp_dmg, "auto_pills": auto_used, "entered_rest": entered_rest}
@@ -6738,6 +6688,217 @@ class SwordWorldEngine:
                 "entered_rest": retal["entered_rest"],
             }
 
+        et_tw = st.get("endless_active")
+        if isinstance(et_tw, dict) and et_tw.get("mode") == "tower":
+            now = time.time()
+            if now >= float(et_tw.get("expires_at", 0.0)):
+                out = self._finish_endless_trial(reason="timeout")
+                return {"dmg": 0, "killed": False, "is_boss": True, "is_tower": True, "timeout": True, "trial_outcome": out}
+
+            affs = set(et_tw.get("affixes") or [])
+            role_inf = self._player_tomb_role(st)
+            stele_bon = _TW.calc_stele_bonus(st)
+            max_hp_tw = max(1, int(et_tw.get("max_hp", 1)))
+            max_hp_p = max(1, int(stats_now["max_hp"]))
+            is_broken_tw = now < float(et_tw.get("stagger_broken_until", 0.0))
+
+            if "heaven_suppress" in affs:
+                if (now - float(et_tw.get("started_at", now))) >= 60.0:
+                    out = self._finish_endless_trial(reason="heaven_annihilate")
+                    return {"dmg": 0, "killed": False, "is_boss": True, "is_tower": True, "timeout": True, "trial_outcome": out}
+                if now >= float(et_tw.get("suppress_next_at", now + 10.0)):
+                    et_tw["suppress_stacks"] = min(8, int(et_tw.get("suppress_stacks", 0)) + 1)
+                    et_tw["suppress_next_at"] = now + 10.0
+
+            if "element_shift" in affs and now >= float(et_tw.get("shift_next_at", now + 15.0)):
+                cur_el = str(et_tw.get("shift_el") or et_tw.get("element") or "wood")
+                el_ids = [x[0] for x in _TW.ELEMENTS_SEQ]
+                nxt_el = el_ids[(el_ids.index(cur_el) + 1) % len(el_ids)] if cur_el in el_ids else "water"
+                et_tw["shift_el"] = nxt_el
+                et_tw["shift_next_at"] = now + 15.0
+                self._log(f"🌀 【五行轮转】通天塔守卫切换灵抗为【{_TW.ELEMENT_CN.get(nxt_el, nxt_el)}】！")
+
+            if "guard_summon" in affs and not et_tw.get("guards_summoned") and int(et_tw["hp"]) * 100 <= max_hp_tw * 70:
+                et_tw["guards_summoned"] = True
+                et_tw["guards_left"] = 3
+                et_tw["guards_hp_hits"] = 0
+                self._log("🛡️ 【灵傀护阵】尊者唤出 3 尊护阵灵傀，未清完前尊者减伤 75%（大招可一次清场）！")
+
+            raw_d = float(dmg)
+            set_bp = float(self._active_set_bonuses()["totals"].get("boss_dmg_pct", 0.0))
+            res_bp = float(_XX_ENG.compute_enhance_resonance(st).get("boss_dmg_pct", 0.0))
+            core_bp = float(core_bon.get("boss_dmg_pct", 0.0))
+            raw_d *= (1.0 + (set_bp + res_bp + core_bp) / 100.0)
+            raw_d *= float(role_inf.get("dmg_mult", 1.0))
+
+            if "element_shift" in affs:
+                xx_se = (_XX_ENG.ensure_xx_state(st).get("sword_elements") or {})
+                p_el = str(xx_se.get("primary") or "")
+                s_el = str(et_tw.get("shift_el") or et_tw.get("element") or "wood")
+                if p_el and p_el == s_el:
+                    raw_d *= 0.55
+                elif p_el and _TW.ELEMENT_COUNTERS.get(p_el) == s_el:
+                    raw_d *= 1.35
+
+            if "heaven_suppress" in affs and int(et_tw.get("suppress_stacks", 0)) > 0:
+                raw_d *= max(0.55, 1.0 - 0.05 * int(et_tw["suppress_stacks"]))
+
+            if int(et_tw.get("guards_left", 0)) > 0:
+                if is_ult:
+                    et_tw["guards_left"] = 0
+                    self._log("⚔️ 剑招横扫！三尊护阵灵傀尽数斩碎，尊者护阵破除！")
+                else:
+                    et_tw["guards_hp_hits"] = int(et_tw.get("guards_hp_hits", 0)) + 1
+                    if et_tw["guards_hp_hits"] >= 2:
+                        et_tw["guards_hp_hits"] = 0
+                        et_tw["guards_left"] = max(0, int(et_tw["guards_left"]) - 1)
+                        if et_tw["guards_left"] == 0:
+                            self._log("⚔️ 护阵灵傀已全部清除，尊者减伤解除！")
+                    raw_d *= 0.25
+
+            if int(et_tw.get("shield", 0)) > 0:
+                raw_d *= 0.45
+
+            if is_broken_tw:
+                raw_d *= 1.35 * float(role_inf.get("break_dmg_mult", 1.0))
+
+            final_dmg, realm_diff, suppress_label = self._calc_boss_damage(et_tw, max(1, int(round(raw_d))), is_ult=is_ult)
+
+            b_sh = max(0, int(et_tw.get("shield", 0)))
+            if b_sh > 0:
+                if b_sh >= final_dmg:
+                    et_tw["shield"] = b_sh - final_dmg
+                else:
+                    et_tw["shield"] = 0
+                    et_tw["hp"] = max(0, int(et_tw["hp"]) - (final_dmg - b_sh))
+                    self._log("💥 金钟护罡被击碎！守卫失去减伤护盾！")
+            else:
+                et_tw["hp"] = max(0, int(et_tw["hp"]) - final_dmg)
+
+            et_tw["hits_landed"] = int(et_tw.get("hits_landed", 0)) + 1
+            et_tw["last_hit_ts"] = now
+            self._grant_sword_art_xp(2)
+
+            miasma_m = 0.70 if "miasma" in affs else 1.0
+            sh_pct_r = float(role_inf.get("shield_pct", 0.0))
+            if sh_pct_r > 0.0:
+                add_sh = max(1, int(round(max_hp_p * sh_pct_r)))
+                st["shield"] = min(max(add_sh, int(round(max_hp_p * 0.35))), max(0, int(st.get("shield", 0))) + add_sh)
+            rg_pct_r = float(role_inf.get("regen_pct", 0.0))
+            if rg_pct_r > 0.0:
+                rg_amt = max(1, int(round(max_hp_p * rg_pct_r * float(role_inf.get("heal_mult", 1.0)) * miasma_m)))
+                cur_hp_p = max_hp_p if st.get("hp") is None else max(0, min(max_hp_p, int(st["hp"])))
+                st["hp"] = min(max_hp_p, cur_hp_p + rg_amt)
+
+            if "intent_seal" in affs and int(st.get("sword_intent_charge", 0)) > 0:
+                st["sword_intent_charge"] = max(0, int(st["sword_intent_charge"]) - 2)
+
+            if not is_broken_tw:
+                stag_base = 15.0 if is_ult else 6.6
+                stag_bonus = 1.0 + float(stele_bon.get("stagger_pct", 0.0)) / 100.0
+                et_tw["stagger"] = float(et_tw.get("stagger", 0.0)) + stag_base * float(role_inf.get("stagger_mult", 1.0)) * stag_bonus
+                if et_tw["stagger"] >= float(et_tw.get("stagger_max", 100.0)):
+                    et_tw["stagger"] = 0.0
+                    et_tw["stagger_broken_until"] = now + 8.0
+                    et_tw["break_count"] = int(et_tw.get("break_count", 0)) + 1
+                    extra_brk = []
+                    if int(et_tw.get("shield", 0)) > 0:
+                        et_tw["shield"] = 0
+                        extra_brk.append("金钟盾粉碎")
+                    if float(et_tw.get("thunder_charge_until", 0.0)) > now:
+                        et_tw["thunder_charge_until"] = 0.0
+                        et_tw["thunder_next_at"] = now + 18.0
+                        extra_brk.append("天雷蓄力打断")
+                    tail_b = (" · " + "、".join(extra_brk)) if extra_brk else ""
+                    self._log(f"💥 破势击溃！通天塔第 {et_tw['floor']} 层守卫陷入 8 秒虚弱（承伤+35%{tail_b}）！")
+                    is_broken_tw = True
+
+            if int(et_tw["hp"]) <= 0:
+                f_cleared = int(et_tw["floor"])
+                st["endless_active"] = None
+                out = _TW.grant_floor_first_clear(self, f_cleared)
+                out["id"] = secrets.token_hex(4)
+                out["at"] = now
+                st["last_trial_outcome"] = out
+                fc_tag = "首通！" if out["first_clear"] else "再通！"
+                item_tail = (" · 获 " + "、".join(out["items"])) if out["items"] else ""
+                stele_tail = " · 🗿解锁永久镇塔碑文(+1.5%攻血)" if out.get("stele_unlocked") else ""
+                self._log(f"🏆 通天塔第 {f_cleared} 层{fc_tag} 斩破「{et_tw['name']}」！灵金+{out['gold']} · 丹髓+{out['dan_sui']} · 仙玉+{out['xianyu']}{item_tail}{stele_tail}")
+                return {
+                    "dmg": final_dmg,
+                    "killed": True,
+                    "is_boss": True,
+                    "is_tower": True,
+                    "trial_outcome": out,
+                    "realm_diff": realm_diff,
+                    "suppress_label": suppress_label,
+                }
+
+            if not is_broken_tw:
+                if "lifesteal_bite" in affs and now >= float(et_tw.get("lifesteal_next_at", now + 12.0)):
+                    et_tw["lifesteal_next_at"] = now + 12.0
+                    heal_b = max(10, int(round(max_hp_tw * 0.06)))
+                    et_tw["hp"] = min(max_hp_tw, int(et_tw["hp"]) + heal_b)
+                    drain_p = max(1, int(round(max_hp_p * 0.08)))
+                    st["hp"] = max(1, int(st.get("hp", max_hp_p)) - drain_p)
+                    self._log(f"🩸 【嗜血狂噬】守卫汲取气血 -{drain_p}，自愈 +{heal_b:,}！")
+
+                if "twin_link" in affs and now >= float(et_tw.get("twin_next_at", now + 14.0)) and int(et_tw["hp"]) * 100 > max_hp_tw * 20:
+                    et_tw["twin_next_at"] = now + 14.0
+                    heal_tw = max(15, int(round(max_hp_tw * 0.08)))
+                    et_tw["hp"] = min(max_hp_tw, int(et_tw["hp"]) + heal_tw)
+                    self._log(f"🔗 【双生共命】双守卫连携互愈 +{heal_tw:,}（打满破势可斩断）！")
+
+                if "thunder_charge" in affs:
+                    tc_until = float(et_tw.get("thunder_charge_until", 0.0))
+                    if tc_until > 0.0 and now >= tc_until:
+                        et_tw["thunder_charge_until"] = 0.0
+                        et_tw["thunder_next_at"] = now + 18.0
+                        th_raw = max(10, int(round(max_hp_p * 0.58 * max(0.35, 1.0 - float(role_inf.get("dr_pct", 0.0)) / 100.0))))
+                        sh_p = max(0, int(st.get("shield", 0)))
+                        if sh_p >= th_raw:
+                            st["shield"] = sh_p - th_raw
+                            self._log(f"⚡ 【天雷重击】被剑罡护盾全额格挡（挡伤 {th_raw}）！")
+                        else:
+                            st["shield"] = 0
+                            th_hp = th_raw - sh_p
+                            st["hp"] = max(1, int(st.get("hp", max_hp_p)) - th_hp)
+                            self._log(f"⚡ 【天雷灭杀】未能及时破势打断，遭受重创 -{th_hp} 气血！")
+                    elif tc_until <= 0.0 and now >= float(et_tw.get("thunder_next_at", now + 16.0)):
+                        et_tw["thunder_charge_until"] = now + 6.0
+                        self._log("⚡ 【天雷蓄力】尊者开始 6 秒天雷蓄力！速打满破势打断或举盾硬抗！")
+
+            if "thorns" in affs:
+                th_ref = min(max(1, int(round(max_hp_p * 0.14))), max(1, int(round(final_dmg * 0.14))))
+                sh_p = max(0, int(st.get("shield", 0)))
+                if sh_p >= th_ref:
+                    st["shield"] = sh_p - th_ref
+                else:
+                    st["shield"] = 0
+                    st["hp"] = max(1, int(st.get("hp", max_hp_p)) - (th_ref - sh_p))
+
+            tw_atk = float(et_tw.get("atk", 20))
+            if "enrage_35" in affs and int(et_tw["hp"]) * 100 <= max_hp_tw * 35:
+                tw_atk *= 1.50
+            if "miasma" in affs:
+                tw_atk *= 1.15
+            if "heaven_suppress" in affs and int(et_tw.get("suppress_stacks", 0)) > 0:
+                tw_atk *= (1.0 + 0.10 * int(et_tw["suppress_stacks"]))
+            if is_broken_tw:
+                tw_atk *= 0.70
+            retal = self._apply_enemy_retaliation(stats_now, max(4, int(round(tw_atk))), is_boss=False)
+            return {
+                "dmg": final_dmg,
+                "killed": False,
+                "is_boss": True,
+                "is_tower": True,
+                "target_name": et_tw["name"],
+                "realm_diff": realm_diff,
+                "suppress_label": suppress_label,
+                "dmg_taken": retal["dmg_taken"],
+                "entered_rest": retal["entered_rest"],
+            }
+
         area = AREAS.get(st["area"], AREAS["0:稻草人"])
         st["mob_hp"] = int(st.get("mob_hp", area["hp"])) - dmg
         retal_dmg = 0
@@ -7650,8 +7811,6 @@ class SwordWorldEngine:
                 break
             hit = self._roll_basic_slash(stats, is_boss_or_elite=is_boss_or_elite)
             res = self._deal_damage(hit["dmg"], passive_idle=passive_idle_tick, stats=stats)
-            if st.get("endless_active"):
-                st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + 1
             if res.get("is_boss") and (res.get("killed") or res.get("timeout")):
                 boss_ended = True
                 break
@@ -7824,13 +7983,15 @@ class SwordWorldEngine:
             combo = max(0, int(body.get("combo", 0)))
             if combo > int(st.get("max_combo", 0)):
                 st["max_combo"] = combo
-            if st.get("boss_battle"):
+            if st.get("boss_battle") or (isinstance(st.get("endless_active"), dict) and st["endless_active"].get("mode") == "tower"):
                 stats = self._stats()
                 hit = self._roll_basic_slash(stats, is_boss_or_elite=True)
                 res = self._deal_damage(hit["dmg"], is_ult=False)
                 actual_dmg = int(res.get("dmg", hit["dmg"]))
                 if res.get("killed") or res.get("timeout"):
                     force_save = True
+                if res.get("trial_outcome"):
+                    extra["trial_outcome"] = res["trial_outcome"]
                 if res.get("boss_outcome") and res["boss_outcome"].get("dropped_scroll"):
                     extra["dropped_scroll"] = res["boss_outcome"]["dropped_scroll"]
                 if res.get("boss_outcome") and res["boss_outcome"].get("boss_chest"):
@@ -7838,6 +7999,7 @@ class SwordWorldEngine:
                 extra["sweep_result"] = {
                     "slain": 1 if res.get("killed") else 0,
                     "is_boss": True,
+                    "is_tower": bool(res.get("is_tower")),
                     "dmg": actual_dmg,
                     "crit": hit["crit"],
                     "basic_name": hit["basic_name"],
@@ -8061,11 +8223,8 @@ class SwordWorldEngine:
             res = self._deal_damage(ult_dmg, is_ult=True)
             actual_ult_dmg = int(res.get("dmg", ult_dmg))
             ult_cleared = 0 if res.get("is_boss") else max(1, int(ult.get("cleared", 7)))
-            if st.get("endless_active"):
-                if now >= float(st["endless_active"].get("expires_at", 0.0)):
-                    self._finish_endless_trial()
-                else:
-                    st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + max(5, ult_cleared)
+            if res.get("trial_outcome"):
+                extra["trial_outcome"] = res["trial_outcome"]
 
             u_notes = []
             if execute_triggered:
@@ -8767,22 +8926,25 @@ class SwordWorldEngine:
             effect_note = " · ".join(note_parts) if note_parts else skill["tag"]
 
             actual_sp_dmg = dmg
-            if st.get("boss_battle"):
+            if st.get("boss_battle") or (isinstance(st.get("endless_active"), dict) and st["endless_active"].get("mode") == "tower"):
                 res = self._deal_damage(dmg, is_ult=True)
                 actual_sp_dmg = int(res.get("dmg", dmg))
                 is_boss = True
                 killed = bool(res.get("killed", False))
+                if res.get("trial_outcome"):
+                    extra["trial_outcome"] = res["trial_outcome"]
                 if res.get("boss_outcome") and res["boss_outcome"].get("dropped_scroll"):
                     extra["dropped_scroll"] = res["boss_outcome"]["dropped_scroll"]
                 if res.get("boss_outcome") and res["boss_outcome"].get("boss_chest"):
                     extra["boss_chest"] = res["boss_outcome"]["boss_chest"]
                 cleared = 0
+                tgt_word = "通天塔守卫" if res.get("is_tower") else "妖王"
                 if res.get("timeout"):
-                    issue = f"施展「{skill['name']}」，但剑冢时限已至，未能斩杀妖王（好感+6）"
+                    issue = f"施展「{skill['name']}」，但时限已至，未能斩杀{tgt_word}（好感+6）"
                 elif killed:
-                    issue = f"施展「{skill['name']}」斩出 {actual_sp_dmg} 伤害，一剑诛灭妖王！（好感+6）"
+                    issue = f"施展「{skill['name']}」斩出 {actual_sp_dmg} 伤害，一剑诛灭{tgt_word}！（好感+6）"
                 else:
-                    issue = f"施展「{skill['name']}」重创妖王 -{actual_sp_dmg} 气血！（{effect_note} · 好感+6）"
+                    issue = f"施展「{skill['name']}」重创{tgt_word} -{actual_sp_dmg} 气血！（{effect_note} · 好感+6）"
                 self._log("✨ " + issue)
             else:
                 is_boss = False
@@ -8832,12 +8994,6 @@ class SwordWorldEngine:
                     f"{effect_note} · 修为+{exp_gain} · 灵金+{gold_gain} · 剑魂+{spirit_gain}（好感+6）"
                 )
                 self._log("✨ " + issue)
-
-            if st.get("endless_active"):
-                if now >= float(st["endless_active"].get("expires_at", 0.0)):
-                    self._finish_endless_trial()
-                else:
-                    st["endless_active"]["kills"] = int(st["endless_active"].get("kills", 0)) + max(5, cleared_cfg)
 
             extra["spirit_skill_result"] = {
                 "form": form,
@@ -9721,46 +9877,53 @@ class SwordWorldEngine:
             _rs = int(st.get("realm_stage", 0))
             _sl = int(st.get("sub_layer", 1))
             if _rs < 2 or (_rs == 2 and _sl < 3):
-                raise ValueError("境界不足，无尽试炼需达到【筑基三层】方可开启！")
+                raise ValueError("境界不足，镇魔通天塔需达到【筑基三层】方可开启！")
             now = time.time()
             self._check_boss_timeout()
             bb_cur = st.get("boss_battle")
             if bb_cur:
-                raise ValueError(f"当前正处于剑冢第 {bb_cur['layer']} 重「{bb_cur['name']}」独立战线中，请先击败或撤出妖王后再开启无尽试炼！")
+                raise ValueError(f"当前正处于剑冢第 {bb_cur['layer']} 重「{bb_cur['name']}」独立战线中，请先击败或撤出妖王后再登通天塔！")
+            tw = _TW.ensure_tower_state(st, now)
+            max_f = int(tw.get("max_floor", 0))
+            req_f = int(body.get("floor") or (max_f + 1))
+            req_f = max(1, min(_TW.TOWER_MAX_FLOOR, req_f))
+            if req_f > max_f + 1:
+                raise ValueError(f"尚未解锁第 {req_f} 层，请先通关第 {max_f + 1} 层！")
             if st.get("endless_active"):
                 if now >= float(st["endless_active"].get("expires_at", 0.0)):
-                    self._finish_endless_trial()
+                    self._finish_endless_trial(reason="timeout")
                 else:
-                    issue = "无尽试炼正在进行中，已切回试炼战场！"
+                    issue = f"正在攻坚通天塔第 {st['endless_active'].get('floor', req_f)} 层，已切回实战战场！"
             if not st.get("endless_active"):
-                st["endless_active"] = {
-                    "started_at": now,
-                    "expires_at": now + ENDLESS_TRIAL_SEC,
-                    "time_limit": int(ENDLESS_TRIAL_SEC),
-                    "kills": 0,
-                }
+                tb = _TW.create_tower_battle(req_f, now)
+                st["endless_active"] = tb
                 st["meditating"] = False
                 st["hunting"] = True
+                st["resting"] = False
                 st["last_tick"] = now
-                issue = "🔥 开启 30 秒无尽五人割草试炼！全队火力全开！"
+                aff_txt = " · 机制：" + "、".join(_TW.AFFIX_DEFS[a]["short"] for a in tb["affixes"] if a in _TW.AFFIX_DEFS) if tb["affixes"] else ""
+                issue = f"🗼 踏入镇魔通天塔第 {req_f} 层！迎战【{tb['type_label']}】「{tb['name']}」{aff_txt}"
                 self._log(issue)
         elif act == "endless_trial_finish":
             if st.get("endless_active"):
-                outcome = self._finish_endless_trial()
+                reason_arg = "timeout" if time.time() >= float(st["endless_active"].get("expires_at", 0.0)) else "retreat"
+                outcome = self._finish_endless_trial(reason=reason_arg)
                 extra["trial_outcome"] = outcome
-                rec = "（新纪录！）" if outcome and outcome.get("is_record") else ""
-                xy_tail = f" · 仙玉+{outcome['xianyu']}" if int(outcome.get("xianyu", 0)) > 0 else ""
-                issue = (
-                    f"🔥 无尽试炼结算{rec}：斩妖 {outcome['kills']} 只 · "
-                    f"灵金+{outcome['gold']} · 剑灵+{outcome['spirit']}{xy_tail}"
-                )
+                issue = f"🗼 已撤出通天塔第 {outcome['floor']} 层（{outcome['reason_label']}）"
             else:
                 outcome = st.get("last_trial_outcome")
                 extra["trial_outcome"] = outcome
-                if outcome:
-                    issue = f"无尽试炼已结算：斩妖 {outcome['kills']} 只（最高 {outcome['best_kills']}）"
-                else:
-                    issue = "当前无进行中的无尽试炼"
+                issue = "当前无进行中的通天塔攻坚"
+        elif act == "tower_sweep":
+            _rs = int(st.get("realm_stage", 0))
+            _sl = int(st.get("sub_layer", 1))
+            if _rs < 2 or (_rs == 2 and _sl < 3):
+                raise ValueError("境界不足，镇魔通天塔需达到【筑基三层】方可开启！")
+            report = _TW.execute_tower_sweep(self)
+            extra["sweep_report"] = report
+            item_tail = (" · " + "、".join(report["items"])) if report["items"] else ""
+            issue = f"🧹 一键扫荡通天塔 1F~{report['to_floor']}F 完成！灵金+{report['gold']:,} · 丹髓+{report['dan_sui']} · 剑灵+{report['spirit']}{item_tail}（余令 {report['tokens_left']}/{report['tokens_max']}）"
+            self._log(issue)
         elif act == "codex_claim_milestone":
             milestone_id = str(body.get("milestone_id") or "")
             spec = next((m for m in CODEX_MILESTONES if m["id"] == milestone_id), None)
@@ -10890,23 +11053,22 @@ class SwordWorldEngine:
                 "boss": True,
                 "title": bb["title"],
             }
-        elif st.get("endless_active"):
-            cur_st_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
-            et_realm_name = f"{REALMS[cur_st_stage]['name']}·妖潮"
+        elif isinstance(st.get("endless_active"), dict) and st["endless_active"].get("mode") == "tower":
+            et_m = st["endless_active"]
             field_mob = {
-                "id": "endless-trial",
-                "name": f"{area['name']}·妖潮",
-                "species": str(area.get("species", "moss_stag")),
-                "ring": int(area.get("ring", 1)),
-                "biome_id": str(area.get("biome_id", "bamboo")),
-                "realm_stage": cur_st_stage,
-                "realm_name": et_realm_name,
-                "mob_realm": et_realm_name,
-                "hp": max(1, int(st.get("mob_hp", area["hp"]))),
-                "max_hp": area["hp"],
-                "elite": True,
-                "boss": False,
+                "id": f"tower-{et_m.get('floor', 1)}",
+                "name": str(et_m.get("name") or "镇塔守卫"),
+                "species": str(et_m.get("species") or "old_huai"),
+                "realm_stage": int(et_m.get("realm_stage", 2)),
+                "realm_name": str(et_m.get("realm_name") or "筑基境"),
+                "mob_realm": str(et_m.get("realm_name") or "筑基境"),
+                "hp": max(1, int(et_m.get("hp", 1))),
+                "max_hp": max(1, int(et_m.get("max_hp", 1))),
+                "elite": et_m.get("floor_type") == "elite",
+                "boss": True,
                 "trial": True,
+                "tower": True,
+                "title": str(et_m.get("title") or f"通天塔·第{et_m.get('floor', 1)}层"),
             }
         else:
             m_stage = int(area.get("mob_realm_stage", area.get("req_stage", 0)))
