@@ -266,6 +266,7 @@ _TIER_LABEL_TO_QUAL = {
     "地品": "epic",
     "天品": "epic",
     "仙品": "legendary",
+    "神品": "heavenly",
     "天地级": "heavenly",
 }
 
@@ -273,10 +274,10 @@ _QUAL_TO_GEAR_TIER = {
     "inferior": (0, "凡品", 0.92),
     "common": (0, "凡品", 1.06),
     "uncommon": (1, "灵品", 1.2932),
-    "rare": (2, "玄品", 1.5264),
-    "epic": (4, "天品", 1.9928),
-    "legendary": (5, "仙品", 2.2260),
-    "heavenly": (6, "天地级", 2.9440),
+    "rare": (2, "珍品", 1.5264),
+    "epic": (3, "宝品", 1.8600),
+    "legendary": (4, "仙品", 2.2260),
+    "heavenly": (5, "天地级", 2.9440),
 }
 
 _TOOL_SLOT_CN = {
@@ -307,7 +308,7 @@ def _infer_gear_quality(item: dict) -> str:
     if t_lbl in _TIER_LABEL_TO_QUAL:
         return _TIER_LABEL_TO_QUAL[t_lbl]
     aff = int(item.get("aff_tier", 0) or 0)
-    return {0: "common", 1: "uncommon", 2: "rare", 3: "epic", 4: "epic", 5: "legendary", 6: "heavenly"}.get(aff, "common")
+    return {0: "common", 1: "uncommon", 2: "rare", 3: "epic", 4: "legendary", 5: "heavenly", 6: "heavenly"}.get(aff, "common")
 
 
 def _reforge_gold_cost(is_tool: bool, tier_num: int, cur_idx: int) -> int:
@@ -2582,14 +2583,14 @@ def _craft_real_equipment(engine: object, st: dict, recipe: dict, quality: str) 
     gt = BC.GEAR_TIERS.get(gt_num, BC.GEAR_TIERS[1])
     es = BC.EQUIP_SETS[str(gt["set_id"])]
     q_rank = int(CAT.QUALITIES.get(quality, CAT.QUALITIES["common"])["rank"])
-    # Map quality rank (0..6) cleanly onto 凡/灵/玄/地/天/仙/天地级
-    tier_map = {0: 0, 1: 0, 2: 1, 3: 2, 4: 4, 5: 5, 6: 6}
-    tier = tier_map.get(q_rank, max(0, min(6, q_rank)))
-    tier_names = ["凡品", "灵品", "玄品", "地品", "天品", "仙品", "天地级"]
-    tier_label = tier_names[min(6, tier)]
+    # Map quality rank (0..6) cleanly onto unified 0..5: 凡品/灵品/珍品/宝品/仙品/天地级
+    tier_map = {0: 0, 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5}
+    tier = tier_map.get(q_rank, max(0, min(5, q_rank)))
+    tier_names = ["凡品", "灵品", "珍品", "宝品", "仙品", "天地级"]
+    tier_label = tier_names[min(5, tier)]
     p_mult = float(gt["power_mult"])
-    # Match dropped gear's (1 + tier * 0.22) scale; 天地级 (tier 6) breaks above 仙品!
-    tier_scale = ((1.0 + 6 * 0.26) * 1.15) if quality == "heavenly" else ((1.0 + tier * 0.22) * 1.06)
+    # Match unified quality scale; 天地级 (tier 5) breaks above 仙品!
+    tier_scale = _QUAL_TO_GEAR_TIER.get(quality, (0, "凡品", 1.06))[2]
 
     atk_w = 1.35 if slot in ("武器", "玉戒") else (0.65 if slot in ("道袍", "护腕", "腰带") else 1.0)
     hp_w = 1.45 if slot in ("道袍", "护腕", "腰带") else (0.65 if slot in ("武器", "玉戒") else 1.0)
@@ -5723,7 +5724,16 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             gear["quality"] = new_q
             gear["tier"] = new_tier_lbl
             gear["aff_tier"] = new_aff
+            gear["aff_tier_name"] = new_tier_lbl
             _sync_gear_enh_stats(gear)
+            # Re-roll secondary affixes cleanly for the newly attained quality tier (count + roll range!)
+            gear.pop("affixes", None)
+            gear.pop("affix_list", None)
+            if hasattr(engine, "_ensure_item_affixes"):
+                try:
+                    engine._ensure_item_affixes(gear)
+                except Exception:
+                    pass
             if new_q in ("legendary", "heavenly"):
                 _DC.register_divine_item(gear, maker_name, acc_id)
             maker_tag = f" · 铭刻法号「{gear['crafted_by']}」" if gear.get("crafted_by") else ""

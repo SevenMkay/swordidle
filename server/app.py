@@ -340,17 +340,26 @@ AFFIX_POOL = [
     ("修为", "%", 3, 10),
 ]
 
-# Unified 6-tier Xianxia equipment quality names (aligned with xxidle 凡/灵/玄/地/天 + 仙)
-XIANXIA_TIER_NAMES = ["凡品", "灵品", "玄品", "地品", "天品", "仙品"]
+# Unified 6-tier Xianxia equipment quality names (100% aligned with xx_catalog & Furnace: 凡/灵/珍/宝/仙/天地级)
+XIANXIA_TIER_NAMES = ["凡品", "灵品", "珍品", "宝品", "仙品", "天地级"]
 TIER_NAMES = list(XIANXIA_TIER_NAMES)
 XIANXIA_TIER_INDEX = {nm: i for i, nm in enumerate(XIANXIA_TIER_NAMES)}
+QUALITY_TO_TIER_IDX = {
+    "inferior": 0, "common": 0,
+    "uncommon": 1,
+    "rare": 2,
+    "epic": 3,
+    "legendary": 4,
+    "heavenly": 5,
+}
+TIER_IDX_TO_QUALITY = ("common", "uncommon", "rare", "epic", "legendary", "heavenly")
 LEGACY_TIER_TO_XIANXIA = {
-    "普通": 0, "凡品": 0,
+    "普通": 0, "劣品": 0, "凡品": 0,
     "精良": 1, "良品": 1, "灵品": 1,
-    "稀有": 2, "珍品": 2, "玄品": 2,
-    "绝世": 3, "宝品": 3, "地品": 3,
-    "传说": 4, "仙品": 4, "天品": 4,
-    "神品": 5,
+    "稀有": 2, "玄品": 2, "珍品": 2,
+    "绝世": 3, "地品": 3, "天品": 3, "宝品": 3,
+    "传说": 4, "仙品": 4,
+    "神品": 5, "天地级": 5,
 }
 SECONDARY_AFFIX_SPECS = {
     "crit_rate": {"label": "暴击率", "min": 1.0, "max": 8.0,  "tone": "red"},
@@ -442,18 +451,23 @@ def _ensure_item_affixes(item: dict, fallback_stage: int = 0) -> dict:
     if not isinstance(item, dict):
         return item
 
-    # Determine canonical tier index (0..5: 凡品..神品)
-    raw_tier = item.get("tier")
-    if isinstance(raw_tier, str) and raw_tier in LEGACY_TIER_TO_XIANXIA:
-        tier_idx = LEGACY_TIER_TO_XIANXIA[raw_tier]
+    # Determine canonical tier index (0..5: 凡品/灵品/珍品/宝品/仙品/天地级), prioritizing canonical `quality`
+    raw_qual = str(item.get("quality") or "").strip().lower()
+    if raw_qual in QUALITY_TO_TIER_IDX:
+        tier_idx = QUALITY_TO_TIER_IDX[raw_qual]
     else:
-        raw_name = str(item.get("aff_tier_name") or "")
-        if raw_name in LEGACY_TIER_TO_XIANXIA and "aff_tier" not in item:
-            tier_idx = LEGACY_TIER_TO_XIANXIA[raw_name]
+        raw_tier = item.get("tier")
+        if isinstance(raw_tier, str) and raw_tier in LEGACY_TIER_TO_XIANXIA:
+            tier_idx = LEGACY_TIER_TO_XIANXIA[raw_tier]
         else:
-            tier_idx = max(0, min(5, int(item.get("aff_tier", 0))))
+            raw_name = str(item.get("aff_tier_name") or "")
+            if raw_name in LEGACY_TIER_TO_XIANXIA and "aff_tier" not in item:
+                tier_idx = LEGACY_TIER_TO_XIANXIA[raw_name]
+            else:
+                tier_idx = max(0, min(5, int(item.get("aff_tier", 0))))
 
     tier_label = XIANXIA_TIER_NAMES[tier_idx]
+    item["quality"] = raw_qual if raw_qual in QUALITY_TO_TIER_IDX else TIER_IDX_TO_QUALITY[tier_idx]
     item["tier"] = tier_label
     item["aff_tier"] = tier_idx
     item["aff_tier_name"] = tier_label
