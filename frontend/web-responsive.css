@@ -1612,11 +1612,11 @@ body.web-world-body .web-stealth-dock .web-util-btn.is-mobile:hover {
       inset 0 1px 0 rgba(255, 253, 248, 0.92);
   }
 
-  /* 核心养成 4 项 与 宗门/排行/设置 3 项之间加入清晰视觉分组间距与墨线 */
-  body.web-world-body #web-right-nav-dock .web-drawer-tab[data-drawer="sect"] {
+  /* 核心养成 4 项（修行/洞府/行囊/历练）与系统社交互动 4 项（设置/宗门/排行/百科）之间加入清晰视觉分组墨线 */
+  body.web-world-body #web-right-nav-dock .web-drawer-tab[data-drawer="settings"] {
     margin-top: 8px;
   }
-  body.web-world-body #web-right-nav-dock .web-drawer-tab[data-drawer="sect"]::before {
+  body.web-world-body #web-right-nav-dock .web-drawer-tab[data-drawer="settings"]::before {
     content: '';
     display: block;
     position: absolute;
@@ -1677,34 +1677,34 @@ body.web-world-body .web-stealth-dock .web-util-btn.is-mobile:hover {
     font-weight: 800;
   }
 
-  /* 矮屏幕（如 720p/768p 笔记本）：自适应紧缩，确保 7 个按钮完整展示、零遮挡 */
+  /* 矮屏幕（如 720p/768p 笔记本）：自适应紧缩，确保 8 个按钮（含百科）完整展示、零遮挡 */
   @media (max-height: 760px) {
     body.web-world-body .web-minimap-ring {
-      height: 132px;
+      height: 124px;
     }
     body.web-world-body #web-minimap-canvas {
-      height: 122px;
+      height: 114px;
     }
     body.web-world-body #web-right-nav-dock.web-right-nav-dock {
-      top: 222px;
-      gap: 4px;
+      top: 214px;
+      gap: 3px;
     }
     body.web-world-body #web-right-nav-dock .web-drawer-tab {
       width: 52px;
       min-width: 52px;
-      height: 41px;
+      height: 38px;
       padding: 2px;
       gap: 1px;
     }
     body.web-world-body #web-right-nav-dock .web-drawer-tab .web-tab-ico,
     body.web-world-body #web-right-nav-dock .web-drawer-tab .web-tab-ico svg {
-      width: 17px;
-      height: 17px;
+      width: 16px;
+      height: 16px;
     }
     body.web-world-body #web-right-nav-dock .web-drawer-tab .web-tab-lbl {
-      font-size: 10.5px;
+      font-size: 10px;
     }
-    body.web-world-body #web-right-nav-dock .web-drawer-tab[data-drawer="sect"] {
+    body.web-world-body #web-right-nav-dock .web-drawer-tab[data-drawer="settings"] {
       margin-top: 5px;
     }
   }

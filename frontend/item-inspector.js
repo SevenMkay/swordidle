@@ -719,4 +719,12 @@
     showDetailModal,
     hideTip,
   };
+
+  // sw205: 自动挂载《山海百科·仙途典籍》独立模块（双端通用，零重复加载）
+  if (!root.InkWiki && typeof document !== 'undefined' && !document.querySelector('script[src*="ink-wiki.js"]')) {
+    const s = document.createElement('script');
+    s.defer = true;
+    s.src = './ink-wiki.js?v=sw205';
+    document.head.appendChild(s);
+  }
 })(window);
