@@ -348,9 +348,16 @@
         const itUses = it.item_id ? resolveMaterialUses(it.item_id) : [];
         const itSources = it.item_id ? resolveMaterialSource(it.item_id, it.name) : '';
         const isCraftMatOnly = !it.usable && itUses.length > 0;
-        const descTail = isCultPill
-          ? '\n【药力衰减说明】① 跨境界衰减：高出丹阶 1 / 2 / 3+ 个大境界服用低阶修为丹，药力分别衰减至 50% / 25% / 10%；② 溢出衰减：修为超过本层上限 150% / 300% / 1000% 未突破时，吸收分别衰减至 50% / 20% / 10%。'
-          : '';
+        const descTail = '';
+        const collapseNote = isCultPill
+          ? {
+            title: '查看药力衰减规则',
+            rows: [
+              ['跨境界衰减', '超丹阶 1 / 2 / 3+ 境 → 药力 50% / 25% / 10%'],
+              ['修为溢出衰减', '超本层上限 150% / 300% / 1000% → 吸收 50% / 20% / 10%'],
+            ],
+          }
+          : null;
         const usesMeta = itUses.length
           ? [`合成用途：${itUses.slice(0, 6).join('、')}${itUses.length > 6 ? ` 等 ${itUses.length} 项` : ''}`]
           : [];
@@ -372,6 +379,7 @@
           extraMeta: usesMeta,
           source: itSources || (it.locked ? '已锁定保护' : '随身行囊 / 洞府灵仓'),
           uses: itUses,
+          collapseNote,
         };
       }
     }
@@ -413,27 +421,53 @@
       const name = cardEl.querySelector('strong')?.textContent?.trim() || '采集工具';
       const sub = cardEl.querySelector('small')?.textContent?.trim() || '';
       const skKey = String(cardEl.getAttribute('data-tool-skill') || '');
+      const skLabelMap = { mine: '采矿', wood: '伐木', herb: '采药', fish: '垂钓', treasure: '寻宝' };
+      const skLabel = skLabelMap[skKey] || '五艺';
       const w = getWorld();
       const sk = (skKey && w?.xx?.life_skills) ? w.xx.life_skills[skKey] : null;
       const hasTool = Boolean(sk && (sk.tool || sk.tool_name));
+      const tierNum = Number(sk?.tool_tier || 0);
+      const qualCode = String(sk?.tool_qual || sk?.tool_quality || '');
+      const isHeavenly = qualCode === 'heavenly' || String(sk?.tool_qual_name || '').includes('天地');
       const badge = hasTool
         ? `${sk.tool_tier_label || '一阶'} · ${sk.tool_qual_name || '凡品'}`
-        : '五艺工具 · 未装备';
-      const chips = hasTool
+        : `${skLabel}工具 · 未装备`;
+      const srcText = !hasTool
+        ? `洞府·锻器打造（1~3阶） / 高难妖王与协作秘境（4~5阶）`
+        : (tierNum >= 4
+          ? `${skLabel}专用 · 高难妖王 / 协作秘境 / 开炉稀世获取`
+          : `${skLabel}专用 · 洞府锻器打造`);
+      const toolStats = hasTool
         ? [
-          `工具提速 +${Number(sk.tool_speed_pct || 0)}%`,
-          `高品产出 +${Number(sk.tool_qual_bonus_pct || 0)}%`,
-          `技艺总提速 +${Number(sk.speed_bonus_pct || 0)}%`,
+          { label: '工具提速', value: `+${Number(sk.tool_speed_pct || 0)}%`, tone: 'jade' },
+          { label: '高品产出', value: `+${Number(sk.tool_qual_bonus_pct || 0)}%`, tone: 'gold' },
+          { label: `${skLabel}总提速`, value: `+${Number(sk.speed_bonus_pct || 0)}%`, tone: 'ink' },
         ]
-        : (sub ? [`当前状态：${sub}`] : ['当前未装备工具']);
+        : [];
+      const tierRows = [
+        ['一阶 · 锻造', '+8% 速 / +1% 高品', tierNum === 1],
+        ['二阶 · 锻造', '+16% 速 / +3% 高品', tierNum === 2],
+        ['三阶 · 锻造', '+26% 速 / +6% 高品', tierNum === 3],
+        ['四阶 · 稀世', '+38% 速 / +10% 高品', tierNum === 4],
+        ['五阶 · 神造', '+52% 速 / +15% 高品', tierNum === 5],
+        ['品质倍率', '凡→仙 最高 1.9 倍 · 天地级可再突破', false],
+      ];
       return {
+        itemId: (hasTool && sk.tool) ? String(sk.tool) : '',
         title: (hasTool && sk.tool_name) ? sk.tool_name : name,
         badge,
-        badgeTone: (sk && Number(sk.tool_tier || 0) >= 4) ? 'gold' : 'jade',
-        desc: '五艺采集工具（矿镐/灵斧/药镰/灵竿/寻龙罗盘）分「一阶~五阶」与「凡品~仙品」双维梯度：一阶(+8%速/+1%高品)、二阶(+16%速/+3%高品)、三阶(+26%速/+6%高品)于洞府锻造；四阶稀世(+38%速/+10%高品)与五阶神造(+52%速/+15%高品)由高难妖王与协作秘境极稀掉落，随品质最高倍增至 1.9 倍。',
-        chips,
+        badgeTone: isHeavenly ? 'red' : (tierNum >= 4 ? 'gold' : 'jade'),
+        desc: hasTool
+          ? `已装备于【${skLabel}】工具位，实时提升采集效率与高品灵材产出率。`
+          : `当前未装备【${skLabel}】采集工具，装备后可显著缩短耗时并提升高品产出。`,
+        toolStats,
+        chips: hasTool ? [] : (sub ? [`当前状态：${sub}`] : ['当前未装备工具']),
         extraMeta: [],
-        source: hasTool ? `行囊 · 五艺工具（${sk.tool_tier_label || '一阶'}）` : '行囊 · 五艺工具',
+        source: srcText,
+        collapseNote: {
+          title: '查看五艺工具阶位与品质梯度',
+          rows: tierRows,
+        },
       };
     }
 
@@ -478,6 +512,7 @@
       <div class="v2-git-desc">${esc(info.desc)}</div>
       ${info.source ? `<div class="v2-git-foot" style="border-top:none;padding-top:2px;color:#3d5a4c;">获取：${esc(info.source)}</div>` : ''}
       ${info.uses?.length ? `<div class="v2-git-foot" style="border-top:none;padding-top:2px;color:#7a5628;">用途：${esc(info.uses.slice(0, 4).join('、'))}${info.uses.length > 4 ? ` 等${info.uses.length}项` : ''}</div>` : ''}
+      ${info.toolStats?.length ? `<div class="v2-git-chips">${info.toolStats.map((s) => `<span>${esc(s.label)} ${esc(s.value)}</span>`).join('')}</div>` : ''}
       ${info.chips?.length ? `<div class="v2-git-chips">${info.chips.slice(0, 4).map((c) => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
       <div class="v2-git-foot">点击卡片可查看完整详情</div>
     `;
@@ -549,6 +584,33 @@
         </div>
       `
       : '';
+    const toolStatsHtml = Array.isArray(info.toolStats) && info.toolStats.length
+      ? `
+        <div class="v2-idm-stat-grid">
+          ${info.toolStats.map((s) => `
+            <div class="v2-idm-stat-box is-${esc(s.tone || 'ink')}">
+              <span class="v2-idm-stat-lbl">${esc(s.label)}</span>
+              <strong class="v2-idm-stat-val">${esc(s.value)}</strong>
+            </div>
+          `).join('')}
+        </div>
+      `
+      : '';
+    const collapseHtml = info.collapseNote && Array.isArray(info.collapseNote.rows) && info.collapseNote.rows.length
+      ? `
+        <details class="v2-idm-fold">
+          <summary>${esc(info.collapseNote.title || '查看说明')}</summary>
+          <div class="v2-idm-fold-body">
+            ${info.collapseNote.rows.map((r) => `
+              <div class="v2-idm-fold-row ${r[2] ? 'is-cur' : ''}">
+                <span>${esc(r[0])}${r[2] ? ' · 当前' : ''}</span>
+                <strong>${esc(r[1])}</strong>
+              </div>
+            `).join('')}
+          </div>
+        </details>
+      `
+      : '';
     const headIco = root.SongUiV2?.itemArtHtml ? root.SongUiV2.itemArtHtml(info.itemId || '', info.title, { size: 'md' }) : '';
     card.innerHTML = `
       <div class="v2-idm-head">
@@ -559,8 +621,10 @@
         </div>
         <button type="button" class="v2-idm-close" data-close-item-detail="1" aria-label="关闭">×</button>
       </div>
-      ${info.source ? `<div class="v2-idm-source">获取途径：${esc(info.source)}</div>` : ''}
+      ${info.source ? `<div class="v2-idm-source">${esc(info.source)}</div>` : ''}
+      ${toolStatsHtml}
       <div class="v2-idm-desc">${esc(info.desc)}</div>
+      ${collapseHtml}
       ${gearHtml}
       ${ingHtml}
       ${!ingHtml && Array.isArray(info.uses) && info.uses.length ? `
