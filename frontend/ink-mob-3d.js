@@ -634,104 +634,116 @@
   }
   function animate(model,m,time,frozen,mobile=false){
     if(frozen)return;
-    const g=model.group, t=time+(m.phase||0)*.31, breath=Math.sin(t*3.7);
-    const moving=Math.hypot(m.x-model.lastX,m.z-model.lastZ)>.0001;
+    const g=model.group, t=time+(m.phase||0)*.31;
+    // sw203: 自然沉稳的山海异兽节奏（告别 2x 倍速抽搐，按真实移速与状态平滑耦合步频与呼吸）
+    const breath=Math.sin(t*2.15);
+    const dx=m.x-(model.lastX ?? m.x), dz=m.z-(model.lastZ ?? m.z);
+    const frameDist=Math.hypot(dx,dz);
     model.lastX=m.x;model.lastZ=m.z;
+    const rawMove=Number.isFinite(m.moveSpeedNow)
+      ? Math.max(0,Math.min(1.25,m.moveSpeedNow/2.4))
+      : Math.max(0,Math.min(1.2,frameDist/.045));
+    const prevMove=Number.isFinite(model.smoothMove)?model.smoothMove:0;
+    const moveAmp=prevMove+(rawMove-prevMove)*.18;
+    model.smoothMove=moveAmp;
+    const isChasing=m.aiState==='chase'||m.aiState==='engage';
     const charge=m.atkWindup>0?1-m.atkWindup/(mobile?.36:m.isBoss?.56:.38):0;
     const hit=m.atkLunge>0?m.atkLunge/(mobile?.22:m.isBoss?.32:.24):0;
     const recoil=(mobile?m.recoilFrames/14:m.recoilTimer/.24)||0;
-    const step=moving&&!charge&&!hit?Math.sin(t*10.8):0;
+    const strideFreq=isChasing?6.4:4.6;
+    const step=moveAmp>.06&&!charge&&!hit?Math.sin(t*strideFreq)*Math.min(1,moveAmp):0;
     const attack=hit*hit, lean=attack-charge*.73-recoil*.4;
     g.position.z=.17*lean;
     g.rotation.x=-.115*recoil;
-    if(model.jaw)model.jaw.rotation.x=.025+.023*breath+.148*charge+.736*attack;
+    if(model.jaw)model.jaw.rotation.x=.025+.020*breath+.148*charge+.736*attack;
     if(model.id==='sun_coil'){
-      g.position.y=.062*breath+.103*charge;
-      g.rotation.z=.104*Math.sin(t*2.1)+.157*lean;
-      g.rotation.y=.206*Math.sin(t*1.63);
+      g.position.y=.052*breath+.103*charge;
+      g.rotation.z=.085*Math.sin(t*1.35)+.157*lean;
+      g.rotation.y=.165*Math.sin(t*1.05);
     }else if(model.id==='shade_parasol'){
-      g.position.y=.127+.107*Math.sin(3*t)+.143*attack;
+      g.position.y=.11+.078*Math.sin(1.85*t)+.143*attack;
       g.rotation.x-=.094*lean;
     }else if(model.id==='moon_ribs'){
-      g.position.y=.081*Math.sin(2.7*t);
-      g.rotation.x+=.079*breath+.19*lean;
+      g.position.y=.065*Math.sin(1.75*t);
+      g.rotation.x+=.065*breath+.19*lean;
     }
     const hare=model.id==='ice_hare',owl=model.id==='moon_owl';
-    // 兔的前后足成对收放；起跳、落地沿用行走节拍。
+    // 兔的前后足成对收放；起跳、落地沿用自然行走节拍。
     const hop=hare?Math.max(0,step):0;
     if(hare){
-      g.position.y=model.floor+.099*hop+.052*attack;
-      g.rotation.x+=.063*step-.084*charge;
+      g.position.y=model.floor+.095*hop+.052*attack;
+      g.rotation.x+=.060*step-.084*charge;
     }
     if(model.id==='tide_whale'){
-      model.material.uniforms.uSwim.value.set(.136*Math.sin(2.58*t)+.16*lean,.125*Math.sin(2.58*t-1.29));
-      g.rotation.x+=.045*Math.sin(t*2.58-.87)+lean*.148;
+      model.material.uniforms.uSwim.value.set(.115*Math.sin(1.65*t)+.16*lean,.105*Math.sin(1.65*t-1.29));
+      g.rotation.x+=.038*Math.sin(t*1.65-.87)+lean*.148;
     }
     for(const p of g.children){
       const n=p.name;
       if(n==='awakening'){
         p.visible=Boolean(m.maxHp>0&&m.hp<=m.maxHp*.5);
-        p.rotation.z=t*.47;
-        p.scale.setScalar(.91+.04*breath+.12*charge);
+        p.rotation.z=t*.36;
+        p.scale.setScalar(.92+.035*breath+.12*charge);
       }else if(n==='canopy'){
         // 俯视时露出伞下的眼睛，蓄势压檐，出手掀伞。
         p.rotation.x=-.398+.15*charge-.165*attack;
-        p.rotation.y=.4*Math.sin(t*2.5)+.62*lean;
-        p.rotation.z=.117*breath;
+        p.rotation.y=.28*Math.sin(t*1.55)+.62*lean;
+        p.rotation.z=.095*breath;
         const open=1-.29*charge+.14*attack;
         p.scale.set(open,1+.22*charge-.19*attack,open);
       }else if(n==='orbit'&&model.id==='sun_coil'){
-        p.rotation.z=t*.91+lean*.84;
-        p.scale.setScalar(.96+.08*breath-.23*charge+.24*attack);
+        p.rotation.z=t*.62+lean*.84;
+        p.scale.setScalar(.96+.065*breath-.23*charge+.24*attack);
       }else if(n==='orbit'){
-        p.rotation.y=t*1.65+lean*.72;
-        p.rotation.z=breath*.21;
+        p.rotation.y=t*1.08+lean*.72;
+        p.rotation.z=breath*.16;
       }else if(n==='lid'){
-        p.rotation.x=.117*breath-.28*charge+.97*attack;
+        p.rotation.x=.095*breath-.28*charge+.97*attack;
       }else if(n.startsWith('coil')){
         const side=Number(n.slice(4));
-        p.rotation.z=.122*Math.sin(3*t+side)+side*.145*charge;
-        p.rotation.x=.42*lean+.07*Math.sin(2*t+side);
+        p.rotation.z=.095*Math.sin(1.9*t+side)+side*.145*charge;
+        p.rotation.x=.42*lean+.055*Math.sin(1.3*t+side);
       }else if(n.startsWith('palm')){
         const side=n[4]==='-'?-1:1, tier=Number(n.split(':')[1]);
-        p.rotation.z=side*(.19*Math.sin(t*3+tier*1.45)+.43*charge-.24*attack);
-        p.rotation.y=-side*(.32*attack+.11*breath);
-        p.rotation.x=.15*step-.34*lean;
+        p.rotation.z=side*(.15*Math.sin(t*1.9+tier*1.45)+.43*charge-.24*attack);
+        p.rotation.y=-side*(.32*attack+.09*breath);
+        p.rotation.x=.14*step-.34*lean;
       }else if(n.startsWith('leg')){
         const side=n[3]==='-'?-1:1,fore=n.endsWith(':-1')?-1:1;
-        if(hare)p.rotation.x=fore*(.175*step-.316*lean);
-        else if(owl)p.rotation.x=.197*step*side-.329*lean;
-        else p.rotation.x=.38*step*side*fore-.43*lean*fore;
+        if(hare)p.rotation.x=fore*(.17*step-.316*lean);
+        else if(owl)p.rotation.x=.18*step*side-.329*lean;
+        else p.rotation.x=.34*step*side*fore-.43*lean*fore;
       }else if(n.startsWith('arm')){
         const side=n.endsWith('-1')?-1:1;
-        p.rotation.x=step*.26*side+.52*charge-1.14*attack;
-        p.rotation.z=side*(.08*breath+.27*charge);
+        p.rotation.x=step*.24*side+.52*charge-1.14*attack;
+        p.rotation.z=side*(.07*breath+.27*charge);
       }else if(n.startsWith('crest')){
         const side=Number(n.slice(5));
-        p.rotation.z=.085*Math.sin(t*2.2+side*1.42)-Math.sign(side)*.17*charge;
-        p.rotation.y=.12*Math.sin(t*1.8+side*2.1);
-        p.rotation.x=.33*lean-.05*breath;
-      }else if(n==='head'){p.rotation.x=.061*breath+.323*charge-.245*attack;p.rotation.y=.122*Math.sin(t*2);}
+        p.rotation.z=.07*Math.sin(t*1.45+side*1.42)-Math.sign(side)*.17*charge;
+        p.rotation.y=.095*Math.sin(t*1.2+side*2.1);
+        p.rotation.x=.33*lean-.045*breath;
+      }else if(n==='head'){p.rotation.x=.052*breath+.323*charge-.245*attack;p.rotation.y=.095*Math.sin(t*1.25);}
       else if(n==='tail'){
-        p.rotation.y=(owl?.093:hare?.16:.41)*Math.sin(t*4.7);
-        p.rotation.x=.11*breath+.25*lean;
+        p.rotation.y=(owl?.085:hare?.14:.32)*Math.sin(t*(isChasing?3.4:2.2));
+        p.rotation.x=.09*breath+.25*lean;
       }
-      else if(n==='neck'){p.rotation.z=.155*breath;p.rotation.x=.48*lean;}
-      else if(n==='throat')p.scale.setScalar(1+.087*breath+.21*charge-.11*attack);
+      else if(n==='neck'){p.rotation.z=.12*breath;p.rotation.x=.48*lean;}
+      else if(n==='throat')p.scale.setScalar(1+.072*breath+.21*charge-.11*attack);
       else if(n==='wing1'||n==='wing-1'){
         const side=n==='wing1'?1:-1;
         if(owl){
-          p.rotation.z=side*(.039*breath+.22*charge+.82*attack);
-          p.rotation.y=-side*(.025*breath+.17*charge+.49*attack);
+          p.rotation.z=side*(.035*breath+.22*charge+.82*attack);
+          p.rotation.y=-side*(.022*breath+.17*charge+.49*attack);
           continue;
         }
         const folded=model.id==='reed_heron';
-        const flap=model.id==='tide_whale'||model.id==='moon_ribs'?.56*Math.sin(t*2.58+.53):Math.sin(t*(model.id==='dawn_feng'?4.3:9));
-        p.rotation.z=side*((folded?.06:.42)*flap+.32*charge-.28*attack);
-        p.rotation.y=side*(.12*breath+.22*charge);
+        const wingFreq=model.id==='dawn_feng'?2.8:(isChasing?5.8:4.0);
+        const flap=model.id==='tide_whale'||model.id==='moon_ribs'?.48*Math.sin(t*1.65+.53):Math.sin(t*wingFreq);
+        p.rotation.z=side*((folded?.05:.36)*flap+.32*charge-.28*attack);
+        p.rotation.y=side*(.10*breath+.22*charge);
       }
-      else if(n==='petal')p.scale.set(1+.065*breath+.25*lean,1-.26*lean,1+.065*breath+.25*lean);
-      else if(n==='seal')p.rotation.z=.28*breath;
+      else if(n==='petal')p.scale.set(1+.055*breath+.25*lean,1-.26*lean,1+.055*breath+.25*lean);
+      else if(n==='seal')p.rotation.z=.22*breath;
     }
     model.material.uniforms.uHitFlash.value=m.hitFlash||0;
   }

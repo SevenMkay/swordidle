@@ -2049,8 +2049,12 @@
     let inputVz = 0;
     let moveTarget = null;           // { x, z } 点击寻路目标
     let autoRoam = false;
-    const ROAM_LEASH_R = 26;
-    let roamAnchor = null;           // { x, z, id } 自动巡山营地拴绳锚点
+    const ROAM_LEASH_R = 28;
+    let roamAnchor = null;           // { x, z, id, radius } 智能巡航猎区锚点
+    let roamTargetUid = '';          // 粘性索敌 UID（打完当前目标再切怪，杜绝帧间抖动换目标）
+    let roamSweepWp = null;          // { x, z } 猎区空窗多点巡检路标
+    let roamSweepPause = 0;          // 巡检驻足观望计时
+    let cfgPreferredBiomeId = '';    // 当前优先狩猎地标 ID
     const rallyState = {
       active: false,
       id: '',
@@ -5131,10 +5135,10 @@
         paintedAuraPlaneGeo: markSharedGeo(new THREE.PlaneGeometry(2.6, 2.6)),
         shieldRing1: markSharedGeo(new THREE.TorusGeometry(0.98, 0.038, 8, 28)),
         shieldRing2: markSharedGeo(new THREE.TorusGeometry(0.86, 0.028, 8, 24)),
-        mobHpFrameGeo: markSharedGeo(new THREE.PlaneGeometry(1.39, 0.125)),
-        mobHpBgGeo: markSharedGeo(new THREE.PlaneGeometry(1.35, 0.088)),
-        mobHpFillGeo: markSharedGeo(new THREE.PlaneGeometry(1.34, 0.075)),
-        mobNameplateGeo: markSharedGeo(new THREE.PlaneGeometry(4.6, 1.15)),
+        mobHpFrameGeo: markSharedGeo(new THREE.PlaneGeometry(1.58, 0.15)),
+        mobHpBgGeo: markSharedGeo(new THREE.PlaneGeometry(1.52, 0.105)),
+        mobHpFillGeo: markSharedGeo(new THREE.PlaneGeometry(1.50, 0.092)),
+        mobNameplateGeo: markSharedGeo(new THREE.PlaneGeometry(6.8, 1.14)),
       };
       mobSharedGeos.shadow.rotateX(-Math.PI * 0.5);
       mobSharedGeos.auraRing.rotateX(-Math.PI * 0.5);
@@ -5143,17 +5147,35 @@
       return mobSharedGeos;
     }
 
+    const _sharedHudBarMats = Object.create(null);
+    function getSharedHudBarMat(color, opacity = 0.92) {
+      const key = `${color}|${opacity.toFixed(2)}`;
+      if (!_sharedHudBarMats[key]) {
+        const m = new THREE.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity,
+          depthTest: false,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        m.userData = { _sharedMat: true };
+        _sharedHudBarMats[key] = m;
+      }
+      return _sharedHudBarMats[key];
+    }
+
     function getMobNameplateCanvas(name, realmName, isSpecialOrBoss) {
       if (typeof document === 'undefined') return null;
       const safeName = String(name || '山海妖兽').trim() || '山海妖兽';
       const safeRealm = String(realmName || '').trim();
       const specFlag = isSpecialOrBoss ? 1 : 0;
-      const key = `${safeName}|${safeRealm}|${specFlag}`;
+      const key = `v203|${safeName}|${safeRealm}|${specFlag}`;
       if (_mobNameplateCanvasCache[key]) return _mobNameplateCanvasCache[key];
 
-      // sw180: Power-of-two 512x128 + trilinear mipmaps + 清晰无衬线粗黑字体 + 柔和宣纸铭牌底托
-      const W = 512;
-      const H = 128;
+      // sw203: 无底色框、放大清晰粗体 + 柔和宣纸描边光晕（放于怪物脚下，绝不糊景）
+      const W = 1024;
+      const H = 172;
       const c = document.createElement('canvas');
       c.width = W;
       c.height = H;
@@ -5162,8 +5184,8 @@
 
       ctx.clearRect(0, 0, W, H);
       const sepText = safeRealm ? ' · ' : '';
-      let nameFontPx = 40;
-      let realmFontPx = 30;
+      let nameFontPx = 68;
+      let realmFontPx = 50;
       const fontFamily = CLEAR_LABEL_FONT;
 
       ctx.font = `800 ${nameFontPx}px ${fontFamily}`;
@@ -5173,11 +5195,11 @@
       let realmW = safeRealm ? ctx.measureText(safeRealm).width : 0;
       let totalW = nameW + sepW + realmW;
 
-      const maxTextW = W - 56;
+      const maxTextW = W - 48;
       if (totalW > maxTextW) {
-        const shrink = Math.max(0.58, maxTextW / totalW);
-        nameFontPx = Math.max(24, Math.floor(nameFontPx * shrink));
-        realmFontPx = Math.max(19, Math.floor(realmFontPx * shrink));
+        const shrink = Math.max(0.60, maxTextW / totalW);
+        nameFontPx = Math.max(42, Math.floor(nameFontPx * shrink));
+        realmFontPx = Math.max(32, Math.floor(realmFontPx * shrink));
         ctx.font = `800 ${nameFontPx}px ${fontFamily}`;
         nameW = ctx.measureText(safeName).width;
         ctx.font = `700 ${realmFontPx}px ${fontFamily}`;
@@ -5186,45 +5208,36 @@
         totalW = nameW + sepW + realmW;
       }
 
-      // 柔和半透宣纸签底（衬托深墨/朱砂文字，彻底摆脱竹林与水墨底图干扰）
-      const padX = 22;
-      const pillW = Math.min(W - 10, totalW + padX * 2);
-      const pillH = 74;
-      const px = (W - pillW) * 0.5;
-      const py = (H - pillH) * 0.5;
-      const pr = 16;
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(px + pr, py);
-      ctx.lineTo(px + pillW - pr, py);
-      ctx.quadraticCurveTo(px + pillW, py, px + pillW, py + pr);
-      ctx.lineTo(px + pillW, py + pillH - pr);
-      ctx.quadraticCurveTo(px + pillW, py + pillH, px + pillW - pr, py + pillH);
-      ctx.lineTo(px + pr, py + pillH);
-      ctx.quadraticCurveTo(px, py + pillH, px, py + pillH - pr);
-      ctx.lineTo(px, py + pr);
-      ctx.quadraticCurveTo(px, py, px + pr, py);
-      ctx.closePath();
-      ctx.fillStyle = specFlag ? 'rgba(255, 248, 238, 0.95)' : 'rgba(251, 248, 240, 0.92)';
-      ctx.fill();
-      ctx.lineWidth = specFlag ? 3.5 : 2.5;
-      ctx.strokeStyle = specFlag ? 'rgba(176, 38, 24, 0.78)' : 'rgba(38, 35, 30, 0.38)';
-      ctx.stroke();
-
       const textStartX = -totalW * 0.5;
+      ctx.save();
       ctx.translate(W * 0.5, H * 0.5 + 2);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+
+      // 外圈柔和宣纸描边（无实体底色框，同时保证深林/雪地/水面均锐利清晰）
+      const strokeHalo = specFlag ? 'rgba(255, 249, 240, 0.96)' : 'rgba(252, 249, 242, 0.94)';
+      ctx.shadowColor = 'rgba(18, 16, 13, 0.34)';
+      ctx.shadowBlur = 7;
+      ctx.shadowOffsetY = 2;
 
       ctx.font = `800 ${nameFontPx}px ${fontFamily}`;
-      ctx.fillStyle = specFlag ? '#9c1e14' : '#141311';
+      ctx.lineWidth = Math.max(10, Math.round(nameFontPx * 0.18));
+      ctx.strokeStyle = strokeHalo;
+      ctx.strokeText(safeName, textStartX, 0);
+      ctx.fillStyle = specFlag ? '#a81d14' : '#141311';
       ctx.fillText(safeName, textStartX, 0);
 
       if (safeRealm) {
         ctx.font = `700 ${realmFontPx}px ${fontFamily}`;
-        ctx.fillStyle = '#736a5e';
+        ctx.lineWidth = Math.max(8, Math.round(realmFontPx * 0.18));
+        ctx.strokeStyle = strokeHalo;
+        ctx.strokeText(sepText, textStartX + nameW, 0);
+        ctx.strokeText(safeRealm, textStartX + nameW + sepW, 0);
+        ctx.fillStyle = '#5e564a';
         ctx.fillText(sepText, textStartX + nameW, 0);
-        ctx.fillStyle = specFlag ? '#b82e1e' : '#255d4f';
+        ctx.fillStyle = specFlag ? '#b82d1d' : '#1b5a49';
         ctx.fillText(safeRealm, textStartX + nameW + sepW, 0);
       }
       ctx.restore();
@@ -5265,6 +5278,7 @@
       const mat = new THREE.MeshBasicMaterial({
         map: tex,
         transparent: true,
+        depthTest: false,
         depthWrite: false,
         side: THREE.DoubleSide,
       });
@@ -5571,42 +5585,44 @@
         ud.shieldLayer2 = layer2;
       }
 
-      // 60fps 零纹理分配细墨画卷血条 + 悬浮书法题款（共享 PlaneGeometry + 缓存材质）
-      const isHeavyOrElite = Boolean(isBoss || elite || canonSp === 'golem' || canonSp === 'shield' || canonSp === 'lotus_demon' || canonSp === 'sword_ghost');
+      // sw203: 怪物血条与无底色名字统一定位至怪物脚下底部（depthTest:false 绝不穿地裁切）
       const isSpecialFill = Boolean(!isBoss && (elite || canonSp === 'treasure' || canonSp === 'shield' || canonSp === 'split' || canonSp === 'lotus_demon'));
       const hpBarGroup = new THREE.Group();
-      hpBarGroup.position.set(0, isBoss ? Math.max(2.58,(ud.volume?.top || 0)+.38) : (isHeavyOrElite ? 2.34 : 2.16), 0);
-      hpBarGroup.scale.setScalar((isBoss ? 1.28 : (elite ? 1.10 : 1.02)) / sc);
+      hpBarGroup.position.set(0, 0.04, 0);
+      hpBarGroup.scale.setScalar((isBoss ? 1.24 : (elite ? 1.08 : 1.02)) / sc);
 
-      const hpFrame = new THREE.Mesh(geo.mobHpFrameGeo, getSharedBasicMat('#181715', true, 0.78));
-      hpFrame.renderOrder = 20;
+      const hpFrame = new THREE.Mesh(geo.mobHpFrameGeo, getSharedHudBarMat('#181715', 0.82));
+      hpFrame.position.set(0, -0.22, 0.004);
+      hpFrame.renderOrder = 25;
       hpBarGroup.add(hpFrame);
 
-      const hpBg = new THREE.Mesh(geo.mobHpBgGeo, getSharedBasicMat('#ebe4d5', true, 0.88));
-      hpBg.position.z = 0.008;
-      hpBg.renderOrder = 21;
+      const hpBg = new THREE.Mesh(geo.mobHpBgGeo, getSharedHudBarMat('#ebe4d5', 0.90));
+      hpBg.position.set(0, -0.22, 0.008);
+      hpBg.renderOrder = 26;
       hpBarGroup.add(hpBg);
 
       // 暗黑/魂系延迟金白扣血缓冲条（零额外几何/纹理，直观看见每一剑削掉的血块）
-      const hpTrail = new THREE.Mesh(geo.mobHpFillGeo, getSharedBasicMat('#f1d494', true, 0.94));
-      hpTrail.position.z = 0.013;
-      hpTrail.renderOrder = 22;
+      const hpTrail = new THREE.Mesh(geo.mobHpFillGeo, getSharedHudBarMat('#f1d494', 0.95));
+      hpTrail.position.set(0, -0.22, 0.013);
+      hpTrail.renderOrder = 27;
       hpBarGroup.add(hpTrail);
 
-      const hpFill = new THREE.Mesh(geo.mobHpFillGeo, getSharedBasicMat(isSpecialFill ? '#8a6f42' : '#9e2e1d', true, 0.96));
-      hpFill.position.z = 0.018;
-      hpFill.renderOrder = 23;
+      const hpFill = new THREE.Mesh(geo.mobHpFillGeo, getSharedHudBarMat(isSpecialFill ? '#8a6f42' : '#9e2e1d', 0.98));
+      hpFill.position.set(0, -0.22, 0.018);
+      hpFill.renderOrder = 28;
       hpBarGroup.add(hpFill);
 
       const nameplateMesh = new THREE.Mesh(geo.mobNameplateGeo, getSharedBasicMat('#f6f1e8', true, 0.0));
-      nameplateMesh.position.set(0, 0.42, 0.022);
-      nameplateMesh.renderOrder = 24;
+      nameplateMesh.position.set(0, -0.78, 0.022);
+      nameplateMesh.renderOrder = 29;
       nameplateMesh.visible = false;
       hpBarGroup.add(nameplateMesh);
 
       g.add(hpBarGroup);
       ud.hpBarGroup = hpBarGroup;
-      ud.hpBarBaseScale = (isBoss ? 1.28 : (elite ? 1.10 : 1.02)) / sc;
+      ud.hpBarBaseScale = (isBoss ? 1.24 : (elite ? 1.08 : 1.02)) / sc;
+      ud.hpFrameMesh = hpFrame;
+      ud.hpBgMesh = hpBg;
       ud.hpTrailMesh = hpTrail;
       ud.hpFillMesh = hpFill;
       ud.nameplateMesh = nameplateMesh;
@@ -6340,26 +6356,26 @@
 
       const titleStr = String(title || '');
       const subStr = String(sub || '');
-      let titlePx = 82;
+      let titlePx = 98;
       ctx.font = `800 ${titlePx}px ${CLEAR_LABEL_FONT}`;
       const tw = ctx.measureText(titleStr).width;
-      if (tw > bw - 128) {
-        titlePx = Math.max(52, Math.floor(titlePx * ((bw - 128) / tw)));
+      if (tw > bw - 110) {
+        titlePx = Math.max(62, Math.floor(titlePx * ((bw - 110) / tw)));
         ctx.font = `800 ${titlePx}px ${CLEAR_LABEL_FONT}`;
       }
       ctx.fillStyle = '#12110f';
       ctx.fillText(titleStr, W * 0.5 + 10, subStr ? (by + 74) : (by + bh * 0.5));
 
       if (subStr) {
-        let subPx = 46;
+        let subPx = 54;
         ctx.font = `700 ${subPx}px ${CLEAR_LABEL_FONT}`;
         const sw = ctx.measureText(subStr).width;
-        if (sw > bw - 128) {
-          subPx = Math.max(32, Math.floor(subPx * ((bw - 128) / sw)));
+        if (sw > bw - 110) {
+          subPx = Math.max(38, Math.floor(subPx * ((bw - 110) / sw)));
           ctx.font = `700 ${subPx}px ${CLEAR_LABEL_FONT}`;
         }
-        ctx.fillStyle = '#3c362d';
-        ctx.fillText(subStr, W * 0.5 + 10, by + 156);
+        ctx.fillStyle = '#332e26';
+        ctx.fillText(subStr, W * 0.5 + 10, by + 162);
       }
 
       const tex = new THREE.CanvasTexture(c);
@@ -6369,10 +6385,143 @@
       tex.anisotropy = 4;
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
       const spr = new THREE.Sprite(mat);
-      spr.scale.set(5.2, 1.32, 1);
+      spr.scale.set(6.8, 1.70, 1);
       spr.renderOrder = 18;
       townPlaqueSprites3d.push(spr);
       return spr;
+    }
+
+    // Cache a sun-facing height field of the built scenery, not the moving
+    // actors, UI or particles. Geometry and cut-out leaves share a depth buffer.
+    function createLandscapeLight() {
+      const center = groundMat.uniforms.uLightCenter.value;
+      const side = 96, size = Math.min(1280, renderer.capabilities.maxTextureSize);
+      const target = new THREE.WebGLRenderTarget(size, size, {
+        minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false
+      });
+      const sun = new THREE.OrthographicCamera(-72, 72, 72, -72, .1, 180);
+      sun.up.set(0, 0, -1);
+      const solidLayer = 7, leavesLayer = 8;
+      let atlas = null;
+      scene.traverse(obj => {
+        const m = obj.material;
+        if (!obj.isMesh || !m || !m.depthWrite || obj === skyDome || m === groundMat ||
+            obj.isSkinnedMesh || m.opacity < .42 || m.blending === THREE.AdditiveBlending) return;
+        if (m.defines?.BRUSH && m.uniforms?.atlas) {
+          atlas = m.uniforms.atlas;
+          obj.layers.enable(leavesLayer);
+        } else if (!m.map || !m.transparent) {
+          obj.layers.enable(solidLayer);
+        }
+      });
+      const makePass = leaf => new THREE.ShaderMaterial({
+        side: THREE.DoubleSide,
+        uniforms: {center:{value:center}, span:{value:side}, ...(leaf ? {atlas} : {})},
+        vertexShader: `
+          uniform vec2 center;
+          uniform float span;
+          varying float height;
+          varying vec2 tip;
+          void main(){
+            vec4 local=vec4(position,1.);
+            #ifdef USE_INSTANCING
+            local=instanceMatrix*local;
+            #endif
+            vec3 p=(modelMatrix*local).xyz;
+            tip=uv; height=p.y;
+            vec2 q=p.xz+vec2(.59,-.615)*p.y;
+            gl_Position=vec4((q-center)*(2./span),-p.y/64.,1.);
+          }`,
+        fragmentShader: `
+          varying float height;
+          varying vec2 tip;
+          ${leaf ? 'uniform sampler2D atlas;' : ''}
+          void main(){
+            ${leaf ? 'if(texture2D(atlas,tip).a<.47)discard;' : ''}
+            gl_FragColor=vec4((height+12.)/48.,1.,0.,1.);
+          }`
+      });
+      const solid = makePass(false), leaves = atlas && makePass(true);
+      const clearColor = new THREE.Color();
+      let map = null;
+      groundMat.uniforms.uSunMap.value = target.texture;
+      groundMat.uniforms.uLightSpan.value = side;
+      canvas.addEventListener('webglcontextrestored', () => { map = null; });
+      return () => {
+        if (encounter) { map = null; return; }
+        if (map === activeWorldMap && Math.abs(heroPos.x-center.x)<13 && Math.abs(heroPos.z-center.y)<13) return;
+        groundMat.uniforms.uVillage.value = activeWorldMap === 'fishing_village' ? 1 : 0;
+        // 12 world units = an integer number of texels. No shimmer while moving.
+        center.set(12*Math.round(heroPos.x/12),12*Math.round(heroPos.z/12));
+        sun.position.set(center.x, 80, center.y);
+        sun.lookAt(center.x, 0, center.y);
+        const previous = renderer.getRenderTarget(), auto = renderer.autoClear;
+        const material = scene.overrideMaterial, alpha = renderer.getClearAlpha();
+        renderer.getClearColor(clearColor);
+        try {
+          renderer.setRenderTarget(target);
+          renderer.autoClear = false;
+          renderer.setClearColor(0, 0);
+          renderer.clear();
+          sun.layers.set(solidLayer);
+          scene.overrideMaterial = solid;
+          renderer.render(scene, sun);
+          if (leaves) {
+            sun.layers.set(leavesLayer);
+            scene.overrideMaterial = leaves;
+            renderer.render(scene, sun);
+          }
+          map = activeWorldMap;
+        } finally {
+          scene.overrideMaterial = material;
+          renderer.setRenderTarget(previous);
+          renderer.setClearColor(clearColor, alpha);
+          renderer.autoClear = auto;
+        }
+      };
+    }
+
+    // 一张循环的细节墨版。红通道是土层明暗，绿通道是碎石受光面，蓝通道是草屑。
+    function groundDetailSheet() {
+      const sheet = document.createElement('canvas');
+      const size = sheet.width = sheet.height = 512;
+      const ctx = sheet.getContext('2d');
+      let seed = 14517;
+      const rnd = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0) / 4294967296);
+      ctx.fillStyle = '#800000';
+      ctx.fillRect(0,0,size,size);
+      function dab(x,z,w,h,rot,color) {
+        ctx.fillStyle = color;
+        // Wrap the marks that touch the repeat boundary.
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+          const X = x+size*a, Z = z+size*b;
+          if (X < -w || X > size+w || Z < -w || Z > size+w) continue;
+          ctx.beginPath();
+          ctx.ellipse(X,Z,w,h,rot,0,Math.PI*2);
+          ctx.fill();
+        }
+      }
+      for (let i=0; i<440; i++) {
+        const x=rnd()*size, z=rnd()*size, a=rnd()*Math.PI, w=3+rnd()*17;
+        const tone=rnd()<.5?'rgba(20,0,0,.12)':'rgba(230,0,0,.12)';
+        for (let j=0; j<6; j++) dab(x+rnd()*10,z+rnd()*8,w*(.4+.6*rnd()),1+rnd()*2,a,tone);
+      }
+      for (let i=0; i<68; i++) {
+        const x=rnd()*size, z=rnd()*size, a=rnd()*Math.PI;
+        for (let j=0; j<8; j++) {
+          const X=x+(rnd()-.5)*39, Z=z+(rnd()-.5)*27, s=.65+rnd()**3*3.9;
+          if (i%3) {
+            dab(X+s*.32,Z+s*.38,s*1.38,s*.77,a,'rgba(0,0,0,.64)');
+            dab(X,Z,s,s*.62,a,'rgba(82,170,0,.88)');
+            dab(X-s*.32,Z-s*.28,s*.68,s*.34,a,'#bad800');
+          } else {
+            dab(X,Z,1.5+s*1.6,.65+rnd()*.48,a+rnd()*.71,'#5000ea');
+          }
+        }
+      }
+      const texture=new THREE.CanvasTexture(sheet);
+      texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+      return texture;
     }
 
     function buildOpenWorld(sceneryOnly = false) {
@@ -11306,10 +11455,11 @@
       return m;
     }
 
-    /* 严守青云仙镇 (r >= 25.5) 与升仙台 (d >= 9.0) 野外妖物禁入结界，绝不刷入或漫步至亭阁周边 */
+    /* sw203: 严守主城外围 9 单位生态隔离带 (TOWN_MIN_R = TOWN_SAFE_RADIUS + 9.0) 与升仙台禁区，杜绝怪物贴着城墙/庭院堆积 */
+    const TOWN_MOB_MIN_R = TOWN_SAFE_RADIUS + 9.0;
     function clampMobOutsideTown(pos) {
-      const TOWN_MIN_R = TOWN_SAFE_RADIUS + 2.5;
-      const ASC_MIN_R = 9.0;
+      const TOWN_MIN_R = TOWN_MOB_MIN_R;
+      const ASC_MIN_R = 9.5;
       for (let pass = 0; pass < 2; pass++) {
         const rOrig = Math.hypot(pos.x, pos.z);
         if (rOrig < TOWN_MIN_R) {
@@ -11571,6 +11721,51 @@
       return bossMob;
     }
 
+    function countZoneMobsByLandmark(lmId, onlyElite = false) {
+      let c = 0;
+      for (let i = 0; i < mobs.length; i++) {
+        const m = mobs[i];
+        if (!m || m.isBoss) continue;
+        if (m.homeLandmarkId !== lmId) continue;
+        if (onlyElite && !m.elite) continue;
+        c++;
+      }
+      return c;
+    }
+
+    function pickValidMobPointInLandmark(lm, preferNearHero = false) {
+      const terrR = Math.max(16, Math.min(34, (lm.territoryR || 32) * 0.78));
+      for (let tries = 0; tries < 10; tries++) {
+        let tx, tz;
+        if (preferNearHero && !isPointInSafeZone(heroPos.x, heroPos.z)) {
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 12.5 + Math.random() * 11.5;
+          tx = heroPos.x + Math.cos(ang) * dist;
+          tz = heroPos.z + Math.sin(ang) * dist;
+          const dLm = Math.hypot(tx - lm.x, tz - lm.z);
+          if (dLm > terrR) {
+            const k = (terrR * (0.65 + Math.random() * 0.28)) / (dLm || 1);
+            tx = lm.x + (tx - lm.x) * k;
+            tz = lm.z + (tz - lm.z) * k;
+          }
+        } else {
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 5.5 + Math.random() * Math.max(6, terrR - 5.5);
+          tx = lm.x + Math.cos(ang) * rad;
+          tz = lm.z + Math.sin(ang) * rad;
+        }
+        const pt = clampMobOutsideTown({ x: tx, z: tz });
+        if (Math.hypot(pt.x, pt.z) < TOWN_MOB_MIN_R - 0.2) continue;
+        if (preferNearHero && Math.hypot(pt.x - heroPos.x, pt.z - heroPos.z) < 9.5) continue;
+        return pt;
+      }
+      const fallbackAng = Math.atan2(lm.z || -1, lm.x || 1) + (Math.random() - 0.5) * 0.8;
+      return clampMobOutsideTown({
+        x: lm.x + Math.cos(fallbackAng) * 10.0,
+        z: lm.z + Math.sin(fallbackAng) * 10.0,
+      });
+    }
+
     function spawnWorldMob(landmarkIdx, forcedSpecial = null, initial = false, customPos = null) {
       if (encounter) return;
       if (!scene && !mode2D) return;
@@ -11578,34 +11773,51 @@
         spawnBossMob(customPos);
         return;
       }
-      const lmIdxNorm = ((landmarkIdx % LANDMARKS.length) + LANDMARKS.length) % LANDMARKS.length;
-      const lm = LANDMARKS[lmIdxNorm];
+      let lmIdxNorm = ((landmarkIdx % LANDMARKS.length) + LANDMARKS.length) % LANDMARKS.length;
+      let lm = LANDMARKS[lmIdxNorm];
+      // sw203: 严禁把主城 sanctum 当作刷怪点，自动重定向至当前大世界合法的首个野外猎区
+      if (!lm || lm.isTown || !isBiomeAllowedInWorldMap(lm.id, activeWorldMap)) {
+        let fallbackIdx = -1;
+        for (let i = 1; i < LANDMARKS.length; i++) {
+          if (!LANDMARKS[i].isTown && isBiomeAllowedInWorldMap(LANDMARKS[i].id, activeWorldMap)) {
+            fallbackIdx = i;
+            break;
+          }
+        }
+        if (fallbackIdx < 0) return;
+        lmIdxNorm = fallbackIdx;
+        lm = LANDMARKS[lmIdxNorm];
+      }
       const mobLm = lm;
-      const mobReqStage = !mobLm.isTown ? (mobLm.reqStage || 0) : 0;
-      const isStarterSafeZone = lm.isTown || (lm.ring === 1 && cfgRealmStage === 0);
+      const mobReqStage = mobLm.reqStage || 0;
+      const isStarterRing = mobLm.ring === 1;
+      const isStarterSafeZone = isStarterRing && cfgRealmStage === 0;
       let species = pickSpeciesForLandmark(lm.id);
       if (isStarterSafeZone && !STARTER_SAFE_SPECIES.includes(species)) {
         species = STARTER_SAFE_SPECIES[Math.floor(Math.random() * STARTER_SAFE_SPECIES.length)];
       }
+      // sw203: 严格控制每区精英上限（新手圈最多 1 只精英，其余区最多 2 只），杜绝满屏异色精英堆叠
+      const zoneEliteCount = countZoneMobsByLandmark(mobLm.id, true);
+      const zoneEliteCap = isStarterRing ? 1 : 2;
       let specialKind = null;
-      let elite = isStarterSafeZone ? false : (cfgEliteWave || Math.random() < 0.16);
+      let elite = (zoneEliteCount < zoneEliteCap) && (isStarterSafeZone ? (Math.random() < 0.08) : (cfgEliteWave || Math.random() < 0.14));
 
       if (forcedSpecial && forcedSpecial !== '__wave_elite__') {
         if (SPECIAL_KINDS.includes(forcedSpecial)) {
           specialKind = forcedSpecial;
         }
         species = normalizeCanonicalSpecies(forcedSpecial, false);
-        elite = isStarterSafeZone ? false : (species === 'shield' || species === 'lotus_demon');
-      } else if (!isStarterSafeZone && !cfgBossMode && countActiveSpecials() < 4 && Math.random() < 0.13) {
+        elite = (zoneEliteCount < zoneEliteCap) && !isStarterSafeZone && (species === 'shield' || species === 'lotus_demon');
+      } else if (!isStarterSafeZone && !cfgBossMode && countActiveSpecials() < 4 && Math.random() < 0.11) {
         specialKind = SPECIAL_KINDS[Math.floor(Math.random() * SPECIAL_KINDS.length)];
         species = specialKind;
-        elite = (specialKind === 'shield');
+        elite = (specialKind === 'shield') && (zoneEliteCount < zoneEliteCap);
         if (!initial && typeof cfgOnSpecialSpawn === 'function') {
           try { cfgOnSpecialSpawn(specialKind, SPECIAL_LABELS[specialKind] || specialKind); } catch (_) {}
         }
       } else if (!isStarterSafeZone && SPECIAL_KINDS.includes(species)) {
         specialKind = species;
-        if (species === 'shield') elite = true;
+        if (species === 'shield' && zoneEliteCount < zoneEliteCap) elite = true;
       }
 
       // 优先响应当前狩猎区域物种配置，其余按地貌从异兽卷、荒灵卷混合抽取。
@@ -11635,20 +11847,16 @@
         x = customPos.x;
         z = customPos.z;
       } else {
-        // 仙镇外环在 r=26~35 处刷怪（严守城墙与升仙台禁区），外围七大秘境在 6~24 环形刷怪
-        const minR = lm.isTown ? 26.0 : 6.0;
-        const maxR = lm.isTown ? 35.0 : 24.0;
-        const ang = Math.random() * Math.PI * 2;
-        const rad = minR + Math.random() * (maxR - minR);
-        x = lm.x + Math.cos(ang) * rad;
-        z = lm.z + Math.sin(ang) * rad;
+        const pt = pickValidMobPointInLandmark(lm, false);
+        x = pt.x;
+        z = pt.z;
       }
 
       const clamped = clampMobOutsideTown({ x, z });
       x = clamped.x;
       z = clamped.z;
-      const mobHomeX = lm.isTown ? x : (mobReqStage >= 1 ? lm.x : (customPos ? x : lm.x));
-      const mobHomeZ = lm.isTown ? z : (mobReqStage >= 1 ? lm.z : (customPos ? z : lm.z));
+      const mobHomeX = lm.x;
+      const mobHomeZ = lm.z;
       if (mobReqStage >= 1) {
         clamped.reqStage = mobReqStage;
         clamped.homeX = mobHomeX;
@@ -11668,30 +11876,31 @@
         Math.round(cfgBaseHp * 0.065)
       );
       let hitCountTarget = elite ? (46.0 + Math.random() * 8.0) : (18.5 + Math.random() * 4.5);
-      let speed = (elite ? 2.55 : 3.2) + Math.random() * 0.8;
-      if (species === 'golem') { hitCountTarget *= 1.18; speed *= 0.74; }
-      else if (species === 'flame_fox') { hitCountTarget *= 0.88; speed *= 1.32; }
-      else if (species === 'bamboo_puppet') { hitCountTarget *= 1.04; speed *= 0.96; }
-      else if (species === 'ink_toad') { hitCountTarget *= 1.05; speed *= 1.00; }
-      else if (species === 'spider_demon') { hitCountTarget *= 0.90; speed *= 1.28; }
-      else if (species === 'boar_demon') { hitCountTarget *= 1.16; speed *= 1.18; }
-      else if (species === 'serpent_demon') { hitCountTarget *= 1.08; speed *= 1.12; }
-      else if (species === 'frost_wraith') { hitCountTarget *= 1.06; speed *= 1.06; }
-      else if (species === 'lotus_demon') { hitCountTarget = 46.0 + Math.random() * 8.0; speed *= 0.94; if (!isStarterSafeZone) elite = true; }
-      else if (species === 'treasure') { hitCountTarget = 26.0 + Math.random() * 5.0; speed = 4.6; }
-      else if (species === 'shield') { hitCountTarget = 48.0 + Math.random() * 8.0; speed = 2.35; if (!isStarterSafeZone) elite = true; }
-      else if (species === 'split') { hitCountTarget = 21.0 + Math.random() * 4.0; speed = 3.25; }
+      // sw203: 自然沉稳的野外兽群基础移速（避免狂奔抽动感）
+      let speed = (elite ? 2.15 : 2.55) + Math.random() * 0.45;
+      if (species === 'golem') { hitCountTarget *= 1.18; speed *= 0.78; }
+      else if (species === 'flame_fox') { hitCountTarget *= 0.88; speed *= 1.16; }
+      else if (species === 'bamboo_puppet') { hitCountTarget *= 1.04; speed *= 0.94; }
+      else if (species === 'ink_toad') { hitCountTarget *= 1.05; speed *= 0.96; }
+      else if (species === 'spider_demon') { hitCountTarget *= 0.90; speed *= 1.14; }
+      else if (species === 'boar_demon') { hitCountTarget *= 1.16; speed *= 1.08; }
+      else if (species === 'serpent_demon') { hitCountTarget *= 1.08; speed *= 1.04; }
+      else if (species === 'frost_wraith') { hitCountTarget *= 1.06; speed *= 1.00; }
+      else if (species === 'lotus_demon') { hitCountTarget = 46.0 + Math.random() * 8.0; speed *= 0.92; if (!isStarterSafeZone && zoneEliteCount < zoneEliteCap) elite = true; }
+      else if (species === 'treasure') { hitCountTarget = 26.0 + Math.random() * 5.0; speed = 3.85; }
+      else if (species === 'shield') { hitCountTarget = 48.0 + Math.random() * 8.0; speed = 2.10; if (!isStarterSafeZone && zoneEliteCount < zoneEliteCap) elite = true; }
+      else if (species === 'split') { hitCountTarget = 21.0 + Math.random() * 4.0; speed = 2.65; }
 
       const baseHpFloor = Math.round(cfgBaseHp * (elite ? 2.4 : species === 'treasure' ? 1.6 : 1.0));
       let hp = Math.max(200, baseHpFloor, Math.round(refHit * hitCountTarget));
-      const isWaveElite = Boolean(forcedSpecial === '__wave_elite__');
+      const isWaveElite = Boolean(forcedSpecial === '__wave_elite__' && zoneEliteCount < zoneEliteCap && !isStarterSafeZone);
       let defMult = 1.0;
       let scaleBoost = 1.0;
       if (isWaveElite) {
         elite = true;
         hp = Math.round(hp * 2.0);
         defMult = 2.4;
-        scaleBoost = 1.28;
+        scaleBoost = 1.24;
       }
       const elitePalette = elite ? pickElitePalette(mobLm.id, species, isWaveElite) : 'original';
       const palTag = (elite && ELITE_PALETTE_STYLE[elitePalette]) ? ELITE_PALETTE_STYLE[elitePalette].tag : '';
@@ -11714,10 +11923,11 @@
           mesh.userData.baseScale = (mesh.userData.baseScale || 1.0) * scaleBoost;
           mesh.scale.setScalar(mesh.userData.baseScale);
         }
-        applyMobNameplate3D(mesh, mobName, isWaveElite ? `${realmInfo.realmName} · 异色精英` : (elite ? `${realmInfo.realmName} · 异色` : realmInfo.realmName), Boolean(elite || specialKind));
+        applyMobNameplate3D(mesh, mobName, isWaveElite ? `${realmInfo.realmName} · 精英` : (elite ? `${realmInfo.realmName} · 异色` : realmInfo.realmName), Boolean(elite || specialKind));
         scene.add(mesh);
       }
 
+      const initFace = Math.random() * Math.PI * 2;
       mobs.push({
         uid: 'mob_' + (++_mobUidSeq),
         mesh,
@@ -11732,18 +11942,26 @@
         realmStage: realmInfo.realmStage,
         realmName: realmInfo.realmName,
         reqStage: mobReqStage,
-        tierTag: (!mobLm.isTown ? mobLm.tierTag : '一阶 · 凡胎') || '一阶 · 凡胎',
+        tierTag: mobLm.tierTag || '一阶 · 炼体',
+        homeLandmarkId: mobLm.id,
+        homeTerritoryR: mobLm.territoryR || 32,
         isMiniSplit: false,
         shieldHits: species === 'shield' ? 2 : 0,
         shieldFlash: 0,
         x, y, z,
         vx: 0, vz: 0,
-        facing: Math.random() * Math.PI * 2,
+        facing: initFace,
+        idleLookAng: initFace,
         bob: 0,
         homeX: mobHomeX,
         homeZ: mobHomeZ,
+        aiState: 'idle',
+        stateTimer: 1.4 + Math.random() * 3.2,
+        wpX: x,
+        wpZ: z,
+        moveSpeedNow: 0,
         patrolAng: Math.random() * Math.PI * 2,
-        patrolRad: lm.isTown ? (4.5 + Math.random() * 7.5) : (5.5 + Math.random() * 12.0),
+        patrolRad: 6.0 + Math.random() * 11.0,
         patrolDir: Math.random() < 0.5 ? 1 : -1,
         hp, maxHp: hp,
         elite,
@@ -11762,32 +11980,21 @@
 
     function spawnPackNearHero(packSize = 2) {
       if ((!scene && !mode2D) || mobs.length >= MAX_MOBS) return;
+      // sw203: 主角处于安全区（主城/升仙台）时严禁在城边堆怪！
+      if (isPointInSafeZone(heroPos.x, heroPos.z)) return;
       const nearLm = getNearestLandmark();
-      let lmIdx = 0;
-      for (let i = 0; i < LANDMARKS.length; i++) {
+      if (!nearLm || nearLm.isTown || !isBiomeAllowedInWorldMap(nearLm.id, activeWorldMap)) return;
+      let lmIdx = -1;
+      for (let i = 1; i < LANDMARKS.length; i++) {
         if (LANDMARKS[i].id === nearLm.id) { lmIdx = i; break; }
       }
-      const heroR = Math.hypot(heroPos.x, heroPos.z);
-      const count = Math.min(Math.max(packSize, Math.ceil(packSize * 1.5)), MAX_MOBS - mobs.length);
-      const baseAng = heroFacing + (Math.random() - 0.5) * 1.4;
+      if (lmIdx < 0) return;
+      const count = Math.min(Math.max(1, packSize), MAX_MOBS - mobs.length);
       waveSpawnCounter += 1;
-      const spawnEliteThisWave = (waveSpawnCounter % 2 === 0);
+      const spawnEliteThisWave = (waveSpawnCounter % 5 === 0);
       for (let k = 0; k < count; k++) {
-        let sx, sz;
-        if (heroR <= TOWN_SAFE_RADIUS) {
-          // 主角在青云仙镇广场内：在面向方向的城外荒野 r=26~34 处刷出妖群（严守禁武城郭边界）
-          const a = baseAng + (k - (count - 1) * 0.5) * 0.34;
-          const r = 26.0 + Math.random() * 8.0;
-          sx = Math.cos(a) * r;
-          sz = Math.sin(a) * r;
-        } else {
-          // 主角在野外：在前方/周边 14~24 单位刷出成群怪潮
-          const a = baseAng + (k - (count - 1) * 0.5) * 0.42;
-          const r = 14.0 + Math.random() * 10.0;
-          sx = heroPos.x + Math.cos(a) * r;
-          sz = heroPos.z + Math.sin(a) * r;
-        }
-        spawnWorldMob(lmIdx, (spawnEliteThisWave && k === 0) ? '__wave_elite__' : null, false, { x: sx, z: sz });
+        const pt = pickValidMobPointInLandmark(nearLm, true);
+        spawnWorldMob(lmIdx, (spawnEliteThisWave && k === 0) ? '__wave_elite__' : null, false, pt);
       }
     }
 
@@ -11870,18 +12077,16 @@
     }
 
     function populateInitialMobs() {
-      // 开局 +50% 活怪（62 只 + 5 尊野外大妖王），每区分布更充实，且隔区带出 1 只 3 倍血防大精英
+      // sw203: 严守主城生态隔离（取消 [0] 城边堆怪），仅在各大野外猎区按生态配额均衡落怪
       const initialPlan = [
-        // 0: 仙镇四门外荒野 (6)
-        [0, 'moss_stag'],   [0, 'jade_mantis'], [0, 'tea_badger'], [0, 'brocade_koi'], [0, 'moss_stag'], [0, '__wave_elite__'],
         // 1: 幽篁竹海 (6)
         [1, 'moss_stag'],   [1, 'jade_mantis'], [1, 'tea_badger'], [1, 'bamboo_puppet'], [1, 'leaf_viper'], [1, 'sprout_cat'],
         // 2: 碧溪浅滩 (6)
-        [2, 'brocade_koi'], [2, 'reed_heron'],  [2, 'ink_toad'],   [2, 'pearl_clam'], [2, 'reed_heron'], [2, '__wave_elite__'],
+        [2, 'brocade_koi'], [2, 'reed_heron'],  [2, 'ink_toad'],   [2, 'pearl_clam'], [2, 'reed_heron'], [2, 'brocade_koi'],
         // 3: 百草灵坡 (6)
         [3, 'tea_badger'],  [3, 'moss_stag'],   [3, 'flame_fox'],  [3, 'tea_badger'],  [3, 'moss_stag'], [3, 'flame_fox'],
         // 4: 青石古道 (5)
-        [4, 'jade_mantis'], [4, 'boar_demon'],  [4, 'spider_demon'], [4, 'vine_imp'], [4, '__wave_elite__'],
+        [4, 'jade_mantis'], [4, 'boar_demon'],  [4, 'spider_demon'], [4, 'vine_imp'], [4, 'moss_stag'],
         // 5: 墨溪寒潭 (6)
         [5, 'brocade_koi'], [5, 'river_crab'],  [5, 'moon_ribs'], [5, 'serpent_demon'], [5, 'bell_jelly'], [5, 'mist_ray'],
         // 6: 古剑冢 (6)
@@ -11898,7 +12103,7 @@
       for (let i = 0; i < initialPlan.length; i++) {
         const lmIdx = initialPlan[i][0];
         const lm = LANDMARKS[lmIdx];
-        if (lm && !lm.isTown && !isBiomeAllowedInWorldMap(lm.id, activeWorldMap)) continue;
+        if (!lm || lm.isTown || !isBiomeAllowedInWorldMap(lm.id, activeWorldMap)) continue;
         spawnWorldMob(lmIdx, initialPlan[i][1], true);
       }
       spawnWorldFieldBosses();
@@ -11918,8 +12123,8 @@
 
     function makePeerNameplateSprite(name, realm, accentColor, isLive) {
       if (!THREE || typeof document === 'undefined') return null;
-      const W = 512;
-      const H = 128;
+      const W = 1024;
+      const H = 172;
       const c = document.createElement('canvas');
       c.width = W;
       c.height = H;
@@ -11932,8 +12137,8 @@
       const fontFamily = CLEAR_LABEL_FONT;
       ctx.clearRect(0, 0, W, H);
 
-      let namePx = 40;
-      let realmPx = 30;
+      let namePx = 62;
+      let realmPx = 46;
       ctx.font = `800 ${namePx}px ${fontFamily}`;
       let nameW = ctx.measureText(safeName).width;
       ctx.font = `700 ${realmPx}px ${fontFamily}`;
@@ -11943,8 +12148,8 @@
 
       if (totalW > W - 56) {
         const shrink = Math.max(0.60, (W - 56) / totalW);
-        namePx = Math.max(24, Math.floor(namePx * shrink));
-        realmPx = Math.max(19, Math.floor(realmPx * shrink));
+        namePx = Math.max(40, Math.floor(namePx * shrink));
+        realmPx = Math.max(30, Math.floor(realmPx * shrink));
         ctx.font = `800 ${namePx}px ${fontFamily}`;
         nameW = ctx.measureText(safeName).width;
         ctx.font = `700 ${realmPx}px ${fontFamily}`;
@@ -11953,42 +12158,33 @@
         totalW = nameW + sepW + realmW;
       }
 
-      const padX = 22;
-      const pillW = Math.min(W - 12, totalW + padX * 2);
-      const pillH = 72;
-      const px = (W - pillW) * 0.5;
-      const py = (H - pillH) * 0.5;
-      const pr = 16;
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(px + pr, py);
-      ctx.lineTo(px + pillW - pr, py);
-      ctx.quadraticCurveTo(px + pillW, py, px + pillW, py + pr);
-      ctx.lineTo(px + pillW, py + pillH - pr);
-      ctx.quadraticCurveTo(px + pillW, py + pillH, px + pillW - pr, py + pillH);
-      ctx.lineTo(px + pr, py + pillH);
-      ctx.quadraticCurveTo(px, py + pillH, px, py + pillH - pr);
-      ctx.lineTo(px, py + pr);
-      ctx.quadraticCurveTo(px, py, px + pr, py);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(251, 248, 240, 0.92)';
-      ctx.fill();
-      ctx.lineWidth = 2.6;
-      ctx.strokeStyle = isLive ? 'rgba(37, 93, 79, 0.52)' : 'rgba(38, 35, 30, 0.34)';
-      ctx.stroke();
-
       const startX = -totalW * 0.5;
-      ctx.translate(W * 0.5, H * 0.5 + 1);
+      ctx.save();
+      ctx.translate(W * 0.5, H * 0.5 + 2);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = 'rgba(18, 16, 13, 0.28)';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 2;
+
+      const halo = 'rgba(253, 250, 243, 0.95)';
       ctx.font = `800 ${namePx}px ${fontFamily}`;
-      ctx.fillStyle = '#141311';
+      ctx.lineWidth = Math.max(9, Math.round(namePx * 0.17));
+      ctx.strokeStyle = halo;
+      ctx.strokeText(safeName, startX, 0);
+      ctx.fillStyle = isLive ? '#154d3f' : '#1b1814';
       ctx.fillText(safeName, startX, 0);
+
       if (safeRealm) {
         ctx.font = `700 ${realmPx}px ${fontFamily}`;
-        ctx.fillStyle = '#736a5e';
+        ctx.lineWidth = Math.max(7, Math.round(realmPx * 0.17));
+        ctx.strokeStyle = halo;
+        ctx.strokeText(sepText, startX + nameW, 0);
+        ctx.strokeText(safeRealm, startX + nameW + sepW, 0);
+        ctx.fillStyle = '#62594d';
         ctx.fillText(sepText, startX + nameW, 0);
-        ctx.fillStyle = isLive ? '#255d4f' : '#4a453e';
+        ctx.fillStyle = isLive ? '#1f6250' : '#4a453e';
         ctx.fillText(safeRealm, startX + nameW + sepW, 0);
       }
       ctx.restore();
@@ -12000,10 +12196,10 @@
       tex.anisotropy = 4;
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
       const spr = new THREE.Sprite(mat);
-      spr.scale.set(3.2, 0.80, 1);
-      spr.userData._baseW = 3.2;
-      spr.userData._baseH = 0.80;
-      spr.position.set(0, 2.76, 0);
+      spr.scale.set(5.2, 0.88, 1);
+      spr.userData._baseW = 5.2;
+      spr.userData._baseH = 0.88;
+      spr.position.set(0, 2.86, 0);
       return { sprite: spr, tex, mat };
     }
 
@@ -13149,7 +13345,7 @@
           }
 
           // 60fps 轻量队友 3D 血条/护盾条与铭牌缩放补偿（零分配）
-          const peerLabelZoom = Math.max(0.46, Math.min(1.42, camDist / 74.0));
+          const peerLabelZoom = Math.max(0.86, Math.min(1.48, camDist / 54.0));
           if (p.nameSprite) {
             const bw = p.nameSprite.userData._baseW || 2.85;
             const bh = p.nameSprite.userData._baseH || 0.54;
@@ -17239,16 +17435,61 @@
       return true;
     }
 
+    function resolveBestRoamLandmark() {
+      // 1. 优先响应当前已选且境界适宜的合法猎区
+      if (cfgPreferredBiomeId) {
+        for (let i = 1; i < LANDMARKS.length; i++) {
+          const lm = LANDMARKS[i];
+          if (lm.id === cfgPreferredBiomeId && !lm.isTown && isBiomeAllowedInWorldMap(lm.id, activeWorldMap) && (lm.reqStage || 0) <= cfgRealmStage + 1) {
+            return lm;
+          }
+        }
+      }
+      // 2. 若主角已在某个合法且境界适宜的野外猎区，直接锁定当前猎区
+      if (!isPointInSafeZone(heroPos.x, heroPos.z)) {
+        const nearLm = getNearestLandmark();
+        if (nearLm && !nearLm.isTown && isBiomeAllowedInWorldMap(nearLm.id, activeWorldMap) && (nearLm.reqStage || 0) <= cfgRealmStage + 1) {
+          return nearLm;
+        }
+      }
+      // 3. 否则从当前大世界允许的猎区中，优先挑选与境界最匹配且最近的适宜猎区
+      let bestLm = null;
+      let bestScore = Infinity;
+      for (let i = 1; i < LANDMARKS.length; i++) {
+        const lm = LANDMARKS[i];
+        if (!lm || lm.isTown || !isBiomeAllowedInWorldMap(lm.id, activeWorldMap)) continue;
+        const req = lm.reqStage || 0;
+        if (req > cfgRealmStage + 1) continue;
+        const dist = Math.hypot(lm.x - heroPos.x, lm.z - heroPos.z);
+        const stageGap = Math.max(0, cfgRealmStage - req);
+        const score = dist + stageGap * 22 + (req > cfgRealmStage ? 45 : 0);
+        if (score < bestScore) {
+          bestScore = score;
+          bestLm = lm;
+        }
+      }
+      if (bestLm) return bestLm;
+      for (let i = 1; i < LANDMARKS.length; i++) {
+        if (!LANDMARKS[i].isTown && isBiomeAllowedInWorldMap(LANDMARKS[i].id, activeWorldMap)) return LANDMARKS[i];
+      }
+      return LANDMARKS[1] || LANDMARKS[0];
+    }
+
     function setAutoRoam(enabled) {
       autoRoam = Boolean(enabled);
+      roamTargetUid = '';
+      roamSweepWp = null;
+      roamSweepPause = 0;
       if (autoRoam) {
         moveTarget = null;
-        if (!isPointInSafeZone(heroPos.x, heroPos.z)) {
-          const nearLm = getNearestLandmark();
+        const lm = resolveBestRoamLandmark();
+        if (lm && !lm.isTown) {
+          const anchorInSame = !isPointInSafeZone(heroPos.x, heroPos.z) && Math.hypot(heroPos.x - lm.x, heroPos.z - lm.z) <= (lm.territoryR || 32) * 0.85;
           roamAnchor = {
-            x: heroPos.x,
-            z: heroPos.z,
-            id: (nearLm && !nearLm.isTown) ? nearLm.id : '',
+            x: anchorInSame ? heroPos.x : lm.x,
+            z: anchorInSame ? heroPos.z : lm.z,
+            id: lm.id,
+            radius: Math.max(ROAM_LEASH_R, Math.min(34, (lm.territoryR || 32) * 0.90)),
           };
         } else {
           roamAnchor = null;
@@ -17605,27 +17846,65 @@
           isFinisher: false,
         };
       }
-      autoSlashCd = 0.92;
+      // sw203: 严格校验真实武器射程（<= 6.6 / Boss <= 7.8），赶路巡航时绝不对空气空挥剑！
       let aim = heroFacing;
-      let bestD2 = 169; // 13 单位内自动锁定最近妖物（优先主动选定目标）
+      let targetInReach = null;
+      let bestD2 = Infinity;
       const manualLock = validateManualLockedMob();
-      if (manualLock) {
+      if (manualLock && manualLock.hp > 0) {
         const mdx = manualLock.x - heroPos.x;
         const mdz = manualLock.z - heroPos.z;
-        if (mdx * mdx + mdz * mdz <= 169) {
+        const md2 = mdx * mdx + mdz * mdz;
+        const maxR = manualLock.isBoss ? 7.8 : 6.6;
+        if (md2 <= maxR * maxR) {
+          targetInReach = manualLock;
           aim = Math.atan2(mdz, mdx);
-          bestD2 = 0;
+          bestD2 = md2;
         }
       }
-      for (let i = 0; i < mobs.length; i++) {
-        const dx = mobs[i].x - heroPos.x;
-        const dz = mobs[i].z - heroPos.z;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < bestD2) {
-          bestD2 = d2;
-          aim = Math.atan2(dz, dx);
+      if (!targetInReach && roamTargetUid) {
+        for (let i = 0; i < mobs.length; i++) {
+          const m = mobs[i];
+          if (!m || m.hp <= 0 || m.uid !== roamTargetUid) continue;
+          const dx = m.x - heroPos.x;
+          const dz = m.z - heroPos.z;
+          const d2 = dx * dx + dz * dz;
+          const maxR = m.isBoss ? 7.8 : 6.6;
+          if (d2 <= maxR * maxR) {
+            targetInReach = m;
+            aim = Math.atan2(dz, dx);
+            bestD2 = d2;
+          }
+          break;
         }
       }
+      if (!targetInReach) {
+        for (let i = 0; i < mobs.length; i++) {
+          const m = mobs[i];
+          if (!m || m.hp <= 0 || isPointInSafeZone(m.x, m.z)) continue;
+          const dx = m.x - heroPos.x;
+          const dz = m.z - heroPos.z;
+          const d2 = dx * dx + dz * dz;
+          const maxR = m.isBoss ? 7.8 : 6.6;
+          if (d2 <= maxR * maxR && d2 < bestD2) {
+            bestD2 = d2;
+            targetInReach = m;
+            aim = Math.atan2(dz, dx);
+          }
+        }
+      }
+      if (!targetInReach) {
+        const specialSlain = { treasure: 0, shield: 0, split: 0 };
+        return {
+          slain: 0, hitCount: 0, specialSlain, shieldBroken: false,
+          hits: 0, kills: 0, specials: specialSlain, hitSpecials: [], cleaveCount: 0,
+          inSafeZone: false,
+          outOfRange: true,
+          comboForm: activeComboForm,
+          isFinisher: false,
+        };
+      }
+      autoSlashCd = 0.92;
       return cleaveDirection(aim, dmg, crit, null, null, vfxOpts);
     }
 
@@ -18779,6 +19058,10 @@
         cfgBossName = String(opts.bossName).trim();
       } else if (cfgBossMode && opts.areaName !== undefined && String(opts.areaName).trim()) {
         cfgBossName = String(opts.areaName).trim();
+      }
+      if (opts.biomeId || opts.regionId) {
+        const pref = String(opts.biomeId || opts.regionId || '').trim();
+        if (pref && pref !== 'sanctum') cfgPreferredBiomeId = pref;
       }
       if (opts.areaSpecies !== undefined) {
         if (Array.isArray(opts.areaSpecies)) {
@@ -24771,38 +25054,42 @@
       const trailVal2d = Number.isFinite(m.hpTrail) ? m.hpTrail : m.hp;
       const trailRatio2d = m.maxHp > 0 ? Math.max(hpRatio, Math.min(1, trailVal2d / m.maxHp)) : 1;
       const isSpecialOrBoss = Boolean(m.isBoss || m.elite || m.specialKind || sp === 'treasure' || sp === 'shield' || sp === 'split' || sp === 'lotus_demon');
-      const bw = Math.max(m.isBoss ? 52 : 34, sc * (m.isBoss ? 1.56 : 1.38));
-      const bh = Math.max(m.isBoss ? 3.8 : 2.8, (m.isBoss ? 4.2 : 3.2) * ps);
-      const by = -sc * (m.isBoss ? 2.32 * bossScale : (sp === 'shield' || sp === 'golem' || sp === 'sword_ghost' || m.elite ? 2.18 : 1.88));
-      ctx.fillStyle = 'rgba(24, 23, 21, 0.78)';
-      ctx.fillRect(-bw * 0.5 - 0.9, by - 0.9, bw + 1.8, bh + 1.8);
-      ctx.fillStyle = '#ebe4d5';
-      ctx.fillRect(-bw * 0.5, by, bw, bh);
-      if (trailRatio2d > hpRatio + 0.005) {
-        ctx.fillStyle = '#f1d494';
-        ctx.fillRect(-bw * 0.5, by, bw * trailRatio2d, bh);
+      const bw = Math.max(m.isBoss ? 58 : 40, sc * (m.isBoss ? 1.62 : 1.44));
+      const bh = Math.max(m.isBoss ? 4.4 : 3.2, (m.isBoss ? 4.8 : 3.6) * ps);
+      const by = 8; // sw203: 血条与无底色名牌统一定位至怪物脚下底部
+      const showHp2d = Boolean(m.isBoss || m.hp < m.maxHp || m === focusedCombatMob || m.aiState === 'chase' || m.aiState === 'engage');
+      if (showHp2d) {
+        ctx.fillStyle = 'rgba(24, 23, 21, 0.80)';
+        ctx.fillRect(-bw * 0.5 - 1, by - 1, bw + 2, bh + 2);
+        ctx.fillStyle = '#ebe4d5';
+        ctx.fillRect(-bw * 0.5, by, bw, bh);
+        if (trailRatio2d > hpRatio + 0.005) {
+          ctx.fillStyle = '#f1d494';
+          ctx.fillRect(-bw * 0.5, by, bw * trailRatio2d, bh);
+        }
+        ctx.fillStyle = m.isBoss ? '#9e2e1d' : (isSpecialOrBoss ? '#8a6f42' : '#9e2e1d');
+        ctx.fillRect(-bw * 0.5, by, bw * hpRatio, bh);
       }
-      ctx.fillStyle = m.isBoss ? '#9e2e1d' : (isSpecialOrBoss ? '#8a6f42' : '#9e2e1d');
-      ctx.fillRect(-bw * 0.5, by, bw * hpRatio, bh);
 
       const npName = m.kingCast?.name || getMobDisplayName(m);
       const npRealm = m.realmName || formatMobRealmLabel(m.realmStage || 0, Boolean(m.elite || m.isBoss));
       const npCanvas = getMobNameplateCanvas(npName, npRealm, isSpecialOrBoss);
+      const npY = showHp2d ? (by + bh + 3) : (by + 1);
       if (npCanvas) {
-        const npH = Math.max(18, Math.min(28, (m.isBoss ? 25 : 21) * ps));
-        const npW = npH * (256 / 44);
-        ctx.drawImage(npCanvas, -npW * 0.5, by - npH - 1.5, npW, npH);
+        const npH = Math.max(22, Math.min(34, (m.isBoss ? 30 : 25) * ps));
+        const npW = npH * (1024 / 172);
+        ctx.drawImage(npCanvas, -npW * 0.5, npY, npW, npH);
       } else {
         const label = npRealm ? `${npName} · ${npRealm}` : npName;
         ctx.save();
-        ctx.font = `italic 700 13.5px ${INK_CALLIGRAPHY_FONT}`;
-        ctx.translate(0, by - 4);
-        ctx.transform(1, 0, -0.07, 1, 0, 0);
+        ctx.font = `800 14.5px ${CLEAR_LABEL_FONT}`;
+        ctx.translate(0, npY + 14);
         ctx.textAlign = 'center';
-        ctx.textBaseline = 'bottom';
-        ctx.shadowColor = 'rgba(244, 239, 228, 0.96)';
-        ctx.shadowBlur = 8;
-        ctx.fillStyle = '#141311';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = 'rgba(252, 249, 242, 0.94)';
+        ctx.strokeText(label, 0, 0);
+        ctx.fillStyle = isSpecialOrBoss ? '#a81d14' : '#141311';
         ctx.fillText(label, 0, 0);
         ctx.restore();
       }
@@ -26209,115 +26496,113 @@
             moveFactor = Math.min(1.0, dist * 0.65);
           }
         } else if (autoRoam) {
-          const inHuntingZone = !isPointInSafeZone(heroPos.x, heroPos.z);
-          if (inHuntingZone && !roamAnchor) {
-            const nearLm = getNearestLandmark();
-            roamAnchor = {
-              x: heroPos.x,
-              z: heroPos.z,
-              id: (nearLm && !nearLm.isTown) ? nearLm.id : '',
-            };
+          // sw203: 四态智能巡航体系（出城选区 -> 粘性锁敌接战 -> 猎区多点巡检 -> 超界归锚）
+          const inSafeNow = isPointInSafeZone(heroPos.x, heroPos.z);
+          if (!roamAnchor || (roamAnchor.id && !isBiomeAllowedInWorldMap(roamAnchor.id, activeWorldMap))) {
+            const bestLm = resolveBestRoamLandmark();
+            if (bestLm && !bestLm.isTown) {
+              roamAnchor = {
+                x: bestLm.x,
+                z: bestLm.z,
+                id: bestLm.id,
+                radius: Math.max(ROAM_LEASH_R, Math.min(34, (bestLm.territoryR || 32) * 0.90)),
+              };
+            }
           }
-          if (inHuntingZone && roamAnchor) {
+          if (roamAnchor) {
+            const anchorR = roamAnchor.radius || ROAM_LEASH_R;
             const adx = roamAnchor.x - heroPos.x;
             const adz = roamAnchor.z - heroPos.z;
             const distFromAnchor = Math.hypot(adx, adz);
-            if (distFromAnchor > ROAM_LEASH_R) {
-              // 超出营地拴绳半径 (ROAM_LEASH_R = 26)：平稳返航至锚点后再索敌，绝不跨区追怪漂移
+
+            if (inSafeNow || distFromAnchor > anchorR + 8.0) {
+              // 处于主城安全区或追怪偏离猎区边界：直线稳步御剑奔赴/回归适宜猎区锚点，绝不乱撞绝境怪
+              roamTargetUid = '';
+              roamSweepWp = null;
               wishX = adx / (distFromAnchor || 1);
               wishZ = adz / (distFromAnchor || 1);
-              moveFactor = 0.92;
+              moveFactor = 0.94;
             } else {
-              // 仅在 ROAM_LEASH_R 营地范围内索敌；优先追击营地内聚宝金蝉，否则锁定最近妖群
+              // 猎区内智能粘性索敌：优先当前锁定/残血目标与聚宝金蝉，严格过滤安全区与超境界绝境怪
               let targetMob = null;
               let bestScore = Infinity;
+              const manualLock = validateManualLockedMob();
               for (let i = 0; i < mobs.length; i++) {
                 const m = mobs[i];
-                if (Math.hypot(m.x - roamAnchor.x, m.z - roamAnchor.z) > ROAM_LEASH_R) continue;
+                if (!m || m.hp <= 0) continue;
+                if (isPointInSafeZone(m.x, m.z)) continue;
+                if (!m.isBoss && (m.reqStage || 0) > cfgRealmStage + 1) continue;
+                const dAnchor = Math.hypot(m.x - roamAnchor.x, m.z - roamAnchor.z);
+                if (dAnchor > anchorR + 6.0) continue;
                 const d = Math.hypot(m.x - heroPos.x, m.z - heroPos.z);
-                const score = (m.species === 'treasure' && d < ROAM_LEASH_R) ? d * 0.42 : d;
+                let score = d;
+                if (manualLock && m === manualLock) score *= 0.35;
+                else if (roamTargetUid && m.uid === roamTargetUid) score *= 0.55;
+                if (m.hp < m.maxHp) score *= 0.76;
+                if (m.species === 'treasure' && d < 18.0) score *= 0.48;
                 if (score < bestScore) {
                   bestScore = score;
                   targetMob = m;
                 }
               }
               if (targetMob) {
+                roamTargetUid = targetMob.uid || '';
+                roamSweepWp = null;
+                roamSweepPause = 0;
                 const dx = targetMob.x - heroPos.x;
                 const dz = targetMob.z - heroPos.z;
                 const dist = Math.hypot(dx, dz) || 1;
-                if (dist <= 5.2) {
+                if (dist <= 5.6) {
                   hasCombatFaceTarget = true;
                   combatFaceX = targetMob.x;
                   combatFaceZ = targetMob.z;
                 }
-                if (dist > 3.9) {
+                if (dist > 3.7) {
                   wishX = dx / dist;
                   wishZ = dz / dist;
-                  moveFactor = 0.90;
-                } else if (dist < 1.8) {
+                  moveFactor = 0.88;
+                } else if (dist < 1.85) {
                   wishX = -dx / dist;
                   wishZ = -dz / dist;
-                  moveFactor = 0.28;
+                  moveFactor = 0.24;
                 } else {
-                  // 1.8 <= dist <= 3.9：稳立对峙（STAND FIRM）
+                  // 1.85 <= dist <= 3.7：稳立对峙挥剑，绝不原地乱晃
                   wishX = 0;
                   wishZ = 0;
                   moveFactor = 0;
                 }
               } else {
-                // 营地内暂无妖物：围绕锚点 10 单位内轻巡候刷，不离区远走
-                const patrolAng = clockTime * 0.42;
-                const patrolR = 7.5;
-                const px = roamAnchor.x + Math.cos(patrolAng) * patrolR;
-                const pz = roamAnchor.z + Math.sin(patrolAng) * patrolR;
-                const pdx = px - heroPos.x;
-                const pdz = pz - heroPos.z;
-                const pdist = Math.hypot(pdx, pdz);
-                if (pdist > 1.2) {
-                  wishX = pdx / pdist;
-                  wishZ = pdz / pdist;
-                  moveFactor = Math.min(0.62, pdist * 0.18);
-                } else {
+                // 猎区当前清场空窗：多点慢步巡检（停顿观望 -> 移往下一生态点位，告别原地打转）
+                roamTargetUid = '';
+                if (roamSweepPause > 0) {
+                  roamSweepPause = Math.max(0, roamSweepPause - dt);
                   wishX = 0;
                   wishZ = 0;
                   moveFactor = 0;
+                } else {
+                  if (!roamSweepWp) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const rad = 6.0 + Math.random() * Math.max(6.0, anchorR * 0.55);
+                    roamSweepWp = clampMobOutsideTown({
+                      x: roamAnchor.x + Math.cos(ang) * rad,
+                      z: roamAnchor.z + Math.sin(ang) * rad,
+                    });
+                  }
+                  const pdx = roamSweepWp.x - heroPos.x;
+                  const pdz = roamSweepWp.z - heroPos.z;
+                  const pdist = Math.hypot(pdx, pdz);
+                  if (pdist <= 1.5) {
+                    roamSweepWp = null;
+                    roamSweepPause = 0.9 + Math.random() * 0.8;
+                    wishX = 0;
+                    wishZ = 0;
+                    moveFactor = 0;
+                  } else {
+                    wishX = pdx / pdist;
+                    wishZ = pdz / pdist;
+                    moveFactor = Math.min(0.66, Math.max(0.32, pdist * 0.14));
+                  }
                 }
-              }
-            }
-          } else if (mobs.length > 0) {
-            // 自动巡山御剑兜底逻辑
-            let targetMob = null;
-            let bestScore = Infinity;
-            for (let i = 0; i < mobs.length; i++) {
-              const m = mobs[i];
-              const d = Math.hypot(m.x - heroPos.x, m.z - heroPos.z);
-              const score = (m.species === 'treasure' && d < 38) ? d * 0.42 : d;
-              if (score < bestScore) {
-                bestScore = score;
-                targetMob = m;
-              }
-            }
-            if (targetMob) {
-              const dx = targetMob.x - heroPos.x;
-              const dz = targetMob.z - heroPos.z;
-              const dist = Math.hypot(dx, dz) || 1;
-              if (dist <= 5.2) {
-                hasCombatFaceTarget = true;
-                combatFaceX = targetMob.x;
-                combatFaceZ = targetMob.z;
-              }
-              if (dist > 3.9) {
-                wishX = dx / dist;
-                wishZ = dz / dist;
-                moveFactor = 0.90;
-              } else if (dist < 1.8) {
-                wishX = -dx / dist;
-                wishZ = -dz / dist;
-                moveFactor = 0.28;
-              } else {
-                wishX = 0;
-                wishZ = 0;
-                moveFactor = 0;
               }
             }
           }
@@ -26739,27 +27024,58 @@
       const frozen = mobFreezeTimer > 0;
       const slowMult = mobSlowTimer > 0 ? 0.35 : 1.0;
 
+      // sw203: 严格分区生态配额补刷体系（主城安全区零堆怪；当前猎区稳定保底 8 只；满员自动回收最远视外散怪）
       if (!encounter) respawnTimer += dt;
-      if (!encounter && mobs.length < MAX_MOBS && respawnTimer >= nextRespawnInterval) {
+      if (!encounter && respawnTimer >= nextRespawnInterval) {
         respawnTimer = 0;
-        nextRespawnInterval = 4.5 + Math.random() * 2.0; // 4.5s~6.5s 舒缓补刷，留出斩杀后水墨消散与灵珠归鞘的停顿感
-        let nearCount = 0;
-        for (let i = 0; i < mobs.length; i++) {
-          const d = Math.hypot(mobs[i].x - heroPos.x, mobs[i].z - heroPos.z);
-          if (d <= 26.0) nearCount++;
-        }
-        if (nearCount < 5) {
-          spawnPackNearHero(Math.min(2, 5 - nearCount));
-        } else {
-          const allowedOuter = [];
-          for (let li = 1; li < LANDMARKS.length; li++) {
-            if (isBiomeAllowedInWorldMap(LANDMARKS[li].id, activeWorldMap)) allowedOuter.push(li);
+        nextRespawnInterval = 2.6 + Math.random() * 1.4;
+        const heroInSafe = dangerState.inTown;
+        const activeLm = (!heroInSafe && dangerState.curLandmark && !dangerState.curLandmark.isTown && isBiomeAllowedInWorldMap(dangerState.curLandmark.id, activeWorldMap))
+          ? dangerState.curLandmark
+          : null;
+
+        let spawnedAny = false;
+        if (activeLm) {
+          const activeCount = countZoneMobsByLandmark(activeLm.id, false);
+          const ACTIVE_QUOTA = 8;
+          if (activeCount < ACTIVE_QUOTA) {
+            // 若全图已满员但当前猎区缺怪，自动回收最远处且未接战的非 Boss 怪，确保当前猎区绝不“断怪”
+            if (mobs.length >= MAX_MOBS) {
+              let farIdx = -1;
+              let farDist = 85.0;
+              for (let mi = 0; mi < mobs.length; mi++) {
+                const fm = mobs[mi];
+                if (!fm || fm.isBoss || fm.homeLandmarkId === activeLm.id || fm === lockedTargetMob) continue;
+                const fd = Math.hypot(fm.x - heroPos.x, fm.z - heroPos.z);
+                if (fd > farDist) { farDist = fd; farIdx = mi; }
+              }
+              if (farIdx >= 0) removeMobAt(farIdx);
+            }
+            if (mobs.length < MAX_MOBS) {
+              const need = Math.min(2, ACTIVE_QUOTA - activeCount, MAX_MOBS - mobs.length);
+              spawnPackNearHero(need);
+              spawnedAny = true;
+            }
           }
-          const outerIdx = allowedOuter.length > 0
-            ? allowedOuter[Math.floor(Math.random() * allowedOuter.length)]
-            : (1 + Math.floor(Math.random() * Math.max(1, LANDMARKS.length - 1)));
-          waveSpawnCounter += 1;
-          spawnWorldMob(outerIdx, (waveSpawnCounter % 2 === 0) ? '__wave_elite__' : null, false);
+        }
+
+        // 外围各合法猎区生态均衡保底（每区至少 5 只；主角身处主城时只安静维护远方猎区，绝不往城边刷怪）
+        if (!spawnedAny && mobs.length < MAX_MOBS) {
+          let bestIdx = -1;
+          let lowestCount = 5;
+          for (let li = 1; li < LANDMARKS.length; li++) {
+            const candLm = LANDMARKS[li];
+            if (!candLm || candLm.isTown || !isBiomeAllowedInWorldMap(candLm.id, activeWorldMap)) continue;
+            const cnt = countZoneMobsByLandmark(candLm.id, false);
+            if (cnt < lowestCount) {
+              lowestCount = cnt;
+              bestIdx = li;
+            }
+          }
+          if (bestIdx >= 0) {
+            waveSpawnCounter += 1;
+            spawnWorldMob(bestIdx, (waveSpawnCounter % 5 === 0) ? '__wave_elite__' : null, false);
+          }
         }
       }
 
@@ -26768,25 +27084,43 @@
         const m = mobs[i];
         const sp = m.species || 'bamboo_puppet';
         const gait = root.InkWilds?.gait[sp];
+        const prevMobX = m.x;
+        const prevMobZ = m.z;
         const dxH = heroPos.x - m.x;
         const dzH = heroPos.z - m.z;
         const distH = Math.hypot(dxH, dzH) || 1;
+        const homeR = m.homeTerritoryR || 32;
+        const mobDistHome = Math.hypot(m.x - (m.homeX ?? m.x), m.z - (m.homeZ ?? m.z));
+        const heroDistHome = Math.hypot(heroPos.x - (m.homeX ?? m.x), heroPos.z - (m.homeZ ?? m.z));
+        const leashR = m.isFieldBoss ? 34.0 : Math.min(34.0, Math.max(22.0, homeR * 0.96));
 
-        // 远距 60fps 裁剪：距主角 > 58（妖王 > 72）单位的妖物隐藏 3D 网格、跳过高频动画，每 4 帧做轻量巡逻
-        if (distH > (m.isBoss ? 72.0 : 58.0)) {
+        // 远距 60fps 裁剪：距主角 > 60（妖王 > 76）单位的妖物隐藏 3D 网格，按静息/轻步巡逻低频更新
+        if (distH > (m.isBoss ? 76.0 : 60.0)) {
           if (!mode2D && m.mesh) m.mesh.visible = false;
+          m.moveSpeedNow = 0;
           if (((frameCounter + i) & 3) === 0 && !frozen) {
             const dt4 = dt * 4.0;
-            m.patrolAng += m.patrolDir * 0.25 * dt4;
-            const px = m.homeX + Math.cos(m.patrolAng) * m.patrolRad;
-            const pz = m.homeZ + Math.sin(m.patrolAng) * m.patrolRad;
-            const pdx = px - m.x;
-            const pdz = pz - m.z;
-            const pd = Math.hypot(pdx, pdz) || 1;
-            if (pd > 0.4) {
-              const step = Math.min(pd, m.speed * 0.42 * slowMult * dt4);
-              m.x += (pdx / pd) * step;
-              m.z += (pdz / pd) * step;
+            m.stateTimer = (m.stateTimer || 0) - dt4;
+            if (m.aiState === 'patrol' && Number.isFinite(m.wpX) && Number.isFinite(m.wpZ)) {
+              const pdx = m.wpX - m.x;
+              const pdz = m.wpZ - m.z;
+              const pd = Math.hypot(pdx, pdz);
+              if (pd > 0.8 && m.stateTimer > 0) {
+                const step = Math.min(pd, m.speed * 0.34 * slowMult * dt4);
+                m.x += (pdx / pd) * step;
+                m.z += (pdz / pd) * step;
+              } else {
+                m.aiState = 'idle';
+                m.stateTimer = 2.4 + Math.random() * 3.0;
+              }
+            } else if (m.stateTimer <= 0) {
+              const wAng = Math.random() * Math.PI * 2;
+              const wRad = 3.5 + Math.random() * Math.max(5.0, homeR * 0.56);
+              const wp = clampMobOutsideTown({ x: (m.homeX ?? m.x) + Math.cos(wAng) * wRad, z: (m.homeZ ?? m.z) + Math.sin(wAng) * wRad });
+              m.wpX = wp.x;
+              m.wpZ = wp.z;
+              m.aiState = 'patrol';
+              m.stateTimer = 5.0 + Math.random() * 4.0;
             }
             if (!m.isBoss || m.isFieldBoss) {
               clampMobOutsideTown(m);
@@ -26798,15 +27132,13 @@
         }
 
         if (!mode2D && m.mesh && !m.mesh.visible) m.mesh.visible = true;
-        let lookX = m.x + dxH;
-        let lookZ = m.z + dzH;
+        let lookX = m.x + Math.cos(m.facing || 0) * 2.0;
+        let lookZ = m.z + Math.sin(m.facing || 0) * 2.0;
 
         const isHighTierMob = m.isFieldBoss || (!m.isBoss && (m.reqStage || 0) >= 1);
         let highTierCanChase = true;
         if (isHighTierMob) {
           const heroROrig = Math.hypot(heroPos.x, heroPos.z);
-          const heroDistHome = Math.hypot(heroPos.x - m.homeX, heroPos.z - m.homeZ);
-          const leashR = m.isFieldBoss ? 36.0 : HIGH_TIER_LEASH_R;
           if (heroROrig < HIGH_TIER_ORIGIN_MIN_R || heroDistHome > leashR) {
             highTierCanChase = false;
           }
@@ -26816,62 +27148,75 @@
         if (m.hitRecoil > 0) m.hitRecoil = Math.max(0, m.hitRecoil - dt / 0.14);
         if (m.atkLunge > 0) m.atkLunge = Math.max(0, m.atkLunge - dt);
 
+        // sw203: 严格五态妖兽 AI（idle 静息 / patrol 缓步巡游 / chase 索敌追击 / engage 稳立交锋 / return 脱战归巢）
+        const aggroDist = m.isFieldBoss ? 22.0 : (m.isBoss ? 32.0 : (m.elite ? 13.5 : 11.5));
+        const canEngageHero = sp !== 'treasure'
+          && heroDeadTimer <= 0
+          && ((m.isBoss && !m.isFieldBoss) || (!dangerState.inTown && highTierCanChase && heroDistHome <= leashR && mobDistHome <= leashR + 4.5));
+
         if (!frozen && m.recoilTimer <= 0 && !(m.windupTimer > 0)) {
-          if (sp === 'treasure' && distH < 15.5) {
-            // 聚宝金蝉：靠近时疾窜逃离并洒落金砂微粒
-            const fleeAng = Math.atan2(-dzH, -dxH) + Math.sin(clockTime * 2.6 + m.phase) * 0.65;
+          if (sp === 'treasure' && distH < 15.0 && !dangerState.inTown) {
+            m.aiState = 'chase';
+            const fleeAng = Math.atan2(-dzH, -dxH) + Math.sin(clockTime * 1.9 + m.phase) * 0.45;
             const fx = Math.cos(fleeAng);
             const fz = Math.sin(fleeAng);
-            m.x += fx * m.speed * slowMult * dt;
-            m.z += fz * m.speed * slowMult * dt;
+            m.x += fx * m.speed * 0.88 * slowMult * dt;
+            m.z += fz * m.speed * 0.88 * slowMult * dt;
             lookX = m.x + fx * 2.0;
             lookZ = m.z + fz * 2.0;
             if (((frameCounter + i) & 15) === 0) {
               spawnParticles(m.x, m.y + 0.55, m.z, 1, '#ffe47a', '#d9a12b', 0.45, false);
             }
-          } else if (distH < (m.isFieldBoss ? 24.0 : (m.isBoss ? 32.0 : 12.5)) && sp !== 'treasure' && ((m.isBoss && !m.isFieldBoss) || (!dangerState.inTown && highTierCanChase)) && heroDeadTimer <= 0) {
-            // 索敌接战：逼近至近战停步圈后稳立固定迎敌（带迟滞区间，彻底消除绕圈打转）
+          } else if (m.aiState === 'return') {
+            m.combatLocked = false;
+            const hdx = (m.homeX ?? m.x) - m.x;
+            const hdz = (m.homeZ ?? m.z) - m.z;
+            const hd = Math.hypot(hdx, hdz) || 1;
+            if (hd <= 6.5) {
+              m.aiState = 'idle';
+              m.stateTimer = 2.0 + Math.random() * 2.6;
+              m.idleLookAng = Math.random() * Math.PI * 2;
+            } else {
+              const step = Math.min(hd, m.speed * 0.72 * slowMult * dt);
+              m.x += (hdx / hd) * step;
+              m.z += (hdz / hd) * step;
+              lookX = m.homeX;
+              lookZ = m.homeZ;
+              if (m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.04 * dt);
+            }
+          } else if (canEngageHero && (distH < aggroDist || m.aiState === 'chase' || m.aiState === 'engage')) {
             const engageDist = m.isBoss ? 3.55 : 2.35;
-            const reChaseDist = engageDist + 1.05;
+            const reChaseDist = engageDist + 1.2;
             if (distH <= engageDist) m.combatLocked = true;
             else if (distH > reChaseDist) m.combatLocked = false;
 
             if (!m.combatLocked && distH > engageDist) {
+              m.aiState = 'chase';
               const baseAng = Math.atan2(dzH, dxH);
-              const weaveFade = Math.max(0, Math.min(1, (distH - engageDist) / 4.2));
+              const weaveFade = Math.max(0, Math.min(1, (distH - engageDist) / 4.5));
               let moveAng = baseAng;
-              let spdMult = 1.0;
+              let spdMult = 0.88;
               if (gait) {
-                const pulse = Math.sin(clockTime * (gait === 'glide' ? 2.1 : 3.7) + m.phase);
+                const pulse = Math.sin(clockTime * (gait === 'glide' ? 1.5 : 2.4) + m.phase);
                 if (gait === 'weave') {
-                  moveAng += pulse * .44 * weaveFade;
-                  spdMult = 1.12;
+                  moveAng += pulse * 0.28 * weaveFade;
+                  spdMult = 0.94;
                 } else if (gait === 'glide') {
-                  moveAng += pulse * .28 * weaveFade;
-                  spdMult = 1 + .23 * pulse;
+                  moveAng += pulse * 0.20 * weaveFade;
+                  spdMult = 0.88 + 0.14 * pulse;
                 } else if (gait === 'rush') {
-                  spdMult = pulse > .54 ? 1.57 : .78;
+                  spdMult = pulse > 0.60 ? 1.24 : 0.74;
                 } else {
-                  spdMult = .84;
+                  spdMult = 0.80;
                 }
-                if (m.awakened) spdMult *= 1.14;
-              } else if (sp === 'bamboo_puppet') {
-                spdMult = Math.sin(clockTime * 3.0 + m.phase) > 0.65 ? 1.45 : 0.82;
-              } else if (sp === 'flame_fox') {
-                moveAng += Math.sin(clockTime * 4.2 + m.phase) * 0.28 * weaveFade;
-                spdMult = 1.12;
-              } else if (sp === 'ink_toad') {
-                spdMult = Math.abs(Math.sin(clockTime * 4.8 + m.phase)) > 0.25 ? 1.25 : 0.42;
-              } else if (sp === 'spider_demon') {
-                moveAng += Math.sin(clockTime * 5.0 + m.phase) * 0.20 * weaveFade;
-                spdMult = 1.15;
+                if (m.awakened) spdMult *= 1.10;
+              } else if (sp === 'flame_fox' || sp === 'spider_demon') {
+                moveAng += Math.sin(clockTime * 2.5 + m.phase) * 0.18 * weaveFade;
+                spdMult = 0.96;
               } else if (sp === 'boar_demon') {
-                spdMult = Math.sin(clockTime * 2.8 + m.phase) > 0.55 ? 1.75 : 0.85;
-              } else if (sp === 'serpent_demon') {
-                moveAng += Math.sin(clockTime * 3.8 + m.phase) * 0.24 * weaveFade;
-                spdMult = 1.06;
+                spdMult = Math.sin(clockTime * 2.0 + m.phase) > 0.62 ? 1.28 : 0.78;
               } else if (sp === 'golem') {
-                spdMult = 0.88;
+                spdMult = 0.76;
               }
               const mxDir = Math.cos(moveAng);
               const mzDir = Math.sin(moveAng);
@@ -26883,9 +27228,9 @@
               lookX = heroPos.x;
               lookZ = heroPos.z;
             } else {
-              // 接战稳立：原地正对主角出招，绝不绕圈；仅在过近重叠时微退半步
-              if (distH < (m.isBoss ? 2.05 : 1.35)) {
-                const sep = m.speed * 0.32 * dt;
+              m.aiState = 'engage';
+              if (distH < (m.isBoss ? 2.05 : 1.38)) {
+                const sep = m.speed * 0.28 * dt;
                 m.x -= (dxH / distH) * sep;
                 m.z -= (dzH / distH) * sep;
               }
@@ -26893,20 +27238,45 @@
               lookZ = heroPos.z;
             }
           } else {
-            m.combatLocked = false;
-            // 地标周边悠闲巡逻
-            m.patrolAng += m.patrolDir * 0.28 * dt;
-            const px = m.homeX + Math.cos(m.patrolAng) * m.patrolRad;
-            const pz = m.homeZ + Math.sin(m.patrolAng) * m.patrolRad;
-            const pdx = px - m.x;
-            const pdz = pz - m.z;
-            const pd = Math.hypot(pdx, pdz) || 1;
-            if (pd > 0.3) {
-              const step = Math.min(pd, m.speed * 0.45 * slowMult * dt);
-              m.x += (pdx / pd) * step;
-              m.z += (pdz / pd) * step;
-              lookX = px;
-              lookZ = pz;
+            // 脱战判断：若先前处于追击/接战且离巢较远，平稳归巢；否则在领地内「静息 ↔ 缓步巡游」自然交替
+            if ((m.aiState === 'chase' || m.aiState === 'engage') && mobDistHome > homeR * 0.72) {
+              m.aiState = 'return';
+              m.combatLocked = false;
+            } else {
+              m.combatLocked = false;
+              m.stateTimer = (m.stateTimer || 0) - dt;
+              if (m.aiState === 'patrol') {
+                const pdx = (m.wpX ?? m.x) - m.x;
+                const pdz = (m.wpZ ?? m.z) - m.z;
+                const pd = Math.hypot(pdx, pdz);
+                if (pd <= 0.75 || m.stateTimer <= 0) {
+                  m.aiState = 'idle';
+                  m.stateTimer = 2.4 + Math.random() * 3.0;
+                  m.idleLookAng = (m.facing || 0) + (Math.random() - 0.5) * 1.6;
+                } else {
+                  const step = Math.min(pd, m.speed * 0.36 * slowMult * dt);
+                  m.x += (pdx / pd) * step;
+                  m.z += (pdz / pd) * step;
+                  lookX = m.wpX;
+                  lookZ = m.wpZ;
+                }
+              } else {
+                m.aiState = 'idle';
+                lookX = m.x + Math.cos(m.idleLookAng ?? m.facing ?? 0) * 2.0;
+                lookZ = m.z + Math.sin(m.idleLookAng ?? m.facing ?? 0) * 2.0;
+                if (m.stateTimer <= 0) {
+                  const wAng = Math.random() * Math.PI * 2;
+                  const wRad = 3.5 + Math.random() * Math.max(5.5, homeR * 0.62);
+                  const wp = clampMobOutsideTown({
+                    x: (m.homeX ?? m.x) + Math.cos(wAng) * wRad,
+                    z: (m.homeZ ?? m.z) + Math.sin(wAng) * wRad,
+                  });
+                  m.wpX = wp.x;
+                  m.wpZ = wp.z;
+                  m.aiState = 'patrol';
+                  m.stateTimer = 5.2 + Math.random() * 4.2;
+                }
+              }
             }
           }
         }
@@ -27042,21 +27412,32 @@
         }
         if (encounter) constrainToDomain(m, 1.45);
         m.y = encounter ? encounter.origin.y : terrainHeight(m.x, m.z);
-        m.facing = Math.atan2(lookZ - m.z, lookX - m.x);
+        // 平滑转向，告别瞬间 180° 僵硬掉头；同时记录真实瞬时移速供 3D 动作自然耦合
+        const targetFacing = Math.atan2(lookZ - m.z, lookX - m.x);
+        if (!Number.isFinite(m.facing)) m.facing = targetFacing;
+        let fDiff = targetFacing - m.facing;
+        while (fDiff > Math.PI) fDiff -= Math.PI * 2;
+        while (fDiff < -Math.PI) fDiff += Math.PI * 2;
+        const turnRate = (m.aiState === 'engage' || m.aiState === 'chase') ? 10.5 : 4.2;
+        m.facing += fDiff * (1 - Math.exp(-turnRate * dt));
+        const frameMove = Math.hypot(m.x - prevMobX, m.z - prevMobZ);
+        m.moveSpeedNow = frameMove / Math.max(0.008, dt);
 
+        // sw203: 自然沉稳的律动幅度（静息几乎不弹跳，缓步轻摆，仅追击/攻击时显敏捷张力）
+        const bobScale = m.aiState === 'idle' ? 0.16 : (m.aiState === 'patrol' ? 0.45 : 0.88);
         let bob = 0;
         if (!frozen) {
-          if (gait === 'glide') bob = .29 + Math.sin(clockTime * 2.7 + m.phase) * .18;
-          else if (sp === 'ink_toad') bob = Math.abs(Math.sin(clockTime * 4.8 + m.phase)) * 0.54;
-          else if (sp === 'treasure') bob = Math.abs(Math.sin(clockTime * 7.8 + m.phase)) * 0.34;
-          else if (sp === 'flame_fox') bob = Math.abs(Math.sin(clockTime * 6.8 + m.phase)) * 0.22;
-          else if (sp === 'spider_demon') bob = Math.abs(Math.sin(clockTime * 11.0 + m.phase)) * 0.08;
-          else if (sp === 'boar_demon') bob = Math.abs(Math.sin(clockTime * 6.2 + m.phase)) * 0.14;
-          else if (sp === 'serpent_demon') bob = 0.06 + Math.sin(clockTime * 3.4 + m.phase) * 0.06;
-          else if (sp === 'frost_wraith') bob = 0.24 + Math.sin(clockTime * 3.0 + m.phase) * 0.14;
-          else if (sp === 'split' || sp === 'mini') bob = 0.26 + Math.sin(clockTime * 5.6 + m.phase) * 0.16;
-          else if (sp === 'golem') bob = Math.abs(Math.sin(clockTime * 2.2 + m.phase)) * 0.08;
-          else bob = Math.sin(clockTime * 3.6 + m.phase) * 0.09;
+          if (gait === 'glide') bob = 0.24 + Math.sin(clockTime * 1.85 + m.phase) * 0.13;
+          else if (sp === 'ink_toad') bob = Math.abs(Math.sin(clockTime * 2.8 + m.phase)) * 0.36 * bobScale;
+          else if (sp === 'treasure') bob = Math.abs(Math.sin(clockTime * 4.4 + m.phase)) * 0.24 * bobScale;
+          else if (sp === 'flame_fox') bob = Math.abs(Math.sin(clockTime * 3.8 + m.phase)) * 0.16 * bobScale;
+          else if (sp === 'spider_demon') bob = Math.abs(Math.sin(clockTime * 5.2 + m.phase)) * 0.06 * bobScale;
+          else if (sp === 'boar_demon') bob = Math.abs(Math.sin(clockTime * 3.6 + m.phase)) * 0.11 * bobScale;
+          else if (sp === 'serpent_demon') bob = 0.04 + Math.sin(clockTime * 2.1 + m.phase) * 0.04;
+          else if (sp === 'frost_wraith') bob = 0.20 + Math.sin(clockTime * 1.9 + m.phase) * 0.10;
+          else if (sp === 'split' || sp === 'mini') bob = 0.22 + Math.sin(clockTime * 3.0 + m.phase) * 0.11;
+          else if (sp === 'golem') bob = Math.abs(Math.sin(clockTime * 1.6 + m.phase)) * 0.06 * bobScale;
+          else bob = Math.sin(clockTime * 2.2 + m.phase) * 0.06 * bobScale;
         }
         m.bob = bob;
 
@@ -27085,12 +27466,8 @@
           }
           const recoilAmt = (m.hitRecoil || 0) * (m.hitRecoil || 0) + (m.hitSquash || 0) * 0.75;
 
-          // 精准对齐模型局部 +Z 朝向移动/战斗目标方向（InkMob3D 模型朝 +Z）
-          const faceDx = lookX - m.x;
-          const faceDz = lookZ - m.z;
-          const faceYaw = (faceDx * faceDx + faceDz * faceDz) > 1e-5
-            ? Math.atan2(faceDx, faceDz)
-            : Math.atan2(Math.cos(m.facing || 0), Math.sin(m.facing || 0));
+          // 精准对齐模型局部 +Z 朝向（沿用已平滑插值的 m.facing，彻底消除突兀抖头）
+          const faceYaw = Math.atan2(Math.cos(m.facing || 0), Math.sin(m.facing || 0));
 
           m.mesh.position.set(m.x, m.y + bob + windupLift, m.z);
           m.mesh.rotation.set(0, faceYaw, 0);
@@ -27189,34 +27566,39 @@
             ud.telegraphRing.visible = false;
           }
           if (ud.foxTails && !frozen) {
+            const tailRate = (m.aiState === 'chase' || m.aiState === 'engage') ? 4.4 : 2.6;
             for (let ti = 0; ti < ud.foxTails.length; ti++) {
               const ft = ud.foxTails[ti];
-              ft.pivot.rotation.y = ft.baseRotY + Math.sin(clockTime * 7.6 + m.phase + ti * 0.55) * 0.28;
-              ft.pivot.rotation.x = ft.baseRotX + Math.cos(clockTime * 5.2 + m.phase + ti * 0.42) * 0.10;
+              ft.pivot.rotation.y = ft.baseRotY + Math.sin(clockTime * tailRate + m.phase + ti * 0.55) * 0.24;
+              ft.pivot.rotation.x = ft.baseRotX + Math.cos(clockTime * (tailRate * 0.72) + m.phase + ti * 0.42) * 0.08;
             }
           }
           if (ud.spiderLegs && !frozen) {
+            const legRate = m.moveSpeedNow > 0.2 ? 5.8 : 1.8;
+            const legAmp = m.moveSpeedNow > 0.2 ? 0.22 : 0.05;
             for (let li = 0; li < ud.spiderLegs.length; li++) {
               const sl = ud.spiderLegs[li];
-              sl.pivot.rotation.y = sl.baseRotY + Math.sin(clockTime * 11.2 + m.phase + sl.phase) * 0.26;
-              sl.pivot.rotation.z = sl.baseRotZ + Math.cos(clockTime * 11.2 + m.phase + sl.phase) * 0.14;
+              sl.pivot.rotation.y = sl.baseRotY + Math.sin(clockTime * legRate + m.phase + sl.phase) * legAmp;
+              sl.pivot.rotation.z = sl.baseRotZ + Math.cos(clockTime * legRate + m.phase + sl.phase) * (legAmp * 0.55);
             }
           }
           if (ud.serpentSegs && !frozen) {
+            const serpRate = m.moveSpeedNow > 0.2 ? 3.4 : 1.8;
             for (let si = 0; si < ud.serpentSegs.length; si++) {
               const seg = ud.serpentSegs[si];
-              const w = clockTime * 5.4 + m.phase - si * 1.15;
-              seg.position.x = Math.sin(w) * (0.10 + si * 0.11);
-              seg.rotation.y = Math.cos(w) * (0.20 + si * 0.06);
+              const w = clockTime * serpRate + m.phase - si * 1.15;
+              seg.position.x = Math.sin(w) * (0.08 + si * 0.09);
+              seg.rotation.y = Math.cos(w) * (0.16 + si * 0.05);
             }
           }
           if (ud.demonWings && !frozen) {
-            const flap = Math.sin(clockTime * 8.4 + m.phase);
-            const sweep = Math.cos(clockTime * 8.4 + m.phase);
+            const wingRate = (m.aiState === 'chase' || m.aiState === 'engage') ? 5.2 : 3.4;
+            const flap = Math.sin(clockTime * wingRate + m.phase);
+            const sweep = Math.cos(clockTime * wingRate + m.phase);
             for (let wi = 0; wi < ud.demonWings.length; wi++) {
               const dw = ud.demonWings[wi];
-              dw.pivot.rotation.z = dw.side * (0.16 + flap * 0.46);
-              dw.pivot.rotation.y = -dw.side * (0.12 + sweep * 0.18);
+              dw.pivot.rotation.z = dw.side * (0.16 + flap * 0.38);
+              dw.pivot.rotation.y = -dw.side * (0.10 + sweep * 0.15);
             }
           }
           if (ud.golemFists && !frozen) {
@@ -27273,22 +27655,32 @@
               }
             }
           }
-          // 60fps 零分配水墨血条/铭牌朝向相机更新 + 镜头缩放恒定屏显尺寸补偿
+          // sw203: 怪物脚下底部铭牌与血条朝向更新（锚定贴地不随弹跳乱晃，放大清晰，未交战满血怪隐去血条仅留清爽脚下字）
           if (ud.hpBarGroup && ud.hpFillMesh) {
-            if (distH < 42.0 && camera && _qInv) {
+            if (distH < 48.0 && camera && _qInv) {
               ud.hpBarGroup.visible = true;
+              const footY = -(bob + windupLift) / Math.max(0.45, baseSc) + 0.04;
+              ud.hpBarGroup.position.set(0, footY, 0);
               _qInv.copy(m.mesh.quaternion).invert().multiply(camera.quaternion);
               ud.hpBarGroup.quaternion.copy(_qInv);
-              const labelZoomComp = Math.max(0.46, Math.min(1.42, camDist / 74.0));
-              const popSc = (ud.hpBarBaseScale || ((m.isBoss ? 1.24 : (m.elite ? 1.08 : 1.0)) / Math.max(0.5, baseSc))) * labelZoomComp * (1.0 + (m.hpBarPop || 0) * 0.14);
+              const labelZoomComp = Math.max(0.88, Math.min(1.52, camDist / 54.0));
+              const popSc = (ud.hpBarBaseScale || ((m.isBoss ? 1.24 : (m.elite ? 1.08 : 1.02)) / Math.max(0.5, baseSc))) * labelZoomComp * (1.0 + (m.hpBarPop || 0) * 0.14);
               ud.hpBarGroup.scale.setScalar(popSc);
+              const showBar = Boolean(m.isBoss || m.hp < m.maxHp || m === focusedCombatMob || m.aiState === 'chase' || m.aiState === 'engage');
+              if (ud.hpFrameMesh) ud.hpFrameMesh.visible = showBar;
+              if (ud.hpBgMesh) ud.hpBgMesh.visible = showBar;
+              if (ud.hpTrailMesh) ud.hpTrailMesh.visible = showBar;
+              ud.hpFillMesh.visible = showBar;
+              if (ud.nameplateMesh) {
+                ud.nameplateMesh.position.y = showBar ? -0.78 : -0.44;
+              }
               const ratio = m.maxHp > 0 ? Math.max(0.001, Math.min(1, m.hp / m.maxHp)) : 1;
               ud.hpFillMesh.scale.x = ratio;
-              ud.hpFillMesh.position.x = -(1 - ratio) * 0.67;
+              ud.hpFillMesh.position.x = -(1 - ratio) * 0.75;
               if (ud.hpTrailMesh) {
                 const tRatio = m.maxHp > 0 ? Math.max(ratio, Math.min(1, (m.hpTrail ?? m.hp) / m.maxHp)) : 1;
                 ud.hpTrailMesh.scale.x = tRatio;
-                ud.hpTrailMesh.position.x = -(1 - tRatio) * 0.67;
+                ud.hpTrailMesh.position.x = -(1 - tRatio) * 0.75;
               }
             } else {
               ud.hpBarGroup.visible = false;
@@ -27301,8 +27693,8 @@
       focusedCombatMob = resolveFocusedCombatMob();
       if (!mode2D) {
         updateCombatFeelVfx3D();
-        // sw180: 主城建筑与地标匾额按 camDist 补偿缩放，放大缩小镜头时保持舒适稳定的屏显尺寸
-        const plaqueZoom = Math.max(0.46, Math.min(1.42, camDist / 74.0));
+        // sw203: 主城建筑与地标匾额按 camDist 补偿缩放，调大基准尺寸确保远近皆清晰
+        const plaqueZoom = Math.max(0.88, Math.min(1.48, camDist / 54.0));
         for (let i = 0; i < townPlaqueSprites3d.length; i++) {
           const sp = townPlaqueSprites3d[i];
           if (!sp || !sp.parent) continue;
