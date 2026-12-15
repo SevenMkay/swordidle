@@ -8527,6 +8527,159 @@
       if (_lastMaidenEventState) {
         syncMaidenEvent3D(_lastMaidenEventState);
       }
+      buildTownLifeStationsForHub(qingyunHubGroup, 'qingyun_world');
+    }
+
+    // sw217: 双主城九大生活采集/工坊专属工位（大世界模式下各司其位，绝不扎堆站在一处）
+    const TOWN_LIFE_STATIONS = {
+      fishing_village: {
+        fish:     { skill: 'fish',     name: '墨溪钓台',   sub: '垂钓位', x:   0.0, z:  16.4, facing:  Math.PI * 0.50, accent: '#2f7284', fx1: '#7cd8e6', fx2: '#eef8fa' },
+        herb:     { skill: 'herb',     name: '临水药圃',   sub: '采药位', x: -10.8, z:   7.4, facing: -Math.PI * 0.72, accent: '#367a4e', fx1: '#7ce09c', fx2: '#d9f5d0' },
+        alchemy:  { skill: 'alchemy',  name: '临水丹炉',   sub: '炼丹位', x: -11.0, z:   1.6, facing: -Math.PI * 0.85, accent: '#2b6b5c', fx1: '#f0b858', fx2: '#68e2b2' },
+        wood:     { skill: 'wood',     name: '村西松桩',   sub: '伐木位', x: -17.2, z:  -3.2, facing:  Math.PI * 1.00, accent: '#6a5b32', fx1: '#d9b56e', fx2: '#76b874' },
+        mine:     { skill: 'mine',     name: '东岸青矿',   sub: '采矿位', x:  17.4, z:  -2.2, facing:  0.0,            accent: '#58687a', fx1: '#86d2f0', fx2: '#f0cf7a' },
+        forge:    { skill: 'forge',    name: '渔翁铁砧',   sub: '锻器位', x:   9.2, z:  -5.2, facing: -Math.PI * 0.25, accent: '#a84426', fx1: '#ff9648', fx2: '#ffe28a' },
+        cook:     { skill: 'cook',     name: '渔火灶台',   sub: '灵膳位', x:  -9.2, z:  -5.6, facing: -Math.PI * 0.75, accent: '#b8762c', fx1: '#f5c678', fx2: '#fff4dc' },
+        talisman: { skill: 'talisman', name: '百宝符案',   sub: '炼金位', x:  10.4, z:   6.4, facing:  Math.PI * 0.15, accent: '#9e2e24', fx1: '#f0be58', fx2: '#e26a52' },
+        treasure: { skill: 'treasure', name: '渡口勘舆台', sub: '寻宝位', x:  -5.6, z: -15.6, facing: -Math.PI * 0.50, accent: '#8e6b28', fx1: '#f5d97e', fx2: '#7ce2b6' },
+      },
+      qingyun_world: {
+        herb:     { skill: 'herb',     name: '百草仙圃',   sub: '采药位', x:  13.0, z: -19.2, facing: -Math.PI * 0.50, accent: '#367a4e', fx1: '#7ce09c', fx2: '#d9f5d0' },
+        alchemy:  { skill: 'alchemy',  name: '丹药阁炉台', sub: '炼丹位', x:  11.5, z:  -6.2, facing: -Math.PI * 0.50, accent: '#2b6b5c', fx1: '#f0b858', fx2: '#68e2b2' },
+        forge:    { skill: 'forge',    name: '百艺锻造台', sub: '锻器位', x:  24.0, z:  -7.6, facing: -Math.PI * 0.50, accent: '#a84426', fx1: '#ff9648', fx2: '#ffe28a' },
+        cook:     { skill: 'cook',     name: '剑厨灶台',   sub: '灵膳位', x: -24.0, z:  -7.6, facing: -Math.PI * 0.50, accent: '#b8762c', fx1: '#f5c678', fx2: '#fff4dc' },
+        talisman: { skill: 'talisman', name: '藏经符箓案', sub: '炼金位', x: -13.0, z: -19.2, facing: -Math.PI * 0.50, accent: '#9e2e24', fx1: '#f0be58', fx2: '#e26a52' },
+        mine:     { skill: 'mine',     name: '东郭灵矿脉', sub: '采矿位', x:  28.2, z:   1.2, facing:  0.0,            accent: '#58687a', fx1: '#86d2f0', fx2: '#f0cf7a' },
+        wood:     { skill: 'wood',     name: '西郭灵松坪', sub: '伐木位', x: -28.2, z:   1.2, facing:  Math.PI * 1.00, accent: '#6a5b32', fx1: '#d9b56e', fx2: '#76b874' },
+        fish:     { skill: 'fish',     name: '曲水垂钓台', sub: '垂钓位', x:  17.5, z:  20.2, facing:  Math.PI * 0.35, accent: '#2f7284', fx1: '#7cd8e6', fx2: '#eef8fa' },
+        treasure: { skill: 'treasure', name: '演武勘舆台', sub: '寻宝位', x:  -6.5, z:  19.2, facing:  Math.PI * 0.50, accent: '#8e6b28', fx1: '#f5d97e', fx2: '#7ce2b6' },
+      },
+    };
+    const townLifeStationRings = [];
+    const activeLifeWork = { active: false, skill: '', label: '', mode: '', fxTimer: 0 };
+
+    function getTownLifeStation(skillId, mapId) {
+      const mKey = (mapId || activeWorldMap) === 'qingyun_world' ? 'qingyun_world' : 'fishing_village';
+      const tbl = TOWN_LIFE_STATIONS[mKey] || TOWN_LIFE_STATIONS.fishing_village;
+      const sk = String(skillId || '').trim().toLowerCase();
+      return tbl[sk] || null;
+    }
+
+    function buildTownLifeStationsForHub(hubGroup, mapKey) {
+      const tbl = TOWN_LIFE_STATIONS[mapKey];
+      if (!hubGroup || !tbl) return;
+      const stoneMat = getSharedLambertMat('#5d615b');
+      const woodMat = getSharedLambertMat('#6e5338');
+      const leafMat = getSharedLambertMat('#3c7a4e');
+      const bronzeMat = getSharedLambertMat('#8f6b32');
+      const ironMat = getSharedLambertMat('#35383c');
+      const tableMat = getSharedLambertMat('#4d3826');
+      const ringGeo = markSharedGeo(new THREE.RingGeometry(0.95, 1.18, 24));
+      ringGeo.rotateX(-Math.PI * 0.5);
+
+      const keys = Object.keys(tbl);
+      for (let i = 0; i < keys.length; i++) {
+        const st = tbl[keys[i]];
+        const px = st.x + Math.cos(st.facing) * 1.45;
+        const pz = st.z + Math.sin(st.facing) * 1.45;
+        const py = terrainHeight(px, pz);
+        const sg = new THREE.Group();
+        sg.position.set(px, py, pz);
+
+        if (st.skill === 'mine') {
+          const rock = new THREE.Mesh(markSharedGeo(new THREE.DodecahedronGeometry(0.75, 0)), stoneMat);
+          rock.position.y = 0.55;
+          rock.scale.set(1.2, 0.9, 1.0);
+          sg.add(rock);
+          const crys = new THREE.Mesh(markSharedGeo(new THREE.OctahedronGeometry(0.32, 0)), getSharedBasicMat('#78d8ee', false, 0.9));
+          crys.position.set(0.35, 1.05, 0.15);
+          sg.add(crys);
+        } else if (st.skill === 'wood') {
+          const stump = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(0.42, 0.52, 0.72, 8)), woodMat);
+          stump.position.y = 0.36;
+          sg.add(stump);
+          const log = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(0.18, 0.18, 1.35, 7)), woodMat);
+          log.rotation.z = Math.PI * 0.5;
+          log.position.set(0.55, 0.2, 0.35);
+          sg.add(log);
+        } else if (st.skill === 'herb') {
+          const bed = new THREE.Mesh(markSharedGeo(new THREE.BoxGeometry(1.75, 0.24, 1.15)), woodMat);
+          bed.position.y = 0.12;
+          sg.add(bed);
+          for (let k = -1; k <= 1; k++) {
+            const bush = new THREE.Mesh(markSharedGeo(new THREE.ConeGeometry(0.28, 0.62, 6)), leafMat);
+            bush.position.set(k * 0.48, 0.52, (k % 2) * 0.12);
+            sg.add(bush);
+          }
+        } else if (st.skill === 'fish') {
+          const creel = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(0.26, 0.32, 0.42, 8)), woodMat);
+          creel.position.set(0.55, 0.21, -0.35);
+          sg.add(creel);
+          const rod = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(0.03, 0.05, 2.2, 5)), woodMat);
+          rod.rotation.x = 0.72;
+          rod.position.set(0, 1.05, 0.55);
+          sg.add(rod);
+        } else if (st.skill === 'alchemy') {
+          const pot = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(0.52, 0.38, 0.85, 10)), bronzeMat);
+          pot.position.y = 0.55;
+          sg.add(pot);
+          const flame = new THREE.Mesh(markSharedGeo(new THREE.OctahedronGeometry(0.26, 0)), getSharedBasicMat('#6ee8b4', false, 0.88));
+          flame.position.y = 1.15;
+          sg.add(flame);
+        } else if (st.skill === 'forge') {
+          const anvil = new THREE.Mesh(markSharedGeo(new THREE.BoxGeometry(1.05, 0.55, 0.52)), ironMat);
+          anvil.position.y = 0.48;
+          sg.add(anvil);
+          const ember = new THREE.Mesh(markSharedGeo(new THREE.OctahedronGeometry(0.28, 0)), getSharedBasicMat('#ff8c3a', false, 0.92));
+          ember.position.set(-0.62, 0.56, 0.12);
+          sg.add(ember);
+        } else if (st.skill === 'cook') {
+          const hearth = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(0.58, 0.66, 0.72, 10)), stoneMat);
+          hearth.position.y = 0.36;
+          sg.add(hearth);
+          const wok = new THREE.Mesh(markSharedGeo(new THREE.SphereGeometry(0.44, 10, 6, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5)), bronzeMat);
+          wok.position.y = 0.95;
+          sg.add(wok);
+        } else if (st.skill === 'talisman') {
+          const desk = new THREE.Mesh(markSharedGeo(new THREE.BoxGeometry(1.45, 0.72, 0.75)), tableMat);
+          desk.position.y = 0.36;
+          sg.add(desk);
+          const slip = new THREE.Mesh(markSharedGeo(new THREE.BoxGeometry(0.24, 0.44, 0.04)), getSharedBasicMat('#f2c868', false, 0.92));
+          slip.position.y = 1.08;
+          sg.add(slip);
+        } else {
+          // treasure 勘舆台
+          const plinth = new THREE.Mesh(markSharedGeo(new THREE.CylinderGeometry(0.66, 0.78, 0.55, 8)), stoneMat);
+          plinth.position.y = 0.28;
+          sg.add(plinth);
+          const orb = new THREE.Mesh(markSharedGeo(new THREE.OctahedronGeometry(0.26, 0)), getSharedBasicMat('#f2d074', false, 0.92));
+          orb.position.y = 1.02;
+          sg.add(orb);
+        }
+
+        const sign = makeTownPlaqueSprite(st.name, st.sub, st.accent);
+        if (sign) {
+          sign.position.set(0, 2.35, 0);
+          sign.scale.set(2.95, 0.86, 1);
+          sg.add(sign);
+        }
+        hubGroup.add(sg);
+
+        // 站位脚下柔光阵环（开工时点亮脉动）
+        const sy = terrainHeight(st.x, st.z);
+        const rMat = new THREE.MeshBasicMaterial({
+          color: new THREE.Color(st.accent),
+          transparent: true,
+          opacity: 0.22,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        const ring = new THREE.Mesh(ringGeo, rMat);
+        ring.position.set(st.x, sy + 0.05, st.z);
+        ring.renderOrder = 3;
+        hubGroup.add(ring);
+        townLifeStationRings.push({ mapKey, skill: st.skill, ring, mat: rMat, st, px, py, pz });
+      }
     }
 
     /* 地标 1B：墨溪渔村 (0, 0) —— 炼体/炼气新手水乡安全区（吊脚渔屋 + 木栈码头 + 乌篷渔舟 + 晒网架 + 石灯笼 + 青云渡口飞升石碑） */
@@ -8854,6 +9007,7 @@
         steleGroup.add(ferPlaque);
       }
       villageHubGroup.add(steleGroup);
+      buildTownLifeStationsForHub(villageHubGroup, 'fishing_village');
 
       // 同步初始双界显隐与主城地标名称
       syncHubLandmarkMeta(activeWorldMap);
@@ -18708,7 +18862,14 @@
         roamAnchor = { x: rallyState.x, z: rallyState.z, id: rallyState.id || '' };
       } else {
         roamAnchor = null;
+        if (Number.isFinite(rallyState.stationFacing)) {
+          heroFacing = rallyState.stationFacing;
+          heroYaw = Math.atan2(Math.cos(heroFacing), Math.sin(heroFacing));
+        }
       }
+      const arrivedStationSkill = rallyState.stationSkill || '';
+      rallyState.stationSkill = '';
+      rallyState.stationFacing = null;
 
       const snap = {
         active: false,
@@ -18719,6 +18880,7 @@
         dist: 0,
         arrived: true,
         isTown: Boolean(rallyTargetIsTown),
+        stationSkill: arrivedStationSkill,
         squadRally: Boolean(rallyState.squadRally),
       };
       if (typeof cfgOnRallyArrived === 'function') {
@@ -18751,6 +18913,8 @@
 
       rallyState.active = true;
       rallyState.id = lm.id;
+      rallyState.stationSkill = '';
+      rallyState.stationFacing = null;
       rallyState.name = (opts && opts.label) ? String(opts.label) : lm.name;
       rallyState.x = tx;
       rallyState.z = tz;
@@ -18793,19 +18957,102 @@
       };
     }
 
+    function flyToTownStation(skillId, opts = {}) {
+      if (encounter || !ready) return null;
+      const st = getTownLifeStation(skillId, activeWorldMap);
+      if (!st) return flyToRegionRally('sanctum', opts);
+      const { x: tx, z: tz } = walkablePoint(st.x, st.z);
+      const dist = Math.hypot(tx - heroPos.x, tz - heroPos.z);
+
+      rallyTargetIsTown = true;
+      autoRoam = false;
+      roamAnchor = null;
+      manualLockedMob = null;
+      hoveredMob = null;
+      lockedTargetMob = null;
+      focusedCombatMob = null;
+      lastHitMob = null;
+      moveTarget = null;
+
+      if (dist <= 1.6) {
+        heroFacing = st.facing;
+        heroYaw = Math.atan2(Math.cos(heroFacing), Math.sin(heroFacing));
+        return {
+          active: false,
+          id: 'station_' + st.skill,
+          stationSkill: st.skill,
+          name: (opts && opts.label) ? String(opts.label) : st.name,
+          x: tx,
+          z: tz,
+          dist: 0,
+          arrived: true,
+          isTown: true,
+        };
+      }
+
+      rallyState.active = true;
+      rallyState.id = 'station_' + st.skill;
+      rallyState.stationSkill = st.skill;
+      rallyState.stationFacing = st.facing;
+      rallyState.name = (opts && opts.label) ? String(opts.label) : `${st.name}（${st.sub}）`;
+      rallyState.x = tx;
+      rallyState.z = tz;
+      rallyState.dist = dist;
+      rallyState.arrived = false;
+      rallyState.squadRally = false;
+      manualFlightTimer = dist > 18 ? 1.5 : 0.2;
+      heroFacing = Math.atan2(tz - heroPos.z, tx - heroPos.x);
+      heroYaw = Math.atan2(Math.cos(heroFacing), Math.sin(heroFacing));
+
+      if (!mode2D && rallyBeacon3d) {
+        rallyBeacon3d.position.set(tx, terrainHeight(tx, tz), tz);
+        rallyBeacon3d.visible = true;
+      }
+      if (!opts.silent) {
+        spawn3DRing(heroPos.x, heroPos.y + 0.06, heroPos.z, 2.8, st.accent || '#2b6b5c', 2.4);
+      }
+      return {
+        active: true,
+        id: rallyState.id,
+        stationSkill: st.skill,
+        name: rallyState.name,
+        x: tx,
+        z: tz,
+        dist: Math.round(dist),
+        arrived: false,
+        isTown: true,
+      };
+    }
+
+    function setActiveLifeWork(info) {
+      if (!info || !info.active || !info.skill) {
+        activeLifeWork.active = false;
+        activeLifeWork.skill = '';
+        activeLifeWork.label = '';
+        activeLifeWork.mode = '';
+        return;
+      }
+      activeLifeWork.active = true;
+      activeLifeWork.skill = String(info.skill || '').toLowerCase();
+      activeLifeWork.label = String(info.label || '');
+      activeLifeWork.mode = String(info.mode || '');
+    }
+
     function cancelRally() {
       rallyState.active = false;
       rallyState.arrived = false;
       rallyState.dist = 0;
+      rallyState.stationSkill = '';
+      rallyState.stationFacing = null;
       if (rallyBeacon3d) rallyBeacon3d.visible = false;
       return true;
     }
 
     function instantArriveRally() {
       if (!ready || !rallyState.active || !rallyState.id) return null;
-      const tx = rallyState.x;
-      const tz = rallyState.z;
-      const ty = terrainHeight(tx, tz) + getAscensionStepHeight(tx, tz);
+      const {x:tx,z:tz}=walkablePoint(rallyState.x,rallyState.z);
+      navigation.reset();
+      const ty = walkingHeight(tx,tz);
       heroPos.x = tx;
       heroPos.y = ty;
       heroPos.z = tz;
@@ -19386,6 +19633,9 @@
       if (townSafeRingMesh) dynamicObjs.add(townSafeRingMesh);
       for (let i = 0; i < villageSampans.length; i++) {
         if (villageSampans[i]?.group) dynamicObjs.add(villageSampans[i].group);
+      }
+      for (let i = 0; i < townLifeStationRings.length; i++) {
+        if (townLifeStationRings[i]?.ring) dynamicObjs.add(townLifeStationRings[i].ring);
       }
       for (let i = 0; i < ascendBrazierOrbs.length; i++) {
         if (ascendBrazierOrbs[i]?.mesh) dynamicObjs.add(ascendBrazierOrbs[i].mesh);
@@ -26474,12 +26724,14 @@
           const rdz = rallyState.z - heroPos.z;
           const rdist = Math.hypot(rdx, rdz);
           rallyState.dist = rdist;
-          if (rdist <= 7.5) {
+          const arriveRadius = rallyState.stationSkill ? 1.45 : 7.5;
+          if (rdist <= arriveRadius) {
             completeRallyArrival();
           } else {
             wishX = rdx / rdist;
             wishZ = rdz / rdist;
-            moveFactor = 1.0;
+            destination = rallyState;
+            moveFactor = rallyState.stationSkill && rdist < 3.6 ? Math.max(0.45, rdist / 3.6) : 1.0;
           }
         } else if (moveTarget) {
           const dx = moveTarget.x - heroPos.x;
@@ -26873,6 +27125,35 @@
         }
         if (townWarpRingMesh) {
           townWarpRingMesh.rotation.z = clockTime * 1.1;
+        }
+        // sw217: 主城生活工位阵环脉动与在位作业粒子动效
+        if (townLifeStationRings.length > 0) {
+          const curMap = activeWorldMap === 'qingyun_world' ? 'qingyun_world' : 'fishing_village';
+          for (let i = 0; i < townLifeStationRings.length; i++) {
+            const node = townLifeStationRings[i];
+            if (node.mapKey !== curMap) continue;
+            const isWorkingHere = activeLifeWork.active && activeLifeWork.skill === node.skill;
+            node.mat.opacity = isWorkingHere
+              ? (0.48 + 0.28 * Math.sin(clockTime * 3.8))
+              : 0.16;
+            node.ring.rotation.z = clockTime * (isWorkingHere ? 1.35 : 0.3);
+          }
+          if (activeLifeWork.active && !rallyState.active && !moveTarget) {
+            const curSt = getTownLifeStation(activeLifeWork.skill, curMap);
+            if (curSt && Math.hypot(curSt.x - heroPos.x, curSt.z - heroPos.z) < 3.8) {
+              activeLifeWork.fxTimer += dt;
+              if (activeLifeWork.fxTimer >= 0.92) {
+                activeLifeWork.fxTimer = 0;
+                const fxX = curSt.x + Math.cos(curSt.facing) * 1.15;
+                const fxZ = curSt.z + Math.sin(curSt.facing) * 1.15;
+                const fxY = terrainHeight(fxX, fxZ);
+                spawnParticles(fxX, fxY + 0.85, fxZ, 5, curSt.fx1 || '#7ce0a8', curSt.fx2 || '#f2d074', 0.72, false);
+                if (curSt.skill === 'fish' || curSt.skill === 'treasure' || curSt.skill === 'alchemy') {
+                  spawn3DRing(fxX, fxY + 0.08, fxZ, 1.85, curSt.accent || '#2b6b5c', 2.4);
+                }
+              }
+            }
+          }
         }
         // 青云仙镇「护城天女」金环轻转、青瓷灵珠起伏与守城宝箱流光
         if (qingyunHubGroup && qingyunHubGroup.visible) {
@@ -28032,6 +28313,9 @@
       teleportToLandmark,
       teleportToAscensionTerrace,
       flyToRegionRally,
+      flyToTownStation,
+      getTownLifeStation,
+      setActiveLifeWork,
       cancelRally,
       instantArriveRally,
       setWorldStorm,

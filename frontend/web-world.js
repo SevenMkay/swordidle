@@ -5131,14 +5131,149 @@
     setTextIfChanged('hud-hp-txt', `气血 ${fmtNum(safeHp)}/${fmtNum(safeMax)}`);
   }
 
-  function handleRallyArrived(info = {}) {
+  // sw217: 解析生活技能对应的主城专属工位 key（mine/wood/herb/fish/treasure/alchemy/forge/cook/talisman）
+  function resolveLifeSkillKey(actionName, payload = {}, label = '', schedOverride = null) {
+    const xx = state.world?.xx || {};
+    const sched = schedOverride || xx.schedule || {};
+    const mode = String(payload?.mode || sched.mode || '');
+    const tid = String(payload?.target_id || payload?.recipe_id || sched.target_id || '').trim();
+    if (actionName === 'xx_furnace_reforge_owned' || actionName === 'xx_catalyst_craft') return 'forge';
+    if (tid) {
+      const gNodes = Array.isArray(xx.gather_nodes) ? xx.gather_nodes : [];
+      const gFound = gNodes.find((n) => n && String(n.id || '') === tid);
+      if (gFound?.skill) return String(gFound.skill).toLowerCase();
+      const recs = Array.isArray(xx.recipes) ? xx.recipes : [];
+      const rFound = recs.find((r) => r && String(r.id || '') === tid);
+      if (rFound?.skill) return String(rFound.skill).toLowerCase();
+    }
+    const hay = `${label || ''} ${sched.label || ''} ${tid}`.trim();
+    if (/采矿|矿脉|原矿|玄铁|赤铜|秘银|星铁/.test(hay)) return 'mine';
+    if (/伐木|灵松|古檀|青竹|木/.test(hay)) return 'wood';
+    if (/采药|灵草|凝露|百草|药圃|花/.test(hay)) return 'herb';
+    if (/垂钓|钓|锦鲤|灵鱼|鱼/.test(hay)) return 'fish';
+    if (/寻宝|勘舆|玉髓|奇珍|遗宝/.test(hay)) return 'treasure';
+    if (/炼丹|丹炉|聚气丹|回春|灵丹|丹/.test(hay)) return 'alchemy';
+    if (/锻器|锻造|铸剑|铁锭|青铜|矿锭|开炉/.test(hay)) return 'forge';
+    if (/灵膳|烹饪|药膳|炙|羹|汤|膳/.test(hay)) return 'cook';
+    if (/炼金|制符|符箓|朱砂|灵墨|符/.test(hay)) return 'talisman';
+    if (mode === 'gather') return 'herb';
+    if (mode === 'craft') return 'alchemy';
+    return '';
+  }
+
+  async function runTownLifeAction(actionName, payload, opts = {}) {
+    const label = String(opts.label || '洞府百艺');
+    const onDone = typeof opts.onDone === 'function' ? opts.onDone : null;
+    const bw = BW();
+    const skillKey = resolveLifeSkillKey(actionName, payload, label);
+    const stationInfo = skillKey ? bw?.getTownLifeStation?.(skillKey) : null;
+    const targetName = stationInfo ? `${getActiveHubName()}·${stationInfo.name}` : getActiveHubName();
+
+    if (opts.queue || isHeroInTownPeaceZone()) {
+      const res = await doAction(actionName, payload);
+      if (res && onDone) onDone(res);
+      // sw217: 即使已在主城内，也自动步行前往该生活技能对应的专属采集/工坊工位（避免全部站死在同一位置）
+      if (!opts.queue && skillKey && bw && typeof bw.flyToTownStation === 'function') {
+        const curMap = bw.getWorldMap?.() || state.activeWorldMap || 'fishing_village';
+        state.lastRoutedLifeWorkKey = `${curMap}:${skillKey}`;
+        bw.setActiveLifeWork?.({ active: true, skill: skillKey, label, mode: payload?.mode || 'gather' });
+        const walk = bw.flyToTownStation(skillKey, { label: `${targetName} · ${label}`, silent: true });
+        if (walk && walk.active && stationInfo) {
+          toast(`正在前往【${stationInfo.name}（${stationInfo.sub}）】开始「${label}」`);
+        }
+      }
+      return res;
+    }
+    const hubName = getActiveHubName();
+    if (state.autoRoam) setAutoRoam(false, false);
+    if (state.targetLockCasting) stopContinuousTargetCast(true);
+    state.pendingTownLifeAction = {
+      action: actionName,
+      payload: payload || {},
+      label,
+      skillKey,
+      stationName: stationInfo?.name || '',
+      onDone,
+    };
+    closeDrawer();
+    if (bw && skillKey && typeof bw.flyToTownStation === 'function') {
+      const curMap = bw.getWorldMap?.() || state.activeWorldMap || 'fishing_village';
+      state.lastRoutedLifeWorkKey = `${curMap}:${skillKey}`;
+      const fly = bw.flyToTownStation(skillKey, { label: `${targetName} · ${label}` });
+      if (fly) {
+        playSwordChime('dash');
+        toast(`正在御剑前往【${targetName}】，抵达工位后自动开始「${label}」（点顶部「瞬抵」可立即开始）`);
+        spiritSay(`先回「${targetName}」专属工位，安稳开始「${label}」！`);
+        return null;
+      }
+    }
+    if (bw && typeof bw.flyToRegionRally === 'function') {
+      const fly = bw.flyToRegionRally('sanctum', {
+        label: `${hubName} · ${label}`,
+        squadRally: false,
+      });
+      if (fly) {
+        playSwordChime('dash');
+        toast(`正在跑回【${hubName}】，入城后自动开始「${label}」（点顶部「瞬抵」可立即开始）`);
+        spiritSay(`先回「${hubName}」安全区，入城后再安心「${label}」！`);
+        return null;
+      }
+    }
+    // Fallback if flight unavailable
+    const pending = state.pendingTownLifeAction;
+    state.pendingTownLifeAction = null;
+    teleportToRegion('sanctum');
+    const res = await doAction(pending.action, pending.payload);
+    if (res && pending.onDone) pending.onDone(res);
+    return res;
+  }
+
+  async function handleRallyArrived(info = {}) {
     const locName = loreText(info?.name || info?.label || state.lastLandmarkName || '秘境');
-    state.lastLandmarkName = locName;
-    setTextIfChanged('web-landmark-txt', locName);
-    setTextIfChanged('minimap-loc', formatMinimapLocLabel(locName));
-    showRegionEntryBanner(locName, null, true);
+    const pendingLife = state.pendingTownLifeAction || null;
+    const isTownArrival = Boolean(
+      info?.isTown
+      || info?.id === 'sanctum'
+      || info?.id === 'town'
+      || isSafeHubName(locName)
+      || pendingLife
+    );
+    const displayLoc = isTownArrival ? getActiveHubName() : locName;
+    state.lastLandmarkName = displayLoc;
+    setTextIfChanged('web-landmark-txt', displayLoc);
+    setTextIfChanged('minimap-loc', formatMinimapLocLabel(displayLoc));
+    showRegionEntryBanner(displayLoc, null, true);
     const pill = $('#web-rally-pill');
     if (pill) pill.hidden = true;
+
+    if (isTownArrival) {
+      if (state.autoRoam) setAutoRoam(false, false);
+      if (pendingLife) {
+        state.pendingTownLifeAction = null;
+        const res = await doAction(pendingLife.action, pendingLife.payload);
+        if (res) {
+          playSwordChime('victory');
+          if (pendingLife.skillKey) {
+            BW()?.setActiveLifeWork?.({ active: true, skill: pendingLife.skillKey, label: pendingLife.label, mode: pendingLife.payload?.mode || 'gather' });
+          }
+          if (typeof pendingLife.onDone === 'function') {
+            try { pendingLife.onDone(res); } catch (_) {}
+          }
+          const stTxt = pendingLife.stationName ? `${displayLoc}·${pendingLife.stationName}` : displayLoc;
+          toast(`已抵达【${stTxt}】· 开始「${pendingLife.label}」！`);
+          spiritSay(`已抵达「${stTxt}」，安心开始「${pendingLife.label}」！`);
+        }
+      } else if (info?.stationSkill) {
+        playSwordChime('normal');
+        const stMeta = BW()?.getTownLifeStation?.(info.stationSkill);
+        if (stMeta) toast(`已就位【${stMeta.name}（${stMeta.sub}）】`);
+      } else {
+        playSwordChime('normal');
+        toast(`已返抵【${displayLoc}】安全区`);
+      }
+      return;
+    }
+
     setAutoRoam(true, false);
     playSwordChime('victory');
     toast(`已抵达【${locName}】集合道标 · 开启斩妖挂机！`);
@@ -5417,6 +5552,38 @@
     );
     if (inTown && state.targetLockCasting) {
       stopContinuousTargetCast(true);
+    }
+    // sw217: 同步当前进行中的生活采集/工坊工位与在位粒子动效；若切入新生活项目或仍在野外/别处，自动归位至主城对应采集工位
+    const liveSched = state.world?.xx?.schedule || null;
+    const liveSchedMode = String(liveSched?.mode || '');
+    const isLifeWorkActive = (liveSchedMode === 'gather' || liveSchedMode === 'craft');
+    if (isLifeWorkActive) {
+      const sLbl = String(liveSched?.label || '洞府百艺');
+      const liveSkillKey = resolveLifeSkillKey('', {}, sLbl, liveSched);
+      BW()?.setActiveLifeWork?.({ active: Boolean(liveSkillKey), skill: liveSkillKey, label: sLbl, mode: liveSchedMode });
+      const curMap = BW()?.getWorldMap?.() || state.activeWorldMap || 'fishing_village';
+      const routeKey = `${curMap}:${liveSkillKey}`;
+      if (
+        liveSkillKey
+        && !inBossOrTrial
+        && !snap.rallyState?.active
+        && !state.pendingTownLifeAction
+        && (!inTown || state.lastRoutedLifeWorkKey !== routeKey)
+      ) {
+        const nowMs = Date.now();
+        if (nowMs - (state.lastAutoTownReturnAt || 0) > 2200) {
+          state.lastAutoTownReturnAt = nowMs;
+          state.lastRoutedLifeWorkKey = routeKey;
+          if (state.autoRoam) setAutoRoam(false, false);
+          const stInfo = BW()?.getTownLifeStation?.(liveSkillKey);
+          const hubNm = getActiveHubName();
+          const dstLbl = stInfo ? `${hubNm}·${stInfo.name} · ${sLbl}` : `${hubNm} · ${sLbl}`;
+          BW()?.flyToTownStation?.(liveSkillKey, { label: dstLbl, silent: inTown });
+        }
+      }
+    } else {
+      state.lastRoutedLifeWorkKey = '';
+      BW()?.setActiveLifeWork?.({ active: false });
     }
     const lockedNow = (!inTown && !inBossOrTrial) ? (BW()?.getLockedTargetInfo?.() || null) : null;
     if (lockedNow) state.lockedTargetInfo = lockedNow;
