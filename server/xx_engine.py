@@ -2412,7 +2412,7 @@ def _find_matching_ingredients(xx: dict, recipe: dict, pref: str | None = None) 
     return None
 
 
-def _sync_legacy_mode_flags(st: dict, mode: str, target_id: str) -> None:
+def _sync_legacy_mode_flags(st: dict, mode: str, target_id: str, clear_special: bool = True) -> None:
     if mode == "hunt":
         if target_id and target_id in BC.AREAS:
             area_spec = BC.AREAS[target_id]
@@ -2428,11 +2428,12 @@ def _sync_legacy_mode_flags(st: dict, mode: str, target_id: str) -> None:
     else:
         st["hunting"] = False
         st["meditating"] = (mode == "meditate")
-        # 严格战线隔离：切换至静修/采掘/炼制时自动清理残留的妖王或通天塔实例，杜绝“回城搓丹同时塔内挨打”幽灵重叠
-        if st.get("boss_battle"):
-            st["boss_battle"] = None
-        if st.get("endless_active"):
-            st["endless_active"] = None
+        # 严格战线隔离：仅在玩家主动切换至静修/采掘/炼制时清理残留的妖王或通天塔实例，后台队列自动流转严禁强踢实战！
+        if clear_special:
+            if st.get("boss_battle"):
+                st["boss_battle"] = None
+            if st.get("endless_active"):
+                st["endless_active"] = None
 
 
 def _parse_duration_sec(body: dict) -> float:
@@ -2489,7 +2490,7 @@ def _advance_queue_or_meditate(engine: object, st: dict, xx: dict, reason: str =
             sched["cycle_sec"] = calc_craft_cycle_sec(xx, CAT.CRAFT_RECIPE_MAP[tid])
         else:
             sched["cycle_sec"] = 3.0
-        _sync_legacy_mode_flags(st, m, tid)
+        _sync_legacy_mode_flags(st, m, tid, clear_special=False)
         engine._log(f"📋 日程队列自动切换至「{sched['label']}」")
         return
 
@@ -2503,7 +2504,7 @@ def _advance_queue_or_meditate(engine: object, st: dict, xx: dict, reason: str =
     sched["remaining_sec"] = 0.0
     sched["orig_duration_sec"] = 0.0
     sched["loop"] = False
-    _sync_legacy_mode_flags(st, "meditate", "")
+    _sync_legacy_mode_flags(st, "meditate", "", clear_special=False)
     if reason:
         engine._log(reason)
 
@@ -3054,10 +3055,13 @@ def _resolve_single_spell_cast(
     # Apply damage to active boss_battle, active Demon Tower, or wild mob
     killed = False
     drops: list[str] = []
+    trial_outcome_res = None
     in_tower_cast = isinstance(st.get("endless_active"), dict) and st["endless_active"].get("mode") == "tower"
     if (st.get("boss_battle") or in_tower_cast) and award_per_cast_xp:
         bres = engine._deal_damage(final_dmg, is_ult=False)
         killed = bool(bres.get("killed"))
+        if bres.get("trial_outcome"):
+            trial_outcome_res = bres["trial_outcome"]
     else:
         st["mob_hp"] = int(st.get("mob_hp", area["hp"])) - final_dmg
         if st["mob_hp"] <= 0:
@@ -3120,6 +3124,7 @@ def _resolve_single_spell_cast(
         "drops": drops,
         "mob_hp": int(st.get("mob_hp", area["hp"])),
         "mob_max_hp": int(area["hp"]),
+        "trial_outcome": trial_outcome_res,
     }
 
 
@@ -4186,7 +4191,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         sched["remaining_sec"] = 0.0
         sched["orig_duration_sec"] = 0.0
         sched["loop"] = False
-        _sync_legacy_mode_flags(st, "meditate", "")
+        _sync_legacy_mode_flags(st, "meditate", "", clear_special=False)
         xx["guide8"]["counters"]["meditated"] += 1
         _inc_commission(xx, "meditate", 1)
         return True, "已暂停当前工作并切回【静室吐纳】（原任务进度已自动搁置保留）", extra
@@ -5421,6 +5426,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         )
         res["target_name"] = target_name or str(area.get("name") or "")
         extra["cast_result"] = res
+        if res.get("trial_outcome"):
+            extra["trial_outcome"] = res["trial_outcome"]
         react_str = f" · {res['reaction']}" if res["reaction"] else ""
         crit_str = " 暴击！" if res["crit"] else ""
         kill_str = "（斩杀！）" if res["killed"] else ""

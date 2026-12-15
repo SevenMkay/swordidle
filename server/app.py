@@ -7946,24 +7946,29 @@ class SwordWorldEngine:
             issue = "已收剑暂停御敌"
         elif act == "zone_target":
             _xx_s_t = _XX_ENG.ensure_xx_state(st)["schedule"]
-            if not st.get("boss_battle") and str(_xx_s_t.get("mode") or "") in ("gather", "craft"):
+            if not st.get("boss_battle") and not st.get("endless_active") and str(_xx_s_t.get("mode") or "") in ("gather", "craft"):
                 raise ValueError(f"主身正在「{_xx_s_t.get('label') or '洞府采炼'}」中，不可同时御敌刷怪")
             if st.get("hunting") or st.get("boss_battle") or st.get("endless_active"):
                 had_bb = bool(st.get("boss_battle"))
+                had_tw = bool(st.get("endless_active"))
                 self.tick(force_hit=True)
                 if had_bb and not st.get("boss_battle") and (st.get("last_boss_outcome") or {}).get("boss_chest"):
                     extra["boss_chest"] = st["last_boss_outcome"]["boss_chest"]
+                if had_tw and not st.get("endless_active") and st.get("last_trial_outcome"):
+                    extra["trial_outcome"] = st["last_trial_outcome"]
         elif act == "slash":
             _xx_s_sl = _XX_ENG.ensure_xx_state(st)["schedule"]
-            if not st.get("boss_battle") and str(_xx_s_sl.get("mode") or "") in ("gather", "craft"):
+            if not st.get("boss_battle") and not st.get("endless_active") and str(_xx_s_sl.get("mode") or "") in ("gather", "craft"):
                 raise ValueError(f"主身正在「{_xx_s_sl.get('label') or '洞府采炼'}」中，不可同时挥剑刷怪（请先停止当前日程）")
             stats = self._stats()
             area_now = AREAS.get(st["area"], AREAS["0:稻草人"])
-            is_boss_or_elite = bool(st.get("boss_battle")) or bool(area_now.get("elite"))
+            is_boss_or_elite = bool(st.get("boss_battle")) or bool(st.get("endless_active")) or bool(area_now.get("elite"))
             hit = self._roll_basic_slash(stats, is_boss_or_elite=is_boss_or_elite)
             res = self._deal_damage(hit["dmg"], is_ult=False)
             if res.get("killed") or res.get("timeout"):
                 force_save = True
+            if res.get("trial_outcome"):
+                extra["trial_outcome"] = res["trial_outcome"]
             if res.get("boss_outcome") and res["boss_outcome"].get("dropped_scroll"):
                 extra["dropped_scroll"] = res["boss_outcome"]["dropped_scroll"]
             if res.get("boss_outcome") and res["boss_outcome"].get("boss_chest"):

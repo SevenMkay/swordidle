@@ -358,7 +358,7 @@ def preview_first_clear_reward(floor: int, floor_type: str | None = None) -> dic
                 c_pool = [k for k in cat_keys if _XX_CAT.SPIRIT_CATALYSTS[k].get("tier") == "legendary"] or cat_keys
             catalyst_id = c_pool[(f // 10) % len(c_pool)]
             highlights.append(f"灵引·{_XX_CAT.ITEMS[catalyst_id]['name']}×1")
-        if f >= 50 and f % 20 == 0:
+        if f in (50, 60, 80, 100):
             ultra_crystal = True
             highlights.append("太虚混元晶×1")
         highlights.append("永久碑文 全攻/血 +1.5%")
