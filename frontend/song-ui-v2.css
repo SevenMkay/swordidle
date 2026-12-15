@@ -11681,3 +11681,201 @@ body:not(.web-world-body) .boss-banner .boss-meter-panel {
 .xx-dock-btns .btn-ink.is-primary {
   flex: 1.35 1 auto;
 }
+
+/* ==========================================================================
+   sw215 · 宗门治理、镇宗功法预览、自创主修选择与同门任免样式
+   ========================================================================== */
+.sect-school-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: 7px;
+  background: rgba(244, 238, 224, 0.92);
+  border: 1px solid rgba(43, 111, 91, 0.34);
+}
+.sect-school-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sect-school-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sect-school-meta strong {
+  font-size: 12.5px;
+  color: #1f3c33;
+}
+.sect-school-meta small {
+  font-size: 10.5px;
+  color: #5c5346;
+}
+
+.sect-cat-wrap {
+  display: flex;
+  flex-direction: column;
+  border-radius: 7px;
+  border: 1px solid rgba(176, 156, 122, 0.36);
+  background: rgba(255, 252, 245, 0.92);
+  overflow: hidden;
+}
+.sect-cat-wrap.is-mine {
+  border-color: rgba(43, 111, 91, 0.56);
+}
+.sect-cat-wrap > .sect-cat-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  margin: 0;
+}
+.sect-cat-clickable {
+  cursor: pointer;
+}
+.sect-cat-clickable:hover strong {
+  color: #1f5f4b;
+  text-decoration: underline;
+}
+.sect-cat-detail {
+  padding: 9px 10px 10px;
+  border-top: 1px dashed rgba(176, 156, 122, 0.42);
+  background: rgba(245, 239, 226, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  color: #463e34;
+}
+.sect-cat-detail-school {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: rgba(255, 253, 248, 0.9);
+  border: 1px solid rgba(155, 108, 30, 0.28);
+}
+.sect-cat-detail-school strong {
+  color: #1d4e3f;
+  font-size: 11.5px;
+}
+.sect-cat-detail-halls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sect-cat-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 10.5px;
+  color: #6b5f4f;
+}
+
+.sect-school-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0;
+}
+.sect-school-pick-btn {
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(176, 156, 122, 0.45);
+  background: rgba(255, 252, 245, 0.9);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #2c261f;
+}
+.sect-school-pick-btn strong {
+  font-size: 11.5px;
+  color: #201c17;
+}
+.sect-school-pick-btn small {
+  font-size: 10px;
+  color: #665b4c;
+}
+.sect-school-pick-btn.is-active {
+  border-color: #2b6f5b;
+  background: rgba(43, 111, 91, 0.11);
+  box-shadow: inset 0 0 0 1px rgba(43, 111, 91, 0.35);
+}
+.sect-school-pick-btn.is-active strong {
+  color: #185745;
+}
+
+.sect-gov-box {
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 7px;
+  background: rgba(246, 240, 227, 0.92);
+  border: 1px solid rgba(164, 126, 56, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sect-gov-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.sect-gov-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.5px;
+  color: #5d5243;
+}
+.sect-gov-field select,
+.sect-gov-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(160, 140, 108, 0.48);
+  background: #fffdf8;
+  color: #231e18;
+  font-size: 11.5px;
+}
+.sect-app-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: rgba(255, 253, 248, 0.92);
+  border: 1px solid rgba(182, 162, 126, 0.35);
+  font-size: 11.5px;
+}
+.sect-member-row-v2 {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: rgba(255, 252, 245, 0.86);
+  border: 1px solid rgba(182, 162, 126, 0.3);
+}
+.sect-member-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sect-mem-ops {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(182, 162, 126, 0.3);
+}

@@ -53,7 +53,100 @@ _LB_TTL_SEC = 8.0
 SECT_CREATE_GOLD_COST = 5000
 SECT_HALL_MAX_LV = 10
 SECT_TECH_MAX_LV = 10
+SECT_SCHOOL_MAX_LV = 10
+SECT_SCHOOL_SWITCH_EXP = 500
 SECT_MAX_MEMBERS = 60
+SECT_VICE_MAX = 2
+SECT_ELDER_MAX = 4
+
+REALM_STAGE_NAMES: list[str] = [
+    "炼体境", "炼气境", "筑基境", "金丹境", "元婴境",
+    "化神境", "炼虚境", "合体境", "大乘境", "渡劫境",
+]
+
+SECT_ROLE_WEIGHT: dict[str, int] = {
+    "master": 4,
+    "vice": 3,
+    "elder": 2,
+    "member": 1,
+}
+
+# 6 大镇宗主修功法（系统宗门各有独门传承，自创宗门创派时任选其一，换宗自动切换生效流派）
+SECT_SCHOOLS: list[dict[str, Any]] = [
+    {
+        "id": "qingyun_sword",
+        "name": "青云御剑诀",
+        "glyph": "青",
+        "tone": "jade",
+        "tag": "剑道均衡",
+        "base_cost": 80,
+        "step_cost": 55,
+        "per_lv": {"atk_pct": 3.5, "cult_exp_pct": 2.0},
+        "summary": "攻 +3.5%/级 · 修炼 +2.0%/级",
+        "desc": "正统剑宗镇派绝学，兼顾凌厉剑威与灵气吐纳，进退自如（仅在主修此功法的宗门生效）。",
+    },
+    {
+        "id": "taixu_star",
+        "name": "太虚星陨剑典",
+        "glyph": "星",
+        "tone": "red",
+        "tag": "极诣爆发",
+        "base_cost": 80,
+        "step_cost": 55,
+        "per_lv": {"atk_pct": 4.8, "hp_pct": 1.5},
+        "summary": "攻 +4.8%/级 · 血 +1.5%/级",
+        "desc": "引九天星河入剑魄，极致强化攻伐爆发，专克妖王与无尽高塔（仅在主修此功法的宗门生效）。",
+    },
+    {
+        "id": "danxia_alchemy",
+        "name": "丹霞九转真经",
+        "glyph": "丹",
+        "tone": "gold",
+        "tag": "丹道长生",
+        "base_cost": 80,
+        "step_cost": 55,
+        "per_lv": {"cult_exp_pct": 3.2, "life_speed_pct": 3.5},
+        "summary": "修炼 +3.2%/级 · 百艺 +3.5%/级",
+        "desc": "以百草丹火温养气海，大幅加快全玩法修为与采炼效率（仅在主修此功法的宗门生效）。",
+    },
+    {
+        "id": "tiangong_forge",
+        "name": "天工玄火铸典",
+        "glyph": "铸",
+        "tone": "gold",
+        "tag": "器道神匠",
+        "base_cost": 80,
+        "step_cost": 55,
+        "per_lv": {"life_speed_pct": 4.8, "atk_pct": 2.0},
+        "summary": "百艺 +4.8%/级 · 攻 +2.0%/级",
+        "desc": "融玄火百炼之法于剑锋，极致提速洞府采掘锻器并增幅剑威（仅在主修此功法的宗门生效）。",
+    },
+    {
+        "id": "hanyuan_guard",
+        "name": "寒渊玄冰护道诀",
+        "glyph": "寒",
+        "tone": "ink",
+        "tag": "铁壁御守",
+        "base_cost": 80,
+        "step_cost": 55,
+        "per_lv": {"hp_pct": 4.5, "def_pct": 4.5},
+        "summary": "血 +4.5%/级 · 防 +4.5%/级",
+        "desc": "玄冰真气护体凝罡，极大提升气血上限与护体防御，稳扛群妖与秘境（仅在主修此功法的宗门生效）。",
+    },
+    {
+        "id": "xiaoyao_idle",
+        "name": "逍遥太初养生诀",
+        "glyph": "遥",
+        "tone": "jade",
+        "tag": "挂机通修",
+        "base_cost": 80,
+        "step_cost": 55,
+        "per_lv": {"cult_exp_pct": 3.5, "life_speed_pct": 2.5, "hp_pct": 1.5},
+        "summary": "修炼 +3.5%/级 · 百艺 +2.5%/级 · 血 +1.5%/级",
+        "desc": "不拘一格的散仙养生大道，修为、百艺与气血全面成长（仅在主修此功法的宗门生效）。",
+    },
+]
+SECT_SCHOOL_MAP: dict[str, dict[str, Any]] = {s["id"]: s for s in SECT_SCHOOLS}
 
 SECT_HALL_SPECS: list[dict[str, Any]] = [
     {
@@ -140,12 +233,12 @@ SECT_TECH_SPECS: list[dict[str, Any]] = [
 SECT_TECH_MAP: dict[str, dict[str, Any]] = {t["id"]: t for t in SECT_TECH_SPECS}
 
 SECT_RANK_TITLES: list[tuple[int, str, int, int]] = [
-    # (min_total_contrib, title_cn, salary_gold, salary_contrib)
+    # (min_sect_contrib, title_cn, salary_gold, salary_contrib)
     (0,    "外门弟子", 240,  25),
     (200,  "内门弟子", 420,  40),
     (800,  "真传弟子", 680,  60),
-    (2500, "护法长老", 1050, 85),
-    (8000, "太上长老", 1600, 120),
+    (2500, "核心弟子", 920,  75),
+    (8000, "荣誉供奉", 1250, 95),
 ]
 
 DEFAULT_SECTS: list[dict[str, Any]] = [
@@ -155,13 +248,19 @@ DEFAULT_SECTS: list[dict[str, Any]] = [
         "tag": "剑道正统",
         "glyph": "青",
         "tone": "jade",
+        "school_id": "qingyun_sword",
         "motto": "青云直上九万里，一剑斩尽山海妖",
         "founder_id": "npc_qingyun",
         "founder_name": "青云剑尊",
         "is_preset": True,
+        "min_realm_stage": 0,
+        "min_power": 0,
+        "require_approval": False,
         "exp": 420,
         "halls": {"spirit_hall": 2, "sword_hall": 2, "craft_hall": 1, "vault_hall": 1},
         "members": {},
+        "applications": {},
+        "kicked_ids": [],
     },
     {
         "id": "sect_taixu",
@@ -169,13 +268,19 @@ DEFAULT_SECTS: list[dict[str, Any]] = [
         "tag": "星辰剑意",
         "glyph": "虚",
         "tone": "red",
+        "school_id": "taixu_star",
         "motto": "引星河入剑魄，观太虚悟大道",
         "founder_id": "npc_taixu",
         "founder_name": "星渊宫主",
         "is_preset": True,
+        "min_realm_stage": 0,
+        "min_power": 0,
+        "require_approval": False,
         "exp": 380,
         "halls": {"spirit_hall": 1, "sword_hall": 2, "craft_hall": 1, "vault_hall": 2},
         "members": {},
+        "applications": {},
+        "kicked_ids": [],
     },
     {
         "id": "sect_danxia",
@@ -183,13 +288,19 @@ DEFAULT_SECTS: list[dict[str, Any]] = [
         "tag": "百草丹道",
         "glyph": "丹",
         "tone": "gold",
+        "school_id": "danxia_alchemy",
         "motto": "采尽灵山九叶草，炼就金液长生丹",
         "founder_id": "npc_danxia",
         "founder_name": "丹霞药圣",
         "is_preset": True,
+        "min_realm_stage": 0,
+        "min_power": 0,
+        "require_approval": False,
         "exp": 360,
         "halls": {"spirit_hall": 2, "sword_hall": 1, "craft_hall": 2, "vault_hall": 1},
         "members": {},
+        "applications": {},
+        "kicked_ids": [],
     },
     {
         "id": "sect_tiangong",
@@ -197,13 +308,19 @@ DEFAULT_SECTS: list[dict[str, Any]] = [
         "tag": "神兵器宗",
         "glyph": "铸",
         "tone": "gold",
+        "school_id": "tiangong_forge",
         "motto": "千锤百炼出天地，法号铭刻神兵榜",
         "founder_id": "npc_tiangong",
         "founder_name": "玄火大匠",
         "is_preset": True,
+        "min_realm_stage": 0,
+        "min_power": 0,
+        "require_approval": False,
         "exp": 340,
         "halls": {"spirit_hall": 1, "sword_hall": 1, "craft_hall": 2, "vault_hall": 2},
         "members": {},
+        "applications": {},
+        "kicked_ids": [],
     },
     {
         "id": "sect_hanyuan",
@@ -211,13 +328,19 @@ DEFAULT_SECTS: list[dict[str, Any]] = [
         "tag": "玄冰守心",
         "glyph": "寒",
         "tone": "ink",
+        "school_id": "hanyuan_guard",
         "motto": "静水寒潭藏剑骨，万劫不破护道心",
         "founder_id": "npc_hanyuan",
         "founder_name": "寒渊真人",
         "is_preset": True,
+        "min_realm_stage": 0,
+        "min_power": 0,
+        "require_approval": False,
         "exp": 310,
         "halls": {"spirit_hall": 2, "sword_hall": 2, "craft_hall": 1, "vault_hall": 1},
         "members": {},
+        "applications": {},
+        "kicked_ids": [],
     },
     {
         "id": "sect_xiaoyao",
@@ -225,20 +348,56 @@ DEFAULT_SECTS: list[dict[str, Any]] = [
         "tag": "佛系慢修",
         "glyph": "遥",
         "tone": "jade",
+        "school_id": "xiaoyao_idle",
         "motto": "无打卡无内卷，挂机垂钓自成仙",
         "founder_id": "npc_xiaoyao",
         "founder_name": "墨鱼散仙",
         "is_preset": True,
+        "min_realm_stage": 0,
+        "min_power": 0,
+        "require_approval": False,
         "exp": 320,
         "halls": {"spirit_hall": 2, "sword_hall": 1, "craft_hall": 2, "vault_hall": 1},
         "members": {},
+        "applications": {},
+        "kicked_ids": [],
     },
 ]
+_PRESET_SCHOOL_BY_ID: dict[str, str] = {s["id"]: s["school_id"] for s in DEFAULT_SECTS}
+
+
+def _normalize_sect_record(sdata: dict[str, Any]) -> dict[str, Any]:
+    sid = str(sdata.get("id") or "")
+    sdata.setdefault("halls", {"spirit_hall": 1, "sword_hall": 1, "craft_hall": 1, "vault_hall": 1})
+    if not isinstance(sdata.get("members"), dict):
+        sdata["members"] = {}
+    if not isinstance(sdata.get("applications"), dict):
+        sdata["applications"] = {}
+    if not isinstance(sdata.get("kicked_ids"), list):
+        sdata["kicked_ids"] = []
+    sdata.setdefault("exp", 0)
+    sc_id = str(sdata.get("school_id") or "")
+    if sc_id not in SECT_SCHOOL_MAP:
+        sc_id = _PRESET_SCHOOL_BY_ID.get(sid, "qingyun_sword")
+    sdata["school_id"] = sc_id
+    sdata["min_realm_stage"] = max(0, min(len(REALM_STAGE_NAMES) - 1, int(sdata.get("min_realm_stage", 0) or 0)))
+    sdata["min_power"] = max(0, int(sdata.get("min_power", 0) or 0))
+    sdata["require_approval"] = bool(sdata.get("require_approval", False))
+    return sdata
 
 
 def _default_sects_db() -> dict[str, Any]:
     return {
-        "sects": {s["id"]: {**s, "halls": dict(s["halls"]), "members": dict(s["members"])} for s in DEFAULT_SECTS},
+        "sects": {
+            s["id"]: {
+                **s,
+                "halls": dict(s["halls"]),
+                "members": dict(s["members"]),
+                "applications": {},
+                "kicked_ids": [],
+            }
+            for s in DEFAULT_SECTS
+        },
     }
 
 
@@ -251,10 +410,7 @@ def _load_sects_unlocked() -> dict[str, Any]:
                 merged = dict(db["sects"])
                 for sid, sdata in raw["sects"].items():
                     if isinstance(sdata, dict) and sdata.get("id") and sdata.get("name"):
-                        sdata.setdefault("halls", {"spirit_hall": 1, "sword_hall": 1, "craft_hall": 1, "vault_hall": 1})
-                        sdata.setdefault("members", {})
-                        sdata.setdefault("exp", 0)
-                        merged[sid] = sdata
+                        merged[sid] = _normalize_sect_record(sdata)
                 db["sects"] = merged
         except Exception:
             pass
@@ -296,6 +452,12 @@ def ensure_player_sect(st: dict) -> dict[str, Any]:
         sec["techs"] = techs
     for t in SECT_TECH_SPECS:
         techs[t["id"]] = max(0, min(SECT_TECH_MAX_LV, int(techs.get(t["id"], 0) or 0)))
+    school_techs = sec.get("school_techs")
+    if not isinstance(school_techs, dict):
+        school_techs = {}
+        sec["school_techs"] = school_techs
+    for sc in SECT_SCHOOLS:
+        school_techs[sc["id"]] = max(0, min(SECT_SCHOOL_MAX_LV, int(school_techs.get(sc["id"], 0) or 0)))
     return sec
 
 
@@ -462,23 +624,61 @@ def tech_upgrade_cost(tech_id: str, cur_lv: int) -> int:
     return int(spec["base_cost"]) + max(0, int(cur_lv)) * int(spec["step_cost"])
 
 
+def school_upgrade_cost(school_id: str, cur_lv: int) -> int:
+    spec = SECT_SCHOOL_MAP.get(school_id) or SECT_SCHOOLS[0]
+    return int(spec["base_cost"]) + max(0, int(cur_lv)) * int(spec["step_cost"])
+
+
+def _school_bonus_text(spec: dict[str, Any], lv: int) -> str:
+    lv_i = max(0, int(lv))
+    if lv_i <= 0:
+        return "尚未研习（" + str(spec.get("summary") or "") + "）"
+    lbl_map = {
+        "atk_pct": "攻",
+        "hp_pct": "血",
+        "def_pct": "防",
+        "cult_exp_pct": "修炼",
+        "life_speed_pct": "百艺",
+    }
+    parts = []
+    for k, v in (spec.get("per_lv") or {}).items():
+        val = round(float(v) * lv_i, 1)
+        if val > 0:
+            parts.append(f"{lbl_map.get(k, k)} +{val}%")
+    return " · ".join(parts) if parts else str(spec.get("summary") or "")
+
+
+def _resolve_member_role(sdata: dict, account_id: str) -> str:
+    aid = str(account_id)
+    if str(sdata.get("founder_id") or "") == aid:
+        return "master"
+    rec = (sdata.get("members") or {}).get(aid) or {}
+    r = str(rec.get("role") or "member")
+    return r if r in ("vice", "elder", "member") else "member"
+
+
 def sect_level_from_halls(halls: dict[str, int]) -> int:
     tot = sum(max(1, int(halls.get(h["id"], 1))) for h in SECT_HALL_SPECS)
     return max(1, 1 + (tot - 4) // 2)
 
 
-def player_sect_rank(total_contrib: int, is_founder: bool = False) -> tuple[str, int, int]:
+def player_sect_rank(total_contrib: int, role: str = "member", is_founder: bool = False) -> tuple[str, int, int]:
     title, s_gold, s_contrib = SECT_RANK_TITLES[0][1], SECT_RANK_TITLES[0][2], SECT_RANK_TITLES[0][3]
     for req_c, t_nm, sg, sc in SECT_RANK_TITLES:
         if total_contrib >= req_c:
             title, s_gold, s_contrib = t_nm, sg, sc
-    if is_founder:
-        return "宗主", max(s_gold, 1200), max(s_contrib, 100)
+    eff_role = "master" if is_founder else str(role or "member")
+    if eff_role == "master":
+        return "宗主", max(s_gold, 1300), max(s_contrib, 105)
+    if eff_role == "vice":
+        return "副宗主", max(s_gold, 1050), max(s_contrib, 88)
+    if eff_role == "elder":
+        return "护法长老", max(s_gold, 820), max(s_contrib, 72)
     return title, s_gold, s_contrib
 
 
 def get_sect_bonuses(st: dict) -> dict[str, float]:
-    """Compute real passive bonuses from current Sect Halls + permanent personal Sect Techniques."""
+    """Compute real passive bonuses from current Sect Halls + active Sect School + permanent personal Sect Techniques."""
     sec = ensure_player_sect(st)
     techs = sec["techs"]
     atk_pct = techs.get("tech_atk", 0) * 2.0
@@ -500,6 +700,19 @@ def get_sect_bonuses(st: dict) -> dict[str, float]:
             hp_pct += combat_h
             life_speed_pct += max(0, int(halls.get("craft_hall", 1))) * 3.0
 
+            # 仅激活当前所在宗门的「镇宗主修功法」（换宗自动切换，杜绝全宗叠加白嫖）
+            sc_id = str(sdata.get("school_id") or "")
+            sc_spec = SECT_SCHOOL_MAP.get(sc_id)
+            if sc_spec:
+                sc_lv = max(0, min(SECT_SCHOOL_MAX_LV, int((sec.get("school_techs") or {}).get(sc_id, 0) or 0)))
+                if sc_lv > 0:
+                    plv = sc_spec.get("per_lv") or {}
+                    atk_pct += float(plv.get("atk_pct", 0.0)) * sc_lv
+                    hp_pct += float(plv.get("hp_pct", 0.0)) * sc_lv
+                    def_pct += float(plv.get("def_pct", 0.0)) * sc_lv
+                    cult_exp_pct += float(plv.get("cult_exp_pct", 0.0)) * sc_lv
+                    life_speed_pct += float(plv.get("life_speed_pct", 0.0)) * sc_lv
+
     return {
         "atk_pct": round(atk_pct, 2),
         "hp_pct": round(hp_pct, 2),
@@ -509,19 +722,34 @@ def get_sect_bonuses(st: dict) -> dict[str, float]:
     }
 
 
-def _sync_member_record(sdata: dict, account_id: str, st: dict, power: int, realm_name: str, total_contrib: int) -> None:
+def _sync_member_record(
+    sdata: dict,
+    account_id: str,
+    st: dict,
+    power: int,
+    realm_name: str,
+    total_contrib: int,
+    force_role: str | None = None,
+) -> None:
     members = sdata.setdefault("members", {})
-    is_f = str(sdata.get("founder_id") or "") == str(account_id)
-    rank_title, _, _ = player_sect_rank(total_contrib, is_founder=is_f)
-    members[str(account_id)] = {
-        "account_id": str(account_id),
-        "name": str(st.get("name") or account_id),
+    aid = str(account_id)
+    prev = members.get(aid) or {}
+    role = force_role if force_role in ("master", "vice", "elder", "member") else _resolve_member_role(sdata, aid)
+    if str(sdata.get("founder_id") or "") == aid:
+        role = "master"
+        sdata["founder_name"] = str(st.get("name") or aid)
+    rank_title, _, _ = player_sect_rank(total_contrib, role=role, is_founder=(role == "master"))
+    members[aid] = {
+        "account_id": aid,
+        "name": str(st.get("name") or aid),
         "realm_name": realm_name,
         "realm_stage": int(st.get("realm_stage", 0)),
         "sub_layer": int(st.get("sub_layer", 1)),
         "power": int(power),
         "total_contrib": int(total_contrib),
+        "role": role,
         "rank": rank_title,
+        "joined_ts": prev.get("joined_ts") or round(time.time(), 1),
         "seen_ts": round(time.time(), 1),
     }
 
@@ -543,16 +771,47 @@ def build_sect_snapshot(
         sec["collect_reroll_day"] = today
         sec["collect_reroll_used"] = 0
 
+    aid = str(account_id)
+    my_realm_stage = max(0, int(st.get("realm_stage", 0) or 0))
+    db_dirty = False
+
     with _SECT_LOCK:
         db = _load_sects_unlocked()
         sid = sec["sect_id"]
         cur_sect = db["sects"].get(sid) if sid else None
+
+        # 离线被逐出检测：若曾被本宗逐出且已不在名册中，自动重置为散修并清零本宗贡献
+        if cur_sect is not None and aid in (cur_sect.get("kicked_ids") or []) and aid not in (cur_sect.get("members") or {}):
+            sec["sect_id"] = ""
+            sec["contrib"] = 0
+            sec["total_contrib"] = 0
+            cur_sect["kicked_ids"] = [x for x in cur_sect.get("kicked_ids", []) if str(x) != aid]
+            sid = ""
+            cur_sect = None
+            db_dirty = True
+
         if sid and not cur_sect:
             sec["sect_id"] = ""
+            sec["contrib"] = 0
+            sec["total_contrib"] = 0
             sid = ""
 
+        # 离线审批通过检测：若当前为散修，但在某宗门名册中已被宗主/副宗主接纳，自动归位
+        if not sid:
+            for cand_id, cand in db["sects"].items():
+                if aid in (cand.get("members") or {}):
+                    sec["sect_id"] = cand_id
+                    sec["contrib"] = 0
+                    sec["total_contrib"] = 0
+                    sid = cand_id
+                    cur_sect = cand
+                    break
+
         if cur_sect is not None:
-            _sync_member_record(cur_sect, account_id, st, power, realm_name, sec["total_contrib"])
+            _sync_member_record(cur_sect, aid, st, power, realm_name, sec["total_contrib"])
+
+        if db_dirty:
+            _save_sects_unlocked(db)
 
         all_sects_view: list[dict[str, Any]] = []
         for s_id, s in db["sects"].items():
@@ -561,6 +820,26 @@ def build_sect_snapshot(
             mem_list = list(m_dict.values())
             tot_pwr = sum(int(m.get("power", 0)) for m in mem_list)
             s_lv = sect_level_from_halls(halls)
+            sc_id = str(s.get("school_id") or "qingyun_sword")
+            sc_spec = SECT_SCHOOL_MAP.get(sc_id) or SECT_SCHOOLS[0]
+            min_rs = max(0, min(len(REALM_STAGE_NAMES) - 1, int(s.get("min_realm_stage", 0) or 0)))
+            min_pw = max(0, int(s.get("min_power", 0) or 0))
+            req_app = bool(s.get("require_approval", False))
+            my_applied = aid in (s.get("applications") or {})
+            req_fail = ""
+            if my_realm_stage < min_rs:
+                req_fail = f"需达到 {REALM_STAGE_NAMES[min_rs]}"
+            elif int(power) < min_pw:
+                req_fail = f"需战力 ≥ {min_pw:,}"
+            halls_summary = [
+                {
+                    "id": h["id"],
+                    "name": h["name"],
+                    "lv": max(1, min(SECT_HALL_MAX_LV, int(halls.get(h["id"], 1)))),
+                    "bonus_pct": round(max(1, int(halls.get(h["id"], 1))) * float(h["per_lv_pct"]), 1),
+                }
+                for h in SECT_HALL_SPECS
+            ]
             all_sects_view.append({
                 "id": s_id,
                 "name": str(s.get("name") or s_id),
@@ -569,20 +848,41 @@ def build_sect_snapshot(
                 "tone": str(s.get("tone") or "jade"),
                 "motto": str(s.get("motto") or ""),
                 "founder_name": str(s.get("founder_name") or "创派祖师"),
+                "is_preset": bool(s.get("is_preset", False)),
                 "level": s_lv,
                 "exp": int(s.get("exp", 0)),
                 "member_count": len(mem_list),
                 "max_members": SECT_MAX_MEMBERS,
                 "total_power": tot_pwr,
                 "is_mine": s_id == sid,
+                "school_id": sc_spec["id"],
+                "school": {
+                    "id": sc_spec["id"],
+                    "name": sc_spec["name"],
+                    "glyph": sc_spec["glyph"],
+                    "tone": sc_spec["tone"],
+                    "tag": sc_spec["tag"],
+                    "summary": sc_spec["summary"],
+                    "desc": sc_spec["desc"],
+                },
+                "halls_summary": halls_summary,
+                "min_realm_stage": min_rs,
+                "min_realm_name": "不限境界" if min_rs <= 0 else REALM_STAGE_NAMES[min_rs],
+                "min_power": min_pw,
+                "require_approval": req_app,
+                "my_applied": my_applied,
+                "meets_req": not bool(req_fail),
+                "req_fail_reason": req_fail,
             })
         all_sects_view.sort(key=lambda x: (-x["level"], -x["total_power"], -x["member_count"], x["id"]))
 
         my_sect_view = None
         if cur_sect is not None:
             halls = cur_sect.get("halls") or {}
-            is_founder = str(cur_sect.get("founder_id") or "") == str(account_id)
-            rank_title, sal_gold, sal_contrib = player_sect_rank(sec["total_contrib"], is_founder=is_founder)
+            my_role = _resolve_member_role(cur_sect, aid)
+            is_founder = my_role == "master"
+            can_manage = my_role in ("master", "vice")
+            rank_title, sal_gold, sal_contrib = player_sect_rank(sec["total_contrib"], role=my_role, is_founder=is_founder)
             vault_lv = max(1, int(halls.get("vault_hall", 1)))
             sal_mult = 1.0 + (vault_lv - 1) * 0.12
             sal_gold = int(round(sal_gold * sal_mult))
@@ -599,10 +899,28 @@ def build_sect_snapshot(
                     "upgrade_exp": cost_exp,
                     "can_upgrade": hlv < SECT_HALL_MAX_LV and int(cur_sect.get("exp", 0)) >= cost_exp,
                 })
+            mem_raw = []
+            for m in (cur_sect.get("members") or {}).values():
+                m_aid = str(m.get("account_id") or "")
+                m_role = _resolve_member_role(cur_sect, m_aid)
+                mem_raw.append({
+                    **m,
+                    "role": m_role,
+                    "is_self": m_aid == aid,
+                })
             mem_sorted = sorted(
-                (cur_sect.get("members") or {}).values(),
-                key=lambda m: (0 if m.get("rank") == "宗主" else 1, -int(m.get("total_contrib", 0)), -int(m.get("power", 0))),
+                mem_raw,
+                key=lambda m: (-SECT_ROLE_WEIGHT.get(m.get("role", "member"), 1), -int(m.get("total_contrib", 0)), -int(m.get("power", 0))),
             )
+            apps_sorted = sorted(
+                (cur_sect.get("applications") or {}).values(),
+                key=lambda a: -float(a.get("applied_ts", 0)),
+            ) if can_manage else []
+            sc_id = str(cur_sect.get("school_id") or "qingyun_sword")
+            sc_spec = SECT_SCHOOL_MAP.get(sc_id) or SECT_SCHOOLS[0]
+            sc_lv = max(0, min(SECT_SCHOOL_MAX_LV, int((sec.get("school_techs") or {}).get(sc_id, 0) or 0)))
+            sc_cost = school_upgrade_cost(sc_id, sc_lv) if sc_lv < SECT_SCHOOL_MAX_LV else 0
+            min_rs = max(0, min(len(REALM_STAGE_NAMES) - 1, int(cur_sect.get("min_realm_stage", 0) or 0)))
             my_sect_view = {
                 "id": cur_sect["id"],
                 "name": str(cur_sect["name"]),
@@ -610,8 +928,13 @@ def build_sect_snapshot(
                 "glyph": str(cur_sect.get("glyph") or str(cur_sect["name"])[:1]),
                 "tone": str(cur_sect.get("tone") or "jade"),
                 "motto": str(cur_sect.get("motto") or ""),
+                "founder_id": str(cur_sect.get("founder_id") or ""),
                 "founder_name": str(cur_sect.get("founder_name") or "祖师"),
+                "is_preset": bool(cur_sect.get("is_preset", False)),
                 "is_founder": is_founder,
+                "is_master": is_founder,
+                "my_role": my_role,
+                "can_manage": can_manage,
                 "level": sect_level_from_halls(halls),
                 "exp": int(cur_sect.get("exp", 0)),
                 "member_count": len(mem_sorted),
@@ -620,8 +943,28 @@ def build_sect_snapshot(
                 "salary_gold": sal_gold,
                 "salary_contrib": sal_contrib,
                 "salary_claimed": sec["salary_day"] == today,
+                "min_realm_stage": min_rs,
+                "min_realm_name": "不限境界" if min_rs <= 0 else REALM_STAGE_NAMES[min_rs],
+                "min_power": max(0, int(cur_sect.get("min_power", 0) or 0)),
+                "require_approval": bool(cur_sect.get("require_approval", False)),
+                "school_switch_exp": SECT_SCHOOL_SWITCH_EXP,
+                "school": {
+                    "id": sc_spec["id"],
+                    "name": sc_spec["name"],
+                    "glyph": sc_spec["glyph"],
+                    "tone": sc_spec["tone"],
+                    "tag": sc_spec["tag"],
+                    "summary": sc_spec["summary"],
+                    "desc": sc_spec["desc"],
+                    "lv": sc_lv,
+                    "max_lv": SECT_SCHOOL_MAX_LV,
+                    "active_bonus_text": _school_bonus_text(sc_spec, sc_lv),
+                    "cost_contrib": sc_cost,
+                    "can_learn": sc_lv < SECT_SCHOOL_MAX_LV and sec["contrib"] >= sc_cost,
+                },
+                "applications": apps_sorted[:20],
                 "halls": halls_view,
-                "members": mem_sorted[:24],
+                "members": mem_sorted[:30],
             }
 
     techs_view = []
@@ -650,6 +993,20 @@ def build_sect_snapshot(
         "bonuses": get_sect_bonuses(st),
         "my_sect": my_sect_view,
         "techs": techs_view,
+        "schools_catalog": [
+            {
+                "id": sc["id"],
+                "name": sc["name"],
+                "glyph": sc["glyph"],
+                "tone": sc["tone"],
+                "tag": sc["tag"],
+                "summary": sc["summary"],
+                "desc": sc["desc"],
+                "learned_lv": max(0, int((sec.get("school_techs") or {}).get(sc["id"], 0) or 0)),
+            }
+            for sc in SECT_SCHOOLS
+        ],
+        "realm_options": [{"stage": i, "name": ("不限境界" if i == 0 else nm)} for i, nm in enumerate(REALM_STAGE_NAMES)],
         "sects_catalog": all_sects_view,
     }
 
@@ -671,6 +1028,29 @@ def handle_sect_action(
         sec["donate_count_today"] = 0
     extra: dict[str, Any] = {}
 
+    aid = str(account_id)
+    my_realm_stage = max(0, int(st.get("realm_stage", 0) or 0))
+
+    def _leave_old_sect_unlocked(db: dict[str, Any], old_sid: str) -> str:
+        if not old_sid or old_sid not in db["sects"]:
+            return ""
+        old_s = db["sects"][old_sid]
+        old_name = str(old_s.get("name") or "原宗门")
+        old_members = old_s.get("members") or {}
+        is_m = str(old_s.get("founder_id") or "") == aid
+        other_cnt = sum(1 for k in old_members.keys() if str(k) != aid)
+        if is_m and not old_s.get("is_preset") and other_cnt > 0:
+            raise ValueError(f"你身为「{old_name}」宗主且门下尚有 {other_cnt} 名同门，请先在同门录中【禅让宗主】后再退宗/改投他门！")
+        old_members.pop(aid, None)
+        if is_m and not old_s.get("is_preset"):
+            if len(old_members) == 0:
+                db["sects"].pop(old_sid, None)
+            else:
+                old_s["founder_id"] = ""
+        elif is_m:
+            old_s["founder_id"] = ""
+        return old_name
+
     if act == "sect_join":
         target_id = str(body.get("sect_id") or "").strip()
         if not target_id:
@@ -684,18 +1064,70 @@ def handle_sect_action(
                 raise ValueError("未找到对应的宗门")
             if len(target.get("members") or {}) >= SECT_MAX_MEMBERS:
                 raise ValueError(f"「{target['name']}」弟子已满（{SECT_MAX_MEMBERS}人）")
+            min_rs = max(0, int(target.get("min_realm_stage", 0) or 0))
+            min_pw = max(0, int(target.get("min_power", 0) or 0))
+            if my_realm_stage < min_rs:
+                req_nm = REALM_STAGE_NAMES[min(len(REALM_STAGE_NAMES) - 1, min_rs)]
+                raise ValueError(f"未达「{target['name']}」入宗门槛：境界须达 {req_nm}")
+            if int(power) < min_pw:
+                raise ValueError(f"未达「{target['name']}」入宗门槛：战力须达 {min_pw:,}")
+
+            if bool(target.get("require_approval", False)):
+                if sec["sect_id"]:
+                    raise ValueError("「" + str(target["name"]) + "」需宗主审批入宗，请先退出现有宗门后再递交拜山帖")
+                apps = target.setdefault("applications", {})
+                apps[aid] = {
+                    "account_id": aid,
+                    "name": str(st.get("name") or aid),
+                    "realm_name": realm_name,
+                    "realm_stage": my_realm_stage,
+                    "power": int(power),
+                    "applied_ts": round(time.time(), 1),
+                }
+                _save_sects_unlocked(db)
+                return True, f"📜 已向「{target['name']}」递交拜山帖，请静候宗主/副宗主审批！", extra
+
+            old_nm = ""
             if sec["sect_id"] and sec["sect_id"] in db["sects"]:
-                db["sects"][sec["sect_id"]].get("members", {}).pop(str(account_id), None)
+                old_nm = _leave_old_sect_unlocked(db, sec["sect_id"])
+            # 切换宗门：本宗贡献与职务清零（避免带着旧宗门贡献跑去新宗门秒变太上长老！）
             sec["sect_id"] = target_id
-            _sync_member_record(target, account_id, st, power, realm_name, sec["total_contrib"])
+            sec["contrib"] = 0
+            sec["total_contrib"] = 0
+            target.get("applications", {}).pop(aid, None)
+            if aid in (target.get("kicked_ids") or []):
+                target["kicked_ids"] = [x for x in target["kicked_ids"] if str(x) != aid]
+            # 清除发往其他宗门的残留申请
+            for other in db["sects"].values():
+                if isinstance(other.get("applications"), dict):
+                    other["applications"].pop(aid, None)
+            _sync_member_record(target, aid, st, power, realm_name, 0, force_role="member")
             _save_sects_unlocked(db)
             s_name = str(target["name"])
+            sc_spec = SECT_SCHOOL_MAP.get(str(target.get("school_id") or "")) or SECT_SCHOOLS[0]
         invalidate_lb_cache()
-        return True, f"🏛️ 拜入「{s_name}」成功！即刻享有全宗灵殿加持！", extra
+        switch_note = f"（已辞别「{old_nm}」，本宗贡献与职务从外门弟子重新起算）" if old_nm else ""
+        return True, f"🏛️ 拜入「{s_name}」成功！已切入本宗镇宗主修【{sc_spec['name']}】{switch_note}！", extra
+
+    if act == "sect_cancel_apply":
+        target_id = str(body.get("sect_id") or "").strip()
+        with _SECT_LOCK:
+            db = _load_sects_unlocked()
+            target = db["sects"].get(target_id)
+            if not target or aid not in (target.get("applications") or {}):
+                return True, "当前无发往该宗门的待审拜山帖", extra
+            target["applications"].pop(aid, None)
+            _save_sects_unlocked(db)
+            s_name = str(target["name"])
+        return True, f"已撤回发往「{s_name}」的拜山帖", extra
 
     if act == "sect_create":
         raw_name = str(body.get("name") or "").strip()
         raw_motto = str(body.get("motto") or "").strip() or "剑心通明，共证长生大道"
+        school_id = str(body.get("school_id") or "qingyun_sword").strip()
+        if school_id not in SECT_SCHOOL_MAP:
+            school_id = "qingyun_sword"
+        sc_spec = SECT_SCHOOL_MAP[school_id]
         if len(raw_name) < 2 or len(raw_name) > 8:
             raise ValueError("宗门名号须为 2~8 个字")
         if int(st.get("gold", 0)) < SECT_CREATE_GOLD_COST:
@@ -706,31 +1138,40 @@ def handle_sect_action(
                 if str(s.get("name") or "").strip() == raw_name:
                     raise ValueError(f"宗门名号「{raw_name}」已为其他宗主所立，请另择仙号")
             if sec["sect_id"] and sec["sect_id"] in db["sects"]:
-                db["sects"][sec["sect_id"]].get("members", {}).pop(str(account_id), None)
+                _leave_old_sect_unlocked(db, sec["sect_id"])
             st["gold"] = int(st.get("gold", 0)) - SECT_CREATE_GOLD_COST
             new_id = f"sect_p_{secrets.token_hex(4)}"
             new_sect = {
                 "id": new_id,
                 "name": raw_name,
-                "tag": "自创仙宗",
+                "tag": sc_spec["tag"],
                 "glyph": raw_name[:1],
-                "tone": "red",
+                "tone": sc_spec["tone"],
+                "school_id": school_id,
                 "motto": raw_motto[:32],
-                "founder_id": str(account_id),
-                "founder_name": str(st.get("name") or account_id),
+                "founder_id": aid,
+                "founder_name": str(st.get("name") or aid),
                 "is_preset": False,
+                "min_realm_stage": 0,
+                "min_power": 0,
+                "require_approval": False,
                 "exp": 200,
                 "halls": {"spirit_hall": 1, "sword_hall": 1, "craft_hall": 1, "vault_hall": 1},
                 "members": {},
+                "applications": {},
+                "kicked_ids": [],
             }
+            for other in db["sects"].values():
+                if isinstance(other.get("applications"), dict):
+                    other["applications"].pop(aid, None)
             sec["sect_id"] = new_id
-            sec["contrib"] += 120
-            sec["total_contrib"] += 120
-            _sync_member_record(new_sect, account_id, st, power, realm_name, sec["total_contrib"])
+            sec["contrib"] = 120
+            sec["total_contrib"] = 120
+            _sync_member_record(new_sect, aid, st, power, realm_name, 120, force_role="master")
             db["sects"][new_id] = new_sect
             _save_sects_unlocked(db)
         invalidate_lb_cache()
-        return True, f"🏯 开宗立派成功！「{raw_name}」已传遍山海，你尊为开派宗主（赠贡献+120）！", extra
+        return True, f"🏯 开宗立派成功！「{raw_name}」已定镇宗主修【{sc_spec['name']}】，你尊为开派宗主（赠本宗贡献+120）！", extra
 
     if act == "sect_leave":
         sid = sec["sect_id"]
@@ -740,14 +1181,224 @@ def handle_sect_action(
             db = _load_sects_unlocked()
             sdata = db["sects"].get(sid)
             s_name = str(sdata["name"]) if sdata else "原宗门"
+            dissolved = False
             if sdata:
-                sdata.get("members", {}).pop(str(account_id), None)
-                if not sdata.get("is_preset") and len(sdata.get("members") or {}) == 0:
+                members = sdata.get("members") or {}
+                is_m = str(sdata.get("founder_id") or "") == aid
+                other_cnt = sum(1 for k in members.keys() if str(k) != aid)
+                if is_m and not sdata.get("is_preset") and other_cnt > 0:
+                    raise ValueError(f"你身为「{s_name}」宗主且门下尚有 {other_cnt} 名同门，请先【禅让宗主】给他人后再退宗归隐！")
+                members.pop(aid, None)
+                if is_m and not sdata.get("is_preset") and len(members) == 0:
                     db["sects"].pop(sid, None)
+                    dissolved = True
+                elif is_m:
+                    sdata["founder_id"] = ""
             sec["sect_id"] = ""
+            sec["contrib"] = 0
+            sec["total_contrib"] = 0
             _save_sects_unlocked(db)
         invalidate_lb_cache()
-        return True, f"已辞别「{s_name}」（已研习的个人宗门心法永久保留）", extra
+        if dissolved:
+            return True, f"门下已无余众，「{s_name}」已封山解散，你归隐山林重回散修之身（个人基础心法永久保留）", extra
+        return True, f"已辞别「{s_name}」归隐山林（本宗贡献与职务已清零，个人基础心法永久保留）", extra
+
+    if act == "sect_update_settings":
+        sid = sec["sect_id"]
+        if not sid:
+            raise ValueError("请先加入宗门")
+        with _SECT_LOCK:
+            db = _load_sects_unlocked()
+            sdata = db["sects"].get(sid)
+            if not sdata:
+                raise ValueError("所属宗门不存在")
+            if _resolve_member_role(sdata, aid) != "master":
+                raise ValueError("仅宗主可修改宗门门槛、审批方式与镇宗主修功法")
+            if "min_realm_stage" in body:
+                sdata["min_realm_stage"] = max(0, min(len(REALM_STAGE_NAMES) - 1, int(body.get("min_realm_stage") or 0)))
+            if "min_power" in body:
+                sdata["min_power"] = max(0, int(body.get("min_power") or 0))
+            if "require_approval" in body:
+                sdata["require_approval"] = bool(body.get("require_approval"))
+            if "motto" in body and str(body.get("motto") or "").strip():
+                sdata["motto"] = str(body.get("motto")).strip()[:32]
+            school_note = ""
+            req_school = str(body.get("school_id") or "").strip()
+            if req_school and req_school in SECT_SCHOOL_MAP and req_school != str(sdata.get("school_id") or ""):
+                cur_exp = int(sdata.get("exp", 0))
+                if cur_exp < SECT_SCHOOL_SWITCH_EXP:
+                    raise ValueError(f"改换镇宗主修功法需消耗 {SECT_SCHOOL_SWITCH_EXP} 宗门底蕴（当前 {cur_exp}）")
+                sdata["exp"] = cur_exp - SECT_SCHOOL_SWITCH_EXP
+                sdata["school_id"] = req_school
+                sc_sp = SECT_SCHOOL_MAP[req_school]
+                sdata["tag"] = sc_sp["tag"]
+                school_note = f" · 镇宗主修已改定为【{sc_sp['name']}】"
+            _save_sects_unlocked(db)
+            rs_nm = "不限境界" if sdata["min_realm_stage"] <= 0 else REALM_STAGE_NAMES[sdata["min_realm_stage"]]
+            ap_nm = "需宗主审批" if sdata["require_approval"] else "自由加入"
+        return True, f"🏛️ 宗门规制已更新：门槛 {rs_nm}/战力≥{sdata['min_power']:,} · {ap_nm}{school_note}", extra
+
+    if act == "sect_review_app":
+        sid = sec["sect_id"]
+        target_id = str(body.get("target_id") or "").strip()
+        approve = bool(body.get("approve", False))
+        if not sid or not target_id:
+            raise ValueError("参数缺失")
+        with _SECT_LOCK:
+            db = _load_sects_unlocked()
+            sdata = db["sects"].get(sid)
+            if not sdata:
+                raise ValueError("所属宗门不存在")
+            if _resolve_member_role(sdata, aid) not in ("master", "vice"):
+                raise ValueError("仅宗主或副宗主可审批拜山帖")
+            apps = sdata.setdefault("applications", {})
+            app_rec = apps.pop(target_id, None)
+            if not app_rec:
+                raise ValueError("该拜山帖已失效或已处理")
+            t_name = str(app_rec.get("name") or target_id)
+            if not approve:
+                _save_sects_unlocked(db)
+                return True, f"已婉拒「{t_name}」的拜山帖", extra
+            if len(sdata.get("members") or {}) >= SECT_MAX_MEMBERS:
+                raise ValueError(f"本宗弟子已满（{SECT_MAX_MEMBERS}人），无法继续接纳")
+            for o_sid, o_s in db["sects"].items():
+                if o_sid != sid and target_id in (o_s.get("members") or {}):
+                    _save_sects_unlocked(db)
+                    raise ValueError(f"「{t_name}」已拜入其他宗门，申请自动失效")
+            for o_s in db["sects"].values():
+                if isinstance(o_s.get("applications"), dict):
+                    o_s["applications"].pop(target_id, None)
+            if target_id in (sdata.get("kicked_ids") or []):
+                sdata["kicked_ids"] = [x for x in sdata["kicked_ids"] if str(x) != target_id]
+            sdata.setdefault("members", {})[target_id] = {
+                "account_id": target_id,
+                "name": t_name,
+                "realm_name": str(app_rec.get("realm_name") or "炼体境"),
+                "realm_stage": int(app_rec.get("realm_stage", 0) or 0),
+                "sub_layer": 1,
+                "power": int(app_rec.get("power", 0) or 0),
+                "total_contrib": 0,
+                "role": "member",
+                "rank": "外门弟子",
+                "joined_ts": round(time.time(), 1),
+                "seen_ts": round(time.time(), 1),
+            }
+            _save_sects_unlocked(db)
+        invalidate_lb_cache()
+        return True, f"🎉 已准允「{t_name}」拜入本宗（外门弟子）！", extra
+
+    if act == "sect_set_role":
+        sid = sec["sect_id"]
+        target_id = str(body.get("target_id") or "").strip()
+        new_role = str(body.get("role") or "member").strip()
+        if new_role not in ("vice", "elder", "member"):
+            raise ValueError("仅可任免为副宗主、护法长老或普通弟子")
+        if not sid or not target_id or target_id == aid:
+            raise ValueError("请选择本宗其他同门进行任免")
+        with _SECT_LOCK:
+            db = _load_sects_unlocked()
+            sdata = db["sects"].get(sid)
+            if not sdata:
+                raise ValueError("所属宗门不存在")
+            if _resolve_member_role(sdata, aid) != "master":
+                raise ValueError("仅宗主拥有宗门职务任免权")
+            members = sdata.get("members") or {}
+            t_rec = members.get(target_id)
+            if not t_rec:
+                raise ValueError("未在本宗名册中找到该同门")
+            if new_role == "vice":
+                v_cnt = sum(1 for k, m in members.items() if k != target_id and _resolve_member_role(sdata, k) == "vice")
+                if v_cnt >= SECT_VICE_MAX:
+                    raise ValueError(f"副宗主至多设立 {SECT_VICE_MAX} 位，请先调整现有副宗主职务")
+            elif new_role == "elder":
+                e_cnt = sum(1 for k, m in members.items() if k != target_id and _resolve_member_role(sdata, k) == "elder")
+                if e_cnt >= SECT_ELDER_MAX:
+                    raise ValueError(f"护法长老至多设立 {SECT_ELDER_MAX} 位，请先调整现有长老职务")
+            t_rec["role"] = new_role
+            new_title, _, _ = player_sect_rank(int(t_rec.get("total_contrib", 0) or 0), role=new_role)
+            t_rec["rank"] = new_title
+            t_name = str(t_rec.get("name") or target_id)
+            _save_sects_unlocked(db)
+        return True, f"📜 已将「{t_name}」任免为【{new_title}】！", extra
+
+    if act == "sect_kick":
+        sid = sec["sect_id"]
+        target_id = str(body.get("target_id") or "").strip()
+        if not sid or not target_id or target_id == aid:
+            raise ValueError("请选择要逐出宗门的同门")
+        with _SECT_LOCK:
+            db = _load_sects_unlocked()
+            sdata = db["sects"].get(sid)
+            if not sdata:
+                raise ValueError("所属宗门不存在")
+            my_r = _resolve_member_role(sdata, aid)
+            if my_r not in ("master", "vice"):
+                raise ValueError("仅宗主或副宗主可逐出弟子")
+            members = sdata.get("members") or {}
+            t_rec = members.get(target_id)
+            if not t_rec:
+                raise ValueError("未在本宗名册中找到该同门")
+            t_r = _resolve_member_role(sdata, target_id)
+            if SECT_ROLE_WEIGHT.get(my_r, 1) <= SECT_ROLE_WEIGHT.get(t_r, 1):
+                raise ValueError("无法逐出职务不低于自己的同门")
+            members.pop(target_id, None)
+            kicked = list(sdata.get("kicked_ids") or [])
+            if target_id not in kicked:
+                kicked.append(target_id)
+            sdata["kicked_ids"] = kicked[-100:]
+            t_name = str(t_rec.get("name") or target_id)
+            _save_sects_unlocked(db)
+        invalidate_lb_cache()
+        return True, f"已将「{t_name}」逐出宗门名册", extra
+
+    if act == "sect_transfer_master":
+        sid = sec["sect_id"]
+        target_id = str(body.get("target_id") or "").strip()
+        if not sid or not target_id or target_id == aid:
+            raise ValueError("请选择本宗一名同门作为继任宗主")
+        with _SECT_LOCK:
+            db = _load_sects_unlocked()
+            sdata = db["sects"].get(sid)
+            if not sdata:
+                raise ValueError("所属宗门不存在")
+            if _resolve_member_role(sdata, aid) != "master":
+                raise ValueError("仅现任宗主可执行宗主禅让")
+            members = sdata.get("members") or {}
+            t_rec = members.get(target_id)
+            if not t_rec:
+                raise ValueError("未在本宗名册中找到继任同门")
+            t_name = str(t_rec.get("name") or target_id)
+            sdata["founder_id"] = target_id
+            sdata["founder_name"] = t_name
+            t_rec["role"] = "master"
+            t_rec["rank"] = "宗主"
+            if aid in members:
+                members[aid]["role"] = "elder"
+                members[aid]["rank"] = "护法长老"
+            _save_sects_unlocked(db)
+        invalidate_lb_cache()
+        return True, f"👑 禅让大典礼成！已将宗主之位传予「{t_name}」，你卸任转尊为【护法长老】！", extra
+
+    if act == "sect_learn_school":
+        sid = sec["sect_id"]
+        if not sid:
+            raise ValueError("请先拜入或创建宗门，方可研习镇宗主修功法")
+        with _SECT_LOCK:
+            db = _load_sects_unlocked()
+            sdata = db["sects"].get(sid)
+            if not sdata:
+                raise ValueError("所属宗门不存在")
+            sc_id = str(sdata.get("school_id") or "qingyun_sword")
+        sc_spec = SECT_SCHOOL_MAP.get(sc_id) or SECT_SCHOOLS[0]
+        cur_lv = max(0, int((sec.get("school_techs") or {}).get(sc_id, 0) or 0))
+        if cur_lv >= SECT_SCHOOL_MAX_LV:
+            raise ValueError(f"本宗镇宗主修「{sc_spec['name']}」已臻大圆满 Lv.{SECT_SCHOOL_MAX_LV}")
+        need_c = school_upgrade_cost(sc_id, cur_lv)
+        if sec["contrib"] < need_c:
+            raise ValueError(f"本宗贡献不足（研习需 {need_c} 贡献，当前 {sec['contrib']}）")
+        sec["contrib"] -= need_c
+        sec["school_techs"][sc_id] = cur_lv + 1
+        return True, f"📜 研习本宗镇宗功法「{sc_spec['name']}」突破至 Lv.{cur_lv + 1}（{_school_bonus_text(sc_spec, cur_lv + 1)}）！", extra
 
     if act == "sect_collect_reroll":
         sid = sec["sect_id"]
@@ -854,8 +1505,8 @@ def handle_sect_action(
             sdata = db["sects"].get(sid)
             if not sdata:
                 raise ValueError("所属宗门不存在")
-            is_f = str(sdata.get("founder_id") or "") == str(account_id)
-            rank_title, sal_gold, sal_contrib = player_sect_rank(sec["total_contrib"], is_founder=is_f)
+            my_r = _resolve_member_role(sdata, aid)
+            rank_title, sal_gold, sal_contrib = player_sect_rank(sec["total_contrib"], role=my_r, is_founder=(my_r == "master"))
             vault_lv = max(1, int((sdata.get("halls") or {}).get("vault_hall", 1)))
             sal_mult = 1.0 + (vault_lv - 1) * 0.12
             sal_gold = int(round(sal_gold * sal_mult))

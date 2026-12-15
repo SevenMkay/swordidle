@@ -8475,7 +8475,13 @@ class SwordWorldEngine:
             rare_tail = f"（融合「{used_rare_name}」）" if used_rare_name else ""
             issue = f"引仙剑格淬丹成功！「{guard_core['name']}」升至 +{guard_core['star']}★{rare_tail}，属性与特效大幅跃升！"
             self._log(f"✨ {issue}")
-        elif act in ("sect_join", "sect_create", "sect_leave", "sect_donate", "sect_collect_reroll", "sect_salary_claim", "sect_upgrade_hall", "sect_learn_tech"):
+        elif act in (
+            "sect_join", "sect_cancel_apply", "sect_create", "sect_leave",
+            "sect_donate", "sect_collect_reroll", "sect_salary_claim",
+            "sect_upgrade_hall", "sect_learn_tech", "sect_learn_school",
+            "sect_update_settings", "sect_review_app", "sect_set_role",
+            "sect_kick", "sect_transfer_master",
+        ):
             cur_stats_sec = self._stats()
             _, issue, sec_extra = _SR.handle_sect_action(
                 act,

@@ -11588,7 +11588,7 @@
     const w = state.world;
     if (!pane || !w) return;
     const cultFocusId = document.activeElement?.id || '';
-    if (cultFocusId === 'm-sect-create-name' || cultFocusId === 'm-sect-create-motto') return;
+    if (cultFocusId === 'm-sect-create-name' || cultFocusId === 'm-sect-create-motto' || cultFocusId.startsWith('m-sect-cfg-')) return;
     const v = state.view || {};
     const self = w.self || {};
     const growth = w.growth || {};
@@ -11849,13 +11849,56 @@
 
         <div class="ink-card xx-card gf-section">
           <div class="v-card-head">
-            <span class="v-card-title">${uiIco('rune', 'gold', 'is-sm')}<span>宗门秘传心法（退宗保留）</span></span>
+            <span class="v-card-title">${uiIco('rune', 'gold', 'is-sm')}<span>宗门镇宗主修 & 基础心法</span></span>
             <div style="display:inline-flex;align-items:center;gap:4px;">
-              <span class="v-pill is-gold">贡献 ${fmtNum(contrib)}</span>
+              <span class="v-pill is-gold">本宗贡献 ${fmtNum(contrib)}</span>
               <button type="button" class="btn-ink btn-xs" data-cult-seg="sect">宗门 ›</button>
             </div>
           </div>
           <div class="gf-list">
+            ${(() => {
+              const mySc = w.sect?.my_sect?.school || null;
+              if (!mySc) {
+                return `
+                  <div class="gf-sect-hint" style="margin:0 0 6px;">
+                    <span>拜入或自创宗门后可研习独门【镇宗主修功法】</span>
+                    <button type="button" class="btn-ink btn-xs is-primary" data-cult-seg="sect">择宗 ›</button>
+                  </div>
+                `;
+              }
+              const lv = Number(mySc.lv || 0);
+              const maxLv = Number(mySc.max_lv || 10);
+              const maxed = lv >= maxLv;
+              const canLearn = Boolean(mySc.can_learn);
+              const pct = Math.min(100, Math.round((lv / Math.max(1, maxLv)) * 100));
+              return `
+                <div class="gf-card is-done" style="border-color:rgba(43,111,91,0.48);">
+                  <div class="gf-icon-col">
+                    <div class="gf-seal-box is-${esc(mySc.tone || 'jade')}" aria-hidden="true">
+                      ${esc(mySc.glyph || '宗')}
+                      <span class="gf-lv-badge">Lv.${lv}</span>
+                    </div>
+                  </div>
+                  <div class="gf-body-col">
+                    <div class="gf-head">
+                      <strong class="gf-title">${esc(mySc.name)} <small style="color:#2b6f5b;">[主修]</small></strong>
+                      <span class="v-pill is-jade">${esc(mySc.tag || '镇宗')}</span>
+                    </div>
+                    <div class="gf-desc">${esc(mySc.active_bonus_text || mySc.summary || '')}</div>
+                    <div class="gf-prog-row">
+                      <div class="v-prog-bar"><div class="v-prog-fill is-jade" style="width:${pct}%"></div></div>
+                      <span class="gf-prog-txt">${lv}/${maxLv}级</span>
+                    </div>
+                    <div class="gf-foot">
+                      <span class="gf-meta-txt">${maxed ? '本宗圆满生效' : `每级 ${esc(mySc.summary || '')}`}</span>
+                      <button type="button" class="btn-ink btn-xs ${canLearn ? 'is-primary' : ''}" data-sect-learn-school="1" ${canLearn ? '' : 'disabled'}>
+                        ${maxed ? '已圆满' : `研习(${fmtNum(mySc.cost_contrib || 0)}贡)`}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            })()}
             ${sectTechs.map((t) => {
               const lv = Number(t.lv || 0);
               const maxLv = Number(t.max_lv || 10);
@@ -12422,15 +12465,17 @@
       const contrib = Number(sc.contrib || 0);
       const totalContrib = Number(sc.total_contrib || 0);
       const bonuses = sc.bonuses || {};
-      const techs = Array.isArray(sc.techs) ? sc.techs : [];
       const catalog = Array.isArray(sc.sects_catalog) ? sc.sects_catalog : [];
+      const schoolsCatalog = Array.isArray(sc.schools_catalog) ? sc.schools_catalog : [];
+      const realmOptions = Array.isArray(sc.realm_options) ? sc.realm_options : [{ stage: 0, name: '不限境界' }];
       const createCost = Number(sc.create_gold_cost || 5000);
       const viewMode = (joined && state.sectView === 'catalog') ? 'catalog' : (joined ? 'mine' : 'catalog');
       state.sectView = viewMode;
+      if (!state.sectCreateSchool && schoolsCatalog.length) state.sectCreateSchool = schoolsCatalog[0].id;
 
       const gongfaHintHtmlM = `
         <div class="gf-sect-hint">
-          <span>宗门心法（贡献 ${fmtNum(contrib)}）已移至【功法】研习</span>
+          <span>镇宗主修与基础心法（本宗贡献 ${fmtNum(contrib)}）在【功法】研习</span>
           <button type="button" class="btn-ink btn-xs is-primary" data-cult-seg="gongfa">前往功法 ›</button>
         </div>
       `;
@@ -12438,13 +12483,21 @@
       if (joined && viewMode === 'mine') {
         const halls = Array.isArray(mySect.halls) ? mySect.halls : [];
         const members = Array.isArray(mySect.members) ? mySect.members : [];
+        const apps = Array.isArray(mySect.applications) ? mySect.applications : [];
+        const mySchool = mySect.school || null;
+        const isMaster = Boolean(mySect.is_master || mySect.is_founder);
+        const canManage = Boolean(mySect.can_manage || isMaster);
+        const soleMaster = isMaster && !mySect.is_preset && members.length <= 1;
+        const leaveLbl = state.confirmSectLeave
+          ? (soleMaster ? '确认解散' : '确认退宗')
+          : (soleMaster ? '解散归隐' : '退宗');
         bodyHtml = `
           <div class="ink-card">
             <div class="v-card-head">
               <span class="v-card-title"><span>${esc(mySect.name)} · Lv.${Number(mySect.level || 1)}</span></span>
               <div style="display:flex;gap:4px;">
                 <button type="button" class="btn-ink btn-xs" data-sect-view="catalog">诸宗</button>
-                <button type="button" class="btn-ink btn-xs is-danger" data-sect-leave="1">退宗</button>
+                <button type="button" class="btn-ink btn-xs is-danger" data-sect-leave="1">${leaveLbl}</button>
               </div>
             </div>
             <div class="sect-hero-banner">
@@ -12452,23 +12505,77 @@
               <div class="sect-hero-meta">
                 <div class="sect-hero-top">
                   <strong>${esc(mySect.name)}</strong>
-                  <span class="v-pill is-jade">${esc(mySect.my_rank || '外门弟子')}</span>
+                  <span class="v-pill ${isMaster ? 'is-red' : 'is-jade'}">${esc(mySect.my_rank || '外门弟子')}</span>
                   <span class="v-pill">${Number(mySect.member_count || 0)}/${Number(mySect.max_members || 60)}人</span>
                 </div>
                 <div class="sect-hero-motto">「${esc(mySect.motto || '剑心通明，共证长生')}」</div>
                 <div class="sect-hero-stats">
                   <span class="v-pill is-gold">底蕴 ${fmtNum(mySect.exp || 0)}</span>
-                  <span class="v-pill">贡献 ${fmtNum(contrib)} (累${fmtNum(totalContrib)})</span>
+                  <span class="v-pill">本宗贡 ${fmtNum(contrib)}</span>
+                  <span class="v-pill">${esc(mySect.min_realm_name || '不限')} · ${mySect.require_approval ? '需审批' : '自由'}</span>
                 </div>
               </div>
             </div>
+            ${mySchool ? `
+              <div class="sect-school-banner">
+                <div class="sect-school-left">
+                  <span class="sect-chop is-sm is-${esc(mySchool.tone || 'jade')}">${esc(mySchool.glyph || '诀')}</span>
+                  <div class="sect-school-meta">
+                    <strong>主修·${esc(mySchool.name)} Lv.${Number(mySchool.lv || 0)}</strong>
+                    <small>${esc(mySchool.active_bonus_text || mySchool.summary || '')}</small>
+                  </div>
+                </div>
+                <button type="button" class="btn-ink btn-xs is-primary" data-cult-seg="gongfa">研习 ›</button>
+              </div>
+            ` : ''}
             <div class="sect-bonus-strip">
               <span>修炼 +${Number(bonuses.cult_exp_pct || 0)}%</span>
               <span>· 攻 +${Number(bonuses.atk_pct || 0)}%</span>
               <span>· 血 +${Number(bonuses.hp_pct || 0)}%</span>
+              <span>· 防 +${Number(bonuses.def_pct || 0)}%</span>
               <span>· 百艺 +${Number(bonuses.life_speed_pct || 0)}%</span>
             </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:7px 9px;border-radius:6px;background:rgba(250,245,233,0.92);border:1px solid rgba(155,108,30,0.32);">
+            ${canManage ? `
+              <div class="sect-gov-box">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <strong style="font-size:11.5px;color:#241e16;">宗门治理${apps.length ? `（${apps.length}份申请）` : ''}</strong>
+                  ${isMaster ? `<button type="button" class="btn-ink btn-xs" data-sect-toggle-gov="1">${state.sectGovOpen ? '收起 ▴' : '门槛/主修 ▾'}</button>` : ''}
+                </div>
+                ${apps.length ? apps.map((a) => `
+                  <div class="sect-app-row">
+                    <div><strong>${esc(a.name || '散修')}</strong> <small style="color:#6d6355;">${esc(a.realm_name || '')}·战${fmtNum(a.power || 0)}</small></div>
+                    <div style="display:flex;gap:4px;">
+                      <button type="button" class="btn-ink btn-xs is-primary" data-sect-app-ok="${esc(a.account_id)}">准入</button>
+                      <button type="button" class="btn-ink btn-xs" data-sect-app-no="${esc(a.account_id)}">婉拒</button>
+                    </div>
+                  </div>
+                `).join('') : ''}
+                ${isMaster && state.sectGovOpen ? `
+                  <div class="sect-gov-grid">
+                    <label class="sect-gov-field"><span>最低境界</span>
+                      <select id="m-sect-cfg-realm">${realmOptions.map((r) => `<option value="${r.stage}" ${Number(mySect.min_realm_stage || 0) === Number(r.stage) ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>
+                    </label>
+                    <label class="sect-gov-field"><span>最低战力</span>
+                      <select id="m-sect-cfg-power">${[0, 3000, 10000, 30000, 80000, 200000].map((pw) => `<option value="${pw}" ${Number(mySect.min_power || 0) === pw ? 'selected' : ''}>${pw === 0 ? '不限' : `≥${fmtNum(pw)}`}</option>`).join('')}</select>
+                    </label>
+                    <label class="sect-gov-field"><span>招收方式</span>
+                      <select id="m-sect-cfg-approval">
+                        <option value="0" ${!mySect.require_approval ? 'selected' : ''}>自由加入</option>
+                        <option value="1" ${mySect.require_approval ? 'selected' : ''}>需宗主审批</option>
+                      </select>
+                    </label>
+                    <label class="sect-gov-field"><span>镇宗主修(换耗${Number(mySect.school_switch_exp || 500)}蕴)</span>
+                      <select id="m-sect-cfg-school">${schoolsCatalog.map((scItem) => `<option value="${esc(scItem.id)}" ${mySchool?.id === scItem.id ? 'selected' : ''}>${esc(scItem.name)}</option>`).join('')}</select>
+                    </label>
+                  </div>
+                  <div style="display:flex;gap:6px;align-items:center;">
+                    <input type="text" id="m-sect-cfg-motto" maxlength="32" value="${esc(mySect.motto || '')}" placeholder="宗门宗旨" style="flex:1;padding:5px 7px;border-radius:5px;border:1px solid rgba(160,140,108,0.48);background:#fffdf8;font-size:11.5px;">
+                    <button type="button" class="btn-ink btn-xs is-primary" data-sect-save-gov="1">保存</button>
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;padding:7px 9px;border-radius:6px;background:rgba(250,245,233,0.92);border:1px solid rgba(155,108,30,0.32);">
               <div style="font-size:11px;min-width:0;">
                 <strong>每日俸禄</strong>
                 <div style="font-size:10px;color:#665c4f;">灵金 +${fmtNum(mySect.salary_gold || 0)} · 贡献 +${fmtNum(mySect.salary_contrib || 0)}</div>
@@ -12560,31 +12667,75 @@
         bodyHtml = `
           <div class="ink-card">
             <div class="v-card-head">
-              <span class="v-card-title"><span>山海仙门 · 拜师择宗</span></span>
+              <span class="v-card-title"><span>山海仙门（点宗名看功法）</span></span>
               ${joined ? `<button type="button" class="btn-ink btn-xs is-primary" data-sect-view="mine">返回本宗</button>` : `<span class="v-pill">散修</span>`}
             </div>
             <div class="sect-catalog-grid">
-              ${catalog.map((s) => `
-                <div class="sect-cat-card ${s.is_mine ? 'is-mine' : ''}">
-                  <span class="sect-chop is-sm is-${esc(s.tone || 'jade')}">${esc(s.glyph || '宗')}</span>
-                  <div class="sect-cat-info">
-                    <div class="sect-cat-top">
-                      <strong>${esc(s.name)}</strong>
-                      <span class="v-pill">Lv.${Number(s.level || 1)}</span>
+              ${catalog.map((s) => {
+                const expanded = state.sectPreviewId === s.id;
+                const scInfo = s.school || {};
+                const hallsSum = Array.isArray(s.halls_summary) ? s.halls_summary : [];
+                let btnHtml = '';
+                if (s.is_mine) {
+                  btnHtml = `<button type="button" class="btn-ink btn-xs" disabled>本宗</button>`;
+                } else if (s.my_applied) {
+                  btnHtml = `<button type="button" class="btn-ink btn-xs is-danger" data-sect-cancel-apply="${esc(s.id)}">撤回</button>`;
+                } else if (!s.meets_req) {
+                  btnHtml = `<button type="button" class="btn-ink btn-xs" disabled>未达标</button>`;
+                } else {
+                  btnHtml = `<button type="button" class="btn-ink btn-xs is-primary" data-sect-join="${esc(s.id)}">${s.require_approval ? '申请' : '拜入'}</button>`;
+                }
+                return `
+                  <div class="sect-cat-wrap ${s.is_mine ? 'is-mine' : ''}">
+                    <div class="sect-cat-card">
+                      <span class="sect-chop is-sm is-${esc(s.tone || 'jade')}">${esc(s.glyph || '宗')}</span>
+                      <div class="sect-cat-info sect-cat-clickable" data-sect-preview="${esc(s.id)}">
+                        <div class="sect-cat-top">
+                          <strong>${esc(s.name)} ${expanded ? '▴' : '▾'}</strong>
+                          <span class="v-pill">Lv.${Number(s.level || 1)}</span>
+                          ${s.require_approval ? `<span class="v-pill is-gold">审批</span>` : ''}
+                        </div>
+                        <div class="sect-cat-sub">${esc(scInfo.name || '')} · ${esc(scInfo.summary || '')}</div>
+                        <div class="sect-cat-sub">${Number(s.member_count || 0)}人 · ${esc(s.min_realm_name || '不限')}</div>
+                      </div>
+                      ${btnHtml}
                     </div>
-                    <div class="sect-cat-sub">${esc(s.motto || '')}</div>
-                    <div class="sect-cat-sub">弟子 ${Number(s.member_count || 0)}人 · 总战 ${fmtNum(s.total_power || 0)}</div>
+                    ${expanded ? `
+                      <div class="sect-cat-detail">
+                        <div class="sect-cat-detail-school">
+                          <span class="sect-chop is-sm is-${esc(scInfo.tone || 'jade')}">${esc(scInfo.glyph || '诀')}</span>
+                          <div>
+                            <strong>镇宗主修：${esc(scInfo.name || '')}（${esc(scInfo.tag || '')}）</strong>
+                            <div>${esc(scInfo.summary || '')} · ${esc(scInfo.desc || '')}</div>
+                          </div>
+                        </div>
+                        <div class="sect-cat-detail-halls">
+                          ${hallsSum.map((h) => `<span class="v-pill">${esc(h.name)} Lv.${h.lv}</span>`).join('')}
+                        </div>
+                        <div class="sect-cat-detail-meta">
+                          <span>宗主：${esc(s.founder_name || '祖师')}</span>
+                          <span>· 门槛：${esc(s.min_realm_name || '不限')}${s.min_power > 0 ? `/战≥${fmtNum(s.min_power)}` : ''}</span>
+                          <span>· ${s.require_approval ? '需宗主审批' : '自由加入'}</span>
+                        </div>
+                        ${!s.meets_req && s.req_fail_reason ? `<div style="color:#a82d20;font-weight:700;">${esc(s.req_fail_reason)}</div>` : ''}
+                      </div>
+                    ` : ''}
                   </div>
-                  <button type="button" class="btn-ink btn-xs ${s.is_mine ? '' : 'is-primary'}" data-sect-join="${esc(s.id)}" ${s.is_mine ? 'disabled' : ''}>
-                    ${s.is_mine ? '本宗' : '拜入'}
-                  </button>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
             <div class="sect-create-box">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                <strong style="font-size:12px;color:#1e1a15;">开宗立派</strong>
+                <strong style="font-size:12px;color:#1e1a15;">开宗立派（选镇宗主修）</strong>
                 <span class="v-pill ${gold >= createCost ? 'is-gold' : 'is-red'}">${fmtNum(createCost)} 灵金</span>
+              </div>
+              <div class="sect-school-picker">
+                ${schoolsCatalog.map((scItem) => `
+                  <button type="button" class="sect-school-pick-btn ${state.sectCreateSchool === scItem.id ? 'is-active' : ''}" data-sect-pick-school="${esc(scItem.id)}">
+                    <strong>${esc(scItem.name)}</strong>
+                    <small>${esc(scItem.summary)}</small>
+                  </button>
+                `).join('')}
               </div>
               <div class="sect-create-row">
                 <input type="text" id="m-sect-create-name" maxlength="8" placeholder="宗门名号（2~8字）">
@@ -17482,11 +17633,108 @@
         renderCultivateTab();
         return;
       }
+      const sectPreviewEl = e.target.closest('[data-sect-preview]');
+      if (sectPreviewEl) {
+        const pid = sectPreviewEl.dataset.sectPreview || '';
+        state.sectPreviewId = (state.sectPreviewId === pid) ? '' : pid;
+        renderCultivateTab();
+        return;
+      }
+      const sectPickSchoolBtn = e.target.closest('[data-sect-pick-school]');
+      if (sectPickSchoolBtn) {
+        state.sectCreateSchool = sectPickSchoolBtn.dataset.sectPickSchool || 'qingyun_sword';
+        renderCultivateTab();
+        return;
+      }
+      if (e.target.closest('[data-sect-toggle-gov]')) {
+        state.sectGovOpen = !state.sectGovOpen;
+        renderCultivateTab();
+        return;
+      }
+      if (e.target.closest('[data-sect-save-gov]')) {
+        const min_realm_stage = Number($('#m-sect-cfg-realm')?.value || 0);
+        const min_power = Number($('#m-sect-cfg-power')?.value || 0);
+        const require_approval = String($('#m-sect-cfg-approval')?.value || '0') === '1';
+        const school_id = String($('#m-sect-cfg-school')?.value || '');
+        const motto = String($('#m-sect-cfg-motto')?.value || '').trim();
+        const res = await doAction('sect_update_settings', { min_realm_stage, min_power, require_approval, school_id, motto });
+        if (res) { state.sectGovOpen = false; playSwordChime('victory'); renderCultivateTab(); }
+        return;
+      }
+      const sectAppOkBtn = e.target.closest('[data-sect-app-ok]');
+      if (sectAppOkBtn) {
+        const res = await doAction('sect_review_app', { target_id: sectAppOkBtn.dataset.sectAppOk, approve: true });
+        if (res) { playSwordChime('victory'); renderCultivateTab(); }
+        return;
+      }
+      const sectAppNoBtn = e.target.closest('[data-sect-app-no]');
+      if (sectAppNoBtn) {
+        const res = await doAction('sect_review_app', { target_id: sectAppNoBtn.dataset.sectAppNo, approve: false });
+        if (res) { playSwordChime('normal'); renderCultivateTab(); }
+        return;
+      }
+      const sectCancelAppBtn = e.target.closest('[data-sect-cancel-apply]');
+      if (sectCancelAppBtn) {
+        const res = await doAction('sect_cancel_apply', { sect_id: sectCancelAppBtn.dataset.sectCancelApply });
+        if (res) { playSwordChime('normal'); renderCultivateTab(); }
+        return;
+      }
+      const sectRoleBtn = e.target.closest('[data-sect-role]');
+      if (sectRoleBtn) {
+        const res = await doAction('sect_set_role', { target_id: sectRoleBtn.dataset.sectTarget, role: sectRoleBtn.dataset.sectRole });
+        if (res) { playSwordChime('crit'); renderCultivateTab(); }
+        return;
+      }
+      const sectTransferBtn = e.target.closest('[data-sect-transfer]');
+      if (sectTransferBtn) {
+        const tid = sectTransferBtn.dataset.sectTransfer || '';
+        if (state.confirmSectTransferId !== tid) {
+          state.confirmSectTransferId = tid;
+          clearTimeout(state.confirmSectTransferTimer);
+          state.confirmSectTransferTimer = setTimeout(() => {
+            state.confirmSectTransferId = '';
+            renderCultivateTab();
+          }, 6000);
+          renderCultivateTab();
+          toast('再次点击确认禅让宗主：禅让后你将转为护法长老！');
+          return;
+        }
+        state.confirmSectTransferId = '';
+        clearTimeout(state.confirmSectTransferTimer);
+        const res = await doAction('sect_transfer_master', { target_id: tid });
+        if (res) { playSwordChime('victory'); renderCultivateTab(); }
+        return;
+      }
+      const sectKickBtn = e.target.closest('[data-sect-kick]');
+      if (sectKickBtn) {
+        const tid = sectKickBtn.dataset.sectKick || '';
+        if (state.confirmSectKickId !== tid) {
+          state.confirmSectKickId = tid;
+          clearTimeout(state.confirmSectKickTimer);
+          state.confirmSectKickTimer = setTimeout(() => {
+            state.confirmSectKickId = '';
+            renderCultivateTab();
+          }, 6000);
+          renderCultivateTab();
+          toast('再次点击确认将该同门逐出宗门');
+          return;
+        }
+        state.confirmSectKickId = '';
+        clearTimeout(state.confirmSectKickTimer);
+        const res = await doAction('sect_kick', { target_id: tid });
+        if (res) { playSwordChime('normal'); renderCultivateTab(); }
+        return;
+      }
+      if (e.target.closest('[data-sect-learn-school]')) {
+        const res = await doAction('sect_learn_school', {});
+        if (res) { playSwordChime('victory'); renderCultivateTab(); }
+        return;
+      }
       const sectJoinBtn = e.target.closest('[data-sect-join]');
       if (sectJoinBtn) {
         const res = await doAction('sect_join', { sect_id: sectJoinBtn.dataset.sectJoin });
         if (res) {
-          state.sectView = 'mine';
+          if (state.world?.sect?.joined) state.sectView = 'mine';
           playSwordChime('victory');
           renderCultivateTab();
         }
@@ -17502,7 +17750,7 @@
           nameEl?.focus();
           return;
         }
-        const res = await doAction('sect_create', { name, motto });
+        const res = await doAction('sect_create', { name, motto, school_id: state.sectCreateSchool || 'qingyun_sword' });
         if (res) {
           state.sectView = 'mine';
           playSwordChime('victory');
@@ -17511,6 +17759,19 @@
         return;
       }
       if (e.target.closest('[data-sect-leave]')) {
+        if (!state.confirmSectLeave) {
+          state.confirmSectLeave = true;
+          clearTimeout(state.confirmSectLeaveTimer);
+          state.confirmSectLeaveTimer = setTimeout(() => {
+            state.confirmSectLeave = false;
+            renderCultivateTab();
+          }, 6000);
+          renderCultivateTab();
+          toast('再次点击确认退宗归隐：本宗贡献与职务将清零（宗主有同门时须先禅让）');
+          return;
+        }
+        state.confirmSectLeave = false;
+        clearTimeout(state.confirmSectLeaveTimer);
         const res = await doAction('sect_leave', {});
         if (res) {
           state.sectView = 'catalog';
