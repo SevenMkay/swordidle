@@ -2428,6 +2428,11 @@ def _sync_legacy_mode_flags(st: dict, mode: str, target_id: str) -> None:
     else:
         st["hunting"] = False
         st["meditating"] = (mode == "meditate")
+        # 严格战线隔离：切换至静修/采掘/炼制时自动清理残留的妖王或通天塔实例，杜绝“回城搓丹同时塔内挨打”幽灵重叠
+        if st.get("boss_battle"):
+            st["boss_battle"] = None
+        if st.get("endless_active"):
+            st["endless_active"] = None
 
 
 def _parse_duration_sec(body: dict) -> float:
@@ -2698,7 +2703,7 @@ def _select_ready_spell(xx: dict, st: dict, stats: dict, now: float, area: dict 
     ai_cfg = comb.get("ai") or {}
     spell_mode = str(ai_cfg.get("spell_mode") or "auto")
     auto_ult = bool(ai_cfg.get("auto_ult", True))
-    is_elite_or_boss = bool(st.get("boss_battle")) or bool((area or {}).get("elite", False))
+    is_elite_or_boss = bool(st.get("boss_battle")) or bool(st.get("endless_active")) or bool((area or {}).get("elite", False))
     allow_active_spells = (spell_mode == "auto") or (spell_mode == "elite_only" and is_elite_or_boss)
 
     strategy = str(mind.get("strategy") or "combo")
@@ -3046,10 +3051,11 @@ def _resolve_single_spell_cast(
         cast_xp = max(2, int(round((3 + r_stage * 2) * (1.25 if reaction_txt else 1.0))))
         _award_element_xp(xx, el, cast_xp, engine=engine)
 
-    # Apply damage to active boss_battle or wild mob
+    # Apply damage to active boss_battle, active Demon Tower, or wild mob
     killed = False
     drops: list[str] = []
-    if st.get("boss_battle") and award_per_cast_xp:
+    in_tower_cast = isinstance(st.get("endless_active"), dict) and st["endless_active"].get("mode") == "tower"
+    if (st.get("boss_battle") or in_tower_cast) and award_per_cast_xp:
         bres = engine._deal_damage(final_dmg, is_ult=False)
         killed = bool(bres.get("killed"))
     else:
@@ -5360,7 +5366,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
     # 25. xx_cast_spell — Server-authoritative single-target spell cast for click-to-lock & hotbar 1~6
     if act == "xx_cast_spell":
         cur_sched_m = str((xx.get("schedule") or {}).get("mode") or "meditate")
-        if cur_sched_m in ("gather", "craft") and not st.get("boss_battle"):
+        if cur_sched_m in ("gather", "craft") and not st.get("boss_battle") and not st.get("endless_active"):
             cur_lbl = str((xx.get("schedule") or {}).get("label") or "洞府采炼")
             raise ValueError(f"主身正在「{cur_lbl}」中，不可同时施法刷怪（请先停止当前采炼，或交由剑魂代劳）")
         se = xx["sword_elements"]
@@ -6314,6 +6320,36 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         extra["maiden_event"] = _MAIDEN_MGR.snapshot_for(pid, xx, now)
         engine._log(f"🎁 拾取广场黄金宝箱（{res['chests_picked']}/{MAIDEN_CHEST_MAX_PER_PLAYER}）：灵金+{gold_gain}、「{loot_name}」×1！")
         return True, f"拾取黄金宝箱（{res['chests_picked']}/{MAIDEN_CHEST_MAX_PER_PLAYER}）：灵金+{gold_gain}、「{loot_name}」×1！", extra
+
+    # 39B. xx_maiden_claim_base — Claim post-defense base rewards & roll prizes cleanly
+    if act == "xx_maiden_claim_base":
+        pid = _maiden_player_id(engine, st)
+        settle = _MAIDEN_MGR.pop_pending_settlement(pid, now)
+        if not settle:
+            snap_m = _MAIDEN_MGR.snapshot_for(pid, xx, now)
+            extra["maiden_event"] = snap_m
+            if snap_m.get("base_claimed"):
+                return True, "本次守城基础赏赐已领取过。", extra
+            raise ValueError("尚未进入守城结算阶段，或本次兽潮尚未造成有效守城输出")
+        parts: list[str] = []
+        if settle.get("grant_base"):
+            b_gold = 600 + r_stage * 220
+            st["gold"] = int(st.get("gold", 0)) + b_gold
+            ess_id = random.choice(MAIDEN_ESSENCES)
+            add_item(xx, r_stage, ess_id, 2, quality="rare")
+            ess_nm = CAT.ITEMS[ess_id]["name"]
+            parts.append(f"灵金+{b_gold:,}")
+            parts.append(f"{ess_nm}×2")
+            _record_maiden_drop(xx, settle["session_id"], f"基础守城赏：灵金+{b_gold}、{ess_nm}×2")
+        for r_iid, r_nm in (settle.get("roll_items") or []):
+            if r_iid in CAT.ITEMS:
+                add_item(xx, r_stage, r_iid, 1, quality="epic")
+                parts.append(f"Roll大奖「{r_nm}」×1")
+                _record_maiden_drop(xx, settle["session_id"], f"Roll大奖：{r_nm}×1")
+        extra["maiden_event"] = _MAIDEN_MGR.snapshot_for(pid, xx, now)
+        msg = "🏆 已领取守城基础赏赐：" + (" · ".join(parts) if parts else "守城功勋已入账")
+        engine._log(msg)
+        return True, msg, extra
 
     # 36. xx_recharge_sim — Simulated Xianyu recharge with first-purchase double bonus
     if act == "xx_recharge_sim":

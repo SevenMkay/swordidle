@@ -4645,8 +4645,9 @@ class SwordWorldEngine:
         else:
             dt = max(0.0, min(DONGFU_MAX_TICK_SEC, float(elapsed_sec)))
         dl["last_tick_ts"] = now_ts
-        if dt <= 0.01:
-            return dl
+        # sw189: 旧版洞府四队列（种药/炼丹/制作/藏经阁）已全面由 xx_engine 单线程日程与剑魂体系接管，
+        # 冻结旧版后台双轨产出，保留既有藏经阁加成与旧库存只读兼容，彻底消除双系统重叠！
+        return dl
 
         s_bon = self._scripture_bonuses(target)
         base_speed = 1.0 + float(s_bon["life_speed_pct"]) / 100.0
@@ -7855,6 +7856,7 @@ class SwordWorldEngine:
                     f"层数不足，前往「{area_spec['map']}·{area_spec['name']}」需达到【{REALMS[req_stage]['name']}·{_BC.layer_cn(req_sub)}层】"
                 )
             st["boss_battle"] = None
+            st["endless_active"] = None
             st["area"] = area_id
             st["world_map"] = str(area_spec.get("world_map") or ("fishing_village" if req_stage <= 1 else "qingyun_world"))
             st["mob_hp"] = area_spec["hp"]
@@ -7866,6 +7868,10 @@ class SwordWorldEngine:
                 _xx_sa["label"] = _XX_ENG._schedule_label("hunt", area_id)
             self._unlock_codex("codex_mobs", st["area"])
             issue = f"已御剑抵达 {area_spec['map']}·{area_spec['name']}"
+        elif act in ("zone_meditate", "zone_stop"):
+            # sw189: 兼容旧版静修/停战指令，统一收敛至 xx_engine 日程停战静修并清理独立战线
+            _, issue, _ex_stop = _XX_ENG.handle_xx_action(self, "xx_schedule_stop", {})
+            extra.update(_ex_stop)
         elif act == "world_map_switch":
             map_id = str(body.get("map_id") or "").strip()
             if map_id not in WORLD_MAP_MAP:
@@ -7899,6 +7905,7 @@ class SwordWorldEngine:
                         break
                 if target_aid:
                     st["boss_battle"] = None
+                    st["endless_active"] = None
                     st["area"] = target_aid
                     st["mob_hp"] = int(AREAS[target_aid]["hp"])
                     sq = self._ensure_squad_idle(st)
@@ -9758,6 +9765,7 @@ class SwordWorldEngine:
             elif req_area:
                 raise ValueError("未找到对应的山海历练区")
             st["boss_battle"] = None
+            st["endless_active"] = None
             st["meditating"] = False
             st["hunting"] = True
             _xx_sr = _XX_ENG.ensure_xx_state(st)["schedule"]
