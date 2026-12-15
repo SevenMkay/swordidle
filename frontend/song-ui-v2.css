@@ -10931,3 +10931,208 @@ body:not(.web-world-body) .boss-banner .boss-meter-panel {
   border-color: rgba(27, 101, 78, 0.42);
   color: #16523f;
 }
+
+/* sw198: 极简卡牌模式下生活采炼 / 静室吐纳工作舞台 */
+.cc-life-stage {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 344px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 14px;
+  padding: 6px 2px;
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+}
+.cc-life-target-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fdfaf2 0%, #f3ecda 100%);
+  border: 1px solid rgba(162, 138, 94, 0.56);
+  box-shadow: 0 5px 14px rgba(28, 22, 14, 0.08), inset 0 1px 0 rgba(255, 253, 247, 0.9);
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.cc-life-target-card.is-tone-jade { border-color: rgba(37, 93, 79, 0.48); }
+.cc-life-target-card.is-tone-gold { border-color: rgba(155, 108, 32, 0.54); }
+.cc-life-target-card.is-tone-red  { border-color: rgba(168, 48, 36, 0.48); }
+.cc-life-target-card.is-tone-blue { border-color: rgba(46, 86, 122, 0.48); }
+
+.cc-life-art-wrap {
+  position: relative;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 252, 244, 0.92);
+  border: 1px solid rgba(162, 138, 94, 0.42);
+}
+.cc-life-seal {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 99px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fdf8ee;
+  background: #255d4f;
+  border: 1.5px solid #fdfaf2;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+.cc-life-target-card.is-tone-red .cc-life-seal  { background: #a83024; }
+.cc-life-target-card.is-tone-gold .cc-life-seal { background: #9b6c20; }
+.cc-life-target-card.is-tone-blue .cc-life-seal { background: #2e567a; }
+
+.cc-life-seal-big {
+  font-size: 22px;
+  font-weight: 800;
+  color: #255d4f;
+}
+.cc-life-target-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cc-life-target-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.cc-life-target-head strong {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #241f18;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-life-qty-pill {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #1b654e;
+  background: rgba(27, 101, 78, 0.11);
+  border: 1px solid rgba(27, 101, 78, 0.28);
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-variant-numeric: tabular-nums;
+}
+.cc-life-target-sub {
+  font-size: 11px;
+  color: #6b5e4a;
+  font-weight: 600;
+}
+.cc-life-prog-track {
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(42, 34, 24, 0.12);
+  overflow: hidden;
+  margin-top: 2px;
+}
+.cc-life-prog-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #2d7a60, #4fa483);
+  transition: width 0.35s ease;
+}
+.cc-life-prog-fill.is-craft {
+  background: linear-gradient(90deg, #b54a28, #dc7c4a);
+}
+.cc-life-prog-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #7c705d;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-life-clash-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.cc-life-burst {
+  padding: 4px 14px;
+  border-radius: 99px;
+  background: rgba(36, 31, 24, 0.07);
+  border: 1px solid rgba(138, 114, 76, 0.32);
+  color: #2f281f;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+.cc-life-burst.is-pop {
+  animation: ccLifePop 0.32s ease-out;
+}
+.cc-life-bonus-chip {
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: rgba(250, 245, 233, 0.9);
+  border: 1px dashed rgba(155, 108, 32, 0.36);
+  color: #6e5735;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-life-worker-row {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+}
+.cc-life-worker-row .cc-card {
+  flex: 1 1 auto;
+  max-width: 268px;
+}
+.cc-life-worker-row.has-soul .cc-card {
+  max-width: 50%;
+}
+
+.cc-life-hero-card.is-work-lunge {
+  animation: ccLifeLunge 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cc-life-target-card.is-work-hit {
+  animation: ccLifeHit 0.3s ease-out;
+}
+
+@keyframes ccLifeLunge {
+  0%   { transform: translateY(0) scale(1); }
+  40%  { transform: translateY(-9px) scale(1.02); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes ccLifeHit {
+  0%   { transform: scale(1); }
+  35%  { transform: translateY(-2px) scale(0.985); }
+  70%  { transform: translateY(1px) scale(1.008); }
+  100% { transform: scale(1); }
+}
+@keyframes ccLifePop {
+  0%   { transform: scale(0.92); opacity: 0.72; }
+  45%  { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
