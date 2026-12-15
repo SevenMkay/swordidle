@@ -3729,9 +3729,11 @@
   function resetLocalRunState() {
     state.drawDone = false;
     state.drawProgress = 0;
+    state.g1IntroAutoPrompted = false;
     state.introStoryScene = 0;
     state.introStoryDismissed = false;
     state.introFreshBubbleShown = false;
+    state.g1IntroAutoPrompted = false;
     state.lastExp = 0;
     state.lastGold = 0;
     state.lastSpirit = 0;
@@ -4114,6 +4116,27 @@
       if (!isIntroStoryOpen() && state.world.sword_drawn === false && !state.drawDone && state.moyuMode === 0) {
         const ov = $('#tomb-draw-overlay');
         if (ov && ov.hidden) openTombDraw();
+      }
+
+      // sw214: 进入游戏后若仍处于「开始入门(g1_intro)」未确认状态且序幕/拔剑已完成，直接自动弹出操作与新手引导页
+      const g8Entry = state.world.xx?.guide8;
+      const g8EntryCur = g8Entry?.current_step;
+      if (
+        !state.g1IntroAutoPrompted
+        && !isIntroStoryOpen()
+        && state.world.sword_drawn !== false
+        && state.moyuMode === 0
+        && g8Entry?.active
+        && !g8Entry?.dismissed
+        && g8EntryCur?.id === 'g1_intro'
+        && !g8EntryCur?.done
+      ) {
+        const tombOv = $('#tomb-draw-overlay');
+        const authOv = $('#auth-overlay');
+        if ((!tombOv || tombOv.hidden) && (!authOv || authOv.hidden)) {
+          state.g1IntroAutoPrompted = true;
+          openGuide8FocusOverlay('g1_intro');
+        }
       }
 
       // 新号剑灵首句呼应初临青云剧情
@@ -5835,6 +5858,7 @@
     }
     state.drawDone = false;
     state.drawProgress = 0;
+    state.g1IntroAutoPrompted = false;
     try {
       if (typeof teleportToRegion === 'function') teleportToRegion('fishing_village');
     } catch {}
@@ -6132,6 +6156,7 @@
     }).join('');
 
     state.guide8OverlayStepId = curStep.id;
+    if (curStep.id === 'g1_intro') state.g1IntroAutoPrompted = true;
     stage.innerHTML = `
       <div class="g8f-top">
         <div class="g8f-eyebrow">

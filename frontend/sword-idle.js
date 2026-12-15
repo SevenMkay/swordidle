@@ -6910,6 +6910,7 @@
     }
     state.drawDone = false;
     state.drawProgress = 0;
+    state.g1IntroAutoPrompted = false;
     const needsIntro = forceIntro || (state.world?.intro_story?.seen === false && !state.introStoryDismissed && !readIntroSeenLocal());
     if (needsIntro) {
       if (!isIntroStoryOpen()) openIntroStory(0);
@@ -7146,6 +7147,7 @@
       document.body.appendChild(ov);
     }
     ov.hidden = false;
+    state.g1IntroAutoPrompted = true;
   }
 
   function completeIntroStory(markBackend = true) {
@@ -7861,6 +7863,7 @@
   function resetLocalRunState() {
     state.drawDone = false;
     state.drawProgress = 0;
+    state.g1IntroAutoPrompted = false;
     state.lastExp = 0;
     state.expSamples = [];
     state.localKills = 0;
@@ -7906,6 +7909,7 @@
     state.introStoryScene = 0;
     state.introStoryDismissed = false;
     state.introFreshBubbleShown = false;
+    state.g1IntroAutoPrompted = false;
     const im = $('#intro-dialogue-modal');
     if (im) im.hidden = true;
     state.logs = [];
@@ -8221,6 +8225,26 @@
       if (!isIntroStoryOpen() && state.world.sword_drawn === false && !state.drawDone) {
         const ov = $('#tomb-draw-overlay');
         if (ov && ov.hidden) openTombDraw();
+      }
+
+      // sw214: 进入游戏后若仍处于「开始入门(g1_intro)」未确认状态且序幕/拔剑已完成，直接自动弹出操作与新手引导页
+      const g8Entry = state.world.xx?.guide8;
+      const g8EntryCur = g8Entry?.current_step;
+      if (
+        !state.g1IntroAutoPrompted
+        && !isIntroStoryOpen()
+        && state.world.sword_drawn !== false
+        && g8Entry?.active
+        && !g8Entry?.dismissed
+        && g8EntryCur?.id === 'g1_intro'
+        && !g8EntryCur?.done
+      ) {
+        const tombOv = $('#tomb-draw-overlay');
+        const authOv = $('#auth-overlay');
+        if ((!tombOv || tombOv.hidden) && (!authOv || authOv.hidden)) {
+          state.g1IntroAutoPrompted = true;
+          openMobileNewbieGuideOverlay();
+        }
       }
 
       // 新号剑灵首句呼应初临青云剧情
