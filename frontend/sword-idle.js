@@ -12320,12 +12320,45 @@
                 ${mySect.salary_claimed ? '今日已领' : '领俸禄'}
               </button>
             </div>
-            <div class="v2-zen-sec-title" style="margin-top:0;">宗门捐献</div>
-            <div class="sect-donate-row">
-              <button type="button" class="sect-donate-btn" data-sect-donate="gold_sm"><strong>500 金</strong><small>+50底蕴/贡</small></button>
-              <button type="button" class="sect-donate-btn" data-sect-donate="gold_lg"><strong>2,000 金</strong><small>+220底蕴/贡</small></button>
-              <button type="button" class="sect-donate-btn" data-sect-donate="mats"><strong>5 基础材</strong><small>+55底蕴/贡</small></button>
+            <div class="v2-zen-sec-title" style="margin-top:0;">灵金捐献（每档每日限 1 次）</div>
+            <div class="sect-donate-row is-2col">
+              <button type="button" class="sect-donate-btn ${sc.donate_gold_sm_done ? 'is-done' : ''}" data-sect-donate="gold_sm" ${sc.donate_gold_sm_done ? 'disabled' : ''}><strong>500 灵金</strong><small>${sc.donate_gold_sm_done ? '今日已捐' : '+50底蕴/贡'}</small></button>
+              <button type="button" class="sect-donate-btn ${sc.donate_gold_lg_done ? 'is-done' : ''}" data-sect-donate="gold_lg" ${sc.donate_gold_lg_done ? 'disabled' : ''}><strong>2,000 灵金</strong><small>${sc.donate_gold_lg_done ? '今日已捐' : '+220底蕴/贡'}</small></button>
             </div>
+            ${sc.collect_order ? (() => {
+              const co = sc.collect_order;
+              const qList = Array.isArray(co.qualities) ? co.qualities.filter((q) => Number(q.owned || 0) > 0 || q.quality === 'common') : [];
+              const sectItemArt = root.SongUiV2?.itemArtHtml
+                ? root.SongUiV2.itemArtHtml(co.item_id, co.item_name, { size: 'sm', station: co.cat })
+                : (root.SongUiV2?.craftEmblemSvg ? root.SongUiV2.craftEmblemSvg(co.cat, co.item_name, co.item_id) : '');
+              return `
+                <div class="v2-zen-sec-title" style="margin-top:2px;">宗门征集令（不限次 · 交一次刷新）</div>
+                <div class="sect-collect-box">
+                  <div class="sect-collect-head">
+                    <div class="sect-collect-item">
+                      ${sectItemArt}
+                      <div class="sect-collect-meta">
+                        <strong>征集「${esc(co.item_name)}」×${co.qty}</strong>
+                        <small>${co.tier}阶·${esc(co.cat_label)} · 未锁 ${fmtNum(co.total_owned || 0)}</small>
+                      </div>
+                    </div>
+                    <div style="display:flex;gap:4px;flex-shrink:0;">
+                      <button type="button" class="btn-ink btn-xs ${co.can_submit_any ? 'is-primary' : ''}" data-sect-collect-submit="auto" ${co.can_submit_any ? '' : 'disabled'}>交低品</button>
+                      <button type="button" class="btn-ink btn-xs" data-sect-collect-reroll="1" ${Number(co.reroll_left || 0) > 0 ? '' : 'disabled'}>换(${Number(co.reroll_left || 0)})</button>
+                    </div>
+                  </div>
+                  <div class="sect-collect-quals">
+                    ${qList.map((q) => `
+                      <button type="button" class="sect-qual-chip ${q.can_submit ? 'is-ready' : ''}" data-sect-collect-submit="${esc(q.quality)}" ${q.can_submit ? '' : 'disabled'}>
+                        <span style="color:${esc(q.color || '#333')}">${esc(q.quality_name)}</span>
+                        <span>${q.owned}/${co.qty}</span>
+                        <small>+${q.contrib}贡</small>
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              `;
+            })() : ''}
             <div class="v2-zen-sec-title">宗门灵殿（全宗共享）</div>
             <div class="sect-grid-2">
               ${halls.map((h) => {

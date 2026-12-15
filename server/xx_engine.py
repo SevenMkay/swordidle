@@ -826,7 +826,7 @@ def count_item(
             total += max(0, int(b.get(k, 0)))
         else:
             prefix = f"{item_id}:"
-            for k, v in b.items():
+            for k, v in list(b.items()):
                 if k.startswith(prefix) and int(v) > 0:
                     if skip_locked and k in locked_keys:
                         continue
