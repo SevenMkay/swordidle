@@ -264,7 +264,7 @@ _TIER_LABEL_TO_QUAL = {
     "玄品": "rare",
     "宝品": "epic",
     "地品": "epic",
-    "天品": "epic",
+    "天品": "legendary",
     "仙品": "legendary",
     "神品": "heavenly",
     "天地级": "heavenly",

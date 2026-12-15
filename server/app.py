@@ -357,8 +357,8 @@ LEGACY_TIER_TO_XIANXIA = {
     "普通": 0, "劣品": 0, "凡品": 0,
     "精良": 1, "良品": 1, "灵品": 1,
     "稀有": 2, "玄品": 2, "珍品": 2,
-    "绝世": 3, "地品": 3, "天品": 3, "宝品": 3,
-    "传说": 4, "仙品": 4,
+    "绝世": 3, "地品": 3, "宝品": 3,
+    "传说": 4, "天品": 4, "仙品": 4,
     "神品": 5, "天地级": 5,
 }
 SECONDARY_AFFIX_SPECS = {
@@ -465,6 +465,14 @@ def _ensure_item_affixes(item: dict, fallback_stage: int = 0) -> dict:
                 tier_idx = LEGACY_TIER_TO_XIANXIA[raw_name]
             else:
                 tier_idx = max(0, min(5, int(item.get("aff_tier", 0))))
+
+    # Self-heal legacy 5-affix dropped 天品(aff_tier=4) gears accidentally mapped to 宝品(3) during sw194
+    if tier_idx == 3 and not item.get("crafted") and not item.get("heavenly_locked"):
+        _ex_list = item.get("affix_list") or []
+        _sec_n = sum(1 for a in _ex_list if isinstance(a, dict) and a.get("key") not in ("atk", "def", "hp", "dc", "ac", "appraise"))
+        if _sec_n >= 5:
+            tier_idx = 4
+            raw_qual = "legendary"
 
     tier_label = XIANXIA_TIER_NAMES[tier_idx]
     item["quality"] = raw_qual if raw_qual in QUALITY_TO_TIER_IDX else TIER_IDX_TO_QUALITY[tier_idx]
