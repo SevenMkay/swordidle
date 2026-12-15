@@ -318,8 +318,14 @@ def _reforge_gold_cost(is_tool: bool, tier_num: int, cur_idx: int) -> int:
     return int(t * 800 + (cur_idx + 1) * 600)
 
 
-def _apply_catalyst_to_owned_quality(cur_q: str, catalyst_id: str) -> tuple[bool, str, str]:
-    """Resolve quality upgrade for an existing owned gear/tool using a Spirit Catalyst."""
+def _apply_catalyst_to_owned_quality(cur_q: str, catalyst_id: str, heavenly_locked: bool = False) -> tuple[bool, str, str, dict]:
+    """Resolve quality upgrade for an existing owned gear/tool using a Spirit Catalyst (sw195 Scheme B).
+
+    Returns (changed_or_ok, new_q, note, flags) where flags contains:
+      - lock_heavenly: True when a 仙品->天地级 attempt fails (permanent 「天命已定」)
+      - downgraded: True when炉火反噬 drops 仙品 -> 宝品 (30% on failed Heavenly gamble)
+      - crack_durability: True when炉火反噬 sets gear durability to 0 (repairable, never destroys gear/enhance)
+    """
     cspec = CAT.SPIRIT_CATALYSTS.get(catalyst_id)
     if not cspec:
         raise ValueError("所选物品并非有效的开炉灵引")
@@ -327,34 +333,58 @@ def _apply_catalyst_to_owned_quality(cur_q: str, catalyst_id: str) -> tuple[bool
     cur_idx = ladder.index(cur_q) if cur_q in ladder else 1
     if cur_idx >= len(ladder) - 1:
         raise ValueError("该器物已达绝世【天地级】，无可再冲阶")
+    if cur_idx >= 5 and heavenly_locked:
+        raise ValueError("该器物已历天炉「天命已定」，终生无法再冲击【天地级】；请另备新仙品胚子（原强化可无损传承）！")
     c_tier = str(cspec["tier"])
+    flags = {"lock_heavenly": False, "downgraded": False, "crack_durability": False}
+
     if c_tier == "rare":
         if cur_idx >= 5:
             raise ValueError("珍品灵引最高冲至【仙品】；仙品冲【天地级】请投入宝品灵引或仙品灵引")
         chance = float(cspec.get("bump_chance", 0.75))
         if random.random() < chance:
             new_q = ladder[min(5, cur_idx + 1)]
-            return True, new_q, "珍品灵引融汇器身，品阶跃升一重！"
-        return False, cur_q, "珍品灵引火候稍欠，原器物安然无损（未掉阶、保留强化）。"
+            return True, new_q, "珍品灵引融汇器身，品阶跃升一重！", flags
+        return False, cur_q, "珍品灵引火候稍欠，原器物安然无损（未掉阶、保留强化）。", flags
+
     if c_tier == "epic":
         if cur_idx < 5:
             new_idx = min(5, cur_idx + 1)
-            if cur_idx == 4 and random.random() < float(cspec.get("heavenly_chance", 0.20)):
-                return True, "heavenly", "✨ 宝品灵引激发【天地共鸣】，宝品器物直破极限晋升【天地级】！"
-            return True, ladder[new_idx], "宝品灵引定鼎炉火，器物品阶必定跃升一重！"
-        # Already legendary -> 38% direct breakthrough to heavenly!
-        if random.random() < 0.38:
-            return True, "heavenly", "✨ 宝品灵引引动九霄雷火，仙品器物破境晋升【天地级】！"
-        return False, cur_q, "宝品灵引冲击天地桎梏未成，仙品原器完好无损（改用仙品灵引可 100% 必成）。"
+            # Only unlocked epic items can trigger 天地共鸣 (12%~15%); locked items still reliably repair back to 仙品
+            if cur_idx == 4 and (not heavenly_locked) and random.random() < float(cspec.get("heavenly_chance", 0.12)):
+                return True, "heavenly", "✨ 宝品灵引激发【天地共鸣】，宝品器物直破极限晋升【天地级】！", flags
+            note = (
+                "宝品灵引定鼎炉火，器物已稳升【仙品】（天命已定烙印仍在，不可再冲天地级）。"
+                if (new_idx >= 5 and heavenly_locked)
+                else "宝品灵引定鼎炉火，器物品阶必定跃升一重！"
+            )
+            return True, ladder[new_idx], note, flags
+        # Already 仙品 (unlocked): 1-time Heavenly gamble (25%~30%) — Scheme B backlash on failure!
+        heav_p = float(cspec.get("legendary_heavenly_chance", 0.25))
+        if random.random() < heav_p:
+            return True, "heavenly", "✨ 宝品灵引引动九霄雷火，仙品器物破境晋升绝世【天地级】！", flags
+        flags["lock_heavenly"] = True
+        flags["crack_durability"] = True
+        if random.random() < 0.30:
+            flags["downgraded"] = True
+            return False, "epic", "⚡ 炉火反噬！冲击天地级失败：器身烙印【天命已定】（不可再冲天地）、耐久归零且器韵跌落回【宝品】（保留原强化）！", flags
+        return False, cur_q, "⚡ 炉火反噬！冲击天地级失败：器身烙印【天命已定】（不可再冲天地）且耐久归零，万幸保住【仙品】与全部强化！", flags
+
     if c_tier == "legendary":
         if cur_idx >= 5:
-            return True, "heavenly", "🌟 仙品原器配仙品灵引，100% 冲破极限晋升绝世【天地级】！"
+            return True, "heavenly", "🌟 仙品原器配仙品灵引，100% 冲破极限晋升绝世【天地级】！", flags
         if cur_idx == 4:
-            if random.random() < 0.35:
-                return True, "heavenly", "🌟 仙品灵引引动天地共鸣，宝品器物越阶直破绝世【天地级】！"
-            return True, "legendary", "🌟 仙品灵引淬炼器魂，器物稳升【仙品】！（仙品原器再投仙品灵引可 100% 必成天地级）"
-        return True, "legendary", "🌟 仙品灵引淬炼器魂，品阶直跃【仙品】！（仙品原器再投仙品灵引可 100% 必成天地级）"
-    return False, cur_q, "灵引火候未足。"
+            if (not heavenly_locked) and random.random() < 0.35:
+                return True, "heavenly", "🌟 仙品灵引引动天地共鸣，宝品器物越阶直破绝世【天地级】！", flags
+            note = (
+                "🌟 仙品灵引淬炼器魂，器物已稳升【仙品】（天命已定烙印仍在，不可再冲天地级）。"
+                if heavenly_locked
+                else "🌟 仙品灵引淬炼器魂，器物稳升【仙品】！（仙品原器再投仙品灵引可 100% 必成天地级）"
+            )
+            return True, "legendary", note, flags
+        return True, "legendary", "🌟 仙品灵引淬炼器魂，品阶直跃【仙品】！（仙品原器再投仙品灵引可 100% 必成天地级）", flags
+
+    return False, cur_q, "灵引火候未足。", flags
 
 
 def _build_furnace_owned_targets(st: dict, xx: dict) -> list[dict]:
@@ -372,7 +402,8 @@ def _build_furnace_owned_targets(st: dict, xx: dict) -> list[dict]:
         if not isinstance(g, dict) or not g.get("id"):
             continue
         cq = _infer_gear_quality(g)
-        if cq == "heavenly":
+        h_locked = bool(g.get("heavenly_locked"))
+        if cq == "heavenly" or (cq == "legendary" and h_locked):
             continue
         gt = max(1, int(g.get("gear_tier", 1) or 1))
         idx = ladder.index(cq) if cq in ladder else 1
@@ -392,6 +423,7 @@ def _build_furnace_owned_targets(st: dict, xx: dict) -> list[dict]:
             "quality": cq,
             "quality_name": q_nm,
             "quality_rank": idx,
+            "heavenly_locked": h_locked,
             "next_quality_name": _next_q_name(cq),
             "enhance_lv": enh,
             "gold_cost": _reforge_gold_cost(False, gt, idx),
@@ -403,7 +435,8 @@ def _build_furnace_owned_targets(st: dict, xx: dict) -> list[dict]:
         if not isinstance(g, dict) or not g.get("id"):
             continue
         cq = _infer_gear_quality(g)
-        if cq == "heavenly":
+        h_locked = bool(g.get("heavenly_locked"))
+        if cq == "heavenly" or (cq == "legendary" and h_locked):
             continue
         gt = max(1, int(g.get("gear_tier", 1) or 1))
         idx = ladder.index(cq) if cq in ladder else 1
@@ -423,6 +456,7 @@ def _build_furnace_owned_targets(st: dict, xx: dict) -> list[dict]:
             "quality": cq,
             "quality_name": q_nm,
             "quality_rank": idx,
+            "heavenly_locked": h_locked,
             "next_quality_name": _next_q_name(cq),
             "enhance_lv": enh,
             "gold_cost": _reforge_gold_cost(False, gt, idx),
@@ -432,11 +466,13 @@ def _build_furnace_owned_targets(st: dict, xx: dict) -> list[dict]:
     # 3. Equipped gathering/treasure tools
     tools_d = xx.get("tools") or {}
     tquals_d = xx.get("tools_qual") or {}
+    tlock_d = xx.get("tools_heavenly_locked") or {}
     for t_slot, t_iid in tools_d.items():
         if not t_iid or t_iid not in CAT.ITEMS:
             continue
         cq = str(tquals_d.get(t_slot) or "common")
-        if cq == "heavenly":
+        h_locked = bool(tlock_d.get(t_slot))
+        if cq == "heavenly" or (cq == "legendary" and h_locked):
             continue
         spec = CAT.ITEMS[t_iid]
         t_tier = max(1, min(5, int(spec.get("tier", 1) or 1)))
@@ -458,6 +494,7 @@ def _build_furnace_owned_targets(st: dict, xx: dict) -> list[dict]:
             "quality": cq,
             "quality_name": q_nm,
             "quality_rank": idx,
+            "heavenly_locked": h_locked,
             "next_quality_name": _next_q_name(cq),
             "enhance_lv": 0,
             "gold_cost": _reforge_gold_cost(True, t_tier, idx),
@@ -466,6 +503,7 @@ def _build_furnace_owned_targets(st: dict, xx: dict) -> list[dict]:
 
     # 4. Stored tools in inventory / warehouse (deduped by iid@qual)
     seen_tools: set[str] = set()
+    tlock_stock = xx.get("tools_locked_stock") or {}
     for loc_key, loc_lbl in (("inventory", "行囊工具"), ("warehouse", "灵仓工具")):
         bag_d = xx.get(loc_key) or {}
         for k, qty in bag_d.items():
@@ -481,6 +519,11 @@ def _build_furnace_owned_targets(st: dict, xx: dict) -> list[dict]:
             if tk in seen_tools:
                 continue
             seen_tools.add(tk)
+            total_owned = count_item(xx, iid, quality=cq, include_warehouse=True)
+            locked_cnt = max(0, int(tlock_stock.get(tk, 0) or 0))
+            all_locked = (locked_cnt >= total_owned)
+            if cq == "legendary" and all_locked:
+                continue
             t_tier = max(1, min(5, int(spec.get("tier", 1) or 1)))
             idx = ladder.index(cq) if cq in ladder else 1
             q_nm = str((CAT.QUALITIES.get(cq) or {}).get("name") or "凡品")
@@ -503,6 +546,7 @@ def _build_furnace_owned_targets(st: dict, xx: dict) -> list[dict]:
                 "quality": cq,
                 "quality_name": q_nm,
                 "quality_rank": idx,
+                "heavenly_locked": all_locked,
                 "next_quality_name": _next_q_name(cq),
                 "enhance_lv": 0,
                 "gold_cost": _reforge_gold_cost(True, t_tier, idx),
@@ -4808,10 +4852,24 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             taken = consume_item(xx, iid, qty=1, quality=best_q, include_warehouse=True)
         used_q = taken[0][0] if taken else (req_qual or "common")
         tq_map = xx.setdefault("tools_qual", {"mine": "common", "wood": "common", "herb": "common", "fish": "common", "treasure": "common"})
+        tlock_map = xx.setdefault("tools_heavenly_locked", {})
+        tlock_stock = xx.setdefault("tools_locked_stock", {})
         old = xx["tools"].get(slot)
         old_q = str(tq_map.get(slot) or "common")
+        old_was_locked = bool(tlock_map.get(slot))
         if old and old in CAT.ITEMS:
             add_item(xx, r_stage, old, 1, old_q, prefer_warehouse=True)
+            if old_was_locked:
+                ok_tk = f"{old}@{old_q}"
+                tlock_stock[ok_tk] = int(tlock_stock.get(ok_tk, 0) or 0) + 1
+        new_tk = f"{iid}@{used_q}"
+        rem_owned_after = count_item(xx, iid, quality=used_q, include_warehouse=True)
+        locked_in_stock = max(0, int(tlock_stock.get(new_tk, 0) or 0))
+        if locked_in_stock > rem_owned_after:
+            tlock_stock[new_tk] = max(0, locked_in_stock - 1)
+            tlock_map[slot] = True
+        else:
+            tlock_map[slot] = False
         xx["tools"][slot] = iid
         tq_map[slot] = used_q
         eff_spd, eff_qb, _ = _equipped_tool_bonuses(xx, slot)
@@ -5702,20 +5760,53 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             if int(st.get("gold", 0)) < gold_fee:
                 raise ValueError(f"灵金不足（冲阶开炉费需 {gold_fee:,} 灵金）")
 
-            ok_up, new_q, cat_note = _apply_catalyst_to_owned_quality(old_q, cat_id)
+            ok_up, new_q, cat_note, rflags = _apply_catalyst_to_owned_quality(old_q, cat_id, heavenly_locked=bool(gear.get("heavenly_locked")))
             consume_item(xx, cat_id, qty=1, include_warehouse=True)
             st["gold"] = int(st.get("gold", 0)) - gold_fee
             enh_lv = max(0, int(gear.get("enhance_lv", 0) or 0))
             enh_tag = f"（保留 +{enh_lv} 强化）" if enh_lv > 0 else ""
 
+            if rflags.get("lock_heavenly"):
+                gear["heavenly_locked"] = True
+            if rflags.get("crack_durability"):
+                gear["durability"] = 0
+
             if not ok_up:
+                if rflags.get("downgraded") and new_q != old_q:
+                    _ensure_gear_base_stats(gear)
+                    _, _, old_scale = _QUAL_TO_GEAR_TIER.get(old_q, (4, "仙品", 2.226))
+                    new_aff, new_tier_lbl, new_scale = _QUAL_TO_GEAR_TIER.get(new_q, (3, "宝品", 1.860))
+                    ratio = new_scale / max(0.5, old_scale)
+                    gear["base_atk"] = max(1, int(round(int(gear["base_atk"]) * ratio)))
+                    gear["base_def"] = max(1, int(round(int(gear["base_def"]) * ratio)))
+                    gear["base_hp"] = max(6, int(round(int(gear["base_hp"]) * ratio)))
+                    gear["base_score"] = max(1, int(round(int(gear["base_score"]) * ratio)))
+                    gear["quality"] = new_q
+                    gear["tier"] = new_tier_lbl
+                    gear["aff_tier"] = new_aff
+                    gear["aff_tier_name"] = new_tier_lbl
+                    _sync_gear_enh_stats(gear)
+                    gear.pop("affixes", None)
+                    gear.pop("affix_list", None)
+                    if hasattr(engine, "_ensure_item_affixes"):
+                        try:
+                            engine._ensure_item_affixes(gear)
+                        except Exception:
+                            pass
                 msg = f"🔥 器物冲阶未成：「{gear['name']}」{enh_tag} · {cat_note}"
                 engine._log(msg)
-                return True, msg, {"success": False, "quality": old_q, "gear": gear}
+                return True, msg, {
+                    "success": False,
+                    "quality": new_q,
+                    "heavenly_locked": bool(gear.get("heavenly_locked")),
+                    "downgraded": bool(rflags.get("downgraded")),
+                    "durability_cracked": bool(rflags.get("crack_durability")),
+                    "gear": gear,
+                }
 
             _ensure_gear_base_stats(gear)
             _, _, old_scale = _QUAL_TO_GEAR_TIER.get(old_q, (0, "凡品", 1.06))
-            new_aff, new_tier_lbl, new_scale = _QUAL_TO_GEAR_TIER.get(new_q, (5, "仙品", 2.226))
+            new_aff, new_tier_lbl, new_scale = _QUAL_TO_GEAR_TIER.get(new_q, (4, "仙品", 2.226))
             ratio = new_scale / max(0.5, old_scale)
             gear["base_atk"] = max(int(gear["base_atk"]) + 1, int(round(int(gear["base_atk"]) * ratio)))
             gear["base_def"] = max(int(gear["base_def"]) + 1, int(round(int(gear["base_def"]) * ratio)))
@@ -5760,13 +5851,24 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             if int(st.get("gold", 0)) < gold_fee:
                 raise ValueError(f"灵金不足（工具冲阶需 {gold_fee:,} 灵金）")
 
-            ok_up, new_q, cat_note = _apply_catalyst_to_owned_quality(old_q, cat_id)
+            tlock_map = xx.setdefault("tools_heavenly_locked", {})
+            ok_up, new_q, cat_note, rflags = _apply_catalyst_to_owned_quality(old_q, cat_id, heavenly_locked=bool(tlock_map.get(t_slot)))
             consume_item(xx, cat_id, qty=1, include_warehouse=True)
             st["gold"] = int(st.get("gold", 0)) - gold_fee
+            if rflags.get("lock_heavenly"):
+                tlock_map[t_slot] = True
             if not ok_up:
-                msg = f"🔥 工具冲阶未成：「{spec['name']}」保持原品质 · {cat_note}"
+                if rflags.get("downgraded") and new_q != old_q:
+                    tq_map[t_slot] = new_q
+                msg = f"🔥 工具冲阶未成：「{spec['name']}」· {cat_note}"
                 engine._log(msg)
-                return True, msg, {"success": False, "quality": old_q, "item_id": t_iid}
+                return True, msg, {
+                    "success": False,
+                    "quality": new_q,
+                    "heavenly_locked": bool(tlock_map.get(t_slot)),
+                    "downgraded": bool(rflags.get("downgraded")),
+                    "item_id": t_iid,
+                }
 
             tq_map[t_slot] = new_q
             spd, qb, _ = _equipped_tool_bonuses(xx, t_slot)
@@ -5809,16 +5911,42 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             if int(st.get("gold", 0)) < gold_fee:
                 raise ValueError(f"灵金不足（工具冲阶需 {gold_fee:,} 灵金）")
 
-            ok_up, new_q, cat_note = _apply_catalyst_to_owned_quality(old_q, cat_id)
+            tlock_stock = xx.setdefault("tools_locked_stock", {})
+            tk_cur = f"{t_iid}@{old_q}"
+            owned_cnt_now = count_item(xx, t_iid, quality=old_q, include_warehouse=True)
+            locked_cnt_now = max(0, int(tlock_stock.get(tk_cur, 0) or 0))
+            use_locked_copy = (locked_cnt_now >= owned_cnt_now)
+            ok_up, new_q, cat_note, rflags = _apply_catalyst_to_owned_quality(old_q, cat_id, heavenly_locked=use_locked_copy)
             consume_item(xx, cat_id, qty=1, include_warehouse=True)
             st["gold"] = int(st.get("gold", 0)) - gold_fee
             if not ok_up:
-                msg = f"🔥 工具冲阶未成：「{spec['name']}」保持原品质 · {cat_note}"
+                if rflags.get("downgraded") and new_q != old_q:
+                    consume_item(xx, t_iid, qty=1, quality=old_q, include_warehouse=True)
+                    add_item(xx, r_stage, t_iid, 1, new_q, prefer_warehouse=True)
+                    if use_locked_copy and locked_cnt_now > 0:
+                        tlock_stock[tk_cur] = locked_cnt_now - 1
+                    if rflags.get("lock_heavenly") or use_locked_copy:
+                        tk_new = f"{t_iid}@{new_q}"
+                        tlock_stock[tk_new] = int(tlock_stock.get(tk_new, 0) or 0) + 1
+                elif rflags.get("lock_heavenly"):
+                    tlock_stock[tk_cur] = min(owned_cnt_now, locked_cnt_now + 1)
+                msg = f"🔥 工具冲阶未成：「{spec['name']}」· {cat_note}"
                 engine._log(msg)
-                return True, msg, {"success": False, "quality": old_q, "item_id": t_iid}
+                return True, msg, {
+                    "success": False,
+                    "quality": new_q,
+                    "heavenly_locked": bool(rflags.get("lock_heavenly") or use_locked_copy),
+                    "downgraded": bool(rflags.get("downgraded")),
+                    "item_id": t_iid,
+                }
 
             consume_item(xx, t_iid, qty=1, quality=old_q, include_warehouse=True)
             add_item(xx, r_stage, t_iid, 1, new_q, prefer_warehouse=True)
+            if use_locked_copy and locked_cnt_now > 0:
+                tlock_stock[tk_cur] = locked_cnt_now - 1
+                if new_q != "heavenly":
+                    tk_new = f"{t_iid}@{new_q}"
+                    tlock_stock[tk_new] = int(tlock_stock.get(tk_new, 0) or 0) + 1
             q_m = float(CAT.TOOL_QUALITY_MULTS.get(new_q, 1.0))
             spd = round(float(spec.get("speed_bonus", 0.0)) * q_m * 100.0, 1)
             qb = round(float(spec.get("quality_bonus", 0.0)) * q_m * 100.0, 1)
@@ -8063,6 +8191,8 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
                 "tier": cspec["tier"],
                 "tier_label": cspec["tier_label"],
                 "desc": cspec["desc"],
+                "heavenly_chance_pct": int(round(float(cspec.get("heavenly_chance", 0.0)) * 100)),
+                "legendary_heavenly_chance_pct": int(round(float(cspec.get("legendary_heavenly_chance", 1.0 if cspec["tier"] == "legendary" else 0.25)) * 100)),
                 "qty": count_item(xx, cid, include_warehouse=True),
             }
             for cid, cspec in CAT.SPIRIT_CATALYSTS.items()
