@@ -6384,6 +6384,14 @@ class SwordWorldEngine:
                 self._record_ground_drop(name=um_spec["name"], tier=5, kind="exotic", slot="极稀核心材料", affix_summary="引仙剑格升星至宝")
                 self._log(f"🌟 绝世奇珍！斩杀妖王「{spec['name']}」爆出极稀核心材料「{um_spec['name']}」×1！")
 
+            # Rare Demon King drop: 护炉防爆符 (layer >= 3: 8%+3%*(layer-3), first_clear layer>=4: 35%)
+            fg_p = (0.35 if (first_clear and layer >= 4) else (0.08 + max(0, layer - 3) * 0.03)) * rare_mult_v
+            if layer >= 3 and random.random() < fg_p:
+                _XX_ENG.add_item(xx_st_v, r_stg_v, "tal_furnace_guard", 1, quality="epic", prefer_warehouse=True)
+                boss_mats_dropped.append({"id": "tal_furnace_guard", "name": "护炉防爆符", "qty": 1, "tier": 4})
+                self._record_ground_drop(name="护炉防爆符", tier=4, kind="mat", slot="天炉防爆符", affix_summary="冲天地级失败免反噬、保资格")
+                self._log(f"🛡️ 稀世灵符！斩杀妖王「{spec['name']}」获赠「护炉防爆符」×1！")
+
         # Demon King Inner Core (First clear 100% 天品王丹; repeat 45%+layer*6% 天品王丹; ultra-rare 0.5%+layer*0.14% 仙品神丹!)
         dropped_boss_core = None
         mythic_p = (0.005 + layer * 0.0014) * rare_mult_v

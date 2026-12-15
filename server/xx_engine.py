@@ -318,13 +318,14 @@ def _reforge_gold_cost(is_tool: bool, tier_num: int, cur_idx: int) -> int:
     return int(t * 800 + (cur_idx + 1) * 600)
 
 
-def _apply_catalyst_to_owned_quality(cur_q: str, catalyst_id: str, heavenly_locked: bool = False) -> tuple[bool, str, str, dict]:
-    """Resolve quality upgrade for an existing owned gear/tool using a Spirit Catalyst (sw195 Scheme B).
+def _apply_catalyst_to_owned_quality(cur_q: str, catalyst_id: str, heavenly_locked: bool = False, use_guard: bool = False) -> tuple[bool, str, str, dict]:
+    """Resolve quality upgrade for an existing owned gear/tool using a Spirit Catalyst (sw195 Scheme B + sw196 护炉防爆符).
 
     Returns (changed_or_ok, new_q, note, flags) where flags contains:
-      - lock_heavenly: True when a 仙品->天地级 attempt fails (permanent 「天命已定」)
-      - downgraded: True when炉火反噬 drops 仙品 -> 宝品 (30% on failed Heavenly gamble)
+      - lock_heavenly: True when a 仙品->天地级 attempt fails without 护炉防爆符 (permanent 「天命已定」)
+      - downgraded: True when炉火反噬 drops 仙品 -> 宝品 (30% on failed Heavenly gamble without 护炉防爆符)
       - crack_durability: True when炉火反噬 sets gear durability to 0 (repairable, never destroys gear/enhance)
+      - consumed_guard: True when 护炉防爆符 was actually needed and consumed (only on 仙品 + 宝品灵引 gamble!)
     """
     cspec = CAT.SPIRIT_CATALYSTS.get(catalyst_id)
     if not cspec:
@@ -336,7 +337,7 @@ def _apply_catalyst_to_owned_quality(cur_q: str, catalyst_id: str, heavenly_lock
     if cur_idx >= 5 and heavenly_locked:
         raise ValueError("该器物已历天炉「天命已定」，终生无法再冲击【天地级】；请另备新仙品胚子（原强化可无损传承）！")
     c_tier = str(cspec["tier"])
-    flags = {"lock_heavenly": False, "downgraded": False, "crack_durability": False}
+    flags = {"lock_heavenly": False, "downgraded": False, "crack_durability": False, "consumed_guard": False}
 
     if c_tier == "rare":
         if cur_idx >= 5:
@@ -359,10 +360,15 @@ def _apply_catalyst_to_owned_quality(cur_q: str, catalyst_id: str, heavenly_lock
                 else "宝品灵引定鼎炉火，器物品阶必定跃升一重！"
             )
             return True, ladder[new_idx], note, flags
-        # Already 仙品 (unlocked): 1-time Heavenly gamble (25%~30%) — Scheme B backlash on failure!
+        # Already 仙品 (unlocked): Heavenly gamble (25%~30%) — Scheme B backlash, or negated by 护炉防爆符!
         heav_p = float(cspec.get("legendary_heavenly_chance", 0.25))
+        if use_guard:
+            flags["consumed_guard"] = True
         if random.random() < heav_p:
-            return True, "heavenly", "✨ 宝品灵引引动九霄雷火，仙品器物破境晋升绝世【天地级】！", flags
+            guard_tail = "（护炉防爆符护阵功成！）" if use_guard else ""
+            return True, "heavenly", f"✨ 宝品灵引引动九霄雷火，仙品器物破境晋升绝世【天地级】！{guard_tail}", flags
+        if use_guard:
+            return False, cur_q, "🛡️ 护炉防爆符显威！完全抵消炉火反噬：原【仙品】完好无损、耐久不损，且完整保留冲击天地级资格！", flags
         flags["lock_heavenly"] = True
         flags["crack_durability"] = True
         if random.random() < 0.30:
@@ -4612,9 +4618,13 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
             # Roll reward based on tier & whether appraise talismans were used
             if use_tal:
-                # 玄玉密匣以 5 张鉴宝符启封时，有 0.8% 极稀概率开出天品 T4 稀世工具
+                # 玄玉密匣以 5 张鉴宝符启封时，有 0.8% 极稀概率开出天品 T4 稀世工具，6% 稀缺概率开出护炉防爆符
                 if c_tier >= 3 and random.random() < 0.008:
                     rew_id = random.choice(CAT.RARE_TOOLS_T4)
+                    rew_q = "epic"
+                    rew_qty = 1
+                elif c_tier >= 3 and random.random() < 0.06:
+                    rew_id = "tal_furnace_guard"
                     rew_q = "epic"
                     rew_qty = 1
                 else:
@@ -5738,10 +5748,12 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         if raw_key and ":" in raw_key and (not target_type or not target_id):
             target_type, target_id = raw_key.split(":", 1)
         cat_id = str(body.get("catalyst_id") or "").strip()
+        use_guard = bool(body.get("use_guard", False))
         if not cat_id or cat_id not in CAT.SPIRIT_CATALYSTS:
             raise ValueError("已有器物冲阶必须投入 1 枚开炉灵引（珍品/宝品/仙品灵引）")
         if count_item(xx, cat_id, include_warehouse=True) < 1:
             raise ValueError(f"缺少所选灵引「{CAT.ITEMS[cat_id]['name']}」")
+        need_guard = bool(use_guard and str(CAT.SPIRIT_CATALYSTS[cat_id].get("tier") or "") == "epic")
 
         ladder = _DC.QUALITY_LADDER
         maker_name = str((st.get("self") or {}).get("name") or st.get("name") or "无名剑修")
@@ -5759,9 +5771,14 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             gold_fee = _reforge_gold_cost(False, gt, old_idx)
             if int(st.get("gold", 0)) < gold_fee:
                 raise ValueError(f"灵金不足（冲阶开炉费需 {gold_fee:,} 灵金）")
+            apply_guard = bool(need_guard and old_q == "legendary")
+            if apply_guard and count_item(xx, "tal_furnace_guard", include_warehouse=True) < 1:
+                raise ValueError("护炉防爆符不足（可于仙玉阁每周限购或挑战剑冢妖王/通天塔稀缺获取）")
 
-            ok_up, new_q, cat_note, rflags = _apply_catalyst_to_owned_quality(old_q, cat_id, heavenly_locked=bool(gear.get("heavenly_locked")))
+            ok_up, new_q, cat_note, rflags = _apply_catalyst_to_owned_quality(old_q, cat_id, heavenly_locked=bool(gear.get("heavenly_locked")), use_guard=apply_guard)
             consume_item(xx, cat_id, qty=1, include_warehouse=True)
+            if rflags.get("consumed_guard"):
+                consume_item(xx, "tal_furnace_guard", qty=1, include_warehouse=True)
             st["gold"] = int(st.get("gold", 0)) - gold_fee
             enh_lv = max(0, int(gear.get("enhance_lv", 0) or 0))
             enh_tag = f"（保留 +{enh_lv} 强化）" if enh_lv > 0 else ""
@@ -5852,8 +5869,13 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 raise ValueError(f"灵金不足（工具冲阶需 {gold_fee:,} 灵金）")
 
             tlock_map = xx.setdefault("tools_heavenly_locked", {})
-            ok_up, new_q, cat_note, rflags = _apply_catalyst_to_owned_quality(old_q, cat_id, heavenly_locked=bool(tlock_map.get(t_slot)))
+            apply_guard = bool(need_guard and old_q == "legendary")
+            if apply_guard and count_item(xx, "tal_furnace_guard", include_warehouse=True) < 1:
+                raise ValueError("护炉防爆符不足（可于仙玉阁每周限购或挑战剑冢妖王/通天塔稀缺获取）")
+            ok_up, new_q, cat_note, rflags = _apply_catalyst_to_owned_quality(old_q, cat_id, heavenly_locked=bool(tlock_map.get(t_slot)), use_guard=apply_guard)
             consume_item(xx, cat_id, qty=1, include_warehouse=True)
+            if rflags.get("consumed_guard"):
+                consume_item(xx, "tal_furnace_guard", qty=1, include_warehouse=True)
             st["gold"] = int(st.get("gold", 0)) - gold_fee
             if rflags.get("lock_heavenly"):
                 tlock_map[t_slot] = True
@@ -5916,8 +5938,13 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             owned_cnt_now = count_item(xx, t_iid, quality=old_q, include_warehouse=True)
             locked_cnt_now = max(0, int(tlock_stock.get(tk_cur, 0) or 0))
             use_locked_copy = (locked_cnt_now >= owned_cnt_now)
-            ok_up, new_q, cat_note, rflags = _apply_catalyst_to_owned_quality(old_q, cat_id, heavenly_locked=use_locked_copy)
+            apply_guard = bool(need_guard and old_q == "legendary")
+            if apply_guard and count_item(xx, "tal_furnace_guard", include_warehouse=True) < 1:
+                raise ValueError("护炉防爆符不足（可于仙玉阁每周限购或挑战剑冢妖王/通天塔稀缺获取）")
+            ok_up, new_q, cat_note, rflags = _apply_catalyst_to_owned_quality(old_q, cat_id, heavenly_locked=use_locked_copy, use_guard=apply_guard)
             consume_item(xx, cat_id, qty=1, include_warehouse=True)
+            if rflags.get("consumed_guard"):
+                consume_item(xx, "tal_furnace_guard", qty=1, include_warehouse=True)
             st["gold"] = int(st.get("gold", 0)) - gold_fee
             if not ok_up:
                 if rflags.get("downgraded") and new_q != old_q:
@@ -6588,6 +6615,9 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         elif item_id == "tal_lucky_pack":
             add_item(xx, r_stage, "tal_lucky", 3, "common")
             effect_msg = "获得 天工幸运符×3"
+        elif item_id == "tal_furnace_guard_pack":
+            add_item(xx, r_stage, "tal_furnace_guard", 1, "epic", prefer_warehouse=True)
+            effect_msg = "获得【宝品】护炉防爆符×1（天炉冲天地失败免反噬、不锁资格）"
         elif item_id == "refine_dew_pack":
             add_item(xx, r_stage, "essence_refine_dew", 3, "rare")
             add_item(xx, r_stage, "sand_t1", 10, "common")
@@ -8199,6 +8229,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             if cid in CAT.ITEMS and count_item(xx, cid, include_warehouse=True) > 0
         ],
         "furnace_owned_targets": _build_furnace_owned_targets(st, xx),
+        "furnace_guard_qty": count_item(xx, "tal_furnace_guard", include_warehouse=True),
         "universal_crystal_qty": count_item(xx, "universal_taixu_crystal", include_warehouse=True),
         "mat_recycle_preview": _DC.preview_mat_recycle(xx, CAT),
         "offline_report": xx.get("offline_last_report"),

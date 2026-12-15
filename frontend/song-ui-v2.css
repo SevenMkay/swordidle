@@ -10884,3 +10884,50 @@ body:not(.web-world-body) .boss-banner .boss-meter-panel {
 .v2-idm-fold-row.is-cur strong {
   color: #1b654e;
 }
+
+/* sw196: 护炉防爆符勾选栏 & 安全护炉提示条 */
+.gt-guard-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(162, 138, 94, 0.44);
+  background: linear-gradient(180deg, #fdfaf2 0%, #f3ecda 100%);
+  cursor: pointer;
+}
+.gt-guard-row.is-on {
+  border-color: #1b654e;
+  background: linear-gradient(180deg, #f1faf6 0%, #e1f1e9 100%);
+}
+.gt-guard-row.is-empty {
+  opacity: 0.78;
+  cursor: default;
+}
+.gt-guard-row input[type="checkbox"] {
+  margin-top: 2px;
+  width: 15px;
+  height: 15px;
+  accent-color: #1b654e;
+  flex-shrink: 0;
+}
+.gt-guard-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.gt-guard-txt b {
+  font-size: 12px;
+  color: #241f18;
+}
+.gt-guard-txt small {
+  font-size: 11px;
+  color: #6b5e4a;
+  line-height: 1.4;
+}
+.gt-warn-bar.is-safe {
+  background: rgba(27, 101, 78, 0.10);
+  border-color: rgba(27, 101, 78, 0.42);
+  color: #16523f;
+}

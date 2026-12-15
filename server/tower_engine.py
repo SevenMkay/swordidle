@@ -361,6 +361,9 @@ def preview_first_clear_reward(floor: int, floor_type: str | None = None) -> dic
         if f in (50, 60, 80, 100):
             ultra_crystal = True
             highlights.append("太虚混元晶×1")
+        furnace_guard = bool(f in (20, 40, 60, 80, 100))
+        if furnace_guard:
+            highlights.append("护炉防爆符×1")
         highlights.append("永久碑文 全攻/血 +1.5%")
 
     return {
@@ -375,6 +378,7 @@ def preview_first_clear_reward(floor: int, floor_type: str | None = None) -> dic
         "core_rarity": core_rarity,
         "catalyst_id": catalyst_id,
         "ultra_crystal": ultra_crystal,
+        "furnace_guard": bool(ft == "boss" and f in (20, 40, 60, 80, 100)),
         "highlights": highlights,
     }
 
@@ -614,6 +618,9 @@ def grant_floor_first_clear(engine: Any, floor: int) -> dict[str, Any]:
         if rew.get("ultra_crystal"):
             _XX_ENG.add_item(xx_st, r_stg, "universal_taixu_crystal", 1, quality="legendary")
             items_gained.append("【仙品】太虚混元晶×1")
+        if rew.get("furnace_guard"):
+            _XX_ENG.add_item(xx_st, r_stg, "tal_furnace_guard", 1, quality="epic", prefer_warehouse=True)
+            items_gained.append("【宝品】护炉防爆符×1")
     else:
         # Repeat manual clear (minimal training reward; real repeat farming uses Sweep Tokens!)
         gold_gain = max(20, int(round(int(rew["gold"]) * 0.12)))
@@ -726,6 +733,11 @@ def execute_tower_sweep(engine: Any, now: float | None = None) -> dict[str, Any]
         c_tier = str(_XX_CAT.SPIRIT_CATALYSTS[cid].get("tier") or "rare")
         _XX_ENG.add_item(xx_st, r_stg, cid, 1, quality=c_tier)
         mats_gained.append(f"灵引·{_XX_CAT.ITEMS[cid]['name']}×1")
+
+    # Rare 护炉防爆符 drop on 30F+ sweep (18%)
+    if max_f >= 30 and random.random() < 0.18:
+        _XX_ENG.add_item(xx_st, r_stg, "tal_furnace_guard", 1, quality="epic", prefer_warehouse=True)
+        mats_gained.append("【极稀】护炉防爆符×1")
 
     report = {
         "from_floor": 1,
