@@ -10506,3 +10506,159 @@ body.web-world-body #web-loot-feed .wlf-row.is-rare::after {
   border-color: #7bc4e4;
   color: #eef9ff;
 }
+
+/* ==================== 手机轻量版 & 卡牌模式爬塔/妖王顶栏极简压缩 (sw188) ==================== */
+.boss-wave-strip.is-tower-alerts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* 手机端顶栏统一压缩为极简 2~3 行，彻底告别挤占战场视野 */
+body:not(.web-world-body) .boss-banner {
+  margin-top: 3px;
+  padding: 5px 8px 4px;
+  gap: 3px;
+  border-radius: 7px;
+}
+body:not(.web-world-body) .boss-banner-row {
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+body:not(.web-world-body) .boss-banner-title {
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+body:not(.web-world-body) .boss-banner-title strong {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body:not(.web-world-body) .boss-el-badge {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  font-size: 10px;
+}
+body:not(.web-world-body) .boss-badge {
+  padding: 1px 5px;
+  font-size: 9.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+body:not(.web-world-body) .boss-banner-right {
+  gap: 4px;
+  flex-shrink: 0;
+}
+body:not(.web-world-body) .boss-heal-btn,
+body:not(.web-world-body) .boss-retreat-btn {
+  padding: 2px 6px;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+body:not(.web-world-body) .boss-timer {
+  font-size: 11px;
+  min-width: 34px;
+  text-align: right;
+}
+body:not(.web-world-body) .boss-hp-row {
+  margin-top: 1px;
+}
+body:not(.web-world-body) .boss-hp-row .is-boss-hp {
+  height: 13px;
+}
+body:not(.web-world-body) .boss-hp-pct-l,
+body:not(.web-world-body) .boss-hp-txt {
+  font-size: 9.5px;
+}
+body:not(.web-world-body) .boss-hp-tick-lbl {
+  display: none;
+}
+body:not(.web-world-body) .boss-stagger-row {
+  margin-top: 2px;
+  padding-top: 3px;
+  gap: 5px;
+}
+body:not(.web-world-body) .boss-stagger-left {
+  min-width: 92px;
+  flex: 0 1 130px;
+  gap: 4px;
+}
+body:not(.web-world-body) .boss-stagger-lbl {
+  font-size: 10px;
+}
+body:not(.web-world-body) .boss-stagger-track {
+  height: 5px;
+  min-width: 44px;
+}
+body:not(.web-world-body) .boss-stagger-state {
+  font-size: 10px;
+}
+body:not(.web-world-body) .boss-rank-brief {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body:not(.web-world-body) .boss-meter-toggle-btn {
+  height: 20px;
+  padding: 0 7px;
+  font-size: 10px;
+}
+body:not(.web-world-body) .boss-time-track {
+  height: 2.5px;
+}
+
+/* 卡牌极简模式下：敌方血条已在卡牌区醒目展示，顶栏隐藏重复血条与多行轮次条，严格 2 行超清爽 */
+body.is-card-lite:not(.web-world-body) .boss-banner .boss-hp-row,
+body.is-card-lite:not(.web-world-body) .boss-banner.is-trial .boss-wave-strip,
+body.is-card-lite:not(.web-world-body) .boss-banner .boss-suppress-tag,
+body.is-card-lite:not(.web-world-body) .boss-banner .boss-phase-diamonds {
+  display: none !important;
+}
+/* 非卡牌手机模式在爬塔时同样隐藏易换行的多行警报条（核心警报收敛到第2行，完整详情点“详情”展开） */
+body:not(.web-world-body) .boss-banner.is-trial .boss-wave-strip {
+  display: none !important;
+}
+body:not(.web-world-body) .boss-banner .boss-meter-panel {
+  margin-top: 4px;
+  padding: 6px 8px;
+}
+.tw-mob-urgent-pill {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  background: rgba(154, 34, 24, 0.88);
+  color: #fff6ee;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tw-mob-urgent-pill.is-warn {
+  background: rgba(145, 92, 18, 0.88);
+}
+.tw-mob-urgent-pill.is-info {
+  background: rgba(28, 92, 118, 0.88);
+}
+.cc-shield-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(186, 122, 24, 0.22);
+  color: #8a520a;
+  font-size: 9.5px;
+  font-weight: 800;
+}
