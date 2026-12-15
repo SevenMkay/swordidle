@@ -1013,6 +1013,7 @@ body.web-world-body #web-right-nav-dock .web-drawer-tab[data-wiki-btn="1"].is-ac
             </div>
           </div>
           <div class="wk-head-right">
+            <button type="button" class="btn-ink btn-xs" id="wk-replay-intro-btn" title="全屏重温《凡胎得剑·墨石八卦》开篇序幕" style="white-space:nowrap;flex-shrink:0;">重温序幕</button>
             <div class="wk-search-wrap">
               <input type="text" id="wk-search-input" placeholder="搜关键词：天地级 / 防爆符 / 朱砂 / 王丹 / 金钟..." autocomplete="off">
               <button type="button" class="wk-search-clear" id="wk-search-clear" hidden aria-label="清除搜索">×</button>
@@ -1033,6 +1034,12 @@ body.web-world-body #web-right-nav-dock .web-drawer-tab[data-wiki-btn="1"].is-ac
       if (e.target === wrap) close();
     });
     wrap.querySelector('#wk-close-btn').addEventListener('click', close);
+    wrap.querySelector('#wk-replay-intro-btn')?.addEventListener('click', () => {
+      close();
+      if (root.InkIntroCinema && typeof root.InkIntroCinema.play === 'function') {
+        root.InkIntroCinema.play();
+      }
+    });
     const input = wrap.querySelector('#wk-search-input');
     const clearBtn = wrap.querySelector('#wk-search-clear');
     input.addEventListener('input', () => {
@@ -1227,9 +1234,18 @@ body.web-world-body #web-right-nav-dock .web-drawer-tab[data-wiki-btn="1"].is-ac
         <button type="button" class="wk-set-chip" data-wk-open="dongfu">洞府九艺</button>
         <button type="button" class="wk-set-chip" data-wk-open="sect">宗门心法</button>
       </div>
-      <button type="button" class="btn-ink is-primary" data-wk-open="start" style="width:100%;">翻阅山海百科全书 →</button>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn-ink is-primary" data-wk-open="start" style="flex:1;">翻阅山海百科全书 →</button>
+        <button type="button" class="btn-ink" data-wk-replay-intro="1" style="flex-shrink:0;">重温序幕</button>
+      </div>
     `;
     card.addEventListener('click', (e) => {
+      if (e.target.closest('[data-wk-replay-intro]')) {
+        if (root.InkIntroCinema && typeof root.InkIntroCinema.play === 'function') {
+          root.InkIntroCinema.play();
+        }
+        return;
+      }
       const t = e.target.closest('[data-wk-open]');
       if (!t) return;
       open(t.getAttribute('data-wk-open') || 'start');

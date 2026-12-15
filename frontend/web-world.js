@@ -5935,6 +5935,15 @@
   }
 
   function openIntroStory(sceneIdx = 0) {
+    // sw210: 优先启用全屏纯黑影院水墨序幕（大江湖杂根 -> 碎剑谷墨石 -> 引仙剑 -> 八卦宝盘）
+    if (root.InkIntroCinema && typeof root.InkIntroCinema.play === 'function') {
+      if (root.InkIntroCinema.isPlaying?.()) return;
+      playSwordChime('normal');
+      root.InkIntroCinema.play({
+        onComplete: () => completeIntroStory(true),
+      });
+      return;
+    }
     const modal = $('#intro-dialogue-modal');
     if (!modal) return;
     state.introStoryScene = Math.max(0, Math.min(2, Number(sceneIdx || 0)));

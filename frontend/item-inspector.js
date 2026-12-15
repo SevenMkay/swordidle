@@ -731,11 +731,17 @@
     hideTip,
   };
 
-  // sw205: 自动挂载《山海百科·仙途典籍》独立模块（双端通用，零重复加载）
+  // sw205/sw210: 自动挂载《山海百科》与《全屏电影序幕》独立模块（双端通用，零重复加载）
   if (!root.InkWiki && typeof document !== 'undefined' && !document.querySelector('script[src*="ink-wiki.js"]')) {
     const s = document.createElement('script');
     s.defer = true;
-    s.src = './ink-wiki.js?v=sw205';
+    s.src = './ink-wiki.js?v=sw210';
     document.head.appendChild(s);
+  }
+  if (!root.InkIntroCinema && typeof document !== 'undefined' && !document.querySelector('script[src*="ink-intro-cinema.js"]')) {
+    const s2 = document.createElement('script');
+    s2.defer = true;
+    s2.src = './ink-intro-cinema.js?v=sw210';
+    document.head.appendChild(s2);
   }
 })(window);
