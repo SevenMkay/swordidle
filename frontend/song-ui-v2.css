@@ -11136,3 +11136,300 @@ body:not(.web-world-body) .boss-banner .boss-meter-panel {
   45%  { transform: scale(1.06); opacity: 1; }
   100% { transform: scale(1); opacity: 1; }
 }
+
+/* sw200: 统一生活采炼工作主卡 + 右上角三模式切换菜单 */
+.cc-life-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 13px 11px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #fdfaf2 0%, #f3ecda 100%);
+  border: 1px solid rgba(162, 138, 94, 0.56);
+  box-shadow: 0 8px 20px rgba(28, 22, 14, 0.09), inset 0 1px 0 rgba(255, 253, 247, 0.92);
+  box-sizing: border-box;
+}
+.cc-life-card.is-tone-jade { border-color: rgba(37, 93, 79, 0.45); }
+.cc-life-card.is-tone-gold { border-color: rgba(155, 108, 32, 0.52); }
+.cc-life-card.is-tone-red  { border-color: rgba(168, 48, 36, 0.45); }
+.cc-life-card.is-tone-blue { border-color: rgba(46, 86, 122, 0.45); }
+
+.cclc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed rgba(155, 132, 92, 0.34);
+}
+.cclc-hero {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cclc-avatar {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 99px;
+  border: 1.5px solid #255d4f;
+  background: #f5efe2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cclc-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 99px;
+}
+.cclc-avatar em {
+  position: absolute;
+  bottom: -3px;
+  right: -4px;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 800;
+  color: #fdf8ee;
+  background: #255d4f;
+  padding: 0 4px;
+  border-radius: 99px;
+  line-height: 1.4;
+}
+.cclc-hero-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cclc-hero-txt strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: #241f18;
+  line-height: 1.25;
+}
+.cclc-hero-txt small {
+  font-size: 10.5px;
+  color: #6b5e4a;
+  font-weight: 600;
+}
+.cclc-sk-badge {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  color: #1b654e;
+  background: rgba(27, 101, 78, 0.11);
+  border: 1px solid rgba(27, 101, 78, 0.30);
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+
+.cclc-target {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.cclc-art-wrap {
+  position: relative;
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 252, 244, 0.94);
+  border: 1px solid rgba(162, 138, 94, 0.44);
+}
+.cclc-art-wrap.is-work-hit {
+  animation: ccLifeHit 0.3s ease-out;
+}
+.cc-life-card.is-tone-red .cc-life-seal  { background: #a83024; }
+.cc-life-card.is-tone-gold .cc-life-seal { background: #9b6c20; }
+.cc-life-card.is-tone-blue .cc-life-seal { background: #2e567a; }
+
+.cclc-target-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cclc-target-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.cclc-target-row strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: #241f18;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cclc-burst-line {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #5e4b2c;
+}
+.cclc-burst-line.is-pop {
+  animation: ccLifePop 0.3s ease-out;
+}
+
+.cclc-prog-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cclc-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.cclc-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(255, 252, 244, 0.78);
+  border: 1px solid rgba(162, 138, 94, 0.30);
+}
+.cclc-kpi span {
+  font-size: 10px;
+  color: #7a6d59;
+  font-weight: 600;
+}
+.cclc-kpi strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #241f18;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.cclc-kpi small {
+  font-size: 10px;
+  color: #5e5444;
+  font-variant-numeric: tabular-nums;
+}
+.cclc-mini-bar {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(42, 34, 24, 0.11);
+  overflow: hidden;
+  margin: 2px 0;
+}
+.cclc-mini-bar > div {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #255d4f, #4ba083);
+  transition: width 0.3s ease;
+}
+
+.cclc-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 7px;
+  border-top: 1px dashed rgba(155, 132, 92, 0.32);
+}
+.cclc-foot-line {
+  font-size: 11px;
+  font-weight: 600;
+  color: #5f4f38;
+  line-height: 1.4;
+}
+.cclc-soul-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(37, 93, 79, 0.08);
+  border: 1px solid rgba(37, 93, 79, 0.22);
+  font-size: 10.5px;
+  color: #1f5446;
+}
+.cclc-soul-strip b {
+  font-variant-numeric: tabular-nums;
+}
+.cclc-queue-strip {
+  font-size: 10.5px;
+  color: #7c6848;
+  padding: 2px 4px;
+}
+
+/* 三模式切换浮层菜单 */
+.vm-popover {
+  position: absolute;
+  top: 44px;
+  right: 10px;
+  z-index: 48;
+  width: 214px;
+  padding: 6px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #fdfaf2 0%, #f1e9d6 100%);
+  border: 1px solid rgba(155, 128, 82, 0.62);
+  box-shadow: 0 12px 28px rgba(20, 16, 10, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.vm-popover[hidden] {
+  display: none !important;
+}
+.vm-opt {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(162, 138, 94, 0.28);
+  background: rgba(255, 252, 244, 0.78);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: inherit;
+}
+.vm-opt:hover {
+  border-color: rgba(37, 93, 79, 0.55);
+  background: #f5fbf8;
+}
+.vm-opt.is-active {
+  border-color: #1b654e;
+  background: linear-gradient(180deg, #effaf5 0%, #e1f1e9 100%);
+}
+.vm-opt.is-world {
+  border-color: rgba(155, 108, 32, 0.44);
+  background: linear-gradient(180deg, #fdf8ec 0%, #f5ebd2 100%);
+}
+.vm-opt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.vm-opt-head b {
+  font-size: 12px;
+  color: #241f18;
+}
+.vm-opt-head em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  color: #1b654e;
+}
+.vm-opt.is-world .vm-opt-head em {
+  color: #9b6c20;
+}
+.vm-opt small {
+  font-size: 10.5px;
+  color: #6b5e4a;
+}
