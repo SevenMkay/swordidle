@@ -199,6 +199,40 @@ def _sync_gear_enh_stats(item: dict) -> None:
     item["score"] = max(1, int(item["base_score"]) + lv_n * (10 + gt * 4))
 
 
+def calc_cult_art_xp_need(art_lv: int) -> float:
+    """Steeper proficiency XP curve so early levels grow steadily while mid/late levels value scrolls & gold enlightenment."""
+    lv = max(1, int(art_lv or 1))
+    return round(180.0 * (1.24 ** (lv - 1)), 2)
+
+
+def calc_cult_art_max_lv(realm_stage: int) -> int:
+    return 20 + max(0, min(9, int(realm_stage or 0))) * 10
+
+
+def _award_cult_art_xp(xx: dict, r_stage: int, xp_gain: float, engine: object | None = None) -> int:
+    """Award passive/manual proficiency XP to 《青云吐纳诀》 strictly respecting current realm cap."""
+    cult = xx["cult"]
+    max_lv = calc_cult_art_max_lv(r_stage)
+    cur_lv = max(1, int(cult.get("art_lv", 1)))
+    if cur_lv >= max_lv:
+        cult["art_xp"] = 0.0
+        return 0
+    cult["art_xp"] = float(cult.get("art_xp", 0.0)) + max(0.0, float(xp_gain))
+    lv_ups = 0
+    while int(cult["art_lv"]) < max_lv:
+        need = calc_cult_art_xp_need(int(cult["art_lv"]))
+        if cult["art_xp"] < need:
+            break
+        cult["art_xp"] -= need
+        cult["art_lv"] = int(cult["art_lv"]) + 1
+        lv_ups += 1
+        if engine is not None:
+            engine._log(f"📖 修行有得：《{cult.get('art_name', '青云吐纳诀')}》熟练升至 Lv.{cult['art_lv']}！")
+    if int(cult["art_lv"]) >= max_lv:
+        cult["art_xp"] = 0.0
+    return lv_ups
+
+
 def calc_cult_art_bonus_pct(art_lv: int) -> int:
     """Option B segmented 《青云吐纳诀》 bonus: Lv.1->0%, Lv.2..21 +4%/lv (+80%), Lv.22+ +2%/lv (uncapped)."""
     lv = max(1, int(art_lv or 1))
@@ -899,36 +933,36 @@ def _workshop_bonuses(xx: dict, station: str) -> tuple[float, float, float, int]
 
 
 def _roll_craft_quality(skill_lv: int, req_lv: int, avg_mat_rank: float = 1.0, workshop_qual_bonus: float = 0.0) -> str:
-    """Roll crafted output quality using skill advantage + weighted input material quality rank (1..5) + workshop nurture bonus."""
+    """Roll crafted output quality (sw184 tightened: 珍/宝/仙品 genuinely rare and valuable!)."""
     diff = max(0, int(skill_lv) - int(req_lv))
     rank = max(1.0, min(5.0, float(avg_mat_rank)))
     qb = max(0.0, min(0.25, float(workshop_qual_bonus)))
     r = random.random()
     if rank >= 4.5:
-        p_leg = min(0.82, 0.52 + diff * 0.008 + qb * 0.40)
-        p_epic = min(0.96 - p_leg, 0.42)
+        p_leg = min(0.46, 0.24 + diff * 0.004 + qb * 0.30)
+        p_epic = min(0.84 - p_leg, 0.38)
         p_rare = max(0.0, 1.0 - p_leg - p_epic)
         p_unc = 0.0
     elif rank >= 3.5:
-        p_leg = min(0.38, 0.16 + diff * 0.005 + qb * 0.30)
-        p_epic = min(0.66, 0.50 + diff * 0.004 + qb * 0.25)
-        p_rare = 0.28
-        p_unc = 0.04
+        p_leg = min(0.18, 0.07 + diff * 0.0025 + qb * 0.20)
+        p_epic = min(0.42, 0.28 + diff * 0.0025 + qb * 0.20)
+        p_rare = 0.32
+        p_unc = 0.14
     elif rank >= 2.5:
-        p_leg = min(0.18, 0.06 + diff * 0.003 + qb * 0.22)
-        p_epic = min(0.40, 0.24 + diff * 0.004 + qb * 0.35)
-        p_rare = 0.46
-        p_unc = 0.20
+        p_leg = min(0.08, 0.02 + diff * 0.0012 + qb * 0.12)
+        p_epic = min(0.20, 0.10 + diff * 0.0020 + qb * 0.22)
+        p_rare = 0.34
+        p_unc = 0.28
     elif rank >= 1.5:
-        p_leg = min(0.09, 0.02 + diff * 0.0015 + qb * 0.15)
-        p_epic = min(0.22, 0.10 + diff * 0.0025 + qb * 0.30)
-        p_rare = 0.28 + qb * 0.35
-        p_unc = 0.46
+        p_leg = min(0.035, 0.005 + diff * 0.0006 + qb * 0.08)
+        p_epic = min(0.10, 0.035 + diff * 0.0012 + qb * 0.16)
+        p_rare = 0.18 + qb * 0.24
+        p_unc = 0.34
     else:
-        p_leg = min(0.06, 0.002 + diff * 0.0004 + qb * 0.12)
-        p_epic = min(0.16, 0.015 + diff * 0.0012 + qb * 0.28)
-        p_rare = min(0.32, 0.060 + diff * 0.0025 + qb * 0.45)
-        p_unc = min(0.35, 0.160 + diff * 0.0035)
+        p_leg = min(0.018, 0.001 + diff * 0.0002 + qb * 0.05)
+        p_epic = min(0.055, 0.006 + diff * 0.0006 + qb * 0.14)
+        p_rare = min(0.16, 0.028 + diff * 0.0014 + qb * 0.26)
+        p_unc = min(0.28, 0.110 + diff * 0.0022)
     if r < p_leg:
         return "legendary"
     if r < p_leg + p_epic:
@@ -938,6 +972,40 @@ def _roll_craft_quality(skill_lv: int, req_lv: int, avg_mat_rank: float = 1.0, w
     if r < p_leg + p_epic + p_rare + p_unc:
         return "uncommon"
     return "common"
+
+
+def calc_alchemy_success_rate(
+    recipe: dict,
+    sk_lv: int,
+    avg_mat_rank: float = 1.0,
+    codex_alch_bonus: float = 0.0,
+    ws_sr: float = 0.0,
+) -> float:
+    """Real alchemy成丹率 (sw184 capped at 84% max; base 40%~76% depending on pill tier)."""
+    base_sr = float(recipe.get("success_rate", 0.58))
+    diff = max(0, int(sk_lv) - int(recipe.get("req_lv", 1)))
+    mat_bonus = max(0.0, float(avg_mat_rank) - 1.0)
+    return min(0.84, max(0.25, base_sr + 0.004 * diff + float(codex_alch_bonus) + float(ws_sr) + 0.03 * mat_bonus))
+
+
+def _resolve_alchemy_output(
+    recipe: dict,
+    sk_lv: int,
+    avg_mat_rank: float,
+    codex_alch_bonus: float,
+    ws_sr: float,
+    ws_qb: float,
+) -> tuple[str, int, str, bool]:
+    """Return (out_item_id, out_qty, out_quality, succeeded).
+    On failure: 70% 炸炉成丹渣 (pill_dreg), 30% 勉强凝成劣丹 (inferior if inferior_ok else pill_dreg).
+    """
+    eff_sr = calc_alchemy_success_rate(recipe, sk_lv, avg_mat_rank, codex_alch_bonus, ws_sr)
+    if random.random() < eff_sr:
+        qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_mat_rank, workshop_qual_bonus=ws_qb)
+        return str(recipe["output_id"]), int(recipe["output_qty"]), qual, True
+    if recipe.get("inferior_ok") and random.random() < 0.30:
+        return str(recipe["output_id"]), int(recipe["output_qty"]), "inferior", False
+    return "pill_dreg", 1, "common", False
 
 
 CRAFT_QUALITY_PREFS = ("low", "high", "common", "uncommon", "rare", "epic", "legendary")
@@ -1719,9 +1787,9 @@ def _default_xx_state(st: dict, now: float | None = None) -> dict:
             "exp_acc": 0.0,
             "epiphany_timer": 0.0,
             "daily_day": time.strftime("%Y-%m-%d"),
-            "cult_pill_quota": 50.0,
+            "cult_pill_quota": 15.0,
             "cult_pill_used_today": 0.0,
-            "cult_pill_max": 150.0,
+            "cult_pill_max": 45.0,
             "cap_notified_layer": "",
         },
         "food_buffs": {
@@ -2006,9 +2074,9 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
 def _refill_daily_quota(xx: dict, realm_stage: int = 0) -> None:
     cult = xx["cult"]
     r_stg = max(0, min(9, int(realm_stage)))
-    # Phase 3: Daily cult pill refill & 3-day accumulation cap grow with realm stage!
-    daily_add = 50.0 + r_stg * 20.0
-    max_q = 150.0 + r_stg * 60.0
+    # sw184: grounded daily cultivation pill quota (15/day at 炼体 -> 24/day at 金丹 -> 42/day at 渡劫; 3-day cap)
+    daily_add = 15.0 + r_stg * 3.0
+    max_q = daily_add * 3.0
     cult["cult_pill_max"] = max_q
     today = time.strftime("%Y-%m-%d")
     prev = str(cult.get("daily_day") or "")
@@ -2022,6 +2090,8 @@ def _refill_daily_quota(xx: dict, realm_stage: int = 0) -> None:
         cult["cult_pill_quota"] = min(max_q, float(cult.get("cult_pill_quota", daily_add)) + daily_add * days)
         cult["cult_pill_used_today"] = 0.0
         cult["daily_day"] = today
+    else:
+        cult["cult_pill_quota"] = min(max_q, max(0.0, float(cult.get("cult_pill_quota", daily_add))))
 
 
 def calc_area_hunt_exp_mult(st: dict, area_id: str, now: float | None = None) -> float:
@@ -2078,11 +2148,12 @@ def calc_cult_exp_per_hr(
     df_lv = max(1, int(df.get("level", 1)))
     spirit_loc_mult = 1.0 + min(0.50, (df_lv - 1) * 0.05)
 
-    # Cultivation art tier & proficiency bonus
+    # Cultivation art tier & proficiency bonus (clamped to current realm max_art_lv so old glitches can't bypass cap)
     cult = xx["cult"]
     art_tier_mult = max(1.0, float(cult.get("art_tier_mult", 1.0)))
-    art_lv = max(1, int(cult.get("art_lv", 1)))
-    art_prof_bonus = calc_cult_art_bonus_pct(art_lv) / 100.0
+    art_lv_raw = max(1, int(cult.get("art_lv", 1)))
+    art_lv_eff = min(art_lv_raw, calc_cult_art_max_lv(r_stage))
+    art_prof_bonus = calc_cult_art_bonus_pct(art_lv_eff) / 100.0
 
     # Meridian resonance multiplier (primary 1.25x * secondary 1.10x; forge_lv now amplifies Bagua wheel uniformly)
     se = xx["sword_elements"]
@@ -2114,6 +2185,43 @@ def calc_cult_exp_per_hr(
     return round(exp_hr, 2), act_factor
 
 
+def consume_online_combat_exp(
+    st: dict,
+    area_id: str,
+    kills_count: int = 1,
+    bonus_mult: float = 1.0,
+    now: float | None = None,
+) -> int:
+    """Unified slow-burn online combat EXP (sw184): replaces broken 100x legacy area['exp']*kills.
+    Anchored directly to calc_cult_exp_per_hr(st, mode='hunt') * 1.35 via a 30s rolling token bucket,
+    so active online combat is ~1.35x~1.55x passive hunting (rewarding but never 100x faster!).
+    """
+    xx = ensure_xx_state(st)
+    cult = xx["cult"]
+    ts = time.time() if now is None else float(now)
+    hunt_hr, _ = calc_cult_exp_per_hr(st, mode="hunt", area_id=area_id, now=ts)
+    rate_per_sec = max(0.01, (hunt_hr * 1.35) / 3600.0)
+    last_ts = float(cult.get("combat_exp_ts", 0.0) or 0.0)
+    if last_ts <= 0.0 or ts < last_ts:
+        dt = 6.0
+    else:
+        dt = min(30.0, ts - last_ts)
+    cult["combat_exp_ts"] = ts
+    cap = rate_per_sec * 30.0
+    bucket = min(cap, max(0.0, float(cult.get("combat_exp_bucket", rate_per_sec * 6.0) or 0.0)) + dt * rate_per_sec)
+    k = max(1, min(6, int(kills_count or 1)))
+    b_m = max(0.6, min(1.35, float(bonus_mult or 1.0)))
+    want = min(bucket, rate_per_sec * (5.5 * k) * b_m)
+    bucket = max(0.0, bucket - want)
+    cult["combat_exp_bucket"] = round(bucket, 4)
+    cult["combat_exp_frac"] = float(cult.get("combat_exp_frac", 0.0) or 0.0) + want
+    whole = int(cult["combat_exp_frac"])
+    if whole <= 0:
+        return 0
+    cult["combat_exp_frac"] -= whole
+    return whole
+
+
 def _grant_xx_exp(engine: object, st: dict, amount: float) -> int:
     """Grant EXP without auto-jumping sub-layers; preserve overflow up to current major realm."""
     xx = ensure_xx_state(st)
@@ -2128,13 +2236,14 @@ def _grant_xx_exp(engine: object, st: dict, amount: float) -> int:
 
 def calc_cult_pill_realm_decay(pill_tier: int, r_stage: int) -> tuple[float, int, str]:
     """Return (decay_mult, over_stages, fit_realm_name) when high-realm cultivators consume lower-tier EXP pills.
-    tier 1 -> 炼体境 (stage 0), tier 2 -> 炼气境 (stage 1), tier 3 -> 筑基境 (stage 2), tier 4 -> 金丹境 (stage 3).
+    Supports full T1~T7 pills across all 10 realms (sw184).
     Cross-realm penalty: +1 realm -> 50%, +2 realms -> 25%, >=+3 realms -> 10%.
     """
-    t = max(1, min(4, int(pill_tier)))
-    fit_stage = t - 1
-    fit_names = ("炼体境", "炼气境", "筑基境", "金丹境")
-    fit_name = fit_names[fit_stage]
+    t = max(1, min(7, int(pill_tier)))
+    fit_stage_map = {1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 6, 7: 9}
+    fit_name_map = {1: "炼体境", 2: "炼气境", 3: "筑基境", 4: "金丹境", 5: "元婴境", 6: "化神/炼虚境", 7: "合体以上"}
+    fit_stage = fit_stage_map[t]
+    fit_name = fit_name_map[t]
     over = max(0, int(r_stage) - fit_stage)
     if over <= 0:
         return 1.0, 0, fit_name
@@ -2260,8 +2369,8 @@ def calc_gather_cycle_sec(xx: dict, node: dict) -> float:
     req_lv = int(node.get("req_lv", 1))
     tool_bonus, _, _ = _equipped_tool_bonuses(xx, sk)
     codex_bonus = calc_codex_bonuses(xx)["gather_speed_pct"] / 100.0
-    speed_mult = 1.0 + 0.005 * max(0, lv - req_lv) + tool_bonus + codex_bonus
-    return round(max(0.8, float(node["cycle_sec"]) / speed_mult), 2)
+    speed_mult = 1.0 + 0.004 * max(0, lv - req_lv) + tool_bonus + codex_bonus
+    return round(max(2.6, float(node["cycle_sec"]) / speed_mult), 2)
 
 
 def calc_craft_cycle_sec(xx: dict, recipe: dict) -> float:
@@ -2269,8 +2378,8 @@ def calc_craft_cycle_sec(xx: dict, recipe: dict) -> float:
     lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
     req_lv = int(recipe.get("req_lv", 1))
     ws_spd, _, _, _ = _workshop_bonuses(xx, str(recipe.get("station") or sk))
-    speed_mult = 1.0 + 0.005 * max(0, lv - req_lv) + ws_spd
-    return round(max(1.0, float(recipe["cycle_sec"]) / speed_mult), 2)
+    speed_mult = 1.0 + 0.004 * max(0, lv - req_lv) + ws_spd
+    return round(max(3.5, float(recipe["cycle_sec"]) / speed_mult), 2)
 
 
 def _award_life_xp(xx: dict, skill: str, xp: int, engine: object | None = None) -> bool:
@@ -3200,7 +3309,7 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
         if sw_mode == "gather":
             sw_node = CAT.GATHER_NODE_MAP.get(sw_tid)
             if sw_node and r_stage >= int(sw_node["req_stage"]):
-                sw_cyc = max(1.0, calc_gather_cycle_sec(xx, sw_node) / sw_eff)
+                sw_cyc = max(4.5, calc_gather_cycle_sec(xx, sw_node) / sw_eff)
                 sw["cycle_sec"] = sw_cyc
                 sw_prog = float(sw.get("progress", 0.0)) + dt_eff
                 sw_done = min(40, int(sw_prog // sw_cyc))
@@ -3230,7 +3339,7 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
             sw_rec = CAT.CRAFT_RECIPE_MAP.get(sw_tid)
             sw_pref = _normalize_craft_pref(xx.get("craft_quality_pref"))
             if sw_rec and _find_matching_ingredients(xx, sw_rec, pref=sw_pref) is not None:
-                sw_cyc = max(1.0, calc_craft_cycle_sec(xx, sw_rec) / sw_eff)
+                sw_cyc = max(5.0, calc_craft_cycle_sec(xx, sw_rec) / sw_eff)
                 sw["cycle_sec"] = sw_cyc
                 sw_prog = float(sw.get("progress", 0.0)) + dt_eff
                 sw_done_raw = min(40, int(sw_prog // sw_cyc))
@@ -3263,9 +3372,8 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                             qual = _roll_craft_quality(sk_lv, int(sw_rec["req_lv"]), avg_mat_rank=avg_rk, workshop_qual_bonus=sw_ws_qb)
                             _craft_real_equipment(engine, st, sw_rec, qual)
                         elif sw_rec["station"] == "alchemy":
-                            sr = min(0.99, float(sw_rec["success_rate"]) + 0.005 * max(0, sk_lv - int(sw_rec["req_lv"])) + codex_alch_b + sw_ws_sr + 0.04 * max(0.0, avg_rk - 1.0))
-                            qual = _roll_craft_quality(sk_lv, int(sw_rec["req_lv"]), avg_mat_rank=avg_rk, workshop_qual_bonus=sw_ws_qb) if random.random() < sr else ("inferior" if sw_rec.get("inferior_ok") else "common")
-                            add_item(xx, r_stage, sw_rec["output_id"], int(sw_rec["output_qty"]), qual)
+                            out_id, out_q_cnt, qual, _ = _resolve_alchemy_output(sw_rec, sk_lv, avg_rk, codex_alch_b, sw_ws_sr, sw_ws_qb)
+                            add_item(xx, r_stage, out_id, out_q_cnt, qual, prefer_warehouse=True)
                         else:
                             qual = _roll_craft_quality(sk_lv, int(sw_rec["req_lv"]), avg_mat_rank=avg_rk, workshop_qual_bonus=sw_ws_qb)
                             add_item(xx, r_stage, sw_rec["output_id"], int(sw_rec["output_qty"]), qual)
@@ -3278,13 +3386,9 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                 sw["label"] = "归鞘静候"
                 sw["progress"] = 0.0
 
-    # 4) Passive art proficiency & epiphany grow during ALL activities (meditate/打坐 removed)
+    # 4) Passive art proficiency & epiphany grow slowly (sw184: 25x slower + strictly capped by realm max_art_lv!)
     cult = xx["cult"]
-    cult["art_xp"] = float(cult.get("art_xp", 0.0)) + 2.0 * dt_eff
-    while cult["art_xp"] >= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1)):
-        cult["art_xp"] -= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1))
-        cult["art_lv"] = int(cult["art_lv"]) + 1
-        engine._log(f"📖 修行有得：《{cult['art_name']}》熟练升至 Lv.{cult['art_lv']}！")
+    _award_cult_art_xp(xx, r_stage, 0.08 * dt_eff, engine=engine)
     cult["epiphany_timer"] = float(cult.get("epiphany_timer", 0.0)) + dt_eff
     if cult["epiphany_timer"] >= 60.0:
         mins = int(cult["epiphany_timer"] // 60.0)
@@ -3402,13 +3506,11 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                     xx["guide8"]["counters"]["forged_once"] += 1
                     engine._log(f"⚒️ 锻造成功：获得【{gear['tier']}】{gear['name']}（攻+{gear['atk']} 防+{gear['def']} 血+{gear['hp']}）")
                 elif recipe["station"] == "alchemy":
-                    s_rate = min(0.99, float(recipe["success_rate"]) + 0.005 * max(0, sk_lv - int(recipe["req_lv"])) + codex_alch_bonus + ws_sr + 0.04 * mat_bonus)
-                    if random.random() < s_rate:
-                        qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_mat_rank, workshop_qual_bonus=ws_qb)
-                    else:
-                        qual = "inferior" if recipe.get("inferior_ok") else "common"
-                    add_item(xx, r_stage, recipe["output_id"], int(recipe["output_qty"]), qual)
-                    if recipe["output_id"] == "pill_cult_t1":
+                    out_id, out_q_cnt, qual, alch_ok = _resolve_alchemy_output(
+                        recipe, sk_lv, avg_mat_rank, codex_alch_bonus, ws_sr, ws_qb
+                    )
+                    add_item(xx, r_stage, out_id, out_q_cnt, qual)
+                    if alch_ok and out_id == "pill_cult_t1":
                         xx["guide8"]["counters"]["crafted_cult_pill"] += 1
                 else:
                     qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_mat_rank)
@@ -3559,10 +3661,7 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
         exp_hr, _ = calc_cult_exp_per_hr(st, mode="meditate")
         tot_exp = _grant_xx_exp(engine, st, (exp_hr * 1.10 / 3600.0) * elapsed)
         cult = xx["cult"]
-        cult["art_xp"] = float(cult.get("art_xp", 0.0)) + 2.2 * elapsed
-        while cult["art_xp"] >= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1)):
-            cult["art_xp"] -= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1))
-            cult["art_lv"] = int(cult["art_lv"]) + 1
+        _award_cult_art_xp(xx, r_stage, 0.08 * elapsed, engine=None)
         _inc_commission(xx, "meditate", 1)
         xx["combat"]["dan_poison"] = max(0.0, float(xx["combat"].get("dan_poison", 0.0)) - elapsed)
         report = {
@@ -3673,16 +3772,25 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
                         rk = int(CAT.QUALITIES.get(q_u, CAT.QUALITIES["common"])["rank"])
                         consumed_ranks.extend([rk] * q_c)
                 avg_rk = (sum(consumed_ranks) / len(consumed_ranks)) if consumed_ranks else 1.0
-                out_q = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_rk)
                 done_n += 1
+                _, off_ws_qb, off_ws_sr, _ = _workshop_bonuses(xx, str(recipe.get("station") or sk))
                 if recipe.get("gear_spec"):
+                    out_q = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_rk, workshop_qual_bonus=off_ws_qb)
                     _craft_real_equipment(engine, st, recipe, out_q)
                     xx["guide8"]["counters"]["forged_once"] += 1
+                elif recipe["station"] == "alchemy":
+                    off_codex_alch = calc_codex_bonuses(xx)["alchemy_bonus_pct"] / 100.0
+                    out_id, out_q_cnt, out_q, alch_ok = _resolve_alchemy_output(
+                        recipe, sk_lv, avg_rk, off_codex_alch, off_ws_sr, off_ws_qb
+                    )
+                    add_item(xx, r_stage, out_id, out_q_cnt, out_q, prefer_warehouse=True)
+                    items_gained[out_id] = items_gained.get(out_id, 0) + out_q_cnt
+                    if alch_ok and out_id == "pill_cult_t1":
+                        xx["guide8"]["counters"]["crafted_cult_pill"] += 1
                 else:
+                    out_q = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_rk, workshop_qual_bonus=off_ws_qb)
                     add_item(xx, r_stage, recipe["output_id"], int(recipe["output_qty"]), out_q, prefer_warehouse=True)
                     items_gained[recipe["output_id"]] = items_gained.get(recipe["output_id"], 0) + int(recipe["output_qty"])
-                    if recipe["output_id"] == "pill_cult_t1":
-                        xx["guide8"]["counters"]["crafted_cult_pill"] += 1
                     if sk == "forge":
                         xx["guide8"]["counters"]["forged_once"] += 1
             used_sec = done_n * cyc
@@ -3742,10 +3850,7 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
         # Meditate + offline wandering bonus if idle
         tot_exp += _grant_xx_exp(engine, st, (exp_hr / 3600.0) * rem_sec)
         cult = xx["cult"]
-        cult["art_xp"] = float(cult.get("art_xp", 0.0)) + 2.0 * rem_sec
-        while cult["art_xp"] >= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1)):
-            cult["art_xp"] -= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1))
-            cult["art_lv"] = int(cult["art_lv"]) + 1
+        _award_cult_art_xp(xx, r_stage, 0.08 * rem_sec, engine=None)
         _inc_commission(xx, "meditate", 1)
         if rem_sec >= 600.0:
             wander_batches = int(rem_sec // 1200.0)
@@ -4488,14 +4593,9 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             q_used = taken[0][0]
             q_m = float(CAT.QUALITIES[q_used]["mult"])
             cult = xx["cult"]
-            art_gain = int(round(85.0 * q_m))
-            cult["art_xp"] = float(cult.get("art_xp", 0.0)) + art_gain
-            lv_ups = 0
-            while cult["art_xp"] >= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1)):
-                cult["art_xp"] -= 100.0 * (1.15 ** (int(cult["art_lv"]) - 1))
-                cult["art_lv"] = int(cult["art_lv"]) + 1
-                lv_ups += 1
-            layer_bonus = max(20, int(round(CAT.get_layer_exp(r_stage, sub_l) * min(0.10, 0.035 * q_m))))
+            art_gain = int(round(120.0 * q_m))
+            lv_ups = _award_cult_art_xp(xx, r_stage, art_gain, engine=None)
+            layer_bonus = max(15, int(round(CAT.get_layer_exp(r_stage, sub_l) * min(0.05, 0.018 * q_m))))
             exp_gained = _add_raw_exp_with_manual_cap(engine, st, layer_bonus)
             lv_txt = f"，功法精进 +{lv_ups} 级" if lv_ups > 0 else ""
             engine._log(f"📜 研读「{spec['name']}」，功法熟练 +{art_gain}，修为 +{exp_gained}{lv_txt}！")
@@ -7138,14 +7238,15 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             })
 
     cult = xx["cult"]
-    art_lv = int(cult.get("art_lv", 1))
-    art_next = 100.0 * (1.15 ** (art_lv - 1))
+    art_lv = max(1, int(cult.get("art_lv", 1)))
+    art_max_lv = calc_cult_art_max_lv(r_stage)
+    art_lv_eff = min(art_lv, art_max_lv)
+    art_next = calc_cult_art_xp_need(art_lv)
     art_xp_now = float(cult.get("art_xp", 0.0))
-    art_pct = int(max(0, min(100, round((art_xp_now / art_next) * 100.0))))
-    art_max_lv = 20 + r_stage * 10
+    art_pct = int(max(0, min(100, round((art_xp_now / max(1.0, art_next)) * 100.0)))) if art_lv < art_max_lv else 100
     art_up_gold = calc_cult_art_gold_cost(art_lv)
     art_manuals = count_item(xx, "manual_sword_scroll", include_warehouse=True, respect_locks=True)
-    art_bonus_pct = calc_cult_art_bonus_pct(art_lv)
+    art_bonus_pct = calc_cult_art_bonus_pct(art_lv_eff)
     art_can_up = art_lv < art_max_lv and (int(st.get("gold", 0)) >= art_up_gold or art_manuals > 0)
 
     # Sword Elements snapshot
@@ -7284,7 +7385,8 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
                 "has_override": iid in (xx.get("craft_item_qual_prefs") or {}),
                 "by_quality": by_q_nonzero,
             })
-        s_rate = min(0.99, float(r["success_rate"]) + 0.005 * max(0, sk_lv - int(r["req_lv"])) + codex_bon["alchemy_bonus_pct"] / 100.0) if r["station"] == "alchemy" else 1.0
+        _, _, _ws_sr_v, _ = _workshop_bonuses(xx, str(r.get("station") or r["skill"]))
+        s_rate = calc_alchemy_success_rate(r, sk_lv, 1.0, codex_bon["alchemy_bonus_pct"] / 100.0, _ws_sr_v) if r["station"] == "alchemy" else 1.0
         craft_view.append({
             "id": r["id"],
             "name": r["name"],

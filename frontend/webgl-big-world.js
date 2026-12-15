@@ -18439,6 +18439,7 @@
         z: rallyState.z,
         dist: 0,
         arrived: true,
+        isTown: Boolean(rallyTargetIsTown),
         squadRally: Boolean(rallyState.squadRally),
       };
       if (typeof cfgOnRallyArrived === 'function') {
@@ -18478,6 +18479,15 @@
       rallyState.arrived = false;
       rallyState.squadRally = Boolean(opts && opts.squadRally);
       rallyTargetIsTown = Boolean(lm.isTown);
+      if (rallyTargetIsTown) {
+        autoRoam = false;
+        roamAnchor = null;
+        manualLockedMob = null;
+        hoveredMob = null;
+        lockedTargetMob = null;
+        focusedCombatMob = null;
+        lastHitMob = null;
+      }
 
       moveTarget = null;
       manualFlightTimer = 1.6;

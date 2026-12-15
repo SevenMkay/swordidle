@@ -5904,7 +5904,10 @@ class SwordWorldEngine:
 
         gold_g = max(12, int(round(rew["gold"] * ratio)))
         spirit_g = max(8, int(round(rew["spirit"] * ratio)))
-        exp_g = self._grant_exp(max(15, int(round(rew["exp"] * ratio))))
+        # sw184: anchor Demon King wave EXP to unified xx_engine curve (~15~25 min equivalent per wave)
+        base_hr, _ = _XX_ENG.calc_cult_exp_per_hr(st, mode="hunt", area_id=str(st.get("area") or "0:稻草人"))
+        wave_exp_raw = max(8, int(round(base_hr * (0.35 * ratio))))
+        exp_g = self._grant_exp(wave_exp_raw)
         st["gold"] += gold_g
         st["flying_sword"]["spirit"] += spirit_g
         self._sync_spirit_tier()
@@ -6089,7 +6092,9 @@ class SwordWorldEngine:
         gold_gain = int(rew["gold"] * (1.5 if first_clear else 1.0)) + int(rew.get("lingfu", 0)) * 18
         spirit_gain = int(rew["spirit"] * (1.4 if first_clear else 1.0))
         xianyu_gain = max(2, int(rew.get("lingfu", 15)) // 5) * (2 if first_clear else 1)
-        exp_gain = self._grant_exp(int(rew["exp"] * (1.3 if first_clear else 1.0)))
+        base_hr_cl, _ = _XX_ENG.calc_cult_exp_per_hr(st, mode="hunt", area_id=str(st.get("area") or "0:稻草人"))
+        boss_exp_raw = max(20, int(round(base_hr_cl * (1.25 if first_clear else 0.85))))
+        exp_gain = self._grant_exp(boss_exp_raw)
 
         st["gold"] += gold_gain
         self._grant_xianyu(xianyu_gain)
@@ -7198,9 +7203,11 @@ class SwordWorldEngine:
         sec_per_kill = max(MIN_SEC_PER_KILL, hits_to_kill * atk_interval + MOB_ENGAGE_SEC)
         kills_per_min = min(MAX_KILLS_PER_MIN, 60.0 / sec_per_kill)
 
-        hunt_exp_hr = max(1, int(round(area["exp"] * kills_per_min * 60.0 * exp_mult * squad_mult)))
+        xx_hunt_hr, _ = _XX_ENG.calc_cult_exp_per_hr(st, mode="hunt", area_id=str(st.get("area") or "0:稻草人"))
+        xx_med_hr, _ = _XX_ENG.calc_cult_exp_per_hr(st, mode="meditate")
+        hunt_exp_hr = max(1, int(round(xx_hunt_hr * 1.35 * squad_mult)))
         hunt_gold_hr = max(1, int(round(area["gold"] * kills_per_min * 60.0)))
-        meditate_exp_hr = max(1, int(round(anc["exp_per_hr"] * MEDITATE_EXP_MULT * exp_mult)))
+        meditate_exp_hr = max(1, int(round(xx_med_hr)))
         art_xp_hr = max(1, int(round((4 + (3 if area["elite"] else 0)) * kills_per_min * 60.0)))
 
         # Combat damage taken vs sustain -> pill/hr & risk level
@@ -7604,7 +7611,15 @@ class SwordWorldEngine:
                 scale = 0.72 if eff_slain > 1 else 1.0
                 sq = self._ensure_squad_idle(st)
                 squad_exp_mult = (1.0 + int(sq.get("synergy_exp_pct", 15)) / 100.0) if sq.get("mode") == "squad" else 1.0
-                exp_gain = self._grant_exp(int(round(area["exp"] * eff_slain * scale * (1.20 if elite_wave else 1.0) * squad_exp_mult)))
+                # sw184: unified slow-burn online combat EXP (1.35x passive hunt rate via rolling budget; fixes 100x leak!)
+                raw_sweep_exp = _XX_ENG.consume_online_combat_exp(
+                    st,
+                    st["area"],
+                    kills_count=eff_slain,
+                    bonus_mult=(1.20 if elite_wave else 1.0) * squad_exp_mult,
+                    now=now,
+                )
+                exp_gain = self._grant_exp(raw_sweep_exp) if raw_sweep_exp > 0 else 0
                 gold_gain = max(1, int(round(area["gold"] * eff_slain * scale * (1.20 if elite_wave else 1.0))))
                 spirit_gain = int((5 + r_stage * 2 + (3 if elite_wave else 0)) * eff_slain)
                 st["kills"] += eff_slain
@@ -7676,7 +7691,8 @@ class SwordWorldEngine:
                         fs["spirit"] += bonus_spirit
                         spirit_gain += bonus_spirit
                     if sp_cnt > 0:
-                        bonus_exp = self._grant_exp(sp_cnt * max(40, int(area["exp"] * 1.35)))
+                        sp_raw = _XX_ENG.consume_online_combat_exp(st, st["area"], kills_count=sp_cnt, bonus_mult=1.25, now=now)
+                        bonus_exp = self._grant_exp(sp_raw) if sp_raw > 0 else 0
                         exp_gain += bonus_exp
                         bonus_sense = self._add_spirit_sense(sp_cnt * 8)
                     extra["special_bonus"] = {
@@ -8521,7 +8537,14 @@ class SwordWorldEngine:
                 cleared = real_kills
                 wave_no = int(st.get("wave_no", 1))
                 elite_wave = (wave_no % 3 == 0)
-                exp_gain = self._grant_exp(int(round(area["exp"] * cleared * (1.15 if elite_wave else 1.0))))
+                raw_sk_exp = _XX_ENG.consume_online_combat_exp(
+                    st,
+                    st["area"],
+                    kills_count=cleared,
+                    bonus_mult=(1.15 if elite_wave else 1.0),
+                    now=now,
+                )
+                exp_gain = self._grant_exp(raw_sk_exp) if raw_sk_exp > 0 else 0
                 gold_gain = max(1, int(round(area["gold"] * cleared * (1.15 if elite_wave else 1.0))))
                 spirit_gain = int((6 + (3 if elite_wave else 0)) * cleared)
                 st["kills"] += cleared
@@ -9416,64 +9439,25 @@ class SwordWorldEngine:
             else:
                 issue = "当前已是满编 5 人剑阵小队！"
         elif act == "claim_idle_combat":
+            # sw184: retire duplicate legacy offline combat claim — unified under xx_engine offline settlement!
             now = time.time()
-            elapsed = max(900.0, min(28800.0, now - float(st.get("last_offline_claim_ts", now - 900.0))))
             st["last_offline_claim_ts"] = now
             syn = self._party_synergy()
-            idle_rew = self._calc_idle_rewards(elapsed)
-            mins = idle_rew["minutes"]
-            bonus_exp = self._grant_exp(idle_rew["exp"])
-            bonus_gold = idle_rew["gold"]
-            bonus_spirit = idle_rew["spirit"]
-            st["gold"] += bonus_gold
-            fs["spirit"] += bonus_spirit
-            if int(st.get("realm_stage", 0)) >= 1:
-                st["wield_seconds"] = float(st.get("wield_seconds", 0.0)) + 25.0 * (elapsed / 900.0)
-            sense_add = self._add_spirit_sense(idle_rew["sense"]) if idle_rew["sense"] > 0 else 0
-            self._sync_spirit_tier()
-
-            # 离线 5 人小队共同成长：所有在队道友同步提升小层级/大境界！
-            ally_growth = []
-            cn = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
-            for a in st.get("party_allies") or []:
-                old_rs = int(a.get("realm_stage", 0))
-                old_sub = int(a.get("sub_layer", 1))
-                gain_layers = 2 if syn["trinity"] else 1
-                new_sub = old_sub + gain_layers
-                new_rs = old_rs
-                while new_sub > 10 and new_rs < min(len(REALMS) - 1, int(st.get("realm_stage", 0)) + 1):
-                    new_sub -= 10
-                    new_rs += 1
-                new_sub = min(10, new_sub)
-                a["realm_stage"] = new_rs
-                a["sub_layer"] = new_sub
-                sp = CLASS_SPECS.get(a.get("spec_id", "war_tank"), CLASS_SPECS["war_tank"])
-                ally_growth.append({
-                    "name": a["name"],
-                    "role": f"{sp['archetype_name']}·{sp['role']}",
-                    "realm": f"{REALMS[new_rs]['name']}·{cn[new_sub - 1]}层",
-                    "power": self._ally_power(a),
-                })
-
             extra["offline_report"] = {
-                "elapsed_sec": idle_rew["elapsed_sec"],
-                "minutes": mins,
+                "elapsed_sec": 0,
+                "minutes": 0,
                 "party_count": syn["count"],
                 "trinity": syn["trinity"],
-                "offline_bonus_pct": syn["offline_bonus_pct"],
+                "offline_bonus_pct": 0,
                 "max_offline_bonus_pct": MAX_OFFLINE_BONUS_PCT,
-                "exp": bonus_exp,
-                "gold": bonus_gold,
-                "spirit": bonus_spirit,
-                "sense": sense_add,
-                "allies": ally_growth,
+                "exp": 0,
+                "gold": 0,
+                "spirit": 0,
+                "sense": 0,
+                "allies": [],
+                "merged": True,
             }
-            issue = (
-                f"{syn['count']}人剑阵离线历练归来！修为+{bonus_exp} · 灵金+{bonus_gold}"
-                + (f" · 灵识+{sense_add}" if sense_add else "")
-                + (f" · {len(ally_growth)}位道友同步精进！" if ally_growth else "")
-            )
-            self._log("⏳ " + issue)
+            issue = "离线历练已统一合并至【洞府离线结算】，不再重复结算。"
         elif act == "endless_trial_start":
             _rs = int(st.get("realm_stage", 0))
             _sl = int(st.get("sub_layer", 1))
@@ -9588,33 +9572,9 @@ class SwordWorldEngine:
                         pills_harvested[pid] = cnt
                         total_pills_harvested += cnt
 
-                # 若离线挂机已积攒满 5 分钟，一并归拢进本次总收
+                # sw184: legacy offline double-dip removed (all offline EXP/gold unified under xx_engine)
                 offline_included = False
-                offline_elapsed = max(0.0, now - float(st.get("last_offline_claim_ts", now)))
-                if offline_elapsed >= 300.0:
-                    st["last_offline_claim_ts"] = now
-                    offline_included = True
-                    clamped_el = min(28800.0, offline_elapsed)
-                    if clamped_el >= 900.0:
-                        idle_rew = self._calc_idle_rewards(clamped_el)
-                        off_exp, off_gold, off_spirit, off_sense = (
-                            idle_rew["exp"],
-                            idle_rew["gold"],
-                            idle_rew["spirit"],
-                            idle_rew["sense"],
-                        )
-                    else:
-                        base_rew = self._calc_idle_rewards(900.0)
-                        frac = clamped_el / 900.0
-                        off_exp = max(1, int(base_rew["exp"] * frac))
-                        off_gold = max(1, int(base_rew["gold"] * frac))
-                        off_spirit = max(1, int(base_rew["spirit"] * frac))
-                        off_sense = int(base_rew["sense"] * frac)
-                    e_gain_raw += off_exp
-                    g_gain += off_gold
-                    s_gain += off_spirit
-                    if off_sense > 0:
-                        self._add_spirit_sense(off_sense)
+                st["last_offline_claim_ts"] = now
 
                 df["herbs"] = int(df.get("herbs", 0)) + h_gain
                 st["gold"] += g_gain
@@ -10357,7 +10317,8 @@ class SwordWorldEngine:
                 rew = spec["rewards"]
                 gold_gain = int(rew["gold"] * (1.3 if first_clear else 1.0))
                 spirit_gain = int(rew["spirit"] * (1.3 if first_clear else 1.0))
-                exp_gain = self._grant_exp(int(rew["exp"] * (1.3 if first_clear else 1.0)))
+                base_hr_b2, _ = _XX_ENG.calc_cult_exp_per_hr(st, mode="hunt", area_id=str(st.get("area") or "0:稻草人"))
+                exp_gain = self._grant_exp(max(20, int(round(base_hr_b2 * (1.25 if first_clear else 0.85)))))
                 st["gold"] += gold_gain
                 fs["spirit"] = int(fs.get("spirit", 0)) + spirit_gain
                 self._sync_spirit_tier()
@@ -10780,8 +10741,8 @@ class SwordWorldEngine:
             })
         kills_per_min = float(analytics_view["kills_per_min"]) if (st["hunting"] and not bb and not st.get("resting")) else 0.0
         exp_per_hour = int(analytics_view["exp_per_hr"])
-        idle_elapsed = max(OFFLINE_MIN_SEC, min(OFFLINE_MAX_SEC, now - float(st.get("last_offline_claim_ts", now - OFFLINE_MIN_SEC))))
-        idle_combat = self._calc_idle_rewards(idle_elapsed)
+        # sw184: legacy idle_combat retired & merged into xx_engine offline report (zero duplicate popups!)
+        idle_combat = {"elapsed_sec": 0, "minutes": 0, "exp": 0, "gold": 0, "spirit": 0, "art_xp": 0, "sense": 0, "merged": True}
 
         active_school = copy.deepcopy(self._active_school())
         raw_cur_hp = st.get("hp")
