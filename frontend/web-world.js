@@ -10477,10 +10477,7 @@
         return raw.length > 26 ? `${raw.slice(0, 25)}…` : raw;
       };
       const shortSpellTag = (sp) => {
-        if (sp.passive) {
-          const t = String(sp.desc || '').replace(/^主脉[^：]+：\s*/, '').split(/[，。]/)[0];
-          return t.length > 14 ? `${t.slice(0, 13)}…` : t;
-        }
+        if (sp.passive) return '悬停看详';
         return `威×${Number(sp.mult || 1).toFixed(1)} · ${sp.mp_actual || 0}灵 · ${sp.cd}s`;
       };
 
@@ -10529,13 +10526,15 @@
           <div class="bagua-wheel-wrap">${baguaSvg}</div>
           ${renderBaguaCoopStripHtml(bg.coop_profile)}
 
-          ${selNode ? `
-            <div class="bagua-dock">
+          ${selNode ? (() => {
+            const hoverDesc = [selNode.name, selNode.poem, selNode.desc, selNode.coop_desc ? `团队职能(${selNode.role_tag || ''})：${selNode.coop_desc}` : '', !selNode.can_unlock && selNode.lock_reason ? `条件：${selNode.lock_reason}` : ''].filter(Boolean).join('\n');
+            return `
+            <div class="bagua-dock" title="${esc(hoverDesc)}">
               <div class="bagua-dock-row1">
-                <span class="bagua-dock-glyph" style="background:${esc(selNode.color || '#8a611c')}">
+                <span class="bagua-dock-glyph" data-bagua-detail-toggle="1" style="background:${esc(selNode.color || '#8a611c')};cursor:pointer;">
                   ${selYaoBars ? `<svg width="16" height="14" viewBox="-10 -9 20 18">${window.InkBagua.bars(selYaoBars, 16, 13, '#fffaf0')}</svg>` : esc(selNode.glyph || '卦')}
                 </span>
-                <div class="bagua-dock-title">
+                <div class="bagua-dock-title" data-bagua-detail-toggle="1" style="cursor:pointer;">
                   <div class="bagua-dock-name-line">
                     <strong>${esc(selNode.name)}</strong>
                     <span class="v-pill ${selNode.node_tier === 'minor' ? '' : 'is-gold'}" style="font-size:9.5px;padding:1px 5px;">${selNode.node_tier === 'minor' ? '基础卦点' : '核心点位'}</span>
@@ -10544,12 +10543,12 @@
                   </div>
                   <div class="bagua-dock-chips">
                     ${fmtStats(selNode.stats, Math.max(1, selNode.lv || 1)).map((s) => `<span class="bagua-bon-chip">${esc(s)}</span>`).join('')}
-                    <button type="button" class="bagua-detail-btn" data-bagua-detail-toggle="1" aria-expanded="${detailOpen}">${detailOpen ? '收起 ▴' : '详情 ▾'}</button>
+                    ${selNode.role_tag ? `<span class="v-pill is-red" style="font-size:9.5px;padding:1px 5px;">团队·${esc(selNode.role_tag)}</span>` : ''}
                   </div>
                 </div>
               </div>
               <div class="bagua-dock-row2">
-                <span class="bagua-dock-brief">${esc(shortNodeSummary(selNode))}</span>
+                <button type="button" class="bagua-detail-btn" data-bagua-detail-toggle="1" aria-expanded="${detailOpen}">${detailOpen ? '收起详情 ▴' : '查看详情 ▾'}</button>
                 ${selNode.can_unlock ? `
                   <button type="button" class="btn-ink is-primary bagua-dock-cta" data-bagua-unlock="${esc(selNode.id)}">
                     ${selNode.lv > 0 ? '升层 · 1卦点' : '点亮 · 1卦点'}

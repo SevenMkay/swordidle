@@ -694,6 +694,16 @@
         return;
       }
       if (e.target?.closest?.('button, select, input, textarea, a, label')) return;
+      const spellRow = e.target?.closest?.('.xx-spell-row[title]');
+      if (spellRow) {
+        const spTitle = spellRow.querySelector('strong')?.textContent?.trim() || '飞剑法术';
+        const spDesc = (spellRow.getAttribute('title') || '').trim();
+        const spTag = spellRow.querySelector('.xx-layer-tag')?.textContent?.trim() || '';
+        if (spDesc) {
+          showDetailModal({ name: spTitle, badge: spTag || '剑诀', badgeTone: 'jade', desc: spDesc, source: '修行 · 本命飞剑法术' });
+          return;
+        }
+      }
       const card = e.target?.closest?.(INSPECT_SELECTOR);
       if (!card) return;
       const info = resolveInspectData(card);
