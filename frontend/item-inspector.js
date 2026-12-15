@@ -646,7 +646,7 @@
     wrap.hidden = false;
   }
 
-  const INSPECT_SELECTOR = '.v2-craft-tile, .df-item-card, [data-inspect-recipe], .xx-market-row, .xx-item-row, .xx-storage-row, .v2-mall-card, .v2-tool-tile';
+  const INSPECT_SELECTOR = '.v2-craft-tile, .df-item-card, [data-inspect-recipe], .xx-market-row, .xx-item-row, .xx-storage-row, .xx-slot-cell, .v2-mall-card, .v2-tool-tile';
 
   function bindGlobalInspector() {
     const isFinePointer = window.matchMedia && (window.matchMedia('(pointer: fine)').matches || window.matchMedia('(any-pointer: fine)').matches);
@@ -682,8 +682,8 @@
     document.addEventListener('scroll', hideTip, { capture: true, passive: true });
 
     document.addEventListener('click', (e) => {
-      // 允许显式标有 data-inspect-recipe 的按钮或卡片图标直接弹出属性详情，其余操作按钮不拦截
-      const explicitInspect = e.target?.closest?.('[data-inspect-recipe]');
+      // 允许显式标有 data-inspect-recipe 或 data-inspect-open 的按钮直接弹出属性详情，其余操作按钮不拦截
+      const explicitInspect = e.target?.closest?.('[data-inspect-recipe], [data-inspect-open]');
       if (explicitInspect) {
         const info = resolveInspectData(explicitInspect);
         if (info) {
@@ -693,6 +693,7 @@
         }
         return;
       }
+      if (e.target?.closest?.('.xx-slot-cell')) return;
       if (e.target?.closest?.('button, select, input, textarea, a, label')) return;
       const spellRow = e.target?.closest?.('.xx-spell-row[title]');
       if (spellRow) {

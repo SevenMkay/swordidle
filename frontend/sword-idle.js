@@ -13735,6 +13735,95 @@
 
     let bodyHtml = '';
 
+    const renderStorageGridAndDock = (itemsList, bucket) => {
+      const selProp = bucket === 'inventory' ? 'selectedInvKey' : 'selectedWhKey';
+      const itemKey = (it) => String(it.key || `${it.item_id}:${it.quality || 'common'}`);
+      const qShort = (it) => (it.is_tool && it.tier_label ? it.tier_label : String(it.quality_name || '凡').slice(0, 1));
+      let selItem = itemsList.find((it) => itemKey(it) === String(state[selProp] || '')) || null;
+      if (!selItem && state[selProp]) state[selProp] = '';
+
+      const gridHtml = itemsList.length ? `
+        <div class="xx-slot-grid">
+          ${itemsList.map((it) => {
+            const k = itemKey(it);
+            const isSel = selItem && itemKey(selItem) === k;
+            const flagHtml = it.locked
+              ? '<span class="xx-slot-flag is-lock" title="已锁定">🔒</span>'
+              : (it.cat === 'pill_cult' && Number(it.realm_decay_pct ?? 100) < 100
+                ? `<span class="xx-slot-flag is-decay">衰${Number(it.realm_decay_pct)}%</span>`
+                : ((it.usable || it.is_tool) ? '<span class="xx-slot-flag is-usable" aria-hidden="true"></span>' : ''));
+            return `
+              <button type="button" class="xx-slot-cell is-q-${esc(it.quality)} ${it.locked ? 'is-locked-item' : ''} ${isSel ? 'is-selected' : ''}"
+                data-xx-slot-pick="${bucket}"
+                data-xx-slot-key="${esc(k)}"
+                data-xx-slot-item="${esc(it.item_id)}"
+                data-xx-slot-qual="${esc(it.quality || 'common')}"
+                data-xx-slot-usable="${it.usable ? '1' : '0'}"
+                data-xx-slot-tool="${it.is_tool ? '1' : '0'}"
+                data-xx-slot-tool-slot="${esc(it.tool_slot || '')}"
+                data-xx-slot-cat="${esc(it.cat || '')}"
+                data-inspect-item="${esc(it.item_id)}"
+                data-inspect-qual="${esc(it.quality || 'common')}">
+                <span class="xx-slot-q xx-q-badge is-q-${esc(it.quality)}">${esc(qShort(it))}</span>
+                ${flagHtml}
+                <span class="xx-slot-art">
+                  ${root.SongUiV2?.itemArtHtml ? root.SongUiV2.itemArtHtml(it.item_id, it.name, { size: 'sm', quality: it.quality }) : ''}
+                  <span class="xx-slot-qty">×${fmtNum(it.qty)}</span>
+                </span>
+                <span class="xx-slot-name">${esc(it.name)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      ` : `<p class="xx-muted-tip">${bucket === 'inventory' ? '行囊空余 · 采集/斩妖所得暂存于此' : '该分类下暂无存货'}</p>`;
+
+      if (!selItem) {
+        return `
+          ${gridHtml}
+          <div class="xx-slot-dock is-empty">
+            <span class="xx-dock-hint">点击格子选中操作 · 再点可用物品快捷使用</span>
+            ${bucket === 'inventory'
+              ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-deposit-all="1" ${itemsList.length > 0 ? '' : 'disabled'}>全部存仓</button>`
+              : `<button type="button" class="btn-ink btn-xs" data-xx-sell-batch-low="1">售劣丹</button>`}
+          </div>
+        `;
+      }
+
+      const useLbl = selItem.cat === 'food' ? '服用灵膳' : (selItem.cat === 'manual' ? '研读' : ((selItem.cat === 'treasure' || selItem.cat === 'exotic') ? '淬剑' : '服用'));
+      const totalGold = Number(selItem.sell_price || 0) * Number(selItem.qty || 1);
+      return `
+        ${gridHtml}
+        <div class="xx-slot-dock">
+          <div class="xx-dock-top">
+            <div class="xx-dock-ident">
+              ${root.SongUiV2?.itemArtHtml ? root.SongUiV2.itemArtHtml(selItem.item_id, selItem.name, { size: 'sm', quality: selItem.quality }) : ''}
+              <div class="xx-dock-meta">
+                <div class="xx-dock-title">
+                  ${selItem.is_tool && selItem.tier_label ? `<span class="xx-tier-badge t${Number(selItem.tier || 1)}">${esc(selItem.tier_label)}</span>` : ''}
+                  <span class="xx-q-badge is-q-${esc(selItem.quality)}">${esc(selItem.quality_name)}</span>
+                  <span>${esc(selItem.name)}</span>
+                </div>
+                <div class="xx-dock-sub">持有 ×${fmtNum(selItem.qty)} · 单价 ${fmtNum(selItem.sell_price)}金${selItem.locked ? ' · 已锁定' : ''}${selItem.cat === 'pill_cult' && Number(selItem.realm_decay_pct ?? 100) < 100 ? ` · 药效${Number(selItem.realm_decay_pct)}%` : ''}</div>
+              </div>
+            </div>
+            <div class="xx-dock-top-acts">
+              <button type="button" class="btn-ink btn-xs" data-inspect-open="1" data-inspect-item="${esc(selItem.item_id)}" data-inspect-qual="${esc(selItem.quality || 'common')}">详情</button>
+              <button type="button" class="btn-ink btn-xs" data-xx-slot-clear="${bucket}" aria-label="取消选中">×</button>
+            </div>
+          </div>
+          <div class="xx-dock-btns">
+            ${selItem.usable ? (selItem.cat === 'chest'
+              ? `<button type="button" class="btn-ink is-primary" data-xx-bag-use="${esc(selItem.item_id)}" data-xx-qual="${esc(selItem.quality)}" data-xx-use-talisman="1">鉴宝开×${Number(selItem.appraise_need || 2)}</button><button type="button" class="btn-ink" data-xx-bag-use="${esc(selItem.item_id)}" data-xx-qual="${esc(selItem.quality)}">徒手开</button>`
+              : `<button type="button" class="btn-ink is-primary" data-xx-bag-use="${esc(selItem.item_id)}" data-xx-qual="${esc(selItem.quality)}" data-xx-use-qty="1">${useLbl}</button>${selItem.cat === 'pill_cult' && Number(selItem.qty || 0) >= 5 ? `<button type="button" class="btn-ink" data-xx-bag-use="${esc(selItem.item_id)}" data-xx-qual="${esc(selItem.quality)}" data-xx-use-qty="5">连服×5</button>` : ''}`) : ''}
+            ${selItem.is_tool ? `<button type="button" class="btn-ink is-primary" data-xx-equip-tool="${esc(selItem.item_id)}" data-xx-tool-slot="${esc(selItem.tool_slot || '')}" data-xx-qual="${esc(selItem.quality || 'common')}">装备工具</button>` : ''}
+            ${bucket === 'warehouse' ? `<button type="button" class="btn-ink" data-xx-withdraw="${esc(selItem.item_id)}" data-xx-qual="${esc(selItem.quality)}" data-xx-qty="1">取1</button>${Number(selItem.qty || 0) >= 5 ? `<button type="button" class="btn-ink" data-xx-withdraw="${esc(selItem.item_id)}" data-xx-qual="${esc(selItem.quality)}" data-xx-qty="5">取5</button>` : ''}<button type="button" class="btn-ink" data-xx-bag-lock="${esc(selItem.key)}">${selItem.locked ? '解锁' : '锁定'}</button>` : ''}
+            <button type="button" class="btn-ink" data-xx-bag-sell="${bucket}" data-xx-item="${esc(selItem.item_id)}" data-xx-qual="${esc(selItem.quality)}" data-xx-qty="1" ${selItem.locked ? 'disabled' : ''}>售1(${fmtNum(selItem.sell_price)}金)</button>
+            ${Number(selItem.qty || 1) > 1 ? `<button type="button" class="btn-ink" data-xx-bag-sell="${bucket}" data-xx-item="${esc(selItem.item_id)}" data-xx-qual="${esc(selItem.quality)}" data-xx-qty="${Number(selItem.qty)}" ${selItem.locked ? 'disabled' : ''}>全售(${fmtNum(totalGold)}金)</button>` : ''}
+          </div>
+        </div>
+      `;
+    };
+
     if (seg === 'equip') {
       const SLOT_BY_KEY = Object.fromEntries(EQUIP_SLOTS_8.map((s) => [s.key, s]));
       const SLOT_GLYPH = { '武器': '剑', '道袍': '袍', '护腕': '腕', '剑履': '履', '剑冠': '冠', '项链': '佩', '腰带': '带', '玉戒': '戒' };
@@ -13872,35 +13961,13 @@
       }
 
       bodyHtml = `
-        <!-- 28格行囊主卡 -->
+        <!-- 28格行囊主卡（sw209 格子视图 + 底部快捷操作栏） -->
         <div class="ink-card xx-card">
           <div class="v-card-head">
             <span class="v-card-title">${uiIco('bolt', 'jade', 'is-sm')}<span>随身行囊 (${inv.used}/${inv.max} 格)</span></span>
-            <button type="button" class="btn-ink btn-xs is-primary" data-xx-deposit-all="1" ${invItems.length > 0 ? '' : 'disabled'}>全部存入灵仓</button>
+            <button type="button" class="btn-ink btn-xs is-primary" data-xx-deposit-all="1" ${invItems.length > 0 ? '' : 'disabled'}>全部存仓</button>
           </div>
-          <div class="xx-storage-list">
-            ${invItems.length ? invItems.map((it) => `
-              <div class="xx-item-row" data-inspect-item="${esc(it.item_id)}" data-inspect-qual="${esc(it.quality)}">
-                ${root.SongUiV2?.itemArtHtml ? root.SongUiV2.itemArtHtml(it.item_id, it.name, { size: 'md', quality: it.quality }) : ''}
-                <div class="xx-item-info">
-                  <div class="xx-item-head">
-                    ${it.is_tool && it.tier_label ? `<span class="xx-tier-badge t${Number(it.tier || 1)}">${esc(it.tier_label)}</span>` : ''}
-                    <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name)}</span>
-                    <strong>${esc(it.name)}</strong>
-                    <span class="xx-item-qty">×${fmtNum(it.qty)}</span>
-                    ${it.cat === 'pill_cult' && Number(it.realm_decay_pct ?? 100) < 100 ? `<span class="v-pill is-red">衰${Number(it.realm_decay_pct)}%</span>` : ''}
-                  </div>
-                </div>
-                <div class="xx-item-acts">
-                  ${it.usable ? (it.cat === 'chest'
-                    ? `<button type="button" class="btn-ink btn-xs" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}">徒手开</button><button type="button" class="btn-ink btn-xs is-primary" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-use-talisman="1">鉴宝×${Number(it.appraise_need || 2)}</button>`
-                    : `<button type="button" class="btn-ink btn-xs is-primary" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}">${it.cat === 'food' ? '服用灵膳' : (it.cat === 'manual' ? '研读' : ((it.cat === 'treasure' || it.cat === 'exotic') ? '淬剑' : '服用'))}</button>`) : ''}
-                  ${it.is_tool ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-equip-tool="${esc(it.item_id)}" data-xx-tool-slot="${esc(it.tool_slot || '')}" data-xx-qual="${esc(it.quality || 'common')}">装工具</button>` : ''}
-                  <button type="button" class="btn-ink btn-xs" data-xx-bag-sell="inventory" data-xx-item="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-qty="1">卖(${it.sell_price}金)</button>
-                </div>
-              </div>
-            `).join('') : '<p class="xx-muted-tip">行囊空余</p>'}
-          </div>
+          ${renderStorageGridAndDock(invItems, 'inventory')}
         </div>
 
         <!-- 随身法器装备袋 -->
@@ -14146,32 +14213,7 @@
               { id: 'tool', label: '工具' },
             ].map((f) => `<button type="button" class="xx-filter-chip ${wf === f.id ? 'is-active' : ''}" data-xx-wh-filter="${f.id}">${f.label}</button>`).join('')}
           </div>
-          <div class="xx-storage-list">
-            ${filteredWh.length ? filteredWh.map((it) => `
-              <div class="xx-item-row ${it.locked ? 'is-locked-item' : ''}" data-inspect-item="${esc(it.item_id)}" data-inspect-qual="${esc(it.quality)}">
-                ${root.SongUiV2?.itemArtHtml ? root.SongUiV2.itemArtHtml(it.item_id, it.name, { size: 'md', quality: it.quality }) : ''}
-                <div class="xx-item-info">
-                  <div class="xx-item-head">
-                    ${it.is_tool && it.tier_label ? `<span class="xx-tier-badge t${Number(it.tier || 1)}">${esc(it.tier_label)}</span>` : ''}
-                    <span class="xx-q-badge is-q-${esc(it.quality)}">${esc(it.quality_name)}</span>
-                    <strong>${esc(it.name)}</strong>
-                    <span class="xx-item-qty">×${fmtNum(it.qty)}</span>
-                    ${it.cat === 'pill_cult' && Number(it.realm_decay_pct ?? 100) < 100 ? `<span class="v-pill is-red">衰${Number(it.realm_decay_pct)}%</span>` : ''}
-                    ${it.locked ? '<span class="v-pill is-gold">已锁</span>' : ''}
-                  </div>
-                </div>
-                <div class="xx-item-acts">
-                  <button type="button" class="btn-ink btn-xs" data-xx-withdraw="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-qty="${Math.min(Number(it.qty || 1), 5)}">取出</button>
-                  ${it.usable ? (it.cat === 'chest'
-                    ? `<button type="button" class="btn-ink btn-xs" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}">徒手开</button><button type="button" class="btn-ink btn-xs is-primary" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-use-talisman="1">鉴宝×${Number(it.appraise_need || 2)}</button>`
-                    : `<button type="button" class="btn-ink btn-xs is-primary" data-xx-bag-use="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}">${it.cat === 'food' ? '服用灵膳' : (it.cat === 'manual' ? '研读' : ((it.cat === 'treasure' || it.cat === 'exotic') ? '淬剑' : '服用'))}</button>`) : ''}
-                  ${it.is_tool ? `<button type="button" class="btn-ink btn-xs is-primary" data-xx-equip-tool="${esc(it.item_id)}" data-xx-tool-slot="${esc(it.tool_slot || '')}" data-xx-qual="${esc(it.quality || 'common')}">装工具</button>` : ''}
-                  <button type="button" class="btn-ink btn-xs" data-xx-bag-lock="${esc(it.key)}">${it.locked ? '解锁' : '锁'}</button>
-                  <button type="button" class="btn-ink btn-xs" data-xx-bag-sell="warehouse" data-xx-item="${esc(it.item_id)}" data-xx-qual="${esc(it.quality)}" data-xx-qty="${it.qty}" ${it.locked ? 'disabled' : ''}>售</button>
-                </div>
-              </div>
-            `).join('') : '<p class="xx-muted-tip">该分类下暂无存货。</p>'}
-          </div>
+          ${renderStorageGridAndDock(filteredWh, 'warehouse')}
         </div>
       `;
     }
@@ -18500,9 +18542,58 @@
         }
         return;
       }
+      const slotClearBtn = e.target.closest('[data-xx-slot-clear]');
+      if (slotClearBtn) {
+        const b = slotClearBtn.dataset.xxSlotClear;
+        if (b === 'inventory') state.selectedInvKey = '';
+        else state.selectedWhKey = '';
+        renderBagTab();
+        return;
+      }
+      const slotPickBtn = e.target.closest('[data-xx-slot-pick]');
+      if (slotPickBtn) {
+        const bucket = slotPickBtn.dataset.xxSlotPick || 'inventory';
+        const key = slotPickBtn.dataset.xxSlotKey || '';
+        const selProp = bucket === 'inventory' ? 'selectedInvKey' : 'selectedWhKey';
+        if (state[selProp] === key) {
+          // 选中后再次点击：若为可用丹膳/秘籍或工具则直接快捷使用/装备，否则取消选中
+          const item_id = slotPickBtn.dataset.xxSlotItem || '';
+          const quality = slotPickBtn.dataset.xxSlotQual || 'common';
+          const cat = slotPickBtn.dataset.xxSlotCat || '';
+          if (slotPickBtn.dataset.xxSlotUsable === '1' && cat !== 'chest') {
+            const res = await doAction('xx_bag_use', { item_id, quality, qty: 1, use_talisman: false });
+            if (res) {
+              InkVfx.spawnSpiritBurst();
+              playSwordChime('victory');
+              renderAll();
+              root.ScheduleModal?.refresh?.();
+            }
+            return;
+          }
+          if (slotPickBtn.dataset.xxSlotTool === '1') {
+            const tool_slot = slotPickBtn.dataset.xxSlotToolSlot || '';
+            const res = await doAction('xx_equip_tool', { tool_slot, item_id, quality });
+            if (res) {
+              InkVfx.spawnSpiritBurst();
+              playSwordChime('crit');
+              renderAll();
+              root.ScheduleModal?.refresh?.();
+            }
+            return;
+          }
+          state[selProp] = '';
+          renderBagTab();
+          return;
+        }
+        state[selProp] = key;
+        playSwordChime('normal');
+        renderBagTab();
+        return;
+      }
       if (e.target.closest('[data-xx-deposit-all]')) {
         const res = await doAction('xx_bag_deposit_all', {});
         if (res) {
+          state.selectedInvKey = '';
           InkVfx.spawnSpiritBurst();
           playSwordChime('victory');
           renderAll();

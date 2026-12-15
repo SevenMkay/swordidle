@@ -11433,3 +11433,251 @@ body:not(.web-world-body) .boss-banner .boss-meter-panel {
   font-size: 10.5px;
   color: #6b5e4a;
 }
+
+/* ==========================================================================
+   sw209 · 行囊 & 灵仓默认方格格子视图 + 底部粘性快捷操作栏（双端统一）
+   ========================================================================== */
+.xx-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  padding: 2px 0 4px;
+}
+
+@media (max-width: 440px) {
+  .xx-slot-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+}
+
+.xx-slot-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 74px;
+  padding: 15px 4px 5px;
+  border-radius: 7px;
+  border: 1.5px solid rgba(138, 118, 86, 0.36);
+  background: linear-gradient(180deg, #fffdf8 0%, #f3ecdc 100%);
+  box-shadow: 0 2px 5px rgba(24, 19, 13, 0.06), inset 0 1px 0 rgba(255, 254, 250, 0.92);
+  color: #1f1b16;
+  cursor: pointer;
+  text-align: center;
+  font-family: inherit;
+  transition: transform 0.11s ease, border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.xx-slot-cell:hover {
+  transform: translateY(-1px);
+  border-color: rgba(37, 93, 79, 0.62);
+  box-shadow: 0 4px 10px rgba(24, 19, 13, 0.12);
+}
+
+.xx-slot-cell:active {
+  transform: scale(0.97);
+}
+
+/* 品质边框与轻柔晕底 */
+.xx-slot-cell.is-q-inferior { border-color: rgba(136, 130, 120, 0.38); background: linear-gradient(180deg, #f8f6f0 0%, #ede9df 100%); }
+.xx-slot-cell.is-q-common   { border-color: rgba(138, 120, 90, 0.40); }
+.xx-slot-cell.is-q-uncommon { border-color: rgba(37, 116, 86, 0.50); background: linear-gradient(180deg, #f6fcf9 0%, #e7f3ec 100%); }
+.xx-slot-cell.is-q-rare     { border-color: rgba(42, 102, 152, 0.54); background: linear-gradient(180deg, #f5f9fd 0%, #e4eff8 100%); }
+.xx-slot-cell.is-q-epic     { border-color: rgba(114, 62, 156, 0.56); background: linear-gradient(180deg, #faf6fd 0%, #eee4f7 100%); }
+.xx-slot-cell.is-q-legendary{ border-color: rgba(186, 122, 24, 0.66); background: linear-gradient(180deg, #fffcf2 0%, #f8ebd0 100%); }
+.xx-slot-cell.is-q-heavenly { border-color: rgba(178, 42, 28, 0.72); background: linear-gradient(180deg, #fff7f4 0%, #fae3dc 100%); }
+
+/* 选中高亮：朱砂鎏金双层边框 */
+.xx-slot-cell.is-selected {
+  border-color: #a82e20 !important;
+  box-shadow:
+    0 0 0 2px rgba(226, 178, 78, 0.75),
+    0 5px 14px rgba(168, 46, 32, 0.24) !important;
+  transform: translateY(-1px);
+  z-index: 2;
+}
+
+.xx-slot-cell.is-locked-item {
+  box-shadow: inset 0 0 0 1px rgba(186, 134, 42, 0.45);
+}
+
+/* 左上：极简品质印 / 工具阶标 */
+.xx-slot-q {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  padding: 0 4px;
+  height: 13px;
+  line-height: 13px;
+  border-radius: 3px;
+  font-size: 8.5px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+/* 右上：锁 / 衰减 / 可用点标 */
+.xx-slot-flag {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 13px;
+  pointer-events: none;
+}
+.xx-slot-flag.is-lock { color: #9b6c1e; }
+.xx-slot-flag.is-decay { color: #a82e20; background: rgba(168, 46, 32, 0.10); padding: 0 3px; border-radius: 3px; font-size: 8px; }
+.xx-slot-flag.is-usable {
+  width: 6px;
+  height: 6px;
+  top: 4px;
+  right: 4px;
+  border-radius: 50%;
+  background: #25735c;
+  box-shadow: 0 0 0 2px rgba(37, 115, 92, 0.18);
+}
+
+/* 中央物品图与右下角数量角标 */
+.xx-slot-art {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 2px;
+  pointer-events: none;
+}
+
+.xx-slot-qty {
+  position: absolute;
+  right: -6px;
+  bottom: -2px;
+  padding: 0 4px;
+  min-width: 16px;
+  height: 14px;
+  line-height: 14px;
+  border-radius: 99px;
+  background: rgba(28, 24, 19, 0.86);
+  color: #faf3e4;
+  font-size: 9px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.xx-slot-name {
+  width: 100%;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.18;
+  color: #26211a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* 底部粘性快捷操作栏：选中后即时浮现全部操作按钮 */
+.xx-slot-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 16;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(43, 37, 29, 0.42);
+  background: linear-gradient(180deg, rgba(254, 251, 244, 0.98) 0%, rgba(242, 235, 218, 0.98) 100%);
+  box-shadow: 0 -4px 16px rgba(20, 16, 10, 0.14), inset 0 1px 0 rgba(255, 254, 249, 0.95);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.xx-slot-dock.is-empty {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-style: dashed;
+  border-color: rgba(138, 118, 86, 0.46);
+  box-shadow: 0 2px 6px rgba(20, 16, 10, 0.06);
+}
+
+.xx-dock-hint {
+  font-size: 11px;
+  color: #6b6152;
+  line-height: 1.35;
+}
+
+.xx-dock-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.xx-dock-ident {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.xx-dock-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.xx-dock-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 800;
+  color: #1d1914;
+}
+
+.xx-dock-sub {
+  font-size: 10.5px;
+  color: #655b4d;
+  font-variant-numeric: tabular-nums;
+}
+
+.xx-dock-top-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.xx-dock-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.xx-dock-btns .btn-ink {
+  flex: 1 1 auto;
+  min-width: 58px;
+  text-align: center;
+  justify-content: center;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.xx-dock-btns .btn-ink.is-primary {
+  flex: 1.35 1 auto;
+}
