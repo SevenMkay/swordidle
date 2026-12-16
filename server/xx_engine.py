@@ -6405,11 +6405,12 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             raise ValueError(f"境界不足，挑战「{raid['name']}」需达到「{raid['req_realm']}」")
         cr = _refresh_daily_coop_raids(xx)
         if int(cr["daily_used"]) >= int(cr["daily_max"]):
-            raise ValueError(f"今日共斗胜场次数已达上限（{cr['daily_used']}/{cr['daily_max']}），明日重置")
+            raise ValueError(f"共斗胜场池已用尽（{cr['daily_used']}/{cr['daily_max']}，3日滚动池每日+3）")
 
         report = _simulate_coop_raid(engine, st, xx, raid)
         if report["victory"]:
             cr["daily_used"] = int(cr["daily_used"]) + 1
+            cr["charges"] = max(0, int(cr["daily_max"]) - int(cr["daily_used"]))
             cr["clears"][raid_id] = int(cr["clears"].get(raid_id, 0)) + 1
 
             rw = raid["rewards"]
@@ -6418,11 +6419,12 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
 
             items_out: list[dict] = []
             chest_id = str(rw["chest_id"])
-            add_item(xx, r_stage, chest_id, 1, quality="common")
+            chest_qty = max(1, int(rw.get("chest_qty", 1)))
+            add_item(xx, r_stage, chest_id, chest_qty, quality="common")
             items_out.append({
                 "item_id": chest_id,
                 "name": CAT.ITEMS[chest_id]["name"],
-                "qty": 1,
+                "qty": chest_qty,
                 "quality": "common",
             })
 
@@ -6449,10 +6451,46 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                     "quality": "rare",
                 })
 
-            # 高阶协作秘境专属稀世工具极低概率掉落（二重血渊 2.0% 天品 T4；三重太虚 0.8% 仙品 T5 / 3.0% 天品 T4）
+            # 高阶协作秘境专属稀世工具与护炉防爆符掉落（二重血渊 -> 六重青莲递增）
             raid_tool_id = None
             raid_tool_qual = "epic"
-            if raid_id == "raid_taixu_titan":
+            if raid_id == "raid_qinglian_emperor":
+                rt_r = random.random()
+                if rt_r < 0.035:
+                    raid_tool_id = random.choice(CAT.RARE_TOOLS_T5)
+                    raid_tool_qual = "legendary"
+                elif rt_r < 0.12:
+                    raid_tool_id = random.choice(CAT.RARE_TOOLS_T4)
+                    raid_tool_qual = "epic"
+                if random.random() < 0.22:
+                    add_item(xx, r_stage, "tal_furnace_guard", 1, quality="epic", prefer_warehouse=True)
+                    items_out.append({"item_id": "tal_furnace_guard", "name": "护炉防爆符", "qty": 1, "quality": "epic"})
+                if random.random() < 0.08:
+                    add_item(xx, r_stage, "universal_taixu_crystal", 1, quality="legendary", prefer_warehouse=True)
+                    items_out.append({"item_id": "universal_taixu_crystal", "name": "太虚混元晶", "qty": 1, "quality": "legendary"})
+            elif raid_id == "raid_xuanshuang_dragon":
+                rt_r = random.random()
+                if rt_r < 0.020:
+                    raid_tool_id = random.choice(CAT.RARE_TOOLS_T5)
+                    raid_tool_qual = "legendary"
+                elif rt_r < 0.085:
+                    raid_tool_id = random.choice(CAT.RARE_TOOLS_T4)
+                    raid_tool_qual = "epic"
+                if random.random() < 0.14:
+                    add_item(xx, r_stage, "tal_furnace_guard", 1, quality="epic", prefer_warehouse=True)
+                    items_out.append({"item_id": "tal_furnace_guard", "name": "护炉防爆符", "qty": 1, "quality": "epic"})
+            elif raid_id == "raid_chixiao_phoenix":
+                rt_r = random.random()
+                if rt_r < 0.012:
+                    raid_tool_id = random.choice(CAT.RARE_TOOLS_T5)
+                    raid_tool_qual = "legendary"
+                elif rt_r < 0.055:
+                    raid_tool_id = random.choice(CAT.RARE_TOOLS_T4)
+                    raid_tool_qual = "epic"
+                if random.random() < 0.08:
+                    add_item(xx, r_stage, "tal_furnace_guard", 1, quality="epic", prefer_warehouse=True)
+                    items_out.append({"item_id": "tal_furnace_guard", "name": "护炉防爆符", "qty": 1, "quality": "epic"})
+            elif raid_id == "raid_taixu_titan":
                 rt_r = random.random()
                 if rt_r < 0.008:
                     raid_tool_id = random.choice(CAT.RARE_TOOLS_T5)
@@ -6787,18 +6825,29 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         engine._log(f"🛍️ 仙玉阁购得「{m_item['name']}」（-{cost}仙玉）：{effect_msg}")
         return True, f"购得「{m_item['name']}」：{effect_msg}", extra
 
-    # 39. xx_monthly_claim — Claim daily 30 Xianyu if monthly card is active
+    # 39. xx_monthly_claim — Claim daily 30 Xianyu with 3-day rolling stockpile (anti-FOMO: up to 3 days = 90 Xianyu!)
     if act == "xx_monthly_claim":
         if not _is_monthly_card_active(xx, now=now):
             raise ValueError("尚未激活「青云仙籍月卡」或月卡已到期")
         today = date.today().isoformat()
-        if str(xx.get("monthly_claim_day") or "") == today:
-            raise ValueError("今日月卡仙玉已领取，请明日再来")
+        prev_day = str(xx.get("monthly_claim_day") or "")
+        if prev_day == today:
+            raise ValueError("今日月卡仙玉已领取，明日再来（最长可囤积 3 日）")
+        days_acc = 1
+        if prev_day:
+            try:
+                d_prev = date.fromisoformat(prev_day)
+                d_now = date.fromisoformat(today)
+                days_acc = max(1, min(3, (d_now - d_prev).days))
+            except Exception:
+                days_acc = 1
+        gain_xy = 30 * days_acc
         xx["monthly_claim_day"] = today
-        xx["xianyu"] = int(xx.get("xianyu", 0)) + 30
-        extra["monthly_claim"] = {"xianyu": 30, "day": today, "balance": xx["xianyu"]}
-        engine._log(f"📅 领取青云仙籍月卡每日仙玉 +30（当前 {xx['xianyu']} 仙玉）")
-        return True, f"📅 领取成功！今日月卡仙玉 +30（结余 {xx['xianyu']}）", extra
+        xx["xianyu"] = int(xx.get("xianyu", 0)) + gain_xy
+        extra["monthly_claim"] = {"xianyu": gain_xy, "days": days_acc, "day": today, "balance": xx["xianyu"]}
+        day_txt = f"（补领 {days_acc} 日囤积）" if days_acc > 1 else ""
+        engine._log(f"📅 领取青云仙籍月卡仙玉 +{gain_xy}{day_txt}（当前 {xx['xianyu']} 仙玉）")
+        return True, f"📅 领取成功！月卡仙玉 +{gain_xy}{day_txt}（结余 {xx['xianyu']}）", extra
 
     return False, "", {}
 
@@ -7022,20 +7071,34 @@ _AI_SWORDMATE_NAMES: dict[str, str] = {
 
 
 def _refresh_daily_coop_raids(xx: dict) -> dict:
+    """3-day rolling stockpile for 5-player Coop Raids (+3/day, cap 9; keeps daily_used/daily_max compatible)."""
     today = date.today().isoformat()
+    pool_max = 9
     cr = xx.setdefault("coop_raids", {
         "daily_day": today,
-        "daily_used": 0,
-        "daily_max": 3,
+        "daily_used": pool_max - 3,
+        "daily_max": pool_max,
+        "charges": 3,
         "squad_roles": ["tank", "healer", "buffer", "aoe"],
         "last_report": None,
         "clears": {},
     })
-    if str(cr.get("daily_day") or "") != today:
+    if "charges" not in cr:
+        old_left = max(0, int(cr.get("daily_max", 3)) - int(cr.get("daily_used", 0)))
+        cr["charges"] = min(pool_max, max(3, old_left))
+    prev_day = str(cr.get("daily_day") or "")
+    if prev_day != today:
+        days = 1
+        if prev_day:
+            try:
+                days = max(1, min(3, (date.fromisoformat(today) - date.fromisoformat(prev_day)).days))
+            except Exception:
+                days = 1
+        cr["charges"] = min(pool_max, max(0, int(cr.get("charges", 0))) + 3 * days)
         cr["daily_day"] = today
-        cr["daily_used"] = 0
-    cr["daily_max"] = 3
-    cr["daily_used"] = max(0, int(cr.get("daily_used", 0)))
+    cr["charges"] = max(0, min(pool_max, int(cr.get("charges", 3))))
+    cr["daily_max"] = pool_max
+    cr["daily_used"] = max(0, pool_max - cr["charges"])
     roles = cr.get("squad_roles")
     if not isinstance(roles, list) or len(roles) != 4 or any(r not in _VALID_COOP_ROLES for r in roles):
         cr["squad_roles"] = ["tank", "healer", "buffer", "aoe"]
@@ -7135,10 +7198,33 @@ def _simulate_coop_raid(engine: object, st: dict, xx: dict, raid: dict) -> dict:
         }
     ]
 
+    # Pull up to 4 real sect-mate snapshots when in a Sect (+8% camaraderie synergy over AI swordmates!)
+    real_sect_allies: list[dict] = []
+    try:
+        my_aid_r = str(getattr(engine, "account_id", "") or st.get("account_id") or "")
+        my_sec = _SR.ensure_player_sect(st)
+        my_sid = str(my_sec.get("sect_id") or "")
+        if my_sid:
+            with _SR._SECT_LOCK:
+                s_db = _SR._load_sects_unlocked()
+                s_obj = (s_db.get("sects") or {}).get(my_sid)
+            if isinstance(s_obj, dict):
+                mems = [
+                    m for mid, m in (s_obj.get("members") or {}).items()
+                    if mid != my_aid_r and isinstance(m, dict) and str(m.get("name") or "").strip()
+                ]
+                mems.sort(key=lambda x: int(x.get("power", 0) or 0), reverse=True)
+                real_sect_allies = mems[:4]
+    except Exception:
+        real_sect_allies = []
+
     role_count: dict[str, int] = {}
-    for ai_role in squad_roles:
+    for idx_m, ai_role in enumerate(squad_roles):
         role_count[ai_role] = role_count.get(ai_role, 0) + 1
         suffix = f"·{role_count[ai_role]}" if role_count[ai_role] > 1 else ""
+        sect_ally = real_sect_allies[idx_m] if idx_m < len(real_sect_allies) else None
+        ally_name = f"同宗·{str(sect_ally['name'])[:8]}" if sect_ally else f"{_AI_SWORDMATE_NAMES[ai_role]}{suffix}"
+        power_scale = 0.90 if sect_ally else 0.82
         ai_metrics = {
             "break_armor_pct": 14.0 if ai_role == "burst" else 0.0,
             "execute_pct": 24.0 if ai_role == "burst" else 0.0,
@@ -7149,17 +7235,18 @@ def _simulate_coop_raid(engine: object, st: dict, xx: dict, raid: dict) -> dict:
             "team_shield_pct": 18.0 if ai_role == "tank" else 0.0,
             "taunt_power": 80.0 if ai_role == "tank" else 0.0,
         }
-        ai_hp_mult = 1.25 if ai_role == "tank" else 0.82
+        ai_hp_mult = 1.25 if ai_role == "tank" else power_scale
         ai_hp = player_raid_hp * ai_hp_mult
         members.append({
             "is_player": False,
-            "name": f"{_AI_SWORDMATE_NAMES[ai_role]}{suffix}",
+            "is_sect_ally": bool(sect_ally),
+            "name": ally_name,
             "role": ai_role,
             "role_name": CAT.COOP_ROLES_META[ai_role]["name"],
             "hp": ai_hp,
             "max_hp": ai_hp,
             "shield_hp": 0.0,
-            "atk": player_base_atk * 0.82,
+            "atk": player_base_atk * power_scale,
             "mit": min(0.72, mit_pct + (0.14 if ai_role == "tank" else 0.0)),
             "metrics": ai_metrics,
             "poison": 0,

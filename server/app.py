@@ -8570,6 +8570,7 @@ class SwordWorldEngine:
             "sect_upgrade_hall", "sect_learn_tech", "sect_learn_school",
             "sect_update_settings", "sect_review_app", "sect_set_role",
             "sect_kick", "sect_transfer_master",
+            "sect_boss_attack", "sect_boss_claim",
         ):
             cur_stats_sec = self._stats()
             _, issue, sec_extra = _SR.handle_sect_action(

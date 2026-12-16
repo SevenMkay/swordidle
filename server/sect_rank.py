@@ -745,6 +745,126 @@ def get_sect_bonuses(st: dict) -> dict[str, float]:
     }
 
 
+SECT_WEEKLY_BOSSES: list[dict[str, Any]] = [
+    {"id": "wb_star_devourer", "name": "噬星魔尊", "title": "秘境裂隙 · 太古魔首", "element": "fire"},
+    {"id": "wb_blood_emperor", "name": "血煞古皇", "title": "秘境裂隙 · 血渊妖帝", "element": "metal"},
+    {"id": "wb_frost_dragon",  "name": "玄冰劫龙", "title": "秘境裂隙 · 寒渊真龙", "element": "water"},
+    {"id": "wb_eclipse_sovereign", "name": "蚀日妖帝", "title": "秘境裂隙 · 焚世大妖", "element": "earth"},
+]
+SECT_WEEKLY_MILESTONES: tuple[dict[str, Any], ...] = (
+    {"pct": 25,  "gold": 1200, "contrib": 80,  "xianyu": 10, "item_id": "tal_appraise",     "item_qty": 2},
+    {"pct": 50,  "gold": 2400, "contrib": 140, "xianyu": 15, "item_id": "tal_protect",      "item_qty": 2},
+    {"pct": 75,  "gold": 3800, "contrib": 200, "xianyu": 25, "item_id": "tal_lucky",        "item_qty": 2},
+    {"pct": 100, "gold": 6500, "contrib": 320, "xianyu": 40, "item_id": "tal_furnace_guard","item_qty": 1},
+)
+
+
+def _current_iso_week() -> str:
+    return time.strftime("%Y-W%W")
+
+
+def _ensure_weekly_boss_unlocked(sdata: dict[str, Any]) -> dict[str, Any]:
+    wk = _current_iso_week()
+    wb = sdata.get("weekly_boss")
+    sect_lv = sect_level_from_halls(sdata.get("halls") or {})
+    if not isinstance(wb, dict) or str(wb.get("week") or "") != wk:
+        wk_num = int(time.strftime("%W")) % len(SECT_WEEKLY_BOSSES)
+        spec = SECT_WEEKLY_BOSSES[wk_num]
+        max_hp = max(300_000, 500_000 * max(1, sect_lv))
+        wb = {
+            "week": wk,
+            "boss_id": spec["id"],
+            "name": spec["name"],
+            "title": spec["title"],
+            "element": spec["element"],
+            "max_hp": max_hp,
+            "hp": max_hp,
+            "damage_by_aid": {},
+            "claimed_milestones": {},
+        }
+        sdata["weekly_boss"] = wb
+    wb.setdefault("damage_by_aid", {})
+    wb.setdefault("claimed_milestones", {})
+    return wb
+
+
+def _sync_weekly_boss_charges(sec: dict[str, Any], today: str) -> int:
+    """3-day rolling pool for Sect Weekly Boss attacks (+2/day, cap 6)."""
+    pool_max = 6
+    if "wb_charges" not in sec:
+        sec["wb_charges"] = 2
+        sec["wb_day"] = today
+    prev = str(sec.get("wb_day") or "")
+    if prev != today:
+        days = 1
+        if prev:
+            try:
+                t_prev = time.mktime(time.strptime(prev, "%Y-%m-%d"))
+                t_now = time.mktime(time.strptime(today, "%Y-%m-%d"))
+                days = max(1, min(3, int(round((t_now - t_prev) / 86400.0))))
+            except Exception:
+                days = 1
+        sec["wb_charges"] = min(pool_max, max(0, int(sec.get("wb_charges", 0))) + 2 * days)
+        sec["wb_day"] = today
+    sec["wb_charges"] = max(0, min(pool_max, int(sec.get("wb_charges", 2))))
+    return sec["wb_charges"]
+
+
+def _build_weekly_boss_view(sdata: dict[str, Any], sec: dict[str, Any], aid: str, today: str) -> dict[str, Any]:
+    wb = _ensure_weekly_boss_unlocked(sdata)
+    chg = _sync_weekly_boss_charges(sec, today)
+    max_hp = max(1, int(wb.get("max_hp", 500_000)))
+    cur_hp = max(0, int(wb.get("hp", max_hp)))
+    depleted_pct = round(((max_hp - cur_hp) / float(max_hp)) * 100.0, 1)
+    dmg_map = wb.get("damage_by_aid") or {}
+    my_dmg = int(dmg_map.get(aid, 0) or 0)
+    claimed_my = set(int(x) for x in ((wb.get("claimed_milestones") or {}).get(aid) or []))
+    mem_names = {mid: str((m or {}).get("name") or mid) for mid, m in (sdata.get("members") or {}).items()}
+    top_dmg = sorted(
+        [{"account_id": k, "name": mem_names.get(k, k), "damage": int(v)} for k, v in dmg_map.items() if int(v) > 0],
+        key=lambda x: -x["damage"],
+    )[:10]
+    milestones = [
+        {
+            **m,
+            "reached": depleted_pct >= int(m["pct"]),
+            "claimed": int(m["pct"]) in claimed_my,
+            "can_claim": depleted_pct >= int(m["pct"]) and (int(m["pct"]) not in claimed_my) and my_dmg > 0,
+        }
+        for m in SECT_WEEKLY_MILESTONES
+    ]
+    return {
+        "week": wb["week"],
+        "boss_id": wb["boss_id"],
+        "name": wb["name"],
+        "title": wb["title"],
+        "element": wb["element"],
+        "hp": cur_hp,
+        "max_hp": max_hp,
+        "depleted_pct": depleted_pct,
+        "defeated": cur_hp <= 0,
+        "my_damage": my_dmg,
+        "charges_left": chg,
+        "charges_max": 6,
+        "milestones": milestones,
+        "top_damage": top_dmg,
+    }
+
+
+def _pending_salary_days(sec: dict[str, Any], today: str) -> int:
+    prev = str(sec.get("salary_day") or "")
+    if prev == today:
+        return 0
+    if not prev:
+        return 1
+    try:
+        t_prev = time.mktime(time.strptime(prev, "%Y-%m-%d"))
+        t_now = time.mktime(time.strptime(today, "%Y-%m-%d"))
+        return max(1, min(3, int(round((t_now - t_prev) / 86400.0))))
+    except Exception:
+        return 1
+
+
 def _sync_member_record(
     sdata: dict,
     account_id: str,
@@ -965,7 +1085,9 @@ def build_sect_snapshot(
                 "my_rank": rank_title,
                 "salary_gold": sal_gold,
                 "salary_contrib": sal_contrib,
+                "salary_pending_days": _pending_salary_days(sec, today),
                 "salary_claimed": sec["salary_day"] == today,
+                "weekly_boss": _build_weekly_boss_view(cur_sect, sec, aid, today),
                 "min_realm_stage": min_rs,
                 "min_realm_name": "不限境界" if min_rs <= 0 else REALM_STAGE_NAMES[min_rs],
                 "min_power": max(0, int(cur_sect.get("min_power", 0) or 0)),
@@ -1526,8 +1648,9 @@ def handle_sect_action(
         sid = sec["sect_id"]
         if not sid:
             raise ValueError("请先拜入宗门再领取每日俸禄")
-        if sec["salary_day"] == today:
-            return True, "今日宗门俸禄已领取，明日再来即可", extra
+        pend_days = _pending_salary_days(sec, today)
+        if pend_days <= 0:
+            return True, "今日宗门俸禄已领取，明日再来即可（最长可囤积 3 日）", extra
         with _SECT_LOCK:
             db = _load_sects_unlocked()
             sdata = db["sects"].get(sid)
@@ -1540,15 +1663,100 @@ def handle_sect_action(
             rank_title, sal_gold, sal_contrib = player_sect_rank(sec["total_contrib"], role=my_r, is_founder=(my_r == "master"))
             vault_lv = max(1, int((sdata.get("halls") or {}).get("vault_hall", 1)))
             sal_mult = 1.0 + (vault_lv - 1) * 0.12
-            sal_gold = int(round(sal_gold * sal_mult))
-            sal_contrib = int(round(sal_contrib * sal_mult))
+            sal_gold = int(round(sal_gold * sal_mult)) * pend_days
+            sal_contrib = int(round(sal_contrib * sal_mult)) * pend_days
             st["gold"] = int(st.get("gold", 0)) + sal_gold
             sec["contrib"] += sal_contrib
             sec["total_contrib"] += sal_contrib
             sec["salary_day"] = today
             _sync_member_record(sdata, aid, st, power, realm_name, sec["total_contrib"])
             _save_sects_unlocked(db)
-        return True, f"🎁 领取【{rank_title}】每日俸禄：灵金 +{sal_gold:,} · 宗门贡献 +{sal_contrib}！", extra
+        day_tag = f"（含 {pend_days} 日囤积）" if pend_days > 1 else ""
+        return True, f"🎁 领取【{rank_title}】宗门俸禄{day_tag}：灵金 +{sal_gold:,} · 宗门贡献 +{sal_contrib}！", extra
+
+    if act == "sect_boss_attack":
+        sid = sec["sect_id"]
+        if not sid:
+            raise ValueError("请先拜入宗门再参与周常「镇压秘境妖尊」")
+        chg = _sync_weekly_boss_charges(sec, today)
+        if chg <= 0:
+            raise ValueError("本周镇妖令已用尽（3日滚动池上限 6 枚，每日恢复 2 枚）")
+        with _SECT_LOCK:
+            db = _load_sects_unlocked()
+            sdata = db["sects"].get(sid)
+            if not sdata or aid not in (sdata.get("members") or {}):
+                raise ValueError("你已不在此宗门名册中")
+            wb = _ensure_weekly_boss_unlocked(sdata)
+            if int(wb.get("hp", 0)) <= 0:
+                raise ValueError(f"本周秘境妖尊「{wb['name']}」已被全宗合力镇压，可直接领取里程碑宝箱！")
+            r_stg_b = max(0, min(9, int(st.get("realm_stage", 0) or 0)))
+            base_dmg = max(12_000, int(round(max(200, power) * (18.0 + r_stg_b * 4.5))))
+            is_crit = random.random() < 0.25
+            dealt = int(round(base_dmg * random.uniform(0.92, 1.12) * (1.6 if is_crit else 1.0)))
+            actual_dealt = min(int(wb["hp"]), dealt)
+            wb["hp"] = max(0, int(wb["hp"]) - actual_dealt)
+            dmap = wb.setdefault("damage_by_aid", {})
+            dmap[aid] = int(dmap.get(aid, 0) or 0) + dealt
+            sec["wb_charges"] = max(0, chg - 1)
+            g_rew = 450 + r_stg_b * 180
+            c_rew = 45 + r_stg_b * 6
+            st["gold"] = int(st.get("gold", 0)) + g_rew
+            sec["contrib"] += c_rew
+            sec["total_contrib"] += c_rew
+            sdata["exp"] = int(sdata.get("exp", 0)) + 40
+            _sync_member_record(sdata, aid, st, power, realm_name, sec["total_contrib"])
+            _save_sects_unlocked(db)
+            wb_view = _build_weekly_boss_view(sdata, sec, aid, today)
+        extra["weekly_boss"] = wb_view
+        crit_s = "（暴击！）" if is_crit else ""
+        kill_s = " 全宗合击斩杀妖尊，所有里程碑宝箱已解锁！" if wb_view["defeated"] else ""
+        return True, f"⚔️ 合击秘境妖尊「{wb_view['name']}」造成 {dealt:,} 伤害{crit_s}！获灵金 +{g_rew:,} · 贡献 +{c_rew}（余令 {sec['wb_charges']}/6）。{kill_s}", extra
+
+    if act == "sect_boss_claim":
+        sid = sec["sect_id"]
+        if not sid:
+            raise ValueError("请先拜入宗门")
+        pct = int(body.get("pct") or 0)
+        ms = next((m for m in SECT_WEEKLY_MILESTONES if int(m["pct"]) == pct), None)
+        if not ms:
+            raise ValueError("无效的妖尊里程碑档位（可选 25/50/75/100）")
+        with _SECT_LOCK:
+            db = _load_sects_unlocked()
+            sdata = db["sects"].get(sid)
+            if not sdata or aid not in (sdata.get("members") or {}):
+                raise ValueError("你已不在此宗门名册中")
+            wb = _ensure_weekly_boss_unlocked(sdata)
+            max_hp = max(1, int(wb.get("max_hp", 500_000)))
+            cur_hp = max(0, int(wb.get("hp", max_hp)))
+            dep_pct = ((max_hp - cur_hp) / float(max_hp)) * 100.0
+            if dep_pct < pct:
+                raise ValueError(f"全宗镇压进度尚为 {dep_pct:.1f}%，未达 {pct}% 里程碑")
+            if int((wb.get("damage_by_aid") or {}).get(aid, 0) or 0) <= 0:
+                raise ValueError("请先出战镇压一次秘境妖尊后再领取全宗里程碑宝箱")
+            cm = wb.setdefault("claimed_milestones", {})
+            my_c = [int(x) for x in (cm.get(aid) or [])]
+            if pct in my_c:
+                raise ValueError(f"{pct}% 里程碑宝箱本周已领取过")
+            my_c.append(pct)
+            cm[aid] = my_c
+            st["gold"] = int(st.get("gold", 0)) + int(ms["gold"])
+            sec["contrib"] += int(ms["contrib"])
+            sec["total_contrib"] += int(ms["contrib"])
+            if xx_eng is not None and xx_cat is not None:
+                xx_st_b = xx_eng.ensure_xx_state(st)
+                xx_st_b["xianyu"] = int(xx_st_b.get("xianyu", 0)) + int(ms["xianyu"])
+                r_stg_c = max(0, min(9, int(st.get("realm_stage", 0) or 0)))
+                it_id = str(ms["item_id"])
+                it_q = "epic" if it_id == "tal_furnace_guard" else "common"
+                xx_eng.add_item(xx_st_b, r_stg_c, it_id, int(ms["item_qty"]), quality=it_q, prefer_warehouse=True)
+                it_nm = (xx_cat.ITEMS.get(it_id) or {}).get("name", it_id)
+            else:
+                it_nm = str(ms["item_id"])
+            _sync_member_record(sdata, aid, st, power, realm_name, sec["total_contrib"])
+            _save_sects_unlocked(db)
+            wb_view = _build_weekly_boss_view(sdata, sec, aid, today)
+        extra["weekly_boss"] = wb_view
+        return True, f"🏆 领取秘境妖尊 {pct}% 里程碑宝箱：灵金 +{ms['gold']:,} · 贡献 +{ms['contrib']} · 仙玉 +{ms['xianyu']} · 「{it_nm}」×{ms['item_qty']}！", extra
 
     if act == "sect_upgrade_hall":
         sid = sec["sect_id"]
