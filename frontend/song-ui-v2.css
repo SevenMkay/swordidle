@@ -8178,6 +8178,33 @@ body:not(.web-world-body) #pane-dao:has(#sword-stage.is-card-lite) .mob-unified-
 body:not(.web-world-body) #pane-dao:has(#sword-stage.is-card-lite) .mob-unified-status-row .cult-head {
   margin-bottom: 3px;
 }
+/* sw233: 无尽试炼时隐藏底部重复的角色境界/修为栏（顶部状态栏已有），血/灵条横排全宽展示 */
+body:not(.web-world-body) #pane-dao .mob-unified-status-row.is-endless-trial #mob-bottom-cult-bar,
+body:not(.web-world-body) #pane-dao:has(#sword-stage.is-card-lite) .mob-unified-status-row.is-endless-trial #mob-bottom-cult-bar,
+body:not(.web-world-body) #pane-dao .mob-unified-status-row #mob-bottom-cult-bar[hidden] {
+  display: none !important;
+}
+body:not(.web-world-body) #pane-dao .mob-unified-status-row.is-endless-trial #mobile-combat-vitals,
+body:not(.web-world-body) #pane-dao:has(#sword-stage.is-card-lite) .mob-unified-status-row.is-endless-trial #mobile-combat-vitals {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex: 1 1 100% !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  gap: 10px !important;
+}
+body:not(.web-world-body) #pane-dao .mob-unified-status-row.is-endless-trial .mob-vital-pill,
+body:not(.web-world-body) #pane-dao:has(#sword-stage.is-card-lite) .mob-unified-status-row.is-endless-trial .mob-vital-pill {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  gap: 5px !important;
+}
+body:not(.web-world-body) #pane-dao .mob-unified-status-row.is-endless-trial .mob-vital-num,
+body:not(.web-world-body) #pane-dao:has(#sword-stage.is-card-lite) .mob-unified-status-row.is-endless-trial .mob-vital-num {
+  font-size: 10.5px !important;
+}
 
 /* 3. RPG 水墨方印技能格子（普攻 / 绝技 / 万剑 / 五行飞剑法术统一成 52×52 方印技能槽） */
 body:not(.web-world-body) #pane-dao .mob-unified-skill-dock {
