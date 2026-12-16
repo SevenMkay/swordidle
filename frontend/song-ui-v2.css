@@ -12507,3 +12507,151 @@ body:not(.web-world-body) #sword-stage.is-card-lite #btn-adventure-pill.adventur
   color: #2c241b;
   background: #fffcf4;
 }
+
+/* ==================== sw235: 大世界工作接管二次确认弹窗 & 10s静候5s续工浮条 ==================== */
+.work-interrupt-card {
+  max-width: 420px !important;
+  padding: 18px 20px 16px !important;
+  border: 1.5px solid #9d8251 !important;
+  background: linear-gradient(180deg, #fcf9f0 0%, #f3ead8 100%) !important;
+  box-shadow: 0 18px 42px rgba(24, 19, 12, 0.32), inset 0 1px 0 rgba(255, 253, 246, 0.9) !important;
+}
+.work-int-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-bottom: 12px;
+}
+.work-int-seal {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #a63428 0%, #80231a 100%);
+  color: #fdf6e6;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(245, 224, 178, 0.42);
+}
+.work-int-title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #1f1b16;
+}
+.work-int-sub {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #463d31;
+}
+.work-int-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  background: rgba(255, 253, 247, 0.85);
+  border: 1px solid rgba(154, 126, 76, 0.34);
+}
+.work-int-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #2f281f;
+  cursor: pointer;
+  user-select: none;
+}
+.work-int-check input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: #255d4f;
+  cursor: pointer;
+}
+.work-int-hint {
+  font-size: 11px;
+  line-height: 1.45;
+  color: #746958;
+  margin-bottom: 14px;
+}
+.work-int-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.web-work-resume-banner {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 64;
+  min-width: 350px;
+  max-width: min(520px, calc(100vw - 32px));
+  border-radius: 8px;
+  border: 1.5px solid #9d8251;
+  background: linear-gradient(180deg, rgba(252, 249, 240, 0.98) 0%, rgba(242, 234, 217, 0.98) 100%);
+  box-shadow: 0 10px 26px rgba(24, 19, 12, 0.22), inset 0 1px 0 rgba(255, 253, 246, 0.9);
+  overflow: hidden;
+  pointer-events: auto;
+}
+.web-work-resume-banner[hidden] {
+  display: none !important;
+}
+.wwr-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+}
+.wwr-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #256c58;
+  box-shadow: 0 0 0 3px rgba(37, 108, 88, 0.18);
+  flex-shrink: 0;
+}
+.wwr-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wwr-copy strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1f1b16;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wwr-copy small {
+  font-size: 11px;
+  color: #6b6050;
+}
+.wwr-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.wwr-bar {
+  height: 3px;
+  background: rgba(154, 126, 76, 0.2);
+}
+.wwr-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #255d4f 0%, #c9993c 100%);
+  transition: width 0.22s linear;
+}
+.web-sched-dot.is-paused {
+  background: #c47d2a !important;
+  box-shadow: 0 0 0 2px rgba(196, 125, 42, 0.24);
+}

@@ -3923,6 +3923,162 @@
       auraPulse = 1.15 * cEnv;
       slipLen = 1.4;
       slipAlpha = 0.58 * cEnv;
+    } else if (mode === 'work_chop' || mode === 'work_mine' || mode === 'work_forge') {
+      // sw235: 主城伐木 / 采矿 / 锻造专属挥斩/凿击/锻锤循环节拍动作
+      const freq = mode === 'work_forge' ? 1.55 : (mode === 'work_mine' ? 1.15 : 1.05);
+      const cyc = (t * freq) % 1.0;
+      const windup = cyc < 0.48 ? Math.sin((cyc / 0.48) * Math.PI * 0.5) : 1.0;
+      const strike = cyc < 0.48 ? 0 : Math.min(1, (cyc - 0.48) / 0.18);
+      const strikeEase = strike * strike * (3 - 2 * strike);
+      const recover = cyc > 0.66 ? Math.min(1, (cyc - 0.66) / 0.34) : 0;
+      const hitPulse = (cyc >= 0.58 && cyc <= 0.74) ? Math.sin(((cyc - 0.58) / 0.16) * Math.PI) : 0;
+      const armSwing = (-2.15 * windup + 2.48 * strikeEase) * (1 - recover * 0.85);
+      const sideTwist = mode === 'work_chop' ? (-0.34 * windup + 0.62 * strikeEase) * (1 - recover * 0.85) : (-0.12 * windup + 0.18 * strikeEase) * (1 - recover * 0.85);
+      if (bodyPivot) {
+        bodyPivot.position.set(0, -0.05 * strikeEase * (1 - recover), 0.08 * strikeEase * (1 - recover));
+        bodyPivot.rotation.set(0.08 * strikeEase * (1 - recover), sideTwist * 0.45, 0);
+      }
+      if (torsoGroup) {
+        torsoGroup.position.set(0, 1.00 - 0.04 * strikeEase * (1 - recover), 0);
+        torsoGroup.rotation.set((-0.14 * windup + 0.36 * strikeEase) * (1 - recover * 0.82), sideTwist, 0);
+      }
+      if (headGroup) headGroup.rotation.set(0.14 + 0.08 * strikeEase * (1 - recover), -sideTwist * 0.35, 0);
+      if (leftLeg) leftLeg.rotation.set(-0.22, 0.08, -0.06);
+      if (rightLeg) rightLeg.rotation.set(0.24, -0.08, 0.06);
+      if (rightArm) rightArm.rotation.set(armSwing - 0.25, sideTwist * 0.55, -0.26 - 0.16 * strikeEase * (1 - recover));
+      if (leftArm) leftArm.rotation.set(armSwing * 0.65 - 0.22, 0.34, 0.28);
+      if (heldSwordAnchor) heldSwordAnchor.rotation.set(0.18 + 0.42 * strikeEase * (1 - recover), 0, mode === 'work_chop' ? -0.35 : 0);
+      if (cloakGroup) cloakGroup.rotation.set(0.22 + 0.28 * hitPulse, 0, -sideTwist * 0.28);
+      if (ribbonL) ribbonL.rotation.set(0.28 + 0.32 * hitPulse, 0, 0.22 + 0.18 * hitPulse);
+      if (ribbonR) ribbonR.rotation.set(0.28 + 0.32 * hitPulse, 0, -0.22 - 0.18 * hitPulse);
+      bladeFlare = hitPulse * 0.65;
+      auraPulse = 0.22 + hitPulse * 0.58;
+    } else if (mode === 'work_gather') {
+      // sw235: 主城采药俯身采撷动作（半蹲轻俯 + 双手交替采摘）
+      const p1 = Math.sin(t * 3.4);
+      const p2 = Math.cos(t * 3.4);
+      if (bodyPivot) {
+        bodyPivot.position.set(0, -0.22 + Math.abs(p1) * 0.03, 0.06);
+        bodyPivot.rotation.set(0.12, p1 * 0.08, 0);
+      }
+      if (torsoGroup) {
+        torsoGroup.position.set(0, 0.96, 0);
+        torsoGroup.rotation.set(0.42 + p2 * 0.05, p1 * 0.12, 0);
+      }
+      if (headGroup) headGroup.rotation.set(0.24, -p1 * 0.10, 0);
+      if (leftLeg) leftLeg.rotation.set(-0.52, 0.10, -0.08);
+      if (rightLeg) rightLeg.rotation.set(0.44, -0.10, 0.08);
+      if (leftArm) leftArm.rotation.set(-0.92 + p1 * 0.28, 0.32, 0.16);
+      if (rightArm) rightArm.rotation.set(-0.88 - p1 * 0.28, -0.28, -0.16);
+      if (heldSwordAnchor) heldSwordAnchor.visible = false;
+      if (cloakGroup) cloakGroup.rotation.set(0.28 + Math.sin(t * 2.2) * 0.05, 0, 0);
+      if (ribbonL) ribbonL.rotation.set(0.24, 0, 0.18 + p1 * 0.08);
+      if (ribbonR) ribbonR.rotation.set(0.24, 0, -0.18 - p1 * 0.08);
+      auraPulse = 0.24 + Math.max(0, p1) * 0.22;
+    } else if (mode === 'work_fish') {
+      // sw235: 主城临水垂钓动作（从容执竿 + 周期轻提鱼竿）
+      const cyc = (t * 0.34) % 1.0;
+      const tug = (cyc > 0.72 && cyc < 0.92) ? Math.sin(((cyc - 0.72) / 0.20) * Math.PI) : 0;
+      if (bodyPivot) {
+        bodyPivot.position.set(0, -0.04 + breath * 0.015, 0);
+        bodyPivot.rotation.set(-0.06 * tug, 0.12, 0);
+      }
+      if (torsoGroup) {
+        torsoGroup.position.set(0, 1.00 + breath * 0.012, 0);
+        torsoGroup.rotation.set(0.08 - 0.18 * tug, 0.08, 0);
+      }
+      if (headGroup) headGroup.rotation.set(0.14 - 0.12 * tug, -0.06, 0);
+      if (leftLeg) leftLeg.rotation.set(-0.14, 0.08, -0.05);
+      if (rightLeg) rightLeg.rotation.set(0.16, -0.08, 0.05);
+      if (leftArm) leftArm.rotation.set(-0.82 - 0.56 * tug + breath * 0.04, 0.34, 0.18);
+      if (rightArm) rightArm.rotation.set(-0.88 - 0.62 * tug + breath * 0.04, -0.28, -0.16);
+      if (heldSwordAnchor) heldSwordAnchor.visible = false;
+      if (cloakGroup) cloakGroup.rotation.set(0.16 + Math.sin(t * 2.0) * 0.04, 0, 0);
+      if (ribbonL) ribbonL.rotation.set(0.18 + Math.sin(t * 2.4) * 0.08, 0, 0.18);
+      if (ribbonR) ribbonR.rotation.set(0.18 + Math.cos(t * 2.4) * 0.08, 0, -0.18);
+      auraPulse = 0.18 + tug * 0.38;
+    } else if (mode === 'work_alchemy' || mode === 'work_cook') {
+      // sw235: 主城炼丹控火 / 灵膳烹煮专属手诀与翻勺动作
+      const isCook = mode === 'work_cook';
+      const sw = Math.sin(t * (isCook ? 4.4 : 2.6));
+      const cw = Math.cos(t * (isCook ? 4.4 : 2.6));
+      if (bodyPivot) {
+        bodyPivot.position.set(0, breath * 0.016, 0);
+        bodyPivot.rotation.set(0, sw * 0.06, 0);
+      }
+      if (torsoGroup) {
+        torsoGroup.position.set(0, 1.00 + breath * 0.015, 0);
+        torsoGroup.rotation.set(isCook ? 0.14 : 0.06, sw * 0.09, 0);
+      }
+      if (headGroup) headGroup.rotation.set(0.12 + breath * 0.02, -sw * 0.06, 0);
+      if (leftLeg) leftLeg.rotation.set(-0.10, 0.06, -0.05);
+      if (rightLeg) rightLeg.rotation.set(0.10, -0.06, 0.05);
+      if (isCook) {
+        if (leftArm) leftArm.rotation.set(-0.78 + sw * 0.10, 0.34, 0.22);
+        if (rightArm) rightArm.rotation.set(-0.92 + sw * 0.36, -0.22 + cw * 0.16, -0.18);
+      } else {
+        // 炼丹双掌画圆控炉火
+        if (leftArm) leftArm.rotation.set(-1.02 + sw * 0.22, 0.42 + cw * 0.22, 0.26);
+        if (rightArm) rightArm.rotation.set(-1.02 - sw * 0.22, -0.42 + cw * 0.22, -0.26);
+      }
+      if (heldSwordAnchor) heldSwordAnchor.visible = false;
+      if (cloakGroup) cloakGroup.rotation.set(0.24 + Math.sin(t * 4.2) * 0.06, 0, 0);
+      if (ribbonL) ribbonL.rotation.set(0.32 + Math.sin(t * 4.8) * 0.10, 0, 0.26);
+      if (ribbonR) ribbonR.rotation.set(0.32 + Math.cos(t * 4.8) * 0.10, 0, -0.26);
+      auraPulse = 0.38 + Math.abs(sw) * 0.28;
+    } else if (mode === 'work_talisman' || mode === 'work_treasure') {
+      // sw235: 主城制符画箓 / 勘舆寻宝专属指诀推演动作
+      const s1 = Math.sin(t * 3.8);
+      const s2 = Math.sin(t * 7.6);
+      if (bodyPivot) {
+        bodyPivot.position.set(0, breath * 0.015, 0);
+        bodyPivot.rotation.set(0, s1 * 0.05, 0);
+      }
+      if (torsoGroup) {
+        torsoGroup.position.set(0, 1.00, 0);
+        torsoGroup.rotation.set(0.10, s1 * 0.08, 0);
+      }
+      if (headGroup) headGroup.rotation.set(0.14, s1 * 0.08, 0);
+      if (leftLeg) leftLeg.rotation.set(-0.08, 0.05, -0.04);
+      if (rightLeg) rightLeg.rotation.set(0.08, -0.05, 0.04);
+      // 左手托符纸/罗盘，右手凌空画符推演
+      if (leftArm) leftArm.rotation.set(-0.92, 0.52, 0.22);
+      if (rightArm) rightArm.rotation.set(-1.18 + s2 * 0.22, -0.24 + s1 * 0.42, -0.22 - s1 * 0.18);
+      if (heldSwordAnchor) heldSwordAnchor.visible = false;
+      if (cloakGroup) cloakGroup.rotation.set(0.18 + Math.sin(t * 3.0) * 0.05, 0, 0);
+      if (ribbonL) ribbonL.rotation.set(0.24, 0, 0.22 + s1 * 0.08);
+      if (ribbonR) ribbonR.rotation.set(0.24, 0, -0.22 + s1 * 0.08);
+      auraPulse = 0.34 + Math.abs(s2) * 0.26;
+    } else if (mode === 'work_meditate') {
+      // sw235: 主城静室吐纳打坐（盘膝凌空微浮 + 结印吐纳 + 灵气环绕）
+      const medBreath = Math.sin(t * 1.85);
+      if (bodyPivot) {
+        bodyPivot.position.set(0, 0.24 + medBreath * 0.075, 0);
+        bodyPivot.rotation.set(0, Math.sin(t * 0.7) * 0.04, 0);
+      }
+      if (torsoGroup) {
+        torsoGroup.position.set(0, 0.94 + medBreath * 0.018, 0);
+        torsoGroup.rotation.set(-0.03 + medBreath * 0.015, 0, 0);
+      }
+      if (headGroup) headGroup.rotation.set(0.06 - medBreath * 0.02, 0, 0);
+      if (leftLeg) leftLeg.rotation.set(-1.18, 0.48, -0.42);
+      if (rightLeg) rightLeg.rotation.set(-1.18, -0.48, 0.42);
+      if (leftArm) leftArm.rotation.set(-0.72 + medBreath * 0.03, 0.56, 0.28);
+      if (rightArm) rightArm.rotation.set(-0.72 + medBreath * 0.03, -0.56, -0.28);
+      if (heldSwordAnchor) heldSwordAnchor.visible = false;
+      if (rideSwordAnchor) {
+        rideSwordAnchor.visible = true;
+        rideSwordAnchor.position.set(Math.cos(t * 1.1) * 0.78, 0.72 + medBreath * 0.08, Math.sin(t * 1.1) * 0.78);
+        rideSwordAnchor.rotation.set(0.18, -t * 1.1 + Math.PI * 0.5, 0.12);
+        rideSwordAnchor.scale.set(0.88, 0.88, 0.88);
+      }
+      if (cloakGroup) cloakGroup.rotation.set(0.28 + medBreath * 0.06, 0, 0);
+      if (ribbonL) ribbonL.rotation.set(0.36 + Math.sin(t * 2.2) * 0.12, 0, 0.34 + medBreath * 0.08);
+      if (ribbonR) ribbonR.rotation.set(0.36 + Math.cos(t * 2.2) * 0.12, 0, -0.34 - medBreath * 0.08);
+      if (piboGroup) piboGroup.rotation.set(0.14 + medBreath * 0.04, 0, 0);
+      if (piboArch) piboArch.position.y = 0.08 + medBreath * 0.03;
+      if (ud.coatSkirtGroup) ud.coatSkirtGroup.scale.set(1.16, 0.82, 1.16);
+      auraPulse = 0.48 + (medBreath * 0.5 + 0.5) * 0.36;
     } else {
       // idle 待机：从容吐纳呼吸、衣带轻拂；持剑境右手斜持长剑，御剑境负手剑指悬立飞剑之上
       if (bodyPivot) {
