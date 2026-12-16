@@ -12168,7 +12168,7 @@ body:not(.web-world-body) .boss-banner .boss-meter-panel {
   text-align: left;
 }
 .adv-crest-title {
-  color: #fae8be;
+  color: #fae8be !important;
   font-size: 12.5px;
   font-weight: 800;
   letter-spacing: 1px;
@@ -12176,7 +12176,7 @@ body:not(.web-world-body) .boss-banner .boss-meter-panel {
   white-space: nowrap;
 }
 .adv-crest-sub {
-  color: #a4d2c0;
+  color: #a4d2c0 !important;
   font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.3px;
@@ -12184,11 +12184,11 @@ body:not(.web-world-body) .boss-banner .boss-meter-panel {
   white-space: nowrap;
 }
 
-/* 手机端「山海奇遇」玉简浮标（常规 & 轻量卡牌模式均醒目帅气且绝不压住右上按钮） */
+/* 手机端「山海奇遇」玉简浮标（置于顶栏下方清朗空域，绝不压住居中地点胶囊与右上切换钮） */
 body:not(.web-world-body) #btn-adventure-pill.adventure-float-btn,
 body:not(.web-world-body) #sword-stage.is-card-lite #btn-adventure-pill.adventure-float-btn {
   position: absolute !important;
-  top: 7px !important;
+  top: 44px !important;
   left: 10px !important;
   right: auto !important;
   z-index: 12 !important;
