@@ -3036,6 +3036,7 @@ def _resolve_single_spell_cast(
     pow_pts = int((el_rec.get("refine") or {}).get("power", 0))
 
     dmg_mult = float(sp["mult"]) * (1.0 + 0.08 * (rank - 1))
+    dmg_mult *= max(1.0, float(stats.get("sword_art_mult", 1.0)))
     dmg_mult *= (1.0 + 0.005 * el_lv + 0.03 * pow_pts)
     if el == primary:
         dmg_mult *= 1.20
@@ -3160,6 +3161,7 @@ def _resolve_single_spell_cast(
     trial_outcome_res = None
     in_tower_cast = isinstance(st.get("endless_active"), dict) and st["endless_active"].get("mode") == "tower"
     if (st.get("boss_battle") or in_tower_cast) and award_per_cast_xp:
+        st["sword_intent_charge"] = min(100, int(st.get("sword_intent_charge", 0)) + (8 if is_basic else 12))
         bres = engine._deal_damage(final_dmg, is_ult=False, cast_element=el)
         killed = bool(bres.get("killed"))
         if bres.get("trial_outcome"):
@@ -4783,19 +4785,21 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 "combat_xp_pct": 0, "combat_xp_until": 0.0,
                 "cult_exp_pct": 0, "cult_exp_until": 0.0,
             })
-            dur = float(spec.get("duration_sec", 1800.0))
+            dur_mult_map = {"inferior": 0.67, "common": 1.0, "uncommon": 1.17, "rare": 1.34, "epic": 1.67, "legendary": 2.0}
+            dur = float(spec.get("duration_sec", 1800.0)) * float(dur_mult_map.get(q_used, 1.0))
+            dur_min = max(10, int(round(dur / 60.0)))
             base_pct = float(spec.get("buff_pct", 15))
             eff_pct = int(round(base_pct * (1.0 if q_m <= 1.0 else min(1.35, 1.0 + (q_m - 1.0) * 0.25))))
             if f_type == "combat_xp":
                 fb["combat_xp_pct"] = eff_pct
                 fb["combat_xp_until"] = now + dur
-                extra["food_buff"] = {"type": "combat_xp", "pct": eff_pct, "minutes": int(dur // 60)}
-                return True, f"享用灵膳「{spec['name']}」，30分钟内实战五行剑艺经验 +{eff_pct}%！", extra
+                extra["food_buff"] = {"type": "combat_xp", "pct": eff_pct, "minutes": dur_min}
+                return True, f"享用灵膳「{spec['name']}」，{dur_min}分钟内实战五行剑艺经验 +{eff_pct}%！", extra
             if f_type == "cult_exp":
                 fb["cult_exp_pct"] = eff_pct
                 fb["cult_exp_until"] = now + dur
-                extra["food_buff"] = {"type": "cult_exp", "pct": eff_pct, "minutes": int(dur // 60)}
-                return True, f"享用灵膳「{spec['name']}」，30分钟内吐纳与行中修修为 +{eff_pct}%！", extra
+                extra["food_buff"] = {"type": "cult_exp", "pct": eff_pct, "minutes": dur_min}
+                return True, f"享用灵膳「{spec['name']}」，{dur_min}分钟内吐纳与行中修修为 +{eff_pct}%！", extra
             raise ValueError(f"「{spec['name']}」效果未定义")
 
         if cat in ("pill_hp", "pill_mp"):

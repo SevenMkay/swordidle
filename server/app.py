@@ -5318,9 +5318,10 @@ class SwordWorldEngine:
                 slot="剑格内丹",
                 affix_summary=core_obj.get("effect_name") or _IC.core_stat_summary(core_obj),
             )
-        if announce and r_num >= 5:
+        if announce and r_num >= 4:
             eff_tag = f"（特效【{core_obj['effect_name']}】）" if core_obj.get("effect_name") else ""
-            self._log(f"🌟 惊世奇缘！斩获{core_obj['rarity_label']}内丹「{core_obj['name']}」{eff_tag}，可镶嵌至引仙剑【剑格】！")
+            prefix_ico = "🌟 惊世奇缘！" if r_num >= 5 else "💎 斩获剑格内丹！"
+            self._log(f"{prefix_ico}获得{core_obj['rarity_label']}内丹「{core_obj['name']}」{eff_tag}，已存入【修行→锻剑→剑格内丹匣】（非灵仓丹药）！")
         return core_obj
 
     def _count_recovery_hp_pills(self, st: dict | None = None) -> int:
@@ -7901,7 +7902,7 @@ class SwordWorldEngine:
         if bb_now:
             interval = max(0.85, 1.35 / (1.0 + min(0.60, float(stats["atk_speed"]) / 160.0)))
         else:
-            base_interval = 1.2 if st.get("endless_active") else MOB_BASE_INTERVAL
+            base_interval = 0.95 if st.get("endless_active") else MOB_BASE_INTERVAL
             interval = base_interval / (1.0 + min(0.80, float(stats["atk_speed"]) / 160.0))
         if not force_hit and not is_boss_or_trial and now < float(st.get("next_mob_ts", 0.0)):
             return
@@ -7917,12 +7918,33 @@ class SwordWorldEngine:
         boss_ended = False
         passive_idle_tick = (not force_hit) and (not st.get("boss_battle")) and (not st.get("endless_active"))
         area_now = AREAS.get(st["area"], AREAS["0:稻草人"])
-        is_boss_or_elite = bool(st.get("boss_battle")) or bool(area_now.get("elite"))
+        is_boss_or_elite = bool(st.get("boss_battle")) or bool(st.get("endless_active")) or bool(area_now.get("elite"))
+        xx_ai_t = (_XX_ENG.ensure_xx_state(st).get("combat_ai") or {})
+        auto_ult_on = bool(xx_ai_t.get("auto_ult", True))
         for _ in range(min(rounds, max_rounds)):
             if st.get("resting") and not force_hit:
                 break
-            hit = self._roll_basic_slash(stats, is_boss_or_elite=is_boss_or_elite)
-            res = self._deal_damage(hit["dmg"], passive_idle=passive_idle_tick, stats=stats)
+            if (
+                is_boss_or_trial
+                and auto_ult_on
+                and int(st.get("realm_stage", 0)) >= 1
+                and int(st.get("sword_intent_charge", 0)) >= 100
+                and (now - float(st.get("last_ult_ts", 0.0))) >= 1.2
+            ):
+                st["last_ult_ts"] = now
+                st["ult_casts"] = int(st.get("ult_casts", 0)) + 1
+                st["sword_intent_charge"] = 0
+                school_au = self._active_school()
+                ult_au = school_au["skills"]["ult"]
+                set_au = self._active_set_bonuses()["totals"]
+                u_dmg = max(1, int(stats["dc_max"] * float(ult_au.get("mult", 4.8)) * (1.0 + float(set_au["ult_dmg_pct"]) / 100.0) * random.uniform(0.95, 1.05)))
+                if school_au["id"] == "mage_ctrl":
+                    u_dmg = int(u_dmg * max(1.5, float(stats["crit_dmg"]) / 100.0))
+                self._heal_player_hp(stats, heal_pct=float(ult_au.get("heal_pct", 0.0)) + float(set_au["ult_heal_pct"]), shield_pct=float(ult_au.get("shield_pct", 0.0)))
+                res = self._deal_damage(u_dmg, is_ult=True, stats=stats)
+            else:
+                hit = self._roll_basic_slash(stats, is_boss_or_elite=is_boss_or_elite)
+                res = self._deal_damage(hit["dmg"], passive_idle=passive_idle_tick, stats=stats)
             if res.get("is_boss") and (res.get("killed") or res.get("timeout")):
                 boss_ended = True
                 break
