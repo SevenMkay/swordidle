@@ -12150,7 +12150,7 @@ body:not(.web-world-body) .boss-banner .boss-meter-panel {
   border-radius: 4px;
   border: 1px solid rgba(250, 218, 148, 0.72);
   background: linear-gradient(145deg, #c73c28 0%, #8b1e13 100%);
-  color: #fff8e6;
+  color: #fff8e6 !important;
   font-family: var(--serif, Georgia, serif);
   font-size: 13px;
   font-weight: 800;
