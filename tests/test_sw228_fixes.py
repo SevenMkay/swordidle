@@ -55,26 +55,38 @@ def test_adventure_loot_gives_real_gear_not_ore():
     print("PASS test_adventure_loot_gives_real_gear_not_ore:", gear["name"], gear["slot"], gear["aff_tier_name"], "score=", gear["score"])
 
 
-def test_adventure_smith_balanced_at_low_and_high_forge_lv():
-    # Low forge_lv <= 8 -> full +1 level
-    eng1, st1, _ = _make_engine()
-    st1["flying_sword"]["forge_lv"] = 4
-    st1["flying_sword"]["temper_exp"] = 0
-    st1["active_adventure"] = "adv_smith"
-    eng1.action({"action": "adventure_choose", "adventure_id": "adv_smith", "choice": 0})
-    assert st1["flying_sword"]["forge_lv"] == 5, f"Expected lv 4->5, got {st1['flying_sword']}"
+def test_adventure_smith_balanced_and_rate_capped():
+    # sw229: 1h regen, max cap 6, existing 30 clamped cleanly to 6
+    eng0, st0, _ = _make_engine()
+    assert game_app.ADVENTURE_CHARGE_CAP == 6
+    assert game_app.ADVENTURE_REGEN_SEC == 3600.0
+    st0["adventure_charges"] = 30
+    eng0._tick_adventure_charges(now=time.time())
+    assert st0["adventure_charges"] == 6, f"Expected cap clamp to 6, got {st0['adventure_charges']}"
 
-    # High forge_lv >= 9 -> ~40% temper_exp instead of infinite free +1
-    eng2, st2, _ = _make_engine()
-    st2["flying_sword"]["forge_lv"] = 16
-    st2["flying_sword"]["temper_exp"] = 0
-    st2["active_adventure"] = "adv_smith"
-    need16 = XX._sword_temper_need(16)
-    eng2.action({"action": "adventure_choose", "adventure_id": "adv_smith", "choice": 0})
-    assert st2["flying_sword"]["forge_lv"] == 16, f"Expected lv 16 with 40% exp, got {st2['flying_sword']}"
-    ratio = st2["flying_sword"]["temper_exp"] / need16
-    assert 0.38 <= ratio <= 0.42, f"Expected ~40% progress, got {ratio:.3f}"
-    print("PASS test_adventure_smith_balanced_at_low_and_high_forge_lv: high ratio=", round(ratio, 3))
+    # Accumulates 1 per hour up to 6
+    st0["adventure_charges"] = 1
+    t0 = time.time()
+    st0["adventure_next_at"] = t0 + 3600.0
+    eng0._tick_adventure_charges(now=t0 + 3600.0 * 3 + 10.0)
+    assert st0["adventure_charges"] == 4, f"Expected 1 + 3 = 4 after 3h, got {st0['adventure_charges']}"
+
+    # adv_smith weight is drastically lowered (~1.27%)
+    smith = next(a for a in game_app.ADVENTURE_POOL if a["id"] == "adv_smith")
+    assert float(smith.get("weight", 1.0)) <= 0.25 and smith.get("rare") is True
+
+    # adv_smith grants 10% forge temper_exp (both low & high forge_lv)
+    for lv in (4, 16):
+        eng, st, _ = _make_engine()
+        st["flying_sword"]["forge_lv"] = lv
+        st["flying_sword"]["temper_exp"] = 0
+        st["active_adventure"] = "adv_smith"
+        need = XX._sword_temper_need(lv)
+        eng.action({"action": "adventure_choose", "adventure_id": "adv_smith", "choice": 0})
+        assert st["flying_sword"]["forge_lv"] == lv
+        ratio = st["flying_sword"]["temper_exp"] / need
+        assert 0.09 <= ratio <= 0.11, f"Expected ~10% progress at lv {lv}, got {ratio:.3f}"
+    print("PASS test_adventure_smith_balanced_and_rate_capped: cap=6, 1h/chg, smith_weight=", smith["weight"], "smith_pct=10%")
 
 
 def test_retreat_recovery_auto_resumes_original_hunt():
@@ -128,7 +140,7 @@ def test_manual_schedule_change_clears_retreat_resume():
 if __name__ == "__main__":
     test_forge_feed_all_no_500_cap_and_fair_xp()
     test_adventure_loot_gives_real_gear_not_ore()
-    test_adventure_smith_balanced_at_low_and_high_forge_lv()
+    test_adventure_smith_balanced_and_rate_capped()
     test_retreat_recovery_auto_resumes_original_hunt()
     test_manual_schedule_change_clears_retreat_resume()
     print("ALL_SW228_TESTS_PASSED")

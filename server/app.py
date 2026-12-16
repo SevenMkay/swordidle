@@ -1087,6 +1087,9 @@ ALLY_ROSTER = [
     {"id": "ally_pheal", "name": "素心剑姑", "spec_id": "priest_heal", "bio": "青莲灵泉润泽全队，稳守长线挂机", "learned_formations": ["liangyi", "sancai", "sixiang", "wuxing", "beidou"]},
 ]
 
+ADVENTURE_REGEN_SEC = 3600.0
+ADVENTURE_CHARGE_CAP = 6
+
 ADVENTURE_POOL = [
     {
         "id": "adv_stele", "title": "古剑残碑", "tag": "剑意悟道",
@@ -1129,10 +1132,10 @@ ADVENTURE_POOL = [
         ],
     },
     {
-        "id": "adv_smith", "title": "醉酒老铁匠", "tag": "神匠奇缘",
+        "id": "adv_smith", "title": "醉酒老铁匠", "tag": "稀世神匠", "rare": True, "weight": 0.18,
         "desc": "古炉旁一位赤膊老匠正抱着酒葫芦酣睡，瞥见你的本命剑眼睛一亮：『好胚子！借老夫敲一锤？』",
         "choices": [
-            {"label": "🔨 请老匠挥锤免费铸剑", "hint": "本命剑灵韵大涨（低阶直破+1，高阶+40%进度）", "effect": {"free_forge": 1, "spirit": 120}},
+            {"label": "🔨 请老匠挥锤淬剑", "hint": "本命剑铸阶灵韵 +10% 进度", "effect": {"free_forge": 1, "spirit": 120}},
             {"label": "📜 虚心讨教淬火秘诀", "hint": "剑灵+170 · 灵金+280", "effect": {"spirit": 170, "gold": 280}},
         ],
     },
@@ -1735,11 +1738,11 @@ class SwordWorldEngine:
             "party_allies": [],
             "last_offline_claim_ts": time.time(),
             "sword_drawn": False,
-            "adventure_charges": 3,
+            "adventure_charges": 1,
             "adventure_daily_day": time.strftime("%Y-%m-%d"),
             "adventure_daily_earned": 0,
             "adventure_daily_done": 0,
-            "adventure_next_at": time.time() + random.uniform(1800.0, 3000.0),
+            "adventure_next_at": time.time() + ADVENTURE_REGEN_SEC,
             "active_adventure": None,
             "adventures_done": 0,
             "forge_crits": 0,
@@ -1936,11 +1939,11 @@ class SwordWorldEngine:
                 st.setdefault("party_allies", [])
                 st.setdefault("last_offline_claim_ts", time.time())
                 st.setdefault("sword_drawn", True)
-                st.setdefault("adventure_charges", 3)
+                st.setdefault("adventure_charges", 1)
                 st.setdefault("adventure_daily_day", time.strftime("%Y-%m-%d"))
                 st.setdefault("adventure_daily_earned", 0)
                 st.setdefault("adventure_daily_done", 0)
-                st.setdefault("adventure_next_at", time.time() + random.uniform(1800.0, 3000.0))
+                st.setdefault("adventure_next_at", time.time() + ADVENTURE_REGEN_SEC)
                 st.setdefault("active_adventure", None)
                 st.setdefault("adventures_done", 0)
                 st.setdefault("forge_crits", 0)
@@ -7804,35 +7807,46 @@ class SwordWorldEngine:
         }
 
     def _tick_adventure_charges(self, now: float | None = None) -> None:
-        """Phase 3: 3-Day Accumulating Adventure Charge Pool (cap = 30, regen 1 every ~40 min; never wastes offline days!)."""
+        """sw229: 1-hour accumulable Adventure Charge Pool (regen 1 per 3600s, cap = 6)."""
         ts = time.time() if now is None else float(now)
         st = self.state
+        cap = ADVENTURE_CHARGE_CAP
+        step = ADVENTURE_REGEN_SEC
         today = time.strftime("%Y-%m-%d", time.localtime(ts))
         if st.get("adventure_daily_day") != today:
             st["adventure_daily_day"] = today
             st["adventure_daily_earned"] = 0
             st["adventure_daily_done"] = 0
             if float(st.get("adventure_next_at", 0.0)) <= ts:
-                st["adventure_next_at"] = ts + 2400.0
+                st["adventure_next_at"] = ts + step
 
         st.setdefault("adventure_daily_earned", 0)
         st.setdefault("adventure_daily_done", 0)
+        cur_charges = max(0, int(st.get("adventure_charges", 0)))
+        if cur_charges > cap:
+            cur_charges = cap
+            st["adventure_charges"] = cap
+
         next_at = float(st.get("adventure_next_at", 0.0))
         if next_at <= 0.0:
-            next_at = ts + 2400.0
+            next_at = ts + step
             st["adventure_next_at"] = next_at
 
-        cap = 30
         if ts >= next_at:
-            cur_charges = int(st.get("adventure_charges", 0))
             if cur_charges < cap:
-                gained = max(1, int((ts - next_at) // 2400.0) + 1)
+                gained = max(1, int((ts - next_at) // step) + 1)
                 add_c = min(cap - cur_charges, gained)
                 st["adventure_charges"] = cur_charges + add_c
                 st["adventure_daily_earned"] = int(st.get("adventure_daily_earned", 0)) + add_c
-                next_at = ts + 2400.0
+                # Keep fractional progress aligned to hourly intervals when still below cap
+                if cur_charges + add_c >= cap:
+                    next_at = ts + step
+                else:
+                    next_at = next_at + gained * step
+                    if next_at <= ts:
+                        next_at = ts + step
             else:
-                next_at = ts + 2400.0
+                next_at = ts + step
         st["adventure_next_at"] = next_at
 
     def tick(self, force_hit: bool = False) -> None:
@@ -9203,9 +9217,12 @@ class SwordWorldEngine:
                     return self.snapshot(), f"奇遇卷轴已展开：「{spec['title']}」", extra
             charges = int(st.get("adventure_charges", 0))
             if charges <= 0:
-                raise ValueError("当前奇遇令已用尽，每 30~50 分钟自动凝聚 1 枚（每日上限 10 枚）！")
+                raise ValueError(f"当前奇遇令已用尽，每 1 小时自动凝聚 1 枚（最多可累积 {ADVENTURE_CHARGE_CAP} 枚）！")
             st["adventure_charges"] = charges - 1
-            spec = random.choice(ADVENTURE_POOL)
+            if charges >= ADVENTURE_CHARGE_CAP:
+                st["adventure_next_at"] = time.time() + ADVENTURE_REGEN_SEC
+            weights = [max(0.01, float(a.get("weight", 1.0))) for a in ADVENTURE_POOL]
+            spec = random.choices(ADVENTURE_POOL, weights=weights, k=1)[0]
             st["active_adventure"] = spec["id"]
             extra["adventure"] = spec
             issue = f"📜 山海奇遇降临：「{spec['title']}」！"
@@ -9256,11 +9273,11 @@ class SwordWorldEngine:
                 st["wield_seconds"] = float(st.get("wield_seconds", 0.0)) + float(eff["wield_add"])
                 parts.append(f"运剑+{int(eff['wield_add'])}s")
             if eff.get("free_forge"):
-                # sw228: 老铁匠奇遇改为注入丰厚铸剑灵韵（forge_lv<=8 直破+1，高阶注入 40% 进度），与万材淬剑平衡共存
+                # sw229: 稀世老铁匠奇遇统一注入当前铸阶 10% 灵韵进度，保持克制且稀有
                 lv_cur = max(0, int(fs.get("forge_lv", 0)))
                 need_cur = _XX_ENG._sword_temper_need(lv_cur)
                 cnt_ff = max(1, int(eff["free_forge"]))
-                add_tp = (need_cur * cnt_ff) if lv_cur <= 8 else max(600, int(round(need_cur * 0.40 * cnt_ff)))
+                add_tp = max(60, int(round(need_cur * 0.10 * cnt_ff)))
                 cur_tp = max(0, int(fs.get("temper_exp", 0))) + add_tp
                 leveled_ff = 0
                 while cur_tp >= _XX_ENG._sword_temper_need(lv_cur):
@@ -9270,9 +9287,9 @@ class SwordWorldEngine:
                 fs["forge_lv"] = lv_cur
                 fs["temper_exp"] = cur_tp
                 if leveled_ff > 0:
-                    parts.append(f"铸剑灵韵+{add_tp}（本命剑突破至+{lv_cur}！）")
+                    parts.append(f"铸剑灵韵+{add_tp}（+10%进度 · 本命剑突破至+{lv_cur}！）")
                 else:
-                    parts.append(f"铸剑灵韵+{add_tp}（进度 {cur_tp}/{_XX_ENG._sword_temper_need(lv_cur)}）")
+                    parts.append(f"铸剑灵韵+{add_tp}（+10%进度 · {cur_tp}/{_XX_ENG._sword_temper_need(lv_cur)}）")
             if eff.get("loot_tier"):
                 # sw228: 奇遇承诺赐予「法宝」时，真正生成一件同境界高品成品法宝入剑匣（不再误走怪物掉材 _spawn_loot 变矿石）
                 r_gt = int(_gear_tier_for_stage(r_stage)["tier"])
@@ -11528,13 +11545,14 @@ class SwordWorldEngine:
                 "sword_evolution": self._evolution_info(),
                 "sword_drawn": bool(st.get("sword_drawn", True)),
                 "adventures": {
-                    "charges": int(st.get("adventure_charges", 0)),
-                    "max_charges": 30,
+                    "charges": min(ADVENTURE_CHARGE_CAP, max(0, int(st.get("adventure_charges", 0)))),
+                    "max_charges": ADVENTURE_CHARGE_CAP,
                     "done": int(st.get("adventures_done", 0)),
                     "daily_done": int(st.get("adventure_daily_done", 0)),
                     "daily_earned": int(st.get("adventure_daily_earned", 0)),
-                    "daily_max": 30,
-                    "next_in_sec": 0 if int(st.get("adventure_daily_earned", 0)) >= 10 else max(0, int(float(st.get("adventure_next_at", 0.0)) - now)),
+                    "daily_max": ADVENTURE_CHARGE_CAP,
+                    "regen_sec": int(ADVENTURE_REGEN_SEC),
+                    "next_in_sec": 0 if int(st.get("adventure_charges", 0)) >= ADVENTURE_CHARGE_CAP else max(0, int(float(st.get("adventure_next_at", 0.0)) - now)),
                     "active": next((a for a in ADVENTURE_POOL if a["id"] == st.get("active_adventure")), None),
                 },
                 "class_talent": {
