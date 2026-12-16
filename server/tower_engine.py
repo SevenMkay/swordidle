@@ -264,10 +264,10 @@ def get_floor_spec(floor: int) -> dict[str, Any]:
     stg, r_label = floor_stage_and_realm(f)
     el_id, el_cn = ELEMENTS_SEQ[(f - 1) % len(ELEMENTS_SEQ)]
 
-    # Hard scaling curve: smooth exponential-polynomial aligned to high-difficulty Stage 2..9 checks
-    # 1F ~ 1,500 HP / 16 ATK; 10F Boss ~ 11,000 HP / 52 ATK; 25F ~ 60k HP; 50F Boss ~ 520k HP; 100F Boss ~ 14M HP
-    base_hp = 1350.0 * (1.095 ** (f - 1)) * (1.0 + 0.012 * f)
-    base_atk = 15.0 * (1.052 ** (f - 1)) * (1.0 + 0.006 * f)
+    # Hard scaling curve calibrated for Stage 2..9 endgame (100F Boss ~ 2.28M HP, clearable within 60s 天威压制)
+    # 1F ~ 1,366 HP; 10F Boss ~ 6,130 HP; 50F Boss ~ 90k HP; 80F Boss ~ 635k HP; 100F Boss ~ 2.28M HP
+    base_hp = 1350.0 * (1.060 ** (f - 1)) * (1.0 + 0.012 * f)
+    base_atk = 15.0 * (1.046 ** (f - 1)) * (1.0 + 0.006 * f)
 
     hp_mult = 2.40 if ftype == "boss" else (1.55 if ftype == "elite" else 1.0)
     atk_mult = 1.42 if ftype == "boss" else (1.24 if ftype == "elite" else 1.0)

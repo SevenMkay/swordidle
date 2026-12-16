@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import math
+import os
 import random
 import secrets
 import threading
@@ -744,6 +745,7 @@ def add_item(
     qty: int = 1,
     quality: str = "common",
     prefer_warehouse: bool | None = None,
+    allow_warehouse_overflow: bool = True,
 ) -> dict:
     """Add item to warehouse (auto-direct for gathered/crafting materials) or inventory."""
     qty = max(0, int(qty))
@@ -794,7 +796,7 @@ def add_item(
     if can_inv > 0:
         inv[key] = cur_inv_qty + can_inv
     placed_wh = 0
-    if to_wh > 0 and (key in wh or wh_used_slots(xx) < wh_cap):
+    if allow_warehouse_overflow and to_wh > 0 and (key in wh or wh_used_slots(xx) < wh_cap):
         wh[key] = int(wh.get(key, 0)) + to_wh
         placed_wh = to_wh
     return {"to_inv": can_inv, "to_wh": placed_wh, "overflowed": to_wh > 0}
@@ -1077,16 +1079,36 @@ def _effective_item_craft_pref(xx: dict, item_id: str, global_pref: str | None =
     return _normalize_craft_pref(global_pref if global_pref is not None else xx.get("craft_quality_pref"))
 
 
-def _consume_item_by_pref(xx: dict, item_id: str, qty: int, pref: str | None = None) -> list[tuple[str, int]]:
+def _consume_item_by_pref(
+    xx: dict,
+    item_id: str,
+    qty: int,
+    pref: str | None = None,
+    strict: bool = False,
+) -> list[tuple[str, int]]:
     """Consume qty of item_id respecting per-item quality pref, global pref, and lock protection."""
+    need_req = max(0, int(qty))
     p = _effective_item_craft_pref(xx, item_id, pref)
     if p in CAT.QUALITIES:
-        return consume_item(xx, item_id, qty=qty, quality=p, include_warehouse=True, respect_locks=True)
+        taken_q = consume_item(xx, item_id, qty=need_req, quality=p, include_warehouse=True, respect_locks=True)
+        if strict and sum(int(c) for _, c in taken_q) < need_req:
+            nm = (CAT.ITEMS.get(item_id) or {}).get("name", item_id)
+            raise ValueError(f"「{nm}」未锁定库存不足（当前品质筛选：{CAT.QUALITIES[p]['name']}）")
+        return taken_q
     if p == "low":
-        return consume_item(xx, item_id, qty=qty, quality=None, include_warehouse=True, respect_locks=True)
+        taken_l = consume_item(xx, item_id, qty=need_req, quality=None, include_warehouse=True, respect_locks=True)
+        if strict and sum(int(c) for _, c in taken_l) < need_req:
+            nm = (CAT.ITEMS.get(item_id) or {}).get("name", item_id)
+            raise ValueError(f"「{nm}」未锁定库存不足")
+        return taken_l
     # p == "high": highest quality first (legendary -> epic -> rare -> uncommon -> common -> inferior)
-    need = max(0, int(qty))
-    if need <= 0 or count_item(xx, item_id, include_warehouse=True, respect_locks=True) < need:
+    need = need_req
+    if need <= 0:
+        return []
+    if count_item(xx, item_id, include_warehouse=True, respect_locks=True) < need:
+        if strict:
+            nm = (CAT.ITEMS.get(item_id) or {}).get("name", item_id)
+            raise ValueError(f"「{nm}」未锁定库存不足")
         return []
     skip_locked = not bool(xx.get("allow_consume_locked", False))
     locked_keys = _locked_item_keys(xx) if skip_locked else set()
@@ -1652,6 +1674,12 @@ class _MaidenEventManager:
             m_st = xx.get("maiden") or {}
             last_drops = list(m_st.get("last_drops") or []) if m_st.get("session_id") == self.session_id else []
             double_exp = self.phase in ("wave", "boss") and (player_gate in MAIDEN_GATE_MAP)
+            # 3-day rolling drill charge pool preview
+            d_max = 3
+            d_chg = int(m_st.get("drill_charges", d_max))
+            d_ts = float(m_st.get("drill_last_regen", 0.0) or 0.0)
+            if d_ts > 0.0 and d_chg < d_max:
+                d_chg = min(d_max, d_chg + int(max(0.0, now - d_ts) // 86400.0))
 
             return {
                 "active": self.phase != "idle",
@@ -1663,6 +1691,8 @@ class _MaidenEventManager:
                 "gates": gates_view,
                 "player_gate": player_gate,
                 "double_exp_active": double_exp,
+                "drill_charges": max(0, min(d_max, d_chg)),
+                "drill_charges_max": d_max,
                 "boss": {
                     "name": self.boss_name,
                     "gate": self.boss_gate,
@@ -2230,8 +2260,11 @@ def calc_cult_exp_per_hr(
     bagua_cult_mult = 1.0 + (float(bg_bon.get("cult_pct", 0.0)) / 100.0)
     sect_bon = _SR.get_sect_bonuses(st)
     sect_cult_mult = 1.0 + (float(sect_bon.get("cult_exp_pct", 0.0)) / 100.0)
+    xx["_sect_life_speed_pct"] = float(sect_bon.get("life_speed_pct", 0.0))
+    panel_exp_eff = min(70.0, max(0.0, float(xx.get("_panel_exp_bonus_pct", 0.0)) * 0.50))
+    panel_exp_mult = 1.0 + (panel_exp_eff / 100.0)
 
-    exp_hr = 12.0 * stage_mult * spirit_loc_mult * art_tier_mult * meridian_mult * (1.0 + art_prof_bonus) * act_factor * food_cult_mult * bagua_cult_mult * sect_cult_mult
+    exp_hr = 12.0 * stage_mult * spirit_loc_mult * art_tier_mult * meridian_mult * (1.0 + art_prof_bonus) * act_factor * food_cult_mult * bagua_cult_mult * sect_cult_mult * panel_exp_mult
     if cur_mode == "hunt" and area_id:
         exp_hr *= calc_area_hunt_exp_mult(st, area_id, now=ts)
     if _is_player_defending_maiden(st, now=ts):
@@ -2423,7 +2456,8 @@ def calc_gather_cycle_sec(xx: dict, node: dict) -> float:
     req_lv = int(node.get("req_lv", 1))
     tool_bonus, _, _ = _equipped_tool_bonuses(xx, sk)
     codex_bonus = calc_codex_bonuses(xx)["gather_speed_pct"] / 100.0
-    speed_mult = 1.0 + 0.004 * max(0, lv - req_lv) + tool_bonus + codex_bonus
+    sect_spd = max(0.0, float(xx.get("_sect_life_speed_pct", 0.0))) / 100.0
+    speed_mult = 1.0 + 0.004 * max(0, lv - req_lv) + tool_bonus + codex_bonus + sect_spd
     return round(max(2.6, float(node["cycle_sec"]) / speed_mult), 2)
 
 
@@ -2432,7 +2466,8 @@ def calc_craft_cycle_sec(xx: dict, recipe: dict) -> float:
     lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
     req_lv = int(recipe.get("req_lv", 1))
     ws_spd, _, _, _ = _workshop_bonuses(xx, str(recipe.get("station") or sk))
-    speed_mult = 1.0 + 0.004 * max(0, lv - req_lv) + ws_spd
+    sect_spd = max(0.0, float(xx.get("_sect_life_speed_pct", 0.0))) / 100.0
+    speed_mult = 1.0 + 0.004 * max(0, lv - req_lv) + ws_spd + sect_spd
     return round(max(3.5, float(recipe["cycle_sec"]) / speed_mult), 2)
 
 
@@ -3049,17 +3084,17 @@ def _resolve_single_spell_cast(
     if float(debuff.get("armor_break", 0.0)) > 0:
         dmg_mult *= (1.0 + min(0.45, float(debuff["armor_break"])))
 
-    # Crit roll & Bagua talent bonuses (amplified by Natal Sword forge_lv)
+    # Crit roll & Bagua spell bonus (atk/crit/crit_dmg are already unified inside engine._stats() to avoid double-counting)
     bg_bon = _calc_bagua_bonuses(xx, forge_lv=int((st.get("flying_sword") or {}).get("forge_lv", 0)))
-    dmg_mult *= (1.0 + (float(bg_bon.get("atk_pct", 0.0)) + float(bg_bon.get("spell_pct", 0.0))) / 100.0)
-    crit_rate = float(stats.get("crit_rate", 10.0)) + appr["crit_pct"] + float(bg_bon.get("crit_pct", 0.0))
+    dmg_mult *= (1.0 + float(bg_bon.get("spell_pct", 0.0)) / 100.0)
+    crit_rate = float(stats.get("crit_rate", 10.0)) + appr["crit_pct"]
     if sp["effect_type"] == "crit_up":
         crit_rate += float(sp["effect_val"]) * 100.0 * effect_mult
     if el == "metal" and int(unl.get("metal_l4_a", 0)) > 0:
         crit_rate += 10.0
     if el == "fire" and int(unl.get("fire_l4_b", 0)) > 0:
         crit_rate += 10.0
-    crit_dmg_pct = float(stats.get("crit_dmg", 150.0)) + float(bg_bon.get("crit_dmg_pct", 0.0))
+    crit_dmg_pct = float(stats.get("crit_dmg", 150.0))
     if combo_active and combo and combo["id"] == "metal_wood":
         crit_dmg_pct += 18.0
     is_crit = random.random() * 100.0 < min(85.0, crit_rate)
@@ -3112,7 +3147,7 @@ def _resolve_single_spell_cast(
     trial_outcome_res = None
     in_tower_cast = isinstance(st.get("endless_active"), dict) and st["endless_active"].get("mode") == "tower"
     if (st.get("boss_battle") or in_tower_cast) and award_per_cast_xp:
-        bres = engine._deal_damage(final_dmg, is_ult=False)
+        bres = engine._deal_damage(final_dmg, is_ult=False, cast_element=el)
         killed = bool(bres.get("killed"))
         if bres.get("trial_outcome"):
             trial_outcome_res = bres["trial_outcome"]
@@ -3575,7 +3610,7 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                         recipe, sk_lv, avg_mat_rank, codex_alch_bonus, ws_sr, ws_qb
                     )
                     add_item(xx, r_stage, out_id, out_q_cnt, qual)
-                    if alch_ok and out_id == "pill_cult_t1":
+                    if recipe.get("output_id") == "pill_cult_t1" and (out_id == "pill_cult_t1" or (alch_ok and out_id == "inferior_pill")):
                         xx["guide8"]["counters"]["crafted_cult_pill"] += 1
                 else:
                     qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_mat_rank)
@@ -4521,7 +4556,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         if have <= 0:
             raise ValueError("灵仓中未找到该物品")
         take = min(have, qty)
-        res = add_item(xx, r_stage, iid, take, qual, prefer_warehouse=False)
+        res = add_item(xx, r_stage, iid, take, qual, prefer_warehouse=False, allow_warehouse_overflow=False)
         taken_inv = int(res["to_inv"])
         if taken_inv <= 0:
             raise ValueError("行囊 28 格已满，请先腾出空位")
@@ -5305,12 +5340,13 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         ingot_qty = 1
         gold_cost = 25 + 18 * lv
         pref = _normalize_craft_pref(xx.get("craft_quality_pref"))
-        exact_q = pref if pref in CAT.QUALITIES else None
-        if count_item(xx, ingot_id, quality=exact_q, include_warehouse=True) < ingot_qty:
-            raise ValueError(f"所选品质矿锭不足（需 {CAT.ITEMS[ingot_id]['name']}×{ingot_qty}）")
+        eff_pref = _effective_item_craft_pref(xx, ingot_id, pref)
+        exact_q = eff_pref if eff_pref in CAT.QUALITIES else None
+        if count_item(xx, ingot_id, quality=exact_q, include_warehouse=True, respect_locks=True) < ingot_qty:
+            raise ValueError(f"未锁定矿锭不足（需 {CAT.ITEMS[ingot_id]['name']}×{ingot_qty}）")
         if int(st.get("gold", 0)) < gold_cost:
             raise ValueError(f"灵金不足（需 {gold_cost} 灵金）")
-        taken = _consume_item_by_pref(xx, ingot_id, ingot_qty, pref)
+        taken = _consume_item_by_pref(xx, ingot_id, ingot_qty, pref, strict=True)
         used_q = taken[0][0] if taken else "common"
         q_name = str(CAT.QUALITIES.get(used_q, CAT.QUALITIES["common"]).get("name", "凡品"))
         u_tp, u_sp = _DC.compute_mat_temper_unit(CAT.ITEMS[ingot_id], used_q)
@@ -5420,13 +5456,20 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         use_manual = bool(body.get("use_manual", False))
         art_name = str(cult.get("art_name", "青云吐纳诀"))
         if use_manual:
-            if count_item(xx, "manual_sword_scroll", include_warehouse=True, respect_locks=True) < 1:
-                raise ValueError("行囊/灵仓中暂无「上古剑诀残卷」")
-            consume_item(xx, "manual_sword_scroll", qty=1, include_warehouse=True, respect_locks=True)
+            need_scrolls = max(1, 1 + (art_lv // 5) * 2)
+            half_gold = calc_cult_art_gold_cost(art_lv) // 2
+            if count_item(xx, "manual_sword_scroll", include_warehouse=True, respect_locks=True) < need_scrolls:
+                raise ValueError(f"行囊/灵仓中「上古剑诀残卷」不足（升至 Lv.{art_lv + 1} 需 {need_scrolls} 卷）")
+            if int(st.get("gold", 0)) < half_gold:
+                raise ValueError(f"灵金不足（研读残卷辅修仍需 {half_gold:,} 灵金，即常规参悟的 50%）")
+            taken_sc = consume_item(xx, "manual_sword_scroll", qty=need_scrolls, include_warehouse=True, respect_locks=True)
+            if sum(int(c) for _, c in taken_sc) < need_scrolls:
+                raise ValueError("「上古剑诀残卷」未锁定库存不足")
+            st["gold"] = int(st.get("gold", 0)) - half_gold
             cult["art_lv"] = art_lv + 1
             cult["art_xp"] = 0.0
             new_bonus = calc_cult_art_bonus_pct(art_lv + 1)
-            msg = f"📖 研读「上古剑诀残卷」，《{art_name}》顿悟突破至 Lv.{art_lv + 1}（全玩法修为 +{new_bonus}%）！"
+            msg = f"📖 研读「上古剑诀残卷」×{need_scrolls}（辅耗 {half_gold:,} 灵金），《{art_name}》顿悟突破至 Lv.{art_lv + 1}（全玩法修为 +{new_bonus}%）！"
             engine._log(msg)
             return True, msg, extra
         gold_cost = calc_cult_art_gold_cost(art_lv)
@@ -5679,21 +5722,26 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
         if sk_lv < int(recipe["req_lv"]):
             raise ValueError(f"生活技能等级不足（需 Lv.{recipe['req_lv']}，当前 Lv.{sk_lv}）")
+        if r_stage < int(recipe.get("req_stage", 0)):
+            req_r = CAT.REALM_BREAK_TABLE.get(int(recipe.get("req_stage", 0)), {}).get("name", "更高境界")
+            raise ValueError(f"境界不足（该配方需突破至【{req_r}】方可开炉）")
         if cat_id:
             if cat_id not in CAT.SPIRIT_CATALYSTS:
                 raise ValueError("所选物品并非有效的开炉灵引")
-            if count_item(xx, cat_id, include_warehouse=True) < 1:
-                raise ValueError(f"缺少所选灵引「{CAT.ITEMS[cat_id]['name']}」")
+            if count_item(xx, cat_id, include_warehouse=True, respect_locks=True) < 1:
+                raise ValueError(f"缺少未锁定的开炉灵引「{CAT.ITEMS[cat_id]['name']}」")
 
         pref = _normalize_craft_pref(xx.get("craft_quality_pref") or "high")
         req_ing = dict(recipe.get("ingredients") or {})
-        uni_owned = count_item(xx, "universal_taixu_crystal", include_warehouse=True)
+        uni_owned = count_item(xx, "universal_taixu_crystal", include_warehouse=True, respect_locks=True)
         # Reserve 1 universal crystal if it's ALSO chosen as catalyst!
         uni_avail = max(0, uni_owned - (1 if cat_id == "universal_taixu_crystal" else 0))
         uni_need = 0
         consume_plan: list[tuple[str, int]] = []
         for iid, r_qty in req_ing.items():
-            have = count_item(xx, iid, include_warehouse=True)
+            item_pref = _effective_item_craft_pref(xx, iid, pref)
+            exact_q = item_pref if item_pref in CAT.QUALITIES else None
+            have = count_item(xx, iid, quality=exact_q, include_warehouse=True, respect_locks=True)
             if have >= int(r_qty):
                 consume_plan.append((iid, int(r_qty)))
             elif use_uni and uni_avail > uni_need:
@@ -5701,21 +5749,25 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 uni_need += 1
             else:
                 m_name = CAT.ITEMS.get(iid, {}).get("name", iid)
-                raise ValueError(f"材料不足：缺「{m_name}」×{int(r_qty) - have}" + ("（可勾选万能仙材替代）" if uni_avail > uni_need else ""))
+                raise ValueError(f"未锁定材料不足：缺「{m_name}」×{int(r_qty) - have}" + ("（可勾选万能仙材替代）" if uni_avail > uni_need else ""))
 
         tot_rank = 0.0
         tot_qty = 0
         for iid, r_qty in consume_plan:
-            taken = _consume_item_by_pref(xx, iid, r_qty, pref)
+            taken = _consume_item_by_pref(xx, iid, r_qty, pref, strict=True)
             for t_q, t_c in taken:
                 tot_rank += float(CAT.QUALITIES.get(t_q, CAT.QUALITIES["common"]).get("rank", 1)) * int(t_c)
                 tot_qty += int(t_c)
         if uni_need > 0:
-            consume_item(xx, "universal_taixu_crystal", qty=uni_need, include_warehouse=True)
+            taken_u = consume_item(xx, "universal_taixu_crystal", qty=uni_need, include_warehouse=True, respect_locks=True)
+            if sum(int(c) for _, c in taken_u) < uni_need:
+                raise ValueError("「太虚混元晶」未锁定库存不足")
             tot_rank += 5.0 * uni_need
             tot_qty += uni_need
         if cat_id:
-            consume_item(xx, cat_id, qty=1, include_warehouse=True)
+            taken_c = consume_item(xx, cat_id, qty=1, include_warehouse=True, respect_locks=True)
+            if not taken_c:
+                raise ValueError(f"所选灵引「{CAT.ITEMS[cat_id]['name']}」已锁定或不足")
 
         avg_rank = (tot_rank / tot_qty) if tot_qty > 0 else 1.0
         _award_life_xp(xx, sk, int(recipe["xp"]) * 2, engine=engine)
@@ -5751,8 +5803,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         use_guard = bool(body.get("use_guard", False))
         if not cat_id or cat_id not in CAT.SPIRIT_CATALYSTS:
             raise ValueError("已有器物冲阶必须投入 1 枚开炉灵引（珍品/宝品/仙品灵引）")
-        if count_item(xx, cat_id, include_warehouse=True) < 1:
-            raise ValueError(f"缺少所选灵引「{CAT.ITEMS[cat_id]['name']}」")
+        if count_item(xx, cat_id, include_warehouse=True, respect_locks=True) < 1:
+            raise ValueError(f"缺少未锁定的灵引「{CAT.ITEMS[cat_id]['name']}」")
         need_guard = bool(use_guard and str(CAT.SPIRIT_CATALYSTS[cat_id].get("tier") or "") == "epic")
 
         ladder = _DC.QUALITY_LADDER
@@ -5772,13 +5824,18 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             if int(st.get("gold", 0)) < gold_fee:
                 raise ValueError(f"灵金不足（冲阶开炉费需 {gold_fee:,} 灵金）")
             apply_guard = bool(need_guard and old_q == "legendary")
-            if apply_guard and count_item(xx, "tal_furnace_guard", include_warehouse=True) < 1:
-                raise ValueError("护炉防爆符不足（可于仙玉阁每周限购或挑战剑冢妖王/通天塔稀缺获取）")
+            if apply_guard and count_item(xx, "tal_furnace_guard", include_warehouse=True, respect_locks=True) < 1:
+                raise ValueError("未锁定的护炉防爆符不足（可于仙玉阁每周限购或挑战剑冢妖王/通天塔稀缺获取）")
 
             ok_up, new_q, cat_note, rflags = _apply_catalyst_to_owned_quality(old_q, cat_id, heavenly_locked=bool(gear.get("heavenly_locked")), use_guard=apply_guard)
-            consume_item(xx, cat_id, qty=1, include_warehouse=True)
+            taken_rc = consume_item(xx, cat_id, qty=1, include_warehouse=True, respect_locks=True)
+            if not taken_rc:
+                raise ValueError(f"灵引「{CAT.ITEMS[cat_id]['name']}」已锁定或库存不足")
             if rflags.get("consumed_guard"):
-                consume_item(xx, "tal_furnace_guard", qty=1, include_warehouse=True)
+                taken_rg = consume_item(xx, "tal_furnace_guard", qty=1, include_warehouse=True, respect_locks=True)
+                if not taken_rg:
+                    add_item(xx, r_stage, cat_id, 1, "common")
+                    raise ValueError("护炉防爆符已锁定或库存不足")
             st["gold"] = int(st.get("gold", 0)) - gold_fee
             enh_lv = max(0, int(gear.get("enhance_lv", 0) or 0))
             enh_tag = f"（保留 +{enh_lv} 强化）" if enh_lv > 0 else ""
@@ -6418,16 +6475,41 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         gate = str(body.get("gate") or "east").strip()
         if gate not in MAIDEN_GATE_MAP:
             gate = "east"
-        force = bool(body.get("force", False))
-        res = _MAIDEN_MGR.start_drill(pid, pname, gate, now, force=force)
+        # Ignore client force=True unless explicit admin env is set (prevents infinite session reset)
+        force = bool(body.get("force", False)) and (os.environ.get("SWORDIDLE_ADMIN_FORCE") == "1")
         m = xx.setdefault("maiden", {"session_id": "", "gate": None, "last_auto_tick": 0.0, "last_drops": []})
+        # 3-day rolling drill charge pool (max 3, +1 per 24h)
+        d_max = 3
+        d_chg = int(m.get("drill_charges", d_max))
+        d_ts = float(m.get("drill_last_regen", 0.0) or 0.0)
+        if d_ts <= 0.0:
+            d_ts = now
+            m["drill_last_regen"] = d_ts
+        elif d_chg < d_max:
+            regen_cnt = int(max(0.0, now - d_ts) // 86400.0)
+            if regen_cnt > 0:
+                d_chg = min(d_max, d_chg + regen_cnt)
+                d_ts = now if d_chg >= d_max else (d_ts + regen_cnt * 86400.0)
+                m["drill_last_regen"] = d_ts
+        m["drill_charges"] = max(0, min(d_max, d_chg))
+
+        needs_new = (_MAIDEN_MGR.phase in ("idle", "reward")) or force
+        if needs_new and not force:
+            if int(m["drill_charges"]) <= 0:
+                rem_h = max(1, int(math.ceil(max(0.0, (float(m["drill_last_regen"]) + 86400.0) - now) / 3600.0)))
+                raise ValueError(f"演武兽潮令已耗尽（3日滚动池上限 3 枚，约 {rem_h} 小时后恢复 1 枚，或等待午时/戌时全服兽潮）")
+            if int(m["drill_charges"]) >= d_max:
+                m["drill_last_regen"] = now
+            m["drill_charges"] = int(m["drill_charges"]) - 1
+
+        res = _MAIDEN_MGR.start_drill(pid, pname, gate, now, force=force)
         m["session_id"] = res["session_id"]
         m["gate"] = res["gate"]
         m["last_auto_tick"] = now
         m["last_drops"] = []
         extra["maiden_event"] = _MAIDEN_MGR.snapshot_for(pid, xx, now)
-        engine._log(f"🔔 演武兽潮已开启！您已率剑镇守【{MAIDEN_GATE_MAP[res['gate']]}】，修为收益 2.0×！")
-        return True, f"演武兽潮开启！已驻守【{MAIDEN_GATE_MAP[res['gate']]}】（守护期间修为 2.0×）", extra
+        engine._log(f"🔔 演武兽潮已开启！您已率剑镇守【{MAIDEN_GATE_MAP[res['gate']]}】，修为收益 2.0×（余令 {m['drill_charges']}/{d_max}）！")
+        return True, f"演武兽潮开启！已驻守【{MAIDEN_GATE_MAP[res['gate']]}】（守护期间修为 2.0× · 演武令余 {m['drill_charges']}/{d_max}）", extra
 
     # 36. xx_maiden_join_gate
     if act == "xx_maiden_join_gate":
@@ -6455,6 +6537,11 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
 
     # 38. xx_maiden_strike
     if act == "xx_maiden_strike":
+        m_cd = xx.setdefault("maiden", {"session_id": "", "gate": None, "last_auto_tick": 0.0, "last_drops": []})
+        last_ms = float(m_cd.get("last_manual_strike_ts", 0.0) or 0.0)
+        if (now - last_ms) < 0.95:
+            raise ValueError("御剑蓄势中，请稍候再击退兽潮（约 1 秒冷却）")
+        m_cd["last_manual_strike_ts"] = now
         stats = engine._stats()
         res = _execute_maiden_strike_core(engine, st, xx, stats, now, log_it=True)
         pid = _maiden_player_id(engine, st)
@@ -6665,8 +6752,8 @@ def _dynamic_item_desc(spec: dict, iid: str, qual: str, r_stage: int = 0) -> str
 
     if cat == "pill_cult":
         base_exp = float(spec.get("exp_val", 10))
-        t_int = max(1, min(4, int(spec.get("tier", 1))))
-        tier_cn = ("一阶", "二阶", "三阶", "四阶")[t_int - 1]
+        t_int = max(1, min(7, int(spec.get("tier", 1))))
+        tier_cn = ("一阶", "二阶", "三阶", "四阶", "五阶", "六阶", "七阶")[t_int - 1]
         realm_mult, over_stages, fit_realm = calc_cult_pill_realm_decay(t_int, r_stage)
         decay_pct = int(round(realm_mult * 100))
         if qual == "inferior":
@@ -6826,7 +6913,7 @@ def _sword_rank_title(lv: int) -> str:
 
 
 def _sword_bagua_amp(lv: int) -> float:
-    return round(1.0 + max(0, int(lv)) * 0.05, 2)
+    return min(2.0, round(1.0 + max(0, int(lv)) * 0.025, 3))
 
 
 def _sword_soul_eff(lv: int) -> float:

@@ -1658,6 +1658,9 @@ SCRIPTURE_MAP = {s["id"]: s for s in SCRIPTURE_CATALOG}
 # SPIRIT_REALMS and SPIRIT_REALM_MAP loaded from server/balance_config.py (Single Source of Truth)
 
 
+_GUARDIAN_FILE_LOCK = threading.Lock()
+
+
 class SwordWorldEngine:
     def __init__(
         self,
@@ -1667,6 +1670,7 @@ class SwordWorldEngine:
         fresh: bool = False,
     ) -> None:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
         self._save_lock = threading.Lock()
         self._last_save_ts: float = 0.0
         self._dirty: bool = False
@@ -2045,11 +2049,11 @@ class SwordWorldEngine:
         self._save(st, force=True)
         return st
 
-    def _write_save_atomic(self, data: dict) -> None:
+    def _write_save_atomic(self, data: dict, payload_text: str | None = None) -> None:
         target = self.save_path
         target.parent.mkdir(parents=True, exist_ok=True)
         tmp = target.with_suffix(".json.tmp")
-        payload = json.dumps(data, ensure_ascii=False, indent=2)
+        payload = payload_text if payload_text is not None else json.dumps(data, ensure_ascii=False, indent=2)
         tmp.write_text(payload, encoding="utf-8")
         for attempt in range(5):
             try:
@@ -2063,19 +2067,30 @@ class SwordWorldEngine:
     def _save(self, st: dict | None = None, force: bool = False) -> None:
         data = st if st is not None else self.state
         now = time.time()
-        with self._save_lock:
+        with self._lock:
             self._dirty = True
             if not force and (now - self._last_save_ts) < SAVE_THROTTLE_SEC:
                 return
-            self._write_save_atomic(data)
+            payload_text = json.dumps(data, ensure_ascii=False, indent=2)
+        with self._save_lock:
+            self._write_save_atomic(data, payload_text=payload_text)
             self._last_save_ts = now
             self._dirty = False
 
     def flush_save(self) -> None:
+        payload_text = None
+        with self._lock:
+            if self._dirty and hasattr(self, "state"):
+                try:
+                    payload_text = json.dumps(self.state, ensure_ascii=False, indent=2)
+                except Exception:
+                    payload_text = None
+        if payload_text is None:
+            return
         with self._save_lock:
             if self._dirty and hasattr(self, "state"):
                 try:
-                    self._write_save_atomic(self.state)
+                    self._write_save_atomic(self.state, payload_text=payload_text)
                     self._last_save_ts = time.time()
                     self._dirty = False
                 except Exception:
@@ -2234,6 +2249,10 @@ class SwordWorldEngine:
         return accounts
 
     def switch_account(self, account_id: str = "", display_name: str = "", fresh: bool = False) -> dict:
+        with self._lock:
+            return self._switch_account_unlocked(account_id=account_id, display_name=display_name, fresh=fresh)
+
+    def _switch_account_unlocked(self, account_id: str = "", display_name: str = "", fresh: bool = False) -> dict:
         if hasattr(self, "state") and isinstance(self.state, dict):
             self._save(force=True)
 
@@ -2318,14 +2337,15 @@ class SwordWorldEngine:
         return self.snapshot()
 
     def logout(self) -> dict:
-        if hasattr(self, "state") and isinstance(self.state, dict):
-            self._save(force=True)
-        self.logged_out = True
-        return {
-            "ok": True,
-            "authenticated": False,
-            "accounts": self.list_accounts(),
-        }
+        with self._lock:
+            if hasattr(self, "state") and isinstance(self.state, dict):
+                self._save(force=True)
+            self.logged_out = True
+            return {
+                "ok": True,
+                "authenticated": False,
+                "accounts": self.list_accounts(),
+            }
 
     def _evolution_info(self) -> dict:
         st = self.state
@@ -5066,10 +5086,13 @@ class SwordWorldEngine:
         scrip_bon = self._scripture_bonuses(st=st)
         set_totals = self._active_set_bonuses()["totals"]
         core_bon = self._guard_core_bonuses(st)
+        xx_st_s = _XX_ENG.ensure_xx_state(st)
+        bg_bon = _XX_ENG._calc_bagua_bonuses(xx_st_s, forge_lv=forge_lv)
+        sect_bon_cur = _SR.get_sect_bonuses(st)
 
         total_atk_pct = round(
             min(
-                210.0,
+                260.0,
                 tomb_atk_pct
                 + intent_atk_pct
                 + spec_atk_pct
@@ -5084,17 +5107,17 @@ class SwordWorldEngine:
                 + min(30.0, float(scrip_bon["atk_pct"]))
                 + float(set_totals["atk_pct"])
                 + float(core_bon["atk_pct"])
-                + float(_SR.get_sect_bonuses(st)["atk_pct"]),
+                + float(bg_bon["atk_pct"])
+                + float(sect_bon_cur["atk_pct"]),
             ),
             1,
         )
         atk_mult = 1.0 + total_atk_pct / 100.0
 
         synergy_hp_pct = int(syn["team_dr_pct"] * 0.3 + syn["team_heal_pct"] * 0.25)
-        sect_bon_cur = _SR.get_sect_bonuses(st)
         total_hp_pct = round(
             min(
-                185.0,
+                240.0,
                 intent_hp_pct
                 + spec_hp_pct
                 + codex_bonus_pct
@@ -5105,6 +5128,7 @@ class SwordWorldEngine:
                 + float(set_totals["hp_pct"])
                 + min(45.0, appraise_hp_pct)
                 + float(core_bon["hp_pct"])
+                + float(bg_bon["hp_pct"])
                 + float(sect_bon_cur["hp_pct"])
                 + trial_hp_bonus_pct,
             ),
@@ -5117,14 +5141,14 @@ class SwordWorldEngine:
         raw_atk = realm_base_atk + forge_atk + tier_atk + temper_bonus_atk + gear_atk + int(core_bon["flat_atk"])
         dc_min = max(1, int(round(raw_atk * 0.88 * atk_mult * enh_stat_mult)))
         dc_max = max(dc_min + 1, int(round(raw_atk * 1.08 * atk_mult * enh_stat_mult)))
-        def_mult = (1.0 + (intent_hp_pct + float(set_totals["dr_pct"]) + float(core_bon["def_pct"]) + float(sect_bon_cur["def_pct"])) / 100.0) * enh_stat_mult
+        def_mult = (1.0 + (intent_hp_pct + float(set_totals["dr_pct"]) + float(core_bon["def_pct"]) + float(bg_bon["def_pct"]) + float(sect_bon_cur["def_pct"])) / 100.0) * enh_stat_mult
         ac_max = max(1, int(round((realm_base_def + gear_def + int(core_bon["flat_def"])) * def_mult)))
         ac_min = max(1, int(round(ac_max * 0.85)))
         max_hp = max(20, int(round((realm_base_hp + gear_hp + int(core_bon["flat_hp"])) * hp_mult * enh_stat_mult)))
 
         crit_rate = round(
             min(
-                82.0,
+                85.0,
                 10.0
                 + (5.0 if fs.get("intent") == "slay" else 0.0)
                 + float(affix_stats["crit_pct"])
@@ -5132,11 +5156,12 @@ class SwordWorldEngine:
                 + float(form_bon["crit_pct"])
                 + float(scrip_bon["crit_pct"])
                 + float(set_totals["crit_pct"])
-                + float(core_bon["crit_pct"]),
+                + float(core_bon["crit_pct"])
+                + float(bg_bon["crit_pct"]),
             ),
             1,
         )
-        crit_dmg = round(150.0 + float(affix_stats["crit_dmg"]) + float(set_totals["crit_dmg_pct"]) + float(core_bon["crit_dmg_pct"]), 1)
+        crit_dmg = round(150.0 + float(affix_stats["crit_dmg"]) + float(set_totals["crit_dmg_pct"]) + float(core_bon["crit_dmg_pct"]) + float(bg_bon["crit_dmg_pct"]), 1)
         atk_speed = round(
             min(90.0, float(min(25, forge_lv) + (int(fs.get("tier", 1)) - 1) * 3 + min(20, rune_stats["speed_pct"])) + float(affix_stats["atk_speed"]) + float(core_bon["atk_speed"])),
             1,
@@ -5155,6 +5180,8 @@ class SwordWorldEngine:
             ),
             1,
         )
+        xx_st_s["_panel_exp_bonus_pct"] = exp_bonus
+        xx_st_s["_sect_life_speed_pct"] = float(sect_bon_cur.get("life_speed_pct", 0.0))
 
         mit_ratio = _BC.defense_mitigation(ac_max, r_stage)
         mitigation_pct = round((1.0 - mit_ratio) * 100.0, 1)
@@ -5189,6 +5216,8 @@ class SwordWorldEngine:
             "atk_speed": atk_speed,
             "lifesteal": lifesteal,
             "exp_bonus": exp_bonus,
+            "drop_pct": round(float(bg_bon.get("drop_pct", 0.0)), 1),
+            "bagua_bonuses": bg_bon,
             "sword_art_lv": art_lv,
             "sword_art_tier": art_info["tier_name"],
             "sword_art_mult": float(art_info["skill_mult"]),
@@ -6071,10 +6100,27 @@ class SwordWorldEngine:
         st = self.state
         layer = int(spec["layer"])
         w_idx = int(wave_spec["wave"])
+        if not bb.get("reward_eligible", True):
+            empty_item = {
+                "wave": w_idx,
+                "name": wave_spec["name"],
+                "role_label": wave_spec["role_label"],
+                "gold": 0,
+                "exp": 0,
+                "spirit": 0,
+                "mats": [],
+                "core_name": "",
+                "reward_capped": True,
+            }
+            bb.setdefault("wave_rewards", []).append(empty_item)
+            self._log(f"⚔️ 斩破【{wave_spec['role_label']}】「{wave_spec['name']}」（剑冢令不足，本轮演武无掉落）")
+            return empty_item
         rew = spec["rewards"]
         ratio = float(wave_spec.get("rew_ratio", 0.20))
         core_bon = self._guard_core_bonuses(st)
-        rare_mult = 1.0 + float(core_bon.get("rare_drop_pct", 0.0)) / 100.0
+        xx_st_w = _XX_ENG.ensure_xx_state(st)
+        bg_drop_pct = float(_XX_ENG._calc_bagua_bonuses(xx_st_w, forge_lv=int((st.get("flying_sword") or {}).get("forge_lv", 0))).get("drop_pct", 0.0))
+        rare_mult = 1.0 + (float(core_bon.get("rare_drop_pct", 0.0)) + bg_drop_pct) / 100.0
 
         gold_g = max(12, int(round(rew["gold"] * ratio)))
         spirit_g = max(8, int(round(rew["spirit"] * ratio)))
@@ -6179,7 +6225,9 @@ class SwordWorldEngine:
         m_name = str(area.get("mob") or area.get("name") or "山海妖兽")
         m_stage = max(0, int(area.get("req_stage", st.get("realm_stage", 0))))
         core_bon = self._guard_core_bonuses(st)
-        rare_mult = 1.0 + float(core_bon.get("rare_drop_pct", 0.0)) / 100.0
+        xx_drop_st = _XX_ENG.ensure_xx_state(st)
+        bg_drop_w = float(_XX_ENG._calc_bagua_bonuses(xx_drop_st, forge_lv=int((st.get("flying_sword") or {}).get("forge_lv", 0))).get("drop_pct", 0.0))
+        rare_mult = 1.0 + (float(core_bon.get("rare_drop_pct", 0.0)) + bg_drop_w) / 100.0
 
         roll = random.random()
         if elite:
@@ -6220,12 +6268,15 @@ class SwordWorldEngine:
         layer = int(spec["layer"])
         first_clear = layer > int(st.get("tomb_cleared", 0))
 
-        # Phase 3: 3-day accumulating Sword Tomb Token Pool (max 9, +1/8h; never expires at midnight!)
+        # Phase 3: 3-day accumulating Sword Tomb Token Pool (max 9, +1/8h; deducted upfront on boss_challenge!)
         now_v = time.time()
         t_pool = _DC.ensure_tomb_tokens(st, now_v)
-        reward_allowed = int(t_pool["tokens"]) > 0
-        if reward_allowed:
-            t_pool["tokens"] = int(t_pool["tokens"]) - 1
+        if "token_consumed" in bb:
+            reward_allowed = bool(bb.get("reward_eligible", False))
+        else:
+            reward_allowed = int(t_pool["tokens"]) > 0
+            if reward_allowed:
+                t_pool["tokens"] = int(t_pool["tokens"]) - 1
         reward_max = int(t_pool["max_tokens"])
         reward_used = reward_max - int(t_pool["tokens"])
 
@@ -6532,6 +6583,12 @@ class SwordWorldEngine:
         now = time.time()
         if now >= float(bb.get("expires_at", 0)):
             spec = self._get_boss_spec(bb["boss_id"]) or SWORD_TOMB_BOSSES[0]
+            refunded = False
+            if bb.get("token_consumed") and len(bb.get("wave_rewards") or []) == 0:
+                t_pool = _DC.ensure_tomb_tokens(st, now)
+                if int(t_pool["tokens"]) < int(t_pool["max_tokens"]):
+                    t_pool["tokens"] = int(t_pool["tokens"]) + 1
+                    refunded = True
             st["boss_battle"] = None
             st["last_boss_outcome"] = {
                 "id": secrets.token_hex(4),
@@ -6541,9 +6598,11 @@ class SwordWorldEngine:
                 "layer": int(spec["layer"]),
                 "remain_hp": max(1, int(bb.get("hp", 1))),
                 "max_hp": int(bb.get("max_hp", spec["hp"])),
+                "token_refunded": refunded,
                 "at": now,
             }
-            self._log(f"⏳ 剑冢时限已至，未能斩杀「{spec['name']}」，暂退休整，铸剑破境后再战！")
+            ref_txt = "（未过首轮，已退还 1 枚剑冢令）" if refunded else ""
+            self._log(f"⏳ 剑冢时限已至，未能斩杀「{spec['name']}」{ref_txt}，暂退休整，铸剑破境后再战！")
             return True
         return False
 
@@ -6581,7 +6640,7 @@ class SwordWorldEngine:
             "sense": raw_sense,
         }
 
-    def _deal_damage(self, dmg: int, passive_idle: bool = False, is_ult: bool = False, stats: dict | None = None) -> dict:
+    def _deal_damage(self, dmg: int, passive_idle: bool = False, is_ult: bool = False, stats: dict | None = None, cast_element: str | None = None) -> dict:
         st = self.state
         dmg = max(1, int(dmg))
         stats_now = stats if stats is not None else self._stats()
@@ -6764,7 +6823,7 @@ class SwordWorldEngine:
 
             if "element_shift" in affs:
                 xx_se = (_XX_ENG.ensure_xx_state(st).get("sword_elements") or {})
-                p_el = str(xx_se.get("primary") or "")
+                p_el = str(cast_element or xx_se.get("primary") or "")
                 s_el = str(et_tw.get("shift_el") or et_tw.get("element") or "wood")
                 if p_el and p_el == s_el:
                     raw_d *= 0.55
@@ -6978,12 +7037,23 @@ class SwordWorldEngine:
             cur = int(st.get("ult_casts", 0))
         elif metric == "dongfu_started":
             dl = self._ensure_life_queues(st)
+            xx_g3 = _XX_ENG.ensure_xx_state(st)
+            g8_c = (xx_g3.get("guide8") or {}).get("counters") or {}
+            ls_any = any(
+                int((rec or {}).get("lv", 1)) > 1 or int((rec or {}).get("xp", 0)) > 0
+                for rec in (xx_g3.get("life_skills") or {}).values()
+            )
             cur = 1 if (
                 bool(st.get("guide_dongfu_done", False))
                 or bool(dl["herbs_queue"].get("running"))
                 or bool(dl["alchemy_queue"].get("running"))
                 or int(dl["herbs_queue"].get("total_produced", 0)) > 0
                 or int(dl["alchemy_queue"].get("total_produced", 0)) > 0
+                or str((xx_g3.get("schedule") or {}).get("mode") or "") in ("gather", "craft")
+                or int(g8_c.get("gathered_once", 0)) > 0
+                or int(g8_c.get("forged_once", 0)) > 0
+                or int(g8_c.get("crafted_cult_pill", 0)) > 0
+                or ls_any
             ) else 0
         else:
             cur = 0
@@ -7213,18 +7283,19 @@ class SwordWorldEngine:
                 return res
 
         if target_path is not None and target_path.exists():
-            try:
-                loaded = json.loads(target_path.read_text(encoding="utf-8"))
-                if not isinstance(loaded, dict):
+            with _GUARDIAN_FILE_LOCK:
+                try:
+                    loaded = json.loads(target_path.read_text(encoding="utf-8"))
+                    if not isinstance(loaded, dict):
+                        return None
+                    res = _apply_to_state(loaded)
+                    if res:
+                        tmp = target_path.with_suffix(".tmp")
+                        tmp.write_text(json.dumps(loaded, ensure_ascii=False, indent=2), encoding="utf-8")
+                        tmp.replace(target_path)
+                    return res
+                except Exception:
                     return None
-                res = _apply_to_state(loaded)
-                if res:
-                    tmp = target_path.with_suffix(".tmp")
-                    tmp.write_text(json.dumps(loaded, ensure_ascii=False, indent=2), encoding="utf-8")
-                    tmp.replace(target_path)
-                return res
-            except Exception:
-                return None
         return None
 
     def _ascension_info(self, stats: dict) -> dict:
@@ -7750,6 +7821,10 @@ class SwordWorldEngine:
         st["adventure_next_at"] = next_at
 
     def tick(self, force_hit: bool = False) -> None:
+        with self._lock:
+            self._tick_unlocked(force_hit=force_hit)
+
+    def _tick_unlocked(self, force_hit: bool = False) -> None:
         st = self.state
         now = time.time()
         dt = max(0.0, min(60.0, now - float(st.get("last_tick", now))))
@@ -7853,6 +7928,10 @@ class SwordWorldEngine:
         self._save(force=boss_ended)
 
     def action(self, body: dict) -> tuple[dict, str, dict]:
+        with self._lock:
+            return self._action_unlocked(body)
+
+    def _action_unlocked(self, body: dict) -> tuple[dict, str, dict]:
         st = self.state
         act = str(body.get("action") or "")
         fs = st["flying_sword"]
@@ -8349,6 +8428,14 @@ class SwordWorldEngine:
                 w1 = waves[0]
                 w1_hp = max(120, int(round(int(spec["hp"]) * float(w1["hp_ratio"]))))
                 total_time = int(spec["time_limit"]) * 2
+                # Deduct 1 Sword Tomb Token upfront (refunded if retreating/timing out before clearing Wave 1!)
+                t_pool_c = _DC.ensure_tomb_tokens(st, now)
+                tok_consumed = False
+                rew_eligible = False
+                if int(t_pool_c["tokens"]) > 0:
+                    t_pool_c["tokens"] = int(t_pool_c["tokens"]) - 1
+                    tok_consumed = True
+                    rew_eligible = True
                 st["boss_battle"] = {
                     "boss_id": spec["id"],
                     "layer": spec["layer"],
@@ -8366,6 +8453,8 @@ class SwordWorldEngine:
                     "wave_role_label": str(w1["role_label"]),
                     "wave_name": str(w1["name"]),
                     "wave_rewards": [],
+                    "reward_eligible": rew_eligible,
+                    "token_consumed": tok_consumed,
                     "pills_used": 0,
                     "hp": w1_hp,
                     "max_hp": w1_hp,
@@ -8516,10 +8605,18 @@ class SwordWorldEngine:
             self._log(f"🏆 {issue}")
         elif act == "boss_retreat":
             if st.get("boss_battle"):
-                nm = st["boss_battle"]["name"]
+                bb_ret = st["boss_battle"]
+                nm = bb_ret["name"]
+                refunded_r = False
+                if bb_ret.get("token_consumed") and len(bb_ret.get("wave_rewards") or []) == 0:
+                    t_pool_r = _DC.ensure_tomb_tokens(st, time.time())
+                    if int(t_pool_r["tokens"]) < int(t_pool_r["max_tokens"]):
+                        t_pool_r["tokens"] = int(t_pool_r["tokens"]) + 1
+                        refunded_r = True
                 st["boss_battle"] = None
-                self._log(f"已暂退剑冢，脱离与「{nm}」的对决。")
-                issue = "已安全撤出剑冢秘境"
+                ref_msg = "（未过首轮，已退还 1 枚剑冢令）" if refunded_r else ""
+                self._log(f"已暂退剑冢，脱离与「{nm}」的对决{ref_msg}。")
+                issue = f"已安全撤出剑冢秘境{ref_msg}"
         elif act == "guardian_toggle":
             g = self._ensure_guardian(st)
             want = body.get("listed")
@@ -9176,7 +9273,8 @@ class SwordWorldEngine:
             fs["forge_lv"] += 1
             rew_map = _calc_forge_rewards(r_stage)
             sp_gain = int(rew_map[grade]["spirit"])
-            gold_bonus = int(rew_map[grade]["lingfu"]) * 20
+            # Cap gold refund strictly below forge cost (<=55%) so forging can never mint net positive gold
+            gold_bonus = min(int(rew_map[grade]["lingfu"]) * 20, int(cost * 0.55))
             art_xp_gain = int(rew_map[grade].get("art_xp", 25))
             sense_base = 18 if grade == "perfect" else (12 if grade == "great" else 8)
             fs["spirit"] += sp_gain
@@ -11007,6 +11105,10 @@ class SwordWorldEngine:
         return self.snapshot(), issue, extra
 
     def snapshot(self) -> dict:
+        with self._lock:
+            return self._snapshot_unlocked()
+
+    def _snapshot_unlocked(self) -> dict:
         self.tick()
         st = self.state
         area = AREAS.get(st["area"], AREAS["0:稻草人"])
@@ -11704,10 +11806,11 @@ class Handler(BaseHTTPRequestHandler):
                 if MULTI_SESSION:
                     eng, new_sid = self._resolve_multi_engine()
                     if eng is None:
+                        pub_accs = ENGINE.list_accounts() if (os.environ.get("SWORDIDLE_LOCAL_DEV") == "1") else []
                         return self._send_json(200, {
                             "ok": True,
                             "authenticated": False,
-                            "accounts": ENGINE.list_accounts(),
+                            "accounts": pub_accs,
                         })
                     return self._send_json(200, eng.snapshot(), set_sid=new_sid)
                 if ENGINE.logged_out:
@@ -11769,9 +11872,10 @@ class Handler(BaseHTTPRequestHandler):
                         cur_eng = _SESSION_ENGINES.get(sid)
                     if cur_eng:
                         cur_eng.flush_save()
+                    pub_accs_lo = ENGINE.list_accounts() if (os.environ.get("SWORDIDLE_LOCAL_DEV") == "1") else []
                     return self._send_json(
                         200,
-                        {"ok": True, "authenticated": False, "accounts": ENGINE.list_accounts()},
+                        {"ok": True, "authenticated": False, "accounts": pub_accs_lo},
                         set_sid=SID_LOGGED_OUT,
                     )
                 return self._send_json(200, ENGINE.logout())
@@ -11826,6 +11930,7 @@ class Handler(BaseHTTPRequestHandler):
                     req_aid = SwordWorldEngine._sanitize_account_id(str(body.get("account_id") or ""))
                     req_name = str(body.get("username") or body.get("name") or "").strip()[:12]
                     is_fresh = bool(body.get("fresh", False))
+                    caller_sid = self._read_sid_cookie()
                     if req_aid:
                         target_aid = req_aid
                     elif req_name:
@@ -11833,10 +11938,26 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         target_aid = f"p_{secrets.token_hex(4)}"
                         is_fresh = True
+                    # Security: email-bound accounts MUST authenticate via /email_login (never passwordless /login)
+                    if _get_bound_email(target_aid):
+                        return self._send_json(403, {"ok": False, "error": "该存档已绑定邮箱，请使用邮箱+密码登录"})
+                    # Security: block fresh=True from wiping another existing account's save!
+                    target_exists = (
+                        (target_aid == "default" and SAVE_FILE.exists())
+                        or (SAVES_DIR / f"{target_aid}.json").exists()
+                        or (target_aid in _SESSION_ENGINES)
+                    )
+                    if is_fresh and target_exists and caller_sid != target_aid:
+                        if req_aid:
+                            return self._send_json(403, {"ok": False, "error": "禁止覆盖他人已有存档，请新建游客存档或使用邮箱注册"})
+                        target_aid = f"p_{secrets.token_hex(4)}"
                     eng = _get_or_create_session_engine(target_aid, display_name=req_name, fresh=is_fresh)
                     if req_name and not eng.state.get("name"):
                         eng.state["name"] = req_name
                     return self._send_json(200, eng.snapshot(), set_sid=eng.account_id)
+                req_aid_s = SwordWorldEngine._sanitize_account_id(str(body.get("account_id") or ""))
+                if req_aid_s and _get_bound_email(req_aid_s):
+                    return self._send_json(403, {"ok": False, "error": "该存档已绑定邮箱，请使用邮箱+密码登录"})
                 return self._send_json(
                     200,
                     ENGINE.switch_account(

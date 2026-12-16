@@ -697,6 +697,30 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("gear_yao_scale_armor", "锻造星渊魔鳞甲", "forge", "forge", 30, 3, 7.6, 56, {"yao_scale_t4": 2, "spirit_hide": 3, "mithril_ingot": 2}, "gear_yao_scale_armor", gear_spec={"slot": "道袍", "gear_tier": 4, "name": "星渊魔鳞甲"}, desc="以四阶星渊魔鳞铸成四阶妖王护甲·道袍入行囊"),
     _recipe("gear_taixu_dragon_blade", "锻造太虚龙凰剑", "forge", "forge", 42, 3, 9.2, 78, {"yao_heart_t5": 1, "yao_horn_t5": 1, "yao_feather_t5": 1, "mithril_ingot": 3}, "gear_taixu_dragon_blade", gear_spec={"slot": "武器", "gear_tier": 5, "name": "太虚龙凰剑"}, desc="融五阶妖皇心、真龙角与焚天凰羽铸就五阶绝世神兵入行囊"),
 
+    # 五阶 · 赤霄套 (6/6 · 元婴期星辰神兵)
+    _recipe("gear_t5_weapon", "锻造赤霄焚天剑", "forge", "forge", 56, 4, 9.4, 72, {"star_ingot": 2, "thunder_wood": 2, "ess_fire": 2},          "gear_t5_weapon", gear_spec={"slot": "武器", "gear_tier": 5, "name": "赤霄·焚天剑"}, desc="锻造五阶赤霄套·武器入行囊"),
+    _recipe("gear_t5_robe",   "缝制赤霄朱焰袍", "forge", "forge", 56, 4, 9.4, 72, {"star_ingot": 1, "spirit_hide": 4, "thunder_wood": 2},     "gear_t5_robe",   gear_spec={"slot": "道袍", "gear_tier": 5, "name": "赤霄·朱焰袍"}, desc="锻造五阶赤霄套·道袍入行囊"),
+    _recipe("gear_t5_crown",  "锻造赤霄炎阳冠", "forge", "forge", 58, 4, 9.6, 75, {"star_ingot": 2, "spirit_bone": 3, "jade_shard": 3},       "gear_t5_crown",  gear_spec={"slot": "剑冠", "gear_tier": 5, "name": "赤霄·炎阳冠"}, desc="锻造五阶赤霄套·剑冠入行囊"),
+    _recipe("gear_t5_bracer", "锻造赤霄熔金腕", "forge", "forge", 58, 4, 9.6, 75, {"star_ingot": 2, "spirit_hide": 3, "ess_metal": 2},        "gear_t5_bracer", gear_spec={"slot": "护腕", "gear_tier": 5, "name": "赤霄·熔金腕"}, desc="锻造五阶赤霄套·护腕入行囊"),
+    _recipe("gear_t5_belt",   "缝制赤霄赤龙带", "forge", "forge", 60, 4, 9.8, 78, {"star_ingot": 1, "spirit_bone": 3, "ess_earth": 2},        "gear_t5_belt",   gear_spec={"slot": "腰带", "gear_tier": 5, "name": "赤霄·赤龙带"}, desc="锻造五阶赤霄套·腰带入行囊"),
+    _recipe("gear_t5_boots",  "缝制赤霄踏火履", "forge", "forge", 60, 4, 9.8, 78, {"star_ingot": 1, "thunder_wood": 3, "ess_wood": 2},        "gear_t5_boots",  gear_spec={"slot": "剑履", "gear_tier": 5, "name": "赤霄·踏火履"}, desc="锻造五阶赤霄套·剑履入行囊"),
+
+    # 六阶 · 玄霜套 (6/6 · 化神/炼虚期仙髓重兵)
+    _recipe("gear_t6_weapon", "锻造玄霜御极剑", "forge", "forge", 70, 5, 11.2, 98,  {"star_ingot": 3, "immortal_jade_ore": 2, "ess_water": 3},      "gear_t6_weapon", gear_spec={"slot": "武器", "gear_tier": 6, "name": "玄霜·御极剑"}, desc="锻造六阶玄霜套·武器入行囊"),
+    _recipe("gear_t6_robe",   "缝制玄霜冰魄袍", "forge", "forge", 70, 5, 11.2, 98,  {"star_ingot": 2, "void_spirit_wood": 2, "immortal_jade_ore": 1},"gear_t6_robe",   gear_spec={"slot": "道袍", "gear_tier": 6, "name": "玄霜·冰魄袍"}, desc="锻造六阶玄霜套·道袍入行囊"),
+    _recipe("gear_t6_crown",  "锻造玄霜雪魄冠", "forge", "forge", 72, 5, 11.4, 102, {"star_ingot": 2, "immortal_jade_ore": 2, "jade_shard": 4},     "gear_t6_crown",  gear_spec={"slot": "剑冠", "gear_tier": 6, "name": "玄霜·雪魄冠"}, desc="锻造六阶玄霜套·剑冠入行囊"),
+    _recipe("gear_t6_bracer", "锻造玄霜玄冰腕", "forge", "forge", 72, 5, 11.4, 102, {"star_ingot": 2, "immortal_jade_ore": 2, "ess_metal": 3},      "gear_t6_bracer", gear_spec={"slot": "护腕", "gear_tier": 6, "name": "玄霜·玄冰腕"}, desc="锻造六阶玄霜套·护腕入行囊"),
+    _recipe("gear_t6_belt",   "缝制玄霜寒玉带", "forge", "forge", 74, 5, 11.6, 106, {"star_ingot": 2, "void_spirit_wood": 2, "ess_earth": 3},       "gear_t6_belt",   gear_spec={"slot": "腰带", "gear_tier": 6, "name": "玄霜·寒玉带"}, desc="锻造六阶玄霜套·腰带入行囊"),
+    _recipe("gear_t6_boots",  "缝制玄霜寒玉履", "forge", "forge", 74, 5, 11.6, 106, {"star_ingot": 2, "void_spirit_wood": 3, "ess_water": 2},       "gear_t6_boots",  gear_spec={"slot": "剑履", "gear_tier": 6, "name": "玄霜·寒玉履"}, desc="锻造六阶玄霜套·剑履入行囊"),
+
+    # 七阶 · 青莲套 (6/6 · 合体/大乘/渡劫期大道仙兵)
+    _recipe("gear_t7_weapon", "锻造青莲大道剑", "forge", "forge", 84, 7, 13.5, 135, {"star_ingot": 4, "immortal_jade_ore": 3, "void_spirit_wood": 2, "phoenix_lotus": 2}, "gear_t7_weapon", gear_spec={"slot": "武器", "gear_tier": 7, "name": "青莲·大道剑"}, desc="锻造七阶青莲套·武器入行囊"),
+    _recipe("gear_t7_robe",   "缝制青莲大道袍", "forge", "forge", 84, 7, 13.5, 135, {"star_ingot": 3, "void_spirit_wood": 3, "phoenix_lotus": 2, "dragon_marrow_herb": 2},"gear_t7_robe",   gear_spec={"slot": "道袍", "gear_tier": 7, "name": "青莲·大道袍"}, desc="锻造七阶青莲套·道袍入行囊"),
+    _recipe("gear_t7_crown",  "锻造青莲仙莲冠", "forge", "forge", 86, 7, 13.8, 140, {"star_ingot": 3, "immortal_jade_ore": 3, "phoenix_lotus": 2, "jade_shard": 5},       "gear_t7_crown",  gear_spec={"slot": "剑冠", "gear_tier": 7, "name": "青莲·仙莲冠"}, desc="锻造七阶青莲套·剑冠入行囊"),
+    _recipe("gear_t7_bracer", "锻造青莲道韵腕", "forge", "forge", 86, 7, 13.8, 140, {"star_ingot": 3, "immortal_jade_ore": 3, "void_spirit_wood": 2, "ess_metal": 4},     "gear_t7_bracer", gear_spec={"slot": "护腕", "gear_tier": 7, "name": "青莲·道韵腕"}, desc="锻造七阶青莲套·护腕入行囊"),
+    _recipe("gear_t7_belt",   "缝制青莲青霞带", "forge", "forge", 88, 7, 14.0, 145, {"star_ingot": 3, "void_spirit_wood": 3, "dragon_marrow_herb": 2, "ess_earth": 4},    "gear_t7_belt",   gear_spec={"slot": "腰带", "gear_tier": 7, "name": "青莲·青霞带"}, desc="锻造七阶青莲套·腰带入行囊"),
+    _recipe("gear_t7_boots",  "缝制青莲步莲履", "forge", "forge", 88, 7, 14.0, 145, {"star_ingot": 3, "void_spirit_wood": 3, "phoenix_lotus": 2, "ess_wood": 4},          "gear_t7_boots",  gear_spec={"slot": "剑履", "gear_tier": 7, "name": "青莲·步莲履"}, desc="锻造七阶青莲套·剑履入行囊"),
+
     # --- Alchemy / Artificing (炼金：一~四阶完整灵饰 + 寻宝宝石镶嵌 + 灵符全线) ---
     _recipe("gear_t1_jade",   "炼金静心玉佩", "talisman", "talisman", 1,  0, 5.0, 12, {"bronze_ingot": 1, "jade_shard": 1},                    "gear_t1_jade",   gear_spec={"slot": "玉佩", "gear_tier": 1, "name": "青云灵纹佩"}, desc="炼金雕琢一阶玉佩灵饰入行囊"),
     _recipe("gear_t1_ring",   "炼金青铜玉戒", "talisman", "talisman", 3,  0, 5.0, 13, {"bronze_ingot": 1, "cinnabar": 1},                      "gear_t1_ring",   gear_spec={"slot": "玉戒", "gear_tier": 1, "name": "青竹淬锋戒"}, desc="炼金锻制一阶玉戒灵饰入行囊"),
@@ -710,6 +734,16 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("gear_t4_jade",   "炼金星陨玉佩", "talisman", "talisman", 40, 3, 7.8, 54, {"mithril_ingot": 2, "gem_star": 1, "jade_shard": 3},    "gear_t4_jade",   gear_spec={"slot": "玉佩", "gear_tier": 4, "name": "太虚星陨佩"}, desc="嵌寻宝星陨晶核炼制四阶玉佩灵饰"),
     _recipe("gear_t4_ring",   "炼金星陨玉戒", "talisman", "talisman", 42, 3, 7.8, 54, {"mithril_ingot": 2, "gem_star": 1, "cinnabar": 3},      "gear_t4_ring",   gear_spec={"slot": "玉戒", "gear_tier": 4, "name": "太虚星陨戒"}, desc="嵌寻宝星陨晶核炼制四阶玉戒灵饰"),
     _recipe("gear_t4_neck",   "炼金星陨灵链", "talisman", "talisman", 44, 3, 8.0, 56, {"mithril_ingot": 2, "gem_star": 1, "jade_shard": 3},    "gear_t4_neck",   gear_spec={"slot": "项链", "gear_tier": 4, "name": "太虚星陨链"}, desc="嵌寻宝星陨晶核炼制四阶项链灵饰"),
+    # 五~七阶 · 赤霄/玄霜/青莲灵饰全线
+    _recipe("gear_t5_jade",   "炼金赤霄赤玉佩", "talisman", "talisman", 56, 4, 9.2, 74, {"star_ingot": 2, "gem_star": 1, "thunder_wood": 2},            "gear_t5_jade",   gear_spec={"slot": "玉佩", "gear_tier": 5, "name": "赤霄·赤玉佩"}, desc="炼金雕琢五阶赤霄套·玉佩灵饰"),
+    _recipe("gear_t5_ring",   "炼金赤霄焚天戒", "talisman", "talisman", 58, 4, 9.4, 76, {"star_ingot": 2, "gem_star": 1, "cinnabar": 4},                "gear_t5_ring",   gear_spec={"slot": "玉戒", "gear_tier": 5, "name": "赤霄·焚天戒"}, desc="炼金锻制五阶赤霄套·玉戒灵饰"),
+    _recipe("gear_t5_neck",   "炼金赤霄赤阳链", "talisman", "talisman", 60, 4, 9.6, 78, {"star_ingot": 2, "gem_star": 1, "jade_shard": 4},              "gear_t5_neck",   gear_spec={"slot": "项链", "gear_tier": 5, "name": "赤霄·赤阳链"}, desc="炼金熔铸五阶赤霄套·项链灵饰"),
+    _recipe("gear_t6_jade",   "炼金玄霜寒髓佩", "talisman", "talisman", 70, 5, 11.0, 100, {"star_ingot": 2, "immortal_jade_ore": 2, "gem_star": 1},     "gear_t6_jade",   gear_spec={"slot": "玉佩", "gear_tier": 6, "name": "玄霜·寒髓佩"}, desc="炼金雕琢六阶玄霜套·玉佩灵饰"),
+    _recipe("gear_t6_ring",   "炼金玄霜霜华戒", "talisman", "talisman", 72, 5, 11.2, 104, {"star_ingot": 2, "immortal_jade_ore": 2, "cinnabar": 5},     "gear_t6_ring",   gear_spec={"slot": "玉戒", "gear_tier": 6, "name": "玄霜·霜华戒"}, desc="炼金锻制六阶玄霜套·玉戒灵饰"),
+    _recipe("gear_t6_neck",   "炼金玄霜玄冰链", "talisman", "talisman", 74, 5, 11.4, 108, {"star_ingot": 2, "immortal_jade_ore": 2, "void_spirit_wood": 1},"gear_t6_neck", gear_spec={"slot": "项链", "gear_tier": 6, "name": "玄霜·玄冰链"}, desc="炼金熔铸六阶玄霜套·项链灵饰"),
+    _recipe("gear_t7_jade",   "炼金青莲鸿蒙佩", "talisman", "talisman", 84, 7, 13.2, 138, {"star_ingot": 3, "immortal_jade_ore": 3, "phoenix_lotus": 2}, "gear_t7_jade",  gear_spec={"slot": "玉佩", "gear_tier": 7, "name": "青莲·鸿蒙佩"}, desc="炼金雕琢七阶青莲套·玉佩灵饰"),
+    _recipe("gear_t7_ring",   "炼金青莲仙元戒", "talisman", "talisman", 86, 7, 13.5, 142, {"star_ingot": 3, "immortal_jade_ore": 3, "dragon_marrow_herb": 2},"gear_t7_ring",gear_spec={"slot": "玉戒", "gear_tier": 7, "name": "青莲·仙元戒"}, desc="炼金锻制七阶青莲套·玉戒灵饰"),
+    _recipe("gear_t7_neck",   "炼金青莲青莲链", "talisman", "talisman", 88, 7, 13.8, 146, {"star_ingot": 3, "immortal_jade_ore": 3, "phoenix_lotus": 2, "gem_star": 2},"gear_t7_neck", gear_spec={"slot": "项链", "gear_tier": 7, "name": "青莲·青莲链"}, desc="炼金熔铸七阶青莲套·项链灵饰"),
     _recipe("tal_paper",    "裁制符纸",     "talisman", "talisman", 1,  0, 3.0,  4, {"pine_wood": 2},                                    "talisman_paper", output_qty=2, desc="以灵松木裁制空白符纸（合成原料，用于后续绘制鉴宝符、护器符、五行符与寻龙罗盘）"),
     _recipe("tal_appraise", "绘制鉴宝符",   "talisman", "talisman", 1,  0, 4.8, 12, {"talisman_paper": 2, "cinnabar": 1},                "tal_appraise",   desc="鉴定装备激发珍稀五行剑威/会心/气血/破甲灵纹"),
     _recipe("tal_protect",  "绘制护器符",   "talisman", "talisman", 4,  0, 4.8, 12, {"talisman_paper": 2, "cinnabar": 1},                "tal_protect",    desc="装备强化 +5 以上失败保底不降级"),

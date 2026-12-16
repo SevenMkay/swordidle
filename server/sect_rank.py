@@ -444,6 +444,18 @@ def ensure_player_sect(st: dict) -> dict[str, Any]:
     sec["donate_gold_lg_day"] = str(sec.get("donate_gold_lg_day") or "")
     sec["collect_reroll_day"] = str(sec.get("collect_reroll_day") or "")
     sec["collect_reroll_used"] = max(0, int(sec.get("collect_reroll_used", 0) or 0))
+    # sw219: 宗门征集令 3 日护肝池（每日恢复 5 次，上限囤积 15 次，防止垃圾材 1 小时刷满全宗）
+    now_ts = time.time()
+    last_cc_ts = float(sec.get("collect_charge_ts", 0.0) or 0.0)
+    if last_cc_ts <= 0.0:
+        sec["collect_charges"] = int(sec.get("collect_charges", 10) or 10)
+        sec["collect_charge_ts"] = now_ts
+    else:
+        add_days = int((now_ts - last_cc_ts) // 86400.0)
+        if add_days > 0:
+            sec["collect_charges"] = min(15, max(0, int(sec.get("collect_charges", 0) or 0)) + add_days * 5)
+            sec["collect_charge_ts"] = last_cc_ts + add_days * 86400.0
+    sec["collect_charges"] = max(0, min(15, int(sec.get("collect_charges", 10) or 0)))
     if not isinstance(sec.get("collect_order"), dict):
         sec["collect_order"] = {}
     techs = sec.get("techs")
@@ -611,6 +623,8 @@ def _build_collect_order_view(st: dict, sec: dict, xx_eng: Any, xx_cat: Any, tod
         "qualities": quals_view,
         "reroll_left": max(0, SECT_COLLECT_REROLL_MAX - int(sec["collect_reroll_used"])),
         "reroll_max": SECT_COLLECT_REROLL_MAX,
+        "charges_left": int(sec.get("collect_charges", 0)),
+        "charges_max": 15,
     }
 
 
@@ -1422,74 +1436,79 @@ def handle_sect_action(
             raise ValueError("请先拜入或创建宗门后再行捐献")
         kind = str(body.get("kind") or "gold_sm").strip()
         refreshed_note = ""
-        if kind == "gold_lg":
-            if sec["donate_gold_lg_day"] == today:
-                raise ValueError("今日【2,000 灵金】大额捐献已完成（每日限 1 次，明日重置）")
-            cost_g, gain_exp, gain_c = 2000, 220, 220
-            if int(st.get("gold", 0)) < cost_g:
-                raise ValueError(f"灵金不足（大额捐献需 {cost_g:,} 灵金）")
-            st["gold"] = int(st.get("gold", 0)) - cost_g
-            sec["donate_gold_lg_day"] = today
-            desc_cost = f"{cost_g:,} 灵金"
-        elif kind == "mats":
-            xx = xx_eng.ensure_xx_state(st)
-            order = _ensure_collect_order(st, sec, xx_eng, xx_cat)
-            chosen = str(order["item_id"])
-            req_qty = max(1, int(order["qty"]))
-            spec = xx_cat.ITEMS.get(chosen) or {}
-            item_name = str(spec.get("name") or chosen)
-            req_qual = str(body.get("quality") or "").strip().lower()
-            if req_qual and req_qual != "auto":
-                if req_qual not in SECT_COLLECT_QUAL_MULTS:
-                    raise ValueError("无效的材料品质选择")
-                have_q = int(xx_eng.count_item(xx, chosen, quality=req_qual, include_warehouse=True, respect_locks=True))
-                if have_q < req_qty:
-                    q_nm = str((xx_cat.QUALITIES.get(req_qual) or {}).get("name") or req_qual)
-                    raise ValueError(f"「{q_nm}·{item_name}」数量不足（需 {req_qty}，当前未锁定仅 {have_q}）")
-                xx_eng.consume_item(xx, chosen, req_qty, quality=req_qual, include_warehouse=True, respect_locks=True)
-                gain_exp, gain_c = _collect_order_reward(spec, req_qual)
-                q_nm = str((xx_cat.QUALITIES.get(req_qual) or {}).get("name") or req_qual)
-                desc_cost = f"【{q_nm}】「{item_name}」×{req_qty}"
-            else:
-                have_tot = int(xx_eng.count_item(xx, chosen, include_warehouse=True, respect_locks=True))
-                if have_tot < req_qty:
-                    raise ValueError(f"当前征集「{item_name}」×{req_qty} 不足（行囊/灵仓未锁定仅 {have_tot}）")
-                # Consume from lowest quality first and compute weighted quality reward!
-                taken = xx_eng.consume_item(xx, chosen, req_qty, include_warehouse=True, respect_locks=True)
-                tot_c = 0.0
-                used_labels = []
-                for t_q, t_cnt in taken:
-                    c_u, _ = _collect_order_reward(spec, t_q)
-                    tot_c += (c_u * int(t_cnt)) / float(req_qty)
-                    q_nm = str((xx_cat.QUALITIES.get(t_q) or {}).get("name") or t_q)
-                    used_labels.append(f"{q_nm}×{t_cnt}")
-                gain_c = max(30, int(round(tot_c)))
-                gain_exp = gain_c
-                desc_cost = f"「{item_name}」({ '/'.join(used_labels) })"
-            # Immediately refresh to a brand-new collection item after submission!
-            next_ord = _roll_sect_collect_order(st, sec, xx_eng, xx_cat, exclude_id=chosen)
-            next_nm = str((xx_cat.ITEMS.get(next_ord["item_id"]) or {}).get("name") or next_ord["item_id"])
-            refreshed_note = f" · 新征集：「{next_nm}」×{next_ord['qty']}"
-        else:
-            if sec["donate_gold_sm_day"] == today:
-                raise ValueError("今日【500 灵金】捐献已完成（每日限 1 次，明日重置）")
-            cost_g, gain_exp, gain_c = 500, 50, 50
-            if int(st.get("gold", 0)) < cost_g:
-                raise ValueError(f"灵金不足（捐献需 {cost_g:,} 灵金）")
-            st["gold"] = int(st.get("gold", 0)) - cost_g
-            sec["donate_gold_sm_day"] = today
-            desc_cost = f"{cost_g:,} 灵金"
-
+        # sw219: 先加锁校验宗门存在且本人仍在名册中（防资产蒸发、防被踢成员借捐献复活入宗）
         with _SECT_LOCK:
             db = _load_sects_unlocked()
             sdata = db["sects"].get(sid)
-            if not sdata:
-                raise ValueError("所属宗门不存在，请重新加入")
+            if not sdata or aid not in (sdata.get("members") or {}):
+                sec["sect_id"] = ""
+                sec["contrib"] = 0
+                sec["total_contrib"] = 0
+                raise ValueError("你已不在此宗门名册中（可能已退宗或被请离），请重新择宗")
+            if kind == "gold_lg":
+                if sec["donate_gold_lg_day"] == today:
+                    raise ValueError("今日【2,000 灵金】大额捐献已完成（每日限 1 次，明日重置）")
+                cost_g, gain_exp, gain_c = 2000, 220, 220
+                if int(st.get("gold", 0)) < cost_g:
+                    raise ValueError(f"灵金不足（大额捐献需 {cost_g:,} 灵金）")
+                st["gold"] = int(st.get("gold", 0)) - cost_g
+                sec["donate_gold_lg_day"] = today
+                desc_cost = f"{cost_g:,} 灵金"
+            elif kind == "mats":
+                if int(sec.get("collect_charges", 0)) <= 0:
+                    raise ValueError("宗门征集令额度暂空（0/15，每日自动回充 5 次，支持囤积 3 日）")
+                xx = xx_eng.ensure_xx_state(st)
+                order = _ensure_collect_order(st, sec, xx_eng, xx_cat)
+                chosen = str(order["item_id"])
+                req_qty = max(1, int(order["qty"]))
+                spec = xx_cat.ITEMS.get(chosen) or {}
+                item_name = str(spec.get("name") or chosen)
+                req_qual = str(body.get("quality") or "").strip().lower()
+                if req_qual and req_qual != "auto":
+                    if req_qual not in SECT_COLLECT_QUAL_MULTS:
+                        raise ValueError("无效的材料品质选择")
+                    have_q = int(xx_eng.count_item(xx, chosen, quality=req_qual, include_warehouse=True, respect_locks=True))
+                    if have_q < req_qty:
+                        q_nm = str((xx_cat.QUALITIES.get(req_qual) or {}).get("name") or req_qual)
+                        raise ValueError(f"「{q_nm}·{item_name}」数量不足（需 {req_qty}，当前未锁定仅 {have_q}）")
+                    xx_eng.consume_item(xx, chosen, req_qty, quality=req_qual, include_warehouse=True, respect_locks=True)
+                    gain_exp, gain_c = _collect_order_reward(spec, req_qual)
+                    q_nm = str((xx_cat.QUALITIES.get(req_qual) or {}).get("name") or req_qual)
+                    desc_cost = f"【{q_nm}】「{item_name}」×{req_qty}"
+                else:
+                    have_tot = int(xx_eng.count_item(xx, chosen, include_warehouse=True, respect_locks=True))
+                    if have_tot < req_qty:
+                        raise ValueError(f"当前征集「{item_name}」×{req_qty} 不足（行囊/灵仓未锁定仅 {have_tot}）")
+                    taken = xx_eng.consume_item(xx, chosen, req_qty, include_warehouse=True, respect_locks=True)
+                    tot_c = 0.0
+                    used_labels = []
+                    for t_q, t_cnt in taken:
+                        c_u, _ = _collect_order_reward(spec, t_q)
+                        tot_c += (c_u * int(t_cnt)) / float(req_qty)
+                        q_nm = str((xx_cat.QUALITIES.get(t_q) or {}).get("name") or t_q)
+                        used_labels.append(f"{q_nm}×{t_cnt}")
+                    gain_c = max(30, int(round(tot_c)))
+                    gain_exp = gain_c
+                    desc_cost = f"「{item_name}」({ '/'.join(used_labels) })"
+                sec["collect_charges"] = max(0, int(sec.get("collect_charges", 1)) - 1)
+                next_ord = _roll_sect_collect_order(st, sec, xx_eng, xx_cat, exclude_id=chosen)
+                next_nm = str((xx_cat.ITEMS.get(next_ord["item_id"]) or {}).get("name") or next_ord["item_id"])
+                refreshed_note = f"（余 {sec['collect_charges']}/15 次）· 新征集：「{next_nm}」×{next_ord['qty']}"
+            else:
+                if sec["donate_gold_sm_day"] == today:
+                    raise ValueError("今日【500 灵金】捐献已完成（每日限 1 次，明日重置）")
+                cost_g, gain_exp, gain_c = 500, 50, 50
+                if int(st.get("gold", 0)) < cost_g:
+                    raise ValueError(f"灵金不足（捐献需 {cost_g:,} 灵金）")
+                st["gold"] = int(st.get("gold", 0)) - cost_g
+                sec["donate_gold_sm_day"] = today
+                desc_cost = f"{cost_g:,} 灵金"
+
             sdata["exp"] = int(sdata.get("exp", 0)) + gain_exp
             sec["contrib"] += gain_c
             sec["total_contrib"] += gain_c
             sec["donate_count_today"] += 1
-            _sync_member_record(sdata, account_id, st, power, realm_name, sec["total_contrib"])
+            _sync_member_record(sdata, aid, st, power, realm_name, sec["total_contrib"])
             _save_sects_unlocked(db)
         invalidate_lb_cache()
         return True, f"🙏 捐献 {desc_cost} 成功：宗门底蕴 +{gain_exp} · 个人贡献 +{gain_c}{refreshed_note}！", extra
@@ -1503,8 +1522,11 @@ def handle_sect_action(
         with _SECT_LOCK:
             db = _load_sects_unlocked()
             sdata = db["sects"].get(sid)
-            if not sdata:
-                raise ValueError("所属宗门不存在")
+            if not sdata or aid not in (sdata.get("members") or {}):
+                sec["sect_id"] = ""
+                sec["contrib"] = 0
+                sec["total_contrib"] = 0
+                raise ValueError("你已不在此宗门名册中，无法领取俸禄")
             my_r = _resolve_member_role(sdata, aid)
             rank_title, sal_gold, sal_contrib = player_sect_rank(sec["total_contrib"], role=my_r, is_founder=(my_r == "master"))
             vault_lv = max(1, int((sdata.get("halls") or {}).get("vault_hall", 1)))
@@ -1515,7 +1537,7 @@ def handle_sect_action(
             sec["contrib"] += sal_contrib
             sec["total_contrib"] += sal_contrib
             sec["salary_day"] = today
-            _sync_member_record(sdata, account_id, st, power, realm_name, sec["total_contrib"])
+            _sync_member_record(sdata, aid, st, power, realm_name, sec["total_contrib"])
             _save_sects_unlocked(db)
         return True, f"🎁 领取【{rank_title}】每日俸禄：灵金 +{sal_gold:,} · 宗门贡献 +{sal_contrib}！", extra
 
@@ -1610,7 +1632,7 @@ def build_global_leaderboards(
                     power_v = int(st.get("last_power", 0) or 0)
             else:
                 # Approximate power cleanly from saved stats/gear if offline
-                base_hp, base_atk, base_def = bc_mod.base_stats(r_stage, sub_l)
+                base_hp, base_atk, base_def = bc_mod.stage_base_stats(r_stage, sub_l)
                 worn = st.get("worn") or {}
                 g_atk = sum(int(it.get("atk", 0) or 0) for it in worn.values() if isinstance(it, dict))
                 g_def = sum(int(it.get("def", 0) or 0) for it in worn.values() if isinstance(it, dict))

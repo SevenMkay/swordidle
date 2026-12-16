@@ -85,44 +85,62 @@ def _split_storage_key(key: str) -> tuple[str, str]:
     return s, "common"
 
 
+def _recycle_storage_buckets(xx: dict) -> tuple[list[tuple[str, dict]], set[str]]:
+    """Return [(bucket_name, dict), ...] covering warehouse + inventory & combined locked key set (sw219)."""
+    locks = xx.get("locks") or {}
+    locked_keys = set(locks.get("warehouse") or []) | set(locks.get("inventory") or [])
+    buckets: list[tuple[str, dict]] = []
+    raw_wh = xx.get("warehouse")
+    if isinstance(raw_wh, dict):
+        wh_items = raw_wh.get("items") if isinstance(raw_wh.get("items"), dict) else raw_wh
+        buckets.append(("warehouse", wh_items))
+    raw_inv = xx.get("inventory")
+    if isinstance(raw_inv, dict):
+        inv_items = raw_inv.get("items") if isinstance(raw_inv.get("items"), dict) else raw_inv
+        buckets.append(("inventory", inv_items))
+    return buckets, locked_keys
+
+
 def preview_mat_recycle(xx: dict, catalog: Any) -> dict[str, Any]:
-    """Compute preview counts & yields for batch-melting surplus basic materials into 引仙剑."""
-    raw_inv = xx.get("inventory") or {}
-    inv_items = raw_inv.get("items") if isinstance(raw_inv.get("items"), dict) else raw_inv
+    """Compute preview counts & yields for batch-melting surplus basic materials (warehouse + inventory) into 引仙剑."""
+    buckets, locked_keys = _recycle_storage_buckets(xx)
     t1_cnt = t1_es = t1_sp = t1_tp = 0
     t2_cnt = t2_es = t2_sp = t2_tp = 0
     all_cnt = all_es = all_sp = all_tp = 0
-    for key, qty in inv_items.items():
-        if not isinstance(qty, (int, float)):
-            continue
-        q_num = int(qty or 0)
-        if q_num <= 0:
-            continue
-        iid, qual = _split_storage_key(key)
-        if iid in RECYCLE_PROTECTED_IDS:
-            continue
-        spec = catalog.ITEMS.get(iid)
-        if not spec or spec.get("rare_drop") or spec.get("cat") not in RECYCLE_ELIGIBLE_CATS:
-            continue
-        t = max(1, min(5, int(spec.get("tier", 1))))
-        u_tp, u_sp = compute_mat_temper_unit(spec, qual)
-        es = max(1, (q_num * t) // 3)
-        sp = q_num * u_sp
-        tp = q_num * u_tp
-        all_cnt += q_num
-        all_es += es
-        all_sp += sp
-        all_tp += tp
-        if t == 1:
-            t1_cnt += q_num
-            t1_es += es
-            t1_sp += sp
-            t1_tp += tp
-        elif t == 2:
-            t2_cnt += q_num
-            t2_es += es
-            t2_sp += sp
-            t2_tp += tp
+    for _, b_items in buckets:
+        for key, qty in list(b_items.items()):
+            if not isinstance(qty, (int, float)):
+                continue
+            if key in locked_keys:
+                continue
+            q_num = int(qty or 0)
+            if q_num <= 0:
+                continue
+            iid, qual = _split_storage_key(key)
+            if iid in RECYCLE_PROTECTED_IDS:
+                continue
+            spec = catalog.ITEMS.get(iid)
+            if not spec or spec.get("rare_drop") or spec.get("cat") not in RECYCLE_ELIGIBLE_CATS:
+                continue
+            t = max(1, min(5, int(spec.get("tier", 1))))
+            u_tp, u_sp = compute_mat_temper_unit(spec, qual)
+            es = max(1, (q_num * t) // 3)
+            sp = q_num * u_sp
+            tp = q_num * u_tp
+            all_cnt += q_num
+            all_es += es
+            all_sp += sp
+            all_tp += tp
+            if t == 1:
+                t1_cnt += q_num
+                t1_es += es
+                t1_sp += sp
+                t1_tp += tp
+            elif t == 2:
+                t2_cnt += q_num
+                t2_es += es
+                t2_sp += sp
+                t2_tp += tp
     return {
         "t1_count": t1_cnt, "t1_essence": t1_es, "t1_spirit": t1_sp, "t1_temper": t1_tp,
         "t2_count": t2_cnt, "t2_essence": t2_es, "t2_spirit": t2_sp, "t2_temper": t2_tp,
@@ -137,37 +155,39 @@ def execute_mat_recycle(
     max_tier: int = 1,
     temper_need_fn: Any = None,
 ) -> dict[str, Any]:
-    """Melt all eligible surplus basic materials with tier <= max_tier into 铸剑灵韵, 丹髓 & 剑灵 (auto-upgrades forge_lv)."""
+    """Melt all eligible unlocked surplus basic materials (warehouse + inventory) with tier <= max_tier into 引仙剑."""
     max_t = max(1, min(5, int(max_tier)))
-    raw_inv = xx.get("inventory") or {}
-    inv_items = raw_inv.get("items") if isinstance(raw_inv.get("items"), dict) else raw_inv
-    to_remove: list[tuple[str, int, int, dict[str, Any], str]] = []
-    for key, qty in list(inv_items.items()):
-        if not isinstance(qty, (int, float)):
-            continue
-        q_num = int(qty or 0)
-        if q_num <= 0:
-            continue
-        iid, qual = _split_storage_key(key)
-        if iid in RECYCLE_PROTECTED_IDS:
-            continue
-        spec = catalog.ITEMS.get(iid)
-        if not spec or spec.get("rare_drop") or spec.get("cat") not in RECYCLE_ELIGIBLE_CATS:
-            continue
-        t = max(1, min(5, int(spec.get("tier", 1))))
-        if t <= max_t:
-            to_remove.append((key, q_num, t, spec, qual))
+    buckets, locked_keys = _recycle_storage_buckets(xx)
+    to_remove: list[tuple[dict, str, int, int, dict[str, Any], str]] = []
+    for _, b_items in buckets:
+        for key, qty in list(b_items.items()):
+            if not isinstance(qty, (int, float)):
+                continue
+            if key in locked_keys:
+                continue
+            q_num = int(qty or 0)
+            if q_num <= 0:
+                continue
+            iid, qual = _split_storage_key(key)
+            if iid in RECYCLE_PROTECTED_IDS:
+                continue
+            spec = catalog.ITEMS.get(iid)
+            if not spec or spec.get("rare_drop") or spec.get("cat") not in RECYCLE_ELIGIBLE_CATS:
+                continue
+            t = max(1, min(5, int(spec.get("tier", 1))))
+            if t <= max_t:
+                to_remove.append((b_items, key, q_num, t, spec, qual))
 
     if not to_remove:
         lbl = "闲置基础材料" if max_t >= 5 else f"{max_t} 阶及以下闲置基础材料"
-        raise ValueError(f"随身行囊中暂无可入炉的{lbl}")
+        raise ValueError(f"洞府灵仓与行囊中暂无未锁定的{lbl}")
 
     total_qty = 0
     essence_gain = 0
     spirit_gain = 0
     temper_gain = 0
-    for key, q_num, t, spec, qual in to_remove:
-        inv_items.pop(key, None)
+    for b_items, key, q_num, t, spec, qual in to_remove:
+        b_items.pop(key, None)
         total_qty += q_num
         u_tp, u_sp = compute_mat_temper_unit(spec, qual)
         essence_gain += max(1, (q_num * t) // 3)
