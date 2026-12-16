@@ -5696,6 +5696,11 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             st["gold"] = int(st.get("gold", 0)) + chest_gold
             if chest_xy > 0:
                 xx["xianyu"] = int(xx.get("xianyu", 0)) + chest_xy
+            # sw232: 日常活跃宝箱增加基于当前修为阶段的少量修为奖励（30/60/90 对应约 12/20/32 分钟吐纳修为）
+            med_hr, _ = calc_cult_exp_per_hr(st, mode="meditate")
+            exp_hr_frac = 0.20 if chest_at <= 30 else (0.34 if chest_at <= 60 else 0.54)
+            chest_exp_raw = max(10, int(round(med_hr * exp_hr_frac)))
+            chest_exp_gained = _grant_xx_exp(engine, st, float(chest_exp_raw))
             granted_items: list[dict] = []
             for it in chest["items"]:
                 raw_iid = str(it["item_id"])
@@ -5703,11 +5708,18 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
                 q_n = int(it["qty"])
                 add_item(xx, r_stage, resolved_iid, q_n, "common")
                 granted_items.append({"item_id": resolved_iid, "name": CAT.ITEMS[resolved_iid]["name"], "qty": q_n})
-            extra["chest_reward"] = {"at": chest_at, "gold": chest_gold, "xianyu": chest_xy, "items": granted_items}
+            extra["chest_reward"] = {
+                "at": chest_at,
+                "gold": chest_gold,
+                "xianyu": chest_xy,
+                "exp": chest_exp_gained,
+                "items": granted_items,
+            }
             it_str = " · ".join(f"{x['name']}×{x['qty']}" for x in granted_items)
             xy_str = f" · 仙玉 +{chest_xy}" if chest_xy > 0 else ""
-            engine._log(f"🎁 开启「{chest['label']}」：灵金 +{chest_gold}{xy_str} · {it_str}")
-            return True, f"已开启「{chest['label']}」：灵金 +{chest_gold}{xy_str} · {it_str}", extra
+            exp_str = f" · 修为 +{chest_exp_gained}" if chest_exp_gained > 0 else ""
+            engine._log(f"🎁 开启「{chest['label']}」：灵金 +{chest_gold}{exp_str}{xy_str} · {it_str}")
+            return True, f"已开启「{chest['label']}」：灵金 +{chest_gold}{exp_str}{xy_str} · {it_str}", extra
 
         raise ValueError("请指定 commission_id 或 chest_at")
 
@@ -5822,21 +5834,21 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         use_uni = bool(body.get("use_universal", False))
         recipe = CAT.CRAFT_RECIPE_MAP.get(rec_id)
         if not recipe:
-            raise ValueError("未找到对应开炉配方")
+            raise ValueError("未找到对应祭炼配方")
         if not _is_furnace_finished_recipe(recipe):
-            raise ValueError("开炉精铸仅限成品（装备/工具/丹药/灵膳），矿锭、金精等基础材料请在洞府常规炼制")
+            raise ValueError("祭炼精铸仅限成品（装备/工具/丹药/灵膳），矿锭、金精等基础材料请在洞府常规炼制")
         sk = str(recipe["skill"])
         sk_lv = int((xx["life_skills"].get(sk) or {}).get("lv", 1))
         if sk_lv < int(recipe["req_lv"]):
             raise ValueError(f"生活技能等级不足（需 Lv.{recipe['req_lv']}，当前 Lv.{sk_lv}）")
         if r_stage < int(recipe.get("req_stage", 0)):
             req_r = CAT.REALM_BREAK_TABLE.get(int(recipe.get("req_stage", 0)), {}).get("name", "更高境界")
-            raise ValueError(f"境界不足（该配方需突破至【{req_r}】方可开炉）")
+            raise ValueError(f"境界不足（该配方需突破至【{req_r}】方可祭炼）")
         if cat_id:
             if cat_id not in CAT.SPIRIT_CATALYSTS:
-                raise ValueError("所选物品并非有效的开炉灵引")
+                raise ValueError("所选物品并非有效的祭炼灵引")
             if count_item(xx, cat_id, include_warehouse=True, respect_locks=True) < 1:
-                raise ValueError(f"缺少未锁定的开炉灵引「{CAT.ITEMS[cat_id]['name']}」")
+                raise ValueError(f"缺少未锁定的祭炼灵引「{CAT.ITEMS[cat_id]['name']}」")
 
         pref = _normalize_craft_pref(xx.get("craft_quality_pref") or "high")
         req_ing = dict(recipe.get("ingredients") or {})
@@ -5887,7 +5899,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             gear = _craft_real_equipment(engine, st, recipe, final_q)
             xx["guide8"]["counters"]["forged_once"] += 1
             maker_tag = f" · 铭刻法号「{gear['crafted_by']}」" if gear.get("crafted_by") else ""
-            msg = f"🔥 灵引开炉成器！获【{gear['tier']}】「{gear['name']}」（攻+{gear['atk']} 防+{gear['def']} 血+{gear['hp']}）{maker_tag}{uni_note} {cat_note}".strip()
+            msg = f"🔥 灵引祭炼成器！获【{gear['tier']}】「{gear['name']}」（攻+{gear['atk']} 防+{gear['def']} 血+{gear['hp']}）{maker_tag}{uni_note} {cat_note}".strip()
             engine._log(msg)
             return True, msg, {"crafted_gear": gear, "quality": final_q}
         else:
@@ -5895,7 +5907,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             add_item(xx, r_stage, recipe["output_id"], int(recipe["output_qty"]), out_q)
             out_name = CAT.ITEMS.get(recipe["output_id"], {}).get("name", recipe["name"])
             q_lbl = CAT.QUALITIES.get(out_q, {}).get("name", "凡品")
-            msg = f"🔥 灵引开炉成功！炼得【{q_lbl}】「{out_name}」×{int(recipe['output_qty'])}{uni_note} {cat_note}".strip()
+            msg = f"🔥 灵引祭炼成功！炼得【{q_lbl}】「{out_name}」×{int(recipe['output_qty'])}{uni_note} {cat_note}".strip()
             engine._log(msg)
             return True, msg, {"output_id": recipe["output_id"], "quality": out_q}
 
@@ -5909,7 +5921,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         cat_id = str(body.get("catalyst_id") or "").strip()
         use_guard = bool(body.get("use_guard", False))
         if not cat_id or cat_id not in CAT.SPIRIT_CATALYSTS:
-            raise ValueError("已有器物冲阶必须投入 1 枚开炉灵引（珍品/宝品/仙品灵引）")
+            raise ValueError("已有器物冲阶必须投入 1 枚祭炼灵引（珍品/宝品/仙品灵引）")
         if count_item(xx, cat_id, include_warehouse=True, respect_locks=True) < 1:
             raise ValueError(f"缺少未锁定的灵引「{CAT.ITEMS[cat_id]['name']}」")
         need_guard = bool(use_guard and str(CAT.SPIRIT_CATALYSTS[cat_id].get("tier") or "") == "epic")
@@ -5929,7 +5941,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             old_idx = ladder.index(old_q) if old_q in ladder else 1
             gold_fee = _reforge_gold_cost(False, gt, old_idx)
             if int(st.get("gold", 0)) < gold_fee:
-                raise ValueError(f"灵金不足（冲阶开炉费需 {gold_fee:,} 灵金）")
+                raise ValueError(f"灵金不足（冲阶祭炼费需 {gold_fee:,} 灵金）")
             apply_guard = bool(need_guard and old_q == "legendary")
             if apply_guard and count_item(xx, "tal_furnace_guard", include_warehouse=True, respect_locks=True) < 1:
                 raise ValueError("未锁定的护炉防爆符不足（可于仙玉阁每周限购或挑战剑冢妖王/通天塔稀缺获取）")
@@ -7001,7 +7013,7 @@ def _dynamic_item_desc(spec: dict, iid: str, qual: str, r_stage: int = 0) -> str
     if cat == "mat" and int(spec.get("core_essence_gain", 0)) > 0:
         ce_g = max(1, int(round(int(spec["core_essence_gain"]) * max(1.0, q_m * 0.85))))
         txp_g = max(15, int(round(int(spec.get("temper_xp", 100)) * q_m)))
-        return f"直接使用：剑格丹髓 +{ce_g} · 淬剑灵韵 +{txp_g}（亦可锻造妖兵或作开炉灵引）"
+        return f"直接使用：剑格丹髓 +{ce_g} · 淬剑灵韵 +{txp_g}（亦可锻造妖兵或作祭炼灵引）"
 
     if cat in ("treasure", "exotic") and spec.get("temper_xp"):
         txp = max(15, int(round(float(spec["temper_xp"]) * q_m)))
@@ -8024,15 +8036,19 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "gold": int(round(int(c["gold"]) * (1.0 + r_stage * 0.85))),
         })
     chests_view: list[dict] = []
+    _med_hr_ch, _ = calc_cult_exp_per_hr(st, mode="meditate")
     for ch in CAT.DAILY_CHESTS:
         at_v = int(ch["at"])
         is_unl = int(comm.get("activity", 0)) >= at_v
         is_clm = at_v in comm["chests_claimed"]
+        ch_exp_frac = 0.20 if at_v <= 30 else (0.34 if at_v <= 60 else 0.54)
+        ch_exp = max(10, int(round(_med_hr_ch * ch_exp_frac)))
         chests_view.append({
             "at": at_v,
             "label": ch["label"],
-            "reward_text": ch["reward_text"],
+            "reward_text": f"{ch['reward_text']} · 修为+{ch_exp}",
             "gold": int(round(int(ch["gold"]) * (1.0 + r_stage * 0.85))),
+            "exp": ch_exp,
             "xianyu": int(ch.get("xianyu", 0)),
             "unlocked": is_unl,
             "claimed": is_clm,

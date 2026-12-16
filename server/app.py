@@ -5004,22 +5004,18 @@ class SwordWorldEngine:
             es = EQUIP_SETS[sid]
             act2 = cnt >= 2
             act4 = cnt >= 4
-            if act2:
-                for bk, bv in es["bonus_2"].items():
+            act6 = cnt >= 6
+            for is_act, b_key in ((act2, "bonus_2"), (act4, "bonus_4"), (act6, "bonus_6")):
+                if not is_act or not isinstance(es.get(b_key), dict):
+                    continue
+                for bk, bv in es[b_key].items():
                     if bk == "desc":
                         continue
                     if isinstance(bv, bool):
                         totals[bk] = bool(totals.get(bk, False) or bv)
                     elif bk in totals:
                         totals[bk] = round(float(totals[bk]) + float(bv), 2)
-            if act4:
-                for bk, bv in es["bonus_4"].items():
-                    if bk == "desc":
-                        continue
-                    if isinstance(bv, bool):
-                        totals[bk] = bool(totals.get(bk, False) or bv)
-                    elif bk in totals:
-                        totals[bk] = round(float(totals[bk]) + float(bv), 2)
+            b6_desc = str((es.get("bonus_6") or {}).get("desc") or "")
             sets_out.append({
                 "id": es["id"],
                 "name": es["name"],
@@ -5031,8 +5027,10 @@ class SwordWorldEngine:
                 "count": cnt,
                 "active_2": act2,
                 "active_4": act4,
+                "active_6": act6,
                 "bonus_2_desc": es["bonus_2"]["desc"],
                 "bonus_4_desc": es["bonus_4"]["desc"],
+                "bonus_6_desc": b6_desc,
             })
         sets_out.sort(key=lambda x: (-int(x["count"]), -int(x["gear_tier"]), x["id"]))
         return {"sets": sets_out, "totals": totals}
@@ -5797,12 +5795,8 @@ class SwordWorldEngine:
             equipped_count += 1
             total_delta += delta
             if old:
-                ms = int(old.get("melt_spirit", 20))
-                mg = int(old.get("melt_gold", 20))
-                fs["spirit"] += ms
-                st["gold"] += mg
-                spirit_gain += ms
-                gold_gain += mg
+                # sw232: 一键换强装绝不销毁换下的旧装（防止高阶+0新装因评分低于高强化旧装而被直接误融！）
+                st["bag"].append(old)
 
         self._sync_spirit_tier()
         return equipped_count, total_delta, spirit_gain, gold_gain
@@ -5825,8 +5819,19 @@ class SwordWorldEngine:
             slot = str(item.get("slot") or "法宝")
             cur = st["worn"].get(slot)
             cur_score = int(cur.get("score", 0)) if cur else 0
+            cur_gt = int(cur.get("gear_tier", 1)) if cur else 0
             item_score = int(item.get("score", 0))
-            if item_score > cur_score:
+            item_gt = int(item.get("gear_tier", 1))
+            # sw232: 自动保护高评分、高品阶（如四阶+0胚子）、已强化、仙品/天地神兵及已锁定装备，绝不一键误融
+            protected = (
+                item_score > cur_score
+                or item_gt > cur_gt
+                or int(item.get("enhance_lv", 0)) > 0
+                or int(item.get("aff_tier", 0)) >= 4
+                or bool(item.get("is_divine"))
+                or bool(item.get("locked"))
+            )
+            if protected:
                 kept.append(item)
             else:
                 ms = int(item.get("melt_spirit", 24))
@@ -8545,17 +8550,22 @@ class SwordWorldEngine:
         elif act == "sword_core_salvage":
             core_id = str(body.get("core_id") or "")
             max_r = int(body.get("max_rarity") or 0)
+            confirmed = bool(body.get("confirmed", False))
             _, core_bag, essence = self._ensure_sword_guard(st)
             removed: list[dict] = []
             if core_id:
                 idx = next((i for i, c in enumerate(core_bag) if str(c.get("id")) == core_id), -1)
                 if idx < 0:
                     raise ValueError("未找到要融炼的内丹")
+                target_c = core_bag[idx]
+                if (int(target_c.get("rarity", 1)) >= 3 or int(target_c.get("star", 0)) > 0) and not confirmed:
+                    raise ValueError("高品（地品/天品）或已升星内丹需二次确认后方可融炼")
                 removed.append(core_bag.pop(idx))
             elif max_r >= 1:
                 kept = []
                 for c in core_bag:
-                    if int(c.get("rarity", 1)) <= max_r:
+                    # sw232: 批量融低品内丹自动保护已升星（star > 0）内丹
+                    if int(c.get("rarity", 1)) <= max_r and int(c.get("star", 0)) <= 0:
                         removed.append(c)
                     else:
                         kept.append(c)
@@ -9552,7 +9562,7 @@ class SwordWorldEngine:
                 "gold": eq_gd,
             }
             if eq_cnt > 0:
-                issue = f"✨ 已一键换上 {eq_cnt} 件推荐新装（总战力评分 +{eq_delta:,}），旧装已融剑！"
+                issue = f"✨ 已一键换上 {eq_cnt} 件推荐新装（总战力评分 +{eq_delta:,}），换下装备已安全放回剑匣！"
                 self._log(issue)
             else:
                 issue = "当前已穿戴最优法宝，无需更换"
@@ -9584,7 +9594,7 @@ class SwordWorldEngine:
                 )
                 self._log(issue)
             elif eq_cnt > 0:
-                issue = f"✨ 已一键换上 {eq_cnt} 件推荐新装（总战力评分 +{eq_delta:,}），旧装已融剑！"
+                issue = f"✨ 已一键换上 {eq_cnt} 件推荐新装（总战力评分 +{eq_delta:,}），换下装备已安全放回剑匣！"
                 self._log(issue)
             elif melt_cnt > 0:
                 issue = (

@@ -226,13 +226,13 @@
     },
     {
       id: 'furnace',
-      title: '天地开炉与防爆',
+      title: '天地祭炼与防爆',
       short: '开炉',
       icon: 'M12 2c1.8 3.2 4 5.2 4 8.5a4 4 0 1 1-8 0C8 7.2 10.2 5.2 12 2zm-6 17h12v2H6v-2z',
       summary: '天材地宝开炉升品、天地级唯一神兵、天命已定规则与护炉防爆符全攻略',
       sections: [
         {
-          title: '一、天地开炉规则与精准概率表',
+          title: '一、天地祭炼规则与精准概率表',
           tags: ['开炉', '天材地宝', '灵引', '天地级', '神兵榜', '法号'],
           html: `
             <p class="wk-p">入口位于<b>「洞府 → 开炉」</b>，专用于投入【灵引 / 天材地宝】对已穿戴/背包中的成品装备或 T4/T5 工具进行品质突破（全程<b>保留原强化等级</b>）。</p>
@@ -1012,7 +1012,7 @@ body.web-world-body #web-right-nav-dock .web-drawer-tab[data-wiki-btn="1"].is-ac
             <span class="wk-seal">典</span>
             <div class="wk-title-wrap">
               <h2>山海百科 · 仙途典籍</h2>
-              <span>全系统机制速查 · 境界 / 装备 / 天地开炉 / 爬塔词缀 / 妖王王丹 / 九艺宗门</span>
+              <span>全系统机制速查 · 境界 / 装备 / 天地祭炼 / 爬塔词缀 / 妖王王丹 / 九艺宗门</span>
             </div>
           </div>
           <div class="wk-head-right">
@@ -1225,7 +1225,7 @@ body.web-world-body #web-right-nav-dock .web-drawer-tab[data-wiki-btn="1"].is-ac
         <span class="v-pill">9 大专题</span>
       </div>
       <div style="font-size:12px;color:#5a5143;line-height:1.5;margin-bottom:6px;">
-        收录境界渡劫、装备品阶与品质、天地开炉及防爆符、百层爬塔 12 词缀、五大妖王本源王丹、洞府九艺与宗门全图鉴，支持关键词全文检索。
+        收录境界渡劫、装备品阶与品质、天地祭炼及防爆符、百层爬塔 12 词缀、五大妖王本源王丹、洞府九艺与宗门全图鉴，支持关键词全文检索。
       </div>
       <div class="wk-set-chips">
         <button type="button" class="wk-set-chip" data-wk-open="start">新手与FAQ</button>
