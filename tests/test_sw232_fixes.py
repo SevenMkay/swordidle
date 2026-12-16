@@ -130,9 +130,51 @@ def test_core_salvage_requires_confirmation_and_batch_protects_starred():
     print("PASS test_core_salvage_requires_confirmation_and_batch_protects_starred")
 
 
+def test_spell_auto_unlock_and_gold_upgrade():
+    eng, st, xx = _make_engine()
+    se = xx["sword_elements"]
+    se["chosen"] = True
+    se["primary"] = "wood"
+    se["secondary"] = "water"
+    se["levels"]["wood"]["pts"] = 0
+    se["levels"]["water"]["pts"] = 0
+    st["realm_stage"] = 0
+    st["gold"] = 1000
+
+    snap = eng.snapshot()["world"]["xx"]
+    cat = {s["id"]: s for s in snap["sword_elements"]["spells_catalog"]}
+
+    # Stage 0 spell automatically unlocked at rank 1 even with 0 legacy pts!
+    sp1 = cat["wood_l1_a"]
+    assert sp1["unlocked"] is True and sp1["rank"] == 1, sp1
+    assert sp1["upgrade_gold"] == 600 and sp1["can_learn"] is True, sp1
+
+    # Higher realm spell stays locked with clear realm name
+    sp_hi = cat["wood_divine"]
+    assert sp_hi["unlocked"] is False and sp_hi["can_learn"] is False and sp_hi["req_realm_name"], sp_hi
+
+    # Can equip immediately without paying points
+    eng.action({"action": "xx_spell_equip", "slot_idx": 0, "spell_id": "wood_l1_a"})
+    assert se["active_slots"][0] == "wood_l1_a"
+
+    # Upgrade rank 1 -> 2 costs 600 gold (leaving 400 gold)
+    eng.action({"action": "xx_spell_unlock", "spell_id": "wood_l1_a"})
+    assert se["unlocked_spells"]["wood_l1_a"] == 2 and st["gold"] == 400, (se["unlocked_spells"], st["gold"])
+
+    # Next upgrade (rank 2 -> 3) costs 1800 gold -> should fail cleanly when gold=400
+    failed_gold = False
+    try:
+        eng.action({"action": "xx_spell_unlock", "spell_id": "wood_l1_a"})
+    except ValueError as e:
+        failed_gold = "灵金不足" in str(e)
+    assert failed_gold, "Expected gold-insufficient error for rank 2->3 upgrade"
+    print("PASS test_spell_auto_unlock_and_gold_upgrade")
+
+
 if __name__ == "__main__":
     test_6piece_set_bonuses_exist_and_activate()
     test_daily_chests_grant_modest_stage_scaled_exp()
     test_equip_recommended_never_destroys_tier4_gear_and_melt_protects_it()
     test_core_salvage_requires_confirmation_and_batch_protects_starred()
+    test_spell_auto_unlock_and_gold_upgrade()
     print("ALL_SW232_TESTS_PASSED")

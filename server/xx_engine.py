@@ -2922,6 +2922,51 @@ def _spell_mp_cost(xx: dict, sp: dict) -> int:
     return max(1, int(round(base_mp * max(0.35, mult))))
 
 
+_SPELL_UPGRADE_GOLD_TABLE: dict[int, tuple[int, ...]] = {
+    1: (600, 1800, 4500, 10000),
+    2: (1800, 5000, 12000, 28000),
+    3: (5000, 14000, 35000, 80000),
+    4: (10000, 28000, 70000, 160000),
+    5: (24000, 68000, 160000, 360000),
+    6: (50000, 140000, 320000, 720000),
+}
+
+
+def _spell_upgrade_gold_cost(sp: dict, cur_rank: int) -> int:
+    layer = int(sp.get("layer", 0))
+    if layer <= 0:
+        return 0
+    eff_rank = max(1, int(cur_rank))
+    if eff_rank >= 5:
+        return 0
+    row = _SPELL_UPGRADE_GOLD_TABLE.get(layer) or _SPELL_UPGRADE_GOLD_TABLE[6]
+    idx = max(0, min(len(row) - 1, eff_rank - 1))
+    return int(row[idx])
+
+
+def _sync_realm_unlocked_spells(xx: dict, r_stage: int) -> dict[str, int]:
+    """方案A(sw234): 取消多余五行剑道点，达对应境界后自动解锁主/辅脉剑诀至 1 阶。"""
+    se = xx["sword_elements"]
+    unl = se.setdefault("unlocked_spells", {})
+    if not se.get("chosen"):
+        return unl
+    primary = se.get("primary")
+    secondary = se.get("secondary")
+    for sp in CAT.SWORD_SPELLS:
+        el = sp["element"]
+        layer = int(sp["layer"])
+        if el != primary and el != secondary:
+            continue
+        if el == secondary and layer > 2:
+            continue
+        if r_stage >= int(sp["req_stage"]):
+            sid = sp["id"]
+            if int(unl.get(sid, 0)) < 1:
+                unl[sid] = 1
+                _record_codex_spell(xx, sid)
+    return unl
+
+
 def _award_element_xp(xx: dict, el: str, xp: int, engine: object | None = None) -> int:
     if el not in CAT.ELEMENTS or xp <= 0:
         return 0
@@ -2935,11 +2980,9 @@ def _award_element_xp(xx: dict, el: str, xp: int, engine: object | None = None) 
     while rec["xp"] >= CAT.skill_xp_need(int(rec["lv"])):
         rec["xp"] -= CAT.skill_xp_need(int(rec["lv"]))
         rec["lv"] = int(rec["lv"]) + 1
-        if rec["lv"] % 3 == 0:
-            rec["pts"] = int(rec.get("pts", 0)) + 1
-            if engine is not None:
-                el_nm = CAT.ELEMENTS[el]["name"]
-                engine._log(f"✨ {el_nm}系剑艺升至 Lv.{rec['lv']}，领悟 {el_nm}系剑道点 +1！")
+        if engine is not None and rec["lv"] % 5 == 0:
+            el_nm = CAT.ELEMENTS[el]["name"]
+            engine._log(f"✨ {el_nm}系剑艺精进至 Lv.{rec['lv']}（该系威能加成 +{rec['lv'] * 0.5:.1f}%）！")
     return gain
 
 
@@ -5234,6 +5277,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         if len(slots) > 1:
             slots[1] = f"{secondary}_basic"
             _record_codex_spell(xx, f"{secondary}_basic")
+        _sync_realm_unlocked_spells(xx, r_stage)
         combo = CAT.get_root_combo(primary, secondary)
         c_nm = f" · 合击「{combo['name']}」" if combo else ""
         engine._log(f"⚔️ 觉醒本命剑脉：主【{CAT.ELEMENTS[primary]['title']}】+ 辅【{CAT.ELEMENTS[secondary]['title']}】{c_nm}")
@@ -5254,30 +5298,23 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             raise ValueError("仅可研习主剑脉或辅剑脉所属剑诀")
         if el == se.get("secondary") and layer > 2:
             raise ValueError("辅剑脉最多研习前 2 层剑诀，高阶剑诀需主剑脉方可修习")
+        if layer <= 0:
+            raise ValueError("基础剑诀无需升阶")
         if r_stage < int(sp["req_stage"]):
-            raise ValueError(f"境界不足，需晋升至【{BC.REALMS[sp['req_stage']]['name']}】方可研习")
+            raise ValueError(f"境界不足，需晋升至【{BC.REALMS[sp['req_stage']]['name']}】方可解锁")
 
-        unl = se.setdefault("unlocked_spells", {})
-        cur_rank = int(unl.get(sid, 0))
+        unl = _sync_realm_unlocked_spells(xx, r_stage)
+        cur_rank = max(1, int(unl.get(sid, 1)))
         if cur_rank >= 5:
             raise ValueError(f"「{sp['name']}」已达最高 5 阶圆满")
-        cost_pts = int(sp.get("cost_pts", 1)) if cur_rank == 0 else 1
-        el_rec = se["levels"][el]
-        if int(el_rec.get("pts", 0)) < cost_pts:
-            raise ValueError(f"{CAT.ELEMENTS[el]['name']}系剑道点不足（需 {cost_pts} 点，实战升 3 级剑艺获 1 点）")
-        el_rec["pts"] = int(el_rec["pts"]) - cost_pts
+        cost_gold = _spell_upgrade_gold_cost(sp, cur_rank)
+        cur_gold = int(st.get("gold", 0))
+        if cur_gold < cost_gold:
+            raise ValueError(f"灵金不足：升至 {cur_rank + 1} 阶需 {cost_gold:,} 灵金（当前 {cur_gold:,}）")
+        st["gold"] = cur_gold - cost_gold
         unl[sid] = cur_rank + 1
         _record_codex_spell(xx, sid)
-        # Auto-place newly unlocked active spell into first empty slot
-        if cur_rank == 0 and not sp.get("passive"):
-            slots = se["active_slots"]
-            if sid not in slots:
-                for i, cur in enumerate(slots):
-                    if cur is None:
-                        slots[i] = sid
-                        break
-        verb = "领悟" if cur_rank == 0 else f"升阶至 {cur_rank + 1} 阶"
-        return True, f"✨ 成功{verb}剑诀「{sp['name']}」！", extra
+        return True, f"✨ 「{sp['name']}」升阶至 {cur_rank + 1} 阶（消耗 {cost_gold:,} 灵金，剑诀威能 +8%）！", extra
 
     # 19. xx_spell_equip
     if act == "xx_spell_equip":
@@ -5294,8 +5331,10 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         sp = CAT.SWORD_SPELL_MAP.get(sid)
         if not sp or sp.get("passive"):
             raise ValueError("被动剑诀自动生效，无需装配至主动槽位")
-        if int((se.get("unlocked_spells") or {}).get(sid, 0)) <= 0 and sp["layer"] > 0:
-            raise ValueError(f"尚未领悟「{sp['name']}」")
+        unl = _sync_realm_unlocked_spells(xx, r_stage)
+        if int(unl.get(sid, 0)) <= 0 and sp["layer"] > 0:
+            req_nm = BC.REALMS[int(sp["req_stage"])]["name"]
+            raise ValueError(f"「{sp['name']}」需晋升至【{req_nm}】方可解锁装配")
         # Remove duplicates
         for i, cur in enumerate(slots):
             if cur == sid:
@@ -5310,11 +5349,12 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             raise ValueError("请先测定本命五行剑脉")
         primary = se["primary"]
         secondary = se["secondary"]
-        unl = se.get("unlocked_spells") or {}
+        unl = _sync_realm_unlocked_spells(xx, r_stage)
         avail = [
             sp for sp in CAT.SWORD_SPELLS
             if not sp["passive"]
             and sp["element"] in (primary, secondary)
+            and (sp["element"] != secondary or int(sp["layer"]) <= 2)
             and (sp["layer"] == 0 or int(unl.get(sp["id"], 0)) > 0)
         ]
         # Interleave primary & secondary to maximize reaction triggers
@@ -5340,12 +5380,15 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         if el not in CAT.ELEMENTS or stat not in ("power", "save", "guard"):
             raise ValueError("无效的五行精研参数")
         rec = xx["sword_elements"]["levels"][el]
-        if int(rec.get("pts", 0)) < 1:
-            raise ValueError(f"{CAT.ELEMENTS[el]['name']}系剑道点不足")
-        rec["pts"] = int(rec["pts"]) - 1
-        rec["refine"][stat] = int(rec["refine"].get(stat, 0)) + 1
+        next_lv = int(rec["refine"].get(stat, 0)) + 1
+        cost_gold = 4000 * next_lv
+        cur_gold = int(st.get("gold", 0))
+        if cur_gold < cost_gold:
+            raise ValueError(f"灵金不足：精研至 Lv.{next_lv} 需 {cost_gold:,} 灵金")
+        st["gold"] = cur_gold - cost_gold
+        rec["refine"][stat] = next_lv
         s_lbl = {"power": "威（伤害+3%）", "save": "省（耗意-3%）", "guard": "御（减伤+2%）"}[stat]
-        return True, f"✨ {CAT.ELEMENTS[el]['name']}系飞剑精研「{s_lbl}」提升至 Lv.{rec['refine'][stat]}！", extra
+        return True, f"✨ {CAT.ELEMENTS[el]['name']}系飞剑精研「{s_lbl}」提升至 Lv.{rec['refine'][stat]}（消耗 {cost_gold:,} 灵金）！", extra
 
     # 22. xx_mind_set
     if act == "xx_mind_set":
@@ -7820,7 +7863,8 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "refine": dict(rec["refine"]),
         }
 
-    unl = se.get("unlocked_spells") or {}
+    unl = _sync_realm_unlocked_spells(xx, r_stage)
+    cur_gold = int(st.get("gold", 0))
     spells_cat: list[dict] = []
     for sp in CAT.SWORD_SPELLS:
         el = sp["element"]
@@ -7829,19 +7873,21 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             continue
         if el == secondary and sp["layer"] > 2:
             continue
-        rank = int(unl.get(sp["id"], 0))
-        can_learn = (
-            bool(se.get("chosen"))
-            and r_stage >= int(sp["req_stage"])
-            and rank < 5
-            and int(se["levels"][el]["pts"]) >= (int(sp["cost_pts"]) if rank == 0 else 1)
-        )
+        req_st = int(sp["req_stage"])
+        unlocked = bool(sp["layer"] == 0 or (se.get("chosen") and r_stage >= req_st))
+        raw_rank = int(unl.get(sp["id"], 0))
+        eff_rank = (max(1, raw_rank) if unlocked else 0) if sp["layer"] > 0 else 1
+        upgrade_gold = _spell_upgrade_gold_cost(sp, eff_rank) if (unlocked and sp["layer"] > 0 and eff_rank < 5) else 0
+        can_learn = bool(unlocked and sp["layer"] > 0 and eff_rank < 5 and cur_gold >= upgrade_gold)
+        req_realm_name = BC.REALMS[req_st]["name"] if 0 <= req_st < len(BC.REALMS) else "更高境界"
         spells_cat.append({
             **sp,
-            "rank": rank,
-            "unlocked": rank > 0 or sp["layer"] == 0,
+            "rank": eff_rank,
+            "unlocked": unlocked,
             "equipped": sp["id"] in (se.get("active_slots") or []),
             "can_learn": can_learn,
+            "upgrade_gold": upgrade_gold,
+            "req_realm_name": req_realm_name,
             "mp_actual": _spell_mp_cost(xx, sp),
         })
 
