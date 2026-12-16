@@ -3525,10 +3525,6 @@
     const isYujian = state.isYujian !== undefined ? Boolean(state.isYujian) : Boolean(ud.isYujian);
     ud.isYujian = isYujian;
 
-    if (heldSwordAnchor) heldSwordAnchor.visible = !isYujian;
-    if (rideSwordAnchor) rideSwordAnchor.visible = isYujian;
-    if (ud.swordSealRight) ud.swordSealRight.visible = isYujian;
-
     let mode = state.mode || 'idle';
     if (mode === 'slash') {
       const c = ((Number(state.slashCombo) || 0) % 3 + 3) % 3;
@@ -3536,14 +3532,21 @@
     }
     if (mode === 'walk' && isYujian) mode = 'yujian_ride';
 
+    const showRideSword = isYujian || mode === 'yujian_mount' || mode === 'yujian_dismount';
+    if (heldSwordAnchor) heldSwordAnchor.visible = !showRideSword;
+    if (rideSwordAnchor) rideSwordAnchor.visible = showRideSword;
+    if (ud.swordSealRight) ud.swordSealRight.visible = showRideSword;
+
     const t = Number(state.time) || 0;
     const spd = Math.max(0, Math.min(2.2, Number(state.speed) || 0));
     const sp = Math.max(0, Math.min(1, Number(state.slashProgress) || 0));
     const cp = Math.max(0, Math.min(1, Number(state.castProgress) || 0));
     const dp = Math.max(0, Math.min(1, Number(state.dashProgress) || 0));
+    const mp = Math.max(0, Math.min(1, Number(state.mountProgress) || 0));
+    const dmp = Math.max(0, Math.min(1, Number(state.dismountProgress) || 0));
 
     const breath = Math.sin(t * 2.2);
-    const hoverY = isYujian ? (0.42 + Math.sin(t * 2.6) * 0.07) : 0;
+    const hoverY = isYujian ? (0.46 + Math.sin(t * 2.6) * 0.07) : 0;
 
     // 默认归位（杜绝状态切换残影漂移）
     if (bodyPivot) {
@@ -3569,6 +3572,8 @@
     if (rideSwordAnchor) {
       rideSwordAnchor.position.set(0, -0.02, 0.08);
       rideSwordAnchor.rotation.set(0, 0, 0);
+      const swScale = showRideSword ? 1.16 : 1.0;
+      rideSwordAnchor.scale.set(swScale, swScale, swScale);
     }
     if (ud.coatSkirtGroup) ud.coatSkirtGroup.scale.set(1, 1, 1);
 
@@ -3607,11 +3612,95 @@
       if (piboTailL) piboTailL.rotation.set(wind * 1.25 + Math.sin(t * 7.4) * 0.14, 0, 0.18 + Math.cos(t * 6.0) * 0.08);
       if (piboTailR) piboTailR.rotation.set(wind * 1.25 + Math.cos(t * 7.6) * 0.14, 0, -0.18 - Math.sin(t * 6.2) * 0.08);
       if (ud.coatSkirtGroup) ud.coatSkirtGroup.scale.set(1.04, 1.0, 1.10);
+    } else if (mode === 'yujian_mount') {
+      // sw226: 踏剑凌空（上飞剑专属起跃动作）：召剑自侧畔横掠脚底 -> 轻功腾跃 -> 稳踏剑脊升空
+      const easeOut = 1 - Math.pow(1 - mp, 3);
+      const swPhase = Math.min(1, mp / 0.58);
+      const swEase = 1 - Math.pow(1 - swPhase, 3);
+      const vault = Math.sin(Math.min(1, Math.max(0, (mp - 0.10) / 0.76)) * Math.PI);
+      const crouch = mp < 0.22 ? Math.sin((mp / 0.22) * Math.PI) * 0.14 : 0;
+      const settle = mp > 0.78 ? -Math.sin(((mp - 0.78) / 0.22) * Math.PI) * 0.07 : 0;
+      const deckY = ud.anatomy ? (0.024 - ud.anatomy.deck) : -0.02;
+
+      if (bodyPivot) {
+        bodyPivot.position.set(0, 0.48 * easeOut + vault * 0.66 - crouch + settle, vault * 0.12);
+        bodyPivot.rotation.set(0.14 * vault - 0.05 * crouch, (1 - swEase) * 0.22, -0.08 * vault);
+      }
+      if (rideSwordAnchor) {
+        rideSwordAnchor.position.set(
+          (1 - swEase) * 1.18,
+          deckY - (1 - swEase) * 0.22 - settle * 0.5,
+          0.08 - (1 - swEase) * 0.52
+        );
+        rideSwordAnchor.rotation.set(
+          0.12 * (1 - swEase) + 0.06 * easeOut,
+          -(1 - swEase) * 1.48,
+          (1 - swEase) * 0.42
+        );
+        const scS = 0.45 + 0.71 * swEase;
+        rideSwordAnchor.scale.set(scS, scS, scS);
+      }
+      if (torsoGroup) {
+        torsoGroup.position.set(0, 0.99 - crouch * 0.35, 0);
+        torsoGroup.rotation.set(0.24 * vault + 0.16 * easeOut, -0.18 * easeOut + 0.24 * (1 - swEase), 0);
+      }
+      if (headGroup) headGroup.rotation.set(-0.18 * vault - 0.10 * easeOut, 0.16 * easeOut, 0);
+      if (leftLeg) leftLeg.rotation.set(-0.46 * vault - 0.20 * easeOut, 0.18 * easeOut, -0.10);
+      if (rightLeg) rightLeg.rotation.set(0.54 * vault + 0.20 * easeOut, -0.18 * easeOut, 0.10);
+      if (leftArm) leftArm.rotation.set(0.64 * easeOut + 0.35 * vault, -0.36, 0.34 + 0.18 * vault);
+      if (rightArm) rightArm.rotation.set(-1.38 * vault - 0.96 * easeOut, -0.26 * swEase + 0.35 * (1 - swEase), -0.22);
+      if (cloakGroup) cloakGroup.rotation.set(0.78 * vault + 0.52 * easeOut + Math.sin(t * 12.0) * 0.08, 0, 0);
+      if (ribbonL) ribbonL.rotation.set(1.05 * vault + 0.72 * easeOut, 0, 0.44 * vault + 0.26);
+      if (ribbonR) ribbonR.rotation.set(1.05 * vault + 0.72 * easeOut, 0, -0.44 * vault - 0.26);
+      if (piboGroup) piboGroup.rotation.set(0.46 * vault + 0.28 * easeOut, 0, 0);
+      if (piboArch) piboArch.position.y = 0.08 * vault + 0.04 * easeOut;
+      if (piboTailL) piboTailL.rotation.set(0.95 * vault + 0.65 * easeOut, 0, 0.38 * vault + 0.22);
+      if (piboTailR) piboTailR.rotation.set(0.95 * vault + 0.65 * easeOut, 0, -0.38 * vault - 0.22);
+      if (ud.coatSkirtGroup) ud.coatSkirtGroup.scale.set(1.0 + 0.14 * vault, 1.0, 1.0 + 0.18 * vault);
+      bladeFlare = Math.max(0.25, 0.95 * Math.sin(mp * Math.PI));
+      auraPulse = 1.15 * Math.sin(mp * Math.PI) + 0.45 * easeOut;
+      slipLen = 1.10 + 0.55 * easeOut;
+      slipAlpha = 0.68 * easeOut;
+    } else if (mode === 'yujian_dismount') {
+      // sw226: 收剑落地（从容御风降落，飞剑侧滑收归）
+      const easeIn = 1 - Math.pow(1 - dmp, 2);
+      const rem = 1 - easeIn;
+      const stepArc = Math.sin(dmp * Math.PI) * 0.16;
+      const deckY = ud.anatomy ? (0.024 - ud.anatomy.deck) : -0.02;
+
+      if (bodyPivot) {
+        bodyPivot.position.set(0, 0.46 * rem + stepArc, 0);
+        bodyPivot.rotation.set(0.06 * rem, 0, 0);
+      }
+      if (rideSwordAnchor) {
+        rideSwordAnchor.position.set(easeIn * 0.92, deckY + easeIn * 0.12, 0.08 - easeIn * 0.36);
+        rideSwordAnchor.rotation.set(0.06 * rem, -easeIn * 1.15, easeIn * 0.25);
+        const scS = Math.max(0.18, 1.0 - easeIn * 0.82);
+        rideSwordAnchor.scale.set(scS, scS, scS);
+      }
+      if (torsoGroup) {
+        torsoGroup.position.set(0, 1.00 - stepArc * 0.15, 0);
+        torsoGroup.rotation.set(0.10 * rem + 0.03, -0.10 * rem, 0);
+      }
+      if (headGroup) headGroup.rotation.set(-0.06 * rem, 0.08 * rem, 0);
+      if (leftLeg) leftLeg.rotation.set(-0.18 * rem - 0.08 * easeIn, 0.12 * rem, -0.06);
+      if (rightLeg) rightLeg.rotation.set(0.18 * rem + 0.08 * easeIn, -0.12 * rem, 0.06);
+      if (leftArm) leftArm.rotation.set(0.56 * rem - 0.36 * easeIn, -0.22 * rem + 0.18 * easeIn, 0.24);
+      if (rightArm) rightArm.rotation.set(-0.78 * rem - 0.28 * easeIn, -0.16 * rem + 0.10 * easeIn, -0.20);
+      if (cloakGroup) cloakGroup.rotation.set(0.32 * rem + 0.10, 0, 0);
+      if (ribbonL) ribbonL.rotation.set(0.48 * rem + 0.16, 0, 0.22);
+      if (ribbonR) ribbonR.rotation.set(0.48 * rem + 0.16, 0, -0.22);
+      if (piboGroup) piboGroup.rotation.set(0.20 * rem + 0.06, 0, 0);
+      if (piboTailL) piboTailL.rotation.set(0.42 * rem + 0.14, 0, 0.18);
+      if (piboTailR) piboTailR.rotation.set(0.42 * rem + 0.14, 0, -0.18);
+      auraPulse = 0.45 * rem;
+      slipLen = 0.95 * rem + 0.35;
+      slipAlpha = 0.36 * rem;
     } else if (mode === 'yujian_ride') {
       // 御剑凌空：脚踏飞剑踏浪姿势，微倾入风、左手负背、右手剑指前引、丝带猎猎
       const fInt = Math.max(0.65, Math.min(1.25, spd || 1.0));
       if (bodyPivot) {
-        bodyPivot.position.set(0, 0.46 + Math.sin(t * 3.4) * 0.06, 0);
+        bodyPivot.position.set(0, 0.50 + Math.sin(t * 3.4) * 0.06, 0);
         bodyPivot.rotation.set(0.08 * fInt, 0, Math.sin(t * 2.2) * 0.04);
       }
       if (rideSwordAnchor) {
@@ -3902,7 +3991,7 @@
     }
 
     // 持剑 / 御剑主剑寒芒与专精剑格灵器动画
-    const activeSword = isYujian ? ud.rideSword : ud.handSword;
+    const activeSword = showRideSword ? ud.rideSword : ud.handSword;
     if (activeSword && activeSword.userData) {
       const sUd = activeSword.userData;
       if (sUd.bladeMat && sUd.bladeMat.uniforms && sUd.bladeMat.uniforms.uSlashFlare) {
@@ -3917,11 +4006,11 @@
     }
 
     // 御剑流线灵光缩放、流动波纹与柔化淡出驱动
-    if (ud.rideSlipstream && isYujian) {
+    if (ud.rideSlipstream && showRideSword) {
       ud.rideSlipstream.scale.set(1.0, 1.0, slipLen);
       const flowSpeed = Math.max(
         spd,
-        mode === 'dash' ? 1.85 : mode === 'yujian_ride' ? 1.05 : (mode === 'cast' ? 1.2 : 0.38)
+        mode === 'dash' ? 1.85 : (mode === 'yujian_ride' || mode === 'yujian_mount') ? 1.15 : (mode === 'cast' ? 1.2 : 0.38)
       );
       if (ud.slipCoreMat) {
         if (ud.slipCoreMat.uniforms) {
