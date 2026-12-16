@@ -7772,6 +7772,7 @@
         const pMat = getSharedEnvInkMat(pv.pillar, { dryStrength: 0.30, rimWidth: 0.36, baseAo: 0.40 });
         for (let k = 0; k < pOffsets.length; k++) {
           const px = pOffsets[k][0], pz = pOffsets[k][1];
+          if (pv.isWarp || Math.abs(px)>2) navigation.circle(pv.x+px*pv.sc,pv.z+pz*pv.sc,.18,'qingyun_world');
           const drum = new THREE.Mesh(pavDrumBaseGeo, darkInkStoneMat);
           drum.position.set(px, 0.81, pz);
           pg.add(drum);
@@ -8568,12 +8569,12 @@
     function buildTownLifeStationsForHub(hubGroup, mapKey) {
       const tbl = TOWN_LIFE_STATIONS[mapKey];
       if (!hubGroup || !tbl) return;
-      const stoneMat = getSharedLambertMat('#5d615b');
-      const woodMat = getSharedLambertMat('#6e5338');
-      const leafMat = getSharedLambertMat('#3c7a4e');
-      const bronzeMat = getSharedLambertMat('#8f6b32');
-      const ironMat = getSharedLambertMat('#35383c');
-      const tableMat = getSharedLambertMat('#4d3826');
+      const stoneMat = getSharedEnvInkMat('#5d615b', { baseAo: 0.25 });
+      const woodMat = getSharedEnvInkMat('#6e5338', { baseAo: 0.25 });
+      const leafMat = getSharedEnvInkMat('#3c7a4e', { baseAo: 0.22 });
+      const bronzeMat = getSharedEnvInkMat('#8f6b32', { baseAo: 0.24 });
+      const ironMat = getSharedEnvInkMat('#35383c', { baseAo: 0.28 });
+      const tableMat = getSharedEnvInkMat('#4d3826', { baseAo: 0.25 });
       const ringGeo = markSharedGeo(new THREE.RingGeometry(0.95, 1.18, 24));
       ringGeo.rotateX(-Math.PI * 0.5);
 
@@ -10034,6 +10035,7 @@
       for (let i = 0; i < rocks.length; i++) {
         const rk = rocks[i];
         const rockGeo = markSharedGeo(createOrganicRockGeo(1.0, rk.seed));
+        navigation.circle(rk.x,rk.z,.85*Math.min(rk.sx,rk.sz),'fishing_village');
         const m = new THREE.Mesh(rockGeo, getSharedEnvInkMat('#324442', { cunfaScale: 1.05, dryStrength: 0.46, rimWidth: 0.38, baseAo: 0.56 }));
         m.position.set(rk.x, terrainHeight(rk.x, rk.z) + rk.sy * 0.34, rk.z);
         m.scale.set(rk.sx, rk.sy, rk.sz);
@@ -10051,6 +10053,7 @@
         const w = willows[i];
         const wg = new THREE.Group();
         wg.position.set(w.x, terrainHeight(w.x, w.z) - 0.1, w.z);
+        navigation.circle(w.x,w.z,.34,'fishing_village');
 
         const trunkGeo = markSharedGeo(createGnarledTrunkGeo(3.8, w.lean * 2.1));
         const trunk = new THREE.Mesh(trunkGeo, getSharedEnvInkMat('#5a4d3f', { cunfaScale: 1.25, dryStrength: 0.40, rimWidth: 0.36, baseAo: 0.52 }));
@@ -20958,15 +20961,27 @@
 
     function init2DFallback(targetCanvas) {
       if (!targetCanvas) return false;
+      let activeCanvas = targetCanvas;
       let ctx = null;
       try {
-        ctx = inkify2D(targetCanvas.getContext('2d'));
+        ctx = inkify2D(activeCanvas.getContext('2d'));
       } catch (_) {
         ctx = null;
       }
+      // sw218: 若原 canvas 已绑定 WebGL 上下文，getContext('2d') 必返回 null；克隆新 canvas 替换接管
+      if (!ctx && activeCanvas.parentNode) {
+        try {
+          const fresh = activeCanvas.cloneNode(false);
+          activeCanvas.replaceWith(fresh);
+          activeCanvas = fresh;
+          ctx = inkify2D(activeCanvas.getContext('2d'));
+        } catch (_) {
+          ctx = null;
+        }
+      }
       if (!ctx) return false;
 
-      canvas = targetCanvas;
+      canvas = activeCanvas;
       ctx2d = ctx;
       renderer = null;
       scene = null;
