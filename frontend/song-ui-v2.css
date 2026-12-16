@@ -11526,8 +11526,150 @@ body:not(.web-world-body) .boss-banner .boss-meter-panel {
 }
 
 /* ==========================================================================
-   sw209 · 行囊 & 灵仓默认方格格子视图 + 底部粘性快捷操作栏（双端统一）
+   sw209 / sw224 · 行囊 & 灵仓 方格九宫格 / 横版列表 双视图切换（双端统一）
    ========================================================================== */
+.xx-view-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0 6px;
+}
+.xx-view-count {
+  font-size: 11px;
+  color: #6b5e4a;
+  font-weight: 600;
+}
+.xx-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 5px;
+  border: 1px solid rgba(138, 118, 86, 0.45);
+  background: rgba(235, 226, 208, 0.72);
+  padding: 2px;
+  gap: 2px;
+}
+.xx-view-btn {
+  border: none;
+  background: transparent;
+  color: #5b4f3d;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  line-height: 1.3;
+  transition: background 0.14s, color 0.14s;
+}
+.xx-view-btn.is-active {
+  background: linear-gradient(180deg, #325e50 0%, #23473c 100%);
+  color: #fdf8ec;
+  box-shadow: 0 1px 2px rgba(24, 20, 15, 0.16);
+}
+
+.xx-item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 0 6px;
+}
+.xx-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(138, 118, 86, 0.36);
+  background: linear-gradient(180deg, #fffdf8 0%, #f5eedf 100%);
+  min-width: 0;
+}
+.xx-item-row.is-q-uncommon { border-color: rgba(45, 122, 86, 0.45); }
+.xx-item-row.is-q-rare { border-color: rgba(42, 99, 156, 0.48); }
+.xx-item-row.is-q-epic { border-color: rgba(130, 68, 158, 0.52); }
+.xx-item-row.is-q-legendary { border-color: rgba(186, 124, 28, 0.62); background: linear-gradient(180deg, #fffaf0 0%, #f8ebd0 100%); }
+.xx-item-row.is-locked-item { box-shadow: inset 2px 0 0 rgba(164, 118, 38, 0.75); }
+
+.xx-item-row-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  cursor: pointer;
+}
+.xx-item-row-art {
+  position: relative;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: rgba(255, 252, 245, 0.9);
+  border: 1px solid rgba(138, 118, 86, 0.28);
+}
+.xx-item-row-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.xx-item-row-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #261f17;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.xx-item-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.xx-item-row-sub {
+  font-size: 10.5px;
+  color: #6b5e4a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xx-item-row-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 0 1 auto;
+  max-width: 54%;
+}
+.xx-item-row-acts .btn-ink {
+  padding: 3px 7px;
+  font-size: 10.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .xx-item-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 7px 8px;
+  }
+  .xx-item-row-acts {
+    max-width: 100%;
+    justify-content: flex-start;
+    padding-top: 4px;
+    border-top: 1px dashed rgba(138, 118, 86, 0.24);
+  }
+}
+
 .xx-slot-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
