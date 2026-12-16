@@ -372,14 +372,14 @@ ITEMS: dict[str, dict] = dict([
     _item("repair_paste_t1", "养器膏",     "repair", 1, 18, "修复装备耐久 +40", repair_val=40),
     _item("repair_paste_t2", "精炼养器膏", "repair", 2, 42, "修复装备耐久 +75", repair_val=75),
     _item("repair_paste_t3", "玄灵养器膏", "repair", 3, 85, "修复装备耐久 +100（满修）", repair_val=100),
-    # Cultivation Pills (daily quota; cross-realm decay; sw184 balanced slow-burn exp_val + T5~T7 endgame pills)
-    _item("pill_cult_t1", "聚气丹",     "pill_cult", 1, 16,  "一阶·适配炼体境 | 服用修为 +6（耗每日额度 1 剂；超境服用药力衰减：跨1/2/3+境→50%/25%/10%）", exp_val=6),
-    _item("pill_cult_t2", "养元丹",     "pill_cult", 2, 42,  "二阶·适配炼气境 | 服用修为 +22（耗每日额度 1 剂；超境服用药力衰减：跨1/2/3+境→50%/25%/10%）", exp_val=22),
-    _item("pill_cult_t3", "凝元丹",     "pill_cult", 3, 110, "三阶·适配筑基境 | 服用修为 +65（耗每日额度 1 剂；超境服用药力衰减：跨1/2/3+境→50%/25%/10%）", exp_val=65),
-    _item("pill_cult_t4", "养婴丹",     "pill_cult", 4, 280, "四阶·适配金丹境 | 服用修为 +145（耗每日额度 1 剂；超境服用药力衰减：跨1/2/3+境→50%/25%/10%）", exp_val=145),
-    _item("pill_cult_t5", "化神归元丹", "pill_cult", 5, 620, "五阶·适配元婴境 | 服用修为 +340（耗每日额度 1 剂；高阶丹药难成，丹韵醇厚）", exp_val=340),
-    _item("pill_cult_t6", "炼虚大道丹", "pill_cult", 6, 1380,"六阶·适配化神/炼虚境 | 服用修为 +760（耗每日额度 1 剂；化神境以上珍稀修心丹）", exp_val=760),
-    _item("pill_cult_t7", "九转仙灵丹", "pill_cult", 7, 2900,"七阶·适配合体/大乘/渡劫境 | 服用修为 +1650（耗每日额度 1 剂；仙阶极品修心灵丹）", exp_val=1650),
+    # Cultivation Pills (daily quota; cross-realm decay; sw220 crisp early-mid progression + T5~T7 endgame pills)
+    _item("pill_cult_t1", "聚气丹",     "pill_cult", 1, 16,  "一阶·适配炼体境 | 服用修为 +30（耗每日额度 1 剂；超境服用药力衰减：跨1/2/3+境→50%/25%/10%）", exp_val=30),
+    _item("pill_cult_t2", "养元丹",     "pill_cult", 2, 42,  "二阶·适配炼气境 | 服用修为 +110（耗每日额度 1 剂；超境服用药力衰减：跨1/2/3+境→50%/25%/10%）", exp_val=110),
+    _item("pill_cult_t3", "凝元丹",     "pill_cult", 3, 110, "三阶·适配筑基境 | 服用修为 +280（耗每日额度 1 剂；超境服用药力衰减：跨1/2/3+境→50%/25%/10%）", exp_val=280),
+    _item("pill_cult_t4", "养婴丹",     "pill_cult", 4, 280, "四阶·适配金丹境 | 服用修为 +480（耗每日额度 1 剂；超境服用药力衰减：跨1/2/3+境→50%/25%/10%）", exp_val=480),
+    _item("pill_cult_t5", "化神归元丹", "pill_cult", 5, 620, "五阶·适配元婴境 | 服用修为 +820（耗每日额度 1 剂；高阶丹药难成，丹韵醇厚）", exp_val=820),
+    _item("pill_cult_t6", "炼虚大道丹", "pill_cult", 6, 1380,"六阶·适配化神/炼虚境 | 服用修为 +1550（耗每日额度 1 剂；化神境以上珍稀修心丹）", exp_val=1550),
+    _item("pill_cult_t7", "九转仙灵丹", "pill_cult", 7, 2900,"七阶·适配合体/大乘/渡劫境 | 服用修为 +2800（耗每日额度 1 剂；仙阶极品修心灵丹）", exp_val=2800),
     # Layer Breakthrough Pills (T0~T6 full 10-realm coverage)
     _item("pill_break_t0", "炼体晋阶丹", "pill_break", 1, 24,   "炼体境小层突破专用丹（凡丹=1效力，劣丹=0.5）", for_stage=0),
     _item("pill_break_t1", "炼气晋阶丹", "pill_break", 2, 52,   "炼气境小层突破专用丹（凡丹=1效力，劣丹=0.5）", for_stage=1),
@@ -562,14 +562,14 @@ CRAFT_RECIPES: list[dict] = [
     _recipe("smelt_ess_fire",  "提炼火晶", "forge", "smelt", 5, 0, 4.0, 7, {"cinnabar": 1, "pine_wood": 2},          "ess_fire",  desc="由朱砂灵松提炼火行剑元"),
     _recipe("smelt_ess_earth", "提炼土髓", "forge", "smelt", 5, 0, 4.0, 7, {"copper_ore": 2, "beast_bone": 1},       "ess_earth", desc="由矿石兽骨提炼土行剑元"),
 
-    # --- Alchemy (炼丹 · sw184 严肃降低成品丹出品率与高阶周期，失败主出丹渣，丹炉与精材更有价值) ---
-    _recipe("alch_pill_cult_t1", "炼制聚气丹",     "alchemy", "alchemy", 1,  0, 12.0,  8, {"spirit_grass": 3, "pine_wood": 1},                       "pill_cult_t1", success_rate=0.62, inferior_ok=True, desc="一阶·适配炼体境 | 修为 +6（成丹不易，失败易出丹渣）"),
-    _recipe("alch_pill_cult_t2", "炼制养元丹",     "alchemy", "alchemy", 14, 1, 15.0, 16, {"cloud_flower": 3, "birch_wood": 1},                      "pill_cult_t2", success_rate=0.58, inferior_ok=True, desc="二阶·适配炼气境 | 修为 +22（成丹不易，失败易出丹渣）"),
-    _recipe("alch_pill_cult_t3", "炼制凝元丹",     "alchemy", "alchemy", 28, 2, 18.0, 26, {"red_ganoderma": 3, "green_bamboo": 2},                   "pill_cult_t3", success_rate=0.54, inferior_ok=True, desc="三阶·适配筑基境 | 修为 +65（成丹不易，失败易出丹渣）"),
-    _recipe("alch_pill_cult_t4", "炼制养婴丹",     "alchemy", "alchemy", 42, 3, 22.0, 42, {"nine_leaf_ginseng": 3, "ancient_sandalwood": 2},         "pill_cult_t4", success_rate=0.50, inferior_ok=True, desc="四阶·适配金丹境 | 修为 +145（高阶丹药难成，提丹炉/用精材可增成丹率）"),
-    _recipe("alch_pill_cult_t5", "炼制化神归元丹", "alchemy", "alchemy", 58, 4, 26.0, 62, {"dragon_marrow_herb": 3, "void_spirit_wood": 2, "cinnabar": 1}, "pill_cult_t5", success_rate=0.46, inferior_ok=True, desc="五阶·适配元婴境 | 修为 +340（元婴期核心修心灵丹）"),
-    _recipe("alch_pill_cult_t6", "炼制炼虚大道丹", "alchemy", "alchemy", 74, 5, 32.0, 88, {"phoenix_lotus": 3, "void_spirit_wood": 2, "immortal_jade_ore": 1}, "pill_cult_t6", success_rate=0.44, inferior_ok=True, desc="六阶·适配化神/炼虚境 | 修为 +760"),
-    _recipe("alch_pill_cult_t7", "炼制九转仙灵丹", "alchemy", "alchemy", 88, 7, 38.0, 120,{"phoenix_lotus": 4, "dragon_marrow_herb": 3, "immortal_jade_ore": 2}, "pill_cult_t7", success_rate=0.42, inferior_ok=True, desc="七阶·适配合体/大乘/渡劫境 | 修为 +1650"),
+    # --- Alchemy (炼丹 · sw220 顺滑前中期修为曲线 + 丹霞宗成丹/双出联动) ---
+    _recipe("alch_pill_cult_t1", "炼制聚气丹",     "alchemy", "alchemy", 1,  0, 12.0,  8, {"spirit_grass": 3, "pine_wood": 1},                       "pill_cult_t1", success_rate=0.62, inferior_ok=True, desc="一阶·适配炼体境 | 修为 +30（成丹不易，失败易出丹渣）"),
+    _recipe("alch_pill_cult_t2", "炼制养元丹",     "alchemy", "alchemy", 14, 1, 15.0, 16, {"cloud_flower": 3, "birch_wood": 1},                      "pill_cult_t2", success_rate=0.58, inferior_ok=True, desc="二阶·适配炼气境 | 修为 +110（成丹不易，失败易出丹渣）"),
+    _recipe("alch_pill_cult_t3", "炼制凝元丹",     "alchemy", "alchemy", 28, 2, 18.0, 26, {"red_ganoderma": 3, "green_bamboo": 2},                   "pill_cult_t3", success_rate=0.54, inferior_ok=True, desc="三阶·适配筑基境 | 修为 +280（成丹不易，失败易出丹渣）"),
+    _recipe("alch_pill_cult_t4", "炼制养婴丹",     "alchemy", "alchemy", 42, 3, 22.0, 42, {"nine_leaf_ginseng": 3, "ancient_sandalwood": 2},         "pill_cult_t4", success_rate=0.50, inferior_ok=True, desc="四阶·适配金丹境 | 修为 +480（高阶丹药难成，提丹炉/用精材可增成丹率）"),
+    _recipe("alch_pill_cult_t5", "炼制化神归元丹", "alchemy", "alchemy", 58, 4, 26.0, 62, {"dragon_marrow_herb": 3, "void_spirit_wood": 2, "cinnabar": 1}, "pill_cult_t5", success_rate=0.46, inferior_ok=True, desc="五阶·适配元婴境 | 修为 +820（元婴期核心修心灵丹）"),
+    _recipe("alch_pill_cult_t6", "炼制炼虚大道丹", "alchemy", "alchemy", 74, 5, 32.0, 88, {"phoenix_lotus": 3, "void_spirit_wood": 2, "immortal_jade_ore": 1}, "pill_cult_t6", success_rate=0.44, inferior_ok=True, desc="六阶·适配化神/炼虚境 | 修为 +1550"),
+    _recipe("alch_pill_cult_t7", "炼制九转仙灵丹", "alchemy", "alchemy", 88, 7, 38.0, 120,{"phoenix_lotus": 4, "dragon_marrow_herb": 3, "immortal_jade_ore": 2}, "pill_cult_t7", success_rate=0.42, inferior_ok=True, desc="七阶·适配合体/大乘/渡劫境 | 修为 +2800"),
 
     _recipe(
         "alch_pill_break_t0", "炼制炼体晋阶丹", "alchemy", "alchemy", 1, 0, 12.0, 10,

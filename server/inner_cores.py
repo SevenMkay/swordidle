@@ -133,8 +133,8 @@ BOSS_KING_CORES: dict[str, dict[str, Any]] = {
         "source": "千年枯槐妖王 · 本源王丹",
         "effect_id": "evergreen_vitality",
         "effect_name": "生生不息",
-        "effect_desc": "每击回复 2.8% 最大气血，且所有回血丹药疗效 +30%（多轮攻坚续航神丹）",
-        "bonuses": {"atk_pct": 12.0, "hp_pct": 18.0, "def_pct": 10.0, "hit_heal_pct": 2.8, "pill_heal_pct": 30.0},
+        "effect_desc": "每击回复 1.8% 最大气血，且所有回血丹药疗效 +20%（多轮攻坚稳健续航）",
+        "bonuses": {"atk_pct": 11.0, "hp_pct": 14.0, "def_pct": 10.0, "hit_heal_pct": 1.8, "pill_heal_pct": 20.0},
     },
     "tomb_2": {
         "tpl_id": "core_king_bone",

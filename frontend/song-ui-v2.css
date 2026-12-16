@@ -3465,20 +3465,24 @@ body.web-world-body .v2-adv-tile:hover .v2-adv-hover-tip {
     gap: 8px 7px;
   }
   .v2-adv-tile {
-    padding: 18px 4px 10px;
-    min-height: 136px;
-    aspect-ratio: 3 / 3.95;
+    padding: 14px 4px 12px;
+    min-height: 148px;
+    aspect-ratio: auto;
   }
   .v2-adv-tile::after {
-    bottom: 30px;
+    bottom: 34px;
   }
   .v2-adv-art-stage {
-    width: 74px;
-    height: 76px;
+    width: 62px;
+    height: 62px;
   }
   .v2-adv-tile-art {
-    width: 72px;
-    height: 72px;
+    width: 60px;
+    height: 60px;
+  }
+  .v2-adv-tile-sub {
+    line-height: 1.25;
+    margin-bottom: 2px;
   }
 }
 

@@ -1051,14 +1051,20 @@ def _resolve_alchemy_output(
     codex_alch_bonus: float,
     ws_sr: float,
     ws_qb: float,
+    sect_alch_rate: float = 0.0,
+    sect_alch_double: float = 0.0,
 ) -> tuple[str, int, str, bool]:
     """Return (out_item_id, out_qty, out_quality, succeeded).
     On failure: 70% 炸炉成丹渣 (pill_dreg), 30% 勉强凝成劣丹 (inferior if inferior_ok else pill_dreg).
+    Supports Sect Danxia bonus alchemy success rate and double-yield proc!
     """
-    eff_sr = calc_alchemy_success_rate(recipe, sk_lv, avg_mat_rank, codex_alch_bonus, ws_sr)
+    eff_sr = min(0.96, calc_alchemy_success_rate(recipe, sk_lv, avg_mat_rank, codex_alch_bonus, ws_sr) + max(0.0, float(sect_alch_rate)))
     if random.random() < eff_sr:
         qual = _roll_craft_quality(sk_lv, int(recipe["req_lv"]), avg_mat_rank=avg_mat_rank, workshop_qual_bonus=ws_qb)
-        return str(recipe["output_id"]), int(recipe["output_qty"]), qual, True
+        qty_out = int(recipe["output_qty"])
+        if sect_alch_double > 0.0 and random.random() < min(0.45, float(sect_alch_double)):
+            qty_out *= 2
+        return str(recipe["output_id"]), qty_out, qual, True
     if recipe.get("inferior_ok") and random.random() < 0.30:
         return str(recipe["output_id"]), int(recipe["output_qty"]), "inferior", False
     return "pill_dreg", 1, "common", False
@@ -2158,8 +2164,9 @@ def ensure_xx_state(st: dict, now: float | None = None) -> dict:
 def _refill_daily_quota(xx: dict, realm_stage: int = 0) -> None:
     cult = xx["cult"]
     r_stg = max(0, min(9, int(realm_stage)))
-    # sw184: grounded daily cultivation pill quota (15/day at 炼体 -> 24/day at 金丹 -> 42/day at 渡劫; 3-day cap)
-    daily_add = 15.0 + r_stg * 3.0
+    # sw220: daily cultivation pill quota (15/day at 炼体 -> 24/day at 金丹 -> 42/day at 渡劫; +15/day with active Monthly Card; 3-day cap)
+    mc_bonus = 15.0 if _is_monthly_card_active(xx) else 0.0
+    daily_add = 15.0 + r_stg * 3.0 + mc_bonus
     max_q = daily_add * 3.0
     cult["cult_pill_max"] = max_q
     today = time.strftime("%Y-%m-%d")
@@ -2261,10 +2268,12 @@ def calc_cult_exp_per_hr(
     sect_bon = _SR.get_sect_bonuses(st)
     sect_cult_mult = 1.0 + (float(sect_bon.get("cult_exp_pct", 0.0)) / 100.0)
     xx["_sect_life_speed_pct"] = float(sect_bon.get("life_speed_pct", 0.0))
+    xx["_sect_alch_rate_pct"] = float(sect_bon.get("alch_rate_pct", 0.0))
+    xx["_sect_alch_double_pct"] = float(sect_bon.get("alch_double_pct", 0.0))
     panel_exp_eff = min(70.0, max(0.0, float(xx.get("_panel_exp_bonus_pct", 0.0)) * 0.50))
     panel_exp_mult = 1.0 + (panel_exp_eff / 100.0)
 
-    exp_hr = 12.0 * stage_mult * spirit_loc_mult * art_tier_mult * meridian_mult * (1.0 + art_prof_bonus) * act_factor * food_cult_mult * bagua_cult_mult * sect_cult_mult * panel_exp_mult
+    exp_hr = 36.0 * stage_mult * spirit_loc_mult * art_tier_mult * meridian_mult * (1.0 + art_prof_bonus) * act_factor * food_cult_mult * bagua_cult_mult * sect_cult_mult * panel_exp_mult
     if cur_mode == "hunt" and area_id:
         exp_hr *= calc_area_hunt_exp_mult(st, area_id, now=ts)
     if _is_player_defending_maiden(st, now=ts):
@@ -3116,11 +3125,15 @@ def _resolve_single_spell_cast(
         final_dmg += burn_hit
     elif eff_t == "lifesteal":
         ls_bonus = 1.35 if (combo_active and combo and combo["id"] == "water_wood") else 1.0
-        heal_v = max(1, int(round(final_dmg * eff_v * ls_bonus)))
+        et_h = st.get("endless_active")
+        miasma_m = 0.70 if (isinstance(et_h, dict) and et_h.get("mode") == "tower" and "miasma" in (et_h.get("affixes") or [])) else 1.0
+        heal_v = max(1, int(round(final_dmg * eff_v * ls_bonus * miasma_m)))
         st["hp"] = min(max_hp, int(st.get("hp", max_hp)) + heal_v)
     elif eff_t == "heal":
         h_bonus = 1.15 if int(unl.get("wood_l4_a", 0)) > 0 else 1.0
-        heal_v = max(1, int(round(max_hp * eff_v * h_bonus)))
+        et_h = st.get("endless_active")
+        miasma_m = 0.70 if (isinstance(et_h, dict) and et_h.get("mode") == "tower" and "miasma" in (et_h.get("affixes") or [])) else 1.0
+        heal_v = max(1, int(round(max_hp * eff_v * h_bonus * miasma_m)))
         st["hp"] = min(max_hp, int(st.get("hp", max_hp)) + heal_v)
         if sp["id"] == "wood_l2_b":
             comb["dan_poison"] = max(0.0, float(comb.get("dan_poison", 0.0)) - 5.0)
@@ -3472,7 +3485,11 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                             qual = _roll_craft_quality(sk_lv, int(sw_rec["req_lv"]), avg_mat_rank=avg_rk, workshop_qual_bonus=sw_ws_qb)
                             _craft_real_equipment(engine, st, sw_rec, qual)
                         elif sw_rec["station"] == "alchemy":
-                            out_id, out_q_cnt, qual, _ = _resolve_alchemy_output(sw_rec, sk_lv, avg_rk, codex_alch_b, sw_ws_sr, sw_ws_qb)
+                            out_id, out_q_cnt, qual, _ = _resolve_alchemy_output(
+                                sw_rec, sk_lv, avg_rk, codex_alch_b, sw_ws_sr, sw_ws_qb,
+                                sect_alch_rate=float(xx.get("_sect_alch_rate_pct", 0.0)) / 100.0,
+                                sect_alch_double=float(xx.get("_sect_alch_double_pct", 0.0)) / 100.0,
+                            )
                             add_item(xx, r_stage, out_id, out_q_cnt, qual, prefer_warehouse=True)
                         else:
                             qual = _roll_craft_quality(sk_lv, int(sw_rec["req_lv"]), avg_mat_rank=avg_rk, workshop_qual_bonus=sw_ws_qb)
@@ -3607,7 +3624,9 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
                     engine._log(f"⚒️ 锻造成功：获得【{gear['tier']}】{gear['name']}（攻+{gear['atk']} 防+{gear['def']} 血+{gear['hp']}）")
                 elif recipe["station"] == "alchemy":
                     out_id, out_q_cnt, qual, alch_ok = _resolve_alchemy_output(
-                        recipe, sk_lv, avg_mat_rank, codex_alch_bonus, ws_sr, ws_qb
+                        recipe, sk_lv, avg_mat_rank, codex_alch_bonus, ws_sr, ws_qb,
+                        sect_alch_rate=float(xx.get("_sect_alch_rate_pct", 0.0)) / 100.0,
+                        sect_alch_double=float(xx.get("_sect_alch_double_pct", 0.0)) / 100.0,
                     )
                     add_item(xx, r_stage, out_id, out_q_cnt, qual)
                     if recipe.get("output_id") == "pill_cult_t1" and (out_id == "pill_cult_t1" or (alch_ok and out_id == "inferior_pill")):
@@ -3881,7 +3900,9 @@ def settle_offline_xx(engine: object, st: dict, offline_sec: float, now: float |
                 elif recipe["station"] == "alchemy":
                     off_codex_alch = calc_codex_bonuses(xx)["alchemy_bonus_pct"] / 100.0
                     out_id, out_q_cnt, out_q, alch_ok = _resolve_alchemy_output(
-                        recipe, sk_lv, avg_rk, off_codex_alch, off_ws_sr, off_ws_qb
+                        recipe, sk_lv, avg_rk, off_codex_alch, off_ws_sr, off_ws_qb,
+                        sect_alch_rate=float(xx.get("_sect_alch_rate_pct", 0.0)) / 100.0,
+                        sect_alch_double=float(xx.get("_sect_alch_double_pct", 0.0)) / 100.0,
                     )
                     add_item(xx, r_stage, out_id, out_q_cnt, out_q, prefer_warehouse=True)
                     items_gained[out_id] = items_gained.get(out_id, 0) + out_q_cnt
@@ -4740,15 +4761,21 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             return True, f"使用「{spec['name']}」：淬剑灵韵 +{gain_txp}{exp_tail}{lv_txt}", extra
 
         if cat == "food":
+            f_type = str(spec.get("food_type") or "")
+            et_tw_f = st.get("endless_active") if isinstance(st.get("endless_active"), dict) and st["endless_active"].get("mode") == "tower" else None
+            if f_type == "hp" and et_tw_f and int(et_tw_f.get("pill_limit", 0)) > 0 and int(et_tw_f.get("pills_used", 0)) >= int(et_tw_f["pill_limit"]):
+                raise ValueError(f"本层受【断药禁制】限制，已达回血丹膳服用上限（{et_tw_f['pill_limit']} 份）！")
             taken = consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
             q_used = taken[0][0]
             q_m = float(CAT.QUALITIES[q_used]["mult"])
-            f_type = str(spec.get("food_type") or "")
             if f_type == "hp":
                 max_hp = max(1, int(engine._stats()["max_hp"]))
                 base_heal = float(spec.get("hp_val", 60)) + max_hp * float(spec.get("hp_pct", 0.0))
-                val = max(1, int(round(base_heal * q_m)))
+                miasma_m = 0.70 if (et_tw_f and "miasma" in (et_tw_f.get("affixes") or [])) else 1.0
+                val = max(1, int(round(base_heal * q_m * miasma_m)))
                 st["hp"] = min(max_hp, int(st.get("hp", max_hp)) + val)
+                if et_tw_f and int(et_tw_f.get("pill_limit", 0)) > 0:
+                    et_tw_f["pills_used"] = int(et_tw_f.get("pills_used", 0)) + 1
                 _inc_commission(xx, "meditate", 1)
                 extra["hp_healed"] = val
                 return True, f"享用灵膳「{spec['name']}」，气血 +{val}", extra
@@ -4772,6 +4799,9 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             raise ValueError(f"「{spec['name']}」效果未定义")
 
         if cat in ("pill_hp", "pill_mp"):
+            et_tw_p = st.get("endless_active") if isinstance(st.get("endless_active"), dict) and st["endless_active"].get("mode") == "tower" else None
+            if cat == "pill_hp" and et_tw_p and int(et_tw_p.get("pill_limit", 0)) > 0 and int(et_tw_p.get("pills_used", 0)) >= int(et_tw_p["pill_limit"]):
+                raise ValueError(f"本层受【断药禁制】限制，最多服用 {et_tw_p['pill_limit']} 颗回血丹（已用尽）！")
             comb = xx["combat"]
             comb["dan_poison"] = 0.0
             taken = consume_item(xx, iid, qty=1, quality=qual, include_warehouse=True)
@@ -4781,8 +4811,11 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             if cat == "pill_hp":
                 max_hp = max(1, int(engine._stats()["max_hp"]))
                 base_h = float(spec["hp_val"]) + max_hp * float(spec.get("hp_pct", 0.0))
-                val = max(1, int(round(base_h * q_m)))
+                miasma_m = 0.70 if (et_tw_p and "miasma" in (et_tw_p.get("affixes") or [])) else 1.0
+                val = max(1, int(round(base_h * q_m * miasma_m)))
                 st["hp"] = min(max_hp, int(st.get("hp", max_hp)) + val)
+                if et_tw_p and int(et_tw_p.get("pill_limit", 0)) > 0:
+                    et_tw_p["pills_used"] = int(et_tw_p.get("pills_used", 0)) + 1
                 return True, f"服用「{spec['name']}」，气血 +{val}", extra
             m_mp = max_mp_for(r_stage, sub_l)
             base_m = float(spec["mp_val"]) + m_mp * float(spec.get("mp_pct", 0.0))
@@ -5490,6 +5523,8 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             cur_lbl = str((xx.get("schedule") or {}).get("label") or "洞府采炼")
             raise ValueError(f"主身正在「{cur_lbl}」中，不可同时施法刷怪（请先停止当前采炼，或交由剑魂代劳）")
         se = xx["sword_elements"]
+        if now < float(se.get("gcd_until", 0.0)) - 0.15:
+            raise ValueError("飞剑调息中，请稍候再施法")
         comb = xx["combat"]
         stats = engine._stats()
         area_id = str(st.get("area") or "0:稻草人")
@@ -6314,6 +6349,32 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         engine._log(f"☯ 参悟太极八卦盘：点亮「{spec['name']}」{lv_txt}！")
         return True, f"已点亮「{spec['name']}」{lv_txt}！", extra
 
+    # 30b. xx_bagua_reset — Weekly 1x FREE Bagua talent reset + affordable Gold reset thereafter
+    if act == "xx_bagua_reset":
+        view = _compute_bagua_view(st, xx)
+        spent = int(view.get("points_spent", 0))
+        if spent <= 0:
+            raise ValueError("当前尚未点亮额外八卦卦点，无需重洗")
+        bg = xx.setdefault("bagua", {"nodes": {"taiji_core": 1}, "polarity": None, "xiang": None})
+        week_key = date.today().strftime("%Y-W%W")
+        free_avail = (str(bg.get("free_reset_week") or "") != week_key)
+        cost_txt = "本周免费 1 次"
+        if free_avail:
+            bg["free_reset_week"] = week_key
+        else:
+            gold_cost = max(2000, 1500 + spent * 250)
+            if int(st.get("gold", 0)) < gold_cost:
+                raise ValueError(f"灵金不足（本周免费洗点已用，常规重洗需 {gold_cost:,} 灵金）")
+            st["gold"] = int(st.get("gold", 0)) - gold_cost
+            cost_txt = f"消耗 {gold_cost:,} 灵金"
+        bg["side"] = ""
+        bg["polarity"] = None
+        bg["xiang"] = None
+        bg["nodes"] = {"taiji_core": 1}
+        extra["bagua_reset"] = {"refunded": spent, "used_free": free_avail}
+        engine._log(f"☯ 太极八卦重洗完成（{cost_txt}），已全额返还 {spent} 点悟道点！")
+        return True, f"☯ 八卦盘已重洗（{cost_txt}），退还 {spent} 点悟道点！", extra
+
     # 36. xx_raid_set_squad (set 4 AI teammate Bagua roles for 5-player coop raids)
     if act == "xx_raid_set_squad":
         roles = body.get("roles")
@@ -6613,8 +6674,10 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         engine._log(msg)
         return True, msg, extra
 
-    # 36. xx_recharge_sim — Simulated Xianyu recharge with first-purchase double bonus
+    # 36. xx_recharge_sim — Simulated Xianyu recharge (DEV/TEST ONLY; disabled in production unless SWORDIDLE_ALLOW_SIM_RECHARGE=1)
     if act == "xx_recharge_sim":
+        if os.environ.get("SWORDIDLE_ALLOW_SIM_RECHARGE") != "1" and os.environ.get("SWORDIDLE_LOCAL_DEV") != "1":
+            raise ValueError("正式服已关闭模拟充值入口，请通过仙玉礼码、日常剑令、通天塔或护道获取仙玉")
         pack_id = str(body.get("pack_id") or "").strip()
         pack = CAT.XIANYU_RECHARGE_PACK_MAP.get(pack_id)
         if not pack:
@@ -7481,6 +7544,12 @@ def _compute_bagua_view(st: dict, xx: dict) -> dict:
     xiang_spec = CAT.BAGUA_NODE_MAP.get(str(xiang or ""))
     xiang_label = xiang_spec["name"] if xiang_spec else "未定四象流派"
 
+    week_key_bg = date.today().strftime("%Y-W%W")
+    free_reset_avail = (str(bg.get("free_reset_week") or "") != week_key_bg)
+    reset_gold_cost = 0 if free_reset_avail else max(2000, 1500 + points_spent * 250)
+    f_lv_bg = max(0, int((st.get("flying_sword") or {}).get("forge_lv", 0)))
+    forge_amp_pct_val = round((_sword_bagua_amp(f_lv_bg) - 1.0) * 100.0, 1)
+
     return {
         "points_total": points_total,
         "points_spent": points_spent,
@@ -7493,8 +7562,10 @@ def _compute_bagua_view(st: dict, xx: dict) -> dict:
         "cross_unlocked": cross_unlocked,
         "cross_unlock_realm": "合体境",
         "active_hexagrams": active_hexagrams,
-        "bonuses": _calc_bagua_bonuses(xx, forge_lv=int((st.get("flying_sword") or {}).get("forge_lv", 0))),
-        "forge_amp_pct": max(0, int((st.get("flying_sword") or {}).get("forge_lv", 0))) * 5,
+        "bonuses": _calc_bagua_bonuses(xx, forge_lv=f_lv_bg),
+        "forge_amp_pct": forge_amp_pct_val,
+        "free_reset_avail": free_reset_avail,
+        "reset_gold_cost": reset_gold_cost,
         "coop_profile": _calc_bagua_coop_profile(st, xx),
         "nodes": nodes_view,
     }
@@ -8262,7 +8333,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "temper_exp": f_temper_exp,
             "temper_need": f_temper_need,
             "temper_pct": int(max(0, min(100, round((f_temper_exp / max(1, f_temper_need)) * 100.0)))),
-            "bagua_amp_pct": f_lv * 5,
+            "bagua_amp_pct": round((_sword_bagua_amp(f_lv) - 1.0) * 100.0, 1),
             "soul_eff_pct": int(round(_sword_soul_eff(f_lv) * 100)),
             "need_ingot_id": f_ingot,
             "need_ingot_name": CAT.ITEMS[f_ingot]["name"],

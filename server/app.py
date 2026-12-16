@@ -1672,6 +1672,7 @@ class SwordWorldEngine:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._save_lock = threading.Lock()
+        self._state_rev: int = 0
         self._last_save_ts: float = 0.0
         self._dirty: bool = False
         self.account_id: str = account_id or "default"
@@ -2471,6 +2472,9 @@ class SwordWorldEngine:
         raw_hp = st.get("hp")
         cur_hp = max_hp if raw_hp is None else max(1, min(max_hp, int(raw_hp)))
         heal_amt = max(0, int(round(max_hp * (float(heal_pct) / 100.0)))) if heal_pct > 0 else 0
+        et_h = st.get("endless_active")
+        if heal_amt > 0 and isinstance(et_h, dict) and et_h.get("mode") == "tower" and "miasma" in (et_h.get("affixes") or []):
+            heal_amt = max(1, int(round(heal_amt * 0.70)))
         if heal_amt > 0:
             cur_hp = min(max_hp, cur_hp + heal_amt)
         st["hp"] = cur_hp
@@ -5094,50 +5098,48 @@ class SwordWorldEngine:
         bg_bon = _XX_ENG._calc_bagua_bonuses(xx_st_s, forge_lv=forge_lv)
         sect_bon_cur = _SR.get_sect_bonuses(st)
 
-        total_atk_pct = round(
-            min(
-                260.0,
-                tomb_atk_pct
-                + intent_atk_pct
-                + spec_atk_pct
-                + syn["team_atk_pct"]
-                + aff_atk_pct
-                + trial_bonus_pct
-                + codex_bonus_pct
-                + min(24.0, float(rune_stats["atk_pct"]))
-                + temper_atk_pct
-                + float(pill_buffs["atk_pct"])
-                + float(form_bon["atk_pct"])
-                + min(30.0, float(scrip_bon["atk_pct"]))
-                + float(set_totals["atk_pct"])
-                + float(core_bon["atk_pct"])
-                + float(bg_bon["atk_pct"])
-                + float(sect_bon_cur["atk_pct"]),
-            ),
-            1,
+        def _soft_cap_pct(val: float, knee: float = 180.0, slope: float = 0.50) -> float:
+            v = max(0.0, float(val))
+            return v if v <= knee else (knee + (v - knee) * slope)
+
+        raw_atk_pct = (
+            tomb_atk_pct
+            + intent_atk_pct
+            + spec_atk_pct
+            + syn["team_atk_pct"]
+            + aff_atk_pct
+            + trial_bonus_pct
+            + codex_bonus_pct
+            + min(24.0, float(rune_stats["atk_pct"]))
+            + temper_atk_pct
+            + float(pill_buffs["atk_pct"])
+            + float(form_bon["atk_pct"])
+            + min(30.0, float(scrip_bon["atk_pct"]))
+            + float(set_totals["atk_pct"])
+            + float(core_bon["atk_pct"])
+            + float(bg_bon["atk_pct"])
+            + float(sect_bon_cur["atk_pct"])
         )
+        total_atk_pct = round(_soft_cap_pct(raw_atk_pct, knee=180.0, slope=0.50), 1)
         atk_mult = 1.0 + total_atk_pct / 100.0
 
         synergy_hp_pct = int(syn["team_dr_pct"] * 0.3 + syn["team_heal_pct"] * 0.25)
-        total_hp_pct = round(
-            min(
-                240.0,
-                intent_hp_pct
-                + spec_hp_pct
-                + codex_bonus_pct
-                + synergy_hp_pct
-                + float(pill_buffs["hp_pct"])
-                + float(form_bon["hp_pct"])
-                + min(30.0, float(scrip_bon["hp_pct"]))
-                + float(set_totals["hp_pct"])
-                + min(45.0, appraise_hp_pct)
-                + float(core_bon["hp_pct"])
-                + float(bg_bon["hp_pct"])
-                + float(sect_bon_cur["hp_pct"])
-                + trial_hp_bonus_pct,
-            ),
-            1,
+        raw_hp_pct = (
+            intent_hp_pct
+            + spec_hp_pct
+            + codex_bonus_pct
+            + synergy_hp_pct
+            + float(pill_buffs["hp_pct"])
+            + float(form_bon["hp_pct"])
+            + min(30.0, float(scrip_bon["hp_pct"]))
+            + float(set_totals["hp_pct"])
+            + min(45.0, appraise_hp_pct)
+            + float(core_bon["hp_pct"])
+            + float(bg_bon["hp_pct"])
+            + float(sect_bon_cur["hp_pct"])
+            + trial_hp_bonus_pct
         )
+        total_hp_pct = round(_soft_cap_pct(raw_hp_pct, knee=180.0, slope=0.50), 1)
         hp_mult = 1.0 + total_hp_pct / 100.0
 
         enh_res = _XX_ENG.compute_enhance_resonance(st)
@@ -5186,6 +5188,8 @@ class SwordWorldEngine:
         )
         xx_st_s["_panel_exp_bonus_pct"] = exp_bonus
         xx_st_s["_sect_life_speed_pct"] = float(sect_bon_cur.get("life_speed_pct", 0.0))
+        xx_st_s["_sect_alch_rate_pct"] = float(sect_bon_cur.get("alch_rate_pct", 0.0))
+        xx_st_s["_sect_alch_double_pct"] = float(sect_bon_cur.get("alch_double_pct", 0.0))
 
         mit_ratio = _BC.defense_mitigation(ac_max, r_stage)
         mitigation_pct = round((1.0 - mit_ratio) * 100.0, 1)
@@ -5236,7 +5240,7 @@ class SwordWorldEngine:
             "armor_pen": 0,
             "lifesteal_pct": int(round(lifesteal)),
             "exp_bonus_pct": int(round(exp_bonus)),
-            "team_dr_pct": min(60, syn["team_dr_pct"] + int(form_bon["dmg_reduce_pct"]) + int(round(float(set_totals["dr_pct"]) + float(core_bon["dr_pct"])))),
+            "team_dr_pct": min(60, syn["team_dr_pct"] + int(form_bon["dmg_reduce_pct"]) + int(round(float(set_totals["dr_pct"]) + float(core_bon["dr_pct"]) + float(sect_bon_cur.get("dr_pct", 0.0))))),
             "team_heal_pct": syn["team_heal_pct"],
             "speed_bonus": int(round(atk_speed)),
             "realm_atk": realm_atk,
@@ -6439,13 +6443,19 @@ class SwordWorldEngine:
                 self._record_ground_drop(name=t5_name, tier=5, kind="mat", slot="五阶妖王材", affix_summary=f"{spec['name']}本源材料")
 
             ur_p = (0.18 if (first_clear and layer >= 4) else (0.015 + (layer - 2) * 0.005)) * rare_mult_v
-            if random.random() < ur_p:
+            ur_pity = int(st.get("tomb_ultra_pity", 0) or 0)
+            pity_triggered = (layer >= 4 and ur_pity + 1 >= 15)
+            if pity_triggered or random.random() < ur_p:
+                st["tomb_ultra_pity"] = 0
                 um_id = "universal_taixu_crystal" if random.random() < 0.28 else random.choice(_XX_CAT.ULTRA_RARE_CORE_MATS)
                 _XX_ENG.add_item(xx_st_v, r_stg_v, um_id, 1, quality="legendary")
                 um_spec = _XX_CAT.ITEMS[um_id]
                 dropped_ultra_mat = {"id": um_id, "name": um_spec["name"], "tier": 5, "desc": um_spec.get("desc", "")}
                 self._record_ground_drop(name=um_spec["name"], tier=5, kind="exotic", slot="极稀核心材料", affix_summary="引仙剑格升星至宝")
-                self._log(f"🌟 绝世奇珍！斩杀妖王「{spec['name']}」爆出极稀核心材料「{um_spec['name']}」×1！")
+                pity_tag = "（15次保底触发！）" if pity_triggered else ""
+                self._log(f"🌟 绝世奇珍！斩杀妖王「{spec['name']}」爆出极稀核心材料「{um_spec['name']}」×1{pity_tag}！")
+            elif layer >= 4:
+                st["tomb_ultra_pity"] = ur_pity + 1
 
             # Rare Demon King drop: 护炉防爆符 (layer >= 3: 8%+3%*(layer-3), first_clear layer>=4: 35%)
             fg_p = (0.35 if (first_clear and layer >= 4) else (0.08 + max(0, layer - 3) * 0.03)) * rare_mult_v
@@ -7879,14 +7889,6 @@ class SwordWorldEngine:
                 st["resting"] = False
                 is_resting = False
                 self._log("🌿 气血已调息充盈（≥85%），自动重返历练御剑斩妖！")
-            # Calm resting recovery EXP
-            r_stage = max(0, min(len(REALMS) - 1, int(st.get("realm_stage", 0))))
-            med_exp_per_sec = (STAGE_ANCHORS[r_stage]["exp_per_hr"] * MEDITATE_EXP_MULT) / 3600.0
-            st["_med_exp_acc"] = float(st.get("_med_exp_acc", 0.0)) + med_exp_per_sec * dt
-            whole_med = int(st["_med_exp_acc"])
-            if whole_med >= 1:
-                st["_med_exp_acc"] -= whole_med
-                self._grant_exp(whole_med)
 
         if (not active_fight or is_resting or xx_handled_hunt) and not force_hit:
             return
@@ -7946,6 +7948,7 @@ class SwordWorldEngine:
         if act.startswith("xx_"):
             handled, xx_issue, xx_extra = _XX_ENG.handle_xx_action(self, act, body)
             if handled:
+                self._state_rev += 1
                 if xx_extra.get("cast_result", {}).get("killed"):
                     force_save = True
                 self._save(force=force_save)
@@ -8070,6 +8073,10 @@ class SwordWorldEngine:
                 if had_tw and not st.get("endless_active") and st.get("last_trial_outcome"):
                     extra["trial_outcome"] = st["last_trial_outcome"]
         elif act == "slash":
+            now_sl = time.time()
+            if (now_sl - float(st.get("_last_slash_ts", 0.0) or 0.0)) < 0.30:
+                raise ValueError("剑气尚在回聚，请稍候再挥剑")
+            st["_last_slash_ts"] = now_sl
             _xx_s_sl = _XX_ENG.ensure_xx_state(st)["schedule"]
             if not st.get("boss_battle") and not st.get("endless_active") and str(_xx_s_sl.get("mode") or "") in ("gather", "craft"):
                 raise ValueError(f"主身正在「{_xx_s_sl.get('label') or '洞府采炼'}」中，不可同时挥剑刷怪（请先停止当前日程）")
@@ -8200,25 +8207,10 @@ class SwordWorldEngine:
                         _XX_ENG.add_item(xx_st_w, max(0, min(9, int(st.get("realm_stage", 0)))), g_id, 1, quality="rare", prefer_warehouse=False)
                         self._log(f"🎁 妖潮遗落灵珍「{SPIRIT_GIFTS[g_id]['name']}」×1，已收入随身行囊（点击即可温养引仙剑）！")
 
-                # 特殊水墨妖物击破赏赐（金墨聚宝蟾 / 玄甲魔将 / 裂魂墨影），防刷限幅
-                t_cnt = sh_cnt = sp_cnt = 0
-                raw_special = body.get("special_kills")
-                if isinstance(raw_special, dict):
-                    def _clamp_sp(val: object) -> int:
-                        if isinstance(val, bool):
-                            return 0
-                        try:
-                            n = int(val)
-                        except (TypeError, ValueError, OverflowError):
-                            return 0
-                        return max(0, min(3, n))
-
-                    rem_sp = slain
-                    t_cnt = min(rem_sp, _clamp_sp(raw_special.get("treasure", 0)))
-                    rem_sp -= t_cnt
-                    sh_cnt = min(rem_sp, _clamp_sp(raw_special.get("shield", 0)))
-                    rem_sp -= sh_cnt
-                    sp_cnt = min(rem_sp, _clamp_sp(raw_special.get("split", 0)))
+                # 特殊水墨妖物击破赏赐（金墨聚宝蟾 / 玄甲魔将 / 裂魂墨影）：由服务端按击杀数独立概率判定，防客户端伪造
+                t_cnt = 1 if (slain > 0 and random.random() < min(0.45, 0.10 * slain)) else 0
+                sh_cnt = 1 if (slain > 0 and random.random() < min(0.38, 0.08 * slain)) else 0
+                sp_cnt = 1 if (slain > 0 and random.random() < min(0.32, 0.06 * slain)) else 0
 
                 if t_cnt > 0 or sh_cnt > 0 or sp_cnt > 0:
                     bonus_gold = t_cnt * max(130, int(area["gold"] * 3.4)) if t_cnt > 0 else 0
@@ -8311,6 +8303,10 @@ class SwordWorldEngine:
             issue = "已切换为「以身化剑」形态：本命飞剑凌空御敌！" if want == "incarnate" else "已回溯「人剑同行」幻影：重温小剑修提剑岁月！"
         elif act == "sword_ult":
             now = time.time()
+            if int(st.get("realm_stage", 0)) < 1:
+                raise ValueError("需突破至【炼气境】方可释放本命飞剑大招！")
+            if int(st.get("sword_intent_charge", 0)) < 100:
+                raise ValueError(f"剑意蓄能不足（当前 {int(st.get('sword_intent_charge', 0))}% / 100%），挥剑积满后方可施放大招")
             if now - float(st.get("last_ult_ts", 0.0)) < 1.2:
                 raise ValueError("剑意尚在回流，请稍候再释放剑诀大招")
             st["last_ult_ts"] = now
@@ -9213,9 +9209,10 @@ class SwordWorldEngine:
                 st["gold"] += g
                 parts.append(f"灵金+{g}")
             if eff.get("exp_mult"):
-                area = AREAS.get(st["area"], AREAS["0:稻草人"])
-                base_adv_exp = max(area["exp"], int(self._max_exp() * 0.12))
-                eg = self._grant_exp(int(base_adv_exp * float(eff["exp_mult"]) * 1.5))
+                # sw220: anchor adventure EXP to ~35-55 min of current cultivation EXP/hr (eliminates 12h inversion!)
+                med_hr, _ = _XX_ENG.calc_cult_exp_per_hr(st, mode="meditate")
+                raw_adv_exp = max(12, int(round(med_hr * 0.55 * float(eff["exp_mult"]))))
+                eg = self._grant_exp(raw_adv_exp)
                 parts.append(f"修为+{eg}")
             if eff.get("spirit"):
                 sp = int(eff["spirit"] * (1.0 + r_stage * 0.4))
@@ -11105,6 +11102,7 @@ class SwordWorldEngine:
                 )
                 self._log(issue)
 
+        self._state_rev += 1
         self._save(force=force_save)
         return self.snapshot(), issue, extra
 
@@ -11375,6 +11373,7 @@ class SwordWorldEngine:
             "bound": bool(bound_email),
             "email": bound_email,
             "authenticated": True,
+            "state_rev": int(getattr(self, "_state_rev", 0)),
             "account_id": self.account_id,
             "accounts": (
                 self.list_accounts()
@@ -11859,6 +11858,25 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
+
+    def do_HEAD(self) -> None:
+        parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/independent/"):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
+        rel = "index.html" if parsed.path in ("/", "") else parsed.path.lstrip("/")
+        target = (FRONTEND / rel).resolve()
+        if not str(target).startswith(str(FRONTEND.resolve())) or not target.is_file():
+            self.send_error(404, "Not Found")
+            return
+        raw, gz, mime = _get_static_cached(target)
+        self.send_response(200)
+        self.send_header("Content-Type", f"{mime}; charset=utf-8" if mime.startswith("text/") or mime in ("application/javascript", "application/json", "image/svg+xml") else mime)
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)

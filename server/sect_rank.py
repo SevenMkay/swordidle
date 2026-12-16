@@ -105,9 +105,9 @@ SECT_SCHOOLS: list[dict[str, Any]] = [
         "tag": "丹道长生",
         "base_cost": 80,
         "step_cost": 55,
-        "per_lv": {"cult_exp_pct": 3.2, "life_speed_pct": 3.5},
-        "summary": "修炼 +3.2%/级 · 百艺 +3.5%/级",
-        "desc": "以百草丹火温养气海，大幅加快全玩法修为与采炼效率（仅在主修此功法的宗门生效）。",
+        "per_lv": {"cult_exp_pct": 3.2, "life_speed_pct": 3.5, "alch_rate_pct": 1.5, "alch_double_pct": 1.2},
+        "summary": "修炼 +3.2%/级 · 百艺 +3.5%/级 · 炼丹成率 +1.5%/双出 +1.2%/级",
+        "desc": "以百草丹火温养气海，加快修为与采炼效率，并独享炼丹成丹率与一炉双丹加成（仅在主修此功法的宗门生效）。",
     },
     {
         "id": "tiangong_forge",
@@ -129,9 +129,9 @@ SECT_SCHOOLS: list[dict[str, Any]] = [
         "tag": "铁壁御守",
         "base_cost": 80,
         "step_cost": 55,
-        "per_lv": {"hp_pct": 4.5, "def_pct": 4.5},
-        "summary": "血 +4.5%/级 · 防 +4.5%/级",
-        "desc": "玄冰真气护体凝罡，极大提升气血上限与护体防御，稳扛群妖与秘境（仅在主修此功法的宗门生效）。",
+        "per_lv": {"hp_pct": 4.5, "def_pct": 4.5, "dr_pct": 1.2},
+        "summary": "血 +4.5%/级 · 防 +4.5%/级 · 减伤 +1.2%/级",
+        "desc": "玄冰真气护体凝罡，极大提升气血上限、护体防御与全局承伤减免，稳扛群妖与秘境（仅在主修此功法的宗门生效）。",
     },
     {
         "id": "xiaoyao_idle",
@@ -700,6 +700,9 @@ def get_sect_bonuses(st: dict) -> dict[str, float]:
     def_pct = techs.get("tech_def", 0) * 2.5
     cult_exp_pct = techs.get("tech_cult", 0) * 2.0
     life_speed_pct = techs.get("tech_life", 0) * 2.5
+    dr_pct = 0.0
+    alch_rate_pct = 0.0
+    alch_double_pct = 0.0
 
     sid = sec["sect_id"]
     if sid:
@@ -726,6 +729,9 @@ def get_sect_bonuses(st: dict) -> dict[str, float]:
                     def_pct += float(plv.get("def_pct", 0.0)) * sc_lv
                     cult_exp_pct += float(plv.get("cult_exp_pct", 0.0)) * sc_lv
                     life_speed_pct += float(plv.get("life_speed_pct", 0.0)) * sc_lv
+                    dr_pct += float(plv.get("dr_pct", 0.0)) * sc_lv
+                    alch_rate_pct += float(plv.get("alch_rate_pct", 0.0)) * sc_lv
+                    alch_double_pct += float(plv.get("alch_double_pct", 0.0)) * sc_lv
 
     return {
         "atk_pct": round(atk_pct, 2),
@@ -733,6 +739,9 @@ def get_sect_bonuses(st: dict) -> dict[str, float]:
         "def_pct": round(def_pct, 2),
         "cult_exp_pct": round(cult_exp_pct, 2),
         "life_speed_pct": round(life_speed_pct, 2),
+        "dr_pct": round(dr_pct, 2),
+        "alch_rate_pct": round(alch_rate_pct, 2),
+        "alch_double_pct": round(alch_double_pct, 2),
     }
 
 
