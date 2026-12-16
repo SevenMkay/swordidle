@@ -2344,7 +2344,11 @@ class SwordWorldEngine:
             return {
                 "ok": True,
                 "authenticated": False,
-                "accounts": self.list_accounts(),
+                "accounts": (
+                self.list_accounts()
+                if (not MULTI_SESSION or os.environ.get("SWORDIDLE_LOCAL_DEV") == "1")
+                else [self._account_summary(self.account_id, st)]
+            ),
             }
 
     def _evolution_info(self) -> dict:
@@ -11372,7 +11376,11 @@ class SwordWorldEngine:
             "email": bound_email,
             "authenticated": True,
             "account_id": self.account_id,
-            "accounts": self.list_accounts(),
+            "accounts": (
+                self.list_accounts()
+                if (not MULTI_SESSION or os.environ.get("SWORDIDLE_LOCAL_DEV") == "1")
+                else [self._account_summary(self.account_id, st)]
+            ),
             "view": {
                 "character": st["name"],
                 "level": st["level"],
