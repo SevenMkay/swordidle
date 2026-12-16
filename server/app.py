@@ -2345,10 +2345,10 @@ class SwordWorldEngine:
                 "ok": True,
                 "authenticated": False,
                 "accounts": (
-                self.list_accounts()
-                if (not MULTI_SESSION or os.environ.get("SWORDIDLE_LOCAL_DEV") == "1")
-                else [self._account_summary(self.account_id, st)]
-            ),
+                    self.list_accounts()
+                    if (not MULTI_SESSION or os.environ.get("SWORDIDLE_LOCAL_DEV") == "1")
+                    else []
+                ),
             }
 
     def _evolution_info(self) -> dict:
