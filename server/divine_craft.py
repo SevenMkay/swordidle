@@ -52,19 +52,19 @@ _TIER_TEMPER_MULT = {1: 1.0, 2: 1.85, 3: 3.3, 4: 5.8, 5: 9.5}
 
 
 def compute_mat_temper_unit(spec: dict[str, Any], quality: str = "common") -> tuple[int, int]:
-    """Return (temper_exp, spirit_gain) per unit of a basic material fed into 引仙剑."""
+    """Return (temper_exp, spirit_gain) per unit of a basic material fed into 引仙剑 (sw228 rebalanced)."""
     cat = str(spec.get("cat") or "mat")
     tier = max(1, min(5, int(spec.get("tier", 1))))
     q_mult = float(_QUAL_TEMPER_MULT.get(str(quality or "common"), 1.0))
     t_mult = float(_TIER_TEMPER_MULT.get(tier, 1.0))
     if cat == "ingot":
-        base_tp, base_sp = 16.0, 12.0
+        base_tp, base_sp = 38.0, 24.0
     elif cat == "junk":
-        base_tp, base_sp = 2.0, 2.0
+        base_tp, base_sp = 6.0, 4.0
     else:
-        base_tp, base_sp = 4.0, 3.0
-    tp = max(2, int(round(base_tp * t_mult * q_mult)))
-    sp = max(2, int(round(base_sp * t_mult * q_mult)))
+        base_tp, base_sp = 12.0, 8.0
+    tp = max(4, int(round(base_tp * t_mult * q_mult)))
+    sp = max(3, int(round(base_sp * t_mult * q_mult)))
     return tp, sp
 
 
@@ -199,7 +199,13 @@ def execute_mat_recycle(
     fs["spirit"] = int(fs.get("spirit", 0)) + spirit_gain
     lv = max(0, int(fs.get("forge_lv", 0)))
     cur_exp = max(0, int(fs.get("temper_exp", 0))) + temper_gain
-    need_fn = temper_need_fn or (lambda x: int(round(320.0 * (1.42 ** max(0, int(x))))))
+    def _default_temper_need(x: int) -> int:
+        n = max(0, int(x))
+        if n <= 10:
+            return int(280 + n * 220 + n * n * 55)
+        return int(round(7980.0 * (1.16 ** (n - 10))))
+
+    need_fn = temper_need_fn or _default_temper_need
     leveled = 0
     while cur_exp >= int(need_fn(lv)):
         cur_exp -= int(need_fn(lv))

@@ -2554,6 +2554,41 @@ def _parse_duration_sec(body: dict) -> float:
     return 0.0
 
 
+def _retreat_hunt_for_recovery(engine: object, st: dict, xx: dict, reason: str = "") -> None:
+    """Save current hunt schedule into retreat_resume and return to town for healing; auto-resumes when HP/MP full (sw228)."""
+    sched = xx["schedule"]
+    if str(sched.get("mode") or "") == "hunt":
+        prev_tid = str(sched.get("target_id") or st.get("area") or "0:稻草人")
+        prev_lbl = str(sched.get("label") or _schedule_label("hunt", prev_tid))
+        sched["retreat_resume"] = {
+            "mode": "hunt",
+            "target_id": prev_tid,
+            "label": prev_lbl,
+            "remaining_count": int(sched.get("remaining_count", 0)),
+            "orig_count": int(sched.get("orig_count", 0)),
+            "remaining_sec": float(sched.get("remaining_sec", 0.0) or 0.0),
+            "orig_duration_sec": float(sched.get("orig_duration_sec", 0.0) or 0.0),
+            "loop": bool(sched.get("loop", False)),
+            "saved_at": time.time(),
+        }
+        sched["mode"] = "meditate"
+        sched["target_id"] = ""
+        sched["label"] = f"回城疗伤·待续「{prev_lbl}」"
+        sched["progress"] = 0.0
+        sched["cycle_sec"] = 3.0
+        sched["remaining_count"] = 0
+        sched["orig_count"] = 0
+        sched["remaining_sec"] = 0.0
+        sched["orig_duration_sec"] = 0.0
+        sched["loop"] = False
+        xx["combat"]["resting_in_hunt"] = False
+        _sync_legacy_mode_flags(st, "meditate", "", clear_special=False)
+        tail = f"（气血灵力回满后将自动出城继续【{prev_lbl}】历练）"
+        engine._log((reason + tail) if reason else f"🏃 气血告急回城疗伤{tail}")
+        return
+    _advance_queue_or_meditate(engine, st, xx, reason=reason)
+
+
 def _advance_queue_or_meditate(engine: object, st: dict, xx: dict, reason: str = "") -> None:
     sched = xx["schedule"]
     if bool(sched.get("loop")) and sched.get("mode") != "meditate":
@@ -3285,7 +3320,7 @@ def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: floa
     if hp_pct <= float(mind.get("retreat_hp_pct", 20)) or (
         bool(mind.get("retreat_no_pill", True)) and hp_pct <= float(mind.get("hp_pill_pct", 35)) and no_hp_pills
     ):
-        _advance_queue_or_meditate(engine, st, xx, reason="🏃 气血触及心法撤退线/丹药耗尽，自动安全撤回休整！")
+        _retreat_hunt_for_recovery(engine, st, xx, reason="🏃 气血触及心法撤退线/丹药耗尽，自动安全撤回主城休整！")
         return
 
     if int(st.get("mob_hp", area["hp"])) >= int(area["hp"]) and hp_pct <= float(mind.get("rest_hp_pct", 65)):
@@ -3360,7 +3395,7 @@ def _execute_hunt_step(engine: object, st: dict, xx: dict, stats: dict, dt: floa
             _consume_combat_pill(engine, st, xx, stats, "hp", str(mind.get("hp_pill_id") or "pill_hp_t1"))
             hp_pct_after = (int(st["hp"]) * 100.0) / max_hp
         if hp_pct_after <= float(mind.get("retreat_hp_pct", 20)):
-            _advance_queue_or_meditate(engine, st, xx, reason="🏃 受创触及撤退线，已御剑安全撤离休整！")
+            _retreat_hunt_for_recovery(engine, st, xx, reason="🏃 受创触及撤退线，已御剑安全撤回主城休整！")
             return
 
 
@@ -3405,6 +3440,36 @@ def tick_xx(engine: object, st: dict, dt: float, now: float) -> bool:
             regen_hp = int(round(max_hp * 0.08 * dt_eff))
             if regen_hp > 0:
                 st["hp"] = min(max_hp, cur_hp + regen_hp)
+
+    # 2B) sw228: 死亡/重伤回城疗伤状态回满后，自动出城继续原历练任务
+    rr = sched.get("retreat_resume")
+    if (
+        mode == "meditate"
+        and isinstance(rr, dict)
+        and rr.get("mode") == "hunt"
+        and not st.get("boss_battle")
+        and not st.get("endless_active")
+        and int(st.get("hp", 0)) >= max_hp
+        and float(comb.get("mp", m_mp)) >= m_mp * 0.90
+    ):
+        r_tid = str(rr.get("target_id") or st.get("area") or "0:稻草人")
+        r_lbl = str(rr.get("label") or _schedule_label("hunt", r_tid))
+        sched["mode"] = "hunt"
+        sched["target_id"] = r_tid
+        sched["label"] = r_lbl
+        sched["progress"] = 0.0
+        sched["cycle_sec"] = 3.0
+        sched["remaining_count"] = int(rr.get("remaining_count", 0))
+        sched["orig_count"] = int(rr.get("orig_count", 0))
+        sched["remaining_sec"] = float(rr.get("remaining_sec", 0.0) or 0.0)
+        sched["orig_duration_sec"] = float(rr.get("orig_duration_sec", 0.0) or 0.0)
+        sched["loop"] = bool(rr.get("loop", False))
+        sched["retreat_resume"] = None
+        comb["resting_in_hunt"] = False
+        st["resting"] = False
+        _sync_legacy_mode_flags(st, "hunt", r_tid, clear_special=False)
+        mode = "hunt"
+        engine._log(f"✨ 回城调息状态已回满，自动御剑出城继续【{r_lbl}】历练！")
 
     # 3) Unified 行中修 cultivation EXP (with area-specific hunt multiplier & 2.0x Maiden defense bonus)
     hunt_area_id = str(sched.get("target_id") or st.get("area") or "0:稻草人") if mode == "hunt" else None
@@ -4232,6 +4297,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         sched["remaining_sec"] = duration_sec
         sched["orig_duration_sec"] = duration_sec
         sched["loop"] = loop
+        sched["retreat_resume"] = None
         xx["combat"]["resting_in_hunt"] = False
         _sync_legacy_mode_flags(st, mode, target_id)
         if mode == "meditate":
@@ -4276,6 +4342,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         sched["orig_duration_sec"] = float(sh.get("orig_duration_sec", 0.0) or 0.0)
         sched["loop"] = bool(sh.get("loop", False))
         sched["shelved"] = new_shelf
+        sched["retreat_resume"] = None
         _sync_legacy_mode_flags(st, sched["mode"], sched["target_id"])
         return True, f"已恢复搁置日程：「{sched['label']}」", extra
 
@@ -4303,6 +4370,7 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         sched["remaining_sec"] = 0.0
         sched["orig_duration_sec"] = 0.0
         sched["loop"] = False
+        sched["retreat_resume"] = None
         _sync_legacy_mode_flags(st, "meditate", "", clear_special=False)
         xx["guide8"]["counters"]["meditated"] += 1
         _inc_commission(xx, "meditate", 1)
@@ -5427,9 +5495,9 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
             raise ValueError(f"当前品质筛选下暂无可投入的「{spec['name']}」")
         raw_qty = body.get("qty", 1)
         if str(raw_qty).lower() == "all":
-            qty = min(avail, 500)
+            qty = min(avail, 500_000)
         else:
-            qty = max(1, min(avail, min(500, int(raw_qty or 1))))
+            qty = max(1, min(avail, min(500_000, int(raw_qty or 1))))
         taken = _consume_item_by_pref(xx, item_id, qty, pref)
         if not taken:
             raise ValueError(f"「{spec['name']}」库存不足或已锁定")
@@ -5458,12 +5526,12 @@ def handle_xx_action(engine: object, act: str, body: dict) -> tuple[bool, str, d
         fs["temper_exp"] = cur_exp
         fs["spirit"] = int(fs.get("spirit", 0)) + spirit_gain
         st["core_essence"] = int(st.get("core_essence", 0)) + essence_gain
-        engine._grant_sword_art_xp(min(260, 10 + temper_gain // 4))
-        engine._add_spirit_sense(min(40, 3 + leveled * 12 + used_qty // 8))
+        engine._grant_sword_art_xp(min(2400, 10 + temper_gain // 4))
+        engine._add_spirit_sense(min(240, 3 + leveled * 12 + used_qty // 8))
         engine._sync_spirit_tier()
         xx["guide8"]["counters"]["forged_once"] += 1
         _inc_commission(xx, "craft", 1)
-        _award_life_xp(xx, "forge", min(180, 6 + temper_gain // 5), engine=engine)
+        _award_life_xp(xx, "forge", min(1600, 6 + temper_gain // 5), engine=engine)
         need_now = _sword_temper_need(lv)
         extra["feed_result"] = {
             "item_id": item_id,
@@ -7011,8 +7079,11 @@ SWORD_TEMPER_EXP_BY_QUAL: dict[str, int] = {
 
 
 def _sword_temper_need(lv: int) -> int:
-    # 提高整体本命剑铸阶升级难度（全基础材万材熔炉长期养成曲线）
-    return int(round(320.0 * (1.42 ** max(0, int(lv)))))
+    # sw228: 平滑合理的本命剑万材熔炉养成曲线（告别 1.42^lv 后期指数爆炸，令投入基础材物有所值）
+    n = max(0, int(lv))
+    if n <= 10:
+        return int(280 + n * 220 + n * n * 55)
+    return int(round(7980.0 * (1.16 ** (n - 10))))
 
 
 def _sword_rank_title(lv: int) -> str:
@@ -8190,6 +8261,7 @@ def build_xx_snapshot(engine: object, st: dict, stats: dict, now: float) -> dict
             "exp_per_hr": exp_hr,
             "activity_factor": act_factor,
             "shelved": dict(sched["shelved"]) if isinstance(sched.get("shelved"), dict) else None,
+            "retreat_resume": dict(sched["retreat_resume"]) if isinstance(sched.get("retreat_resume"), dict) else None,
             "queue": [dict(x) for x in (sched.get("queue") or [])],
             "auto_hint": _SS.quick_auto_hint(engine, st, xx, _ss_facade(), CAT, BC),
         },

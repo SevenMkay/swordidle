@@ -1132,7 +1132,7 @@ ADVENTURE_POOL = [
         "id": "adv_smith", "title": "醉酒老铁匠", "tag": "神匠奇缘",
         "desc": "古炉旁一位赤膊老匠正抱着酒葫芦酣睡，瞥见你的本命剑眼睛一亮：『好胚子！借老夫敲一锤？』",
         "choices": [
-            {"label": "🔨 请老匠挥锤免费铸剑", "hint": "本命剑直接铸剑 +1！", "effect": {"free_forge": 1, "spirit": 90}},
+            {"label": "🔨 请老匠挥锤免费铸剑", "hint": "本命剑灵韵大涨（低阶直破+1，高阶+40%进度）", "effect": {"free_forge": 1, "spirit": 120}},
             {"label": "📜 虚心讨教淬火秘诀", "hint": "剑灵+170 · 灵金+280", "effect": {"spirit": 170, "gold": 280}},
         ],
     },
@@ -9256,11 +9256,36 @@ class SwordWorldEngine:
                 st["wield_seconds"] = float(st.get("wield_seconds", 0.0)) + float(eff["wield_add"])
                 parts.append(f"运剑+{int(eff['wield_add'])}s")
             if eff.get("free_forge"):
-                fs["forge_lv"] += int(eff["free_forge"])
-                parts.append(f"免费铸剑+{int(eff['free_forge'])}")
+                # sw228: 老铁匠奇遇改为注入丰厚铸剑灵韵（forge_lv<=8 直破+1，高阶注入 40% 进度），与万材淬剑平衡共存
+                lv_cur = max(0, int(fs.get("forge_lv", 0)))
+                need_cur = _XX_ENG._sword_temper_need(lv_cur)
+                cnt_ff = max(1, int(eff["free_forge"]))
+                add_tp = (need_cur * cnt_ff) if lv_cur <= 8 else max(600, int(round(need_cur * 0.40 * cnt_ff)))
+                cur_tp = max(0, int(fs.get("temper_exp", 0))) + add_tp
+                leveled_ff = 0
+                while cur_tp >= _XX_ENG._sword_temper_need(lv_cur):
+                    cur_tp -= _XX_ENG._sword_temper_need(lv_cur)
+                    lv_cur += 1
+                    leveled_ff += 1
+                fs["forge_lv"] = lv_cur
+                fs["temper_exp"] = cur_tp
+                if leveled_ff > 0:
+                    parts.append(f"铸剑灵韵+{add_tp}（本命剑突破至+{lv_cur}！）")
+                else:
+                    parts.append(f"铸剑灵韵+{add_tp}（进度 {cur_tp}/{_XX_ENG._sword_temper_need(lv_cur)}）")
             if eff.get("loot_tier"):
-                item = self._spawn_loot(elite=True, min_tier=int(eff["loot_tier"]), force_pending=True)
-                parts.append(f"获「{item['aff_tier_name']}·{item['name']}」")
+                # sw228: 奇遇承诺赐予「法宝」时，真正生成一件同境界高品成品法宝入剑匣（不再误走怪物掉材 _spawn_loot 变矿石）
+                r_gt = int(_gear_tier_for_stage(r_stage)["tier"])
+                item = self._make_loot_item(elite=True, min_tier=int(eff["loot_tier"]), gear_tier_override=r_gt)
+                st.setdefault("bag", []).append(item)
+                self._record_ground_drop(
+                    name=item["name"],
+                    tier=int(item.get("aff_tier", 1)),
+                    kind="gear",
+                    slot=str(item.get("slot", "法宝")),
+                    affix_summary=f"{item.get('gear_tier_code', '')}·{item.get('aff_tier_name', '')} · 评分{item.get('score', 0)}",
+                )
+                parts.append(f"获法宝「{item['aff_tier_name']}·{item['name']}」({item.get('slot', '法宝')} · 已入剑匣)")
             if eff.get("party_boost"):
                 boosted = 0
                 for a in st.get("party_allies") or []:
